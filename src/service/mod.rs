@@ -229,7 +229,6 @@ pub fn fetch_klines_live(
     let symbol = VenueSymbol::new(source, symbol);
     let candles = fetch_candles(&CandleRequest::latest(&symbol, timeframe, limit as usize))?;
     let bars = symbol
-        .listing()
         .plan(timeframe)
         .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
         .and_then(|plan| {
@@ -281,6 +280,12 @@ pub fn search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Prov
     let hits = discovery::rank::settle(for_source(source).search().search_tickers(query)?);
     discovery::names::remember_stock_companies(&hits);
     Ok(hits)
+}
+
+/// The markets `source` knows to match `query` without asking it, best first: what to list beside
+/// the failure of a [`search`].
+pub fn known_matches(source: DataSource, query: &str) -> Vec<SearchResult> {
+    discovery::rank::settle(for_source(source).search().known_tickers(query))
 }
 
 /// What a stock source lists a US stock as, company and exchange, for a chart's header. Alpaca's

@@ -10,7 +10,7 @@ use crate::model::portfolio::PortfolioAsset;
 use crate::model::portfolio::card::AssetMove;
 use crate::model::portfolio::history::DAY_MS;
 use crate::service::notify::Notify;
-use crate::service::portfolio::daily::{daily_candles, market_symbol};
+use crate::service::portfolio::daily::daily_candles;
 use crate::service::portfolio::history::fetch_all;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{Kline, Timeframe};
@@ -173,7 +173,7 @@ fn candle_move(asset: &PortfolioAsset, since_ms: i64, now_ms: i64) -> Option<Ass
         let hours = ((now_ms - since_ms).max(0) / HOUR_MS) as u32 + 4;
         let mut bars = crate::service::fetch_klines(
             asset.source,
-            &market_symbol(asset),
+            asset.market_symbol(),
             Timeframe::HOUR_1,
             hours,
         )
@@ -205,9 +205,9 @@ pub fn movement(bars: &[Kline], since_ms: i64) -> Option<AssetMove> {
 mod tests {
     use super::*;
     use crate::model::portfolio::PortfolioCurrency;
+    use crate::service::work_queue::wait_until;
     use degenview_market_core::DataSource;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::{Duration, Instant};
 
     fn asset(symbol: &str) -> PortfolioAsset {
         PortfolioAsset {
@@ -241,14 +241,14 @@ mod tests {
 
     /// Calls until nothing is loading, so a test sees the worker's answer.
     fn settle(feed: &PerformerFeed, requests: &[MoveRequest], now_ms: i64) -> Moves {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            let moves = feed.moves(Notify::new(|| {}), requests, now_ms);
-            if !moves.loading || Instant::now() > deadline {
-                return moves;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        let mut moves = None;
+        wait_until("the moves never loaded", || {
+            let read = feed.moves(Notify::new(|| {}), requests, now_ms);
+            let loaded = !read.loading;
+            moves = Some(read);
+            loaded
+        });
+        moves.expect("read at least once")
     }
 
     #[test]
@@ -330,10 +330,7 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         settle(&feed, &requests, now + RETRY_MS + 1);
         // The retry runs on a worker; wait for it to land.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while calls.load(Ordering::SeqCst) < 2 && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        wait_until("the retry never ran", || calls.load(Ordering::SeqCst) >= 2);
         assert_eq!(calls.load(Ordering::SeqCst), 2);
     }
 }

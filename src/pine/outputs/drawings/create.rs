@@ -327,7 +327,7 @@ pub(super) fn new_polyline(
     let Some(RuntimeValue::Ref(RefKind::Array, array_id)) = b.get("points") else {
         return Ok(RuntimeValue::Na);
     };
-    let Some(items) = state.arrays.get(array_id).cloned() else {
+    let Some(items) = state.arrays.items(*array_id).map(<[_]>::to_vec) else {
         return Ok(RuntimeValue::Na);
     };
     let timed = b.get("xloc").and_then(RuntimeValue::text_value) == Some("xloc.bar_time");

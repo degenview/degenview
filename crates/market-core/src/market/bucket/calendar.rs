@@ -52,28 +52,51 @@ impl Calendar {
     }
 
     fn stock(self) -> bool {
-        self.grid == Grid::UsEquities
+        self.grid.is_us_session()
     }
 
     /// How long the trading day `day` is.
     fn day_span(self, day: i64) -> i64 {
         if self.stock() {
-            session::close_ms(day) - session::open_ms(day)
+            self.grid.day_close_ms(day) - self.grid.day_open_ms(day)
         } else {
             DAY_MS
         }
     }
 
-    /// Bars a trading day `span` long holds, for an intraday length.
+    /// Bars a trading day `span` long holds, for an intraday length: those of each of its runs
+    /// ([`Grid::CboeFull`] has two), the last of a run cut short.
     fn bars_in(self, span: i64) -> i64 {
         let length = self.timeframe.nominal_ms();
-        (span + length - 1) / length
+        let bars = |run: i64| (run + length - 1) / length;
+        match self.grid.second_anchor_ms().filter(|&second| span > second) {
+            Some(second) => bars(second) + bars(span - second),
+            None => bars(span),
+        }
+    }
+
+    /// Where bar number `index` of a day `span` long opens, from the day's open, and where the
+    /// run that holds it ends.
+    fn bar_run(self, span: i64, index: i64) -> (i64, i64) {
+        let length = self.timeframe.nominal_ms();
+        match self.grid.second_anchor_ms().filter(|&second| span > second) {
+            Some(second) => {
+                let first = (second + length - 1) / length;
+                if index < first {
+                    (index * length, second)
+                } else {
+                    (second + (index - first) * length, span)
+                }
+            }
+            None => (index * length, span),
+        }
     }
 
     /// How long bar number `index` of `day` is: the last one is cut short where the day ends.
     fn bar_ms(self, day: i64, index: i64) -> i64 {
         let length = self.timeframe.nominal_ms();
-        (self.day_span(day) - index * length).min(length)
+        let (open, end) = self.bar_run(self.day_span(day), index);
+        (end - open).min(length)
     }
 
     /// `ms` into the trading day `day` as a number of its bars.
@@ -84,8 +107,14 @@ impl Calendar {
             return self.bars_in(span) as f64;
         }
         let length = self.timeframe.nominal_ms();
-        let index = ms / length;
-        index as f64 + (ms - index * length) as f64 / self.bar_ms(day, index) as f64
+        // The run that holds `ms`, and the number of bars before it.
+        let (anchor, before) = match self.grid.second_anchor_ms() {
+            Some(second) if ms >= second => (second, (second + length - 1) / length),
+            _ => (0, 0),
+        };
+        let index = before + (ms - anchor) / length;
+        let open = self.bar_run(span, index).0;
+        index as f64 + (ms - open) as f64 / self.bar_ms(day, index) as f64
     }
 
     /// The inverse of `bars_into`, for less than all of the day's bars.
@@ -93,13 +122,17 @@ impl Calendar {
         let last = self.bars_in(self.day_span(day)) - 1;
         let index = (bars.floor() as i64).clamp(0, last);
         let part = bars - index as f64;
-        index * self.timeframe.nominal_ms() + (part * self.bar_ms(day, index) as f64).round() as i64
+        let open = self.bar_run(self.day_span(day), index).0;
+        open + (part * self.bar_ms(day, index) as f64).round() as i64
     }
 
     /// Bars a full stock day holds, and how many of them a half day lacks.
     fn stock_day_bars(self) -> (i64, i64) {
-        let full = self.bars_in(session::CLOSE_MS - session::OPEN_MS);
-        let half = self.bars_in(session::EARLY_CLOSE_MS - session::OPEN_MS);
+        // The session's length before and after the stock close's own, which a half day moves.
+        let lead = session::open_ms(0) - self.grid.day_open_ms(0);
+        let late = self.grid.day_close_ms(0) - session::close_ms(0);
+        let full = self.bars_in(lead + session::CLOSE_MS - session::OPEN_MS + late);
+        let half = self.bars_in(lead + session::EARLY_CLOSE_MS - session::OPEN_MS + late);
         (full, full - half)
     }
 
@@ -149,7 +182,7 @@ impl Calendar {
                 if self.stock() {
                     let day = session::local_day(t);
                     let within = if session::is_trading_day(day) {
-                        self.bars_into(day, t - session::open_ms(day))
+                        self.bars_into(day, t - self.grid.day_open_ms(day))
                     } else {
                         0.0
                     };
@@ -204,7 +237,7 @@ impl Calendar {
                 let (day, bars) = self.day_of(position);
                 let within = self.ms_into(day, bars);
                 if self.stock() {
-                    session::open_ms(day) + within
+                    self.grid.day_open_ms(day) + within
                 } else {
                     day * DAY_MS + within
                 }
@@ -909,5 +942,34 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Times past the data on `^VIX`'s day: its bars count from 03:15 and again from 09:30, and a
+    /// slot and the time it stands for stay each other's inverse across both and a weekend.
+    #[test]
+    fn a_vix_calendar_steps_through_both_runs_of_a_day() {
+        let calendar = calendar(Grid::CboeFull, Timeframe::HOUR_1);
+        // Wednesday 2 December 2026, 15:30 New York: the day's last hour but one.
+        let from = utc(2026, 12, 2, 20, 30);
+        let mut at = from;
+        let mut seen = Vec::new();
+        for _ in 0..10 {
+            at = Grid::CboeFull.following_end_ms(Timeframe::HOUR_1, at) - 1;
+            at = Grid::CboeFull.bucket_start_ms(Timeframe::HOUR_1, at);
+            seen.push(at);
+        }
+        for (slot, &open) in seen.iter().enumerate() {
+            let steps = calendar.position(open) - calendar.position(from);
+            assert_eq!(steps.round() as i64, slot as i64 + 1, "slot {slot}");
+            assert_eq!(
+                calendar.moment(calendar.position(open)),
+                open,
+                "slot {slot}"
+            );
+        }
+        // Thursday: 03:15, then hourly to 09:15, which the stock open cuts to a quarter hour.
+        assert_eq!(seen[0], utc(2026, 12, 3, 8, 15));
+        assert_eq!(seen[6], utc(2026, 12, 3, 14, 15));
+        assert_eq!(seen[7], utc(2026, 12, 3, 14, 30));
     }
 }

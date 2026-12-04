@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "A script pane's price scale now follows the script's percent, volume or decimal-places setting.",
+      "de": "Die Preisskala eines Skriptfensters richtet sich jetzt nach der Einstellung des Skripts für Prozent, Volumen oder Nachkommastellen.",
+      "es": "La escala de precios del panel de un script ahora respeta su ajuste de porcentaje, volumen o decimales.",
+      "ru": "Шкала на панели скрипта теперь учитывает заданные в скрипте проценты, объём или число знаков после запятой.",
+      "zh": "脚本窗格的价格刻度现在会按照脚本设置的百分比、成交量或小数位数显示。"
+    }
+  }
+]

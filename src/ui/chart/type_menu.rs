@@ -21,7 +21,7 @@ const GLYPH: f32 = 15.0;
 pub fn menu(
     ui: &mut egui::Ui,
     response: &egui::Response,
-    source: DataSource,
+    (source, has_volume): (DataSource, bool),
     current: ChartType,
     chart_id: u64,
 ) -> Option<ChartType> {
@@ -74,7 +74,7 @@ pub fn menu(
                 shown_any = true;
                 kit::menu_heading(ui, group.label());
                 for kind in rows {
-                    let reason = kind.unsupported_reason_text(source);
+                    let reason = kind.unsupported_reason_text(source, has_volume);
                     let (clicked, response) = row(ui, kind, kind == current, reason.is_none());
                     if let Some(reason) = reason {
                         response.on_hover_text(reason);
@@ -82,7 +82,7 @@ pub fn menu(
                     let first_match = enter
                         && matching
                             .iter()
-                            .find(|k| k.unsupported_reason(source).is_none())
+                            .find(|k| k.unsupported_reason(source, has_volume).is_none())
                             == Some(&kind);
                     if (clicked || first_match) && reason.is_none() {
                         picked = Some(kind);
@@ -426,7 +426,7 @@ mod tests {
             };
             let mut output = ctx.run_ui(input, |ui| {
                 let (_, anchor) = ui.allocate_exact_size(Vec2::splat(27.0), Sense::click());
-                if let Some(kind) = menu(ui, &anchor, source, ChartType::Candles, 7) {
+                if let Some(kind) = menu(ui, &anchor, (source, true), ChartType::Candles, 7) {
                     picked.push(kind);
                 }
             });

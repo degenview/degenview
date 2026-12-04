@@ -34,13 +34,16 @@ use create::{
 };
 use mutate::mutate_drawing;
 pub use parameters::{parameters, point_parameters};
-use table::{clear_table_cells, merge_table_cells, new_table, set_table_cell};
+use table::{
+    clear_table_cells, delete_table_call, merge_table_cells, new_table, set_table_cell,
+    set_table_position,
+};
 
 /// `color.blue`, the default drawing color.
 pub const DEFAULT_COLOR: u32 = 0x2196_f3ff;
 const OPAQUE_BLACK: u32 = 0x0000_00ff;
 const DEFAULT_DRAWING_LIMIT: usize = 50;
-const CHART_POINT_TYPE: &str = "chart.point";
+pub(crate) const CHART_POINT_TYPE: &str = "chart.point";
 
 /// One evaluated argument, in source order (positional and named interleaved).
 pub struct Arg {
@@ -232,11 +235,13 @@ pub fn call(
         "line.new" => new_line(args, state, bar, bar_seconds, limits),
         "label.new" => new_label(args, state, bar, bar_seconds, limits),
         "box.new" => new_box(args, state, bar, bar_seconds, limits),
-        "table.new" => new_table(args, state),
+        "table.new" => new_table(args, state, range),
+        "table.delete" => delete_table_call(args, state),
+        "table.set_position" => set_table_position(args, state, range),
         "linefill.new" => new_linefill(args, state),
         "table.cell" => set_table_cell(args, state, range),
         "table.merge_cells" => merge_table_cells(args, state, range),
-        "table.clear" => clear_table_cells(args, state),
+        "table.clear" => clear_table_cells(args, state, range),
         "polyline.new" => new_polyline(args, state, bar, bar_seconds, limits),
         "polyline.delete" => delete_polyline(args, state),
         "line.copy" | "label.copy" | "box.copy" => copy_drawing(name, args, state, limits),

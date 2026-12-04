@@ -44,10 +44,13 @@ pub(super) fn symbol_info(symbol: &str, source: DataSource, chart_type: ChartTyp
         ticker: symbol.to_owned(),
         ticker_id: format!("{}:{}", source.watchlist_slug(), symbol),
         currency: source.price_currency(symbol),
-        kind: if source.is_stock() { "stock" } else { "crypto" }.to_owned(),
+        kind: source.syminfo_kind(symbol).to_owned(),
         base_currency: None,
         chart: chart_type.kind(),
-        grid: source.grid(),
+        grid: source.market_grid(symbol),
+        data_delay_ms: source
+            .data_delay(symbol)
+            .map_or(0, |delay| delay.as_millis() as i64),
     }
 }
 
@@ -94,6 +97,24 @@ impl ChartCard {
             return true;
         }
         if args.candles.is_empty() {
+            if let Some(gap) = self.replay_gap {
+                let note = match gap {
+                    ReplayGap::Loading => {
+                        tr!("Loading older candles for the replay\u{2026}").to_owned()
+                    }
+                    ReplayGap::Unavailable => tr!(
+                        "No {timeframe} candles this far back",
+                        timeframe = self.timeframe.map(Timeframe::label).unwrap_or_default()
+                    ),
+                };
+                painter.text(
+                    rect.center(),
+                    Align2::CENTER_CENTER,
+                    note,
+                    FontId::proportional(13.0),
+                    theme::text_secondary(),
+                );
+            }
             return true;
         }
         if args.source == DataSource::CoinMarketCap
@@ -205,14 +226,16 @@ impl ChartCard {
         // under it. An armed tool comes first, as it does over everything else on the plot.
         let on_marker = self.marker_has_pointer(ui.ctx())
             && self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
-        let held = on_marker || self.pointer_is_held(layout.main_visible, replay.selecting);
+        let held = on_marker
+            || self.legend_has_pointer(ui.ctx())
+            || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
         // A script's point being picked takes the clicks: nothing is drawn or selected.
         let picking = self.picking_point(drawing.tool, replay.selecting || held || zooming);
         // A press on a marked script's point is taken before anything else on the plot.
         if let Some(view) = &view {
             let format = self.price_format();
-            let calendar = self.bar_calendar(data.chart_type, data.source);
+            let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
             let projection = view.projection(plot, bars, format, calendar, ui.ctx());
             let allowed = !picking
                 && !replay.selecting
@@ -244,7 +267,7 @@ impl ChartCard {
                         plot,
                         bars,
                         self.price_format(),
-                        self.bar_calendar(data.chart_type, data.source),
+                        self.bar_calendar(data.chart_type, (data.symbol, data.source)),
                         ui.ctx(),
                     ),
                     drawing,
@@ -269,7 +292,7 @@ impl ChartCard {
                     plot,
                     bars,
                     self.price_format(),
-                    self.bar_calendar(data.chart_type, data.source),
+                    self.bar_calendar(data.chart_type, (data.symbol, data.source)),
                     ui.ctx(),
                 ),
                 plot,
@@ -439,7 +462,10 @@ impl ChartCard {
         let _ = loading;
         self.quoted_decimals = source.quoted_decimals(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
-        self.end_sync_frame(source, candles);
+        // A Duplicate asked for from outside is for this draw. One that could not make it (no
+        // candles yet, a placeholder, a held pointer) must not make it later out of nowhere.
+        self.layer.forget_clone_request();
+        self.end_sync_frame((symbol, source), candles);
         if let (Some(error), false, Some(rect)) = (error, candles.is_empty(), pointer.rect) {
             refresh_warning(ui, rect, error, source);
         }
@@ -487,6 +513,7 @@ impl ChartCard {
         pointer.rect = Some(rect);
         self.body_rect = rect;
         self.axis_width = 0.0;
+        self.bar_change = None;
         let style = CanvasStyle::resolve(&self.appearance.canvas);
         let full_rect = rect;
         canvas::paint_background(&painter, rect, style.fill);
@@ -502,7 +529,7 @@ impl ChartCard {
         // and indicators on it read those same bars; every other type draws the candles as they
         // are. Either way `bars` is what the chart is, and `candles` stays the market.
         let chart_type = self.plotted_type(source);
-        let constructed = self.constructed_series(candles, chart_type);
+        let constructed = self.constructed_series(candles, chart_type, (symbol, source));
         // Editing a price-based type's construction (box size, reversal) rebuilds its bars, which
         // is a different series for a stored view as much as another type is.
         let drawn = constructed.as_ref().map(|built| built.construction);
@@ -518,7 +545,14 @@ impl ChartCard {
         let series = self.pine_series(symbol, source, self.timeframe, candles);
         let placed = self.pine_outputs(ui.ctx(), series, bars);
         let outputs = frame::split_forced_overlays(placed, line);
-        self.feed_table(bars, chart_type, line, source, indicators, &outputs);
+        self.feed_table(
+            bars,
+            chart_type,
+            line,
+            (symbol, source),
+            indicators,
+            &outputs,
+        );
         self.refresh_script_extent(&outputs, line, bars.len());
         let data = frame::FrameData {
             symbol,
@@ -531,8 +565,10 @@ impl ChartCard {
             constructed: constructed.as_deref(),
             outputs: &outputs,
             indicators,
+            scripts: None,
             countdown: self.countdown,
             extended: self.shown_extended_quote(),
+            delay: self.shown_delay(args.symbol, args.source),
         };
         let layout = self.frame_layout(
             &data,
@@ -572,7 +608,7 @@ impl ChartCard {
             });
         }
         let format = self.price_format();
-        let calendar = self.bar_calendar(chart_type, source);
+        let calendar = self.bar_calendar(chart_type, (symbol, source));
         let projection = view.projection(plot, bars, format, calendar, ui.ctx());
         pointer.context = self.context_request(
             &response,
@@ -605,6 +641,7 @@ impl ChartCard {
             on_overlay_card: false,
             events: Default::default(),
             markers_enabled,
+            legend: Default::default(),
         };
         self.paint_frame(
             &painter,
@@ -634,11 +671,15 @@ impl ChartCard {
             overlay_action,
             on_overlay_card,
             events,
+            legend,
             ..
         } = overlays;
         pointer.overlay_action = overlay_action;
         pointer.on_overlay_card = on_overlay_card;
+        self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
+        let hovered = self.crosshair_bar(crosshair, chart_id, (symbol, source), plot, &view, bars);
+        self.bar_change = self.header_change(&painter, &data, &layout, &view, hovered);
         if layout.main_visible && self.cursor.caps().highlights {
             let now = ui.input(|input| input.time);
             self.paint_demonstration(&painter, plot, &projection, now);
@@ -676,7 +717,7 @@ impl ChartCard {
         self.paint_markers(&painter, &layout, &view, &projection);
         let time = self
             .takes_part_in_sync(source)
-            .then(|| self.sync_axis(source, bars));
+            .then(|| self.sync_axis((symbol, source), bars));
         body::report_hover(&mut pointer, &response, &layout, &view, &projection, time);
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();

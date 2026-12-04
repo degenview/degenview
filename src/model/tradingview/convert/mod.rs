@@ -9,6 +9,7 @@ use crate::model::annotation::table::{
     COLUMN_WIDTH_RANGE, MAX_CELL_CHARS, MAX_COLUMNS, MAX_ROWS, ROW_HEIGHT_RANGE, TableData,
 };
 use crate::model::drawings::Geometry;
+use crate::model::drawings::filing::clean_name;
 use crate::model::drawings::style::{DrawingStyle, Visibility, VisibilityRow};
 use crate::model::fib::style::FibStyle;
 use crate::model::{Anchor, Drawing, Tool};
@@ -245,6 +246,10 @@ fn finish(raw: &RawDrawing, mut drawing: Drawing) -> Converted {
             *visibility = visible_on;
         }
         Drawing::Ruler { .. } | Drawing::Unreadable(_) => {}
+    }
+    // The name given in TradingView's Object tree; the tool's own name is not stored.
+    if let (Some(title), Some(filing)) = (raw.str("title"), drawing.filing_mut()) {
+        filing.name = clean_name(title);
     }
     Converted {
         drawing,

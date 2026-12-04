@@ -20,6 +20,7 @@ use crate::model::watchlist::{
     WatchlistSection,
 };
 use degenview_market_core::market::grammar::perpetual::split_market;
+use degenview_market_core::market::index;
 use degenview_market_core::market::venue::{self, VenueQuery};
 use degenview_market_core::{DataSource, InstrumentId};
 
@@ -218,10 +219,12 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
     if symbol.is_empty() {
         return Err("Missing symbol".to_owned());
     }
+    // A colon separates a venue from a symbol, except in a Hyperliquid name (`xyz:SP500`).
+    let colon_is_a_name = source == DataSource::Hyperliquid;
     if symbol.chars().count() > MAX_SYMBOL_LEN
         || symbol
             .chars()
-            .any(|c| c.is_control() || c == '|' || c == ':')
+            .any(|c| c.is_control() || c == '|' || (c == ':' && !colon_is_a_name))
     {
         return Err("Symbol contains unsupported characters".to_owned());
     }
@@ -255,7 +258,7 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
     };
 
     match source {
-        DataSource::Binance | DataSource::Bybit => {
+        DataSource::Binance | DataSource::Bybit | DataSource::Bitget => {
             let symbol = rest.to_uppercase();
             let pair = split_market(&symbol).0;
             if !(3..=20).contains(&pair.len()) || !pair.chars().all(is_upper_alphanumeric) {
@@ -341,6 +344,17 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             let symbol = InstrumentId::new(source, rest.as_str()).canonical_symbol();
             Ok(item(source, &symbol, &symbol, &symbol))
         }
+        // Names are case-sensitive and kept as typed.
+        DataSource::Hyperliquid => {
+            if !is_hyperliquid_name(&rest) {
+                return Err(tr!(
+                    "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
+                )
+                .to_owned());
+            }
+            Ok(item(source, &rest, &rest, &rest))
+        }
+        DataSource::Yahoo if rest.starts_with('^') => stock_index(&rest),
         DataSource::Alpaca | DataSource::Yahoo => stock(source, &rest),
         DataSource::CoinGecko => {
             let id = rest.to_lowercase();
@@ -387,6 +401,16 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
     }
 }
 
+/// Whether `name` is shaped like a market Hyperliquid lists: a perpetual (`BTC`, `xyz:SP500`) or
+/// a spot pair (`PURR/USDC`, `@107`). A `.P` suffix is another venue's way to write a perpetual.
+fn is_hyperliquid_name(name: &str) -> bool {
+    name.len() <= 40
+        && !name.ends_with(".P")
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || ":/@-_.".contains(c))
+}
+
 fn is_upper_alphanumeric(c: char) -> bool {
     c.is_ascii_uppercase() || c.is_ascii_digit()
 }
@@ -413,6 +437,18 @@ fn stock(source: DataSource, symbol: &str) -> Result<WatchlistInstrument, String
         return Err("Not a US stock ticker".to_owned());
     }
     Ok(item(source, &upper, &upper, &upper))
+}
+
+/// `^GSPC`: one of the indices Yahoo charts here.
+fn stock_index(symbol: &str) -> Result<WatchlistInstrument, String> {
+    let index =
+        index::find(symbol).ok_or_else(|| tr!("Not an index DegenView charts").to_owned())?;
+    Ok(item(
+        DataSource::Yahoo,
+        index.symbol,
+        index.name,
+        index.symbol,
+    ))
 }
 
 fn item(source: DataSource, symbol: &str, name: &str, label: &str) -> WatchlistInstrument {
@@ -515,6 +551,45 @@ mod tests {
                 Row::Section(_) => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn a_yahoo_index_imports_under_its_name_and_exports_as_it_came() {
+        let parsed = parse("YAHOO:^gspc\nYAHOO:^TNX\nALPACA:^GSPC");
+        assert_eq!(
+            instruments(&parsed),
+            [("YAHOO".to_owned(), "^GSPC".to_owned())]
+        );
+        assert_eq!(parsed.skipped.len(), 2, "{:?}", parsed.skipped);
+        let Row::Instrument(index) = &parsed.rows[0] else {
+            panic!("expected the index row");
+        };
+        assert_eq!(index.name, "S&P 500");
+        assert_eq!(line_for(index), "YAHOO:^GSPC");
+    }
+
+    #[test]
+    fn hyperliquid_names_keep_their_case_and_their_colon() {
+        let parsed = parse(
+            "HYPERLIQUID:kPEPE\nHYPERLIQUID:xyz:SP500\nHYPERLIQUID:PURR/USDC\n\
+             HYPERLIQUID:@107\nHYPERLIQUID:BTCUSDC.P",
+        );
+        assert_eq!(
+            instruments(&parsed),
+            [
+                ("HYPERLIQUID", "kPEPE"),
+                ("HYPERLIQUID", "xyz:SP500"),
+                ("HYPERLIQUID", "PURR/USDC"),
+                ("HYPERLIQUID", "@107"),
+            ]
+            .map(|(source, symbol)| (source.to_owned(), symbol.to_owned()))
+        );
+        assert_eq!(parsed.skipped.len(), 1, "{:?}", parsed.skipped);
+        assert_eq!(
+            validate_market(DataSource::Hyperliquid, "xyz:SP500").map(|id| id.symbol),
+            Ok("xyz:SP500".to_owned())
+        );
+        assert!(validate_market(DataSource::Binance, "xyz:SP500").is_err());
     }
 
     #[test]

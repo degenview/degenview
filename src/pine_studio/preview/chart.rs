@@ -66,12 +66,17 @@ pub fn chart(
                 && preview
                     .market
                     .source
-                    .bars_are_settled(crate::clock::now_ms());
+                    .bars_are_settled(preview.market.ticker.as_str(), crate::clock::now_ms());
             at.elapsed()
                 >= if settled {
                     SETTLED_POLL
                 } else {
-                    REFRESH_INTERVAL
+                    // The preview has no socket.
+                    preview
+                        .market
+                        .source
+                        .metered_poll(None)
+                        .unwrap_or(REFRESH_INTERVAL)
                 }
         })
     {

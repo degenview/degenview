@@ -72,6 +72,12 @@ pub trait QuoteStream: Send + Sync {
     /// The ticker of `products` and how to read it.
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser);
 
+    /// The messages that make an open socket carrying `from` carry `to`, for a venue whose
+    /// subscriptions change on a connection. `None` (the default) opens a new one.
+    fn change(&self, _from: &[VenueSymbol], _to: &[VenueSymbol]) -> Option<Vec<String>> {
+        None
+    }
+
     /// For a venue whose tick is more than its message says (Tiingo keeps each quote and adds the
     /// price a day ago from its archive).
     fn finisher(&self) -> Option<TickFinisher> {

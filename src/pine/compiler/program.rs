@@ -76,6 +76,9 @@ pub struct InputDefinition {
     pub options: Option<Vec<InputValue>>,
     /// What to show for each of `options`, when it differs from the value.
     pub option_titles: Option<Vec<String>>,
+    /// `display`: where the value is listed, a `display.*` mask. Unset, it is everywhere, except
+    /// a bool and a colour, which are nowhere.
+    pub display: u32,
     /// `active`: the condition, on other inputs, under which the user can change this input. None
     /// when it can always be changed.
     pub active: Option<Expression>,
@@ -207,6 +210,17 @@ pub struct SymbolInfo {
     /// Where the market cuts its buckets: a stock's intraday candles follow its session, so a
     /// higher timeframe of it closes where the session does.
     pub grid: degenview_market_core::market::bucket::Grid,
+    /// How late the market's prices are published, 0 where they are current: the newest bar is
+    /// still filling this long after the clock passed its close.
+    pub data_delay_ms: i64,
+}
+
+impl SymbolInfo {
+    /// The market time the data arriving at `now_ms` has reached: what "has this bar closed?" is
+    /// asked of. `timenow` and log times stay the clock's.
+    pub fn market_time_ms(&self, now_ms: i64) -> i64 {
+        now_ms.saturating_sub(self.data_delay_ms)
+    }
 }
 
 impl Default for SymbolInfo {
@@ -219,6 +233,7 @@ impl Default for SymbolInfo {
             base_currency: None,
             chart: crate::model::ChartKind::Standard,
             grid: degenview_market_core::market::bucket::Grid::Utc,
+            data_delay_ms: 0,
         }
     }
 }
@@ -274,6 +289,10 @@ pub struct VisualOutput {
     /// `scale = scale.none` of an overlay script: its values have a hidden scale of their own and
     /// are no part of the price axis.
     pub scale_none: bool,
+    /// `format` and `precision` of the declaration: how the script's pane and legend write its
+    /// numbers.
+    pub format: Option<String>,
+    pub precision: Option<i64>,
 }
 
 impl VisualOutput {
@@ -284,6 +303,8 @@ impl VisualOutput {
             overlay: self.overlay,
             behind_chart: self.behind_chart,
             scale_none: self.scale_none,
+            format: self.format.clone(),
+            precision: self.precision,
             ..Self::default()
         }
     }

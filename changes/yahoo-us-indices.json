@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "US stock market indices (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX and more) can be charted through Yahoo Finance, with no API key, and the symbol search has an Indices tab. Prices Yahoo publishes late, such as the VIX, are marked as delayed on the chart, in watchlists and in the search.",
+      "de": "US-Aktienindizes (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX und weitere) lassen sich über Yahoo Finance ohne API-Schlüssel in Charts anzeigen, und die Symbolsuche hat einen Tab „Indizes“. Kurse, die Yahoo verzögert veröffentlicht, etwa der VIX, sind im Chart, in Watchlists und in der Suche als verzögert gekennzeichnet.",
+      "es": "Los índices bursátiles de EE. UU. (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX y otros) se pueden ver en gráficos mediante Yahoo Finance, sin clave de API, y la búsqueda de símbolos tiene una pestaña Índices. Los precios que Yahoo publica con retraso, como el VIX, se marcan como retrasados en el gráfico, en las listas de seguimiento y en la búsqueda.",
+      "ru": "Графики фондовых индексов США (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX и других) доступны через Yahoo Finance без API-ключа, а в поиске инструментов появилась вкладка «Индексы». Цены, которые Yahoo публикует с задержкой, например VIX, помечаются как задержанные на графике, в списках наблюдения и в поиске.",
+      "zh": "现在可以通过 Yahoo Finance 查看美国股指（标普 500、纳斯达克 100、道琼斯、罗素 2000、VIX 等）的图表，无需 API 密钥；品种搜索新增了“指数”标签页。Yahoo 延迟发布的价格（如 VIX）会在图表、自选列表和搜索中标记为延迟。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Pine script alerts on stocks now use the New York trading session, as the same script does on a chart.",
+      "de": "Pine-Skript-Alarme auf Aktien verwenden jetzt die New Yorker Handelssitzung, wie dasselbe Skript im Chart.",
+      "es": "Las alertas de scripts Pine sobre acciones usan ahora la sesión de Nueva York, como el mismo script en un gráfico.",
+      "ru": "Оповещения Pine-скриптов по акциям теперь используют торговую сессию Нью-Йорка, как тот же скрипт на графике.",
+      "zh": "股票上的 Pine 脚本提醒现在与图表上的同一脚本一样，使用纽约交易时段。"
+    }
+  }
+]

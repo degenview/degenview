@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 use super::identifier_rules;
 use crate::pine::compiler::symbol_catalog;
 use crate::pine::syntax::ast::{Expression, Literal, Parameter, Statement};
+use crate::pine::syntax::scopes::{self, Binding, span};
 use crate::pine::syntax::traversal::{
     for_each_call, for_each_identifier, nested_blocks, value_blocks,
 };
@@ -24,7 +25,7 @@ pub fn validate(
         diagnostics: Vec::new(),
         methods,
         source,
-        first_reads: first_reads(statements),
+        builtin_reads: builtin_reads(statements),
     };
     validator.validate(
         statements,
@@ -58,21 +59,52 @@ struct Validator<'a> {
     diagnostics: Vec<Diagnostic>,
     methods: &'a HashSet<String>,
     source: &'a str,
-    /// Where each name is first read, as a source offset.
-    first_reads: HashMap<String, usize>,
+    /// Where each name is read as the builtin, as source offsets.
+    builtin_reads: HashMap<String, Vec<usize>>,
 }
 
-/// The source offset of the first read of every name in the script.
-fn first_reads(statements: &[Statement]) -> HashMap<String, usize> {
-    let mut first = HashMap::new();
-    for_each_identifier(statements, &mut |name, range| {
-        let at = range.start.offset;
-        first
-            .entry(name.to_owned())
-            .and_modify(|seen: &mut usize| *seen = (*seen).min(at))
-            .or_insert(at);
+/// The source offsets at which each name means the builtin: nothing the script declared is in sight
+/// there. A top-level name is the script's only after its declaration, whose own value (and any
+/// function written above it) still reads the builtin.
+fn builtin_reads(statements: &[Statement]) -> HashMap<String, Vec<usize>> {
+    let bindings = scopes::resolve(statements);
+    let uses: HashMap<_, _> = bindings.uses().collect();
+    let mut declared: HashSet<&str> = HashSet::new();
+    let mut found: HashMap<String, Vec<usize>> = HashMap::new();
+    for statement in statements {
+        for_each_identifier(std::slice::from_ref(statement), &mut |name, range| {
+            let builtin = match uses.get(&span(range)) {
+                Some(Binding::Free(_)) => true,
+                Some(Binding::Global(global)) => !declared.contains(global),
+                _ => false,
+            };
+            if builtin {
+                found
+                    .entry(name.to_owned())
+                    .or_default()
+                    .push(range.start.offset);
+            }
+        });
+        match statement {
+            Statement::Declaration { name, .. } => {
+                declared.insert(name);
+            }
+            Statement::TupleDeclaration { names, .. } => {
+                declared.extend(names.iter().map(String::as_str));
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// The offsets of everything `statement` reads.
+fn read_offsets(statement: &Statement) -> HashSet<usize> {
+    let mut offsets = HashSet::new();
+    for_each_identifier(std::slice::from_ref(statement), &mut |_, range| {
+        offsets.insert(range.start.offset);
     });
-    first
+    offsets
 }
 
 impl Validator<'_> {
@@ -98,6 +130,13 @@ impl Validator<'_> {
             for block in value_blocks(statement) {
                 self.validate(block, &declared, &HashSet::new(), &fixed, in_loop, true);
             }
+            // What a declaration's own value reads is read before the name is the script's.
+            let own_reads = match statement {
+                Statement::Declaration { .. } | Statement::TupleDeclaration { .. } => {
+                    read_offsets(statement)
+                }
+                _ => HashSet::new(),
+            };
             match statement {
                 Statement::Declaration {
                     name,
@@ -108,7 +147,7 @@ impl Validator<'_> {
                 } => {
                     self.declare(name, &mut declared, &mut local, *range);
                     fixed.remove(name);
-                    self.check_name(name, *range);
+                    self.check_name(name, *range, Some(&own_reads));
                     if annotation.kind == Some(ValueType::Bool)
                         && matches!(value, Expression::Literal(Literal::Na, _))
                     {
@@ -141,7 +180,7 @@ impl Validator<'_> {
                     for name in names.iter().filter(|name| name.as_str() != "_") {
                         self.declare(name, &mut declared, &mut local, *range);
                         fixed.remove(name);
-                        self.check_name(name, *range);
+                        self.check_name(name, *range, Some(&own_reads));
                     }
                 }
                 Statement::LoopControl(_, range) => {
@@ -214,7 +253,7 @@ impl Validator<'_> {
         if self.methods.contains(name) {
             self.check_reserved(name, range);
         } else {
-            self.check_name(name, range);
+            self.check_name(name, range, None);
         }
         for parameter in parameters {
             self.check_parameter_name(&parameter.name, range);
@@ -241,7 +280,7 @@ impl Validator<'_> {
             Statement::ForRange {
                 variable, range, ..
             } => {
-                self.check_name(variable, *range);
+                self.check_name(variable, *range, Some(&HashSet::new()));
                 fixed.remove(variable);
                 inherited.insert(variable.clone());
                 own.insert(variable.clone());
@@ -254,7 +293,9 @@ impl Validator<'_> {
                 ..
             } => {
                 for name in [index.as_ref(), Some(value)].into_iter().flatten() {
-                    self.check_name(name, *range);
+                    // The collection counts as read above the loop's names, unlike the bounds
+                    // of a `for ... to` above its counter.
+                    self.check_name(name, *range, Some(&read_offsets(statement)));
                 }
                 if let Some(index) = index {
                     inherited.insert(index.clone());
@@ -332,18 +373,26 @@ impl Validator<'_> {
         }
     }
 
-    fn check_name(&mut self, name: &str, range: SourceRange) {
+    /// `variable`: for a variable or loop name, the offsets its declaring statement reads, which
+    /// count as before it. `None` for a function or parameter name, which may be a builtin
+    /// variable's however the script has read it.
+    fn check_name(&mut self, name: &str, range: SourceRange, variable: Option<&HashSet<usize>>) {
         // Pine lets a script declare a name that a builtin variable has (`low = shareZ < limit`): from
         // that line on the name is the script's, which is worth a warning but not a refusal.
         if symbol_catalog::is_variable(name) {
             // TradingView refuses it once the script has read the builtin above the declaration:
             // the name would mean two things. The manual says "anywhere", but published scripts read
-            // the builtin below a local shadow, so only a read before the declaration counts.
-            if self
-                .first_reads
-                .get(name)
-                .is_some_and(|&read| read < range.start.offset)
-            {
+            // the builtin below a local shadow, so only a read before the declaration counts, and
+            // one in its own value (`var low = low`). Reading a variable, parameter or loop counter
+            // of that name is not reading the builtin.
+            let read_as_builtin = variable.is_some_and(|own_reads| {
+                self.builtin_reads.get(name).is_some_and(|reads| {
+                    reads
+                        .iter()
+                        .any(|read| *read < range.start.offset || own_reads.contains(read))
+                })
+            });
+            if read_as_builtin {
                 self.report(
                     "CE10190",
                     DiagnosticCategory::Semantic,
@@ -376,7 +425,7 @@ impl Validator<'_> {
     }
 
     /// A parameter may reuse a builtin function's name (`color fill`): inside the function the name is
-    /// the parameter, which is a warning rather than an error. Builtin variables stay reserved.
+    /// the parameter, which is a warning rather than an error. So is a builtin variable's name.
     fn check_parameter_name(&mut self, name: &str, range: SourceRange) {
         if symbol_catalog::is_function(name) && !symbol_catalog::is_variable(name) {
             self.diagnostics.push(Diagnostic {
@@ -390,7 +439,7 @@ impl Validator<'_> {
             });
             return;
         }
-        self.check_name(name, range);
+        self.check_name(name, range, None);
     }
 
     fn report(

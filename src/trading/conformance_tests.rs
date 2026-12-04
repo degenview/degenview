@@ -1,8 +1,8 @@
 //! The same checks against every venue's adapter: whatever a venue is, the screens read it through
 //! one trait, so they must all answer it the same way.
 
+use crate::service::work_queue::wait_until;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
@@ -20,15 +20,9 @@ use crate::store::{SharedStore, Store};
 
 const COINBASE: BrokerId = BrokerId::new("coinbase");
 
-fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
-        if ready() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("timed out waiting for {what}");
+#[track_caller]
+fn wait_for(what: &str, ready: impl FnMut() -> bool) {
+    wait_until(&format!("timed out waiting for {what}"), ready);
 }
 
 fn market() -> MarketRef {
@@ -43,14 +37,12 @@ fn d(text: &str) -> Decimal {
 }
 
 fn answer<T: Clone>(mut task: Task<T>) -> T {
-    let deadline = Instant::now() + Duration::from_secs(8);
-    loop {
-        if let Some(answer) = task.poll() {
-            return answer.clone();
-        }
-        assert!(Instant::now() < deadline, "the venue never answered");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    let mut answered = None;
+    wait_until("the venue never answered", || {
+        answered = task.poll().cloned();
+        answered.is_some()
+    });
+    answered.expect("answered")
 }
 
 fn limit_buy() -> TradeDraft {

@@ -23,22 +23,33 @@ impl ChartWorkspace {
             self.open_symbol_picker();
             return;
         }
-        // A text field (the properties dialog's) keeps its own undo.
-        let typing = ui.ctx().egui_wants_keyboard_input();
+        // A text field (the properties dialog's) keeps its own undo and its Option+letters, and a
+        // modal dialog keeps everything.
+        let reach = crate::ui::kit::focus::chords_reach(ui);
         let (undo, redo) =
             ui.input(|input| (shortcut::UNDO.peek(input), shortcut::REDO.peek(input)));
-        if undo && !typing {
+        if undo && reach {
             self.undo(ui.ctx());
         }
-        if redo && !typing {
+        if redo && reach {
             self.redo(ui.ctx());
         }
-        if !typing && ui.input_mut(|input| shortcut::HIDE_DRAWINGS.consume(input)) {
+        if reach && ui.input_mut(|input| shortcut::HIDE_DRAWINGS.consume(input)) {
             self.tools.toggle_hide_all();
         }
-        // Alt (Option) and a letter arm a line tool, like the strip's tile does. Option+letter
-        // types a character on a Mac, so a text field keeps it.
-        if !typing {
+        if reach && ui.input_mut(|input| shortcut::OBJECT_TREE.consume(input)) {
+            self.toggle_object_tree();
+        }
+        // Alt+R resets the focused chart's view.
+        if reach
+            && ui.input_mut(|input| shortcut::RESET_VIEW.consume(input))
+            && let Some(chart_id) = self.resolved_focused_id()
+            && let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id)
+        {
+            chart.chart.reset_view_for_user();
+        }
+        // Alt (Option) and a letter arm a line tool, like the strip's tile does.
+        if reach {
             for tool in Tool::GROUPED {
                 let pressed = shortcut::tool(tool)
                     .is_some_and(|shortcut| ui.input_mut(|input| shortcut.consume(input)));
@@ -49,8 +60,8 @@ impl ChartWorkspace {
             }
         }
         // Alt+P and Alt+L switch the focused chart's price scale, and press again to go back to
-        // Regular. They are letters on a Mac too, so a text field keeps them.
-        if !typing && let Some(chart_id) = self.resolved_focused_id() {
+        // Regular.
+        if reach && let Some(chart_id) = self.resolved_focused_id() {
             for target in [PriceScaleMode::Percent, PriceScaleMode::Logarithmic] {
                 let pressed = shortcut::scale_mode(target)
                     .is_some_and(|shortcut| ui.input_mut(|input| shortcut.consume(input)));
@@ -61,9 +72,8 @@ impl ChartWorkspace {
                 }
             }
         }
-        // The snapshot shortcuts act on the focused chart, the one whose frame is lit. Option+S
-        // types a letter on a Mac, so they leave a text field alone.
-        if !typing && let Some(chart_id) = self.resolved_focused_id() {
+        // The snapshot shortcuts act on the focused chart, the one whose frame is lit.
+        if reach && let Some(chart_id) = self.resolved_focused_id() {
             for action in [
                 SnapshotAction::Download,
                 SnapshotAction::CopyImage,

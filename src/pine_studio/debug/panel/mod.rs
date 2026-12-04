@@ -434,9 +434,8 @@ fn bar_strip(ui: &mut Ui, rect: Rect, bar: &BarContext, label: &str, stopped: bo
 }
 
 fn number(value: f64) -> String {
-    crate::pine::builtins::number_format::format(
+    crate::pine::builtins::number_format::text(
         &crate::pine::runtime::value::RuntimeValue::Float(value),
-        None,
         0.01,
     )
 }

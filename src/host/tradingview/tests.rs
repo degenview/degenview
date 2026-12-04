@@ -5,13 +5,12 @@ use crate::model::tradingview::fixtures;
 use crate::model::tradingview::parse::{self, Document};
 use crate::model::tradingview::plan::{LeftOut, Unmatched};
 use crate::service::tradingview::cache::testing::{self, Fake, Scratch};
+use crate::service::work_queue::{JOB_DEADLINE, wait_until};
 use crate::store::scripts::ScriptStore;
 use crate::store::watchlist::WatchlistStore;
 use crate::store::{SharedStore, Store};
 use degenview_market::venue::search::SearchResult;
-use degenview_market_core::Timeframe;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
 /// A data folder holding the fixtures' documents.
 fn data_folder(scratch: &Scratch) -> PathBuf {
@@ -115,12 +114,13 @@ fn open(targets: &Targets, folder: PathBuf, ctx: &egui::Context) -> TradingViewI
 
 /// Polls until `done`, as frames would.
 fn settle(import: &mut TradingViewImport, ctx: &egui::Context, done: impl Fn(&Stage) -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !done(&import.stage) {
-        assert!(Instant::now() < deadline, "the import never got there");
-        std::thread::sleep(Duration::from_millis(5));
-        import.poll(ctx);
-    }
+    wait_until("the import never got there", || {
+        let there = done(&import.stage);
+        if !there {
+            import.poll(ctx);
+        }
+        there
+    });
 }
 
 fn matched(stage: &Stage) -> bool {
@@ -191,6 +191,72 @@ fn a_folder_is_read_matched_previewed_and_imported() {
     assert!(lists.iter().any(|list| list.name == "Coins"));
     let mut library = (targets.scripts)().unwrap();
     assert_eq!(library.all_scripts().unwrap()[0].name, "My bands");
+}
+
+/// From a cache folder as TradingView leaves it to the layout that is saved.
+#[test]
+fn groups_and_drawing_names_arrive_in_the_saved_layout() {
+    use crate::model::drawings::groups::{self, Node};
+    use serde_json::json;
+
+    let line = |id: &str, group: Option<&str>, z: i64, title: &str| {
+        let mut source = fixtures::drawing(
+            id,
+            "LineToolTrendLine",
+            "BINANCE:BTCUSDT",
+            json!({ "title": title }),
+            &[(0, 100.0), (1, 120.0)],
+        );
+        if let Some(group) = group {
+            source["groupId"] = json!(group);
+        }
+        source["state"]["zorder"] = json!(z);
+        source
+    };
+    let documents = vec![
+        fixtures::layout_page("Ab", 1),
+        fixtures::grouped_sources(
+            "Ab",
+            2,
+            &[
+                line("a", Some("wk"), 30, "Entry"),
+                line("b", Some("lv"), 20, ""),
+                line("c", Some("gone"), 10, "Loose"),
+            ],
+            json!({
+                "lv": {"id": "lv", "name": "Levels", "symbol": "BINANCE:BTCUSDT"},
+                "wk": {"id": "wk", "name": "Weekly", "parentId": "lv"},
+            }),
+        ),
+    ];
+    let scratch = Scratch::new();
+    let targets = targets(&scratch);
+    let ctx = egui::Context::default();
+    let mut import = open(&targets, folder_of(&scratch, documents), &ctx);
+    settle(&mut import, &ctx, matched);
+    preview(&mut import, &ctx);
+    write(&mut import, &ctx);
+
+    fn shape(nodes: &[Node]) -> String {
+        nodes
+            .iter()
+            .map(|node| match node {
+                Node::Drawing(drawing) => match drawing.filing().unwrap().name.as_str() {
+                    "" => "-".to_owned(),
+                    name => name.to_owned(),
+                },
+                Node::Group(group) => format!("{}[{}]", group.name, shape(&group.children)),
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+    let views = targets.store.lock().unwrap().saved_views();
+    let chart = &views[0].charts[0];
+    let key = degenview_market_core::InstrumentId::new(chart.source, &chart.symbol).key();
+    assert_eq!(
+        shape(&groups::build(chart.drawings.get(&key))),
+        "Levels[Weekly[Entry] -] Loose"
+    );
 }
 
 #[test]
@@ -586,8 +652,8 @@ fn rebuilding_the_preview_does_not_read_the_script_library_again() {
     preview(&mut import, &ctx);
     let once = opened.load(Ordering::SeqCst);
     assert_eq!(once, 1);
-    for timeframe in [Timeframe::HOUR_1, Timeframe::DAY_1, Timeframe::MINUTE_5] {
-        import.act(Action::SetTimeframe("Ab".into(), timeframe), &ctx);
+    for _ in 0..3 {
+        import.act(Action::ToggleLayout("Ab".into()), &ctx);
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             import.show(ui.ctx());
         });
@@ -603,10 +669,7 @@ fn gated(targets: &mut Targets) -> std::sync::mpsc::Sender<()> {
     let (release, released) = std::sync::mpsc::channel::<()>();
     let (released, library) = (Mutex::new(released), Arc::clone(&targets.scripts));
     targets.scripts = Arc::new(move || {
-        let _ = released
-            .lock()
-            .unwrap()
-            .recv_timeout(Duration::from_secs(5));
+        let _ = released.lock().unwrap().recv_timeout(JOB_DEADLINE);
         library()
     });
     release
@@ -701,10 +764,7 @@ fn only_what_is_still_chosen_is_searched_for_a_few_at_a_time() {
     let (log, released) = (Arc::clone(&asked), Mutex::new(released));
     let mut matching = Matching::new(Arc::new(move |_, query| {
         log.lock().unwrap().push(query.to_owned());
-        let _ = released
-            .lock()
-            .unwrap()
-            .recv_timeout(Duration::from_secs(5));
+        let _ = released.lock().unwrap().recv_timeout(JOB_DEADLINE);
         Ok(Vec::new())
     }));
     let ctx = egui::Context::default();
@@ -720,15 +780,15 @@ fn only_what_is_still_chosen_is_searched_for_a_few_at_a_time() {
     }
 
     // Everything but the first is taken out of the selection while those are under way.
-    for _ in 0..all.len() {
-        release.send(()).unwrap();
-    }
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !mappings.has_answer(&all[0]) {
-        assert!(Instant::now() < deadline, "the search never ended");
-        std::thread::sleep(Duration::from_millis(5));
-        matching.poll(&all[..1], &mut mappings, &ctx);
-    }
+    // The gate is opened for good: a symbol takes more than one search to give up on.
+    drop(release);
+    wait_until("the search never ended", || {
+        let answered = mappings.has_answer(&all[0]);
+        if !answered {
+            matching.poll(&all[..1], &mut mappings, &ctx);
+        }
+        answered
+    });
     let asked = asked.lock().unwrap();
     assert!(
         (SEARCHES_AT_ONCE..all.len())
@@ -743,12 +803,13 @@ fn a_search_that_dies_leaves_the_symbol_unmatched_not_waiting() {
     let ctx = egui::Context::default();
     let mut mappings = Mappings::default();
     let wanted = [tv("BINANCE:BTCUSDT")];
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !mappings.has_answer(&wanted[0]) {
-        assert!(Instant::now() < deadline, "left waiting");
-        std::thread::sleep(Duration::from_millis(5));
-        matching.poll(&wanted, &mut mappings, &ctx);
-    }
+    wait_until("left waiting", || {
+        let answered = mappings.has_answer(&wanted[0]);
+        if !answered {
+            matching.poll(&wanted, &mut mappings, &ctx);
+        }
+        answered
+    });
     assert_eq!(
         mappings.status(&wanted[0]),
         &Match::Unmatched(Unmatched::Unreachable)
