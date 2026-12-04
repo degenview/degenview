@@ -4198,6 +4198,10 @@ msgstr "Crear tu primer script"
 msgid "Create a free Alpaca account."
 msgstr "Crea una cuenta gratuita de Alpaca."
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "Crear un grupo de dibujos"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "Crear un script nuevo"
@@ -5004,6 +5008,10 @@ msgstr "Dólar"
 msgid "Don't Sync"
 msgstr "No sincronizar"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "No volver a mostrar"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "No detenerse en esta barra"
@@ -5563,6 +5571,10 @@ msgstr "Endpoints"
 msgid "Ends"
 msgstr "Finaliza"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "Usar pantalla completa"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "Introduce un índice de barra o una hora como 2026-10-24 12:00 (UTC)."
@@ -5823,6 +5835,10 @@ msgstr "Las ejecuciones de tus órdenes aparecen aquí."
 #: src/ui/paper/tables.rs
 msgid "Exit"
 msgstr "Salida"
+
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "Salir de pantalla completa"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
@@ -6656,6 +6672,15 @@ msgstr "Agrupación"
 msgid "Group transactions and track them together."
 msgstr "Agrupa transacciones y haz su seguimiento conjunto."
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "Grupo {number}"
+
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "Los grupos se anidan hasta {number} niveles."
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "Margen"
@@ -6815,6 +6840,10 @@ msgstr "Ocultar detalles, {caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "Ocultar barra de favoritos"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "Ocultar árbol de objetos ({shortcut})"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -9685,9 +9714,17 @@ msgstr "Aún no hay scripts"
 msgid "Collapse all"
 msgstr "Contraer todo"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "Contraer grupo"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "Expandir todo"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "Expandir grupo"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
@@ -9754,6 +9791,10 @@ msgstr "Ningún día de la semana está activado, así que ningún día cumple."
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "Sin órdenes pendientes"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "No, conservarlos"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -13702,6 +13743,10 @@ msgstr "Mostrar más ({loaded} de {total} mostrados)"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Show more themes"
 msgstr "Mostrar más temas"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "Mostrar árbol de objetos ({shortcut})"
 
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
@@ -17686,6 +17731,10 @@ msgstr "Amarillo"
 msgid "Yen"
 msgstr "Yen"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "Sí, quitarlos"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "Ayer"
@@ -17705,6 +17754,12 @@ msgstr "Aceptaste subir a {hosts}. DegenView vuelve a preguntar para cualquier o
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "Puedes tener como máximo {max} temas personalizados."
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "Tienes dibujos bloqueados en este símbolo. ¿Quieres quitar también los dibujos bloqueados?"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -20180,10 +20235,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "Demo"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "Grupo"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"
@@ -21055,6 +21110,10 @@ msgstr "Elige la carpeta de datos de TradingView: normalmente snap/tradingview/c
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "Confirmar entradas"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "Confirma la eliminación de dibujos bloqueados"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs

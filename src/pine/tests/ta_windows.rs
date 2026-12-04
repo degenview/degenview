@@ -126,3 +126,126 @@ gappy = bar_index % 4 == 0 ? na : vary
         );
     }
 }
+
+/// The built-ins that look back or hold something between calls, under `if`s that run on irregular,
+/// sparse, data-dependent, late and every bar, over a plain source and one with ties and holes. The
+/// same script gave no difference inside TradingView (BINANCE:BTCUSDT 1h, 2500 bars, a few calls
+/// at a time to fit the calculation limit, 2026-12-03).
+#[test]
+fn calls_under_if_follow_their_rules_over_long_histories() {
+    let plotted = plots(include_str!("data/ta-conditional-rules.pine"), 900);
+    let last: Vec<_> = plotted
+        .iter()
+        .map(|plot| plot.last().copied().flatten())
+        .collect();
+    let [bad, seen, columns @ ..] = last.as_slice() else {
+        panic!("{last:?}");
+    };
+    assert_eq!(*bad, Some(0.0), "differences by column: {columns:?}");
+    assert!(seen.is_some_and(|seen| seen > 500.0), "seen: {seen:?}");
+}
+
+/// `ta.cross` asks whether the source changed sides: the first step off a tie is no cross unless it
+/// leaves on the other side, though `ta.crossover` counts it. The bars TradingView gave `true`.
+#[test]
+fn cross_ignores_ties_as_tradingview_does() {
+    let plotted = plots(
+        "//@version=6
+indicator(\"Ties\")
+a = bar_index < 3 ? 0.0 : bar_index < 5 ? 1.0 : bar_index < 8 ? 0.0 : bar_index < 10 ? -1.0 : bar_index < 12 ? 0.0 : bar_index < 14 ? 1.0 : bar_index == 14 ? na : bar_index < 17 ? 0.0 : -1.0
+b = bar_index < 2 ? na : bar_index < 4 ? 0.0 : -1.0
+plot(ta.cross(a, 0.0) ? 1 : 0)
+plot(ta.crossover(a, 0.0) ? 1 : 0)
+plot(ta.cross(b, 0.0) ? 1 : 0)
+",
+        20,
+    );
+    let bars = |plot: &[Option<f64>]| -> Vec<usize> {
+        (0..plot.len())
+            .filter(|&bar| plot[bar] == Some(1.0))
+            .collect()
+    };
+    assert_eq!(bars(&plotted[0]), [8, 12, 17]);
+    assert_eq!(bars(&plotted[1]), [3, 12]);
+    assert_eq!(bars(&plotted[2]), [] as [usize; 0]);
+}
+
+/// `ta.cci` over a flat window gives the previous value, or 0 where there is none, as TradingView
+/// logged on this series. Length 1 is always flat.
+#[test]
+fn cci_of_a_flat_window_without_a_previous_value_is_zero() {
+    let plotted = plots(
+        "//@version=6
+indicator(\"Flat\")
+f = bar_index < 5 ? 5.0 : bar_index < 10 ? bar_index : bar_index < 15 ? 7.0 : bar_index == 15 ? na : bar_index < 20 ? 7.0 : bar_index < 23 ? na : 9.0
+plot(ta.cci(f, 1))
+plot(ta.cci(f, 2))
+plot(ta.cci(f, 3))
+",
+        26,
+    );
+    let rounded = |plot: &[Option<f64>]| -> Vec<Option<f64>> {
+        plot.iter()
+            .map(|value| value.map(|value| value.round()))
+            .collect()
+    };
+    let n = None;
+    let some = |values: &[i32]| -> Vec<Option<f64>> {
+        values.iter().map(|&value| Some(f64::from(value))).collect()
+    };
+    let one = [
+        some(&[0; 15]),
+        vec![n],
+        some(&[0; 4]),
+        vec![n; 3],
+        some(&[0; 3]),
+    ]
+    .concat();
+    let two = [
+        vec![n],
+        some(&[0, 0, 0, 0, 0, 67, 67, 67, 67, -67, -67, -67, -67, -67]),
+        vec![n, n],
+        some(&[0, 0, 0]),
+        vec![n; 4],
+        some(&[0, 0]),
+    ]
+    .concat();
+    let three = [
+        vec![n, n],
+        some(&[0, 0, 0, 0, 100, 100, 100, 100, -100, -50, -50, -50, -50]),
+        vec![n; 3],
+        some(&[0, 0]),
+        vec![n; 5],
+        some(&[0]),
+    ]
+    .concat();
+    assert_eq!(rounded(&plotted[0]), one);
+    assert_eq!(rounded(&plotted[1]), two);
+    assert_eq!(rounded(&plotted[2]), three);
+}
+
+/// A pivot's warm-up counts bars, and any value before it may tie it, however far back. Both from
+/// TradingView: the second series is a window it logged a pivot high of 302 on.
+#[test]
+fn pivots_warm_up_by_bar_and_allow_ties_before_the_bar() {
+    let plotted = plots(
+        "//@version=6
+indicator(\"Pivots\")
+g = switch bar_index
+    1 => 301.0
+    2 => 300.0
+    4 => 302.0
+    5 => 302.0
+    6 => 300.0
+    7 => 302.0
+    9 => 297.0
+    => na
+plot(ta.pivothigh(g, 2, 2))
+plot(ta.pivothigh(g, 1, 0))
+",
+        10,
+    );
+    assert_eq!(plotted[0][9], Some(302.0));
+    // Bar 1 holds the only value so far: a pivot from the first bar the lengths allow.
+    assert_eq!(plotted[1][1], Some(301.0));
+}

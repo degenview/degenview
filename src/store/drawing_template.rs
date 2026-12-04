@@ -67,6 +67,10 @@ pub struct DrawingPrefs {
     /// Whether holding the button still shows the values of the bar under the pointer.
     #[serde(deserialize_with = "values_tooltip_or_default")]
     pub values_tooltip: bool,
+    /// What to do with the locked drawings when a group or a selection is removed: `None` asks,
+    /// else the answer given with "Don't show again" (remove them, or keep them).
+    #[serde(deserialize_with = "remove_locked_or_default")]
+    pub remove_locked: Option<bool>,
 }
 
 /// `T` read from whatever the field holds, or `fallback` when this version cannot read it.
@@ -121,6 +125,12 @@ fn values_tooltip_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Resu
     field_or(deserializer, DrawingPrefs::default().values_tooltip)
 }
 
+fn remove_locked_or_default<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<bool>, D::Error> {
+    field_or(deserializer, DrawingPrefs::default().remove_locked)
+}
+
 impl Default for DrawingPrefs {
     fn default() -> Self {
         Self {
@@ -134,6 +144,7 @@ impl Default for DrawingPrefs {
             fib_tool: Tool::FibRetracement,
             cursor: CursorMode::Cross,
             values_tooltip: true,
+            remove_locked: None,
         }
     }
 }
@@ -363,8 +374,23 @@ impl DrawingTemplateStore {
             .sanitized()
     }
 
+    /// Saves the strip's options. `remove_locked` is not one of them: a tab's copy of it may be
+    /// older than what another tab was just told, so the stored answer is kept.
     pub fn set_prefs(&self, prefs: &DrawingPrefs) {
-        let _ = lock(&self.store).set_setting(PREFS_KEY, prefs);
+        let prefs = DrawingPrefs {
+            remove_locked: self.prefs().remove_locked,
+            ..*prefs
+        };
+        let _ = lock(&self.store).set_setting(PREFS_KEY, &prefs);
+    }
+
+    /// Remembers what to do with locked drawings in a removal, instead of asking.
+    pub fn set_remove_locked(&self, remove: bool) {
+        let prefs = DrawingPrefs {
+            remove_locked: Some(remove),
+            ..self.prefs()
+        };
+        let _ = lock(&self.store).set_setting(PREFS_KEY, &prefs);
     }
 }
 
@@ -559,9 +585,21 @@ mod tests {
             fib_tool: Tool::FibRetracement,
             cursor: CursorMode::Dot,
             values_tooltip: false,
+            remove_locked: None,
         };
         templates.set_prefs(&chosen);
         assert_eq!(DrawingTemplateStore::new(store).prefs(), chosen);
+    }
+
+    #[test]
+    fn one_tab_saving_its_options_keeps_the_answer_another_was_given() {
+        let store = shared();
+        let first = DrawingTemplateStore::new(store.clone());
+        let second = DrawingTemplateStore::new(store.clone());
+        let stale = second.prefs();
+        first.set_remove_locked(true);
+        second.set_prefs(&stale);
+        assert_eq!(first.prefs().remove_locked, Some(true));
     }
 
     #[test]

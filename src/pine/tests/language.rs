@@ -1303,6 +1303,108 @@ fn a_builtin_variable_read_above_its_declaration_cannot_be_shadowed() {
 }
 
 #[test]
+fn a_declaration_whose_own_value_reads_the_builtin_cannot_shadow_it() {
+    // TradingView (measured 2026-12-03): the declaration's own value counts as a read above it,
+    // for every kind of declaration and in every scope.
+    for body in [
+        "open = open * 2",
+        "var low = low",
+        "varip low = low",
+        "var close = close[1]",
+        "open = math.max(1.0, open)",
+        "if barstate.isfirst\n    low = low\n    low := low",
+        "f() =>\n    hl2 = hl2 * 2\n    hl2\nx = f()",
+        "g(a) => [a, a]\n[high, other] = g(high)",
+        "low = if barstate.isfirst\n    low",
+    ] {
+        assert!(
+            diagnostic_codes(body).contains(&"CE10190".to_owned()),
+            "{body}: {:?}",
+            diagnostic_codes(body)
+        );
+    }
+    // The same through other statements.
+    for body in [
+        "for close in array.from(close)\n    x = close",
+        "for [i, close] in array.from(close)\n    x = close",
+        "for [second, v] in array.from(second)\n    x = v",
+        "x = second\nfor second = 0 to 3\n    y = second",
+        "f() => low\nlow = 1.0\nx = f()",
+        "x = if true\n    y = low\n    y\nlow = 1.0",
+        "for i = 0 to second\n    x = i\nsecond = 1",
+        "if true\n    low = low * 2\nlow = 1.0",
+    ] {
+        assert!(
+            diagnostic_codes(body).contains(&"CE10190".to_owned()),
+            "{body}: {:?}",
+            diagnostic_codes(body)
+        );
+    }
+    // A read of the script's own variable, parameter or loop counter is no read of the builtin
+    // (TradingView compiles all of these, measured 2026-12-03).
+    for body in [
+        "second = 5\nif barstate.isfirst\n    second = second + 1",
+        "f(low) =>\n    if true\n        low = low * 2\n    low\nx = f(close)",
+        "for hour = 0 to 2\n    if true\n        hour = hour + 1",
+        "for second = 0 to second\n    x = second",
+        "low = 1.0\nf() =>\n    low = low + 1\n    low\nx = f()",
+        "low = if barstate.isfirst\n    low = 2.0\n    low\nelse\n    1.0",
+        "f(float low) => low\nlow = f(low = open)",
+        "second = 5\nx = second\nif true\n    second = 2",
+        "g(a) => [a, a]\nf(high) =>\n    if true\n        [high, other] = g(high)\n    high\nx = f(close)",
+        "if true\n    low = 1.0\n    x = low\nlow = 2.0",
+        "f(low) => low\nlow = 1.0\nx = f(low)",
+        "x = low\nf(low) => low\ny = f(x)",
+        "for hour = 0 to 3\n    x = hour\nhour = 1",
+        "second = 5\nf() => second\nif true\n    second = 2",
+        "x = dayofweek.monday\ndayofweek = 1",
+        // Parameter and function names are never refused for it.
+        "x = low\nf(low) => low * 2\ny = f(x)",
+        "x = close\nmethod m(float close) => close\ny = x.m()",
+        "f(a) => a + low\ng(low) => low\nx = f(1) + g(2)",
+        "x = low\nlow(a) => a\ny = low(x)",
+    ] {
+        assert!(
+            !diagnostic_codes(body).contains(&"CE10190".to_owned()),
+            "{body}: {:?}",
+            diagnostic_codes(body)
+        );
+    }
+    // Reading the name after the declaration reads the script's own: only the warning.
+    assert_eq!(
+        diagnostic_codes("open = 1\nopen := open + 1\nplot(open)"),
+        ["PINE7006"]
+    );
+}
+
+#[test]
+fn a_variable_named_like_a_builtin_keeps_its_value_between_bars() {
+    // TradingView (measured 2026-12-03): `var` and `varip` count on, an ordinary one starts over,
+    // and `second[1]` reads the script's own previous value.
+    let session = run(
+        "var second = 0\nsecond += 1\n\
+         varip minute = 0\nminute += 1\n\
+         hour = 0\nhour += 1\n\
+         f() =>\n    var dayofweek = 0\n    dayofweek += 1\n    dayofweek\n\
+         inFunction = f()\n\
+         var month = 0\nif bar_index % 2 == 0\n    month += 1\n\
+         counted = second\nvariped = minute\nordinary = hour\n\
+         before = second[1]\nsometimes = month",
+        5,
+    );
+    for (name, expected) in [
+        ("counted", 5),
+        ("variped", 5),
+        ("ordinary", 1),
+        ("inFunction", 5),
+        ("before", 4),
+        ("sometimes", 3),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(expected), "{name}");
+    }
+}
+
+#[test]
 fn shadowing_a_builtin_variable_follows_the_manual_and_the_published_scripts() {
     // Pine manual, Variable declarations > Scopes > Shadowing: shadowing a built-in variable is a
     // compiler warning, and a compilation error once the script uses the built-in. The corpus shows how
@@ -6040,6 +6142,25 @@ fn array_join_writes_floats_as_tradingview_does() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn a_name_shared_with_a_builtin_means_the_nearest_declaration() {
+    let session = run(
+        "second = 5\nint inner = 0\nif true\n    second = second + 1\n    inner := second\n\
+         f(low) =>\n    float r = 0\n    if true\n        low = low * 2\n        r := low\n    r\n\
+         int counted = 0\nfor hour = 1 to 3\n    if true\n        hour = hour * 10\n        counted += hour\n\
+         x = close\ng(close) => close\nclose2 = g(3.0)\n\
+         low2 = high\nhigh(a) => a + 1\ncalled = high(1.0)\n\
+         doubled = f(21.0)\nouter = second",
+        2,
+    );
+    assert_eq!(value(&session, "inner"), RuntimeValue::Int(6));
+    assert_eq!(value(&session, "outer"), RuntimeValue::Int(5));
+    assert_eq!(value(&session, "counted"), RuntimeValue::Int(60));
+    assert_eq!(value(&session, "doubled"), RuntimeValue::Float(42.0));
+    assert_eq!(value(&session, "close2"), RuntimeValue::Float(3.0));
+    assert_eq!(value(&session, "called"), RuntimeValue::Float(2.0));
 }
 
 /// What TradingView v6 does with a `for` loop's bounds (measured 2026-12-03): the end is read

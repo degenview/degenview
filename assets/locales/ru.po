@@ -4514,6 +4514,10 @@ msgstr "Создайте первый скрипт"
 msgid "Create a free Alpaca account."
 msgstr "Создайте бесплатный аккаунт Alpaca."
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "Создать группу рисунков"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "Создать новый скрипт"
@@ -5376,6 +5380,10 @@ msgstr "Доллар"
 msgid "Don't Sync"
 msgstr "Не синхронизировать"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "Больше не показывать"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "Не останавливаться на этом баре"
@@ -5981,6 +5989,10 @@ msgstr "Эндпоинты"
 msgid "Ends"
 msgstr "Заканчивается"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "Перейти в полноэкранный режим"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "Введите индекс бара или время, например 2026-10-24 12:00 (UTC)."
@@ -6265,6 +6277,10 @@ msgstr "Здесь отображаются исполнения ваших ор
 #: src/ui/paper/tables.rs
 msgid "Exit"
 msgstr "Выход"
+
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "Выйти из полноэкранного режима"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
@@ -7151,6 +7167,15 @@ msgstr "Группа"
 msgid "Group transactions and track them together."
 msgstr "Группируйте транзакции и отслеживайте их вместе."
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "Группа {number}"
+
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "Группы можно вкладывать не глубже {number} уровней."
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "Поле номеров строк"
@@ -7311,6 +7336,10 @@ msgstr "Скрыть подробности, {caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "Скрыть панель избранного"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "Скрыть дерево объектов ({shortcut})"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -10388,9 +10417,17 @@ msgstr "Скриптов пока нет"
 msgid "Collapse all"
 msgstr "Свернуть все"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "Свернуть группу"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "Развернуть все"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "Развернуть группу"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
@@ -10462,6 +10499,10 @@ msgstr "Не выбран ни один день недели, поэтому н
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "Нет активных ордеров"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "Нет, оставить"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -14645,6 +14686,10 @@ msgstr "Показать ещё (показано {loaded} из {total})"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Show more themes"
 msgstr "Показать больше тем"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "Показать дерево объектов ({shortcut})"
 
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
@@ -19060,6 +19105,10 @@ msgstr "Жёлтый"
 msgid "Yen"
 msgstr "Иена"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "Да, удалить их"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "Вчера"
@@ -19082,6 +19131,12 @@ msgstr ""
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "Можно хранить не более {max} пользовательских тем."
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "У этого символа есть заблокированные рисунки. Удалить и их тоже?"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -21816,10 +21871,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "Демо"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "Группа"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"
@@ -22786,6 +22841,10 @@ msgstr "Файл скрипта оказался бы вне библиотек�
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "Подтверждение входных параметров"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "Подтвердите удаление заблокированных рисунков"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs
