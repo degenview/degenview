@@ -465,14 +465,7 @@ fn run(seed: u64, steps: usize, layouts: bool) -> Result<(), String> {
         world.macs[who].core.transport_mut().manual = true;
     }
     let fail = |world: &World, why: String| {
-        let from = world
-            .trace
-            .len()
-            .saturating_sub(if std::env::var("FUZZ_WATCH").is_ok() {
-                4000
-            } else {
-                40
-            });
+        let from = world.trace.len().saturating_sub(40);
         format!("seed {seed}: {why}\n{}", world.trace[from..].join("\n"))
     };
     for _ in 0..steps {
@@ -510,11 +503,16 @@ fn three_macs_doing_random_things_to_lists_agree_and_lose_nothing_unseen() {
     seeds(40, 600, false);
 }
 
-/// Layouts and drawings too, by hand: `cargo test ... random_sync_with_layouts -- --ignored`.
-/// Not clean yet: some seeds end with one Mac missing a drawing the cloud and the others hold, or
-/// with a layout named differently. Not traced to a cause.
+#[test]
+fn three_macs_doing_random_things_to_layouts_agree_and_lose_nothing_unseen() {
+    seeds(40, 600, true);
+}
+
+/// Far longer, by hand: `cargo test ... long_random_sync -- --ignored`. Not clean yet: some
+/// seeds in a hundred still end with the Macs unalike (a watchlist's name, a drawing one Mac
+/// holds twice or lacks).
 #[test]
 #[ignore]
-fn random_sync_with_layouts() {
-    seeds(40, 600, true);
+fn long_random_sync() {
+    seeds(1500, 900, true);
 }

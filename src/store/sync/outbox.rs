@@ -51,7 +51,8 @@ pub enum Load {
     NotStored,
 }
 
-/// Set while everything has to be fetched from iCloud again. Local to this Mac.
+/// Above zero while everything has to be fetched from iCloud again, and until that has been done
+/// and applied; each new reason raises it. Local to this Mac.
 pub const REFETCH_SETTING: &str = "sync.refetch";
 
 impl Store {
@@ -84,7 +85,7 @@ impl Store {
     /// `value` being its version when this build can read it. A layout and its drawings, and a
     /// portfolio and its transactions, stand or fall together. When a whole one is kept after
     /// all, some of it is already gone here and iCloud will not send it again, so
-    /// [`REFETCH_SETTING`] is set, with the queue entries, for the core to act on.
+    /// [`REFETCH_SETTING`] is raised, with the queue entries, for the core to act on.
     pub fn call_off_delete(
         &self,
         kind: EntityKind,
@@ -133,7 +134,8 @@ impl Store {
                     self.untrack(row.kind, &row.sync_id)?;
                 }
             }
-            self.set_setting(REFETCH_SETTING, &true)
+            let asked = self.setting::<u64>(REFETCH_SETTING).unwrap_or(0);
+            self.set_setting(REFETCH_SETTING, &(asked + 1))
         })
     }
 

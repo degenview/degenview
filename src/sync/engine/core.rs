@@ -194,9 +194,8 @@ pub struct SyncCore<T: SyncTransport> {
     /// months): the names iCloud still holds. iCloud does not replay deletions to a device that
     /// old, so whatever it no longer lists was deleted while this Mac was away.
     stale_seen: Option<HashSet<String>>,
-    /// The first fetch that can end that catch-up. One asked before it began may still report,
-    /// and has listed nothing: taken for the whole list, it would delete everything here.
-    stale_from: u64,
+    /// A fetch of everything that is not finished.
+    catch_up: Option<CatchUp>,
     /// Why the last requested deletion failed.
     cloud_delete_error: Option<String>,
 }
@@ -218,6 +217,19 @@ struct DeleteGate {
     clear: Option<i64>,
     /// The newest delete a fetch was asked for on account of, and when.
     wanted: Option<(i64, i64)>,
+}
+
+/// Everything being fetched again, noted on disk ([`REFETCH_SETTING`]) until it has all arrived
+/// and been applied. No checkpoint is saved meanwhile: one from a fetch still out when this
+/// began would, after a quit, resume past records iCloud then never sends again.
+#[derive(Debug, Clone, Copy)]
+struct CatchUp {
+    /// The setting's value this fetch answers.
+    asked: u64,
+    /// The first fetch that can end it. One asked before may still report, and has listed
+    /// nothing: taken for the whole list, it would delete everything here.
+    from: u64,
+    fetched: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -260,7 +272,7 @@ impl<T: SyncTransport> SyncCore<T> {
             scripts: None,
             cloud_delete: CloudDelete::Idle,
             stale_seen: None,
-            stale_from: 0,
+            catch_up: None,
             cloud_delete_error: None,
         }
     }
@@ -325,16 +337,23 @@ impl<T: SyncTransport> SyncCore<T> {
         let away = state
             .last_fetch_ms
             .is_some_and(|last| self.now() - last > STALE_AFTER_MS);
+        if away && state.initial_sync_done {
+            self.stale_seen = Some(HashSet::new());
+            self.want_catch_up();
+        }
+        // One this Mac quit in the middle of starts over.
+        let unfinished = self.refetch_asked() > 0;
+        if unfinished {
+            self.begin_catch_up();
+        }
         let engine_state = match (&state.engine_state, &state.engine_state_account_hash) {
-            (Some(bytes), Some(owner)) if state.account_hash.as_ref() == Some(owner) && !away => {
+            (Some(bytes), Some(owner))
+                if state.account_hash.as_ref() == Some(owner) && !away && !unfinished =>
+            {
                 Some(bytes.clone())
             }
             _ => None,
         };
-        if away && state.initial_sync_done {
-            self.stale_seen = Some(HashSet::new());
-            self.stale_from = self.fetches + 1;
-        }
         self.transport.send(TransportCommand::Start {
             zone: state.zone_name,
             engine_state,
@@ -825,10 +844,8 @@ impl<T: SyncTransport> SyncCore<T> {
         self.fetch_completed = false;
         self.fetch_in_flight = false;
         self.deletes = DeleteGate::default();
-        if self.state().is_some_and(|s| s.initial_sync_done) {
-            self.stale_seen = Some(HashSet::new());
-            self.stale_from = self.fetches + 1;
-        }
+        self.want_catch_up();
+        self.begin_catch_up();
         if let Some(state) = self.state() {
             self.transport.send(TransportCommand::Start {
                 zone: state.zone_name,
@@ -1014,16 +1031,44 @@ impl<T: SyncTransport> SyncCore<T> {
     /// Something this Mac had removed turned out to be wanted. The cloud does not send again what
     /// has not changed there, so everything is asked for. Returns whether it was.
     fn refetch_if_asked(&mut self) -> bool {
-        let asked = lock(&self.store).setting::<bool>(REFETCH_SETTING) == Some(true);
+        let answered = self.catch_up.map_or(0, |catch_up| catch_up.asked);
+        let asked = self.refetch_asked() > answered;
         if asked {
-            // Drops the stored checkpoint first, so a quit from here on still fetches all.
             self.restart_from_scratch();
-            let cleared = lock(&self.store).set_setting(REFETCH_SETTING, &false);
-            if let Err(error) = cleared {
-                self.note_store_error("note that everything was asked for again", &error);
-            }
         }
         asked
+    }
+
+    fn refetch_asked(&self) -> u64 {
+        lock(&self.store)
+            .setting::<u64>(REFETCH_SETTING)
+            .unwrap_or(0)
+    }
+
+    fn set_refetch(&mut self, value: u64) {
+        let saved = lock(&self.store).set_setting(REFETCH_SETTING, &value);
+        if let Err(error) = saved {
+            self.note_store_error("note what has to be fetched again", &error);
+        }
+    }
+
+    /// Notes on disk that everything has to be fetched, if nothing has yet.
+    fn want_catch_up(&mut self) {
+        if self.refetch_asked() == 0 {
+            self.set_refetch(1);
+        }
+    }
+
+    /// The fetches asked for from here on are of everything.
+    fn begin_catch_up(&mut self) {
+        self.catch_up = Some(CatchUp {
+            asked: self.refetch_asked(),
+            from: self.fetches + 1,
+            fetched: false,
+        });
+        if self.state().is_some_and(|s| s.initial_sync_done) {
+            self.stale_seen.get_or_insert_with(HashSet::new);
+        }
     }
 
     /// A catch-up from scratch ran to the end. What iCloud no longer lists was deleted while this
@@ -1036,6 +1081,10 @@ impl<T: SyncTransport> SyncCore<T> {
             return;
         }
         self.fetch_completed = true;
+        let earlier = self.catch_up.is_some_and(|catch_up| id < catch_up.from);
+        if let Some(catch_up) = self.catch_up.as_mut() {
+            catch_up.fetched |= !earlier;
+        }
         let vouched = self.deletes.asked.iter().find(|(asked, _)| *asked == id);
         if let Some((_, end)) = vouched {
             self.deletes.fetched = self.deletes.fetched.max(Some(*end));
@@ -1043,7 +1092,7 @@ impl<T: SyncTransport> SyncCore<T> {
         // An earlier one that never reported back never will now.
         self.deletes.asked.retain(|(asked, _)| *asked > id);
         self.flush_state();
-        if id < self.stale_from {
+        if earlier {
             return;
         }
         let Some(seen) = self.stale_seen.take() else {
@@ -1111,6 +1160,16 @@ impl<T: SyncTransport> SyncCore<T> {
         // the engine had a new checkpoint to report.
         if self.fetch_completed {
             self.initial_fetch_done = true;
+        }
+        if let Some(catch_up) = self.catch_up {
+            if !catch_up.fetched {
+                return;
+            }
+            // A reason raised since is still to be answered.
+            if self.refetch_asked() == catch_up.asked {
+                self.set_refetch(0);
+                self.catch_up = None;
+            }
         }
         let Some(bytes) = self.pending_state.take() else {
             return;

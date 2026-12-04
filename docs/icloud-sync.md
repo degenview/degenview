@@ -322,7 +322,10 @@ An upload that reaches iCloud between that fetch and the delete cannot be stoppe
 deleting Mac reads it after all, it restores the item and uploads it again: a delete is noted as
 done only once what was fetched is applied (`note_deleted`). If it never reads it, it is lost.
 
-A completion of a fetch asked before a catch-up from scratch began never ends that catch-up, which
+**Fetching everything again** (an expired token, a Mac long away, a called-off layout or portfolio
+delete) is noted on disk (`sync.refetch`) until it has arrived and been applied, and no checkpoint
+is saved meanwhile: one from a fetch still out when it began would, after a quit, resume past
+records iCloud never sends again. A completion of a fetch asked before it began never ends it, which
 would otherwise remove everything it had not listed.
 
 iCloud does not replay old deletions to a device whose checkpoint is too old. So a Mac whose

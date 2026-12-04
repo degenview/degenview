@@ -2398,7 +2398,7 @@ fn categories_default_to_on_and_round_trip() {
 
 // MARK: Catching up after being away
 
-use crate::sync::transport::{ErrorKind, TransportEvent};
+use crate::sync::transport::{ErrorKind, TransportCommand, TransportEvent};
 
 fn names_on(mac: &Mac) -> Vec<String> {
     let mut names: Vec<String> = rows(mac, "watchlist")
@@ -3119,8 +3119,8 @@ fn a_delete_made_while_an_edit_waits_to_be_applied_is_called_off() {
         .store
         .lock()
         .unwrap()
-        .setting::<bool>(crate::store::sync::REFETCH_SETTING);
-    assert_eq!(asked, Some(true));
+        .setting::<u64>(crate::store::sync::REFETCH_SETTING);
+    assert_eq!(asked, Some(1));
     b.core.remote_applied(batch.id);
     b.unapplied.clear();
     b.hold_applies = false;
@@ -3183,4 +3183,49 @@ fn an_item_restored_while_its_delete_is_on_the_way_is_uploaded_again() {
     assert_eq!(rows(&a, "watchlist"), rows(&b, "watchlist"));
     assert_eq!(rows(&b, "watchlist")[0]["name"], "Changed");
     assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
+}
+
+/// A fetch from before everything was asked for again reports its checkpoint late. It is not
+/// saved: after a quit it would resume past what iCloud will never send again.
+#[test]
+fn a_quit_during_a_fetch_of_everything_starts_it_over() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    b.core.transport_mut().manual = true;
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    b.deliver(TransportEvent::State(7u64.to_le_bytes().to_vec()));
+    let state = b.store.lock().unwrap().sync_state().unwrap().unwrap();
+    assert_eq!(state.engine_state, None);
+
+    // Quit and launch again before the fetch of everything ran.
+    b.core.stop();
+    b.core.transport_mut().manual = false;
+    let from = b.core.transport_mut().commands.len();
+    b.core.start();
+    assert!(
+        b.core.transport_mut().commands[from..]
+            .iter()
+            .any(|command| matches!(
+                command,
+                TransportCommand::Start {
+                    engine_state: None,
+                    ..
+                }
+            ))
+    );
+    settle(&mut a, &mut b);
+    let asked = b
+        .store
+        .lock()
+        .unwrap()
+        .setting::<u64>(crate::store::sync::REFETCH_SETTING);
+    assert_eq!(asked, Some(0), "done, and noted as done");
+    let state = b.store.lock().unwrap().sync_state().unwrap().unwrap();
+    assert!(state.engine_state.is_some(), "checkpoints are saved again");
 }
