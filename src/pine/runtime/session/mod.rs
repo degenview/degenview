@@ -117,6 +117,9 @@ pub struct Session {
     /// For each script type with a `varip` field, those fields' names. Empty for most scripts.
     varip_fields: Vec<(String, Vec<String>)>,
     pub last_open_time: Option<i64>,
+    /// Where the bar at `last_open_time` ends ([`Session::bar_end`]), which no history holds while
+    /// that bar is still forming. Read only with `last_open_time`.
+    last_bar_end: i64,
     pub security_globals: Option<FastMap<String, RuntimeValue>>,
     /// For each `request.security` expression, the statements that compute the script variables it
     /// reads, run on the requested series before it (`security_slice`).

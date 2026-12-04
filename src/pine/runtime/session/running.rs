@@ -330,6 +330,7 @@ impl Session {
             is_confirmed: confirmed,
             is_last_confirmed_history: !realtime && (is_last_history.unwrap_or(is_last)),
         };
+        let bar_end = self.bar_end(&event.candle);
         let candle = event.candle;
         let mut context = RuntimeContext::new(candle.clone(), flags);
         if self.is_strategy() {
@@ -384,6 +385,7 @@ impl Session {
             self.last_committed_open_time = Some(open_time);
         }
         self.last_open_time = Some(open_time);
+        self.last_bar_end = bar_end;
         Ok(flags)
     }
 
@@ -509,11 +511,7 @@ impl Session {
         let forming = self
             .last_open_time
             .filter(|_| (w.bar_index + 1) as usize > recorded)
-            .map(|open| {
-                let end =
-                    crate::pine::time::bucket::close_time(self.symbol.grid, open, self.bar_seconds);
-                (open, end)
-            });
+            .map(|open| (open, self.last_bar_end));
         drawings::place_by_time(&mut output, w, forming, self.bar_seconds);
         output
     }
