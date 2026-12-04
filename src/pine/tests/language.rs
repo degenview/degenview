@@ -752,6 +752,48 @@ fn timestamp_in_a_zone_beyond_the_major_exchanges() {
     assert_eq!(value(&session, "h"), RuntimeValue::Int(15));
 }
 
+/// TradingView's RE10133, probed for each function that takes a zone.
+#[test]
+fn a_name_no_zone_has_stops_the_script() {
+    for body in [
+        "x = hour(time, \"Asia/Olympus\")",
+        "x = year(time, \"\")",
+        "x = hour(time, string(na))",
+        "x = dayofweek(int(na), \"EST\")",
+        "x = minute(time, timezone = \"utc\")",
+        "x = timestamp(\"Asia/Olympus\", 2024, 1, 1)",
+        "x = timestamp(\"+0200\", 2024, 1, 1, 12, 0)",
+        "x = timestamp(\"\", 2024, 1, 1)",
+        "x = timestamp(timezone = \"est\", year = 2024, month = 1, day = 1)",
+        "x = str.format_time(time, \"HH\", \"\")",
+        "x = str.format_time(int(na), \"HH\", \"Asia/Olympus\")",
+        "x = time(\"D\", \"0930-1600\", \"Asia/Olympus\")",
+        "x = time(\"D\", \"\", \"Asia/Olympus\")",
+        "x = time(\"D\", \"junk\", \"Asia/Olympus\")",
+        "x = time_close(\"D\", \"0930-1600\", \"Asia/Olympus\")",
+    ] {
+        assert_eq!(runtime_error_code(body), "PINE4042", "{body}");
+    }
+}
+
+#[test]
+fn a_zone_that_is_omitted_or_meant_as_the_exchange_one_runs() {
+    // `time()` and `time_close()` alone take `""` and `na` as the exchange zone; a branch that is
+    // not run asks about no zone.
+    let session = run(
+        "a = time(\"D\", \"0000-0000\", \"\")\n\
+         b = time_close(\"D\", \"0000-0000\", string(na))\n\
+         c = hour(time)\n\
+         d = str.format_time(time, \"HH\")\n\
+         e = timestamp(2024, 1, 1)\n\
+         if close < 0\n    f = hour(time, \"EST\")",
+        1,
+    );
+    for name in ["a", "b", "c", "d", "e"] {
+        assert_ne!(value(&session, name), RuntimeValue::Na, "{name}");
+    }
+}
+
 #[test]
 fn ratios_with_nothing_to_divide_are_na_or_what_tradingview_gives() {
     // A flat market: no money flow in either direction, and a zero-width range.
