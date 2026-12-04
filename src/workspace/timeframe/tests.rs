@@ -484,3 +484,29 @@ fn a_market_change_on_the_replayed_chart_keeps_the_moment() {
     assert_eq!(workspace.replay_view().symbol.as_deref(), Some("three"));
     assert!(seen(&workspace) <= day + 10 * HOUR);
 }
+
+/// A script alert watches a chart's market on that chart's timeframe, whichever is selected.
+#[test]
+fn script_alerts_are_fed_each_charts_own_timeframe() {
+    let ctx = egui::Context::default();
+    let (mut workspace, first, second) = rig(&ctx);
+    workspace.set_sync(UNLINKED, &ctx);
+    workspace.focus_chart(second);
+    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    for focus in [first, second] {
+        workspace.focus_chart(focus);
+        let datasets: Vec<String> = workspace
+            .pine_datasets()
+            .into_iter()
+            .map(|(_, _, timeframe)| timeframe)
+            .collect();
+        let feeds: Vec<String> = workspace
+            .charts_candles()
+            .into_iter()
+            .map(|feed| feed.timeframe)
+            .collect();
+        let expected = [Timeframe::HOUR_1.interval(), Timeframe::DAY_1.interval()];
+        assert_eq!(datasets, expected);
+        assert_eq!(feeds, expected);
+    }
+}
