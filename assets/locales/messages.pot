@@ -21974,10 +21974,6 @@ msgstr ""
 msgid "{label} took too long to answer."
 msgstr ""
 
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
-msgstr ""
-
 #: src/ui/kit/markdown_view.rs
 msgid "{label} …"
 msgstr ""

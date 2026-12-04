@@ -19336,10 +19336,6 @@ msgstr "{label} dice que la imagen es demasiado grande."
 msgid "{label} took too long to answer."
 msgstr "{label} ha tardado demasiado en responder."
 
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
-msgstr "{label} · {price}"
-
 #: src/ui/kit/markdown_view.rs
 msgid "{label} …"
 msgstr "{label} …"

@@ -591,12 +591,12 @@ impl ChartWorkspace {
                                                     + egui::Vec2::splat(padding),
                                                 egui::vec2(
                                                     ui.available_width() - 2.0 * padding,
-                                                    ui::CHART_HEADER_HEIGHT,
+                                                    chart.chart.header_height(),
                                                 ),
                                             );
                                             chart
                                                 .chart
-                                                .set_top_inset(padding + ui::CHART_HEADER_HEIGHT);
+                                                .set_top_inset(padding + header_rect.height());
                                             let selected = selected_drawing
                                                 .as_ref()
                                                 .filter(|(chart, _)| *chart == chart_id)
