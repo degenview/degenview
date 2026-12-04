@@ -497,8 +497,7 @@ impl PineSubscriptionHost {
                 // the clock whatever its source may still send.
                 .map(|controller| match source_of(symbol_key) {
                     Some(source) if chart.construction.is_none() => {
-                        let symbol = symbol_key.split_once(':').map_or("", |(_, symbol)| symbol);
-                        controller.with_settle_delay(source.settle_delay_ms(symbol))
+                        controller.with_settle_delay(source.settle_delay_ms())
                     }
                     _ => controller,
                 })
@@ -559,6 +558,9 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
             .to_owned(),
         base_currency: None,
         grid: source.map_or(Grid::Utc, |source| source.market_grid(ticker)),
+        data_delay_ms: source
+            .and_then(|source| source.data_delay(ticker))
+            .map_or(0, |delay| delay.as_millis() as i64),
         ..SymbolInfo::default()
     }
 }

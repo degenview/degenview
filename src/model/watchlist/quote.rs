@@ -296,8 +296,11 @@ pub fn evaluate_freshness(
     if age_ms > window * 1_000 {
         return Freshness::Stale;
     }
+    // Whether the market was trading at the time its prices are from: a late market still shows
+    // the last close for the delay after the open, and moves for as long after the close.
     let grid = source.market_grid(symbol);
-    if (grid.is_us_session() && !grid.is_open(now_ms)) || (kept && !forex::is_open(now_ms)) {
+    let market_ms = source.market_time_ms(symbol, now_ms);
+    if (grid.is_us_session() && !grid.is_open(market_ms)) || (kept && !forex::is_open(now_ms)) {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -712,6 +715,27 @@ mod tests {
     }
 
     /// At 16:05 New York a stock has shut and `^VIX` has not; at 04:00 only `^VIX` trades.
+    /// For the first quarter hour of a session a late index still has yesterday's close, which no
+    /// order may fill at, and for a quarter hour after the close it is still moving.
+    #[test]
+    fn a_late_markets_session_starts_and_ends_when_its_prices_do() {
+        // Wednesday 2 December 2026, UTC: New York is five hours behind.
+        let after_open = 1_796_222_100_000; // 14:35 UTC
+        let after_close = 1_796_245_500_000; // 21:05 UTC
+        for (at, symbol, freshness) in [
+            (after_open, "^RUT", Freshness::MarketClosed),
+            (after_open, "^GSPC", Freshness::Live),
+            (after_close, "^RUT", Freshness::Live),
+            (after_close, "^GSPC", Freshness::MarketClosed),
+        ] {
+            assert_eq!(
+                evaluate_freshness((symbol, DataSource::Yahoo), at, at),
+                freshness,
+                "{symbol} at {at}"
+            );
+        }
+    }
+
     #[test]
     fn vix_is_open_on_its_own_hours() {
         // Wednesday 2 December 2026, UTC: New York is five hours behind.

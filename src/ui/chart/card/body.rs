@@ -47,6 +47,9 @@ pub(super) fn symbol_info(symbol: &str, source: DataSource, chart_type: ChartTyp
         base_currency: None,
         chart: chart_type.kind(),
         grid: source.market_grid(symbol),
+        data_delay_ms: source
+            .data_delay(symbol)
+            .map_or(0, |delay| delay.as_millis() as i64),
     }
 }
 

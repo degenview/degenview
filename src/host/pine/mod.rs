@@ -52,8 +52,7 @@ impl KlineSecurityDataProvider {
             || Self::fetch(key, chart, None),
             |from| Self::fetch(key, chart, Some(from)),
         )?;
-        let (_, modifier) = ticker::split(&key.symbol);
-        Some(construct(modifier, candles))
+        Some(construct(&key.symbol, candles, now_ms()))
     }
 
     /// The source's candles for `key`: the whole series, or those from the one opening at `since`.
@@ -290,12 +289,18 @@ fn intrabars_or_series(
     }
 }
 
-/// The bars `modifier` builds from the real `candles`, or the candles themselves for a plain ticker.
-fn construct(modifier: Option<ticker::TickerModifier>, candles: Vec<Kline>) -> Vec<Kline> {
-    match modifier {
-        Some(modifier) => ticker::apply(&modifier, &candles, now_ms()),
-        None => candles,
-    }
+/// The bars the construction `symbol` carries builds from the real `candles`, or the candles
+/// themselves for a plain ticker. The last candle is forming until its own market's data is past
+/// it, which for a late market is after the clock is.
+fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
+    let (plain, modifier) = ticker::split(symbol);
+    let Some(modifier) = modifier else {
+        return candles;
+    };
+    let market_ms = resolve_symbol(plain).map_or(now_ms, |(source, symbol)| {
+        source.market_time_ms(&symbol, now_ms)
+    });
+    ticker::apply(&modifier, &candles, market_ms)
 }
 
 /// `SOURCE:SYMBOL` resolves to that source; a bare symbol defaults to Binance, the chart's default
@@ -403,6 +408,36 @@ mod tests {
     }
 
     use super::*;
+
+    /// A requested Renko of a late market builds no brick from the candle its data is still
+    /// inside of, as the market's own chart does not.
+    #[test]
+    fn a_late_markets_constructed_request_waits_for_its_data() {
+        const MINUTE: i64 = 60_000;
+        let candles: Vec<Kline> = [10.0, 13.0]
+            .into_iter()
+            .enumerate()
+            .map(|(index, close)| Kline {
+                close,
+                open: close,
+                high: close,
+                low: close,
+                ..bar(index as i64 * MINUTE)
+            })
+            .map(|kline| Kline {
+                close_time: kline.open_time + MINUTE - 1,
+                ..kline
+            })
+            .collect();
+        let renko = |symbol: &str| format!("{symbol}@renko(traditional,1,false,close)");
+        // Five minutes after the last candle closed by the clock.
+        let now = 7 * MINUTE;
+        let late = construct(&renko("YAHOO:^VIX"), candles.clone(), now);
+        let current = construct(&renko("YAHOO:^GSPC"), candles.clone(), now);
+        let forming = construct(&renko("YAHOO:^GSPC"), candles, MINUTE + 1);
+        assert_eq!(late, forming);
+        assert_ne!(late, current);
+    }
 
     fn bar(open_time: i64) -> Kline {
         Kline {

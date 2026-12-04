@@ -40,6 +40,13 @@
   it keep what the script already saw. Price-based bars close by construction and clock.
   `request.*` candles and chart-script runs close by the clock, so a requested candle can
   confirm before the alert's chart bar. Chart scripts recompute without firing alerts.
+- A market published late (`DataSource::data_delay`: a few US indices, 15 minutes) closes its
+  bars that much later, in every run: `SymbolInfo::data_delay_ms` carries the delay and the
+  runtime asks `has this bar closed?` of market time, so a caller passes the clock's `now_ms`
+  and never shifts it (`timenow` and log times stay true). The settle delay comes on top. Not
+  covered: a `request.security` of a late market from a market on time is closed by the chart's
+  history, so a requested candle can read as confirmed before the late values are all in.
+  Watchlist and paper "Market closed" is judged at market time too.
 
 - A delayed market (`DataSource::data_delay`, see [Market data](market-data.md)) alerts late: its
   prices are judged when they arrive. History and webhook times are when the alert fired, not when
