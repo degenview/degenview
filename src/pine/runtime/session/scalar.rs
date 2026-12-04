@@ -386,7 +386,7 @@ impl Session {
                     .map(str::to_owned);
                 let text = match &v {
                     RuntimeValue::Ref(RefKind::Array, id) => number_format::format_items(
-                        self.working.arrays.get(id).map_or(&[], Vec::as_slice),
+                        self.working.arrays.items(*id).unwrap_or_default(),
                         pattern.as_deref(),
                         self.mintick,
                     )
@@ -434,11 +434,9 @@ impl Session {
         values
             .into_iter()
             .map(|value| match value {
-                RuntimeValue::Ref(RefKind::Array, id) => {
-                    RuntimeValue::String(number_format::message_items(
-                        self.working.arrays.get(&id).map_or(&[], Vec::as_slice),
-                    ))
-                }
+                RuntimeValue::Ref(RefKind::Array, id) => RuntimeValue::String(
+                    number_format::message_items(self.working.arrays.items(id).unwrap_or_default()),
+                ),
                 other => other,
             })
             .collect()

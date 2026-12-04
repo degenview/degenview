@@ -19,7 +19,7 @@ use std::hash::{Hash, Hasher};
 /// A Pine v6 script with a comment, strings, numbers, keywords, user and builtin names, a
 /// function with parameters, namespaces, operators, constants and punctuation, then, under a comment
 /// that says so, a line the compiler rejects (an undeclared name) and one it warns about (an input's
-/// `display`, which is ignored here).
+/// `active` on a series, which is ignored here).
 pub const SAMPLE: &str = "//@version=6
 indicator(\"Theme Preview\", overlay=true)
 
@@ -45,7 +45,7 @@ alert(\"Bullish\\n\", alert.freq_once_per_bar)
 
 // Problems are underlined like this:
 plot(missing)
-hidden = input.int(1, \"Hidden\", display=display.none)
+hidden = input.int(1, \"Hidden\", active=close > open)
 ";
 
 const ID: &str = "theme-preview";

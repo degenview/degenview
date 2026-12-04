@@ -419,7 +419,8 @@ change except on the workload the PR targets, and PRs touching state or rollback
    a rolled-back tick comes back with its contents and a live handle. The `varip` fields of types an imported
    library exports are found through the linked type table. Fields go back only into an object the committed state has (an object made on
    the rolled-back tick is gone, as in TradingView, and its handle may belong to another object by now).
-   Inferred, not confirmed against TradingView: a `varip` array keeps its contents, not only its handle.
+   Measured since (2026-12-02): a `varip` array keeps its contents; the plain fields of an object a
+   `varip` variable or field names roll back (`docs/agent-guides/pine.md`).
    Not covered: a `varip` variable holding a drawing (lines, labels, boxes, tables and the like are not
    followed and roll back with the tick).
 6. A runtime error halts the script (11, 12, 13). Done: `Session::halted` is set when a run fails (not when it is

@@ -613,23 +613,23 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<Step, Diagnostic> {
-        // `a.b := x` reaches here as the dotted name `a.b`; `f().b := x` as a member of a call.
-        let (base, name) = match target {
-            Expression::Member { base, name, .. } => (self.eval(base, context)?, name.clone()),
-            Expression::Identifier(path, _) if path.contains('.') => {
-                let (owner, field) = path.rsplit_once('.').unwrap_or_default();
-                let owner = self.resolve_identifier(owner, range, context)?;
-                (owner, field.to_owned())
-            }
-            _ => {
-                return Err(Diagnostic::error(
-                    "PINE4007",
-                    DiagnosticCategory::Runtime,
-                    "Assignment to this target is not yet supported.",
-                    range,
-                ));
-            }
+        // The parser leaves one dotted name here, or reports the line.
+        let path = match target {
+            Expression::Identifier(path, _) => path.rsplit_once('.'),
+            _ => None,
         };
+        let Some((owner, field)) = path else {
+            return Err(Diagnostic::error(
+                "PINE4007",
+                DiagnosticCategory::Runtime,
+                "Assignment to this target is not yet supported.",
+                range,
+            ));
+        };
+        let (base, name) = (
+            self.resolve_identifier(owner, range, context)?,
+            field.to_owned(),
+        );
         let RuntimeValue::Ref(RefKind::Object, id) = base else {
             return Err(Diagnostic::error(
                 "PINE4007",

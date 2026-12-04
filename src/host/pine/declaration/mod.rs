@@ -15,6 +15,11 @@ use std::sync::Arc;
 pub struct ScriptDeclaration {
     /// The `indicator()` / `strategy()` title, when it has one.
     pub title: Option<String>,
+    /// `shorttitle`: what the legend calls the script, when it gives one.
+    pub short_title: Option<String>,
+    /// `format` and `precision`: how the script's values are written.
+    pub format: Option<String>,
+    pub precision: Option<i64>,
     pub overlay: bool,
     pub schema: InputSchema,
     pub points: Vec<PointInput>,
@@ -26,10 +31,14 @@ impl ScriptDeclaration {
     pub fn of(source: &str) -> Self {
         let program = compiler::compile(source, Limits::default(), &LibraryRegistry);
         let valid = program.is_valid();
-        let title = program.declaration.title.trim();
+        let named = |title: &str| Some(title.trim().to_owned()).filter(|title| !title.is_empty());
+        let declared = &program.declaration;
         Self {
-            title: (!title.is_empty()).then(|| title.to_owned()),
-            overlay: program.declaration.overlay,
+            title: named(&declared.title),
+            short_title: declared.short_title.as_deref().and_then(named),
+            format: declared.format.clone(),
+            precision: declared.precision,
+            overlay: declared.overlay,
             points: points::points(&program.input_schema),
             schema: program.input_schema,
             valid,
@@ -45,15 +54,38 @@ pub struct Declarations(RefCell<Compiled>);
 struct Compiled {
     libraries: u64,
     by_source: HashMap<String, Arc<ScriptDeclaration>>,
+    /// What each instance on a chart was last found to declare, with the text it was found in.
+    by_instance: HashMap<u64, (String, Arc<ScriptDeclaration>)>,
 }
 
 impl Declarations {
+    /// [`Self::of`] for a script applied to a chart, which the legend asks about every frame:
+    /// comparing the source with the last one of the instance costs far less than hashing it.
+    pub fn of_instance(&self, id: u64, source: &str) -> Arc<ScriptDeclaration> {
+        {
+            let compiled = self.0.borrow();
+            if compiled.libraries == LibraryRegistry::revision()
+                && let Some((text, declared)) = compiled.by_instance.get(&id)
+                && text == source
+            {
+                return Arc::clone(declared);
+            }
+        }
+        let declared = self.of(source);
+        self.0
+            .borrow_mut()
+            .by_instance
+            .insert(id, (source.to_owned(), Arc::clone(&declared)));
+        declared
+    }
+
     pub fn of(&self, source: &str) -> Arc<ScriptDeclaration> {
         let mut compiled = self.0.borrow_mut();
         let libraries = LibraryRegistry::revision();
         if compiled.libraries != libraries {
             compiled.libraries = libraries;
             compiled.by_source.clear();
+            compiled.by_instance.clear();
         }
         if let Some(known) = compiled.by_source.get(source) {
             return Arc::clone(known);
@@ -91,5 +123,24 @@ mod tests {
             compile_record: None,
         }]);
         assert!(!Arc::ptr_eq(&before, &declarations.of(source)));
+    }
+
+    #[test]
+    fn an_instance_follows_its_source() {
+        let declarations = Declarations::default();
+        let one = "//@version=6\nindicator(\"One\")\nplot(close)";
+        let two = "//@version=6\nindicator(\"Two\")\nplot(close)";
+        let libraries = LibraryRegistry::revision();
+        let first = declarations.of_instance(1, one);
+        let again = declarations.of_instance(1, one);
+        // Another test publishing a library in between compiles everything again, rightly.
+        if LibraryRegistry::revision() == libraries {
+            assert!(Arc::ptr_eq(&first, &again));
+        }
+        assert_eq!(
+            declarations.of_instance(1, two).title.as_deref(),
+            Some("Two")
+        );
+        assert_eq!(first.title.as_deref(), Some("One"));
     }
 }

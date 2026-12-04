@@ -321,8 +321,8 @@ mod tests {
                 headers: Vec::new(),
                 retry: Retry::Never,
                 max_body_bytes: None,
-                pace: None,
-            }]
+                pace: None, body: None,
+}]
         );
     }
 

@@ -740,3 +740,35 @@ fn a_start_that_is_not_the_split_of_these_panes_has_no_line_to_drag() {
     assert!(drag_divider(600.0, &start, &three, 1, 10.0).is_empty());
     assert!(drag_divider(600.0, &start, &two[..1], 0, 10.0).is_empty());
 }
+
+#[test]
+fn status_line_switches_are_written_only_when_changed() {
+    let mut canvas = ChartCanvas::default();
+    let plain = serde_json::to_value(canvas).expect("serializes");
+    assert!(plain.get("status_line").is_none());
+    for item in [
+        StatusItem::ChartValues,
+        StatusItem::BarChange,
+        StatusItem::Titles,
+        StatusItem::Inputs,
+        StatusItem::Values,
+    ] {
+        assert!(canvas.shows(item), "{item:?} is on from the start");
+        canvas.toggle(item);
+        assert!(!canvas.shows(item));
+    }
+    let saved = serde_json::to_value(canvas).expect("serializes");
+    let read: ChartCanvas = serde_json::from_value(saved).expect("reads back");
+    assert_eq!(read, canvas);
+}
+
+#[test]
+fn inputs_are_written_only_with_titles() {
+    let mut canvas = ChartCanvas::default();
+    assert!(canvas.writes(StatusItem::Inputs));
+    canvas.toggle(StatusItem::Titles);
+    assert!(canvas.shows(StatusItem::Inputs));
+    assert!(!canvas.applies(StatusItem::Inputs));
+    assert!(!canvas.writes(StatusItem::Inputs));
+    assert!(canvas.writes(StatusItem::Values));
+}
