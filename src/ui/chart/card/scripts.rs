@@ -527,10 +527,10 @@ pub(super) fn draw_script_pane(
     style: &CanvasStyle,
     tick_xs: &[f32],
     pointer: Option<Pos2>,
-) -> Option<HoverTarget> {
+) -> DrawnPane {
     let plot = pane_plot(price_plot, pane);
     if plot.height() <= 1.0 {
-        return None;
+        return DrawnPane::default();
     }
     let scale = pane_scale(pine, visible, shown, plot, slot_width);
     let y_for = |value: f64| scale.y(value);
@@ -582,8 +582,21 @@ pub(super) fn draw_script_pane(
     layer.draw_foreground(&clipped);
     // Tables pin to the plot's corners and are never price-anchored, so they sit outside the
     // series clip.
-    layer.draw_tables(painter);
+    let tables = layer.draw_tables(painter);
     // The tooltip of a label or cell under the pointer, measured only while it is over the pane.
-    let pointer = pointer.filter(|pointer| plot.contains(*pointer) && layer.has_tooltips())?;
-    chart_render::target_at(&layer.hover_targets(painter), pointer).cloned()
+    let tooltip = pointer
+        .filter(|pointer| plot.contains(*pointer) && layer.has_tooltips())
+        .and_then(|pointer| {
+            chart_render::target_at(&layer.hover_targets(painter), pointer).cloned()
+        });
+    DrawnPane { tooltip, tables }
+}
+
+/// What a script pane's drawing leaves for the parts painted over it.
+#[derive(Default)]
+pub(super) struct DrawnPane {
+    /// The tooltip of the label or table cell under the pointer.
+    pub tooltip: Option<HoverTarget>,
+    /// Where the script's tables stand, for the pane's buttons to keep clear of.
+    pub tables: Vec<Rect>,
 }

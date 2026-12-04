@@ -299,7 +299,7 @@ mod tests {
             id: 1,
             name: "Majors".into(),
             chart_count: 2,
-            timeframe: Timeframe::DAY_1,
+            timeframe: Timeframe::DAY_1.label(),
             previews: Vec::new(),
         }
     }

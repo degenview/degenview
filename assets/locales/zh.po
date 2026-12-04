@@ -8162,6 +8162,10 @@ msgid "Link charts: position and zoom"
 msgstr "链接图表：位置和缩放"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "链接图表：周期相互独立"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "链接图表：缩放"
 
@@ -8273,6 +8277,14 @@ msgstr "正在加载"
 #: src/ui/replay/bar.rs
 msgid "Loading history"
 msgstr "正在加载历史"
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "正在加载回放所需的更早K线…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "没有这么早的 {timeframe} K线"
 
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
@@ -14515,6 +14527,10 @@ msgstr "立即同步"
 msgid "Sync horizontal position"
 msgstr "同步水平位置"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "同步周期"
+
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "同步已关闭。本机上的所有内容仍然保留，你的其他 Mac 会询问如何处理它们的副本。"
@@ -14530,6 +14546,10 @@ msgstr "同步内容"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "同步缩放级别"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "关闭后，所选周期仅应用于当前选中的图表。"
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"
@@ -20703,9 +20723,6 @@ msgstr "从 TradingView 导入…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "请安装 TradingView 桌面应用并登录，然后打开想要导入的布局和自选列表。"
 
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "其中各图表的周期不同。DegenView 的一个布局只有一个周期："
-
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "TradingView 应用已加载的布局、绘图、自选列表和脚本。"
 
@@ -20781,6 +20798,14 @@ msgstr "与 {symbol} 的对比：没有对应市场"
 
 msgid "The script library couldn’t be opened."
 msgstr "无法打开脚本库。"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "无法保留原周期的图表将使用："
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "{source} 没有 {interval} K线"
 
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "{interval} 周期在这里不是可用的时间周期"

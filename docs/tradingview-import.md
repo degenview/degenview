@@ -117,13 +117,19 @@ most of its drawings were made on.
   `v` stacked. DegenView grids are columns, so a chart spanning columns sits in the first, and its
   cards are one height in every column: a chart TradingView draws full height beside two stacked ones
   is half height here.
-- **Layouts** become saved layouts. A DegenView layout has one timeframe, TradingView one per chart:
-  the first chart's is used and the preview offers the others. Charts TradingView keeps but its grid
-  hides are not imported.
+- **Layouts** become saved layouts. Each chart opens on its TradingView interval: the first chart's
+  is the layout's shared timeframe, a chart on another holds its own, and the layout then comes with
+  **Sync timeframe** off ([linked charts](chart-sync.md#timeframes)). An interval with no timeframe
+  here, or none the mapped market serves (`Listing::serves`: Alpaca has no seconds candles), is
+  listed and replaced: by one of the layout's other intervals those markets all serve, or a day.
+  The preview offers the choice. Position and zoom stay linked, DegenView's
+  default; TradingView's own sync switches are not read. Charts TradingView keeps but its grid hides
+  are not imported.
 - **Drawings**: `model::tradingview::convert::TOOLS` is the one table. TradingView stores placement
   points, which our tools are built from. A time is `time_t + offset × bar`. A drawing belongs to a
   layout and a symbol there, to a chart and a market here: it goes to the first chart showing its
-  symbol, else the first opening on that market, else to the first chart under its own market, and
+  symbol (of several, the first whose interval shows it), else the first opening on that market, else
+  to the first chart under its own market, and
   the preview says that it shows once the chart is switched there.
 - **Groups and names**: a drawing's source names its innermost group (`groupId`, beside `state`);
   `drawing_groups` maps an id to `{name, parentId?, symbol}`. They become DegenView groups, nested

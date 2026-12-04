@@ -651,7 +651,7 @@ fn the_replays_cut_candles_are_what_the_capture_shows() {
     let timeline: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
     rig.workspace
         .replay
-        .start(candles[149].open_time, "BTCUSDT", timeline);
+        .start(candles[149].open_time, "BTCUSDT", timeline, None);
     rig.settle();
     rig.begin();
     rig.drag(rig.at(0, (0.2, 0.2)), rig.at(0, (0.8, 0.8)));
