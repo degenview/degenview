@@ -8,6 +8,7 @@ use crate::model::chart::canvas::{
     WatermarkMode,
 };
 use crate::model::chart::kind::LineDash;
+use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::viewport::MIN_VISIBLE as MIN_VISIBLE_CANDLES;
 use crate::model::{ChartCanvas, IndicatorConfig, SmallPrices};
 use crate::ui::chart::buttons::NavAction;
@@ -851,7 +852,7 @@ fn a_place_past_the_newest_bar_is_the_same_time_to_the_axis_the_sync_and_a_drawi
         newest + 5 * 24 * HOUR,
         "past the holiday and weekend"
     );
-    let shared = pointer.hover_time.expect("a time to share") as i64;
+    let shared = pointer.hover_time.expect("a time to share").from;
     assert!(
         (monday..calendar.after(newest, 3.0)).contains(&shared),
         "{shared} is not in Monday's slot"
@@ -1388,7 +1389,10 @@ fn the_crosshair_takes_its_style_and_stays_above_the_series() {
         frozen: false,
         owner_id: 99,
         x_fraction: 0.5,
-        time: Some(harness.candles[250].open_time as f64),
+        time: Some(BarPeriod {
+            from: harness.candles[250].open_time,
+            until: harness.candles[251].open_time,
+        }),
         level: Some(HoverLevel::Price(230.0)),
     });
     let (other, _) = harness.draw();
@@ -1413,7 +1417,11 @@ fn crosshair_time_on(mut harness: Harness, time: Option<f64>) -> Option<f64> {
         frozen: false,
         owner_id: 99,
         x_fraction: 0.5,
-        time,
+        // An hour's bar of the chart sharing it.
+        time: time.map(|time| BarPeriod {
+            from: time as i64,
+            until: time as i64 + HOUR,
+        }),
         level: Some(HoverLevel::Price(230.0)),
     });
     let (drawn, _) = harness.draw();
@@ -1508,7 +1516,14 @@ fn a_chart_reports_the_time_under_its_pointer_only_when_its_slots_are_time() {
         + f64::from(at.x - probe.plot.left()) / f64::from(probe.slot_width);
     let time = pointer.hover_time.expect("a time");
     // The bar under the pointer, as it opens: not a place between two bars.
-    assert_eq!(time, slot.floor() * HOUR as f64);
+    let from = slot.floor() as i64 * HOUR;
+    assert_eq!(
+        time,
+        BarPeriod {
+            from,
+            until: from + HOUR
+        }
+    );
 
     harness.card.appearance_mut().style.chart_type = ChartType::Kagi;
     let (_, pointer) = harness.draw();

@@ -1,5 +1,7 @@
 use super::*;
 use crate::model::chart::viewport::MIN_VISIBLE;
+use degenview_market_core::TimeUnit;
+use degenview_market_core::market::bucket::{Calendar, Grid};
 
 const MINUTE: i64 = 60_000;
 const HOUR: i64 = 60 * MINUTE;
@@ -759,8 +761,6 @@ fn charts_are_linked_both_ways_unless_the_user_says_otherwise() {
 /// Thursday is the Tuesday the time axis names there, not three days on.
 #[test]
 fn the_bars_to_come_are_counted_by_the_series_calendar() {
-    use degenview_market_core::Timeframe;
-    use degenview_market_core::market::bucket::{Calendar, Grid};
     const DAY: i64 = 86_400_000;
     let calendar = |grid, timeframe| Calendar { grid, timeframe };
     // Midnight UTC of Thursday 2026-12-03.
@@ -842,8 +842,6 @@ fn the_bars_to_come_are_counted_by_the_series_calendar() {
 /// closed time is a place of its own, past the newest bar but not at it, and it reads back.
 #[test]
 fn closed_time_past_the_newest_bar_is_not_the_newest_bar() {
-    use degenview_market_core::Timeframe;
-    use degenview_market_core::market::bucket::{Calendar, Grid};
     const HOUR: i64 = 3_600_000;
     let hourly = Calendar {
         grid: Grid::UsEquities,
@@ -873,8 +871,6 @@ fn closed_time_past_the_newest_bar_is_not_the_newest_bar() {
 /// A bar stamped in microseconds, or any time far beyond the calendar, is answered at once.
 #[test]
 fn a_time_beyond_all_reach_of_the_calendar_is_still_placed() {
-    use degenview_market_core::Timeframe;
-    use degenview_market_core::market::bucket::{Calendar, Grid};
     const HOUR: i64 = 3_600_000;
     let thursday = 20_790 * 24 * HOUR;
     for grid in [Grid::Utc, Grid::UsEquities, Grid::Forex] {
@@ -903,8 +899,6 @@ fn a_time_beyond_all_reach_of_the_calendar_is_still_placed() {
 /// time since the bar before.
 #[test]
 fn a_point_bar_on_a_calendar_lasts_one_bar_of_it() {
-    use degenview_market_core::Timeframe;
-    use degenview_market_core::market::bucket::{Calendar, Grid};
     const HOUR: i64 = 3_600_000;
     let hourly = Calendar {
         grid: Grid::UsEquities,
@@ -927,81 +921,163 @@ fn a_point_bar_on_a_calendar_lasts_one_bar_of_it() {
     }
 }
 
-/// A synced crosshair names the bar it is on, not a place between bars: anywhere over a stock's
-/// Friday every chart shows Friday, past candles and bars to come alike.
+/// One chart's pointer on slot `x`, and the slot another chart marks for it.
+fn marked(leader: &TimeAxis, x: f64, follower: &TimeAxis) -> f64 {
+    follower
+        .slot_of(leader.bar_period(x).expect("a bar"))
+        .expect("a bar")
+}
+
+/// Midnight UTC of the date `days` after 2026-11-01, a Sunday.
+fn date(days: i64) -> i64 {
+    (20_758 + days) * DAY
+}
+
+/// Bars of `timeframe` on `grid` opening at `opens`.
+fn candles(grid: Option<Grid>, timeframe: Timeframe, opens: &[i64]) -> TimeAxis<'static> {
+    let length = timeframe.nominal_ms();
+    let bars: Vec<Kline> = opens.iter().map(|&open| bar(open, length)).collect();
+    TimeAxis::new(Box::leak(bars.into_boxed_slice()))
+        .of_length(Some(timeframe))
+        .counted_by(grid.map(|grid| Calendar { grid, timeframe }))
+}
+
+/// Daily bars of the dates from Monday 2026-11-02 to Friday 13th and Monday 16th, `stamp` after
+/// midnight UTC: slots 0 to 4 are the first week, 5 to 9 the second, 10 is the 16th.
+fn weekdays_stamped(grid: Option<Grid>, stamp: i64) -> TimeAxis<'static> {
+    let opens: Vec<i64> = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 15]
+        .map(|day| date(day) + stamp)
+        .to_vec();
+    candles(grid, Timeframe::DAY_1, &opens)
+}
+
+fn round_days() -> TimeAxis<'static> {
+    let opens: Vec<i64> = (0..17).map(date).collect();
+    candles(Some(Grid::Utc), Timeframe::DAY_1, &opens)
+}
+
+/// A day is a date whatever hour its provider stamps it at: UTC midnight (Yahoo, Binance), New
+/// York midnight (Alpaca), the evening before (Oanda), and with or without a bar calendar.
 #[test]
-fn a_pointer_over_a_bar_shares_that_bars_date_and_each_chart_finds_its_own_bar() {
-    use degenview_market_core::Timeframe;
-    use degenview_market_core::market::bucket::{Calendar, Grid};
-    const HOUR: i64 = 3_600_000;
-    const DAY: i64 = 24 * HOUR;
-    let calendar = |grid, timeframe| Calendar { grid, timeframe };
-    // Midnight UTC of Friday 2026-12-04.
-    let friday = 20_791 * DAY;
-    let stock = calendar(Grid::UsEquities, Timeframe::DAY_1);
-    let counted = |bars: &'static [Kline], calendar| TimeAxis::new(bars).counted_by(Some(calendar));
-    let leak = |bars: Vec<Kline>| -> &'static [Kline] { Box::leak(bars.into_boxed_slice()) };
-
-    // A stock's days stamped at UTC midnight (Yahoo) and at New York midnight (Alpaca).
-    for stamp in [0, 5 * HOUR] {
-        let days = counted(
-            leak(vec![
-                bar(friday - DAY + stamp, DAY),
-                bar(friday + stamp, DAY),
-            ]),
-            stock,
-        );
-        // Anywhere over Friday, and over the bar to come after it (Monday).
-        for x in [1.0, 1.5, 1.99] {
-            assert_eq!(
-                days.bar_time(x),
-                Some((friday + 14 * HOUR + HOUR / 2) as f64),
-                "{x}"
-            );
+fn charts_of_days_stamped_differently_mark_the_same_date() {
+    let stock = Some(Grid::UsEquities);
+    let providers = [
+        weekdays_stamped(stock, 0),
+        weekdays_stamped(stock, 5 * HOUR),
+        weekdays_stamped(None, -2 * HOUR),
+        weekdays_stamped(None, 0),
+    ];
+    for (a, leader) in providers.iter().enumerate() {
+        for (b, follower) in providers.iter().enumerate() {
+            for slot in 0..11 {
+                for part in [0.0, 0.5, 0.99] {
+                    let found = marked(leader, f64::from(slot) + part, follower);
+                    assert_eq!(found, f64::from(slot), "{a} to {b}, {slot} + {part}");
+                }
+            }
         }
-        assert_eq!(
-            days.bar_time(2.7),
-            Some((friday + 3 * DAY + 14 * HOUR + HOUR / 2) as f64)
-        );
-
-        // A market that never closes: its Friday for the stock's, and its weekend is the
-        // stock's Friday, the newest bar, not a bar to come.
-        let round = counted(
-            leak(
-                (0..5)
-                    .map(|back| bar(friday - (3 - back) * DAY, DAY))
-                    .collect(),
-            ),
-            calendar(Grid::Utc, Timeframe::DAY_1),
-        );
-        let shared = days.bar_time(1.5).expect("a time");
-        assert_eq!(round.slot_of(shared), Some(3.0));
-        for x in [3.0, 3.5, 3.99] {
-            let shared = round.bar_time(x).expect("a time");
-            assert_eq!(days.slot_of(shared), Some(1.0), "Friday at {x}");
-        }
-        let saturday = round.bar_time(4.5).expect("a time");
-        assert_eq!(days.slot_of(saturday), Some(1.0));
-        let monday = (friday + 3 * DAY + 14 * HOUR) as f64;
-        assert_eq!(days.slot_of(monday), Some(2.0));
-
-        // A finer chart of the stock stands on a bar of Friday's session.
-        let hourly = calendar(Grid::UsEquities, Timeframe::HOUR_1);
-        let open = friday + 14 * HOUR + HOUR / 2;
-        let hours = counted(
-            leak(vec![bar(hourly.after(open, -1.0), HOUR), bar(open, HOUR)]),
-            hourly,
-        );
-        assert_eq!(hours.slot_of(shared), Some(1.0));
-        // And its own bar under the pointer is shared as it opens.
-        assert_eq!(hours.bar_time(1.7), Some(open as f64));
     }
+    // A market that never closes: the 13th is Friday for all, and its weekend is that Friday.
+    let round = round_days();
+    for follower in &providers {
+        assert_eq!(marked(&round, 12.5, follower), 9.0);
+        assert_eq!(marked(&round, 13.5, follower), 9.0, "Saturday");
+        assert_eq!(marked(&round, 14.5, follower), 9.0, "Sunday");
+        assert_eq!(marked(follower, 9.5, &round), 12.0, "and back");
+    }
+}
 
-    // A currency pair's Friday opens on Thursday evening and still names Friday.
-    let pair = calendar(Grid::Forex, Timeframe::DAY_1);
-    let opens = friday - DAY + 22 * HOUR;
-    let days = counted(leak(vec![bar(opens - DAY, DAY), bar(opens, DAY)]), pair);
-    let shared = days.bar_time(1.2).expect("a time");
-    assert_eq!(shared, (friday + 14 * HOUR + HOUR / 2) as f64);
-    assert_eq!(days.slot_of(shared), Some(1.0));
+#[test]
+fn a_finer_or_coarser_chart_marks_a_bar_of_the_same_time() {
+    let stock = weekdays_stamped(Some(Grid::UsEquities), 0);
+    // Hourly stock bars from Thursday 12th's last to Friday 13th's second.
+    let open = date(12) + 14 * HOUR + HOUR / 2;
+    let hours = candles(
+        Some(Grid::UsEquities),
+        Timeframe::HOUR_1,
+        &[date(11) + 20 * HOUR + HOUR / 2, open, open + HOUR],
+    );
+    // Over Friday: the session's first bar, though the date began the evening before in New York.
+    assert_eq!(marked(&stock, 9.5, &hours), 1.0);
+    // And a bar to come: Monday, by both calendars.
+    let monday = hours
+        .bar_period(f64::from(3 + 5))
+        .expect("a bar to come")
+        .from;
+    assert_eq!(monday, date(15) + 14 * HOUR + HOUR / 2);
+    assert_eq!(marked(&stock, 10.5, &hours), 8.0);
+    // A round-the-clock hour that overlaps the open of an offset session marks that session's bar.
+    let round_hours = candles(
+        Some(Grid::Utc),
+        Timeframe::HOUR_1,
+        &[
+            date(12) + 13 * HOUR,
+            date(12) + 14 * HOUR,
+            date(12) + 15 * HOUR,
+        ],
+    );
+    assert_eq!(marked(&round_hours, 1.5, &hours), 1.0);
+    // A day marks no bar later than its start on a finer chart, so today's, still forming, marks
+    // none to come: here midnight, 13 hours before the first bar held.
+    let round = round_days();
+    assert_eq!(marked(&round, 12.5, &round_hours), -13.0);
+    // A week holds its days; a month that begins on a Sunday starts with Monday's bar.
+    let weeks = candles(
+        Some(Grid::UsEquities),
+        Timeframe::WEEK_1,
+        &[date(1), date(8)],
+    );
+    assert_eq!(marked(&stock, 9.5, &weeks), 1.0);
+    let november = candles(Some(Grid::Utc), Timeframe::MONTH_1, &[date(0)]);
+    assert_eq!(marked(&november, 0.5, &stock), 0.0);
+}
+
+#[test]
+fn a_currency_pairs_days_name_their_trading_date() {
+    let pair = Some(Grid::Forex);
+    // Each opens 22:00 the evening before: Thursday 12th, Friday 13th, Monday 16th.
+    let days = candles(
+        pair,
+        Timeframe::DAY_1,
+        &[
+            date(10) + 22 * HOUR,
+            date(11) + 22 * HOUR,
+            date(14) + 22 * HOUR,
+        ],
+    );
+    let stock = weekdays_stamped(Some(Grid::UsEquities), 5 * HOUR);
+    assert_eq!(marked(&days, 1.5, &stock), 9.0);
+    assert_eq!(marked(&stock, 9.5, &days), 1.0);
+    // Thursday evening, past the rollover, is already Friday for the pair.
+    let hours = candles(pair, Timeframe::HOUR_1, &[date(11) + 23 * HOUR]);
+    assert_eq!(marked(&hours, 0.5, &days), 1.0);
+    // A bar of two days that opens on the weekend names the Monday it trades.
+    let pairs = candles(pair, timeframe_of_days(2), &[date(13) + 22 * HOUR]);
+    assert_eq!(pairs.bar_period(0.5).expect("a bar").from, date(15));
+    assert_eq!(marked(&pairs, 0.5, &stock), 10.0);
+}
+
+fn timeframe_of_days(count: u16) -> Timeframe {
+    Timeframe::new(count, TimeUnit::Day).expect("a timeframe")
+}
+
+#[test]
+fn a_broken_place_or_time_is_answered_without_a_hang() {
+    let days = weekdays_stamped(Some(Grid::UsEquities), 0);
+    for x in [f64::NAN, f64::INFINITY, 1e12, -1e300] {
+        assert_eq!(days.bar_period(x), None, "{x}");
+    }
+    // A stock's bar of two days stamped on a Sunday holds Monday only: the Sunday is the bar
+    // before's, as every weekend is.
+    let pairs = candles(
+        Some(Grid::UsEquities),
+        timeframe_of_days(2),
+        &[date(11), date(14)],
+    );
+    let (from, until) = (date(14) + 15 * HOUR, date(14) + 16 * HOUR);
+    assert_eq!(pairs.slot_of(BarPeriod { from, until }), Some(0.0));
+    for from in [i64::MIN, i64::MAX, 1 << 60] {
+        let until = from.saturating_add(DAY);
+        assert!(days.slot_of(BarPeriod { from, until }).is_some());
+    }
 }

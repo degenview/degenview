@@ -110,14 +110,21 @@ unrevealed bars cannot be shown and nothing here steps replay.
 ## The crosshair
 
 The crosshair stays shared by every chart of the tab, but by **time**, not by position on the plot,
-and by the bar, as TradingView's: the chart under the pointer reports the time of the bar under it
-(`TimeAxis::bar_time`), and every other chart draws its column on its own bar holding that time
-(`TimeAxis::slot_of`, the last bar to have opened by it). An intraday bar is its open. A bar of a
-day or longer on a series with a calendar is a date: it is reported as 14:30 UTC on its first
-trading date, when US stocks, a currency pair's trading day and a market that never closes are all
-inside that date. So over a stock's Friday a crypto chart shows Friday, an hourly stock chart a bar
-of Friday's session, and over a crypto Saturday a stock chart stays on Friday. TradingView reports a
-stock's day as its session open (`timeScale().points().roughTime`, read from its chart 2026-12-04).
+and by the bar, as TradingView's: the chart under the pointer reports the **period** of the bar
+under it (`TimeAxis::bar_period`), and every other chart marks, in the middle of its slot, its own
+bar for that period (`TimeAxis::slot_of`).
+
+- A bar of a day or longer covers its trading **dates**, midnight to midnight UTC, whatever hour its
+  provider stamps it at (UTC midnight, New York midnight, the evening before); a shorter bar covers
+  its timeframe's length from its open. A prediction market's line points are instants.
+- The other chart marks its bar that covers the period's start; failing that, its first bar to open
+  within the period (a month beginning on a Sunday starts with Monday's); failing that, its last bar
+  before it (a stock chart under a crypto Saturday stays on Friday).
+- So over a stock's Friday a crypto chart shows Friday, an hourly stock chart that session's first
+  bar, and a currency pair its Friday although that day opened on Thursday evening.
+
+TradingView reports the hovered bar's time, a stock day as its session open
+(`timeScale().points().roughTime`, read from its chart 2026-12-04); it was not compared pair by pair.
 A chart whose bar is off its screen draws no column. Price-based types (Renko, Kagi, ...) have no
 time: they neither report one nor draw another chart's column, but still draw their own crosshair
 under the pointer. `CrosshairInfo.x_fraction` stays for that, read only by the chart that owns the

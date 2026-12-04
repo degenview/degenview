@@ -23,7 +23,11 @@ impl ChartCard {
     /// runs on by the same calendar as its time axis.
     pub(super) fn sync_axis<'a>(&self, source: DataSource, candles: &'a [Kline]) -> TimeAxis<'a> {
         let drawn = self.appearance.style.effective_type(source);
-        TimeAxis::new(candles).counted_by(self.bar_calendar(drawn, source))
+        // A prediction market's line has points of its own spacing, whatever the timeframe says.
+        let timeframe = self.timeframe.filter(|_| !source.is_prediction_market());
+        TimeAxis::new(candles)
+            .of_length(timeframe)
+            .counted_by(self.bar_calendar(drawn, source))
     }
 
     /// Brings the viewport to where the chart that last navigated left the others, before this
