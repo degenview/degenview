@@ -18,7 +18,8 @@ use degenview_market_core::Kline;
 impl Session {
     /// Keeps what a `varip` variable points at, the `varip` fields of every object, and everything
     /// reachable from either through arrays, maps, matrices and objects, so the next tick of this
-    /// bar can have them back after the rollback. Costs nothing for a script with neither.
+    /// bar can have them back after the rollback. Also keeps every copy a slice came apart onto,
+    /// whichever names the slice. Costs nothing for a script with none of these.
     pub(super) fn capture_intrabar_objects(&mut self) {
         self.intrabar_objects.clear();
         // The references still to follow; `seen` keeps a cycle from being followed twice.
@@ -105,6 +106,39 @@ impl Session {
             if let Some(captured) = captured {
                 self.intrabar_objects.push(captured);
             }
+        }
+        self.capture_detached_copies(&seen);
+    }
+
+    /// What a slice came apart onto is never rolled back, whichever names the slice. An object the
+    /// tick made and put there stays, blank: its fields read `na`, unless `kept` (what `varip`
+    /// keeps) has it.
+    fn capture_detached_copies(&mut self, kept: &HashSet<(RefKind, usize)>) {
+        let committed = self.working.committed_reference();
+        for &id in &self.working.detached_copies {
+            let Some(array) = self.working.arrays.get(&id).filter(|_| id <= committed) else {
+                continue;
+            };
+            for item in array.own() {
+                if let &RuntimeValue::Ref(RefKind::Object, target) = item
+                    && target > committed
+                    && !kept.contains(&(RefKind::Object, target))
+                    && let Some(object) = self.working.instances.get(&target)
+                {
+                    let mut blank = object.clone();
+                    for value in blank.fields.values_mut() {
+                        *value = match value {
+                            // A `bool` is never `na`.
+                            RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
+                            _ => RuntimeValue::Na,
+                        };
+                    }
+                    self.intrabar_objects
+                        .push(IntrabarObject::Object(target, blank));
+                }
+            }
+            self.intrabar_objects
+                .push(IntrabarObject::Array(id, array.clone()));
         }
     }
 

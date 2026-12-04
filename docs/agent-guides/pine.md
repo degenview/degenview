@@ -191,6 +191,12 @@
       before the claim, and slices of other bars, stay on the array. A field or a collection
       claims nothing, a name that moves on or lets go keeps the claim, and slices of slices are
       not counted (`runtime::session::slice_claims`).
+    - What a slice came apart onto, either way, is held by no name, and no live tick rolls it back
+      (TradingView, 2026-12-04, also for a `var` slice): under a slice of a slice the copied
+      window keeps its end, under a second slice of an array the copy keeps its elements. The
+      slice itself still rolls back or not by how it is held (`RuntimeState::detached_copies`).
+      An object the tick made and put into a copy is still there afterwards, blank: not `na`, its
+      fields `na` (a `bool` `false`). Not probed inside a request.
     - `from` must name an element (`slice(size, size)` fails), `to` may be the size.
     - Parent shrunk below the end: the window shows what is left and grows back. `set`, `fill`,
       `insert`, `push` and `remove` first bring the stored end back to the parent's *size* (not to

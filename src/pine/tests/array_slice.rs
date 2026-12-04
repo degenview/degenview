@@ -843,6 +843,71 @@ fn a_slice_end_follows_how_the_slice_is_held() {
     );
 }
 
+/// TradingView, live ticks (2026-12-04): what a slice came apart onto is not rolled back with a
+/// tick, though the name holding the slice is: the end of the copied window under a slice of a
+/// slice, the copied elements under a second slice of an array.
+#[test]
+fn what_a_slice_came_apart_onto_survives_a_tick() {
+    let seen = super::varip::live_bar(
+        "var x = array.from(1, 2, 3, 4, 5, 6)\n\
+         var s = x.slice(0, 2)\n\
+         var t = s.slice(0, 2)\n\
+         var y = array.from(1, 2, 3, 4, 5, 6)\n\
+         var first = y.slice(0, 5)\n\
+         var second = y.slice(0, 5)\n\
+         var z = array.from(1, 2, 3)\n\
+         var kept = z.slice(0, 3)\n\
+         var copied = z.slice(0, 3)\n\
+         if barstate.islastconfirmedhistory or barstate.isrealtime\n    \
+             if t.size() > 0\n        t.pop()\n    \
+             second.pop()\n    \
+             copied.set(0, copied.get(0) + 1)\n\
+         plot(x.size())\n\
+         plot(t.size())\n\
+         plot(second.size())\n\
+         plot(y.size())\n\
+         plot(copied.get(0))\n\
+         plot(z.get(0))",
+    );
+    // The history, two ticks and the close of the same bar.
+    assert_eq!(
+        seen,
+        [
+            [5.0, 1.0, 4.0, 6.0, 2.0, 1.0],
+            [4.0, 0.0, 3.0, 6.0, 3.0, 1.0],
+            [5.0, 0.0, 3.0, 6.0, 4.0, 1.0],
+            [5.0, 0.0, 2.0, 6.0, 5.0, 1.0],
+        ]
+    );
+}
+
+/// TradingView, live ticks (2026-12-04): an object a tick made and put into such a copy is still
+/// there on the next one, but blank: it is not `na`, its fields are, a `bool` is `false`.
+#[test]
+fn an_object_a_tick_made_stays_in_the_copy_without_its_fields() {
+    let seen = super::varip::live_bar(
+        "type P\n    int v\n    bool b\n\
+         var x = array.from(P.new(1, true), P.new(2, true))\n\
+         var s = x.slice(0, 2)\n\
+         var t = x.slice(0, 2)\n\
+         held = t.get(0)\n\
+         plot(na(held) ? 1 : 0)\n\
+         plot(nz(held.v, -1))\n\
+         plot(held.b ? 1 : 0)\n\
+         plot(x.get(0).v)\n\
+         if barstate.isrealtime\n    t.set(0, P.new(7, true))",
+    );
+    assert_eq!(
+        seen,
+        [
+            [0.0, 1.0, 1.0, 1.0],
+            [0.0, 1.0, 1.0, 1.0],
+            [0.0, -1.0, 0.0, 1.0],
+            [0.0, -1.0, 0.0, 1.0],
+        ]
+    );
+}
+
 /// TradingView (2026-12-04): once a `var` or `varip` name has taken a slice of an array, a slice
 /// made later on the same bar comes apart from the array when the bar confirms. Each case writes
 /// `a.set(0, 9)` on a later bar.

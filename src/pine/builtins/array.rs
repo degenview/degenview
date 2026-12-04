@@ -211,6 +211,7 @@ pub fn detach_slices(state: &mut RuntimeState, since: usize, claimed: &FastMap<u
                     continue;
                 };
                 let copy = insert(state, kept);
+                state.detached_copies.push(copy);
                 copies.insert(window.parent, copy);
                 copy
             }

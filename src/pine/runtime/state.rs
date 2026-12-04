@@ -154,6 +154,9 @@ pub struct RuntimeState {
     pub alerts: Vec<AlertEvent>,
     pub broker: Broker,
     pub next_reference: usize,
+    /// The copies slices came apart onto (`array::detach_slices`). No name holds one, and an
+    /// unconfirmed tick does not roll one back: its elements, or for a slice of a slice its end.
+    pub(crate) detached_copies: Vec<usize>,
     /// When the unreachable collections are next looked for (`runtime::reclaim`).
     pub(crate) sweep: Schedule,
     pub bar_index: i64,
