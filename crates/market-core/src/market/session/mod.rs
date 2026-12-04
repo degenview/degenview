@@ -4,7 +4,8 @@
 //!
 //! A half day needs its close, since trades go on being reported after it. A holiday holds no
 //! bar, so the bar grid, [`is_open`] and Pine's `session.*` count it as a weekday; what must know
-//! when trading really stopped asks [`is_trading_day`].
+//! when trading really stopped, or count bars still to come (`bucket::Calendar`), asks
+//! [`is_trading_day`] or [`holidays`].
 //!
 //! The forex trading day, which rolls over at 17:00 New York on the same clock, is [`forex`].
 
@@ -99,6 +100,12 @@ pub fn is_trading_day(day: i64) -> bool {
 /// on a Saturday is not taken at all. Closures the exchanges call once are not in it.
 pub fn is_holiday(day: i64) -> bool {
     let (year, _, _) = civil_from_days(day);
+    holidays(year).any(|holiday| holiday == day)
+}
+
+/// The weekdays of `year` the exchange is shut all day for ([`is_holiday`]), in order, as days
+/// since the epoch.
+pub fn holidays(year: i64) -> impl Iterator<Item = i64> {
     // A date's day off: the Friday before a Saturday, the Monday after a Sunday.
     let taken = |month, date| {
         let day = days_from_civil(year, month, date);
@@ -130,7 +137,8 @@ pub fn is_holiday(day: i64) -> bool {
         Some(nth_weekday(year, 11, THURSDAY, 4)),
         Some(taken(12, 25)),
     ]
-    .contains(&Some(day))
+    .into_iter()
+    .flatten()
 }
 
 /// Easter Sunday of `year` in the Gregorian calendar, as days since the epoch.
