@@ -3074,3 +3074,60 @@ fn many_deletes_go_out_in_batches_without_waiting() {
     assert_eq!(outbox_len(&a), 0);
     assert_eq!(cloud.names(), ["layout.10"]);
 }
+
+/// A completion that is not of a fetch asked since the delete clears nothing: fetches queue up
+/// behind one another.
+#[test]
+fn another_fetch_s_completion_does_not_clear_a_delete() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    put(&b, &[]);
+    b.core.request_sync();
+    // The fetch just asked for is still out; one from before it reports.
+    b.deliver(TransportEvent::FetchComplete { id: 0 });
+    b.core.pump();
+    assert_eq!(outbox_len(&b), 1);
+    assert_eq!(cloud.delete_attempts(), 0);
+}
+
+/// Fetched, and deleted before the app got round to applying it: the delete is called off when it
+/// is applied. What was brought back whole is also noted on disk, so a quit does not lose it.
+#[test]
+fn a_delete_made_while_an_edit_waits_to_be_applied_is_called_off() {
+    let of = |drawings: &'static [(u64, f64)]| {
+        move |mac: &Mac| put_layouts(mac, &[layout(10, "Main", &[(1, "BTC", drawings)])])
+    };
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    of(&[(1, 1.0)])(&a);
+    settle(&mut a, &mut b);
+    let held = cloud.names();
+    put_layouts(&a, &[layout(10, "Renamed", &[(1, "BTC", &[(1, 1.0)])])]);
+    a.run();
+
+    b.hold_applies = true;
+    b.core.request_sync();
+    b.run();
+    put_layouts(&b, &[]);
+    let batch = b.batches.last().unwrap().clone();
+    b.apply_to_store(&batch);
+    let asked = b
+        .store
+        .lock()
+        .unwrap()
+        .setting::<bool>(crate::store::sync::REFETCH_SETTING);
+    assert_eq!(asked, Some(true));
+    b.core.remote_applied(batch.id);
+    b.unapplied.clear();
+    b.hold_applies = false;
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.names(), held);
+    for mac in [&a, &b] {
+        assert_eq!(rows(mac, "saved_view")[0]["name"], "Renamed");
+        assert_eq!(drawings_of(&rows(mac, "saved_view")[0], 1), [(1, 1.0)]);
+    }
+}

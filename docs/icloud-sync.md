@@ -303,14 +303,18 @@ one write is *held* for explicit confirmation instead of propagating.
 so the server cannot refuse a delete made from an old version, as it refuses an old save. A queued
 delete is therefore sent only after a fetch that began after it was queued has ended and been
 applied (`DeleteGate`; positions in the queue, not clocks). That fetch is asked for at once, and
-again every ten seconds while it fails; going offline, an account change or a failed fetch starts
-over. The Swift bridge reports `fetch_complete` only when the zone was read.
+again every ten seconds while it fails; going offline or an account change starts over. Fetches
+carry a number which `fetch_complete` returns, since they queue up behind one another, and a
+completion clears only what was queued before its own fetch was asked for. The Swift bridge reports
+`fetch_complete` only when the zone was read.
 
-A fetched record this Mac had not seen calls off a waiting delete of it, whether or not this
-version can read it; the version the delete was made from (its own upload coming back, a fetch
+A fetched record this Mac had not seen calls off a waiting delete of it when it is applied (so a
+delete made while it waited is called off too), or on arrival when this version cannot read it; the
+version the delete was made from (its own upload coming back, a fetch
 from scratch) does not. A layout with its drawings, and a portfolio with its transactions, stand or
 fall together: when any of them changed elsewhere, the whole delete is called off and everything
-is fetched again, because iCloud does not resend what did not change. So a drawing or transaction
+is fetched again, because iCloud does not resend what did not change (noted on disk as
+`sync.refetch`, so a quit does not lose it). So a drawing or transaction
 deleted on its own, still waiting when its layout or portfolio is brought back, returns too (for
 transactions, whichever portfolio it was in: a deleted one no longer says).
 

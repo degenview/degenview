@@ -322,7 +322,7 @@ impl MockTransport {
         });
     }
 
-    fn fetch(&mut self) {
+    fn fetch(&mut self, id: u64) {
         let inner = self.cloud.inner.lock().unwrap();
         let mut order: Vec<(String, bool)> = Vec::new();
         for change in &inner.log[self.token.min(inner.log.len())..] {
@@ -360,7 +360,7 @@ impl MockTransport {
                 (new_token as u64).to_le_bytes().to_vec(),
             ));
         }
-        self.events.push_back(TransportEvent::FetchComplete);
+        self.events.push_back(TransportEvent::FetchComplete { id });
     }
 }
 
@@ -394,7 +394,7 @@ impl SyncTransport for MockTransport {
                 }
             }
             TransportCommand::Send => self.send_staged(),
-            TransportCommand::Fetch => self.fetch(),
+            TransportCommand::Fetch { id } => self.fetch(id),
             TransportCommand::DeleteZone => {
                 let failing = {
                     let mut inner = self.cloud.inner.lock().unwrap();

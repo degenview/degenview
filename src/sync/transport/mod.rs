@@ -135,7 +135,11 @@ pub enum TransportCommand {
         changes: Vec<StagedChange>,
     },
     Send,
-    Fetch,
+    /// `id` comes back on this fetch's [`TransportEvent::FetchComplete`]: fetches queue up behind
+    /// one another, and a completion has to be matched to the one that was asked.
+    Fetch {
+        id: u64,
+    },
     DeleteZone,
     Stop,
 }
@@ -184,7 +188,9 @@ pub enum TransportEvent {
     },
     Zone(ZoneEvent),
     /// A fetch ran to the end: everything iCloud holds newer than the checkpoint has been delivered.
-    FetchComplete,
+    FetchComplete {
+        id: u64,
+    },
     /// The zone this Mac asked to delete is gone (confirmation of `DeleteZone`).
     ZoneDeleted,
     Network {
