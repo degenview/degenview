@@ -3852,7 +3852,8 @@ fn a_time_on_the_forming_bar_after_a_gap_is_on_that_bar() {
     );
     let mut data = bars(3);
     data[2].open_time = 600_000;
-    data[2].close_time = 660_000;
+    // A provider's close time is the bar's last millisecond.
+    data[2].close_time = 659_999;
     // The chart's timeframe, as the app passes it (`with_timeframe_seconds`).
     session.configured_bar_seconds = Some(60.0);
     session
@@ -3873,6 +3874,49 @@ fn a_time_on_the_forming_bar_after_a_gap_is_on_that_bar() {
     assert_eq!((output.lines[0].x1, output.lines[0].x2), (2, 2));
     let labels: Vec<_> = output.labels.iter().map(|label| label.x).collect();
     assert_eq!(labels, [3, 1]);
+}
+
+/// The last `59s` bar of a day lasts 24 seconds. Its `time_close` is the next bar while it forms,
+/// as it is once the bar has closed: a drawing anchored there must not move on the close.
+#[test]
+fn a_drawing_at_a_short_bars_time_close_stays_put_when_the_bar_closes() {
+    use crate::pine::compiler::program::{BarEvent, BarPhase};
+
+    let source = "//@version=6\nindicator(\"T\")\n\
+         if barstate.islast\n\
+         \x20   label.new(time_close, 1.0, \"end\", xloc.bar_time)";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    // The last two bars of a UTC day: 59 seconds, then what is left until midnight.
+    let mut data = bars(2);
+    data[0].open_time = 86_317_000;
+    data[0].close_time = 86_375_999;
+    data[1].open_time = 86_376_000;
+    data[1].close_time = 86_399_999;
+    session.configured_bar_seconds = Some(59.0);
+    session
+        .load_history(&data[..1], Some(&data[1]), Some(59.0))
+        .expect("history");
+    let mut label_after = |phase| {
+        let event = BarEvent {
+            candle: data[1].clone(),
+            phase,
+        };
+        session.execute(event, true, None).expect("bar");
+        session.output().labels.last().expect("a label").x
+    };
+    let forming = label_after(BarPhase::RealtimeTick { is_new: true });
+    let closed = label_after(BarPhase::RealtimeClose { is_new: false });
+    assert_eq!((forming, closed), (2, 2));
 }
 
 /// Measured on TradingView: it takes `bar_index - 5 / 2` and draws 3 bars back.
