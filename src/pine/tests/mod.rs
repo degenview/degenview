@@ -1,6 +1,8 @@
 //! End-to-end tests of the engine that belong to no single module.
 
 #[cfg(test)]
+mod array_slice;
+#[cfg(test)]
 pub(in crate::pine) mod bar_end;
 #[cfg(test)]
 pub(in crate::pine) mod bench;

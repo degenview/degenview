@@ -43,6 +43,11 @@ pub(super) const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 const SLOW_REFRESH_INTERVAL: Duration = Duration::from_secs(15);
 const SLOW_RETRY_INTERVAL: Duration = Duration::from_secs(45);
 
+/// Whether `source` gives few requests, so that a failure is not asked again at once.
+pub(super) fn is_rationed(source: DataSource) -> bool {
+    service::is_paced(source) || source.metered_poll(None).is_some()
+}
+
 /// A replay that leaves a chart fewer bars than this has it fetch older ones.
 const REPLAY_CONTEXT: usize = 200;
 
@@ -195,6 +200,14 @@ impl Chart {
         self.card.is_none()
     }
 
+    /// Whether the source answered that it lists no such market: nothing to stream, and some
+    /// venues close the whole connection that asks.
+    pub(super) fn is_unlisted(&self) -> bool {
+        self.error
+            .as_ref()
+            .is_some_and(ProviderError::is_unknown_symbol)
+    }
+
     /// Whether indicators and scripts can be put on this chart: a market chart whose source has
     /// a price to study (not a prediction market or a CoinMarketCap gauge).
     pub(super) fn takes_indicators(&self) -> bool {
@@ -230,7 +243,12 @@ impl Chart {
             | DataSource::Yahoo
             | DataSource::Oanda
             | DataSource::Tiingo => self.source.display_symbol(&self.symbol),
-            DataSource::DexScreener => self.source.base_asset(&self.display_title()),
+            DataSource::Hyperliquid if !self.source.is_opaque(&self.symbol) => {
+                self.source.display_symbol(&self.symbol)
+            }
+            DataSource::DexScreener | DataSource::Hyperliquid => {
+                self.source.base_asset(&self.display_title())
+            }
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => {
                 String::new()
             }
@@ -247,11 +265,13 @@ impl Chart {
     pub(super) fn apply_watchlist_metadata(&mut self, item: &WatchlistInstrument) {
         let source = item.instrument.source;
         self.chart.set_title(
-            (source == DataSource::DexScreener || source.is_prediction_market()).then(|| {
-                item.display_name
-                    .clone()
-                    .unwrap_or_else(|| item.name.clone())
-            }),
+            (source.is_opaque(&item.instrument.symbol) || source.is_prediction_market()).then(
+                || {
+                    item.display_name
+                        .clone()
+                        .unwrap_or_else(|| item.name.clone())
+                },
+            ),
         );
         self.image_url = item.image_url.clone();
     }
@@ -327,6 +347,7 @@ impl Chart {
         chart.chart.set_y_zoom(saved.y_zoom);
         chart.chart.set_appearance(saved.appearance);
         chart.chart.set_pine_instances(instances);
+        chart.chart.set_legend_collapsed(saved.legend_collapsed);
         chart.chart.set_visible_candles(saved.candle_count as usize);
         chart.chart.restore_viewport(saved.viewport);
         chart.indicators = saved.indicators;
@@ -411,11 +432,20 @@ impl Chart {
 
     /// How long after a fetch began the next one is due at `now_ms`.
     pub(super) fn refresh_after(&self, now_ms: i64) -> Duration {
-        match (self.refresh_cadence(), self.error.is_some()) {
-            (SLOW_REFRESH_INTERVAL, true) => SLOW_RETRY_INTERVAL,
-            // A failed fetch is asked again as soon as any other, open market or not.
-            (cadence, false) if self.source.bars_are_settled(now_ms) => cadence.max(SETTLED_POLL),
-            (cadence, _) => cadence,
+        let cadence = self.refresh_cadence();
+        if self.error.is_some() {
+            // A failed fetch is asked again as soon as any other, open market or not; where
+            // requests are rationed it is left alone rather than spending them on retries.
+            return if is_rationed(self.source) {
+                cadence.max(SLOW_RETRY_INTERVAL)
+            } else {
+                cadence
+            };
+        }
+        if self.source.bars_are_settled(now_ms) {
+            cadence.max(SETTLED_POLL)
+        } else {
+            cadence
         }
     }
 
@@ -431,10 +461,11 @@ impl Chart {
 
     /// How often the source is asked for candles while it answers.
     fn refresh_cadence(&self) -> Duration {
-        if service::is_paced(self.source) {
-            SLOW_REFRESH_INTERVAL
-        } else {
-            REFRESH_INTERVAL
+        let since_push = self.live.map(|mark| mark.age());
+        match self.source.metered_poll(since_push) {
+            Some(poll) => poll,
+            None if service::is_paced(self.source) => SLOW_REFRESH_INTERVAL,
+            None => REFRESH_INTERVAL,
         }
     }
 
@@ -808,6 +839,19 @@ mod tests {
     }
 
     #[test]
+    fn a_metered_chart_asks_seldom_while_its_socket_delivers() {
+        let mut chart = Chart::blank(1, "BTC", DataSource::Hyperliquid);
+        let quiet = chart.refresh_after(MIDSESSION);
+        assert_eq!(Some(quiet), DataSource::Hyperliquid.metered_poll(None));
+        chart.live = Some(LiveMark::new(0, Instant::now()));
+        assert!(chart.refresh_after(MIDSESSION) >= Duration::from_secs(60));
+        chart.live = Some(LiveMark::new(0, Instant::now() - Duration::from_secs(30)));
+        assert_eq!(chart.refresh_after(MIDSESSION), quiet);
+        chart.error = Some(ProviderError::refused(DataSource::Hyperliquid, "down"));
+        assert_eq!(chart.refresh_after(MIDSESSION), SLOW_RETRY_INTERVAL);
+    }
+
+    #[test]
     fn kraken_charts_refresh_slowly_because_the_socket_keeps_them_live() {
         let mut kraken = Chart::blank(1, "BTC/USD", DataSource::Kraken);
         assert_eq!(kraken.refresh_after(MIDSESSION), SLOW_REFRESH_INTERVAL);
@@ -1118,6 +1162,7 @@ mod tests {
             ],
             image_url: Some("https://img/fed.png".into()),
             overlays: Default::default(),
+            legend_collapsed: false,
         };
         let encoded = serde_json::to_value(&saved).expect("serialize");
         assert_eq!(encoded["pm_series"][0]["tokenID"], "111");

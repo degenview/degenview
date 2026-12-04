@@ -222,7 +222,9 @@ impl ChartCard {
         // under it. An armed tool comes first, as it does over everything else on the plot.
         let on_marker = self.marker_has_pointer(ui.ctx())
             && self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
-        let held = on_marker || self.pointer_is_held(layout.main_visible, replay.selecting);
+        let held = on_marker
+            || self.legend_has_pointer(ui.ctx())
+            || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
         // A script's point being picked takes the clicks: nothing is drawn or selected.
         let picking = self.picking_point(drawing.tool, replay.selecting || held || zooming);
@@ -550,6 +552,7 @@ impl ChartCard {
             constructed: constructed.as_deref(),
             outputs: &outputs,
             indicators,
+            scripts: None,
             countdown: self.countdown,
             extended: self.shown_extended_quote(),
         };
@@ -624,6 +627,7 @@ impl ChartCard {
             on_overlay_card: false,
             events: Default::default(),
             markers_enabled,
+            legend: Default::default(),
         };
         self.paint_frame(
             &painter,
@@ -653,10 +657,12 @@ impl ChartCard {
             overlay_action,
             on_overlay_card,
             events,
+            legend,
             ..
         } = overlays;
         pointer.overlay_action = overlay_action;
         pointer.on_overlay_card = on_overlay_card;
+        self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
         let hovered = self.crosshair_bar(crosshair, chart_id, source, plot, &view, bars);
         self.bar_change = self.header_change(&painter, &data, &layout, &view, hovered);

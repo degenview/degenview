@@ -6,7 +6,7 @@
 //! other symbol's / finer-timeframe candles; the chart's own higher timeframe is folded from the
 //! chart's bars.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use super::fast_hash::FastMap;
@@ -64,6 +64,8 @@ struct ChartBar {
     realtime: bool,
     /// Whether this is the chart bar's first tick (`barstate.isnew`); true on history.
     new: bool,
+    /// Whether the chart bar closes with this execution, so nothing done on it is rolled back.
+    confirmed: bool,
     /// Where the market of the series being read cuts its buckets: the chart's own, or another
     /// symbol's.
     series_grid: Grid,
@@ -91,6 +93,7 @@ impl ChartBar {
         loaded_end: None,
         realtime: false,
         new: true,
+        confirmed: true,
         series_grid: Grid::Utc,
         candles: None,
     };
@@ -120,6 +123,7 @@ impl ChartBar {
             loaded_end: history_end,
             realtime: flags.is_realtime,
             new: flags.is_new,
+            confirmed: flags.is_confirmed,
             series_grid: grid,
             candles: None,
         }
@@ -390,7 +394,7 @@ impl Session {
             RuntimeValue::Ref(RefKind::Array, id) => self
                 .working
                 .arrays
-                .get(&id)
+                .items(id)
                 .and_then(|values| if first { values.first() } else { values.last() })
                 .cloned()
                 .unwrap_or(RuntimeValue::Na),
@@ -1015,11 +1019,13 @@ impl Session {
     ) -> Result<RuntimeValue, Diagnostic> {
         let key = self.site_key(site, context);
         let mut state = self.working.securities.remove(&key).unwrap_or_default();
+        self.request_path.push(key);
         let value = if state.processed_bar == Some(context.bar.open_time) {
             Ok(state.bar_result.hand_out(&mut self.working))
         } else {
             evaluate(self, &mut state, context)
         };
+        self.request_path.pop();
         self.working.securities.insert(key, state);
         value
     }
@@ -1564,6 +1570,12 @@ impl Session {
         });
         self.working.instructions = 0;
         self.working.bar_index += 1;
+        let chart_claims = self.slice_claims.enter_bar(self.working.next_reference);
+        // A live tick of the chart is a tick of this series too: what the last one of the same
+        // candle left goes back, as on the chart (`Session::capture_intrabar_objects`).
+        if chart_bar.realtime {
+            self.put_back_carried(candle.open_time, commit && !chart_bar.confirmed);
+        }
 
         let flags = chart_bar.flags_of(
             candle,
@@ -1606,6 +1618,11 @@ impl Session {
             let builtins = self.read_history_builtins(&mut security_context);
             self.commit_histories(candle.clone(), builtins);
         }
+        self.slice_claims.leave_bar(chart_claims);
+        if !commit && chart_bar.realtime && value.is_ok() {
+            let end = time::bucket::end(request.grid, candle.open_time, request.interval);
+            self.carry(candle.open_time, end);
+        }
         let mut request_frame = self.leave_series(chart);
         if !commit {
             request_frame.working.rewind();
@@ -1627,6 +1644,46 @@ impl Session {
         }
         self.security_depth -= 1;
         value
+    }
+
+    /// Gives the candle opening at `open_time` back what its last live tick left. A candle
+    /// committed on a chart tick that is not the bar's last is rolled back with the chart and
+    /// committed `again` on the next, so it is left in place for that one.
+    fn put_back_carried(&mut self, open_time: i64, again: bool) {
+        let Some(candles) = self.request_carried.get_mut(&self.request_path) else {
+            return;
+        };
+        let kept = if again {
+            candles.get(&open_time).cloned()
+        } else {
+            candles.remove(&open_time)
+        };
+        if let Some((_, kept)) = kept {
+            self.put_back(kept);
+        }
+    }
+
+    /// Drops what is left for candles that closed before the chart bar now confirmed opened: they
+    /// have taken it, or never will, as a request that is not called when its candle commits.
+    pub(crate) fn drop_closed_carried(&mut self, bar_open: i64) {
+        self.request_carried.retain(|_, candles| {
+            candles.retain(|_, (end, _)| *end > bar_open);
+            !candles.is_empty()
+        });
+    }
+
+    /// Keeps what a live tick of the candle opening at `open_time` left for its next one: the
+    /// candle's commit takes it. A request keeps its own `varip` values nowhere, so only the
+    /// detached copies. `end` is where the candle closes.
+    fn carry(&mut self, open_time: i64, end: i64) {
+        let kept = self.detached_copies_written(&HashSet::new());
+        // Most scripts have none: they cost no entry.
+        if !kept.is_empty() {
+            self.request_carried
+                .entry(self.request_path.clone())
+                .or_default()
+                .insert(open_time, (end, kept));
+        }
     }
 
     /// Puts `inner`, a request's series, in place of the one now running and returns what it

@@ -49,7 +49,7 @@ impl ChartCard {
             return;
         }
         let mut extras = Vec::new();
-        let series = IndicatorSeries::compute(bars, 0, bars.len(), &drawn);
+        let series = IndicatorSeries::compute(bars, &drawn);
         if drawn.show_ema {
             extras.push(Extra {
                 title: format!("EMA {}", drawn.ema_period),

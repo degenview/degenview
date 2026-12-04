@@ -135,7 +135,9 @@ impl ChartCard {
             self.gesture = None;
         }
 
-        if response.hovered() && !self.snapshot_select {
+        // A row of the legend takes presses from the plot, not the wheel.
+        let wheeled = response.hovered() || self.legend_has_pointer(ui.ctx());
+        if wheeled && !self.snapshot_select {
             self.scroll_and_zoom(ui, nav);
         }
 
@@ -214,7 +216,10 @@ impl ChartCard {
                 wheel::pinch(input),
             )
         });
-        let pointer = nav.response.hover_pos();
+        let pointer = nav
+            .response
+            .hover_pos()
+            .or_else(|| ui.ctx().pointer_latest_pos());
         let on_price_axis = nav.shown.is_some()
             && pointer.is_some_and(|point| nav.regions.of(point) == Region::PriceAxis);
         if scroll.x.abs() > scroll.y.abs() {

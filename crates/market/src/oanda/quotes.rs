@@ -497,8 +497,8 @@ mod tests {
                 headers: vec![("Authorization".to_owned(), "Bearer tok".to_owned())],
                 retry: Retry::Never,
                 max_body_bytes: None,
-                pace: None,
-            }
+                pace: None, body: None,
+}
         );
         assert_eq!(rig.credentials.oanda_lookups(), 1);
     }

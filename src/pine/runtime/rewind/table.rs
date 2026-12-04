@@ -100,6 +100,11 @@ impl<V: Clone> Table<V> {
         self.entries.insert(key, lent.value);
     }
 
+    /// Whether a `rewind` would put `key` back: it was written since a checkpoint still there.
+    pub fn changed(&self, key: usize) -> bool {
+        self.marks.iter().any(|mark| mark.contains_key(&key))
+    }
+
     /// Drops the entries `keep` refuses.
     pub fn retain(&mut self, keep: impl Fn(&usize, &V) -> bool) {
         if self.marks.is_empty() {
