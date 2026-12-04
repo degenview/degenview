@@ -1,7 +1,8 @@
 //! IBKR's page in the Broker section: what the account was worth, the statement it last sent, the
 //! query id and token it is read with, and the steps that find both on IBKR's site. Read-only: the
-//! page states the account's value, lists what it holds and the fills it made, and a chart of one of
-//! those stocks draws a line at what it cost. Nothing here places an order.
+//! page states the account's value, lists what it holds, the options it is still short and the fills
+//! it made, and a chart of one of those stocks draws a line at what it cost. Nothing here places an
+//! order.
 //!
 //! The statement lives in `host::ibkr`, which owns the fetch, the statement last read and the token
 //! in the Keychain. The page keeps only what is being typed, and asks the host to save it as a
@@ -12,6 +13,7 @@ mod connect;
 mod not_charted;
 mod option_fills;
 mod positions;
+mod sold_options;
 mod summary;
 mod trades;
 
@@ -166,6 +168,20 @@ impl Ibkr {
             positions::empty(ui, report);
         } else {
             positions::table(ui, &report.positions);
+        }
+        // The options the account is still short sit beside the positions they were sold against:
+        // the chart draws each as a band, and this is the list of what is open now.
+        if sold_options::any_open(report) {
+            ui.add_space(20.0);
+            card::section_title(
+                ui,
+                tr!("Options sold"),
+                Some(tr!(
+                    "The contracts the account is still short, soonest expiry first; distance is \
+                     from the statement's mark."
+                )),
+            );
+            sold_options::table(ui, report, now_ms());
         }
         ui.add_space(20.0);
         card::section_title(

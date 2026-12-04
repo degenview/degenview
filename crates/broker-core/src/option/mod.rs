@@ -177,6 +177,13 @@ impl SoldOption {
         Some((self.premium - bought_back) * self.contracts * SHARES_PER_CONTRACT)
     }
 
+    /// What the account was paid for the contracts, in the option's currency: the premium a share,
+    /// over the shares the contracts stand for, fees included. It is the most the trade can make if
+    /// the shares never reach the strike.
+    pub fn premium_collected(&self) -> f64 {
+        self.premium * self.contracts * SHARES_PER_CONTRACT
+    }
+
     /// The market the underlying's chart is found by ([`market_key`]).
     pub fn market(&self) -> String {
         market_key(&self.underlying)

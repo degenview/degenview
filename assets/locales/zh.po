@@ -23468,3 +23468,27 @@ msgstr "范围"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "最小化"
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Options sold"
+msgstr "卖出的期权"
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The contracts the account is still short, soonest expiry first; distance is "
+"from the statement's mark."
+msgstr ""
+"账户仍持有空头的合约，按到期日从近到远排列；距离按报表中的标记价计算。"
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Expiry"
+msgstr "到期"
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Collected"
+msgstr "已收取"
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "还有 {count} 天"

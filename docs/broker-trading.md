@@ -202,6 +202,15 @@ its face value (`98.5156%`), which is no share's price. Its rows carry the bond'
 face value the statement traded (`10,000`) and that price. A bond fill is neither drawn on a chart nor
 counted among the rows that have no chart: the table is where it is read.
 
+Under the positions, **Options sold** lists the contracts the account is still short, one row per trade,
+soonest expiry first: the contract as the chart names it, how many days are left, the contracts, the
+premium a share, the break-even, what the trade collected (the premium over the shares the contracts
+stand for) and how far the underlying stands from the strike. That distance is the statement's own mark
+of the shares, not a live price, so a market the account holds no shares of has none; and the table
+states what the trades collected, not what buying them back would cost, since the app does not read an
+option's own price from the statement. A contract the statement has closed is not a row: it is a band on
+the chart and a fill in the table beside this one.
+
 Above the positions the page states **what the account was worth**, from the statement's Equity Summary
 in Base section: the statement's own figure in the account's currency (`€86,127.71`), and beside it,
 smaller and grey, what the app's rates make of it (`≈ $93,327.99`) — the summary carries no rate of its

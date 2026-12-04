@@ -170,7 +170,9 @@ mod tests {
     use crate::service::keychain::flex_token::FlexTokenStore;
     use crate::store::Store;
     use crate::ui::render_tests::{Clicker, Screen};
-    use degenview_broker_core::{AssetCategory, Nav, ParsedPositions, Position, Trade, TradeSide};
+    use degenview_broker_core::{
+        AssetCategory, Nav, OptionRight, ParsedPositions, Position, SoldOption, Trade, TradeSide,
+    };
     use eframe::egui::vec2;
     use std::sync::{Arc, Mutex};
 
@@ -233,6 +235,23 @@ mod tests {
                 quantity: 3.0,
                 price: 6.5,
                 at_ms: 1_770_212_400_000,
+            }],
+            options: vec![SoldOption {
+                underlying: "NU".to_owned(),
+                symbol: "NU    270115C00018000".to_owned(),
+                conid: None,
+                right: OptionRight::Call,
+                strike: 18.0,
+                expiry_ms: degenview_market_core::market::session::at_local(
+                    degenview_market_core::calendar::days_from_civil(2027, 1, 15),
+                    degenview_market_core::market::session::OPEN_MS,
+                ),
+                contracts: 3.0,
+                premium: 6.5,
+                currency: "USD".to_owned(),
+                sold_at_ms: Some(1_770_212_400_000),
+                closed_at_ms: None,
+                bought_back: None,
             }],
             bond_fills: vec![Trade {
                 account: "U1234567".to_owned(),
@@ -318,6 +337,11 @@ mod tests {
             "{words:?}"
         );
         assert!(words.contains(&"NU"), "{words:?}");
+        assert!(
+            words.iter().any(|text| *text == tr!("Options sold")),
+            "{words:?}"
+        );
+        assert!(words.contains(&"NU 18 Call · Jan 15, 2027"), "{words:?}");
         assert!(
             words.iter().any(|text| *text == tr!("Past trades")),
             "{words:?}"

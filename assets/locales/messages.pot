@@ -2456,6 +2456,7 @@ msgstr ""
 msgid "Break long lines to fit a box of the width below."
 msgstr ""
 
+#: src/ui/brokers/ibkr/sold_options.rs
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "Break-even"
 msgstr ""
@@ -3815,6 +3816,10 @@ msgstr ""
 msgid "Collapse section"
 msgstr ""
 
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Collected"
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr ""
@@ -4135,10 +4140,12 @@ msgid "Continue to the right edge of the chart."
 msgstr ""
 
 #: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/sold_options.rs
 msgid "Contract"
 msgstr ""
 
 #: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/sold_options.rs
 msgid "Contracts"
 msgstr ""
 
@@ -5627,6 +5634,7 @@ msgstr ""
 msgid "Dismiss All"
 msgstr ""
 
+#: src/ui/brokers/ibkr/sold_options.rs
 #: src/ui/drawing/properties/style.rs
 msgid "Distance"
 msgstr ""
@@ -6670,11 +6678,16 @@ msgstr ""
 #: src/model/mcp/activity.rs
 #: src/model/paper/format.rs
 #: src/ui/broker/panel.rs
+#: src/ui/brokers/ibkr/sold_options.rs
 msgid "Expired"
 msgstr ""
 
 #: src/ui/mcp/confirmation.rs
 msgid "Expires in {time}."
+msgstr ""
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Expiry"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -12083,6 +12096,11 @@ msgstr ""
 msgid "Optional"
 msgstr ""
 
+#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/mod.rs
+msgid "Options sold"
+msgstr ""
+
 #: src/ui/brokers/ibkr/summary.rs
 msgid "Options {amount}"
 msgstr ""
@@ -13021,6 +13039,7 @@ msgid "Predictions"
 msgstr ""
 
 #: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/sold_options.rs
 msgid "Premium"
 msgstr ""
 
@@ -17478,6 +17497,12 @@ msgid "The connection test stopped unexpectedly."
 msgstr ""
 
 #: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The contracts the account is still short, soonest expiry first; distance is "
+"from the statement's mark."
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
 msgid "The contracts the statement bought and sold, newest first."
 msgstr ""
 
@@ -18880,6 +18905,7 @@ msgstr ""
 
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
+#: src/ui/brokers/ibkr/sold_options.rs
 msgid "Today"
 msgstr ""
 
@@ -20885,6 +20911,12 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 msgid "in {context}"
 msgstr ""
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "in {frame}"

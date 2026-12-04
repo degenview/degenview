@@ -66,19 +66,36 @@ fn contract_text(fill: &Trade) -> String {
     let Some(contract) = parse_occ(&fill.symbol) else {
         return fill.symbol.trim().to_owned();
     };
-    let strike = strike_text(contract.strike);
-    let (year, month, day) = civil_from_days(contract.expiry_day);
+    contract_parts(
+        &contract.underlying,
+        contract.right,
+        contract.strike,
+        contract.expiry_day,
+    )
+}
+
+/// A contract's own words, for a row that has its parts and not the symbol: the underlying's
+/// ticker, the strike, the right and the day it expires — `SOFI 15 Call · Jan 15, 2027`. The option
+/// fills and the options the account is short are written the same way.
+pub(super) fn contract_parts(
+    underlying: &str,
+    right: OptionRight,
+    strike: f64,
+    expiry_day: i64,
+) -> String {
+    let strike = strike_text(strike);
+    let (year, month, day) = civil_from_days(expiry_day);
     let expiry = datetime::date(year, month, day);
-    match contract.right {
+    match right {
         OptionRight::Call => tr!(
             "{underlying} {strike} Call · {expiry}",
-            underlying = contract.underlying,
+            underlying = underlying,
             strike = strike,
             expiry = expiry
         ),
         OptionRight::Put => tr!(
             "{underlying} {strike} Put · {expiry}",
-            underlying = contract.underlying,
+            underlying = underlying,
             strike = strike,
             expiry = expiry
         ),

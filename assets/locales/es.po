@@ -24528,3 +24528,29 @@ msgstr "Área"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "Minimizar"
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Options sold"
+msgstr "Opciones vendidas"
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The contracts the account is still short, soonest expiry first; distance is "
+"from the statement's mark."
+msgstr ""
+"Los contratos que la cuenta aún mantiene en corto, primero el vencimiento más "
+"próximo; la distancia se mide con el precio del extracto."
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Expiry"
+msgstr "Vencimiento"
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Collected"
+msgstr "Cobrado"
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "en {count} día"
+msgstr[1] "en {count} días"

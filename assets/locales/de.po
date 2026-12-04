@@ -24679,3 +24679,29 @@ msgstr "Ausschnitt"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "Minimieren"
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Options sold"
+msgstr "Verkaufte Optionen"
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The contracts the account is still short, soonest expiry first; distance is "
+"from the statement's mark."
+msgstr ""
+"Die Kontrakte, die das Konto noch leerverkauft hält, nächster Verfall zuerst; "
+"der Abstand bemisst sich am Kurs im Auszug."
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Expiry"
+msgstr "Verfall"
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Collected"
+msgstr "Erhalten"
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "in {count} Tag"
+msgstr[1] "in {count} Tagen"

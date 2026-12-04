@@ -544,6 +544,7 @@ fn a_short_option_is_read_with_its_strike_its_expiry_and_its_premium() {
     assert_eq!(option.premium, 15.992_017_4);
     assert_eq!(option.currency, "USD");
     assert!((option.breakeven() - 465.992_017_4).abs() < 1e-9);
+    assert!((option.premium_collected() - 1_599.201_74).abs() < 1e-9);
     assert_eq!(option.market(), crate::statement::market_key("TSLA"));
     // The statement carries no Trades section: the strike and the band are drawn, no sale is marked.
     assert_eq!(option.sold_at_ms, None);
