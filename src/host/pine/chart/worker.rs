@@ -44,6 +44,8 @@ pub(super) struct WorkerConfig {
     pub(super) bar_seconds: Option<f64>,
     /// The length of the timeframe the chart is set to.
     pub(super) timeframe_seconds: Option<f64>,
+    /// How long after its close the newest bar may still change.
+    pub(super) settle_delay_ms: Option<i64>,
 }
 
 enum WorkerEngine {
@@ -138,7 +140,10 @@ impl PineWorker {
                         Some(Arc::clone(&cancellation)),
                     ) {
                         Ok(controller) => {
-                            let controller = controller.with_theme(config.theme).with_logs();
+                            let controller = controller
+                                .with_theme(config.theme)
+                                .with_logs()
+                                .with_settle_delay(config.settle_delay_ms);
                             let controller = match config.timeframe_seconds {
                                 Some(seconds) => controller.with_timeframe_seconds(seconds),
                                 None => controller,

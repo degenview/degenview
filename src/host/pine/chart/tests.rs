@@ -50,6 +50,8 @@ fn frame<'a>(bars: &'a [Kline], symbol: &SymbolInfo) -> ChartFrame<'a> {
             timeframe: None,
             construction: None,
             bar_seconds: None,
+            // By the clock, as `ExecutionController` has it unless told.
+            settle_delay_ms: Some(0),
         },
         theme: ChartTheme::DARK,
         visible_range: None,
@@ -502,4 +504,48 @@ fn output_stays_on_its_candles_when_others_appear_among_them() {
         .collect();
     let replaced = runs.last_outputs(&instances, &chart.series, &other);
     assert!(replaced[0].0.plots.is_empty());
+}
+
+/// A polled feed (Yahoo) ends its answer with the price now, and gives the minute's real values
+/// a few seconds after its close, with the next one. That is the bar closing, not new history: the
+/// script is not run again, and keeps what it holds from the live bar.
+#[test]
+fn a_bar_finished_after_its_close_does_not_start_the_script_over() {
+    const MINUTE: i64 = 60_000;
+    let script = "//@version=6\nindicator(\"S\")\nvar int first = na\n\
+         if barstate.isrealtime and na(first)\n    first := bar_index\nplot(first)\n";
+    let instances = vec![PineInstance::new(1, None, "S", script)];
+    // The newest bar closed two seconds ago and the feed has not finished it yet.
+    let closed_at = crate::clock::now_ms() - 2_000;
+    let bar = |index: i64, price: f64, volume: f64| Kline {
+        open_time: closed_at + (index - 2) * MINUTE + 1,
+        close_time: closed_at + (index - 1) * MINUTE,
+        volume,
+        ..candle(price, price)
+    };
+    let before = [bar(0, 10.0, 5.0), bar(1, 11.0, 0.0)];
+    let after = [before[0].clone(), bar(1, 11.5, 900.0), bar(2, 12.0, 0.0)];
+
+    let mut runs = ChartRuns::default();
+    let symbol = symbol();
+    // Yahoo gives a bar a minute to be finished.
+    let polled = |bars| {
+        let mut chart = frame(bars, &symbol);
+        chart.series.settle_delay_ms = Some(MINUTE);
+        chart
+    };
+    wait_for_plots(&mut runs, &polled(&before), &instances);
+    let ctx = egui::Context::default();
+    let mut drawn = None;
+    wait_until("the script never ran over the new bar", || {
+        runs.update(&ctx, &polled(&after), &instances);
+        // The run's own result: what is on screen meanwhile is the last one, laid on the new bars.
+        drawn = runs
+            .output(1)
+            .filter(|output| output.bar_count == 3)
+            .cloned();
+        drawn.is_some()
+    });
+    let values = &drawn.expect("drawn").plots[0].values;
+    assert_eq!(values.last(), Some(&Some(1.0)), "the first live bar it saw");
 }

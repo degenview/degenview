@@ -265,6 +265,7 @@ impl ChartCard {
             timeframe,
             construction,
             bar_seconds: body::source_bar_seconds(candles, timeframe, construction.is_some()),
+            settle_delay_ms: crate::host::pine::settle_delay_ms(source, construction.is_some()),
         }
     }
 

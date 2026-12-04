@@ -54,7 +54,8 @@ pub(crate) fn last_candle_is_closed(candles: &[Kline], now_ms: i64) -> bool {
 }
 
 /// What a run over a series of bars depends on besides the script: the bars (by fingerprint), the
-/// visible range for a script that reads it, and whether the last bar has closed.
+/// visible range for a script that reads it, and whether the last bar has closed (for a script run,
+/// closed long enough ago that its feed is done with it).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct RunRevision {
     candles: u64,
@@ -112,6 +113,9 @@ pub struct Series {
     pub construction: Option<Construction>,
     /// The length of the chart's bars, when their times cannot say (price-based charts).
     pub bar_seconds: Option<f64>,
+    /// How long after its close the newest bar may still change
+    /// ([`settle_delay_ms`](super::settle_delay_ms)); `None` until a newer one arrives.
+    pub settle_delay_ms: Option<i64>,
 }
 
 /// What the chart drawing this frame hands its scripts.
@@ -444,7 +448,10 @@ impl ChartRuns {
         let revision = RunRevision {
             candles: bars.fingerprint,
             visible_range: chart.visible_range,
-            last_is_closed: last_candle_is_closed(chart.bars, now_ms),
+            // A script keeps the newest bar live while its feed may still finish it.
+            last_is_closed: chart.series.settle_delay_ms.is_some_and(|delay| {
+                last_candle_is_closed(chart.bars, now_ms.saturating_sub(delay))
+            }),
         };
         let bars = Arc::clone(&bars.bars);
         let visible_ids: HashSet<u64> = instances
@@ -552,6 +559,7 @@ impl ChartRuns {
                 symbol: chart.series.symbol.clone(),
                 bar_seconds: chart.series.bar_seconds,
                 timeframe_seconds: chart.series.timeframe.map(seconds_of),
+                settle_delay_ms: chart.series.settle_delay_ms,
             },
             repaint.clone(),
         );

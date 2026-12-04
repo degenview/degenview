@@ -38,8 +38,10 @@
   `DataSource::settle_delay_ms` (30 s for streamed exchanges, minutes for late feeds, never
   for CoinGecko). Updates during that window are ticks, and older-bar corrections still within
   it keep what the script already saw. Price-based bars close by construction and clock.
-  `request.*` candles and chart-script runs close by the clock, so a requested candle can
-  confirm before the alert's chart bar. Chart scripts recompute without firing alerts.
+  Chart-script runs close the same way (`host::pine::settle_delay_ms`, `Series::settle_delay_ms`),
+  or a bar the feed finished late would read as new history and the script would start over, losing
+  `var`/`varip` and realtime drawings. They raise no alerts. `request.*` candles close by the clock,
+  so a requested candle can confirm before the chart bar.
 
 - A chart id alone names no chart (every tab starts at 1): anything keyed by a chart across tabs
   takes `model::alert::pine::ChartKey`.

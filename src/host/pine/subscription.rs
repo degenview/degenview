@@ -493,13 +493,12 @@ impl PineSubscriptionHost {
                     None,
                 )
                 .map(ExecutionController::with_alert_mode)
-                // A price-based chart's bar is finished by how it is built, so it closes by
-                // the clock whatever its source may still send.
                 .map(|controller| match source_of(symbol_key) {
-                    Some(source) if chart.construction.is_none() => {
-                        controller.with_settle_delay(source.settle_delay_ms())
-                    }
-                    _ => controller,
+                    Some(source) => controller.with_settle_delay(super::settle_delay_ms(
+                        source,
+                        chart.construction.is_some(),
+                    )),
+                    None => controller,
                 })
                 .map(|controller| match chart.timeframe_seconds {
                     Some(seconds) => controller.with_timeframe_seconds(seconds),
