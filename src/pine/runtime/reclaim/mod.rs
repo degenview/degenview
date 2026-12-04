@@ -24,9 +24,12 @@
 //! A chart state is looked at after each confirmed bar, a request's own state after each candle it
 //! commits, and swept when due (`Schedule`): once it has made as much as the last sweep walked, so
 //! sweeping costs a constant amount per element made; after a number of bars in any case, since
-//! dropping a reference makes nothing; and all of it when a history has been loaded. Drawings are not collections: they have limits and `*.delete()` of their own. Of a deleted table only what its
-//! handle can still ask is kept (`DeletedTable`), and only while a handle is left. A
-//! debugging session keeps everything, since the debugger can look at any earlier bar.
+//! dropping a reference makes nothing; and all of it when a history has been loaded. A debugging
+//! session keeps everything, since the debugger can look at any earlier bar.
+//!
+//! Drawings are not collections: they have limits and `*.delete()` of their own. Of a deleted table
+//! only what its handle can still ask is kept (`DeletedTable`), and only while a handle is left.
+//! They weigh nothing in the schedule, so they go with the next sweep due by bars.
 
 mod history_reads;
 #[cfg(test)]

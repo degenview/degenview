@@ -2,7 +2,7 @@
 
 use super::coordinates::{known_index, known_price, point_coordinates, x_coordinate};
 use super::names::size_of;
-use super::table::{delete_table, move_deleted_table, place_table, position_of, set_cell_setter};
+use super::table::set_cell_setter;
 use super::{Arg, FromName, bind_slots, parameters, parse, runtime_error, unknown_function};
 use crate::pine::outputs::{
     BoxOutput, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle, LinefillOutput,
@@ -13,7 +13,8 @@ use crate::pine::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
 use degenview_market_core::Kline;
 
-/// `line.set_*`, `label.set_*`, `box.set_*`, `table.set_*`, `linefill.*` getters and `*.delete`.
+/// `line.set_*`, `label.set_*`, `box.set_*`, `table.set_*`, `linefill.*` getters and `*.delete`;
+/// `table.delete` and `table.set_position` are in `table`.
 pub(super) fn mutate_drawing(
     name: &str,
     args: &[Arg],
@@ -28,15 +29,6 @@ pub(super) fn mutate_drawing(
         return set_cell_setter(name, args, state, range);
     }
     let [target, a, b] = bind_slots(args, parameters(name));
-    if name == "table.delete" {
-        if let RuntimeValue::Ref(RefKind::Table, id) = target {
-            delete_table(state, id);
-        }
-        return Ok(RuntimeValue::Void);
-    }
-    if name == "table.set_position" {
-        return set_table_position(target, &a, state, range);
-    }
     match namespace {
         "line" => with_line(target, member, a, b, state, bar, bar_seconds, range),
         "label" => with_label(target, member, a, b, state, bar, bar_seconds, range),
@@ -181,24 +173,6 @@ fn with_box(
     };
     state.boxes.insert(id, boxed);
     Ok(result)
-}
-
-/// The position is checked whatever the handle names, as on TradingView.
-fn set_table_position(
-    target: RuntimeValue,
-    position: &RuntimeValue,
-    state: &mut RuntimeState,
-    range: SourceRange,
-) -> Result<RuntimeValue, Diagnostic> {
-    let position = position_of("table.set_position", position, range)?;
-    let RuntimeValue::Ref(RefKind::Table, id) = target else {
-        return Ok(RuntimeValue::Void);
-    };
-    match state.tables.get(&id).cloned() {
-        Some(table) => place_table(state, TableOutput { position, ..table }),
-        None => move_deleted_table(state, id, position),
-    }
-    Ok(RuntimeValue::Void)
 }
 
 fn with_table(

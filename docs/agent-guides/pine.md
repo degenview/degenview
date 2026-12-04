@@ -345,6 +345,8 @@
   still read as `position.top_left` in a script, unlike TradingView.
 - `table.clear` checks every column and row it is given, and an end it is not given is the start. An
   `na` column or row is never checked.
+- Builtins have no required parameters in the checker, so calls TradingView refuses to compile run:
+  `table.new` with no position goes top right, and `table.clear` with no start clears the table.
 - Not copied: `table.cell` on an `na` table stops the script on TradingView ("number of columns is
   0").
 - `table.cell_set_*` creates a blank cell if undefined (inferred). `text_font_family`

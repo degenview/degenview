@@ -1,15 +1,14 @@
-//! Tables: `table.new`, `table.cell`, the `table.cell_set_*` setters, `table.merge_cells` and
-//! `table.clear`, and which tables of a script are live. A deleted one leaves a [`DeletedTable`].
+//! Tables: `table.new`, `table.delete`, `table.set_position`, `table.cell`, the `table.cell_set_*`
+//! setters, `table.merge_cells` and `table.clear`. Which tables of a script are live is decided
+//! here; a deleted one leaves a [`DeletedTable`].
 
 use super::names::size_of;
 use super::{
-    Arg, FromName, OPAQUE_BLACK, allocate, bind, count, force_overlay, parameters, parse,
-    runtime_error, width_or,
+    Arg, FromName, OPAQUE_BLACK, allocate, bind, bind_slots, count, force_overlay, parameters,
+    parse, runtime_error, width_or,
 };
-use crate::pine::outputs::{
-    DeletedTable, FontFamily, Size, TableCell, TableOutput, TablePosition, TextAlign,
-};
-use crate::pine::runtime::state::RuntimeState;
+use crate::pine::outputs::{FontFamily, Size, TableCell, TableOutput, TablePosition, TextAlign};
+use crate::pine::runtime::state::{DeletedTable, RuntimeState};
 use crate::pine::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
 
@@ -45,7 +44,7 @@ pub(super) fn new_table(
 
 /// The position a script gave `function`. As on TradingView, `na` or a string that names no
 /// position stops the script.
-pub(super) fn position_of(
+fn position_of(
     function: &str,
     value: &RuntimeValue,
     range: SourceRange,
@@ -63,10 +62,10 @@ pub(super) fn position_of(
     })
 }
 
-/// Puts a new or changed table in the state. As on TradingView, a script has one table per
+/// Puts a new or moved table in the state. As on TradingView, a script has one table per
 /// position: any other one there is deleted, even if this one has no cells. `force_overlay` tables
 /// have positions of their own, on the main chart.
-pub(super) fn place_table(state: &mut RuntimeState, table: TableOutput) {
+fn place_table(state: &mut RuntimeState, table: TableOutput) {
     delete_others_at(state, table.id, table.position, table.force_overlay);
     state.tables.insert(table.id, table);
 }
@@ -87,7 +86,7 @@ fn delete_others_at(
 }
 
 /// Takes a table off the chart, keeping what its handle can still ask.
-pub(super) fn delete_table(state: &mut RuntimeState, id: usize) {
+fn delete_table(state: &mut RuntimeState, id: usize) {
     if let Some(table) = state.tables.remove(&id) {
         let deleted = DeletedTable {
             columns: table.columns,
@@ -99,18 +98,40 @@ pub(super) fn delete_table(state: &mut RuntimeState, id: usize) {
     }
 }
 
-/// `table.set_position` on a deleted table: it stays deleted, but moving it somewhere else than it
-/// was last put deletes the table there.
-pub(super) fn move_deleted_table(state: &mut RuntimeState, id: usize, position: TablePosition) {
-    let Some(mut deleted) = state.deleted_tables.get(&id).copied() else {
-        return;
-    };
-    if deleted.position == position {
-        return;
+/// `table.delete`.
+pub(super) fn delete_table_call(
+    args: &[Arg],
+    state: &mut RuntimeState,
+) -> Result<RuntimeValue, Diagnostic> {
+    let [target] = bind_slots(args, parameters("table.delete"));
+    if let RuntimeValue::Ref(RefKind::Table, id) = target {
+        delete_table(state, id);
     }
-    delete_others_at(state, id, position, deleted.force_overlay);
-    deleted.position = position;
-    state.deleted_tables.insert(id, deleted);
+    Ok(RuntimeValue::Void)
+}
+
+/// `table.set_position`. The position is checked whatever the handle names, as on TradingView.
+pub(super) fn set_table_position(
+    args: &[Arg],
+    state: &mut RuntimeState,
+    range: SourceRange,
+) -> Result<RuntimeValue, Diagnostic> {
+    let [target, position] = bind_slots(args, parameters("table.set_position"));
+    let position = position_of("table.set_position", &position, range)?;
+    let RuntimeValue::Ref(RefKind::Table, id) = target else {
+        return Ok(RuntimeValue::Void);
+    };
+    if let Some(table) = state.tables.get(&id).cloned() {
+        place_table(state, TableOutput { position, ..table });
+    } else if let Some(mut deleted) = state.deleted_tables.get(&id).copied()
+        && deleted.position != position
+    {
+        // It stays deleted; only a move away from where it was last put deletes anything.
+        delete_others_at(state, id, position, deleted.force_overlay);
+        deleted.position = position;
+        state.deleted_tables.insert(id, deleted);
+    }
+    Ok(RuntimeValue::Void)
 }
 
 /// The columns and rows of a table, live or deleted.
@@ -346,8 +367,9 @@ pub(super) fn merge_table_cells(
 }
 
 /// `table.clear`: the cells from `(start_column, start_row)` to `(end_column, end_row)`. An end the
-/// script leaves out is the start, so `table.clear(t, 0, 0)` clears one cell. A column or row range
-/// the script says nothing about, which TradingView refuses to compile, is the whole of it.
+/// script leaves out is the start, so `table.clear(t, 0, 0)` clears one cell. TradingView refuses to
+/// compile a call without a start; the checker here does not require builtin arguments, so with no
+/// start at all the whole table is cleared, as it always was.
 pub(super) fn clear_table_cells(
     args: &[Arg],
     state: &mut RuntimeState,
@@ -370,20 +392,19 @@ pub(super) fn clear_table_cells(
         &[start_row, end_row],
         range,
     )?;
-    let range_of = |name: &str, start: Option<i64>, end: Option<i64>, size: usize| {
-        if b.contains_key(name) {
-            start.map(|start| start..=end.unwrap_or(start))
-        } else {
-            Some(0..=end.unwrap_or(size as i64 - 1))
-        }
-    };
-    let (Some(columns), Some(rows), Some(mut table)) = (
-        range_of("start_column", start_column, end_column, grid.0),
-        range_of("start_row", start_row, end_row, grid.1),
-        state.tables.get(id).cloned(),
-    ) else {
+    let Some(mut table) = state.tables.get(id).cloned() else {
         return Ok(RuntimeValue::Void);
     };
+    if !b.contains_key("start_column") && !b.contains_key("start_row") {
+        table.cells.clear();
+        state.tables.insert(*id, table);
+        return Ok(RuntimeValue::Void);
+    }
+    let (Some(start_column), Some(start_row)) = (start_column, start_row) else {
+        return Ok(RuntimeValue::Void);
+    };
+    let columns = start_column..=end_column.unwrap_or(start_column);
+    let rows = start_row..=end_row.unwrap_or(start_row);
     table.cells.retain(|cell| {
         !(columns.contains(&(cell.column as i64)) && rows.contains(&(cell.row as i64)))
     });

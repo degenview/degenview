@@ -34,7 +34,10 @@ use create::{
 };
 use mutate::mutate_drawing;
 pub use parameters::{parameters, point_parameters};
-use table::{clear_table_cells, merge_table_cells, new_table, set_table_cell};
+use table::{
+    clear_table_cells, delete_table_call, merge_table_cells, new_table, set_table_cell,
+    set_table_position,
+};
 
 /// `color.blue`, the default drawing color.
 pub const DEFAULT_COLOR: u32 = 0x2196_f3ff;
@@ -233,6 +236,8 @@ pub fn call(
         "label.new" => new_label(args, state, bar, bar_seconds, limits),
         "box.new" => new_box(args, state, bar, bar_seconds, limits),
         "table.new" => new_table(args, state, range),
+        "table.delete" => delete_table_call(args, state),
+        "table.set_position" => set_table_position(args, state, range),
         "linefill.new" => new_linefill(args, state),
         "table.cell" => set_table_cell(args, state, range),
         "table.merge_cells" => merge_table_cells(args, state, range),
