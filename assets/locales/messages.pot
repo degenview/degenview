@@ -8549,10 +8549,6 @@ msgid ""
 "when you place, edit or cancel an order, and it has no live prices."
 msgstr ""
 
-#: src/ui/tradingview/preview/cards.rs
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr ""
-
 #: src/host/mcp/confirmation.rs
 msgid "Its drawings go with it."
 msgstr ""
@@ -9325,6 +9321,10 @@ msgid "Link charts: position and zoom"
 msgstr ""
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr ""
 
@@ -9450,6 +9450,14 @@ msgstr ""
 
 #: src/ui/replay/bar.rs
 msgid "Loading history"
+msgstr ""
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr ""
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -16550,6 +16558,10 @@ msgstr ""
 msgid "Sync horizontal position"
 msgstr ""
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
@@ -16566,6 +16578,10 @@ msgstr ""
 
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -17950,6 +17966,14 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 msgid "The whole chart that has the focus"
+msgstr ""
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr ""
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
 msgstr ""
 
 #: src/ui/tradingview/words.rs

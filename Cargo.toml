@@ -28,7 +28,7 @@ degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.42"
+version = "0.6.0-rc.43"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"

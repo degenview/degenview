@@ -57,7 +57,7 @@ fn applying_a_symbol_changes_the_focused_chart_and_keeps_everything_else() {
     let second = chart_with_drawings(&mut workspace, "SOLUSDT", &[3]);
     workspace.focused = Some(first);
     workspace.set_link(Some(LinkColor::Orange));
-    let timeframe = workspace.timeframe;
+    let timeframe = workspace.shared_timeframe;
 
     assert!(workspace.apply_link(1, &market("ETHUSDT"), &ctx));
     assert_eq!(shown(&workspace, first), "ETHUSDT");
@@ -70,7 +70,7 @@ fn applying_a_symbol_changes_the_focused_chart_and_keeps_everything_else() {
         drawing_ids(&workspace, first).is_empty(),
         "drawings belong to a market: the new one has none yet"
     );
-    assert_eq!(workspace.timeframe, timeframe);
+    assert_eq!(workspace.shared_timeframe, timeframe);
     assert!(
         workspace.take_link_signals().is_empty(),
         "applying never announces"
@@ -94,7 +94,7 @@ fn applying_an_interval_moves_the_tab_and_keeps_its_symbols() {
     let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
     workspace.set_link(Some(LinkColor::Cyan));
     assert!(workspace.apply_link(1, &LinkSignal::Timeframe(Timeframe::WEEK_1), &ctx));
-    assert_eq!(workspace.timeframe, Timeframe::WEEK_1);
+    assert_eq!(workspace.shared_timeframe, Timeframe::WEEK_1);
     assert_eq!(shown(&workspace, chart), "BTCUSDT");
     assert!(workspace.take_link_signals().is_empty());
     assert!(!workspace.apply_link(2, &LinkSignal::Timeframe(Timeframe::WEEK_1), &ctx));
@@ -138,7 +138,7 @@ fn a_tab_in_replay_takes_neither_symbol_nor_interval() {
         ReplayStatus::Paused,
         "replay untouched"
     );
-    assert_eq!(workspace.timeframe, Timeframe::DAY_1);
+    assert_eq!(workspace.shared_timeframe, Timeframe::DAY_1);
 }
 
 #[test]
@@ -309,8 +309,8 @@ fn symbol_and_interval_are_independent_switches_across_tabs() {
     a.announce_market(&row("ETHUSDT"));
     tick(&mut hub, &table, &mut [&mut a, &mut b, &mut c], &ctx);
     assert_eq!(shown(&b, chart_b), "ETHUSDT");
-    assert_eq!(b.timeframe, Timeframe::DAY_1, "Interval is off");
-    assert_eq!(c.timeframe, Timeframe::DAY_1);
+    assert_eq!(b.shared_timeframe, Timeframe::DAY_1, "Interval is off");
+    assert_eq!(c.shared_timeframe, Timeframe::DAY_1);
     assert_eq!(c.charts[0].symbol, "BTCUSDT", "Red never heard");
 
     // Symbol off, Interval on.
@@ -328,7 +328,7 @@ fn symbol_and_interval_are_independent_switches_across_tabs() {
     a.reload_for_timeframe(Timeframe::WEEK_1, &ctx);
     a.announce_timeframe();
     tick(&mut hub, &table, &mut [&mut a, &mut b, &mut c], &ctx);
-    assert_eq!(b.timeframe, Timeframe::WEEK_1);
+    assert_eq!(b.shared_timeframe, Timeframe::WEEK_1);
     assert_eq!(shown(&b, chart_b), "ETHUSDT", "Symbol is off");
 }
 
@@ -562,6 +562,8 @@ fn a_zoom_waits_for_a_chart_that_has_no_bars_yet() {
     use crate::model::chart::sync::{ChartSyncSettings, HorizontalChange, TimeAxis, TimeRange};
     use crate::model::chart::viewport::HorizontalViewport;
     let zoom_only = ChartSyncSettings {
+        timeframe: true,
+        relinked: false,
         horizontal_position: false,
         horizontal_zoom: true,
     };
@@ -632,4 +634,59 @@ fn a_drawing_step_from_before_a_link_switch_does_not_undo_onto_the_new_market() 
     );
     workspace.switch_chart(chart, &row("BTCUSDT"), &ctx);
     assert_eq!(drawing_ids(&workspace, chart), vec![1, 2]);
+}
+
+/// A tab whose timeframes are unlinked speaks and listens through its focused chart: a pick
+/// there moves the group, the group's moves that chart alone, and nothing echoes.
+#[test]
+fn a_tab_with_unlinked_timeframes_follows_and_leads_through_its_focused_chart() {
+    let ctx = egui::Context::default();
+    let mut hub = crate::model::tab::link::LinkHub::default();
+    let mut table = crate::model::tab::link::LinkTable::default();
+    table.set(
+        LinkColor::Blue,
+        crate::model::tab::link::LinkToggles {
+            symbol: false,
+            interval: true,
+            time: false,
+            date_range: false,
+        },
+    );
+    let mut a = empty_workspace(1);
+    let mut b = empty_workspace(2);
+    let first = chart_with_drawings(&mut a, "BTCUSDT", &[]);
+    let second = chart_with_drawings(&mut a, "ETHUSDT", &[]);
+    chart_with_drawings(&mut b, "BTCUSDT", &[]);
+    for tab in [&mut a, &mut b] {
+        tab.set_link(Some(LinkColor::Blue));
+    }
+    a.set_sync(
+        crate::model::ChartSyncSettings {
+            timeframe: false,
+            ..Default::default()
+        },
+        &ctx,
+    );
+    tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx);
+    let own = |tab: &super::ChartWorkspace, id: u64| {
+        let chart = tab.charts.iter().find(|chart| chart.id == id).unwrap();
+        chart.timeframe_in(tab.shared_timeframe)
+    };
+
+    a.focus_chart(second);
+    a.pick_timeframe(Timeframe::HOUR_1, &ctx);
+    assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 1);
+    assert_eq!(b.timeframe(), Timeframe::HOUR_1);
+
+    // Looking at another chart says nothing to the group.
+    a.focus_chart(first);
+    assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 0);
+
+    b.pick_timeframe(Timeframe::WEEK_1, &ctx);
+    assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 1);
+    assert_eq!(own(&a, first), Timeframe::WEEK_1);
+    assert_eq!(own(&a, second), Timeframe::HOUR_1, "not the focused one");
+    for _ in 0..20 {
+        assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 0);
+    }
 }
