@@ -1,5 +1,5 @@
-//! Binance and Bybit write base and quote together, `BTCUSDT`, and share one namespace between
-//! their two markets: `BTCUSDT` is the spot pair and `BTCUSDT.P` the linear perpetual of it. The
+//! Binance, Bybit and Bitget write base and quote together, `BTCUSDT`, and share one namespace
+//! between their two markets: `BTCUSDT` is the spot pair and `BTCUSDT.P` the linear perpetual of it. The
 //! suffix is read and written here and nowhere else. A bare asset is quoted in USDT.
 
 use super::joined::{quoted_in_usdt, requoted_pair, split_binance_pair};

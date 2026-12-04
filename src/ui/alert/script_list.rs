@@ -66,6 +66,7 @@ fn source_of(prefix: &str) -> Option<DataSource> {
         DataSource::Okx,
         DataSource::Kraken,
         DataSource::Bybit,
+        DataSource::Bitget,
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
