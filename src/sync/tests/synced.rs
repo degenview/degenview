@@ -13,7 +13,7 @@ fn shared(n: u64, scope: Scope, price: f64) -> SyncedDrawing {
         id,
         scope,
         market: "BINANCE:BTCUSDT".into(),
-        z: n as f64,
+        z: n as i64,
         drawing: Drawing::build(
             Tool::Rectangle,
             id,
@@ -96,7 +96,7 @@ fn an_edit_beats_a_delete() {
     settle(&mut a, &mut b);
 
     remove(&a, std::slice::from_ref(&drawing));
-    drawing.z = 9.0;
+    drawing.z = 9;
     put(&b, std::slice::from_ref(&drawing));
     settle(&mut a, &mut b);
 
@@ -121,10 +121,20 @@ fn removing_many_shared_drawings_is_not_held_back() {
 #[test]
 fn deleting_a_layout_takes_what_was_shared_within_it_and_no_more() {
     let (_cloud, mut a, mut b) = started();
-    put_layouts(&a, &[layout_of(7, "Seven", &[]), layout_of(8, "Eight", &[])]);
+    put_layouts(
+        &a,
+        &[layout_of(7, "Seven", &[]), layout_of(8, "Eight", &[])],
+    );
     let global = shared(1, Scope::Global, 10.0);
     let other = shared(2, Scope::Layout(8), 20.0);
-    put(&a, &[global.clone(), shared(3, Scope::Layout(7), 30.0), other.clone()]);
+    put(
+        &a,
+        &[
+            global.clone(),
+            shared(3, Scope::Layout(7), 30.0),
+            other.clone(),
+        ],
+    );
     settle(&mut a, &mut b);
     assert_eq!(held(&b).len(), 3);
 

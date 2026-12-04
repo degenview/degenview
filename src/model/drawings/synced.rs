@@ -32,8 +32,9 @@ pub struct SyncedDrawing {
     /// What it is drawn on (`InstrumentId::key`).
     #[serde(deserialize_with = "current_market")]
     pub market: String,
-    /// Where it is stacked: a higher one is drawn over a lower one.
-    pub z: f64,
+    /// Where it is stacked: a higher one is drawn over a lower one. Spaced, so one can be put
+    /// between two without renumbering them.
+    pub z: i64,
     #[serde(serialize_with = "write", deserialize_with = "read")]
     pub drawing: Drawing,
 }
@@ -56,7 +57,6 @@ impl SyncedDrawing {
             && self.drawing.stored_id() == self.id
             && !self.drawing.is_ruler()
             && !self.market.is_empty()
-            && self.z.is_finite()
     }
 }
 
@@ -94,7 +94,7 @@ mod tests {
             id,
             scope: Scope::Layout(7),
             market: "BINANCE:BTCUSDT".into(),
-            z: 1.5,
+            z: 15,
             drawing,
         }
     }
