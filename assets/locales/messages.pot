@@ -18926,6 +18926,10 @@ msgstr ""
 msgid "Turn off approvals?"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr ""
+
 #: src/host/snapshot/mod.rs
 msgid "Turn on a snapshot host in Settings ▸ Snapshots to share."
 msgstr ""

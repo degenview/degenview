@@ -761,3 +761,14 @@ fn status_line_switches_are_written_only_when_changed() {
     let read: ChartCanvas = serde_json::from_value(saved).expect("reads back");
     assert_eq!(read, canvas);
 }
+
+#[test]
+fn inputs_are_written_only_with_titles() {
+    let mut canvas = ChartCanvas::default();
+    assert!(canvas.writes(StatusItem::Inputs));
+    canvas.toggle(StatusItem::Titles);
+    assert!(canvas.shows(StatusItem::Inputs));
+    assert!(!canvas.applies(StatusItem::Inputs));
+    assert!(!canvas.writes(StatusItem::Inputs));
+    assert!(canvas.writes(StatusItem::Values));
+}

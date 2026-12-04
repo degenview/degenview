@@ -397,6 +397,10 @@ impl Entry {
 
 // The reasons a row is greyed out. Functions, not constants, because they are put in the language
 // in use when the menu is built.
+pub fn titles_off() -> &'static str {
+    tr!("Turn on Indicator titles to show inputs.")
+}
+
 pub fn in_replay() -> &'static str {
     tr!("Not available during replay")
 }
@@ -595,7 +599,10 @@ fn grouped(groups: Vec<Vec<Item>>) -> Vec<Entry> {
 /// The status line's switches, in TradingView's order.
 fn status_line(facts: &Facts) -> Vec<Entry> {
     let switch = |item: StatusItem, label: &str| {
-        Item::new(Command::ToggleStatus(item), label).checked(facts.status.shows(item))
+        Item::new(Command::ToggleStatus(item), label)
+            .checked(facts.status.shows(item))
+            // Only inputs are nested, under the titles.
+            .disabled_unless(facts.status.applies(item), titles_off())
     };
     grouped(vec![
         vec![
