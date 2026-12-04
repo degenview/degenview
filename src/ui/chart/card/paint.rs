@@ -451,6 +451,28 @@ impl ChartCard {
         Some(TagBand { top, bottom })
     }
 
+    /// The "D" beside the last price's tag, on the line at `y`: the price is published late.
+    pub(super) fn paint_delay_chip(
+        painter: &egui::Painter,
+        plot: Rect,
+        y: f32,
+        style: &CanvasStyle,
+    ) {
+        let half = style.tag_half_height();
+        let ink = on_color(theme::ORANGE);
+        let letter = painter.layout_no_wrap(
+            crate::model::labels::delay_badge().to_owned(),
+            style.price_font(),
+            ink,
+        );
+        let chip = Rect::from_min_max(
+            Pos2::new(plot.right() - letter.size().x - 7.0, y - half),
+            Pos2::new(plot.right() + 1.0, y + half),
+        );
+        painter.rect_filled(chip, 3.0, theme::ORANGE);
+        painter.galley(chip.center() - letter.size() / 2.0, letter, ink);
+    }
+
     /// The dotted line of a pre or post market price, in the session's colour. Returns the tag
     /// it wants on the axis, which is placed with the others ([`Self::paint_overlay_tags`]).
     pub(super) fn draw_extended_line(

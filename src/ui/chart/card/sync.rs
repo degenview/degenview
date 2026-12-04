@@ -16,7 +16,7 @@ impl ChartCard {
     /// one would make the charts disagree about the date. Such a chart neither leads nor follows;
     /// every time-based type, and the line charts of prediction markets, do.
     pub fn takes_part_in_sync(&self, source: DataSource) -> bool {
-        source.is_line_chart() || !self.appearance.style.effective_type(source).is_synthetic()
+        source.is_line_chart() || !self.effective_chart_type(source).is_synthetic()
     }
 
     /// Brings the viewport to where the chart that last navigated left the others, before this

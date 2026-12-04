@@ -62,12 +62,18 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   - **The footer names the market** Return adds, resolved from the highlighted row: "Add Binance ·
     BTCUSDT to Favorites" (the venue as `lookup::short_name` says it, so "Alpaca (IEX)" is "Alpaca",
     then the row's name; an event's title for a prediction market).
-- **Tabs** All, Stocks, Crypto, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
+- **Tabs** All, Stocks, Indices, Crypto, Forex, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
   and a filter pull-down at their right: the exchange ("All venues"), the prediction provider, or on
   Dashboards the portfolio ("All Portfolios"). With venues of several categories the venue list is headed
-  "Crypto exchanges", "DEX & aggregators" and "Stocks & forex" (`search::venue_group`). All is crypto and stocks together; prediction markets
-  and indices never appear in All or Watchlists. Futures, forex, commodities and ETF tabs are not
-  offered because no provider here lists them.
+  "Crypto exchanges", "DEX & aggregators" and "Stocks & forex" (`search::venue_group`). All is every
+  spot and index market together; prediction markets and CoinMarketCap's gauges never appear in All
+  or Watchlists. Futures, commodities and ETF tabs are not offered because no provider here lists
+  them.
+  - **Indices** lists stock market indices (`DataSource::is_index`): Yahoo's (`^GSPC`, found as
+    `SPX` too; see [Market data](agent-guides/market-data.md)) and Oanda's and Tiingo's CFDs on
+    them. They say "Index" and are in All too; Yahoo's are not under Stocks, and the CFDs stay
+    under Forex. With the box empty the tab lists all of Yahoo's, not the recent picks.
+    `Scope::includes` says which venues a tab asks, `Scope::shows` which of their hits it lists.
   - **Watchlists** lists the markets of the user's watchlists, one captioned group per list in the
     list's own order (`watchlists.rs`); nothing is searched, the box filters by ticker, asset or
     company, and the venue filter applies. Lists holding only prediction markets, indices or portfolio
@@ -86,7 +92,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     topic chips (`PREDICTION_TOPICS`, on at most two lines that scroll sideways) and "Trending on Polymarket" (`predictions/trending.rs`, 10 minutes
     fresh, a failure retried after 30 seconds and shown as nothing); Kalshi cannot rank its markets,
     so with it chosen only the topics show. Predictions are never kept as recents.
-  - **Dashboards** (`dashboards.rs`) is a list, not a search: "Market indices" (the four CoinMarketCap
+  - **Dashboards** (`dashboards.rs`) is a list, not a search: "Crypto sentiment" (the four CoinMarketCap
     gauges, `degenview_market_core::market::cmc::CHART_TYPES`) and "Portfolio" (the four card kinds, `CardKind::ALL`, for the portfolio
     the pull-down chooses). The box filters titles and descriptions. An index replaces or adds a chart
     like a market; a card only ever adds (`Output::AddCard`, a card cannot take a chart's place), and

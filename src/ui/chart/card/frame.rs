@@ -60,6 +60,8 @@ pub(super) struct FrameData<'a> {
     pub countdown: Option<Countdown>,
     /// The pre or post market price (a snapshot's is the one it was taken with).
     pub extended: Option<ExtendedQuote>,
+    /// How late the market is published, for the "D" beside its price.
+    pub delay: Option<std::time::Duration>,
 }
 
 impl FrameData<'_> {
@@ -375,7 +377,7 @@ impl ChartCard {
             bar_color_outputs,
             maximized,
             main_visible,
-            grid: data.source.grid(),
+            grid: data.source.market_grid(data.symbol),
         }
     }
 
@@ -469,7 +471,7 @@ impl ChartCard {
             .collect();
 
         // The time labels, and the vertical grid that stands on them.
-        let grid = data.source.grid();
+        let grid = data.source.market_grid(data.symbol);
         let time_labels =
             self.time_labels(painter, style, bars, view.start, view.end, slot_width, grid);
         let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
@@ -595,7 +597,7 @@ impl ChartCard {
         }
 
         let format = self.price_format();
-        let calendar = self.bar_calendar(data.chart_type, data.source);
+        let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
         let projection = view.projection(plot, bars, format, calendar, painter.ctx());
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         let event_markers = if main_visible {
@@ -633,6 +635,11 @@ impl ChartCard {
             colors,
         );
         let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
+        // The band of a late market's price, which its "D" stands beside.
+        let delayed_tag = last_price_tag.filter(|_| data.delay.is_some());
+        if let (Some(_), Some(last)) = (delayed_tag, candles.last()) {
+            Self::paint_delay_chip(&main_painter, plot, scale.y(last.close), style);
+        }
         self.paint_overlay_tags(
             &main_painter,
             &clipped,
@@ -643,6 +650,7 @@ impl ChartCard {
             style,
             last_price_tag,
             session_tag,
+            delayed_tag,
         );
         self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
@@ -800,7 +808,7 @@ impl ChartCard {
                 grid,
             );
         }
-        let show_volume = data.source.provides_volume();
+        let show_volume = self.has_volume(data.source);
         let info = CrosshairBars {
             calendar,
             chart_type,

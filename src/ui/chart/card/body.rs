@@ -43,10 +43,13 @@ pub(super) fn symbol_info(symbol: &str, source: DataSource, chart_type: ChartTyp
         ticker: symbol.to_owned(),
         ticker_id: format!("{}:{}", source.watchlist_slug(), symbol),
         currency: source.price_currency(symbol),
-        kind: if source.is_stock() { "stock" } else { "crypto" }.to_owned(),
+        kind: source.syminfo_kind(symbol).to_owned(),
         base_currency: None,
         chart: chart_type.kind(),
-        grid: source.grid(),
+        grid: source.market_grid(symbol),
+        data_delay_ms: source
+            .data_delay(symbol)
+            .map_or(0, |delay| delay.as_millis() as i64),
     }
 }
 
@@ -231,7 +234,7 @@ impl ChartCard {
         // A press on a marked script's point is taken before anything else on the plot.
         if let Some(view) = &view {
             let format = self.price_format();
-            let calendar = self.bar_calendar(data.chart_type, data.source);
+            let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
             let projection = view.projection(plot, bars, format, calendar, ui.ctx());
             let allowed = !picking
                 && !replay.selecting
@@ -263,7 +266,7 @@ impl ChartCard {
                         plot,
                         bars,
                         self.price_format(),
-                        self.bar_calendar(data.chart_type, data.source),
+                        self.bar_calendar(data.chart_type, (data.symbol, data.source)),
                         ui.ctx(),
                     ),
                     drawing,
@@ -288,7 +291,7 @@ impl ChartCard {
                     plot,
                     bars,
                     self.price_format(),
-                    self.bar_calendar(data.chart_type, data.source),
+                    self.bar_calendar(data.chart_type, (data.symbol, data.source)),
                     ui.ctx(),
                 ),
                 plot,
@@ -523,7 +526,7 @@ impl ChartCard {
         // and indicators on it read those same bars; every other type draws the candles as they
         // are. Either way `bars` is what the chart is, and `candles` stays the market.
         let chart_type = self.plotted_type(source);
-        let constructed = self.constructed_series(candles, chart_type);
+        let constructed = self.constructed_series(candles, chart_type, (symbol, source));
         // Editing a price-based type's construction (box size, reversal) rebuilds its bars, which
         // is a different series for a stored view as much as another type is.
         let drawn = constructed.as_ref().map(|built| built.construction);
@@ -539,7 +542,14 @@ impl ChartCard {
         let series = self.pine_series(symbol, source, self.timeframe, candles);
         let placed = self.pine_outputs(ui.ctx(), series, bars);
         let outputs = frame::split_forced_overlays(placed, line);
-        self.feed_table(bars, chart_type, line, source, indicators, &outputs);
+        self.feed_table(
+            bars,
+            chart_type,
+            line,
+            (symbol, source),
+            indicators,
+            &outputs,
+        );
         self.refresh_script_extent(&outputs, line, bars.len());
         let data = frame::FrameData {
             symbol,
@@ -555,6 +565,7 @@ impl ChartCard {
             scripts: None,
             countdown: self.countdown,
             extended: self.shown_extended_quote(),
+            delay: self.shown_delay(args.symbol, args.source),
         };
         let layout = self.frame_layout(
             &data,
@@ -594,7 +605,7 @@ impl ChartCard {
             });
         }
         let format = self.price_format();
-        let calendar = self.bar_calendar(chart_type, source);
+        let calendar = self.bar_calendar(chart_type, (symbol, source));
         let projection = view.projection(plot, bars, format, calendar, ui.ctx());
         pointer.context = self.context_request(
             &response,

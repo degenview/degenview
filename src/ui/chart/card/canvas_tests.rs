@@ -2791,7 +2791,7 @@ fn only_a_series_that_follows_a_clock_is_counted_on_one_past_its_data() {
         (DataSource::CoinMarketCap, false),
         (DataSource::Oanda, false),
     ] {
-        let calendar = harness.card.bar_calendar(ChartType::Candles, source);
+        let calendar = harness.card.bar_calendar(ChartType::Candles, ("X", source));
         assert_eq!(calendar.is_some(), counted, "{source:?}");
     }
 }

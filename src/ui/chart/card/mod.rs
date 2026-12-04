@@ -387,6 +387,9 @@ pub struct ChartCard {
     constructed: Option<Arc<ConstructedSeries>>,
     /// The workspace's timeframe, for the watermark.
     timeframe: Option<Timeframe>,
+    /// Whether the market has volume at the timeframe asked for
+    /// ([`DataSource::provides_volume`]), told by the fetch that asks.
+    market_volume: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
     /// The built-in indicators of the bars last painted. Behind a lock for painting, which only
@@ -544,6 +547,7 @@ impl Default for ChartCard {
             pick_kind: overlay::PickKind::default(),
             constructed: None,
             timeframe: None,
+            market_volume: true,
             time_axis: Default::default(),
             indicator_cache: Default::default(),
             countdown: None,
@@ -680,7 +684,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.is_stock() => listing.company.clone(),
+            (None, Some(listing)) if source.trades_us_session() => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -699,7 +703,7 @@ impl ChartCard {
             .listing
             .as_ref()
             .and_then(|listing| listing.exchange.as_deref())
-            .filter(|_| source.is_stock());
+            .filter(|_| source.trades_us_session());
         let mut contexts = Vec::new();
         if let Some(exchange) = exchange {
             contexts.push(tr!(
@@ -710,6 +714,14 @@ impl ChartCard {
         }
         contexts.push(timeframe);
         contexts
+    }
+
+    /// How late the newest price of `symbol` is, to be marked on its chart; `None` for a market
+    /// published as it trades, and while a replay cuts the series.
+    pub fn shown_delay(&self, symbol: &str, source: DataSource) -> Option<std::time::Duration> {
+        source
+            .data_delay(symbol)
+            .filter(|_| self.series_cutoff.is_none())
     }
 
     /// What of the extended price this chart shows: nothing while a replay cuts the series.
@@ -760,10 +772,22 @@ impl ChartCard {
         }
     }
 
-    /// The chart type drawn for `source`: the selected one, else candles when the source cannot
+    /// Says whether the market has volume at the timeframe now asked for.
+    pub fn set_market_volume(&mut self, has_volume: bool) {
+        self.market_volume = has_volume;
+    }
+
+    /// Whether the chart's market, of `source`, has volume to draw.
+    pub fn has_volume(&self, source: DataSource) -> bool {
+        source.reports_volume() && self.market_volume
+    }
+
+    /// The chart type drawn for `source`: the selected one, else candles when the market cannot
     /// show it.
     pub fn effective_chart_type(&self, source: DataSource) -> ChartType {
-        self.appearance.style.effective_type(source)
+        self.appearance
+            .style
+            .effective_type(source, self.has_volume(source))
     }
 
     /// The type the plot is drawn as for `source`: a line chart offers no choice of one.
@@ -807,8 +831,9 @@ impl ChartCard {
         &mut self,
         candles: &[Kline],
         chart_type: ChartType,
+        market: (&str, DataSource),
     ) -> Option<Arc<ConstructedSeries>> {
-        let built = self.constructed_for(candles, chart_type);
+        let built = self.constructed_for(candles, chart_type, market);
         self.constructed.clone_from(&built);
         built
     }
@@ -816,12 +841,16 @@ impl ChartCard {
     /// The bars the chart draws and its scripts and indicators read when its type builds its own
     /// (Heikin Ashi, Renko, Kagi, Line Break, Point & Figure, Range) out of `candles`; `None`
     /// when it draws the candles themselves. Built by the code the renderer uses.
-    pub fn constructed_bars(&self, candles: &[Kline], source: DataSource) -> Option<Vec<Kline>> {
+    pub fn constructed_bars(
+        &self,
+        candles: &[Kline],
+        (symbol, source): (&str, DataSource),
+    ) -> Option<Vec<Kline>> {
         if source.is_line_chart() {
             return None;
         }
-        let chart_type = self.appearance.style.effective_type(source);
-        self.constructed_for(candles, chart_type)
+        let chart_type = self.effective_chart_type(source);
+        self.constructed_for(candles, chart_type, (symbol, source))
             .map(|built| built.klines.clone())
     }
 
@@ -830,9 +859,11 @@ impl ChartCard {
         &self,
         candles: &[Kline],
         chart_type: ChartType,
+        (symbol, source): (&str, DataSource),
     ) -> Option<Arc<ConstructedSeries>> {
         let construction = self.construction_of(chart_type)?;
-        let now_ms = current_time_ms();
+        // The market's own time: a late market's last candle is still filling after its close.
+        let now_ms = source.market_time_ms(symbol, current_time_ms());
         let revision = RunRevision::of(candles, None, now_ms);
         if let Some(built) = &self.constructed
             && built.construction == construction
