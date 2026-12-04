@@ -373,7 +373,6 @@ impl Chart {
         let source = self.source;
         self.chart
             .set_market_volume(source.provides_volume(&symbol, timeframe));
-        self.chart.set_data_delay(source.data_delay(&symbol));
         let choices = self.pm_series.clone();
         let repaint = ctx.clone();
 

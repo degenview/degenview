@@ -524,7 +524,7 @@ impl ChartCard {
         // and indicators on it read those same bars; every other type draws the candles as they
         // are. Either way `bars` is what the chart is, and `candles` stays the market.
         let chart_type = self.plotted_type(source);
-        let constructed = self.constructed_series(candles, chart_type);
+        let constructed = self.constructed_series(candles, chart_type, (symbol, source));
         // Editing a price-based type's construction (box size, reversal) rebuilds its bars, which
         // is a different series for a stored view as much as another type is.
         let drawn = constructed.as_ref().map(|built| built.construction);
@@ -562,7 +562,7 @@ impl ChartCard {
             indicators,
             countdown: self.countdown,
             extended: self.shown_extended_quote(),
-            delay: self.shown_delay(),
+            delay: self.shown_delay(args.symbol, args.source),
         };
         let layout = self.frame_layout(
             &data,

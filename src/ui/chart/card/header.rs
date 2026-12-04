@@ -148,7 +148,7 @@ impl ChartCard {
                             .iter()
                             .map(|context| gap + dot_width + measure(ui, context, 12.0))
                             .collect();
-                        let delay = self.shown_delay().map(|delay| {
+                        let delay = self.shown_delay(symbol, source).map(|delay| {
                             let words = crate::model::labels::data_delay(delay);
                             let widths = DelayWidths {
                                 words: gap + measure(ui, &words, 12.0),

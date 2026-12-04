@@ -243,7 +243,11 @@ mod tests {
             ..Default::default()
         };
         let built = card
-            .constructed_series(&bars, ChartType::Renko)
+            .constructed_series(
+                &bars,
+                ChartType::Renko,
+                ("BTCUSDT", degenview_market_core::DataSource::Binance),
+            )
             .expect("renko builds bars");
         assert_ne!(built.klines.len(), bars.len(), "the series differ");
         let middle = built.klines[built.klines.len() / 2].open_time;

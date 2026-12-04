@@ -366,12 +366,20 @@ fn price_card(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
         value,
         theme::text_primary(),
     );
-    let (label, tone) = if state.draft.current_price().is_some() {
-        (tr!("Live"), kit::Tone::Good)
-    } else {
-        (tr!("No price yet"), kit::Tone::Warning)
-    };
-    kit::paint_status_badge(ui, rect.right() - 14.0, rect.center().y, label, tone);
+    let (label, tone) = price_badge(
+        state.draft.current_price().is_some(),
+        state.draft.asset().data_delay(),
+    );
+    kit::paint_status_badge(ui, rect.right() - 14.0, rect.center().y, &label, tone);
+}
+
+/// What the current price card says of its price: "Live" only for a market published as it trades.
+fn price_badge(has_price: bool, delay: Option<std::time::Duration>) -> (String, kit::Tone) {
+    match (has_price, delay) {
+        (false, _) => (tr!("No price yet").to_owned(), kit::Tone::Warning),
+        (true, Some(delay)) => (crate::model::labels::data_delay(delay), kit::Tone::Warning),
+        (true, None) => (tr!("Live").to_owned(), kit::Tone::Good),
+    }
 }
 
 /// The value input with its label in front of it, like a row in a settings form.
@@ -618,4 +626,17 @@ fn footer(
         });
     });
     outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_late_price_is_not_called_live() {
+        let late = Some(std::time::Duration::from_secs(900));
+        assert_eq!(price_badge(true, late).0, "15 min delayed");
+        assert_eq!(price_badge(true, None).0, "Live");
+        assert_eq!(price_badge(false, late).0, "No price yet");
+    }
 }

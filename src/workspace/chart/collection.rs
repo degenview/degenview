@@ -147,7 +147,9 @@ impl ChartWorkspace {
     pub fn constructed_bars(&self, chart_id: u64) -> Option<Vec<Kline>> {
         let data = self.chart_data(chart_id)?;
         let chart = self.charts.iter().find(|chart| chart.id == chart_id)?;
-        chart.chart.constructed_bars(data.candles, chart.source)
+        chart
+            .chart
+            .constructed_bars(data.candles, (&chart.symbol, chart.source))
     }
 
     /// Adds a chart for `instrument` through the same path as the Add Chart sheet: an existing

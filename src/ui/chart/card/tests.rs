@@ -420,29 +420,37 @@ fn renko_card(amount: f64) -> ChartCard {
     card
 }
 
+const MARKET: (&str, DataSource) = ("BTCUSDT", DataSource::Binance);
+
 #[test]
 fn constructed_bars_are_kept_until_the_candles_or_the_construction_change() {
     let candles = hourly(&[10.0, 12.5, 11.0, 9.0]);
     let mut card = renko_card(1.0);
     let first = card
-        .constructed_series(&candles, ChartType::Renko)
+        .constructed_series(&candles, ChartType::Renko, MARKET)
         .expect("renko builds bars");
     // Source candles and bricks are different series.
     assert_eq!(first.klines.len(), 4);
-    let again = card.constructed_series(&candles, ChartType::Renko).unwrap();
+    let again = card
+        .constructed_series(&candles, ChartType::Renko, MARKET)
+        .unwrap();
     assert!(Arc::ptr_eq(&first, &again), "a repaint does not rebuild");
 
     // Colours and visibility are the chart's looks: the bars stay.
     card.chart_style_mut().renko.candle.up_body = Some([1, 2, 3, 255]);
     card.chart_style_mut().renko.candle.wick = false;
-    let restyled = card.constructed_series(&candles, ChartType::Renko).unwrap();
+    let restyled = card
+        .constructed_series(&candles, ChartType::Renko, MARKET)
+        .unwrap();
     assert!(
         Arc::ptr_eq(&first, &restyled),
         "appearance-only changes keep the bars"
     );
 
     card.chart_style_mut().renko.size.amount = 2.0;
-    let resized = card.constructed_series(&candles, ChartType::Renko).unwrap();
+    let resized = card
+        .constructed_series(&candles, ChartType::Renko, MARKET)
+        .unwrap();
     assert!(!Arc::ptr_eq(&first, &resized));
     assert_ne!(resized.klines.len(), first.klines.len());
 
@@ -452,11 +460,16 @@ fn constructed_bars_are_kept_until_the_candles_or_the_construction_change() {
         bar.close_time = 5 * 3_600_000 - 1;
         bar
     }));
-    let grown = card.constructed_series(&more, ChartType::Renko).unwrap();
+    let grown = card
+        .constructed_series(&more, ChartType::Renko, MARKET)
+        .unwrap();
     assert!(!Arc::ptr_eq(&resized, &grown), "new candles rebuild");
 
     // Standard types draw the candles as they are and drop the constructed bars.
-    assert!(card.constructed_series(&candles, ChartType::Line).is_none());
+    assert!(
+        card.constructed_series(&candles, ChartType::Line, MARKET)
+            .is_none()
+    );
     assert!(card.constructed.is_none());
 }
 
@@ -464,9 +477,11 @@ fn constructed_bars_are_kept_until_the_candles_or_the_construction_change() {
 fn a_replay_prefix_builds_the_prefix_of_the_bars_without_the_future() {
     let candles = hourly(&[10.0, 12.5, 11.0, 9.0, 14.0, 6.0]);
     let mut card = renko_card(1.0);
-    let full = card.constructed_series(&candles, ChartType::Renko).unwrap();
+    let full = card
+        .constructed_series(&candles, ChartType::Renko, MARKET)
+        .unwrap();
     let replayed = card
-        .constructed_series(&candles[..4], ChartType::Renko)
+        .constructed_series(&candles[..4], ChartType::Renko, MARKET)
         .unwrap();
     assert!(replayed.klines.len() < full.klines.len());
     assert_eq!(full.klines[..replayed.klines.len()], replayed.klines[..]);
@@ -891,10 +906,9 @@ fn a_late_markets_title_shortens_its_context_before_its_words() {
 #[test]
 fn a_late_markets_header_always_says_so() {
     use crate::ui::render_tests::Screen;
-    let words = |width: f32, delay: Option<std::time::Duration>| {
+    let words = |width: f32, symbol: &str| {
         let mut card = ChartCard::default();
         card.set_timeframe(Timeframe::DAY_1);
-        card.set_data_delay(delay);
         let candles = [candle(18.0, 19.0)];
         let mut screen = Screen::new(egui::vec2(width, 60.0));
         let mut output = None;
@@ -902,7 +916,7 @@ fn a_late_markets_header_always_says_so() {
             output = Some(screen.run(Vec::new(), |ui| {
                 card.header(
                     ui,
-                    "^VIX",
+                    symbol,
                     DataSource::Yahoo,
                     &IndicatorConfig::default(),
                     &candles,
@@ -917,15 +931,14 @@ fn a_late_markets_header_always_says_so() {
         Screen::words(&output.expect("ran"))
     };
     let has = |words: &[String], text: &str| words.iter().any(|word| word == text);
-    let late = Some(std::time::Duration::from_secs(900));
-    assert!(has(&words(900.0, late), "15 min delayed"));
+    assert!(has(&words(900.0, "^VIX"), "15 min delayed"));
     for width in (200..=900).step_by(10) {
-        let said = words(width as f32, late);
+        let said = words(width as f32, "^VIX");
         assert!(
             has(&said, "15 min delayed") != has(&said, "D"),
             "one mark at {width}: {said:?}"
         );
     }
-    let on_time = words(900.0, None);
+    let on_time = words(900.0, "^GSPC");
     assert!(!has(&on_time, "D") && !has(&on_time, "15 min delayed"));
 }

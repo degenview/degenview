@@ -385,8 +385,6 @@ pub struct ChartCard {
     /// Whether the market has volume at the timeframe asked for
     /// ([`DataSource::provides_volume`]), told by the fetch that asks.
     market_volume: bool,
-    /// How late the market is published, told by the fetch that asks.
-    data_delay: Option<std::time::Duration>,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
     /// The time the forming bar has left, which the workspace works out each frame from the
@@ -532,7 +530,6 @@ impl Default for ChartCard {
             constructed: None,
             timeframe: None,
             market_volume: true,
-            data_delay: None,
             time_axis: Default::default(),
             countdown: None,
             extended: None,
@@ -694,10 +691,12 @@ impl ChartCard {
         contexts
     }
 
-    /// How late the chart's newest price is, to be marked on it; `None` for a market published as
-    /// it trades, and while a replay cuts the series.
-    pub fn shown_delay(&self) -> Option<std::time::Duration> {
-        self.data_delay.filter(|_| self.series_cutoff.is_none())
+    /// How late the newest price of `symbol` is, to be marked on its chart; `None` for a market
+    /// published as it trades, and while a replay cuts the series.
+    pub fn shown_delay(&self, symbol: &str, source: DataSource) -> Option<std::time::Duration> {
+        source
+            .data_delay(symbol)
+            .filter(|_| self.series_cutoff.is_none())
     }
 
     /// What of the extended price this chart shows: nothing while a replay cuts the series.
@@ -746,11 +745,6 @@ impl ChartCard {
             self.gesture = None;
             self.new_series();
         }
-    }
-
-    /// Says how late the market is published ([`DataSource::data_delay`]).
-    pub fn set_data_delay(&mut self, delay: Option<std::time::Duration>) {
-        self.data_delay = delay;
     }
 
     /// Says whether the market has volume at the timeframe now asked for.
@@ -812,8 +806,9 @@ impl ChartCard {
         &mut self,
         candles: &[Kline],
         chart_type: ChartType,
+        market: (&str, DataSource),
     ) -> Option<Arc<ConstructedSeries>> {
-        let built = self.constructed_for(candles, chart_type);
+        let built = self.constructed_for(candles, chart_type, market);
         self.constructed.clone_from(&built);
         built
     }
@@ -821,12 +816,16 @@ impl ChartCard {
     /// The bars the chart draws and its scripts and indicators read when its type builds its own
     /// (Heikin Ashi, Renko, Kagi, Line Break, Point & Figure, Range) out of `candles`; `None`
     /// when it draws the candles themselves. Built by the code the renderer uses.
-    pub fn constructed_bars(&self, candles: &[Kline], source: DataSource) -> Option<Vec<Kline>> {
+    pub fn constructed_bars(
+        &self,
+        candles: &[Kline],
+        (symbol, source): (&str, DataSource),
+    ) -> Option<Vec<Kline>> {
         if source.is_line_chart() {
             return None;
         }
         let chart_type = self.effective_chart_type(source);
-        self.constructed_for(candles, chart_type)
+        self.constructed_for(candles, chart_type, (symbol, source))
             .map(|built| built.klines.clone())
     }
 
@@ -835,11 +834,11 @@ impl ChartCard {
         &self,
         candles: &[Kline],
         chart_type: ChartType,
+        (symbol, source): (&str, DataSource),
     ) -> Option<Arc<ConstructedSeries>> {
         let construction = self.construction_of(chart_type)?;
         // The market's own time: a late market's last candle is still filling after its close.
-        let now_ms =
-            current_time_ms() - self.data_delay.map_or(0, |delay| delay.as_millis() as i64);
+        let now_ms = source.market_time_ms(symbol, current_time_ms());
         let revision = RunRevision::of(candles, None, now_ms);
         if let Some(built) = &self.constructed
             && built.construction == construction
