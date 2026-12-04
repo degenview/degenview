@@ -205,7 +205,8 @@ fn open_ms(timeframe: Timeframe, stamp_ms: i64) -> i64 {
 
 /// Yahoo stamps `^VIX`'s closing value at the very moment its day shuts (seen on a half day:
 /// 13:15, one price, which its daily candle closes at). No candle opens there, so it closes the
-/// day's last one, as TradingView draws it.
+/// day's last one, as TradingView's does from 30 minutes up. Below that TradingView draws a candle
+/// of its own for it; Yahoo's past full days carry no such value, so none is drawn here.
 fn take_closing_print(bars: &mut Vec<Kline>, grid: Grid) {
     if grid != Grid::CboeFull {
         return;

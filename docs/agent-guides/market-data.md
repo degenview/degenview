@@ -255,10 +255,14 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   clock, so every length folds from 15m, 5m or 1m (the grid's alignment rejects 30m). Holidays hold
   no candle, though Yahoo sends them. A day is final at 16:15, and "market open" asks
   `Grid::is_open`, as does the slower refresh of settled bars (`bars_are_settled`). Pine reads
-  Chicago time and one session window ending where the candles do (`MarketSessions::of`):
-  TradingView's two-window string runs a minute past them, which would leave
-  `session.islastbar` never true (its behaviour there is not measured). Session statistics take
-  the bars that reach into 09:30 to 16:00, so an hourly or longer last bar runs on to 16:15.
+  Chicago time and two session windows (`MarketSessions::of`), so the run before 09:30 New York
+  and the run from it each have a first and a last bar (`session.isfirstbar`, `islastbar`), as
+  TradingView's do (measured 2026-12-04, both runs, a full and a half day). TradingView's second
+  window ends at 15:16: it draws the 16:15 closing value as a candle of its own below 30 minutes.
+  Here that value closes the last candle, and Yahoo's past full days do not carry it, so the
+  window ends at 15:15. Left different: `time_close` of the 09:15 half hour (09:30, TradingView
+  09:26) and of the day's last bar (16:15, TradingView 16:16). Session statistics take the bars
+  that reach into 09:30 to 16:00, so an hourly or longer last bar runs on to 16:15.
 - **Yahoo's indices are a fixed list** (`degenview_market_core::market::index`, ids as Yahoo
   writes them: `^GSPC`, `^NDX`, `^IXIC`, `^DJI`, `^RUT`, `^VIX` and a few more). All but `^VIX`
   are calculated over the regular stock session (probed 2026-12-04), so they sit on
