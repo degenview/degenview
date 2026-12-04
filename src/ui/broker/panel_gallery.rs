@@ -672,6 +672,7 @@ fn connecting_a_key_from_the_settings_page_never_stalls_a_frame() {
     for _ in 0..20 {
         draw(&mut state);
     }
+    assert!(!network.gave_up(), "a frame waited for the check");
     assert!(!saving.reached(), "saved before the check had passed");
     assert!(rig.host.snapshot(ID).is_none(), "connected unchecked");
     network.open();
@@ -684,6 +685,7 @@ fn connecting_a_key_from_the_settings_page_never_stalls_a_frame() {
     for _ in 0..20 {
         draw(&mut state);
     }
+    assert!(!saving.gave_up(), "a frame waited for the save");
     assert!(!secrets.inner.is_configured(ID, PROFILE), "not saved yet");
     saving.open();
 
@@ -697,8 +699,6 @@ fn connecting_a_key_from_the_settings_page_never_stalls_a_frame() {
         draw(&mut state);
     }
     assert!(secrets.inner.is_configured(ID, PROFILE), "saved");
-    assert!(!network.gave_up(), "a frame waited for the check");
-    assert!(!saving.gave_up(), "a frame waited for the save");
 }
 
 /// A base64 secret (Coinbase's Ed25519 form) typed or pasted into the secret box, character by
