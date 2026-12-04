@@ -1,5 +1,6 @@
-//! Bitget candles. Rows are `[open ms, open, high, low, close, base volume, quote volume, …]`,
-//! oldest first, all texts.
+//! Bitget candles. Rows are `[open ms, open, high, low, close, base volume, …]`, oldest first, all
+//! texts. Two turnover columns follow, in one order on the socket and the other over REST; neither
+//! is read.
 //!
 //! Two endpoints answer them (measured 2026-12-04). `candles` holds the forming candle but only
 //! recent history. `history-candles` reaches years back, answers at most 200 candles that had
