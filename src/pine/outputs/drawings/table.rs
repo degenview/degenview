@@ -287,12 +287,21 @@ pub(super) fn set_cell_setter(
     let Some(table) = state.tables.get_mut(id) else {
         return Ok(RuntimeValue::Void);
     };
-    let column = b.get("column").and_then(RuntimeValue::int_value);
-    let row = b.get("row").and_then(RuntimeValue::int_value);
-    check_in_grid(name, (table.columns, table.rows), &[column], &[row], range)?;
-    let (Some(column), Some(row)) = (column, row) else {
+    // Unlike `table.cell`, nothing is checked when either is `na`: not measured on TradingView with
+    // the other one outside the grid.
+    let (Some(column), Some(row)) = (
+        b.get("column").and_then(RuntimeValue::int_value),
+        b.get("row").and_then(RuntimeValue::int_value),
+    ) else {
         return Ok(RuntimeValue::Void);
     };
+    check_in_grid(
+        name,
+        (table.columns, table.rows),
+        &[Some(column)],
+        &[Some(row)],
+        range,
+    )?;
     let Some(value) = b.get(property) else {
         return Ok(RuntimeValue::Void);
     };

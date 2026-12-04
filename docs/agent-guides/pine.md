@@ -343,8 +343,9 @@
 - A position is `position.*` or TradingView's value of it (`top_left`). `na` or anything else stops
   `table.new` and `table.set_position` (`PINE4044`), even on a deleted or `na` table. Our constants
   still read as `position.top_left` in a script, unlike TradingView.
-- `table.clear` checks every column and row it is given, and an end it is not given is the start. An
-  `na` column or row is never checked.
+- `table.clear` checks every column and row it is given, and an end it is not given is the start.
+  `table.cell` and `table.clear` skip an `na` column or row and still check the others; the setters
+  and `merge_cells` do nothing when any is `na` (not measured with another outside the grid).
 - Builtins have no required parameters in the checker, so calls TradingView refuses to compile run:
   `table.new` with no position goes top right, and `table.clear` with no start clears the table.
 - Not copied: `table.cell` on an `na` table stops the script on TradingView ("number of columns is
