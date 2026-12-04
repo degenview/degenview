@@ -322,6 +322,11 @@ impl Session {
 /// at once after a rebuild. Candles of none (`Some` of an empty list) is an answer, not a failure.
 pub struct SeriesAnswer {
     pub candles: Option<Arc<Vec<Kline>>>,
+    /// The open of the chart's last bar when `candles` were given: they hold nothing newer than
+    /// that chart reached.
+    pub reaches: Option<i64>,
+    /// Whether the last ask got no answer; `candles` are then the ones kept from before, if any.
+    pub failed: bool,
     pub asked: Instant,
 }
 

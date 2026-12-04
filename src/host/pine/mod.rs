@@ -45,14 +45,16 @@ impl KlineSecurityDataProvider {
     /// The series `key` asks for, as far as the chart reaches: held from the last ask and extended,
     /// or fetched. A ticker construction is applied to the whole of it.
     fn serve(key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
+        let (plain, modifier) = ticker::split(&key.symbol);
+        let settle_ms = resolve_symbol(plain).and_then(|(source, _)| source.settle_delay_ms());
         let candles = SECURITY_CACHE.candles(
             key,
             chart,
+            settle_ms,
             now_ms(),
             || Self::fetch(key, chart, None),
             |from| Self::fetch(key, chart, Some(from)),
         )?;
-        let (_, modifier) = ticker::split(&key.symbol);
         Some(construct(modifier, candles))
     }
 
