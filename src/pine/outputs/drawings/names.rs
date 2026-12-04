@@ -123,18 +123,20 @@ impl FromName for YLocation {
     }
 }
 
+/// TradingView's value of `position.top_left` is `top_left`, which a script may write itself. Ours
+/// is the constant's whole name, so both are read.
 impl FromName for TablePosition {
     fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "position.top_left" => Some(Self::TopLeft),
-            "position.top_center" => Some(Self::TopCenter),
-            "position.top_right" => Some(Self::TopRight),
-            "position.middle_left" => Some(Self::MiddleLeft),
-            "position.middle_center" => Some(Self::MiddleCenter),
-            "position.middle_right" => Some(Self::MiddleRight),
-            "position.bottom_left" => Some(Self::BottomLeft),
-            "position.bottom_center" => Some(Self::BottomCenter),
-            "position.bottom_right" => Some(Self::BottomRight),
+        match name.strip_prefix("position.").unwrap_or(name) {
+            "top_left" => Some(Self::TopLeft),
+            "top_center" => Some(Self::TopCenter),
+            "top_right" => Some(Self::TopRight),
+            "middle_left" => Some(Self::MiddleLeft),
+            "middle_center" => Some(Self::MiddleCenter),
+            "middle_right" => Some(Self::MiddleRight),
+            "bottom_left" => Some(Self::BottomLeft),
+            "bottom_center" => Some(Self::BottomCenter),
+            "bottom_right" => Some(Self::BottomRight),
             _ => None,
         }
     }

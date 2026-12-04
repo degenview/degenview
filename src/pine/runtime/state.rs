@@ -15,9 +15,22 @@ use crate::pine::builtins::ta;
 use crate::pine::outputs::{
     ArrowOutput, BoxOutput, CandleOutput, ColorOutput, FillOutput, HorizontalLine, LabelOutput,
     LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput, TableOutput,
+    TablePosition,
 };
 use crate::pine::strategy::broker::Broker;
 use degenview_market_core::Kline;
+
+/// What is left of a deleted table. As on TradingView, a script can still ask something of its
+/// handle: `table.cell` and `table.clear` check the grid it had, and `table.set_position` deletes
+/// the table where it is moved to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeletedTable {
+    pub columns: usize,
+    pub rows: usize,
+    /// Where it was last put.
+    pub position: TablePosition,
+    pub force_overlay: bool,
+}
 
 /// An `alert()` / `alertcondition()` that fired.
 #[derive(Clone, Debug, PartialEq)]
@@ -149,6 +162,8 @@ pub struct RuntimeState {
     pub linefills: FastMap<usize, LinefillOutput>,
     pub polylines: FastMap<usize, PolylineOutput>,
     pub tables: Table<TableOutput>,
+    /// The deleted tables a handle may still name (`runtime::reclaim` drops the others).
+    pub deleted_tables: Table<DeletedTable>,
     pub candles: FastMap<usize, CandleOutput>,
     pub alerts: Vec<AlertEvent>,
     pub broker: Broker,
