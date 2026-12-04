@@ -126,7 +126,18 @@ impl ChartBar {
     }
 
     /// This chart bar reading the series `candles` of `interval` seconds, cut on `series_grid`.
-    fn reading(self, candles: &[Kline], interval: f64, series_grid: Grid) -> Self {
+    /// `series_end` is where that series' history ends ([`Session::history_end_for`]).
+    fn reading(
+        mut self,
+        candles: &[Kline],
+        interval: f64,
+        series_grid: Grid,
+        series_end: Option<i64>,
+    ) -> Self {
+        if self.loaded_end.is_some() {
+            self.history_end = series_end;
+            self.loaded_end = series_end;
+        }
         let edges = candles.last().map(|last| SeriesEdges {
             last: last.open_time,
             last_confirmed: self.history_end.and_then(|end| {
@@ -259,6 +270,8 @@ struct SecurityRequest {
     foreign: Option<Arc<Vec<Kline>>>,
     /// Where the series' market cuts its buckets (the chart's for its own symbol).
     grid: Grid,
+    /// How late the series' market is published (the chart's for its own symbol).
+    data_delay_ms: i64,
 }
 
 // MARK: Entry points
@@ -446,9 +459,11 @@ impl Session {
                 context.flags.is_realtime,
             )
         {
-            let grid = match values.get("symbol") {
-                Some(RuntimeValue::String(text)) => self.series_grid(text),
-                _ => self.symbol.grid,
+            let (grid, data_delay_ms) = match values.get("symbol") {
+                Some(RuntimeValue::String(text)) => {
+                    (self.series_grid(text), self.series_delay_ms(text))
+                }
+                _ => (self.symbol.grid, self.symbol.data_delay_ms),
             };
             let request = SecurityRequest {
                 symbol: String::new(),
@@ -459,6 +474,7 @@ impl Session {
                 recent_bars,
                 foreign: None,
                 grid,
+                data_delay_ms,
             };
             return self.serve_intrabars(&candles, &request, site, context);
         }
@@ -482,6 +498,7 @@ impl Session {
                     recent_bars,
                     foreign: None,
                     grid: self.symbol.grid,
+                    data_delay_ms: self.symbol.data_delay_ms,
                 },
                 site,
                 context,
@@ -542,6 +559,16 @@ impl Session {
     /// `request.security()` on a standard ticker gives the real market data there.
     fn is_chart_series(&self, symbol: &str) -> bool {
         self.symbol.chart.is_standard() && (symbol.is_empty() || symbol == self.symbol.ticker_id)
+    }
+
+    /// How late `symbol`'s market is published: the chart's own, or the provider's say for another.
+    fn series_delay_ms(&self, symbol: &str) -> i64 {
+        if self.is_chart_series(symbol) {
+            return self.symbol.data_delay_ms;
+        }
+        self.security_data
+            .as_ref()
+            .map_or(0, |provider| provider.data_delay_ms(symbol))
     }
 
     /// Where `symbol`'s market cuts its buckets: the chart's own, or the provider's say for another.
@@ -640,6 +667,7 @@ impl Session {
             None
         };
         let grid = self.series_grid(&symbol_name);
+        let data_delay_ms = self.series_delay_ms(&symbol_name);
         Ok(Some(SecurityRequest {
             symbol: if is_chart_symbol {
                 String::new()
@@ -655,6 +683,7 @@ impl Session {
             recent_bars,
             foreign,
             grid,
+            data_delay_ms,
         }))
     }
 
@@ -1195,9 +1224,12 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         let bar = context.bar.clone();
-        let chart =
-            self.chart_bar(&bar, &context.flags)
-                .reading(candles, request.interval, request.grid);
+        let chart = self.chart_bar(&bar, &context.flags).reading(
+            candles,
+            request.interval,
+            request.grid,
+            self.history_end_for(request.data_delay_ms),
+        );
         // `calc_bars_count`: older candles are never evaluated.
         let first = self.first_counted(candles, &bar, request.recent_bars);
         if let Some(first) = first {
@@ -1321,8 +1353,10 @@ impl Session {
             recent_bars: 0,
             foreign: None,
             grid,
+            data_delay_ms: request.data_delay_ms,
         };
-        let chart = chart.reading(candles, interval, grid);
+        let series_end = self.history_end_for(request.data_delay_ms);
+        let chart = chart.reading(candles, interval, grid, series_end);
         let mut results = Vec::new();
         let counted = (self.security_depth == 0)
             .then(|| self.first_counted(candles, &bar, request.recent_bars))
