@@ -265,7 +265,8 @@ impl ChartCard {
             return &feed.candles;
         };
         let timeframe = self.feed_timeframe();
-        let grid = overlay.instrument.source.grid();
+        let instrument = &overlay.instrument;
+        let grid = instrument.source.market_grid(&instrument.symbol);
         let over = feed
             .candles
             .partition_point(|candle| grid.session_end_ms(timeframe, candle.open_time) <= end);

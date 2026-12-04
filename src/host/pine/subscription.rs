@@ -557,7 +557,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
             .map_or("crypto", |source| source.syminfo_kind(ticker))
             .to_owned(),
         base_currency: None,
-        grid: source.map_or(Grid::Utc, |source| source.grid()),
+        grid: source.map_or(Grid::Utc, |source| source.market_grid(ticker)),
         ..SymbolInfo::default()
     }
 }

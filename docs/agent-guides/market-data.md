@@ -242,6 +242,12 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   | Polymarket, Kalshi | lines: `degenview_market_core::market::line` | any timeframe: a point per timeframe (a week at most) over 60 candles, between a month and a year, at most 1,000 points (a 1m line reaches back 16 hours). Polymarket: the shortest `prices-history` window that holds the span and allows `fidelity` = the point spacing (`1w` allows 5 minutes, `1m` 10, `max` is the whole history only from 12 hours; where none holds the span and allows the fidelity the line is shorter). Kalshi: the longest of 1, 60 and 1,440 minutes that is no longer than a point, over at most 1,000 of it |
   | CoinMarketCap | none | ignores the timeframe |
 
+- **Hours belong to a market, not to its provider.** Ask `DataSource::market_grid(symbol)` where a
+  market's buckets are cut, and `VenueSymbol::plan(timeframe)` which candles make a length.
+  `DataSource::grid` is private to the core crate; `DataSource::plan` and `Listing::plan` are for
+  what concerns a venue's markets as a whole (a venue's own paging, its stream). `Listing` is the
+  identity of a feed and carries no hours: it keys maps (`supplies`, live feeds), so two markets of
+  one listing may trade at different times. Every market keeps its source's hours today.
 - **Yahoo's indices are a fixed list** (`degenview_market_core::market::index`, ids as Yahoo
   writes them: `^GSPC`, `^NDX`, `^IXIC`, `^DJI`, `^RUT` and a few more). All are calculated over
   the regular stock session (probed 2026-12-04), so they sit on `Grid::UsEquities`. Others Yahoo

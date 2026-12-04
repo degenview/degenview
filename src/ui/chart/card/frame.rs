@@ -382,7 +382,7 @@ impl ChartCard {
             bar_color_outputs,
             maximized,
             main_visible,
-            grid: data.source.grid(),
+            grid: data.source.market_grid(data.symbol),
         }
     }
 
@@ -476,7 +476,7 @@ impl ChartCard {
             .collect();
 
         // The time labels, and the vertical grid that stands on them.
-        let grid = data.source.grid();
+        let grid = data.source.market_grid(data.symbol);
         let time_labels =
             self.time_labels(painter, style, bars, view.start, view.end, slot_width, grid);
         let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
@@ -596,7 +596,7 @@ impl ChartCard {
         }
 
         let format = self.price_format();
-        let calendar = self.bar_calendar(data.chart_type, data.source);
+        let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
         let projection = view.projection(plot, bars, format, calendar, painter.ctx());
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         let event_markers = if main_visible {

@@ -24,7 +24,7 @@ use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
-use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use security_cache::SeriesCache;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -90,8 +90,7 @@ impl KlineSecurityDataProvider {
         };
         // The candles the source itself has that `target` folds from, so a length it serves only
         // by folding (30 s on Gate.io, from its 10 s) is asked for in a length it can answer.
-        let listing = InstrumentId::new(source, symbol.as_str()).listing();
-        let Some(plan) = listing.plan(target) else {
+        let Some(plan) = VenueSymbol::new(source, symbol.as_str()).plan(target) else {
             return Ok(None);
         };
         let base_ms = plan.base().nominal_ms();
@@ -248,7 +247,7 @@ fn ranged_or_newest(
 impl SecurityDataProvider for KlineSecurityDataProvider {
     fn grid(&self, symbol: &str) -> Grid {
         let (plain, _) = ticker::split(symbol);
-        resolve_symbol(plain).map_or(Grid::Utc, |(source, _)| source.grid())
+        resolve_symbol(plain).map_or(Grid::Utc, |(source, symbol)| source.market_grid(&symbol))
     }
 
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {

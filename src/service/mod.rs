@@ -229,7 +229,6 @@ pub fn fetch_klines_live(
     let symbol = VenueSymbol::new(source, symbol);
     let candles = fetch_candles(&CandleRequest::latest(&symbol, timeframe, limit as usize))?;
     let bars = symbol
-        .listing()
         .plan(timeframe)
         .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
         .and_then(|plan| {

@@ -496,7 +496,7 @@ impl Chart {
         let gap = (oldest - cut).max(0) / timeframe.nominal_ms();
         // A market with closing hours trades a part of the clock, so it needs that much less:
         // US equities six and a half hours of five days in seven, currencies five days in seven.
-        let (trading, clock) = match self.source.grid() {
+        let (trading, clock) = match self.source.market_grid(&self.symbol) {
             Grid::UsEquities if timeframe.is_intraday() => (13 * 5, 48 * 7),
             Grid::Utc => (1, 1),
             _ => (5, 7),
@@ -633,7 +633,7 @@ impl Chart {
             Ok(fetched) => {
                 let live_open = self.live.and_then(|mark| mark.guard_for(self.last_fetch));
                 let fresh = self.live_fold.merge_fetched(
-                    self.source.grid(),
+                    self.source.market_grid(&self.symbol),
                     timeframe,
                     fetched.candles,
                     fetched.bars,

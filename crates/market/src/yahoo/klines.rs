@@ -14,7 +14,7 @@ use super::wire::{
     CHART_STATUSES, CHART_URL, api_error, is_charted, is_empty_range, is_symbol, json,
     path_segment, price,
 };
-use crate::candles::plan;
+use crate::candles::market_plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::{index, session};
@@ -86,7 +86,7 @@ impl CandleSource for Yahoo {
             timeframe,
             span,
         } = *request;
-        let plan = plan(DataSource::Yahoo, timeframe)?;
+        let plan = market_plan(symbol, timeframe)?;
         let requested = plan.base_count(span.count()).min(MAX_BARS);
         let now = self.clock.now_ms();
         let base = plan.base();

@@ -36,7 +36,7 @@ impl ChartCard {
         bars: &[Kline],
         chart_type: ChartType,
         line: bool,
-        source: DataSource,
+        (symbol, source): (&str, DataSource),
         indicators: &IndicatorConfig,
         outputs: &[(Arc<VisualOutput>, VisualOrder, u64)],
     ) {
@@ -117,7 +117,7 @@ impl ChartCard {
             volume: self.has_volume(source),
             seconds: self.shows_seconds(),
             timeframe: self.timeframe,
-            grid: source.grid(),
+            grid: source.market_grid(symbol),
             bars: bars.to_vec(),
             extras,
         }));

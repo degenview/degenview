@@ -46,7 +46,7 @@ pub(super) fn symbol_info(symbol: &str, source: DataSource, chart_type: ChartTyp
         kind: source.syminfo_kind(symbol).to_owned(),
         base_currency: None,
         chart: chart_type.kind(),
-        grid: source.grid(),
+        grid: source.market_grid(symbol),
     }
 }
 
@@ -229,7 +229,7 @@ impl ChartCard {
         // A press on a marked script's point is taken before anything else on the plot.
         if let Some(view) = &view {
             let format = self.price_format();
-            let calendar = self.bar_calendar(data.chart_type, data.source);
+            let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
             let projection = view.projection(plot, bars, format, calendar, ui.ctx());
             let allowed = !picking
                 && !replay.selecting
@@ -261,7 +261,7 @@ impl ChartCard {
                         plot,
                         bars,
                         self.price_format(),
-                        self.bar_calendar(data.chart_type, data.source),
+                        self.bar_calendar(data.chart_type, (data.symbol, data.source)),
                         ui.ctx(),
                     ),
                     drawing,
@@ -286,7 +286,7 @@ impl ChartCard {
                     plot,
                     bars,
                     self.price_format(),
-                    self.bar_calendar(data.chart_type, data.source),
+                    self.bar_calendar(data.chart_type, (data.symbol, data.source)),
                     ui.ctx(),
                 ),
                 plot,
@@ -537,7 +537,14 @@ impl ChartCard {
         let series = self.pine_series(symbol, source, self.timeframe, candles);
         let placed = self.pine_outputs(ui.ctx(), series, bars);
         let outputs = frame::split_forced_overlays(placed, line);
-        self.feed_table(bars, chart_type, line, source, indicators, &outputs);
+        self.feed_table(
+            bars,
+            chart_type,
+            line,
+            (symbol, source),
+            indicators,
+            &outputs,
+        );
         self.refresh_script_extent(&outputs, line, bars.len());
         let data = frame::FrameData {
             symbol,
@@ -591,7 +598,7 @@ impl ChartCard {
             });
         }
         let format = self.price_format();
-        let calendar = self.bar_calendar(chart_type, source);
+        let calendar = self.bar_calendar(chart_type, (symbol, source));
         let projection = view.projection(plot, bars, format, calendar, ui.ctx());
         pointer.context = self.context_request(
             &response,

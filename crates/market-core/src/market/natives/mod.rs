@@ -284,9 +284,17 @@ impl DataSource {
         }
     }
 
-    /// Where the source's markets cut their buckets: a stock's intraday candles follow the US
-    /// session, a currency pair's the forex trading day, everything else the UTC day.
-    pub fn grid(self) -> Grid {
+    /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
+    /// provider, so this is what everything outside this crate asks. Every market keeps its
+    /// source's hours so far.
+    pub fn market_grid(self, _symbol: &str) -> Grid {
+        self.grid()
+    }
+
+    /// Where the source's markets cut their buckets unless one has hours of its own: a stock's
+    /// intraday candles follow the US session, a currency pair's the forex trading day,
+    /// everything else the UTC day.
+    pub(crate) const fn grid(self) -> Grid {
         match self {
             Self::Alpaca | Self::Yahoo => Grid::UsEquities,
             Self::Tiingo => Grid::Forex,
@@ -297,14 +305,14 @@ impl DataSource {
     /// Whether `symbol` has a pre and post market beside its regular session. An index is only
     /// calculated in the session.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
-        self.grid() == Grid::UsEquities && self.index(symbol).is_none()
+        self.market_grid(symbol) == Grid::UsEquities && self.index(symbol).is_none()
     }
 
-    /// The grid the opening times of a source's bars can be counted on past the data held. None
-    /// where they follow no clock known here: a line's points are as far apart as the provider
-    /// spaces them, and a currency market shuts at weekends, which no grid says.
-    pub fn bar_clock(self) -> Option<Grid> {
-        (!self.is_line_chart() && self != Self::Oanda).then(|| self.grid())
+    /// The grid the opening times of the bars of `symbol` can be counted on past the data held.
+    /// None where they follow no clock known here: a line's points are as far apart as the
+    /// provider spaces them, and a currency market shuts at weekends, which no grid says.
+    pub fn bar_clock(self, symbol: &str) -> Option<Grid> {
+        (!self.is_line_chart() && self != Self::Oanda).then(|| self.market_grid(symbol))
     }
 
     /// Whether the source's bars close on the UTC clock, which a countdown to a bar's close needs.
