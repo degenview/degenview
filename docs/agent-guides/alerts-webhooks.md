@@ -51,9 +51,9 @@
   Watchlist and paper "Market closed" is judged at market time too.
 
 - A delayed market (`DataSource::data_delay`, see [Market data](market-data.md)) alerts late: its
-  prices are judged when they arrive. History and webhook times are when the alert fired, not when
-  the price traded, and a converted-currency alert uses today's rate on the older price. A script
-  alert's bar settles that much later; `timenow` is not shifted.
+  prices are judged when they arrive. History and a webhook's `{{timenow}}` are when the alert
+  fired, not when the price traded. A script alert's bar settles that much later; `timenow` is not
+  shifted.
 
 - A chart id alone names no chart (every tab starts at 1): anything keyed by a chart across tabs
   takes `model::alert::pine::ChartKey`.
