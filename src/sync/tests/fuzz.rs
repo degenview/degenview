@@ -511,7 +511,8 @@ fn three_macs_doing_random_things_to_lists_agree_and_lose_nothing_unseen() {
 }
 
 /// Layouts and drawings too, by hand: `cargo test ... random_sync_with_layouts -- --ignored`.
-/// Not yet clean: Macs that rename one layout at once can end up with different names.
+/// Not clean yet: some seeds end with one Mac missing a drawing the cloud and the others hold, or
+/// with a layout named differently. Not traced to a cause.
 #[test]
 #[ignore]
 fn random_sync_with_layouts() {
