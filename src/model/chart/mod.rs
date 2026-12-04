@@ -8,6 +8,7 @@ pub mod countdown;
 pub mod events;
 pub mod kind;
 pub(in crate::model) mod layout;
+pub mod legend;
 pub mod look;
 pub mod object_tree;
 pub(in crate::model) mod persisted;

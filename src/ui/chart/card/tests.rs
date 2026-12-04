@@ -1,4 +1,3 @@
-use super::crosshair::flow_readout;
 use super::*;
 
 #[test]
@@ -37,31 +36,6 @@ fn preview_inputs_set_before_the_source_still_apply() {
     card.set_pine_source(None);
     card.set_pine_source(Some("indicator(\"x\")".into()));
     assert_eq!(card.instances[0].input_values(), inputs);
-}
-
-#[test]
-fn readout_flows_onto_rows_without_exceeding_the_width() {
-    let widths = [40.0, 40.0, 40.0, 40.0, 50.0];
-    // One row when it all fits.
-    assert!(
-        flow_readout(&widths, 10.0, 1000.0)
-            .iter()
-            .all(|(row, _)| *row == 0)
-    );
-    // Narrow: breaks between items, every row within the limit.
-    let placed = flow_readout(&widths, 10.0, 100.0);
-    assert_eq!(placed[0], (0, 0.0));
-    assert_eq!(placed[1], (0, 50.0));
-    assert_eq!(placed[2], (1, 0.0));
-    for ((row, x), width) in placed.iter().zip(widths) {
-        assert!(*row <= 2 && x + width <= 100.0);
-    }
-    // An item wider than the limit gets its own row rather than looping.
-    assert_eq!(
-        flow_readout(&[200.0, 20.0], 10.0, 100.0),
-        [(0, 0.0), (1, 0.0)]
-    );
-    assert!(flow_readout(&[], 10.0, 100.0).is_empty());
 }
 
 fn candle(open: f64, close: f64) -> Kline {
@@ -314,7 +288,10 @@ fn the_price_scale_starts_below_the_header_while_the_plot_reaches_the_top() {
     let mut card = ChartCard::default();
     card.set_top_inset(HEADER_HEIGHT);
     card.set_snapshot_size_for_tests(Vec2::new(500.0, 345.0));
-    assert_eq!(card.snapshot_size(), Vec2::new(500.0, 300.0));
+    assert_eq!(
+        card.snapshot_size(),
+        Vec2::new(500.0, 345.0 - HEADER_HEIGHT)
+    );
     assert_eq!(card.below_header(plot).top(), plot.top() + HEADER_HEIGHT);
 }
 
@@ -349,13 +326,19 @@ fn the_price_range_covers_every_line_not_only_the_candles() {
     assert!(with_lines > 0.9 && with_lines > alone);
 }
 
+/// The leading choice's name and newest value.
+fn leader(card: &ChartCard) -> Option<(&str, f64)> {
+    card.leading_line()
+        .map(|(line, last)| (line.label.as_str(), last.close))
+}
+
 #[test]
 fn replay_cuts_lines_at_the_cutoff_and_the_leader_follows() {
     let mut card = ChartCard::default();
     card.set_series(two_lines());
-    assert_eq!(card.leading_choice(), Some(("Hold", 0.9)));
+    assert_eq!(leader(&card), Some(("Hold", 0.9)));
     card.set_series_cutoff(Some(0));
-    assert_eq!(card.leading_choice(), Some(("Hold", 0.5)));
+    assert_eq!(leader(&card), Some(("Hold", 0.5)));
     assert_eq!(card.series_points(&card.series[0]).count(), 1);
 }
 
@@ -556,10 +539,8 @@ fn a_bars_colour_follows_the_reference_the_painted_type_colours_from() {
 /// The x positions along a header's middle where a press lands on a SELL or BUY pill (paper or
 /// live), as `(leftmost, rightmost)`.
 fn pill_span(card: &ChartCard, width: f32) -> (f32, f32) {
-    use crate::model::IndicatorConfig;
     use crate::ui::render_tests::Screen;
     let _restore = theme::RestoreDefaultTheme;
-    let indicators = IndicatorConfig::default();
     let candles = [candle(64_000.0, 64_348.0)];
     let mut screen = Screen::new(Vec2::new(width, 60.0));
     // A press lands within a few points of a widget by default: only its own rect counts here.
@@ -569,7 +550,7 @@ fn pill_span(card: &ChartCard, width: f32) -> (f32, f32) {
     let mut pressed = Vec::new();
     let mut x = 2.0;
     while x < width {
-        let at = egui::pos2(x, 22.0);
+        let at = egui::pos2(x, 10.0);
         let mut action = ChartCardAction::default();
         for (pressed_now, last) in [(true, false), (false, true)] {
             let mut events = vec![egui::Event::PointerMoved(at)];
@@ -589,7 +570,6 @@ fn pill_span(card: &ChartCard, width: f32) -> (f32, f32) {
                             ui,
                             "BTC-USD",
                             DataSource::Coinbase,
-                            &indicators,
                             &candles,
                             false,
                             false,
@@ -751,7 +731,6 @@ fn stock_header_frame(
                 ui,
                 ticker,
                 DataSource::Alpaca,
-                &IndicatorConfig::default(),
                 &candles,
                 false,
                 false,
@@ -799,18 +778,23 @@ fn a_stock_headers_suffix_gives_way_before_its_name_is_cut() {
 #[test]
 fn the_headers_change_follows_the_title_and_wraps_under_it_on_a_narrow_card() {
     use crate::ui::render_tests::Screen;
-    // Whether the change is on the price's row, under the title.
-    let below_title = |width: f32| {
+    // How far down the header the change stands.
+    let change_at = |width: f32| {
         let (_, output) = stock_header_frame(width, "MSFT", "Microsoft Corporation");
-        let top = |word: &str| {
-            Screen::position_of(&output, word)
-                .unwrap_or_else(|| panic!("{word} is lost at {width}"))
-                .y
-        };
-        (top("+7.60 (+2.94%)") - top("$266.10")).abs() < 4.0
+        assert!(
+            !Screen::words(&output)
+                .iter()
+                .any(|word| word.contains("266.10") && !word.contains('%')),
+            "no price under the title at {width}"
+        );
+        Screen::position_of(&output, "+7.60 (+2.94%)")
+            .unwrap_or_else(|| panic!("the change is lost at {width}"))
+            .y
     };
-    assert!(!below_title(900.0), "beside the title");
-    assert!(below_title(360.0), "beside the price");
+    assert!(
+        change_at(360.0) - change_at(900.0) > 8.0,
+        "beside the title where it fits, else on a row under it"
+    );
 }
 
 #[test]
@@ -826,7 +810,6 @@ fn a_forex_pairs_change_is_written_to_the_places_it_is_quoted_in() {
             ui,
             "eurusd",
             DataSource::Tiingo,
-            &IndicatorConfig::default(),
             &candles,
             false,
             false,

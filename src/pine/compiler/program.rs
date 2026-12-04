@@ -76,6 +76,9 @@ pub struct InputDefinition {
     pub options: Option<Vec<InputValue>>,
     /// What to show for each of `options`, when it differs from the value.
     pub option_titles: Option<Vec<String>>,
+    /// `display`: where the value is listed, a `display.*` mask. Unset, it is everywhere, except
+    /// a bool and a colour, which are nowhere.
+    pub display: u32,
     /// `active`: the condition, on other inputs, under which the user can change this input. None
     /// when it can always be changed.
     pub active: Option<Expression>,

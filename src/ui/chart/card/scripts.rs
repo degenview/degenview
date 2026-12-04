@@ -287,7 +287,8 @@ impl ChartCard {
             },
             visible_range: self.visible_open_range(bars),
         };
-        let mut outputs = self.pine.update(ctx, &chart, &self.instances);
+        let outputs = self.pine.update(ctx, &chart, &self.instances);
+        let mut outputs = self.with_empty_panes(outputs);
         // A script waiting for its inputs that draws under the chart has its pane already, empty.
         outputs.extend(
             self.setup
@@ -297,6 +298,29 @@ impl ChartCard {
                 .map(|pending| (Arc::default(), VisualOrder::Script, pending.id)),
         );
         outputs
+    }
+
+    /// `outputs`, in the order of the scripts, with an empty one for every script that draws
+    /// under the chart and has none: a hidden script keeps its pane, and one not yet run has it
+    /// from the start.
+    pub(super) fn with_empty_panes(&self, outputs: Vec<frame::Placed>) -> Vec<frame::Placed> {
+        let mut rest = outputs.into_iter().peekable();
+        let mut placed = Vec::new();
+        for instance in &self.instances {
+            let before = placed.len();
+            while let Some(output) = rest.next_if(|(_, _, id)| *id == instance.id) {
+                placed.push(output);
+            }
+            if placed.len() > before || instance.id == PREVIEW_INSTANCE {
+                continue;
+            }
+            let declared = self.declarations.of_instance(instance.id, &instance.source);
+            if declared.valid && !declared.overlay {
+                placed.push((Arc::default(), VisualOrder::Script, instance.id));
+            }
+        }
+        placed.extend(rest);
+        placed
     }
 
     /// Takes a pane button. Order and removal change the chart's scripts, which the workspace does

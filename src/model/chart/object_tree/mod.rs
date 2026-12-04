@@ -16,17 +16,9 @@ use crate::model::drawings::filing::MAX_GROUP_DEPTH;
 use crate::model::drawings::groups::{self, Item, Node, Place};
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::model::pine::instance::PineInstance;
-use crate::model::{BuiltIn, IndicatorConfig, Tool};
+use crate::model::{BuiltIn, IndicatorConfig, IndicatorKey, Tool};
 use std::borrow::Cow;
 use std::collections::HashSet;
-
-/// An indicator row's identity.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum IndicatorKey {
-    BuiltIn(BuiltIn),
-    /// A script instance, by its id on the chart.
-    Script(u64),
-}
 
 /// What a row stands for.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]

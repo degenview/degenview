@@ -10100,8 +10100,8 @@ msgid "OBV"
 msgstr "OBV"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr "OHLC 数值"
+msgid "Chart values"
+msgstr "图表数值"
 
 #: src/pine_studio/sheets.rs src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs src/ui/kit/confirm.rs
@@ -10437,8 +10437,8 @@ msgid "Open {layout}"
 msgstr "打开 {layout}"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "Open, high, low and close under the crosshair, with volume where the market has it."
-msgstr "十字光标下方显示开盘价、最高价、最低价和收盘价，有成交量的市场还会显示成交量。"
+msgid "Open, high, low and close above the chart, for the bar under the crosshair or else the last one."
+msgstr "图表上方显示十字线所在 K 线的开盘价、最高价、最低价和收盘价，否则显示最后一根。"
 
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
@@ -12087,10 +12087,6 @@ msgstr[0] "移除 {count} 个指标"
 msgid "Remove {name} from this chart"
 msgstr "从此图表中移除 {name}"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Remove {title}"
-msgstr "移除 {title}"
-
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr "已移除"
@@ -13520,10 +13516,6 @@ msgstr "使用 Oanda 图表前，先在设置中配置 Oanda 账户。"
 #: src/ui/drawing/layer/menu.rs src/ui/window/tab_bar/mod.rs
 msgid "Settings"
 msgstr "设置"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "Settings {title}"
-msgstr "{title} 设置"
 
 #: src/model/chart/context/mod.rs src/native_bridge.rs
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/indicator_strip.rs
@@ -15735,10 +15727,6 @@ msgstr "图表所跟随的每根K线的取值。脚本仍读取真实的 OHLC。
 #: src/ui/chart/settings/overlay.rs
 msgid "The value of each candle the line follows."
 msgstr "线条所跟随的每根K线的取值。"
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The values box under the crosshair is hidden. The crosshair itself stays."
-msgstr "十字光标下方的数值框已隐藏，十字光标本身保留。"
 
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."
@@ -18619,11 +18607,6 @@ msgid "{count} hr. ago"
 msgid_plural "{count} hr. ago"
 msgstr[0] "{count} 小时前"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} indicator"
-msgid_plural "{count} indicators"
-msgstr[0] "{count} 个指标"
-
 #: src/workspace/chart/context/mod.rs
 msgid "{count} indicator will be removed from this chart. Saved scripts are kept, and you can undo it."
 msgid_plural "{count} indicators will be removed from this chart. Saved scripts are kept, and you can undo it."
@@ -18746,11 +18729,6 @@ msgstr[0] "另有 {count} 个收藏"
 msgid "{count} more in the orders panel"
 msgid_plural "{count} more in the orders panel"
 msgstr[0] "订单面板中还有 {count} 笔"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} more indicator"
-msgid_plural "{count} more indicators"
-msgstr[0] "另外 {count} 个指标"
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "{count} more point: drag it on the chart."
@@ -19188,10 +19166,6 @@ msgstr "{label} 提示图片太大。"
 #: src/model/chart/snapshot/mod.rs
 msgid "{label} took too long to answer."
 msgstr "{label} 响应超时。"
-
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
-msgstr "{label} · {price}"
 
 #: src/ui/kit/markdown_view.rs
 msgid "{label} …"
@@ -21914,3 +21888,51 @@ msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency}
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Hide indicators legend"
+msgstr "隐藏指标图例"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Show indicators legend"
+msgstr "显示指标图例"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Bar change values"
+msgstr "K 线涨跌值"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's name in the legend, with its inputs."
+msgstr "图例中每个指标的名称及其参数。"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's readings, in the colours it draws with."
+msgstr "每个指标的读数，使用其绘制颜色。"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "How far the bar moved, beside the chart's title."
+msgstr "当前 K 线的变动幅度，显示在图表标题旁。"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator inputs"
+msgstr "指标参数"
+
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr "开启“指标名称”后才能显示指标参数。"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator titles"
+msgstr "指标名称"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator values"
+msgstr "指标数值"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Status line"
+msgstr "状态栏"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "The settings an indicator is computed with, after its name."
+msgstr "计算指标所用的参数，显示在名称之后。"
