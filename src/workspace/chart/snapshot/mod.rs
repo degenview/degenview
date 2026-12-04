@@ -732,10 +732,10 @@ mod tests {
         /// Runs frames until the snapshot finishes, and returns what the window was asked to do.
         /// A snapshot takes about two seconds alone and the tests share one work queue, so a
         /// loaded machine running them all at once needs far longer than that: see
-        /// [`select_tests::wait_until`](super::select_tests::wait_until).
+        /// [`wait_until`](crate::service::work_queue::wait_until).
         fn finish(&mut self) -> Vec<egui::OutputCommand> {
             let mut commands = Vec::new();
-            super::select_tests::wait_until("the snapshot did not finish", || {
+            crate::service::work_queue::wait_until("the snapshot did not finish", || {
                 let mut out = self.ctx.run_ui(egui::RawInput::default(), |_| {
                     self.workspace.poll_snapshot(&self.ctx);
                 });
@@ -1473,7 +1473,7 @@ mod tests {
                 .snapshot_png_for_mcp(&rig.ctx, rig.chart_id, scale)
                 .expect("the chart can be pictured");
             let png = receiver
-                .recv_timeout(super::select_tests::JOB_DEADLINE)
+                .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
                 .expect("the worker answers")
                 .expect("a picture");
             (png, dimensions)

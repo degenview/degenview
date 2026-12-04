@@ -3,6 +3,7 @@
 use super::{BOTH, Harness, READ, call, connect_local, raw_request, rpc, status_line};
 use crate::mcp::transport::limits::RateLimits;
 use crate::mcp::transport::{ConnectionLimits, serve};
+use crate::service::work_queue::JOB_DEADLINE;
 use serde_json::json;
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -611,10 +612,10 @@ pub(super) fn start_call(
 }
 
 pub(super) fn wait_for_calls(harness: &Harness, running: usize) {
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let started = Instant::now();
     while harness.shared.calls().running() != running {
         assert!(
-            Instant::now() < deadline,
+            started.elapsed() < JOB_DEADLINE,
             "{} calls registered, expected {running}",
             harness.shared.calls().running()
         );
