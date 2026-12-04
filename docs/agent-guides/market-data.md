@@ -102,7 +102,7 @@ watchlists.
   and so do the symbols a `CandleStream` and the products a `QuoteStream` are opened with; what an
   answer names is matched as the venue writes it (a ticker's product id is upper-cased, an
   address compared in lower case).
-- Binance and Bybit ids join base and quote, and a bare asset is quoted in USDT. Telling the two
+- Binance, Bybit and Bitget ids join base and quote, and a bare asset is quoted in USDT. Telling the two
   apart is `grammar::joined::split_binance_pair`: every quote the exchanges list or have listed
   belongs in `BINANCE_QUOTES` (a missing one asks for a market that does not exist, and a halted
   market's history is still served), and an asset whose name ends like a quote (`PENGU`) in
@@ -232,6 +232,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   | Bitvavo | 1m 5m 15m 30m 1h 2h 4h 6h 8h 12h 1D 1W 1M | Public v2 API, no key, spot only; ids are `BTC-EUR` (a bare asset is quoted in EUR; a few markets are in USDC). `/{market}/candles` answers up to 1,440 rows newest first and counts rows, not buckets (an untraded bucket has none), so a short page is the start of history. Its `end` is the moment by which a candle must have **closed**; the newest page names `now + one candle`, which includes the forming one and, being a new address each time, gets past the CDN's cache (about 30 s, measured 2026-12-01). An `end` long before its first candle is a 400, so none before 2017 is asked. Prices run to 11 decimals and some numbers are written `5.31E+4`. 1,000 weight a minute per address, and passing it blocks the address for 15 minutes: pages are spaced 100 ms, and the watchlist asks every ticker (weight 25) every 10 s. A 400 to a request naming a market is an unknown market. Held and tail-refreshed when folded (`cache::policy`) |
   | Gate.io | 10s 1m 5m 15m 30m 1h 4h 8h 1D 1W 1M | Seconds: only `10s`, so 30s folds from it and 1s, 5s, 15s and 45s are not served. Public v4 API, no key, spot only; ids are `BTC_USDT`. Natives are its documented intervals `1m … 8h`, `1d`, `7d` (weeks from Monday) and `30d` (the calendar month): all cut where this app cuts, so 3M and 1Y fold from months (it also answers `3m`, `2h`, `6h` and `12h`, undocumented, so they fold). 1,000 per request, paged back with a `to` cursor through `crates/market/src/kline_endpoint.rs`. **A request may not reach 10,000 points back** in the interval asked for (HTTP 400 "Candlestick too long ago"): the cap is 8,900 base candles (`Paging::max_candles`, capped before the fold) and its endpoint's `reach` (`reach_left`) answers an older page past it as empty, so a chart does not retry. 200 requests per 10 s per IP: no lane. A 400 is an unknown market, a 403 a country it does not serve. Held and tail-refreshed when folded (`cache::policy`) |
   | Bybit | 1m 3m 5m 15m 30m 1h 2h 4h 6h 12h 1D 1W 1M | Public v5 API, no key, spot and linear perpetuals (below); symbols are Binance-style `BTCUSDT`. Every bar is cut where this app cuts (weeks Monday, months calendar), so 3M and 1Y fold from months. 1,000 per request, paged back with an `end` cursor through `crates/market/src/kline_endpoint.rs` (60 pages, capped before the fold). Refusals are HTTP 200 with a `retCode` (`10006`/`10018` are rate limits) and some countries get HTTP 403. 600 requests per 5 s per IP: no lane. Held and tail-refreshed when folded (`cache::policy`) |
+  | Bitget | 1m 3m 5m 15m 30m 1h 4h 6h 12h 1D 1W 1M | Public v2 API, no key, spot and USDT-margined perpetuals (below); symbols are Binance-style `BTCUSDT`. From 6h up the `…utc` bars are asked (the plain ones are cut at UTC+8). Spot has no 2h, so it folds. `candles` holds the forming candle but only recent history (about a month of 1m and 1h); older pages come from `history-candles`: 200 rows, only candles **closed** by `endTime`, and for a perpetual no more than 90 days a request, so a short page is filled from further back and only an empty one ends the history (`crates/market/src/bitget/klines.rs`). A request is capped at 24,000 base candles, before the fold. HTTP 400 to a request naming a market is an unknown market, 403 a refused region; 20 requests a second per IP: no lane. A spot id the app would read as another pair (`USDTUSD`) or whose quote it does not know (`VND`) is not listed. Held and tail-refreshed when folded (`cache::policy`) |
   | Kraken | 1m 5m 15m 30m 1h 4h 1D | Public API, no key. `OHLC` answers only the newest 720 candles and cannot page back past them (`KRAKEN_BARS`): 12 hours of 1m, 30 days of 1h, 2 years of 1D. The chart's first 500 leave the rest for its first older page (`pages_back` is true, `window`), and the next page is empty; a full window drops the fragment a fold of it would start with. Its week (`10080`) starts on a Thursday and its `21600` is 15 days counted from 1970, so 1W, 1M and 1Y fold from days. Ids are `BTC/USD` on REST and websocket alike (`XBT`/`XDG` are refused: `degenview_market_core::market::grammar::kraken`). One request every six seconds (`net::rate_limit::kraken`: measured, a burst of about nine gets through and then only about one in six seconds; faster is `EGeneral:Too many requests`), so charts and overlays refresh on the slow schedule (the socket keeps them live) on a worker lane of its own (`work_queue`: the sleep must not hold the general workers; the quote adapter does not wait, since a round joins every source); refusals are HTTP 200 with an `error` code (`is_rate_limit`) |
   | Coinbase | 1m 5m 15m 1h 6h 1D | `MAX_PAGES` x 290 candles caps a request (a 5m series reaches back ~60 days). Paging is by time window, so an answer that stops at the cap with fewer candles than asked (an illiquid product) begins at the window's start, and a first bucket that opened before it is a fragment (`FoldPlan::shape_since`); an empty page is the start of the product's history, and the count rule alone applies. **Coinbase answers one candle address from its cache for 300 s** (`max-age=300`, `no-cache` ignored; measured 2026-11-27), so the newest page is asked for with `&end=<now>`: the API ignores a bound given alone, and the answer is current. An `end` after now with a `start` pads flat zero-volume rows for periods not begun |
   | Alpaca | 1m 5m 15m 30m 1h 1D 1W 1M | Alpaca also has `3Hour`, `4Min`, `2Month` and so on, but it does not say where those start; only lengths that divide the hour are used, the rest fold. Its `1Hour` is cut on the clock hour (09:00 to 10:00 New York), not where a stock's session grid cuts (09:30), so a stock's hours, `2h`, `4h` and the rest fold from its `30Min` bars (`Grid::UsEquities`) and the native hour is never the base. Intraday answers hold pre and post market bars; the session grid drops them, so a request asks for three times the base bars it shows. Days, weeks and months keep Alpaca's New York-midnight stamps; a fold re-anchors them on UTC. 10,000 bars per request |
@@ -267,8 +268,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `syminfo.type` `index`. `trades_us_session()` is what stocks and
   indices share. Not done: TradingView's names (`SP:SPX`) are not read as these by the watchlist
   or layout import, and a paper account trades an index as it does a stock.
-- **Binance and Bybit have two markets under one source.** `BTCUSDT` is the spot pair, `BTCUSDT.P`
-  its linear perpetual (USDⓈ-M on Binance). The suffix is read only by
+- **Binance, Bybit and Bitget have two markets under one source.** `BTCUSDT` is the spot pair, `BTCUSDT.P`
+  its linear perpetual (USDⓈ-M on Binance, USDT-margined on Bitget). The suffix is read only by
   `degenview_market_core::market::grammar::perpetual` and `InstrumentId::market()`; a `Listing` (source and market) decides candle lengths, live feeds,
   overlay streams, quote batches and backoff. Never test a symbol for `.P` elsewhere. What differs
   between the two APIs is data in `crates/market/src/binance/endpoints.rs`, not branches. Futures
@@ -279,10 +280,22 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `PERPETUAL` and `TRADIFI_PERPETUAL` contracts whose name the app reads back unchanged. Each
   market has its own catalog; a failed spot list fails the search, a failed futures list only
   costs the perpetuals, and a query ending in `.P` asks the perpetuals' list alone
-  (`catalog::search::both_markets`, Bybit too). A build without a venue's perpetuals respells
+  (`catalog::search::both_markets`, Bybit and Bitget too). A build without a venue's perpetuals respells
   their flag keys `…PUSDT` and syncs that back; `InstrumentId::rekey` reads it, and a reload does
   not write respelled flags, or two devices would rewrite each other. A perpetual is never offered as
   a portfolio asset. Pine's `syminfo.type` is `crypto` for both (TradingView not checked).
+- **Bitget's Reality stock tokens are not searched** (`rNKE`, `RNKEUSDT`; about 3,100 of 3,650 spot
+  markets on 2026-12-04). Their candles answer `400` (code `48001`) for `3min`, `30min` and every
+  `…utc` bar, and the plain `1day`, `1week` and `1M` they do serve open at 16:00 UTC. Charting them
+  would take candle lengths per market, folded from `4h`; `catalog::is_reality_token` leaves them
+  out. One typed or imported anyway charts on the lengths it answers.
+- **Bitget perpetuals** (checked 2026-12-04) are v2's `mix` endpoints with
+  `productType=USDT-FUTURES` where spot is `spot` (`crates/market/src/bitget/wire.rs`), and
+  `instType` on the one public socket. The USDC perpetuals are named `BTCPERP` and are **not
+  offered**. Bitget has no order book, liquidations or taker flow in this app.
+- **Bitget's 24h change is read from `change24h`** (a fraction), on REST and the socket, spot and
+  perpetuals. The spot socket's `open24h` is not the price 24 hours ago: on 2026-12-04 it was
+  51,150 beside a `change24h` and a REST `open` that both put that price at 52,868.
 - **Bybit perpetuals** (checked 2026-12-03) are v5's `category=linear` where spot is
   `category=spot` (`crates/market/src/bybit/wire.rs`), and `/v5/public/linear` for the sockets;
   everything else about the requests is the same, and klines have the same intervals. The linear
@@ -371,7 +384,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   is its UTC start plus the offset the provider stamps its bars with (New York midnight for days and
   months), so a window that began at the first of those bars keeps its first bucket; an answer that is
   only a fragment of one bucket is empty.
-- **Older history** (`service::pages_back`, from the venue's `Candles::serves_ranges` and `DataSource::history_outlasts_a_page`): Binance, Coinbase, OKX, Bybit, Gate.io (to its 8,900-candle reach), MEXC, Bitvavo, Alpaca and Oanda page back at
+- **Older history** (`service::pages_back`, from the venue's `Candles::serves_ranges` and `DataSource::history_outlasts_a_page`): Binance, Coinbase, OKX, Bybit, Bitget, Gate.io (to its 8,900-candle reach), MEXC, Bitvavo, Alpaca and Oanda page back at
   any length. Kraken pages back once: its OHLC answers the newest 720 candles whatever is asked, so the first
   older page holds what the chart's first 500 left over and a second is empty. GeckoTerminal's free API reaches back 180 days, so it pages (one page of base candles,
   folded) only while a page of the base candle (1,000 of them) is shorter than that: bases up to 4h
@@ -410,12 +423,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   request still turns the count into a start time.
 - A series is fetched whole **once**. `host::pine::security_cache::SeriesCache` holds it per series,
   chart start and chart bar length, and every later ask (the 30 s live refresh, a new chart bar, a
-  rebuilt session) fetches from the newest held candle on and splices that in, so the older candles
-  keep their places. A history of tens of thousands of candles is many pages (20,000 one-minute
+  rebuilt session) fetches from the newest held candle on, or from the first that may have changed if
+  that is older, and splices that in, so the older candles keep their places. A history of tens of thousands of candles is many pages (20,000 one-minute
   candles of OKX: 25 s), and the script waits for every one of them. The whole series is fetched again
-  only when the newer candles leave a hole, the chart's start moves, or the app restarts; a source's
-  later correction of an older candle is not picked up until then. Candles opening at or after the
-  chart's end are never given, so a bar replay does not read ahead.
+  only when the newer candles leave a hole, the chart's start moves, or the app restarts. A candle is
+  final once it was fetched `DataSource::settle_delay_ms` after its close and no ask's end cut it off
+  (a source that folds finer candles gives that one half formed); a source's correction later than
+  that is not picked up until then. An ask whose candles are all final, with one held past them, is
+  answered from memory however old the fetch. Candles opening at or after the chart's end are never
+  given.
 - `service::fetch_candles` (and `fetch_klines`, the newest candles of a market held as text) runs every provider through `service::normalize` (ascending, one candle per
   open time, finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
   `bucket::fill_gaps` adds flat zero-volume candles for even spacing. Volume units differ (base asset,
@@ -457,6 +473,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     subscription and JSON `PING`. Gate.io `spot.candlesticks` and `spot.tickers` subscribe per
     market, using protocol pings. Bybit `kline.<interval>.<SYMBOL>` subscribes per topic and uses
     JSON `ping` via `Keepalive::Text`. A bad market can reject an entire Gate.io/Bybit request.
+  - Bitget `candle<interval>` and `ticker` subscribe on one public socket (`instType` says spot
+    or perpetual, so both tickers share it), 50 topics a message, with the text `ping`. An unknown
+    market is refused alone. A candle push can hold the closed bar and the forming one: the last
+    row is taken.
   - Bitvavo `candles` (`1m` to `1d`; weeks and months poll) and `ticker24h` subscribe per market,
     using protocol pings: one unknown market rejects its request. A `ticker24h` message carries
     every market that changed, so a `TickParser` answers a list.
@@ -486,7 +506,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - `service::cache::fetch`: a failed tail refresh falls back to the whole fetch, except a rate limit,
   which is returned.
 - Visible watchlists share one ticker socket per source whose venue has a `QuoteStream` (Coinbase: last
-  trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. Each venue's `quote_stream.rs` holds its
+  trade, 24-hour open, volume, it has no candle channel; OKX: its `tickers` channel on `/ws/v5/public`; Kraken: its v2 `ticker`; Bybit: `tickers.<SYMBOL>`; Bitget: its `ticker` channel, perpetuals included; Gate.io: `spot.tickers`, with the price a day ago taken from its 24h change in percent). Kraken's REST ticker has only the UTC day's open (`o`), which is not a price a day ago, so its REST quote reports no change; the socket's rolling `change` gives it, and the engine keeps that reference (`stream_references`, `Config::stream_reference_ms`, 10 minutes) for a REST refresh of a streamed market whose socket went quiet. A market the socket never answered shows no change. Each venue's `quote_stream.rs` holds its
   protocol and `watchlist_quotes::quote_stream` the one socket the engine opens on it; the engine keeps per-source products, and REST fills a product the socket has
   not answered. A new socket is a `Session` plus a parser, never another copy of the connect/read/backoff loop.
 - **Polling a shut stock market.** A stock's candles cover the regular session, so from 20 minutes

@@ -141,6 +141,9 @@ The chart under the user's hand is the leader for that frame; any chart may lead
 follower's viewport change is made *before* the frame's baseline is taken, so it is never a change
 of its own, and the hub never delivers an event to its origin or twice to one chart. There is no
 float comparison anywhere in the loop guard. A chart being dragged is never moved by the hub.
+A move the user made outside the chart's draw (the menu's or Alt+R's reset, a zoom undone, Scroll to
+bar) is newer than an event still queued for that chart, which is therefore dropped for it
+(`SyncHub::supersede`).
 
 Only the newest event is kept: a position is a time and a zoom is measured from its burst's start,
 so skipping one loses nothing. Charts drawn **after** the leader in the grid (left to right, top to
@@ -247,7 +250,8 @@ and CPU in the running app, hundreds of drawings or several Pine overlays togeth
   spacing in light and dark, and the keyboard focus ring by eye.
 - Trackpad pinch does not zoom a chart in this app (only the wheel and a vertical swipe do), so
   there is nothing to link; it would work once added, as it would edit the same viewport.
-- No keyboard shortcut navigates a chart today; a future one would link for the same reason.
+- The one keyboard shortcut that navigates a chart is Reset chart view (Alt+R / ⌥R). It links as
+  the Reset button does.
 - Position-only linking of charts with different timeframes aligns the **right edge**. With
   different zoom the left edges differ by design.
 - Combined mode matches the time range at a **zoom**; a later pan moves the right edge and keeps

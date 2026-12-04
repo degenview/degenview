@@ -278,7 +278,6 @@ mod tests {
     use super::*;
     use std::sync::Mutex;
     use std::sync::mpsc::channel;
-    use std::time::Duration;
 
     fn content(sound: bool) -> NotificationContent {
         NotificationContent {
@@ -313,7 +312,9 @@ mod tests {
         notify_async(ok.clone(), content(false), move |content, outcome| {
             let _ = sent.send((content.identifier.clone(), outcome));
         });
-        let (identifier, outcome) = receiver.recv_timeout(Duration::from_secs(5)).unwrap();
+        let (identifier, outcome) = receiver
+            .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
+            .unwrap();
         assert_eq!((identifier.as_str(), outcome), ("42", Ok(())));
         assert_eq!(*ok.0.lock().unwrap(), vec!["42".to_owned()]);
 
@@ -321,7 +322,9 @@ mod tests {
         notify_async(failing, content(false), move |_, outcome| {
             let _ = sender.send(("x".into(), outcome));
         });
-        let (_, outcome) = receiver.recv_timeout(Duration::from_secs(5)).unwrap();
+        let (_, outcome) = receiver
+            .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
+            .unwrap();
         assert_eq!(outcome, Err("denied".to_owned()));
     }
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::service::work_queue::wait_until;
 
 fn candle(open: f64, close: f64) -> Kline {
     Kline {
@@ -68,28 +69,25 @@ fn wait_for_plots(
     instances: &[PineInstance],
 ) -> Arc<VisualOutput> {
     let ctx = egui::Context::default();
-    for _ in 0..500 {
+    let mut drawn = None;
+    wait_until("the script never drew", || {
         if let Some((output, ..)) = runs.update(&ctx, chart, instances).pop()
             && !output.plots.is_empty()
         {
-            return output;
+            drawn = Some(output);
         }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("the script never drew");
+        drawn.is_some()
+    });
+    drawn.expect("drawn")
 }
 
 /// Updates until the instance's run has a result.
 fn wait(runs: &mut ChartRuns, chart: &ChartFrame<'_>, instances: &[PineInstance], id: u64) {
     let ctx = egui::Context::default();
-    for _ in 0..500 {
+    wait_until(&format!("instance {id} did not finish"), || {
         runs.update(&ctx, chart, instances);
-        if runs.status(id).is_some() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("instance {id} did not finish");
+        runs.status(id).is_some()
+    });
 }
 
 #[test]
