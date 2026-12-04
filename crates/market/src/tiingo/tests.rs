@@ -863,6 +863,14 @@ impl Http for SlowHttp {
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, crate::ports::http::Error> {
         self.inner.get_raw(request)
     }
+
+    fn post_json(
+        &self,
+        request: &Request<'_>,
+        body: &str,
+    ) -> Result<Answer, crate::ports::http::Error> {
+        self.inner.post_json(request, body)
+    }
 }
 
 #[test]

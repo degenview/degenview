@@ -170,6 +170,7 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Gate => "gateio",
         DataSource::Mexc => "mexc",
         DataSource::Bitvavo => "bitvavo",
+        DataSource::Hyperliquid => "hyperliquid",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
         DataSource::Alpaca => "alpaca",

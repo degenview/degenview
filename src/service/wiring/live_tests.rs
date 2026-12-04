@@ -717,6 +717,138 @@ fn live_bitvavo_streams_the_forming_candle_of_every_streamed_length() {
     }
 }
 
+/// Perpetuals of the main dex and of a builder's, a numbered spot pair, search, prices and both
+/// sockets. Only the newest few thousand candles of a length are kept, so no length is asked for
+/// more than a page.
+#[test]
+#[ignore = "needs the network"]
+fn live_hyperliquid_serves_perpetuals_spot_pairs_search_and_prices() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let hyperliquid = &venues().hyperliquid;
+    for query in ["btc", "hype", "s&p 500", "nasdaq", "purr"] {
+        let hits = search(hyperliquid, query).expect("search");
+        println!(
+            "{query}: {:?}",
+            hits.iter()
+                .take(6)
+                .map(|hit| format!("{} {}", hit.symbol, hit.full_symbol))
+                .collect::<Vec<_>>()
+        );
+        assert!(!hits.is_empty(), "{query}");
+    }
+    let now = crate::clock::now_ms();
+    let fetch = |name: &str, timeframe: Timeframe, wanted: usize| {
+        hyperliquid.fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::Hyperliquid, name),
+            timeframe,
+            wanted,
+        ))
+    };
+    let ordered = |name: &str, candles: &[Kline]| {
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{name}"
+        );
+    };
+    for native in DataSource::Hyperliquid.natives() {
+        let candles = fetch("BTC", *native, 350).expect("candles");
+        println!("BTC {native}: {} bars", candles.len());
+        assert!(candles.len() > 300, "{native}: {}", candles.len());
+        ordered("BTC", &candles);
+        let last = candles.last().expect("a candle");
+        assert!(last.close_time >= now, "{native}: {last:?}");
+    }
+    // Weeks and months are folded from days, from Monday and from the first of the month.
+    for timeframe in [Timeframe::WEEK_1, Timeframe::MONTH_1] {
+        let candles = fetch("BTC", timeframe, 100).expect("folded candles");
+        println!("BTC {timeframe}: {} bars", candles.len());
+        assert!(candles.len() > 20, "{timeframe}");
+        ordered("BTC", &candles);
+    }
+    for name in ["kPEPE", "xyz:SP500", "xyz:XYZ100", "PURR/USDC", "@107"] {
+        let candles = fetch(name, Timeframe::HOUR_1, 200).expect(name);
+        println!("{name}: {} bars, last {:?}", candles.len(), candles.last());
+        assert!(!candles.is_empty(), "{name}");
+        ordered(name, &candles);
+    }
+    let minutes = fetch("BTC", Timeframe::MINUTE_1, 4_000).expect("minutes");
+    let older = hyperliquid
+        .fetch_candles(&CandleRequest::between(
+            &symbol(DataSource::Hyperliquid, "BTC"),
+            Timeframe::HOUR_1,
+            0,
+            fetch("BTC", Timeframe::HOUR_1, 100).expect("hours")[0].open_time,
+            200,
+        ))
+        .expect("an older page");
+    assert!(minutes.len() > 3_000, "{}", minutes.len());
+    assert_eq!(older.len(), 200);
+    let error = fetch("NOPE", Timeframe::HOUR_1, 5).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+
+    for (market, names) in [
+        (Market::Perpetual, ["BTC", "xyz:SP500"]),
+        (Market::Spot, ["PURR/USDC", "@107"]),
+    ] {
+        let requests = names.map(|name| QuoteRequest::plain(DataSource::Hyperliquid, name));
+        let quotes = hyperliquid
+            .fetch_quotes(market, &requests)
+            .expect("quotes")
+            .outcome
+            .quotes;
+        println!("{quotes:?}");
+        assert_eq!(quotes.len(), 2, "{market:?}");
+    }
+}
+
+/// Both markets' candle sockets take their subscriptions, and the forming candle arrives.
+#[test]
+#[ignore = "needs the network"]
+fn live_hyperliquid_streams_candles_and_prices() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market_core::Listing;
+    use degenview_market_core::exchange::Market;
+    use std::time::{Duration, Instant};
+
+    let hyperliquid = &venues().hyperliquid;
+    let stream = hyperliquid.candle_stream().expect("a candle stream");
+    for (market, names) in [
+        (Market::Perpetual, ["BTC", "xyz:SP500"]),
+        (Market::Spot, ["PURR/USDC", "@107"]),
+    ] {
+        let symbols = names.map(|name| symbol(DataSource::Hyperliquid, name));
+        let feed = LiveFeed::connect(
+            stream,
+            Listing::new(DataSource::Hyperliquid, market),
+            symbols.to_vec(),
+            Timeframe::MINUTE_1,
+            Notify::new(|| {}),
+        )
+        .expect("a feed");
+        let deadline = Instant::now() + Duration::from_secs(120);
+        let mut updates = Vec::new();
+        while updates.is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(250));
+            updates = feed.inbox.drain();
+        }
+        println!("{market:?}: {updates:?}");
+        assert!(!updates.is_empty(), "no candle for {market:?}");
+    }
+    let weekly = LiveFeed::connect(
+        stream,
+        Listing::new(DataSource::Hyperliquid, Market::Perpetual),
+        vec![symbol(DataSource::Hyperliquid, "BTC")],
+        Timeframe::WEEK_1,
+        Notify::new(|| {}),
+    );
+    assert!(weekly.is_none(), "weeks are folded, not streamed");
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_kraken_serves_candles_pairs_and_every_native() {

@@ -135,6 +135,15 @@ mod tests {
     }
 
     #[test]
+    fn a_builders_market_keeps_its_own_colon_after_the_venue() {
+        let lookup = of("HYPERLIQUID:xyz:SP500", Scope::All);
+        assert_eq!(
+            (lookup.query.as_str(), lookup.venue),
+            ("xyz:SP500", Some(DataSource::Hyperliquid))
+        );
+    }
+
+    #[test]
     fn a_prefix_alone_narrows_the_venue_and_waits_for_a_symbol() {
         let lookup = of("COINBASE:", Scope::All);
         assert!(lookup.is_empty());
@@ -233,6 +242,7 @@ mod tests {
                 "Gate.io",
                 "MEXC",
                 "Bitvavo",
+                "Hyperliquid",
                 "DEXScreener",
                 "CoinGecko",
                 "Alpaca",

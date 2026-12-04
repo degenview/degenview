@@ -69,6 +69,7 @@ fn source_of(prefix: &str) -> Option<DataSource> {
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
+        DataSource::Hyperliquid,
         DataSource::CoinGecko,
         DataSource::DexScreener,
         DataSource::Alpaca,

@@ -150,6 +150,7 @@ fn is_home_quote(source: DataSource, quote: &str) -> bool {
         DataSource::Gate => "USDT",
         DataSource::Mexc => "USDT",
         DataSource::Bitvavo => "EUR",
+        DataSource::Hyperliquid => "USDC",
         _ => return false,
     };
     home.eq_ignore_ascii_case(quote)
@@ -157,9 +158,11 @@ fn is_home_quote(source: DataSource, quote: &str) -> bool {
 
 /// An exchange's main quote first (EUR on Bitvavo, USDT on Binance, OKX, Bybit, Gate.io and MEXC, USD on Coinbase and Kraken), then the other dollar
 /// quotes in their own order; a hit with no quote (a coin, a share) after the exchange pairs;
-/// other quotes last.
+/// other quotes last. A perpetual that names no quote (Hyperliquid's `HYPE`) is its asset's
+/// main market there, not a coin.
 fn quote_order(result: &SearchResult) -> usize {
     match result.quote.as_deref() {
+        None if result.market() == Market::Perpetual => 0,
         Some(quote) if is_home_quote(result.source, quote) => 0,
         Some(quote) => dollar_rank(quote).map_or(DOLLAR_QUOTES.len() + 2, |rank| rank + 1),
         None => DOLLAR_QUOTES.len() + 1,

@@ -92,6 +92,27 @@ mod tests {
         }
     }
 
+    /// Run with `cargo test --lib quote_stream::tests::live_hyperliquid -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_hyperliquid_streams_a_price_of_a_perpetual_and_a_spot_pair() {
+        use std::time::{Duration, Instant};
+        let products = ["BTC", "xyz:SP500", "@107"];
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let _socket = connect(DataSource::Hyperliquid, &products, sender);
+        let mut heard = std::collections::BTreeSet::new();
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while Instant::now() < deadline && heard.len() < products.len() {
+            if let Ok(tick) = receiver.recv_timeout(Duration::from_secs(1)) {
+                println!("{tick:?}");
+                assert_eq!(tick.source, DataSource::Hyperliquid);
+                assert!(tick.quote.price > 0.0 && tick.quote.previous_day_price.is_some());
+                heard.insert(tick.product_id);
+            }
+        }
+        assert_eq!(heard.len(), products.len(), "{heard:?}");
+    }
+
     /// Run with `cargo test --lib quote_stream::tests::live_okx -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the network"]

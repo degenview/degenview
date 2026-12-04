@@ -229,7 +229,12 @@ impl Chart {
             | DataSource::Yahoo
             | DataSource::Oanda
             | DataSource::Tiingo => self.source.display_symbol(&self.symbol),
-            DataSource::DexScreener => self.source.base_asset(&self.display_title()),
+            DataSource::Hyperliquid if !self.source.is_opaque(&self.symbol) => {
+                self.source.display_symbol(&self.symbol)
+            }
+            DataSource::DexScreener | DataSource::Hyperliquid => {
+                self.source.base_asset(&self.display_title())
+            }
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => {
                 String::new()
             }
@@ -246,11 +251,13 @@ impl Chart {
     pub(super) fn apply_watchlist_metadata(&mut self, item: &WatchlistInstrument) {
         let source = item.instrument.source;
         self.chart.set_title(
-            (source == DataSource::DexScreener || source.is_prediction_market()).then(|| {
-                item.display_name
-                    .clone()
-                    .unwrap_or_else(|| item.name.clone())
-            }),
+            (source.is_opaque(&item.instrument.symbol) || source.is_prediction_market()).then(
+                || {
+                    item.display_name
+                        .clone()
+                        .unwrap_or_else(|| item.name.clone())
+                },
+            ),
         );
         self.image_url = item.image_url.clone();
     }

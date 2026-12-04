@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
-pub const CRYPTO_SOURCES: [DataSource; 10] = [
+pub const CRYPTO_SOURCES: [DataSource; 11] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -32,6 +32,7 @@ pub const CRYPTO_SOURCES: [DataSource; 10] = [
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
+    DataSource::Hyperliquid,
     DataSource::CoinGecko,
     DataSource::DexScreener,
 ];
@@ -662,7 +663,8 @@ mod tests {
                 | DataSource::Bybit
                 | DataSource::Gate
                 | DataSource::Mexc
-                | DataSource::Bitvavo => Ok(vec![]),
+                | DataSource::Bitvavo
+                | DataSource::Hyperliquid => Ok(vec![]),
                 DataSource::CoinGecko => Err(ProviderError::new(
                     DataSource::CoinGecko,
                     ErrorKind::RateLimited,
@@ -707,7 +709,7 @@ mod tests {
         wait(&mut state);
         assert_eq!(
             calls.lock().unwrap().len(),
-            10,
+            11,
             "one request per crypto source"
         );
         assert!(
@@ -746,8 +748,9 @@ mod tests {
         assert!(state.results()[5].1.as_ref().is_ok_and(Vec::is_empty));
         assert!(state.results()[6].1.as_ref().is_ok_and(Vec::is_empty));
         assert!(state.results()[7].1.as_ref().is_ok_and(Vec::is_empty));
+        assert!(state.results()[8].1.as_ref().is_ok_and(Vec::is_empty));
         assert_eq!(
-            state.results()[8].1.as_ref().err(),
+            state.results()[9].1.as_ref().err(),
             Some(&ProviderError::new(
                 DataSource::CoinGecko,
                 ErrorKind::RateLimited

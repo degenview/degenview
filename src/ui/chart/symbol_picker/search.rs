@@ -34,7 +34,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 14] = [
+pub const PROVIDERS: [DataSource; 15] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -43,6 +43,7 @@ pub const PROVIDERS: [DataSource; 14] = [
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
+    DataSource::Hyperliquid,
     DataSource::DexScreener,
     DataSource::CoinGecko,
     DataSource::Alpaca,
@@ -195,7 +196,8 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Bybit
         | DataSource::Gate
         | DataSource::Mexc
-        | DataSource::Bitvavo => tr!("Crypto exchanges"),
+        | DataSource::Bitvavo
+        | DataSource::Hyperliquid => tr!("Crypto exchanges"),
         DataSource::DexScreener | DataSource::CoinGecko => tr!("DEX & aggregators"),
         DataSource::Alpaca | DataSource::Yahoo | DataSource::Oanda | DataSource::Tiingo => {
             tr!("Stocks & forex")
@@ -218,7 +220,8 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Bybit
         | DataSource::Gate
         | DataSource::Mexc
-        | DataSource::Bitvavo => tr!("Spot"),
+        | DataSource::Bitvavo
+        | DataSource::Hyperliquid => tr!("Spot"),
         DataSource::DexScreener => tr!("DEX"),
         DataSource::CoinGecko => tr!("Aggregate"),
         DataSource::Alpaca | DataSource::Yahoo => tr!("Stock"),
@@ -449,6 +452,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
+        DataSource::Hyperliquid,
     ]
     .into_iter()
     .map(|source| {
@@ -594,6 +598,7 @@ mod tests {
             DataSource::Gate,
             DataSource::Mexc,
             DataSource::Bitvavo,
+            DataSource::Hyperliquid,
             DataSource::DexScreener,
             DataSource::CoinGecko,
             DataSource::Yahoo,
