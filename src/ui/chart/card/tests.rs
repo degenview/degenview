@@ -942,3 +942,37 @@ fn a_late_markets_header_always_says_so() {
     let on_time = words(900.0, "^GSPC");
     assert!(!has(&on_time, "D") && !has(&on_time, "15 min delayed"));
 }
+
+/// Hovering the words of a late chart's header says what they mean.
+#[test]
+fn a_late_markets_header_words_explain_themselves() {
+    use crate::ui::render_tests::Screen;
+    let mut card = ChartCard::default();
+    card.set_timeframe(Timeframe::DAY_1);
+    let candles = [candle(18.0, 19.0)];
+    let mut screen = Screen::new(egui::vec2(900.0, 200.0));
+    let mut frame = |events: Vec<egui::Event>| {
+        screen.run(events, |ui| {
+            card.header(
+                ui,
+                "^VIX",
+                DataSource::Yahoo,
+                &IndicatorConfig::default(),
+                &candles,
+                false,
+                false,
+                &[],
+                &mut ChartCardAction::default(),
+                1,
+            );
+        })
+    };
+    let drawn = (0..3).map(|_| frame(Vec::new())).last().expect("drawn");
+    let at = Screen::position_of(&drawn, "15 min delayed").expect("the words");
+    let over = at + egui::vec2(10.0, 6.0);
+    frame(vec![egui::Event::PointerMoved(over)]);
+    let said = (0..12)
+        .map(|_| Screen::words(&frame(Vec::new())))
+        .any(|words| words.iter().any(|word| word == "Data is delayed"));
+    assert!(said);
+}
