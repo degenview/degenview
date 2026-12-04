@@ -16632,6 +16632,14 @@ msgstr "排版"
 msgid "US Dollar"
 msgstr "美元"
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
+msgstr "搜索指数"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
+msgstr "输入指数名称或代码：US500、DE30、JP225。"
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "US indices"
 msgstr "美国股指"

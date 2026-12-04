@@ -278,6 +278,8 @@ type Answer = Result<Vec<SearchResult>, ProviderError>;
 #[derive(Clone, Copy)]
 pub struct Backend {
     pub search: fn(DataSource, &str) -> Result<Vec<SearchResult>, ProviderError>,
+    /// What a provider whose search failed still knows to match.
+    pub known: fn(DataSource, &str) -> Vec<SearchResult>,
     /// The other dollar markets of an asset.
     pub related: fn(&str) -> Vec<SearchResult>,
     /// The busiest prediction markets, for the Predictions tab while the box is empty.
@@ -293,6 +295,7 @@ pub struct Backend {
 impl Backend {
     pub const LIVE: Self = Self {
         search: service::search,
+        known: service::known_matches,
         related: related_markets,
         trending: service::trending,
         coin_names: names::load_coins,
@@ -399,7 +402,11 @@ impl SymbolSearch {
                         .cloned()
                         .collect(),
                 ),
-                Some(Err(error)) => errors.push((*source, error.clone())),
+                Some(Err(error)) => {
+                    errors.push((*source, error.clone()));
+                    let known = (self.backend.known)(*source, &key);
+                    groups.push(known.into_iter().filter(|r| scope.shows(r)).collect());
+                }
                 None => searching = true,
             }
         }
@@ -719,6 +726,29 @@ mod tests {
         assert!(!listing.searching);
         let listing = search.listing(&ctx, "eth", Scope::Crypto, Some(DataSource::Coinbase));
         assert!(listing.searching);
+    }
+
+    #[test]
+    fn a_refused_search_lists_what_is_known_and_still_says_it_failed() {
+        let ctx = egui::Context::default();
+        let mut search = SymbolSearch::default();
+        search.answers.insert(
+            ("dow".into(), DataSource::Yahoo),
+            Err(ProviderError::new(
+                DataSource::Yahoo,
+                ErrorKind::RateLimited,
+            )),
+        );
+        let yahoo = Some(DataSource::Yahoo);
+        let indices = search.listing(&ctx, "dow", Scope::Indices, yahoo);
+        let names: Vec<&str> = indices.results.iter().map(|r| &*r.full_symbol).collect();
+        assert_eq!(names, ["^DJI"]);
+        assert_eq!(indices.errors.len(), 1);
+
+        // The stocks tab shows no index, so the failure is all there is to say.
+        let stocks = search.listing(&ctx, "dow", Scope::Stocks, yahoo);
+        assert!(stocks.results.is_empty());
+        assert_eq!(stocks.errors.len(), 1);
     }
 
     #[test]
