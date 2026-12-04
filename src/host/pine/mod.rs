@@ -249,6 +249,13 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
         resolve_symbol(plain).map_or(Grid::Utc, |(source, symbol)| source.market_grid(&symbol))
     }
 
+    fn data_delay_ms(&self, symbol: &str) -> i64 {
+        let (plain, _) = ticker::split(symbol);
+        resolve_symbol(plain)
+            .and_then(|(source, symbol)| source.data_delay(&symbol))
+            .map_or(0, |delay| delay.as_millis() as i64)
+    }
+
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
         Self::serve(key, None)
     }

@@ -204,6 +204,7 @@ impl Session {
             last_bar_time: None,
             first_bar_time: None,
             history_end: None,
+            history_close: None,
             now_ms: None,
             visible_range,
             last_committed_open_time: None,
