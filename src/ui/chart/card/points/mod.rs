@@ -70,15 +70,12 @@ impl ChartCard {
         std::mem::take(&mut self.setup_events)
     }
 
-    pub(in crate::ui) fn pending_scripts(&self) -> &[PendingScript] {
-        &self.setup.pending
-    }
-
     pub(super) fn pending_script(&self, id: u64) -> Option<&PendingScript> {
         self.setup.pending.iter().find(|pending| pending.id == id)
     }
 
     /// The name of a script on the card, applied or waiting.
+    #[cfg(test)]
     pub(super) fn script_name(&self, id: u64) -> &str {
         self.instances
             .iter()

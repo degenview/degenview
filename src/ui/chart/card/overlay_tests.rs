@@ -754,7 +754,6 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
                         ui,
                         "BTCUSDT",
                         DataSource::Binance,
-                        indicators,
                         &candles,
                         replay_active,
                         false,

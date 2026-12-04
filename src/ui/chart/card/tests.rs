@@ -530,10 +530,8 @@ fn a_bars_colour_follows_the_reference_the_painted_type_colours_from() {
 /// The x positions along a header's middle where a press lands on a SELL or BUY pill (paper or
 /// live), as `(leftmost, rightmost)`.
 fn pill_span(card: &ChartCard, width: f32) -> (f32, f32) {
-    use crate::model::IndicatorConfig;
     use crate::ui::render_tests::Screen;
     let _restore = theme::RestoreDefaultTheme;
-    let indicators = IndicatorConfig::default();
     let candles = [candle(64_000.0, 64_348.0)];
     let mut screen = Screen::new(Vec2::new(width, 60.0));
     // A press lands within a few points of a widget by default: only its own rect counts here.
@@ -563,7 +561,6 @@ fn pill_span(card: &ChartCard, width: f32) -> (f32, f32) {
                             ui,
                             "BTC-USD",
                             DataSource::Coinbase,
-                            &indicators,
                             &candles,
                             false,
                             false,
@@ -725,7 +722,6 @@ fn stock_header_frame(
                 ui,
                 ticker,
                 DataSource::Alpaca,
-                &IndicatorConfig::default(),
                 &candles,
                 false,
                 false,
@@ -800,7 +796,6 @@ fn a_forex_pairs_change_is_written_to_the_places_it_is_quoted_in() {
             ui,
             "eurusd",
             DataSource::Tiingo,
-            &IndicatorConfig::default(),
             &candles,
             false,
             false,

@@ -12,10 +12,12 @@ use crate::host::pine::subscription::{ChartFeed, ChartRun};
 use crate::model::alert::pine::ChartKey;
 use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
+use crate::model::pine::logs_view::SourceTarget;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig, IndicatorKey};
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
+use crate::workspace::WorkspaceAction;
 use crate::workspace::pine::setup::AddOutcome;
 use degenview_market_core::{InstrumentId, Timeframe};
 use eframe::egui;
@@ -319,10 +321,6 @@ impl ChartWorkspace {
                         .edit_script(chart_id, &ScriptCommand::Remove(*id))
                         .is_some()
             }
-            Action::ResetPoints(id) => {
-                self.reset_points(chart_id, *id);
-                true
-            }
             Action::ToggleVisible(IndicatorKey::Script(id)) => {
                 self.toggle_script(chart_id, *id);
                 true
@@ -342,8 +340,8 @@ impl ChartWorkspace {
                 self.toggle_script_popover(chart_id, *id, *anchor);
                 false
             }
-            Action::OpenPineLogs(id) => {
-                self.open_pine_logs(chart_id, Some(*id));
+            Action::OpenSource(id) => {
+                self.open_instance_source(chart_id, *id);
                 false
             }
             Action::Select(kind) => {
@@ -358,6 +356,35 @@ impl ChartWorkspace {
                 self.apply_overlay_command(chart_id, *command);
                 true
             }
+        }
+    }
+
+    /// Asks for the editor on the saved script an instance came from.
+    fn open_instance_source(&mut self, chart_id: u64, instance_id: u64) {
+        let target = self
+            .charts
+            .iter()
+            .find(|chart| chart.id == chart_id)
+            .and_then(|chart| {
+                chart
+                    .chart
+                    .pine_instances()
+                    .iter()
+                    .find(|instance| instance.id == instance_id)
+            })
+            .and_then(|instance| {
+                Some(SourceTarget {
+                    script_id: Some(instance.script_id.clone()?),
+                    library: None,
+                    offset: 0,
+                    // Nothing ran at this position, so an edit since is nothing to warn about.
+                    ran_source: None,
+                })
+            });
+        if let Some(target) = target {
+            self.context
+                .logs
+                .ask(WorkspaceAction::OpenPineSource(target));
         }
     }
 
@@ -475,7 +502,6 @@ impl ChartWorkspace {
             self.script_popover = None;
         }
         let Some(mut popover) = self.script_popover.take() else {
-            ui::chart::indicator_strip::set_open_script_popover(ctx, None);
             return;
         };
         let (chart_id, instance_id) = (popover.chart_id(), popover.instance_id());
@@ -491,23 +517,15 @@ impl ChartWorkspace {
                     .find(|instance| instance.id == instance_id)
             });
         let Some(applied) = applied else {
-            ui::chart::indicator_strip::set_open_script_popover(ctx, None);
             return;
         };
         popover.follow(applied);
         match popover.show(ctx) {
             settings_popover::Outcome::Open => {
-                ui::chart::indicator_strip::set_open_script_popover(
-                    ctx,
-                    Some((chart_id, instance_id)),
-                );
                 self.script_popover = Some(popover);
             }
-            settings_popover::Outcome::Cancel => {
-                ui::chart::indicator_strip::set_open_script_popover(ctx, None);
-            }
+            settings_popover::Outcome::Cancel => {}
             settings_popover::Outcome::Apply { inputs, style } => {
-                ui::chart::indicator_strip::set_open_script_popover(ctx, None);
                 let change = ScriptChange {
                     inputs,
                     style,

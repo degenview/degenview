@@ -33,7 +33,6 @@ use crate::ui::alert::lines;
 use crate::ui::chart::buttons::{self, PaneAction};
 use crate::ui::chart::canvas::{self, CanvasStyle};
 use crate::ui::chart::indicator_action;
-use crate::ui::chart::indicator_strip;
 use crate::ui::chart::price_text;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::series::{self, SeriesFrame};
@@ -103,7 +102,6 @@ pub struct ChartCardAction {
     pub settings_requested: bool,
     /// CoinMarketCap charts have no settings sheet, so removal lives in the header.
     pub remove_requested: bool,
-    pub indicator_action: Option<indicator_action::Action>,
     /// A header SELL / BUY pill was clicked: open the order ticket on that side.
     pub quick_trade: Option<PaperOrderSide>,
     /// A live SELL / BUY pill was pressed: open the live ticket on that side.
@@ -179,9 +177,9 @@ pub struct ChartPointer {
     pub hover_anchor: Option<Anchor>,
     /// The chart's plot area, once allocated.
     pub rect: Option<Rect>,
-    /// What a control on the overlay card asked for.
+    /// What a control on the overlay card or the indicator legend asked for.
     pub overlay_action: Option<indicator_action::Action>,
-    /// The pointer is on the overlay card, which takes it from the plot.
+    /// The pointer is on the overlay card or the legend, which take it from the plot.
     pub on_overlay_card: bool,
 }
 
@@ -457,6 +455,14 @@ pub struct ChartCard {
     setup: SetupView,
     setup_events: Vec<SetupEvent>,
     declarations: Declarations,
+    /// The indicator legend: folded away by its toggle, where it took the pointer last frame, the
+    /// indicator menu it asked for, and the script whose settings are up.
+    legend_collapsed: bool,
+    legend_covered: Vec<Rect>,
+    #[cfg(test)]
+    legend_toggle: Option<Rect>,
+    indicator_menu: Option<(IndicatorKey, Pos2)>,
+    configuring: Option<u64>,
     /// The highest instance id this card has given out.
     last_instance_id: u64,
     selected_indicator: Option<IndicatorKey>,
@@ -561,6 +567,12 @@ impl Default for ChartCard {
             setup: SetupView::default(),
             setup_events: Vec::new(),
             declarations: Declarations::default(),
+            legend_collapsed: false,
+            legend_covered: Vec::new(),
+            #[cfg(test)]
+            legend_toggle: None,
+            indicator_menu: None,
+            configuring: None,
             last_instance_id: 0,
             selected_indicator: None,
             marked: None,
@@ -957,6 +969,7 @@ mod events;
 mod events_tests;
 mod frame;
 mod header;
+mod legend;
 mod legend_change;
 mod live_overlays;
 mod navigation;
@@ -1011,6 +1024,8 @@ mod drawing_tests;
 #[cfg(test)]
 mod price_scale_tests;
 
+#[cfg(test)]
+mod legend_tests;
 #[cfg(test)]
 mod market_switch_tests;
 

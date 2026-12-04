@@ -955,6 +955,7 @@ impl<'s> InputCollector<'_, 's> {
             self.diagnostics,
         );
         let kind = builtins::input_kind(fn_name, &default_value);
+        let display = input_display(&inputs, &constant, &default_value);
         self.schema.inputs.push(InputDefinition {
             id,
             kind,
@@ -971,8 +972,25 @@ impl<'s> InputCollector<'_, 's> {
             options: input_options(&inputs, fn_name, environment)
                 .map(|options| options.into_iter().map(|v| v.typed(kind)).collect()),
             option_titles: None,
+            display,
             active,
         });
+    }
+}
+
+/// Where the input's value is listed: its `display` argument, else everywhere, except for a bool
+/// and a colour, which say too little beside a name to be listed.
+fn input_display(
+    inputs: &InputArguments,
+    constant: &dyn Fn(&Expression) -> Option<RuntimeValue>,
+    default: &InputValue,
+) -> u32 {
+    if let Some(display) = inputs.number("display", constant) {
+        return display as u32;
+    }
+    match default {
+        InputValue::Bool(_) | InputValue::Color(_) => 0,
+        _ => crate::pine::outputs::DISPLAY_ALL,
     }
 }
 
@@ -1059,6 +1077,7 @@ fn enum_input(
                 .collect(),
         ),
         option_titles: Some(choices.iter().map(|(_, m)| m.title.clone()).collect()),
+        display: input_display(&inputs, &constant, &InputValue::String(initial_name)),
         active: None,
     })
 }

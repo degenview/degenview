@@ -4970,9 +4970,10 @@ fn the_input_arguments_that_change_nothing_are_warned_about() {
         "a = input.int(1, \"A\", display = display.none)\n\
          b = input.text_area(\"x\", \"B\", active = close > open)\nplot(a)",
     );
+    // `display` is honoured: the legend lists inputs by it.
     assert_eq!(
         codes.iter().filter(|c| *c == "PINE7001").count(),
-        2,
+        1,
         "{codes:?}"
     );
 }

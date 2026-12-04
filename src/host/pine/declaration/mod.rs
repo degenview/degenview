@@ -15,6 +15,11 @@ use std::sync::Arc;
 pub struct ScriptDeclaration {
     /// The `indicator()` / `strategy()` title, when it has one.
     pub title: Option<String>,
+    /// `shorttitle`: what the legend calls the script, when it gives one.
+    pub short_title: Option<String>,
+    /// `format` and `precision`: how the script's values are written.
+    pub format: Option<String>,
+    pub precision: Option<i64>,
     pub overlay: bool,
     pub schema: InputSchema,
     pub points: Vec<PointInput>,
@@ -26,10 +31,14 @@ impl ScriptDeclaration {
     pub fn of(source: &str) -> Self {
         let program = compiler::compile(source, Limits::default(), &LibraryRegistry);
         let valid = program.is_valid();
-        let title = program.declaration.title.trim();
+        let named = |title: &str| Some(title.trim().to_owned()).filter(|title| !title.is_empty());
+        let declared = &program.declaration;
         Self {
-            title: (!title.is_empty()).then(|| title.to_owned()),
-            overlay: program.declaration.overlay,
+            title: named(&declared.title),
+            short_title: declared.short_title.as_deref().and_then(named),
+            format: declared.format.clone(),
+            precision: declared.precision,
+            overlay: declared.overlay,
             points: points::points(&program.input_schema),
             schema: program.input_schema,
             valid,

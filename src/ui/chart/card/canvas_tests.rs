@@ -1728,13 +1728,13 @@ fn the_pine_studio_preview_also_waits_for_real_output() {
 }
 
 #[test]
-fn an_own_pane_appears_only_after_the_script_confirms_it() {
+fn an_own_pane_stands_from_what_the_script_declares() {
     let mut harness = Harness::new(ChartCanvas::default());
     let id = harness.card.add_pine_instance(None, "Pane", PANE_SCRIPT);
 
     harness.frame();
     assert!(harness.card.pine_status(id).is_none());
-    assert_eq!(harness.card.pane_count(), 0);
+    assert_eq!(harness.card.pane_count(), 1, "before the first run is in");
 
     wait_for_run(&mut harness, id);
     assert!(!harness.card.pine_status(id).unwrap().output.overlay);

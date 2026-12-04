@@ -533,6 +533,7 @@ fn live() -> Live {
     Live {
         chart: Some(("BTCUSD".to_owned(), DataSource::Binance)),
         instances: vec![4],
+        built_ins: Vec::new(),
         alerts: vec![9],
         orders: vec![2],
         positions: vec!["k".to_owned()],
@@ -735,4 +736,63 @@ fn without_live_facts_the_menu_is_the_paper_menu_it_was() {
             .iter()
             .any(|item| matches!(item.command, Some(Command::QuickOrder(_))))
     );
+}
+
+#[test]
+fn a_legend_rows_menu_offers_what_its_indicator_can_do() {
+    use crate::model::{BuiltIn, IndicatorKey};
+    let labels = |key, about: IndicatorFacts| {
+        let facts = Facts {
+            indicator: Some(about),
+            ..Facts::default()
+        };
+        let mut asked = context(None);
+        asked.target = Target::Indicator { key };
+        menu(&asked, &facts)
+            .into_iter()
+            .filter_map(|entry| match entry {
+                Entry::Item(item) => Some(item.label),
+                Entry::Separator | Entry::Heading(_) => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let ema = IndicatorFacts {
+        visible: true,
+        pending: false,
+        has_settings: true,
+        ema_period: Some(20),
+        order: None,
+        has_points: false,
+        has_source: false,
+    };
+    assert_eq!(
+        labels(IndicatorKey::BuiltIn(BuiltIn::Ema), ema.clone()),
+        ["EMA period", "Hide", "Remove", "Object tree", "Settings…"]
+    );
+    let script = IndicatorFacts {
+        visible: false,
+        ema_period: None,
+        order: Some(VisualOrder::Script),
+        has_points: true,
+        has_source: true,
+        ..ema.clone()
+    };
+    assert_eq!(
+        labels(IndicatorKey::Script(4), script),
+        [
+            "Visual order",
+            "Source code",
+            "Reset points…",
+            "Pine logs",
+            "Show",
+            "Remove",
+            "Object tree",
+            "Settings…"
+        ]
+    );
+    let waiting = IndicatorFacts {
+        pending: true,
+        ..ema
+    };
+    assert_eq!(labels(IndicatorKey::Script(9), waiting), ["Remove"]);
 }

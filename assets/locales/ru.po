@@ -12978,10 +12978,6 @@ msgstr[2] "Удалить {count} индикаторов"
 msgid "Remove {name} from this chart"
 msgstr "Удалить {name} с этого графика"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Remove {title}"
-msgstr "Удалить {title}"
-
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr "Удалено"
@@ -14509,10 +14505,6 @@ msgstr "Настройте аккаунт Oanda в Настройках пере
 #: src/ui/drawing/layer/menu.rs src/ui/window/tab_bar/mod.rs
 msgid "Settings"
 msgstr "Настройки"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "Settings {title}"
-msgstr "Настройки {title}"
 
 #: src/model/chart/context/mod.rs src/native_bridge.rs
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/indicator_strip.rs
@@ -20177,13 +20169,6 @@ msgstr[0] "{count} ч. назад"
 msgstr[1] "{count} ч. назад"
 msgstr[2] "{count} ч. назад"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} indicator"
-msgid_plural "{count} indicators"
-msgstr[0] "{count} индикатор"
-msgstr[1] "{count} индикатора"
-msgstr[2] "{count} индикаторов"
-
 #: src/workspace/chart/context/mod.rs
 msgid ""
 "{count} indicator will be removed from this chart. Saved scripts are kept, "
@@ -20386,13 +20371,6 @@ msgid_plural "{count} more in the orders panel"
 msgstr[0] "ещё {count} в панели ордеров"
 msgstr[1] "ещё {count} в панели ордеров"
 msgstr[2] "ещё {count} в панели ордеров"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} more indicator"
-msgid_plural "{count} more indicators"
-msgstr[0] "ещё {count} индикатор"
-msgstr[1] "ещё {count} индикатора"
-msgstr[2] "ещё {count} индикаторов"
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "{count} more point: drag it on the chart."
@@ -23848,3 +23826,11 @@ msgstr "PAPER-ордер по {symbol} отменён: цены указаны �
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "PAPER-позиция {quantity} {symbol} удалена без прибыли и убытка: цены указаны в {quote}, а счёт в {currency} не может их учесть"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Hide indicators legend"
+msgstr "Скрыть легенду индикаторов"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Show indicators legend"
+msgstr "Показать легенду индикаторов"

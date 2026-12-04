@@ -13,7 +13,6 @@ impl ChartCard {
         ui: &mut egui::Ui,
         symbol: &str,
         source: DataSource,
-        indicators: &IndicatorConfig,
         candles: &[Kline],
         replaying: bool,
         is_favorite: bool,
@@ -57,11 +56,6 @@ impl ChartCard {
             };
         let title_block_width = (header_width - reserved).max(96.0);
         let title_content_width = title_block_width - 18.0;
-        let indicator_space = if indicator_strip::has_items(indicators, self) {
-            35.0
-        } else {
-            0.0
-        };
         let show_replay_badge = replaying && header_width >= 430.0;
         let session_badge = self
             .shown_extended_quote()
@@ -121,7 +115,6 @@ impl ChartCard {
                         }
                         let title_max_width = (title_content_width
                             - 26.0
-                            - indicator_space
                             - if show_replay_badge { 72.0 } else { 0.0 }
                             - if session_badge.is_some() { 104.0 } else { 0.0 })
                         .max(20.0);
@@ -229,16 +222,6 @@ impl ChartCard {
                         }
                         if let Some((text, color)) = &inline_change {
                             ui.label(egui::RichText::new(text).size(12.0).color(*color));
-                        }
-                        // CoinMarketCap's indices aren't price series: nothing to overlay.
-                        if source != DataSource::CoinMarketCap {
-                            // Salted per chart: the strip keys its hover state by ui id, and
-                            // identical ids across charts made one chart's chips light up another's.
-                            action.indicator_action = ui
-                                .push_id(("indicator-strip", drag_id), |ui| {
-                                    indicator_strip::show(ui, self, indicators, drag_id)
-                                })
-                                .inner;
                         }
                     });
                     if let Some(last) = candles.last() {

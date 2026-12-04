@@ -12087,10 +12087,6 @@ msgstr[0] "移除 {count} 个指标"
 msgid "Remove {name} from this chart"
 msgstr "从此图表中移除 {name}"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Remove {title}"
-msgstr "移除 {title}"
-
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr "已移除"
@@ -13520,10 +13516,6 @@ msgstr "使用 Oanda 图表前，先在设置中配置 Oanda 账户。"
 #: src/ui/drawing/layer/menu.rs src/ui/window/tab_bar/mod.rs
 msgid "Settings"
 msgstr "设置"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "Settings {title}"
-msgstr "{title} 设置"
 
 #: src/model/chart/context/mod.rs src/native_bridge.rs
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/indicator_strip.rs
@@ -18619,11 +18611,6 @@ msgid "{count} hr. ago"
 msgid_plural "{count} hr. ago"
 msgstr[0] "{count} 小时前"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} indicator"
-msgid_plural "{count} indicators"
-msgstr[0] "{count} 个指标"
-
 #: src/workspace/chart/context/mod.rs
 msgid "{count} indicator will be removed from this chart. Saved scripts are kept, and you can undo it."
 msgid_plural "{count} indicators will be removed from this chart. Saved scripts are kept, and you can undo it."
@@ -18746,11 +18733,6 @@ msgstr[0] "另有 {count} 个收藏"
 msgid "{count} more in the orders panel"
 msgid_plural "{count} more in the orders panel"
 msgstr[0] "订单面板中还有 {count} 笔"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} more indicator"
-msgid_plural "{count} more indicators"
-msgstr[0] "另外 {count} 个指标"
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "{count} more point: drag it on the chart."
@@ -21914,3 +21896,11 @@ msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency}
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Hide indicators legend"
+msgstr "隐藏指标图例"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Show indicators legend"
+msgstr "显示指标图例"

@@ -393,13 +393,12 @@ fn the_confirm_sheet_shuts_a_scripts_settings_popover() {
 
 #[test]
 fn reset_points_from_a_chip_or_a_list_menu_asks_again() {
-    use crate::ui::chart::indicator_action::Action;
     let (mut workspace, chart, _ctx) = workspace();
     let id = add(&mut workspace, chart, ASKS);
     pick(&mut workspace, 5_000, 1.0);
     pick(&mut workspace, 6_000, 2.0);
     assert_eq!(workspace.script_setups.asking_chart(), None);
 
-    assert!(workspace.apply_indicator_action(chart, &Action::ResetPoints(id)));
+    workspace.reset_points(chart, id);
     assert_eq!(workspace.script_setups.asking_chart(), Some(chart));
 }

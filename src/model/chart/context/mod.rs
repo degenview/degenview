@@ -14,6 +14,7 @@ use crate::model::broker::chart::Unavailable as LiveUnavailable;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
+use crate::model::{BuiltIn, EMA_PERIODS, IndicatorKey};
 use degenview_brokers::model::ticket::TicketKind;
 use degenview_market_core::DataSource;
 
@@ -28,6 +29,10 @@ pub enum Target {
     /// A script's own pane (`instance` is the Pine instance id).
     Pane {
         instance: u64,
+    },
+    /// An indicator's row in the chart's legend.
+    Indicator {
+        key: IndicatorKey,
     },
     Alert {
         id: AlertId,
@@ -124,6 +129,22 @@ pub struct PaneFacts {
     pub order: VisualOrder,
 }
 
+/// What a legend row's menu needs to know about its indicator.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IndicatorFacts {
+    pub visible: bool,
+    /// A script still waiting for its inputs: it can only be taken off.
+    pub pending: bool,
+    pub has_settings: bool,
+    /// The period of the EMA, whose row offers the others.
+    pub ema_period: Option<usize>,
+    /// Where an overlay script sits against the candles; `None` for anything else.
+    pub order: Option<VisualOrder>,
+    pub has_points: bool,
+    /// It came from a saved script the editor can open.
+    pub has_source: bool,
+}
+
 /// What an order pill's menu needs to know about its order.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OrderFacts {
@@ -167,6 +188,7 @@ pub struct Facts {
     pub bar_countdown_eligible: bool,
     pub templates: Vec<TemplateRow>,
     pub pane: Option<PaneFacts>,
+    pub indicator: Option<IndicatorFacts>,
     pub alert: Option<AlertState>,
     pub order: Option<OrderFacts>,
 }
@@ -195,6 +217,7 @@ impl Default for Facts {
             bar_countdown_eligible: true,
             templates: Vec::new(),
             pane: None,
+            indicator: None,
             alert: None,
             order: None,
         }
@@ -242,6 +265,12 @@ pub enum Command {
     PaneRemove(u64),
     PaneOrder(u64, VisualOrder),
     OpenPineStudio,
+    ToggleIndicator(IndicatorKey),
+    RemoveIndicator(IndicatorKey),
+    IndicatorSettings(IndicatorKey),
+    /// Open the saved script an instance came from in the editor.
+    IndicatorSource(u64),
+    EmaPeriod(usize),
     /// Open the Pine logs pane on this script.
     PineLogs(u64),
     EditAlert(AlertId),
@@ -535,6 +564,7 @@ pub fn menu(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         Target::PriceAxis => price_axis(facts),
         Target::TimeAxis => time_axis(),
         Target::Pane { instance } => pane(*instance, facts),
+        Target::Indicator { key } => indicator(*key, facts),
         Target::Alert { id } => alert(*id, facts),
         Target::Order { id } => order(*id, facts),
         Target::Position { key } => position(key),
@@ -551,6 +581,83 @@ fn grouped(groups: Vec<Vec<Item>>) -> Vec<Entry> {
         entries.extend(group.into_iter().map(Entry::item));
     }
     entries
+}
+
+/// The `…` menu of a legend row, in TradingView's order, with what this app can do.
+fn indicator(key: IndicatorKey, facts: &Facts) -> Vec<Entry> {
+    let Some(about) = &facts.indicator else {
+        return Vec::new();
+    };
+    let remove = Item::new(Command::RemoveIndicator(key), tr!("Remove")).destructive();
+    if about.pending {
+        return grouped(vec![vec![remove]]);
+    }
+    let mut look = Vec::new();
+    if let (IndicatorKey::Script(instance), Some(current)) = (key, about.order) {
+        let order = |label: &str, order: VisualOrder| {
+            Entry::Item(
+                Item::new(Command::PaneOrder(instance, order), label).checked(current == order),
+            )
+        };
+        look.push(
+            Item::submenu(
+                tr!("Visual order"),
+                vec![
+                    order(tr!("As the script declares"), VisualOrder::Script),
+                    order(tr!("Bring to front"), VisualOrder::Front),
+                    order(tr!("Send behind chart"), VisualOrder::Behind),
+                ],
+            )
+            .glyph(Glyph::Layers),
+        );
+    }
+    if let Some(current) = about.ema_period {
+        let periods = EMA_PERIODS
+            .into_iter()
+            .map(|period| {
+                Entry::Item(
+                    Item::new(Command::EmaPeriod(period), period.to_string())
+                        .checked(period == current),
+                )
+            })
+            .collect();
+        look.push(Item::submenu(tr!("EMA period"), periods));
+    }
+    let mut script = Vec::new();
+    if let IndicatorKey::Script(instance) = key {
+        if about.has_source {
+            script.push(Item::new(
+                Command::IndicatorSource(instance),
+                tr!("Source code"),
+            ));
+        }
+        if about.has_points {
+            script.push(Item::new(
+                Command::PaneResetPoints(instance),
+                tr!("Reset points…"),
+            ));
+        }
+        script.push(Item::new(Command::PineLogs(instance), tr!("Pine logs")));
+    }
+    let shown = Item::new(
+        Command::ToggleIndicator(key),
+        if about.visible {
+            tr!("Hide")
+        } else {
+            tr!("Show")
+        },
+    );
+    let mut last = Vec::new();
+    if about.has_settings {
+        last.push(Item::new(Command::IndicatorSettings(key), tr!("Settings…")));
+    }
+    grouped(vec![
+        look,
+        script,
+        vec![shown, remove],
+        vec![Item::new(Command::ToggleObjectTree, tr!("Object tree"))],
+        last,
+    ])
 }
 
 fn constructed_prices() -> &'static str {
@@ -985,6 +1092,8 @@ pub struct Live {
     /// The clicked chart's symbol and source, `None` when it has been closed.
     pub chart: Option<(String, DataSource)>,
     pub instances: Vec<u64>,
+    /// The built-in indicators applied to it.
+    pub built_ins: Vec<BuiltIn>,
     pub alerts: Vec<AlertId>,
     pub orders: Vec<u64>,
     pub positions: Vec<String>,
@@ -1021,6 +1130,10 @@ pub fn check(context: &ChartContext, live: &Live) -> Result<(), Stale> {
     let present = match &context.target {
         Target::Background | Target::PriceAxis | Target::TimeAxis => true,
         Target::Pane { instance } => live.instances.contains(instance),
+        Target::Indicator { key } => match key {
+            IndicatorKey::BuiltIn(kind) => live.built_ins.contains(kind),
+            IndicatorKey::Script(instance) => live.instances.contains(instance),
+        },
         Target::Alert { id } => live.alerts.contains(id),
         Target::Order { id } => live.orders.contains(id),
         Target::Position { key } => live.positions.contains(key),

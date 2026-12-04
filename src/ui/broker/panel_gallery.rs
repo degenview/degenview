@@ -720,7 +720,6 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
 /// header and can be pressed, and the star stays at the right edge with the pills to its left.
 #[test]
 fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
-    use crate::model::IndicatorConfig;
     use crate::ui::chart::card::{ChartCard, ChartCardAction};
     use degenview_market_core::DataSource;
 
@@ -732,7 +731,6 @@ fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
     card.live.bid = Some("74,380.32".to_owned());
     card.live.ask = Some("74,396.74".to_owned());
     let mut screen = Screen::new(Vec2::new(width, 60.0));
-    let indicators = IndicatorConfig::default();
 
     // Presses at `x` along the header's middle and reports what the header said.
     let mut press = |x: f32| -> ChartCardAction {
@@ -771,7 +769,6 @@ fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
                             ui,
                             "BTC-USD",
                             DataSource::Coinbase,
-                            &indicators,
                             &[],
                             false,
                             false,

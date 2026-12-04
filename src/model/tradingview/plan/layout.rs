@@ -169,6 +169,7 @@ pub(super) fn plan(
             image_url: market.image_url.clone(),
             card: None,
             overlays: Default::default(),
+            legend_collapsed: false,
         };
         for overlay in &source.overlays {
             match mappings.market(overlay) {

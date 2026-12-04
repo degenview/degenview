@@ -14,7 +14,6 @@ use crate::i18n::tr;
 use crate::model::overlay::feed::OverlayStatus;
 use crate::model::overlay::{Move, OverlayCommand, OverlayId, OverlayScale, ScaleChoice};
 use crate::ui::chart::indicator_action::Action;
-use crate::ui::chart::indicator_strip;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{chart::settings::overlay_popover, kit, theme};
 use eframe::egui::{
@@ -520,7 +519,7 @@ fn row_menu(
         ui.close();
     };
     kit::menu_separator(ui);
-    indicator_strip::menu_heading(ui, tr!("Scale"));
+    kit::menu_heading(ui, tr!("Scale"));
     let own = scale == OverlayScale::Own(id);
     let shared = matches!(scale, OverlayScale::Own(group) if group != id);
     if kit::menu_item_marked(
@@ -549,7 +548,7 @@ fn row_menu(
         }
     }
     kit::menu_separator(ui);
-    indicator_strip::menu_heading(ui, tr!("Visual order"));
+    kit::menu_heading(ui, tr!("Visual order"));
     for (label, to, enabled) in [
         (tr!("Bring to front"), Move::ToFront, !last),
         (tr!("Bring forward"), Move::Forward, !last),

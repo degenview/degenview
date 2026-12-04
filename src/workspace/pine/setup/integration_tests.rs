@@ -133,29 +133,28 @@ impl Window {
             .unwrap_or_else(|| panic!("{words} is not on screen"))
     }
 
-    /// A chart with a script's chip on it, its menu opened, and a second script asking for points.
+    /// A chart with a script's legend row on it, its menu opened, and a second script asking for points.
     fn picking_under_a_menu() -> Self {
         let mut window = Self::new();
         let plain = "//@version=6\nindicator(\"Plain\", overlay = true)\nplot(close)";
         window
             .workspace
             .add_script(window.chart, NewScript::new(None, "Plain", plain));
-        window.add(RANGE);
-        let chip = window.at("Plain");
-        window.hover(chip);
+        window.settle();
+        let row = window.at("Plain");
+        window.hover(row);
         for pressed in [true, false] {
             window.frame(vec![Event::PointerButton {
-                pos: chip,
+                pos: row,
                 button: PointerButton::Secondary,
                 pressed,
                 modifiers: Modifiers::NONE,
             }]);
         }
         window.settle();
-        assert!(
-            egui::Popup::is_any_open(&window.screen.ctx),
-            "the chip's menu"
-        );
+        assert!(window.workspace.context_menu_open(), "the row's menu");
+        // The script that asks for points comes after: rows answer no pointer while it does.
+        window.add(RANGE);
         window
     }
 
@@ -207,27 +206,24 @@ fn a_click_that_only_shuts_a_menu_keeps_the_selection() {
         .workspace
         .add_script(window.chart, NewScript::new(None, "Plain", plain));
     window.settle();
-    let chip = window.at("Plain");
-    window.hover(chip);
+    let row = window.at("Plain");
+    window.hover(row);
     for pressed in [true, false] {
         window.frame(vec![Event::PointerButton {
-            pos: chip,
+            pos: row,
             button: PointerButton::Secondary,
             pressed,
             modifiers: Modifiers::NONE,
         }]);
     }
     window.settle();
-    assert!(
-        egui::Popup::is_any_open(&window.screen.ctx),
-        "the chip's menu"
-    );
+    assert!(window.workspace.context_menu_open(), "the row's menu");
     let id = window.scripts()[0].id;
     window
         .workspace
         .select_indicator(window.chart, IndicatorKey::Script(id));
     window.click(PLOT);
-    assert!(!egui::Popup::is_any_open(&window.screen.ctx));
+    assert!(!window.workspace.context_menu_open());
     assert_eq!(
         window.workspace.selected_on(window.chart),
         Some(IndicatorKey::Script(id))
@@ -260,7 +256,7 @@ fn clicks_on_the_chart_set_the_points_and_add_the_script() {
     assert!(matches!(inputs["low"], InputValue::Float(price) if price > 0.0));
     assert!(!window.shows("Set the"), "the prompt is gone");
 
-    // Selected from its chip, the script shows its points to drag.
+    // Selected from its row, the script shows its points to drag.
     window
         .workspace
         .select_indicator(window.chart, IndicatorKey::Script(window.scripts()[0].id));
@@ -332,7 +328,7 @@ fn a_script_stays_marked_when_a_press_shuts_its_settings() {
 fn escape_shuts_a_menu_and_leaves_the_setup_under_it() {
     let mut window = Window::picking_under_a_menu();
     window.escape();
-    assert!(!egui::Popup::is_any_open(&window.screen.ctx));
+    assert!(!window.workspace.context_menu_open());
     assert!(
         window.shows("Set the"),
         "the script still waits for its points"
@@ -345,7 +341,7 @@ fn escape_shuts_a_menu_and_leaves_the_setup_under_it() {
 fn the_click_that_shuts_a_menu_picks_no_point() {
     let mut window = Window::picking_under_a_menu();
     window.click(PLOT);
-    assert!(!egui::Popup::is_any_open(&window.screen.ctx));
+    assert!(!window.workspace.context_menu_open());
     assert!(
         window.shows("Set the “start” time and price"),
         "nothing was picked"
@@ -374,14 +370,14 @@ fn opening_a_scripts_settings_lets_go_of_the_selected_drawing() {
 
 /// Through the real menu: the item once reached no handler at all.
 #[test]
-fn reset_points_in_a_chips_menu_asks_for_the_points_again() {
+fn reset_points_in_a_rows_menu_asks_for_the_points_again() {
     let mut window = Window::new();
     window.add(RANGE);
     window.click(PLOT);
     window.click(PLOT + vec2(220.0, -60.0));
     let before = window.scripts()[0].input_values();
 
-    let chip = window.at("Script");
+    let chip = window.at("Fixed Range");
     window.hover(chip);
     for pressed in [true, false] {
         window.frame(vec![Event::PointerButton {

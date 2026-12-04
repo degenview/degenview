@@ -154,6 +154,26 @@ impl BuiltIn {
         }
     }
 
+    /// What a legend row calls the indicator.
+    pub fn legend_title(self) -> &'static str {
+        match self {
+            Self::Volume => tr_c!("indicator chip", "Vol"),
+            Self::Ema => "EMA",
+            Self::Bollinger => "BB",
+            Self::TrendFlips => tr!("Trend Flips"),
+        }
+    }
+
+    /// What it is computed with, as a legend row writes it after the name.
+    pub fn legend_inputs(self, config: &IndicatorConfig) -> String {
+        match self {
+            Self::Volume => String::new(),
+            Self::Ema => format!("{} close", config.ema_period),
+            Self::Bollinger => format!("{BOLLINGER_PERIOD} {BOLLINGER_MULTIPLIER}"),
+            Self::TrendFlips => format!("{SUPERTREND_PERIOD} {SUPERTREND_MULTIPLIER}"),
+        }
+    }
+
     pub fn applied(self, config: &IndicatorConfig) -> bool {
         match self {
             Self::Volume => config.show_volume,
@@ -215,6 +235,26 @@ pub struct IndicatorSeries {
 }
 
 impl IndicatorSeries {
+    /// The readings of the bars `[start, end)`, from a series over all of them.
+    pub fn window(&self, start: usize, end: usize) -> Self {
+        let cut = |values: &[Option<f64>]| -> Vec<Option<f64>> {
+            values.get(start..end).unwrap_or_default().to_vec()
+        };
+        Self {
+            ema: cut(&self.ema),
+            bollinger: self.bollinger.as_ref().map(|bands| BollingerSeries {
+                upper: cut(&bands.upper),
+                middle: cut(&bands.middle),
+                lower: cut(&bands.lower),
+            }),
+            trend_flips: self
+                .trend_flips
+                .get(start..end)
+                .unwrap_or_default()
+                .to_vec(),
+        }
+    }
+
     /// Compute every enabled indicator over the full `candles` buffer, then trim to
     /// the visible `[start, start + len)` tail so period indicators are warm at the
     /// left edge.

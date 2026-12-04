@@ -20,15 +20,13 @@ pub enum Action {
     /// Take a script off the chart (undoable; the saved script stays).
     RemoveScript(u64),
     EmaPeriod(usize),
-    /// Open (or put away) a script's settings popover, pointing at the chip `Rect`.
+    /// Open the saved script an instance came from in the editor.
+    OpenSource(u64),
+    /// Open (or put away) a script's settings popover, pointing at the row `Rect`.
     ConfigureScript(u64, Rect),
-    /// Ask for every point of a script again, by clicks on the chart.
-    ResetPoints(u64),
     /// Select an indicator: a script then shows its points on the chart.
     Select(IndicatorKey),
     OpenIndicatorSettings,
-    /// Open the Pine logs pane on a script.
-    OpenPineLogs(u64),
     /// Open (or put away) a compared market's settings popover, pointing at its row `Rect` on
     /// the chart's overlay card.
     ConfigureOverlay(OverlayId, Rect),

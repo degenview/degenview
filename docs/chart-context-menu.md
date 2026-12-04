@@ -202,7 +202,7 @@ only.
 ## Pine logs
 
 A docked panel on the right (beside the Object tree, `workspace/pine/logs/mod.rs`, `ui/pine/logs_view`),
-opened from a script's chip menu or pane menu, "Pine logs". It reads the messages the chart card
+opened from a script's legend row menu or pane menu, "Pine logs". It reads the messages the chart card
 keeps for each script's run and owns none of them. Hovering a row offers Source code and Scroll to
 bar. See [Pine Logs](pine-logs.md).
 
@@ -285,7 +285,7 @@ Not verifiable from the documentation, so built from the specification and marke
 - Copy price's label uses the chart's price format (`118,151` above 1,000), while the clipboard
   keeps the cents.
 - The main series and a script's overlay plots are not separate targets; they answer with the
-  background menu. A built-in indicator has a chip menu, not a plot target.
+  background menu. A built-in indicator has a [legend row menu](indicator-legend.md), not a plot target.
 - Alerts and paper orders are disabled during replay. The paper engine itself still fills against
   the live price during a replay; that is unchanged.
 - An alert's line is drawn at its level converted to USD with the app's FX rates; an alert in a
