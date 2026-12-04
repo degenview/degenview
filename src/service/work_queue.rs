@@ -235,6 +235,25 @@ impl<K: Clone + Eq + Hash, T> PendingMap<K, T> {
     }
 }
 
+/// How long a test waits for a background job before it calls it hung. Only a hang gets this far: a
+/// test goes on as soon as the job ends. It is long because the tests share the queues above with
+/// every other test running, so on a loaded machine a job that takes no time can wait its turn for
+/// many seconds.
+#[cfg(test)]
+pub(crate) const JOB_DEADLINE: std::time::Duration = std::time::Duration::from_secs(180);
+
+/// Calls `step` until it says it is done, pausing a moment between calls, and fails the test with
+/// `what` if it is still not done after [`JOB_DEADLINE`]. For a test that polls as frames do: the
+/// wait is a time, not a number of tries, and running out of it is never silent.
+#[cfg(test)]
+pub(crate) fn wait_until(what: &str, mut step: impl FnMut() -> bool) {
+    let started = std::time::Instant::now();
+    while !step() {
+        assert!(started.elapsed() < JOB_DEADLINE, "{what}");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 #[cfg(test)]
 impl<T> Pending<T> {
     /// A handle answered by whatever a test sends on the other end of `receiver`.
@@ -245,12 +264,12 @@ impl<T> Pending<T> {
     }
 
     /// Blocks until the answer comes, for a test with no frame loop: `None` when the job ended
-    /// without one. Gives up after eight seconds.
+    /// without one. Gives up after [`JOB_DEADLINE`].
     pub fn wait(mut self) -> Option<T> {
         let State::Running(receiver) = std::mem::replace(&mut self.state, State::Done) else {
             return None;
         };
-        match receiver.recv_timeout(std::time::Duration::from_secs(8)) {
+        match receiver.recv_timeout(JOB_DEADLINE) {
             Ok(answer) => Some(answer),
             Err(mpsc::RecvTimeoutError::Disconnected) => None,
             Err(mpsc::RecvTimeoutError::Timeout) => panic!("the job never answered"),
