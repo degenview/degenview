@@ -6463,6 +6463,7 @@ fn a_deleted_table_still_has_its_grid() {
             "table.cell(t, 0, 1)",
             "table.cell(t, -1, 0)",
             "table.cell(t, int(na), 1)",
+            "table.clear(t, int(na), 1)",
             "table.clear(t, 2, 0)",
             "table.clear(t, 0, 0, 0, 1)",
         ] {
@@ -6562,4 +6563,42 @@ fn table_clear_without_an_end_clears_one_cell_row_or_column() {
         .collect();
     // With no cell named at all, the whole table.
     assert_eq!(left, [vec!["01", "10", "11"], vec!["01", "11"], vec![]]);
+}
+
+/// TradingView, measured on 2026-12-04: an `na` column or row is the first one, and an `na` end is
+/// the start. Every one is checked against the grid.
+#[test]
+fn an_na_column_or_row_is_the_first() {
+    let session = run(
+        "int none = na\n\
+         t = table.new(position.top_left, 2, 2)\n\
+         table.cell(t, none, 1, \"cell\")\n\
+         table.cell(t, 1, none, \"gone\")\n\
+         table.cell_set_text(t, none, none, \"set\")\n\
+         table.clear(t, 1, none, none, none)\n\
+         table.cell(t, 1, 1, \"merged\")\n\
+         table.merge_cells(t, none, 1, 1, none)",
+        1,
+    );
+    let tables = session.output().tables;
+    let cells: Vec<_> = tables[0]
+        .cells
+        .iter()
+        .map(|cell| (cell.column, cell.row, cell.column_span, cell.text.as_str()))
+        .collect();
+    // The merged row keeps its first cell.
+    assert_eq!(cells, [(0, 0, 1, "set"), (0, 1, 2, "cell")]);
+    let table = "int none = na\nt = table.new(position.top_left, 1, 1)\n";
+    for call in [
+        "table.cell_set_text(t, none, 9, \"x\")",
+        "table.cell_set_text(t, 9, none, \"x\")",
+        "table.merge_cells(t, none, 0, 9, 0)",
+        "table.merge_cells(t, 0, 0, 9, none)",
+    ] {
+        assert_eq!(
+            runtime_error_code(&format!("{table}{call}")),
+            "PINE4013",
+            "{call}"
+        );
+    }
 }

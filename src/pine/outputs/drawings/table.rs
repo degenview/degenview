@@ -2,6 +2,8 @@
 //! setters, `table.merge_cells` and `table.clear`. Which tables of a script are live is decided
 //! here; a deleted one leaves a [`DeletedTable`].
 
+use std::collections::HashMap;
+
 use super::names::size_of;
 use super::{
     Arg, FromName, OPAQUE_BLACK, allocate, bind, bind_slots, count, force_overlay, parameters,
@@ -143,19 +145,34 @@ fn grid_of(state: &RuntimeState, id: usize) -> Option<(usize, usize)> {
     })
 }
 
-/// Stops the script for a column or row outside the grid. One given as `na` is not checked, as on
-/// TradingView.
+/// A column or row to write at, or to start from. As on TradingView, `na` is the first one. `None`
+/// when the call gives none at all, which TradingView refuses to compile.
+fn index_of(bound: &HashMap<String, RuntimeValue>, name: &str) -> Option<i64> {
+    let value = bound.get(name)?;
+    if value.is_na() {
+        Some(0)
+    } else {
+        value.int_value()
+    }
+}
+
+/// The column or row a range ends at: `na`, or none, is where it starts.
+fn end_of(bound: &HashMap<String, RuntimeValue>, name: &str, start: i64) -> i64 {
+    let end = bound.get(name).and_then(RuntimeValue::int_value);
+    end.unwrap_or(start)
+}
+
+/// Stops the script for a column or row outside the grid.
 fn check_in_grid(
     function: &str,
     (columns, rows): (usize, usize),
-    asked_columns: &[Option<i64>],
-    asked_rows: &[Option<i64>],
+    asked_columns: &[i64],
+    asked_rows: &[i64],
     range: SourceRange,
 ) -> Result<(), Diagnostic> {
-    let outside = |asked: &[Option<i64>], size: usize| {
+    let outside = |asked: &[i64], size: usize| {
         asked
             .iter()
-            .flatten()
             .any(|&index| usize::try_from(index).map_or(true, |index| index >= size))
     };
     if outside(asked_columns, columns) || outside(asked_rows, rows) {
@@ -180,11 +197,11 @@ pub(super) fn set_table_cell(
     let Some(grid) = grid_of(state, *id) else {
         return Ok(RuntimeValue::Void);
     };
-    let column = b.get("column").and_then(RuntimeValue::int_value);
-    let row = b.get("row").and_then(RuntimeValue::int_value);
+    let (Some(column), Some(row)) = (index_of(&b, "column"), index_of(&b, "row")) else {
+        return Ok(RuntimeValue::Void);
+    };
     check_in_grid("table.cell", grid, &[column], &[row], range)?;
-    let (Some(column), Some(row), Some(mut table)) = (column, row, state.tables.get(id).cloned())
-    else {
+    let Some(mut table) = state.tables.get(id).cloned() else {
         return Ok(RuntimeValue::Void);
     };
     table
@@ -287,21 +304,10 @@ pub(super) fn set_cell_setter(
     let Some(table) = state.tables.get_mut(id) else {
         return Ok(RuntimeValue::Void);
     };
-    // Unlike `table.cell`, nothing is checked when either is `na`: not measured on TradingView with
-    // the other one outside the grid.
-    let (Some(column), Some(row)) = (
-        b.get("column").and_then(RuntimeValue::int_value),
-        b.get("row").and_then(RuntimeValue::int_value),
-    ) else {
+    let (Some(column), Some(row)) = (index_of(&b, "column"), index_of(&b, "row")) else {
         return Ok(RuntimeValue::Void);
     };
-    check_in_grid(
-        name,
-        (table.columns, table.rows),
-        &[Some(column)],
-        &[Some(row)],
-        range,
-    )?;
+    check_in_grid(name, (table.columns, table.rows), &[column], &[row], range)?;
     let Some(value) = b.get(property) else {
         return Ok(RuntimeValue::Void);
     };
@@ -332,29 +338,24 @@ pub(super) fn merge_table_cells(
     let Some(mut table) = state.tables.get(id).cloned() else {
         return Ok(RuntimeValue::Void);
     };
-    let (Some(start_column), Some(start_row), Some(end_column), Some(end_row)) = (
-        b.get("start_column").and_then(RuntimeValue::int_value),
-        b.get("start_row").and_then(RuntimeValue::int_value),
-        b.get("end_column").and_then(RuntimeValue::int_value),
-        b.get("end_row").and_then(RuntimeValue::int_value),
-    ) else {
+    let (Some(start_column), Some(start_row)) =
+        (index_of(&b, "start_column"), index_of(&b, "start_row"))
+    else {
         return Ok(RuntimeValue::Void);
     };
-    let in_grid = start_column >= 0
-        && start_row >= 0
-        && (start_column as usize) < table.columns
-        && (start_row as usize) < table.rows
-        && end_column >= start_column
-        && (end_column as usize) < table.columns
-        && end_row >= start_row
-        && (end_row as usize) < table.rows;
-    if !in_grid {
+    let end_column = end_of(&b, "end_column", start_column);
+    let end_row = end_of(&b, "end_row", start_row);
+    check_in_grid(
+        "table.merge_cells",
+        (table.columns, table.rows),
+        &[start_column, end_column],
+        &[start_row, end_row],
+        range,
+    )?;
+    if end_column < start_column || end_row < start_row {
         return Err(runtime_error(
             "PINE4013",
-            format!(
-                "table.merge_cells range is outside the table's {}×{} grid.",
-                table.columns, table.rows
-            ),
+            "table.merge_cells cannot end above or left of where it starts.".to_owned(),
             range,
         ));
     }
@@ -375,10 +376,10 @@ pub(super) fn merge_table_cells(
     Ok(RuntimeValue::Void)
 }
 
-/// `table.clear`: the cells from `(start_column, start_row)` to `(end_column, end_row)`. An end the
-/// script leaves out is the start, so `table.clear(t, 0, 0)` clears one cell. TradingView refuses to
-/// compile a call without a start; the checker here does not require builtin arguments, so with no
-/// start at all the whole table is cleared, as it always was.
+/// `table.clear`: the cells from `(start_column, start_row)` to `(end_column, end_row)`, so
+/// `table.clear(t, 0, 0)` clears one cell. TradingView refuses to compile a call without a start; the
+/// checker here does not require builtin arguments, so with no start at all the whole table is
+/// cleared, as it always was.
 pub(super) fn clear_table_cells(
     args: &[Arg],
     state: &mut RuntimeState,
@@ -391,9 +392,19 @@ pub(super) fn clear_table_cells(
     let Some(grid) = grid_of(state, *id) else {
         return Ok(RuntimeValue::Void);
     };
-    let [start_column, start_row, end_column, end_row] =
-        ["start_column", "start_row", "end_column", "end_row"]
-            .map(|name| b.get(name).and_then(RuntimeValue::int_value));
+    if !b.contains_key("start_column") && !b.contains_key("start_row") {
+        if let Some(table) = state.tables.get_mut(id) {
+            table.cells.clear();
+        }
+        return Ok(RuntimeValue::Void);
+    }
+    let (Some(start_column), Some(start_row)) =
+        (index_of(&b, "start_column"), index_of(&b, "start_row"))
+    else {
+        return Ok(RuntimeValue::Void);
+    };
+    let end_column = end_of(&b, "end_column", start_column);
+    let end_row = end_of(&b, "end_row", start_row);
     check_in_grid(
         "table.clear",
         grid,
@@ -401,22 +412,12 @@ pub(super) fn clear_table_cells(
         &[start_row, end_row],
         range,
     )?;
-    let Some(mut table) = state.tables.get(id).cloned() else {
-        return Ok(RuntimeValue::Void);
-    };
-    if !b.contains_key("start_column") && !b.contains_key("start_row") {
-        table.cells.clear();
-        state.tables.insert(*id, table);
-        return Ok(RuntimeValue::Void);
+    if let Some(table) = state.tables.get_mut(id) {
+        // A range that ends before it starts holds no cell.
+        table.cells.retain(|cell| {
+            !((start_column..=end_column).contains(&(cell.column as i64))
+                && (start_row..=end_row).contains(&(cell.row as i64)))
+        });
     }
-    let (Some(start_column), Some(start_row)) = (start_column, start_row) else {
-        return Ok(RuntimeValue::Void);
-    };
-    let columns = start_column..=end_column.unwrap_or(start_column);
-    let rows = start_row..=end_row.unwrap_or(start_row);
-    table.cells.retain(|cell| {
-        !(columns.contains(&(cell.column as i64)) && rows.contains(&(cell.row as i64)))
-    });
-    state.tables.insert(*id, table);
     Ok(RuntimeValue::Void)
 }
