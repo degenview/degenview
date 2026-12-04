@@ -458,6 +458,8 @@
   at the load. A day's candle serves all its hours; a series of the chart's own length or finer is asked for
   once per bar. A failed extension keeps the old candles and waits `security_retry_after`. A history bar
   applied after the load also moves `history_end`, so its intrabars are confirmed.
+  The host's `SeriesCache` answers such an ask from memory while it holds a candle at or past the chart's
+  end, which a replay of a chart that was live does; otherwise each one is a request to the venue.
   In a replay `lookahead_on` on another symbol shows the requested candle's final value, as TradingView's
   Bar Replay does (probed 2026-12-04, a `"1W"` request on a 1D chart); the chart's own symbol is cut at the
   replay position.

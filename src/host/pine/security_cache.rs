@@ -57,6 +57,12 @@ impl SeriesCache {
         };
         let held = lock(&self.held).get(&slot).cloned();
         let extended = match held {
+            // A candle held at or past the chart's end shows that all before it are complete: a bar
+            // replay of a chart that was live is answered from memory, step after step.
+            Some(mut held) if (1..held.candles.len()).contains(&before_end(&held.candles)) => {
+                held.candles.truncate(before_end(&held.candles));
+                return Some(held.candles);
+            }
             Some(mut held) if now_ms - held.fetched_at < TTL_MS && end_ms <= held.end_ms => {
                 held.candles.truncate(before_end(&held.candles));
                 return Some(held.candles);
@@ -201,6 +207,24 @@ mod tests {
             .candles(&key(), chart(120), 1, never, no_tail)
             .unwrap();
         assert_eq!(closes(&answer), [(0, 1.0), (60, 1.0)]);
+    }
+
+    #[test]
+    fn a_replay_stepping_through_held_candles_asks_nothing() {
+        let cache = seeded();
+        for (end, held) in [(60, 1), (120, 2)] {
+            let answer = cache
+                .candles(&key(), chart(end), LATER, never, no_tail)
+                .unwrap();
+            assert_eq!(answer.len(), held);
+        }
+        // Past what is held, the newest is asked for from where it stood.
+        let tail = |from| {
+            assert_eq!(from, 120);
+            Some(candles(&[120, 180], 2.0))
+        };
+        let answer = cache.candles(&key(), chart(240), LATER, never, tail);
+        assert_eq!(answer.unwrap().len(), 4);
     }
 
     #[test]
