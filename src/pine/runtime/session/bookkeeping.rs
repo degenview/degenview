@@ -165,10 +165,13 @@ impl Session {
             "ohlc4".to_owned(),
             RuntimeValue::Float((bar.open + bar.high + bar.low + bar.close) / 4.0),
         );
-        series.insert("time".to_owned(), RuntimeValue::Int(bar.open_time));
+        series.insert(
+            "time".to_owned(),
+            RuntimeValue::Int(self.script_time(bar.open_time)),
+        );
         series.insert(
             "time_close".to_owned(),
-            RuntimeValue::Int(self.bar_end(&bar)),
+            RuntimeValue::Int(self.script_time_close(&bar)),
         );
         series.insert(
             "bar_index".to_owned(),

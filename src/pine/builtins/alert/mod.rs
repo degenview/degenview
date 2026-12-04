@@ -128,6 +128,8 @@ fn message_context(
     flags: &BarFlags,
     bar_seconds: f64,
 ) -> AlertMessageContext {
+    // `{{time}}` is the script's `time`; the event itself is keyed by the bar's stamp.
+    let time = crate::pine::time::bucket::script_time(symbol.grid, bar.open_time, bar_seconds);
     AlertMessageContext {
         ticker: (!symbol.ticker.is_empty()).then(|| symbol.ticker.clone()),
         exchange: exchange_prefix(symbol),
@@ -137,12 +139,8 @@ fn message_context(
         low: Some(bar.low),
         close: Some(bar.close),
         volume: Some(bar.volume),
-        time_ms: Some(bar.open_time),
-        now_ms: if flags.is_realtime {
-            now_ms()
-        } else {
-            bar.open_time
-        },
+        time_ms: Some(time),
+        now_ms: if flags.is_realtime { now_ms() } else { time },
     }
 }
 
