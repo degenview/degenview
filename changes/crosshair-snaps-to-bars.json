@@ -14,11 +14,11 @@
     "kind": "new",
     "rank": 5,
     "text": {
-      "en": "Drawing points now land on the candle under the pointer, and a dragged drawing moves candle by candle, as on TradingView. Brush strokes stay freehand.",
-      "de": "Punkte von Zeichnungen landen jetzt auf der Kerze unter dem Zeiger, und eine verschobene Zeichnung bewegt sich Kerze für Kerze, wie bei TradingView. Pinselstriche bleiben freihändig.",
-      "es": "Los puntos de los dibujos caen ahora en la vela bajo el puntero, y un dibujo arrastrado se mueve vela a vela, como en TradingView. Los trazos de pincel siguen siendo a mano alzada.",
-      "ru": "Точки рисунков теперь ставятся на свечу под указателем, а перетаскиваемый рисунок движется по свечам, как в TradingView. Штрихи кисти остаются свободными.",
-      "zh": "绘图的点现在落在指针下方的 K 线上，拖动绘图时逐根 K 线移动，与 TradingView 一致。画笔笔迹仍为自由手绘。"
+      "en": "Drawing points now land on the candle under the pointer, a dragged drawing moves candle by candle, and brush strokes are smoothed, all as on TradingView.",
+      "de": "Punkte von Zeichnungen landen jetzt auf der Kerze unter dem Zeiger, eine verschobene Zeichnung bewegt sich Kerze für Kerze, und Pinselstriche werden geglättet, alles wie bei TradingView.",
+      "es": "Los puntos de los dibujos caen ahora en la vela bajo el puntero, un dibujo arrastrado se mueve vela a vela y los trazos de pincel se suavizan, todo como en TradingView.",
+      "ru": "Точки рисунков теперь ставятся на свечу под указателем, перетаскиваемый рисунок движется по свечам, а штрихи кисти сглаживаются — всё как в TradingView.",
+      "zh": "绘图的点现在落在指针下方的 K 线上，拖动绘图时逐根 K 线移动，画笔笔迹会做平滑处理，均与 TradingView 一致。"
     }
   }
 ]

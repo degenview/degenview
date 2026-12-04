@@ -565,12 +565,17 @@ pub(super) fn box_handles(rect: Rect) -> Vec<HandleSpot> {
 /// `None` for the original line drawings (which paint themselves) and for unusable geometry.
 pub(super) fn build(drawing: &Drawing, proj: &Projection) -> Option<Screen> {
     match drawing {
-        Drawing::Brush { points, style, .. } => freehand(points, style, proj),
+        Drawing::Brush {
+            points,
+            style,
+            smooth,
+            ..
+        } => freehand(points, *smooth, style, proj),
         Drawing::Shape {
-            geometry: Geometry::Highlighter { points },
+            geometry: Geometry::Highlighter { points, smooth },
             style,
             ..
-        } => freehand(points, style, proj),
+        } => freehand(points, *smooth, style, proj),
         Drawing::Shape {
             geometry,
             style,
@@ -612,6 +617,7 @@ fn finished(mut screen: Screen, style: &DrawingStyle) -> Option<Screen> {
 
 fn freehand(
     points: &[crate::model::Anchor],
+    smooth: bool,
     style: &DrawingStyle,
     proj: &Projection,
 ) -> Option<Screen> {
@@ -619,8 +625,12 @@ fn freehand(
     if !geo::all_finite(&raw) {
         return None;
     }
-    let smoothed = geo::smooth(&raw, 2, 40_000);
-    // Smoothing doubles the points; most are now on straight runs, so drop them again.
+    let smoothed = if smooth {
+        geo::brush_curve(&raw)
+    } else {
+        geo::smooth(&raw, 2, 40_000)
+    };
+    // Smoothing multiplies the points; most are now on straight runs, so drop them again.
     let smoothed: Vec<Pos2> = geo::simplify_indices(&smoothed, 0.15)
         .into_iter()
         .map(|index| smoothed[index])

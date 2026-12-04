@@ -1443,7 +1443,7 @@ fn the_magnet_snaps_placed_anchors_but_not_brush_samples() {
     let free = inverted.last().anchors();
     assert!(free[0].price != 110.0 && free[0].price != 105.0);
 
-    // A freehand stroke keeps the pointer's own samples.
+    // A freehand stroke takes no price from the magnet.
     let mut brush = Rig::with_tool(Tool::Brush);
     brush.magnet = MagnetMode::Strong;
     brush.drag_path(&[pos2(220.0, 133.0), pos2(260.0, 191.0), pos2(310.0, 152.0)]);
@@ -1456,25 +1456,45 @@ fn the_magnet_snaps_placed_anchors_but_not_brush_samples() {
 }
 
 #[test]
-fn a_brush_stroke_is_one_drawing_simplified_but_faithful() {
+fn a_brush_stroke_keeps_a_sample_per_bar_and_price_and_curves_them() {
     let mut rig = Rig::with_tool(Tool::Brush);
-    // A long, nearly straight wobbling stroke has many samples.
-    let path: Vec<Pos2> = (0..120)
-        .map(|i| pos2(100.0 + i as f32 * 5.0, 200.0 + (i as f32 * 0.7).sin() * 0.2))
+    // Across three of the rig's 100 px bars, then down within the third, 1 px at a time.
+    let path: Vec<Pos2> = (0..=200)
+        .map(|i| pos2(150.0 + i as f32, 100.0))
+        .chain((1..=60).map(|i| pos2(350.0, 100.0 + i as f32)))
         .collect();
     rig.drag_path(&path);
     assert_eq!(rig.drawings.len(), 1);
     assert_eq!(rig.undo_steps, 1);
     let points = rig.last().anchors();
-    assert!(points.len() >= 2 && points.len() < 20, "{}", points.len());
-    let first = rig.px(points[0]);
-    let last = rig.px(*points.last().unwrap());
-    assert!(first.distance(path[0]) < 8.0 && last.distance(*path.last().unwrap()) < 8.0);
+    // Every time is a bar's, and a bar is sampled again only where the price moves on.
+    assert!(
+        points.iter().all(|point| point.time_ms % 60_000 == 0),
+        "{points:?}"
+    );
+    let flat = |time_ms| {
+        points
+            .iter()
+            .filter(|point| point.time_ms == time_ms && point.price == points[0].price)
+            .count()
+    };
+    assert_eq!((flat(60_000), flat(120_000), flat(180_000)), (1, 1, 1));
+    // Nothing is thinned: the straight way down keeps a sample every few pixels.
+    assert!(points.len() > 15 && points.len() < 30, "{}", points.len());
+    assert!(matches!(rig.last(), Drawing::Brush { smooth: true, .. }));
+
     // A click without a drag leaves a dot.
     let mut dot = Rig::with_tool(Tool::Highlighter);
     dot.click(POINTS[0]);
     assert_eq!(dot.drawings.len(), 1);
     assert_eq!(dot.last().anchors().len(), 1);
+    assert!(matches!(
+        dot.last(),
+        Drawing::Shape {
+            geometry: Geometry::Highlighter { smooth: true, .. },
+            ..
+        }
+    ));
 }
 
 #[test]

@@ -192,7 +192,7 @@ pub fn convert(raw: &RawDrawing, id: u64, tick: Option<f64>) -> Result<Converted
         .collect();
     let first = *anchors.first().ok_or(Unsupported::Points)?;
     let mut cut_table = false;
-    let drawing = match tool {
+    let mut drawing = match tool {
         Tool::Post => post(raw, id, first, style)?,
         Tool::Table => {
             let (table, cut) = table(raw, first);
@@ -205,6 +205,8 @@ pub fn convert(raw: &RawDrawing, id: u64, tick: Option<f64>) -> Result<Converted
         }
         _ => Drawing::build(tool, id, &anchors, style).ok_or(Unsupported::Points)?,
     };
+    // A stroke's points are TradingView's own samples, drawn along its curve.
+    drawing.smooth_stroke();
     let mut converted = finish(raw, drawing);
     converted.cut_text |= cut_table;
     // The speed fan's and the Gann tools' levels are stored in ways whose match with ours is not

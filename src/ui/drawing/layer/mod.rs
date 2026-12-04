@@ -56,15 +56,13 @@ use std::sync::Arc;
 pub(in crate::ui) use text::TextMeasure;
 
 /// Brush samples closer than this (px) to the previous one are dropped.
-const BRUSH_MIN_STEP: f32 = 1.5;
+const BRUSH_MIN_STEP: f32 = 2.5;
 /// A drag shorter than this (px) starts a click-move-click draft instead.
 const MIN_DRAG: f32 = 4.0;
 /// A drawing whose anchors all lie within this many px of its first is not made.
 const MIN_EXTENT: f32 = 2.0;
 /// A click this near (px) the first vertex of an open shape closes it.
 const CLOSE_RADIUS: f32 = 9.0;
-/// How far (px) a finished stroke may stray from the sampled one when it is simplified.
-const SIMPLIFY_EPSILON: f32 = 0.4;
 /// The reach (px) of a handle beyond its drawn radius.
 const HANDLE_REACH: f32 = HANDLE_RADIUS + 3.0;
 /// The note left in the context for the workspace: a table's cell is selected on some chart, so
@@ -808,8 +806,8 @@ impl DrawingLayer {
     }
 
     /// The anchor a placed or dragged point lands on: on the bar under the pointer, its price
-    /// snapped by the magnet (inverted while the invert key is held; Shift holds it off). The
-    /// freehand tools' samples are the pointer's own.
+    /// snapped by the magnet (inverted while the invert key is held; Shift holds it off, and a
+    /// freehand stroke never takes it).
     fn anchor_for(
         tool: Tool,
         point: Pos2,
@@ -817,10 +815,8 @@ impl DrawingLayer {
         frame: &DrawingFrame,
         proj: &Projection,
     ) -> Anchor {
-        if tool.spec().placement == Placement::Freehand {
-            return proj.anchor(point);
-        }
-        let magnet = if modifiers.shift {
+        let freehand = tool.spec().placement == Placement::Freehand;
+        let magnet = if freehand || modifiers.shift {
             MagnetMode::Off
         } else {
             frame.magnet.inverted(modifiers.command)
@@ -1036,12 +1032,13 @@ impl DrawingLayer {
             Some(Gesture::Draft(draft)) if draft.dragging => {
                 let tool = draft.tool;
                 if tool.spec().placement == Placement::Freehand {
-                    let anchor = proj.anchor(pointer);
+                    let anchor = Self::anchor_for(tool, pointer, modifiers, frame, proj);
                     draft.rubber = anchor;
-                    let far_enough = draft
-                        .placed
-                        .last()
-                        .is_none_or(|last| proj.point(*last).distance(pointer) >= BRUSH_MIN_STEP);
+                    // Measured sample to sample: a pointer resting beside its bar's middle
+                    // adds nothing.
+                    let far_enough = draft.placed.last().is_none_or(|last| {
+                        proj.point(*last).distance(proj.point(anchor)) >= BRUSH_MIN_STEP
+                    });
                     if far_enough && draft.placed.len() < MAX_POINTS {
                         draft.placed.push(anchor);
                     }
@@ -1322,14 +1319,7 @@ impl DrawingLayer {
     ) {
         self.gesture = None;
         let tool = draft.tool;
-        let mut anchors = draft.placed;
-        if tool.spec().placement == Placement::Freehand {
-            let screen: Vec<Pos2> = anchors.iter().map(|anchor| proj.point(*anchor)).collect();
-            anchors = geo::simplify_indices(&screen, SIMPLIFY_EPSILON)
-                .into_iter()
-                .map(|index| anchors[index])
-                .collect();
-        }
+        let anchors = draft.placed;
         // Anchors that all land within a couple of pixels of the first make a shape nobody
         // can see or grab: treat the gesture as a mis-click.
         let spec = tool.spec();
@@ -1387,6 +1377,7 @@ impl DrawingLayer {
         let Some(mut drawing) = built else {
             return;
         };
+        drawing.smooth_stroke();
         if closed && let Some(Geometry::Polyline { closed, .. }) = drawing.geometry_mut() {
             *closed = true;
         }
@@ -1610,9 +1601,10 @@ impl DrawingLayer {
                 })
             }
         };
-        let Some(preview) = preview else {
+        let Some(mut preview) = preview else {
             return;
         };
+        preview.smooth_stroke();
         // Handles on the placed anchors, except for a freehand stroke, which has none.
         let handles = tool.spec().placement != Placement::Freehand;
         self.paint_drawing(painter, proj, &preview, true, handles, true);

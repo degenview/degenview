@@ -302,18 +302,33 @@ bar over the window: a grip of dots, then one button per favorite.
 The time of a placed or dragged point is the open of the bar under the pointer, empty space past
 either end included: the bar the crosshair's column stands on (`Projection::bar_anchor`). The price
 is the pointer's own. A drawing dragged whole (and a note's label) steps by the bars the pointer
-crosses, counted in time so a point on a bar stays exactly on one; a point between two bars (a
-brush stroke's, one placed by an older build or on a shorter timeframe) keeps its place between
-them until its own handle is dragged. A duplicate moves at least one bar across.
+crosses, counted in time so a point on a bar stays exactly on one; a point between two bars (one
+placed by an older build or on a shorter timeframe) keeps its place between them until its own
+handle is dragged. A duplicate moves at least one bar across.
 `Projection::anchor` stays exact, for screen points worked out from a shape's own size (a picture's
 corner, a pinned table let loose, a fixed Gann square's corner). A Shift constraint is applied
 before the point takes its bar, so a square or a 45 degree line can be up to half a bar off.
 
-Checked live on TradingView (BTCUSDT 1m, magnet off, 2026-12-04): trend line points land mid-bar,
-a dragged end steps bar to bar, a dragged line moves in whole bars, and the stored points of its
-brush (`getPoints`) carry bar times too. **Not matched:** our freehand strokes keep the pointer's
-own times. TradingView draws its brush smoothed, which is not built here, and snapped samples
-without it would be a staircase.
+### Brush and Highlighter
+
+A stroke's samples stand on bars too: one where the pointer enters a bar, another each time the
+price has moved 2.5 px from the last, none thinned away afterwards. It is drawn along TradingView's
+curve (`geometry::brush_curve`): each segment cut into 5, each of those points the mean of its
+neighbours at offsets -4..=3 (weights 2,1,1,1,2,1,1,1 over 10, ends repeated), the stroke's own
+last point after them. Only a stroke carrying `smooth` is drawn so: new ones and those imported
+from TradingView. Strokes saved before have thinned samples that the curve would pull out of shape,
+and keep the Chaikin rounding. A build that does not know the field draws a new stroke the old way
+and drops the field if it saves the drawing again.
+
+### Against TradingView
+
+Observed live (BTCUSDT 1m, magnet off, 2026-12-04): trend line points land mid-bar, a dragged end
+steps bar to bar, a dragged line moves in whole bars. The brush's stored points (`getPoints`) carry
+bar times, its `smooth` property is 5, and synthetic pointer moves 1 px apart left one point per bar
+across and one every 2 to 3 px of price. The curve was measured from the vertices it draws on its
+canvas for strokes made with `createMultipointShape`; the test
+`a_brush_curve_is_the_one_tradingview_draws` holds them. **Not measured:** its exact sampling
+distance, and whether the 5 steps change with another `smooth` value.
 
 ## Magnet and Keep drawing
 
