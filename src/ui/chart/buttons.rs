@@ -15,6 +15,7 @@ use crate::i18n::tr;
 use crate::model::chart::canvas::ButtonVisibility;
 use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
+use crate::ui::shortcut;
 use crate::ui::theme;
 use eframe::egui::{self, CursorIcon, Id, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, vec2};
 
@@ -318,7 +319,10 @@ pub fn navigation(
         let response = ui
             .interact(rect, id.with(action), Sense::click())
             .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text(action.label());
+            .on_hover_text(match action {
+                NavAction::Reset => shortcut::RESET_VIEW.hint(action.label()),
+                _ => action.label().to_owned(),
+            });
         let response = accessibility::label(response, action.label());
         paint_button(ui, rect, action.icon(), response.hovered(), true, opacity);
         if response.clicked() && opacity >= CLICKABLE {

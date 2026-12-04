@@ -737,3 +737,21 @@ fn undoing_a_zoom_moves_the_linked_charts_back_too() {
     assert_eq!(a.right, b.right, "the follower followed the undo");
     assert!(near(a.left, b.left, HOUR as f64));
 }
+
+// MARK: Reset chart view
+
+#[test]
+fn a_reset_asked_for_outside_the_draw_is_followed_like_the_button() {
+    let mut linked = Linked::pair(BOTH);
+    linked.set_view(0, 40, 100.0);
+    linked.set_view(1, 40, 100.0);
+    linked.frames(2);
+
+    // What the menu row and Alt+R do.
+    linked.members[0].card.reset_view_for_user();
+    linked.frames(4);
+    assert_eq!(linked.view(0), HorizontalViewport::default());
+    let (a, b) = (linked.range(0), linked.range(1));
+    assert_eq!(a.right, b.right, "the follower followed the reset");
+    assert!(near(a.left, b.left, HOUR as f64));
+}

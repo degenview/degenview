@@ -111,13 +111,18 @@ fn counts_read_singular_and_plural() {
 fn the_background_menu_carries_the_clicked_price_and_symbol() {
     let menu = menu(&context(Some(118_150.99)), &facts());
     let labels = labels(&menu);
-    assert_eq!(labels[0], "Copy price 118,151");
-    assert_eq!(labels[1], "Paste");
-    assert_eq!(labels[2], "Add alert on BTCUSD at 118,151…");
-    assert_eq!(labels[3], "Sell 0.5 BTCUSD @ 118,151 limit");
-    assert_eq!(labels[4], "Buy 0.5 BTCUSD @ 118,151 stop");
-    assert_eq!(labels[5], "Add order on BTCUSD at 118,151…");
-    assert_eq!(labels[6], "Lock vertical cursor line by time");
+    assert_eq!(labels[0], "Reset chart view");
+    assert_eq!(
+        find(&menu, &Command::ResetChartView).unwrap().hint,
+        Some(Hint::ResetView)
+    );
+    assert_eq!(labels[1], "Copy price 118,151");
+    assert_eq!(labels[2], "Paste");
+    assert_eq!(labels[3], "Add alert on BTCUSD at 118,151…");
+    assert_eq!(labels[4], "Sell 0.5 BTCUSD @ 118,151 limit");
+    assert_eq!(labels[5], "Buy 0.5 BTCUSD @ 118,151 stop");
+    assert_eq!(labels[6], "Add order on BTCUSD at 118,151…");
+    assert_eq!(labels[7], "Lock vertical cursor line by time");
     assert!(labels.contains(&"Remove 17 drawings".to_owned()));
     assert!(labels.contains(&"Remove 5 indicators".to_owned()));
     assert_eq!(labels.last().unwrap(), "Settings…");
@@ -127,8 +132,8 @@ fn the_background_menu_carries_the_clicked_price_and_symbol() {
 fn below_the_market_the_entries_flip() {
     let menu = menu(&context(Some(117_000.0)), &facts());
     let labels = labels(&menu);
-    assert_eq!(labels[3], "Buy 0.5 BTCUSD @ 117,000 limit");
-    assert_eq!(labels[4], "Sell 0.5 BTCUSD @ 117,000 stop");
+    assert_eq!(labels[4], "Buy 0.5 BTCUSD @ 117,000 limit");
+    assert_eq!(labels[5], "Sell 0.5 BTCUSD @ 117,000 stop");
 }
 
 #[test]
@@ -136,7 +141,7 @@ fn quantity_is_never_invented() {
     let mut facts = facts();
     facts.quantity.clear();
     let menu = menu(&context(Some(118_150.0)), &facts);
-    assert_eq!(labels(&menu)[3], "Sell BTCUSD @ 118,150 limit");
+    assert_eq!(labels(&menu)[4], "Sell BTCUSD @ 118,150 limit");
 }
 
 #[test]
@@ -148,12 +153,12 @@ fn groups_are_separated_and_never_doubled() {
         menu.windows(2)
             .all(|pair| !matches!(pair, [Entry::Separator, Entry::Separator]))
     );
-    // Clipboard | trading | cursor | utilities | cleanup | settings.
+    // View | clipboard | trading | cursor | utilities | cleanup | settings.
     let separators = menu
         .iter()
         .filter(|entry| matches!(entry, Entry::Separator))
         .count();
-    assert_eq!(separators, 5);
+    assert_eq!(separators, 6);
 }
 
 #[test]

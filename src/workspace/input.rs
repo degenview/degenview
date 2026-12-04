@@ -40,6 +40,15 @@ impl ChartWorkspace {
         if !typing && ui.input_mut(|input| shortcut::OBJECT_TREE.consume(input)) {
             self.toggle_object_tree();
         }
+        // Alt+R resets the focused chart's view. Option+R types a character on a Mac, so a text
+        // field keeps it.
+        if !typing
+            && ui.input_mut(|input| shortcut::RESET_VIEW.consume(input))
+            && let Some(chart_id) = self.resolved_focused_id()
+            && let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id)
+        {
+            chart.chart.reset_view_for_user();
+        }
         // Alt (Option) and a letter arm a line tool, like the strip's tile does. Option+letter
         // types a character on a Mac, so a text field keeps it.
         if !typing {

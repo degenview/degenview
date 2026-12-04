@@ -518,6 +518,11 @@ pub fn snapshot(action: crate::model::chart::snapshot::SnapshotAction) -> Option
     }
 }
 
+/// Resets the focused chart's view: the newest bars at the default spacing, autoscale on.
+/// TradingView's Alt+R.
+pub const RESET_VIEW: Shortcut =
+    Shortcut::new(&[Chord::new(Key::R).alt()], &[Chord::new(Key::R).alt()]);
+
 /// Switches the focused chart's price scale to Percent, or back to Regular when it already is.
 /// TradingView's Alt+P.
 pub const SCALE_PERCENT: Shortcut =
@@ -560,8 +565,9 @@ pub const REDO: Shortcut = Shortcut::new(
 mod tests {
     use super::*;
 
-    const ALL: [(&str, Shortcut); 55] = [
+    const ALL: [(&str, Shortcut); 56] = [
         ("object tree", OBJECT_TREE),
+        ("reset view", RESET_VIEW),
         ("debug continue", DEBUG_CONTINUE),
         ("debug pause", DEBUG_PAUSE),
         ("debug step over", DEBUG_STEP_OVER),

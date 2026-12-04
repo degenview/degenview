@@ -781,6 +781,17 @@ mod tests {
     }
 
     #[test]
+    fn option_r_resets_the_focused_charts_view() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(3);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.charts[0].chart.place_prices_for_test(1.0, 2.0);
+
+        press_option(&mut workspace, &ctx, egui::Key::R);
+        assert!(workspace.charts[0].chart.prices_are_autoscaled());
+    }
+
+    #[test]
     fn option_l_and_option_p_switch_the_focused_charts_scale_and_press_again_to_go_back() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(3);

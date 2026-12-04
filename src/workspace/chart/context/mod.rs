@@ -532,7 +532,7 @@ impl ChartWorkspace {
                 let instrument = InstrumentId::new(chart.source, &chart.symbol);
                 return vec![WorkspaceAction::OpenFinancials(instrument, None)];
             }
-            Command::ResetChartView => self.charts[index].chart.reset_view(),
+            Command::ResetChartView => self.charts[index].chart.reset_view_for_user(),
             Command::PaneSettings(_) => {
                 self.settings_state = ChartSettingsState::default();
                 self.settings_state.tab = chart_settings::Tab::Scripts;
