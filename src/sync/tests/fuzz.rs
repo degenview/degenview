@@ -449,8 +449,8 @@ impl World {
     }
 
     fn check_end(&self) -> Result<(), String> {
-        for who in 0..3 {
-            let queued = self.macs[who].store.lock().unwrap().outbox().unwrap();
+        for (who, mac) in self.macs.iter().enumerate() {
+            let queued = mac.store.lock().unwrap().outbox().unwrap();
             if !queued.is_empty() {
                 return Err(format!("{who} still queues {queued:?}"));
             }
@@ -472,9 +472,9 @@ impl World {
 fn run(seed: u64, steps: usize, layouts: bool) -> Result<(), String> {
     let mut dice = Dice(seed.wrapping_mul(7919) + 1);
     let mut world = World::new(layouts);
-    for who in 0..3 {
-        world.macs[who].hold_applies = true;
-        world.macs[who].core.transport_mut().manual = true;
+    for mac in &mut world.macs {
+        mac.hold_applies = true;
+        mac.core.transport_mut().manual = true;
     }
     let fail = |world: &World, why: String| {
         let from = world.trace.len().saturating_sub(40);
