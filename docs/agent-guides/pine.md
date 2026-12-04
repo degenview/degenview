@@ -670,6 +670,11 @@
 - A history offset may be a float, as on TradingView: the fraction is dropped toward zero
   (`close[1.9]` is `close[1]`, `close[-0.5]` is `close`). `ast::history_bars` is that rule; whatever
   reads an offset before a run (`call_binding/hoist.rs`, `reclaim/history_reads.rs`) uses it too.
+- A field assignment's object is a path of names and fields (TradingView compiler, 2026-12-04).
+  Parentheses may stand around part of it, not around the whole target. A call, a conditional or a
+  history read anywhere in it is `CE10137`: `array.get(a, 0).v := 2` does not compile, `p =
+  array.get(a, 0)` then `p.v := 2` does. The parser hands on one dotted name, so nothing later sees
+  any other target.
 - Structures used for their value (`x = if …`, `switch`, `for`, `for … in`, `while`; measured on
   TradingView 2026-12-01, `tests/loop_values.rs`). A block's value is its last line's, `na` when that
   line has none, whatever came before. A reassignment, of a variable or an object's field, gives what
