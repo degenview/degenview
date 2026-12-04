@@ -11,7 +11,7 @@ use crate::model::drawings::apply_commands;
 use crate::model::drawings::layers::{self, Layer};
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::drawings::patch::DrawingPatch;
-use crate::model::drawings::synced::{FIRST_ID, Scope, SyncedDrawing};
+use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
 use crate::model::{Drawing, DrawingCommand};
 use crate::workspace::drawing::is_ruler;
 use degenview_market_core::InstrumentId;
@@ -22,10 +22,10 @@ pub(in crate::workspace) fn is_shared(drawing: &Drawing) -> bool {
     drawing.stored_id() >= FIRST_ID
 }
 
-/// Where a shared drawing belongs.
+/// Where a shared drawing belongs. Not in which layout: a chart only shows those of the tab's.
 #[derive(Clone, Debug)]
 struct Place {
-    scope: Scope,
+    reach: Reach,
     market: String,
     z: i64,
 }
@@ -54,8 +54,10 @@ pub(in crate::workspace) struct ChartDrawings {
     next_id: u64,
     /// Every shared drawing the chart has shown, so an undo can put one back where it was.
     places: HashMap<u64, Place>,
-    /// Whom a drawing made here is shared with; `None` keeps it the chart's own.
-    new_scope: Option<Scope>,
+    /// The tab's layout, which is the one a drawing shared within a layout belongs to.
+    layout: u64,
+    /// How far a drawing made here is shared; `None` keeps it the chart's own.
+    new_reach: Option<Reach>,
     /// The id the next shared drawing made here takes.
     next_shared: u64,
     /// What the shared drawings on screen were last read from, to read them only when it changes.
@@ -77,7 +79,8 @@ impl Default for ChartDrawings {
             parked: MarketDrawings::default(),
             next_id: 1,
             places: HashMap::new(),
-            new_scope: None,
+            layout: 0,
+            new_reach: None,
             next_shared: SyncedDrawing::new_id(),
             fed: None,
         }
@@ -87,7 +90,7 @@ impl Default for ChartDrawings {
 impl ChartDrawings {
     /// The first id the next drawing made here may take.
     pub(in crate::workspace) fn next_id(&self) -> u64 {
-        match self.new_scope {
+        match self.new_reach {
             Some(_) => self.next_shared,
             None => self.next_id,
         }
@@ -102,15 +105,17 @@ impl ChartDrawings {
         }
     }
 
-    pub(in crate::workspace) fn set_new_scope(&mut self, scope: Option<Scope>) {
-        self.new_scope = scope;
+    /// The tab's layout, and how far a drawing made from now on is shared.
+    pub(in crate::workspace) fn share_as(&mut self, layout: u64, new_reach: Option<Reach>) {
+        self.layout = layout;
+        self.new_reach = new_reach;
     }
 
-    /// Whom the shared drawing `id` is shared with; `None` for an own drawing.
+    /// How far the drawing `id` is shared; `None` for an own drawing.
     // Until the sync menu reads it.
     #[allow(dead_code)]
-    pub(in crate::workspace) fn scope_of(&self, id: u64) -> Option<Scope> {
-        self.places.get(&id).map(|place| place.scope)
+    pub(in crate::workspace) fn reach_of(&self, id: u64) -> Option<Reach> {
+        self.places.get(&id).map(|place| place.reach)
     }
 
     /// Applies a batch of commands to the drawings on screen. `None` when nothing changed.
@@ -145,7 +150,7 @@ impl ChartDrawings {
                 let place = self.places.get(&id)?;
                 Some(SyncedDrawing {
                     id,
-                    scope: place.scope,
+                    scope: place.reach.scope(self.layout),
                     market: place.market.clone(),
                     z: place.z,
                     drawing: drawing.clone(),
@@ -172,14 +177,14 @@ impl ChartDrawings {
             layers.push(Layer { z, shared });
         }
         let numbers = layers::number(&layers);
-        let scope = self.new_scope;
+        let reach = self.new_reach;
         for (drawing, number) in self.shown.iter_mut().filter(|d| !is_ruler(d)).zip(numbers) {
             if is_shared(drawing) {
                 let place = self
                     .places
                     .entry(drawing.stored_id())
                     .or_insert_with(|| Place {
-                        scope: scope.unwrap_or(Scope::Global),
+                        reach: reach.unwrap_or(Reach::Global),
                         market: market.to_owned(),
                         z: 0,
                     });
@@ -211,7 +216,7 @@ impl ChartDrawings {
             .into_iter()
             .map(|row| {
                 let place = Place {
-                    scope: row.scope,
+                    reach: row.scope.reach(),
                     market: row.market.clone(),
                     z: row.z,
                 };

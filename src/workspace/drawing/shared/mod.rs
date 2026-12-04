@@ -4,25 +4,17 @@
 //! layout saves itself or not. A tab with no saved layout keeps what is shared "in the layout"
 //! itself, under [`UNSAVED`], until the first save gives the layout an id.
 
-use crate::model::drawings::synced::{Scope, SyncedDrawing};
+use crate::model::drawings::synced::{Reach, Scope, SyncedDrawing};
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::drawing_sets::SharedChanges;
 
 /// The layout of a tab that has none saved.
 pub(in crate::workspace) const UNSAVED: u64 = 0;
 
-/// Whom a new drawing is shared with.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-// Until the setting that picks one: new drawings are the chart's own meanwhile.
-#[allow(dead_code)]
-pub(in crate::workspace) enum NewMode {
-    Layout,
-    Global,
-}
-
 #[derive(Default)]
 pub(in crate::workspace) struct SharedDrawings {
-    pub(in crate::workspace) new_mode: Option<NewMode>,
+    /// How far a new drawing is shared; `None` keeps it the chart's own.
+    pub(in crate::workspace) new_reach: Option<Reach>,
     /// Every row in the store, and the store's count of changes when they were read.
     stored: Vec<SyncedDrawing>,
     revision: Option<i64>,
@@ -66,13 +58,11 @@ impl ChartWorkspace {
         }
         let layout = self.layout.active_view_id();
         let here = Scope::Layout(layout.unwrap_or(UNSAVED));
-        let new_scope = self.shared.new_mode.map(|mode| match mode {
-            NewMode::Layout => here,
-            NewMode::Global => Scope::Global,
-        });
         let generation = self.shared.generation;
         for chart in self.charts.iter_mut().filter(|chart| chart.is_market()) {
-            chart.drawings.set_new_scope(new_scope);
+            chart
+                .drawings
+                .share_as(layout.unwrap_or(UNSAVED), self.shared.new_reach);
             let key = Some((generation, chart.drawing_market(), layout));
             if chart.drawings.fed == key {
                 continue;

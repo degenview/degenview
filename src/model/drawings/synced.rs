@@ -23,6 +23,32 @@ pub enum Scope {
     Layout(u64),
 }
 
+/// How far a drawing is shared, whichever layout that is.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Reach {
+    Layout,
+    Global,
+}
+
+impl Reach {
+    /// The scope of a drawing shared this far from within `layout`.
+    pub fn scope(self, layout: u64) -> Scope {
+        match self {
+            Self::Layout => Scope::Layout(layout),
+            Self::Global => Scope::Global,
+        }
+    }
+}
+
+impl Scope {
+    pub fn reach(self) -> Reach {
+        match self {
+            Self::Layout(_) => Reach::Layout,
+            Self::Global => Reach::Global,
+        }
+    }
+}
+
 /// One shared drawing.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct SyncedDrawing {

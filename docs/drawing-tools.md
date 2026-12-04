@@ -392,7 +392,9 @@ yet.
   is written as before (`model::drawings::layers`).
 * **Published at once**, autosave on or off. Every tab reads the rows again when the store's
   `synced_revision` moves (`workspace::drawing::shared`), which iCloud's changes move too.
-* **Undo** takes a shared drawing back like an own one: the same patch, written to its row.
+* **Undo** takes a shared drawing back like an own one: the same patch, written to its row. A
+  chart remembers how far a drawing is shared (`Reach`), not which layout, so a step undone after
+  a save or a layout's deletion lands in the layout the tab is on now.
 * **Unsaved tab.** What is shared within a layout stays in the tab (`PersistedWorkspace::shared`)
   until the first save names one. Saving a copy of a layout copies its shared drawings under new
   ids; deleting the open layout leaves them to the tab.

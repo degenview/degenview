@@ -323,6 +323,8 @@ impl ChartWorkspace {
         if !self.charts.iter().any(|chart| chart.id == chart_id) {
             return;
         }
+        // The chart has to know the tab's layout and show what others shared before it edits.
+        self.follow_shared_drawings();
         // The toolbar's restyle (and Paste style) sets what the tool's next drawing looks like.
         self.remember_restyle(commands.iter().filter_map(|command| match command {
             DrawingCommand::Style { drawing, .. } => Some(drawing),
@@ -417,6 +419,7 @@ impl ChartWorkspace {
     /// is the one this press takes: a press that did nothing would be worse than skipping.
     fn step_through(&mut self, undoing: bool, ctx: &egui::Context) {
         self.history.end_restyle_run();
+        self.follow_shared_drawings();
         loop {
             let entry = self.history.pop(undoing);
             let Some(entry) = entry else {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::drawings::synced::FIRST_ID;
+use crate::model::drawings::synced::{FIRST_ID, Reach};
 use crate::model::{Drawing, DrawingCommand};
 use crate::workspace::PersistedWorkspace;
 use crate::workspace::test_support::{
@@ -9,10 +9,10 @@ use degenview_market_core::DataSource;
 use eframe::egui;
 
 /// A workspace whose new drawings are shared as `mode`, with one chart holding `own`.
-fn sharing(mode: NewMode, own: &[u64]) -> (ChartWorkspace, u64) {
+fn sharing(mode: Reach, own: &[u64]) -> (ChartWorkspace, u64) {
     let mut workspace = empty_workspace(8);
     let chart = chart_with_drawings(&mut workspace, "BTCUSDT", own);
-    workspace.shared.new_mode = Some(mode);
+    workspace.shared.new_reach = Some(mode);
     workspace.follow_shared_drawings();
     (workspace, chart)
 }
@@ -54,7 +54,7 @@ fn ids(workspace: &ChartWorkspace, chart: u64) -> Vec<u64> {
 
 #[test]
 fn a_global_drawing_shows_on_every_chart_of_its_market_and_no_other() {
-    let (mut workspace, chart) = sharing(NewMode::Global, &[1]);
+    let (mut workspace, chart) = sharing(Reach::Global, &[1]);
     let second = another_chart(&mut workspace);
 
     let drawn = draw(&mut workspace, chart, 300);
@@ -84,7 +84,7 @@ fn a_global_drawing_shows_on_every_chart_of_its_market_and_no_other() {
 
 #[test]
 fn an_edit_or_removal_on_one_chart_reaches_the_others() {
-    let (mut workspace, chart) = sharing(NewMode::Global, &[]);
+    let (mut workspace, chart) = sharing(Reach::Global, &[]);
     let second = another_chart(&mut workspace);
     let drawn = draw(&mut workspace, chart, 300);
 
@@ -108,7 +108,7 @@ fn an_edit_or_removal_on_one_chart_reaches_the_others() {
 #[test]
 fn undo_takes_a_shared_edit_back_everywhere() {
     let ctx = egui::Context::default();
-    let (mut workspace, chart) = sharing(NewMode::Global, &[]);
+    let (mut workspace, chart) = sharing(Reach::Global, &[]);
     let second = another_chart(&mut workspace);
     let drawn = draw(&mut workspace, chart, 300);
     workspace.apply_drawing_commands(chart, vec![DrawingCommand::Remove(drawn)]);
@@ -125,7 +125,7 @@ fn undo_takes_a_shared_edit_back_everywhere() {
 
 #[test]
 fn the_stacking_order_is_one_across_own_and_shared_drawings() {
-    let (mut workspace, chart) = sharing(NewMode::Global, &[1, 2]);
+    let (mut workspace, chart) = sharing(Reach::Global, &[1, 2]);
     let shared = draw(&mut workspace, chart, 300);
     let order = |workspace: &ChartWorkspace| ids(workspace, chart);
     assert_eq!(order(&workspace), [1, 2, shared]);
@@ -152,7 +152,7 @@ fn the_stacking_order_is_one_across_own_and_shared_drawings() {
 
 #[test]
 fn a_drawing_shared_in_a_layout_stays_in_it() {
-    let (mut workspace, chart) = sharing(NewMode::Layout, &[]);
+    let (mut workspace, chart) = sharing(Reach::Layout, &[]);
     assert!(workspace.save_named("One".to_owned(), None));
     let one = workspace.layout.active_view_id().unwrap();
     let drawn = draw(&mut workspace, chart, 300);
@@ -177,7 +177,7 @@ fn a_drawing_shared_in_a_layout_stays_in_it() {
 
 #[test]
 fn an_unnamed_tab_keeps_its_layout_drawings_until_the_first_save() {
-    let (mut workspace, chart) = sharing(NewMode::Layout, &[]);
+    let (mut workspace, chart) = sharing(Reach::Layout, &[]);
     let second = another_chart(&mut workspace);
     let drawn = draw(&mut workspace, chart, 300);
     assert_eq!(ids(&workspace, second), [drawn], "on the tab's other chart");
@@ -195,7 +195,7 @@ fn an_unnamed_tab_keeps_its_layout_drawings_until_the_first_save() {
 
 #[test]
 fn a_copy_of_a_layout_has_its_own_copies() {
-    let (mut workspace, chart) = sharing(NewMode::Layout, &[]);
+    let (mut workspace, chart) = sharing(Reach::Layout, &[]);
     assert!(workspace.save_named("One".to_owned(), None));
     let drawn = draw(&mut workspace, chart, 300);
 
@@ -211,7 +211,7 @@ fn a_copy_of_a_layout_has_its_own_copies() {
 
 #[test]
 fn deleting_the_open_layout_leaves_the_tab_its_drawings() {
-    let (mut workspace, chart) = sharing(NewMode::Layout, &[]);
+    let (mut workspace, chart) = sharing(Reach::Layout, &[]);
     assert!(workspace.save_named("One".to_owned(), None));
     let one = workspace.layout.active_view_id().unwrap();
     let drawn = draw(&mut workspace, chart, 300);
@@ -239,4 +239,18 @@ fn without_a_sharing_mode_a_drawing_is_the_charts_own() {
             .all()
             .all(|d: &Drawing| d.filing().unwrap().z.is_none())
     );
+}
+
+#[test]
+fn an_undo_after_the_first_save_restores_into_that_layout() {
+    let (mut workspace, chart) = sharing(Reach::Layout, &[]);
+    let drawn = draw(&mut workspace, chart, 300);
+    workspace.apply_drawing_commands(chart, vec![DrawingCommand::Remove(drawn)]);
+    assert!(workspace.save_named("One".to_owned(), None));
+    let one = workspace.layout.active_view_id().unwrap();
+
+    workspace.undo(&egui::Context::default());
+
+    assert_eq!(stored(&workspace)[0].scope, Scope::Layout(one));
+    assert_eq!(ids(&workspace, chart), [drawn]);
 }
