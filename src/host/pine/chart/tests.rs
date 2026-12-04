@@ -50,11 +50,11 @@ fn frame<'a>(bars: &'a [Kline], symbol: &SymbolInfo) -> ChartFrame<'a> {
             timeframe: None,
             construction: None,
             bar_seconds: None,
-            // By the clock, as `ExecutionController` has it unless told.
-            settle_delay_ms: Some(0),
         },
         theme: ChartTheme::DARK,
         visible_range: None,
+        // By the clock, as `ExecutionController` has it unless told.
+        settle_delay_ms: Some(0),
     }
 }
 
@@ -531,7 +531,7 @@ fn a_bar_finished_after_its_close_does_not_start_the_script_over() {
     // Yahoo gives a bar a minute to be finished.
     let polled = |bars| {
         let mut chart = frame(bars, &symbol);
-        chart.series.settle_delay_ms = Some(MINUTE);
+        chart.settle_delay_ms = Some(MINUTE);
         chart
     };
     wait_for_plots(&mut runs, &polled(&before), &instances);

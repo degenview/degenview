@@ -38,7 +38,8 @@
   `DataSource::settle_delay_ms` (30 s for streamed exchanges, minutes for late feeds, never
   for CoinGecko). Updates during that window are ticks, and older-bar corrections still within
   it keep what the script already saw. Price-based bars close by construction and clock.
-  Chart-script runs close the same way (`host::pine::settle_delay_ms`, `Series::settle_delay_ms`),
+  Chart-script runs close the same way (`host::pine::settle_delay_ms`, `ChartFrame::settle_delay_ms`;
+  by the clock while the chart is in bar replay),
   or a bar the feed finished late would read as new history and the script would start over, losing
   `var`/`varip` and realtime drawings. They raise no alerts. `request.*` candles close by the clock,
   so a requested candle can confirm before the chart bar.

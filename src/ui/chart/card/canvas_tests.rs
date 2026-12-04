@@ -2856,3 +2856,29 @@ pub(super) fn is_time_label(text: &str) -> bool {
         ]
         .contains(&text)
 }
+
+/// CoinGecko names no time to finish a bar, so only a newer one closes a live chart's newest. A
+/// replay's bars are history: the one at its position is closed, whatever the source.
+#[test]
+fn the_bar_a_replay_stands_on_is_closed_on_a_source_that_names_no_time() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.source = DataSource::CoinGecko;
+    harness.replay_active = true;
+    harness.card.set_pine_source(Some(
+        "//@version=6\nindicator(\"c\", overlay = true)\nplot(barstate.isconfirmed ? 1 : 0)\n"
+            .to_owned(),
+    ));
+    let newest = |harness: &Harness| {
+        let plot = harness.card.pine_visual()?.plots.first()?;
+        plot.values.last().copied().flatten()
+    };
+    wait_for_run(&mut harness, PREVIEW_INSTANCE);
+    assert_eq!(newest(&harness), Some(1.0), "in a replay");
+
+    // Back to the live chart, over the same bars.
+    harness.replay_active = false;
+    wait_until("the live chart kept the replay's reading", || {
+        harness.frame();
+        newest(&harness) == Some(0.0)
+    });
+}

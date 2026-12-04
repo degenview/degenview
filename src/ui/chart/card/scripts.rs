@@ -265,7 +265,6 @@ impl ChartCard {
             timeframe,
             construction,
             bar_seconds: body::source_bar_seconds(candles, timeframe, construction.is_some()),
-            settle_delay_ms: crate::host::pine::settle_delay_ms(source, construction.is_some()),
         }
     }
 
@@ -275,6 +274,7 @@ impl ChartCard {
         &mut self,
         ctx: &egui::Context,
         series: Series,
+        settle_delay_ms: Option<i64>,
         bars: &[Kline],
     ) -> Vec<frame::Placed> {
         let chart = ChartFrame {
@@ -287,6 +287,7 @@ impl ChartCard {
                 ChartTheme::DARK
             },
             visible_range: self.visible_open_range(bars),
+            settle_delay_ms,
         };
         let mut outputs = self.pine.update(ctx, &chart, &self.instances);
         // A script waiting for its inputs that draws under the chart has its pane already, empty.

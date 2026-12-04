@@ -22,6 +22,8 @@ pub(super) struct WorkerRequest {
     pub(super) bars: Arc<Vec<Kline>>,
     pub(super) visible_range: Option<(i64, i64)>,
     pub(super) now_ms: i64,
+    /// How long after its close the newest of `bars` may still change.
+    pub(super) settle_delay_ms: Option<i64>,
 }
 
 pub(super) struct WorkerResult {
@@ -44,8 +46,6 @@ pub(super) struct WorkerConfig {
     pub(super) bar_seconds: Option<f64>,
     /// The length of the timeframe the chart is set to.
     pub(super) timeframe_seconds: Option<f64>,
-    /// How long after its close the newest bar may still change.
-    pub(super) settle_delay_ms: Option<i64>,
 }
 
 enum WorkerEngine {
@@ -140,10 +140,7 @@ impl PineWorker {
                         Some(Arc::clone(&cancellation)),
                     ) {
                         Ok(controller) => {
-                            let controller = controller
-                                .with_theme(config.theme)
-                                .with_logs()
-                                .with_settle_delay(config.settle_delay_ms);
+                            let controller = controller.with_theme(config.theme).with_logs();
                             let controller = match config.timeframe_seconds {
                                 Some(seconds) => controller.with_timeframe_seconds(seconds),
                                 None => controller,
@@ -159,6 +156,7 @@ impl PineWorker {
                 };
                 let result = match &mut engine {
                     WorkerEngine::Ready(controller) => {
+                        controller.set_settle_delay(request.settle_delay_ms);
                         let update =
                             controller.update(&request.bars, request.visible_range, request.now_ms);
                         WorkerResult {
