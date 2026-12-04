@@ -322,6 +322,7 @@ impl ChartWorkspace {
             self.tools.has_dialog() || self.content.sheet_open() || self.sheet_over_charts();
         let mut drawing_reveal = false;
         let mut drawing_copy = false;
+        let mut drawing_removal = None;
         let mut drawing_alert: Option<(u64, f64)> = None;
         self.reconcile_setups();
         self.reconcile_selection();
@@ -723,6 +724,9 @@ impl ChartWorkspace {
                                             }
                                             drawing_reveal |= frame.reveal_all;
                                             drawing_copy |= frame.copy_requested;
+                                            if let Some(ids) = frame.remove_requested.take() {
+                                                drawing_removal = Some((chart_id, ids));
+                                            }
                                             if let Some(price) = frame.alert_price {
                                                 drawing_alert = Some((chart_id, price));
                                             }
@@ -990,6 +994,9 @@ impl ChartWorkspace {
         if drawing_copy {
             self.copy_selection(&ctx);
         }
+        if let Some((chart_id, ids)) = drawing_removal {
+            self.remove_drawings(chart_id, ids);
+        }
         if let Some((chart_id, price)) = drawing_alert {
             self.start_alert_at(chart_id, Some(price));
         }
@@ -1005,6 +1012,8 @@ impl ChartWorkspace {
             && !self.replay.is_choosing_date()
             && !self.context_menu_open()
             && !self.sheet_over_charts()
+            // A question about drawings takes the key itself.
+            && !self.tools.has_dialog()
         {
             self.escape_over_charts(ui.ctx());
         }

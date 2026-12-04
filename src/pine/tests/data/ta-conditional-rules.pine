@@ -1,0 +1,278 @@
+//@version=6
+indicator("zzC", calc_bars_count = 2500, max_bars_back = 1000)
+// Built-ins called under an `if`, each against a plain Pine version of its rule in
+// docs/pine-ta-parity.md. `held` is what a chart bar holds for such a call: the value of the last
+// call up to it. `bad` counts the calls on which the two differ, `seen` those on which the rule
+// gives a value.
+var int[] bad = array.new_int(16, 0)
+var int[] seen = array.new_int(16, 0)
+note(int k, float got, float want) =>
+    if na(got) != na(want) or not na(want) and math.abs(got - want) > 1e-8 * math.max(1.0, math.abs(want))
+        array.set(bad, k, array.get(bad, k) + 1)
+    if not na(want)
+        array.set(seen, k, array.get(seen, k) + 1)
+flag(bool value) =>
+    value ? 1.0 : 0.0
+heldOf(bool c, float src) =>
+    var float held = na
+    if c
+        held := src
+    held
+// The pivot `right` bars back among the last `left + right + 1` values that exist.
+refPivot(float[] values, int[] bars, int left, int right, bool top) =>
+    float result = na
+    int size = array.size(values)
+    int from = math.max(0, size - left - right - 1)
+    int center = -1
+    if size > 0
+        for i = from to size - 1
+            if array.get(bars, i) == bar_index - right
+                center := i
+    if center >= 0 and bar_index >= left + right
+        float value = array.get(values, center)
+        bool found = true
+        for i = from to size - 1
+            if i != center
+                float other = array.get(values, i)
+                bool beyond = top ? other > value : other < value
+                if beyond or i > center and other == value
+                    found := false
+        if found
+            result := value
+    result
+refExtreme(float[] values, int len, bool top) =>
+    int size = array.size(values)
+    float best = array.get(values, size - 1)
+    for i = math.max(0, size - len) to size - 1
+        best := top ? math.max(best, array.get(values, i)) : math.min(best, array.get(values, i))
+    best
+check(bool c, float src, float other, bool anchor, simple int len, simple int left, simple int right) =>
+    // The built-ins, called only when `c` is true.
+    float gChange = na
+    float gMom = na
+    float gRoc = na
+    float gSwma = na
+    float gAlma = na
+    float gDev = na
+    float gCci = na
+    float gCog = na
+    bool gOver = false
+    bool gUnder = false
+    bool gCross = false
+    float gHigh = na
+    float gLow = na
+    float gWpr = na
+    float gSar = na
+    float gLevel = na
+    if c
+        gChange := ta.change(src, len)
+        gMom := ta.mom(src, len)
+        gRoc := ta.roc(src, len)
+        gSwma := ta.swma(src)
+        gAlma := ta.alma(src, len, 0.85, 6)
+        gDev := ta.dev(src, len)
+        gCci := ta.cci(src, len)
+        gCog := ta.cog(src, len)
+        gOver := ta.crossover(src, other)
+        gUnder := ta.crossunder(src, other)
+        gCross := ta.cross(src, other)
+        gHigh := ta.pivothigh(src, left, right)
+        gLow := ta.pivotlow(src, left, right)
+        gWpr := ta.wpr(len)
+        gSar := ta.sar(0.02, 0.02, 0.2)
+        levels = ta.pivot_point_levels("Traditional", anchor)
+        gLevel := array.get(levels, 0)
+    // The rules, worked out on every bar.
+    h = heldOf(c, src)
+    hHigh = heldOf(c, high)
+    hLow = heldOf(c, low)
+    hClose = heldOf(c, close)
+    var float[] values = array.new_float()
+    var int[] bars = array.new_int()
+    var float[] highs = array.new_float()
+    var float[] lows = array.new_float()
+    var float lastA = na
+    var float lastB = na
+    var float lastCci = na
+    var float sideA = na
+    var float sideB = na
+    var float sar = na
+    var float extreme = na
+    var float step = na
+    var bool below = false
+    var bool started = false
+    var float top = na
+    var float bottom = na
+    var float level = na
+    // swma and alma over chart bars.
+    wSwma = (h[3] + 2 * h[2] + 2 * h[1] + h) / 6
+    float almaSum = 0.0
+    float almaNorm = 0.0
+    float almaM = 0.85 * (len - 1)
+    float almaS = len / 6.0
+    for i = 0 to len - 1
+        float weight = math.exp(-math.pow(i - almaM, 2) / (2 * almaS * almaS))
+        almaNorm += weight
+        almaSum += weight * h[len - 1 - i]
+    float cogWeighted = 0.0
+    for i = 0 to len - 1
+        cogWeighted += h[i] * (i + 1)
+    float earlier = h[len]
+    if c
+        if not na(src)
+            array.push(values, src)
+            array.push(bars, bar_index)
+        array.push(highs, high)
+        array.push(lows, low)
+        // dev, cci and cog: the plain sum over the call's values, the rest over chart bars.
+        float total = na
+        bool level_ = true
+        int size = array.size(values)
+        if size >= len
+            total := 0.0
+            float first = array.get(values, size - len)
+            for i = size - len to size - 1
+                total += array.get(values, i)
+                if array.get(values, i) != first
+                    level_ := false
+        float mean = total / len
+        float distance = 0.0
+        for i = 0 to len - 1
+            distance += math.abs(h[i] - mean)
+        float dev = distance / len
+        float cci = na
+        if not na(src) and not na(total)
+            cci := level_ ? (na(dev) ? na : nz(lastCci)) : dev == 0 ? na : (src - mean) / (0.015 * dev)
+        lastCci := cci
+        // Crosses compare with the last call that had both values; ta.cross with the last that had
+        // them unequal.
+        bool both = not na(src) and not na(other)
+        bool compared = both and not na(lastA)
+        bool over = compared and src > other and lastA <= lastB
+        bool under = compared and src < other and lastA >= lastB
+        bool flipped = both and (src > other and sideA < sideB or src < other and sideA > sideB)
+        if both
+            lastA := src
+            lastB := other
+        if both and src != other
+            sideA := src
+            sideB := other
+        // wpr: the extremes of the last `len` calls, from bar `len - 1`.
+        float wpr = na
+        if bar_index >= len - 1
+            float hh = refExtreme(highs, len, true)
+            float ll = refExtreme(lows, len, false)
+            wpr := hh == ll ? na : 100 * (close - hh) / (hh - ll)
+        // sar: previous bars are chart bars, and it starts on bar 1 only.
+        float wSar = na
+        float ph = hHigh[1]
+        float pl = hLow[1]
+        float pc = hClose[1]
+        if bar_index == 1 and not na(pc)
+            below := close > pc
+            sar := below ? pl : ph
+            extreme := below ? high : low
+            step := 0.02
+            started := true
+        if started and not na(ph)
+            bool firstBar = bar_index == 1
+            sar := sar + step * (extreme - sar)
+            if below and sar > low
+                firstBar := true
+                below := false
+                sar := math.max(high, extreme)
+                extreme := low
+                step := 0.02
+            else if not below and sar < high
+                firstBar := true
+                below := true
+                sar := math.min(low, extreme)
+                extreme := high
+                step := 0.02
+            if not firstBar
+                if below and high > extreme
+                    extreme := high
+                    step := math.min(step + 0.02, 0.2)
+                else if not below and low < extreme
+                    extreme := low
+                    step := math.min(step + 0.02, 0.2)
+            float older = below ? hLow[2] : hHigh[2]
+            if below
+                sar := math.min(sar, pl)
+                if bar_index > 1 and not na(older)
+                    sar := math.min(sar, older)
+            else
+                sar := math.max(sar, ph)
+                if bar_index > 1 and not na(older)
+                    sar := math.max(sar, older)
+            wSar := sar
+        // Pivot point levels: high and low of the calls, close of the chart's previous bar.
+        if anchor and not na(top)
+            level := (top + bottom + close[1]) / 3
+            top := high
+            bottom := low
+        else if na(top)
+            level := anchor ? (high + low + close[1]) / 3 : na
+            top := high
+            bottom := low
+        else
+            top := math.max(top, high)
+            bottom := math.min(bottom, low)
+        note(0, gChange, src - earlier)
+        note(1, gMom, src - earlier)
+        note(2, gRoc, earlier == 0 ? na : 100 * (src - earlier) / earlier)
+        note(3, gSwma, wSwma)
+        note(4, gAlma, almaSum / almaNorm)
+        note(5, gDev, dev)
+        note(6, gCci, cci)
+        note(7, gCog, total == 0 ? na : -cogWeighted / total)
+        note(8, flag(gOver), flag(over))
+        note(9, flag(gUnder), flag(under))
+        note(10, flag(gCross), flag(flipped))
+        note(11, gHigh, refPivot(values, bars, left, right, true))
+        note(12, gLow, refPivot(values, bars, left, right, false))
+        note(13, gWpr, wpr)
+        note(14, gSar, wSar)
+        note(15, gLevel, level)
+    true
+gappy = (bar_index * bar_index * 7 + bar_index) % 13 < 4 ? na : math.round(close / 200)
+smooth = ta.sma(close, 5)
+steps = math.round(open / 200)
+anchor = bar_index % 37 == 5 or bar_index % 53 == 11
+irregular = bar_index < 2 or (bar_index * bar_index * 3 + bar_index * 5) % 7 < 4
+sparse = bar_index < 2 or bar_index % 97 < 5 or bar_index % 31 == 7
+rising = bar_index < 2 or close > open
+every = true
+late = bar_index >= 300 and bar_index % 3 != 0
+a0 = check(irregular, close, smooth, anchor, 1, 1, 1)
+a1 = check(irregular, close, smooth, anchor, 5, 2, 2)
+a2 = check(irregular, close, smooth, anchor, 20, 4, 3)
+a3 = check(irregular, gappy, steps, anchor, 2, 1, 0)
+a4 = check(irregular, gappy, steps, anchor, 5, 2, 2)
+b0 = check(sparse, close, smooth, anchor, 2, 1, 0)
+b1 = check(sparse, close, smooth, anchor, 20, 4, 3)
+b2 = check(sparse, gappy, steps, anchor, 5, 2, 2)
+c0 = check(rising, close, smooth, anchor, 5, 2, 2)
+c1 = check(rising, gappy, steps, anchor, 20, 4, 3)
+d0 = check(every, close, smooth, anchor, 5, 2, 2)
+d1 = check(every, gappy, steps, anchor, 5, 2, 2)
+e0 = check(late, close, smooth, anchor, 5, 2, 2)
+e1 = check(late, gappy, steps, anchor, 2, 2, 0)
+plot(array.sum(bad), "bad")
+plot(array.min(seen), "seen")
+plot(array.get(bad, 0), "change")
+plot(array.get(bad, 1), "mom")
+plot(array.get(bad, 2), "roc")
+plot(array.get(bad, 3), "swma")
+plot(array.get(bad, 4), "alma")
+plot(array.get(bad, 5), "dev")
+plot(array.get(bad, 6), "cci")
+plot(array.get(bad, 7), "cog")
+plot(array.get(bad, 8), "crossover")
+plot(array.get(bad, 9), "crossunder")
+plot(array.get(bad, 10), "cross")
+plot(array.get(bad, 11), "pivothigh")
+plot(array.get(bad, 12), "pivotlow")
+plot(array.get(bad, 13), "wpr")
+plot(array.get(bad, 14), "sar")
+plot(array.get(bad, 15), "levels")

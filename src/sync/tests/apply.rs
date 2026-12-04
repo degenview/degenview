@@ -1024,7 +1024,7 @@ fn drawings_of_two_markets_travel_as_one_record_each_and_arrive_filed_by_market(
             .next()
             .unwrap();
         body["market"] = json!(market);
-        body["since"] = json!(crate::model::drawings::DRAWING_FORMAT);
+        body["since"] = json!(crate::model::drawings::MARKET_FORMAT);
     }
     put_layouts(&a, &[row]);
     settle(&mut a, &mut b);

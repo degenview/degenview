@@ -108,6 +108,24 @@ fn a_functions_block_first_run_on_the_live_bar_initializes_its_var_and_varip() {
 }
 
 #[test]
+fn a_var_and_a_varip_named_like_a_builtin_behave_as_any_other_on_ticks() {
+    let seen = live_bar(
+        "var second = 0\nsecond += 1\n\
+         varip minute = 0\nminute += 1\n\
+         plot(second)\nplot(minute)",
+    );
+    assert_eq!(
+        seen,
+        [
+            vec![3.0, 3.0],
+            vec![4.0, 4.0],
+            vec![4.0, 5.0],
+            vec![4.0, 6.0]
+        ]
+    );
+}
+
+#[test]
 fn a_global_varip_and_a_function_local_of_the_same_name_stay_apart() {
     let seen = live_bar(
         "varip int n = 0\n\

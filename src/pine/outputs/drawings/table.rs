@@ -17,8 +17,8 @@ pub(super) fn new_table(
 ) -> Result<RuntimeValue, Diagnostic> {
     let b = bind(args, parameters("table.new"));
     let id = allocate(state);
-    state.tables.insert(
-        id,
+    place_table(
+        state,
         TableOutput {
             id,
             position: parse(
@@ -38,6 +38,22 @@ pub(super) fn new_table(
         },
     );
     Ok(RuntimeValue::Ref(RefKind::Table, id))
+}
+
+/// Puts a new or changed table in the state. As on TradingView, a script has one table per
+/// position: any other one there is deleted, even if this one has no cells. `force_overlay` tables
+/// have positions of their own, on the main chart.
+pub(super) fn place_table(state: &mut RuntimeState, table: TableOutput) {
+    let TableOutput {
+        id,
+        position,
+        force_overlay,
+        ..
+    } = table;
+    state.tables.retain(|other, held| {
+        *other == id || held.position != position || held.force_overlay != force_overlay
+    });
+    state.tables.insert(id, table);
 }
 
 pub(super) fn set_table_cell(

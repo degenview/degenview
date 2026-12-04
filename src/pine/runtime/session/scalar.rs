@@ -172,7 +172,7 @@ impl Session {
                         let bar = context.bar.open_time;
                         let period = self.period_of(bar, seconds);
                         let key = self.site_key(site, context);
-                        let state = self.working.ta_states.entry(key).or_default();
+                        let state = self.ta_state(key);
                         RuntimeValue::Bool(
                             ta::previous_period(bar, period, state)
                                 .is_some_and(|previous| previous != period),

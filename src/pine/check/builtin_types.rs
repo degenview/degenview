@@ -2,6 +2,7 @@
 //! `PineBuiltinTypes.swift`. Anything unlisted is `unknown`, which the checker lets through.
 
 use super::type_checker::Inferred;
+use super::types::Ty;
 use crate::pine::ValueType;
 use crate::pine::syntax::ast::{Argument, Qualifier};
 
@@ -172,6 +173,22 @@ pub fn identifier(name: &str) -> Inferred {
         return Inferred::Known(ValueType::Bool, Some(qualifier));
     }
     Inferred::Unknown
+}
+
+/// What a builtin variable that holds a collection is: `line.all` and its likes, which
+/// [`identifier`] cannot say, as a [`ValueType`] does not name the elements. A script calls array
+/// methods on them (`table.all.size()`) and drawing methods on what they hold.
+pub fn collection(name: &str) -> Option<Ty> {
+    let element = match name {
+        "line.all" => ValueType::Line,
+        "label.all" => ValueType::Label,
+        "box.all" => ValueType::Box,
+        "table.all" => ValueType::Table,
+        "linefill.all" => ValueType::Linefill,
+        "polyline.all" => ValueType::Polyline,
+        _ => return None,
+    };
+    Some(Ty::Array(Box::new(Ty::Scalar(element))))
 }
 
 // MARK: Functions
@@ -386,4 +403,16 @@ fn is_numeric(kind: &ValueType) -> bool {
 /// The source-spelling of a value type, for diagnostics (`int`, `float`, …).
 pub fn value_type_name(kind: ValueType) -> &'static str {
     kind.name()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_drawing_collection_has_a_type() {
+        for name in crate::pine::compiler::registry::DRAWING_COLLECTIONS {
+            assert!(collection(name).is_some(), "{name}");
+        }
+    }
 }

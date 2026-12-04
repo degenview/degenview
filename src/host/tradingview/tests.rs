@@ -192,6 +192,72 @@ fn a_folder_is_read_matched_previewed_and_imported() {
     assert_eq!(library.all_scripts().unwrap()[0].name, "My bands");
 }
 
+/// From a cache folder as TradingView leaves it to the layout that is saved.
+#[test]
+fn groups_and_drawing_names_arrive_in_the_saved_layout() {
+    use crate::model::drawings::groups::{self, Node};
+    use serde_json::json;
+
+    let line = |id: &str, group: Option<&str>, z: i64, title: &str| {
+        let mut source = fixtures::drawing(
+            id,
+            "LineToolTrendLine",
+            "BINANCE:BTCUSDT",
+            json!({ "title": title }),
+            &[(0, 100.0), (1, 120.0)],
+        );
+        if let Some(group) = group {
+            source["groupId"] = json!(group);
+        }
+        source["state"]["zorder"] = json!(z);
+        source
+    };
+    let documents = vec![
+        fixtures::layout_page("Ab", 1),
+        fixtures::grouped_sources(
+            "Ab",
+            2,
+            &[
+                line("a", Some("wk"), 30, "Entry"),
+                line("b", Some("lv"), 20, ""),
+                line("c", Some("gone"), 10, "Loose"),
+            ],
+            json!({
+                "lv": {"id": "lv", "name": "Levels", "symbol": "BINANCE:BTCUSDT"},
+                "wk": {"id": "wk", "name": "Weekly", "parentId": "lv"},
+            }),
+        ),
+    ];
+    let scratch = Scratch::new();
+    let targets = targets(&scratch);
+    let ctx = egui::Context::default();
+    let mut import = open(&targets, folder_of(&scratch, documents), &ctx);
+    settle(&mut import, &ctx, matched);
+    preview(&mut import, &ctx);
+    write(&mut import, &ctx);
+
+    fn shape(nodes: &[Node]) -> String {
+        nodes
+            .iter()
+            .map(|node| match node {
+                Node::Drawing(drawing) => match drawing.filing().unwrap().name.as_str() {
+                    "" => "-".to_owned(),
+                    name => name.to_owned(),
+                },
+                Node::Group(group) => format!("{}[{}]", group.name, shape(&group.children)),
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+    let views = targets.store.lock().unwrap().saved_views();
+    let chart = &views[0].charts[0];
+    let key = degenview_market_core::InstrumentId::new(chart.source, &chart.symbol).key();
+    assert_eq!(
+        shape(&groups::build(chart.drawings.get(&key))),
+        "Levels[Weekly[Entry] -] Loose"
+    );
+}
+
 #[test]
 fn importing_again_adds_beside_what_is_there() {
     let scratch = Scratch::new();

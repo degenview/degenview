@@ -16,6 +16,8 @@ pub struct RawDrawing {
     pub interval: String,
     /// Stacking order; larger is nearer the front.
     pub z: f64,
+    /// The innermost group it is in.
+    pub group: Option<String>,
     /// The X post, on a post drawing.
     pub post: Option<RawPost>,
     /// Whether the points' prices are places on the chart. A post's is not: TradingView sets it
@@ -119,6 +121,11 @@ impl RawDrawing {
             points,
             interval,
             z: state.get("zorder").and_then(Value::as_f64).unwrap_or(0.0),
+            group: source
+                .get("groupId")
+                .and_then(Value::as_str)
+                .filter(|group| !group.is_empty())
+                .map(str::to_owned),
             post,
             priced: tool != "LineToolTweet",
         })

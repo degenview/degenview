@@ -247,7 +247,7 @@ impl ChartWorkspace {
     }
 
     /// First save of an unnamed layout (or a copy): mints a new identity.
-    fn save_named(&mut self, name: String, autosave: Option<bool>) -> bool {
+    pub(super) fn save_named(&mut self, name: String, autosave: Option<bool>) -> bool {
         let view = self.build_view(new_id(), name, now_ms(), Some(now_ms()), autosave);
         let (id, name) = (view.id, view.name.clone());
         match self.upsert_view(view) {
@@ -394,6 +394,20 @@ impl ChartWorkspace {
         }
     }
 
+    /// Drops everything that refers to a chart or its drawings by id. A layout's ids start over,
+    /// so a selection, a pending question or an open dialog would land on another chart's.
+    fn forget_replaced_charts(&mut self) {
+        self.tools.forget_charts();
+        self.context.forget_charts();
+        self.history.clear();
+        self.script_setups.clear();
+        self.selected_indicator = None;
+        self.settings_chart = None;
+        self.script_popover = None;
+        self.overlay_popover = None;
+        self.removing_chart = None;
+    }
+
     /// Rebuilds the workspace from a saved layout; the one place a layout is applied.
     fn apply_saved_view(&mut self, view: &SavedView, ctx: &egui::Context) {
         self.charts.clear();
@@ -417,10 +431,7 @@ impl ChartWorkspace {
         self.sync = view.sync;
         self.sync_hub.reset();
         self.drop_rulers();
-        self.history.clear();
-        // Chart ids start over, so a setup would land on another chart.
-        self.script_setups.clear();
-        self.selected_indicator = None;
+        self.forget_replaced_charts();
         self.layout.active_view_id = Some(view.id);
         self.layout.active_view_name = Some(view.name.clone());
         self.set_baseline();

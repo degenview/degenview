@@ -36,6 +36,8 @@ impl Chart {
         if let Some(highest) = stored.highest_id() {
             self.next_drawing_id = self.next_drawing_id.max(highest + 1);
         }
+        // The canvas paints this order: it has to be the one the Object tree shows.
+        stored.normalize();
         let rulers: Vec<_> = self
             .drawings
             .iter()
