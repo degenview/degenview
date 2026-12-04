@@ -498,6 +498,45 @@ fn a_drawing_limited_to_some_intervals_goes_to_a_chart_that_shows_it() {
     assert_eq!(charts[1].drawings.get(&key).len(), 1);
 }
 
+/// A drawing that comes over but is not on the screen is said to be so, once: hidden in the
+/// Object tree, or limited to intervals other than the one its chart opens on.
+#[test]
+fn drawings_that_will_not_show_are_counted() {
+    let mut library = library();
+    library.layouts[0].charts[0].interval = "1D".into();
+    let on = library.layouts[0].charts[0].symbol.clone();
+    library.layouts[0].drawings = [
+        ("shown", serde_json::json!({})),
+        ("hidden", serde_json::json!({"visible": false})),
+        (
+            "minutes",
+            serde_json::json!({"intervalsVisibilities": {"days": false}}),
+        ),
+        (
+            "both",
+            serde_json::json!({"visible": false, "intervalsVisibilities": {"days": false}}),
+        ),
+    ]
+    .into_iter()
+    .map(|(id, props)| {
+        let line = fixtures::drawing(
+            id,
+            "LineToolTrendLine",
+            on.as_str(),
+            props,
+            &[(0, 100.0), (1, 120.0)],
+        );
+        RawDrawing::read(id, &line).unwrap()
+    })
+    .collect();
+
+    let layout = first_layout(&library, &mapped());
+
+    let entry = |wanted: LeftOut| layout.left_out.contains(&wanted);
+    assert!(entry(LeftOut::HiddenDrawings(2)), "{:?}", layout.left_out);
+    assert!(entry(LeftOut::HiddenOnInterval(1)), "{:?}", layout.left_out);
+}
+
 /// TradingView's groups as its sources responses give them: a drawing names its innermost group,
 /// a group the one it is in.
 #[test]

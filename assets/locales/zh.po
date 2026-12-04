@@ -21936,3 +21936,13 @@ msgstr "状态栏"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "计算指标所用的参数，显示在名称之后。"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing is hidden, as in TradingView: show it from the Object tree"
+msgid_plural "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+msgstr[0] "{count} 个绘图与 TradingView 中一样处于隐藏状态：可在对象树中显示"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing isn’t shown on its chart’s interval, as in TradingView"
+msgid_plural "{count} drawings aren’t shown on their chart’s interval, as in TradingView"
+msgstr[0] "{count} 个绘图与 TradingView 中一样，不在其图表的周期上显示"

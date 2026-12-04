@@ -176,7 +176,9 @@ most of its drawings were made on.
   user's own script, with default settings.
 - **Nothing is replaced.** A taken name gets a number.
 
-Everything left out is listed per item in the preview (`LeftOut`).
+Everything left out is listed per item in the preview (`LeftOut`). So are drawings that come over
+but are not on the screen when the layout opens: those hidden in TradingView (`visible: false`) and
+those it limits to other intervals than the chart's.
 
 ## Layering
 

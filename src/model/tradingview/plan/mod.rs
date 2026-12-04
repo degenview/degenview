@@ -286,6 +286,10 @@ pub enum LeftOut {
     PostsUnplaced(usize),
     /// Anchored VWAPs whose percentage bands are off.
     PercentBands(usize),
+    /// Drawings hidden in TradingView, which come over hidden.
+    HiddenDrawings(usize),
+    /// Drawings TradingView does not show on the interval their chart opens on.
+    HiddenOnInterval(usize),
     /// Drawings brought over onto a market their chart does not open on: they show once it is
     /// switched to that market.
     OtherMarket {
@@ -308,6 +312,8 @@ impl LeftOut {
             | Self::SameMarket(_)
             | Self::DefaultLevels(_)
             | Self::OtherMarket { .. }
+            | Self::HiddenDrawings(_)
+            | Self::HiddenOnInterval(_)
             | Self::PostsEstimated(_)
             | Self::PostsPlacing(_)
             | Self::PercentBands(_) => true,
