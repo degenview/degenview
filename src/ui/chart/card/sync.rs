@@ -21,7 +21,8 @@ impl ChartCard {
 
     /// Brings the viewport to where the chart that last navigated left the others, before this
     /// frame reads it. `candles` are the bars the chart is about to draw. A chart the user is
-    /// dragging is not moved from under the pointer.
+    /// dragging is not moved from under the pointer, and one they moved since its last draw (a
+    /// reset, a zoom undone, Scroll to bar) keeps that move: it is the newer one.
     pub fn follow_sync(
         &mut self,
         hub: &mut SyncHub,
@@ -30,7 +31,14 @@ impl ChartCard {
         source: DataSource,
         candles: &[Kline],
     ) -> bool {
-        if self.gesture.is_some() || !self.takes_part_in_sync(source) {
+        if !self.takes_part_in_sync(source) {
+            return false;
+        }
+        if self.scroll_from.is_some() {
+            hub.supersede(id);
+            return false;
+        }
+        if self.gesture.is_some() {
             return false;
         }
         // The hub maps against these bars, so a bar that has just arrived is accounted for first:

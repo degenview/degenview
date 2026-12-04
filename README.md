@@ -30,8 +30,8 @@ No account. No subscription.
 
 ### Markets
 
-- **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, CoinGecko and on-chain DEX pairs, searchable side by side.
-- **Binance and Bybit perpetual futures** (USDⓈ-M and linear) next to spot, written `BTCUSDT.P`, with their own history, live candles and order book.
+- **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, CoinGecko and on-chain DEX pairs, searchable side by side.
+- **Binance, Bybit and Bitget perpetual futures** (USDⓈ-M, linear and USDT-margined) next to spot, written `BTCUSDT.P`, with their own history and live candles, and on Binance and Bybit their order book.
 - **US stocks and ETFs** through Yahoo Finance with no key, or through Alpaca with a free key for its feed and longer intraday history.
 - **Forex, metals and index CFDs** through Oanda, in charts, symbol search and watchlists. Needs your Oanda account ID and access token, of a live or a practice account.
 - **Prediction markets** from Polymarket and Kalshi, charted as probabilities.

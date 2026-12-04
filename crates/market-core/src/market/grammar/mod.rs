@@ -66,7 +66,7 @@ pub trait SymbolGrammar: Sync {
     }
 
     /// Which of the venue's markets the market named by `id` is, an id as [`Self::id`] writes it:
-    /// the one reading of a market, whatever it was typed as. Only Binance and Bybit list perpetuals.
+    /// the one reading of a market, whatever it was typed as. Only Binance, Bybit and Bitget list perpetuals.
     fn market(&self, _id: &str) -> Market {
         Market::Spot
     }
@@ -106,7 +106,8 @@ pub trait SymbolGrammar: Sync {
 pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
     match source {
         DataSource::Alpaca => &alpaca::Grammar,
-        DataSource::Binance | DataSource::Bybit => &perpetual::Grammar,
+        DataSource::Binance | DataSource::Bybit => &perpetual::Grammar { requoted: true },
+        DataSource::Bitget => &perpetual::Grammar { requoted: false },
         DataSource::Bitvavo => &bitvavo::Grammar,
         DataSource::CoinGecko => &coingecko::Grammar,
         DataSource::CoinMarketCap => &cmc::Grammar,
@@ -124,7 +125,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
     }
 }
 
-/// What pairs are priced in away from Binance, Bybit and MEXC, longest first.
+/// What pairs are priced in away from Binance, Bybit, Bitget and MEXC, longest first.
 pub const KNOWN_QUOTES: [&str; 14] = [
     "PYUSD", "USDT", "USDC", "USDE", "USD", "EUR", "GBP", "JPY", "BRL", "AUD", "CAD", "CHF", "BTC",
     "ETH",

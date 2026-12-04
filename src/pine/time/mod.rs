@@ -1,8 +1,9 @@
 //! Calendar parts of a bar time, `timeframe.*` derived from the spacing between bars, timeframe
 //! strings, and `str.format_time`. A port of `Builtins/PineTime.swift`.
 //!
-//! Time zones are UTC, fixed offsets (`UTC+3`, `GMT-05:30`) and the named zones of
-//! [`timezone`](timezone), which carry their daylight-saving rules; any other name reads as UTC.
+//! Time zones are fixed offsets (`UTC+3`, `GMT-05:30`) and the named zones of
+//! [`timezone`](timezone), which carry their daylight-saving rules. A script that passes any other
+//! name is stopped, as TradingView stops it ([`unknown_zone_message`]).
 
 pub mod bucket;
 pub mod calendar;
@@ -151,11 +152,21 @@ pub fn timeframe(name: &str, bar_seconds: f64) -> Option<RuntimeValue> {
 
 /// The offset in seconds east of UTC that `name` has at the UTC instant `utc_ms`: a fixed offset
 /// (`UTC+3`), or a zone from [`timezone`](timezone)'s table with its daylight-saving rule.
-/// No name, or one the table does not know, reads as UTC.
+/// No name, or one that is no zone, reads as UTC: a script that passes such a name has been
+/// stopped with [`unknown_zone_message`] before it gets here.
 pub fn zone_offset_secs(name: Option<&str>, utc_ms: i64) -> i64 {
     name.filter(|name| !name.is_empty())
         .and_then(timezone::resolve)
         .map_or(0, |zone| zone.offset_at(utc_ms))
+}
+
+/// TradingView's runtime error RE10133, for a `timezone` argument that names no zone.
+pub fn unknown_zone_message(function: &str, name: &str) -> String {
+    format!(
+        "Incorrect `timezone` value for the {function}() function: \"{name}\". The value must be a \
+         string in either UTC/GMT notation (e.g. \"UTC-5\", \"GMT+0530\") or an IANA time zone \
+         database name (e.g. \"America/New_York\")."
+    )
 }
 
 const MONTHS: [&str; 12] = [

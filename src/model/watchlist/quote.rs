@@ -26,6 +26,7 @@ impl ChangeBasis {
             | DataSource::Okx
             | DataSource::Kraken
             | DataSource::Bybit
+            | DataSource::Bitget
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
@@ -204,6 +205,7 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Okx
         | DataSource::Kraken
         | DataSource::Bybit
+        | DataSource::Bitget
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Alpaca
@@ -225,6 +227,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Okx
         | DataSource::Kraken
         | DataSource::Bybit
+        | DataSource::Bitget
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo

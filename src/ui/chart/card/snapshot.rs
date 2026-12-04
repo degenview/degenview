@@ -154,6 +154,7 @@ impl Overlays for SnapshotOverlays<'_> {
         view: &View,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
+        _tables: &[Rect],
     ) {
         let painter = self.painter.with_clip_rect(layout.plot);
         lines::paint(

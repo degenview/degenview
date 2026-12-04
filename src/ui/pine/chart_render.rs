@@ -1296,11 +1296,16 @@ impl PineLayer<'_> {
     // MARK: Tables
 
     /// `table.new` grids, sized to their cell text and pinned to a plot corner or edge. Tables are
-    /// never value-anchored, so callers draw them outside the series clip.
-    pub fn draw_tables(&self, painter: &Painter) {
-        for (table, layout, origin) in self.table_placements(painter) {
-            draw_table(painter, table, &layout, origin);
-        }
+    /// never value-anchored, so callers draw them outside the series clip. Returns the rect each
+    /// table took, for the chart's own controls to keep clear of.
+    pub fn draw_tables(&self, painter: &Painter) -> Vec<Rect> {
+        self.table_placements(painter)
+            .into_iter()
+            .map(|(table, layout, origin)| {
+                draw_table(painter, table, &layout, origin);
+                Rect::from_min_size(origin, layout.size())
+            })
+            .collect()
     }
 
     /// Each table that has cells, with its measured layout and the corner it is pinned at.
@@ -1864,7 +1869,10 @@ mod tests {
         let layer = layer(&output, &candles, &x, &y);
         assert_eq!(shapes_drawn(|painter| layer.draw_foreground(painter)), 0);
         assert_eq!(shapes_drawn(|painter| layer.draw_background(painter)), 0);
-        assert_eq!(shapes_drawn(|painter| layer.draw_tables(painter)), 0);
+        assert_eq!(
+            shapes_drawn(|painter| assert!(layer.draw_tables(painter).is_empty())),
+            0
+        );
         assert!(layer.bar_color(0).is_none());
     }
 
@@ -3194,8 +3202,25 @@ mod tests {
             force_overlay: false,
         });
         let layer = layer(&output, &candles, &x, &y);
+        let mut taken = Vec::new();
+        let shapes = shapes_of(|painter| taken = layer.draw_tables(painter));
         // Background, a cell background, two texts, one separator, the frame.
-        assert!(shapes_drawn(|painter| layer.draw_tables(painter)) >= 5);
+        assert!(shapes.len() >= 5);
+        // The rect handed back is where the table stands: pinned at the corner, holding all of it.
+        let [table] = taken[..] else {
+            panic!("one rect per table, got {taken:?}");
+        };
+        let area = layer.plot.shrink(geometry::TABLE_MARGIN);
+        assert_eq!(table.right(), area.right());
+        assert_eq!(table.top(), area.top());
+        for shape in &shapes {
+            assert!(
+                table
+                    .expand(1.0)
+                    .contains_rect(shape.visual_bounding_rect()),
+                "{shape:?} drawn outside {table:?}"
+            );
+        }
     }
 
     #[test]

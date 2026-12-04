@@ -1,6 +1,7 @@
 //! The broker host against the crate's mock exchange, and the rules that keep live trading apart
 //! from everything that could reach it by accident.
 
+use crate::service::work_queue::{JOB_DEADLINE, wait_until};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -46,15 +47,9 @@ fn host_over(
     )
 }
 
-fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
-        if ready() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("timed out waiting for {what}");
+#[track_caller]
+fn wait_for(what: &str, ready: impl FnMut() -> bool) {
+    wait_until(&format!("timed out waiting for {what}"), ready);
 }
 
 fn draft() -> OrderDraft {
@@ -146,7 +141,7 @@ fn connecting_while_the_caller_holds_the_store_does_not_wait_for_it() {
         let _ = sender.send(saved);
     });
     receiver
-        .recv_timeout(Duration::from_secs(3))
+        .recv_timeout(JOB_DEADLINE)
         .expect("adopt returned while the store was locked")
         .expect("saved");
     drop(held);
@@ -169,7 +164,7 @@ fn changing_choices_while_the_caller_holds_the_store_does_not_wait_for_it() {
         let _ = sender.send(());
     });
     receiver
-        .recv_timeout(Duration::from_secs(3))
+        .recv_timeout(JOB_DEADLINE)
         .expect("set_prefs returned while the store was locked");
     assert!(!host.prefs(ID).notify, "applied at once");
     drop(held);
@@ -883,7 +878,7 @@ fn returns_promptly<T: Send + 'static>(what: &str, work: impl FnOnce() -> T + Se
         let _ = sender.send(work());
     });
     receiver
-        .recv_timeout(Duration::from_secs(3))
+        .recv_timeout(JOB_DEADLINE)
         .unwrap_or_else(|_| panic!("{what} waited on the secret store"))
 }
 
