@@ -43,7 +43,7 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
    `main` contains that commit, Cargo's version matches and only `changes/README.md` remains.
    Never squash or rebase the release PR, or reuse or move a published tag. Fix a bad release
    with a new version and rerun a failed tagged build through the Release workflow dispatch.
-3. Watch with `gh run watch` and verify all thirteen assets: macOS arm64/x64 zip and disk image,
+3. Watch with `gh run watch` and verify all eleven assets: macOS arm64 zip and disk image,
    Windows x64/ARM64 zip and installer, Linux x64/arm64 tarball and Flatpak, and the notes file. Hyphenated versions
    publish as GitHub prereleases. The workflow uses the tagged commit, including its notes step.
 
@@ -52,8 +52,8 @@ final `0.6.0` is a new tag rebuilt from the last commit, never a promoted RC bin
 - The Release workflow calls `flatpak.yml` for both CPUs in the Flatpak SDK before publishing.
   `flatpak-check.yml` is the pre-tag x86_64 manifest check (manifest PRs, weekly and on demand,
   no dependency trigger). The updater ignores Flatpak bundles. See [Flatpak](../flatpak.md).
-- Separate retries cover `stapler staple` and `stapler validate` (~10 min total, especially for
-  exit 68 on Intel). A validate connectivity failure still runs `codesign --verify` and
+- Separate retries cover `stapler staple` and `stapler validate` (~10 min total, for
+  exit 68). A validate connectivity failure still runs `codesign --verify` and
   `spctl --assess`. App and disk image steps source `tools/retry.sh`;
   `tools/test-retry.sh` runs in `macos-dmg-check.yml`. Rerun the failed tag job if needed.
 
@@ -126,11 +126,13 @@ until a candidate updates to the next one.
 - Release must be immutable and authored by `github-actions[bot]`; a hand-made one (maintainer
   included) is manual-download only, as are old mutable releases. Keep Immutable releases enabled.
   Upload assets before publication, never afterward.
-- Keep suffixes `-macos-arm64.zip`/`-macos-x64.zip` with the `DegenView.app` layout, and
+- Keep the suffix `-macos-arm64.zip` with the `DegenView.app` layout, and
   `-windows-x64.zip` with `degenview.exe` at the zip root. The updater takes only the asset named
   exactly `DegenView-<tag><suffix>` and checks GitHub's digest. The release job requires `dist/` to
-  hold exactly the thirteen expected names; `gh release create "$TAG" dist/*` drafts, uploads and
+  hold exactly the eleven expected names; `gh release create "$TAG" dist/*` drafts, uploads and
   publishes; the workflow verifies release and assets last.
+- **No Intel macOS build.** macOS ships for Apple Silicon only. An Intel install from an earlier
+  release is still told about new versions, with "This release has no download for this computer."
 - macOS signing: Developer ID Application certificate in a throwaway keychain, sign via
   `tools/bundle.sh`, notarize with `notarytool` (App Store Connect API key), staple the `.app`, then
   zip. Secrets: README. Each bundle embeds its own Developer ID provisioning profile
@@ -227,8 +229,8 @@ image, and the `.dmg` name can never match `-macos-<arch>.zip` (test-pinned). Ke
   ID bundle with login item and profile (identical file modes after copy).
 - **Verified on CI**: `macos-dmg-check` passes with dmgbuild 1.6.5 on `macos-latest` (arm64) Python
   (PR #247).
-- **Not verified**: image signing/notarization/stapling, Gatekeeper on a quarantined download, the
-  Intel leg (`macos-15-intel`), until an RC goes through the workflow. Dark appearance not looked at.
+- **Not verified**: image signing/notarization/stapling, Gatekeeper on a quarantined download,
+  until an RC goes through the workflow. Dark appearance not looked at.
 
 ## Homebrew
 
@@ -238,7 +240,7 @@ the Release Candidate set), from tap `degenview/homebrew-degenview` (checkout
 after `brew tap` needs `brew trust`. Like the Flatpak repo the tap **pulls** (six-hourly workflow);
 nothing here holds a token for it. Never add a "bump the tap" step to `release.yml`.
 
-- Casks install the `-macos-<arm64|x64>.zip` (not `.dmg`): zip name and root `DegenView.app` are a
+- Casks install the `-macos-arm64.zip` (not `.dmg`): zip name and root `DegenView.app` are a
   tap contract too.
 - Tap's `scripts/bump.sh` verifies each zip (`gh release verify`, `verify-asset`,
   `gh attestation verify --signer-workflow .../release.yml`) and writes the downloaded bytes' sha256.
@@ -251,8 +253,7 @@ nothing here holds a token for it. Never add a "bump the tap" step to `release.y
 - **Verified**: `scripts/bump.sh` against v0.6.0-rc.15 (all steps pass, hashes equal API digests);
   `brew style`, `brew audit --cask --strict --online` (only "is a GitHub pre-release" for rc) and
   `brew fetch --cask` (hash checked) on a local tap copy, Homebrew 7.0.12, macOS.
-- **Not verified**: `brew install`, `brew uninstall --zap`, in-app update of a brew install, the
-  Intel cask, the tap's GitHub workflows (never run on GitHub), the stable cask against a real final
+- **Not verified**: `brew install`, `brew uninstall --zap`, in-app update of a brew install, the tap's GitHub workflows (never run on GitHub), the stable cask against a real final
   release (none exists; text audited with the rc file's contents).
 
 ## Linux glibc baseline
