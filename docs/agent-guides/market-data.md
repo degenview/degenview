@@ -248,11 +248,17 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   lists have other hours (`^VIX` 03:15-16:15, `^TNX` 08:20-15:00, `DX-Y.NYB` nearly round the
   clock) and need grids of their own; a `^` symbol outside the list is unknown. Search is the list
   itself, with the tickers people type (`SPX`, `DJI`, `US100`): Yahoo's own search does not answer
-  `SPX` with `^GSPC`. `RUT` and the rest with `has_volume` false report no volume (Yahoo sends
-  none intraday and another market's turnover on days). An index is no stock
+  `SPX` with `^GSPC`, and the list answers even when Yahoo's search is refused. Volume depends on
+  the bar length (`index::IndexVolume`, measured 2026-12-04): `^GSPC`, `^IXIC` and `^DJI` have it
+  always; `^NDX` (whose daily figure is `^IXIC`'s) and `^SP600` intraday only; the rest never
+  (their daily figures are `^GSPC`'s). The venue zeroes what is not the index's, `provides_volume`
+  takes the timeframe, and a chart card learns it with each fetch (`ChartCard::set_market_volume`),
+  which decides Volume Bars and Volume Candles. An index is no stock
   (`DataSource::is_stock(symbol)`): no logo, company events, extended hours or portfolio holding,
   prices written without a currency sign (`written_currency`; `price_currency` stays USD for
-  Pine), alerts only in points, `syminfo.type` `index`. `trades_us_session()` is what stocks and
+  Pine), alerts only in points (MCP says `currency: "points"`), refused by the portfolio ledger as
+  perpetuals are (`model::portfolio::holdable`, the picker's and the CSV import's rule too),
+  `syminfo.type` `index`. `trades_us_session()` is what stocks and
   indices share. Not done: TradingView's names (`SP:SPX`) are not read as these by the watchlist
   or layout import, and a paper account trades an index as it does a stock.
 - **Binance and Bybit have two markets under one source.** `BTCUSDT` is the spot pair, `BTCUSDT.P`

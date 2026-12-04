@@ -58,6 +58,8 @@ pub struct ToolbarChart {
     pub id: u64,
     pub chart_type: ChartType,
     pub source: DataSource,
+    /// The market has volume at its timeframe, which Volume Candles needs.
+    pub has_volume: bool,
     /// The market draws types other than its own line (a line-only source does not).
     pub chart_types: bool,
     /// The market has a settings sheet (a CoinMarketCap gauge has none).
@@ -153,8 +155,13 @@ pub fn show(ui: &mut Ui, input: &ToolbarInput) -> Vec<ToolbarAction> {
         |ui, menu, response, actions| match menu {
             Menu::ChartType => {
                 if let Some(chart) = input.chart
-                    && let Some(picked) =
-                        type_menu::menu(ui, response, chart.source, chart.chart_type, chart.id)
+                    && let Some(picked) = type_menu::menu(
+                        ui,
+                        response,
+                        (chart.source, chart.has_volume),
+                        chart.chart_type,
+                        chart.id,
+                    )
                 {
                     actions.push(ToolbarAction::SetChartType(picked));
                 }
@@ -664,6 +671,7 @@ mod tests {
             can_list_objects: focused,
             symbol: focused.then_some("BTCUSDT"),
             chart: focused.then_some(ToolbarChart {
+                has_volume: true,
                 id: 1,
                 chart_type: ChartType::Candles,
                 source: DataSource::Binance,

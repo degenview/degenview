@@ -24,18 +24,29 @@ impl SymbolSearch for Yahoo {
         if query.is_empty() {
             return Ok(Found::none());
         }
-        let url = format!(
-            "{SEARCH_URL}?q={}&quotesCount={HITS}&newsCount=0&listsCount=0",
-            crate::url::encode_component(query)
-        );
-        let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
         let mut hits: Vec<SearchResult> = index::matching(query).map(index_hit).collect();
-        hits.extend(parse_hits(&body)?);
+        match self.search_listed(query) {
+            Ok(listed) => hits.extend(listed),
+            // The indices are known here, and their candles do not come through the search: a
+            // search Yahoo refuses (a rate limit) must not hide them.
+            Err(_) if !hits.is_empty() => {}
+            Err(error) => return Err(error),
+        }
         Ok(Found::ranked(hits, query.to_uppercase(), Cut::First(HITS)))
     }
 }
 
 impl Yahoo {
+    /// The stocks and ETFs Yahoo's own search answers `query` with.
+    fn search_listed(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
+        let url = format!(
+            "{SEARCH_URL}?q={}&quotesCount={HITS}&newsCount=0&listsCount=0",
+            crate::url::encode_component(query)
+        );
+        let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
+        parse_hits(&body)
+    }
+
     /// What Yahoo lists `ticker` as, for a chart's header: the company and the exchange as
     /// TradingView names it. `None` for a ticker that is no US stock or ETF it lists.
     pub fn stock_listing(&self, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
@@ -177,6 +188,22 @@ mod tests {
             .map(|hit| (hit.symbol.as_str(), hit.full_symbol.as_str()))
             .collect();
         assert_eq!(hits, [("^GSPC — S&P 500", "^GSPC")]);
+    }
+
+    #[test]
+    fn a_search_yahoo_refuses_still_finds_an_index_and_fails_otherwise() {
+        let rig = Rig::new();
+        rig.http.on_raw("/v1/finance/search?", 429, "", &[]);
+        let found = venue(&rig).search_tickers("spx").expect("found");
+        assert_eq!(found.hits.len(), 1);
+        assert_eq!(found.hits[0].full_symbol, "^GSPC");
+        rig.http.on_raw("/v1/finance/search?", 429, "", &[]);
+        assert!(
+            venue(&rig)
+                .search_tickers("apple")
+                .unwrap_err()
+                .is_rate_limited()
+        );
     }
 
     #[test]

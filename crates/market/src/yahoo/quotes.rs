@@ -82,7 +82,8 @@ fn parse(
         };
         let listed = index::find(symbol);
         let volume = raw_number(entry.get("regularMarketVolume"))
-            .filter(|_| listed.is_none_or(|index| index.has_volume));
+            // A day's figure, as a daily bar's.
+            .filter(|_| listed.is_none_or(|index| index.has_volume(false)));
         quotes.insert(
             symbol.to_uppercase(),
             SourceQuote {

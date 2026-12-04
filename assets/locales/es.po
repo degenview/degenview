@@ -8126,6 +8126,10 @@ msgid "Line {line}: the price is not a number of zero or more."
 msgstr "Línea {line}: el precio no es un número igual o mayor que cero."
 
 #: src/model/portfolio/csv.rs
+msgid "Line {line}: this market can't be held in a portfolio."
+msgstr "Línea {line}: este mercado no se puede mantener en una cartera."
+
+#: src/model/portfolio/csv.rs
 msgid "Line {line}: total value differs from price × amount."
 msgstr "Línea {line}: el valor total difiere de precio × cantidad."
 
@@ -11161,6 +11165,10 @@ msgstr "Punto en la espiral"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point {number}"
 msgstr "Punto {number}"
+
+#: src/model/alert/unit/mod.rs
+msgid "Points"
+msgstr "Puntos"
 
 #: src/model/drawings/tool.rs
 msgid "Polyline"
@@ -16039,6 +16047,15 @@ msgstr "Esta clave puede mover fondos. DegenView nunca mueve fondos y no lo nece
 #: src/model/broker/chart.rs
 msgid "This key can view but not trade."
 msgstr "Esta clave puede ver, pero no operar."
+
+#: src/model/portfolio/mod.rs
+msgid "This market can't be held in a portfolio."
+msgstr "Este mercado no se puede mantener en una cartera."
+
+#: src/model/chart/kind.rs
+#: src/ui/chart/settings/indicators.rs
+msgid "This market has no volume at this timeframe"
+msgstr "Este mercado no tiene volumen en este marco temporal"
 
 #: src/ui/settings/brokers.rs
 msgid "This key can view but not trade. You can watch balances and orders; to place orders, create a key with the Trade permission."

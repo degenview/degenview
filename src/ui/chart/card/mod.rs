@@ -368,6 +368,9 @@ pub struct ChartCard {
     constructed: Option<Arc<ConstructedSeries>>,
     /// The workspace's timeframe, for the watermark.
     timeframe: Option<Timeframe>,
+    /// Whether the market has volume at the timeframe asked for
+    /// ([`DataSource::provides_volume`]), told by the fetch that asks.
+    market_volume: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
     /// The time the forming bar has left, which the workspace works out each frame from the
@@ -510,6 +513,7 @@ impl Default for ChartCard {
             pick_kind: overlay::PickKind::default(),
             constructed: None,
             timeframe: None,
+            market_volume: true,
             time_axis: Default::default(),
             countdown: None,
             extended: None,
@@ -719,10 +723,22 @@ impl ChartCard {
         }
     }
 
-    /// The chart type drawn for `source`: the selected one, else candles when the source cannot
+    /// Says whether the market has volume at the timeframe now asked for.
+    pub fn set_market_volume(&mut self, has_volume: bool) {
+        self.market_volume = has_volume;
+    }
+
+    /// Whether the chart's market, of `source`, has volume to draw.
+    pub fn has_volume(&self, source: DataSource) -> bool {
+        source.reports_volume() && self.market_volume
+    }
+
+    /// The chart type drawn for `source`: the selected one, else candles when the market cannot
     /// show it.
     pub fn effective_chart_type(&self, source: DataSource) -> ChartType {
-        self.appearance.style.effective_type(source)
+        self.appearance
+            .style
+            .effective_type(source, self.has_volume(source))
     }
 
     /// The type the plot is drawn as for `source`: a line chart offers no choice of one.
@@ -779,7 +795,7 @@ impl ChartCard {
         if source.is_line_chart() {
             return None;
         }
-        let chart_type = self.appearance.style.effective_type(source);
+        let chart_type = self.effective_chart_type(source);
         self.constructed_for(candles, chart_type)
             .map(|built| built.klines.clone())
     }

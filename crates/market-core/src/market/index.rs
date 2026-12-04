@@ -10,6 +10,19 @@ use super::search_text::normalize;
 /// The decimal places an index level is published in.
 pub const DECIMALS: u8 = 2;
 
+/// Which of Yahoo's bars carry an index's own turnover. Measured 2026-12-04 over 297 days:
+/// `^NDX`'s daily volume is `^IXIC`'s (equal on 296 days, its 30 minute bars on none of 490), as
+/// `^RUT`'s, `^NYA`'s and `^OEX`'s are `^GSPC`'s with none intraday, and `^SP600`'s daily figure is
+/// some 800 times smaller than the sum of its intraday bars.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum IndexVolume {
+    /// Intraday and daily bars.
+    Always,
+    /// Intraday bars: the daily figure is not this index's.
+    Intraday,
+    Never,
+}
+
 /// One index, as Yahoo names it.
 #[derive(Debug, Eq, PartialEq)]
 pub struct StockIndex {
@@ -18,40 +31,41 @@ pub struct StockIndex {
     pub name: &'static str,
     /// Other tickers people type for it (TradingView's `SPX`, a broker's `US500`).
     pub aliases: &'static [&'static str],
-    /// Whether Yahoo's bars carry a traded volume worth drawing.
-    pub has_volume: bool,
+    pub volume: IndexVolume,
 }
 
 const fn index(
     symbol: &'static str,
     name: &'static str,
     aliases: &'static [&'static str],
-    has_volume: bool,
+    volume: IndexVolume,
 ) -> StockIndex {
     StockIndex {
         symbol,
         name,
         aliases,
-        has_volume,
+        volume,
     }
 }
 
+use IndexVolume::{Always, Intraday, Never};
+
 pub const STOCK_INDICES: [StockIndex; 10] = [
-    index("^GSPC", "S&P 500", &["SPX", "US500"], true),
-    index("^NDX", "Nasdaq 100", &["NDX", "NAS100", "US100"], true),
-    index("^IXIC", "Nasdaq Composite", &["IXIC"], true),
+    index("^GSPC", "S&P 500", &["SPX", "US500"], Always),
+    index("^NDX", "Nasdaq 100", &["NDX", "NAS100", "US100"], Intraday),
+    index("^IXIC", "Nasdaq Composite", &["IXIC"], Always),
     index(
         "^DJI",
         "Dow Jones Industrial Average",
         &["DJI", "DJIA", "US30"],
-        true,
+        Always,
     ),
-    index("^RUT", "Russell 2000", &["RUT", "US2000"], false),
-    index("^NYA", "NYSE Composite", &["NYA"], false),
-    index("^SOX", "PHLX Semiconductor", &["SOX"], false),
-    index("^OEX", "S&P 100", &["OEX"], false),
-    index("^MID", "S&P MidCap 400", &["SP400"], false),
-    index("^SP600", "S&P SmallCap 600", &["SP600", "SML"], false),
+    index("^RUT", "Russell 2000", &["RUT", "US2000"], Never),
+    index("^NYA", "NYSE Composite", &["NYA"], Never),
+    index("^SOX", "PHLX Semiconductor", &["SOX"], Never),
+    index("^OEX", "S&P 100", &["OEX"], Never),
+    index("^MID", "S&P MidCap 400", &["SP400"], Never),
+    index("^SP600", "S&P SmallCap 600", &["SP600", "SML"], Intraday),
 ];
 
 /// The index Yahoo calls `symbol`, in any case.
@@ -63,6 +77,15 @@ pub fn find(symbol: &str) -> Option<&'static StockIndex> {
 }
 
 impl StockIndex {
+    /// Whether bars shorter than a day (`intraday`), or of days, carry this index's turnover.
+    pub fn has_volume(&self, intraday: bool) -> bool {
+        match self.volume {
+            IndexVolume::Always => true,
+            IndexVolume::Intraday => intraday,
+            IndexVolume::Never => false,
+        }
+    }
+
     /// Whether `needle` (as [`normalize`] writes text) is a ticker of this index.
     pub fn is_ticker(&self, needle: &str) -> bool {
         std::iter::once(self.symbol)

@@ -8090,6 +8090,10 @@ msgid "Line {line}: the price is not a number of zero or more."
 msgstr "第 {line} 行：价格不是大于或等于零的数字。"
 
 #: src/model/portfolio/csv.rs
+msgid "Line {line}: this market can't be held in a portfolio."
+msgstr "第 {line} 行：该市场无法在投资组合中持有。"
+
+#: src/model/portfolio/csv.rs
 msgid "Line {line}: total value differs from price × amount."
 msgstr "第 {line} 行：总价值与价格 × 数量不符。"
 
@@ -11121,6 +11125,10 @@ msgstr "螺旋线上的点"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point {number}"
 msgstr "点 {number}"
+
+#: src/model/alert/unit/mod.rs
+msgid "Points"
+msgstr "点"
 
 #: src/model/drawings/tool.rs
 msgid "Polyline"
@@ -15988,6 +15996,15 @@ msgstr "此密钥可以转移资金。DegenView 从不转移资金，也不需�
 #: src/model/broker/chart.rs
 msgid "This key can view but not trade."
 msgstr "此密钥只能查看，不能交易。"
+
+#: src/model/portfolio/mod.rs
+msgid "This market can't be held in a portfolio."
+msgstr "该市场无法在投资组合中持有。"
+
+#: src/model/chart/kind.rs
+#: src/ui/chart/settings/indicators.rs
+msgid "This market has no volume at this timeframe"
+msgstr "该市场在此时间周期没有成交量"
 
 #: src/ui/settings/brokers.rs
 msgid "This key can view but not trade. You can watch balances and orders; to place orders, create a key with the Trade permission."

@@ -9251,6 +9251,10 @@ msgid "Line {line}: the price is not a number of zero or more."
 msgstr ""
 
 #: src/model/portfolio/csv.rs
+msgid "Line {line}: this market can't be held in a portfolio."
+msgstr ""
+
+#: src/model/portfolio/csv.rs
 msgid "Line {line}: total value differs from price × amount."
 msgstr ""
 
@@ -12672,6 +12676,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point {number}"
+msgstr ""
+
+#: src/model/alert/unit/mod.rs
+msgid "Points"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -18254,6 +18262,15 @@ msgstr ""
 msgid ""
 "This key can view but not trade. You can watch balances and orders; to place "
 "orders, create a key with the Trade permission."
+msgstr ""
+
+#: src/model/portfolio/mod.rs
+msgid "This market can't be held in a portfolio."
+msgstr ""
+
+#: src/model/chart/kind.rs
+#: src/ui/chart/settings/indicators.rs
+msgid "This market has no volume at this timeframe"
 msgstr ""
 
 #: src/model/chart/kind.rs

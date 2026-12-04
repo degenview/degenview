@@ -841,3 +841,21 @@ fn a_forex_pairs_change_is_written_to_the_places_it_is_quoted_in() {
         "{words:?}"
     );
 }
+
+/// A market with no volume at the chart's timeframe draws candles, and keeps the choice for the
+/// timeframes that have it.
+#[test]
+fn volume_candles_wait_for_a_market_that_has_volume() {
+    let mut card = ChartCard::default();
+    card.set_chart_type(ChartType::VolumeCandles);
+    card.set_market_volume(false);
+    assert_eq!(
+        card.effective_chart_type(DataSource::Yahoo),
+        ChartType::Candles
+    );
+    card.set_market_volume(true);
+    assert_eq!(
+        card.effective_chart_type(DataSource::Yahoo),
+        ChartType::VolumeCandles
+    );
+}

@@ -10,7 +10,7 @@ use crate::model::portfolio::PortfolioAsset;
 use crate::model::portfolio::card::AssetMove;
 use crate::model::portfolio::history::DAY_MS;
 use crate::service::notify::Notify;
-use crate::service::portfolio::daily::{daily_candles, market_symbol};
+use crate::service::portfolio::daily::daily_candles;
 use crate::service::portfolio::history::fetch_all;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{Kline, Timeframe};
@@ -173,7 +173,7 @@ fn candle_move(asset: &PortfolioAsset, since_ms: i64, now_ms: i64) -> Option<Ass
         let hours = ((now_ms - since_ms).max(0) / HOUR_MS) as u32 + 4;
         let mut bars = crate::service::fetch_klines(
             asset.source,
-            &market_symbol(asset),
+            asset.market_symbol(),
             Timeframe::HOUR_1,
             hours,
         )

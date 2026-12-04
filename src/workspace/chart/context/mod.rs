@@ -289,7 +289,7 @@ impl ChartWorkspace {
             scale_mode: chart.scale_mode,
             bar_countdown: appearance.canvas.bar_countdown,
             bar_countdown_eligible: chart::countdown::eligible(
-                appearance.style.effective_type(chart.source),
+                chart.chart.effective_chart_type(chart.source),
                 chart.source,
             ),
             ..Facts::default()

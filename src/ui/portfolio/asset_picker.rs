@@ -16,7 +16,6 @@ use crate::ui::theme;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
-use degenview_market_core::exchange::Market;
 use degenview_market_core::market::well_known;
 use eframe::egui::{self, Color32, Id, Rect, Stroke, Ui, pos2, vec2};
 use std::sync::Arc;
@@ -308,10 +307,9 @@ impl AssetPickerState {
     }
 }
 
-/// Whether a portfolio can hold `result`: a perpetual is a contract and an index a number,
-/// neither an asset.
+/// Whether a portfolio can hold `result`.
 fn holdable(result: &SearchResult) -> bool {
-    result.market() == Market::Spot && result.source.index(&result.full_symbol).is_none()
+    crate::model::portfolio::holdable(result.source, &result.full_symbol)
 }
 
 // MARK: View

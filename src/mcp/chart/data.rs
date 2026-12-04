@@ -16,6 +16,7 @@ use crate::mcp::types::{
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::{Anchor, ChartType, Drawing, DrawingCommand, Tool};
+use degenview_market_core::Timeframe;
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::{InstrumentId, Kline};
 
@@ -88,10 +89,12 @@ pub fn candles_result(
     });
     let start = end.saturating_sub(limit);
     let page = &candles[start..end];
+    // The label is the app's own; one that does not read as a timeframe is taken for days.
+    let timeframe = Timeframe::parse(&meta.timeframe).unwrap_or(Timeframe::DAY_1);
     let provides_volume = meta
         .instrument
         .source
-        .provides_volume(&meta.instrument.symbol);
+        .provides_volume(&meta.instrument.symbol, timeframe);
     let bars: Vec<CandleRow> = page
         .iter()
         .map(|bar| {

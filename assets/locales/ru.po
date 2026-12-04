@@ -8753,6 +8753,10 @@ msgid "Line {line}: the price is not a number of zero or more."
 msgstr "Строка {line}: цена не является числом больше или равным нулю."
 
 #: src/model/portfolio/csv.rs
+msgid "Line {line}: this market can't be held in a portfolio."
+msgstr "Строка {line}: этот рынок нельзя держать в портфеле."
+
+#: src/model/portfolio/csv.rs
 msgid "Line {line}: total value differs from price × amount."
 msgstr ""
 "Строка {line}: общая сумма отличается от произведения цены на количество."
@@ -11969,6 +11973,10 @@ msgstr "Точка на спирали"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point {number}"
 msgstr "Точка {number}"
+
+#: src/model/alert/unit/mod.rs
+msgid "Points"
+msgstr "Пункты"
 
 #: src/model/drawings/tool.rs
 msgid "Polyline"
@@ -17243,6 +17251,15 @@ msgstr ""
 #: src/model/broker/chart.rs
 msgid "This key can view but not trade."
 msgstr "Этот ключ позволяет только просматривать, но не торговать."
+
+#: src/model/portfolio/mod.rs
+msgid "This market can't be held in a portfolio."
+msgstr "Этот рынок нельзя держать в портфеле."
+
+#: src/model/chart/kind.rs
+#: src/ui/chart/settings/indicators.rs
+msgid "This market has no volume at this timeframe"
+msgstr "На этом таймфрейме у этого рынка нет объёма"
 
 #: src/ui/settings/brokers.rs
 msgid ""

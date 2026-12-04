@@ -1,5 +1,6 @@
 use crate::market::grammar;
 use crate::market::index::{self, StockIndex};
+use crate::market::timeframe::Timeframe;
 use serde::{Deserialize, Serialize};
 
 /// A market data provider. The symbol alone never identifies a market: `BTCUSDT`
@@ -193,14 +194,16 @@ impl DataSource {
         (self == Self::Yahoo).then(|| index::find(symbol)).flatten()
     }
 
-    /// Whether the volume bars have anything to draw for `symbol`: its source reports turnover,
-    /// and it is not an index that has none.
-    pub fn provides_volume(self, symbol: &str) -> bool {
-        self.reports_volume() && self.index(symbol).is_none_or(|index| index.has_volume)
+    /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
+    /// reports turnover, and it is not an index with none of its own in bars of that length.
+    pub fn provides_volume(self, symbol: &str, timeframe: Timeframe) -> bool {
+        self.reports_volume()
+            && self
+                .index(symbol)
+                .is_none_or(|index| index.has_volume(timeframe.is_intraday()))
     }
 
-    /// Whether this source reports per-candle turnover at all, which is what decides the chart
-    /// types it offers. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
+    /// Whether this source reports per-candle turnover at all. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
     /// quotes with no traded amount, and the line charts report none at all.
     pub fn reports_volume(self) -> bool {
         matches!(
@@ -434,8 +437,19 @@ mod tests {
         assert_eq!(yahoo.syminfo_kind("AAPL"), "stock");
         assert!(!yahoo.is_stock("^GSPC") && !yahoo.has_extended_hours("^GSPC"));
         assert_eq!(yahoo.syminfo_kind("^gspc"), "index");
-        assert!(yahoo.provides_volume("^GSPC") && !yahoo.provides_volume("^RUT"));
-        assert!(yahoo.provides_volume("AAPL") && yahoo.reports_volume());
+        let (minutes, day, week) = (Timeframe::MINUTE_30, Timeframe::DAY_1, Timeframe::WEEK_1);
+        for (symbol, intraday, daily) in [
+            ("^GSPC", true, true),
+            ("^NDX", true, false),
+            ("^SP600", true, false),
+            ("^RUT", false, false),
+            ("AAPL", true, true),
+        ] {
+            assert_eq!(yahoo.provides_volume(symbol, minutes), intraday, "{symbol}");
+            assert_eq!(yahoo.provides_volume(symbol, day), daily, "{symbol}");
+            // Weeks are folded from days.
+            assert_eq!(yahoo.provides_volume(symbol, week), daily, "{symbol}");
+        }
         // Points, not dollars, where a price is written; dollars to a script and a conversion.
         assert_eq!(yahoo.written_currency("^GSPC"), None);
         assert_eq!(yahoo.quoted_decimals("^GSPC"), Some(2));

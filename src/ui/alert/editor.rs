@@ -521,7 +521,7 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
 fn currency_menu(ui: &mut egui::Ui, asset: &AlertAsset, unit: &mut PriceUnit) {
     let label = kit::galley(
         ui,
-        &unit.code(asset),
+        &unit.short_label(asset),
         size::BODY - 0.5,
         SEMIBOLD,
         theme::text_primary(),

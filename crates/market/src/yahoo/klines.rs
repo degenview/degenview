@@ -252,7 +252,7 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
     );
     let at = |column: Option<&Vec<Value>>, row: usize| column?.get(row)?.as_f64();
     // Some indices carry another market's turnover, or part of it: none is drawn for them.
-    let has_volume = index::find(symbol).is_none_or(|index| index.has_volume);
+    let has_volume = index::find(symbol).is_none_or(|index| index.has_volume(length.is_intraday()));
     let mut out = Vec::with_capacity(stamps.len());
     for (row, stamp) in stamps.iter().enumerate() {
         let (Some(stamp), Some(o), Some(h), Some(l), Some(c)) = (
@@ -344,6 +344,12 @@ mod tests {
         };
         assert_eq!(volume("^GSPC"), 500.0);
         assert_eq!(volume("^RUT"), 0.0);
+        // The Nasdaq 100's daily figure is the Composite's: only its intraday bars keep theirs.
+        assert_eq!(volume("^NDX"), 0.0);
+        assert_eq!(
+            parse_bars(&body("^NDX", "INDEX"), Timeframe::MINUTE_30).expect("bars")[0].volume,
+            500.0
+        );
         // Other hours, so not listed; and a listed symbol that is not what the list says.
         for (symbol, kind) in [("^VIX", "INDEX"), ("^GSPC", "EQUITY")] {
             assert_eq!(

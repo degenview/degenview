@@ -239,7 +239,9 @@ impl ChartWorkspace {
         let mut chart = Chart::new(id, symbol, source, self.timeframe, ctx);
         let chosen = degenview_market_core::lock::lock(&self.store).default_chart_template_cached();
         if let Some(look) = &chosen.look {
-            let scope = crate::model::chart::template::scope_for_new_chart(look, source);
+            let has_volume = chart.chart.has_volume(source);
+            let scope =
+                crate::model::chart::template::scope_for_new_chart(look, source, has_volume);
             chart.chart.apply_template(look, scope);
         }
         chart
@@ -385,7 +387,8 @@ impl ChartWorkspace {
             .iter_mut()
             .find(|chart| chart.id == chart_id && chart.is_market())
             .ok_or(ChartTypeError::NoSuchChart)?;
-        if let Some(reason) = chart_type.unsupported_reason(chart.source) {
+        let has_volume = chart.chart.has_volume(chart.source);
+        if let Some(reason) = chart_type.unsupported_reason(chart.source, has_volume) {
             return Err(ChartTypeError::Unsupported(reason));
         }
         if chart.chart.effective_chart_type(chart.source) == chart_type {
