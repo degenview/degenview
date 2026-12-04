@@ -635,3 +635,58 @@ fn a_drawing_step_from_before_a_link_switch_does_not_undo_onto_the_new_market() 
     workspace.switch_chart(chart, &row("BTCUSDT"), &ctx);
     assert_eq!(drawing_ids(&workspace, chart), vec![1, 2]);
 }
+
+/// A tab whose timeframes are unlinked speaks and listens through its focused chart: a pick
+/// there moves the group, the group's moves that chart alone, and nothing echoes.
+#[test]
+fn a_tab_with_unlinked_timeframes_follows_and_leads_through_its_focused_chart() {
+    let ctx = egui::Context::default();
+    let mut hub = crate::model::tab::link::LinkHub::default();
+    let mut table = crate::model::tab::link::LinkTable::default();
+    table.set(
+        LinkColor::Blue,
+        crate::model::tab::link::LinkToggles {
+            symbol: false,
+            interval: true,
+            time: false,
+            date_range: false,
+        },
+    );
+    let mut a = empty_workspace(1);
+    let mut b = empty_workspace(2);
+    let first = chart_with_drawings(&mut a, "BTCUSDT", &[]);
+    let second = chart_with_drawings(&mut a, "ETHUSDT", &[]);
+    chart_with_drawings(&mut b, "BTCUSDT", &[]);
+    for tab in [&mut a, &mut b] {
+        tab.set_link(Some(LinkColor::Blue));
+    }
+    a.set_sync(
+        crate::model::ChartSyncSettings {
+            timeframe: false,
+            ..Default::default()
+        },
+        &ctx,
+    );
+    tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx);
+    let own = |tab: &super::ChartWorkspace, id: u64| {
+        let chart = tab.charts.iter().find(|chart| chart.id == id).unwrap();
+        chart.timeframe_in(tab.shared_timeframe)
+    };
+
+    a.focus_chart(second);
+    a.pick_timeframe(Timeframe::HOUR_1, &ctx);
+    assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 1);
+    assert_eq!(b.timeframe(), Timeframe::HOUR_1);
+
+    // Looking at another chart says nothing to the group.
+    a.focus_chart(first);
+    assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 0);
+
+    b.pick_timeframe(Timeframe::WEEK_1, &ctx);
+    assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 1);
+    assert_eq!(own(&a, first), Timeframe::WEEK_1);
+    assert_eq!(own(&a, second), Timeframe::HOUR_1, "not the focused one");
+    for _ in 0..20 {
+        assert_eq!(tick(&mut hub, &table, &mut [&mut a, &mut b], &ctx), 0);
+    }
+}
