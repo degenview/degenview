@@ -22,7 +22,8 @@ use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
-    Anchor, BollingerSeries, ChartAppearance, IndicatorConfig, IndicatorSeries, PriceFormat,
+    Anchor, BollingerSeries, ChartAppearance, IndicatorCache, IndicatorConfig, IndicatorSeries,
+    PriceFormat,
 };
 use crate::pine::compiler::program::ChartTheme;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
@@ -388,6 +389,9 @@ pub struct ChartCard {
     timeframe: Option<Timeframe>,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
+    /// The built-in indicators of the bars last painted. Behind a lock for painting, which only
+    /// reads the card.
+    indicator_cache: std::sync::Mutex<IndicatorCache>,
     /// The time the forming bar has left, which the workspace works out each frame from the
     /// chart's data and the clock. The card draws it and never looks at either.
     countdown: Option<Countdown>,
@@ -541,6 +545,7 @@ impl Default for ChartCard {
             constructed: None,
             timeframe: None,
             time_axis: Default::default(),
+            indicator_cache: Default::default(),
             countdown: None,
             extended: None,
             listing: None,

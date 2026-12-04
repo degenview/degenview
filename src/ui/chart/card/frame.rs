@@ -560,7 +560,11 @@ impl ChartCard {
 
         let drawn_indicators = data.indicators.drawn();
         // Over every bar: the legend reads one that may be panned out of view.
-        let all_series = IndicatorSeries::compute(bars, &drawn_indicators);
+        let all_series = self
+            .indicator_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .series(bars, &drawn_indicators);
         let series = all_series.window(view.start, view.start + shown.len());
         if !line && drawn_indicators.show_volume {
             self.draw_volume(&clipped, plot, &x_for, slot_width, shown, colors);

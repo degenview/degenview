@@ -3,6 +3,7 @@ pub mod catalog;
 use crate::i18n::{tr, tr_c};
 use degenview_market_core::Kline;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 pub const RSI_PERIOD: usize = 14;
 pub const BOLLINGER_PERIOD: usize = 20;
@@ -449,6 +450,41 @@ pub fn supertrend_flips(candles: &[Kline], period: usize, multiplier: f64) -> Ve
     flips
 }
 
+/// A chart's built-in series, kept from one frame to the next: computing them walks every bar,
+/// several times over, and most frames draw bars that have not changed.
+#[derive(Debug, Default)]
+pub struct IndicatorCache {
+    /// What `series` was computed from.
+    bars: Vec<Kline>,
+    config: IndicatorConfig,
+    series: Option<Arc<IndicatorSeries>>,
+}
+
+impl IndicatorCache {
+    /// [`IndicatorSeries::compute`] of `candles` under `config`, computed again only when either
+    /// differs from last time. The bars are compared one by one, which costs far less than the
+    /// indicators and cannot miss a change anywhere in them.
+    pub fn series(&mut self, candles: &[Kline], config: &IndicatorConfig) -> Arc<IndicatorSeries> {
+        // Nothing to compute, so nothing worth keeping a copy of the bars for.
+        if !(config.show_ema || config.show_bollinger || config.show_trend_flips) {
+            *self = Self::default();
+            return Arc::default();
+        }
+        if let Some(series) = &self.series
+            && self.config == *config
+            && self.bars == candles
+        {
+            return Arc::clone(series);
+        }
+        self.bars.clear();
+        self.bars.extend_from_slice(candles);
+        self.config = *config;
+        let series = Arc::new(IndicatorSeries::compute(candles, config));
+        self.series = Some(Arc::clone(&series));
+        series
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -571,5 +607,52 @@ mod tests {
                 started.elapsed() / runs
             );
         }
+    }
+
+    #[test]
+    fn the_cache_computes_again_only_for_other_bars_or_settings() {
+        let mut candles: Vec<Kline> = (0..50)
+            .map(|index| Kline {
+                open_time: index * 60_000,
+                close_time: (index + 1) * 60_000 - 1,
+                open: 100.0,
+                high: 101.0,
+                low: 99.0,
+                close: 100.0 + index as f64,
+                volume: 1.0,
+            })
+            .collect();
+        let mut config = IndicatorConfig {
+            show_ema: true,
+            ema_period: 9,
+            ..IndicatorConfig::default()
+        };
+        let mut cache = IndicatorCache::default();
+        let first = cache.series(&candles, &config);
+        assert!(
+            Arc::ptr_eq(&first, &cache.series(&candles, &config)),
+            "an unchanged frame computes nothing"
+        );
+
+        // The forming candle moves in place: same count, same times.
+        candles.last_mut().expect("bars").close += 5.0;
+        let ticked = cache.series(&candles, &config);
+        assert!(!Arc::ptr_eq(&first, &ticked));
+        assert_ne!(ticked.ema.last(), first.ema.last());
+
+        // A bar further back is corrected, then the newest ones are cut, as by a replay.
+        candles[3].close += 1.0;
+        let corrected = cache.series(&candles, &config);
+        assert!(!Arc::ptr_eq(&ticked, &corrected));
+        assert_eq!(cache.series(&candles[..40], &config).ema.len(), 40);
+
+        config.ema_period = 20;
+        let slower = cache.series(&candles, &config);
+        assert_ne!(slower.ema.last(), corrected.ema.last());
+
+        // With nothing drawn nothing is kept.
+        config.show_ema = false;
+        assert!(cache.series(&candles, &config).ema.is_empty());
+        assert!(cache.bars.is_empty());
     }
 }
