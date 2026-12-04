@@ -1173,4 +1173,114 @@ mod tests {
         assert_eq!(last(1), [Some(1.0); 4]);
         assert_eq!(last(2), [Some(1.0); 4], "an added history bar is confirmed");
     }
+
+    /// Daily candles closing at 100, 101, ..., as far as the chart reaches; counts the asks, and
+    /// fails the one numbered `failing`.
+    struct Days {
+        asked: Arc<std::sync::atomic::AtomicUsize>,
+        failing: Option<usize>,
+    }
+    impl crate::pine::runtime::support::SecurityDataProvider for Days {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+
+        fn candles_over(
+            &self,
+            _key: &crate::pine::runtime::support::SecurityKey,
+            chart: crate::pine::runtime::support::ChartSpan,
+        ) -> Option<Vec<Kline>> {
+            let asked = self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let day = 24 * HOUR;
+            (self.failing != Some(asked)).then(|| {
+                (0..(chart.end_ms + day - 1) / day)
+                    .map(|index| Kline {
+                        close_time: (index + 1) * day - 1,
+                        ..bar(index * day, 100.0 + index as f64)
+                    })
+                    .collect()
+            })
+        }
+    }
+
+    fn daily_on_hourly(days: Days) -> ExecutionController {
+        ExecutionController::new(
+            "//@version=6\nindicator(\"T\")\n\
+             plot(request.security(\"OTHER\", \"1D\", close))\n\
+             plot(request.security(\"OTHER\", \"1D\", close, lookahead = barmerge.lookahead_on))",
+            HashMap::new(),
+            SymbolInfo::default(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            Some(Box::new(days)),
+            None,
+        )
+        .expect("valid controller")
+        .with_bar_seconds(3600.0)
+    }
+
+    /// Loads hours 0 to 21 and steps to hour `last`, one bar at a time.
+    fn stepped_to(controller: &mut ExecutionController, last: i64) -> ExecutionUpdate {
+        let mut update = controller.update(&hours(22), None, AFTER);
+        for count in 23..=last + 1 {
+            update = controller.update(&hours(count), None, AFTER);
+            assert!(!update.rebuilt);
+        }
+        assert!(update.error.is_none(), "{:?}", update.error);
+        update
+    }
+
+    #[test]
+    fn a_higher_timeframe_series_is_asked_for_again_only_past_its_newest_candle() {
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut controller = daily_on_hourly(Days {
+            asked: asked.clone(),
+            failing: None,
+        });
+        let update = stepped_to(&mut controller, 25);
+        let last = |plot: usize| update.output.plots[plot].values[21..].to_vec();
+        assert_eq!(
+            last(0),
+            [None, None, Some(100.0), Some(100.0), Some(100.0)],
+            "a day's close from the bar that closes it"
+        );
+        assert_eq!(
+            last(1),
+            [
+                Some(100.0),
+                Some(100.0),
+                Some(100.0),
+                Some(101.0),
+                Some(101.0)
+            ],
+            "lookahead_on: the whole day's, as TradingView's Bar Replay shows it"
+        );
+        assert_eq!(
+            asked.load(std::sync::atomic::Ordering::SeqCst),
+            2,
+            "the load, and the first hour of the second day"
+        );
+    }
+
+    #[test]
+    fn a_series_that_could_not_be_extended_is_kept_and_asked_for_again() {
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut controller = daily_on_hourly(Days {
+            asked: asked.clone(),
+            failing: Some(1),
+        });
+        // Hour 24 needs the second day, and the ask for it fails.
+        let update = stepped_to(&mut controller, 24);
+        assert_eq!(update.output.plots[1].values[24], Some(100.0), "kept");
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 2);
+        controller.session.security_retry_after = std::time::Duration::ZERO;
+        let update = controller.update(&hours(26), None, AFTER);
+        assert_eq!(
+            update.output.plots[1].values[25],
+            Some(101.0),
+            "asked again"
+        );
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 3);
+    }
 }

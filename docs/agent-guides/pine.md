@@ -452,6 +452,15 @@
   (even an empty list) is kept for the run, the bars of one history load, and not beyond: a rebuild
   (`Session::reset`) asks again, since the chart it answered for may have grown or a live candle moved on (the
   host's own cache answers a repeat of the same span cheaply).
+  A held answer also says how far the chart had reached (`SeriesAnswer::reaches`) and is asked for again
+  once the chart's last bar is newer than that and ends after the newest candle held
+  (`Session::has_outgrown`): a bar replay step or an arriving history bar would otherwise read values frozen
+  at the load. A day's candle serves all its hours; a series of the chart's own length or finer is asked for
+  once per bar. A failed extension keeps the old candles and waits `security_retry_after`. A history bar
+  applied after the load also moves `history_end`, so its intrabars are confirmed.
+  In a replay `lookahead_on` on another symbol shows the requested candle's final value, as TradingView's
+  Bar Replay does (probed 2026-12-04, a `"1W"` request on a 1D chart); the chart's own symbol is cut at the
+  replay position.
 - `strategy.*` statistics: `strategy_builtins::statistic`, computed from the broker per read (trade
   lists) except equity extremes, kept by `Broker` as bars arrive (`EquityExtremes`, rolled back with
   state) and merged with the running bar. Losses negative in averages (`avg_losing_trade`), positive
