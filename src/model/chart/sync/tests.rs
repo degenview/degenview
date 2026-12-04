@@ -1,6 +1,7 @@
 use super::*;
 use crate::model::chart::viewport::MIN_VISIBLE;
 use degenview_market_core::TimeUnit;
+use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::bucket::{Calendar, Grid};
 
 const MINUTE: i64 = 60_000;
@@ -957,14 +958,14 @@ fn round_days() -> TimeAxis<'static> {
 }
 
 /// A day is a date whatever hour its provider stamps it at: UTC midnight (Yahoo, Binance), New
-/// York midnight (Alpaca), the evening before (Oanda), and with or without a bar calendar.
+/// York midnight (Alpaca), and with or without a bar calendar (Oanda opens its days at midnight
+/// UTC).
 #[test]
 fn charts_of_days_stamped_differently_mark_the_same_date() {
     let stock = Some(Grid::UsEquities);
     let providers = [
         weekdays_stamped(stock, 0),
         weekdays_stamped(stock, 5 * HOUR),
-        weekdays_stamped(None, -2 * HOUR),
         weekdays_stamped(None, 0),
     ];
     for (a, leader) in providers.iter().enumerate() {
@@ -1030,6 +1031,84 @@ fn a_finer_or_coarser_chart_marks_a_bar_of_the_same_time() {
     assert_eq!(marked(&stock, 9.5, &weeks), 1.0);
     let november = candles(Some(Grid::Utc), Timeframe::MONTH_1, &[date(0)]);
     assert_eq!(marked(&november, 0.5, &stock), 0.0);
+    // Half-day bars of a stock: the day's own, not the one before's evening.
+    let halves = candles(
+        Some(Grid::UsEquities),
+        timeframe(12, TimeUnit::Hour),
+        &[
+            date(10) + 14 * HOUR + HOUR / 2,
+            date(11) + 14 * HOUR + HOUR / 2,
+        ],
+    );
+    assert_eq!(marked(&stock, 8.5, &halves), 1.0);
+}
+
+/// Midnight UTC of a date.
+fn on(year: i64, month: i64, day: i64) -> i64 {
+    days_from_civil(year, month, day) * DAY
+}
+
+/// Weeks, months and years are the calendar's own, wherever their first session falls: a month or
+/// year that opens on a weekend or a holiday is not the one before.
+#[test]
+fn a_longer_bar_is_the_calendar_week_month_or_year_it_names() {
+    let stock = Some(Grid::UsEquities);
+    // 1 February 2026 and 1 March 2026 are Sundays; stamped as Yahoo and Alpaca stamp them.
+    for stamp in [0, 5 * HOUR] {
+        let months = candles(
+            stock,
+            Timeframe::MONTH_1,
+            &[on(2026, 2, 1) + stamp, on(2026, 3, 1) + stamp],
+        );
+        let round = candles(
+            Some(Grid::Utc),
+            Timeframe::MONTH_1,
+            &[on(2026, 2, 1), on(2026, 3, 1)],
+        );
+        for slot in [0.0, 1.0] {
+            assert_eq!(marked(&round, slot + 0.5, &months), slot);
+            assert_eq!(marked(&months, slot + 0.5, &round), slot);
+        }
+    }
+    let years = candles(stock, Timeframe::YEAR_1, &[on(2025, 1, 1), on(2026, 1, 1)]);
+    let round = candles(
+        Some(Grid::Utc),
+        Timeframe::YEAR_1,
+        &[on(2025, 1, 1), on(2026, 1, 1)],
+    );
+    assert_eq!(marked(&round, 1.5, &years), 1.0);
+    // Labor Day 2026 is the Monday of its week; a crypto chart on it marks that week of a stock.
+    let weeks = candles(stock, Timeframe::WEEK_1, &[on(2026, 8, 31), on(2026, 9, 7)]);
+    let days = candles(Some(Grid::Utc), Timeframe::DAY_1, &[on(2026, 9, 7)]);
+    assert_eq!(marked(&days, 0.5, &weeks), 1.0);
+}
+
+/// A line's points, a prediction market's, are stamped a little after the hour they belong to.
+#[test]
+fn a_line_stamped_after_the_boundary_is_matched_to_its_own_point() {
+    let line = |opens: [i64; 3]| {
+        let bars: Vec<Kline> = opens
+            .iter()
+            .map(|&open| points(open, 0, 1).remove(0))
+            .collect();
+        TimeAxis::new(Box::leak(bars.into_boxed_slice()))
+    };
+    let at = |hour: i64, late: i64| date(0) + hour * HOUR + late;
+    let late = line([at(4, 13_000), at(5, 9_000), at(6, 12_000)]);
+    let other = line([at(4, 15_000), at(5, 11_000), at(6, 10_000)]);
+    let hours = candles(
+        Some(Grid::Utc),
+        Timeframe::HOUR_1,
+        &[at(4, 0), at(5, 0), at(6, 0)],
+    );
+    assert_eq!(marked(&hours, 1.5, &late), 1.0);
+    assert_eq!(marked(&late, 1.5, &hours), 1.0);
+    assert_eq!(marked(&late, 1.5, &other), 1.0);
+    assert_eq!(marked(&other, 1.5, &late), 1.0);
+}
+
+fn timeframe(count: u16, unit: TimeUnit) -> Timeframe {
+    Timeframe::new(count, unit).expect("a timeframe")
 }
 
 #[test]
@@ -1051,22 +1130,12 @@ fn a_currency_pairs_days_name_their_trading_date() {
     // Thursday evening, past the rollover, is already Friday for the pair.
     let hours = candles(pair, Timeframe::HOUR_1, &[date(11) + 23 * HOUR]);
     assert_eq!(marked(&hours, 0.5, &days), 1.0);
-    // A bar of two days that opens on the weekend claims none of it before Sunday evening.
-    let weekend = candles(
-        pair,
-        timeframe_of_days(2),
-        &[date(11) + 22 * HOUR, date(13) + 22 * HOUR],
-    );
-    let (from, until) = (date(14) + 9 * HOUR, date(14) + 10 * HOUR);
-    assert_eq!(weekend.slot_of(BarPeriod { from, until }), Some(0.0));
-    // A bar of two days that opens on the weekend names the Monday it trades.
-    let pairs = candles(pair, timeframe_of_days(2), &[date(13) + 22 * HOUR]);
-    assert_eq!(pairs.bar_period(0.5).expect("a bar").from, date(15));
+    // A bar of two days that opens on the weekend covers the two-day bucket of the Monday it
+    // trades, and marks that Monday.
+    let pairs = candles(pair, timeframe(2, TimeUnit::Day), &[date(13) + 22 * HOUR]);
+    let period = pairs.bar_period(0.5).expect("a bar");
+    assert!(period.from <= date(15) && period.until == period.from + 2 * DAY);
     assert_eq!(marked(&pairs, 0.5, &stock), 10.0);
-}
-
-fn timeframe_of_days(count: u16) -> Timeframe {
-    Timeframe::new(count, TimeUnit::Day).expect("a timeframe")
 }
 
 #[test]
@@ -1075,15 +1144,6 @@ fn a_broken_place_or_time_is_answered_without_a_hang() {
     for x in [f64::NAN, f64::INFINITY, 1e12, -1e300] {
         assert_eq!(days.bar_period(x), None, "{x}");
     }
-    // A stock's bar of two days stamped on a Sunday holds Monday only: the Sunday is the bar
-    // before's, as every weekend is.
-    let pairs = candles(
-        Some(Grid::UsEquities),
-        timeframe_of_days(2),
-        &[date(11), date(14)],
-    );
-    let (from, until) = (date(14) + 15 * HOUR, date(14) + 16 * HOUR);
-    assert_eq!(pairs.slot_of(BarPeriod { from, until }), Some(0.0));
     for from in [i64::MIN, i64::MAX, 1 << 60] {
         let until = from.saturating_add(DAY);
         assert!(days.slot_of(BarPeriod { from, until }).is_some());

@@ -84,13 +84,23 @@ const SHUT: f64 = 0.01;
 const FARTHEST: f64 = 100_000.0;
 
 /// The time a bar covers, in milliseconds since the epoch: what a pointer on one chart shares with
-/// the others. A bar of a day or longer covers its trading dates, midnight to midnight UTC,
-/// whatever hour its provider stamps it at; a shorter one the length of its timeframe from its
-/// open, cut where the next bar opens.
+/// the others. A bar of a day or longer covers the calendar day, week, month or year its first
+/// trading date is in, midnight to midnight UTC, whatever hour its provider stamps it at; a shorter
+/// one the length of its timeframe from its open, cut where the next bar opens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarPeriod {
     pub from: i64,
     pub until: i64,
+}
+
+impl BarPeriod {
+    /// How much of `self` lies within `other`, in milliseconds.
+    fn shared_with(self, other: Self) -> i64 {
+        self.until
+            .min(other.until)
+            .saturating_sub(self.from.max(other.from))
+            .max(0)
+    }
 }
 
 const DAY_MS: i64 = 86_400_000;
@@ -306,32 +316,17 @@ impl<'a> TimeAxis<'a> {
         }
     }
 
-    /// Where the bar in `slot` can first be said to begin: its date, or for a currency day its
-    /// open the evening before, which is already trading. A series without a calendar may be one
-    /// such (Oanda's). A stock's bar stamped on a weekend does not claim it.
-    fn begins(&self, slot: i64) -> Option<i64> {
-        let open = self.open_of(slot)?;
-        if !self.dated() {
-            return Some(open);
-        }
-        let date = self.date_of(open).saturating_mul(DAY_MS);
-        Some(match self.calendar.map(|calendar| calendar.grid) {
-            // No earlier than the evening: a bar of several days may be stamped on a weekend.
-            Some(Grid::Forex) | None => open.min(date).max(date.saturating_sub(STAMP_TO_DATE_MS)),
-            Some(Grid::Utc | Grid::UsEquities) => date,
-        })
-    }
-
+    /// What the bar in `slot` is shared as.
     fn period_of(&self, slot: i64) -> Option<BarPeriod> {
-        let (open, next) = (self.open_of(slot)?, self.open_of(slot.saturating_add(1))?);
-        let starts = |open: i64| {
-            if self.dated() {
-                self.date_of(open).saturating_mul(DAY_MS)
-            } else {
-                open
-            }
-        };
-        let (from, next) = (starts(open), starts(next));
+        let open = self.open_of(slot)?;
+        if let Some(timeframe) = self.timeframe.filter(|_| self.dated()) {
+            let date = self.date_of(open).saturating_mul(DAY_MS);
+            return Some(BarPeriod {
+                from: Grid::Utc.bucket_start_ms(timeframe, date),
+                until: Grid::Utc.next_bucket_start_ms(timeframe, date),
+            });
+        }
+        let next = self.open_of(slot.saturating_add(1))?;
         let length = match self.timeframe {
             Some(timeframe) => timeframe.nominal_ms(),
             // A line's points last as long as they say, or to the next one.
@@ -340,13 +335,31 @@ impl<'a> TimeAxis<'a> {
                 .and_then(|i| self.bars.get(i))
                 .map(|bar| bar.close_time - bar.open_time + 1)
                 .filter(|length| *length > 1)
-                .unwrap_or_else(|| next.saturating_sub(from)),
+                .unwrap_or_else(|| next.saturating_sub(open)),
         };
-        let mut until = from.saturating_add(length.max(1));
-        if next > from {
+        let mut until = open.saturating_add(length.max(1));
+        if next > open {
             until = until.min(next);
         }
-        Some(BarPeriod { from, until })
+        Some(BarPeriod { from: open, until })
+    }
+
+    /// The time the bar in `slot` trades in, which other charts' periods are matched against: its
+    /// period, except that a currency pair's dates begin the evening before.
+    fn span_of(&self, slot: i64) -> Option<BarPeriod> {
+        let period = self.period_of(slot)?;
+        let currency = self
+            .calendar
+            .is_some_and(|calendar| calendar.grid == Grid::Forex);
+        Some(if currency && self.dated() {
+            let opens = |midnight: i64| forex::day_open_ms(midnight.div_euclid(DAY_MS));
+            BarPeriod {
+                from: opens(period.from),
+                until: opens(period.until),
+            }
+        } else {
+            period
+        })
     }
 
     /// What a pointer at slot position `x` shares with the other charts: the period of the bar
@@ -359,8 +372,8 @@ impl<'a> TimeAxis<'a> {
         self.period_of(x.floor() as i64)
     }
 
-    /// The slot of this chart's bar for another chart's `shared` period: the bar that covers its
-    /// start, else the first to open within it, else the last before it (a weekend's Friday).
+    /// The slot of this chart's bar for another chart's `shared` period: the one that shares the
+    /// most of that time, the first of equals, and where none does (a weekend) the last before it.
     pub fn slot_of(&self, shared: BarPeriod) -> Option<f64> {
         let from = shared.from;
         let first = self.bars.first()?.open_time;
@@ -372,26 +385,37 @@ impl<'a> TimeAxis<'a> {
         if guess.abs() > self.bars.len() as f64 + FARTHEST {
             return Some(guess.floor());
         }
-        // The scale maps opens, a few bars at most from where the periods begin.
+        // The last bar to have begun by `from`, a few bars at most from the guess by opens.
+        let begins = |slot: i64| self.span_of(slot).map(|span| span.from);
         let mut slot = guess.floor() as i64;
         for _ in 0..16 {
-            if self.begins(slot)? <= from {
+            if begins(slot)? <= from {
                 break;
             }
             slot -= 1;
         }
         for _ in 0..16 {
-            if self.begins(slot + 1)? > from {
+            if begins(slot + 1)? > from {
                 break;
             }
             slot += 1;
         }
-        let covers = from < self.period_of(slot)?.until;
-        // By its date and not its stamp: Monday's bar may open on Sunday evening.
-        if !covers && self.period_of(slot + 1)?.from < shared.until {
-            slot += 1;
+        let (mut best, mut most) = (slot, 0);
+        for candidate in slot..slot + 64 {
+            let span = self.span_of(candidate)?;
+            if span.from >= shared.until {
+                break;
+            }
+            let share = span.shared_with(shared);
+            if share > most {
+                (best, most) = (candidate, share);
+            }
+            // A bar wholly within: no later one of its length shares more.
+            if share > 0 && share == span.until.saturating_sub(span.from) {
+                break;
+            }
         }
-        Some(slot as f64)
+        Some(best as f64)
     }
 
     /// The timestamp (ms) at slot position `x`, `None` for an empty chart or a number no chart

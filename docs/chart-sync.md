@@ -114,14 +114,16 @@ and by the bar, as TradingView's: the chart under the pointer reports the **peri
 under it (`TimeAxis::bar_period`), and every other chart marks, in the middle of its slot, its own
 bar for that period (`TimeAxis::slot_of`).
 
-- A bar of a day or longer covers its trading **dates**, midnight to midnight UTC, whatever hour its
-  provider stamps it at (UTC midnight, New York midnight, the evening before); a shorter bar covers
-  its timeframe's length from its open. A prediction market's line points are instants.
-- The other chart marks its bar that covers the period's start; failing that, its first bar to open
-  within the period (a month beginning on a Sunday starts with Monday's); failing that, its last bar
-  before it (a stock chart under a crypto Saturday stays on Friday).
+- A bar of a day or longer covers the calendar **day, week, month or year** its first trading date
+  is in, midnight to midnight UTC, whatever hour its provider stamps it at (UTC midnight, New York
+  midnight, the evening before); a shorter bar covers its timeframe's length from its open. A line's
+  points (prediction markets) reach to the next point.
+- The other chart marks its bar that shares the **most** of that period, the first of equals; where
+  none does (a stock chart under a crypto Saturday) its last bar before it. A currency pair's dates
+  begin the evening before, so its Thursday evening hours are Friday's.
 - So over a stock's Friday a crypto chart shows Friday, an hourly stock chart that session's first
-  bar, and a currency pair its Friday although that day opened on Thursday evening.
+  bar, and a month that begins on a Sunday starts with Monday's. A prediction market's point stamped
+  seconds after the hour is that hour's.
 
 TradingView reports the hovered bar's time, a stock day as its session open
 (`timeScale().points().roughTime`, read from its chart 2026-12-04); it was not compared pair by pair.
