@@ -60,9 +60,9 @@ fn fixed_offset(name: &str) -> Option<i64> {
         let digits = chars.as_str();
         let (hours, minutes) = match digits.split_once(':') {
             Some((hours, minutes)) => (hours.parse::<i64>().ok()?, minutes.parse().unwrap_or(0)),
-            // Four digits are `hhmm`.
+            // Three or four digits are `hmm` or `hhmm`.
             None => match digits.parse::<i64>().ok()? {
-                value if digits.len() == 4 => (value / 100, value % 100),
+                value if matches!(digits.len(), 3 | 4) => (value / 100, value % 100),
                 hours => (hours, 0),
             },
         };
@@ -152,7 +152,7 @@ mod tests {
             resolve("GMT+05:30").map(|z| z.offset_at(0)),
             Some(5 * HOUR + 1_800)
         );
-        for name in ["GMT+0530", "UTC+0530"] {
+        for name in ["GMT+0530", "UTC+0530", "UTC+530"] {
             assert_eq!(
                 resolve(name).map(|z| z.offset_at(0)),
                 Some(5 * HOUR + 1_800),
