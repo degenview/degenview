@@ -2,7 +2,7 @@
 
 use super::of;
 use crate::exchange::Market;
-use crate::market::bucket::FoldPlan;
+use crate::market::bucket::{FoldPlan, Grid};
 use crate::{DataSource, Listing, Timeframe};
 
 /// What a venue is asked for: the market's id in its venue's grammar (`BTC`, `btcusdt` and
@@ -42,12 +42,16 @@ impl VenueSymbol {
         Listing::new(self.source, self.market())
     }
 
+    /// Where this market's candles are cut ([`DataSource::market_grid`]).
+    pub fn grid(&self) -> Grid {
+        self.source.market_grid(&self.id)
+    }
+
     /// How `timeframe` is made from this market's candles: the lengths its [`Listing`] serves, cut
     /// on the hours the market keeps ([`DataSource::market_grid`]). Ask this, not the listing,
     /// where the market is known. A listing says which feed serves a market, not when it trades.
     pub fn plan(&self, timeframe: Timeframe) -> Option<FoldPlan> {
-        let grid = self.source.market_grid(&self.id);
-        FoldPlan::in_grid(grid, timeframe, self.listing().natives())
+        FoldPlan::in_grid(self.grid(), timeframe, self.listing().natives())
     }
 }
 
@@ -55,7 +59,7 @@ impl VenueSymbol {
 mod tests {
     use super::*;
 
-    /// Hours moved to the market without moving any: each is still made as its source's are.
+    /// A market on its source's hours is made as its source's are.
     #[test]
     fn a_market_is_made_from_the_candles_its_source_makes_it_from() {
         let lengths = [

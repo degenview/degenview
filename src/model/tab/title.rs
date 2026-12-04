@@ -269,7 +269,7 @@ mod tests {
 
     fn quote(price: f64, previous: Option<f64>) -> WatchlistQuote {
         WatchlistQuote::from_source(
-            DataSource::Alpaca,
+            ("X", DataSource::Alpaca),
             &SourceQuote {
                 price,
                 previous_day_price: previous,
@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn price_precision_follows_the_shared_format() {
         let btc = WatchlistQuote::from_source(
-            DataSource::Binance,
+            ("X", DataSource::Binance),
             &SourceQuote {
                 price: 68421.5,
                 previous_day_price: Some(67000.0),

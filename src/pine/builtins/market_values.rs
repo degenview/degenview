@@ -55,9 +55,7 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
                 .unwrap_or(RuntimeValue::Na),
         ),
         "syminfo.timezone" => Some(RuntimeValue::String(
-            MarketSessions::for_kind(&context.symbol.kind)
-                .zone()
-                .to_owned(),
+            MarketSessions::of(context.symbol).zone().to_owned(),
         )),
         "syminfo.session" => Some(RuntimeValue::String("session.regular".to_owned())),
         "syminfo.main_tickerid" => Some(RuntimeValue::String(context.symbol.ticker_id.clone())),
@@ -119,7 +117,7 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
 /// `session.isfirstbar` and `islastbar` mean the same as their `_regular` forms. A bar of a day or
 /// more is a whole session of its own.
 fn session_flag(name: &str, context: &MarketContext) -> bool {
-    let sessions = MarketSessions::for_kind(&context.symbol.kind);
+    let sessions = MarketSessions::of(context.symbol);
     let open = context.bar.open_time;
     let length = (context.bar_seconds * 1_000.0).round() as i64;
     let intraday = context.bar_seconds > 0.0 && context.bar_seconds < 86_400.0;

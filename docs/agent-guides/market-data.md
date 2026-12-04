@@ -247,12 +247,21 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `DataSource::grid` is private to the core crate; `DataSource::plan` and `Listing::plan` are for
   what concerns a venue's markets as a whole (a venue's own paging, its stream). `Listing` is the
   identity of a feed and carries no hours: it keys maps (`supplies`, live feeds), so two markets of
-  one listing may trade at different times. Every market keeps its source's hours today.
+  one listing may trade at different times. Only `^VIX` has hours of its own (`Grid::CboeFull`).
+- **`^VIX`'s day** (`index::IndexHours::CboeFull`, measured 2026-12-04 against TradingView's
+  `CBOE:VIX` in full trading hours): 03:15 to 16:15 New York, 13:15 on a half day, intraday buckets
+  counted from 03:15 and again from 09:30 (a 09:15 half hour ends at 09:30). Yahoo's daily candle
+  covers the same span and equalled TradingView's on 8 days of 8. Yahoo's half hours are cut on the
+  clock, so every length folds from 15m, 5m or 1m (the grid's alignment rejects 30m). Holidays hold
+  no candle, though Yahoo sends them. A day is final at 16:15, and "market open" asks
+  `Grid::is_open`. Pine reads Chicago time and TradingView's two session windows
+  (`MarketSessions::of`). Session statistics still take 09:30 to 16:00 of its intraday bars.
 - **Yahoo's indices are a fixed list** (`degenview_market_core::market::index`, ids as Yahoo
-  writes them: `^GSPC`, `^NDX`, `^IXIC`, `^DJI`, `^RUT` and a few more). All are calculated over
-  the regular stock session (probed 2026-12-04), so they sit on `Grid::UsEquities`. Others Yahoo
-  lists have other hours (`^VIX` 03:15-16:15, `^TNX` 08:20-15:00, `DX-Y.NYB` nearly round the
-  clock) and need grids of their own; a `^` symbol outside the list is unknown. Search is the list
+  writes them: `^GSPC`, `^NDX`, `^IXIC`, `^DJI`, `^RUT`, `^VIX` and a few more). All but `^VIX`
+  are calculated over the regular stock session (probed 2026-12-04), so they sit on
+  `Grid::UsEquities`. Others Yahoo lists have other hours (`^VIX9D` to 16:15, `^VXN` daily only,
+  `^TNX` 08:20-15:00, `DX-Y.NYB` nearly round the clock) and need hours of their own; a `^` symbol
+  outside the list is unknown. Search is the list
   itself, with the tickers people type (`SPX`, `DJI`, `US100`): Yahoo's own search does not answer
   `SPX` with `^GSPC`, and the list answers even when Yahoo's search is refused. Volume depends on
   the bar length (`index::IndexVolume`, measured 2026-12-04): `^GSPC`, `^IXIC` and `^DJI` have it

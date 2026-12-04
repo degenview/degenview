@@ -351,7 +351,7 @@ mod tests {
             500.0
         );
         // Other hours, so not listed; and a listed symbol that is not what the list says.
-        for (symbol, kind) in [("^VIX", "INDEX"), ("^GSPC", "EQUITY")] {
+        for (symbol, kind) in [("^TNX", "INDEX"), ("^GSPC", "EQUITY")] {
             assert_eq!(
                 parse_bars(&body(symbol, kind), Timeframe::DAY_1)
                     .unwrap_err()
@@ -359,6 +359,23 @@ mod tests {
                 ErrorKind::UnknownSymbol,
                 "{symbol} {kind}"
             );
+        }
+    }
+
+    /// Yahoo cuts half hours on the clock, which `^VIX`'s day (from 03:15) does not: its lengths
+    /// fold from quarter hours, where a share's hours fold from half hours.
+    #[test]
+    fn vix_hours_are_asked_for_as_quarter_hours() {
+        for (ticker, interval) in [("^VIX", "interval=15m&"), ("AAPL", "interval=30m&")] {
+            let rig = Rig::new();
+            rig.http.on("/v8/finance/chart/", MINUTES);
+            let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
+                &symbol(ticker),
+                Timeframe::HOUR_1,
+                3,
+            ));
+            let urls = rig.http.urls();
+            assert!(urls[0].contains(interval), "{ticker}: {urls:?}");
         }
     }
 

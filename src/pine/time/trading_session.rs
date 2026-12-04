@@ -3,6 +3,8 @@
 //! always open. A port of `Builtins/PineSession.swift`.
 
 use super::calendar::Components;
+use crate::pine::compiler::program::SymbolInfo;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session;
 use std::collections::BTreeSet;
 
@@ -118,6 +120,32 @@ pub struct MarketSessions {
 }
 
 impl MarketSessions {
+    /// The sessions of a market: its grid's where that has hours of its own, else those of its
+    /// `syminfo.type`.
+    pub fn of(symbol: &SymbolInfo) -> Self {
+        if symbol.grid == Grid::CboeFull {
+            Self::cboe_full()
+        } else {
+            Self::for_kind(&symbol.kind)
+        }
+    }
+
+    /// `^VIX` as TradingView's `syminfo.session` describes `CBOE:VIX` (full trading hours, read
+    /// 2026-12-04): Chicago time, a global and a regular window, both counted as the session.
+    fn cboe_full() -> Self {
+        let parse = |text: &str| TradingSession::parse(text).expect("a constant session parses");
+        Self {
+            zone: "America/Chicago",
+            regular: parse("0215-0826:23456,0830-1516:23456"),
+            premarket: None,
+            postmarket: None,
+            half_day: Some(HalfDay {
+                regular: parse("0215-0826:23456,0830-1216:23456"),
+                postmarket: None,
+            }),
+        }
+    }
+
     /// The sessions of a `syminfo.type`: `"stock"` is a US stock and `"index"` a US index, which
     /// has no extended hours; anything else is taken to trade all day on UTC like the crypto the
     /// app mostly lists.
@@ -373,6 +401,25 @@ mod tests {
         assert_eq!(index.zone(), stock.zone());
         assert_eq!(index.regular, stock.regular);
         assert!(index.premarket.is_none() && index.postmarket.is_none());
+    }
+
+    #[test]
+    fn vix_trades_from_03_15_to_16_15_new_york_on_chicagos_clock() {
+        let sessions = MarketSessions::of(&SymbolInfo {
+            kind: "index".to_owned(),
+            grid: Grid::CboeFull,
+            ..SymbolInfo::default()
+        });
+        assert_eq!(sessions.zone(), "America/Chicago");
+        // 2 December 2026, UTC: New York is five hours behind.
+        let at = |hour, minute| {
+            crate::pine::time::calendar::make(2026, 12, 2, hour, minute, 0, 0).expect("a time")
+        };
+        assert!(!sessions.is_regular(at(8, 14)));
+        assert!(sessions.is_regular(at(8, 15)));
+        assert!(sessions.is_regular(at(14, 30)));
+        assert!(sessions.is_regular(at(21, 14)));
+        assert!(!sessions.is_regular(at(21, 16)));
     }
 
     #[test]

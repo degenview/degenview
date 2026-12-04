@@ -533,7 +533,7 @@ mod tests {
 
     #[test]
     fn a_yahoo_index_imports_under_its_name_and_exports_as_it_came() {
-        let parsed = parse("YAHOO:^gspc\nYAHOO:^VIX\nALPACA:^GSPC");
+        let parsed = parse("YAHOO:^gspc\nYAHOO:^TNX\nALPACA:^GSPC");
         assert_eq!(
             instruments(&parsed),
             [("YAHOO".to_owned(), "^GSPC".to_owned())]

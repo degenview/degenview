@@ -3,11 +3,11 @@
     "kind": "new",
     "rank": 6,
     "text": {
-      "en": "US stock market indices (S&P 500, Nasdaq 100, Dow Jones, Russell 2000 and more) can be charted through Yahoo Finance, with no API key, and the symbol search has an Indices tab.",
-      "de": "US-Aktienindizes (S&P 500, Nasdaq 100, Dow Jones, Russell 2000 und weitere) lassen sich über Yahoo Finance ohne API-Schlüssel in Charts anzeigen, und die Symbolsuche hat einen Tab „Indizes“.",
-      "es": "Los índices bursátiles de EE. UU. (S&P 500, Nasdaq 100, Dow Jones, Russell 2000 y otros) se pueden ver en gráficos mediante Yahoo Finance, sin clave de API, y la búsqueda de símbolos tiene una pestaña Índices.",
-      "ru": "Графики фондовых индексов США (S&P 500, Nasdaq 100, Dow Jones, Russell 2000 и других) доступны через Yahoo Finance без API-ключа, а в поиске инструментов появилась вкладка «Индексы».",
-      "zh": "现在可以通过 Yahoo Finance 查看美国股指（标普 500、纳斯达克 100、道琼斯、罗素 2000 等）的图表，无需 API 密钥；品种搜索新增了“指数”标签页。"
+      "en": "US stock market indices (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX and more) can be charted through Yahoo Finance, with no API key, and the symbol search has an Indices tab.",
+      "de": "US-Aktienindizes (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX und weitere) lassen sich über Yahoo Finance ohne API-Schlüssel in Charts anzeigen, und die Symbolsuche hat einen Tab „Indizes“.",
+      "es": "Los índices bursátiles de EE. UU. (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX y otros) se pueden ver en gráficos mediante Yahoo Finance, sin clave de API, y la búsqueda de símbolos tiene una pestaña Índices.",
+      "ru": "Графики фондовых индексов США (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX и других) доступны через Yahoo Finance без API-ключа, а в поиске инструментов появилась вкладка «Индексы».",
+      "zh": "现在可以通过 Yahoo Finance 查看美国股指（标普 500、纳斯达克 100、道琼斯、罗素 2000、VIX 等）的图表，无需 API 密钥；品种搜索新增了“指数”标签页。"
     }
   },
   {

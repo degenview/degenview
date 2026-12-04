@@ -594,7 +594,7 @@ mod tests {
         }
         // The Forex tab keeps the CFDs it always listed.
         assert!(Scope::Forex.shows(&cfd) && Scope::Forex.shows(&pair));
-        assert_eq!(us_indices().len(), 10);
+        assert_eq!(us_indices().len(), 11);
         assert!(us_indices().iter().all(|hit| Scope::Indices.shows(hit)));
     }
 

@@ -1,9 +1,10 @@
 //! The US stock market indices Yahoo charts. A fixed list, so that every answer about one (its
 //! name, whether it has volume, that it is no share) comes from the symbol alone, with no request.
 //!
-//! Each is calculated over the regular US stock session (09:30 to 16:00 New York), which is what
-//! lets them share a stock's time grid. Yahoo lists many more under a `^`, among them ones with
-//! other hours (`^VIX`, `^TNX`): those need a grid of their own and are not here.
+//! All but `^VIX` are calculated over the regular US stock session (09:30 to 16:00 New York) and
+//! share a stock's time grid; `^VIX` has its own ([`IndexHours`]). Yahoo lists many more under a
+//! `^`, among them ones with other hours (`^TNX`, `^VXN`): those need hours of their own and are
+//! not here.
 
 use super::search_text::normalize;
 
@@ -23,6 +24,16 @@ pub enum IndexVolume {
     Never,
 }
 
+/// When an index is calculated, which decides its time grid.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum IndexHours {
+    /// The regular stock session.
+    Stocks,
+    /// Cboe's full day for `^VIX`: 03:15 to 16:15 New York, cut again at 09:30
+    /// ([`Grid::CboeFull`](crate::market::bucket::Grid::CboeFull)).
+    CboeFull,
+}
+
 /// One index, as Yahoo names it.
 #[derive(Debug, Eq, PartialEq)]
 pub struct StockIndex {
@@ -32,6 +43,7 @@ pub struct StockIndex {
     /// Other tickers people type for it (TradingView's `SPX`, a broker's `US500`).
     pub aliases: &'static [&'static str],
     pub volume: IndexVolume,
+    pub hours: IndexHours,
 }
 
 const fn index(
@@ -45,12 +57,13 @@ const fn index(
         name,
         aliases,
         volume,
+        hours: IndexHours::Stocks,
     }
 }
 
 use IndexVolume::{Always, Intraday, Never};
 
-pub const STOCK_INDICES: [StockIndex; 10] = [
+pub const STOCK_INDICES: [StockIndex; 11] = [
     index("^GSPC", "S&P 500", &["SPX", "US500"], Always),
     index("^NDX", "Nasdaq 100", &["NDX", "NAS100", "US100"], Intraday),
     index("^IXIC", "Nasdaq Composite", &["IXIC"], Always),
@@ -66,6 +79,10 @@ pub const STOCK_INDICES: [StockIndex; 10] = [
     index("^OEX", "S&P 100", &["OEX"], Never),
     index("^MID", "S&P MidCap 400", &["SP400"], Never),
     index("^SP600", "S&P SmallCap 600", &["SP600", "SML"], Intraday),
+    StockIndex {
+        hours: IndexHours::CboeFull,
+        ..index("^VIX", "Cboe Volatility Index", &["VIX"], Never)
+    },
 ];
 
 /// The index Yahoo calls `symbol`, in any case.
@@ -131,12 +148,17 @@ mod tests {
         assert_eq!(found("nasdaq"), ["^NDX", "^IXIC"]);
         assert!(found("").is_empty());
         assert!(found("AAPL").is_empty());
+        assert_eq!(found("vix"), ["^VIX"]);
     }
 
     #[test]
     fn only_a_listed_symbol_is_an_index() {
         assert_eq!(find(" ^gspc ").map(|index| index.name), Some("S&P 500"));
-        assert_eq!(find("^VIX"), None);
+        assert_eq!(find("^TNX"), None);
+        assert_eq!(
+            find("^vix").map(|index| index.hours),
+            Some(IndexHours::CboeFull)
+        );
         assert_eq!(find("SPX"), None);
         assert_eq!(find("AAPL"), None);
     }

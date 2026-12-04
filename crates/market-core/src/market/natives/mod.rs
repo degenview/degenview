@@ -8,6 +8,7 @@
 use super::bucket::{FoldPlan, Grid};
 use super::samples;
 use super::source::DataSource;
+use crate::market::index::IndexHours;
 use crate::{TimeUnit, Timeframe};
 
 const fn seconds(count: u16) -> Timeframe {
@@ -285,10 +286,13 @@ impl DataSource {
     }
 
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
-    /// provider, so this is what everything outside this crate asks. Every market keeps its
-    /// source's hours so far.
-    pub fn market_grid(self, _symbol: &str) -> Grid {
-        self.grid()
+    /// provider, so this is what everything outside this crate asks. Only `^VIX` has hours other
+    /// than its source's.
+    pub fn market_grid(self, symbol: &str) -> Grid {
+        match self.index(symbol).map(|index| index.hours) {
+            Some(IndexHours::CboeFull) => Grid::CboeFull,
+            Some(IndexHours::Stocks) | None => self.grid(),
+        }
     }
 
     /// Where the source's markets cut their buckets unless one has hours of its own: a stock's

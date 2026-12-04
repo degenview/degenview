@@ -1021,7 +1021,7 @@ mod tests {
             price: 1.0,
             ..SourceQuote::default()
         };
-        let live = WatchlistQuote::from_source(DataSource::Binance, &source, 0);
+        let live = WatchlistQuote::from_source(("X", DataSource::Binance), &source, 0);
         // `from_source` stamps freshness against its own receive time, so it reads live.
         assert!(is_settled(Some(&live)));
         assert!(is_settled(Some(
