@@ -78,6 +78,7 @@ impl RuntimeState {
             linefills,
             polylines,
             tables,
+            deleted_tables,
             candles,
             alerts,
             broker,
@@ -95,6 +96,7 @@ impl RuntimeState {
         matrices.checkpoint();
         instances.checkpoint();
         tables.checkpoint();
+        deleted_tables.checkpoint();
         marks.push(StateMark {
             variables: variables.clone(),
             local_history_bar: local_history_bar.clone(),
@@ -135,6 +137,7 @@ impl RuntimeState {
         self.matrices.release();
         self.instances.release();
         self.tables.release();
+        self.deleted_tables.release();
         self.broker.release();
     }
 
@@ -176,6 +179,7 @@ impl RuntimeState {
         self.matrices.rewind();
         self.instances.rewind();
         self.tables.rewind();
+        self.deleted_tables.rewind();
         self.variables = variables;
         self.local_history_bar = local_history_bar;
         self.expression_values = expression_values;
@@ -210,7 +214,7 @@ pub struct SiteMark {
     accumulated: Option<Kline>,
     has_pending_bars: bool,
     is_warmed_up: bool,
-    completed_candles: usize,
+    completed_through: Option<i64>,
     window_start: Option<i64>,
     first_candle: Option<Kline>,
     ahead: Option<(i64, SiteValue)>,
@@ -228,7 +232,7 @@ impl SecuritySite {
             accumulated,
             has_pending_bars,
             is_warmed_up,
-            completed_candles,
+            completed_through,
             window_start,
             first_candle,
             ahead,
@@ -247,7 +251,7 @@ impl SecuritySite {
             accumulated: accumulated.clone(),
             has_pending_bars: *has_pending_bars,
             is_warmed_up: *is_warmed_up,
-            completed_candles: *completed_candles,
+            completed_through: *completed_through,
             window_start: *window_start,
             first_candle: first_candle.clone(),
             ahead: ahead.clone(),
@@ -275,7 +279,7 @@ impl SecuritySite {
             accumulated,
             has_pending_bars,
             is_warmed_up,
-            completed_candles,
+            completed_through,
             window_start,
             first_candle,
             ahead,
@@ -290,7 +294,7 @@ impl SecuritySite {
         self.accumulated = accumulated;
         self.has_pending_bars = has_pending_bars;
         self.is_warmed_up = is_warmed_up;
-        self.completed_candles = completed_candles;
+        self.completed_through = completed_through;
         self.window_start = window_start;
         self.first_candle = first_candle;
         self.ahead = ahead;

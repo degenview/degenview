@@ -460,7 +460,7 @@ pub fn validate(
             ));
         }
     });
-    // A zone the built-in table lacks reads as UTC, which moves every session and calendar part.
+    // A name no zone has stops the script at the time function that takes it.
     for_each_string_literal(statements, &mut |text, range| {
         if crate::pine::time::timezone::looks_like_iana(text)
             && crate::pine::time::timezone::resolve(text).is_none()
@@ -468,7 +468,7 @@ pub fn validate(
             diagnostics.push(warning(
                 "PINE7007",
                 format!(
-                    "Time zone '{text}' is not in the built-in table, so it is read as UTC. Use a UTC offset such as UTC-5."
+                    "Time zone '{text}' is not a known time zone: a time function that takes it stops the script. Use an IANA name such as America/New_York or a UTC offset such as UTC-5."
                 ),
                 range,
             ));

@@ -242,6 +242,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_city_names_a_zone() {
+        for tz in ChartTimezone::ALL {
+            assert_eq!(
+                tz.zone().is_some(),
+                tz != ChartTimezone::System,
+                "{:?}",
+                tz.iana_name()
+            );
+        }
+    }
+
+    #[test]
     fn all_timezones_round_trip_index_and_serde() {
         assert_eq!(ChartTimezone::ALL.len(), 16);
         for (expected_idx, tz) in ChartTimezone::ALL.iter().copied().enumerate() {

@@ -455,7 +455,9 @@ fn total_after(
     update.output.plots[0].values.last().copied().flatten()
 }
 
-fn controller(provider: Growing) -> crate::pine::runtime::execution::ExecutionController {
+fn controller(
+    provider: impl SecurityDataProvider + 'static,
+) -> crate::pine::runtime::execution::ExecutionController {
     crate::pine::runtime::execution::ExecutionController::new(
         "//@version=6\nindicator(\"T\")\n\
          footprint fp = request.footprint(1)\n\
@@ -486,6 +488,40 @@ fn a_bar_that_opens_after_the_first_request_gets_its_footprint() {
         total_after(&mut controller, &chart(4, 5), closed),
         Some(50.0)
     );
+}
+
+/// Answers as far as the chart reaches, as the app's provider does during a bar replay.
+struct UpToTheChart;
+
+impl SecurityDataProvider for UpToTheChart {
+    fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+        None
+    }
+
+    fn candles_over(
+        &self,
+        key: &SecurityKey,
+        chart: crate::pine::runtime::support::ChartSpan,
+    ) -> Option<Vec<Kline>> {
+        (key.interval == 60.0).then(|| {
+            let mut candles = intrabars(8);
+            candles.retain(|candle| candle.open_time < chart.end_ms);
+            candles
+        })
+    }
+}
+
+#[test]
+fn every_bar_added_one_at_a_time_gets_its_footprint() {
+    let mut controller = controller(UpToTheChart);
+    let closed = i64::MAX / 2;
+    for count in 3..=6 {
+        assert_eq!(
+            total_after(&mut controller, &chart(count, 5), closed),
+            Some(50.0),
+            "{count} bars"
+        );
+    }
 }
 
 #[test]
