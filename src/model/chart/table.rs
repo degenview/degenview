@@ -10,6 +10,7 @@ use crate::format;
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
 use crate::model::watchlist::quote::compact_number;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::{Kline, Timeframe};
 
 /// How a column's numbers read.
@@ -74,6 +75,9 @@ pub struct TableFeed {
     pub seconds: bool,
     /// The timeframe of the chart's bars, if known.
     pub timeframe: Option<Timeframe>,
+    /// Where the market cuts its buckets: the date a bar of a day or longer is written as (a
+    /// currency pair's opens the evening before it).
+    pub grid: Grid,
     /// The bars the chart draws, oldest first.
     pub bars: Vec<Kline>,
     pub extras: Vec<Extra>,
@@ -138,7 +142,7 @@ impl TableFeed {
             Column::Time => {
                 let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
                 if is_calendar {
-                    format::timestamp(kline.open_time)
+                    format::timestamp(self.grid.dated_ms(kline.open_time))
                 } else {
                     let offset_secs =
                         crate::model::timezone::effective_offset_secs(kline.open_time);
@@ -221,6 +225,7 @@ mod tests {
             volume: true,
             seconds: false,
             timeframe: None,
+            grid: Grid::Utc,
             bars: vec![
                 bar(0, 100.0, 101.0),
                 bar(60_000, 101.0, 99.5),
@@ -353,6 +358,19 @@ mod tests {
             feed.timeframe = Some(Timeframe::DAY_1);
             assert_eq!(feed.cell(0, Column::Time, price), "2026-07-01 00:00");
         });
+    }
+
+    #[test]
+    fn a_currency_pairs_calendar_bar_is_written_as_the_date_it_trades_on() {
+        let mut feed = feed();
+        // Monday 30 Nov 2026's daily candle opens on Sunday 29 Nov at 22:00 UTC.
+        feed.bars[0].open_time = 1_795_989_600_000;
+        feed.timeframe = Some(Timeframe::DAY_1);
+        feed.grid = Grid::Forex;
+        assert_eq!(
+            feed.cell(0, Column::Time, PriceFormat::default()),
+            "2026-11-30 00:00"
+        );
     }
 
     #[test]

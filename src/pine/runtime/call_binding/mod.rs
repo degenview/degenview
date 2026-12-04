@@ -1,4 +1,4 @@
-//! Binds each builtin call to the family that evaluates it, when the session is built.
+//! Binds each call to what evaluates it, when the session is built.
 //!
 //! `Session::call` used to find a builtin by asking each family in turn, with string tests and table
 //! scans, on every execution of every call: about a hundred comparisons before `ta.sma` is reached,
@@ -6,10 +6,13 @@
 //! (no function, method, type or import alias of that name or head) always lands in the same family,
 //! so the answer is worked out once here and stored on the call (`Expression::Call::route`).
 //!
-//! A call this pass leaves alone, or whose family hands it back, takes the old chain: user
-//! functions and methods, variable receivers (`levels.push(x)`), the inline `ta.*` functions, input
-//! declarations, debugger watch expressions (parsed separately, so never bound). The chain keeps
-//! its "unknown function" error as the backstop.
+//! A dotted call no builtin answers is a method of the variable at its head (`levels.push(x)`, which
+//! the parser reads as one name), so it is routed to that variable (`Route::Receiver`).
+//!
+//! A call this pass leaves alone, or whose route hands it back, takes the old chain: user functions
+//! and constructors, library calls, the builtins `is_by_value` names, debugger watch expressions
+//! (parsed separately, so never bound). The chain keeps its "unknown function" error as the
+//! backstop.
 //!
 //! `route_of` mirrors the order of that chain, so it must be kept in step with it. The tests run
 //! every registered function both ways and compare.
@@ -257,7 +260,7 @@ fn route_for(name: &str, captured: &HashSet<String>) -> Option<Route> {
     if captured.contains(name) || captured.contains(head) {
         return None;
     }
-    route_of(name)
+    route_of(name).or_else(|| (name.contains('.') && !is_by_value(name)).then_some(Route::Receiver))
 }
 
 fn bind_block(statements: &mut [Statement], captured: &HashSet<String>, targets: Option<&Targets>) {

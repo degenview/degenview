@@ -89,8 +89,14 @@ pub enum Icon {
     Briefcase,
     PieChart,
     Layers,
+    /// A folder: a group of drawings in the Object tree.
+    Folder,
+    /// A folder with a plus: group the selected drawings.
+    FolderPlus,
     Exchange,
     Banknote,
+    /// Tiingo's mark: two leaning bars crossing into a heart-like check.
+    TiingoMark,
     ArrowUpRight,
     ArrowDownRight,
     ArrowUp,
@@ -434,6 +440,22 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 );
             }
         }
+        Icon::Folder | Icon::FolderPlus => {
+            // The back with its tab, as one outline.
+            line(&[
+                p(2.0, 13.0),
+                p(2.0, 3.0),
+                p(6.2, 3.0),
+                p(7.8, 4.8),
+                p(14.0, 4.8),
+                p(14.0, 13.0),
+                p(2.0, 13.0),
+            ]);
+            if icon == Icon::FolderPlus {
+                line(&[p(8.0, 6.8), p(8.0, 11.0)]);
+                line(&[p(5.9, 8.9), p(10.1, 8.9)]);
+            }
+        }
         Icon::Exchange => {
             line(&[p(2.0, 5.0), p(13.3, 5.0), p(10.6, 2.4)]);
             line(&[p(13.3, 5.0), p(10.6, 7.6)]);
@@ -450,6 +472,20 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             circle(p(8.0, 8.0), 2.5, false);
             line(&[p(3.0, 6.0), p(4.0, 6.0)]);
             line(&[p(12.0, 10.0), p(13.0, 10.0)]);
+        }
+        // The two leaning bars of `assets/source_logos/tiingo.svg` as one outline, with the edge
+        // where the long bar lies over the short one. Drawn each whole, their lower edges sit
+        // closer than a stroke and fill in.
+        Icon::TiingoMark => {
+            closed(&[
+                p(1.6, 6.6),
+                p(5.2, 3.0),
+                p(8.0, 5.8),
+                p(10.8, 3.0),
+                p(14.4, 6.6),
+                p(8.0, 13.0),
+            ]);
+            line(&[p(8.0, 5.8), p(11.6, 9.4)]);
         }
         Icon::ChartLine | Icon::ChartLineFlat => {
             line(&[p(2.0, 2.0), p(2.0, 14.0), p(14.0, 14.0)]);
@@ -2469,11 +2505,14 @@ mod tests {
     fn every_icon_paints_shapes() {
         use Icon::*;
         let all = [
+            Folder,
+            FolderPlus,
             ChartLine,
             ChartLineFlat,
             ChartUptrend,
             AlpacaMark,
             OandaMark,
+            TiingoMark,
             RectLeft,
             RectTop,
             RectBottom,

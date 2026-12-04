@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "A script's table in a corner of the chart is no longer covered by the chart's navigation or pane buttons: they move beside it.",
+      "de": "Die Tabelle eines Skripts in einer Ecke des Charts wird nicht mehr von den Navigations- oder Bereichs-Buttons des Charts verdeckt: Sie rücken neben die Tabelle.",
+      "es": "La tabla de un script en una esquina del gráfico ya no queda tapada por los botones de navegación o de panel del gráfico: se colocan a su lado.",
+      "ru": "Таблица скрипта в углу графика больше не закрывается кнопками навигации или панели: они встают рядом с ней.",
+      "zh": "脚本放在图表角落的表格不再被图表的导航或窗格按钮遮挡：按钮会移到表格旁边。"
+    }
+  }
+]

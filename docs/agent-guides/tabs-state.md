@@ -101,6 +101,8 @@
 - macOS menus emit `NativeCommand`s. Windows/Linux: `ui::shortcut` for tab create/close; next/previous
   tab everywhere. No menu bar there, so Settings is Ctrl+, or the strip's settings button (left of
   the window buttons), both `TabRequest::OpenSettings`. macOS: Settings… in its menu, no button.
+- macOS full screen is View ▸ Enter Full Screen (⌃⌘F): AppKit's `toggleFullScreen:` with no target,
+  so every window that can fill the screen gets it. Not an app shortcut; none on Windows/Linux.
 - GitHub/Buy Me a Coffee (`tab_bar::GITHUB_URL`/`COFFEE_URL`): gray icons at the strip's far right,
   left of the window buttons, every platform; also in macOS's Help menu. User guide
   (`tab_bar::DOCS_URL`): first Help item on macOS, Documentation row in Settings ▸ About everywhere.

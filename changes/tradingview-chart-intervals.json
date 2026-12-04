@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Importing a TradingView layout keeps each chart's own timeframe.",
+      "de": "Beim Import eines TradingView-Layouts behält jeder Chart seine eigene Zeiteinheit.",
+      "es": "Al importar un diseño de TradingView, cada gráfico conserva su propio marco temporal.",
+      "ru": "При импорте макета TradingView у каждого графика сохраняется свой таймфрейм.",
+      "zh": "导入 TradingView 布局时，每个图表保留各自的周期。"
+    }
+  }
+]

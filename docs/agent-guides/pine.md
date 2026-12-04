@@ -72,22 +72,29 @@
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
   row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
-- `ta.*` and a missing (`na`) source bar, as measured on TradingView (Binance bars, probes P03/P09, and the 120-bar comparison in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar)):
-  `ta.ema`, `ta.rma`, `ta.macd` and the legs of `ta.kc`, `ta.tsi` and `ta.rsi` are `extra::Derived`
-  averages: a `na` bar gives `na`, leaves the state alone and the average starts as the mean of the
-  first `length` values that exist. `ta.rsi` is `na` while `ta.change(src)` is (the `na` bar and the one
-  after). `ta.stdev`, `ta.variance`, `ta.median`, `ta.range`, `math.sum` and the stdev of `ta.bb` /
-  `ta.bbw` skip the `na` bar and keep their value there (`last_valid`). `ta.wma` is `na` on the bar and
-  later windows hold the last value before it in its slot. `ta.dev` stays strict (TradingView is,
-  against its own manual). **Measured on TradingView, still
-  strict here** (`na` for `length` bars after a gap, where TradingView carries on): `ta.cmo`,
-  `ta.correlation`, `ta.hma`, `ta.mode`, `ta.vwma`, `ta.mfi`, `ta.percentrank`, `ta.highest`,
-  `ta.lowest`, `ta.highestbars`, `ta.lowestbars`, `ta.rising`, `ta.falling`, `ta.cum`: what each does is
-  in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Every other `ta.*`
-  function is unmeasured here. A per-bar growing field of
-  `ta::State` is a `rewind::Log`, never a `Vec` (a checkpoint would copy it).
+- `ta.*` and a missing (`na`) source value: each function has its own rule, measured on TradingView
+  and tabled in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Read it
+  before changing a window; skipping is not the default (`ta.dev`, `ta.cci` and `ta.cog` are
+  strict), and a function the table does not name is unmeasured. A function that skips reads
+  `ta::State::keep`'s series of the values that exist, never a backwards scan of `inputs`, which
+  costs the whole history on a sparse source. A per-bar growing field of `ta::State` is a
+  `rewind::Log`, never a `Vec` (a checkpoint would copy it).
+- A `ta.*` call under an `if`: some windows are over its own evaluations, some over chart bars,
+  where a bar without a call holds the last value
+  ([the table](../pine-ta-parity.md#calls-made-on-some-bars-only)). Positions come from
+  `ta::State::advance`, so get a site's state through `Session::ta_state`, which tells it the bar.
+- Pivots read the last `left + right + 1` values that exist (`ta::pivot`): a hole and a bar without a
+  call are the same, any value before the pivot may tie it, and the warm-up counts chart bars.
+  `ta.cross` compares with the last time the two series differed; `ta.crossover`/`crossunder` with
+  the last time both had a value. To check a rule, extend
+  `src/pine/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
+  TradingView, on sources with ties and holes. `ta.sar` reads chart bars through `State::evaluation_on` and seeds on bar 1 only.
+- `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
+  with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
+  anchor (`bind_named` binds both cases as `na`, so `call_routes::is_passed` tells them apart).
 - `ta.*` edge rules measured on TradingView (probes P09-P11): `ta.cmo` is `na` on a window where
-  nothing moved (0/0); `ta.cci` repeats its previous value when the window is flat; `ta.mfi` is 100
+  nothing moved (0/0); `ta.cci` repeats its previous value when the window is flat (0 when there is
+  none); `ta.mfi` is 100
   whenever the down flow is 0 (up flow or not) and, because a missing change counts the source on both
   sides as the reference code reads it, has its first value on bar `length - 1`; `ta.stoch` repeats the
   previous raw %K when the source sits exactly on a window with no range (a source 5e-11 off it is `na`) and is
@@ -199,16 +206,61 @@
   and `strategy.long`/`strategy.short` are fine. Do not "fix" a quirk without compiling the case on
   TradingView first; a stricter rule breaks working scripts. When probing, compile every case with a
   fresh message timestamp: an earlier rule here was measured from stale ones and was wrong.
-- Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02):
-  `str.tostring` prints the shortest digits, rounded to ten fraction digits, and `1E21` from 1e21. `format.volume` is a whole
-  number below 1000 (halves away from zero), then `K`/`M`/`B`/`T` with up to three digits; the
-  suffix is picked before rounding (`999999.9` is `1000K`). `format.percent` does not multiply by
-  100. An array prints as `[a, b]`, every item with the same format, strings unquoted, `na` as
-  `NaN`. `str.format()`, `log.*()` and `array.join()` write array items differently (`message_item`): floats as
-  Java's `Double.toString` (`2.0`, `1.0E7`, all digits). Not copied: TradingView prints an empty
-  float array there as `[NaN]`. Open: it refuses `{0,number,...}` on an array (ours writes the
-  array), and `str.tostring(matrix)` prints one bracketed row per line (ours `NaN`). Open: a plain `{0}` number there should be grouped with up to three
-  digits (`1,234.568`), and `str.tostring` patterns should round halves up (`2.5` with `#` is `3`).
+- Number and list text (`builtins/number_format.rs`, TradingView-measured 2026-12-02). There are two
+  formatters and they must not borrow from each other. Both read the pattern syntax of Java's
+  `DecimalFormat` (`builtins/decimal_pattern.rs`: grouping, text affixes with `'` quoting, `%`, `E0`
+  exponents, a `;` negative form) and differ in rounding. Every unquoted `0 # , .` is a digit place,
+  also one after other text (`#K0` is `1235K`), and what Java refuses (`0#`, `#,`, two points, two
+  `%`, `#.##E+0`) stops the script (`PINE4042`); `str.tostring` reads a pattern only to write a
+  finite number.
+  - `str.tostring`: no format prints the shortest digits, rounded to ten fraction digits, and `1E21`
+    from 1e21. A pattern rounds halves up on the written digits (`1.005` with `#.##` is `1.01`). With
+    decimals it rounds the value first, so a zero has no sign; without, or with `%`, the sign stays
+    (`-0%`, `-$0`, `(0)`) unless the text is a bare `-0`. `format.mintick` lets `x / mintick` decide a
+    tie (`1.005` is `1.00`, `2.675` is `2.68`), and on a tick of 1 or more leaves a whole number as
+    it is. `format.percent` is two fixed digits and does not multiply
+    by 100. `format.volume` is a whole number below 1000, then `K`/`M`/`B`/`T` with up to three
+    digits; the suffix is picked before rounding (`999999.9` is `1000K`). The constants' values there
+    are the bare words (ours too), so `"percent"` means `format.percent` while `"format.percent"` is a
+    pattern (`format1235.percent`); `inherit` is not special, so `str.tostring(5, format.inherit)`
+    writes `inherit5`. `""` is Java's default (`1,234.5678`, `-.5`). Without a number:
+    `na` is `NaN` (`NaN%` with percent), an infinity `NaN`, `NaN%`, `NaNT` with volume and
+    `Infinity` with mintick. `¤` is written as it is, `¤¤` as `XXX`.
+  - `str.format()` and `log.*()`: Java's `MessageFormat`, template included: `'` starts or ends
+    plain text and is not written (`it's {0}` is `its {0}`), `''` writes one, and `{ 0 }`, `{a}`,
+    `{-1}`, an index past 32 bits or an unclosed brace stop the script (`PINE4042`, TradingView's
+    words), as does a wrong number pattern, whatever the slot's value.
+  - A plain `{0}` number (ints too) is
+    `#,##0.###`, ties to even on the binary value, `-0` for a negative that rounds away, `∞`. In
+    an exponent pattern a whole number's tie goes up (`1005` with `0.##E0` is `1.01E3`). `¤` is `$`,
+    `¤¤` is `USD`.
+    `{0,number,…}` takes `integer`, `percent`, `currency` or a pattern (not trimmed, and not the
+    `format.*` words: `{0,number,format.percent}` writes `format1235.percent`). It stops the script
+    (`PINE4042`) on a value that is not a number, as does a type other than `number`, `date`, `time`
+    or `choice`; `log.*()` formats a typed slot even when nobody reads the logs, so that holds in
+    every run.
+  - An array prints as `[a, b]`, every item with the same format, strings unquoted, `na` as `NaN`;
+    `str.tostring(matrix)` is one such line per row, and stops the script (`PINE4043`) past 40960
+    characters, TradingView's string limit (no other string is bounded here). `str.format()`, `log.*()` and `array.join()`
+    write array items differently (`message_item`): floats as Java's `Double.toString` (`2.0`,
+    `1.0E7`, `Infinity`, all digits).
+  - Ints keep every digit here. TradingView's are doubles (`2^53 + 1` writes as `…992`), and its
+    `format.mintick` of `1e307` saturates to a wrong number; ours keeps the value.
+  - Open: TradingView formats `{0,date,…}` / `{0,time,…}` and picks a text for `{0,choice,…}` (ours
+    writes the raw number); writes a default `str.tostring` of something like `1e-300` with an
+    exponent, and past 9×10¹⁵ other last digits; refuses `str.tostring(string, pattern)` and
+    `str.format()` of a matrix at compile time; stops on `{0,number}` of a `string(na)` (ours `NaN`,
+    `na` is untyped here), and writes `str.tostring(string(na))` as empty; prints an empty float array in a message as
+    `[NaN]`; rounds float arithmetic it can work out
+    at compile time to sixteen decimals (the constant `0.1 + 0.2` is `0.3` there, while the same sum
+    of series values is `0.30000000000000004`, as ours always is; tiny results are left alone, and
+    the exact rule is unmeasured), so probe number text with series values.
+- `math.round_to_mintick` (`builtins/math.rs`, TradingView-measured 2026-12-03): below a tick of 1
+  only the fraction is counted in ticks, going up from a half short by less than 1e-10 of a tick
+  (`1.005` is `1.01`, `59000.005` is `59000`), and the count is divided by `1 / mintick` (the last
+  bit matches); from a tick of 1 the value divides by the tick. It is not `format.mintick`'s rule
+  (above), which on fractional ticks (`ZB1!`, 1/32) also differs: TradingView takes the decimals
+  from the price scale there (`344.4`), we from the tick (`344.43750`).
 - Comparisons (`runtime/operators.rs`, one `apply` for the interpreter, switch arms and constant
   folding): floats are equal when they are at most 1e-10 apart (`floats_equal`, absolute, whatever
   the magnitude) and every operator goes through it: `<` and `>` are false for equal floats, `<=` and
@@ -278,6 +330,26 @@
   editor offers these names. Drawings store bar indexes and `time_anchored`; `set_xloc` re-reads
   coordinates and flips it. Label `yloc` stored with its price, ignored (may be `na`) above/below the
   bar; `PineLayer::label_y` resolves it against the candle, price scale unaffected.
+- One table per position (`drawings::table::place_table`, measured on TradingView 2026-12-03):
+  `table.new` and a `table.set_position` that moves a table delete the script's other table there,
+  even when the newcomer has no cells; the deleted one leaves `table.all`, and deleting the newer one
+  brings nothing back. `force_overlay` tables have positions of their own (also in an
+  `overlay = true` script). Different scripts do not delete each other's: they are painted over each
+  other.
+- A deleted table (replaced or `table.delete`d) leaves a `DeletedTable` in
+  `RuntimeState::deleted_tables`, which `runtime::reclaim` drops once no handle is left. `table.cell`
+  and `table.clear` still check its grid (`PINE4013`); `table.set_position` to somewhere else than
+  it was last put deletes the table there; setters and `merge_cells` say nothing.
+- A position is `position.*` or TradingView's value of it (`top_left`). `na` or anything else stops
+  `table.new` and `table.set_position` (`PINE4044`), even on a deleted or `na` table. Our constants
+  still read as `position.top_left` in a script, unlike TradingView.
+- A column or row (measured 2026-12-04): `na` is the first one, and an `na` or missing end is the
+  start. `table.cell`, the setters, `merge_cells` and `table.clear` check every one against the grid;
+  a `table.clear` range that ends before it starts clears nothing.
+- Builtins have no required parameters in the checker, so calls TradingView refuses to compile run:
+  `table.new` with no position goes top right, and `table.clear` with no start clears the table.
+- Not copied: `table.cell` on an `na` table stops the script on TradingView ("number of columns is
+  0").
 - `table.cell_set_*` creates a blank cell if undefined (inferred). `text_font_family`
   (`font.family_default` / `font.family_monospace`) is stored as `FontFamily` on labels, boxes and
   cells and drawn through `chart_render::font_id` (egui's monospace face), measured in the same face.
@@ -327,9 +399,11 @@
   `ignored_features::ignored_values` (PINE7004) is empty but kept for the next unsupported constant.
 - `ta.pivot_point_levels`: running period OHLC in `ta::State::pivot` (`ta_extra::PivotPeriod`),
   starting at each anchor bar; levels set at a period's end hold until the next ends; `developing`
-  uses the running period; Woodie with `developing = true` is a runtime error (`PINE4035`, naming
+  uses the running period; an anchor on the first call takes that bar's range and the previous chart
+  close (measured); Woodie with `developing = true` is a runtime error (`PINE4035`, naming
   TradingView's RE10128). Classic published formulas (reference lists none); Woodie's uses the
-  setting bar's open. Unchecked against TradingView output. `ta.rci` = Spearman
+  setting bar's open. Only P of Traditional under an `if` and the first-anchor values are checked
+  against TradingView output. `ta.rci` = Spearman
   (Pearson on mid-ranks) x 100.
 - `timeframe.change(tf)` is per call site, like `ta.change` of the period: `ta::State::periods` (in
   `RuntimeState::ta_states`, key `site_key`) holds where the period found by the bar the site last
@@ -398,6 +472,23 @@
   (even an empty list) is kept for the run, the bars of one history load, and not beyond: a rebuild
   (`Session::reset`) asks again, since the chart it answered for may have grown or a live candle moved on (the
   host's own cache answers a repeat of the same span cheaply).
+  A held answer also says how far the chart had reached (`SeriesAnswer::reaches`) and is asked for again
+  once the chart's last bar is newer than that and ends after the newest candle held, or where it ends if
+  the answer came while the chart was inside it: that candle may be half formed (`Session::has_outgrown`).
+  A bar replay step or an arriving history bar would otherwise read values frozen at the load. A day's
+  candle serves all its hours but the last; a series of the chart's own length or finer is asked for once
+  per bar. A request site keeps its place in a series by time (`SecuritySite::completed_through`), since a
+  series asked for again need not begin where the last one did. A candle the chart was inside at the last successful ask
+  is never committed (`SecurityRequest::may_be_half_formed`): if the ask on the bar that closes it
+  fails, the site keeps its last value until an ask succeeds. With `lookahead_on`, a half-formed candle
+  is shown as it stood at that ask until the bar that closes it. A failed extension keeps the old candles and waits `security_retry_after`. A history bar
+  applied after the load also moves `history_end`, so its intrabars are confirmed.
+  The host's `SeriesCache` answers such an ask from memory when the candles up to the chart's end are
+  final and it holds one past them, which a replay of a chart that was live mostly does; otherwise each
+  one is a request to the venue.
+  In a replay `lookahead_on` on another symbol shows the requested candle's final value, as TradingView's
+  Bar Replay does (probed 2026-12-04, a `"1W"` request on a 1D chart); the chart's own symbol is cut at the
+  replay position.
 - `strategy.*` statistics: `strategy_builtins::statistic`, computed from the broker per read (trade
   lists) except equity extremes, kept by `Broker` as bars arrive (`EquityExtremes`, rolled back with
   state) and merged with the running bar. Losses negative in averages (`avg_losing_trade`), positive
@@ -451,9 +542,17 @@
   ignore it.
 - Declaring a builtin variable's name (`open = 1`, local `float hl2 = ...`, loop counter):
   `PINE7006` warning; `CE10190` if the builtin was read above it (`structure_validator::check_name`).
+  Only a read that means the builtin counts (`builtin_reads`, over `syntax::scopes`): not one of a
+  variable, parameter or loop counter of that name, and a top-level name is the script's only after
+  its declaration (a function written above it reads the builtin). A declaration's own value counts
+  as above (`var low = low`, `open = open * 2`), as does a `for ... in` collection, but not the
+  bounds of a `for ... to` (`for second = 0 to second` compiles). Parameter and function names are
+  never refused for it (all TradingView, measured 2026-12-03). So no accepted script reads the
+  builtin where the script's own variable is in scope, and the session keeps such a variable like
+  any other. It used to remove it before each bar, which reset a `var second` every time.
   Neither "always an error" nor the manual's "any read anywhere": the corpus accepts a read below a
   local shadow outside its block (`aVFtPnUh`) and unread shadows of `low`, `hl2`, `second`
-  (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). Parameters may reuse the name with a warning. TradingView's
+  (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). TradingView's
   message text is undocumented.
 - Calls that skip bars (`check/execution_model.rs`, TradingView's texts, measured 2026-11-29). Three
   separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
@@ -505,6 +604,10 @@
   its body, which fills the variable for good; until one does, the loop runs again on the next bar
   (`Session::run_loop_initializer`). Any reassignment before that fills it too, `x := na` included. A loop deeper in the initializer (`var x = if …` holding it)
   and `x := for …` run in full.
+- A `for` loop reads its start and step once, and its end once for the direction and then before
+  every pass (v6, TradingView-measured 2026-12-03; v5 read it once, and only v6 runs here). A body
+  that changes what the end depends on lengthens or shortens the loop; the direction stays, and an
+  `na` end stops it. A call the hoisting pass moves out of an end reads nothing the loop changes.
 - `break` and `continue` inside a structure used for its value leave or continue its loop at once;
   the statement holding it does not happen (`Session::leave_value`; measured on TradingView
   2026-12-01). Not copied: TradingView refuses a branch that *ends* in one (a void value,
@@ -847,9 +950,11 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   cost ~100 string tests before `ta.sma`, 180 before `plot`). At session build `call_binding::bind`
   sets `Expression::Call::route` on every call nothing in the program can capture (no function,
   method, type or import alias of that name or head); `call_routed` (`call_routes.rs`) goes straight
-  to the family. The chain handles the rest (user functions/methods, variable receivers like
-  `levels.push`, `request.*`, `log.*`, `ticker.*`, debugger watch expressions, parsed separately and
-  never bound) and is the backstop raising `PINE4007`. Each family is one method both entrances call.
+  to the family. A dotted call no builtin answers (`levels.push`) gets `Route::Receiver` and goes
+  straight to the variable at its head (`receiver_call`). The chain handles the rest (user functions,
+  constructors, library calls, `request.*`, `log.*`, `ticker.*`, debugger watch expressions, parsed
+  separately and never bound) and is the backstop raising `PINE4007`. Each family is one method both
+  entrances call.
   - **New builtin → a family. New family → a `Route`, an arm in `route_of` in chain order, an arm in
     `call_routed`.**
   - Fail-safe: a family returning `None` hands back to the chain (wrong route costs time, not

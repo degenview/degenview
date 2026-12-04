@@ -5,6 +5,10 @@
 //! A half day needs its close, since trades go on being reported after it. A holiday holds no
 //! bar, so the bar grid, [`is_open`] and Pine's `session.*` count it as a weekday; what must know
 //! when trading really stopped asks [`is_trading_day`].
+//!
+//! The forex trading day, which rolls over at 17:00 New York on the same clock, is [`forex`].
+
+pub mod forex;
 
 use crate::calendar::{civil_from_days, days_from_civil};
 use crate::market::quote::ExtendedSession;

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use super::Session;
 use crate::pine::builtins::array::Bound;
-use crate::pine::builtins::{number_format, ta};
+use crate::pine::builtins::{number_format, strings, ta};
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::ast::Argument;
@@ -226,7 +226,7 @@ impl Session {
                         let bar = context.bar.open_time;
                         let period = self.period_of(bar, seconds);
                         let key = self.site_key(site, context);
-                        let state = self.working.ta_states.entry(key).or_default();
+                        let state = self.ta_state(key);
                         RuntimeValue::Bool(
                             ta::previous_period(bar, period, state)
                                 .is_some_and(|previous| previous != period),
@@ -389,8 +389,36 @@ impl Session {
                         self.working.arrays.get(id).map_or(&[], Vec::as_slice),
                         pattern.as_deref(),
                         self.mintick,
-                    ),
-                    _ => number_format::format(&v, pattern.as_deref(), self.mintick),
+                    )
+                    .map_err(|message| strings::format_error(message, range))?,
+                    RuntimeValue::Ref(RefKind::Matrix, id) => {
+                        let text = self.working.matrices.get(id).map_or_else(
+                            || Ok(Some(String::new())),
+                            |m| {
+                                number_format::format_rows(
+                                    (0..m.rows()).map(|row| {
+                                        &m.all_elements()[row * m.columns()..][..m.columns()]
+                                    }),
+                                    pattern.as_deref(),
+                                    self.mintick,
+                                )
+                            },
+                        );
+                        let text = text.map_err(|message| strings::format_error(message, range))?;
+                        text.ok_or_else(|| {
+                            Diagnostic::error(
+                                "PINE4043",
+                                DiagnosticCategory::Runtime,
+                                format!(
+                                    "String is too long, max allowed length is {}.",
+                                    number_format::MAX_STRING_LENGTH
+                                ),
+                                range,
+                            )
+                        })?
+                    }
+                    _ => number_format::format(&v, pattern.as_deref(), self.mintick)
+                        .map_err(|message| strings::format_error(message, range))?,
                 };
                 Ok(Some(RuntimeValue::String(text)))
             }

@@ -1,6 +1,7 @@
 use super::*;
 use crate::model::editor_theme::{LineHeight, SyntaxRole};
 use crate::service::editor_theme::fonts::FontEntry;
+use crate::service::work_queue::JOB_DEADLINE;
 use crate::ui::editor_appearance::{RestorePublished, current, editor_font, of_built_in};
 use crate::ui::theme::RestoreDefaultTheme;
 
@@ -50,7 +51,7 @@ fn wait_for(host: &EditorThemeHost, store: &Store, done: impl Fn(&View) -> bool)
         if done(&view) {
             return view;
         }
-        assert!(started.elapsed() < Duration::from_secs(10), "{view:?}");
+        assert!(started.elapsed() < JOB_DEADLINE, "{view:?}");
         std::thread::sleep(Duration::from_millis(10));
     }
 }

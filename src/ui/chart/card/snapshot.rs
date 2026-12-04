@@ -154,6 +154,7 @@ impl Overlays for SnapshotOverlays<'_> {
         view: &View,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
+        _tables: &[Rect],
     ) {
         let painter = self.painter.with_clip_rect(layout.plot);
         lines::paint(
@@ -161,7 +162,7 @@ impl Overlays for SnapshotOverlays<'_> {
             layout.plot,
             &view.scale,
             &self.card.alert_lines,
-            self.card.appearance.price_format(),
+            self.card.price_format(),
             &self.card.alert_open,
         );
         if self.include_trading {

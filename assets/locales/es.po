@@ -11,6 +11,78 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: src/service/provider_message.rs
+msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr "Añade tu clave de API de Tiingo en Ajustes para ver sus cotizaciones"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+msgstr "Añade tu clave de API gratuita de Tiingo para buscar divisas, metales y CFD sobre índices y verlos en gráficos."
+
+#: src/ui/settings/window.rs
+msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
+msgstr "Conecta el plan gratuito de Tiingo para ver en gráficos pares de divisas, metales y CFD sobre índices, con su historial guardado en este ordenador."
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "Eliminar historial"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "Eliminar historial…"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "¿Eliminar el historial de precios?"
+
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr "Descargar el historial en segundo plano"
+
+#: src/ui/settings/tiingo.rs
+msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
+msgstr "Las velas de media hora de cada par se descargan una sola vez y se guardan en {path}. Los gráficos de 30 minutos a un mes se construyen a partir de ellas, y la conexión en directo las mantiene al día. El plan gratuito permite 50 solicitudes por hora."
+
+#: src/ui/settings/api_keys.rs
+msgid "History is kept on this computer"
+msgstr "El historial se guarda en este ordenador"
+
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "Historial de precios"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Tiingo to search forex"
+msgstr "Configura Tiingo para buscar divisas"
+
+#: src/service/provider_message.rs
+msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr "Configura tu clave de API de Tiingo en Ajustes antes de usar sus gráficos."
+
+#: src/ui/settings/tiingo.rs
+msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
+msgstr "Los 30 pares principales desde enero de 2020, por partes mientras la aplicación está abierta: unos 170 MB en disco y más de descarga. Los gráficos descargan lo que muestran en cualquier caso."
+
+#: src/ui/settings/tiingo.rs
+msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+msgstr "Las velas que envió Tiingo se eliminan de este ordenador. Los gráficos vuelven a descargar lo que muestran, igual que la descarga en segundo plano si está activada, lo que gasta solicitudes de tu plan."
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "No se pudo eliminar el historial: {error}"
+
+#: src/host/settings/mod.rs
+msgid "The history was deleted, but its file could not be made smaller: {error}"
+msgstr "El historial se eliminó, pero no se pudo reducir su archivo: {error}"
+
+#: src/service/provider_message.rs
+msgid "The price history saved on this computer could not be read or written: {error}"
+msgstr "No se pudo leer ni escribir el historial de precios guardado en este ordenador: {error}"
+
+#: src/model/watchlist/text.rs
+msgid "Tiingo instruments are written like EURUSD or XAUUSD"
+msgstr "Los instrumentos de Tiingo se escriben como EURUSD o XAUUSD"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "\"fontFamily\" no es un nombre de fuente utilizable."
@@ -4126,6 +4198,10 @@ msgstr "Crear tu primer script"
 msgid "Create a free Alpaca account."
 msgstr "Crea una cuenta gratuita de Alpaca."
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "Crear un grupo de dibujos"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "Crear un script nuevo"
@@ -4932,6 +5008,10 @@ msgstr "Dólar"
 msgid "Don't Sync"
 msgstr "No sincronizar"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "No volver a mostrar"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "No detenerse en esta barra"
@@ -5491,6 +5571,10 @@ msgstr "Endpoints"
 msgid "Ends"
 msgstr "Finaliza"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "Usar pantalla completa"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "Introduce un índice de barra o una hora como 2026-10-24 12:00 (UTC)."
@@ -5751,6 +5835,10 @@ msgstr "Las ejecuciones de tus órdenes aparecen aquí."
 #: src/ui/paper/tables.rs
 msgid "Exit"
 msgstr "Salida"
+
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "Salir de pantalla completa"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
@@ -6584,6 +6672,15 @@ msgstr "Agrupación"
 msgid "Group transactions and track them together."
 msgstr "Agrupa transacciones y haz su seguimiento conjunto."
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "Grupo {number}"
+
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "Los grupos se anidan hasta {number} niveles."
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "Margen"
@@ -6743,6 +6840,10 @@ msgstr "Ocultar detalles, {caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "Ocultar barra de favoritos"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "Ocultar árbol de objetos ({shortcut})"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -8097,6 +8198,10 @@ msgid "Link charts: position and zoom"
 msgstr "Vincular gráficos: posición y zoom"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "Vincular gráficos: marcos temporales separados"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "Vincular gráficos: zoom"
 
@@ -8208,6 +8313,14 @@ msgstr "Cargando"
 #: src/ui/replay/bar.rs
 msgid "Loading history"
 msgstr "Cargando historial"
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "Cargando velas anteriores para la repetición…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "No hay velas de {timeframe} tan atrás"
 
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
@@ -9613,9 +9726,17 @@ msgstr "Aún no hay scripts"
 msgid "Collapse all"
 msgstr "Contraer todo"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "Contraer grupo"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "Expandir todo"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "Expandir grupo"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
@@ -9682,6 +9803,10 @@ msgstr "Ningún día de la semana está activado, así que ningún día cumple."
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "Sin órdenes pendientes"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "No, conservarlos"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -13631,6 +13756,10 @@ msgstr "Mostrar más ({loaded} de {total} mostrados)"
 msgid "Show more themes"
 msgstr "Mostrar más temas"
 
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "Mostrar árbol de objetos ({shortcut})"
+
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
 msgstr "Mostrar en"
@@ -13934,8 +14063,8 @@ msgid "Spend an amount of {unit}"
 msgstr "Gastar una cantidad de {unit}"
 
 #: src/model/watchlist/text.rs
-msgid "Not a Binance symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
-msgstr "No es un símbolo de Binance como BTCUSDT o BTCUSDT.P (no se admiten futuros con vencimiento)"
+msgid "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
+msgstr "No es un símbolo de {exchange} como BTCUSDT o BTCUSDT.P (no se admiten futuros con vencimiento)"
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
@@ -14452,6 +14581,10 @@ msgstr "Sincronizar ahora"
 msgid "Sync horizontal position"
 msgstr "Sincronizar posición horizontal"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "Sincronizar marco temporal"
+
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "La sincronización está desactivada. Todo lo de este Mac sigue aquí y tus otros Mac preguntarán qué hacer con sus copias."
@@ -14467,6 +14600,10 @@ msgstr "Qué sincronizar"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "Sincronizar nivel de zoom"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "Desactivado, el marco temporal que elija solo se aplica al gráfico seleccionado."
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"
@@ -17614,6 +17751,10 @@ msgstr "Amarillo"
 msgid "Yen"
 msgstr "Yen"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "Sí, quitarlos"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "Ayer"
@@ -17633,6 +17774,12 @@ msgstr "Aceptaste subir a {hosts}. DegenView vuelve a preguntar para cualquier o
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "Puedes tener como máximo {max} temas personalizados."
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "Tienes dibujos bloqueados en este símbolo. ¿Quieres quitar también los dibujos bloqueados?"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -19724,6 +19871,10 @@ msgstr "{signed} desde ahora. El precio ya está por debajo de este nivel; se ac
 msgid "{signed} from the current price"
 msgstr "{signed} desde el precio actual"
 
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr "{size} en este ordenador"
+
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"
 msgstr "{size} por página"
@@ -20104,10 +20255,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "Demo"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "Grupo"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"
@@ -20750,9 +20901,6 @@ msgstr "Importar desde TradingView…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "Instala la app de escritorio de TradingView, inicia sesión y abre los diseños y las listas de seguimiento que quieras traer."
 
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "Sus gráficos tenían intervalos distintos. Un diseño de DegenView tiene uno:"
-
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "Diseños, dibujos, listas de seguimiento y scripts que la app de TradingView ha cargado."
 
@@ -20829,6 +20977,14 @@ msgstr "La comparación con {symbol}: no tiene mercado"
 
 msgid "The script library couldn’t be opened."
 msgstr "No se pudo abrir la biblioteca de scripts."
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "Los gráficos cuyo intervalo no se puede conservar se abren en:"
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "{source} no tiene velas de {interval}"
 
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "El intervalo {interval} no es una temporalidad aquí"
@@ -20979,6 +21135,10 @@ msgstr "Elige la carpeta de datos de TradingView: normalmente snap/tradingview/c
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "Confirmar entradas"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "Confirma la eliminación de dibujos bloqueados"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs

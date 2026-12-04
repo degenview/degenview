@@ -270,7 +270,7 @@ fn symbol_cell(ui: &mut egui::Ui, instrument: &PaperInstrument) {
     kit::chart_icon(ui, rect, &instrument.symbol, instrument.source, false);
     ui.add(
         egui::Label::new(kit::text(
-            &instrument.symbol,
+            instrument.written(),
             12.5,
             kit::SEMIBOLD,
             theme::text_primary(),
@@ -450,7 +450,7 @@ fn reverse_dialog(
     };
     let title = tr!(
         "Reverse {symbol} position?",
-        symbol = position.instrument.symbol
+        symbol = position.instrument.written()
     );
     let message = reverse_message(position.side());
     let result = kit::confirm(

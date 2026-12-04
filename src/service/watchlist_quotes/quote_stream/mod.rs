@@ -22,13 +22,17 @@ impl QuoteSocket {
         sender: Sender<StreamTick>,
     ) -> Self {
         let (session, parse) = stream.open(&products);
+        let finish = stream.finisher();
         let shutdown = Arc::new(AtomicBool::new(false));
         let thread_shutdown = Arc::clone(&shutdown);
         std::thread::spawn(move || {
             ws::run(&session, &thread_shutdown, |text| {
-                parse(text)
-                    .into_iter()
-                    .all(|tick| sender.send(tick).is_ok())
+                parse(text).into_iter().all(|mut tick| {
+                    if let Some(finish) = &finish {
+                        finish(&mut tick);
+                    }
+                    sender.send(tick).is_ok()
+                })
             });
         });
         Self { shutdown, products }

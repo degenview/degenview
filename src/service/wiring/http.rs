@@ -39,6 +39,7 @@ pub(super) fn limiter(pace: Pace) -> &'static RateLimiter {
         Pace::CoinGecko => rate_limit::coingecko(),
         Pace::GeckoTerminal => rate_limit::geckoterminal(),
         Pace::Kraken => rate_limit::kraken(),
+        Pace::Tiingo => rate_limit::tiingo(),
     }
 }
 

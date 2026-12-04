@@ -44,6 +44,8 @@ pub enum Pace {
     CoinGecko,
     GeckoTerminal,
     Kraken,
+    /// Tiingo's free plan: 50 requests an hour, 1,000 a day.
+    Tiingo,
 }
 
 /// A GET and the terms it is made on. Its `Debug` names the headers and leaves their values out:

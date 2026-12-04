@@ -15,9 +15,45 @@ msgstr ""
 msgid "Add its script to the chart to re-arm it"
 msgstr "Добавьте его скрипт на график, чтобы снова включить оповещение"
 
+#: src/service/provider_message.rs
+msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr "Укажите ваш API-ключ Tiingo в Настройках, чтобы видеть котировки Tiingo"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+msgstr "Укажите ваш бесплатный API-ключ Tiingo, чтобы искать форекс, металлы и индексные CFD и строить их графики."
+
+#: src/ui/settings/window.rs
+msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
+msgstr "Подключите бесплатный тариф Tiingo, чтобы строить графики валютных пар, металлов и индексных CFD. Их история хранится на этом компьютере."
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "Удалить историю"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "Удалить историю…"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "Удалить историю цен?"
+
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr "Загружать историю в фоне"
+
+#: src/ui/settings/tiingo.rs
+msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
+msgstr "Получасовые свечи каждой пары загружаются один раз и сохраняются в {path}. Из них строятся графики от 30 минут до месяца, а подключение в реальном времени поддерживает их актуальными. Бесплатный тариф допускает 50 запросов в час."
+
 #: src/ui/alert/pine_editor.rs
 msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
 msgstr "Срабатывает только пока на этом графике открыты этот символ и таймфрейм с активным потоком данных. Если убрать индикатор с графика, оповещение остановится, пока вы снова не добавите его скрипт и не включите оповещение."
+
+#: src/ui/settings/api_keys.rs
+msgid "History is kept on this computer"
+msgstr "История хранится на этом компьютере"
 
 #: src/model/alert/pine.rs
 msgid "Its script is on the chart more than once. Remove the extra copies to re-arm it."
@@ -27,6 +63,10 @@ msgstr "Его скрипт добавлен на график нескольк�
 msgid "Line {line}: {message}"
 msgstr "Строка {line}: {message}"
 
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "История цен"
+
 #: src/ui/alert/script_list.rs
 msgid "Script doesn't compile"
 msgstr "Скрипт не компилируется"
@@ -34,6 +74,38 @@ msgstr "Скрипт не компилируется"
 #: src/ui/alert/script_list.rs
 msgid "Script stopped with an error"
 msgstr "Скрипт остановлен из-за ошибки"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Tiingo to search forex"
+msgstr "Настройте Tiingo, чтобы искать на форексе"
+
+#: src/service/provider_message.rs
+msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr "Настройте API-ключ Tiingo в Настройках перед использованием графиков Tiingo."
+
+#: src/ui/settings/tiingo.rs
+msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
+msgstr "30 основных пар с января 2020 года, по частям, пока приложение работает: около 170 МБ на диске и больше трафика. Графики в любом случае загружают то, что показывают."
+
+#: src/ui/settings/tiingo.rs
+msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+msgstr "Свечи, полученные от Tiingo, будут удалены с этого компьютера. Графики снова загрузят то, что показывают, как и фоновая загрузка, если она включена. Это расходует запросы вашего тарифа."
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "Не удалось удалить историю: {error}"
+
+#: src/host/settings/mod.rs
+msgid "The history was deleted, but its file could not be made smaller: {error}"
+msgstr "История удалена, но уменьшить её файл не удалось: {error}"
+
+#: src/service/provider_message.rs
+msgid "The price history saved on this computer could not be read or written: {error}"
+msgstr "Не удалось прочитать или записать историю цен, сохранённую на этом компьютере: {error}"
+
+#: src/model/watchlist/text.rs
+msgid "Tiingo instruments are written like EURUSD or XAUUSD"
+msgstr "Инструменты Tiingo записываются, например, как EURUSD или XAUUSD"
 
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
@@ -4442,6 +4514,10 @@ msgstr "Создайте первый скрипт"
 msgid "Create a free Alpaca account."
 msgstr "Создайте бесплатный аккаунт Alpaca."
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "Создать группу рисунков"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "Создать новый скрипт"
@@ -5304,6 +5380,10 @@ msgstr "Доллар"
 msgid "Don't Sync"
 msgstr "Не синхронизировать"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "Больше не показывать"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "Не останавливаться на этом баре"
@@ -5909,6 +5989,10 @@ msgstr "Эндпоинты"
 msgid "Ends"
 msgstr "Заканчивается"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "Перейти в полноэкранный режим"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "Введите индекс бара или время, например 2026-10-24 12:00 (UTC)."
@@ -6193,6 +6277,10 @@ msgstr "Здесь отображаются исполнения ваших ор
 #: src/ui/paper/tables.rs
 msgid "Exit"
 msgstr "Выход"
+
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "Выйти из полноэкранного режима"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
@@ -7079,6 +7167,15 @@ msgstr "Группа"
 msgid "Group transactions and track them together."
 msgstr "Группируйте транзакции и отслеживайте их вместе."
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "Группа {number}"
+
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "Группы можно вкладывать не глубже {number} уровней."
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "Поле номеров строк"
@@ -7239,6 +7336,10 @@ msgstr "Скрыть подробности, {caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "Скрыть панель избранного"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "Скрыть дерево объектов ({shortcut})"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -8721,6 +8822,10 @@ msgid "Link charts: position and zoom"
 msgstr "Связывание графиков: позиция и масштаб"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "Связывание графиков: разные таймфреймы"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "Связывание графиков: масштаб"
 
@@ -8838,6 +8943,14 @@ msgstr "Загрузка"
 #: src/ui/replay/bar.rs
 msgid "Loading history"
 msgstr "Загрузка истории"
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "Загрузка более ранних свечей для воспроизведения…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "Нет свечей {timeframe} за такой давний период"
 
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
@@ -10316,9 +10429,17 @@ msgstr "Скриптов пока нет"
 msgid "Collapse all"
 msgstr "Свернуть все"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "Свернуть группу"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "Развернуть все"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "Развернуть группу"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
@@ -10390,6 +10511,10 @@ msgstr "Не выбран ни один день недели, поэтому н
 #: src/ui/paper/tables.rs
 msgid "No working orders"
 msgstr "Нет активных ордеров"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "Нет, оставить"
 
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -14574,6 +14699,10 @@ msgstr "Показать ещё (показано {loaded} из {total})"
 msgid "Show more themes"
 msgstr "Показать больше тем"
 
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "Показать дерево объектов ({shortcut})"
+
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
 msgstr "Показывать на"
@@ -14904,8 +15033,8 @@ msgid "Spend an amount of {unit}"
 msgstr "Потратить сумму в {unit}"
 
 #: src/model/watchlist/text.rs
-msgid "Not a Binance symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
-msgstr "Это не символ Binance вида BTCUSDT или BTCUSDT.P (срочные фьючерсы не поддерживаются)"
+msgid "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
+msgstr "Это не символ {exchange} вида BTCUSDT или BTCUSDT.P (срочные фьючерсы не поддерживаются)"
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
@@ -15437,6 +15566,10 @@ msgstr "Синхронизировать сейчас"
 msgid "Sync horizontal position"
 msgstr "Синхронизировать позицию по времени"
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "Синхронизировать таймфрейм"
+
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
@@ -15456,6 +15589,10 @@ msgstr "Что синхронизировать"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "Синхронизировать масштаб"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "Если выключено, выбранный таймфрейм применяется только к выделенному графику."
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"
@@ -18988,6 +19125,10 @@ msgstr "Жёлтый"
 msgid "Yen"
 msgstr "Иена"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "Да, удалить их"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "Вчера"
@@ -19010,6 +19151,12 @@ msgstr ""
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "Можно хранить не более {max} пользовательских тем."
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "У этого символа есть заблокированные рисунки. Удалить и их тоже?"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -21345,6 +21492,10 @@ msgstr ""
 msgid "{signed} from the current price"
 msgstr "{signed} от текущей цены"
 
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr "{size} на этом компьютере"
+
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"
 msgstr "{size} на странице"
@@ -21740,10 +21891,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "Демо"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "Группа"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"
@@ -22412,10 +22563,6 @@ msgstr "Импорт из TradingView…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "Установите настольное приложение TradingView, войдите в аккаунт и откройте макеты и списки наблюдения, которые хотите перенести."
 
-#: src/ui/tradingview/preview.rs
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "У его графиков были разные интервалы. У макета DegenView он один:"
-
 #: src/ui/tradingview/mod.rs
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "Макеты, рисунки, списки наблюдения и скрипты, загруженные приложением TradingView."
@@ -22526,6 +22673,14 @@ msgstr "Сравнение с {symbol}: ему не сопоставлен ры�
 #: src/host/tradingview/apply.rs
 msgid "The script library couldn’t be opened."
 msgstr "Не удалось открыть библиотеку скриптов."
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "Графики, интервал которых нельзя сохранить, откроются на:"
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "У {source} нет свечей {interval}"
 
 #: src/ui/tradingview/words.rs
 msgid "The {interval} interval isn’t a timeframe here"
@@ -22710,6 +22865,10 @@ msgstr "Файл скрипта оказался бы вне библиотек�
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "Подтверждение входных параметров"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "Подтвердите удаление заблокированных рисунков"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs

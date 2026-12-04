@@ -85,6 +85,9 @@ pub struct ChartConfig {
     pub id: u64,
     pub symbol: String,
     pub source: DataSource,
+    /// The chart's own timeframe while the layout's are unlinked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeframe: Option<Timeframe>,
     #[serde(default)]
     pub scale_mode: crate::model::chart::price_scale::PriceScaleMode,
     #[serde(default)]
@@ -189,6 +192,7 @@ mod tests {
                     id: 1,
                     symbol: "BTCUSDT".into(),
                     source: DataSource::Binance,
+                    timeframe: None,
                     scale_mode: Default::default(),
                     appearance: crate::model::ChartAppearance::default(),
                     card: None,
@@ -198,6 +202,7 @@ mod tests {
                     id: 2,
                     symbol: "ETHUSDT".into(),
                     source: DataSource::Binance,
+                    timeframe: None,
                     scale_mode: crate::model::chart::price_scale::PriceScaleMode::Logarithmic,
                     appearance: crate::model::ChartAppearance::default(),
                     card: None,
@@ -206,6 +211,8 @@ mod tests {
             ],
             columns: vec![vec![1], vec![2]],
             sync: crate::model::ChartSyncSettings {
+                timeframe: true,
+                relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: true,
             },
@@ -223,6 +230,7 @@ mod tests {
                 id: 1,
                 symbol: "BTCUSDT".into(),
                 source: DataSource::Binance,
+                timeframe: None,
                 scale_mode: Default::default(),
                 appearance: crate::model::ChartAppearance::default(),
                 card: None,
