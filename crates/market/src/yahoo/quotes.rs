@@ -75,7 +75,8 @@ fn parse(
             rejected.insert(symbol.to_uppercase());
             continue;
         }
-        let Some(price) = number(entry.get("regularMarketPrice")).filter(|price| *price > 0.0)
+        let Some(price) =
+            number(symbol, entry.get("regularMarketPrice")).filter(|price| *price > 0.0)
         else {
             continue;
         };
@@ -86,13 +87,13 @@ fn parse(
             symbol.to_uppercase(),
             SourceQuote {
                 price,
-                previous_day_price: number(entry.get("regularMarketPreviousClose"))
+                previous_day_price: number(symbol, entry.get("regularMarketPreviousClose"))
                     .filter(|close| *close > 0.0),
                 volume_24h: volume,
                 volume_kind: volume.map(|_| VolumeKind::Shares),
                 timestamp_ms: seconds(entry.get("regularMarketTime")),
                 extended: (listed.is_none() && !session::is_trading(now_ms))
-                    .then(|| extended_quote(entry, price))
+                    .then(|| extended_quote(symbol, entry, price))
                     .flatten(),
             },
         );
@@ -100,9 +101,9 @@ fn parse(
     Ok((quotes, rejected))
 }
 
-/// A price of an entry, as traded (see `wire::price`).
-fn number(value: Option<&Value>) -> Option<f64> {
-    raw_number(value).map(clean)
+/// A price of `symbol`'s entry, as traded (see `wire::price`).
+fn number(symbol: &str, value: Option<&Value>) -> Option<f64> {
+    raw_number(value).map(|value| clean(symbol, value))
 }
 
 fn seconds(value: Option<&Value>) -> Option<i64> {
@@ -112,7 +113,7 @@ fn seconds(value: Option<&Value>) -> Option<i64> {
 /// The pre or post market price of an entry, while it belongs to the break after the regular
 /// session `regular_close` is the close of: the price whose time falls in the extended session it
 /// is named for. Yahoo leaves a stale one in the entry through the next regular session.
-fn extended_quote(entry: &Value, regular_close: f64) -> Option<ExtendedQuote> {
+fn extended_quote(symbol: &str, entry: &Value, regular_close: f64) -> Option<ExtendedQuote> {
     let regular_ms = seconds(entry.get("regularMarketTime"))?;
     let (price, timestamp_ms, named) = [
         ("postMarketPrice", "postMarketTime", ExtendedSession::Post),
@@ -121,7 +122,7 @@ fn extended_quote(entry: &Value, regular_close: f64) -> Option<ExtendedQuote> {
     .into_iter()
     .filter_map(|(price, time, named)| {
         Some((
-            number(entry.get(price)).filter(|price| *price > 0.0)?,
+            number(symbol, entry.get(price)).filter(|price| *price > 0.0)?,
             seconds(entry.get(time))?,
             named,
         ))
@@ -135,7 +136,7 @@ fn extended_quote(entry: &Value, regular_close: f64) -> Option<ExtendedQuote> {
         price,
         timestamp_ms,
         regular_close,
-        previous_close: number(entry.get("regularMarketPreviousClose"))
+        previous_close: number(symbol, entry.get("regularMarketPreviousClose"))
             .filter(|close| *close > 0.0),
         regular_close_ms: session::close_ms(session::local_day(regular_ms)),
     })
@@ -169,13 +170,13 @@ mod tests {
     #[test]
     fn a_listed_index_is_priced_with_no_pre_or_post_market() {
         let body = r#"{"quoteResponse":{"result":[{"symbol":"^RUT","exchange":"WCB",
-        "quoteType":"INDEX","currency":"USD","regularMarketPrice":2778.697,
+        "quoteType":"INDEX","currency":"USD","regularMarketPrice":2778.697021484375,
         "regularMarketPreviousClose":2766.06,"regularMarketVolume":5674420000,
         "regularMarketTime":1794603600,"preMarketPrice":2800.0,"preMarketTime":1794826800}]}}"#;
         let (quotes, rejected) = parse(body, SHUT).expect("quotes");
         assert!(rejected.is_empty());
         let rut = &quotes["^RUT"];
-        assert_eq!(rut.price, 2778.697);
+        assert_eq!(rut.price, 2778.7);
         assert_eq!(rut.volume_24h, None);
         assert_eq!(rut.extended, None);
     }

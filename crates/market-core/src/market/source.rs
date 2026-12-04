@@ -145,13 +145,17 @@ impl DataSource {
         matches!(self, Self::Oanda | Self::Tiingo)
     }
 
-    /// The decimal places the market `symbol` names is quoted in, where this build knows them: the
-    /// forex sources, as OANDA and TradingView quote them (their price scales, read 2026-12-02).
+    /// The decimal places the market `symbol` names is quoted in, where this build knows them: an
+    /// index's two, and the forex sources', as OANDA and TradingView quote them (their price
+    /// scales, read 2026-12-02).
     /// Five for currency pairs (more where a yen or a peso is priced in dollars, whose price is a
     /// small part of one), three for yen and forint pairs, gold, platinum, palladium and oil, five
     /// for silver and copper, one for index CFDs. `None` for every other market, whose price
     /// is written by its size.
     pub fn quoted_decimals(self, symbol: &str) -> Option<u8> {
+        if self.index(symbol).is_some() {
+            return Some(index::DECIMALS);
+        }
         if !self.is_forex() {
             return None;
         }
@@ -434,6 +438,8 @@ mod tests {
         assert!(yahoo.provides_volume("AAPL") && yahoo.reports_volume());
         // Points, not dollars, where a price is written; dollars to a script and a conversion.
         assert_eq!(yahoo.written_currency("^GSPC"), None);
+        assert_eq!(yahoo.quoted_decimals("^GSPC"), Some(2));
+        assert_eq!(yahoo.quoted_decimals("AAPL"), None);
         assert_eq!(yahoo.price_currency("^GSPC"), "USD");
         assert_eq!(yahoo.written_currency("AAPL").as_deref(), Some("USD"));
         // The list is Yahoo's: another source's market of that name is not one.

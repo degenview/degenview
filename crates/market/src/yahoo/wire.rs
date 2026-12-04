@@ -77,10 +77,13 @@ pub(super) fn path_segment(symbol: &str) -> String {
     crate::url::encode_component(symbol)
 }
 
-/// A price as Yahoo means it. Its numbers are single-precision (`351.114990234375` for 351.115), and
-/// no stock is quoted finer than a hundredth of a cent, so four decimals say what was traded.
-pub(super) fn price(value: f64) -> f64 {
-    (value * 10_000.0).round() / 10_000.0
+/// A price of `symbol` as Yahoo means it. Its numbers are single-precision (`351.114990234375`
+/// for 351.115), so each is rounded to the places the market is quoted in: an index's two
+/// (`7406.41015625` is 7406.41), else four, as no stock is quoted finer than a hundredth of a cent.
+pub(super) fn price(symbol: &str, value: f64) -> f64 {
+    let places = DataSource::Yahoo.quoted_decimals(symbol).unwrap_or(4);
+    let scale = 10f64.powi(i32::from(places));
+    (value * scale).round() / scale
 }
 
 /// The refusal Yahoo gives a chart request whose window holds no bar: older than the listing, or
@@ -130,9 +133,10 @@ mod tests {
 
     #[test]
     fn single_precision_noise_is_rounded_off_a_price() {
-        assert_eq!(price(351.114_990_234_375), 351.115);
-        assert_eq!(price(156.669_998_17), 156.67);
-        assert_eq!(price(0.0001), 0.0001);
+        assert_eq!(price("AAPL", 351.114_990_234_375), 351.115);
+        assert_eq!(price("AAPL", 156.669_998_17), 156.67);
+        assert_eq!(price("AAPL", 0.0001), 0.0001);
+        assert_eq!(price("^GSPC", 7_406.410_156_25), 7_406.41);
     }
 
     #[test]

@@ -268,10 +268,10 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
         out.push(Kline {
             open_time: opened,
             close_time: close_ms(length, opened),
-            open: price(o),
-            high: price(h),
-            low: price(l),
-            close: price(c),
+            open: price(symbol, o),
+            high: price(symbol, h),
+            low: price(symbol, l),
+            close: price(symbol, c),
             volume: at(volume, row).filter(|_| has_volume).unwrap_or(0.0),
         });
     }

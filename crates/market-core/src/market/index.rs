@@ -7,6 +7,9 @@
 
 use super::search_text::normalize;
 
+/// The decimal places an index level is published in.
+pub const DECIMALS: u8 = 2;
+
 /// One index, as Yahoo names it.
 #[derive(Debug, Eq, PartialEq)]
 pub struct StockIndex {

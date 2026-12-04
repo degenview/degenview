@@ -120,7 +120,7 @@ fn units_round_trip_through_storage() {
 #[test]
 fn an_index_is_stated_in_points() {
     let index = asset(DataSource::Yahoo, "^GSPC");
-    assert_eq!(PriceUnit::Quote.format_price(&index, 7_405.98), "7,405.98");
+    assert_eq!(PriceUnit::Quote.format_price(&index, 7_405.9), "7,405.90");
     assert_eq!(PriceUnit::Quote.glyph(&index), "");
     assert_eq!(PriceUnit::choices(&index), [PriceUnit::Quote]);
     assert_eq!(PriceUnit::of(AlertCurrency::Eur, &index), None);
