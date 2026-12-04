@@ -259,6 +259,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   their flag keys `…PUSDT` and syncs that back; `InstrumentId::rekey` reads it, and a reload does
   not write respelled flags, or two devices would rewrite each other. A perpetual is never offered as
   a portfolio asset. Pine's `syminfo.type` is `crypto` for both (TradingView not checked).
+- **Bitget's Reality stock tokens are not searched** (`rNKE`, `RNKEUSDT`; about 3,100 of 3,650 spot
+  markets on 2026-12-04). Their candles answer `400` (code `48001`) for `3min`, `30min` and every
+  `…utc` bar, and the plain `1day`, `1week` and `1M` they do serve open at 16:00 UTC. Charting them
+  would take candle lengths per market, folded from `4h`; `catalog::is_reality_token` leaves them
+  out. One typed or imported anyway charts on the lengths it answers.
 - **Bitget perpetuals** (checked 2026-12-04) are v2's `mix` endpoints with
   `productType=USDT-FUTURES` where spot is `spot` (`crates/market/src/bitget/wire.rs`), and
   `instType` on the one public socket. The USDC perpetuals are named `BTCPERP` and are **not

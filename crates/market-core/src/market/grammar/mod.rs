@@ -106,7 +106,8 @@ pub trait SymbolGrammar: Sync {
 pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
     match source {
         DataSource::Alpaca => &alpaca::Grammar,
-        DataSource::Binance | DataSource::Bybit | DataSource::Bitget => &perpetual::Grammar,
+        DataSource::Binance | DataSource::Bybit => &perpetual::Grammar { requoted: true },
+        DataSource::Bitget => &perpetual::Grammar { requoted: false },
         DataSource::Bitvavo => &bitvavo::Grammar,
         DataSource::CoinGecko => &coingecko::Grammar,
         DataSource::CoinMarketCap => &cmc::Grammar,

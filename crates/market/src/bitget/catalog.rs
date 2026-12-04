@@ -62,6 +62,14 @@ fn is_trading(market: Market, row: &Value) -> bool {
     }
 }
 
+/// Whether `base` is a Reality stock token (`rNKE`, a lower-case `r` before the ticker). Their
+/// spot markets answer only some candle lengths and cut days, weeks and months at 16:00 UTC, so
+/// they cannot be charted like the rest and are not offered.
+fn is_reality_token(base: &str) -> bool {
+    base.strip_prefix('r')
+        .is_some_and(|ticker| ticker.starts_with(|c: char| c.is_ascii_uppercase()))
+}
+
 /// A market whose id the app reads back as the pair Bitget lists: unchanged, and quoted in what
 /// Bitget says it is quoted in (`USDTUSD` would read as USD/TUSD).
 fn is_nameable(id: &str, quote: &str) -> bool {
@@ -82,12 +90,12 @@ fn parse_pairs(market: Market, body: &str) -> Result<Vec<Pair>, ProviderError> {
         .filter_map(|row| {
             let field = |key: &str| row.get(key)?.as_str().filter(|text| !text.is_empty());
             let id = join_market(field("symbol")?, market);
-            let quote = field("quoteCoin")?;
-            if !is_nameable(&id, quote) {
+            let (base, quote) = (field("baseCoin")?, field("quoteCoin")?);
+            if is_reality_token(base) || !is_nameable(&id, quote) {
                 return None;
             }
             Some(Pair {
-                base: field("baseCoin")?.to_uppercase(),
+                base: base.to_uppercase(),
                 quote: quote.to_uppercase(),
                 id,
             })
@@ -101,18 +109,18 @@ mod tests {
     use crate::ports::fakes::Rig;
 
     #[test]
-    fn the_spot_list_keeps_the_markets_that_trade_and_can_be_named() {
+    fn the_spot_list_keeps_the_markets_that_trade_and_can_be_charted_and_named() {
         let body = r#"{"code":"00000","data":[
             {"symbol":"BTCUSDT","baseCoin":"BTC","quoteCoin":"USDT","status":"online"},
             {"symbol":"RNKEUSDT","baseCoin":"rNKE","quoteCoin":"USDT","status":"online"},
+            {"symbol":"RENDERUSDT","baseCoin":"RENDER","quoteCoin":"USDT","status":"online"},
             {"symbol":"OLDUSDT","baseCoin":"OLD","quoteCoin":"USDT","status":"halt"},
             {"symbol":"USDTUSD","baseCoin":"USDT","quoteCoin":"USD","status":"online"},
             {"symbol":"USDTVND","baseCoin":"USDT","quoteCoin":"VND","status":"online"}
         ]}"#;
         let pairs = parse_pairs(Market::Spot, body).expect("pairs");
         let ids: Vec<&str> = pairs.iter().map(|pair| pair.id.as_str()).collect();
-        assert_eq!(ids, ["BTCUSDT", "RNKEUSDT"]);
-        assert_eq!(pairs[1].base, "RNKE");
+        assert_eq!(ids, ["BTCUSDT", "RENDERUSDT"]);
     }
 
     #[test]

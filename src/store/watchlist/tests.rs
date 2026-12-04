@@ -211,6 +211,61 @@ fn unreadable_watchlist_is_reported_and_preserved() {
     assert_eq!(count, 1);
 }
 
+/// What a build without a venue does after a rollback to it on the same profile: it can read none
+/// of the lists, and must leave every row for the build that wrote them.
+#[test]
+fn a_row_of_a_venue_this_build_lacks_leaves_every_list_as_it_was_stored() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut newer = WatchlistStore::new(shared.clone());
+    let favorites = newer.favorites();
+    newer.add_to_list(favorites, item("BTCUSDT")).unwrap();
+    let mut lists: Vec<Watchlist> = shared
+        .lock()
+        .unwrap()
+        .documents_strict("watchlist")
+        .unwrap();
+    let mut other = Watchlist::new("Newer venue");
+    other.entries.push(WatchlistEntry::Instrument(
+        WatchlistInstrument::from_market(DataSource::Bitget, "BTCUSDT", "BTCUSDT"),
+    ));
+    lists.push(other);
+    shared
+        .lock()
+        .unwrap()
+        .replace_documents("watchlist", &lists)
+        .unwrap();
+    let stored = || -> Vec<String> {
+        let store = shared.lock().unwrap();
+        let mut rows = store
+            .connection
+            .prepare("SELECT payload FROM watchlist ORDER BY position")
+            .expect("query");
+        rows.query_map([], |row| row.get(0))
+            .expect("rows")
+            .collect::<Result<_, _>>()
+            .expect("payloads")
+    };
+    shared
+        .lock()
+        .unwrap()
+        .connection
+        .execute(
+            r#"UPDATE watchlist SET payload = replace(payload, '"bitget"', '"venue_to_come"')"#,
+            [],
+        )
+        .expect("rename the venue");
+    let before = stored();
+    assert!(before.iter().any(|row| row.contains("venue_to_come")));
+
+    let mut older = WatchlistStore::new(shared.clone());
+    assert!(older.load_failed());
+    let favorites = older.favorites();
+    let _ = older.add_to_list(favorites, item("ETHUSDT"));
+    assert_eq!(stored(), before);
+}
+
 #[test]
 fn unreadable_flags_are_not_overwritten() {
     let shared = SharedStore::new(std::sync::Mutex::new(
