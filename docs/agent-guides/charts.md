@@ -34,7 +34,7 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   over it after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset(HEADER_HEIGHT)`.
   `PriceScale.top`/`height` start below it (`view`'s `top_inset`): bars clear it by default, may be
   panned under. Plot, grid, clip and pointer areas are the whole card.
-- Top-anchored items (OHLC/compare readouts, replay pick tag and badge, logs-range tag,
+- Top-anchored items (values line, compare readouts, replay pick tag and badge, logs-range tag,
   paper-trading pills) use `ChartCard::below_header(plot)` or `top_inset`, never `plot.top()`.
   Vertical pan converts pixels via `scale.height`, not `plot.height()`.
 - Snapshot: no header, zero inset, `snapshot_size()` drops the strip; geometry is the plot below the

@@ -10139,8 +10139,8 @@ msgid "OBV"
 msgstr "OBV"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr "Valores OHLC"
+msgid "Chart values"
+msgstr "Valores del gráfico"
 
 #: src/pine_studio/sheets.rs src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs src/ui/kit/confirm.rs
@@ -10476,8 +10476,8 @@ msgid "Open {layout}"
 msgstr "Abrir {layout}"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "Open, high, low and close under the crosshair, with volume where the market has it."
-msgstr "Apertura, máximo, mínimo y cierre bajo la cruz, con volumen si el mercado lo tiene."
+msgid "Open, high, low and close above the chart, for the bar under the crosshair or else the last one."
+msgstr "Apertura, máximo, mínimo y cierre sobre el gráfico, de la vela bajo la cruz o, si no, de la última."
 
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
@@ -15788,8 +15788,8 @@ msgid "The value of each candle the line follows."
 msgstr "El valor de cada vela que sigue la línea."
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The values box under the crosshair is hidden. The crosshair itself stays."
-msgstr "El cuadro de valores bajo la cruz está oculto. La cruz se mantiene."
+msgid "The values line above the chart is hidden. The crosshair stays."
+msgstr "La línea de valores sobre el gráfico está oculta. La cruz se mantiene."
 
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."

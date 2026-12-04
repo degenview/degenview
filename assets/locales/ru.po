@@ -10884,8 +10884,8 @@ msgid "OBV"
 msgstr "OBV"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr "Значения OHLC"
+msgid "Chart values"
+msgstr "Значения графика"
 
 #: src/pine_studio/sheets.rs src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs src/ui/kit/confirm.rs
@@ -11262,12 +11262,8 @@ msgid "Open {layout}"
 msgstr "Открыть {layout}"
 
 #: src/ui/chart/settings/canvas.rs
-msgid ""
-"Open, high, low and close under the crosshair, with volume where the market "
-"has it."
-msgstr ""
-"Цены открытия, максимума, минимума и закрытия под перекрестием, а также "
-"объём, если он есть на рынке."
+msgid "Open, high, low and close above the chart, for the bar under the crosshair or else the last one."
+msgstr "Открытие, максимум, минимум и закрытие над графиком: для свечи под перекрестием, иначе для последней."
 
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
@@ -16936,9 +16932,8 @@ msgid "The value of each candle the line follows."
 msgstr "Значение каждой свечи, по которому строится линия."
 
 #: src/ui/chart/settings/canvas.rs
-msgid ""
-"The values box under the crosshair is hidden. The crosshair itself stays."
-msgstr "Окно значений под перекрестием скрыто. Само перекрестие остаётся."
+msgid "The values line above the chart is hidden. The crosshair stays."
+msgstr "Строка значений над графиком скрыта. Перекрестие остаётся."
 
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."

@@ -10100,8 +10100,8 @@ msgid "OBV"
 msgstr "OBV"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr "OHLC 数值"
+msgid "Chart values"
+msgstr "图表数值"
 
 #: src/pine_studio/sheets.rs src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs src/ui/kit/confirm.rs
@@ -10437,8 +10437,8 @@ msgid "Open {layout}"
 msgstr "打开 {layout}"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "Open, high, low and close under the crosshair, with volume where the market has it."
-msgstr "十字光标下方显示开盘价、最高价、最低价和收盘价，有成交量的市场还会显示成交量。"
+msgid "Open, high, low and close above the chart, for the bar under the crosshair or else the last one."
+msgstr "图表上方显示十字线所在 K 线的开盘价、最高价、最低价和收盘价，否则显示最后一根。"
 
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
@@ -15737,8 +15737,8 @@ msgid "The value of each candle the line follows."
 msgstr "线条所跟随的每根K线的取值。"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "The values box under the crosshair is hidden. The crosshair itself stays."
-msgstr "十字光标下方的数值框已隐藏，十字光标本身保留。"
+msgid "The values line above the chart is hidden. The crosshair stays."
+msgstr "图表上方的数值行已隐藏。十字线保留。"
 
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."

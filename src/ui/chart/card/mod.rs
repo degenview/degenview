@@ -971,6 +971,7 @@ mod snapshot;
 mod snapshot_select;
 mod sync;
 mod table;
+mod values_line;
 mod values_tooltip;
 mod view;
 mod zoom_rect;

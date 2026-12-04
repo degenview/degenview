@@ -392,14 +392,16 @@ fn watermark_row(ui: &mut Ui, canvas: &mut ChartCanvas, default: Rgba) {
 
 // MARK: Readout
 
-/// The box of values under the crosshair, on or off. The crosshair lines and tags stay either way.
+/// The line of values above the chart, on or off. The crosshair lines and tags stay either way.
 fn readout_row(ui: &mut Ui, on: &mut bool) {
     let hint = if *on {
-        tr!("Open, high, low and close under the crosshair, with volume where the market has it.")
+        tr!(
+            "Open, high, low and close above the chart, for the bar under the crosshair or else the last one."
+        )
     } else {
-        tr!("The values box under the crosshair is hidden. The crosshair itself stays.")
+        tr!("The values line above the chart is hidden. The crosshair stays.")
     };
-    card::card(ui, Icon::Eye, tr!("OHLC values"), Some(hint), |ui| {
+    card::card(ui, Icon::Eye, tr!("Chart values"), Some(hint), |ui| {
         card::switch(ui, on);
     });
 }

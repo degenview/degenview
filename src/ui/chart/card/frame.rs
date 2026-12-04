@@ -769,51 +769,122 @@ impl ChartCard {
                 grid,
             );
         }
-        if let Some((crosshair, x)) = decor.crosshair.and_then(|crosshair| {
-            let slots = view.geometry(plot, bars.len()).slots();
-            self.crosshair_column(crosshair, decor.chart_id, data.source, plot, slots, bars)
-                .map(|x| (crosshair, x))
-        }) {
-            self.draw_crosshair(
-                painter,
-                plot,
-                rect,
-                &layout.pane_rects,
-                &layout.pane_outputs,
-                view.visible,
-                crosshair,
-                decor.chart_id,
-                x,
-                scale,
-                shown,
-                slot_width,
-                lead,
-                data.source.provides_volume(),
-                style,
-                main_visible,
-                &CrosshairBars {
-                    calendar,
-                    chart_type,
-                    synthetic: shown_synthetic,
-                    previous_close,
-                    source_candles: candles,
-                    pine: pine_layers
-                        .iter()
-                        .map(|(pine_layer, _)| pine_layer.pine)
-                        .collect(),
-                    shown_len: shown.len(),
-                    tail,
-                    overlays: (&overlay_frame, view),
-                    grid,
-                    indicators: &series,
-                    indicator_config: &drawn_indicators,
-                    pane_pine: layout
-                        .pane_outputs
-                        .iter()
-                        .map(|(_, output)| &***output)
-                        .collect(),
-                },
-            );
+        let show_volume = data.source.provides_volume();
+        let info = CrosshairBars {
+            calendar,
+            chart_type,
+            synthetic: shown_synthetic,
+            previous_close,
+            source_candles: candles,
+            pine: pine_layers
+                .iter()
+                .map(|(pine_layer, _)| pine_layer.pine)
+                .collect(),
+            shown_len: shown.len(),
+            tail,
+            overlays: (&overlay_frame, view),
+            grid,
+            indicators: &series,
+            indicator_config: &drawn_indicators,
+            pane_pine: layout
+                .pane_outputs
+                .iter()
+                .map(|(_, output)| &***output)
+                .collect(),
+        };
+        let hovered_slot = decor
+            .crosshair
+            .and_then(|crosshair| {
+                let slots = view.geometry(plot, bars.len()).slots();
+                self.crosshair_column(crosshair, decor.chart_id, data.source, plot, slots, bars)
+                    .map(|x| (crosshair, x))
+            })
+            .and_then(|(crosshair, x)| {
+                self.draw_crosshair(
+                    painter,
+                    plot,
+                    rect,
+                    &layout.pane_rects,
+                    &layout.pane_outputs,
+                    view.visible,
+                    crosshair,
+                    decor.chart_id,
+                    x,
+                    scale,
+                    shown,
+                    slot_width,
+                    lead,
+                    style,
+                    main_visible,
+                    &info,
+                )
+                .map(|index| (crosshair, index))
+            });
+
+        // The values line names the bar under the crosshair, or else the last one. The header
+        // covers the plot's top, so it starts under that.
+        let below_header = Rect::from_min_max(
+            Pos2::new(
+                plot.left(),
+                (plot.top() + layout.top_inset).min(plot.bottom()),
+            ),
+            plot.max,
+        );
+        let mut status_bottom = below_header.top() - 4.0;
+        if style.ohlc_readout && main_visible {
+            let index = decor
+                .crosshair
+                .filter(|_| self.cursor.caps().readout)
+                .and_then(|crosshair| {
+                    self.crosshair_bar(
+                        Some(crosshair),
+                        decor.chart_id,
+                        data.source,
+                        plot,
+                        view,
+                        bars,
+                    )
+                })
+                .or_else(|| bars.len().checked_sub(1));
+            if let Some(index) = index {
+                // All the bars, so the last one can be named while it is panned out of view.
+                let whole = CrosshairBars {
+                    synthetic: synthetic_bars,
+                    previous_close: None,
+                    shown_len: bars.len(),
+                    tail: 0,
+                    ..info.clone()
+                };
+                let previous = index.checked_sub(1).map(|before| bars[before].close);
+                let bottom = self.paint_values_line(
+                    &main_painter,
+                    below_header,
+                    style,
+                    &whole,
+                    (index, &bars[index], previous),
+                    show_volume,
+                );
+                status_bottom = status_bottom.max(bottom);
+            }
+        }
+        if let Some((crosshair, index)) = hovered_slot {
+            overlay_card::remember(painter.ctx(), decor.chart_id, index, status_bottom);
+            if self.shows_values_tooltip()
+                && crosshair.owner_id == decor.chart_id
+                && !crosshair.frozen
+            {
+                let previous = match index.checked_sub(1) {
+                    Some(before) => Some(shown[before].close),
+                    None => info.previous_close,
+                };
+                self.draw_values_tooltip(
+                    painter,
+                    plot,
+                    &info,
+                    (index, &shown[index], previous),
+                    show_volume,
+                );
+            }
         }
 
         if let Some(crosshair) = decor.crosshair {

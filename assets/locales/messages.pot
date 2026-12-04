@@ -3178,6 +3178,10 @@ msgstr ""
 msgid "Chart type: {chart_type}"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid "Chart values"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Chart {count} choice"
 msgid_plural "Chart {count} choices"
@@ -3199,6 +3203,10 @@ msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Charts that already use it keep their look."
+msgstr ""
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
 msgstr ""
 
 #: src/ui/trade/tables.rs
@@ -7569,7 +7577,6 @@ msgstr ""
 msgid "Group transactions and track them together."
 msgstr ""
 
-#: src/model/tradingview/plan/layout.rs
 #: src/workspace/chart/context/mod.rs
 msgid "Group {number}"
 msgstr ""
@@ -9452,14 +9459,6 @@ msgstr ""
 msgid "Loading history"
 msgstr ""
 
-#: src/ui/chart/card/body.rs
-msgid "Loading older candles for the replay…"
-msgstr ""
-
-#: src/ui/chart/card/body.rs
-msgid "No {timeframe} candles this far back"
-msgstr ""
-
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
 msgstr ""
@@ -9482,6 +9481,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Loading models…"
+msgstr ""
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
 msgstr ""
 
 #: src/ui/portfolio/overview/hero.rs
@@ -11068,6 +11071,10 @@ msgstr ""
 msgid "No working orders"
 msgstr ""
 
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr ""
+
 #: src/workspace/drawing/mod.rs
 msgid "No, keep them"
 msgstr ""
@@ -11486,10 +11493,6 @@ msgstr ""
 msgid "OBV"
 msgstr ""
 
-#: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr ""
-
 #: src/pine_studio/sheets.rs
 #: src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs
@@ -11537,6 +11540,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Off shows them only while the position is selected."
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
 msgstr ""
 
 #: src/platform.rs
@@ -11887,8 +11894,8 @@ msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
 msgid ""
-"Open, high, low and close under the crosshair, with volume where the market "
-"has it."
+"Open, high, low and close above the chart, for the bar under the crosshair or "
+"else the last one."
 msgstr ""
 
 #: src/service/llm/mod.rs
@@ -16558,10 +16565,6 @@ msgstr ""
 msgid "Sync horizontal position"
 msgstr ""
 
-#: src/ui/workspace/link_charts.rs
-msgid "Sync timeframe"
-msgstr ""
-
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
@@ -16572,16 +16575,16 @@ msgstr ""
 msgid "Sync this tab’s charts with other tabs."
 msgstr ""
 
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr ""
+
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Sync what"
 msgstr ""
 
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Off, the timeframe you pick applies to the selected chart only."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -17946,8 +17949,7 @@ msgid "The value of each candle the line follows."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
-msgid ""
-"The values box under the crosshair is hidden. The crosshair itself stays."
+msgid "The values line above the chart is hidden. The crosshair stays."
 msgstr ""
 
 #: src/ui/trade/order_sheet/status.rs
@@ -17966,14 +17968,6 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 msgid "The whole chart that has the focus"
-msgstr ""
-
-#: src/ui/tradingview/preview/cards.rs
-msgid "Charts whose interval can’t be kept open on:"
-msgstr ""
-
-#: src/ui/tradingview/words.rs
-msgid "{source} has no {interval} candles"
 msgstr ""
 
 #: src/ui/tradingview/words.rs
@@ -22579,6 +22573,10 @@ msgstr ""
 msgid "{source} can't chart {timeframe}"
 msgstr ""
 
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr ""
+
 #: src/ui/chart/card/mod.rs
 msgid "{source} rate limit reached · showing the last result"
 msgstr ""
@@ -23010,6 +23008,7 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr ""
 
+#: src/model/tradingview/plan/layout.rs
 #: src/ui/chart/object_tree/mod.rs
 msgctxt "a group of drawings in the Object tree"
 msgid "Group"
