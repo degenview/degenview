@@ -1,0 +1,84 @@
+//@version=6
+indicator("Market Cap", overlay = true)
+
+string inSup = input.string("", "Circulating supply override (number of coins, blank = built-in)")
+string inFdv = input.string("", "Max or total supply override (blank = built-in)")
+bool inLbl = input.bool(true, "Label on the last bar")
+string inPos = input.string("top_right", "Table position", options = ["top_right", "top_center", "top_left", "middle_right", "bottom_right"])
+
+// Built-in supplies (CoinGecko, 03 Dec 2026): circulating / max-or-total. Update by editing the two overrides.
+string t = str.upper(syminfo.ticker)
+float cs = na
+float ts = na
+string nm = ""
+if str.contains(t, "JUP")
+    cs := 3319369204.0
+    ts := 6861485487.0
+    nm := "JUP"
+else if str.contains(t, "PYTH")
+    cs := 7874957741.0
+    ts := 10000000000.0
+    nm := "PYTH"
+else if str.contains(t, "DEEP")
+    cs := 2500000000.0
+    ts := 10000000000.0
+    nm := "DEEP"
+else if str.contains(t, "EVAA")
+    cs := 6617972.0
+    ts := 50000000.0
+    nm := "EVAA"
+else if str.contains(t, "ALGO")
+    cs := 9084307510.0
+    ts := 10000000000.0
+    nm := "ALGO"
+else if str.contains(t, "QRL")
+    cs := 78392960.0
+    ts := 105000000.0
+    nm := "QRL"
+else if str.contains(t, "STONK")
+    cs := 763099027.0
+    nm := "STONK"
+else if str.contains(t, "BTC")
+    cs := 20119925.0
+    ts := 21000000.0
+    nm := "BTC"
+float oc = str.tonumber(inSup)
+float ot = str.tonumber(inFdv)
+if not na(oc) and oc > 0
+    cs := oc
+if not na(ot) and ot > 0
+    ts := ot
+
+fmtB(float v) =>
+    string s = "n/a"
+    if not na(v)
+        if v >= 1e12
+            s := "$" + str.tostring(v / 1e12, "#.##") + "T"
+        else if v >= 1e9
+            s := "$" + str.tostring(v / 1e9, "#.##") + "B"
+        else if v >= 1e6
+            s := "$" + str.tostring(v / 1e6, "#.##") + "M"
+        else if v >= 1e3
+            s := "$" + str.tostring(v / 1e3, "#.#") + "K"
+        else
+            s := "$" + str.tostring(v, "#")
+    s
+
+string posS = inPos
+var table tb = table.new(posS == "top_center" ? position.top_center : posS == "top_left" ? position.top_left : posS == "middle_right" ? position.middle_right : posS == "bottom_right" ? position.bottom_right : position.top_right, 2, 4, bgcolor = color.new(color.black, 25), border_width = 1)
+var label lb = na
+if barstate.islast
+    float mc = na(cs) ? na : close * cs
+    float fd = na(ts) ? na : close * ts
+    table.cell(tb, 0, 0, "Market cap", text_color = color.white, text_size = size.small)
+    table.cell(tb, 1, 0, na(cs) ? "set supply" : fmtB(mc), text_color = color.lime, text_size = size.small)
+    table.cell(tb, 0, 1, "FDV (max supply)", text_color = color.white, text_size = size.small)
+    table.cell(tb, 1, 1, na(ts) ? "-" : fmtB(fd), text_color = color.white, text_size = size.small)
+    table.cell(tb, 0, 2, "Circ. supply", text_color = color.gray, text_size = size.tiny)
+    table.cell(tb, 1, 2, na(cs) ? "-" : str.tostring(cs / 1e6, "#.##") + "M", text_color = color.gray, text_size = size.tiny)
+    table.cell(tb, 0, 3, "Source", text_color = color.gray, text_size = size.tiny)
+    table.cell(tb, 1, 3, "price x supply, supply static", text_color = color.gray, text_size = size.tiny)
+    if inLbl and not na(mc)
+        if not na(lb)
+            label.delete(lb)
+        lb := label.new(bar_index, high, "MC " + fmtB(mc), style = label.style_label_down, color = color.new(color.black, 20), textcolor = color.lime, size = size.small)
