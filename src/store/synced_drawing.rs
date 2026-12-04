@@ -1,0 +1,110 @@
+//! Drawings shared between charts ([`SyncedDrawing`]), one row each.
+//!
+//! Rows are written and removed one at a time, never as a collection: a row a newer build wrote
+//! (with a scope this one does not know, say) is left where it is and holds nothing else up.
+
+use super::Store;
+use crate::model::drawings::synced::{Scope, SyncedDrawing};
+use rusqlite::{OptionalExtension, params};
+use std::collections::HashSet;
+
+pub const TABLE: &str = "synced_drawing";
+
+impl Store {
+    /// Every shared drawing this build can read, in no particular order.
+    pub fn synced_drawings(&self) -> rusqlite::Result<Vec<SyncedDrawing>> {
+        let mut statement = self
+            .connection
+            .prepare(&format!("SELECT payload FROM {TABLE}"))?;
+        let payloads = statement
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(payloads
+            .iter()
+            .filter_map(|payload| serde_json::from_str::<SyncedDrawing>(payload).ok())
+            .filter(SyncedDrawing::is_sound)
+            .collect())
+    }
+
+    #[allow(dead_code)] // The app that shares drawings comes next.
+    /// Writes `rows` over those of the same ids. With sync on, what changed is queued for upload
+    /// in the same step.
+    pub fn put_synced_drawings(&self, rows: &[SyncedDrawing]) -> rusqlite::Result<()> {
+        self.in_savepoint("put_synced_drawings", || {
+            for row in rows {
+                let payload = serde_json::to_string(row)
+                    .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
+                self.write_synced_payload(&row.id.to_string(), &payload)?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Removes the drawings `ids`. With sync on, other Macs remove them too.
+    pub fn remove_synced_drawings(&self, ids: &[u64]) -> rusqlite::Result<()> {
+        self.in_savepoint("remove_synced_drawings", || {
+            for id in ids {
+                self.delete_synced_payload(&id.to_string())?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Removes what is shared within `layouts`, which are gone.
+    pub(in crate::store) fn remove_synced_of_layouts(
+        &self,
+        layouts: &HashSet<u64>,
+    ) -> rusqlite::Result<()> {
+        if layouts.is_empty() {
+            return Ok(());
+        }
+        let ids: Vec<u64> = self
+            .synced_drawings()?
+            .into_iter()
+            .filter(|row| matches!(row.scope, Scope::Layout(layout) if layouts.contains(&layout)))
+            .map(|row| row.id)
+            .collect();
+        self.remove_synced_drawings(&ids)
+    }
+
+    /// The stored row `id`, as text.
+    pub(crate) fn synced_payload(&self, id: &str) -> rusqlite::Result<Option<String>> {
+        self.connection
+            .query_row(
+                &format!("SELECT payload FROM {TABLE} WHERE id = ?1"),
+                [id],
+                |row| row.get(0),
+            )
+            .optional()
+    }
+
+    /// Writes one row's text, queued for upload when it differs from what was there.
+    pub(crate) fn write_synced_payload(&self, id: &str, payload: &str) -> rusqlite::Result<()> {
+        let old = self.synced_payload(id)?;
+        if old.as_deref() == Some(payload) {
+            return Ok(());
+        }
+        self.connection.execute(
+            &format!("INSERT OR REPLACE INTO {TABLE} (id, position, payload) VALUES (?1, 0, ?2)"),
+            params![id, payload],
+        )?;
+        if self.sync_enabled() {
+            let old: Vec<_> = old.into_iter().map(|old| (id.to_owned(), old)).collect();
+            self.track_documents(TABLE, &old, &[(id.to_owned(), 0, payload.to_owned())])?;
+        }
+        Ok(())
+    }
+
+    /// Removes one row, queued as a delete.
+    pub(crate) fn delete_synced_payload(&self, id: &str) -> rusqlite::Result<()> {
+        let Some(old) = self.synced_payload(id)? else {
+            return Ok(());
+        };
+        self.connection
+            .execute(&format!("DELETE FROM {TABLE} WHERE id = ?1"), [id])?;
+        if self.sync_enabled() {
+            self.track_documents(TABLE, &[(id.to_owned(), old)], &[])?;
+        }
+        Ok(())
+    }
+}

@@ -2,6 +2,7 @@
 
 use crate::model::SavedView;
 use crate::store::{Document, Store};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 impl Document for SavedView {
@@ -44,8 +45,21 @@ impl Store {
         })
     }
 
+    /// Replaces the saved layouts. What is shared within a layout that is not among them any more
+    /// goes with it.
     pub fn replace_saved_views(&self, views: &[SavedView]) -> rusqlite::Result<()> {
-        self.replace_documents("saved_view", views)
+        self.in_savepoint("replace_saved_views", || {
+            let mut statement = self.connection.prepare("SELECT id FROM saved_view")?;
+            let mut gone = statement
+                .query_map([], |row| row.get::<_, String>(0))?
+                .filter_map(|id| id.map(|id| id.parse::<u64>().ok()).transpose())
+                .collect::<rusqlite::Result<HashSet<u64>>>()?;
+            for view in views {
+                gone.remove(&view.id);
+            }
+            self.replace_documents("saved_view", views)?;
+            self.remove_synced_of_layouts(&gone)
+        })
     }
 }
 
