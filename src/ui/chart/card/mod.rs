@@ -1006,6 +1006,8 @@ mod countdown_tests;
 #[cfg(test)]
 mod overlay_tests;
 #[cfg(test)]
+mod values_line_tests;
+#[cfg(test)]
 mod values_tooltip_tests;
 
 #[cfg(test)]
