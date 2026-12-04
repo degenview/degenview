@@ -1270,7 +1270,7 @@ mod tests {
             asked: asked.clone(),
             failing: Some(1),
         });
-        // Hour 24 needs the second day, and the ask for it fails.
+        // Hour 23 closes the first day, and the ask for it fails.
         let update = stepped_to(&mut controller, 24);
         assert_eq!(update.output.plots[1].values[24], Some(100.0), "kept");
         assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 2);
@@ -1290,6 +1290,14 @@ mod tests {
         timeframe: &str,
         provider: Box<dyn crate::pine::runtime::support::SecurityDataProvider>,
     ) -> Vec<Option<f64>> {
+        stepping(timeframe, provider).1
+    }
+
+    /// [`stepped`], with the controller to step further.
+    fn stepping(
+        timeframe: &str,
+        provider: Box<dyn crate::pine::runtime::support::SecurityDataProvider>,
+    ) -> (ExecutionController, Vec<Option<f64>>) {
         let mut controller = ExecutionController::new(
             &format!(
                 "//@version=6\nindicator(\"T\")\n\
@@ -1311,7 +1319,8 @@ mod tests {
             assert!(!update.rebuilt);
         }
         assert!(update.error.is_none(), "{:?}", update.error);
-        update.output.plots[0].values[10..].to_vec()
+        let values = update.output.plots[0].values[10..].to_vec();
+        (controller, values)
     }
 
     /// 5h candles folded from the hours the chart reaches, so the newest is only half formed.
@@ -1342,6 +1351,37 @@ mod tests {
             stepped("300", Box::new(FoldedToTheChart)),
             [Some(9.0), Some(9.0), Some(9.0), Some(9.0), Some(14.0)]
         );
+    }
+
+    /// [`FoldedToTheChart`], not answering the second time it is asked.
+    struct FailsTheSecondAsk(std::sync::atomic::AtomicUsize);
+    impl crate::pine::runtime::support::SecurityDataProvider for FailsTheSecondAsk {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+
+        fn candles_over(
+            &self,
+            key: &crate::pine::runtime::support::SecurityKey,
+            chart: crate::pine::runtime::support::ChartSpan,
+        ) -> Option<Vec<Kline>> {
+            if self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 1 {
+                return None;
+            }
+            FoldedToTheChart.candles_over(key, chart)
+        }
+    }
+
+    #[test]
+    fn a_half_formed_candle_is_not_committed_when_it_cannot_be_asked_for_again() {
+        // The ask on hour 14, which closes the third bucket, fails: its half-formed candle is not
+        // the bucket's close.
+        let (mut controller, values) =
+            stepping("300", Box::new(FailsTheSecondAsk(Default::default())));
+        assert_eq!(values, [Some(9.0); 5]);
+        controller.session.security_retry_after = std::time::Duration::ZERO;
+        let update = controller.update(&hours(16), None, AFTER);
+        assert_eq!(update.output.plots[0].values[15], Some(14.0), "once it is");
     }
 
     /// Only the newest three hourly candles the chart reaches.

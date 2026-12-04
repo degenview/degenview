@@ -458,7 +458,9 @@
   A bar replay step or an arriving history bar would otherwise read values frozen at the load. A day's
   candle serves all its hours but the last; a series of the chart's own length or finer is asked for once
   per bar. A request site keeps its place in a series by time (`SecuritySite::completed_through`), since a
-  series asked for again need not begin where the last one did. With `lookahead_on`, a half-formed candle
+  series asked for again need not begin where the last one did. A candle the chart was inside at the last successful ask
+  is never committed (`SecurityRequest::may_be_half_formed`): if the ask on the bar that closes it
+  fails, the site keeps its last value until an ask succeeds. With `lookahead_on`, a half-formed candle
   is shown as it stood at that ask until the bar that closes it. A failed extension keeps the old candles and waits `security_retry_after`. A history bar
   applied after the load also moves `history_end`, so its intrabars are confirmed.
   The host's `SeriesCache` answers such an ask from memory when the candles up to the chart's end are

@@ -257,8 +257,22 @@ struct SecurityRequest {
     /// every one.
     recent_bars: usize,
     foreign: Option<Arc<Vec<Kline>>>,
+    /// Where the chart ended when `foreign` was asked for ([`SecurityRequest::may_be_half_formed`]).
+    /// None for the chart's own symbol, and for a provider that was not told.
+    asked_end: Option<i64>,
     /// Where the series' market cuts its buckets (the chart's for its own symbol).
     grid: Grid,
+}
+
+impl SecurityRequest {
+    /// Whether `candle` of `foreign` may be only as far as the chart had come when the series was
+    /// asked for, the chart then ending inside it: so it stays until an ask past it succeeds.
+    fn may_be_half_formed(&self, candle: &Kline) -> bool {
+        self.asked_end.is_some_and(|asked| {
+            candle.open_time < asked
+                && asked < time::bucket::end(self.grid, candle.open_time, self.interval)
+        })
+    }
 }
 
 // MARK: Entry points
@@ -458,6 +472,7 @@ impl Session {
                 gaps_on: false,
                 recent_bars,
                 foreign: None,
+                asked_end: None,
                 grid,
             };
             return self.serve_intrabars(&candles, &request, site, context);
@@ -481,6 +496,7 @@ impl Session {
                     gaps_on: false,
                     recent_bars,
                     foreign: None,
+                    asked_end: None,
                     grid: self.symbol.grid,
                 },
                 site,
@@ -618,14 +634,18 @@ impl Session {
             && self.bar_seconds > 0.0
             && !time::bucket::nests(interval, self.bar_seconds);
         let recent_bars = calc_bars_count(&values);
+        let mut asked_end = None;
         let foreign = if !is_chart_symbol || straddles {
             let key = SecurityKey {
                 symbol: symbol_name.clone(),
                 interval,
                 depth: SeriesDepth::of(recent_bars),
             };
-            match self.series(key, context.flags.is_realtime) {
-                Some(candles) => Some(candles),
+            match self.series(key.clone(), context.flags.is_realtime) {
+                Some(candles) => {
+                    asked_end = self.asked_end(&key);
+                    Some(candles)
+                }
                 None if straddles => {
                     return Err(self.unfoldable_timeframe(interval, range));
                 }
@@ -654,6 +674,7 @@ impl Session {
                 == Some("barmerge.gaps_on"),
             recent_bars,
             foreign,
+            asked_end,
             grid,
         }))
     }
@@ -727,6 +748,12 @@ impl Session {
             },
         );
         answer
+    }
+
+    /// Where the chart ended when the series held for `key` was asked for.
+    fn asked_end(&self, key: &SecurityKey) -> Option<i64> {
+        let reaches = self.security_series.get(key)?.reaches?;
+        (self.bar_seconds > 0.0).then(|| self.chart_end(reaches))
     }
 
     /// Whether the chart has reached candles that `known`, the answer for `key`, may not hold: its
@@ -1264,6 +1291,7 @@ impl Session {
             let chart_close = self.bar_end(&bar);
             while let Some(candle) = candles.get(done) {
                 if time::bucket::end(request.grid, candle.open_time, request.interval) > chart_close
+                    || request.may_be_half_formed(candle)
                 {
                     break;
                 }
@@ -1285,6 +1313,7 @@ impl Session {
         let opens = held.is_some_and(|index| state.bucket != Some(candles[index].open_time));
         let closes = held.is_some_and(|index| {
             index >= done
+                && !request.may_be_half_formed(&candles[index])
                 && time::bucket::end(request.grid, candles[index].open_time, request.interval)
                     <= self.bar_end(&bar)
         });
@@ -1365,6 +1394,7 @@ impl Session {
             gaps_on: false,
             recent_bars: 0,
             foreign: None,
+            asked_end: None,
             grid,
         };
         let chart = chart.reading(candles, interval, grid);
