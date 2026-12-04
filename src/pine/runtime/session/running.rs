@@ -77,7 +77,7 @@ impl Session {
                 seconds,
             );
             match self.now_ms {
-                Some(now) if precedes_live_bar => end.max(now),
+                Some(now) if precedes_live_bar => end.max(self.symbol.market_time_ms(now)),
                 _ => end,
             }
         });
