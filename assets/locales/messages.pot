@@ -4819,6 +4819,10 @@ msgstr ""
 msgid "Crypto exchanges"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr ""
+
 #: src/ui/alert/editor.rs
 #: src/ui/paper/account_sheet.rs
 msgid "Currency"
@@ -8409,6 +8413,10 @@ msgstr ""
 msgid "Indicators: this chart takes none"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr ""
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr ""
@@ -9807,10 +9815,6 @@ msgstr ""
 msgid ""
 "Market data, live price feeds, updates, link previews, webhooks, AI requests, "
 "chart sharing and live trading."
-msgstr ""
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
@@ -18982,6 +18986,10 @@ msgstr ""
 #: src/model/alert/mod.rs
 #: src/model/portfolio/mod.rs
 msgid "US Dollar"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
 msgstr ""
 
 #: src/model/session_stats/mod.rs

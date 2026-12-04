@@ -17,10 +17,12 @@ use crate::service::discovery::trend::Fetch;
 use crate::service::work_queue::{self, Pending};
 use crate::service::{self};
 use degenview_market::error::ProviderError;
+use degenview_market::venue::search::NAME_SEPARATOR;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::currency::is_dollar_quote;
+use degenview_market_core::market::index;
 use degenview_market_core::market::well_known;
 use eframe::egui;
 use std::collections::HashMap;
@@ -61,6 +63,8 @@ pub enum Scope {
     /// Crypto, stocks and forex together.
     All,
     Stocks,
+    /// Stock market indices: Yahoo's, and Oanda's and Tiingo's CFDs on them.
+    Indices,
     Crypto,
     /// Oanda's and Tiingo's forex, metals and index CFDs.
     Forex,
@@ -73,9 +77,10 @@ pub enum Scope {
 }
 
 impl Scope {
-    pub const TABS: [Self; 7] = [
+    pub const TABS: [Self; 8] = [
         Self::All,
         Self::Stocks,
+        Self::Indices,
         Self::Crypto,
         Self::Forex,
         Self::Predictions,
@@ -87,6 +92,7 @@ impl Scope {
         match self {
             Self::All => tr!("All"),
             Self::Stocks => tr!("Stocks"),
+            Self::Indices => tr!("Indices"),
             Self::Crypto => tr!("Crypto"),
             Self::Forex => tr!("Forex"),
             Self::Predictions => tr!("Predictions"),
@@ -99,6 +105,7 @@ impl Scope {
         match self {
             Self::All | Self::Watchlists => PROVIDERS.contains(&source),
             Self::Stocks => source.trades_us_session(),
+            Self::Indices => source == DataSource::Yahoo || source.is_forex(),
             Self::Forex => source.is_forex(),
             Self::Crypto => {
                 PROVIDERS.contains(&source) && !source.trades_us_session() && !source.is_forex()
@@ -106,6 +113,18 @@ impl Scope {
             Self::Predictions => PREDICTION_PROVIDERS.contains(&source),
             Self::Dashboards => source == DataSource::CoinMarketCap,
         }
+    }
+
+    /// Whether the tab lists `result`. A venue's markets are not all of one kind: Yahoo's indices
+    /// are listed under Indices and not among its stocks, and a forex source's currency pairs are
+    /// no index.
+    pub fn shows(self, result: &SearchResult) -> bool {
+        self.includes(result.source)
+            && match self {
+                Self::Indices => result.source.is_index(&result.full_symbol),
+                Self::Stocks => !result.source.is_index(&result.full_symbol),
+                _ => true,
+            }
     }
 
     /// Whether the tab asks the providers; the others read lists the picker already holds.
@@ -149,9 +168,25 @@ impl Scope {
             Self::Predictions => tr!("Search markets (e.g. Bitcoin, Fed, election)"),
             Self::Dashboards => tr!("Filter indices and portfolio views"),
             Self::Watchlists => tr!("Filter your watchlists"),
-            Self::All | Self::Stocks | Self::Crypto | Self::Forex => tr!("Search symbol…"),
+            Self::All | Self::Stocks | Self::Indices | Self::Crypto | Self::Forex => {
+                tr!("Search symbol…")
+            }
         }
     }
+}
+
+/// Every index Yahoo charts here: what the Indices tab lists before anything is typed.
+pub fn us_indices() -> Vec<SearchResult> {
+    index::STOCK_INDICES
+        .iter()
+        .map(|index| {
+            SearchResult::new(
+                DataSource::Yahoo,
+                format!("{}{NAME_SEPARATOR}{}", index.symbol, index.name),
+                index.symbol,
+            )
+        })
+        .collect()
 }
 
 /// Markets offered before anything is typed and nothing has been picked yet: the largest crypto
@@ -179,9 +214,9 @@ pub fn market_kind(source: DataSource) -> &'static str {
     }
 }
 
-/// Whether a hit is a stock market index, listed beside its source's stocks.
+/// Whether a hit is a stock market index, listed beside its source's other markets.
 fn is_index(result: &SearchResult) -> bool {
-    result.source.index(&result.full_symbol).is_some()
+    result.source.is_index(&result.full_symbol)
 }
 
 /// [`market_kind`] of one hit: a perpetual and an index say that they are one.
@@ -357,7 +392,13 @@ impl SymbolSearch {
         for source in &sources {
             let slot = (key.clone(), *source);
             match self.answers.get(&slot) {
-                Some(Ok(results)) => groups.push(results.clone()),
+                Some(Ok(results)) => groups.push(
+                    results
+                        .iter()
+                        .filter(|result| scope.shows(result))
+                        .cloned()
+                        .collect(),
+                ),
                 Some(Err(error)) => errors.push((*source, error.clone())),
                 None => searching = true,
             }
@@ -493,6 +534,10 @@ mod tests {
         assert!(!Scope::Crypto.includes(DataSource::Alpaca));
         assert!(!Scope::Crypto.includes(DataSource::Oanda));
         assert!(Scope::Stocks.includes(DataSource::Alpaca));
+        assert!(Scope::Indices.includes(DataSource::Yahoo));
+        assert!(Scope::Indices.includes(DataSource::Oanda));
+        assert!(!Scope::Indices.includes(DataSource::Alpaca));
+        assert!(!Scope::Indices.includes(DataSource::Binance));
         assert!(!Scope::Stocks.includes(DataSource::Coinbase));
         assert!(Scope::Forex.includes(DataSource::Oanda));
         assert!(Scope::Forex.includes(DataSource::Tiingo));
@@ -521,6 +566,39 @@ mod tests {
     }
 
     #[test]
+    fn an_index_is_listed_under_indices_and_not_among_the_stocks() {
+        let hit = |source, symbol: &str| SearchResult::new(source, symbol, symbol);
+        let index = hit(DataSource::Yahoo, "^GSPC");
+        let stock = hit(DataSource::Yahoo, "AAPL");
+        let cfd = hit(DataSource::Oanda, "SPX500_USD");
+        let pair = hit(DataSource::Oanda, "EUR_USD");
+        for (result, indices, stocks) in [
+            (&index, true, false),
+            (&stock, false, true),
+            (&cfd, true, false),
+            (&pair, false, false),
+        ] {
+            assert_eq!(
+                Scope::Indices.shows(result),
+                indices,
+                "{}",
+                result.full_symbol
+            );
+            assert_eq!(
+                Scope::Stocks.shows(result),
+                stocks,
+                "{}",
+                result.full_symbol
+            );
+            assert!(Scope::All.shows(result), "{}", result.full_symbol);
+        }
+        // The Forex tab keeps the CFDs it always listed.
+        assert!(Scope::Forex.shows(&cfd) && Scope::Forex.shows(&pair));
+        assert_eq!(us_indices().len(), 10);
+        assert!(us_indices().iter().all(|hit| Scope::Indices.shows(hit)));
+    }
+
+    #[test]
     fn a_mode_offers_only_the_tabs_it_can_use() {
         assert_eq!(Scope::tabs(PickMode::Chart), Scope::TABS);
         assert_eq!(Scope::tabs(PickMode::Add), Scope::TABS);
@@ -530,6 +608,7 @@ mod tests {
             [
                 Scope::All,
                 Scope::Stocks,
+                Scope::Indices,
                 Scope::Crypto,
                 Scope::Forex,
                 Scope::Watchlists

@@ -162,17 +162,12 @@ impl DataSource {
         }
         let base = self.base_asset(symbol);
         let quote = self.quote_asset(symbol)?;
+        if self.is_index_cfd(symbol) {
+            return Some(1);
+        }
         Some(match base.as_str() {
             "XAU" | "XPT" | "XPD" | "USOIL" | "UKOIL" | "WTICO" | "BCO" => 3,
             "XAG" | "XCU" | "COPPER" => 5,
-            // Index CFDs are named for their index (`US500`, `JPN225`); OANDA's bonds, named for
-            // their years (`USB10Y`, `DE10YB`, `UK10YB`), are not among them.
-            index if index.bytes().any(|byte| byte.is_ascii_digit()) => {
-                if index.ends_with('Y') || index.ends_with("YB") {
-                    return None;
-                }
-                1
-            }
             currency if CURRENCIES.contains(&currency) => match (currency, quote.as_str()) {
                 (_, "JPY" | "HUF") => 3,
                 // `0.0064523`, `0.055123`: five places would leave three or four figures.
@@ -192,6 +187,24 @@ impl DataSource {
     /// The stock market index `symbol` names on this source: Yahoo's `^GSPC`.
     pub fn index(self, symbol: &str) -> Option<&'static StockIndex> {
         (self == Self::Yahoo).then(|| index::find(symbol)).flatten()
+    }
+
+    /// Whether `symbol` is a stock market index: one of Yahoo's, or the CFD Oanda or Tiingo quotes
+    /// on one.
+    pub fn is_index(self, symbol: &str) -> bool {
+        self.index(symbol).is_some() || self.is_index_cfd(symbol)
+    }
+
+    /// Index CFDs are named for their index and its number (`US500`, `JPN225`); OANDA's bonds,
+    /// named for their years (`USB10Y`, `DE10YB`, `UK10YB`), are not among them.
+    fn is_index_cfd(self, symbol: &str) -> bool {
+        if !self.is_forex() || self.quote_asset(symbol).is_none() {
+            return false;
+        }
+        let base = self.base_asset(symbol);
+        base.bytes().any(|byte| byte.is_ascii_digit())
+            && !base.ends_with('Y')
+            && !base.ends_with("YB")
     }
 
     /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
@@ -459,6 +472,26 @@ mod tests {
         // The list is Yahoo's: another source's market of that name is not one.
         assert!(DataSource::Alpaca.index("^GSPC").is_none());
         assert_eq!(DataSource::Binance.syminfo_kind("BTCUSDT"), "crypto");
+    }
+
+    #[test]
+    fn an_index_is_yahoos_or_the_cfd_a_forex_source_quotes_on_one() {
+        use DataSource::{Alpaca, Binance, Oanda, Tiingo, Yahoo};
+        for (source, symbol, index) in [
+            (Yahoo, "^GSPC", true),
+            (Yahoo, "AAPL", false),
+            (Oanda, "SPX500_USD", true),
+            (Oanda, "DE30_EUR", true),
+            (Tiingo, "jpn225jpy", true),
+            (Oanda, "USB10Y_USD", false),
+            (Oanda, "DE10YB_EUR", false),
+            (Tiingo, "xauusd", false),
+            (Tiingo, "eurusd", false),
+            (Binance, "1000SATSUSDT", false),
+            (Alpaca, "SPY", false),
+        ] {
+            assert_eq!(source.is_index(symbol), index, "{source:?} {symbol}");
+        }
     }
 
     #[test]

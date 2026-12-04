@@ -160,7 +160,12 @@ impl SymbolPicker {
     fn shows_header(&self) -> bool {
         matches!(
             self.scope,
-            Scope::All | Scope::Stocks | Scope::Crypto | Scope::Forex | Scope::Watchlists
+            Scope::All
+                | Scope::Stocks
+                | Scope::Indices
+                | Scope::Crypto
+                | Scope::Forex
+                | Scope::Watchlists
         )
     }
 
@@ -245,7 +250,12 @@ impl SymbolPicker {
                 );
                 return;
             }
-            Scope::All | Scope::Stocks | Scope::Crypto | Scope::Forex | Scope::Predictions => {}
+            Scope::All
+            | Scope::Stocks
+            | Scope::Indices
+            | Scope::Crypto
+            | Scope::Forex
+            | Scope::Predictions => {}
         }
         if let Some(venue) = lookup.outside(self.scope) {
             widgets::no_results(

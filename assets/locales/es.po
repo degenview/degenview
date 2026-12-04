@@ -4342,6 +4342,10 @@ msgstr "Las criptomonedas y acciones que añadas a una lista de seguimiento apar
 msgid "Crypto exchanges"
 msgstr "Exchanges de criptomonedas"
 
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr "Sentimiento cripto"
+
 #: src/ui/alert/editor.rs src/ui/paper/account_sheet.rs
 msgid "Currency"
 msgstr "Divisa"
@@ -7413,6 +7417,10 @@ msgstr "Indicadores: añade uno al gráfico activo"
 msgid "Indicators: this chart takes none"
 msgstr "Indicadores: este gráfico no admite ninguno"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr "Índices"
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr "Infinito"
@@ -8624,10 +8632,6 @@ msgstr "Mercado cerrado"
 #: src/ui/settings/network/mod.rs
 msgid "Market data, live price feeds, updates, link previews, webhooks, AI requests, chart sharing and live trading."
 msgstr "Datos de mercado, precios en vivo, actualizaciones, vistas previas de enlaces, webhooks, solicitudes de IA, compartir gráficos y trading en real."
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
-msgstr "Índices de mercado"
 
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Market open"
@@ -16660,6 +16664,10 @@ msgstr "Tipografía"
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "US Dollar"
 msgstr "Dólar estadounidense"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
+msgstr "Índices de EE. UU."
 
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"

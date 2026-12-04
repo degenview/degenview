@@ -4342,6 +4342,10 @@ msgstr "Krypto und Aktien, die du zu einer Watchlist hinzufügst, erscheinen hie
 msgid "Crypto exchanges"
 msgstr "Kryptobörsen"
 
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr "Krypto-Stimmung"
+
 #: src/ui/alert/editor.rs src/ui/paper/account_sheet.rs
 msgid "Currency"
 msgstr "Währung"
@@ -7413,6 +7417,10 @@ msgstr "Indikatoren: zum fokussierten Chart hinzufügen"
 msgid "Indicators: this chart takes none"
 msgstr "Indikatoren: Dieser Chart unterstützt keine"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr "Indizes"
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr "Unendlich"
@@ -8624,10 +8632,6 @@ msgstr "Markt geschlossen"
 #: src/ui/settings/network/mod.rs
 msgid "Market data, live price feeds, updates, link previews, webhooks, AI requests, chart sharing and live trading."
 msgstr "Marktdaten, Live-Preisfeeds, Updates, Link-Vorschauen, Webhooks, KI-Anfragen, das Teilen von Charts und Live-Trading."
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
-msgstr "Marktindizes"
 
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Market open"
@@ -16656,6 +16660,10 @@ msgstr "Typografie"
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "US Dollar"
 msgstr "US-Dollar"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
+msgstr "US-Indizes"
 
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"

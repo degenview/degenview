@@ -4311,6 +4311,10 @@ msgstr "添加到自选列表的加密货币和股票会显示在这里。"
 msgid "Crypto exchanges"
 msgstr "加密货币交易所"
 
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr "加密市场情绪"
+
 #: src/ui/alert/editor.rs src/ui/paper/account_sheet.rs
 msgid "Currency"
 msgstr "币种"
@@ -7377,6 +7381,10 @@ msgstr "指标：添加到当前图表"
 msgid "Indicators: this chart takes none"
 msgstr "指标：此图表不支持"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr "指数"
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr "无穷"
@@ -8588,10 +8596,6 @@ msgstr "休市"
 #: src/ui/settings/network/mod.rs
 msgid "Market data, live price feeds, updates, link previews, webhooks, AI requests, chart sharing and live trading."
 msgstr "行情数据、实时价格推送、更新、链接预览、Webhook、AI 请求、图表分享和实盘交易。"
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
-msgstr "市场指数"
 
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Market open"
@@ -16607,6 +16611,10 @@ msgstr "排版"
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "US Dollar"
 msgstr "美元"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
+msgstr "美国股指"
 
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"

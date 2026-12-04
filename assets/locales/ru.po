@@ -4665,6 +4665,10 @@ msgstr ""
 msgid "Crypto exchanges"
 msgstr "Криптобиржи"
 
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr "Настроения крипторынка"
+
 #: src/ui/alert/editor.rs src/ui/paper/account_sheet.rs
 msgid "Currency"
 msgstr "Валюта"
@@ -7979,6 +7983,10 @@ msgstr "Индикаторы: добавить на активный графи�
 msgid "Indicators: this chart takes none"
 msgstr "Индикаторы: не поддерживаются на этом графике"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr "Индексы"
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr "Бесконечность"
@@ -9273,10 +9281,6 @@ msgid ""
 msgstr ""
 "Рыночные данные, котировки в реальном времени, обновления, предпросмотр "
 "ссылок, вебхуки, запросы AI, снимки графиков и торговля."
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
-msgstr "Рыночные индексы"
 
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Market open"
@@ -17946,6 +17950,10 @@ msgstr "Типографика"
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "US Dollar"
 msgstr "Доллар США"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
+msgstr "Индексы США"
 
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
