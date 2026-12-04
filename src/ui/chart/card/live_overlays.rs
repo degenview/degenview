@@ -124,6 +124,7 @@ impl Overlays for LiveOverlays<'_> {
             egui::Id::new(("pane-buttons", self.chart_id, slot.id)),
             slot.rect,
             layout.plot.right(),
+            slot.tables,
             &layout.style,
             buttons::PaneState {
                 can_move_up: slot.index > 0,
@@ -144,6 +145,7 @@ impl Overlays for LiveOverlays<'_> {
         view: &View,
         overlays: &OverlayFrame,
         markers: &[PlacedEvent],
+        tables: &[Rect],
     ) {
         let (plot, scale) = (layout.plot, &view.scale);
         let alerts = lines::show(
@@ -175,6 +177,7 @@ impl Overlays for LiveOverlays<'_> {
                 egui::Id::new(("nav-buttons", self.chart_id)),
                 // Above the event markers, so neither covers the other.
                 plot.with_max_y(plot.bottom() - events::strip_height(markers)),
+                tables,
                 &layout.style,
                 self.chart_hovered,
             )
