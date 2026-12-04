@@ -69,8 +69,10 @@ Finder-launchable app: `./tools/bundle.sh`, then open `target/DegenView.app`. Bi
 
 - Gate platform-only code with `cfg`. Unit tests cover engines, parsing, layout, storage and
   policy. Outside Pine Studio there has been no complete GUI pass.
-- Tests disable Keychain. Launch dev builds with `DEGENVIEW_NO_KEYCHAIN=1` to avoid signing
-  prompts. See [MCP sealing](mcp.md#sealed-trust-state) for debug and release behavior.
+- Tests disable Keychain. On macOS run a development build through `./tools/run-dev.sh`: it signs
+  the binary with a stable identity, so the Keychain's "Always Allow" survives rebuilds. Or launch
+  with `DEGENVIEW_NO_KEYCHAIN=1` to keep secrets in memory for the run. See
+  [MCP sealing](mcp.md#sealed-trust-state) for debug and release behavior.
 - Optional cache override: `DEGENVIEW_CACHE_DIR=<scratch-dir>`.
 - `DEGENVIEW_LOCALE=<tag>` names the interface language for one run (`en-XA` is the pseudo-locale that shows clipped and untranslated text); see [Localization](../localization.md).
 - Live provider tests need `DEGENVIEW_ALPACA_KEY_ID`, `DEGENVIEW_ALPACA_SECRET_KEY`, or `DEGENVIEW_CMC_API_KEY`.

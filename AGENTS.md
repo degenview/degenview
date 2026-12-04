@@ -160,6 +160,8 @@ version is a fresh tag.
   295 scripts).
 - Live market tests use the app's network. Run `cargo test -p degenview --lib
   service::wiring::live_tests -- --ignored`. See [Market data](docs/agent-guides/market-data.md).
+- On macOS run the GUI through `./tools/run-dev.sh`, not `cargo run`: it signs the development
+  binary with a stable identity, so Keychain "Always Allow" survives rebuilds.
 
 Use `cargo check` for compiler feedback and `CARGO_INCREMENTAL=1 cargo test -p degenview --lib
 <filter>` when iterating in one worktree. Market crates can build and test without the app.

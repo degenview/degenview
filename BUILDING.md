@@ -21,6 +21,20 @@ How to build DegenView from source, package it and cut a release. To just use th
 cargo run
 ```
 
+On macOS, use the signing wrapper for a development run:
+
+```bash
+./tools/run-dev.sh
+```
+
+`cargo run` leaves the binary ad-hoc signed, and macOS ties Keychain access to the code signature.
+An ad-hoc signature changes with every build, so every rebuild looks like a different app and asks
+for your login password again for each saved secret. `tools/run-dev.sh` builds the binary and signs
+it with `DEGENVIEW_CODESIGN_IDENTITY`, or the first Apple Development identity in your keychain.
+Allow each saved item once; later rebuilds keep that permission. Extra arguments go to
+`cargo build`. For a one-off run with no Keychain access at all, use
+`DEGENVIEW_NO_KEYCHAIN=1 cargo run`: secrets stay in memory for that session.
+
 Build a release binary:
 
 ```bash
