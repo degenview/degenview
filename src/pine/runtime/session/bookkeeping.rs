@@ -116,7 +116,12 @@ impl Session {
     fn capture_detached_copies(&mut self, kept: &HashSet<(RefKind, usize)>) {
         let committed = self.working.committed_reference();
         for &id in &self.working.detached_copies {
-            let Some(array) = self.working.arrays.get(&id).filter(|_| id <= committed) else {
+            // What the tick did not write, the rollback leaves alone: nothing to keep, and a copy
+            // of a long array is not made on every tick.
+            if id > committed || !self.working.arrays.changed(id) {
+                continue;
+            }
+            let Some(array) = self.working.arrays.get(&id) else {
                 continue;
             };
             for item in array.own() {
