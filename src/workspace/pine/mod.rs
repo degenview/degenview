@@ -374,7 +374,7 @@ impl ChartWorkspace {
             })
             .and_then(|instance| {
                 Some(SourceTarget {
-                    script_id: Some(instance.script_id.clone()?),
+                    script_id: Some(instance.saved_script_id()?.to_owned()),
                     library: None,
                     offset: 0,
                     // Nothing ran at this position, so an edit since is nothing to warn about.

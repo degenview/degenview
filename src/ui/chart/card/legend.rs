@@ -7,7 +7,6 @@ use crate::model::BuiltIn;
 use crate::model::chart::legend::{
     Mark, Row, ValueFormat, built_in_row, inputs_text, script_values,
 };
-use crate::model::pine::bundled;
 use crate::ui::chart::indicator_action::Action;
 use crate::ui::chart::legend::{Look, Outcome, Plan, Stack};
 use std::time::Instant;
@@ -194,11 +193,7 @@ impl ChartCard {
             pending: false,
             mark,
             has_settings: true,
-            // A saved script of the user's: a bundled one has no source the editor can open.
-            has_source: instance
-                .script_id
-                .as_deref()
-                .is_some_and(|id| bundled::find(id).is_none()),
+            has_source: instance.saved_script_id().is_some(),
         }
     }
 

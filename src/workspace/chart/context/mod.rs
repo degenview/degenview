@@ -24,7 +24,6 @@ use crate::model::drawings::filing::{MAX_GROUP_DEPTH, new_group_id};
 use crate::model::drawings::groups;
 use crate::model::overlay::{Move, OverlayCommand};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
-use crate::model::pine::bundled;
 use crate::model::pine::command::ScriptCommand;
 use crate::model::session_stats;
 use crate::model::{BuiltIn, IndicatorConfig, IndicatorKey};
@@ -463,10 +462,7 @@ impl ChartWorkspace {
                     ema_period: None,
                     order: overlay.then_some(instance.visual_order),
                     has_points: chart.chart.has_point_inputs(id),
-                    has_source: instance
-                        .script_id
-                        .as_deref()
-                        .is_some_and(|id| bundled::find(id).is_none()),
+                    has_source: instance.saved_script_id().is_some(),
                 })
             }
         }

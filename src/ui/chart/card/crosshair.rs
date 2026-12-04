@@ -227,10 +227,11 @@ impl ChartCard {
         let (mut rows, made_from) = self.bar_items(info, index, candle);
         rows.extend(made_from);
         rows.extend(self.carried_items(info, index, candle, show_volume));
+        rows.extend(self.script_bar_items(info, index));
         rows
     }
 
-    /// The same pairs in the order the values line keeps them while it narrows: the candles that
+    /// The values line's pairs, in the order it keeps them while it narrows: the candles that
     /// made a constructed bar go first.
     pub(super) fn line_items(
         &self,
@@ -254,8 +255,7 @@ impl ChartCard {
         })
     }
 
-    /// What goes with the bar: its volume, the market's price beside a constructed bar, and the
-    /// scripts' own candles and bars.
+    /// What goes with the bar: its volume, and the market's price beside a constructed bar.
     fn carried_items(
         &self,
         info: &CrosshairBars,
@@ -281,6 +281,14 @@ impl ChartCard {
                 price_format.format(last.close),
             ));
         }
+        items
+    }
+
+    /// The scripts' own candles and bars under the pointer, apart from the chart's. The values
+    /// line leaves them to the legend's rows.
+    fn script_bar_items(&self, info: &CrosshairBars, index: usize) -> Vec<(String, String)> {
+        let price_format = self.price_format();
+        let mut items = Vec::new();
         // The script's own candles and bars under the pointer, apart from the chart's.
         let hovered_from_end = info.shown_len + info.tail;
         for pine in &info.pine {

@@ -12,6 +12,7 @@ use super::overlays::OverlayFrame;
 use super::scripts::shows_values;
 use super::*;
 use crate::i18n::tr;
+use crate::model::BuiltIn;
 use crate::model::chart::canvas::PaneHeights;
 use crate::ui::chart::legend as legend_ui;
 use crate::ui::pine::chart_render::{hover_targets_in_order, target_at};
@@ -839,6 +840,13 @@ impl ChartCard {
                 .map(|index| (crosshair, index))
             });
 
+        // The line says the volume only while no legend row does.
+        let volume_listed = !legend.collapsed
+            && legend.stacks.iter().any(|stack| {
+                stack.rows.iter().any(|row| {
+                    row.key == IndicatorKey::BuiltIn(BuiltIn::Volume) && !row.values.is_empty()
+                })
+            });
         let mut status_bottom = below_header.top() - 4.0;
         if let Some(index) = named_bar.filter(|_| values_line) {
             // All the bars, so the last one can be named while it is panned out of view.
@@ -856,7 +864,7 @@ impl ChartCard {
                 style,
                 &whole,
                 (index, &bars[index], previous),
-                show_volume,
+                show_volume && !volume_listed,
             );
             status_bottom = status_bottom.max(bottom);
         }
