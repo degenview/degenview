@@ -99,6 +99,12 @@ pub struct Session {
     /// unconfirmed tick and put back at the start of the next, because the objects live in the
     /// rolled-back state. Cleared with `intrabar`.
     intrabar_objects: Vec<IntrabarObject>,
+    /// The same for the requests: what the last live tick of a candle left
+    /// (`detached_copies_written`), by the call sites that lead to the request and then by the
+    /// candle's open time. Not part of a site's own state, which a rewind may drop with the site.
+    pub(crate) request_carried: FastMap<Vec<usize>, FastMap<i64, Vec<IntrabarObject>>>,
+    /// The call sites of the requests now running, outermost first.
+    pub(crate) request_path: Vec<usize>,
     /// Scratch for the key a `varip` name is kept under, so reading it does not allocate.
     intrabar_key: String,
     /// The arrays a `var` has claimed on the running bar (`slice_claims`).
@@ -300,6 +306,8 @@ impl Session {
         self.uncommitted = false;
         self.intrabar.clear();
         self.intrabar_objects.clear();
+        self.request_carried.clear();
+        self.request_path.clear();
         self.halted = None;
         self.last_open_time = None;
         self.last_committed_open_time = None;

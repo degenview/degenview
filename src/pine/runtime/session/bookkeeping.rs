@@ -77,47 +77,26 @@ impl Session {
             if !seen.insert((kind, id)) {
                 continue;
             }
-            let captured = match kind {
-                RefKind::Array => self.working.arrays.get(&id).and_then(|array| {
-                    match array {
-                        Array::Own(items) => push_references(items.iter(), &mut pending),
-                        // The elements are the parent's, and survive the tick as the parent does:
-                        // not where an ordinary variable holds it. A parent made on this tick
-                        // is kept in any case, or the slice would be left looking at nothing.
-                        Array::Window(window) => {
-                            let held = ordinary.get_or_insert_with(|| self.held_ordinarily());
-                            if !held.contains(&window.parent)
-                                || window.parent > self.working.committed_reference()
-                            {
-                                pending.push((RefKind::Array, window.parent));
-                            }
-                            // Its end is its own: a `var` slice's rolls back, also where only
-                            // a `varip` object leads to it. One made on this tick is kept, as
-                            // the committed state has none.
-                            if !named.contains(&(kind, id))
-                                && id <= self.working.committed_reference()
-                            {
-                                return None;
-                            }
-                        }
-                    }
-                    Some(IntrabarObject::Array(id, array.clone()))
-                }),
-                RefKind::Map => self.working.maps.get(&id).map(|map| {
-                    push_references(map.values().iter(), &mut pending);
-                    IntrabarObject::Map(id, map.clone())
-                }),
-                RefKind::Matrix => self.working.matrices.get(&id).map(|matrix| {
-                    push_references(matrix.all_elements().iter(), &mut pending);
-                    IntrabarObject::Matrix(id, matrix.clone())
-                }),
-                RefKind::Object => self.working.instances.get(&id).map(|object| {
-                    push_references(object.fields.values(), &mut pending);
-                    IntrabarObject::Object(id, object.clone())
-                }),
-                _ => None,
-            };
-            if let Some(captured) = captured {
+            if kind == RefKind::Array
+                && let Some(&Array::Window(window)) = self.working.arrays.get(&id)
+            {
+                // The elements are the parent's, and survive the tick as the parent does: not
+                // where an ordinary variable holds it. A parent made on this tick is kept in any
+                // case, or the slice would be left looking at nothing.
+                let held = ordinary.get_or_insert_with(|| self.held_ordinarily());
+                if !held.contains(&window.parent)
+                    || window.parent > self.working.committed_reference()
+                {
+                    pending.push((RefKind::Array, window.parent));
+                }
+                // Its end is its own: a `var` slice's rolls back, also where only a `varip`
+                // object leads to it. One made on this tick is kept, as the committed state has
+                // none.
+                if !named.contains(&(kind, id)) && id <= self.working.committed_reference() {
+                    continue;
+                }
+            }
+            if let Some(captured) = self.capture(kind, id, &mut pending) {
                 self.intrabar_objects.push(captured);
             }
         }
@@ -125,15 +104,49 @@ impl Session {
         self.intrabar_objects.extend(copies);
     }
 
+    /// What `kind` and `id` name, as it is now, with the references it holds added to `held`. What
+    /// a slice looks through is the caller's to follow.
+    fn capture(
+        &self,
+        kind: RefKind,
+        id: usize,
+        held: &mut Vec<(RefKind, usize)>,
+    ) -> Option<IntrabarObject> {
+        match kind {
+            RefKind::Array => self.working.arrays.get(&id).map(|array| {
+                if let Array::Own(items) = array {
+                    push_references(items.iter(), held);
+                }
+                IntrabarObject::Array(id, array.clone())
+            }),
+            RefKind::Map => self.working.maps.get(&id).map(|map| {
+                push_references(map.values().iter(), held);
+                IntrabarObject::Map(id, map.clone())
+            }),
+            RefKind::Matrix => self.working.matrices.get(&id).map(|matrix| {
+                push_references(matrix.all_elements().iter(), held);
+                IntrabarObject::Matrix(id, matrix.clone())
+            }),
+            RefKind::Object => self.working.instances.get(&id).map(|object| {
+                push_references(object.fields.values(), held);
+                IntrabarObject::Object(id, object.clone())
+            }),
+            _ => None,
+        }
+    }
+
     /// What a slice came apart onto is never rolled back, whichever names the slice. An object the
-    /// tick made and put there stays, blank: its fields read `na`, all but the `varip` ones,
-    /// unless `kept` (what `varip` keeps) has the object.
+    /// tick made and put there stays, blank: its fields read `na`, all but the `varip` ones, and
+    /// what those hold that the tick made stays as well. `kept` (what `varip` keeps) is left out.
     pub(crate) fn detached_copies_written(
         &self,
         kept: &HashSet<(RefKind, usize)>,
     ) -> Vec<IntrabarObject> {
         let committed = self.working.committed_reference();
         let mut captured = Vec::new();
+        // What the `varip` fields of the blanked objects hold, and the blanked objects themselves.
+        let mut held: Vec<(RefKind, usize)> = Vec::new();
+        let mut seen: HashSet<(RefKind, usize)> = HashSet::new();
         for &id in &self.working.detached_copies {
             // What the tick did not write, the rollback leaves alone: nothing to keep, and a copy
             // of a long array is not made on every tick.
@@ -156,6 +169,7 @@ impl Session {
                         .find(|(type_name, _)| *type_name == object.type_name);
                     for (name, value) in blank.fields.iter_mut() {
                         if lasting.is_some_and(|(_, names)| names.contains(name)) {
+                            push_references(std::iter::once(&*value), &mut held);
                             continue;
                         }
                         *value = match value {
@@ -164,10 +178,22 @@ impl Session {
                             _ => RuntimeValue::Na,
                         };
                     }
+                    seen.insert((RefKind::Object, target));
                     captured.push(IntrabarObject::Object(target, blank));
                 }
             }
             captured.push(IntrabarObject::Array(id, array.clone()));
+        }
+        while let Some((kind, id)) = held.pop() {
+            if id <= committed || kept.contains(&(kind, id)) || !seen.insert((kind, id)) {
+                continue;
+            }
+            if kind == RefKind::Array
+                && let Some(Array::Window(window)) = self.working.arrays.get(&id)
+            {
+                held.push((RefKind::Array, window.parent));
+            }
+            captured.extend(self.capture(kind, id, &mut held));
         }
         captured
     }

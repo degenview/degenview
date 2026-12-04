@@ -255,7 +255,6 @@ impl SecuritySite {
             last_result,
             processed_bar,
             bar_result,
-            carried: _,
             marks,
         } = self;
         state.checkpoint();

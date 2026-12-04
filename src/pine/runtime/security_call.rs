@@ -64,6 +64,8 @@ struct ChartBar {
     realtime: bool,
     /// Whether this is the chart bar's first tick (`barstate.isnew`); true on history.
     new: bool,
+    /// Whether the chart bar closes with this execution, so nothing done on it is rolled back.
+    confirmed: bool,
     /// Where the market of the series being read cuts its buckets: the chart's own, or another
     /// symbol's.
     series_grid: Grid,
@@ -91,6 +93,7 @@ impl ChartBar {
         loaded_end: None,
         realtime: false,
         new: true,
+        confirmed: true,
         series_grid: Grid::Utc,
         candles: None,
     };
@@ -120,6 +123,7 @@ impl ChartBar {
             loaded_end: history_end,
             realtime: flags.is_realtime,
             new: flags.is_new,
+            confirmed: flags.is_confirmed,
             series_grid: grid,
             candles: None,
         }
@@ -1015,11 +1019,13 @@ impl Session {
     ) -> Result<RuntimeValue, Diagnostic> {
         let key = self.site_key(site, context);
         let mut state = self.working.securities.remove(&key).unwrap_or_default();
+        self.request_path.push(key);
         let value = if state.processed_bar == Some(context.bar.open_time) {
             Ok(state.bar_result.hand_out(&mut self.working))
         } else {
             evaluate(self, &mut state, context)
         };
+        self.request_path.pop();
         self.working.securities.insert(key, state);
         value
     }
@@ -1567,14 +1573,8 @@ impl Session {
         let chart_claims = self.slice_claims.enter_bar(self.working.next_reference);
         // A live tick of the chart is a tick of this series too: what the last one of the same
         // candle left goes back, as on the chart (`Session::capture_intrabar_objects`).
-        if chart_bar.realtime
-            && site
-                .carried
-                .as_ref()
-                .is_some_and(|(open_time, _)| *open_time == candle.open_time)
-            && let Some((_, kept)) = site.carried.take()
-        {
-            self.put_back(kept);
+        if chart_bar.realtime {
+            self.put_back_carried(candle.open_time, commit && !chart_bar.confirmed);
         }
 
         let flags = chart_bar.flags_of(
@@ -1620,9 +1620,7 @@ impl Session {
         }
         self.slice_claims.leave_bar(chart_claims);
         if !commit && chart_bar.realtime && value.is_ok() {
-            // A request keeps its own `varip` values nowhere, so only the detached copies.
-            let kept = self.detached_copies_written(&HashSet::new());
-            site.carried = Some((candle.open_time, kept));
+            self.carry(candle.open_time);
         }
         let mut request_frame = self.leave_series(chart);
         if !commit {
@@ -1645,6 +1643,37 @@ impl Session {
         }
         self.security_depth -= 1;
         value
+    }
+
+    /// Gives the candle opening at `open_time` back what its last live tick left. A candle
+    /// committed on a chart tick that is not the bar's last is rolled back with the chart and
+    /// committed `again` on the next, so it is left in place for that one.
+    fn put_back_carried(&mut self, open_time: i64, again: bool) {
+        let Some(candles) = self.request_carried.get_mut(&self.request_path) else {
+            return;
+        };
+        let kept = if again {
+            candles.get(&open_time).cloned()
+        } else {
+            candles.remove(&open_time)
+        };
+        if let Some(kept) = kept {
+            self.put_back(kept);
+        }
+    }
+
+    /// Keeps what a live tick of the candle opening at `open_time` left for its next one: the
+    /// candle's commit takes it. A request keeps its own `varip` values nowhere, so only the
+    /// detached copies.
+    fn carry(&mut self, open_time: i64) {
+        let kept = self.detached_copies_written(&HashSet::new());
+        // Most scripts have none: they cost no entry.
+        if !kept.is_empty() {
+            self.request_carried
+                .entry(self.request_path.clone())
+                .or_default()
+                .insert(open_time, kept);
+        }
     }
 
     /// Puts `inner`, a request's series, in place of the one now running and returns what it

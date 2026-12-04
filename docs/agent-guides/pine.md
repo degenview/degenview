@@ -199,10 +199,12 @@
       window keeps its end, under a second slice of an array the copy keeps its elements. The
       slice itself still rolls back or not by how it is held (`RuntimeState::detached_copies`).
       An object the tick made and put into a copy is still there afterwards, blank: not `na`, its
-      fields `na` (a `bool` `false`), its `varip` fields kept. A `request.*` series does the same
-      between the live ticks of one of its candles (`SecuritySite::carried`), so a request on the
-      chart's own timeframe reads what the chart reads, as on TradingView (probed 2026-12-04, 99
-      ticks).
+      fields `na` (a `bool` `false`), its `varip` fields kept, with what those hold. A `request.*` series does
+      the same between the live ticks of one of its candles, whichever chart bar reads it, also
+      when first called on a live bar (`Session::request_carried`; not in the site's own state,
+      which a rewind may drop). So a request on the chart's own timeframe reads what the chart
+      reads, as on TradingView (probed 2026-12-04, 99 ticks; a higher timeframe carries too,
+      probed the same day, though TradingView runs it on fewer ticks than the chart).
     - `from` must name an element (`slice(size, size)` fails), `to` may be the size.
     - Parent shrunk below the end: the window shows what is left and grows back. `set`, `fill`,
       `insert`, `push` and `remove` first bring the stored end back to the parent's *size* (not to

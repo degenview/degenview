@@ -978,6 +978,91 @@ fn a_claim_counts_for_the_slices_of_its_execution() {
     assert_eq!(seen.last().expect("a bar"), &[9.0, 1.0, 1.0, 9.0]);
 }
 
+/// TradingView, live ticks (2026-12-04): in a request too, such an object keeps its `varip`
+/// fields, and what they hold that the tick made.
+#[test]
+fn a_request_keeps_what_a_varip_field_of_such_an_object_holds() {
+    let seen = super::varip::live_bar(
+        "type P\n    int v\n    varip array<int> w\n\
+         var x = array.from(P.new(1, array.from(1)), P.new(2, array.from(2)))\n\
+         var s = x.slice(0, 2)\n\
+         var t = x.slice(0, 2)\n\
+         f() =>\n    h = t.get(0)\n    na(h.w) ? -1 : h.w.size() * 1000 + h.w.get(0)\n\
+         r = f()\n\
+         if barstate.isrealtime and t.get(0).v == 1\n    t.set(0, P.new(5, array.from(7, 8, 9)))\n\
+         plot(r)\n\
+         plot(request.security(syminfo.tickerid, timeframe.period, r))",
+    );
+    assert_eq!(
+        seen,
+        [
+            [1001.0, 1001.0],
+            [1001.0, 1001.0],
+            [3007.0, 3007.0],
+            [3007.0, 3007.0],
+        ]
+    );
+}
+
+/// TradingView, live ticks (2026-12-04): a request first called on the live bar keeps its copies
+/// from tick to tick as well.
+#[test]
+fn a_request_first_called_on_the_live_bar_keeps_its_copies() {
+    let seen = super::varip::live_bar(
+        "var z = array.from(1, 2, 3)\n\
+         var kept = z.slice(0, 3)\n\
+         var copied = z.slice(0, 3)\n\
+         if barstate.islastconfirmedhistory or barstate.isrealtime\n    \
+             copied.set(0, copied.get(0) + 1)\n\
+         plot(copied.get(0))\n\
+         plot(barstate.isrealtime ? request.security(syminfo.tickerid, timeframe.period, \
+         copied.get(0)) : -1)",
+    );
+    assert_eq!(seen, [[2.0, -1.0], [3.0, 3.0], [4.0, 4.0], [5.0, 5.0]]);
+}
+
+/// TradingView, live ticks (2026-12-04): a request of a higher timeframe carries its copies from
+/// tick to tick, and from one chart bar of its candle to the next.
+#[test]
+fn a_higher_timeframe_request_carries_its_copies_between_ticks() {
+    let seen = super::varip::live_bars(
+        "var z = array.from(1, 2, 3)\n\
+         var kept = z.slice(0, 3)\n\
+         var copied = z.slice(0, 3)\n\
+         if barstate.islastconfirmedhistory or barstate.isrealtime\n    \
+             copied.set(0, copied.get(0) + 1)\n\
+         plot(request.security(syminfo.tickerid, \"3\", copied.get(0)))",
+        7,
+        &crate::pine::compiler::NoLibraries,
+    );
+    let counted: Vec<f64> = (2..=23).map(f64::from).collect();
+    assert_eq!(seen.concat(), counted);
+}
+
+/// A candle the chart skipped the last bar of is completed on the next bar's first tick, which is
+/// rolled back like any other, so each tick completes it again, with the same copies.
+#[test]
+fn a_candle_completed_again_on_every_tick_is_completed_the_same() {
+    let mut candles = super::bench::bars(30, 60_000);
+    // After the three bars of history, every candle of five minutes lacks its last one.
+    let history_end = candles[2].open_time;
+    candles.retain(|candle| candle.open_time <= history_end || candle.open_time / 60_000 % 5 != 4);
+    candles.truncate(16);
+    let seen = super::varip::live_candles(
+        "var z = array.from(1, 2, 3)\n\
+         var kept = z.slice(0, 3)\n\
+         var copied = z.slice(0, 3)\n\
+         f() =>\n    copied.set(0, copied.get(0) + 1)\n    var int at = 0\n    \
+             if barstate.isconfirmed\n        at := copied.get(0)\n    at\n\
+         plot(request.security(syminfo.tickerid, \"5\", f()))",
+        candles,
+        &crate::pine::compiler::NoLibraries,
+    );
+    for ticks in seen[1..].chunks(3) {
+        assert_eq!([&ticks[1], &ticks[2]], [&ticks[0]; 2], "{seen:?}");
+    }
+}
+
 /// TradingView, live ticks (2026-12-04): such an object keeps its `varip` fields.
 #[test]
 fn an_object_a_tick_made_keeps_its_varip_fields_in_the_copy() {
