@@ -10,6 +10,7 @@ use crate::model::chart::canvas::{
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::viewport::MIN_VISIBLE as MIN_VISIBLE_CANDLES;
 use crate::model::{ChartCanvas, IndicatorConfig, SmallPrices};
+use crate::service::work_queue::wait_until;
 use crate::ui::chart::buttons::NavAction;
 use crate::ui::replay::overlay::ReplayChartFrame;
 use eframe::egui::epaint::ClippedShape;
@@ -1663,14 +1664,10 @@ const PANE_SCRIPT_B: &str = "//@version=6\nindicator(\"Second\")\nplot(open)\n";
 const OVERLAY_SCRIPT: &str = "//@version=6\nindicator(\"Overlay\", overlay = true)\nplot(close)\n";
 
 pub(super) fn wait_for_run(harness: &mut Harness, id: u64) {
-    for _ in 0..200 {
+    wait_until(&format!("Pine script {id} did not finish"), || {
         harness.frame();
-        if harness.card.pine_status(id).is_some() {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    panic!("Pine script {id} did not finish");
+        harness.card.pine_status(id).is_some()
+    });
 }
 
 #[test]
@@ -1773,17 +1770,13 @@ fn a_reconfigured_script_keeps_its_last_valid_placement_until_the_new_run_arrive
         "the last valid output remains visible while the replacement evaluates"
     );
 
-    for _ in 0..200 {
+    wait_until("the replacement never ran", || {
         harness.frame();
-        if harness
+        harness
             .card
             .pine_status(PREVIEW_INSTANCE)
             .is_some_and(|status| status.output.overlay)
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
+    });
     assert!(harness.card.pine_visual().unwrap().overlay);
     assert_eq!(harness.card.pane_count(), 0);
 }
@@ -1824,14 +1817,11 @@ fn a_restarted_run_gets_a_new_epoch_and_forgets_the_old_messages() {
     harness.card.set_pine_source(Some(
         "//@version=6\nindicator(\"Other\", overlay = true)\nlog.warning(\"other\")\n".to_owned(),
     ));
-    for _ in 0..200 {
+    wait_until("the second run never logged", || {
         harness.frame();
         let logs = harness.card.pine_logs(PREVIEW_INSTANCE).unwrap();
-        if logs.epoch != first && !logs.history.is_empty() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
+        logs.epoch != first && !logs.history.is_empty()
+    });
     let logs = harness.card.pine_logs(PREVIEW_INSTANCE).unwrap();
     assert_ne!(logs.epoch, first);
     assert!(
@@ -1899,14 +1889,10 @@ pub(super) fn with_panes(canvas: ChartCanvas) -> Harness {
     harness
         .card
         .add_pine_instance(None, "Second", PANE_SCRIPT_B);
-    for _ in 0..200 {
+    wait_until("the scripts never both ran", || {
         harness.frame();
-        if harness.card.pane_count() == 2 {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    assert_eq!(harness.card.pane_count(), 2, "the scripts ran");
+        harness.card.pane_count() == 2
+    });
     harness
 }
 
@@ -1992,14 +1978,10 @@ pub(super) fn add_bundled(harness: &mut Harness, id: &str) {
             .pine_status(instance)
             .is_some_and(|status| status.error.is_none())
     };
-    for _ in 0..300 {
+    wait_until(&format!("{id} never ran"), || {
         harness.frame();
-        if ran(harness) {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    assert!(ran(harness), "{id} ran");
+        ran(harness)
+    });
 }
 
 /// A chart with one bundled indicator on it, drawn until its run has arrived.

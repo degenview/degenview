@@ -455,7 +455,7 @@ mod tests {
         // The answer arrives: the window is told to draw again, and then it reads the answer.
         release.send(()).unwrap();
         answered
-            .recv_timeout(std::time::Duration::from_secs(5))
+            .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
             .expect("told when the answer arrived");
         assert_eq!(store.state("imgbb", key), SecretState::Saved);
         let presence = store.presence(&imgbb::IMGBB);
@@ -522,7 +522,7 @@ mod tests {
             std::thread::spawn(move || store.value("imgbb", imgbb_key()))
         };
         was_asked
-            .recv_timeout(std::time::Duration::from_secs(5))
+            .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
             .expect("the worker reached the prompt");
         let (done, finished) = std::sync::mpsc::channel();
         let ui = {
@@ -533,7 +533,7 @@ mod tests {
                 let _ = done.send((state, presence));
             })
         };
-        let answered = finished.recv_timeout(std::time::Duration::from_secs(2));
+        let answered = finished.recv_timeout(crate::service::work_queue::JOB_DEADLINE);
         release.send(()).unwrap();
         assert_eq!(worker.join().unwrap().as_deref(), Some("secret"));
         ui.join().unwrap();

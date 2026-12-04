@@ -1,7 +1,7 @@
 use super::*;
 use crate::model::webhook::WebhookHttpMethod;
+use crate::service::work_queue::{JOB_DEADLINE, wait_until};
 use crate::ui::webhook::settings::WebhookTestState;
-use std::time::Instant;
 
 #[test]
 fn a_test_runs_off_the_ui_thread_and_its_result_lands_later() {
@@ -32,12 +32,10 @@ fn a_test_runs_off_the_ui_thread_and_its_result_lands_later() {
     assert_eq!(host.tests.len(), 1, "the request is in flight, not awaited");
 
     let ctx = egui::Context::default();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !host.tests.is_empty() && Instant::now() < deadline {
+    wait_until("the webhook test never ended", || {
         host.collect_test_results(&ctx);
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert!(host.tests.is_empty());
+        host.tests.is_empty()
+    });
     assert!(matches!(
         host.state.webhooks.test_state(7),
         WebhookTestState::Failed { .. }
@@ -90,11 +88,10 @@ fn saving_an_endpoint_drops_what_was_tested_before() {
     // Finished.
     test(&mut host);
     let ctx = egui::Context::default();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !host.tests.is_empty() && Instant::now() < deadline {
+    wait_until("the webhook test never ended", || {
         host.collect_test_results(&ctx);
-        std::thread::sleep(Duration::from_millis(10));
-    }
+        host.tests.is_empty()
+    });
     assert_ne!(
         host.state.webhooks.test_state(endpoint.id),
         WebhookTestState::NotTested
@@ -205,7 +202,7 @@ fn a_snapshot_setting_changed_in_settings_is_saved_without_locking_the_store_twi
         let _ = done.send(host.state.snapshots.status.take());
     });
     let status = finished
-        .recv_timeout(Duration::from_secs(5))
+        .recv_timeout(JOB_DEADLINE)
         .expect("the settings did not wait on a lock they already hold");
     assert!(status.is_none_or(|status| !status.is_error));
     let prefs = snapshots.prefs();
