@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "iCloud Sync: deleting something on one Mac no longer removes changes another Mac made to it in the meantime. The changed item comes back on both.",
+      "de": "iCloud-Synchronisation: Wird etwas auf einem Mac gelöscht, gehen Änderungen, die ein anderer Mac inzwischen daran vorgenommen hat, nicht mehr verloren. Das geänderte Element erscheint wieder auf beiden.",
+      "es": "Sincronización con iCloud: borrar algo en un Mac ya no elimina los cambios que otro Mac le hizo mientras tanto. El elemento modificado vuelve a aparecer en ambos.",
+      "ru": "Синхронизация iCloud: удаление на одном Mac больше не стирает изменения, внесённые тем временем на другом. Изменённый объект снова появляется на обоих.",
+      "zh": "iCloud 同步：在一台 Mac 上删除内容，不再抹掉另一台 Mac 在此期间所做的修改。改过的内容会在两台上重新出现。"
+    }
+  }
+]

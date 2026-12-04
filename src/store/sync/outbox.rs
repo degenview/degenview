@@ -58,6 +58,25 @@ impl Store {
     }
 
     /// Pending entries whose retry time has come, oldest first.
+    /// The sequence number of the newest entry ever queued: everything queued later gets a
+    /// higher one.
+    pub fn outbox_end(&self) -> rusqlite::Result<i64> {
+        self.connection
+            .query_row("SELECT COALESCE(MAX(seq), 0) FROM sync_outbox", [], |row| {
+                row.get(0)
+            })
+    }
+
+    /// Whether a delete of this entity is waiting, held or not.
+    pub fn delete_queued(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<bool> {
+        self.connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sync_outbox
+                 WHERE entity_type = ?1 AND sync_id = ?2 AND op = 'delete')",
+            params![kind.prefix(), sync_id],
+            |row| row.get(0),
+        )
+    }
+
     pub fn outbox_due(&self, now_ms: i64) -> rusqlite::Result<Vec<OutboxRow>> {
         self.outbox_where(
             "state = 'pending' AND (next_attempt_ms IS NULL OR next_attempt_ms <= ?1)",

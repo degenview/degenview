@@ -178,6 +178,16 @@ impl Store {
         Ok(())
     }
 
+    /// Drops an entity and whatever was queued for it, as though this Mac had never had it.
+    pub fn untrack(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
+        self.cancel_outbox(kind, sync_id)?;
+        self.connection.execute(
+            "DELETE FROM sync_entity WHERE entity_type = ?1 AND sync_id = ?2",
+            params![kind.prefix(), sync_id],
+        )?;
+        Ok(())
+    }
+
     /// Forgets what the cloud holds for an entity that must be uploaded again as new.
     pub fn forget_synced(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
         self.connection.execute(

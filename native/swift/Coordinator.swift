@@ -28,6 +28,9 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
 
     private let lock = NSLock()
     private var staged: [CKRecord.ID: Staged] = [:]
+    /// The fetch under way could not read the zone. Touched only by the engine's events, which
+    /// come one at a time.
+    private var fetchFailed = false
     private var container: CKContainer?
     private var engine: CKSyncEngine?
     private var zoneID = CKRecordZone.ID(zoneName: "DegenViewZone", ownerName: CKCurrentUserDefaultName)
@@ -305,8 +308,19 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
             if !records.isEmpty || !deletions.isEmpty {
                 emitter.emit(["event": "fetched", "records": records, "deletions": deletions])
             }
+        case .willFetchChanges:
+            fetchFailed = false
+        case .didFetchRecordZoneChanges(let done):
+            // A zone that is not there has nothing to fetch.
+            if done.zoneID == zoneID, let error = done.error, error.code != .zoneNotFound {
+                fetchFailed = true
+                fail(Codec.kind(of: error), error.localizedDescription)
+            }
         case .didFetchChanges:
-            emitter.emit(["event": "fetch_complete"])
+            // The core takes this as having seen what iCloud holds, and sends deletes on it.
+            if !fetchFailed {
+                emitter.emit(["event": "fetch_complete"])
+            }
         case .sentRecordZoneChanges(let sent):
             sentRecordZoneChanges(sent, engine: syncEngine)
         case .sentDatabaseChanges(let sent):

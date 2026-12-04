@@ -297,8 +297,25 @@ list that is not built yet.
 
 **Edit beats delete**: if the stale Mac changed the item, the item comes back everywhere, and a
 layout brings its drawings back with it. Deleting at least five items and over half of a kind in
-one write is *held* for explicit confirmation instead of propagating. A delete is never sent
-before the session has completed a fetch, so an edit made elsewhere is seen first.
+one write is *held* for explicit confirmation instead of propagating.
+
+**A delete waits for a fetch of its own.** CloudKit deletes by record name: it takes no change tag,
+so the server cannot refuse a delete made from an old version, as it refuses an old save. A queued
+delete is therefore sent only after a fetch that began after it was queued has ended and been
+applied (`DeleteGate`; positions in the queue, not clocks). That fetch is asked for at once, and
+again every ten seconds while it fails; going offline, an account change or a failed fetch starts
+over. The Swift bridge reports `fetch_complete` only when the zone was read.
+
+A fetched record this Mac had not seen calls off a waiting delete of it, whether or not this
+version can read it; the version the delete was made from (its own upload coming back, a fetch
+from scratch) does not. A layout with its drawings, and a portfolio with its transactions, stand or
+fall together: when any of them changed elsewhere, the whole delete is called off and everything
+is fetched again, because iCloud does not resend what did not change. So a drawing or transaction
+deleted on its own, still waiting when its layout or portfolio is brought back, returns too (for
+transactions, whichever portfolio it was in: a deleted one no longer says).
+
+An upload that reaches iCloud between that fetch and the delete is still lost; CloudKit offers
+nothing that closes that gap.
 
 iCloud does not replay old deletions to a device whose checkpoint is too old. So a Mac whose
 checkpoint expired, or that has not fetched for 60 days, starts from scratch, and once that

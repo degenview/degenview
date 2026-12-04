@@ -839,3 +839,41 @@ fn a_portfolio_card_in_a_layout_follows_the_portfolio_to_the_other_mac() {
     assert_eq!(on_a[0]["charts"][0]["symbol"], "portfolio:allocation:1");
     assert_eq!(a.outbox().len() + b.outbox().len(), 0);
 }
+
+/// A Mac deletes a portfolio without having seen what another did to it. The portfolio stays,
+/// with its whole ledger, on both.
+#[test]
+fn a_portfolio_deleted_while_it_is_changed_elsewhere_stays_whole() {
+    for added in [false, true] {
+        let (cloud, mut a, mut b) = pair();
+        let first = || vec![tx(1, 1, BUY, 1.0, 10), tx(2, 1, BUY, 2.0, 20)];
+        save(&a, &[(1, "Main")], first());
+        settle(&mut a, &mut b);
+        let held = cloud.names().len();
+
+        if added {
+            let mut transactions = ledger(&a).transactions;
+            let portfolio = local_id(&a, "Main");
+            transactions.push(tx(900, portfolio, BUY, 3.0, 30));
+            save(&a, &[(portfolio, "Main")], transactions);
+        } else {
+            let portfolio = local_id(&a, "Main");
+            save(&a, &[(portfolio, "Renamed")], ledger(&a).transactions);
+        }
+        a.run();
+        save(&b, &[], Vec::new());
+        settle(&mut a, &mut b);
+
+        let name = if added { "Main" } else { "Renamed" };
+        let count = if added { 3 } else { 2 };
+        for mac in [&a, &b] {
+            assert_eq!(names(&ledger(mac)), [name], "added: {added}");
+            assert_eq!(ledger(mac).transactions.len(), count, "added: {added}");
+        }
+        assert_eq!(
+            cloud.names().len(),
+            held + usize::from(added),
+            "added: {added}"
+        );
+    }
+}
