@@ -316,7 +316,8 @@ impl<'a> TimeAxis<'a> {
         }
         let date = self.date_of(open).saturating_mul(DAY_MS);
         Some(match self.calendar.map(|calendar| calendar.grid) {
-            Some(Grid::Forex) | None => open.min(date),
+            // No earlier than the evening: a bar of several days may be stamped on a weekend.
+            Some(Grid::Forex) | None => open.min(date).max(date.saturating_sub(STAMP_TO_DATE_MS)),
             Some(Grid::Utc | Grid::UsEquities) => date,
         })
     }

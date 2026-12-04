@@ -1051,6 +1051,14 @@ fn a_currency_pairs_days_name_their_trading_date() {
     // Thursday evening, past the rollover, is already Friday for the pair.
     let hours = candles(pair, Timeframe::HOUR_1, &[date(11) + 23 * HOUR]);
     assert_eq!(marked(&hours, 0.5, &days), 1.0);
+    // A bar of two days that opens on the weekend claims none of it before Sunday evening.
+    let weekend = candles(
+        pair,
+        timeframe_of_days(2),
+        &[date(11) + 22 * HOUR, date(13) + 22 * HOUR],
+    );
+    let (from, until) = (date(14) + 9 * HOUR, date(14) + 10 * HOUR);
+    assert_eq!(weekend.slot_of(BarPeriod { from, until }), Some(0.0));
     // A bar of two days that opens on the weekend names the Monday it trades.
     let pairs = candles(pair, timeframe_of_days(2), &[date(13) + 22 * HOUR]);
     assert_eq!(pairs.bar_period(0.5).expect("a bar").from, date(15));
