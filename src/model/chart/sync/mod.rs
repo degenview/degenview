@@ -435,6 +435,15 @@ impl SyncHub {
         }
     }
 
+    /// The user moved chart `id` by itself: what is queued for it is older, and is not applied
+    /// over that.
+    pub fn supersede(&mut self, id: u64) {
+        if let Some(event) = self.event {
+            self.seen.insert(id, event.sequence);
+        }
+        self.behind.retain(|other| *other != id);
+    }
+
     /// The newest event, for tests.
     #[cfg(test)]
     pub fn latest_event(&self) -> Option<&SyncEvent> {

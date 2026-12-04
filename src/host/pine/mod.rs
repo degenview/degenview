@@ -45,9 +45,11 @@ impl KlineSecurityDataProvider {
     /// The series `key` asks for, as far as the chart reaches: held from the last ask and extended,
     /// or fetched. A ticker construction is applied to the whole of it.
     fn serve(key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
+        let settle_ms = settle_ms_of(&key.symbol);
         let candles = SECURITY_CACHE.candles(
             key,
             chart,
+            settle_ms,
             now_ms(),
             || Self::fetch(key, chart, None),
             |from| Self::fetch(key, chart, Some(from)),
@@ -296,6 +298,17 @@ fn intrabars_or_series(
     }
 }
 
+/// How long after a candle of `symbol` closes by the clock it may still change: what its source
+/// takes to be done with a candle, on top of what a late market's data is behind by.
+fn settle_ms_of(symbol: &str) -> Option<i64> {
+    let (plain, _) = ticker::split(symbol);
+    let (source, symbol) = resolve_symbol(plain)?;
+    let late = source
+        .data_delay(&symbol)
+        .map_or(0, |delay| delay.as_millis() as i64);
+    Some(source.settle_delay_ms()? + late)
+}
+
 /// The bars the construction `symbol` carries builds from the real `candles`, or the candles
 /// themselves for a plain ticker. The last candle is forming until its own market's data is past
 /// it, which for a late market is after the clock is.
@@ -326,6 +339,7 @@ fn source_for_slug(slug: &str) -> Option<DataSource> {
         "OKX" => Some(DataSource::Okx),
         "KRAKEN" => Some(DataSource::Kraken),
         "BYBIT" => Some(DataSource::Bybit),
+        "BITGET" => Some(DataSource::Bitget),
         "GATEIO" => Some(DataSource::Gate),
         "MEXC" => Some(DataSource::Mexc),
         "BITVAVO" => Some(DataSource::Bitvavo),
@@ -415,6 +429,17 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_late_markets_requested_candle_settles_its_delay_later() {
+        let current = settle_ms_of("YAHOO:^GSPC").expect("settles");
+        assert_eq!(settle_ms_of("YAHOO:^VIX"), Some(current + 15 * 60_000));
+        assert_eq!(
+            settle_ms_of("YAHOO:^VIX@renko(traditional,1,false,close)"),
+            Some(current + 15 * 60_000)
+        );
+        assert_eq!(settle_ms_of("COINGECKO:bitcoin"), None);
+    }
 
     /// A requested Renko of a late market builds no brick from the candle its data is still
     /// inside of, as the market's own chart does not.

@@ -5,6 +5,7 @@
 use super::canvas_tests::{Harness, SIZE, gather, series};
 use super::*;
 use crate::model::ChartCanvas;
+use crate::service::work_queue::wait_until;
 
 const DAY: i64 = 86_400_000;
 /// 2026-01-05T05:00:00Z, a Monday midnight in New York.
@@ -99,13 +100,9 @@ fn repainted_candles(harness: &mut Harness) -> usize {
 
 /// Frames until the script has repainted the candles on screen.
 fn wait_for_repaint(harness: &mut Harness) {
-    for _ in 0..300 {
-        if repainted_candles(harness) > 0 {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    panic!("the script never repainted the candles");
+    wait_until("the script never repainted the candles", || {
+        repainted_candles(harness) > 0
+    });
 }
 
 #[test]

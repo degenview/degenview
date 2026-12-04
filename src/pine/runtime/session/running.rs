@@ -68,15 +68,11 @@ impl Session {
         self.known_bars = self
             .keeps_known_bars
             .then(|| std::sync::Arc::new(bars.iter().chain(live).cloned().collect()));
-        let seconds = self.bar_seconds;
         self.history_close = bars.last().map(|bar| {
-            let grid = self.symbol.grid;
-            let end = crate::pine::time::bucket::end(
-                grid,
-                crate::pine::time::bucket::start(grid, bar.open_time, seconds),
-                seconds,
-            );
-            (end, self.now_ms.filter(|_| precedes_live_bar))
+            (
+                self.bucket_end_of(bar.open_time),
+                self.now_ms.filter(|_| precedes_live_bar),
+            )
         });
         self.history_end = self.history_end_for(self.symbol.data_delay_ms);
         self.bulk_replay = true;
@@ -91,6 +87,16 @@ impl Session {
         }
         self.deadline_at = None;
         result
+    }
+
+    /// Where the chart bar opening at `open_time` ends, as the chart's buckets are cut.
+    fn bucket_end_of(&self, open_time: i64) -> i64 {
+        let (grid, seconds) = (self.symbol.grid, self.bar_seconds);
+        crate::pine::time::bucket::end(
+            grid,
+            crate::pine::time::bucket::start(grid, open_time, seconds),
+            seconds,
+        )
     }
 
     /// Runs the first `upto` of `bars` as history. `failed_bar` ends up as the index of the bar that
@@ -290,6 +296,13 @@ impl Session {
         if self.working.bar_index >= self.last_bar_index {
             self.last_bar_index = self.working.bar_index;
             self.last_bar_time = Some(open_time);
+        }
+        // A history bar that arrives after the load (a bar replay step) is history too: the loaded
+        // history now ends where it does. `load_history` has already set where its own bars end.
+        if replaying && !self.bulk_replay {
+            let end = self.bucket_end_of(open_time);
+            self.history_close = self.history_close.map(|(loaded, at)| (loaded.max(end), at));
+            self.history_end = self.history_end_for(self.symbol.data_delay_ms);
         }
         self.working.instructions = 0;
         self.logs
