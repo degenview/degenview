@@ -341,7 +341,9 @@ impl Heap<'_> {
     }
 }
 
-/// The handles found reachable, and the collections still to look into.
+/// The handles found reachable, and those still to look into. A table holds none, so looking into
+/// one does nothing: it shares the collections' arm because a second one slowed `add`, which a
+/// sweep calls for every value it walks.
 #[derive(Default)]
 struct Marks {
     /// Of collections and tables. Handles are numbered across the kinds, so the number alone names
@@ -357,17 +359,17 @@ impl Marks {
         self.walked += 1;
         match value {
             RuntimeValue::Ref(
-                kind @ (RefKind::Array | RefKind::Map | RefKind::Matrix | RefKind::Object),
+                kind @ (RefKind::Array
+                | RefKind::Map
+                | RefKind::Matrix
+                | RefKind::Object
+                | RefKind::Table),
                 id,
             ) => {
                 // A history can name one collection on every bar: it is queued once.
                 if self.reached.insert(*id) {
                     self.pending.push((*kind, *id));
                 }
-            }
-            // Nothing to look into: a table holds no handles.
-            RuntimeValue::Ref(RefKind::Table, id) => {
-                self.reached.insert(*id);
             }
             RuntimeValue::Tuple(items) => self.add_all(items),
             _ => {}
