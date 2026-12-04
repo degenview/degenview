@@ -1,5 +1,6 @@
 use super::*;
 use crate::model::IndicatorConfig;
+use crate::model::chart::value_format::NO_VALUE;
 use crate::pine::compiler;
 use crate::pine::syntax::token::Limits;
 use crate::store::scripts::registry::LibraryRegistry;
@@ -38,31 +39,6 @@ plot(close)
     assert_eq!(inputs_text(&schema, &HashMap::new()), "14 close true");
     let stored = HashMap::from([("length".to_owned(), InputValue::Int(9))]);
     assert_eq!(inputs_text(&schema, &stored), "9 close true");
-}
-
-#[test]
-fn a_declared_format_wins_over_the_inherited_one() {
-    let inherited = PriceFormat::AUTO;
-    let text =
-        |format, precision, value| ValueFormat::declared(format, precision, inherited).text(value);
-    assert_eq!(text(None, Some(4), Some(-1.5)), "-1.5000");
-    assert_eq!(text(Some("volume"), None, Some(5_600_000.0)), "5.6M");
-    assert_eq!(text(Some("percent"), None, Some(12.345)), "12.35%");
-    assert_eq!(text(None, None, Some(-0.25)), inherited.format(-0.25));
-    assert_eq!(text(None, None, None), NO_VALUE);
-    assert_eq!(text(None, Some(2), Some(f64::NAN)), NO_VALUE);
-}
-
-#[test]
-fn the_format_a_compiled_declaration_holds_is_understood() {
-    let written = |format: &str, value: f64| {
-        let source = format!("//@version=6\nindicator(\"T\", format = {format})\nplot(close)\n");
-        let declared = compiler::compile(&source, Limits::default(), &LibraryRegistry).declaration;
-        let format = declared.format.as_deref();
-        ValueFormat::declared(format, declared.precision, PriceFormat::AUTO).text(Some(value))
-    };
-    assert_eq!(written("format.percent", 12.345), "12.35%");
-    assert_eq!(written("format.volume", 5_600_000.0), "5.6M");
 }
 
 #[test]

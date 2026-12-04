@@ -277,6 +277,10 @@ pub struct VisualOutput {
     /// `scale = scale.none` of an overlay script: its values have a hidden scale of their own and
     /// are no part of the price axis.
     pub scale_none: bool,
+    /// `format` and `precision` of the declaration: how the script's pane and legend write its
+    /// numbers.
+    pub format: Option<String>,
+    pub precision: Option<i64>,
 }
 
 impl VisualOutput {
@@ -287,6 +291,8 @@ impl VisualOutput {
             overlay: self.overlay,
             behind_chart: self.behind_chart,
             scale_none: self.scale_none,
+            format: self.format.clone(),
+            precision: self.precision,
             ..Self::default()
         }
     }

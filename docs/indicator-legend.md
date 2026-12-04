@@ -51,8 +51,13 @@ TradingView. Rows replaced the header's indicator chips
 
 Built-ins: volume, EMA, Bollinger basis/upper/lower; trend flips have none. Scripts: `plot()`,
 `plotarrow()`, `plotcandle()` and `plotbar()` whose `display` includes the status line; a plot
-switched off in Style is left out. `indicator(format, precision)` set the format; otherwise the price
-chart's format on the price chart and automatic places in a pane. The title is `shorttitle`, else the
+switched off in Style is left out. `indicator(format, precision)` set the format (`ValueFormat`, in
+`model/chart/value_format`); otherwise the price chart's format on the price chart and automatic
+places in a pane. A pane's scale ticks and crosshair tag follow the same format: percent with a `%`
+(two places unless `precision` says), volume compact (`precision` ignored), `precision` alone as
+fixed places. As on TradingView (2026-12-04, built-in Volume and Volume Oscillator); there, percent
+without `precision` takes the chart's precision, which here is always two. The format does not touch
+the price chart's own scale. The title is `shorttitle`, else the
 `indicator()` title. Inputs follow `input(display=…)`; bools and colours are listed only when asked.
 
 The values line above the rows leaves out what a row says: the volume while the Volume row shows
