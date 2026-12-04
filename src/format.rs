@@ -37,6 +37,48 @@ pub fn chance(value: f64) -> String {
     format!("{:.1}%", (value * 100.0).clamp(0.0, 100.0))
 }
 
+/// The chart card's price line, in the market's `currency`: `$68,432.15`, `€55,994.00`,
+/// `152.345 JPY` (two to eight decimals, as many as the price needs). A market quoted in
+/// `places` decimals is written with exactly those: `1.42300 CAD`.
+pub fn headline(value: f64, currency: &str, places: Option<u8>) -> String {
+    let written = places.map_or(8, usize::from);
+    let text = format!("{:.written$}", value.abs());
+    let (integer, fraction) = text.split_once('.').unwrap_or((&text, ""));
+    let fraction = match places {
+        Some(_) => fraction.to_owned(),
+        None => format!("{:0<2}", fraction.trim_end_matches('0')),
+    };
+    let sign = if value < 0.0 { "-" } else { "" };
+    let amount = format!("{}.{fraction}", group_thousands(integer));
+    format!("{sign}{}", in_currency(&amount, Some(currency)))
+}
+
+/// A sum of money in `currency`, to the cent: `$1,204.60`, `-€38.00`, `12.50 SEK`. A sum carries
+/// cents and no more, so the long tail of a float (`4.306069999`) is rounded away, and a sum that
+/// rounds to nothing carries no sign.
+pub fn amount(value: f64, currency: &str) -> String {
+    decimals(value, currency, 2)
+}
+
+/// `value` in `currency`, written with at most `max` decimals and at least cents: `$68,432.15`,
+/// `€55,994.00`, `152.345 JPY`.
+fn decimals(value: f64, currency: &str, max: usize) -> String {
+    let text = format!("{:.max$}", value.abs());
+    let (integer, fraction) = text.split_once('.').unwrap_or((&text, ""));
+    let fraction = fraction.trim_end_matches('0');
+    let fraction = format!("{fraction:0<2}");
+    let body = format!("{}.{fraction}", group_thousands(integer));
+    let rounds_to_nothing = !body
+        .chars()
+        .any(|character| character.is_ascii_digit() && character != '0');
+    let sign = if value < 0.0 && !rounds_to_nothing {
+        "-"
+    } else {
+        ""
+    };
+    format!("{sign}{}", in_currency(&body, Some(currency)))
+}
+
 pub(crate) fn group_thousands(text: &str) -> String {
     let (integer, fraction) = text.split_once('.').unwrap_or((text, ""));
     let (sign, digits) = integer
@@ -136,6 +178,34 @@ mod tests {
             degenview_market_core::calendar::parse_timestamp("2023-11-14 22:13:42"),
             Some(ms)
         );
+    }
+
+    #[test]
+    fn a_headline_is_written_in_the_markets_currency() {
+        use super::headline;
+        assert_eq!(headline(68_432.15, "USD", None), "$68,432.15");
+        assert_eq!(headline(2.0, "USDT", None), "$2.00");
+        assert_eq!(headline(0.000_012_34, "USDC", None), "$0.00001234");
+        assert_eq!(headline(55_994.0, "EUR", None), "€55,994.00");
+        assert_eq!(headline(-12.5, "EUR", None), "-€12.50");
+        assert_eq!(headline(152.345, "JPY", None), "152.345 JPY");
+        assert_eq!(headline(0.052, "BTC", None), "0.052 BTC");
+        assert_eq!(headline(1.423, "CAD", Some(5)), "1.42300 CAD");
+        assert_eq!(headline(1.423_157, "CAD", Some(5)), "1.42316 CAD");
+    }
+
+    #[test]
+    fn an_amount_is_written_to_the_cent() {
+        use super::amount;
+        assert_eq!(amount(1_204.6, "USD"), "$1,204.60");
+        assert_eq!(amount(55_994.0, "EUR"), "€55,994.00");
+        assert_eq!(amount(-38.0, "EUR"), "-€38.00");
+        assert_eq!(amount(12.5, "SEK"), "12.50 SEK");
+        // A sum is cents: the long tail a float carries is rounded away.
+        assert_eq!(amount(4.306_069_999, "USD"), "$4.31");
+        assert_eq!(amount(-699.060_74, "USD"), "-$699.06");
+        // A sum that rounds to nothing carries no sign.
+        assert_eq!(amount(-0.001, "USD"), "$0.00");
     }
 
     #[test]

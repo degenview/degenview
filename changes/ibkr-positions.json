@@ -1,0 +1,46 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "A Broker tab reads an Interactive Brokers Flex statement with your own Flex token and lists what the account holds.",
+      "de": "Ein Broker-Tab liest einen Flex-Auszug von Interactive Brokers mit deinem eigenen Flex-Token und listet, was das Konto hält.",
+      "es": "Una pestaña Bróker lee un extracto Flex de Interactive Brokers con tu propio token Flex y muestra lo que tiene la cuenta.",
+      "ru": "Вкладка «Брокер» читает отчёт Flex Interactive Brokers с вашим собственным токеном Flex и показывает, что есть на счёте.",
+      "zh": "“券商”标签页用你自己的 Flex 令牌读取 Interactive Brokers 的 Flex 报表，并列出账户中的持仓。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "The same page lists the fills the statement carries — the shares it traded, the contracts it bought and sold and the bonds it traded — newest first. Settings ▸ Brokers has the Flex query id and token, and says where on IBKR's site to make both.",
+      "de": "Dieselbe Seite listet die Ausführungen des Auszugs – die gehandelten Aktien, die gekauften und verkauften Kontrakte und die gehandelten Anleihen –, neueste zuerst. Unter Einstellungen ▸ Broker stehen die Flex-Abfrage-ID und der Token, samt Hinweis, wo du beide auf der Website von IBKR erstellst.",
+      "es": "La misma página muestra las ejecuciones que incluye el extracto —las acciones negociadas, los contratos comprados y vendidos y los bonos negociados—, las más recientes primero. En Ajustes ▸ Brókers están el ID de la consulta Flex y el token, e indica dónde crear ambos en el sitio de IBKR.",
+      "ru": "Та же страница перечисляет исполнения из отчёта — акции, которыми торговали, контракты, которые купили и продали, и облигации, которыми торговали, — начиная с новых. В Настройки ▸ Брокеры задаются ID запроса Flex и токен, и там же сказано, где на сайте IBKR создать оба.",
+      "zh": "同一页面列出报表中的成交——买卖的股票、合约和债券——（最新的在前）。在“设置 ▸ 券商”中设置 Flex 查询 ID 和令牌，并说明在 IBKR 网站的哪里创建这两项。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Charts of the stocks the account holds draw a line at what the shares cost.",
+      "de": "Charts der gehaltenen Aktien ziehen eine Linie beim Einstand der Stücke.",
+      "es": "Los gráficos de las acciones en cartera muestran una línea en el coste de los títulos.",
+      "ru": "На графиках акций из портфеля есть линия на себестоимости.",
+      "zh": "持仓股票的图表在成本处画一条线。"
+    }
+  },
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Charts of those stocks mark each fill from the statement with a small arrow and the price it was made at.",
+      "de": "Charts dieser Aktien markieren jeden Trade aus dem Auszug mit einem kleinen Pfeil und dem Kurs, zu dem er ausgeführt wurde.",
+      "es": "Los gráficos de esas acciones marcan cada operación del extracto con una pequeña flecha y el precio al que se hizo.",
+      "ru": "На графиках этих акций каждая сделка из отчёта отмечена маленькой стрелкой и ценой, по которой она прошла.",
+      "zh": "这些股票的图表用一个小箭头和成交价标出对账单中的每笔成交。"
+    }
+  }
+]

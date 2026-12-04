@@ -136,6 +136,16 @@ impl Clicker {
         egui::Popup::is_any_open(&self.screen.ctx)
     }
 
+    /// Whether the last frame drew something a screen reader calls `name`: a button, a row.
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.nodes.find(name).is_some()
+    }
+
+    /// Every text of the last frame, in the order it was painted.
+    pub(crate) fn words(&self) -> Vec<&str> {
+        self.texts.iter().map(|(text, _)| text.as_str()).collect()
+    }
+
     pub(crate) fn frame(&mut self, events: Vec<egui::Event>, body: &mut impl FnMut(&mut egui::Ui)) {
         let output = self.screen.run(events, body);
         self.texts = painted_texts(&output)

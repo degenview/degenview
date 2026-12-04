@@ -192,6 +192,10 @@ msgstr ""
 msgid "1 year"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "123456"
+msgstr ""
+
 #: src/service/snapshot/providers/imgbb.rs
 msgid "180 days"
 msgstr ""
@@ -641,6 +645,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Account size"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Account value"
 msgstr ""
 
 #: src/trading/edit/mod.rs
@@ -1831,6 +1839,10 @@ msgstr ""
 msgid "Ask"
 msgstr ""
 
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Ask IBKR for the Flex statement again"
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Ask a question about the script"
 msgstr ""
@@ -1857,6 +1869,10 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before sending a limit or stop-limit order"
+msgstr ""
+
+#: src/ui/brokers/ibkr/trades.rs
+msgid "Ask for a Trades section in the query on IBKR's site, then refresh."
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -2045,6 +2061,10 @@ msgstr ""
 msgid "BB upper"
 msgstr ""
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "BROKER"
+msgstr ""
+
 #: src/ui/broker/chart_trading.rs
 #: src/ui/trade/tables.rs
 msgid "BUY"
@@ -2059,6 +2079,10 @@ msgstr ""
 
 #: src/ui/replay/bar.rs
 msgid "Back to start"
+msgstr ""
+
+#: src/ui/brokers/mod.rs
+msgid "Back to the brokers"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
@@ -2316,10 +2340,6 @@ msgstr ""
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr ""
 
-#: src/model/watchlist/text.rs
-msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
-msgstr ""
-
 #: src/model/tab/link/mod.rs
 #: src/model/watchlist/mod.rs
 msgid "Blue"
@@ -2353,6 +2373,19 @@ msgstr ""
 
 #: src/ui/chart/card/table.rs
 msgid "Bollinger upper"
+msgstr ""
+
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Bond"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/mod.rs
+msgid "Bond fills"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Bonds {amount}"
 msgstr ""
 
 #: src/ui/market_flow/mod.rs
@@ -2432,6 +2465,7 @@ msgstr ""
 msgid "Break long lines to fit a box of the width below."
 msgstr ""
 
+#: src/ui/brokers/ibkr/sold_options.rs
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "Break-even"
 msgstr ""
@@ -2496,10 +2530,20 @@ msgstr ""
 msgid "British Pound"
 msgstr ""
 
+#: src/model/chart/object_tree/mod.rs
+#: src/native_bridge.rs
+#: src/ui/brokers/mod.rs
+#: src/ui/brokers/picker.rs
+#: src/ui/chart/object_tree/mod.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Broker"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Broker's figure for the changed order: {total}"
 msgstr ""
 
+#: src/ui/brokers/mod.rs
 #: src/ui/settings/window.rs
 msgid "Brokers"
 msgstr ""
@@ -2595,6 +2639,9 @@ msgstr ""
 msgid "Buttons"
 msgstr ""
 
+#: src/ui/brokers/ibkr/bonds.rs
+#: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/trades.rs
 #: src/ui/trade/fields.rs
 msgid "Buy"
 msgstr ""
@@ -2950,6 +2997,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Cash from operating activities"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Cash {amount}"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
@@ -3384,6 +3435,11 @@ msgstr ""
 msgid "Choose the asset this transaction is for."
 msgstr ""
 
+#: src/ui/brokers/picker.rs
+msgid ""
+"Choose the broker the statement comes from. Nothing here places an order."
+msgstr ""
+
 #: src/pine_studio/bar.rs
 msgid "Choose the market to test on"
 msgstr ""
@@ -3783,6 +3839,10 @@ msgstr ""
 msgid "Collapse section"
 msgstr ""
 
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Collected"
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr ""
@@ -4008,8 +4068,8 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
-"Connect a broker to trade for real from your charts. Paper trading is "
-"separate."
+"Connect a broker to trade for real from your charts. Read-only broker "
+"statements and paper trading are separate."
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
@@ -4100,6 +4160,16 @@ msgstr ""
 
 #: src/ui/drawing/properties/style.rs
 msgid "Continue to the right edge of the chart."
+msgstr ""
+
+#: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Contract"
+msgstr ""
+
+#: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Contracts"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -4318,6 +4388,11 @@ msgstr ""
 #: src/ui/portfolio/overview/summary.rs
 #: src/ui/portfolio/statistics/mod.rs
 msgid "Cost Basis"
+msgstr ""
+
+#: src/model/chart/object_tree/mod.rs
+#: src/ui/brokers/ibkr/positions.rs
+msgid "Cost basis"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -4876,6 +4951,11 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "Current line number"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/mod.rs
+msgid "Current positions"
 msgstr ""
 
 #: src/ui/alert/editor.rs
@@ -5583,6 +5663,7 @@ msgstr ""
 msgid "Dismiss All"
 msgstr ""
 
+#: src/ui/brokers/ibkr/sold_options.rs
 #: src/ui/drawing/properties/style.rs
 msgid "Distance"
 msgstr ""
@@ -6650,11 +6731,16 @@ msgstr ""
 #: src/model/mcp/activity.rs
 #: src/model/paper/format.rs
 #: src/ui/broker/panel.rs
+#: src/ui/brokers/ibkr/sold_options.rs
 msgid "Expired"
 msgstr ""
 
 #: src/ui/mcp/confirmation.rs
 msgid "Expires in {time}."
+msgstr ""
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Expiry"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -6755,6 +6841,10 @@ msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Extreme Greed"
+msgstr ""
+
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Face value"
 msgstr ""
 
 #: src/mcp/state.rs
@@ -7231,6 +7321,26 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "Flat top/bottom"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Flex query id"
+msgstr ""
+
+#: src/ui/brokers/picker.rs
+msgid "Flex statement · not set up yet"
+msgstr ""
+
+#: src/ui/brokers/picker.rs
+msgid "Flex statement · read {when}"
+msgstr ""
+
+#: src/ui/brokers/picker.rs
+msgid "Flex statement · ready to read"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Flex token"
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
@@ -8142,8 +8252,40 @@ msgstr ""
 msgid "Hue"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "H{part} '{year}"
+msgstr ""
+
+#: src/ui/chart/card/cost_basis.rs
+msgid "IBKR cost basis"
+msgstr ""
+
+#: src/host/ibkr/mod.rs
+msgid "IBKR could not be reached. Check the connection."
+msgstr ""
+
+#: src/host/ibkr/mod.rs
+msgid "IBKR is still building the statement. Try again shortly."
+msgstr ""
+
+#: src/host/ibkr/mod.rs
+msgid ""
+"IBKR refused the request: {message} (code {code}). Check the Flex token and "
+"the query id, and that the query reads CSV."
+msgstr ""
+
+#: src/host/ibkr/mod.rs
+msgid ""
+"IBKR sent the statement in the XML format. This app reads the CSV format: set "
+"the query's format to CSV on IBKR's site."
+msgstr ""
+
+#: src/host/ibkr/mod.rs
+msgid "IBKR's answer could not be read. Try again."
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
@@ -8588,6 +8730,18 @@ msgstr ""
 msgid "Iterations"
 msgstr ""
 
+#: src/ui/brokers/ibkr/positions.rs
+msgid ""
+"Its Open Positions section has no rows: the account held nothing on the "
+"statement's report date."
+msgstr ""
+
+#: src/ui/brokers/ibkr/trades.rs
+msgid ""
+"Its Trades section has no rows: the account made no trade in the statement's "
+"period."
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Its answers are fixed examples. The balances, orders and fills do not change "
@@ -8613,6 +8767,10 @@ msgstr ""
 #: src/ui/chart/card/overlay_card.rs
 #: src/ui/chart/settings/overlay.rs
 msgid "Its own scale"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Its query id is the number IBKR lists beside it. Type it above."
 msgstr ""
 
 #: src/model/alert/pine.rs
@@ -8752,8 +8910,25 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
+"Kept in Windows Credential Manager and sent to IBKR only; DegenView writes it "
+"nowhere else."
+msgstr ""
+
+#: src/platform.rs
+msgid ""
 "Kept in secure storage and inserted wherever you place it, in the URL or a "
 "header."
+msgstr ""
+
+#: src/platform.rs
+msgid ""
+"Kept in secure storage and sent to IBKR only; DegenView writes it nowhere "
+"else."
+msgstr ""
+
+#: src/platform.rs
+msgid ""
+"Kept in the Keychain and sent to IBKR only; DegenView writes it nowhere else."
 msgstr ""
 
 #: src/platform.rs
@@ -10328,6 +10503,7 @@ msgstr ""
 msgid "My {tool}"
 msgstr ""
 
+#: src/ui/brokers/ibkr/positions.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/properties/content.rs
 #: src/ui/portfolio/sheets.rs
@@ -11074,6 +11250,22 @@ msgstr ""
 msgid "No scripts yet"
 msgstr ""
 
+#: src/ui/brokers/ibkr/positions.rs
+msgid "No shares in the statement"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "No statement has been read yet."
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "No statement yet"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "No token"
+msgstr ""
+
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
 msgstr ""
@@ -11196,6 +11388,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Not available in this market."
+msgstr ""
+
+#: src/ui/brokers/ibkr/not_charted.rs
+msgid "Not charted"
 msgstr ""
 
 #: src/pine_studio/editor/status.rs
@@ -11629,6 +11825,13 @@ msgstr ""
 msgid "Oldest first: click for newest first"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid ""
+"On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
+"Activity Flex Query with the Open Positions, Trades and Equity Summary in Base"
+" sections, in the CSV format."
+msgstr ""
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr ""
@@ -11741,6 +11944,10 @@ msgstr ""
 msgid "Only open orders can be edited."
 msgstr ""
 
+#: src/model/statement.rs
+msgid "Only shares and sold options are charted."
+msgstr ""
+
 #: src/ui/portfolio/cmc_import.rs
 msgid ""
 "Only transactions for matched tickers are imported. Skip a ticker to leave all"
@@ -11804,6 +12011,16 @@ msgstr ""
 msgid "Open File…"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "Open Flex Web Service"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid ""
+"Open Flex Web Service Configuration, generate a token and paste it above: a "
+"new token cancels the one before it."
+msgstr ""
+
 #: src/ui/tradingview/done.rs
 msgid "Open Layout"
 msgstr ""
@@ -11836,6 +12053,8 @@ msgstr ""
 #: src/pine_studio/preview/chart.rs
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
+#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/mod.rs
 #: src/ui/chart/symbol_picker/notice.rs
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Open Settings"
@@ -11969,10 +12188,24 @@ msgstr ""
 msgid "Operators"
 msgstr ""
 
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Option fills"
+msgstr ""
+
 #: src/ui/portfolio/transaction_editor.rs
 #: src/ui/trade/order_sheet/form.rs
 #: src/ui/webhook/editor.rs
 msgid "Optional"
+msgstr ""
+
+#: src/model/chart/object_tree/mod.rs
+#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/mod.rs
+msgid "Options sold"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Options {amount}"
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
@@ -12293,6 +12526,11 @@ msgstr ""
 msgid "Past month"
 msgstr ""
 
+#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/mod.rs
+msgid "Past trades"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 #: src/native_bridge.rs
 #: src/pine_studio/editor/navigation.rs
@@ -12326,6 +12564,10 @@ msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Paste the link of another post on X."
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Paste the token"
 msgstr ""
 
 #: src/workspace/chart/context/mod.rs
@@ -12898,6 +13140,11 @@ msgstr ""
 msgid "Predictions"
 msgstr ""
 
+#: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Premium"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Premiums earned"
 msgstr ""
@@ -12965,6 +13212,8 @@ msgstr ""
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/broker/panel.rs
+#: src/ui/brokers/ibkr/bonds.rs
+#: src/ui/brokers/ibkr/trades.rs
 #: src/ui/chart/settings/overlay.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -13423,9 +13672,17 @@ msgstr[1] ""
 msgid "Read {name}'s instructions"
 msgstr ""
 
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Read {when}"
+msgstr ""
+
 #: src/ui/tradingview/result.rs
 #: src/ui/tradingview/welcome/mod.rs
 msgid "Reading TradingView’s data…"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Reading a statement changes nothing at IBKR."
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -13458,6 +13715,11 @@ msgstr ""
 
 #: src/ui/alert/pine_editor.rs
 msgid "Reading the script…"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/settings/ibkr.rs
+msgid "Reading the statement…"
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -13581,6 +13843,15 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
+msgstr ""
+
+#: src/ui/brokers/mod.rs
+#: src/ui/settings/ibkr.rs
+msgid "Refresh"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Refresh to read the statement."
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -13831,6 +14102,7 @@ msgid "Remove this range"
 msgstr ""
 
 #: src/service/snapshot/providers/self_hosted.rs
+#: src/ui/settings/ibkr.rs
 msgid "Remove token"
 msgstr ""
 
@@ -15245,6 +15517,9 @@ msgid ""
 "compare the fingerprint, never click through a warning."
 msgstr ""
 
+#: src/ui/brokers/ibkr/bonds.rs
+#: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/trades.rs
 #: src/ui/trade/fields.rs
 msgid "Sell"
 msgstr ""
@@ -15427,6 +15702,32 @@ msgstr ""
 msgid "Set by script"
 msgstr ""
 
+#: src/host/ibkr/mod.rs
+msgid ""
+"Set the Flex Web Service token first: IBKR's site shows it under Flex Web "
+"Service configuration."
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"Set the Flex query id and the Flex token in Settings ▸ Brokers, then "
+"refresh. The positions and the fills of the statement appear here, and charts "
+"of those stocks draw a line at what they cost."
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Set the Flex query id and the token first"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Set the Flex query id and the token in Settings first"
+msgstr ""
+
+#: src/host/ibkr/mod.rs
+msgid ""
+"Set the Flex query id first: it is the number beside the query on IBKR's site."
+msgstr ""
+
 #: src/workspace/pine/setup/mod.rs
 msgid "Set the “{name}” price for “{script}”"
 msgstr ""
@@ -15525,6 +15826,11 @@ msgstr ""
 msgid "Shareholders' equity"
 msgstr ""
 
+#: src/ui/brokers/ibkr/positions.rs
+#: src/ui/brokers/ibkr/trades.rs
+msgid "Shares"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 #: src/ui/fundamentals/summary/model.rs
 msgid "Shares outstanding"
@@ -15598,6 +15904,10 @@ msgstr ""
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Drawer"
+msgstr ""
+
+#: src/ui/kit/field.rs
+msgid "Show Flex token"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
@@ -15825,6 +16135,9 @@ msgstr ""
 
 #: src/trading/confirm.rs
 #: src/ui/broker/panel.rs
+#: src/ui/brokers/ibkr/bonds.rs
+#: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/trades.rs
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/paper/tables.rs
@@ -15961,6 +16274,10 @@ msgstr ""
 
 #: src/model/drawings/style.rs
 msgid "Snowman"
+msgstr ""
+
+#: src/ui/chart/card/sold_options.rs
+msgid "Sold at {price}"
 msgstr ""
 
 #: src/model/chart/kind.rs
@@ -16291,6 +16608,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Stock dividend"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Stock {amount}"
 msgstr ""
 
 #: src/pine_studio/preview/market_picker.rs
@@ -17121,6 +17442,12 @@ msgstr ""
 msgid "The blinking text cursor, including extra carets."
 msgstr ""
 
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The bonds the statement bought and sold, newest first, each priced as a "
+"percentage of its face value."
+msgstr ""
+
 #: src/ui/market_flow/book/mod.rs
 msgid "The book is shown again as soon as it is back."
 msgstr ""
@@ -17286,6 +17613,16 @@ msgstr ""
 msgid "The connection test stopped unexpectedly."
 msgstr ""
 
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The contracts the account is still short, soonest expiry first; distance is "
+"from the statement's mark."
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "The contracts the statement bought and sold, newest first."
+msgstr ""
+
 #: src/ui/workspace/layout_prompts.rs
 msgid "The copy keeps what you see now and saves separately from the original."
 msgstr ""
@@ -17401,6 +17738,10 @@ msgstr ""
 #: src/model/editor_theme/roles.rs
 msgid ""
 "The fill behind a bracket and its partner, or behind one with no partner."
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "The fills the statement carries, newest first."
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
@@ -17588,6 +17929,10 @@ msgstr ""
 msgid "The notification could not be delivered."
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "The number beside the query in IBKR's Flex Web Service configuration."
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "The number of the line the caret is on."
 msgstr ""
@@ -17672,6 +18017,10 @@ msgstr ""
 msgid "The portfolio database is unavailable."
 msgstr ""
 
+#: src/model/statement.rs
+msgid "The position is closed."
+msgstr ""
+
 #: src/pine_studio/drawer/logs/mod.rs
 msgid "The preview chart has no bars yet."
 msgstr ""
@@ -17745,6 +18094,18 @@ msgstr ""
 msgid "The provider returned no quote"
 msgstr ""
 
+#: src/ui/brokers/ibkr/positions.rs
+msgid ""
+"The query carries no section this app reads. Ask for an Open Positions "
+"section, in the CSV format, on IBKR's site, then refresh."
+msgstr ""
+
+#: src/ui/brokers/ibkr/positions.rs
+msgid ""
+"The query carries {sections}. Ask for an Open Positions section, in the CSV "
+"format, on IBKR's site, then refresh."
+msgstr ""
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "The release notes could not be loaded."
 msgstr ""
@@ -17765,6 +18126,11 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "The row with the most volume."
+msgstr ""
+
+#: src/ui/brokers/ibkr/positions.rs
+msgid ""
+"The rows it carried are listed below, each with the reason it has no chart."
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
@@ -17931,6 +18297,42 @@ msgstr ""
 msgid "The start is after the end, so nothing matches."
 msgstr ""
 
+#: src/ui/brokers/ibkr/trades.rs
+msgid "The statement carries no Trades section"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "The statement could not be read"
+msgstr ""
+
+#: src/ui/brokers/ibkr/positions.rs
+msgid "The statement has no Open Positions section"
+msgstr ""
+
+#: src/model/statement.rs
+msgid "The statement has no cost basis for this row."
+msgstr ""
+
+#: src/model/statement.rs
+msgid "The statement has no strike or expiry for this option."
+msgstr ""
+
+#: src/model/statement.rs
+msgid "The statement has no ticker for this row."
+msgstr ""
+
+#: src/ui/brokers/ibkr/positions.rs
+msgid "The statement holds no open positions"
+msgstr ""
+
+#: src/ui/brokers/ibkr/trades.rs
+msgid "The statement holds no trades"
+msgstr ""
+
+#: src/ui/brokers/ibkr/positions.rs
+msgid "The statement's rows could not be read"
+msgstr ""
+
 #: src/pine_studio/drawer/simulation.rs
 msgid ""
 "The strategy has closed {have}; the simulation takes up to {max} so the tab "
@@ -17958,6 +18360,14 @@ msgid ""
 "The time left in the forming bar, under the last price. Not shown on Renko, "
 "Kagi, Line Break, Point & Figure and Range charts, in a replay, or for markets"
 " without clock-cut bars."
+msgstr ""
+
+#: src/host/ibkr/mod.rs
+msgid "The token could not be removed: {error}"
+msgstr ""
+
+#: src/host/ibkr/mod.rs
+msgid "The token could not be saved: {error}"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -18494,6 +18904,11 @@ msgstr ""
 msgid "Tick View, and Trade only if you want to place orders from DegenView."
 msgstr ""
 
+#: src/ui/brokers/ibkr/positions.rs
+#: src/ui/brokers/ibkr/trades.rs
+msgid "Ticker"
+msgstr ""
+
 #: src/ui/portfolio/asset_picker.rs
 msgid "Ticker symbol (e.g. BTC or PEPE)"
 msgstr ""
@@ -18606,11 +19021,16 @@ msgstr ""
 
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
+#: src/ui/brokers/ibkr/sold_options.rs
 msgid "Today"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Toggle Comment"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Token saved"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -18741,6 +19161,7 @@ msgstr ""
 msgid "Traded volume under the candles."
 msgstr ""
 
+#: src/model/chart/object_tree/mod.rs
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/paper/tables.rs
 msgid "Trades"
@@ -19096,6 +19517,7 @@ msgstr ""
 msgid "Unpin"
 msgstr ""
 
+#: src/ui/brokers/ibkr/positions.rs
 #: src/ui/paper/tables.rs
 #: src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
@@ -19979,6 +20401,12 @@ msgstr ""
 msgid "What you put in"
 msgstr ""
 
+#: src/ui/brokers/ibkr/bonds.rs
+#: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/trades.rs
+msgid "When"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/text.rs
 msgid "When (n = {days}): half by {median} · 90% by {p90}"
 msgstr ""
@@ -20002,6 +20430,10 @@ msgstr ""
 msgid ""
 "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one "
 "on to share; only one is used at a time."
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Where do I find the query id and the token?"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -20398,6 +20830,14 @@ msgstr[1] ""
 msgid "and {rest} more"
 msgstr ""
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "as of {date}"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "at an unknown time"
+msgstr ""
+
 #: src/host/mcp/confirmation.rs
 msgid "at market"
 msgstr ""
@@ -20471,6 +20911,10 @@ msgstr ""
 
 #: src/model/tab/title.rs
 msgid "delayed"
+msgstr ""
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "dollars at the {date} ECB rate"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -20598,6 +21042,12 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 msgid "in {context}"
 msgstr ""
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "in {frame}"
@@ -20868,6 +21318,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "you declined it"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "{account} · read {when}"
 msgstr ""
 
 #: src/mcp/confirm.rs
@@ -21251,6 +21705,18 @@ msgid_plural "{count} fills"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/brokers/ibkr/trades.rs
+msgid "{count} fill is drawn on the chart of its stock."
+msgid_plural "{count} fills are drawn on the charts of their stocks."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/brokers/ibkr/trades.rs
+msgid "{count} fill is not a share and has no chart."
+msgid_plural "{count} fills are not shares and have no chart."
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "{count} fixed"
 msgid_plural "{count} fixed"
@@ -21462,6 +21928,12 @@ msgid_plural "{count} more points: drag them on the chart."
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/brokers/ibkr/not_charted.rs
+msgid "{count} more row"
+msgid_plural "{count} more rows"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/host/mcp/confirmation.rs
 msgid "{count} named order on “{account}”"
 msgid_plural "{count} named orders on “{account}”"
@@ -21579,6 +22051,28 @@ msgid_plural "{count} requests from {peer} refused within a minute"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/brokers/ibkr/not_charted.rs
+msgid "{count} row"
+msgid_plural "{count} rows"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/brokers/ibkr/positions.rs
+msgid ""
+"{count} row came without the header that names its columns, so no share could "
+"be matched to it."
+msgid_plural ""
+"{count} rows came without the header that names their columns, so no share "
+"could be matched to them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/brokers/ibkr/not_charted.rs
+msgid "{count} row could not be read"
+msgid_plural "{count} rows could not be read"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/mcp/activity.rs
 msgid "{count} row dropped while the app was busy"
 msgid_plural "{count} rows dropped while the app was busy"
@@ -21635,6 +22129,13 @@ msgstr[1] ""
 #: src/ui/portfolio/cmc_import.rs
 msgid "{count} skipped"
 msgid_plural "{count} skipped"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/brokers/ibkr/trades.rs
+msgid "{count} sold option is drawn at its strike on its stock's chart."
+msgid_plural ""
+"{count} sold options are drawn at their strikes on their stocks' charts."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -21778,6 +22279,22 @@ msgid "{count} {tool} drawing can’t be brought over"
 msgid_plural "{count} {tool} drawings can’t be brought over"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/chart/card/sold_options.rs
+msgid "{count} × {strike} Call · {premium}"
+msgstr ""
+
+#: src/ui/chart/card/sold_options.rs
+msgid "{count} × {strike} Call · {premium} → {paid} · {made}"
+msgstr ""
+
+#: src/ui/chart/card/sold_options.rs
+msgid "{count} × {strike} Put · {premium}"
+msgstr ""
+
+#: src/ui/chart/card/sold_options.rs
+msgid "{count} × {strike} Put · {premium} → {paid} · {made}"
+msgstr ""
 
 #: src/model/labels.rs
 msgid "{count}-day candles"
@@ -22245,11 +22762,13 @@ msgstr ""
 
 #: src/ui/kit/disclosure.rs
 #: src/ui/settings/brokers.rs
+#: src/ui/settings/ibkr.rs
 msgid "{name}, collapsed"
 msgstr ""
 
 #: src/ui/kit/disclosure.rs
 #: src/ui/settings/brokers.rs
+#: src/ui/settings/ibkr.rs
 msgid "{name}, expanded"
 msgstr ""
 
@@ -22681,6 +23200,10 @@ msgid ""
 "size added or taken away over the last 10 seconds."
 msgstr ""
 
+#: src/ui/brokers/ibkr/not_charted.rs
+msgid "{symbol}: {reason}"
+msgstr ""
+
 #: src/ui/shortcut.rs
 msgid "{text} ({shortcut})"
 msgstr ""
@@ -22808,6 +23331,14 @@ msgstr[1] ""
 
 #: src/ui/mcp/activity.rs
 msgid "{total} in all"
+msgstr ""
+
+#: src/ui/brokers/ibkr/option_fills.rs
+msgid "{underlying} {strike} Call · {expiry}"
+msgstr ""
+
+#: src/ui/brokers/ibkr/option_fills.rs
+msgid "{underlying} {strike} Put · {expiry}"
 msgstr ""
 
 #: src/host/snapshot/mod.rs

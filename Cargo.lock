@@ -1141,6 +1141,7 @@ dependencies = [
  "axum",
  "block2 0.6.2",
  "brotli-decompressor",
+ "degenview-broker-core",
  "degenview-brokers",
  "degenview-chart-core",
  "degenview-eframe",
@@ -1200,6 +1201,15 @@ dependencies = [
  "winresource",
  "x11rb 0.14.0",
  "zip",
+]
+
+[[package]]
+name = "degenview-broker-core"
+version = "0.0.0"
+dependencies = [
+ "degenview-market-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

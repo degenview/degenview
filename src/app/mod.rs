@@ -76,6 +76,8 @@ enum AppAction {
     },
     OpenPortfolio,
     OpenPine,
+    /// Open the IBKR tab: the account's positions, read from a Flex statement.
+    OpenIbkr,
     /// Open the Pine Studio on the source of a Pine logs message.
     OpenPineSource(crate::model::pine::logs_view::SourceTarget),
     /// The TradingView import was asked for from outside a chart tab (the offer at launch).
@@ -152,6 +154,9 @@ pub struct DegenViewApp {
     /// How portfolio cards on chart grids reach the portfolios.
     card_env: PortfolioCardEnv,
     portfolio: Arc<Mutex<PortfolioHost>>,
+    /// The account's IBKR positions: the statement the IBKR tab reads, and the cost-basis lines
+    /// charts draw from it. Read-only, so nothing here can place an order.
+    ibkr: Arc<Mutex<crate::host::ibkr::IbkrHost>>,
     paper: Arc<Mutex<PaperHost>>,
     /// Live broker connections, shared by every window (never reachable from MCP or scripts).
     broker_host: Arc<crate::host::broker::BrokerHost>,
@@ -253,6 +258,13 @@ impl DegenViewApp {
         );
 
         let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store.clone())));
+        // The IBKR statement the account last read, and the token it is read with: the app's
+        // Keychain, never the store.
+        let ibkr = Arc::new(Mutex::new(crate::host::ibkr::IbkrHost::new(
+            store.clone(),
+            crate::service::keychain::flex_token::FlexTokenStore::shared(),
+            fx_rates.clone(),
+        )));
         let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
         // Live trading: shared by every window, outside the paper lock. A broker with saved
         // credentials connects now (on its own thread), so an account is live when it is wanted.
@@ -372,6 +384,7 @@ impl DegenViewApp {
         } else {
             let mut has_portfolio = false;
             let mut has_pine = false;
+            let mut has_ibkr = false;
             let tabs = saved_tabs
                 .into_iter()
                 .filter_map(|saved| match saved {
@@ -404,6 +417,15 @@ impl DegenViewApp {
                             store.clone(),
                             editor_themes.clone(),
                         )))))
+                    }
+                    PersistedTab::Special(PersistedSpecialTab {
+                        id,
+                        kind: PersistedSpecialTabKind::Ibkr,
+                    }) if !has_ibkr => {
+                        has_ibkr = true;
+                        Some(TabSlot::new(TabContent::Ibkr(Box::new(
+                            crate::ui::brokers::BrokerTab::new(id),
+                        ))))
                     }
                     PersistedTab::Special(_) | PersistedTab::Unknown(_) => None,
                 })
@@ -440,6 +462,7 @@ impl DegenViewApp {
             card_env: PortfolioCardEnv::new(Arc::clone(&portfolio), portfolio_quotes.clone()),
             portfolio_quotes,
             portfolio,
+            ibkr,
             paper,
             broker_host,
             trading_hub,
@@ -514,6 +537,10 @@ impl eframe::App for DegenViewApp {
         self.tick_broker_notices();
         self.tick_paper_sound();
         self.broker_host.tick_quotes();
+        // The IBKR statement a fetch brought back, published to the tab and the charts after it.
+        if let Ok(mut ibkr) = self.ibkr.lock() {
+            ibkr.tick();
+        }
         self.tabs.tick_links(ctx);
         self.tabs.windows().restore_frames(
             ctx,

@@ -23,6 +23,7 @@ use std::sync::{Arc, Mutex};
 pub(super) enum TabContent {
     Chart(Box<ChartWorkspace>),
     Portfolio(Box<PortfolioTab>),
+    Ibkr(Box<crate::ui::brokers::BrokerTab>),
     Pine(Box<PineStudio>),
 }
 
@@ -31,6 +32,7 @@ impl TabContent {
         match self {
             Self::Chart(workspace) => workspace.id(),
             Self::Portfolio(portfolio) => portfolio.id(),
+            Self::Ibkr(ibkr) => ibkr.id(),
             Self::Pine(pine) => pine.id(),
         }
     }
@@ -39,6 +41,7 @@ impl TabContent {
         match self {
             Self::Chart(workspace) => workspace.title(),
             Self::Portfolio(portfolio) => portfolio.title().to_owned(),
+            Self::Ibkr(ibkr) => ibkr.title(),
             Self::Pine(pine) => pine.title(),
         }
     }
@@ -47,6 +50,7 @@ impl TabContent {
         match self {
             Self::Chart(_) => Icon::ChartLine,
             Self::Portfolio(_) => Icon::Briefcase,
+            Self::Ibkr(_) => Icon::Banknote,
             Self::Pine(_) => Icon::AngleBrackets,
         }
     }
@@ -100,6 +104,7 @@ pub(super) fn show_tab(
             workspace.set_snapshots(&env.snapshots);
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
             workspace.set_fundamentals(env.fundamentals.as_ref());
+            workspace.set_ibkr(&env.ibkr_host);
             workspace.set_link_host(env.tabs.links());
             let actions = workspace.ui(ui, &env.paper_host);
             if workspace.has_link_signals() {
@@ -111,6 +116,7 @@ pub(super) fn show_tab(
             {
                 pending.extend(actions.into_iter().map(|action| match action {
                     WorkspaceAction::OpenPortfolio => AppAction::OpenPortfolio,
+                    WorkspaceAction::OpenIbkr => AppAction::OpenIbkr,
                     WorkspaceAction::OpenPineScripts => AppAction::OpenPine,
                     WorkspaceAction::ScriptsImported => AppAction::ScriptsImported,
                     WorkspaceAction::OpenPineSource(target) => AppAction::OpenPineSource(target),
@@ -144,6 +150,18 @@ pub(super) fn show_tab(
         TabContent::Portfolio(portfolio) => {
             if let Ok(mut host) = env.portfolio_host.lock() {
                 portfolio.ui(ui, &mut host);
+            }
+        }
+        TabContent::Ibkr(ibkr) => {
+            let action = if let Ok(mut host) = env.ibkr_host.lock() {
+                ibkr.ui(ui, &mut host)
+            } else {
+                None
+            };
+            if action == Some(crate::ui::brokers::BrokerTabAction::OpenSettings)
+                && let Ok(mut pending) = env.app_actions.lock()
+            {
+                pending.push(AppAction::OpenBrokerSettings);
             }
         }
         TabContent::Pine(pine) => {
@@ -682,6 +700,24 @@ impl DegenViewApp {
             id,
             self.portfolio_quotes.clone(),
         ))));
+        self.tabs.register(slot, None);
+    }
+
+    /// Opens the IBKR tab, or shows the one that is open: the statement is one per app, so a second
+    /// tab would only show the same positions.
+    pub(super) fn open_ibkr(&mut self, ctx: &egui::Context) {
+        if let Some(id) = self
+            .tabs
+            .find(|content| matches!(content, TabContent::Ibkr(_)))
+        {
+            self.tabs.show(ctx, id);
+            return;
+        }
+
+        let id = self.tabs.allocate_id();
+        let slot = TabSlot::new(TabContent::Ibkr(Box::new(
+            crate::ui::brokers::BrokerTab::new(id),
+        )));
         self.tabs.register(slot, None);
     }
 }

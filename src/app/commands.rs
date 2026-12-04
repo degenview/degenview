@@ -70,6 +70,7 @@ impl DegenViewApp {
                 NativeCommand::OpenSettings => self.open_settings(ctx),
                 NativeCommand::OpenPineStudio => self.open_pine(ctx),
                 NativeCommand::OpenPortfolio => self.open_portfolio(ctx),
+                NativeCommand::OpenIbkr => self.open_ibkr(ctx),
                 NativeCommand::ImportTradingView => self.import_tradingview(Start::Welcome, ctx),
                 NativeCommand::OpenDocs => {
                     ctx.open_url(egui::OpenUrl::new_tab(tab_bar::DOCS_URL));
@@ -126,6 +127,7 @@ impl DegenViewApp {
                     }
                 }
                 AppAction::OpenPortfolio => self.open_portfolio(ctx),
+                AppAction::OpenIbkr => self.open_ibkr(ctx),
                 AppAction::OpenPine => self.open_pine(ctx),
                 AppAction::ScriptsImported => self.sync.note_scripts_changed(),
                 AppAction::AcceptImportOffer => self.import_tradingview(Start::Choose, ctx),

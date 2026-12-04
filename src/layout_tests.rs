@@ -12,11 +12,12 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{Attribute, Ident, UseTree};
 
-/// The source roots of the workspace: the app's `src/` and each market crate's.
+/// The source roots of the workspace: the app's `src/` and the crates under `crates/` it builds on.
 fn source_roots() -> Vec<PathBuf> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     vec![
         manifest.join("src"),
+        manifest.join("crates/broker-core/src"),
         manifest.join("crates/market-core/src"),
         manifest.join("crates/market/src"),
     ]
@@ -968,6 +969,12 @@ const MARKET_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[
 /// `Cargo.toml`: plain data formats and error derives, and for the venues the pure types. A network, async, drawing
 /// or i18n crate is added to the app, behind a port, never here.
 const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
+    // What a broker's statement is read into: its own types, the calendar, and nothing that draws,
+    // speaks or connects (`docs/broker-trading.md`).
+    (
+        "broker-core",
+        &["degenview-market-core", "serde", "serde_json"],
+    ),
     // The chart's axes: pure arithmetic over a calendar, which the core already has.
     ("chart-core", &["degenview-market-core"]),
     (

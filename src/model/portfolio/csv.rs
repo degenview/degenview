@@ -12,6 +12,7 @@ use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioHolding, PortfolioSnapshot,
     PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
 };
+use degenview_broker_core::csv::{parse_records, row};
 use degenview_market_core::DataSource;
 use degenview_market_core::calendar::{civil_from_days, parse_iso8601};
 use std::collections::{HashMap, HashSet};
@@ -110,67 +111,7 @@ pub fn parse_currency(text: &str) -> Option<PortfolioCurrency> {
         .find(|currency| currency.code() == text)
 }
 
-// MARK: Records
-
-/// Splits CSV text into records of fields. Quotes may span lines; `""` is a literal quote;
-/// blank lines are skipped. CRLF and LF both end a record.
-pub fn parse_records(text: &str) -> Vec<Vec<String>> {
-    let mut records: Vec<Vec<String>> = Vec::new();
-    let mut fields: Vec<String> = Vec::new();
-    let mut field = String::new();
-    let mut quoted = false;
-    let mut chars = text.chars().peekable();
-    let finish = |records: &mut Vec<Vec<String>>, fields: &mut Vec<String>, field: &mut String| {
-        fields.push(std::mem::take(field));
-        let record = std::mem::take(fields);
-        // A line with nothing on it is not a record.
-        if !(record.len() == 1 && record[0].is_empty()) {
-            records.push(record);
-        }
-    };
-    while let Some(character) = chars.next() {
-        match character {
-            '"' => {
-                if quoted && chars.peek() == Some(&'"') {
-                    field.push('"');
-                    chars.next();
-                } else {
-                    quoted = !quoted;
-                }
-            }
-            ',' if !quoted => fields.push(std::mem::take(&mut field)),
-            '\r' if !quoted => {
-                if chars.peek() == Some(&'\n') {
-                    chars.next();
-                }
-                finish(&mut records, &mut fields, &mut field);
-            }
-            '\n' if !quoted => finish(&mut records, &mut fields, &mut field),
-            other => field.push(other),
-        }
-    }
-    if !field.is_empty() || !fields.is_empty() {
-        finish(&mut records, &mut fields, &mut field);
-    }
-    records
-}
-
-/// Quotes a field only when it has to be.
-pub fn escape(value: &str) -> String {
-    if value.contains([',', '"', '\n', '\r']) {
-        format!("\"{}\"", value.replace('"', "\"\""))
-    } else {
-        value.to_owned()
-    }
-}
-
-fn row(fields: &[String]) -> String {
-    fields
-        .iter()
-        .map(|field| escape(field))
-        .collect::<Vec<_>>()
-        .join(",")
-}
+// MARK: Figures
 
 fn number(value: f64) -> String {
     format!("{value}")
@@ -728,29 +669,6 @@ mod tests {
             next_id: &mut ids,
         };
         test(&mut mint)
-    }
-
-    #[test]
-    fn records_handle_quotes_and_line_breaks() {
-        let records = parse_records("a,b\r\n\"x,1\",\"he said \"\"hi\"\"\"\n\n\"two\nlines\",z");
-        assert_eq!(
-            records,
-            vec![
-                vec!["a".to_owned(), "b".to_owned()],
-                vec!["x,1".to_owned(), "he said \"hi\"".to_owned()],
-                vec!["two\nlines".to_owned(), "z".to_owned()],
-            ]
-        );
-        assert!(parse_records("").is_empty());
-        assert!(parse_records("\n\n").is_empty());
-        assert_eq!(
-            parse_records("a,"),
-            vec![vec!["a".to_owned(), String::new()]]
-        );
-        for value in ["plain", "a,b", "q\"uote", "line\nbreak", ""] {
-            let again = parse_records(&format!("{},end", escape(value)));
-            assert_eq!(again[0][0], value, "{value:?}");
-        }
     }
 
     #[test]

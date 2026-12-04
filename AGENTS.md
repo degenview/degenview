@@ -119,8 +119,9 @@ Nothing reaches a release that was not reviewed, pinned and built from a signed 
 When touching `.github/`, `tools/`, `packaging/`, `build.rs`, `Cargo.toml`/`Cargo.lock` or the
 updater (`src/service/update/`): pin every `uses:` to a commit,
 keep job permissions minimal, never run third-party code on a macOS release job after the signing
-certificate is imported, use `--locked`, add no git or non-crates.io dependency (the three workspace crates, `degenview-market-core`,
-`degenview-market` and `degenview-chart-core`, are path dependencies with `publish = false`; the dependencies they share
+certificate is imported, use `--locked`, add no git or non-crates.io dependency (the four workspace
+crates, `degenview-market-core`, `degenview-market`, `degenview-chart-core` and
+`degenview-broker-core`, are path dependencies with `publish = false`; the dependencies they share
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate
@@ -160,6 +161,8 @@ version is a fresh tag.
   295 scripts).
 - Live market tests use the app's network. Run `cargo test -p degenview --lib
   service::wiring::live_tests -- --ignored`. See [Market data](docs/agent-guides/market-data.md).
+- On macOS run the GUI through `./tools/run-dev.sh`, not `cargo run`: it signs the development
+  binary with a stable identity, so Keychain "Always Allow" survives rebuilds.
 
 Use `cargo check` for compiler feedback and `CARGO_INCREMENTAL=1 cargo test -p degenview --lib
 <filter>` when iterating in one worktree. Market crates can build and test without the app.

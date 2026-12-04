@@ -170,6 +170,7 @@ pub(super) fn plan(
                 .then(|| market.name.clone()),
             pm_series: Vec::new(),
             image_url: market.image_url.clone(),
+            broker_marks: Default::default(),
             card: None,
             overlays: Default::default(),
             legend_collapsed: false,

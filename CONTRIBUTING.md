@@ -19,6 +19,10 @@ DegenView is a one-person project, so a review can take some days.
 cargo run
 ```
 
+On macOS, prefer `./tools/run-dev.sh` over `cargo run`. It signs the development binary with a
+stable identity, so the Keychain's "Always Allow" survives rebuilds instead of asking for your login
+password again.
+
 Run what CI runs before you push:
 
 ```bash

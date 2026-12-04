@@ -9,11 +9,13 @@ use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::{Anchor, Tool};
+use crate::model::{Anchor, BrokerMark, BrokerMarks, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
 use crate::ui::drawing::layer::Projection;
+use degenview_broker_core::{SoldOption, Trade};
 use eframe::egui::{self, Pos2, Rect};
+use std::sync::Arc;
 
 /// A right-click that is the chart menu's to answer.
 #[derive(Clone, Debug, PartialEq)]
@@ -210,6 +212,95 @@ impl ChartCard {
         if self.alert_lines != lines {
             self.alert_lines = lines;
         }
+    }
+
+    /// Sets the IBKR cost basis this chart draws a line at. `None` leaves the chart as it was
+    /// before a statement was read, and for a market the account holds nothing in.
+    pub fn set_cost_basis(&mut self, price: Option<f64>) {
+        if self.cost_basis != price {
+            self.cost_basis = price;
+        }
+    }
+
+    /// Sets the statement's fills of this chart's market, which the chart draws arrows from. An
+    /// empty slice leaves the chart as it was before a statement was read, and for a market the
+    /// account never traded.
+    ///
+    /// The workspace hands over the same allocation each frame for as long as the statement it
+    /// came from stands, so the frames in between cost a pointer compare.
+    pub fn set_ibkr_trades(&mut self, trades: Arc<[Trade]>) {
+        if !Arc::ptr_eq(&self.ibkr_trades, &trades) {
+            self.ibkr_trades = trades;
+        }
+    }
+
+    /// The fills drawn on this chart, for tests.
+    #[cfg(test)]
+    pub fn ibkr_trades(&self) -> &[Trade] {
+        &self.ibkr_trades
+    }
+
+    /// Sets the options the account sold of this chart's market, which the chart draws bands for.
+    /// An empty slice leaves the chart as it was before a statement was read, and for a market the
+    /// account has sold nothing of.
+    ///
+    /// The workspace hands over the same allocation each frame for as long as the statement it
+    /// came from stands, so the frames in between cost a pointer compare.
+    pub fn set_sold_options(&mut self, options: Arc<[SoldOption]>) {
+        if !Arc::ptr_eq(&self.sold_options, &options) {
+            self.sold_options = options;
+        }
+    }
+
+    /// The options sold that this chart draws, for tests.
+    #[cfg(test)]
+    pub fn sold_options(&self) -> &[SoldOption] {
+        &self.sold_options
+    }
+
+    /// The cost basis drawn on this chart, for tests.
+    #[cfg(test)]
+    pub fn cost_basis(&self) -> Option<f64> {
+        self.cost_basis
+    }
+
+    /// Which of the statement's marks this chart draws.
+    pub fn broker_marks(&self) -> BrokerMarks {
+        self.broker_marks
+    }
+
+    /// Puts back the marks a saved layout kept hidden.
+    pub fn set_broker_marks(&mut self, marks: BrokerMarks) {
+        if self.broker_marks != marks {
+            self.broker_marks = marks;
+        }
+    }
+
+    /// Shows or hides one of the statement's marks.
+    pub fn toggle_broker_mark(&mut self, mark: BrokerMark) {
+        self.broker_marks.toggle(mark);
+    }
+
+    /// The statement's marks this chart has data for, in the Object tree's order. A chart with
+    /// nothing of a kind lists no row for it; hidden marks are still listed while their data stands.
+    pub fn present_broker_marks(&self) -> Vec<BrokerMark> {
+        let mut marks = Vec::new();
+        if self.cost_basis.is_some() {
+            marks.push(BrokerMark::CostBasis);
+        }
+        if !self.ibkr_trades.is_empty() {
+            marks.push(BrokerMark::Trades);
+        }
+        if !self.sold_options.is_empty() {
+            marks.push(BrokerMark::SoldOptions);
+        }
+        marks
+    }
+
+    /// The cost-basis level to paint: the statement's, when this chart shows it. A hidden level
+    /// keeps its price, so the Object tree can show it again without another statement read.
+    pub(super) fn cost_basis_line(&self) -> Option<f64> {
+        self.cost_basis.filter(|_| self.broker_marks.cost_basis)
     }
 }
 

@@ -113,11 +113,14 @@ price format, the compact volume, and the chart's UTC times. Only the rows on sc
 
 ## Object tree
 
-The symbol, the markets compared on the chart (in the legend's order), the built-in indicators and
+The symbol, the broker marks the statement gives it (Cost basis, Trades and Options sold, each with
+only an eye), the markets compared on the chart (in the legend's order), the built-in indicators and
 scripts, and the drawings (topmost first). It opens from the right-click menu, from the toolbar's
-layers button or with Alt+O, and follows the focused chart. A compared market has an eye and a
-trash; double-click or Settings… opens the Compare page; it has no lock. Everything goes through
-the paths the chart's own controls use, so drawing changes are undoable.
+layers button or with Alt+O, and follows the focused chart. A broker mark's eye hides that mark on
+this chart alone: the statement's data is kept, the row stays listed while its data stands, and the
+choice is saved with the layout. A compared market has an eye and a trash; double-click or
+Settings… opens the Compare page; it has no lock. Everything goes through the paths the chart's
+own controls use, so drawing changes are undoable.
 
 A drawing's row is led by its tool's icon and says what is its own, never the tool's name: the name
 given to it, else its words, else its prices (a vertical line its date and time, UTC as on its
@@ -304,7 +307,9 @@ Not verifiable from the documentation, so built from the specification and marke
 3. Add alert: the editor opens with the level and direction; closing it creates nothing.
 4. Sell limit / Buy stop above price, Buy limit / Sell stop below: the ticket opens, no order exists.
 5. Lock vertical cursor line: pan, zoom and resize; the line holds its time.
-6. Table view and Object tree: open, scroll, flip order, select and hide a drawing, undo; with a compared symbol, hide it from the tree, remove it, undo.
+6. Table view and Object tree: open, scroll, flip order, select and hide a drawing, undo; with an
+   IBKR statement, hide and show its cost basis, trades and sold options one at a time; with a
+   compared symbol, hide it from the tree, remove it, undo.
 7. Remove drawings and Remove indicators: the count is right, one Undo restores all.
 8. Two charts: every entry acts on the chart that was clicked.
 9. Light and dark themes; a detached window.

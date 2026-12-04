@@ -19,6 +19,7 @@ pub mod pattern;
 pub mod pine;
 pub mod portfolio;
 pub mod session_stats;
+pub mod statement;
 pub mod tab;
 pub mod timezone;
 pub mod tradingview;
@@ -29,6 +30,7 @@ pub mod webhook;
 mod i18n_tests;
 
 pub use chart::appearance::ChartAppearance;
+pub use chart::broker_marks::{BrokerMark, BrokerMarks};
 pub use chart::canvas::ChartCanvas;
 pub use chart::kind::{ChartKind, ChartStyle, ChartType};
 pub use chart::layout::{ChartColumn, ChartConfig, ChartLayout, LayoutSnapshot};

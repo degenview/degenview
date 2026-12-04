@@ -66,6 +66,9 @@ pub(super) fn set_window_title(ctx: &egui::Context, title: String) {
 pub(super) struct WindowEnv {
     pub(super) tabs: SharedTabs,
     pub(super) portfolio_host: Arc<Mutex<PortfolioHost>>,
+    /// The IBKR statement the account last read: the IBKR tab lists it, and every chart tab draws
+    /// its cost basis.
+    pub(super) ibkr_host: Arc<Mutex<crate::host::ibkr::IbkrHost>>,
     pub(super) card_env: PortfolioCardEnv,
     pub(super) paper_host: Arc<Mutex<PaperHost>>,
     pub(super) trading_hub: Arc<crate::host::trading::TradingHub>,
@@ -365,6 +368,7 @@ impl DegenViewApp {
         let env = WindowEnv {
             tabs: self.tabs.shared().clone(),
             portfolio_host: Arc::clone(&self.portfolio),
+            ibkr_host: Arc::clone(&self.ibkr),
             card_env: self.card_env.clone(),
             paper_host: Arc::clone(&self.paper),
             trading_hub: Arc::clone(&self.trading_hub),
@@ -447,6 +451,7 @@ impl DegenViewApp {
         let sync = self.sync.clone();
         let mcp_questions = self.mcp.questions().clone();
         let trading_hub = Arc::clone(&self.trading_hub);
+        let ibkr_host = Arc::clone(&self.ibkr);
         let builder = crate::ui::window::chrome::branded(
             egui::ViewportBuilder::default()
                 .with_title(tr!("Settings"))
@@ -462,6 +467,13 @@ impl DegenViewApp {
                 updates.close_review_in(settings_viewport_id());
                 return;
             }
+            // Read before the store's lock: the host's frame is its own, but nothing that writes
+            // the store is called while it is held.
+            let ibkr_snapshot = ibkr_host
+                .lock()
+                .map(|ibkr| ibkr.snapshot())
+                .unwrap_or_default();
+            let mut ibkr_actions = Vec::new();
             if let Ok(mut host) = host.lock() {
                 let store = lock(&store);
                 let (notifications, health, alerts) = {
@@ -533,6 +545,7 @@ impl DegenViewApp {
                     &updates,
                     &sync,
                     &trading_hub,
+                    &ibkr_snapshot,
                     now,
                     &reference_count,
                 );
@@ -611,8 +624,48 @@ impl DegenViewApp {
                                 }
                             }
                         }
+                        SettingsHostAction::Ibkr(action) => ibkr_actions.push(action),
                     }
                 }
+            }
+            // The IBKR host writes the store for the query id, so the actions wait until Settings'
+            // frame lets go of the store's lock.
+            if !ibkr_actions.is_empty() {
+                let ctx = ui.ctx().clone();
+                let notify = crate::service::notify::Notify::new(move || {
+                    ctx.request_repaint();
+                    ctx.request_repaint_of(egui::ViewportId::ROOT);
+                });
+                if let Ok(mut ibkr) = ibkr_host.lock() {
+                    let mut settings_changed = false;
+                    let mut asked = false;
+                    for action in ibkr_actions {
+                        match action {
+                            crate::ui::settings::ibkr::IbkrSettingsAction::SetQueryId(query_id) => {
+                                ibkr.set_query_id(&query_id);
+                                settings_changed = true;
+                            }
+                            crate::ui::settings::ibkr::IbkrSettingsAction::SetToken(token) => {
+                                ibkr.set_token(&token);
+                                settings_changed = true;
+                            }
+                            crate::ui::settings::ibkr::IbkrSettingsAction::RemoveToken => {
+                                ibkr.remove_token();
+                            }
+                            crate::ui::settings::ibkr::IbkrSettingsAction::Refresh => {
+                                asked = true;
+                            }
+                        }
+                    }
+                    // Entering either half of the setup asks IBKR once, as soon as both are there:
+                    // the first statement should not wait for the Refresh button. A statement
+                    // already on screen is left alone; the button is for that.
+                    let snapshot = ibkr.snapshot();
+                    if asked || (settings_changed && snapshot.wants_initial_refresh()) {
+                        ibkr.refresh(notify);
+                    }
+                }
+                ui.ctx().request_repaint();
             }
         });
     }

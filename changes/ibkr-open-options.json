@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "The IBKR page lists the options the account is still short, soonest expiry first, with the contracts, the premium collected, the break-even and how far the shares stand from each strike.",
+      "de": "Die IBKR-Seite listet die Optionen, die das Konto noch leerverkauft hält, nächster Verfall zuerst, mit Kontrakten, erhaltener Prämie, Break-even und dem Abstand der Aktien zu jedem Basispreis.",
+      "es": "La página de IBKR lista las opciones que la cuenta aún mantiene en corto, primero el vencimiento más próximo, con los contratos, la prima cobrada, el punto de equilibrio y la distancia de las acciones a cada precio de ejercicio.",
+      "ru": "Страница IBKR перечисляет опционы, которые счёт всё ещё держит в короткой позиции, начиная с ближайшей экспирации: контракты, полученная премия, точка безубыточности и расстояние от акций до каждого страйка.",
+      "zh": "IBKR 页面列出账户仍持有空头的期权，按到期日从近到远排列，并显示合约、已收权利金、盈亏平衡点以及股价与各行权价的距离。"
+    }
+  }
+]

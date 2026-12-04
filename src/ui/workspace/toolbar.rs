@@ -105,6 +105,7 @@ pub enum ToolbarAction {
     ToggleMarketFlow,
     ToggleObjectTree,
     OpenPortfolio,
+    OpenIbkr,
     OpenPineStudio,
     /// Open the indicator picker for the focused chart.
     OpenIndicators,
@@ -371,6 +372,11 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
             Button::new("portfolio", tr!("Portfolio Tracker"))
                 .icon(Icon::Briefcase)
                 .on_click(ToolbarAction::OpenPortfolio),
+        ),
+        Item::Button(
+            Button::new("ibkr", tr!("Broker"))
+                .icon(Icon::Banknote)
+                .on_click(ToolbarAction::OpenIbkr),
         ),
         Item::Button(
             Button::new("pine-studio", "Pine Studio")
