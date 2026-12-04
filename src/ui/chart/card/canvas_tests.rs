@@ -1393,6 +1393,7 @@ fn the_crosshair_takes_its_style_and_stays_above_the_series() {
             from: harness.candles[250].open_time,
             until: harness.candles[251].open_time,
             dated: false,
+            opens: harness.candles[250].open_time,
         }),
         level: Some(HoverLevel::Price(230.0)),
     });
@@ -1423,6 +1424,7 @@ fn crosshair_time_on(mut harness: Harness, time: Option<f64>) -> Option<f64> {
             from: time as i64,
             until: time as i64 + HOUR,
             dated: false,
+            opens: time as i64,
         }),
         level: Some(HoverLevel::Price(230.0)),
     });
@@ -1524,7 +1526,8 @@ fn a_chart_reports_the_time_under_its_pointer_only_when_its_slots_are_time() {
         BarPeriod {
             from,
             until: from + HOUR,
-            dated: false
+            dated: false,
+            opens: from
         }
     );
 

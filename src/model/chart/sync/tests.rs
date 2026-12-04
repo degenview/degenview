@@ -1282,6 +1282,23 @@ fn linked_charts_mark_the_bars_tradingview_marks() {
     }
 }
 
+/// A day on a chart of hours is the moment it opens, as TradingView marks it (2026-12-04): a
+/// currency day the evening before, a stock's day its session open, also for a market that never
+/// closes.
+#[test]
+fn a_day_on_a_chart_of_hours_is_the_hour_it_opens() {
+    // Every hour from 12:00 on Thursday 12th through Friday 13th.
+    let opens: Vec<i64> = (12..48).map(|hour| date(11) + hour * HOUR).collect();
+    let round = candles(Some(Grid::Utc), Timeframe::HOUR_1, &opens);
+    let slot = |at: i64| ((at - opens[0]) / HOUR) as f64;
+    // The currency pair's Friday opened at 22:00 on Thursday.
+    let pair = candles(Some(Grid::Forex), Timeframe::DAY_1, &[date(11) + 22 * HOUR]);
+    assert_eq!(marked(&pair, 0.5, &round), slot(date(11) + 22 * HOUR));
+    // The stock's Friday at 14:30, inside the 14:00 hour.
+    let stock = weekdays_stamped(Some(Grid::UsEquities), 0);
+    assert_eq!(marked(&stock, 9.5, &round), slot(date(12) + 14 * HOUR));
+}
+
 #[test]
 fn a_broken_place_or_time_is_answered_without_a_hang() {
     let days = weekdays_stamped(Some(Grid::UsEquities), 0);
@@ -1295,6 +1312,7 @@ fn a_broken_place_or_time_is_answered_without_a_hang() {
                 from,
                 until,
                 dated: false,
+                opens: from,
             })
             .is_some()
         );

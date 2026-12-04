@@ -125,6 +125,9 @@ bar for that period (`TimeAxis::slot_of`).
   equals; where none does (a stock chart under a crypto Saturday or a holiday) its first bar after
   it, which is Monday's. A currency pair's dates begin the evening before, so for hours its
   Thursday evening is Friday; dates are matched with dates.
+- A chart of hours shown a bar of days or longer marks the bar holding the moment it **opens**: a
+  stock's session open, a currency day's 22:00 or 21:00 UTC the evening before, midnight for a
+  market that never closes; where none holds it, the next.
 - So over a stock's Friday a crypto chart shows Friday, an hourly stock chart that session's first
   bar, and a month that begins on a Sunday starts with Monday's. A prediction market's point stamped
   seconds after the hour is that hour's.

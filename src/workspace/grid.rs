@@ -1119,6 +1119,7 @@ mod freeze_tests {
                 from: 1_700_000_000_000,
                 until: 1_700_003_600_000,
                 dated: false,
+                opens: 1_700_000_000_000,
             }),
             level: Some(HoverLevel::Price(12.5)),
         }

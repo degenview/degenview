@@ -94,6 +94,9 @@ pub struct BarPeriod {
     /// Whether these are dates (a bar of a day or longer) and not hours: a chart of dates matches
     /// dates, whatever hour its own days begin.
     pub dated: bool,
+    /// When the bar first trades: a stock's session open, a currency day's the evening before,
+    /// else `from`. A chart of hours marks the bar it has there.
+    pub opens: i64,
 }
 
 impl BarPeriod {
@@ -336,11 +339,18 @@ impl<'a> TimeAxis<'a> {
     fn period_of(&self, slot: i64) -> Option<BarPeriod> {
         let open = self.open_of(slot)?;
         if let Some(timeframe) = self.timeframe.filter(|_| self.dated()) {
-            let date = self.date_of(open).saturating_mul(DAY_MS);
+            let day = self.date_of(open);
+            let date = day.saturating_mul(DAY_MS);
+            let from = Grid::Utc.bucket_start_ms(timeframe, date);
             return Some(BarPeriod {
-                from: Grid::Utc.bucket_start_ms(timeframe, date),
+                from,
                 until: Grid::Utc.next_bucket_start_ms(timeframe, date),
                 dated: true,
+                opens: match self.calendar.map(|calendar| calendar.grid) {
+                    Some(Grid::UsEquities) => session::open_ms(day),
+                    Some(Grid::Forex) => forex::day_open_ms(day),
+                    Some(Grid::Utc) | None => from,
+                },
             });
         }
         let next = self.open_of(slot.saturating_add(1))?;
@@ -363,6 +373,7 @@ impl<'a> TimeAxis<'a> {
             from: open,
             until,
             dated: false,
+            opens: open,
         })
     }
 
@@ -379,6 +390,7 @@ impl<'a> TimeAxis<'a> {
                 from: opens(period.from),
                 until: opens(period.until),
                 dated: false,
+                opens: opens(period.from),
             }
         } else {
             period
@@ -395,11 +407,28 @@ impl<'a> TimeAxis<'a> {
         self.period_of(x.floor() as i64)
     }
 
-    /// The slot of this chart's bar for another chart's `shared` period. A chart of much longer
+    /// The slot of this chart's bar for another chart's `shared` period. A chart of hours shown a
+    /// bar of days marks the one holding its open. A chart of much longer
     /// bars marks the one holding its start; otherwise the bar that shares the most of that time,
     /// the first of equals, and where none does (a weekend, a holiday) the first after it, as
     /// TradingView.
     pub fn slot_of(&self, shared: BarPeriod) -> Option<f64> {
+        // A bar of dates on a chart of hours is the moment it opens: the bar holding that, or the
+        // next, as TradingView. A line's point may be stamped a little after it.
+        let shared = if shared.dated && !self.dated() {
+            let length = match self.timeframe {
+                Some(_) => 1,
+                None => self.step.unwrap_or(1),
+            };
+            BarPeriod {
+                from: shared.opens,
+                until: shared.opens.saturating_add(length),
+                dated: false,
+                opens: shared.opens,
+            }
+        } else {
+            shared
+        };
         let from = shared.from;
         let first = self.bars.first()?.open_time;
         let guess = match self.calendar {
