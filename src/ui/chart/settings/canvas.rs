@@ -108,7 +108,6 @@ pub fn show(
         swatch(defaults.crosshair.stroke.color),
     );
     watermark_row(ui, canvas, swatch(defaults.watermark));
-    readout_row(ui, &mut canvas.ohlc_readout);
 
     ui.add_space(16.0);
     section_title(ui, tr!("Scales"), Some(tr!("The price and time axes.")));
@@ -387,20 +386,6 @@ fn watermark_row(ui: &mut Ui, canvas: &mut ChartCanvas, default: Rgba) {
         if let Some(index) = kit::menu_picker_fitted(ui, 120.0, &labels, selected, true) {
             watermark.mode = options[index].0;
         }
-    });
-}
-
-// MARK: Readout
-
-/// The box of values under the crosshair, on or off. The crosshair lines and tags stay either way.
-fn readout_row(ui: &mut Ui, on: &mut bool) {
-    let hint = if *on {
-        tr!("Open, high, low and close under the crosshair, with volume where the market has it.")
-    } else {
-        tr!("The values box under the crosshair is hidden. The crosshair itself stays.")
-    };
-    card::card(ui, Icon::Eye, tr!("OHLC values"), Some(hint), |ui| {
-        card::switch(ui, on);
     });
 }
 

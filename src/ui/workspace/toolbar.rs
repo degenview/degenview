@@ -20,6 +20,8 @@ use std::sync::Arc;
 
 pub struct ToolbarInput<'a> {
     pub timeframe: Timeframe,
+    /// `false` when no chart would take a pick: a portfolio card in focus, timeframes unlinked.
+    pub can_pick_timeframe: bool,
     /// The custom timeframes pinned in the timeframe picker.
     pub pinned: &'a [Timeframe],
     /// The favorite timeframes, shown as buttons after the timeframe button.
@@ -35,6 +37,9 @@ pub struct ToolbarInput<'a> {
     pub active_layout: Option<u64>,
     pub watchlist_visible: bool,
     pub market_flow_visible: bool,
+    pub object_tree_visible: bool,
+    /// There is a chart to list the objects of (or a tree to close).
+    pub can_list_objects: bool,
     /// The market the focused chart shows, as its exchange names it; `None` with no chart.
     pub symbol: Option<&'a str>,
     /// The focused market chart the chart type, Indicators and settings buttons act on; `None`
@@ -98,6 +103,7 @@ pub enum ToolbarAction {
     DeleteLayout(u64),
     ToggleWatchlist,
     ToggleMarketFlow,
+    ToggleObjectTree,
     OpenPortfolio,
     OpenIbkr,
     OpenPineStudio,
@@ -237,7 +243,7 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
             ToolbarAction::SetTimeframe,
         )
         .into_iter()
-        .map(Item::Button),
+        .map(|button| Item::Button(button.enabled(input.can_pick_timeframe))),
     );
     items.push(Item::Separator);
     let indicators_tip = if input.chart.is_some_and(|chart| !chart.indicators) {
@@ -341,6 +347,12 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
     } else {
         tr!("Show Watchlists")
     };
+    let tree_hint = shortcut::OBJECT_TREE.label();
+    let object_tree_tip = if input.object_tree_visible {
+        tr!("Hide object tree ({shortcut})", shortcut = tree_hint)
+    } else {
+        tr!("Show object tree ({shortcut})", shortcut = tree_hint)
+    };
     let market_flow_tip = if input.market_flow_visible {
         tr!("Hide Market Flow")
     } else {
@@ -377,6 +389,13 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .icon(Icon::Flame)
                 .active(input.market_flow_visible)
                 .on_click(ToolbarAction::ToggleMarketFlow),
+        ),
+        Item::Button(
+            Button::new("object-tree", object_tree_tip)
+                .icon(Icon::Layers)
+                .active(input.object_tree_visible)
+                .enabled(input.can_list_objects)
+                .on_click(ToolbarAction::ToggleObjectTree),
         ),
         Item::Button(
             Button::new("watchlist", watchlist_tip)
@@ -639,6 +658,7 @@ mod tests {
     fn input<'a>(layouts: &'a [(u64, String)], focused: bool) -> ToolbarInput<'a> {
         ToolbarInput {
             timeframe: Timeframe::DAY_1,
+            can_pick_timeframe: true,
             pinned: &[],
             favorites: &[],
             sources: &BINANCE_SPOT,
@@ -649,6 +669,8 @@ mod tests {
             active_layout: None,
             watchlist_visible: true,
             market_flow_visible: false,
+            object_tree_visible: false,
+            can_list_objects: focused,
             symbol: focused.then_some("BTCUSDT"),
             chart: focused.then_some(ToolbarChart {
                 id: 1,

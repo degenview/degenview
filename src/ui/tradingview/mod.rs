@@ -107,9 +107,10 @@ pub enum Action {
     ToggleLayout(String),
     ToggleWatchlist(String),
     ToggleScript(String),
+    /// What a layout's charts without a usable interval open on.
+    SetFallback(String, Timeframe),
     /// Take all of a kind, or none of it.
     SelectAll(Group, bool),
-    SetTimeframe(String, Timeframe),
     Match(TvSymbol),
     Skip(TvSymbol),
     Reset(TvSymbol),

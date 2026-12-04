@@ -3,6 +3,7 @@
 //! something on screen); the pictures are written by hand:
 //! `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib broker_panel_gallery -- --ignored`.
 
+use crate::service::work_queue::wait_until;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -50,15 +51,9 @@ fn rig() -> Rig {
     }
 }
 
-fn wait(what: &str, mut ready: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
-        if ready() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("timed out waiting for {what}");
+#[track_caller]
+fn wait(what: &str, ready: impl FnMut() -> bool) {
+    wait_until(&format!("timed out waiting for {what}"), ready);
 }
 
 fn limit(side: Side, size: &str, price: &str) -> OrderDraft {
@@ -328,15 +323,13 @@ fn an_edit_is_previewed_confirmed_and_sent_as_an_edit_never_a_cancel_and_replace
                 });
         })
     };
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while !state.edit_ready() {
-        assert!(
-            Instant::now() < deadline,
-            "the broker's preview of the edit should arrive"
-        );
-        run(vec![], &mut state);
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_until("the broker's preview of the edit should arrive", || {
+        let there = state.edit_ready();
+        if !there {
+            run(vec![], &mut state);
+        }
+        there
+    });
     state.press_edit_review();
     run(vec![], &mut state);
     run(vec![], &mut state);
@@ -523,12 +516,13 @@ fn an_edit_cannot_be_reviewed_before_or_without_the_brokers_preview() {
     assert!(!state.edit_confirming(), "no review before the preview");
 
     // The preview fails: still not reviewable, and the edit is never sent.
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while !state.edit_preview_failed() {
-        assert!(Instant::now() < deadline, "the preview should fail");
-        run(vec![], &mut state);
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_until("the preview should fail", || {
+        let there = state.edit_preview_failed();
+        if !there {
+            run(vec![], &mut state);
+        }
+        there
+    });
     assert!(
         !state.edit_review_enabled(),
         "the Review button is off when the broker could not preview"
@@ -545,15 +539,13 @@ fn an_edit_cannot_be_reviewed_before_or_without_the_brokers_preview() {
     // Once the broker can preview and is asked again, the review opens.
     rig.exchange.rest.with_state(|s| s.fail_preview = false);
     state.retry_edit_preview();
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while !state.edit_ready() {
-        assert!(
-            Instant::now() < deadline,
-            "the second preview should arrive"
-        );
-        run(vec![], &mut state);
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_until("the second preview should arrive", || {
+        let there = state.edit_ready();
+        if !there {
+            run(vec![], &mut state);
+        }
+        there
+    });
     run(vec![], &mut state);
     assert!(state.edit_review_enabled(), "and on again once it did");
     state.press_edit_review();
@@ -593,12 +585,13 @@ fn a_review_of_an_edit_does_not_survive_the_order_changing_under_it() {
                 });
         })
     };
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while !state.edit_ready() {
-        assert!(Instant::now() < deadline, "the preview should arrive");
-        run(vec![], &mut state);
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_until("the preview should arrive", || {
+        let there = state.edit_ready();
+        if !there {
+            run(vec![], &mut state);
+        }
+        there
+    });
     state.press_edit_review();
     run(vec![], &mut state);
     run(vec![], &mut state);
@@ -665,17 +658,12 @@ fn connecting_a_key_from_the_settings_page_never_stalls_a_frame() {
             ("private_key", key.get("private_key").unwrap()),
         ],
     );
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
+    wait_until("the key never connected", || {
         draw(&mut state);
-        if rig
-            .host
+        rig.host
             .snapshot(ID)
             .is_some_and(|s| s.status == Status::Live)
-        {
-            break;
-        }
-    }
+    });
     for _ in 0..20 {
         draw(&mut state);
     }
@@ -757,7 +745,6 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
 /// header and can be pressed, and the star stays at the right edge with the pills to its left.
 #[test]
 fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
-    use crate::model::IndicatorConfig;
     use crate::ui::chart::card::{ChartCard, ChartCardAction};
     use degenview_market_core::DataSource;
 
@@ -769,7 +756,6 @@ fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
     card.live.bid = Some("74,380.32".to_owned());
     card.live.ask = Some("74,396.74".to_owned());
     let mut screen = Screen::new(Vec2::new(width, 60.0));
-    let indicators = IndicatorConfig::default();
 
     // Presses at `x` along the header's middle and reports what the header said.
     let mut press = |x: f32| -> ChartCardAction {
@@ -808,7 +794,6 @@ fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
                             ui,
                             "BTC-USD",
                             DataSource::Coinbase,
-                            &indicators,
                             &[],
                             false,
                             false,
@@ -874,8 +859,7 @@ fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
     let mut state = brokers::BrokersState::default();
     let mut screen = Screen::new(Vec2::new(600.0, 1200.0));
     state.connect_for_test(&rig.host, sandbox, &[]);
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
+    wait_until("the sandbox never went live", || {
         frames(&mut screen, 1, |ui| {
             egui::CentralPanel::default().show(ui, |ui| {
                 brokers::body(
@@ -887,14 +871,10 @@ fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
                 );
             });
         });
-        if rig
-            .host
+        rig.host
             .snapshot(SANDBOX_ID)
             .is_some_and(|s| s.status == Status::Live)
-        {
-            break;
-        }
-    }
+    });
     let snapshot = rig.host.snapshot(SANDBOX_ID).expect("connected");
     assert_eq!(snapshot.status, Status::Live);
     assert!(snapshot.session.as_ref().unwrap().permissions.can_trade);

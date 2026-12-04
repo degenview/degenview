@@ -720,6 +720,7 @@ mod tests {
             constructed: None,
             outputs: &[],
             indicators,
+            scripts: None,
             countdown: None,
             extended: None,
         }

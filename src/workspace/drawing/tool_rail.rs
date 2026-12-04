@@ -13,6 +13,7 @@ impl ChartWorkspace {
         &mut self,
         ui: &mut egui::Ui,
     ) -> Vec<WorkspaceAction> {
+        let ctx = &ui.ctx().clone();
         // The strip shows the remembered options, so they are read before it is drawn.
         let _ = self.drawing_templates();
         let (has_drawings, all_locked) = self.drawing_lock_state();
@@ -77,7 +78,7 @@ impl ChartWorkspace {
                     self.trade.toggle_panel();
                 }
                 ToolSidebarAction::OpenAlerts => actions.push(WorkspaceAction::OpenAlerts),
-                ToolSidebarAction::SetSync(sync) => self.set_sync(sync),
+                ToolSidebarAction::SetSync(sync) => self.set_sync(sync, ctx),
                 ToolSidebarAction::ToggleFavorite(item) => self.toggle_favorite(item),
             }
         }

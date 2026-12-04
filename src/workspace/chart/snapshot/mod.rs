@@ -220,7 +220,8 @@ impl ChartWorkspace {
         now_ms: i64,
     ) -> ChartParts {
         let chart = &self.charts[index];
-        let replay_ms = self.replay.cut_ms();
+        let timeframe = chart.timeframe_in(self.shared_timeframe);
+        let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
         let hidden = self.tools.hides_all();
         let drawings = if hidden {
             Vec::new()
@@ -231,7 +232,7 @@ impl ChartWorkspace {
             chart_id: chart.id,
             symbol: chart.symbol.clone(),
             source: chart.source,
-            timeframe: self.timeframe,
+            timeframe,
             title: chart.display_title(),
             candles: displayed_candles(&chart.candles, replay_ms).to_vec(),
             images: snapshot_images(ctx, &drawings),
@@ -243,7 +244,7 @@ impl ChartWorkspace {
             drawings,
             indicators: chart.indicators,
             replay_active: replay_ms.is_some(),
-            countdown: chart.bar_countdown(self.timeframe, replay_ms.is_some(), now_ms),
+            countdown: chart.bar_countdown(timeframe, replay_ms.is_some(), now_ms),
             extended: chart
                 .chart
                 .shown_extended_quote()
@@ -340,7 +341,7 @@ impl ChartWorkspace {
             return;
         };
         let chart = &self.charts[index];
-        let timeframe = self.timeframe.label().to_owned();
+        let timeframe = chart.timeframe_in(self.shared_timeframe).label().to_owned();
         let title = chart.display_title();
         let now = now_ms();
         let name = snapshot::file_name(
@@ -731,10 +732,10 @@ mod tests {
         /// Runs frames until the snapshot finishes, and returns what the window was asked to do.
         /// A snapshot takes about two seconds alone and the tests share one work queue, so a
         /// loaded machine running them all at once needs far longer than that: see
-        /// [`select_tests::wait_until`](super::select_tests::wait_until).
+        /// [`wait_until`](crate::service::work_queue::wait_until).
         fn finish(&mut self) -> Vec<egui::OutputCommand> {
             let mut commands = Vec::new();
-            super::select_tests::wait_until("the snapshot did not finish", || {
+            crate::service::work_queue::wait_until("the snapshot did not finish", || {
                 let mut out = self.ctx.run_ui(egui::RawInput::default(), |_| {
                     self.workspace.poll_snapshot(&self.ctx);
                 });
@@ -1381,7 +1382,7 @@ mod tests {
             .iter()
             .map(|bar| bar.open_time)
             .collect();
-        rig.workspace.replay.start(times[0], "BTCUSDT", times);
+        rig.workspace.replay.start(times[0], "BTCUSDT", times, None);
         assert!(rig.workspace.replay.is_active());
         assert_eq!(
             rig.workspace
@@ -1408,7 +1409,7 @@ mod tests {
         replaying
             .workspace
             .replay
-            .start(cut, "BTCUSDT", times.clone());
+            .start(cut, "BTCUSDT", times.clone(), None);
         assert!(replaying.workspace.replay.is_active());
         let before = replaying.workspace.replay.cut_ms();
         replaying.workspace.begin_snapshot(
@@ -1472,7 +1473,7 @@ mod tests {
                 .snapshot_png_for_mcp(&rig.ctx, rig.chart_id, scale)
                 .expect("the chart can be pictured");
             let png = receiver
-                .recv_timeout(super::select_tests::JOB_DEADLINE)
+                .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
                 .expect("the worker answers")
                 .expect("a picture");
             (png, dimensions)

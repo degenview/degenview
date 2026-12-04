@@ -541,9 +541,7 @@ impl SymbolPicker {
         if !self.scope.searches() {
             return nothing(false);
         }
-        let listing = self
-            .search
-            .listing(ctx, &lookup.query, self.scope, lookup.venue);
+        let listing = self.search.listing(ctx, &lookup, self.scope);
         if self.scope == Scope::Predictions {
             self.events.set(listing.results.iter());
             self.keep_ticks_listed();
@@ -627,7 +625,7 @@ impl SymbolPicker {
             Scope::All | Scope::Stocks | Scope::Crypto | Scope::Forex => {}
         }
         if !lookup.is_empty() {
-            let head = lookup.unsupported.as_ref().map(|prefix| {
+            let head = lookup.unread_prefix(&listing.results).map(|prefix| {
                 tr!(
                     "{prefix} isn't supported · matches from other venues",
                     prefix = prefix

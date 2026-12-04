@@ -158,7 +158,7 @@ fn box_and_table_round_trip() {
     let table = run(
         &mut state,
         "table.new",
-        &[arg(Int(0)), arg(Int(2)), arg(Int(2))],
+        &[arg(Str("top_right".into())), arg(Int(2)), arg(Int(2))],
     )
     .unwrap();
     let RuntimeValue::Ref(RefKind::Table, table_id) = table else {
@@ -188,7 +188,7 @@ fn table_cell_out_of_bounds_is_pine4013() {
     let table = run(
         &mut state,
         "table.new",
-        &[arg(Int(0)), arg(Int(1)), arg(Int(1))],
+        &[arg(Str("top_right".into())), arg(Int(1)), arg(Int(1))],
     )
     .unwrap();
     let RuntimeValue::Ref(RefKind::Table, table_id) = table else {
@@ -303,7 +303,7 @@ fn force_overlay_is_recorded_on_every_drawing_that_takes_it() {
     assert!(state.boxes[&box_id].force_overlay);
     assert!(!state.boxes[&plain_box_id].force_overlay);
 
-    let grid = || vec![arg(Int(0)), arg(Int(1)), arg(Int(1))];
+    let grid = || vec![arg(Str("top_right".into())), arg(Int(1)), arg(Int(1))];
     let table = run(&mut state, "table.new", &with(grid(), forced())).unwrap();
     let plain_table = run(&mut state, "table.new", &grid()).unwrap();
     let (RuntimeValue::Ref(_, table_id), RuntimeValue::Ref(_, plain_table_id)) =
@@ -358,7 +358,7 @@ fn force_overlay_binds_by_position_and_in_the_point_forms() {
         &mut state,
         "table.new",
         &[
-            arg(Int(0)),
+            arg(Str("top_right".into())),
             arg(Int(1)),
             arg(Int(1)),
             arg(Na),
@@ -920,7 +920,7 @@ fn text_font_family_is_kept_by_labels_boxes_and_cells_and_changed_by_their_sette
     let table = run(
         &mut state,
         "table.new",
-        &[arg(Int(0)), arg(Int(1)), arg(Int(1))],
+        &[arg(Str("top_right".into())), arg(Int(1)), arg(Int(1))],
     )
     .unwrap();
     let RuntimeValue::Ref(RefKind::Table, table_id) = table else {
@@ -1045,7 +1045,7 @@ fn setters_and_getters_take_their_arguments_by_name_in_any_order() {
     let table = run(
         &mut state,
         "table.new",
-        &[arg(Int(0)), arg(Int(1)), arg(Int(1))],
+        &[arg(Str("top_right".into())), arg(Int(1)), arg(Int(1))],
     )
     .unwrap();
     let RuntimeValue::Ref(RefKind::Table, table_id) = table.clone() else {

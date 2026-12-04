@@ -112,6 +112,7 @@ impl ImportOffer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::work_queue::wait_until;
     use crate::store::Store;
 
     fn found() -> Contents {
@@ -129,12 +130,10 @@ mod tests {
     /// An offer whose look has answered.
     fn looked(store: &SharedStore, found: Option<Contents>) -> ImportOffer {
         let offer = ImportOffer::with_look(store.clone(), &egui::Context::default(), move || found);
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while matches!(*lock(&offer.state), State::Looking(_)) {
+        wait_until("the look never ended", || {
             offer.poll();
-            assert!(std::time::Instant::now() < deadline, "the look never ended");
-            std::thread::yield_now();
-        }
+            !matches!(*lock(&offer.state), State::Looking(_))
+        });
         offer
     }
 

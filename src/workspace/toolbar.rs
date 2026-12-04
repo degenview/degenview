@@ -56,13 +56,12 @@ impl ChartWorkspace {
             })
             .unwrap_or_default();
         let sources: Vec<Listing> = self
-            .charts
-            .iter()
-            .filter(|chart| chart.is_market())
+            .charts_a_pick_reaches()
             .map(|chart| InstrumentId::new(chart.source, chart.symbol.as_str()).listing())
             .collect();
         let input = toolbar::ToolbarInput {
-            timeframe: self.timeframe,
+            timeframe: self.timeframe(),
+            can_pick_timeframe: self.can_pick_timeframe(),
             pinned: &pinned,
             favorites: &favorites,
             sources: &sources,
@@ -79,6 +78,8 @@ impl ChartWorkspace {
             active_layout: active_view_id,
             watchlist_visible: self.watchlist_pane.is_visible(),
             market_flow_visible: self.market_flow.is_visible(),
+            object_tree_visible: self.object_tree_open(),
+            can_list_objects: self.object_tree_open() || self.object_tree_target().is_some(),
             symbol: symbol.as_deref(),
             chart: self
                 .focused_market_chart()
@@ -107,10 +108,10 @@ impl ChartWorkspace {
         };
         for action in toolbar::show(ui, &input) {
             match action {
-                ToolbarAction::SetTimeframe(timeframe) => self.set_timeframe(timeframe, ctx),
+                ToolbarAction::SetTimeframe(timeframe) => self.pick_timeframe(timeframe, ctx),
                 ToolbarAction::PinTimeframe(timeframe) => {
                     self.pin_timeframe(timeframe);
-                    self.set_timeframe(timeframe, ctx);
+                    self.pick_timeframe(timeframe, ctx);
                 }
                 ToolbarAction::UnpinTimeframe(timeframe) => self.unpin_timeframe(timeframe),
                 ToolbarAction::ToggleFavoriteTimeframe(timeframe) => {
@@ -130,6 +131,7 @@ impl ChartWorkspace {
                     self.watchlist_pane.toggle();
                 }
                 ToolbarAction::ToggleMarketFlow => self.market_flow.toggle(),
+                ToolbarAction::ToggleObjectTree => self.toggle_object_tree(),
                 ToolbarAction::OpenPortfolio => actions.push(WorkspaceAction::OpenPortfolio),
                 ToolbarAction::OpenIbkr => actions.push(WorkspaceAction::OpenIbkr),
                 ToolbarAction::OpenPineStudio => {
@@ -175,16 +177,6 @@ impl ChartWorkspace {
         }
         self.show_layout_sheets(ctx);
         actions
-    }
-
-    /// Puts the tab on `timeframe`, as the timeframe picker does, and tells the tabs linked to it.
-    /// Picking the timeframe it is on reloads the charts and announces nothing.
-    fn set_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
-        let changed = self.timeframe != timeframe;
-        self.reload_for_timeframe(timeframe, ctx);
-        if changed {
-            self.announce_timeframe();
-        }
     }
 
     /// Keeps a custom timeframe among the picker's chips (a preset or a pinned one changes

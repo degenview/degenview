@@ -53,9 +53,6 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
     table.insert("strategy.close_all", close());
     table.insert("plot", plot());
     table.insert("plotarrow", plotarrow());
-    for function in std::iter::once("input").chain(crate::pine::inputs::arguments::FUNCTIONS) {
-        table.insert(function, input());
-    }
     for rule in [
         "strategy.risk.max_drawdown",
         "strategy.risk.max_intraday_loss",
@@ -161,13 +158,6 @@ fn plot() -> HashMap<&'static str, &'static str> {
         ),
         ("linestyle", "The line is always solid."),
     ])
-}
-
-fn input() -> HashMap<&'static str, &'static str> {
-    HashMap::from([(
-        "display",
-        "The input is not listed in the status line or the Data Window.",
-    )])
 }
 
 fn plotarrow() -> HashMap<&'static str, &'static str> {
@@ -451,16 +441,18 @@ pub fn validate(
             || name == "session.extended")
             && !own.contains(name)
         {
-            diagnostics.push(warning(
-                "PINE7003",
+            let message = if name == "session.extended" {
                 format!(
-                    "`{name}` is not supported. It is not modelled here, so it is always `na`."
-                ),
-                spanning(name, range),
-            ));
+                    "`{name}` is only partly supported. Extended hours are not modelled, so the \
+                     chart's session is always the regular one."
+                )
+            } else {
+                format!("`{name}` is not supported. It is not modelled here, so it is always `na`.")
+            };
+            diagnostics.push(warning("PINE7003", message, spanning(name, range)));
         }
     });
-    // A zone the built-in table lacks reads as UTC, which moves every session and calendar part.
+    // A name no zone has stops the script at the time function that takes it.
     for_each_string_literal(statements, &mut |text, range| {
         if crate::pine::time::timezone::looks_like_iana(text)
             && crate::pine::time::timezone::resolve(text).is_none()
@@ -468,7 +460,7 @@ pub fn validate(
             diagnostics.push(warning(
                 "PINE7007",
                 format!(
-                    "Time zone '{text}' is not in the built-in table, so it is read as UTC. Use a UTC offset such as UTC-5."
+                    "Time zone '{text}' is not a known time zone: a time function that takes it stops the script. Use an IANA name such as America/New_York or a UTC offset such as UTC-5."
                 ),
                 range,
             ));

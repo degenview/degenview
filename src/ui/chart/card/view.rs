@@ -397,6 +397,14 @@ impl ChartCard {
         self.forget_zoom_history();
     }
 
+    /// [`Self::reset_view`] as the user asks for it outside the chart's own draw (the menu row,
+    /// the shortcut): linked charts follow it, as they follow the Reset button. A market or
+    /// timeframe change is not the user's navigation and calls `reset_view` itself.
+    pub fn reset_view_for_user(&mut self) {
+        self.scroll_from.get_or_insert(self.viewport.horizontal);
+        self.reset_view();
+    }
+
     /// Drops a drawing being placed or moved, and the Demonstration marks: their anchors belong
     /// to the market that was shown.
     pub fn abort_drawing(&mut self) {

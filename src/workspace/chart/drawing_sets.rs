@@ -36,6 +36,8 @@ impl Chart {
         if let Some(highest) = stored.highest_id() {
             self.next_drawing_id = self.next_drawing_id.max(highest + 1);
         }
+        // The canvas paints this order: it has to be the one the Object tree shows.
+        stored.normalize();
         let rulers: Vec<_> = self
             .drawings
             .iter()
@@ -165,7 +167,7 @@ mod tests {
 
         let saved = workspace.persisted().charts.remove(0);
         assert_eq!(saved.drawings.count(), 3);
-        let reopened = Chart::restored(saved, workspace.timeframe, &ctx);
+        let reopened = Chart::restored(saved, workspace.shared_timeframe, &ctx);
         assert_eq!(
             reopened
                 .drawings

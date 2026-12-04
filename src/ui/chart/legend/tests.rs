@@ -1,0 +1,56 @@
+use super::*;
+use crate::model::BuiltIn;
+
+#[test]
+fn a_long_name_never_pushes_a_rows_buttons_past_the_plot() {
+    let ctx = egui::Context::default();
+    theme::install_offscreen(&ctx);
+    let area = Rect::from_min_size(Pos2::ZERO, vec2(280.0, 200.0));
+    let key = IndicatorKey::BuiltIn(BuiltIn::Ema);
+    let look = Look {
+        text: Color32::GRAY,
+        fill: Color32::BLACK,
+        up: Color32::GREEN,
+        down: Color32::RED,
+    };
+    // Under the pointer's pill, and a hidden row at rest with the eye it keeps.
+    for (visible, selected) in [(true, true), (false, true), (false, false)] {
+        let name = "A very long indicator name ".repeat(4);
+        let plan = Plan {
+            stacks: vec![Stack {
+                pane: None,
+                area,
+                strip: false,
+                rows: vec![Row {
+                    key,
+                    title: name.clone(),
+                    full_title: name,
+                    inputs: "20 close".to_owned(),
+                    values: Vec::new(),
+                    visible,
+                    pending: false,
+                    mark: None,
+                    has_settings: true,
+                    has_source: true,
+                }],
+            }],
+            collapsed: false,
+        };
+        let live = Live {
+            selected: selected.then_some(key),
+            open: None,
+            interactive: true,
+        };
+        let mut covered = Vec::new();
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            let painter = ui.painter().clone();
+            covered = show(ui, &painter, 1, &plan, look, live).covered;
+        });
+        output.textures_delta.clear();
+        assert!(!covered.is_empty());
+        assert!(
+            covered.iter().all(|rect| rect.right() <= area.right()),
+            "visible {visible}, selected {selected}: {covered:?}"
+        );
+    }
+}

@@ -335,6 +335,7 @@ mod tests {
             constructed: None,
             outputs: &[],
             indicators: &indicators,
+            scripts: None,
             countdown: None,
             extended: None,
         };

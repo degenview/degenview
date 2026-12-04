@@ -23,15 +23,17 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
-pub const CRYPTO_SOURCES: [DataSource; 10] = [
+pub const CRYPTO_SOURCES: [DataSource; 12] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
     DataSource::Kraken,
     DataSource::Bybit,
+    DataSource::Bitget,
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
+    DataSource::Hyperliquid,
     DataSource::CoinGecko,
     DataSource::DexScreener,
 ];
@@ -627,6 +629,7 @@ impl AssetPickerState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::work_queue::wait_until;
     use degenview_market::error::ErrorKind;
     use eframe::egui::Rect;
     use std::sync::Mutex;
@@ -659,9 +662,11 @@ mod tests {
                 | DataSource::Okx
                 | DataSource::Kraken
                 | DataSource::Bybit
+                | DataSource::Bitget
                 | DataSource::Gate
                 | DataSource::Mexc
-                | DataSource::Bitvavo => Ok(vec![]),
+                | DataSource::Bitvavo
+                | DataSource::Hyperliquid => Ok(vec![]),
                 DataSource::CoinGecko => Err(ProviderError::new(
                     DataSource::CoinGecko,
                     ErrorKind::RateLimited,
@@ -673,11 +678,10 @@ mod tests {
     }
 
     fn wait(state: &mut AssetPickerState) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while state.is_loading() && Instant::now() < deadline {
+        wait_until("the search never ended", || {
             state.receive();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            !state.is_loading()
+        });
     }
 
     #[test]
@@ -707,7 +711,7 @@ mod tests {
         wait(&mut state);
         assert_eq!(
             calls.lock().unwrap().len(),
-            10,
+            CRYPTO_SOURCES.len(),
             "one request per crypto source"
         );
         assert!(
@@ -739,15 +743,11 @@ mod tests {
             binance[0].full_symbol, "BTCUSDT",
             "the exact base ranks first"
         );
-        assert!(state.results()[1].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[2].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[3].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[4].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[5].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[6].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[7].1.as_ref().is_ok_and(Vec::is_empty));
+        for (_, result) in &state.results()[1..10] {
+            assert!(result.as_ref().is_ok_and(Vec::is_empty));
+        }
         assert_eq!(
-            state.results()[8].1.as_ref().err(),
+            state.results()[10].1.as_ref().err(),
             Some(&ProviderError::new(
                 DataSource::CoinGecko,
                 ErrorKind::RateLimited

@@ -20,7 +20,7 @@ enum ChartCommand {
     Focus(u64),
     Settings(u64),
     Remove(u64),
-    Indicator(u64, crate::ui::chart::indicator_strip::Action),
+    Indicator(u64, crate::ui::chart::indicator_action::Action),
     Move {
         chart_id: u64,
         to_column: u64,
@@ -270,7 +270,7 @@ impl ChartWorkspace {
             self.tools.keeps_drawing(),
             self.tools.hides_all(),
         );
-        let replay_ms = self.replay.cut_ms();
+        let replaying = self.replay.cut_ms().is_some();
         // One reading of the clock for every chart of the frame, so the countdowns agree.
         let now_ms = crate::clock::now_ms();
         let replay_selecting = self.replay.is_selecting_start();
@@ -289,7 +289,7 @@ impl ChartWorkspace {
             .range
             .map(|range| (range.from_ms, range.to_ms));
         let mut logs_picked: Option<(i64, i64)> = None;
-        let timeframe = self.timeframe;
+        let shared_timeframe = self.shared_timeframe;
         let replay_active = self.replay.is_active();
         let mut replay_picked: Option<(u64, i64)> = None;
         // Linked navigation needs another chart to follow.
@@ -322,6 +322,7 @@ impl ChartWorkspace {
             self.tools.has_dialog() || self.content.sheet_open() || self.sheet_over_charts();
         let mut drawing_reveal = false;
         let mut drawing_copy = false;
+        let mut drawing_removal = None;
         let mut drawing_alert: Option<(u64, f64)> = None;
         self.reconcile_setups();
         self.reconcile_selection();
@@ -425,7 +426,7 @@ impl ChartWorkspace {
                                     column: column_index,
                                     row,
                                 };
-                                let outline = if replay_ms.is_some() {
+                                let outline = if replaying {
                                     Some(ui::theme::REPLAY)
                                 } else {
                                     is_focused.then_some(ui::theme::ACCENT)
@@ -498,7 +499,13 @@ impl ChartWorkspace {
                                                 },
                                             );
                                         }
+                                        let timeframe = chart.timeframe_in(shared_timeframe);
+                                        let replay_ms =
+                                            self.replay.cut_for(chart, shared_timeframe);
                                         chart.chart.set_series_cutoff(replay_ms);
+                                        chart.chart.set_replay_end(self.replay.end_ms());
+                                        let gap = chart.replay_gap(timeframe, replay_ms);
+                                        chart.chart.set_replay_gap(gap);
                                         chart.chart.set_timeframe(timeframe);
                                         let mut setup = self.script_setups.view(chart_id);
                                         setup.press_spent = self.over_charts.press_spent;
@@ -507,6 +514,12 @@ impl ChartWorkspace {
                                         }
                                         chart.chart.set_setup_view(setup);
                                         chart.chart.set_selected_indicator(selected_here);
+                                        chart.chart.set_configuring(
+                                            self.script_popover.as_ref().and_then(|popover| {
+                                                (popover.chart_id() == chart_id)
+                                                    .then(|| popover.instance_id())
+                                            }),
+                                        );
                                         chart.chart.set_marked_script(marked_here);
                                         let countdown = chart.bar_countdown(
                                             timeframe,
@@ -578,12 +591,12 @@ impl ChartWorkspace {
                                                     + egui::Vec2::splat(padding),
                                                 egui::vec2(
                                                     ui.available_width() - 2.0 * padding,
-                                                    ui::CHART_HEADER_HEIGHT,
+                                                    chart.chart.header_height(),
                                                 ),
                                             );
                                             chart
                                                 .chart
-                                                .set_top_inset(padding + ui::CHART_HEADER_HEIGHT);
+                                                .set_top_inset(padding + header_rect.height());
                                             let selected = selected_drawing
                                                 .as_ref()
                                                 .filter(|(chart, _)| *chart == chart_id)
@@ -665,7 +678,6 @@ impl ChartWorkspace {
                                                 &mut header_ui,
                                                 &chart.symbol,
                                                 chart.source,
-                                                &chart.indicators,
                                                 candles,
                                                 replay_ms.is_some(),
                                                 favorites.contains(&instrument.key()),
@@ -717,6 +729,9 @@ impl ChartWorkspace {
                                             }
                                             drawing_reveal |= frame.reveal_all;
                                             drawing_copy |= frame.copy_requested;
+                                            if let Some(ids) = frame.remove_requested.take() {
+                                                drawing_removal = Some((chart_id, ids));
+                                            }
                                             if let Some(price) = frame.alert_price {
                                                 drawing_alert = Some((chart_id, price));
                                             }
@@ -781,9 +796,6 @@ impl ChartWorkspace {
                                 if drawn.inner.settings_requested {
                                     commands.push(ChartCommand::Settings(chart_id));
                                 }
-                                if let Some(action) = drawn.inner.indicator_action {
-                                    commands.push(ChartCommand::Indicator(chart_id, action));
-                                }
                                 if drawn.inner.toggle_favorite {
                                     favorite_toggles.push(chart_id);
                                 }
@@ -791,8 +803,10 @@ impl ChartWorkspace {
                                     watchlist_changes.push((chart_id, change));
                                 }
                                 if let Some(side) = drawn.inner.quick_trade {
+                                    let cut =
+                                        self.replay.cut_for(&self.charts[index], shared_timeframe);
                                     let reference_price =
-                                        displayed_candles(&self.charts[index].candles, replay_ms)
+                                        displayed_candles(&self.charts[index].candles, cut)
                                             .last()
                                             .map(|candle| candle.close);
                                     quick_trade = Some((chart_id, side, reference_price));
@@ -902,7 +916,7 @@ impl ChartWorkspace {
                     )
                 })
                 .unwrap_or_default();
-            self.replay.start(picked_ms, &symbol, timeline);
+            self.start_replay_on(Some(chart_id), picked_ms, &symbol, timeline);
         }
 
         for (chart_id, drawing) in drawing_commands {
@@ -982,6 +996,9 @@ impl ChartWorkspace {
         if drawing_copy {
             self.copy_selection(&ctx);
         }
+        if let Some((chart_id, ids)) = drawing_removal {
+            self.remove_drawings(chart_id, ids);
+        }
         if let Some((chart_id, price)) = drawing_alert {
             self.start_alert_at(chart_id, Some(price));
         }
@@ -997,6 +1014,8 @@ impl ChartWorkspace {
             && !self.replay.is_choosing_date()
             && !self.context_menu_open()
             && !self.sheet_over_charts()
+            // A question about drawings takes the key itself.
+            && !self.tools.has_dialog()
         {
             self.escape_over_charts(ui.ctx());
         }

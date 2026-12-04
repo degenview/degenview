@@ -76,6 +76,9 @@ pub struct InputDefinition {
     pub options: Option<Vec<InputValue>>,
     /// What to show for each of `options`, when it differs from the value.
     pub option_titles: Option<Vec<String>>,
+    /// `display`: where the value is listed, a `display.*` mask. Unset, it is everywhere, except
+    /// a bool and a colour, which are nowhere.
+    pub display: u32,
     /// `active`: the condition, on other inputs, under which the user can change this input. None
     /// when it can always be changed.
     pub active: Option<Expression>,
@@ -274,6 +277,10 @@ pub struct VisualOutput {
     /// `scale = scale.none` of an overlay script: its values have a hidden scale of their own and
     /// are no part of the price axis.
     pub scale_none: bool,
+    /// `format` and `precision` of the declaration: how the script's pane and legend write its
+    /// numbers.
+    pub format: Option<String>,
+    pub precision: Option<i64>,
 }
 
 impl VisualOutput {
@@ -284,6 +291,8 @@ impl VisualOutput {
             overlay: self.overlay,
             behind_chart: self.behind_chart,
             scale_none: self.scale_none,
+            format: self.format.clone(),
+            precision: self.precision,
             ..Self::default()
         }
     }

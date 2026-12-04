@@ -146,6 +146,7 @@ pub fn step_focus(entries: &[Entry], from: Option<usize>, step: i32) -> Option<u
 fn hint_label(hint: Hint) -> String {
     match hint {
         Hint::Paste => shortcut::PASTE.label(),
+        Hint::ResetView => shortcut::RESET_VIEW.label(),
     }
 }
 
@@ -179,10 +180,14 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::RemoveDrawings
         | Command::RemoveIndicators
         | Command::PaneRemove(_)
+        | Command::RemoveIndicator(_)
         | Command::DeleteAlert(_) => Icon::Trash,
         Command::OpenSettings | Command::PaneSettings(_) => Icon::Sliders,
         Command::EditAlert(_) => Icon::Pencil,
         Command::PineLogs(_) => Icon::DocText,
+        Command::ToggleIndicator(_) => Icon::Eye,
+        Command::IndicatorSettings(_) | Command::OpenStatusSettings => Icon::Sliders,
+        Command::IndicatorSource(_) => Icon::Braces,
         Command::CancelOrder(_) | Command::ClosePosition(_) => Icon::Xmark,
         _ => return None,
     })

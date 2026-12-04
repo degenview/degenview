@@ -10,6 +10,7 @@ use crate::host::pine::chart::{
 };
 use crate::host::pine::declaration::Declarations;
 use crate::i18n::tr;
+use crate::model::IndicatorKey;
 use crate::model::chart;
 use crate::model::chart::canvas::{PaneSpec, Window};
 use crate::model::chart::countdown::{self, Countdown};
@@ -21,8 +22,8 @@ use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
-    Anchor, BollingerSeries, BrokerMarks, ChartAppearance, IndicatorConfig, IndicatorSeries,
-    PriceFormat,
+    Anchor, BollingerSeries, BrokerMarks, ChartAppearance, IndicatorCache, IndicatorConfig,
+    IndicatorSeries, PriceFormat,
 };
 use crate::pine::compiler::program::ChartTheme;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
@@ -32,7 +33,7 @@ use crate::service::provider_message;
 use crate::ui::alert::lines;
 use crate::ui::chart::buttons::{self, PaneAction};
 use crate::ui::chart::canvas::{self, CanvasStyle};
-use crate::ui::chart::indicator_strip;
+use crate::ui::chart::indicator_action;
 use crate::ui::chart::price_text;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::series::{self, SeriesFrame};
@@ -58,9 +59,11 @@ use std::time::Instant;
 
 /// The least the price axis is wide, for a chart whose labels are short.
 const PRICE_AXIS_WIDTH: f32 = 44.0;
-/// The header row's height. The header is drawn over the top of the plot (`set_top_inset`), which
-/// reaches the card's top edge.
-pub const HEADER_HEIGHT: f32 = 45.0;
+/// The header's height: one row, the name and what follows it. The header is drawn over the top of
+/// the plot (`set_top_inset`), which reaches the card's top edge.
+pub const HEADER_HEIGHT: f32 = 30.0;
+/// Its height with a second row: the bar's change, where the title's row has no room for it.
+const HEADER_TWO_ROWS: f32 = 45.0;
 /// A plot shorter than this is not drawn: only the time axis stays.
 const MIN_PLOT_HEIGHT: f32 = 16.0;
 /// How many screens from the oldest bar held the view asks for an older page.
@@ -103,7 +106,6 @@ pub struct ChartCardAction {
     pub settings_requested: bool,
     /// CoinMarketCap charts have no settings sheet, so removal lives in the header.
     pub remove_requested: bool,
-    pub indicator_action: Option<indicator_strip::Action>,
     /// A header SELL / BUY pill was clicked: open the order ticket on that side.
     pub quick_trade: Option<PaperOrderSide>,
     /// A live SELL / BUY pill was pressed: open the live ticket on that side.
@@ -179,9 +181,9 @@ pub struct ChartPointer {
     pub hover_anchor: Option<Anchor>,
     /// The chart's plot area, once allocated.
     pub rect: Option<Rect>,
-    /// What a control on the overlay card asked for.
-    pub overlay_action: Option<indicator_strip::Action>,
-    /// The pointer is on the overlay card, which takes it from the plot.
+    /// What a control on the overlay card or the indicator legend asked for.
+    pub overlay_action: Option<indicator_action::Action>,
+    /// The pointer is on the overlay card or the legend, which take it from the plot.
     pub on_overlay_card: bool,
 }
 
@@ -290,6 +292,15 @@ impl SeriesLine {
     }
 }
 
+/// A replay that starts before all the candles a chart holds.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReplayGap {
+    /// Older candles are being fetched.
+    Loading,
+    /// The market or the chart's history does not reach that far.
+    Unavailable,
+}
+
 pub struct ChartCard {
     /// The places the market last drawn is quoted in (`DataSource::quoted_decimals`).
     quoted_decimals: Option<u8>,
@@ -306,12 +317,19 @@ pub struct ChartCard {
     /// How much of the plot's top the header covers: the price scale starts below it, and what
     /// anchors to the plot's top (readouts, tags) sits under it. A snapshot has no header.
     top_inset: f32,
+    /// Whether the header last drawn needed a second row.
+    header_wraps: std::cell::Cell<bool>,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
     series: Vec<SeriesLine>,
     /// During replay, the last time the lines may reach.
     series_cutoff: Option<i64>,
+    /// During replay, when the replayed bar is over: compared markets show nothing that had not
+    /// happened by then.
+    replay_end: Option<i64>,
+    /// Why a replay leaves the plot with nothing, to say so in its place.
+    replay_gap: Option<ReplayGap>,
     /// The dividends and splits of the stock shown, handed in by the workspace.
     actions: Option<Arc<degenview_fundamentals::CorporateActions>>,
     /// The stock's company and filings, and the results releases worked out from them once.
@@ -372,6 +390,9 @@ pub struct ChartCard {
     timeframe: Option<Timeframe>,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
+    /// The built-in indicators of the bars last painted. Behind a lock for painting, which only
+    /// reads the card.
+    indicator_cache: std::sync::Mutex<IndicatorCache>,
     /// The time the forming bar has left, which the workspace works out each frame from the
     /// chart's data and the clock. The card draws it and never looks at either.
     countdown: Option<Countdown>,
@@ -454,9 +475,18 @@ pub struct ChartCard {
     setup: SetupView,
     setup_events: Vec<SetupEvent>,
     declarations: Declarations,
+    /// The indicator legend: folded away by its toggle, where it took the pointer last frame, the
+    /// indicator menu it asked for, and the script whose settings are up.
+    legend_collapsed: bool,
+    legend_covered: Vec<Rect>,
+    #[cfg(test)]
+    legend_toggle: Option<Rect>,
+    /// The menu a row asked for: an indicator's, or the status line's.
+    indicator_menu: Option<(Option<IndicatorKey>, Pos2)>,
+    configuring: Option<u64>,
     /// The highest instance id this card has given out.
     last_instance_id: u64,
-    selected_indicator: Option<indicator_strip::Kind>,
+    selected_indicator: Option<IndicatorKey>,
     /// The script whose points show.
     marked: Option<u64>,
     marker_drag: Option<points::MarkerDrag>,
@@ -494,9 +524,12 @@ impl Default for ChartCard {
             axis_width: 0.0,
             bar_change: Default::default(),
             top_inset: 0.0,
+            header_wraps: Default::default(),
             title: None,
             series: Vec::new(),
             series_cutoff: None,
+            replay_end: None,
+            replay_gap: None,
             actions: None,
             company: None,
             results: Vec::new(),
@@ -524,6 +557,7 @@ impl Default for ChartCard {
             constructed: None,
             timeframe: None,
             time_axis: Default::default(),
+            indicator_cache: Default::default(),
             countdown: None,
             extended: None,
             listing: None,
@@ -560,6 +594,12 @@ impl Default for ChartCard {
             setup: SetupView::default(),
             setup_events: Vec::new(),
             declarations: Declarations::default(),
+            legend_collapsed: false,
+            legend_covered: Vec::new(),
+            #[cfg(test)]
+            legend_toggle: None,
+            indicator_menu: None,
+            configuring: None,
             last_instance_id: 0,
             selected_indicator: None,
             marked: None,
@@ -842,6 +882,14 @@ impl ChartCard {
         self.series_cutoff = cutoff;
     }
 
+    pub fn set_replay_end(&mut self, end_ms: Option<i64>) {
+        self.replay_end = end_ms;
+    }
+
+    pub fn set_replay_gap(&mut self, gap: Option<ReplayGap>) {
+        self.replay_gap = gap;
+    }
+
     /// The name in the header: the explicit title, else the market's own symbol.
     fn display_title(&self, symbol: &str, source: DataSource) -> String {
         self.title
@@ -857,14 +905,8 @@ impl ChartCard {
             .take_while(move |candle| cutoff.is_none_or(|cutoff| candle.open_time <= cutoff))
     }
 
-    /// The choice with the highest probability right now, for the header's readout.
-    fn leading_choice(&self) -> Option<(&str, f64)> {
-        self.leading_line()
-            .map(|(line, last)| (line.label.as_str(), last.close))
-    }
-
-    /// That choice's line and its newest point. What the header says of the leader, its price and
-    /// its change alike, comes from this one line.
+    /// The line of the choice with the highest probability right now and its newest point: what
+    /// the header's change is of.
     fn leading_line(&self) -> Option<(&SeriesLine, &Kline)> {
         self.series
             .iter()
@@ -929,6 +971,11 @@ impl ChartCard {
     pub fn open_notes(&self) -> Vec<u64> {
         self.layer.open_notes()
     }
+
+    /// Duplicates the drawings `ids` as the chart's own Duplicate does, when it is next drawn.
+    pub fn clone_drawings(&mut self, ids: Vec<u64>) {
+        self.layer.request_clone(ids);
+    }
 }
 
 mod bar_colors;
@@ -945,6 +992,7 @@ mod events_tests;
 mod frame;
 mod header;
 mod ibkr_trades;
+mod legend;
 mod legend_change;
 mod live_overlays;
 mod moment;
@@ -961,6 +1009,7 @@ mod snapshot_select;
 mod sold_options;
 mod sync;
 mod table;
+mod values_line;
 mod values_tooltip;
 mod view;
 mod zoom_rect;
@@ -976,6 +1025,8 @@ mod canvas_tests;
 mod countdown_tests;
 #[cfg(test)]
 mod overlay_tests;
+#[cfg(test)]
+mod values_line_tests;
 #[cfg(test)]
 mod values_tooltip_tests;
 
@@ -1000,6 +1051,8 @@ mod drawing_tests;
 #[cfg(test)]
 mod price_scale_tests;
 
+#[cfg(test)]
+mod legend_tests;
 #[cfg(test)]
 mod market_switch_tests;
 

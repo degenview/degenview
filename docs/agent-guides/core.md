@@ -29,7 +29,9 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   for a rate-limit lane, `start_search(source, …)` for picker searches, and `SNAPSHOTS.start` for
   user-blocking jobs (dialogs and Keychain prompts). On completion the job calls its
   `service::notify::Notify` (`Some(ctx.into())` from a view or host). `poll_or` handles a panic
-  without an answer.
+  without an answer. A test waits for a job with
+  `work_queue::wait_until` (or `recv_timeout(JOB_DEADLINE)`), never a fixed number of tries: every
+  test shares these queues, so a job that takes no time can still wait its turn for seconds.
 - **Errors.** Each layer owns typed errors. Branch on variants and reserve string errors for
   display at the edge. Most `thiserror` messages are display text. Market venues classify HTTP
   statuses and response envelopes once, at the endpoint, as `ProviderError { venue, via, kind }`.

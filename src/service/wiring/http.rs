@@ -24,12 +24,30 @@ impl Http for NetHttp {
             request.headers,
             request.max_body_bytes.unwrap_or(MAX_BODY_BYTES),
         )
-        .map(|raw| Answer {
-            status: raw.status,
-            body: raw.body,
-            set_cookies: raw.set_cookies,
-        })
+        .map(answer)
         .map_err(Error::from)
+    }
+
+    fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error> {
+        if let Some(pace) = request.pace {
+            limiter(pace).wait_for_slot();
+        }
+        http::post_json_raw(
+            request.url,
+            request.headers,
+            body,
+            request.max_body_bytes.unwrap_or(MAX_BODY_BYTES),
+        )
+        .map(answer)
+        .map_err(Error::from)
+    }
+}
+
+fn answer(raw: http::Raw) -> Answer {
+    Answer {
+        status: raw.status,
+        body: raw.body,
+        set_cookies: raw.set_cookies,
     }
 }
 

@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "Indicators are now listed on the chart and in their panes, with their settings and live values, as on TradingView. Hover a row to hide, set up or remove it. Right-click a row to choose what the rows show.",
+      "de": "Indikatoren stehen jetzt mit Einstellungen und Live-Werten direkt im Chart und in ihren Bereichen, wie bei TradingView. Zeigen Sie auf eine Zeile, um sie auszublenden, einzustellen oder zu entfernen. Ein Rechtsklick auf eine Zeile legt fest, was die Zeilen anzeigen.",
+      "es": "Los indicadores ahora aparecen en el gráfico y en sus paneles, con sus parámetros y valores en vivo, como en TradingView. Pasa el cursor por una fila para ocultarla, configurarla o quitarla. Haz clic derecho en una fila para elegir qué muestran.",
+      "ru": "Индикаторы теперь перечислены прямо на графике и в своих панелях, с настройками и текущими значениями, как в TradingView. Наведите на строку, чтобы скрыть, настроить или удалить индикатор. Щёлкните строку правой кнопкой, чтобы выбрать, что в них показывать.",
+      "zh": "指标现在直接列在图表及各自的窗格中，并显示参数和实时数值，与 TradingView 一致。将鼠标移到某一行即可隐藏、设置或移除。右键单击某一行可选择各行显示的内容。"
+    }
+  }
+]

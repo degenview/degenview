@@ -93,6 +93,24 @@ impl ChartCard {
             return true;
         }
         if args.candles.is_empty() {
+            if let Some(gap) = self.replay_gap {
+                let note = match gap {
+                    ReplayGap::Loading => {
+                        tr!("Loading older candles for the replay\u{2026}").to_owned()
+                    }
+                    ReplayGap::Unavailable => tr!(
+                        "No {timeframe} candles this far back",
+                        timeframe = self.timeframe.map(Timeframe::label).unwrap_or_default()
+                    ),
+                };
+                painter.text(
+                    rect.center(),
+                    Align2::CENTER_CENTER,
+                    note,
+                    FontId::proportional(13.0),
+                    theme::text_secondary(),
+                );
+            }
             return true;
         }
         if args.source == DataSource::CoinMarketCap
@@ -204,7 +222,9 @@ impl ChartCard {
         // under it. An armed tool comes first, as it does over everything else on the plot.
         let on_marker = self.marker_has_pointer(ui.ctx())
             && self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
-        let held = on_marker || self.pointer_is_held(layout.main_visible, replay.selecting);
+        let held = on_marker
+            || self.legend_has_pointer(ui.ctx())
+            || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
         // A script's point being picked takes the clicks: nothing is drawn or selected.
         let picking = self.picking_point(drawing.tool, replay.selecting || held || zooming);
@@ -436,6 +456,9 @@ impl ChartCard {
         let _ = loading;
         self.quoted_decimals = source.quoted_decimals(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
+        // A Duplicate asked for from outside is for this draw. One that could not make it (no
+        // candles yet, a placeholder, a held pointer) must not make it later out of nowhere.
+        self.layer.forget_clone_request();
         self.end_sync_frame(source, candles);
         if let (Some(error), false, Some(rect)) = (error, candles.is_empty(), pointer.rect) {
             refresh_warning(ui, rect, error, source);
@@ -529,6 +552,7 @@ impl ChartCard {
             constructed: constructed.as_deref(),
             outputs: &outputs,
             indicators,
+            scripts: None,
             countdown: self.countdown,
             extended: self.shown_extended_quote(),
         };
@@ -603,6 +627,7 @@ impl ChartCard {
             on_overlay_card: false,
             events: Default::default(),
             markers_enabled,
+            legend: Default::default(),
         };
         self.paint_frame(
             &painter,
@@ -632,10 +657,12 @@ impl ChartCard {
             overlay_action,
             on_overlay_card,
             events,
+            legend,
             ..
         } = overlays;
         pointer.overlay_action = overlay_action;
         pointer.on_overlay_card = on_overlay_card;
+        self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
         let hovered = self.crosshair_bar(crosshair, chart_id, source, plot, &view, bars);
         self.bar_change = self.header_change(&painter, &data, &layout, &view, hovered);

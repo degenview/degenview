@@ -11,128 +11,6 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: src/ui/brokers/ibkr/summary.rs
-msgid "Account value"
-msgstr "Kontowert"
-
-#: src/service/provider_message.rs
-msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
-msgstr "Hinterlege deinen Tiingo-API-Schlüssel in den Einstellungen, um Tiingo-Kurse zu sehen"
-
-#: src/ui/chart/symbol_picker/notice.rs
-msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
-msgstr "Hinterlege deinen kostenlosen Tiingo-API-Schlüssel, um Devisen, Metalle und Index-CFDs zu suchen und im Chart anzuzeigen."
-
-#: src/ui/brokers/ibkr/bonds.rs
-msgid "Bond"
-msgstr "Anleihe"
-
-#: src/ui/brokers/ibkr/mod.rs src/ui/brokers/mod.rs
-msgid "Bond fills"
-msgstr "Anleiheausführungen"
-
-#: src/ui/brokers/ibkr/summary.rs
-msgid "Bonds {amount}"
-msgstr "Anleihen {amount}"
-
-#: src/ui/brokers/ibkr/summary.rs
-msgid "Cash {amount}"
-msgstr "Bargeld {amount}"
-
-#: src/ui/settings/window.rs
-msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
-msgstr "Verbinde den kostenlosen Tiingo-Tarif, um Devisenpaare, Metalle und Index-CFDs im Chart anzuzeigen. Ihr Verlauf wird auf diesem Computer gespeichert."
-
-#: src/ui/settings/tiingo.rs
-msgid "Delete History"
-msgstr "Verlauf löschen"
-
-#: src/ui/settings/tiingo.rs
-msgid "Delete History…"
-msgstr "Verlauf löschen …"
-
-#: src/ui/settings/tiingo.rs
-msgid "Delete the price history?"
-msgstr "Kursverlauf löschen?"
-
-#: src/ui/settings/tiingo.rs
-msgid "Download history in the background"
-msgstr "Verlauf im Hintergrund herunterladen"
-
-#: src/ui/settings/tiingo.rs
-msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
-msgstr "Die 30-Minuten-Kerzen jedes Paares werden einmal heruntergeladen und in {path} gespeichert. Charts von 30 Minuten bis zu einem Monat werden daraus gebildet, und die Live-Verbindung hält sie aktuell. Der kostenlose Tarif erlaubt 50 Anfragen pro Stunde."
-
-#: src/ui/brokers/ibkr/bonds.rs
-msgid "Face value"
-msgstr "Nennwert"
-
-#: src/ui/settings/api_keys.rs
-msgid "History is kept on this computer"
-msgstr "Der Verlauf wird auf diesem Computer gespeichert"
-
-#: src/ui/settings/ibkr.rs
-msgid ""
-"On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
-"Activity Flex Query with the Open Positions, Trades and Equity Summary "
-"in Base sections, in the CSV format."
-msgstr ""
-"Öffne auf der Website von IBKR Performance & Reports ▸ Flex Queries und "
-"erstelle eine Activity Flex Query mit den Abschnitten für offene "
-"Positionen, Trades und Equity Summary in Base im CSV-Format."
-
-#: src/ui/brokers/ibkr/summary.rs
-msgid "Options {amount}"
-msgstr "Optionen {amount}"
-
-#: src/ui/settings/tiingo.rs
-msgid "Price history"
-msgstr "Kursverlauf"
-
-#: src/ui/chart/symbol_picker/notice.rs
-msgid "Set up Tiingo to search forex"
-msgstr "Tiingo für die Devisensuche einrichten"
-
-#: src/service/provider_message.rs
-msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
-msgstr "Richte deinen Tiingo-API-Schlüssel in den Einstellungen ein, bevor du Tiingo-Charts verwendest."
-
-#: src/ui/brokers/ibkr/summary.rs
-msgid "Stock {amount}"
-msgstr "Aktien {amount}"
-
-#: src/ui/settings/tiingo.rs
-msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
-msgstr "Die 30 wichtigsten Paare bis Januar 2020 zurück, Stück für Stück, solange die App läuft: etwa 170 MB auf der Festplatte und mehr an Download. Charts laden in jedem Fall, was sie anzeigen."
-
-#: src/ui/brokers/ibkr/mod.rs
-msgid ""
-"The bonds the statement bought and sold, newest first, each priced as a "
-"percentage of its face value."
-msgstr ""
-"Die Anleihen, die der Auszug gekauft und verkauft hat, neueste zuerst, jede "
-"als Prozentsatz ihres Nennwerts bepreist."
-
-#: src/ui/settings/tiingo.rs
-msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
-msgstr "Die von Tiingo gesendeten Kerzen werden von diesem Computer gelöscht. Charts laden erneut herunter, was sie anzeigen, ebenso der Hintergrund-Download, falls er eingeschaltet ist. Das verbraucht Anfragen deines Tarifs."
-
-#: src/host/settings/mod.rs
-msgid "The history could not be deleted: {error}"
-msgstr "Der Verlauf konnte nicht gelöscht werden: {error}"
-
-#: src/host/settings/mod.rs
-msgid "The history was deleted, but its file could not be made smaller: {error}"
-msgstr "Der Verlauf wurde gelöscht, aber seine Datei konnte nicht verkleinert werden: {error}"
-
-#: src/service/provider_message.rs
-msgid "The price history saved on this computer could not be read or written: {error}"
-msgstr "Der auf diesem Computer gespeicherte Kursverlauf konnte nicht gelesen oder geschrieben werden: {error}"
-
-#: src/model/watchlist/text.rs
-msgid "Tiingo instruments are written like EURUSD or XAUUSD"
-msgstr "Tiingo-Instrumente werden zum Beispiel als EURUSD oder XAUUSD geschrieben"
-
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "„fontFamily“ ist kein verwendbarer Schriftname."
@@ -831,6 +709,10 @@ msgstr "Kontoname"
 msgid "Account size"
 msgstr "Kontogröße"
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Account value"
+msgstr "Kontowert"
+
 #: src/trading/edit/mod.rs
 msgid "Action"
 msgstr "Aktion"
@@ -1188,11 +1070,25 @@ msgstr ""
 "Trage deine Oanda-Zugangsdaten ein, um Devisen, Metalle und Index-CFDs zu "
 "suchen."
 
+#: src/service/provider_message.rs
+msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr ""
+"Hinterlege deinen Tiingo-API-Schlüssel in den Einstellungen, um Tiingo-Kurse "
+"zu sehen"
+
 #: src/ui/fundamentals/message.rs
 msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
 msgstr ""
 "Geben Sie unter Einstellungen ▸ SEC EDGAR Ihre E-Mail-Adresse an, um "
 "Quartalszahlen und Meldungen zu laden."
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Add your free Tiingo API key to search and chart forex, metals and index "
+"CFDs."
+msgstr ""
+"Hinterlege deinen kostenlosen Tiingo-API-Schlüssel, um Devisen, Metalle und "
+"Index-CFDs zu suchen und im Chart anzuzeigen."
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -2046,7 +1942,7 @@ msgstr "Wie im Skript festgelegt"
 msgid "Ask"
 msgstr "Fragen"
 
-#: src/ui/brokers/mod.rs
+#: src/ui/brokers/ibkr/mod.rs
 msgid "Ask IBKR for the Flex statement again"
 msgstr "Den Flex-Auszug erneut bei IBKR anfordern"
 
@@ -2081,8 +1977,8 @@ msgstr "Vor dem Senden einer Limit- oder Stop-Limit-Order fragen"
 #: src/ui/brokers/ibkr/trades.rs
 msgid "Ask for a Trades section in the query on IBKR's site, then refresh."
 msgstr ""
-"Fordere in der Abfrage auf der Website von IBKR einen Abschnitt für "
-"Trades an und aktualisiere dann."
+"Fordere in der Abfrage auf der Website von IBKR einen Abschnitt für Trades "
+"an und aktualisiere dann."
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Ask {price}"
@@ -2266,6 +2162,10 @@ msgstr "BB unten"
 msgid "BB upper"
 msgstr "BB oben"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "BROKER"
+msgstr "BROKER"
+
 #: src/ui/broker/chart_trading.rs src/ui/trade/tables.rs
 msgid "BUY"
 msgstr "KAUF"
@@ -2352,6 +2252,10 @@ msgstr "Bandfarbe"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Band {number}"
 msgstr "Band {number}"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/status_line.rs
+msgid "Bar change values"
+msgstr "Balkenänderung"
 
 #: src/pine_studio/debug/panel/mod.rs src/pine_studio/drawer/figures.rs
 msgid "Bar {bar}"
@@ -2573,6 +2477,18 @@ msgstr "Bollinger unten"
 msgid "Bollinger upper"
 msgstr "Bollinger oben"
 
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Bond"
+msgstr "Anleihe"
+
+#: src/ui/brokers/ibkr/mod.rs src/ui/brokers/mod.rs
+msgid "Bond fills"
+msgstr "Anleiheausführungen"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Bonds {amount}"
+msgstr "Anleihen {amount}"
+
 #: src/ui/market_flow/mod.rs src/ui/market_flow/tests.rs
 msgid "Book"
 msgstr "Orderbuch"
@@ -2646,7 +2562,7 @@ msgid "Break long lines to fit a box of the width below."
 msgstr ""
 "Lange Zeilen umbrechen, damit sie in eine Box mit der Breite unten passen."
 
-#: src/ui/portfolio/statistics/win_rate.rs
+#: src/ui/brokers/ibkr/sold_options.rs src/ui/portfolio/statistics/win_rate.rs
 msgid "Break-even"
 msgstr "Break-even"
 
@@ -2705,8 +2621,9 @@ msgstr "Nimm dein TradingView-Setup mit"
 msgid "British Pound"
 msgstr "Pfund"
 
-#: src/native_bridge.rs src/ui/brokers/mod.rs src/ui/brokers/picker.rs
-#: src/ui/workspace/toolbar.rs
+#: src/model/chart/object_tree/mod.rs src/native_bridge.rs
+#: src/ui/brokers/mod.rs src/ui/brokers/picker.rs
+#: src/ui/chart/object_tree/mod.rs src/ui/workspace/toolbar.rs
 msgid "Broker"
 msgstr "Broker"
 
@@ -2767,8 +2684,8 @@ msgstr ""
 "Integriert: JetBrains Mono. Oder jede auf diesem Computer installierte "
 "Festbreitenschrift."
 
-#: src/ui/chart/indicator_picker/mod.rs src/ui/chart/indicator_strip.rs
-#: src/ui/chart/settings/templates/mod.rs src/ui/settings/pine_studio/mod.rs
+#: src/ui/chart/indicator_picker/mod.rs src/ui/chart/settings/templates/mod.rs
+#: src/ui/settings/pine_studio/mod.rs
 msgid "Built-in"
 msgstr "Integriert"
 
@@ -2818,6 +2735,7 @@ msgstr "Bullischer Wechsel"
 msgid "Buttons"
 msgstr "Buttons"
 
+#: src/ui/brokers/ibkr/bonds.rs src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs src/ui/trade/fields.rs
 msgid "Buy"
 msgstr "Kaufen"
@@ -2889,10 +2807,6 @@ msgstr "CMC Altcoin Season Index, {value} von 100, {classification}."
 #: src/ui/chart/cmc_gauge.rs
 msgid "CMC Crypto Fear and Greed Index, {value} out of 100, {classification}."
 msgstr "CMC Crypto Fear and Greed Index, {value} von 100, {classification}."
-
-#: src/ui/chart/object_tree/mod.rs
-msgid "BROKER"
-msgstr "BROKER"
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "COMPARED SYMBOLS"
@@ -3159,6 +3073,10 @@ msgstr "Cashflow aus Investitionstätigkeit"
 msgid "Cash from operating activities"
 msgstr "Cashflow aus laufender Geschäftstätigkeit"
 
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Cash {amount}"
+msgstr "Bargeld {amount}"
+
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Category"
 msgstr "Kategorie"
@@ -3405,6 +3323,10 @@ msgstr "Chart-Typ"
 msgid "Chart type: {chart_type}"
 msgstr "Chart-Typ: {chart_type}"
 
+#: src/model/chart/context/mod.rs src/ui/chart/settings/status_line.rs
+msgid "Chart values"
+msgstr "Chartwerte"
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Chart {count} choice"
 msgid_plural "Chart {count} choices"
@@ -3426,6 +3348,10 @@ msgstr "Charts"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Charts that already use it keep their look."
 msgstr "Charts, die sie bereits nutzen, behalten ihr Aussehen."
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "Charts, deren Intervall nicht beibehalten werden kann, öffnen mit:"
 
 #: src/ui/trade/tables.rs
 msgid "Check"
@@ -3599,8 +3525,7 @@ msgstr "Wähle das Asset, zu dem diese Transaktion gehört."
 msgid ""
 "Choose the broker the statement comes from. Nothing here places an order."
 msgstr ""
-"Wähle den Broker, von dem der Auszug kommt. Hier wird keine Order "
-"aufgegeben."
+"Wähle den Broker, von dem der Auszug kommt. Hier wird keine Order aufgegeben."
 
 #: src/pine_studio/bar.rs
 msgid "Choose the market to test on"
@@ -3992,6 +3917,10 @@ msgstr "Abschnitt einklappen"
 msgid "Collapse all"
 msgstr "Alle einklappen"
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "Gruppe einklappen"
+
 #: src/ui/chart/buttons.rs
 msgid "Collapse pane"
 msgstr "Bereich einklappen"
@@ -3999,6 +3928,10 @@ msgstr "Bereich einklappen"
 #: src/ui/watchlist/rows.rs
 msgid "Collapse section"
 msgstr "Abschnitt einklappen"
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Collected"
+msgstr "Erhalten"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
@@ -4127,7 +4060,7 @@ msgstr "Mit {market} vergleichen"
 msgid "Compared symbol"
 msgstr "Verglichenes Symbol"
 
-#: src/model/chart/object_tree.rs
+#: src/model/chart/object_tree/mod.rs
 msgid "Compared symbols"
 msgstr "Verglichene Symbole"
 
@@ -4199,6 +4132,10 @@ msgstr "Themes konfigurieren …"
 msgid "Confirm Inputs"
 msgstr "Eingaben bestätigen"
 
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "Entfernen gesperrter Zeichnungen bestätigen"
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Confirmed"
 msgstr "Bestätigt"
@@ -4217,6 +4154,14 @@ msgid "Connect Oanda to chart forex, metals and index CFDs in DegenView."
 msgstr ""
 "Verbinde Oanda, um Devisen, Metalle und Index-CFDs in DegenView im Chart "
 "anzuzeigen."
+
+#: src/ui/settings/window.rs
+msgid ""
+"Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with "
+"their history kept on this computer."
+msgstr ""
+"Verbinde den kostenlosen Tiingo-Tarif, um Devisenpaare, Metalle und Index-"
+"CFDs im Chart anzuzeigen. Ihr Verlauf wird auf diesem Computer gespeichert."
 
 #: src/ui/settings/window.rs
 msgid ""
@@ -4317,11 +4262,11 @@ msgstr "Bis zum linken Rand des Charts weiterführen."
 msgid "Continue to the right edge of the chart."
 msgstr "Bis zum rechten Rand des Charts weiterführen."
 
-#: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/option_fills.rs src/ui/brokers/ibkr/sold_options.rs
 msgid "Contract"
 msgstr "Kontrakt"
 
-#: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/option_fills.rs src/ui/brokers/ibkr/sold_options.rs
 msgid "Contracts"
 msgstr "Kontrakte"
 
@@ -4383,9 +4328,9 @@ msgid "Copied {text}"
 msgstr "{text} kopiert"
 
 #: src/native_bridge.rs src/pine_studio/editor/navigation.rs
-#: src/pine_studio/menu_bar/edit.rs src/ui/drawing/layer/menu.rs
-#: src/ui/settings/about.rs src/ui/settings/mcp/server.rs
-#: src/ui/watchlist/sidebar/mod.rs
+#: src/pine_studio/menu_bar/edit.rs src/ui/chart/object_tree/mod.rs
+#: src/ui/drawing/layer/menu.rs src/ui/settings/about.rs
+#: src/ui/settings/mcp/server.rs src/ui/watchlist/sidebar/mod.rs
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -4537,7 +4482,7 @@ msgstr "Copyright © 2026 Nico Oelgart. Lizenziert unter GPL-3.0-only."
 msgid "Cost Basis"
 msgstr "Einstandswert"
 
-#: src/ui/brokers/ibkr/positions.rs
+#: src/model/chart/object_tree/mod.rs src/ui/brokers/ibkr/positions.rs
 msgid "Cost basis"
 msgstr "Einstand"
 
@@ -4925,6 +4870,10 @@ msgstr "Erstes Skript erstellen"
 msgid "Create a free Alpaca account."
 msgstr "Erstelle ein kostenloses Alpaca-Konto."
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "Zeichnungsgruppe erstellen"
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr "Neues Skript erstellen"
@@ -5116,7 +5065,7 @@ msgstr "Aktuelle Zeile"
 msgid "Current line number"
 msgstr "Aktuelle Zeilennummer"
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/mod.rs src/ui/brokers/mod.rs
 msgid "Current positions"
 msgstr "Aktuelle Positionen"
 
@@ -5464,6 +5413,14 @@ msgstr "Konto löschen …"
 msgid "Delete Everywhere"
 msgstr "Überall löschen"
 
+#: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "Verlauf löschen"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "Verlauf löschen …"
+
 #: src/ui/portfolio/sheets.rs
 msgid "Delete Portfolio"
 msgstr "Portfolio löschen"
@@ -5531,6 +5488,10 @@ msgstr "Zeile löschen"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Delete template"
 msgstr "Vorlage löschen"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "Kursverlauf löschen?"
 
 #: src/ui/settings/sync.rs
 msgid "Delete them from iCloud and your other Macs too?"
@@ -5823,7 +5784,7 @@ msgstr "Ausblenden"
 msgid "Dismiss All"
 msgstr "Alle ausblenden"
 
-#: src/ui/drawing/properties/style.rs
+#: src/ui/brokers/ibkr/sold_options.rs src/ui/drawing/properties/style.rs
 msgid "Distance"
 msgstr "Abstand"
 
@@ -5882,6 +5843,10 @@ msgstr "Dollar"
 #: src/ui/settings/sync.rs
 msgid "Don't Sync"
 msgstr "Nicht synchronisieren"
+
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "Nicht mehr anzeigen"
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
@@ -5955,6 +5920,10 @@ msgstr "Docht fallend"
 #: src/ui/snapshot_studio/window/tests.rs
 msgid "Download PNG"
 msgstr "PNG speichern"
+
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr "Verlauf im Hintergrund herunterladen"
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Download image"
@@ -6052,7 +6021,7 @@ msgstr "Drawdown, schlimmste 5%"
 msgid "Drawer Tab"
 msgstr "Tab im unteren Panel"
 
-#: src/model/chart/object_tree.rs src/ui/chart/object_tree/mod.rs
+#: src/ui/chart/object_tree/mod.rs
 msgid "Drawing"
 msgstr "Zeichnung"
 
@@ -6064,7 +6033,7 @@ msgstr "Eigenschaften der Zeichnung"
 msgid "Drawing the image…"
 msgstr "Bild wird gezeichnet …"
 
-#: src/model/chart/object_tree.rs src/ui/snapshot_studio/window/toolbar.rs
+#: src/model/chart/object_tree/mod.rs src/ui/snapshot_studio/window/toolbar.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Drawings"
 msgstr "Zeichnungen"
@@ -6142,8 +6111,9 @@ msgid "Drop to add the picture"
 msgstr "Loslassen, um das Bild hinzuzufügen"
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
-#: src/ui/drawing/layer/menu.rs src/ui/portfolio/asset_detail.rs
-#: src/ui/portfolio/transactions.rs src/ui/settings/pine_studio/mod.rs
+#: src/ui/chart/object_tree/mod.rs src/ui/drawing/layer/menu.rs
+#: src/ui/portfolio/asset_detail.rs src/ui/portfolio/transactions.rs
+#: src/ui/settings/pine_studio/mod.rs
 msgid "Duplicate"
 msgstr "Duplizieren"
 
@@ -6187,7 +6157,7 @@ msgstr "EBITDA-Marge"
 msgid "EMA"
 msgstr "EMA"
 
-#: src/ui/chart/indicator_strip.rs
+#: src/model/chart/context/mod.rs
 msgid "EMA period"
 msgstr "EMA-Periode"
 
@@ -6225,9 +6195,28 @@ msgstr "Jeder Brick umfasst diese Preisspanne."
 msgid "Each holding lists its quantity, cost, value and profit."
 msgstr "Jeder Bestand zeigt Menge, Kosten, Wert und Gewinn."
 
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's name in the legend, with its inputs."
+msgstr "Der Name jedes Indikators in der Legende, mit seinen Einstellungen."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's readings, in the colours it draws with."
+msgstr "Die Messwerte jedes Indikators, in den Farben, in denen er zeichnet."
+
 #: src/ui/drawing/properties/levels.rs
 msgid "Each level is drawn on both sides of the median."
 msgstr "Jedes Level wird auf beiden Seiten des Medians gezeichnet."
+
+#: src/ui/settings/tiingo.rs
+msgid ""
+"Each pair's half-hour candles are downloaded once and kept in {path}. Charts "
+"from 30 minutes to a month are built from them, and the socket keeps them "
+"current. The free plan allows 50 requests an hour."
+msgstr ""
+"Die 30-Minuten-Kerzen jedes Paares werden einmal heruntergeladen und in "
+"{path} gespeichert. Charts von 30 Minuten bis zu einem Monat werden daraus "
+"gebildet, und die Live-Verbindung hält sie aktuell. Der kostenlose Tarif "
+"erlaubt 50 Anfragen pro Stunde."
 
 #: src/ui/paper/header.rs
 msgid "Each position is closed at market."
@@ -6542,6 +6531,10 @@ msgstr "Endpunkte"
 msgid "Ends"
 msgstr "Endet"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "Vollbildmodus aktivieren"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "Gib einen Balkenindex oder eine Zeit wie 2026-10-24 12:00 (UTC) ein."
@@ -6852,6 +6845,10 @@ msgstr "Anlagen"
 msgid "Exit"
 msgstr "Ausstieg"
 
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "Vollbildmodus deaktivieren"
+
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
 msgstr "Abschnitt ausklappen"
@@ -6859,6 +6856,10 @@ msgstr "Abschnitt ausklappen"
 #: src/ui/window/update_sheet/mod.rs
 msgid "Expand all"
 msgstr "Alle aufklappen"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "Gruppe ausklappen"
 
 #: src/ui/chart/buttons.rs
 msgid "Expand pane"
@@ -6870,12 +6871,17 @@ msgstr "Abschnitt ausklappen"
 
 #: src/model/broker/ticket.rs src/model/mcp/activity.rs
 #: src/model/paper/format.rs src/ui/broker/panel.rs
+#: src/ui/brokers/ibkr/sold_options.rs
 msgid "Expired"
 msgstr "Abgelaufen"
 
 #: src/ui/mcp/confirmation.rs
 msgid "Expires in {time}."
 msgstr "Läuft in {time} ab."
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "Expiry"
+msgstr "Verfall"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Explain what this script does"
@@ -6975,6 +6981,10 @@ msgstr "Extreme Angst"
 #: src/ui/chart/cmc_gauge.rs
 msgid "Extreme Greed"
 msgstr "Extreme Gier"
+
+#: src/ui/brokers/ibkr/bonds.rs
+msgid "Face value"
+msgstr "Nennwert"
 
 #: src/mcp/state.rs src/model/mcp/activity.rs src/ui/webhook/settings.rs
 msgid "Failed"
@@ -7614,7 +7624,7 @@ msgstr "Aus CoinMarketCap …"
 msgid "From a CSV File…"
 msgstr "Aus einer CSV-Datei …"
 
-#: src/model/chart/object_tree.rs
+#: src/model/chart/object_tree/mod.rs
 msgid "From a newer version {number}"
 msgstr "Aus neuerer Version {number}"
 
@@ -7856,6 +7866,14 @@ msgstr "Gruppe"
 msgid "Group transactions and track them together."
 msgstr "Gruppiere Transaktionen und verfolge sie gemeinsam."
 
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "Gruppe {number}"
+
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "Gruppen lassen sich bis zu {number} Ebenen tief verschachteln."
+
 #: src/ui/fundamentals/financials/dividends.rs
 msgid "Growth, last full year"
 msgstr "Wachstum im letzten vollen Jahr"
@@ -7960,7 +7978,7 @@ msgid "Hidden"
 msgstr "Ausgeblendet"
 
 #: src/model/chart/context/mod.rs src/ui/chart/card/overlay_card.rs
-#: src/ui/chart/indicator_strip.rs src/ui/chart/object_tree/mod.rs
+#: src/ui/chart/legend/mod.rs src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/settings/overlay_popover.rs src/ui/drawing/layer/menu.rs
 #: src/ui/settings/brokers.rs src/ui/webhook/editor.rs
 msgid "Hide"
@@ -8022,6 +8040,14 @@ msgstr "Details ausblenden, {caption}"
 msgid "Hide favorites toolbar"
 msgstr "Favoritenleiste ausblenden"
 
+#: src/ui/chart/legend/mod.rs
+msgid "Hide indicators legend"
+msgstr "Indikatorlegende ausblenden"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "Objektbaum ausblenden ({shortcut})"
+
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
 msgstr "Im Chart ausblenden"
@@ -8062,7 +8088,7 @@ msgstr "{app} ausblenden"
 msgid "Hide {output}"
 msgstr "{output} ausblenden"
 
-#: src/ui/chart/indicator_strip.rs src/ui/kit/field.rs
+#: src/ui/kit/field.rs
 msgid "Hide {title}"
 msgstr "{title} ausblenden"
 
@@ -8168,6 +8194,10 @@ msgstr ""
 msgid "History builds from transaction dates and market candles."
 msgstr "Der Verlauf entsteht aus den Transaktionsdaten und Marktkerzen."
 
+#: src/ui/settings/tiingo.rs
+msgid "History is kept on this computer"
+msgstr "Der Verlauf wird auf diesem Computer gespeichert"
+
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Hit count"
 msgstr "Trefferzahl"
@@ -8270,6 +8300,10 @@ msgstr "Stunden"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "How far from the VWAP, either side."
 msgstr "Abstand vom VWAP, nach beiden Seiten."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "How far the bar moved, beside the chart's title."
+msgstr "Wie weit sich die Kerze bewegt hat, neben dem Charttitel."
 
 #: src/pine_studio/profiler/marks.rs
 msgid "How it was measured"
@@ -8388,6 +8422,11 @@ msgstr "So hat sich dein Portfolio entwickelt"
 #: src/ui/kit/color_picker/inline.rs src/ui/kit/color_picker/mod.rs
 msgid "Hue"
 msgstr "Farbton"
+
+#: src/model/watchlist/text.rs
+msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
+msgstr ""
+"Hyperliquid-Märkte werden wie BTC, xyz:SP500 oder PURR/USDC geschrieben"
 
 #: src/ui/fundamentals/labels.rs
 msgid "H{part} '{year}"
@@ -8712,14 +8751,26 @@ msgstr "Auf 100 indexiert"
 msgid "Indicator"
 msgstr "Indikator"
 
+#: src/model/chart/context/mod.rs src/ui/chart/settings/status_line.rs
+msgid "Indicator inputs"
+msgstr "Indikatoreinstellungen"
+
 #: src/model/alert/pine.rs
 msgid "Indicator removed"
 msgstr "Indikator entfernt"
 
-#: src/model/chart/object_tree.rs src/pine_studio/library/picker.rs
-#: src/ui/chart/indicator_picker/mod.rs src/ui/chart/indicator_strip.rs
-#: src/ui/chart/settings/indicators.rs src/ui/chart/settings/mod.rs
-#: src/ui/snapshot_studio/window/toolbar.rs src/ui/workspace/toolbar.rs
+#: src/model/chart/context/mod.rs src/ui/chart/settings/status_line.rs
+msgid "Indicator titles"
+msgstr "Indikatornamen"
+
+#: src/model/chart/context/mod.rs src/ui/chart/settings/status_line.rs
+msgid "Indicator values"
+msgstr "Indikatorwerte"
+
+#: src/model/chart/object_tree/mod.rs src/pine_studio/library/picker.rs
+#: src/ui/chart/indicator_picker/mod.rs src/ui/chart/settings/indicators.rs
+#: src/ui/chart/settings/mod.rs src/ui/snapshot_studio/window/toolbar.rs
+#: src/ui/workspace/toolbar.rs
 msgid "Indicators"
 msgstr "Indikatoren"
 
@@ -8883,8 +8934,8 @@ msgid ""
 "Its Trades section has no rows: the account made no trade in the statement's "
 "period."
 msgstr ""
-"Sein Abschnitt für Trades hat keine Zeilen: Das Konto hat im Zeitraum "
-"des Auszugs nichts gehandelt."
+"Sein Abschnitt für Trades hat keine Zeilen: Das Konto hat im Zeitraum des "
+"Auszugs nichts gehandelt."
 
 #: src/ui/settings/broker_words.rs
 msgid ""
@@ -8894,12 +8945,6 @@ msgstr ""
 "Die Antworten sind feste Beispiele. Guthaben, Orders und Ausführungen ändern "
 "sich nicht, wenn du eine Order aufgibst, bearbeitest oder stornierst, und es "
 "gibt keine Live-Preise."
-
-#: src/ui/tradingview/preview/cards.rs
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr ""
-"Die Charts hatten verschiedene Intervalle. Ein DegenView-Layout hat nur "
-"eines:"
 
 #: src/host/mcp/confirmation.rs
 msgid "Its drawings go with it."
@@ -8925,8 +8970,7 @@ msgstr "Eigene Skala"
 #: src/ui/settings/ibkr.rs
 msgid "Its query id is the number IBKR lists beside it. Type it above."
 msgstr ""
-"Die Abfrage-ID ist die Nummer, die IBKR daneben aufführt. Trage sie "
-"oben ein."
+"Die Abfrage-ID ist die Nummer, die IBKR daneben aufführt. Trage sie oben ein."
 
 #: src/model/alert/pine.rs
 msgid ""
@@ -9126,7 +9170,7 @@ msgstr "Bleibt auf diesem Mac"
 msgid "Key from environment"
 msgstr "Schlüssel aus Umgebung"
 
-#: src/ui/settings/ai.rs
+#: src/ui/settings/ai.rs src/ui/settings/api_keys.rs
 msgid "Key removed."
 msgstr "Schlüssel entfernt."
 
@@ -9712,6 +9756,10 @@ msgid "Link charts: position and zoom"
 msgstr "Charts verknüpfen: Position und Zoom"
 
 #: src/ui/workspace/link_charts.rs
+msgid "Link charts: separate timeframes"
+msgstr "Charts verknüpfen: getrennte Zeiteinheiten"
+
+#: src/ui/workspace/link_charts.rs
 msgid "Link charts: zoom"
 msgstr "Charts verknüpfen: Zoom"
 
@@ -9859,6 +9907,10 @@ msgstr "Marktwert wird geladen …"
 #: src/pine_studio/ai/panel.rs
 msgid "Loading models…"
 msgstr "Modelle werden geladen …"
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "Ältere Kerzen für die Wiedergabe werden geladen …"
 
 #: src/ui/portfolio/overview/hero.rs
 msgid "Loading portfolio value…"
@@ -10488,7 +10540,8 @@ msgstr "Monatlich"
 msgid "Monthly candles"
 msgstr "Monatskerzen"
 
-#: src/ui/chart/settings/compare.rs src/ui/trade/panel_header.rs
+#: src/ui/chart/legend/mod.rs src/ui/chart/settings/compare.rs
+#: src/ui/trade/panel_header.rs
 msgid "More"
 msgstr "Mehr"
 
@@ -10668,9 +10721,10 @@ msgstr "Meine Vorlagen"
 msgid "My {tool}"
 msgstr "Meine Vorlage ({tool})"
 
-#: src/ui/brokers/ibkr/positions.rs src/ui/drawing/properties/content.rs
-#: src/ui/portfolio/sheets.rs src/ui/settings/pine_studio/mod.rs
-#: src/ui/watchlist/sidebar/modals.rs src/ui/webhook/editor.rs
+#: src/ui/brokers/ibkr/positions.rs src/ui/chart/object_tree/mod.rs
+#: src/ui/drawing/properties/content.rs src/ui/portfolio/sheets.rs
+#: src/ui/settings/pine_studio/mod.rs src/ui/watchlist/sidebar/modals.rs
+#: src/ui/webhook/editor.rs
 msgid "Name"
 msgstr "Name"
 
@@ -11471,6 +11525,14 @@ msgstr "Kein Wochentag ist aktiv, daher passt kein Tag."
 msgid "No working orders"
 msgstr "Keine offenen Orders"
 
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "Keine {timeframe}-Kerzen so weit zurück"
+
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "Nein, behalten"
+
 #: src/ui/fundamentals/labels.rs
 msgid "Non-current assets"
 msgstr "Anlagevermögen"
@@ -11523,6 +11585,14 @@ msgid ""
 msgstr ""
 "Keine Session. Schreibe sie als 0930-1600, mit Tagen nach einem Doppelpunkt "
 "(0930-1600:23456), oder als 24x7."
+
+#: src/model/watchlist/text.rs
+msgid ""
+"Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't "
+"supported)"
+msgstr ""
+"Kein {exchange}-Symbol wie BTCUSDT oder BTCUSDT.P (Terminkontrakte mit "
+"Verfall werden nicht unterstützt)"
 
 #: src/ui/settings/brokers.rs
 msgid "Not allowed"
@@ -11911,10 +11981,6 @@ msgstr "O-Säulen"
 msgid "OBV"
 msgstr "OBV"
 
-#: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr "OHLC-Werte"
-
 #: src/pine_studio/sheets.rs src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs src/ui/kit/confirm.rs
 #: src/ui/portfolio/tab/import.rs src/ui/portfolio/tab/mod.rs
@@ -11956,6 +12022,10 @@ msgstr "Aus: Die Statistiken erscheinen nur, solange der Pfeil ausgewählt ist."
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Off shows them only while the position is selected."
 msgstr "Aus: Sie erscheinen nur, solange die Position ausgewählt ist."
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "Aus: Die gewählte Zeiteinheit gilt nur für den ausgewählten Chart."
 
 #: src/platform.rs
 msgid "Off: this credential works from this Mac only."
@@ -12002,6 +12072,16 @@ msgstr "Älteste zuerst"
 #: src/ui/chart/table_view.rs
 msgid "Oldest first: click for newest first"
 msgstr "Älteste zuerst: Klicken für neueste zuerst"
+
+#: src/ui/settings/ibkr.rs
+msgid ""
+"On IBKR's site, open Performance & Reports ▸ Flex Queries and make an "
+"Activity Flex Query with the Open Positions, Trades and Equity Summary in "
+"Base sections, in the CSV format."
+msgstr ""
+"Öffne auf der Website von IBKR Performance & Reports ▸ Flex Queries und "
+"erstelle eine Activity Flex Query mit den Abschnitten für offene Positionen, "
+"Trades und Equity Summary in Base im CSV-Format."
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
@@ -12209,8 +12289,8 @@ msgid ""
 "Open Flex Web Service Configuration, generate a token and paste it above: a "
 "new token cancels the one before it."
 msgstr ""
-"Öffne die Flex Web Service Configuration, erzeuge einen Token und "
-"füge ihn oben ein: Ein neuer Token macht den vorherigen ungültig."
+"Öffne die Flex Web Service Configuration, erzeuge einen Token und füge ihn "
+"oben ein: Ein neuer Token macht den vorherigen ungültig."
 
 #: src/ui/tradingview/done.rs
 msgid "Open Layout"
@@ -12238,8 +12318,9 @@ msgid "Open Script…"
 msgstr "Skript öffnen …"
 
 #: src/pine_studio/ai/panel.rs src/pine_studio/preview/chart.rs
-#: src/ui/alert/center.rs src/ui/broker/panel.rs
-#: src/ui/chart/symbol_picker/notice.rs src/ui/trade/order_sheet/mod.rs
+#: src/ui/alert/center.rs src/ui/broker/panel.rs src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/mod.rs src/ui/chart/symbol_picker/notice.rs
+#: src/ui/trade/order_sheet/mod.rs
 msgid "Open Settings"
 msgstr "Einstellungen öffnen"
 
@@ -12338,13 +12419,13 @@ msgstr "Watchlist öffnen"
 msgid "Open {layout}"
 msgstr "{layout} öffnen"
 
-#: src/ui/chart/settings/canvas.rs
+#: src/ui/chart/settings/status_line.rs
 msgid ""
-"Open, high, low and close under the crosshair, with volume where the market "
-"has it."
+"Open, high, low and close above the chart, for the bar under the crosshair "
+"or else the last one."
 msgstr ""
-"Eröffnung, Hoch, Tief und Schluss unter dem Fadenkreuz, mit Volumen, sofern "
-"der Markt es liefert."
+"Eröffnung, Hoch, Tief und Schluss über dem Chart, für die Kerze unter dem "
+"Fadenkreuz oder sonst die letzte."
 
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
@@ -12382,14 +12463,23 @@ msgstr "Operative Marge"
 msgid "Operators"
 msgstr "Operatoren"
 
-#: src/ui/portfolio/transaction_editor.rs src/ui/trade/order_sheet/form.rs
 #: src/ui/brokers/ibkr/mod.rs
 msgid "Option fills"
 msgstr "Optionsausführungen"
 
+#: src/ui/portfolio/transaction_editor.rs src/ui/trade/order_sheet/form.rs
 #: src/ui/webhook/editor.rs
 msgid "Optional"
 msgstr "Optional"
+
+#: src/model/chart/object_tree/mod.rs src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/mod.rs
+msgid "Options sold"
+msgstr "Verkaufte Optionen"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Options {amount}"
+msgstr "Optionen {amount}"
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Or drop a picture on the chart"
@@ -12718,7 +12808,7 @@ msgstr "Passwort"
 msgid "Past month"
 msgstr "Letzter Monat"
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/mod.rs src/ui/brokers/mod.rs
 msgid "Past trades"
 msgstr "Frühere Trades"
 
@@ -12995,8 +13085,7 @@ msgstr "Pine-Script-Dokumentation"
 msgid "Pine Studio"
 msgstr "Pine Studio"
 
-#: src/model/chart/context/mod.rs src/ui/chart/indicator_strip.rs
-#: src/ui/pine/logs_view/mod.rs
+#: src/model/chart/context/mod.rs src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"
 msgstr "Pine-Logs"
 
@@ -13317,7 +13406,7 @@ msgstr "Anbieter für Prognosemärkte"
 msgid "Predictions"
 msgstr "Prognosen"
 
-#: src/ui/brokers/ibkr/option_fills.rs
+#: src/ui/brokers/ibkr/option_fills.rs src/ui/brokers/ibkr/sold_options.rs
 msgid "Premium"
 msgstr "Prämie"
 
@@ -13386,8 +13475,8 @@ msgid "Previous page (Page Up)"
 msgstr "Vorherige Seite (Page Up)"
 
 #: src/trading/confirm.rs src/trading/edit/mod.rs src/ui/broker/panel.rs
-#: src/ui/brokers/ibkr/trades.rs src/ui/chart/settings/overlay.rs
-#: src/ui/drawing/properties/coordinates.rs
+#: src/ui/brokers/ibkr/bonds.rs src/ui/brokers/ibkr/trades.rs
+#: src/ui/chart/settings/overlay.rs src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/market_flow/book/ladder.rs src/ui/market_flow/book/tape.rs
 #: src/ui/portfolio/holdings.rs src/ui/portfolio/import_preview.rs
@@ -13410,6 +13499,10 @@ msgstr "Preisachse"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "Preisänderung"
+
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "Kursverlauf"
 
 #: src/model/chart/context/mod.rs
 msgid "Price is at the market"
@@ -13888,7 +13981,7 @@ msgstr "Skript wird gelesen"
 msgid "Reading the script…"
 msgstr "Skript wird gelesen …"
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/mod.rs src/ui/settings/ibkr.rs
 msgid "Reading the statement…"
 msgstr "Auszug wird gelesen…"
 
@@ -14009,7 +14102,7 @@ msgstr "Reduce-only"
 msgid "Reflect the pattern vertically."
 msgstr "Das Muster vertikal spiegeln."
 
-#: src/ui/brokers/mod.rs
+#: src/ui/brokers/mod.rs src/ui/settings/ibkr.rs
 msgid "Refresh"
 msgstr "Aktualisieren"
 
@@ -14091,9 +14184,9 @@ msgstr "Remote-Obergrenze"
 msgid "Remote connections"
 msgstr "Remote-Verbindungen"
 
-#: src/ui/chart/card/overlay_card.rs src/ui/chart/indicator_strip.rs
-#: src/ui/chart/settings/compare.rs src/ui/chart/settings/overlay_popover.rs
-#: src/workspace/chart/collection.rs
+#: src/model/chart/context/mod.rs src/ui/chart/card/overlay_card.rs
+#: src/ui/chart/legend/mod.rs src/ui/chart/settings/compare.rs
+#: src/ui/chart/settings/overlay_popover.rs src/workspace/chart/collection.rs
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -14285,10 +14378,6 @@ msgstr[1] "{count} Indikatoren entfernen"
 msgid "Remove {name} from this chart"
 msgstr "{name} aus diesem Chart entfernen"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Remove {title}"
-msgstr "{title} entfernen"
-
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr "Entfernt"
@@ -14309,9 +14398,10 @@ msgstr ""
 msgid "Removing the key…"
 msgstr "Schlüssel wird entfernt …"
 
-#: src/pine_studio/sheets.rs src/ui/drawing/properties/templates.rs
-#: src/ui/settings/pine_studio/mod.rs src/ui/watchlist/sidebar/mod.rs
-#: src/ui/workspace/layout_prompts.rs src/ui/workspace/toolbar.rs
+#: src/pine_studio/sheets.rs src/ui/chart/object_tree/mod.rs
+#: src/ui/drawing/properties/templates.rs src/ui/settings/pine_studio/mod.rs
+#: src/ui/watchlist/sidebar/mod.rs src/ui/workspace/layout_prompts.rs
+#: src/ui/workspace/toolbar.rs
 msgid "Rename"
 msgstr "Umbenennen"
 
@@ -14585,7 +14675,7 @@ msgstr "Chart-Ansicht zurücksetzen"
 msgid "Reset colors"
 msgstr "Farben zurücksetzen"
 
-#: src/model/chart/context/mod.rs src/ui/chart/indicator_strip.rs
+#: src/model/chart/context/mod.rs
 msgid "Reset points…"
 msgstr "Punkte neu setzen…"
 
@@ -15350,7 +15440,7 @@ msgstr "Schiff"
 msgid "Schiff pitchfork"
 msgstr "Schiff-Pitchfork"
 
-#: src/model/chart/object_tree.rs src/ui/chart/card/table.rs
+#: src/model/chart/object_tree/mod.rs src/ui/chart/card/table.rs
 #: src/ui/chart/object_tree/mod.rs src/ui/pine/settings_popover.rs
 msgid "Script"
 msgstr "Skript"
@@ -15383,8 +15473,7 @@ msgstr "Skript nicht geladen"
 msgid "Script stopped with an error"
 msgstr "Skript mit Fehler gestoppt"
 
-#: src/pine_studio/bar.rs src/ui/alert/center.rs
-#: src/ui/chart/indicator_strip.rs src/ui/chart/settings/mod.rs
+#: src/pine_studio/bar.rs src/ui/alert/center.rs src/ui/chart/settings/mod.rs
 #: src/ui/chart/settings/scripts/mod.rs src/ui/tradingview/preview/mod.rs
 msgid "Scripts"
 msgstr "Skripte"
@@ -15693,6 +15782,7 @@ msgstr ""
 "Zertifikat vertrauen: Vergleiche den Fingerabdruck und klicke nie eine "
 "Warnung weg."
 
+#: src/ui/brokers/ibkr/bonds.rs src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs src/ui/trade/fields.rs
 msgid "Sell"
 msgstr "Verkaufen"
@@ -15892,8 +15982,8 @@ msgstr ""
 #: src/ui/brokers/ibkr/mod.rs
 msgid ""
 "Set the Flex query id and the Flex token in Settings ▸ Brokers, then "
-"refresh. The positions and the fills of the statement appear here, and charts "
-"of those stocks draw a line at what they cost."
+"refresh. The positions and the fills of the statement appear here, and "
+"charts of those stocks draw a line at what they cost."
 msgstr ""
 "Lege die Flex-Abfrage-ID und das Flex-Token in Einstellungen ▸ Broker fest "
 "und aktualisiere dann. Die Positionen und die Ausführungen des Auszugs "
@@ -15904,9 +15994,10 @@ msgstr ""
 msgid "Set the Flex query id and the token first"
 msgstr "Lege zuerst die Flex-Abfrage-ID und den Token fest"
 
-#: src/ui/brokers/mod.rs
+#: src/ui/brokers/ibkr/mod.rs
 msgid "Set the Flex query id and the token in Settings first"
-msgstr "Lege die Flex-Abfrage-ID und den Token zuerst in den Einstellungen fest"
+msgstr ""
+"Lege die Flex-Abfrage-ID und den Token zuerst in den Einstellungen fest"
 
 #: src/host/ibkr/mod.rs
 msgid ""
@@ -15944,6 +16035,10 @@ msgstr "Oanda für die Devisensuche einrichten"
 msgid "Set up SEC EDGAR"
 msgstr "SEC EDGAR einrichten"
 
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Tiingo to search forex"
+msgstr "Tiingo für die Devisensuche einrichten"
+
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
 msgstr ""
@@ -15960,19 +16055,21 @@ msgstr ""
 "Richte dein Oanda-Konto in den Einstellungen ein, bevor du Oanda-Charts "
 "verwendest."
 
+#: src/service/provider_message.rs
+msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr ""
+"Richte deinen Tiingo-API-Schlüssel in den Einstellungen ein, bevor du Tiingo-"
+"Charts verwendest."
+
 #: src/app/window.rs src/ui/chart/card/overlay_card.rs
-#: src/ui/drawing/layer/menu.rs src/ui/window/tab_bar/mod.rs
+#: src/ui/chart/legend/mod.rs src/ui/drawing/layer/menu.rs
+#: src/ui/window/tab_bar/mod.rs
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "Settings {title}"
-msgstr "Einstellungen für {title}"
-
 #: src/model/chart/context/mod.rs src/native_bridge.rs
-#: src/ui/chart/card/overlay_card.rs src/ui/chart/indicator_strip.rs
-#: src/ui/chart/object_tree/mod.rs src/ui/chart/settings/scripts/rows.rs
-#: src/ui/drawing/layer/menu.rs
+#: src/ui/chart/card/overlay_card.rs src/ui/chart/object_tree/mod.rs
+#: src/ui/chart/settings/scripts/rows.rs src/ui/drawing/layer/menu.rs
 msgid "Settings…"
 msgstr "Einstellungen …"
 
@@ -16046,7 +16143,7 @@ msgid "Shorts liquidated"
 msgstr "Liquidierte Shorts"
 
 #: src/model/chart/context/mod.rs src/ui/chart/card/overlay_card.rs
-#: src/ui/chart/indicator_strip.rs src/ui/chart/object_tree/mod.rs
+#: src/ui/chart/legend/mod.rs src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/settings/overlay_popover.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/levels.rs src/ui/settings/brokers.rs
@@ -16170,6 +16267,10 @@ msgstr "Im Finder anzeigen"
 msgid "Show in Paper panel"
 msgstr "Im Paper-Panel anzeigen"
 
+#: src/ui/chart/legend/mod.rs
+msgid "Show indicators legend"
+msgstr "Indikatorlegende anzeigen"
+
 #: src/pine_studio/debug/panel/tree.rs
 msgid "Show more ({loaded} of {total} shown)"
 msgstr "Mehr anzeigen ({loaded} von {total} angezeigt)"
@@ -16177,6 +16278,10 @@ msgstr "Mehr anzeigen ({loaded} von {total} angezeigt)"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Show more themes"
 msgstr "Weitere Themes anzeigen"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "Objektbaum einblenden ({shortcut})"
 
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
@@ -16246,7 +16351,7 @@ msgstr "Offene Orders in Charts anzeigen"
 msgid "Show {output}"
 msgstr "{output} anzeigen"
 
-#: src/ui/chart/indicator_strip.rs src/ui/kit/field.rs
+#: src/ui/kit/field.rs
 msgid "Show {title}"
 msgstr "{title} anzeigen"
 
@@ -16301,7 +16406,8 @@ msgstr[1] "Zeigt {count} Nachkommastellen auf der Preisachse."
 msgid "Shuffle"
 msgstr "Mischen"
 
-#: src/trading/confirm.rs src/ui/broker/panel.rs src/ui/brokers/ibkr/trades.rs
+#: src/trading/confirm.rs src/ui/broker/panel.rs src/ui/brokers/ibkr/bonds.rs
+#: src/ui/brokers/ibkr/option_fills.rs src/ui/brokers/ibkr/trades.rs
 #: src/ui/market_flow/book/tape.rs src/ui/market_flow/mod.rs
 #: src/ui/paper/tables.rs src/ui/trade/tables.rs
 msgid "Side"
@@ -16484,6 +16590,7 @@ msgstr "Ton"
 msgid "Source"
 msgstr "Quelle"
 
+#: src/model/chart/context/mod.rs src/ui/chart/legend/mod.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Source code"
 msgstr "Quellcode"
@@ -16515,10 +16622,6 @@ msgstr "Betrag ausgeben"
 #: src/ui/trade/order_sheet/form.rs
 msgid "Spend an amount of {unit}"
 msgstr "Betrag in {unit} ausgeben"
-
-#: src/model/watchlist/text.rs
-msgid "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
-msgstr "Kein {exchange}-Symbol wie BTCUSDT oder BTCUSDT.P (Terminkontrakte mit Verfall werden nicht unterstützt)"
 
 #: src/ui/chart/card/events.rs src/ui/fundamentals/event_popover.rs
 msgid "Split"
@@ -16714,6 +16817,10 @@ msgstr "Statistikfeld"
 msgid "Status"
 msgstr "Status"
 
+#: src/ui/chart/settings/mod.rs
+msgid "Status line"
+msgstr "Statuszeile"
+
 #: src/ui/replay/bar.rs
 msgid "Step Back (Shift–Left Arrow)"
 msgstr "Schritt zurück (Shift–Pfeil links)"
@@ -16773,6 +16880,10 @@ msgstr ""
 #: src/ui/fundamentals/labels.rs
 msgid "Stock dividend"
 msgstr "Aktiendividende"
+
+#: src/ui/brokers/ibkr/summary.rs
+msgid "Stock {amount}"
+msgstr "Aktien {amount}"
 
 #: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs src/ui/portfolio/asset_picker.rs
@@ -17047,7 +17158,7 @@ msgstr "In den Modus „Bearbeiten“ wechseln und diese Änderungen anfordern."
 msgid "Swords"
 msgstr "Schwerter"
 
-#: src/model/chart/canvas/mod.rs src/model/chart/object_tree.rs
+#: src/model/chart/canvas/mod.rs src/model/chart/object_tree/mod.rs
 #: src/model/watchlist/mod.rs src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/symbol_picker/results.rs src/ui/paper/tables.rs
 #: src/ui/watchlist/rows.rs src/ui/window/tab_link_menu/mod.rs
@@ -17089,6 +17200,10 @@ msgstr ""
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Sync this tab’s charts with other tabs."
 msgstr "Synchronisiere die Charts dieses Tabs mit anderen Tabs."
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "Zeiteinheit synchronisieren"
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Sync what"
@@ -17451,6 +17566,16 @@ msgstr "Der Name dieses Themes kann nicht verwendet werden: {why}"
 msgid "That word is reserved."
 msgstr "Dieses Wort ist reserviert."
 
+#: src/ui/settings/tiingo.rs
+msgid ""
+"The 30 main pairs back to January 2020, a part at a time while the app runs: "
+"about 170 MB on disk, and more to download. Charts download what they show "
+"either way."
+msgstr ""
+"Die 30 wichtigsten Paare bis Januar 2020 zurück, Stück für Stück, solange "
+"die App läuft: etwa 170 MB auf der Festplatte und mehr an Download. Charts "
+"laden in jedem Fall, was sie anzeigen."
+
 #: src/model/portfolio/csv.rs
 msgid "The CSV is empty."
 msgstr "Die CSV-Datei ist leer."
@@ -17621,6 +17746,14 @@ msgstr "Die Balken sind von 0 bis {last} nummeriert."
 msgid "The blinking text cursor, including extra carets."
 msgstr "Der blinkende Textcursor, auch zusätzliche Cursor."
 
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The bonds the statement bought and sold, newest first, each priced as a "
+"percentage of its face value."
+msgstr ""
+"Die Anleihen, die der Auszug gekauft und verkauft hat, neueste zuerst, jede "
+"als Prozentsatz ihres Nennwerts bepreist."
+
 #: src/ui/market_flow/book/mod.rs
 msgid "The book is shown again as soon as it is back."
 msgstr "Das Orderbuch erscheint wieder, sobald es zurück ist."
@@ -17679,6 +17812,16 @@ msgid ""
 msgstr ""
 "Die Stornierung wurde gesendet, aber die Antwort ging verloren. Die Order "
 "wird geprüft."
+
+#: src/ui/settings/tiingo.rs
+msgid ""
+"The candles Tiingo sent are deleted from this computer. Charts download what "
+"they show again, and so does the background download if it is on, which "
+"spends requests of your plan."
+msgstr ""
+"Die von Tiingo gesendeten Kerzen werden von diesem Computer gelöscht. Charts "
+"laden erneut herunter, was sie anzeigen, ebenso der Hintergrund-Download, "
+"falls er eingeschaltet ist. Das verbraucht Anfragen deines Tarifs."
 
 #: src/model/chart/snapshot/studio.rs
 msgid "The capture's own proportions"
@@ -17799,10 +17942,6 @@ msgstr ""
 "Die Verbindung wurde unterbrochen ({reason}) Die angezeigten Orders und "
 "Guthaben sind möglicherweise veraltet, bis die Verbindung wieder steht."
 
-#: src/ui/brokers/ibkr/mod.rs
-msgid "The contracts the statement bought and sold, newest first."
-msgstr "Die Kontrakte, die der Auszug gekauft und verkauft hat, neueste zuerst."
-
 #: src/ui/settings/brokers.rs
 msgid "The connection dropped, trying again"
 msgstr "Verbindung unterbrochen, neuer Versuch"
@@ -17810,6 +17949,19 @@ msgstr "Verbindung unterbrochen, neuer Versuch"
 #: src/ui/settings/ai.rs src/ui/settings/api_keys.rs
 msgid "The connection test stopped unexpectedly."
 msgstr "Der Verbindungstest wurde unerwartet abgebrochen."
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid ""
+"The contracts the account is still short, soonest expiry first; distance is "
+"from the statement's mark."
+msgstr ""
+"Die Kontrakte, die das Konto noch leerverkauft hält, nächster Verfall "
+"zuerst; der Abstand bemisst sich am Kurs im Auszug."
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "The contracts the statement bought and sold, newest first."
+msgstr ""
+"Die Kontrakte, die der Auszug gekauft und verkauft hat, neueste zuerst."
 
 #: src/ui/workspace/layout_prompts.rs
 msgid "The copy keeps what you see now and saves separately from the original."
@@ -17967,6 +18119,17 @@ msgstr "Das höchste Hoch und das tiefste Tief der letzten N Balken."
 #: src/model/editor_theme/roles.rs
 msgid "The highlighted row of the suggestion list."
 msgstr "Die hervorgehobene Zeile der Vorschlagsliste."
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "Der Verlauf konnte nicht gelöscht werden: {error}"
+
+#: src/host/settings/mod.rs
+msgid ""
+"The history was deleted, but its file could not be made smaller: {error}"
+msgstr ""
+"Der Verlauf wurde gelöscht, aber seine Datei konnte nicht verkleinert "
+"werden: {error}"
 
 #: src/model/portfolio/card.rs
 msgid "The holdings that gained the most over a range"
@@ -18304,6 +18467,14 @@ msgstr "Die Preisänderung zwischen den Enden."
 msgid "The price each X or O covers."
 msgstr "Die Preisspanne, die jedes X oder O abdeckt."
 
+#: src/service/provider_message.rs
+msgid ""
+"The price history saved on this computer could not be read or written: "
+"{error}"
+msgstr ""
+"Der auf diesem Computer gespeicherte Kursverlauf konnte nicht gelesen oder "
+"geschrieben werden: {error}"
+
 #: src/trading/edit/mod.rs
 msgid "The price is not a number."
 msgstr "Der Preis ist keine Zahl."
@@ -18377,8 +18548,8 @@ msgstr "Die Zeile mit dem größten Volumen."
 msgid ""
 "The rows it carried are listed below, each with the reason it has no chart."
 msgstr ""
-"Die darin enthaltenen Zeilen stehen unten, jeweils mit dem Grund, "
-"warum sie nicht im Chart gezeigt werden können."
+"Die darin enthaltenen Zeilen stehen unten, jeweils mit dem Grund, warum sie "
+"nicht im Chart gezeigt werden können."
 
 #: src/ui/chart/settings/appearance.rs
 msgid "The same prices, written the way this chart will show them."
@@ -18501,6 +18672,12 @@ msgstr "Der Dienst hat die Anfrage abgelehnt ({status})."
 #: src/service/annotation/link_fetch.rs
 msgid "The service sent nothing a card can show."
 msgstr "Der Dienst hat nichts gesendet, was eine Karte anzeigen kann."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "The settings an indicator is computed with, after its name."
+msgstr ""
+"Die Einstellungen, mit denen ein Indikator berechnet wird, hinter seinem "
+"Namen."
 
 #: src/host/snapshot/mod.rs src/host/tab/link.rs src/host/tab/title.rs
 msgid "The settings database is unavailable."
@@ -18665,13 +18842,6 @@ msgstr ""
 #: src/ui/chart/settings/overlay.rs
 msgid "The value of each candle the line follows."
 msgstr "Der Wert jeder Kerze, dem die Linie folgt."
-
-#: src/ui/chart/settings/canvas.rs
-msgid ""
-"The values box under the crosshair is hidden. The crosshair itself stays."
-msgstr ""
-"Die Wertebox unter dem Fadenkreuz ist ausgeblendet. Das Fadenkreuz selbst "
-"bleibt."
 
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."
@@ -19277,6 +19447,11 @@ msgstr "Ticks pro Zeile"
 msgid "Tidy up the names and add comments"
 msgstr "Räume die Namen auf und ergänze Kommentare"
 
+#: src/model/watchlist/text.rs
+msgid "Tiingo instruments are written like EURUSD or XAUUSD"
+msgstr ""
+"Tiingo-Instrumente werden zum Beispiel als EURUSD oder XAUUSD geschrieben"
+
 #: src/model/chart/table.rs src/pine_studio/debug/panel/bar_break.rs
 #: src/pine_studio/profiler/marks.rs src/ui/broker/panel.rs
 #: src/ui/drawing/properties/coordinates.rs
@@ -19372,6 +19547,7 @@ msgstr ""
 "gesendet: kein Konto, keine Cookies, nichts über deine Charts."
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
+#: src/ui/brokers/ibkr/sold_options.rs
 msgid "Today"
 msgstr "Heute"
 
@@ -19505,7 +19681,8 @@ msgstr "Gehandelt"
 msgid "Traded volume under the candles."
 msgstr "Gehandeltes Volumen unter den Kerzen."
 
-#: src/pine_studio/drawer/trades.rs src/ui/paper/tables.rs
+#: src/model/chart/object_tree/mod.rs src/pine_studio/drawer/trades.rs
+#: src/ui/paper/tables.rs
 msgid "Trades"
 msgstr "Trades"
 
@@ -19685,6 +19862,10 @@ msgstr "Schalte alles aus, was nur auf diesem Mac bleiben soll."
 #: src/ui/settings/mcp/security.rs
 msgid "Turn off approvals?"
 msgstr "Freigaben ausschalten?"
+
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr "Zuerst „Indikatornamen“ einschalten, um Einstellungen anzuzeigen."
 
 #: src/host/snapshot/mod.rs
 msgid "Turn on a snapshot host in Settings ▸ Snapshots to share."
@@ -19911,7 +20092,7 @@ msgstr "Bevorstehend"
 msgid "Update"
 msgstr "Update"
 
-#: src/model/chart/object_tree.rs
+#: src/model/chart/object_tree/mod.rs
 msgid "Update DegenView to see it"
 msgstr "Aktualisiere DegenView, um sie zu sehen"
 
@@ -20758,6 +20939,7 @@ msgstr "Was angefragt wird, mit verborgenem Secret"
 msgid "What you put in"
 msgstr "Was du investiert hast"
 
+#: src/ui/brokers/ibkr/bonds.rs src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs
 msgid "When"
 msgstr "Wann"
@@ -21004,6 +21186,10 @@ msgstr "Gelb"
 msgid "Yen"
 msgstr "Yen"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "Ja, entfernen"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "Gestern"
@@ -21026,6 +21212,14 @@ msgstr ""
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "Du kannst höchstens {max} eigene Themes behalten."
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr ""
+"Du hast gesperrte Zeichnungen bei diesem Symbol. Möchtest du die gesperrten "
+"Zeichnungen auch entfernen?"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -21418,6 +21612,12 @@ msgstr "in der Zukunft"
 #: src/pine_studio/editor/navigation.rs
 msgid "in {context}"
 msgstr "in {context}"
+
+#: src/ui/brokers/ibkr/sold_options.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "in {count} Tag"
+msgstr[1] "in {count} Tagen"
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "in {frame}"
@@ -22143,12 +22343,6 @@ msgid_plural "{count} hr. ago"
 msgstr[0] "vor {count} Std."
 msgstr[1] "vor {count} Std."
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} indicator"
-msgid_plural "{count} indicators"
-msgstr[0] "{count} Indikator"
-msgstr[1] "{count} Indikatoren"
-
 #: src/workspace/chart/context/mod.rs
 msgid ""
 "{count} indicator will be removed from this chart. Saved scripts are kept, "
@@ -22327,12 +22521,6 @@ msgid "{count} more in the orders panel"
 msgid_plural "{count} more in the orders panel"
 msgstr[0] "{count} weitere im Order-Panel"
 msgstr[1] "{count} weitere im Order-Panel"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} more indicator"
-msgid_plural "{count} more indicators"
-msgstr[0] "{count} weiterer Indikator"
-msgstr[1] "{count} weitere Indikatoren"
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "{count} more point: drag it on the chart."
@@ -22970,10 +23158,6 @@ msgstr "{label} meldet, dass das Bild zu groß ist."
 msgid "{label} took too long to answer."
 msgstr "{label} hat zu lange nicht geantwortet."
 
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
-msgstr "{label} · {price}"
-
 #: src/ui/kit/markdown_view.rs
 msgid "{label} …"
 msgstr "{label} …"
@@ -23205,11 +23389,11 @@ msgstr "{name} — Bearbeitet"
 msgid "{name}() · {calls} calls"
 msgstr "{name}() · Aufrufe: {calls}"
 
-#: src/ui/kit/disclosure.rs src/ui/settings/brokers.rs
+#: src/ui/kit/disclosure.rs src/ui/settings/brokers.rs src/ui/settings/ibkr.rs
 msgid "{name}, collapsed"
 msgstr "{name}, eingeklappt"
 
-#: src/ui/kit/disclosure.rs src/ui/settings/brokers.rs
+#: src/ui/kit/disclosure.rs src/ui/settings/brokers.rs src/ui/settings/ibkr.rs
 msgid "{name}, expanded"
 msgstr "{name}, ausgeklappt"
 
@@ -23582,6 +23766,10 @@ msgstr "{skipped} übersprungen"
 msgid "{source} can't chart {timeframe}"
 msgstr "{source} kann {timeframe} nicht anzeigen"
 
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "{source} hat keine {interval}-Kerzen"
+
 #: src/ui/chart/card/mod.rs
 msgid "{source} rate limit reached · showing the last result"
 msgstr "{source}-Anfragelimit erreicht · letztes Ergebnis wird angezeigt"
@@ -23756,11 +23944,11 @@ msgstr "{title} {source}-Chart"
 msgid "{title} · {outcome} on {filter}"
 msgstr "{title} · {outcome} ({filter})"
 
-#: src/ui/chart/indicator_strip.rs
+#: src/ui/chart/legend/mod.rs
 msgid "{title}, hidden"
 msgstr "{title}, ausgeblendet"
 
-#: src/ui/chart/indicator_strip.rs
+#: src/ui/chart/legend/mod.rs
 msgid "{title}, shown"
 msgstr "{title}, sichtbar"
 
@@ -24055,10 +24243,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "Demo"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/model/tradingview/plan/layout.rs src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "Gruppe"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"
@@ -24679,29 +24867,3 @@ msgstr "Ausschnitt"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "Minimieren"
-
-#: src/ui/brokers/ibkr/mod.rs
-msgid "Options sold"
-msgstr "Verkaufte Optionen"
-
-#: src/ui/brokers/ibkr/mod.rs
-msgid ""
-"The contracts the account is still short, soonest expiry first; distance is "
-"from the statement's mark."
-msgstr ""
-"Die Kontrakte, die das Konto noch leerverkauft hält, nächster Verfall zuerst; "
-"der Abstand bemisst sich am Kurs im Auszug."
-
-#: src/ui/brokers/ibkr/sold_options.rs
-msgid "Expiry"
-msgstr "Verfall"
-
-#: src/ui/brokers/ibkr/sold_options.rs
-msgid "Collected"
-msgstr "Erhalten"
-
-#: src/ui/brokers/ibkr/sold_options.rs
-msgid "in {count} day"
-msgid_plural "in {count} days"
-msgstr[0] "in {count} Tag"
-msgstr[1] "in {count} Tagen"

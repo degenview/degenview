@@ -46,6 +46,7 @@ mod tests {
             timeframe: Timeframe::HOUR_1,
             created_at_ms: 1_000,
             charts: vec![PersistedChart {
+                timeframe: None,
                 id: 1,
                 symbol: "BTCUSDT".into(),
                 source: DataSource::Binance,
@@ -64,12 +65,15 @@ mod tests {
                 broker_marks: Default::default(),
                 card: None,
                 overlays: Default::default(),
+                legend_collapsed: false,
             }],
             columns: Some(vec![ChartColumn::new(1, vec![1])]),
             candle_count: 200,
             last_opened_at_ms: Some(2_000),
             autosave: Some(true),
             sync: crate::model::ChartSyncSettings {
+                timeframe: true,
+                relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: false,
             },
