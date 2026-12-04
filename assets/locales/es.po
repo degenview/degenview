@@ -2864,6 +2864,10 @@ msgstr ""
 "Índice de miedo y codicia cripto de CMC, {value} de 100, {classification}."
 
 #: src/ui/chart/object_tree/mod.rs
+msgid "BROKER"
+msgstr "BRÓKER"
+
+#: src/ui/chart/object_tree/mod.rs
 msgid "COMPARED SYMBOLS"
 msgstr "SÍMBOLOS COMPARADOS"
 

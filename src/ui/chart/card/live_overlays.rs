@@ -154,7 +154,7 @@ impl Overlays for LiveOverlays<'_> {
         }
         // The account's marks, under the alerts: a line and small arrows to read, never targets to
         // point at.
-        if let Some(price) = self.card.cost_basis {
+        if let Some(price) = self.card.cost_basis_line() {
             cost_basis::paint(
                 &self.ui.painter().with_clip_rect(plot),
                 plot,

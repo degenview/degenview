@@ -1,8 +1,9 @@
-//! The Object Tree's rows: the chart's symbol, the markets compared on it, its indicators and
-//! scripts, and its drawings.
+//! The Object Tree's rows: the chart's symbol, the marks an IBKR statement puts on it, the markets
+//! compared on it, its indicators and scripts, and its drawings.
 //!
 //! A view over state the chart already owns (`IndicatorConfig`, the Pine instances, the compared
-//! markets, the drawing list), rebuilt from it; nothing here is stored. Drawings are listed topmost first, the order
+//! markets, the statement's marks and the drawing list), rebuilt from it; nothing here is stored.
+//! Drawings are listed topmost first, the order
 //! the chart paints them back to front reversed, so the row on top is the one drawn on top.
 //! Pure: the panel draws the rows and the workspace applies what the user does to them.
 
@@ -10,7 +11,7 @@ use crate::i18n::{tr, tr_c};
 use crate::model::drawings::Drawing;
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::model::pine::instance::PineInstance;
-use crate::model::{BuiltIn, IndicatorConfig, Tool};
+use crate::model::{BrokerMark, BrokerMarks, BuiltIn, IndicatorConfig, Tool};
 
 /// An indicator row's identity.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -25,6 +26,8 @@ pub enum IndicatorKey {
 pub enum Key {
     Heading(Section),
     Symbol,
+    /// One of the marks the account's IBKR statement puts on this market.
+    Broker(BrokerMark),
     /// A market compared on the chart, by its id on the chart.
     Overlay(OverlayId),
     Indicator(IndicatorKey),
@@ -34,6 +37,7 @@ pub enum Key {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Section {
     Symbol,
+    Broker,
     Overlays,
     Indicators,
     Drawings,
@@ -43,10 +47,20 @@ impl Section {
     fn title(self) -> &'static str {
         match self {
             Self::Symbol => tr!("Symbol"),
+            Self::Broker => tr!("Broker"),
             Self::Overlays => tr!("Compared symbols"),
             Self::Indicators => tr!("Indicators"),
             Self::Drawings => tr!("Drawings"),
         }
+    }
+}
+
+/// A broker mark's row name.
+fn broker_label(mark: BrokerMark) -> &'static str {
+    match mark {
+        BrokerMark::CostBasis => tr!("Cost basis"),
+        BrokerMark::Trades => tr!("Trades"),
+        BrokerMark::SoldOptions => tr!("Options sold"),
     }
 }
 
@@ -71,6 +85,10 @@ pub struct Inputs<'a> {
     pub source: &'a str,
     pub indicators: &'a IndicatorConfig,
     pub scripts: &'a [PineInstance],
+    /// The statement's marks the chart has data for, in the order they are listed.
+    pub broker: &'a [BrokerMark],
+    /// Which of those marks the chart draws.
+    pub broker_marks: BrokerMarks,
     /// The markets compared on the chart, in the order they are drawn.
     pub overlays: &'a OverlayList,
     pub drawings: &'a [Drawing],
@@ -108,6 +126,23 @@ pub fn rows(inputs: &Inputs, filter: &str) -> Vec<Row> {
             count: 0,
         }],
     ));
+
+    // The account's marks on this market. Only the kinds the statement gave it a row: a chart
+    // with no holding, fill or sold option of a kind says nothing about it.
+    let broker: Vec<Row> = inputs
+        .broker
+        .iter()
+        .map(|mark| Row {
+            key: Key::Broker(*mark),
+            label: broker_label(*mark).to_owned(),
+            detail: String::new(),
+            shown: Some(inputs.broker_marks.shown(*mark)),
+            locked: None,
+            tool: None,
+            count: 0,
+        })
+        .collect();
+    sections.push((Section::Broker, broker));
 
     // The compared markets, in the order the list holds them (the legend's order too).
     let overlays: Vec<Row> = inputs
@@ -253,7 +288,10 @@ fn stack_of(key: Key) -> Option<Stack> {
         Key::Overlay(_) => Some(Stack::Overlays),
         Key::Indicator(IndicatorKey::Script(_)) => Some(Stack::Scripts),
         Key::Drawing(_) => Some(Stack::Drawings),
-        Key::Heading(_) | Key::Symbol | Key::Indicator(IndicatorKey::BuiltIn(_)) => None,
+        Key::Heading(_)
+        | Key::Symbol
+        | Key::Broker(_)
+        | Key::Indicator(IndicatorKey::BuiltIn(_)) => None,
     }
 }
 
@@ -319,6 +357,8 @@ mod tests {
             source: "Binance",
             indicators: config,
             scripts,
+            broker: &[],
+            broker_marks: BrokerMarks::default(),
             overlays: NO_OVERLAYS.get_or_init(OverlayList::new),
             drawings,
         }
@@ -418,6 +458,47 @@ mod tests {
         // The filter finds one by its title or its market, and drops the other sections.
         let found = super::rows(&input, "solana");
         assert_eq!(labels(&found), ["Compared symbols", "Solana"]);
+    }
+
+    #[test]
+    fn the_statement_marks_the_chart_has_are_listed_under_the_broker_and_can_be_hidden() {
+        let config = IndicatorConfig::default();
+        let drawings = [line(1)];
+        let broker = [BrokerMark::CostBasis, BrokerMark::Trades];
+        let mut marks = BrokerMarks::default();
+        marks.toggle(BrokerMark::Trades);
+        let mut input = inputs(&config, &[], &drawings);
+        input.broker = &broker;
+        input.broker_marks = marks;
+        let rows = rows(&input, "");
+        assert_eq!(
+            labels(&rows),
+            [
+                "Symbol",
+                "BTCUSDT",
+                "Broker",
+                "Cost basis",
+                "Trades",
+                "Drawings",
+                "Trend line 1",
+            ]
+        );
+        let row = |key| rows.iter().find(|row| row.key == key).unwrap();
+        assert_eq!(row(Key::Broker(BrokerMark::CostBasis)).shown, Some(true));
+        assert_eq!(row(Key::Broker(BrokerMark::Trades)).shown, Some(false));
+        // A mark has no lock, no tool and no delete: it is only shown or hidden.
+        assert_eq!(row(Key::Broker(BrokerMark::Trades)).locked, None);
+        assert_eq!(row(Key::Broker(BrokerMark::Trades)).tool, None);
+        assert_eq!(row(Key::Heading(Section::Broker)).count, 2);
+        // A mark the chart has no data for is not a row at all.
+        assert!(
+            !rows
+                .iter()
+                .any(|row| row.key == Key::Broker(BrokerMark::SoldOptions))
+        );
+        // The filter finds one by name, and the section goes with it.
+        let found = super::rows(&input, "trades");
+        assert_eq!(labels(&found), ["Broker", "Trades"]);
     }
 
     #[test]

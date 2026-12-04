@@ -8,10 +8,10 @@
 //! controls use. Only the rows on screen are laid out.
 
 use crate::i18n::{tr, tr_n};
-use crate::model::BuiltIn;
 use crate::model::chart::object_tree::{
     IndicatorKey, Key, Row, Section, draggable, drop_over, siblings,
 };
+use crate::model::{BrokerMark, BuiltIn};
 use crate::ui::icons::{self, Icon};
 use crate::ui::workspace::tool_sidebar::tool_icon;
 use crate::ui::{accessibility, kit, theme};
@@ -543,7 +543,7 @@ fn row_buttons(row: &Row) -> Vec<Btn> {
     if matches!(row.key, Key::Heading(_)) {
         return buttons;
     }
-    if !matches!(row.key, Key::Symbol) {
+    if !matches!(row.key, Key::Symbol | Key::Broker(_)) {
         buttons.push(Btn::Delete);
     }
     if matches!(row.key, Key::Drawing(_)) && row.locked.is_some() {
@@ -579,6 +579,11 @@ fn row_icon(row: &Row) -> Icon {
             BuiltIn::Ema | BuiltIn::Bollinger | BuiltIn::TrendFlips => Icon::ChartUptrend,
         },
         Key::Indicator(IndicatorKey::Script(_)) => Icon::AngleBrackets,
+        Key::Broker(mark) => match mark {
+            BrokerMark::CostBasis => Icon::LineHorizontal,
+            BrokerMark::Trades => Icon::ArrowLeftRight,
+            BrokerMark::SoldOptions => Icon::Bands,
+        },
         Key::Overlay(_) => Icon::Compare,
         Key::Drawing(_) => row.tool.map_or(Icon::Pencil, tool_icon),
     }
@@ -744,6 +749,10 @@ fn row_ui(
 }
 
 fn row_menu(response: &egui::Response, row: &Row, actions: &mut Vec<TreeAction>) {
+    // A statement's mark has no settings and cannot be removed here; its only act is the eye.
+    if matches!(row.key, Key::Broker(_)) {
+        return;
+    }
     egui::Popup::context_menu(response)
         .frame(kit::menu_frame())
         .show(|ui| {
@@ -793,6 +802,7 @@ fn readable(row: &Row) -> bool {
 fn heading_text(section: Section) -> &'static str {
     match section {
         Section::Symbol => tr!("SYMBOL"),
+        Section::Broker => tr!("BROKER"),
         Section::Overlays => tr!("COMPARED SYMBOLS"),
         Section::Indicators => tr!("INDICATORS"),
         Section::Drawings => tr!("DRAWINGS"),
@@ -802,6 +812,7 @@ fn heading_text(section: Section) -> &'static str {
 fn accessible_name(row: &Row) -> String {
     let kind = match row.key {
         Key::Symbol => tr!("Symbol"),
+        Key::Broker(_) => tr!("Broker"),
         Key::Overlay(_) => tr!("Compared symbol"),
         Key::Indicator(IndicatorKey::BuiltIn(_)) => tr!("Indicator"),
         Key::Indicator(IndicatorKey::Script(_)) => tr!("Script"),

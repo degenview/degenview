@@ -316,6 +316,7 @@ impl Chart {
         chart.scale_mode = scale_mode;
         chart.chart.set_y_zoom(saved.y_zoom);
         chart.chart.set_appearance(saved.appearance);
+        chart.chart.set_broker_marks(saved.broker_marks);
         chart.chart.set_pine_instances(instances);
         chart.chart.set_visible_candles(saved.candle_count as usize);
         chart.chart.restore_viewport(saved.viewport);
@@ -1052,6 +1053,7 @@ mod tests {
                 },
             ],
             image_url: Some("https://img/fed.png".into()),
+            broker_marks: Default::default(),
             overlays: Default::default(),
         };
         let encoded = serde_json::to_value(&saved).expect("serialize");

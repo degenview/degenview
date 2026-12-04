@@ -9,7 +9,7 @@ use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::{Anchor, Tool};
+use crate::model::{Anchor, BrokerMark, BrokerMarks, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
 use crate::ui::drawing::layer::Projection;
@@ -253,6 +253,45 @@ impl ChartCard {
     #[cfg(test)]
     pub fn cost_basis(&self) -> Option<f64> {
         self.cost_basis
+    }
+
+    /// Which of the statement's marks this chart draws.
+    pub fn broker_marks(&self) -> BrokerMarks {
+        self.broker_marks
+    }
+
+    /// Puts back the marks a saved layout kept hidden.
+    pub fn set_broker_marks(&mut self, marks: BrokerMarks) {
+        if self.broker_marks != marks {
+            self.broker_marks = marks;
+        }
+    }
+
+    /// Shows or hides one of the statement's marks.
+    pub fn toggle_broker_mark(&mut self, mark: BrokerMark) {
+        self.broker_marks.toggle(mark);
+    }
+
+    /// The statement's marks this chart has data for, in the Object tree's order. A chart with
+    /// nothing of a kind lists no row for it; hidden marks are still listed while their data stands.
+    pub fn present_broker_marks(&self) -> Vec<BrokerMark> {
+        let mut marks = Vec::new();
+        if self.cost_basis.is_some() {
+            marks.push(BrokerMark::CostBasis);
+        }
+        if !self.ibkr_trades.is_empty() {
+            marks.push(BrokerMark::Trades);
+        }
+        if !self.sold_options.is_empty() {
+            marks.push(BrokerMark::SoldOptions);
+        }
+        marks
+    }
+
+    /// The cost-basis level to paint: the statement's, when this chart shows it. A hidden level
+    /// keeps its price, so the Object tree can show it again without another statement read.
+    pub(super) fn cost_basis_line(&self) -> Option<f64> {
+        self.cost_basis.filter(|_| self.broker_marks.cost_basis)
     }
 }
 

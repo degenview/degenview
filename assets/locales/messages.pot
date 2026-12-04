@@ -2061,6 +2061,10 @@ msgstr ""
 msgid "BB upper"
 msgstr ""
 
+#: src/ui/chart/object_tree/mod.rs
+msgid "BROKER"
+msgstr ""
+
 #: src/ui/broker/chart_trading.rs
 #: src/ui/trade/tables.rs
 msgid "BUY"
@@ -2521,9 +2525,11 @@ msgstr ""
 msgid "British Pound"
 msgstr ""
 
+#: src/model/chart/object_tree.rs
 #: src/native_bridge.rs
 #: src/ui/brokers/mod.rs
 #: src/ui/brokers/picker.rs
+#: src/ui/chart/object_tree/mod.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Broker"
 msgstr ""
@@ -4362,6 +4368,7 @@ msgstr ""
 msgid "Cost Basis"
 msgstr ""
 
+#: src/model/chart/object_tree.rs
 #: src/ui/brokers/ibkr/positions.rs
 msgid "Cost basis"
 msgstr ""
@@ -12090,6 +12097,7 @@ msgstr ""
 msgid "Optional"
 msgstr ""
 
+#: src/model/chart/object_tree.rs
 #: src/ui/brokers/ibkr/mod.rs
 #: src/ui/brokers/mod.rs
 msgid "Options sold"
@@ -19045,6 +19053,7 @@ msgstr ""
 msgid "Traded volume under the candles."
 msgstr ""
 
+#: src/model/chart/object_tree.rs
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/paper/tables.rs
 msgid "Trades"

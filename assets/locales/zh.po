@@ -2741,6 +2741,10 @@ msgid "CMC Crypto Fear and Greed Index, {value} out of 100, {classification}."
 msgstr "CMC 加密货币恐惧与贪婪指数，{value}（满分 100），{classification}。"
 
 #: src/ui/chart/object_tree/mod.rs
+msgid "BROKER"
+msgstr "券商"
+
+#: src/ui/chart/object_tree/mod.rs
 msgid "COMPARED SYMBOLS"
 msgstr "对比标的"
 

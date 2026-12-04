@@ -7,7 +7,7 @@ use crate::model::drawings::market::MarketDrawings;
 use crate::model::overlay::OverlayList;
 use crate::model::pine::instance::PineInstance;
 use crate::model::portfolio::card::PortfolioCard;
-use crate::model::{ChartAppearance, IndicatorConfig};
+use crate::model::{BrokerMarks, ChartAppearance, IndicatorConfig};
 use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
 
@@ -51,6 +51,10 @@ pub struct PersistedChart {
     /// Provider artwork retained so a chart added to a watchlist keeps its image.
     #[serde(default)]
     pub image_url: Option<String>,
+    /// Which of an IBKR statement's marks the chart draws. Left out while all are shown, so a
+    /// layout this build writes for such a chart is what an older build writes.
+    #[serde(default, skip_serializing_if = "BrokerMarks::all_shown")]
+    pub broker_marks: BrokerMarks,
     /// A portfolio card (`symbol` is its key and `source` a placeholder); `None` for a market.
     #[serde(default)]
     pub card: Option<PortfolioCard>,
@@ -94,6 +98,7 @@ mod tests {
             title: None,
             pm_series: Vec::new(),
             image_url: None,
+            broker_marks: BrokerMarks::default(),
             card: None,
             overlays: Default::default(),
         }
@@ -126,6 +131,24 @@ mod tests {
             object.insert("scale_mode".into(), mode.into());
         }
         serde_json::from_value(row).unwrap()
+    }
+
+    #[test]
+    fn a_hidden_statement_mark_round_trips_and_an_old_row_shows_every_mark() {
+        let mut saved = chart();
+        saved.broker_marks.trades = false;
+        let json = serde_json::to_value(&saved).unwrap();
+        assert_eq!(json["broker_marks"]["trades"], false);
+        let back: PersistedChart = serde_json::from_value(json).unwrap();
+        assert_eq!(back.broker_marks, saved.broker_marks);
+        // A chart that hid nothing writes no key, so an older build reads the row it wrote.
+        let json = serde_json::to_value(chart()).unwrap();
+        assert!(json.get("broker_marks").is_none());
+        // And a row written before the marks existed shows all of them.
+        let mut old = json;
+        old.as_object_mut().unwrap().remove("broker_marks");
+        let restored: PersistedChart = serde_json::from_value(old).unwrap();
+        assert!(restored.broker_marks.all_shown());
     }
 
     #[test]

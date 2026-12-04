@@ -150,6 +150,7 @@ pub(super) fn plan(
             title: (market.source == DataSource::DexScreener).then(|| market.name.clone()),
             pm_series: Vec::new(),
             image_url: market.image_url.clone(),
+            broker_marks: Default::default(),
             card: None,
             overlays: Default::default(),
         };

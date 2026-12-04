@@ -3014,6 +3014,10 @@ msgid "CMC Crypto Fear and Greed Index, {value} out of 100, {classification}."
 msgstr "Индекс страха и жадности CMC: {value} из 100, {classification}."
 
 #: src/ui/chart/object_tree/mod.rs
+msgid "BROKER"
+msgstr "БРОКЕР"
+
+#: src/ui/chart/object_tree/mod.rs
 msgid "COMPARED SYMBOLS"
 msgstr "СРАВНИВАЕМЫЕ СИМВОЛЫ"
 

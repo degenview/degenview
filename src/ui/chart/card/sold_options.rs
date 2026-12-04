@@ -108,7 +108,7 @@ impl ChartCard {
     /// cross what the plot shows. Empty for a chart that is not a market, and a statement with no
     /// short options of it.
     pub(super) fn sold_bands(&self, data: &FrameData, view: &View, plot: Rect) -> Vec<Band> {
-        if self.sold_options.is_empty() {
+        if self.sold_options.is_empty() || !self.broker_marks.sold_options {
             return Vec::new();
         }
         let calendar = self.calendar(data);
@@ -1018,6 +1018,27 @@ mod tests {
             }),
             "the curve runs on above the plot: {painted:#?}"
         );
+    }
+
+    #[test]
+    fn a_hidden_option_mark_draws_no_band() {
+        let first = days_from_civil(2024, 8, 8);
+        let candles = sessions(&[first, first + 1, first + 2]);
+        let indicators = IndicatorConfig::default();
+        let data = frame(&candles, &indicators);
+        let (mut card, view) = framed(&candles);
+        let mut sold = option(104.0, 1.0, 1.0);
+        sold.sold_at_ms = Some(candles[0].open_time + 20 * 60_000);
+        sold.expiry_ms = session::at_local(first + 2, session::OPEN_MS);
+        card.set_sold_options(Arc::from(vec![sold].into_boxed_slice()));
+        assert_eq!(card.sold_bands(&data, &view, plot()).len(), 1);
+        card.toggle_broker_mark(crate::model::BrokerMark::SoldOptions);
+        assert!(
+            card.sold_bands(&data, &view, plot()).is_empty(),
+            "hidden, the statement's options are not laid out at all"
+        );
+        // The data stays, so showing the mark again needs no new statement.
+        assert_eq!(card.sold_options().len(), 1);
     }
 
     /// And a level under the plot, likewise: a put struck far below the shares keeps its curve, which

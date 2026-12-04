@@ -21,7 +21,8 @@ use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
-    Anchor, BollingerSeries, ChartAppearance, IndicatorConfig, IndicatorSeries, PriceFormat,
+    Anchor, BollingerSeries, BrokerMarks, ChartAppearance, IndicatorConfig, IndicatorSeries,
+    PriceFormat,
 };
 use crate::pine::compiler::program::ChartTheme;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
@@ -440,6 +441,8 @@ pub struct ChartCard {
     /// The options the account sold of this market (the workspace fills it each frame): the bands
     /// drawn from their strikes to where the trade breaks even.
     sold_options: Arc<[SoldOption]>,
+    /// Which of the statement's marks this chart draws. View state, saved with the chart.
+    broker_marks: BrokerMarks,
     alert_menu: Option<lines::LineMenu>,
     /// The market the alert tags are dragged on, and the tags dropped on a new level since the
     /// workspace last took them.
@@ -549,6 +552,7 @@ impl Default for ChartCard {
             cost_basis: None,
             ibkr_trades: Arc::from(Vec::new()),
             sold_options: Arc::from(Vec::new()),
+            broker_marks: BrokerMarks::default(),
             alert_menu: None,
             alert_market: lines::Market::default(),
             alert_moves: Vec::new(),

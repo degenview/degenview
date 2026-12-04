@@ -33,6 +33,7 @@ impl ChartWorkspace {
                     y_zoom: chart.chart.y_zoom(),
                     indicators: chart.indicators,
                     appearance: chart.chart.appearance(),
+                    broker_marks: chart.chart.broker_marks(),
                     drawings: chart.stored_drawings(),
                     pine_instances: chart.chart.pine_instances().to_vec(),
                     candle_count: chart.chart.visible_candles() as i64,
@@ -65,6 +66,7 @@ impl ChartWorkspace {
                     source: chart.source,
                     scale_mode: chart.scale_mode,
                     appearance: chart.chart.appearance(),
+                    broker_marks: chart.chart.broker_marks(),
                     card: chart.card,
                     overlays: chart.overlays.clone(),
                 })

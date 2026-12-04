@@ -160,7 +160,7 @@ impl Overlays for SnapshotOverlays<'_> {
         if !bands.is_empty() {
             sold_options::paint(&self.painter, layout.plot, &bands);
         }
-        if let Some(price) = self.card.cost_basis {
+        if let Some(price) = self.card.cost_basis_line() {
             cost_basis::paint(
                 &painter,
                 layout.plot,

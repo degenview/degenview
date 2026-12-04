@@ -58,7 +58,7 @@ impl ChartCard {
     /// Empty for a chart that is not a market, a statement with no fills of it, and a fill the plot
     /// has no room for.
     pub(super) fn trade_arrows(&self, data: &FrameData, view: &View, plot: Rect) -> Vec<Arrow> {
-        if self.ibkr_trades.is_empty() {
+        if self.ibkr_trades.is_empty() || !self.broker_marks.trades {
             return Vec::new();
         }
         let Some(calendar) = self.calendar(data) else {
@@ -291,6 +291,61 @@ mod tests {
     /// The arrows as they are drawn on [`plot`].
     fn laid(arrows: &[Arrow]) -> Vec<Mark> {
         marks(arrows, plot(), PriceFormat::AUTO, measure)
+    }
+
+    #[test]
+    fn a_hidden_trade_mark_draws_no_arrow() {
+        use crate::ui::chart::card::canvas_tests::Harness;
+        use degenview_broker_core::{AssetCategory, Trade};
+        let harness = Harness::new(crate::model::ChartCanvas::default());
+        let candles = harness.candles.clone();
+        let indicators = harness.indicators;
+        let mut card = harness.card;
+        card.set_ibkr_trades(Arc::from(
+            vec![Trade {
+                account: "U1234567".to_owned(),
+                conid: Some(26_576_808),
+                symbol: "AAPL".to_owned(),
+                category: AssetCategory::Stock,
+                currency: "USD".to_owned(),
+                side: TradeSide::Buy,
+                quantity: 100.0,
+                price: candles[260].close,
+                at_ms: candles[260].open_time + 20 * 60_000,
+            }]
+            .into_boxed_slice(),
+        ));
+        let view = card
+            .view(
+                card.framing(),
+                &candles,
+                (plot(), 0.0),
+                PriceScaleMode::Regular,
+                ChartType::Candles,
+            )
+            .expect("a view of the candles");
+        let data = FrameData {
+            symbol: "BTCUSDT",
+            source: harness.source,
+            line: false,
+            chart_type: ChartType::Candles,
+            scale_mode: PriceScaleMode::Regular,
+            candles: &candles,
+            bars: &candles,
+            constructed: None,
+            outputs: &[],
+            indicators: &indicators,
+            countdown: None,
+            extended: None,
+        };
+        assert_eq!(card.trade_arrows(&data, &view, plot()).len(), 1);
+        card.toggle_broker_mark(crate::model::BrokerMark::Trades);
+        assert!(
+            card.trade_arrows(&data, &view, plot()).is_empty(),
+            "hidden, the statement's fills are not laid out at all"
+        );
+        // The data stays, so showing the mark again needs no new statement.
+        assert_eq!(card.ibkr_trades().len(), 1);
     }
 
     #[test]

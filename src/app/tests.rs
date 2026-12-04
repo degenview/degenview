@@ -58,6 +58,7 @@ fn persisted_session_round_trips() {
                 title: None,
                 pm_series: Vec::new(),
                 image_url: None,
+                broker_marks: Default::default(),
                 card: None,
                 overlays: Default::default(),
             }],

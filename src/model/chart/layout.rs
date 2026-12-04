@@ -89,6 +89,9 @@ pub struct ChartConfig {
     pub scale_mode: crate::model::chart::price_scale::PriceScaleMode,
     #[serde(default)]
     pub appearance: crate::model::ChartAppearance,
+    /// Which of a statement's marks the chart draws: hiding one is a change to the layout.
+    #[serde(default, skip_serializing_if = "crate::model::BrokerMarks::all_shown")]
+    pub broker_marks: crate::model::BrokerMarks,
     /// Set for a portfolio card; its kind, scope and range are part of the layout.
     #[serde(default)]
     pub card: Option<crate::model::portfolio::card::PortfolioCard>,
@@ -191,6 +194,7 @@ mod tests {
                     source: DataSource::Binance,
                     scale_mode: Default::default(),
                     appearance: crate::model::ChartAppearance::default(),
+                    broker_marks: Default::default(),
                     card: None,
                     overlays: Default::default(),
                 },
@@ -200,6 +204,7 @@ mod tests {
                     source: DataSource::Binance,
                     scale_mode: crate::model::chart::price_scale::PriceScaleMode::Logarithmic,
                     appearance: crate::model::ChartAppearance::default(),
+                    broker_marks: Default::default(),
                     card: None,
                     overlays: Default::default(),
                 },
@@ -225,6 +230,7 @@ mod tests {
                 source: DataSource::Binance,
                 scale_mode: Default::default(),
                 appearance: crate::model::ChartAppearance::default(),
+                broker_marks: Default::default(),
                 card: None,
                 overlays: Default::default(),
             }],
@@ -233,6 +239,8 @@ mod tests {
         };
         let mut other = base.clone();
         assert_eq!(base, other);
+        other.configs[0].broker_marks.trades = false;
+        assert_ne!(base, other, "hiding a statement mark is a layout change");
         let mut linked = base.clone();
         linked.sync.horizontal_zoom = false;
         assert_ne!(base, linked, "unlinking charts is a change to the layout");
