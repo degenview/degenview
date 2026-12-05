@@ -3,8 +3,6 @@
 
 use super::ChartWorkspace;
 use super::chart::{Chart, MarketState};
-use super::drawing::is_ruler;
-use crate::model::drawings::groups;
 use crate::model::overlay::OverlayId;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{Drawing, DrawingCommand, IndicatorConfig};
@@ -91,10 +89,7 @@ impl Snapshot {
             Self::Drawings(drawings) => {
                 // Going back is an edit like any other: what it makes of the groups is the newest,
                 // so a computer that has the undone claim does not redo it.
-                let was = groups::claims(&chart.drawings);
-                let current = std::mem::replace(&mut chart.drawings, drawings);
-                groups::supersede(&was, &mut chart.drawings);
-                Self::Drawings(current.into_iter().filter(|d| !is_ruler(d)).collect())
+                Self::Drawings(chart.drawings.put_back(drawings))
             }
             Self::BuiltIns(config) => {
                 Self::BuiltIns(std::mem::replace(&mut chart.indicators, config))
@@ -334,15 +329,10 @@ impl ChartWorkspace {
         let before: Vec<Drawing> = if merge {
             Vec::new()
         } else {
-            chart
-                .drawings
-                .iter()
-                .filter(|drawing| !is_ruler(drawing))
-                .cloned()
-                .collect()
+            chart.drawings.without_rulers()
         };
         // One batch is one undo step, and a batch that changes nothing (or only a ruler) none.
-        if crate::model::drawings::apply_commands(&mut chart.drawings, commands) {
+        if chart.drawings.apply(commands) {
             self.layout.drawings_edited();
             // A restyle that follows another of the same drawing moments ago is part of it.
             self.history.record_drawing_edit(
@@ -454,7 +444,7 @@ impl ChartWorkspace {
 impl Chart {
     /// Takes every measurement off the chart: the Ruler's and the one made with Shift.
     pub(super) fn drop_rulers(&mut self) {
-        self.drawings.retain(|drawing| !is_ruler(drawing));
+        self.drawings.drop_rulers();
         self.chart.end_measure();
     }
 }

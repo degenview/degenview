@@ -464,7 +464,7 @@ mod tests {
             "{:?}",
             ChartWorkspace::paper_instrument(chart(&workspace, a))
         );
-        let drawings = chart(&workspace, a).drawings.clone();
+        let drawings = chart(&workspace, a).drawings.to_vec();
         for symbol in ["ETHUSDT", "SOLUSDT", "BNBUSDT"] {
             workspace.add_overlay(a, market(symbol), None);
         }
@@ -478,7 +478,7 @@ mod tests {
             format!("{:?}", ChartWorkspace::paper_instrument(after)),
             paper
         );
-        assert_eq!(after.drawings, drawings);
+        assert_eq!(*after.drawings, drawings);
         assert_eq!(workspace.focused_instrument(), Some(market("BTCUSDT")));
     }
 
