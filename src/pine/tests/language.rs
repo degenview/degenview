@@ -4277,10 +4277,11 @@ fn the_getters_of_a_drawing_placed_by_time_return_its_times() {
     }
     let output = session.output();
     let lines: Vec<_> = output.lines.iter().map(|l| (l.x1, l.x2)).collect();
-    // The bar holding 60 001 ms is bar 1; 720 001 ms is 7 bar lengths past the last, bar 5.
-    assert_eq!(lines, [(1, 12), (1, 12), (1, 2)]);
+    // The first bar to open at or after 60 001 ms is bar 2, and 720 001 ms is just over 7 bar
+    // lengths past the last, bar 5.
+    assert_eq!(lines, [(2, 13), (2, 13), (1, 2)]);
     assert_eq!((output.boxes[0].left, output.boxes[0].right), (2, 3));
-    assert_eq!(output.labels[0].x, 2);
+    assert_eq!(output.labels[0].x, 3);
 }
 
 /// A time ahead of the script is only an estimate until its bar is there: on a market with gaps the
@@ -4354,10 +4355,62 @@ fn a_time_on_the_forming_bar_after_a_gap_is_on_that_bar() {
         )
         .expect("tick");
     let output = session.output();
-    // Anywhere inside the forming bar is that bar, a bar length later the next.
-    assert_eq!((output.lines[0].x1, output.lines[0].x2), (2, 2));
+    // Its open is the forming bar; any later time is the next one, as for a closed bar.
+    assert_eq!((output.lines[0].x1, output.lines[0].x2), (2, 3));
     let labels: Vec<_> = output.labels.iter().map(|label| label.x).collect();
     assert_eq!(labels, [3, 1]);
+}
+
+/// Measured on TradingView (`NASDAQ:AAPL`, 1D): a time goes on the first bar that opens at or
+/// after it, ahead of the data over the sessions to come, which weekends and holidays are not.
+#[test]
+fn a_time_on_a_stock_chart_is_on_the_session_that_reaches_it() {
+    let source = "//@version=6\nindicator(\"T\")\n\
+         at(y, m, d) => label.new(timestamp(\"America/New_York\", y, m, d, 9, 30), 1.0, \
+         \"\", xloc.bar_time)\n\
+         if barstate.islast\n\
+         \x20   at(2026, 11, 27)\n\
+         \x20   at(2026, 11, 28)\n\
+         \x20   at(2026, 12, 2)\n\
+         \x20   label.new(time, 1.0, \"\", xloc.bar_time)\n\
+         \x20   at(2026, 12, 5)\n\
+         \x20   at(2026, 12, 16)\n\
+         \x20   at(2026, 12, 25)\n\
+         \x20   at(2027, 1, 19)";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let symbol = SymbolInfo {
+        kind: "stock".to_owned(),
+        grid: degenview_market_core::market::bucket::Grid::UsEquities,
+        ..SymbolInfo::default()
+    };
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        symbol,
+        None,
+        None,
+    );
+    session.fixed_bar_seconds = Some(86_400.0);
+    // Monday 30 November to Wednesday 2 December 2026, stamped at UTC midnight.
+    let monday = crate::pine::time::calendar::make(2026, 11, 30, 0, 0, 0, 0).unwrap();
+    let data: Vec<Kline> = bars(3)
+        .into_iter()
+        .enumerate()
+        .map(|(day, bar)| Kline {
+            open_time: monday + day as i64 * 86_400_000,
+            close_time: monday + (day as i64 + 1) * 86_400_000 - 1,
+            ..bar
+        })
+        .collect();
+    session.evaluate(&data).expect("runs");
+    let output = session.output();
+    let labels: Vec<_> = output.labels.iter().map(|label| label.x).collect();
+    // The Friday and Saturday before the data, its last session twice, then 3, 10, 17 and 31
+    // sessions ahead.
+    assert_eq!(labels, [-1, 0, 2, 2, 5, 12, 19, 33]);
 }
 
 /// The last `59s` bar of a day lasts 24 seconds. Its `time_close` is the next bar while it forms,

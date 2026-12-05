@@ -211,7 +211,6 @@ impl Session {
             bulk_replay: false,
             varip_fields,
             last_open_time: None,
-            last_bar_end: 0,
             security_globals: None,
             security_slices,
             theme: crate::pine::compiler::program::ChartTheme::DARK,
