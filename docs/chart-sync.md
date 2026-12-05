@@ -170,7 +170,8 @@ bar for that period (`TimeAxis::slot_of`).
 
 - A bar of a day or longer covers the calendar **day, week, month or year** its first trading date
   is in, midnight to midnight UTC, whatever hour its provider stamps it at (UTC midnight, New York
-  midnight, the evening before); a shorter bar covers its timeframe's length from its open. A line's
+  midnight, the evening before); a shorter bar covers its timeframe's length from its open, or to
+  where its session or trading day ends if sooner (a stock's 15:30 hour ends at 16:00). A line's
   points (prediction markets) reach to the next point, no longer than the spacing asked for, and
   an overlap under a twentieth (a stamp a few seconds late) counts as none.
 - A chart of much longer bars (twice the period or more) marks the one holding the period's start:

@@ -1160,6 +1160,43 @@ fn a_gap_or_a_late_stamp_does_not_reach_the_next_session() {
     assert_eq!(marked(&daily, 0.5, &stock), 10.0);
 }
 
+/// A session's last hour is cut short at the close, so the evening after it is not that bar's:
+/// it marks the next session's first, whether that bar is in or still to come.
+#[test]
+fn a_sessions_last_bar_ends_at_the_close() {
+    let stock = Some(Grid::UsEquities);
+    // Friday 13th, 15:30 New York, and Monday 16th, 09:30.
+    let friday = date(12) + 20 * HOUR + HOUR / 2;
+    let monday = date(15) + 14 * HOUR + HOUR / 2;
+    let loaded = candles(stock, Timeframe::HOUR_1, &[friday, monday]);
+    let projected = candles(stock, Timeframe::HOUR_1, &[friday]);
+    assert_eq!(
+        loaded.bar_period(0.5).expect("a bar").until,
+        date(12) + 21 * HOUR
+    );
+    // 16:05 on Friday, and the whole hour from the close.
+    for (timeframe, open) in [
+        (Timeframe::MINUTE_5, date(12) + 21 * HOUR + HOUR / 12),
+        (Timeframe::HOUR_1, date(12) + 21 * HOUR),
+    ] {
+        let round = candles(Some(Grid::Utc), timeframe, &[open]);
+        for follower in [&loaded, &projected] {
+            assert_eq!(marked(&round, 0.5, follower), 1.0);
+        }
+    }
+    // A half day closes at 13:00, `^VIX`'s day at 16:15.
+    let half = candles(stock, Timeframe::HOUR_1, &[date(26) + 17 * HOUR + HOUR / 2]);
+    assert_eq!(
+        half.bar_period(0.5).expect("a bar").until,
+        date(26) + 18 * HOUR
+    );
+    let index = candles(Some(Grid::CboeFull), Timeframe::HOUR_1, &[friday]);
+    assert_eq!(
+        index.bar_period(0.5).expect("a bar").until,
+        date(12) + 21 * HOUR + HOUR / 4
+    );
+}
+
 fn timeframe(count: u16, unit: TimeUnit) -> Timeframe {
     Timeframe::new(count, unit).expect("a timeframe")
 }
