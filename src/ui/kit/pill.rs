@@ -61,6 +61,47 @@ pub fn status_badge(ui: &mut Ui, label: &str, tone: Tone) -> Rect {
     paint_status_badge(ui, rect.right(), rect.center().y, label, tone)
 }
 
+/// How far [`paint_delay_badge`]'s plate reaches around its letter, on each side.
+const DELAY_BADGE_PAD: f32 = 4.0;
+
+fn delay_galley(ui: &Ui) -> std::sync::Arc<egui::Galley> {
+    galley(
+        ui,
+        crate::model::labels::delay_badge(),
+        size::CAPTION,
+        SEMIBOLD,
+        Tone::Warning.text(),
+        f32::INFINITY,
+    )
+}
+
+/// The size [`paint_delay_badge`] draws at.
+pub fn delay_badge_size(ui: &Ui) -> Vec2 {
+    let text = delay_galley(ui).size();
+    vec2((text.x + 2.0 * DELAY_BADGE_PAD).max(14.0), text.y + 2.0)
+}
+
+/// The "D" that marks a delayed price, in the warning tone, its left edge at `left`.
+pub fn paint_delay_badge(ui: &Ui, painter: &egui::Painter, left: f32, center_y: f32) -> Rect {
+    let text = delay_galley(ui);
+    let size = delay_badge_size(ui);
+    let rect = Rect::from_min_size(pos2(left, center_y - size.y / 2.0), size);
+    painter.rect_filled(rect, 4.0, Tone::Warning.fill());
+    painter.galley(
+        rect.center() - text.size() / 2.0,
+        text,
+        Tone::Warning.text(),
+    );
+    rect
+}
+
+/// [`paint_delay_badge`] laid out inline where the cursor is, saying `delay` under the pointer.
+pub fn delay_badge(ui: &mut Ui, delay: std::time::Duration) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(delay_badge_size(ui), Sense::hover());
+    paint_delay_badge(ui, ui.painter(), rect.left(), rect.center().y);
+    response.on_hover_text(crate::model::labels::data_delay(delay))
+}
+
 /// `paint_chip`'s size for `label`.
 pub fn chip_size(ui: &Ui, label: &str) -> Vec2 {
     let galley = galley(

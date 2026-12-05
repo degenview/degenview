@@ -60,4 +60,8 @@ impl SecurityDataProvider for WaitMeter {
     fn grid(&self, symbol: &str) -> Grid {
         self.inner.grid(symbol)
     }
+
+    fn data_delay_ms(&self, symbol: &str) -> i64 {
+        self.inner.data_delay_ms(symbol)
+    }
 }

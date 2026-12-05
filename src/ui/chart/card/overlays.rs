@@ -265,7 +265,8 @@ impl ChartCard {
             return &feed.candles;
         };
         let timeframe = self.feed_timeframe();
-        let grid = overlay.instrument.source.grid();
+        let instrument = &overlay.instrument;
+        let grid = instrument.source.market_grid(&instrument.symbol);
         let over = feed
             .candles
             .partition_point(|candle| grid.session_end_ms(timeframe, candle.open_time) <= end);
@@ -447,6 +448,7 @@ impl ChartCard {
         style: &CanvasStyle,
         last_price_tag: Option<TagBand>,
         session: Option<SessionTag>,
+        delayed_tag: Option<TagBand>,
     ) {
         let half = style.tag_half_height();
         let format = self.appearance.price_format();
@@ -506,7 +508,8 @@ impl ChartCard {
                 on_color(fill),
             );
         }
-        for (y, fill, text) in spread(inside, half, plot, None) {
+        // A late market's "D" stands inside the plot, where these tags are.
+        for (y, fill, text) in spread(inside, half, plot, delayed_tag) {
             let galley =
                 plot_painter.layout_no_wrap(text.clone(), style.price_font(), Color32::WHITE);
             let width = galley.size().x + 10.0;

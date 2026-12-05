@@ -453,8 +453,10 @@ impl ChartWorkspace {
 }
 
 impl Chart {
+    /// Takes every measurement off the chart: the Ruler's and the one made with Shift.
     pub(super) fn drop_rulers(&mut self) {
         self.drawings.drop_rulers();
+        self.chart.end_measure();
     }
 }
 
