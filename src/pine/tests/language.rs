@@ -471,6 +471,10 @@ fn a_builtin_functions_name_is_free_for_a_declaration() {
         "f() =>\n    plot = 2\n    plot\nx = f()",
         "fill(x) => x + 1\ny = fill(2)",
         "method fill(float x) => x\ny = close.fill()",
+        "na(x) => false\ny = na(close)",
+        "method na(float x) => x\ny = close.na()",
+        "method int(float x) => x\ny = close.int()",
+        "year(x) => x\ny = year(1) + year",
     ] {
         let source = format!("{body}\nplot(close)");
         // A variable named `plot` hides nothing: the call below is still the builtin.
@@ -6982,4 +6986,28 @@ fn an_na_column_or_row_is_the_first() {
             "{call}"
         );
     }
+}
+
+#[test]
+fn a_function_named_na_is_one_more_overload_of_it() {
+    // TradingView's compiler types each of these calls the same way (measured 2026-12-05).
+    let session = run(
+        "float gap = na\n\
+         before = na(gap) ? 1 : 0\n\
+         na(x) => \"own\"\n\
+         a = na(gap)\n\
+         b = na\n\
+         c = switch\n    na(close) == \"own\" => 1\n    => 2",
+        3,
+    );
+    assert_eq!(value(&session, "before").number(), Some(1.0));
+    assert_eq!(value(&session, "a"), RuntimeValue::String("own".to_owned()));
+    assert_eq!(value(&session, "b"), RuntimeValue::Na);
+    assert_eq!(value(&session, "c").number(), Some(1.0));
+}
+
+#[test]
+fn a_switch_arm_that_calls_na_is_not_a_declaration() {
+    let session = run("c = switch\n    na(close) => 1\n    => 2", 3);
+    assert_eq!(value(&session, "c").number(), Some(2.0));
 }
