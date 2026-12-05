@@ -56,6 +56,8 @@ pub(super) struct FrameData<'a> {
     /// The scripts the legend names when not the card's own: a picture's, frozen or left out.
     /// A picture has none still being set up.
     pub scripts: Option<&'a [PineInstance]>,
+    /// What a frozen picture's scripts declared, by instance id. `None` asks the card.
+    pub frozen_declared: Option<&'a HashMap<u64, Arc<ScriptDeclaration>>>,
     /// The time the forming bar has left, resolved once for the frame (a snapshot's is the one
     /// it was taken with). `None` when there is nothing to promise.
     pub countdown: Option<Countdown>,

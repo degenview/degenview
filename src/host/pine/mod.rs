@@ -271,6 +271,14 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
         self.serve(key, None)
     }
 
+    fn replay_started(&self) {
+        self.hold.retire();
+    }
+
+    fn replay_finished(&self) {
+        self.hold.settle();
+    }
+
     fn candles_over(&self, key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
         self.serve(key, Some(chart))
     }
@@ -810,6 +818,18 @@ mod tests {
 #[cfg(test)]
 mod grid_tests {
     use super::*;
+
+    #[test]
+    fn the_providers_replays_are_its_holds() {
+        let cache = SeriesCache::default();
+        let hold = SeriesHold::default();
+        let provider = KlineSecurityDataProvider::holding(hold.clone());
+        cache.seed(&hold, "OKX:ETH-USDT");
+        provider.replay_started();
+        assert_eq!(cache.live(), 1);
+        provider.replay_finished();
+        assert_eq!(cache.live(), 0);
+    }
 
     #[test]
     fn the_provider_says_which_grid_a_symbols_market_cuts() {

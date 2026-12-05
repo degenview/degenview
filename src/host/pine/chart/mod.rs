@@ -182,8 +182,8 @@ struct Run {
     /// The chart colours the script ran against; a change of app theme runs it again.
     theme: ChartTheme,
     worker: PineWorker,
-    /// The `request.*` series the worker's run reads, and until its first result those of the
-    /// run it replaced. Dropped with the run, which releases them.
+    /// The `request.*` series the worker's run reads, and until it has replayed those of the run
+    /// it replaced. Dropped with the run, which releases them.
     held_series: SeriesHold,
     requested: Option<RunRevision>,
     /// The bars of that request: what the next result is computed over.
@@ -473,7 +473,6 @@ impl ChartRuns {
                 continue;
             };
             while let Ok(result) = run.worker.results.try_recv() {
-                run.held_series.settle();
                 let mut batch = result.logs;
                 if self.logging_paused.contains(&instance.id) {
                     batch.events.retain(|event| !event.realtime);

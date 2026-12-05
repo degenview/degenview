@@ -80,6 +80,12 @@ impl Declarations {
         declared
     }
 
+    /// How many instances something is kept for.
+    #[cfg(test)]
+    pub fn len(&self) -> usize {
+        self.0.borrow().by_instance.len()
+    }
+
     /// Forgets the instances `stays` says no to.
     pub fn retain(&self, stays: impl Fn(u64) -> bool) {
         self.0.borrow_mut().by_instance.retain(|id, _| stays(*id));

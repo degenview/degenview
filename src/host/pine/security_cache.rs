@@ -79,31 +79,36 @@ type Entry = Mutex<Held>;
 #[derive(Clone, Default)]
 pub struct SeriesHold(Arc<Mutex<Holding>>);
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Holding {
+    /// What the replay going on, or the last one, asked for.
     asked: HashMap<SecurityKey, Arc<Entry>>,
-    /// What the run this one replaces held, until [`SeriesHold::settle`].
+    /// What was read before it, by this run or the one it replaces, until [`SeriesHold::settle`].
     inherited: Vec<Arc<Entry>>,
 }
 
 impl SeriesHold {
     /// A hold for the run that replaces this one's. It keeps this one's series, so the new run
-    /// finds them instead of fetching them again, until it has run and [`settle`](Self::settle)s.
+    /// finds them instead of fetching them again, until it has replayed and [`settle`](Self::settle)s.
     pub fn succeeding(&self) -> Self {
-        let holding = lock(&self.0);
-        let mut inherited = holding.inherited.clone();
-        for entry in holding.asked.values() {
-            if !inherited.iter().any(|held| Arc::ptr_eq(held, entry)) {
-                inherited.push(Arc::clone(entry));
-            }
-        }
-        Self(Arc::new(Mutex::new(Holding {
-            asked: HashMap::new(),
-            inherited,
-        })))
+        let holding = lock(&self.0).clone();
+        let next = Self(Arc::new(Mutex::new(holding)));
+        next.retire();
+        next
     }
 
-    /// The run has asked for what it reads: lets go of what was only inherited.
+    /// The run starts over: what it asked for is kept, but no longer counts as read.
+    pub fn retire(&self) {
+        let mut holding = lock(&self.0);
+        let Holding { asked, inherited } = &mut *holding;
+        for (_, entry) in asked.drain() {
+            if !inherited.iter().any(|held| Arc::ptr_eq(held, &entry)) {
+                inherited.push(entry);
+            }
+        }
+    }
+
+    /// The run has asked for what it reads: lets go of the rest.
     pub fn settle(&self) {
         lock(&self.0).inherited = Vec::new();
     }
@@ -595,6 +600,20 @@ mod tests {
                 .candles(&key(), chart(240), SETTLE, LATER, never, |_| None);
         assert!(failed.is_none());
         drop(first);
+        assert_eq!(cache.live(), 1);
+    }
+
+    #[test]
+    fn a_replay_lets_go_of_what_it_no_longer_asks_for() {
+        let (cache, hold) = seeded();
+        cache.seed(&hold, "OKX:BTC-USDT");
+        assert_eq!(cache.live(), 2);
+        hold.retire();
+        cache
+            .held_by(&hold)
+            .candles(&key(), chart(180), SETTLE, SEEDED + 1, never, no_tail);
+        assert_eq!(cache.live(), 2, "kept while the replay goes on");
+        hold.settle();
         assert_eq!(cache.live(), 1);
     }
 }

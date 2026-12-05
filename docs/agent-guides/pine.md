@@ -839,14 +839,19 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
     chart length (for off-grid stock bars). `Session::reset` clears `security_series`.
   - **Host cache lifetime.** `host::pine::security_cache` is process-wide but owns nothing: it
     holds `Weak` entries, and each `KlineSecurityDataProvider` keeps what it asked for in its
-    `SeriesHold` (the latest per `SecurityKey`). A series goes with its last holder. A chart run
-    that replaces another gets `SeriesHold::succeeding` and `settle`s on its first result, so an
-    input edit refetches nothing and a market or timeframe switch releases the old series. No size
-    cap: evicting a series a live script reads would refetch it every 30 s. The Studio's profiler
-    and debugger find the preview chart's series; they keep nothing between their own runs.
+    `SeriesHold` (the latest per `SecurityKey`). A series goes with its last holder.
+    `Session::reset` calls `SecurityDataProvider::replay_started` and `ExecutionController` calls
+    `replay_finished` once a replay gets through: what it did not ask for again is released. A
+    wrapping provider forwards both. A chart run that replaces another gets
+    `SeriesHold::succeeding`, so an input edit refetches nothing and a market or timeframe switch
+    releases the old series after the new run's first replay. An alert keeps a controller only
+    while an open chart feeds it (`PineSubscriptionHost::reconcile`). No size cap: evicting a
+    series a live script reads would refetch it every 30 s. The Studio's profiler and debugger
+    find the preview chart's series; they keep nothing between their own runs.
 - **Declarations.** `host::pine::declaration::Declarations` (one per `ChartCard`) is keyed by
   instance id only; whatever changes `ChartCard::instances` calls `forget_absent_declarations`.
-  A script not yet on a chart is compiled with `ScriptDeclaration::of`.
+  A script not yet on a chart is compiled with `ScriptDeclaration::of`. A frozen snapshot
+  carries its own declarations (`FrozenOutputs`) and never goes through the card's cache.
 
 - **Lookahead.** Without an offset, `lookahead_on` on a historical chart bar returns the requested
   bar as it ended, from the period's first chart bar (probe P04). `load_history` keeps the given

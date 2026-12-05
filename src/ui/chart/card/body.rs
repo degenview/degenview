@@ -574,6 +574,7 @@ impl ChartCard {
             outputs: &outputs,
             indicators,
             scripts: None,
+            frozen_declared: None,
             countdown: self.countdown,
             extended: self.shown_extended_quote(),
             delay: self.shown_delay(args.symbol, args.source),

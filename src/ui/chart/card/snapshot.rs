@@ -92,6 +92,9 @@ pub struct FrozenOutputs {
     outputs: Vec<Placed>,
     /// The scripts as they were, so the legend still names them.
     instances: Vec<PineInstance>,
+    /// What each of them declared, by instance id: the card's own cache follows its scripts as
+    /// they are now.
+    declared: HashMap<u64, Arc<ScriptDeclaration>>,
 }
 
 impl FrozenOutputs {
@@ -238,6 +241,11 @@ impl ChartCard {
         FrozenOutputs {
             outputs: self.last_pine_outputs(input, bars),
             instances: self.instances.clone(),
+            declared: self
+                .instances
+                .iter()
+                .map(|instance| (instance.id, self.declaration(instance)))
+                .collect(),
         }
     }
 
@@ -304,6 +312,7 @@ impl ChartCard {
                 (true, Some(frozen)) => &frozen.instances,
                 (true, None) => &self.instances,
             }),
+            frozen_declared: frame.outputs.map(|frozen| &frozen.declared),
             countdown: input.countdown,
             extended: input.extended,
             delay: self.shown_delay(input.symbol, source),
