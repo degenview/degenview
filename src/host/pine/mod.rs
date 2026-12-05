@@ -939,9 +939,15 @@ mod tests {
         let Reach::Series(made) = reach else {
             panic!("no series: {reach:?}");
         };
-        let at = made.iter().position(|c| c.open_time == 1_000 * HOUR).unwrap();
+        let at = made
+            .iter()
+            .position(|c| c.open_time == 1_000 * HOUR)
+            .unwrap();
         assert_eq!(made[at].volume, held(0, HOUR, 1)[0].volume);
-        assert!(made.windows(2).all(|w| w[1].open_time - w[0].open_time == HOUR));
+        assert!(
+            made.windows(2)
+                .all(|w| w[1].open_time - w[0].open_time == HOUR)
+        );
         assert_eq!(made.last(), hourly.last());
     }
 
