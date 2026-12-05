@@ -456,8 +456,19 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   chart start and chart bar length, and every later ask (the 30 s live refresh, a new chart bar, a
   rebuilt session) fetches from the newest held candle on, or from the first that may have changed if
   that is older, and splices that in, so the older candles keep their places. A history of tens of thousands of candles is many pages (20,000 one-minute
-  candles of OKX: 25 s), and the script waits for every one of them. The whole series is fetched again
-  only when the newer candles leave a hole, the chart's start moves, nothing held the series any more
+  candles of OKX: 25 s), and the script waits for every one of them.
+- The chart's start only says how far back its answer reaches, never which series it is. A start
+  nothing is held for (older history paged in, another chart timeframe) is answered from a series
+  held for another one (`KlineSecurityDataProvider::reach`): cut where this one begins (the newest
+  `series_count`, or for intrabars of the chart's span, from `chart_intrabar_start`), or with only
+  the older candles fetched and put before it. That gives the candles a fresh fetch would. Intrabars
+  are not made of a series of its own length, nor the other way round. Too few intrabars by
+  `calc_bars_count`, and a source that cannot serve older candles by themselves, fetch the whole
+  series. One fetch of a slot runs at a time (a chart's script and its alert ask at once): whoever
+  comes meanwhile waits and takes its answer, or its failure. Another start of the same series never
+  waits, so a short ask (the alerts ask on the UI thread) is not behind a long one.
+- The whole series is fetched again
+  only when the newer candles leave a hole, nothing held the series any more
   (see [Pine](pine.md#requestsecurity-slices), host cache lifetime), or the app restarts. A candle is
   final once it was fetched `DataSource::settle_delay_ms` after its close and no ask's end cut it off
   (a source that folds finer candles gives that one half formed); a source's correction later than
