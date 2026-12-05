@@ -47,7 +47,8 @@ pub enum Pace {
     /// Tiingo's free plan: 50 requests an hour, 1,000 a day.
     Tiingo,
     /// Alpaca's budget of requests a minute: they go at once while there is room. `waits` is
-    /// whether this one holds back until there is; one that does not is only counted.
+    /// whether this one may be held back until there is (where its thread can be held; the
+    /// adapter's say); one that does not is only counted.
     Alpaca {
         waits: bool,
     },

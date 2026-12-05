@@ -30,7 +30,7 @@ fn the_apps_lookup_cache_keeps_what_a_venue_puts_in_it() {
 }
 
 mod transport {
-    use super::super::http::{limiter, send};
+    use super::super::http::{is_held, limiter, send};
     use crate::service::net::http::{self, MAX_BODY_BYTES};
     use crate::service::net::rate_limit;
     use degenview_market::ports::http::{Error, Pace, Request, Retry};
@@ -65,6 +65,15 @@ mod transport {
             limiter(Pace::Kraken),
             limiter(Pace::CoinGecko)
         ));
+    }
+
+    #[test]
+    fn a_budgets_later_requests_wait_only_where_a_thread_may() {
+        assert!(is_held(Pace::Alpaca { waits: true }, true));
+        assert!(!is_held(Pace::Alpaca { waits: true }, false));
+        assert!(!is_held(Pace::Alpaca { waits: false }, true));
+        // A host that spaces its requests keeps its gap whoever asks.
+        assert!(is_held(Pace::Kraken, false));
     }
 
     /// What `send` handed to the transport, and when the wait for the host's turn came.
