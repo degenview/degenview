@@ -1,175 +1,99 @@
 //! Time zones for `hour(time, tz)`, `time(tf, session, tz)`, `timestamp(tz, …)` and
-//! `str.format_time`. The app carries no tz database, so this is a table of the zones scripts
-//! actually name (the IANA ids of the major exchanges' countries) with the daylight-saving rules
-//! those regions follow today. Fixed offsets (`UTC+3`, `GMT-05:30`) always work; a name outside
-//! the table is *unknown*, which callers read as UTC, and `ignored_features` warns about such a
-//! name wherever it appears as a string literal.
-//!
-//! Rules: United States and Canada (second Sunday of March to first Sunday of November since 2007,
-//! first Sunday of April to last Sunday of October from 1987), the European Union (last Sunday of
-//! March to last Sunday of October, 01:00 UTC), Australia's south-east and New Zealand (southern
-//! summer). History before those rules is not modelled.
+//! `str.format_time`. Named zones come from the IANA database compiled into the app (`jiff`'s bundled copy),
+//! with each zone's own history of offsets and daylight-saving rules. Fixed offsets (`UTC+3`,
+//! `GMT+0530`, `Z`) work too. The names are TradingView's ([`resolve`]); `ignored_features` warns
+//! about another one written as a string literal.
 
+use std::sync::LazyLock;
+
+use jiff::Timestamp;
+use jiff::tz::{AmbiguousOffset, Offset, TimeZone, TimeZoneDatabase};
+
+#[cfg(test)]
 use super::calendar;
 
+#[cfg(test)]
 const HOUR: i64 = 3_600;
-const DAY_MS: i64 = 86_400_000;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Rule {
-    None,
-    UnitedStates,
-    Europe,
-    Australia,
-    NewZealand,
-    Brazil,
+/// The compiled-in zones, never the system's. It keeps the ones it has read.
+static ZONES: LazyLock<TimeZoneDatabase> = LazyLock::new(TimeZoneDatabase::bundled);
+
+/// A resolved zone.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Zone {
+    /// Always this many seconds east of UTC.
+    Fixed(i64),
+    Named(TimeZone),
 }
 
-/// A resolved zone: its standard offset east of UTC in seconds and its daylight-saving rule.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Zone {
-    standard: i64,
-    rule: Rule,
-}
-
-/// `(name, standard offset in seconds, rule)`. Names compare case-insensitively.
-const ZONES: &[(&str, i64, Rule)] = &[
-    ("UTC", 0, Rule::None),
-    ("GMT", 0, Rule::None),
-    ("Z", 0, Rule::None),
-    ("Etc/UTC", 0, Rule::None),
-    ("Etc/GMT", 0, Rule::None),
-    ("Etc/Universal", 0, Rule::None),
-    ("Etc/Zulu", 0, Rule::None),
-    ("America/New_York", -5 * HOUR, Rule::UnitedStates),
-    ("US/Eastern", -5 * HOUR, Rule::UnitedStates),
-    ("America/Detroit", -5 * HOUR, Rule::UnitedStates),
-    ("America/Toronto", -5 * HOUR, Rule::UnitedStates),
-    ("America/Chicago", -6 * HOUR, Rule::UnitedStates),
-    ("US/Central", -6 * HOUR, Rule::UnitedStates),
-    ("America/Winnipeg", -6 * HOUR, Rule::UnitedStates),
-    ("America/Denver", -7 * HOUR, Rule::UnitedStates),
-    ("US/Mountain", -7 * HOUR, Rule::UnitedStates),
-    ("America/Edmonton", -7 * HOUR, Rule::UnitedStates),
-    ("America/Phoenix", -7 * HOUR, Rule::None),
-    ("America/Los_Angeles", -8 * HOUR, Rule::UnitedStates),
-    ("US/Pacific", -8 * HOUR, Rule::UnitedStates),
-    ("America/Vancouver", -8 * HOUR, Rule::UnitedStates),
-    ("America/Anchorage", -9 * HOUR, Rule::UnitedStates),
-    ("Pacific/Honolulu", -10 * HOUR, Rule::None),
-    ("America/Halifax", -4 * HOUR, Rule::UnitedStates),
-    ("America/St_Johns", -3 * HOUR - 1_800, Rule::UnitedStates),
-    ("America/Mexico_City", -6 * HOUR, Rule::None),
-    ("America/Bogota", -5 * HOUR, Rule::None),
-    ("America/Lima", -5 * HOUR, Rule::None),
-    ("America/Caracas", -4 * HOUR, Rule::None),
-    ("America/Sao_Paulo", -3 * HOUR, Rule::Brazil),
-    ("America/Argentina/Buenos_Aires", -3 * HOUR, Rule::None),
-    ("America/Buenos_Aires", -3 * HOUR, Rule::None),
-    ("Europe/London", 0, Rule::Europe),
-    ("Europe/Dublin", 0, Rule::Europe),
-    ("Europe/Lisbon", 0, Rule::Europe),
-    ("Atlantic/Reykjavik", 0, Rule::None),
-    ("Europe/Paris", HOUR, Rule::Europe),
-    ("Europe/Berlin", HOUR, Rule::Europe),
-    ("Europe/Madrid", HOUR, Rule::Europe),
-    ("Europe/Rome", HOUR, Rule::Europe),
-    ("Europe/Amsterdam", HOUR, Rule::Europe),
-    ("Europe/Brussels", HOUR, Rule::Europe),
-    ("Europe/Vienna", HOUR, Rule::Europe),
-    ("Europe/Zurich", HOUR, Rule::Europe),
-    ("Europe/Stockholm", HOUR, Rule::Europe),
-    ("Europe/Oslo", HOUR, Rule::Europe),
-    ("Europe/Copenhagen", HOUR, Rule::Europe),
-    ("Europe/Warsaw", HOUR, Rule::Europe),
-    ("Europe/Prague", HOUR, Rule::Europe),
-    ("Europe/Budapest", HOUR, Rule::Europe),
-    ("Europe/Luxembourg", HOUR, Rule::Europe),
-    ("Europe/Athens", 2 * HOUR, Rule::Europe),
-    ("Europe/Helsinki", 2 * HOUR, Rule::Europe),
-    ("Europe/Kiev", 2 * HOUR, Rule::Europe),
-    ("Europe/Kyiv", 2 * HOUR, Rule::Europe),
-    ("Europe/Bucharest", 2 * HOUR, Rule::Europe),
-    ("Europe/Sofia", 2 * HOUR, Rule::Europe),
-    ("Europe/Istanbul", 3 * HOUR, Rule::None),
-    ("Europe/Moscow", 3 * HOUR, Rule::None),
-    ("Europe/Minsk", 3 * HOUR, Rule::None),
-    ("Africa/Johannesburg", 2 * HOUR, Rule::None),
-    ("Africa/Lagos", HOUR, Rule::None),
-    ("Africa/Nairobi", 3 * HOUR, Rule::None),
-    ("Asia/Riyadh", 3 * HOUR, Rule::None),
-    ("Asia/Qatar", 3 * HOUR, Rule::None),
-    ("Asia/Tehran", 3 * HOUR + 1_800, Rule::None),
-    ("Asia/Dubai", 4 * HOUR, Rule::None),
-    ("Asia/Karachi", 5 * HOUR, Rule::None),
-    ("Asia/Kolkata", 5 * HOUR + 1_800, Rule::None),
-    ("Asia/Calcutta", 5 * HOUR + 1_800, Rule::None),
-    ("Asia/Dhaka", 6 * HOUR, Rule::None),
-    ("Asia/Bangkok", 7 * HOUR, Rule::None),
-    ("Asia/Jakarta", 7 * HOUR, Rule::None),
-    ("Asia/Ho_Chi_Minh", 7 * HOUR, Rule::None),
-    ("Asia/Shanghai", 8 * HOUR, Rule::None),
-    ("Asia/Hong_Kong", 8 * HOUR, Rule::None),
-    ("Asia/Singapore", 8 * HOUR, Rule::None),
-    ("Asia/Taipei", 8 * HOUR, Rule::None),
-    ("Asia/Manila", 8 * HOUR, Rule::None),
-    ("Asia/Kuala_Lumpur", 8 * HOUR, Rule::None),
-    ("Australia/Perth", 8 * HOUR, Rule::None),
-    ("Asia/Tokyo", 9 * HOUR, Rule::None),
-    ("Asia/Seoul", 9 * HOUR, Rule::None),
-    ("Australia/Darwin", 9 * HOUR + 1_800, Rule::None),
-    ("Australia/Adelaide", 9 * HOUR + 1_800, Rule::Australia),
-    ("Australia/Brisbane", 10 * HOUR, Rule::None),
-    ("Australia/Sydney", 10 * HOUR, Rule::Australia),
-    ("Australia/Melbourne", 10 * HOUR, Rule::Australia),
-    ("Australia/Canberra", 10 * HOUR, Rule::Australia),
-    ("Australia/Hobart", 10 * HOUR, Rule::Australia),
-    ("Pacific/Auckland", 12 * HOUR, Rule::NewZealand),
-    ("Pacific/Fiji", 12 * HOUR, Rule::None),
-];
-
-/// The zone a name stands for: a table entry, or a fixed offset (`UTC+3`, `GMT-05:30`).
+/// The zone a name stands for, taking the names TradingView takes: an IANA id in its own letter
+/// case, or `UTC`, `GMT` or `UT` with an offset (`UTC+3`, `GMT-05:30`), or `Z`. Anything else is
+/// no zone, and stops a script that passes it.
 pub fn resolve(name: &str) -> Option<Zone> {
-    let name = name.trim();
-    if let Some(&(_, standard, rule)) = ZONES
-        .iter()
-        .find(|(candidate, _, _)| candidate.eq_ignore_ascii_case(name))
-    {
-        return Some(Zone { standard, rule });
+    // UTC under names the database does not have.
+    if matches!(name, "Z" | "UT" | "UTC0") {
+        return Some(Zone::Fixed(0));
     }
-    fixed_offset(name).map(|standard| Zone {
-        standard,
-        rule: Rule::None,
-    })
+    if let Some(offset) = fixed_offset(name) {
+        return Some(Zone::Fixed(offset));
+    }
+    // In the database, but TradingView has no zone of these names.
+    if matches!(
+        name,
+        "EST" | "MST" | "HST" | "ROC" | "Factory" | "Etc/Unknown"
+    ) {
+        return None;
+    }
+    // The database finds a name in any letter case.
+    let zone = ZONES.get(name).ok()?;
+    (zone.iana_name() == Some(name)).then_some(Zone::Named(zone))
 }
 
-/// `UTC+3`, `GMT-05:30`, `utc - 5`: seconds east of UTC.
+/// `UTC+3`, `GMT-05:30`, `UT+0530`: seconds east of UTC. The digits are `h`, `hh`, `hmm`, `hhmm`,
+/// `hhmmss`, `h:mm`, `hh:mm` or `hh:mm:ss`, up to 18 hours.
 fn fixed_offset(name: &str) -> Option<i64> {
-    let compact: String = name.to_uppercase().chars().filter(|c| *c != ' ').collect();
-    for prefix in ["UTC", "GMT"] {
-        let Some(offset) = compact.strip_prefix(prefix) else {
-            continue;
-        };
-        let mut chars = offset.chars();
-        let sign = match chars.next() {
-            Some('+') => 1,
-            Some('-') => -1,
-            _ => return None,
-        };
-        let digits: Vec<&str> = chars.as_str().split(':').collect();
-        let hours = digits.first()?.parse::<i64>().ok()?;
-        let minutes = digits
-            .get(1)
-            .and_then(|m| m.parse::<i64>().ok())
-            .unwrap_or(0);
-        let seconds = sign * (hours * 3600 + minutes * 60);
-        return (seconds.abs() <= 18 * 3600).then_some(seconds);
-    }
-    None
+    let offset = ["UTC", "GMT", "UT"]
+        .iter()
+        .find_map(|prefix| name.strip_prefix(prefix))?;
+    let sign = match offset.bytes().next()? {
+        b'+' => 1,
+        b'-' => -1,
+        _ => return None,
+    };
+    let number = |text: &str| {
+        text.bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| text.parse::<i64>().ok())
+            .flatten()
+    };
+    let mut parts = offset[1..].split(':');
+    let first = parts.next()?;
+    let (hours, minutes, seconds) = match (parts.next(), parts.next(), parts.next()) {
+        (None, ..) => {
+            let value = number(first)?;
+            match first.len() {
+                1 | 2 => (value, 0, 0),
+                3 | 4 => (value / 100, value % 100, 0),
+                6 => (value / 10_000, value / 100 % 100, value % 100),
+                _ => return None,
+            }
+        }
+        (Some(minutes), None, _) if first.len() <= 2 && minutes.len() == 2 => {
+            (number(first)?, number(minutes)?, 0)
+        }
+        (Some(minutes), Some(seconds), None)
+            if [first, minutes, seconds].iter().all(|part| part.len() == 2) =>
+        {
+            (number(first)?, number(minutes)?, number(seconds)?)
+        }
+        _ => return None,
+    };
+    let total = hours * 3600 + minutes * 60 + seconds;
+    (minutes < 60 && seconds < 60 && total <= 18 * 3600).then_some(sign * total)
 }
 
-/// Whether `text` is spelled like an IANA id (`Region/City`) — what scripts pass that the table
-/// may not know.
+/// Whether `text` is spelled like an IANA id (`Region/City`) — what scripts pass that may
+/// name no zone.
 pub fn looks_like_iana(text: &str) -> bool {
     let mut parts = text.split('/');
     let (Some(region), Some(city)) = (parts.next(), parts.next()) else {
@@ -197,110 +121,35 @@ pub fn looks_like_iana(text: &str) -> bool {
 impl Zone {
     /// Seconds east of UTC at the UTC instant `utc_ms`.
     pub fn offset_at(&self, utc_ms: i64) -> i64 {
-        if self.rule != Rule::None && self.in_daylight_time(utc_ms) {
-            self.standard + HOUR
-        } else {
-            self.standard
+        match self {
+            Self::Fixed(seconds) => *seconds,
+            Self::Named(zone) => Timestamp::from_millisecond(utc_ms)
+                .map_or(0, |at| i64::from(zone.to_offset(at).seconds())),
         }
     }
 
     /// Seconds east of UTC for a wall-clock reading `local_ms` (the local time written as if it
-    /// were UTC). In the hour a spring-forward skips, the standard offset applies; in the hour a
-    /// fall-back repeats, the first (daylight) reading.
+    /// were UTC). As TradingView reads them: in the hour a spring-forward skips, the offset from
+    /// before the change applies, and in the hour a fall-back repeats, the one from after it (the
+    /// second reading).
     pub fn offset_for_local(&self, local_ms: i64) -> i64 {
-        let daylight = self.standard + HOUR;
-        if self.rule != Rule::None && self.in_daylight_time(local_ms - daylight * 1_000) {
-            daylight
-        } else {
-            self.standard
-        }
-    }
-
-    fn in_daylight_time(&self, utc_ms: i64) -> bool {
-        let year = calendar::components(utc_ms + self.standard * 1_000).year;
-        let (start, end) = self.transitions(year);
-        if start == end {
-            return false;
-        }
-        match self.rule {
-            // Southern hemisphere: daylight time spans the new year.
-            Rule::Australia | Rule::NewZealand | Rule::Brazil => utc_ms >= start || utc_ms < end,
-            _ => utc_ms >= start && utc_ms < end,
-        }
-    }
-
-    /// The UTC instants daylight time begins and ends in `year` (in the southern hemisphere the
-    /// end falls earlier in the year than the start).
-    fn transitions(&self, year: i64) -> (i64, i64) {
-        let at = |month: i64, day: i64, seconds_utc: i64| {
-            calendar::make(year, month, day, 0, 0, 0, 0).unwrap_or(0) + seconds_utc * 1_000
+        let zone = match self {
+            Self::Fixed(seconds) => return *seconds,
+            Self::Named(zone) => zone,
         };
-        let s = self.standard;
-        match self.rule {
-            Rule::UnitedStates => {
-                let (start_day, end_day, start_month, end_month) = if year >= 2007 {
-                    (nth_sunday(year, 3, 2), nth_sunday(year, 11, 1), 3, 11)
-                } else {
-                    (nth_sunday(year, 4, 1), last_sunday(year, 10), 4, 10)
-                };
-                // 02:00 local on both days: standard time at the start, daylight time at the end.
-                (
-                    at(start_month, start_day, 2 * HOUR - s),
-                    at(end_month, end_day, 2 * HOUR - (s + HOUR)),
-                )
-            }
-            Rule::Europe => (
-                at(3, last_sunday(year, 3), HOUR),
-                at(10, last_sunday(year, 10), HOUR),
-            ),
-            Rule::Australia => (
-                at(10, nth_sunday(year, 10, 1), 2 * HOUR - s),
-                at(4, nth_sunday(year, 4, 1), 2 * HOUR - s),
-            ),
-            Rule::NewZealand => (
-                at(9, last_sunday(year, 9), 2 * HOUR - s),
-                at(4, nth_sunday(year, 4, 1), 2 * HOUR - s),
-            ),
-            Rule::Brazil => {
-                // Brazil observed DST until February 2019 (abolished in April 2019).
-                if year > 2019 {
-                    (0, 0)
-                } else {
-                    let (start_month, start_day) = if year == 2018 {
-                        (11, nth_sunday(year, 11, 1))
-                    } else if year < 2018 {
-                        (10, nth_sunday(year, 10, 3))
-                    } else {
-                        (0, 0)
-                    };
-                    let end_day = nth_sunday(year, 2, 3);
-                    let start_utc = if start_month > 0 {
-                        at(start_month, start_day, -s)
-                    } else {
-                        i64::MAX
-                    };
-                    let end_utc = at(2, end_day, -(s + HOUR));
-                    (start_utc, end_utc)
-                }
-            }
-            Rule::None => (0, 0),
-        }
+        let Ok(local) = Timestamp::from_millisecond(local_ms) else {
+            return 0;
+        };
+        let offset = match zone
+            .to_ambiguous_timestamp(Offset::UTC.to_datetime(local))
+            .offset()
+        {
+            AmbiguousOffset::Unambiguous { offset } => offset,
+            AmbiguousOffset::Gap { before, .. } => before,
+            AmbiguousOffset::Fold { after, .. } => after,
+        };
+        i64::from(offset.seconds())
     }
-}
-
-/// The day of the month of the `n`th Sunday.
-fn nth_sunday(year: i64, month: i64, n: i64) -> i64 {
-    let first = calendar::make(year, month, 1, 0, 0, 0, 0).unwrap_or(0);
-    // `weekday` is 1 for Sunday.
-    let weekday = calendar::components(first).weekday;
-    let first_sunday = 1 + (8 - weekday) % 7;
-    first_sunday + (n - 1) * 7
-}
-
-fn last_sunday(year: i64, month: i64) -> i64 {
-    let next_month = calendar::make(year, month + 1, 1, 0, 0, 0, 0).unwrap_or(0);
-    let last = calendar::components(next_month - DAY_MS);
-    last.day - (last.weekday - 1)
 }
 
 #[cfg(test)]
@@ -318,15 +167,138 @@ mod tests {
     #[test]
     fn fixed_offsets_and_names_resolve() {
         assert_eq!(resolve("UTC+3").map(|z| z.offset_at(0)), Some(3 * HOUR));
-        assert_eq!(resolve("utc - 5").map(|z| z.offset_at(0)), Some(-5 * HOUR));
-        assert_eq!(
-            resolve("GMT+05:30").map(|z| z.offset_at(0)),
-            Some(5 * HOUR + 1_800)
-        );
+        assert_eq!(resolve("UTC-5").map(|z| z.offset_at(0)), Some(-5 * HOUR));
+        for name in ["GMT+05:30", "GMT+0530", "UTC+0530"] {
+            assert_eq!(
+                resolve(name).map(|z| z.offset_at(0)),
+                Some(5 * HOUR + 1_800),
+                "{name}"
+            );
+        }
         assert_eq!(resolve("UTC+99"), None);
         assert_eq!(resolve("UTCX"), None);
         assert_eq!(resolve("Mars/Olympus"), None);
-        assert_eq!(resolve("america/new_york"), resolve("America/New_York"));
+    }
+
+    #[test]
+    fn only_the_names_tradingview_takes_are_zones() {
+        // Compared with TradingView, which stops a script that passes one of the second list.
+        for (name, offset) in [
+            ("Z", 0),
+            ("UT", 0),
+            ("UTC0", 0),
+            ("GMT0", 0),
+            ("GMT+0", 0),
+            ("GMT-0", 0),
+            ("UT-3", -3 * HOUR),
+            ("UT+0530", 5 * HOUR + 1_800),
+            ("UTC+05", 5 * HOUR),
+            ("UTC+005", 300),
+            ("UTC+530", 5 * HOUR + 1_800),
+            ("GMT+0:00", 0),
+            ("UTC+05:30:15", 5 * HOUR + 1_815),
+            ("UTC+053000", 5 * HOUR + 1_800),
+            ("UTC+1800", 18 * HOUR),
+            ("GMT-18", -18 * HOUR),
+        ] {
+            assert_eq!(
+                resolve(name).map(|z| z.offset_at(0)),
+                Some(offset),
+                "{name}"
+            );
+        }
+        for name in [
+            "Zulu",
+            "UCT",
+            "GMT",
+            "UTC",
+            "Etc/UTC",
+            "Etc/UCT",
+            "Etc/GMT0",
+            "Etc/GMT+0",
+            "Etc/GMT+12",
+            "Etc/GMT-14",
+            "US/Eastern",
+            "US/East-Indiana",
+            "EST5EDT",
+            "MST7MDT",
+            "PST8PDT",
+            "CET",
+            "EET",
+            "MET",
+            "WET",
+            "Japan",
+            "PRC",
+            "ROK",
+            "Cuba",
+            "Eire",
+            "NZ",
+            "GB-Eire",
+            "W-SU",
+            "Navajo",
+            "Universal",
+            "Greenwich",
+            "Mexico/General",
+            "Canada/Pacific",
+            "Antarctica/Troll",
+            "Pacific/Kanton",
+            "America/Nuuk",
+            "Asia/Calcutta",
+            "Asia/Rangoon",
+            "Europe/Kyiv",
+            "America/Argentina/Salta",
+        ] {
+            assert!(resolve(name).is_some(), "{name}");
+        }
+        for name in [
+            "asia/bahrain",
+            "ASIA/BAHRAIN",
+            "Asia/bahrain",
+            "america/new_york",
+            "Etc/utc",
+            "gmt",
+            "utc",
+            "utc0",
+            "utc+3",
+            "Ut+5",
+            "z",
+            "est",
+            "EST",
+            "MST",
+            "HST",
+            "ROC",
+            "Factory",
+            "Etc/Unknown",
+            "UT0",
+            "UTC00",
+            "UTC5",
+            "GMT5",
+            "UTC530",
+            "UTC05:30",
+            "UCT+1",
+            "Etc/GMT+5:30",
+            "GMT +5",
+            "UTC+3 ",
+            "UTC+",
+            "UTC++5",
+            "UTC+19",
+            "UTC+24",
+            "UTC+18:01",
+            "UTC+05:60",
+            "UTC+5:75",
+            "UTC+5:5",
+            "UTC+5:00:00",
+            "UTC+5305",
+            "UTC+00005",
+            "+03:00",
+            "+0300",
+            "+0200",
+            "-5",
+            "Asia/Olympus",
+            "",
+        ] {
+            assert_eq!(resolve(name), None, "{name:?}");
+        }
     }
 
     #[test]
@@ -374,6 +346,41 @@ mod tests {
         assert_eq!(new_york.offset_for_local(local(7, 15, 9)), -4 * HOUR);
         // The day DST starts: 09:30 is already summer time.
         assert_eq!(new_york.offset_for_local(local(3, 10, 9)), -4 * HOUR);
+    }
+
+    #[test]
+    fn zones_beyond_the_major_exchanges_resolve_with_their_own_rules() {
+        assert_eq!(offset("Asia/Bahrain", utc(2026, 1, 15, 12, 0)), 3);
+        assert_eq!(offset("Asia/Bahrain", utc(2026, 7, 15, 12, 0)), 3);
+        // Rules no hand-written table of ours modelled.
+        assert_eq!(offset("Asia/Jerusalem", utc(2024, 7, 1, 12, 0)), 3);
+        assert_eq!(offset("Africa/Cairo", utc(2024, 7, 1, 12, 0)), 3);
+        assert_eq!(offset("America/Santiago", utc(2024, 7, 1, 12, 0)), -4);
+        assert_eq!(offset("Asia/Beirut", utc(2024, 1, 1, 12, 0)), 2);
+        // History: Moscow kept UTC+4 from 2011 to 2014, Istanbul changed its clocks until 2016.
+        assert_eq!(offset("Europe/Moscow", utc(2012, 7, 1, 0, 0)), 4);
+        assert_eq!(offset("Europe/Istanbul", utc(2015, 1, 15, 0, 0)), 2);
+        assert_eq!(offset("Europe/Istanbul", utc(2015, 7, 15, 0, 0)), 3);
+        // IANA counts the `Etc/GMT` zones' sign the other way round.
+        assert_eq!(offset("Etc/GMT+5", 0), -5);
+        assert_eq!(offset("US/Eastern", utc(2024, 7, 1, 0, 0)), -4);
+        assert_eq!(offset("Z", 0), 0);
+    }
+
+    #[test]
+    fn a_skipped_or_repeated_wall_clock_hour_still_has_an_offset() {
+        let new_york = resolve("America/New_York").unwrap();
+        let local = |month, day, hour| calendar::make(2024, month, day, hour, 30, 0, 0).unwrap();
+        // 02:30 does not happen on March 10; 01:30 happens twice on November 3.
+        assert_eq!(new_york.offset_for_local(local(3, 10, 2)), -5 * HOUR);
+        assert_eq!(new_york.offset_for_local(local(11, 3, 1)), -5 * HOUR);
+        let sydney = resolve("Australia/Sydney").unwrap();
+        assert_eq!(sydney.offset_for_local(local(10, 6, 2)), 10 * HOUR);
+        assert_eq!(sydney.offset_for_local(local(4, 7, 2)), 10 * HOUR);
+        // Dublin counts its winter time as the daylight one; the order of the two is the same.
+        let dublin = resolve("Europe/Dublin").unwrap();
+        assert_eq!(dublin.offset_for_local(local(3, 31, 1)), 0);
+        assert_eq!(dublin.offset_for_local(local(10, 27, 1)), 0);
     }
 
     #[test]

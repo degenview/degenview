@@ -16,7 +16,7 @@ const TARGET_LEFT: f32 = 300.0;
 
 /// Where it is kept whether only the rows still to match are listed.
 pub(super) fn filter(opening: u64) -> Id {
-    Id::new(("tradingview-filter", opening))
+    Id::unique(("tradingview-filter", opening))
 }
 
 pub(super) fn tally(content: &Content<'_>, symbols: &[(TvSymbol, Usage)]) -> Tally {
@@ -187,7 +187,7 @@ fn symbol_row(
     let caption = words::usage(symbol.exchange(), usage);
     let clicked = matching::row(
         ui,
-        Id::new(("tradingview-symbol", symbol.as_str())),
+        Id::unique(("tradingview-symbol", symbol.as_str())),
         &matching::Row {
             name: symbol.ticker(),
             caption: &caption,

@@ -430,7 +430,7 @@ fn a_selected_drawing_floats_its_toolbar_and_a_hidden_chart_area_does_not() {
     assert!(
         chart
             .ctx
-            .memory(|memory| memory.area_rect(egui::Id::new("drawing-toolbar")))
+            .memory(|memory| memory.area_rect(egui::Id::unique("drawing-toolbar")))
             .is_some()
     );
 }

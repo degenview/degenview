@@ -2088,6 +2088,10 @@ msgstr "Precio de Bitcoin"
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Los mercados de Bitvavo se escriben BASE-COTIZADA, como BTC-EUR"
 
+#: src/model/watchlist/text.rs
+msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
+msgstr "Los mercados de Hyperliquid se escriben como BTC, xyz:SP500 o PURR/USDC"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "Azul"
@@ -2710,6 +2714,11 @@ msgstr "Modificar orden"
 #: src/model/watchlist/quote.rs
 msgid "Change over the last 24 hours"
 msgstr "Variación en las últimas 24 horas"
+
+#: src/model/watchlist/quote.rs
+msgctxt "watchlist status"
+msgid "Delayed"
+msgstr "Retrasado"
 
 #: src/model/watchlist/quote.rs
 msgid "Change over the market's comparison window"
@@ -4341,6 +4350,10 @@ msgstr "Las criptomonedas y acciones que añadas a una lista de seguimiento apar
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
 msgstr "Exchanges de criptomonedas"
+
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr "Sentimiento cripto"
 
 #: src/ui/alert/editor.rs src/ui/paper/account_sheet.rs
 msgid "Currency"
@@ -6211,8 +6224,8 @@ msgid "Filter by portfolio"
 msgstr "Filtrar por cartera"
 
 #: src/ui/chart/symbol_picker/search.rs
-msgid "Filter indices and portfolio views"
-msgstr "Filtrar índices y vistas de cartera"
+msgid "Filter sentiment charts and portfolio views"
+msgstr "Filtrar gráficos de sentimiento y vistas de cartera"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Filter levels"
@@ -7413,6 +7426,10 @@ msgstr "Indicadores: añade uno al gráfico activo"
 msgid "Indicators: this chart takes none"
 msgstr "Indicadores: este gráfico no admite ninguno"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr "Índices"
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr "Infinito"
@@ -7849,6 +7866,10 @@ msgstr "Nombre del diseño"
 msgid "Layout name only"
 msgstr "Solo el nombre del diseño"
 
+#: src/model/tab/title.rs
+msgid "stale"
+msgstr "desactualizado"
+
 #: src/ui/workspace/toolbar.rs
 msgid "Layout: {help}"
 msgstr "Diseño: {help}"
@@ -8124,6 +8145,10 @@ msgstr "Línea {line}: la comisión no es un número igual o mayor que cero."
 #: src/model/portfolio/csv.rs
 msgid "Line {line}: the price is not a number of zero or more."
 msgstr "Línea {line}: el precio no es un número igual o mayor que cero."
+
+#: src/model/portfolio/csv.rs
+msgid "Line {line}: this market can't be held in a portfolio."
+msgstr "Línea {line}: este mercado no se puede mantener en una cartera."
 
 #: src/model/portfolio/csv.rs
 msgid "Line {line}: total value differs from price × amount."
@@ -8632,10 +8657,6 @@ msgstr "Mercado cerrado"
 #: src/ui/settings/network/mod.rs
 msgid "Market data, live price feeds, updates, link previews, webhooks, AI requests, chart sharing and live trading."
 msgstr "Datos de mercado, precios en vivo, actualizaciones, vistas previas de enlaces, webhooks, solicitudes de IA, compartir gráficos y trading en real."
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
-msgstr "Índices de mercado"
 
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Market open"
@@ -9837,6 +9858,10 @@ msgstr "No es una sesión. Escríbela como 0930-1600, con los días tras dos pun
 msgid "Not allowed"
 msgstr "No permitido"
 
+#: src/model/watchlist/text.rs
+msgid "Not an index DegenView charts"
+msgstr "No es un índice que DegenView muestre"
+
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
 msgstr "No se aplicó automáticamente: {reason}"
@@ -10139,8 +10164,8 @@ msgid "OBV"
 msgstr "OBV"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr "Valores OHLC"
+msgid "Chart values"
+msgstr "Valores del gráfico"
 
 #: src/pine_studio/sheets.rs src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs src/ui/kit/confirm.rs
@@ -10476,8 +10501,8 @@ msgid "Open {layout}"
 msgstr "Abrir {layout}"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "Open, high, low and close under the crosshair, with volume where the market has it."
-msgstr "Apertura, máximo, mínimo y cierre bajo la cruz, con volumen si el mercado lo tiene."
+msgid "Open, high, low and close above the chart, for the bar under the crosshair or else the last one."
+msgstr "Apertura, máximo, mínimo y cierre sobre el gráfico, de la vela bajo la cruz o, si no, de la última."
 
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
@@ -10846,6 +10871,14 @@ msgstr "Pausar (Shift–Flecha abajo)"
 msgid "Pause a price alert"
 msgstr "Pausar una alerta de precio"
 
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr "Pausar animación"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
+msgstr "Reproducir animación"
+
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"
 msgstr "Pausar alerta"
@@ -11169,6 +11202,10 @@ msgstr "Punto en la espiral"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point {number}"
 msgstr "Punto {number}"
+
+#: src/model/alert/unit/mod.rs
+msgid "Points"
+msgstr "Puntos"
 
 #: src/model/drawings/tool.rs
 msgid "Polyline"
@@ -12057,6 +12094,10 @@ msgstr "Quitar de favoritos"
 msgid "Remove from watchlist"
 msgstr "Quitar de la lista de seguimiento"
 
+#: src/ui/chart/card/header.rs
+msgid "Data is delayed"
+msgstr "Los datos llevan retraso"
+
 #: src/ui/webhook/editor.rs
 msgid "Remove header"
 msgstr "Quitar cabecera"
@@ -12132,10 +12173,6 @@ msgstr[1] "Quitar {count} indicadores"
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Remove {name} from this chart"
 msgstr "Quitar {name} de este gráfico"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "Remove {title}"
-msgstr "Quitar {title}"
 
 #: src/ui/settings/card.rs
 msgid "Removed"
@@ -13570,10 +13607,6 @@ msgstr "Configura tu cuenta de Oanda en Ajustes antes de usar sus gráficos."
 #: src/ui/drawing/layer/menu.rs src/ui/window/tab_bar/mod.rs
 msgid "Settings"
 msgstr "Ajustes"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "Settings {title}"
-msgstr "Ajustes de {title}"
 
 #: src/model/chart/context/mod.rs src/native_bridge.rs
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/indicator_strip.rs
@@ -15787,10 +15820,6 @@ msgstr "El valor de cada barra que sigue el gráfico. Los scripts siguen leyendo
 msgid "The value of each candle the line follows."
 msgstr "El valor de cada vela que sigue la línea."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The values box under the crosshair is hidden. The crosshair itself stays."
-msgstr "El cuadro de valores bajo la cruz está oculto. La cruz se mantiene."
-
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."
 msgstr "La plataforma rechazaría esta orden."
@@ -16055,6 +16084,15 @@ msgstr "Esta clave puede mover fondos. DegenView nunca mueve fondos y no lo nece
 #: src/model/broker/chart.rs
 msgid "This key can view but not trade."
 msgstr "Esta clave puede ver, pero no operar."
+
+#: src/model/portfolio/mod.rs
+msgid "This market can't be held in a portfolio."
+msgstr "Este mercado no se puede mantener en una cartera."
+
+#: src/model/chart/kind.rs
+#: src/ui/chart/settings/indicators.rs
+msgid "This market has no volume at this timeframe"
+msgstr "Este mercado no tiene volumen en este marco temporal"
 
 #: src/ui/settings/brokers.rs
 msgid "This key can view but not trade. You can watch balances and orders; to place orders, create a key with the Trade permission."
@@ -16659,6 +16697,18 @@ msgstr "Tipografía"
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "US Dollar"
 msgstr "Dólar estadounidense"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
+msgstr "Buscar índices"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
+msgstr "Escribe el nombre o el ticker de un índice: US500, DE30, JP225."
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
+msgstr "Índices de EE. UU."
 
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
@@ -17997,10 +18047,6 @@ msgstr "color.red, math.pi y el resto de valores fijos."
 msgid "could not measure it ({error})"
 msgstr "no se ha podido medir ({error})"
 
-#: src/model/tab/title.rs
-msgid "delayed"
-msgstr "con retraso"
-
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"
 msgstr "p. ej., Inversión a largo plazo"
@@ -18723,12 +18769,6 @@ msgid_plural "{count} hr. ago"
 msgstr[0] "hace {count} h"
 msgstr[1] "hace {count} h"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} indicator"
-msgid_plural "{count} indicators"
-msgstr[0] "{count} indicador"
-msgstr[1] "{count} indicadores"
-
 #: src/workspace/chart/context/mod.rs
 msgid "{count} indicator will be removed from this chart. Saved scripts are kept, and you can undo it."
 msgid_plural "{count} indicators will be removed from this chart. Saved scripts are kept, and you can undo it."
@@ -18874,12 +18914,6 @@ msgid "{count} more in the orders panel"
 msgid_plural "{count} more in the orders panel"
 msgstr[0] "{count} más en el panel de órdenes"
 msgstr[1] "{count} más en el panel de órdenes"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} more indicator"
-msgid_plural "{count} more indicators"
-msgstr[0] "{count} indicador más"
-msgstr[1] "{count} indicadores más"
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "{count} more point: drag it on the chart."
@@ -19355,10 +19389,6 @@ msgstr "{label} dice que la imagen es demasiado grande."
 #: src/model/chart/snapshot/mod.rs
 msgid "{label} took too long to answer."
 msgstr "{label} ha tardado demasiado en responder."
-
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
-msgstr "{label} · {price}"
 
 #: src/ui/kit/markdown_view.rs
 msgid "{label} …"
@@ -22117,3 +22147,62 @@ msgstr "Orden simulada de {symbol} cancelada: cotiza en {quote}, que una cuenta 
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "Posición simulada de {quantity} {symbol} eliminada sin ganancias ni pérdidas: cotiza en {quote}, que una cuenta en {currency} no puede contabilizar"
+
+#: src/model/labels.rs
+msgid "{count} min delayed"
+msgid_plural "{count} min delayed"
+msgstr[0] "{count} min de retraso"
+msgstr[1] "{count} min de retraso"
+
+#: src/model/labels.rs
+msgctxt "badge beside a delayed price"
+msgid "D"
+msgstr "D"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Hide indicators legend"
+msgstr "Ocultar leyenda de indicadores"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Show indicators legend"
+msgstr "Mostrar leyenda de indicadores"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Bar change values"
+msgstr "Variación de la vela"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's name in the legend, with its inputs."
+msgstr "El nombre de cada indicador en la leyenda, con sus parámetros."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's readings, in the colours it draws with."
+msgstr "Las lecturas de cada indicador, en los colores con que se dibuja."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "How far the bar moved, beside the chart's title."
+msgstr "Cuánto se movió la vela, junto al título del gráfico."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator inputs"
+msgstr "Parámetros de indicadores"
+
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr "Active «Nombres de indicadores» para mostrar los parámetros."
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator titles"
+msgstr "Nombres de indicadores"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator values"
+msgstr "Valores de indicadores"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Status line"
+msgstr "Línea de estado"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "The settings an indicator is computed with, after its name."
+msgstr "Los parámetros con que se calcula un indicador, tras su nombre."

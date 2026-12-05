@@ -64,18 +64,23 @@ impl ChartCard {
         let Some(first) = candles.first() else {
             return Scrolled::NoBars;
         };
+        let widths = self.bar_widths(candles);
+        let axis = self.bar_axis(total, widths.as_deref());
         // Linked charts follow the move: the frame that draws next measures it from here.
         self.scroll_from.get_or_insert(self.viewport.horizontal);
         let horizontal = &mut self.viewport.horizontal;
         if time_ms < first.open_time {
-            horizontal.right_offset = horizontal.offset_limits(total).1;
+            horizontal.right_offset = horizontal.offset_limits(axis).1;
             return Scrolled::BeforeHistory;
         }
         let index = candles
             .partition_point(|candle| candle.open_time <= time_ms)
             .saturating_sub(1);
-        horizontal.right_offset = (total - 1 - index) as f64 - horizontal.visible as f64 / 2.0;
-        horizontal.clamp(total);
+        // The right edge lies half the bars shown (and half a unit), then the free slots, past
+        // the bar's middle.
+        let past = (horizontal.visible as f64 + 1.0) / 2.0 + axis.reserved as f64;
+        horizontal.right_offset = axis.offset_at(axis.units_at(index as f64 + 0.5) + past);
+        horizontal.clamp(axis);
         self.bar_marker = Some((candles[index].open_time, Instant::now()));
         Scrolled::Done
     }
@@ -208,6 +213,41 @@ mod tests {
     }
 
     #[test]
+    fn a_scroll_over_volume_sized_slots_centres_the_bar_asked_for() {
+        use crate::model::chart::canvas::visible_window_of;
+        use crate::model::chart::kind::ChartType;
+        // The oldest 200 trade a hundred times what the newest 300 do: far wider slots.
+        let mut bars = candles(500);
+        for bar in &mut bars[..200] {
+            bar.volume = 100.0;
+        }
+        let mut card = ChartCard::default();
+        card.set_chart_type(ChartType::VolumeCandles);
+        card.set_market_volume(true);
+        assert_eq!(card.scroll_to_time(100 * 3_600_000, &bars), Scrolled::Done);
+        let widths = card.bar_widths(&bars).expect("volume");
+        let horizontal = card.viewport.horizontal;
+        let reserved = card.reserved_slots();
+        let window = visible_window_of(
+            500,
+            horizontal.visible,
+            horizontal.right_offset,
+            reserved,
+            Some(&widths),
+        );
+        assert!((window.start..window.end).contains(&100), "{window:?}");
+        let axis = card.bar_axis(500, Some(&widths));
+        let left =
+            axis.right_edge(horizontal.right_offset) - (horizontal.visible + reserved) as f64;
+        let middle = left + horizontal.visible as f64 / 2.0;
+        // Half a unit past the bar's middle, as over even slots.
+        assert!(
+            (middle - widths.units_at(100.5) - 0.5).abs() < 1e-9,
+            "{middle}"
+        );
+    }
+
+    #[test]
     fn linked_charts_are_told_about_the_scroll() {
         use degenview_market_core::DataSource;
         let bars = candles(500);
@@ -215,11 +255,11 @@ mod tests {
         card.scroll_to_time(100 * 3_600_000, &bars);
         // The next frame starts from where the view was before the scroll, so it sees the move.
         card.begin_sync_frame();
-        card.end_sync_frame(DataSource::Binance, &bars);
+        card.end_sync_frame(("X", DataSource::Binance), &bars);
         assert!(card.sync_change.is_some());
         // And a frame after that has nothing new to report.
         card.begin_sync_frame();
-        card.end_sync_frame(DataSource::Binance, &bars);
+        card.end_sync_frame(("X", DataSource::Binance), &bars);
         assert!(card.sync_change.is_none());
     }
 
@@ -243,7 +283,11 @@ mod tests {
             ..Default::default()
         };
         let built = card
-            .constructed_series(&bars, ChartType::Renko)
+            .constructed_series(
+                &bars,
+                ChartType::Renko,
+                ("BTCUSDT", degenview_market_core::DataSource::Binance),
+            )
             .expect("renko builds bars");
         assert_ne!(built.klines.len(), bars.len(), "the series differ");
         let middle = built.klines[built.klines.len() / 2].open_time;

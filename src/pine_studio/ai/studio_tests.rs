@@ -1089,7 +1089,7 @@ fn approving_with_no_plan_waiting_does_nothing() {
 
 fn transcript_at_end(rig: &Rig) -> bool {
     rig.ctx
-        .data(|data| data.get_temp(egui::Id::new("ai-transcript-at-end")))
+        .data(|data| data.get_temp(egui::Id::unique("ai-transcript-at-end")))
         .expect("the transcript was drawn")
 }
 

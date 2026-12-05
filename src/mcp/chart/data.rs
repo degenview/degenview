@@ -16,6 +16,7 @@ use crate::mcp::types::{
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::{Anchor, ChartType, Drawing, DrawingCommand, Tool};
+use degenview_market_core::Timeframe;
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::{InstrumentId, Kline};
 
@@ -60,6 +61,16 @@ pub struct CandleMeta {
     pub now_ms: i64,
 }
 
+impl CandleMeta {
+    /// The market time the candles have reached by `now_ms`
+    /// ([`DataSource::market_time_ms`](degenview_market_core::DataSource::market_time_ms)).
+    pub fn market_time_ms(&self) -> i64 {
+        self.instrument
+            .source
+            .market_time_ms(&self.instrument.symbol, self.now_ms)
+    }
+}
+
 /// Whether the chart draws bars built from the candles (Heikin Ashi, Renko, …) rather than the
 /// candles themselves.
 fn builds_its_own_bars(chart_type: ChartType) -> bool {
@@ -88,7 +99,12 @@ pub fn candles_result(
     });
     let start = end.saturating_sub(limit);
     let page = &candles[start..end];
-    let provides_volume = meta.instrument.source.provides_volume();
+    // The label is the app's own; one that does not read as a timeframe is taken for days.
+    let timeframe = Timeframe::parse(&meta.timeframe).unwrap_or(Timeframe::DAY_1);
+    let provides_volume = meta
+        .instrument
+        .source
+        .provides_volume(&meta.instrument.symbol, timeframe);
     let bars: Vec<CandleRow> = page
         .iter()
         .map(|bar| {
@@ -151,7 +167,9 @@ pub fn candles_result(
         has_older_loaded: start > 0,
         older_history_available: meta.older_supported,
         last_bar_forming: end == candles.len()
-            && page.last().is_some_and(|bar| bar.close_time > meta.now_ms),
+            && page
+                .last()
+                .is_some_and(|bar| bar.close_time > meta.market_time_ms()),
         notes,
         bars,
     }
@@ -652,6 +670,20 @@ mod tests {
             MAX_CANDLES
         );
         assert_eq!(candles_result(&m, &data, 0, None).count, 1);
+    }
+
+    /// Ten minutes after a late market's bar closed by the clock, its values are still coming.
+    #[test]
+    fn a_late_markets_last_bar_is_still_forming_after_its_close() {
+        let data = bars(4);
+        let closed = data.last().expect("a bar").close_time;
+        let after = |symbol: &str| CandleMeta {
+            instrument: InstrumentId::new(DataSource::Yahoo, symbol),
+            now_ms: closed + 600_000,
+            ..meta(DataSource::Yahoo, ChartType::Candles)
+        };
+        assert!(candles_result(&after("^VIX"), &data, 10, None).last_bar_forming);
+        assert!(!candles_result(&after("^GSPC"), &data, 10, None).last_bar_forming);
     }
 
     #[test]

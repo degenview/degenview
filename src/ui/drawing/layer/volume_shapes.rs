@@ -96,17 +96,15 @@ fn vwap(
     let series = forecast::volume_profile::anchored_vwap(bars, first, options.source);
     let mut screen = Screen::empty();
 
-    // Only the stretch the plot can see (with a bar of margin) is made into a path.
-    let (left, right) = (
-        proj.plot.left() - proj.slot_width,
-        proj.plot.right() + proj.slot_width,
+    // Only the stretch the plot can see (with a bar of margin) is made into a path: counted in
+    // bars, as a slot past an edge may be far wider than an ordinary one.
+    let (from, to) = (
+        proj.index_at(proj.plot.left()) - 1.0,
+        proj.index_at(proj.plot.right()) + 1.0,
     );
     let visible: Vec<&forecast::volume_profile::VwapPoint> = series
         .iter()
-        .filter(|point| {
-            let x = proj.x_at_index(point.index as f64);
-            x >= left && x <= right
-        })
+        .filter(|point| (from..=to).contains(&(point.index as f64)))
         .collect();
     let path = |offset: f64| -> Vec<Pos2> {
         visible
@@ -210,8 +208,8 @@ fn profile(
             RowSize::Height(f64::from(options.ticks) * proj.format.tick_size(bars[first].close))
         }
     };
-    let left = proj.x_at_index(first as f64) - proj.slot_width / 2.0;
-    let right = proj.x_at_index(last as f64) + proj.slot_width / 2.0;
+    let left = proj.x_at_index(first as f64) - proj.width_at(first as f64) / 2.0;
+    let right = proj.x_at_index(last as f64) + proj.width_at(last as f64) / 2.0;
     let Some(built) = forecast::volume_profile::profile(
         bars,
         first,

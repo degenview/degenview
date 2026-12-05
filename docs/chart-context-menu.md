@@ -15,7 +15,7 @@ A right-click is answered by exactly one menu, chosen by what is under the point
 | A price alert's arrow or pill | Edit, Pause or Resume, Delete (the pause and play icons mark the toggle). |
 | A script's pane | Settings, Hide or Show, Visual order, Pine logs, Open Pine Studio, Remove from chart. |
 | The price axis | Reset price scale, then the four [price scale modes](price-scale.md) (Regular, Percent, Indexed to 100, Logarithmic; the active one checked), then Countdown to bar close (a check; greyed out where the chart's type or market has no bars that close on a clock, see [chart canvas](chart-canvas.md#countdown-to-bar-close)). |
-| The time axis | Reset chart view. |
+| The time axis | Reset chart view (⌥R / Alt+R). |
 | Empty plot | The background menu (below). |
 
 `ChartCard::context_request` is the one place that decides, so exactly one thing answers a click. A
@@ -38,6 +38,7 @@ opens the menu; both axes open theirs with the tool still armed. Inferred, not s
 
 | Entry | Does | Backend it reuses |
 | --- | --- | --- |
+| Reset chart view ⌥R / Alt+R | Newest bars at the default spacing, autoscale on; linked charts follow. First row, as on TradingView, whose indicator-pane menu has no such row either. | `ChartCard::reset_view_for_user` |
 | Copy price *p* | Copies `p` as a bare number to the system clipboard. | `PriceFormat::plain` |
 | Paste ⌘V / Ctrl+V | Pastes copied drawings at the click. | `model::chart::clipboard`, `apply_drawing_commands` |
 | Add alert on *SYMBOL* at *p*… | Opens the price-alert editor with the level and direction filled in. | `PriceAlertEditorState`, `SavePriceAlert` |
@@ -202,7 +203,7 @@ only.
 ## Pine logs
 
 A docked panel on the right (beside the Object tree, `workspace/pine/logs/mod.rs`, `ui/pine/logs_view`),
-opened from a script's chip menu or pane menu, "Pine logs". It reads the messages the chart card
+opened from a script's legend row menu or pane menu, "Pine logs". It reads the messages the chart card
 keeps for each script's run and owns none of them. Hovering a row offers Source code and Scroll to
 bar. See [Pine Logs](pine-logs.md).
 
@@ -285,7 +286,7 @@ Not verifiable from the documentation, so built from the specification and marke
 - Copy price's label uses the chart's price format (`118,151` above 1,000), while the clipboard
   keeps the cents.
 - The main series and a script's overlay plots are not separate targets; they answer with the
-  background menu. A built-in indicator has a chip menu, not a plot target.
+  background menu. A built-in indicator has a [legend row menu](indicator-legend.md), not a plot target.
 - Alerts and paper orders are disabled during replay. The paper engine itself still fills against
   the live price during a replay; that is unchanged.
 - An alert's line is drawn at its level converted to USD with the app's FX rates; an alert in a

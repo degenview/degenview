@@ -868,11 +868,65 @@ fn named_time_zones_follow_daylight_saving_time() {
 }
 
 #[test]
-fn a_zone_the_table_lacks_is_warned_about() {
+fn a_name_no_zone_has_is_warned_about() {
     let codes = diagnostic_codes(
-        "z = input.string(\"Asia/Jerusalem\", \"zone\")\nok = hour(time, \"Europe/Paris\")\nplot(close)",
+        "z = input.string(\"Asia/Olympus\", \"zone\")\nok = hour(time, \"Asia/Jerusalem\")\nplot(close)",
     );
     assert_eq!(codes, ["PINE7007"]);
+}
+
+/// Asia/Bahrain is UTC+3. A zone that was missing made `timestamp()` give `na`, and a script that
+/// moved its drawings to that time lost them.
+#[test]
+fn timestamp_in_a_zone_beyond_the_major_exchanges() {
+    let session = run(
+        "t = timestamp(\"Asia/Bahrain\", 2024, 7, 15, 15, 0)\nh = hour(t, \"Asia/Bahrain\")",
+        1,
+    );
+    assert_eq!(value(&session, "t"), RuntimeValue::Int(1_721_044_800_000));
+    assert_eq!(value(&session, "h"), RuntimeValue::Int(15));
+}
+
+/// TradingView's RE10133, probed for each function that takes a zone.
+#[test]
+fn a_name_no_zone_has_stops_the_script() {
+    for body in [
+        "x = hour(time, \"Asia/Olympus\")",
+        "x = year(time, \"\")",
+        "x = hour(time, string(na))",
+        "x = dayofweek(int(na), \"EST\")",
+        "x = minute(time, timezone = \"utc\")",
+        "x = timestamp(\"Asia/Olympus\", 2024, 1, 1)",
+        "x = timestamp(\"+0200\", 2024, 1, 1, 12, 0)",
+        "x = timestamp(\"\", 2024, 1, 1)",
+        "x = timestamp(timezone = \"est\", year = 2024, month = 1, day = 1)",
+        "x = str.format_time(time, \"HH\", \"\")",
+        "x = str.format_time(int(na), \"HH\", \"Asia/Olympus\")",
+        "x = time(\"D\", \"0930-1600\", \"Asia/Olympus\")",
+        "x = time(\"D\", \"\", \"Asia/Olympus\")",
+        "x = time(\"D\", \"junk\", \"Asia/Olympus\")",
+        "x = time_close(\"D\", \"0930-1600\", \"Asia/Olympus\")",
+    ] {
+        assert_eq!(runtime_error_code(body), "PINE4042", "{body}");
+    }
+}
+
+#[test]
+fn a_zone_that_is_omitted_or_meant_as_the_exchange_one_runs() {
+    // `time()` and `time_close()` alone take `""` and `na` as the exchange zone; a branch that is
+    // not run asks about no zone.
+    let session = run(
+        "a = time(\"D\", \"0000-0000\", \"\")\n\
+         b = time_close(\"D\", \"0000-0000\", string(na))\n\
+         c = hour(time)\n\
+         d = str.format_time(time, \"HH\")\n\
+         e = timestamp(2024, 1, 1)\n\
+         if close < 0\n    f = hour(time, \"EST\")",
+        1,
+    );
+    for name in ["a", "b", "c", "d", "e"] {
+        assert_ne!(value(&session, name), RuntimeValue::Na, "{name}");
+    }
 }
 
 #[test]
@@ -2855,6 +2909,48 @@ fn a_request_reading_a_variable_with_a_lazy_history_replays_the_hoisted_call() {
 }
 
 #[test]
+fn a_request_replays_a_write_through_a_slice_that_has_no_name() {
+    for write in [
+        "array.set(array.slice(samples, 0, 1), 0, close)",
+        "array.slice(samples, 0, 1).set(0, close)",
+        "store(array.slice(samples, 0, 1))",
+    ] {
+        let source = format!(
+            "store(array<float> a) =>\n    a.set(0, close)\nsamples = array.new_float(2, 0.0)\n{write}\n\
+             y = request.security(syminfo.tickerid, timeframe.period, array.sum(samples))\n\
+             plot(close, \"x\")\nplot(y, \"y\")"
+        );
+        let x = plot_values(&source, 20, "x");
+        assert_eq!(plot_values(&source, 20, "y"), x, "{write}");
+    }
+}
+
+#[test]
+fn a_request_replays_a_write_through_a_named_slice_of_a_field() {
+    for (slice, read) in [
+        ("holder.items.slice(0, 1)", "holder.items"),
+        ("array.slice(holder.items, 0, 1)", "holder.items"),
+        ("holder.items.slice(0, 2).slice(0, 1)", "holder.items"),
+        ("outer.holder.items.slice(0, 1)", "outer.holder.items"),
+        (
+            "array.slice(outer.holder.items, 0, 1)",
+            "outer.holder.items",
+        ),
+    ] {
+        let source = format!(
+            "type Holder\n    array<float> items\ntype Outer\n    Holder holder\n\
+             holder = Holder.new(array.new_float(2, 0.0))\n\
+             outer = Outer.new(Holder.new(array.new_float(2, 0.0)))\n\
+             view = {slice}\nview.set(0, close)\n\
+             y = request.security(syminfo.tickerid, timeframe.period, array.sum({read}))\n\
+             plot(close, \"x\")\nplot(y, \"y\")"
+        );
+        let x = plot_values(&source, 20, "x");
+        assert_eq!(plot_values(&source, 20, "y"), x, "{slice}");
+    }
+}
+
+#[test]
 fn a_lazy_history_inside_a_request_expression_still_runs() {
     let source = "y = request.security(syminfo.tickerid, timeframe.period, int(close) % 2 == 1 ? ta.sma(close, 3)[1] : na)\nplot(y, \"y\")";
     assert_eq!(plot_values(source, 12, "y").len(), 12);
@@ -3124,9 +3220,8 @@ fn a_for_in_over_an_array_walks_the_live_array() {
 }
 
 /// Every expected text was read off TradingView (probed 2026-12-02): the elements a `for ... in`
-/// visits while the array changes under it, then the array afterwards.
-/// Not here: a loop over `w.slice()` that sees `w` change. TradingView's slice is a window onto
-/// its parent; ours is a copy, with or without a loop.
+/// visits while the array changes under it, then the array afterwards. A loop over a slice is in
+/// `array_slice.rs`.
 #[test]
 fn a_for_in_over_a_changing_array_matches_tradingview() {
     let cases = [
@@ -4312,6 +4407,49 @@ fn every_bar_of_a_daily_chart_is_a_whole_session() {
     assert_eq!(value(&session, "market"), RuntimeValue::Bool(true));
 }
 
+/// TradingView's texts (`runtime.error(syminfo.session)` on CBOE:VIX prints `regular`).
+#[test]
+fn the_session_constants_are_the_words_tradingview_prints() {
+    let session = run(
+        "printed = str.tostring(syminfo.session)\n\
+         regular = session.regular\n\
+         extended = session.extended\n\
+         same = syminfo.session == session.regular\n\
+         word = syminfo.session == \"regular\"\n\
+         other = syminfo.session == session.extended",
+        2,
+    );
+    for (name, text) in [
+        ("printed", "regular"),
+        ("regular", "regular"),
+        ("extended", "extended"),
+    ] {
+        assert_eq!(
+            value(&session, name),
+            RuntimeValue::String(text.into()),
+            "{name}"
+        );
+    }
+    assert_eq!(value(&session, "same"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "word"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "other"), RuntimeValue::Bool(false));
+}
+
+/// A constant folded before the run (an input's default and options) has the same text.
+#[test]
+fn an_input_of_session_constants_offers_the_same_words() {
+    let session = run(
+        "picked = input.string(session.regular, \"S\", options = [session.regular, session.extended])\n\
+         same = picked == syminfo.session",
+        2,
+    );
+    assert_eq!(
+        value(&session, "picked"),
+        RuntimeValue::String("regular".into())
+    );
+    assert_eq!(value(&session, "same"), RuntimeValue::Bool(true));
+}
+
 #[test]
 fn syminfo_names_the_session_the_zone_and_the_contract() {
     let session = run_for(
@@ -4328,7 +4466,7 @@ fn syminfo_names_the_session_the_zone_and_the_contract() {
     );
     assert_eq!(
         value(&session, "mode"),
-        RuntimeValue::String("session.regular".into())
+        RuntimeValue::String("regular".into())
     );
     assert_eq!(value(&session, "main"), RuntimeValue::String(String::new()));
     assert_eq!(value(&session, "contract"), RuntimeValue::Na);
@@ -4970,9 +5108,10 @@ fn the_input_arguments_that_change_nothing_are_warned_about() {
         "a = input.int(1, \"A\", display = display.none)\n\
          b = input.text_area(\"x\", \"B\", active = close > open)\nplot(a)",
     );
+    // `display` is honoured: the legend lists inputs by it.
     assert_eq!(
         codes.iter().filter(|c| *c == "PINE7001").count(),
-        2,
+        1,
         "{codes:?}"
     );
 }

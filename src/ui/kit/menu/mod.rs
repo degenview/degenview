@@ -196,7 +196,7 @@ pub fn menu_row(ui: &mut Ui, row: MenuRow) -> egui::Response {
     };
     response.widget_info(|| {
         egui::WidgetInfo::selected(
-            egui::WidgetType::Button,
+            egui::Role::Button,
             row.enabled,
             row.checked || row.current,
             &description,
@@ -266,7 +266,7 @@ pub fn menu_heading(ui: &mut Ui, text: &str) {
         label,
         color,
     );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
 }
 
 /// A thin divider between groups of menu items.

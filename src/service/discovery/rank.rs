@@ -70,7 +70,7 @@ pub(crate) fn rank_results(results: Vec<SearchResult>, query: &str) -> Vec<Searc
 pub fn merge_ranked(groups: Vec<Vec<SearchResult>>, query: &str) -> Vec<SearchResult> {
     let needle = normalize(query);
     let coin_has_a_pair = groups.iter().flatten().any(|hit| {
-        !hit.source.is_stock()
+        !hit.source.trades_us_session()
             && hit.quote.is_some()
             && hit.market() == Market::Spot
             && normalize(&hit.base_asset()) == needle
@@ -131,11 +131,11 @@ impl Key {
     }
 }
 
-/// Whether `result` is a stock whose ticker is `needle`, where the ticker is not also a well-known
-/// coin's.
+/// Whether `result` is a stock or index whose ticker is `needle`, where the ticker is not also a
+/// well-known coin's.
 fn is_named_stock(result: &SearchResult, needle: &str) -> bool {
-    result.source.is_stock()
-        && normalize(result.ticker()) == needle
+    result.source.trades_us_session()
+        && (normalize(result.ticker()) == needle || is_index_ticker(result, needle))
         && !COINS.iter().any(|coin| normalize(coin.ticker) == needle)
 }
 
@@ -147,23 +147,35 @@ fn is_home_quote(source: DataSource, quote: &str) -> bool {
         DataSource::Okx => "USDT",
         DataSource::Kraken => "USD",
         DataSource::Bybit => "USDT",
+        DataSource::Bitget => "USDT",
         DataSource::Gate => "USDT",
         DataSource::Mexc => "USDT",
         DataSource::Bitvavo => "EUR",
+        DataSource::Hyperliquid => "USDC",
         _ => return false,
     };
     home.eq_ignore_ascii_case(quote)
 }
 
-/// An exchange's main quote first (EUR on Bitvavo, USDT on Binance, OKX, Bybit, Gate.io and MEXC, USD on Coinbase and Kraken), then the other dollar
+/// An exchange's main quote first (EUR on Bitvavo, USDT on Binance, OKX, Bybit, Bitget, Gate.io and MEXC, USD on Coinbase and Kraken), then the other dollar
 /// quotes in their own order; a hit with no quote (a coin, a share) after the exchange pairs;
-/// other quotes last.
+/// other quotes last. A perpetual that names no quote (Hyperliquid's `HYPE`) is its asset's
+/// main market there, not a coin.
 fn quote_order(result: &SearchResult) -> usize {
     match result.quote.as_deref() {
+        None if result.market() == Market::Perpetual => 0,
         Some(quote) if is_home_quote(result.source, quote) => 0,
         Some(quote) => dollar_rank(quote).map_or(DOLLAR_QUOTES.len() + 2, |rank| rank + 1),
         None => DOLLAR_QUOTES.len() + 1,
     }
+}
+
+/// Whether `needle` is one of the tickers people know the index `result` by.
+fn is_index_ticker(result: &SearchResult, needle: &str) -> bool {
+    result
+        .source
+        .index(&result.full_symbol)
+        .is_some_and(|index| index.is_ticker(needle))
 }
 
 fn tier(result: &SearchResult, needle: &str) -> u8 {
@@ -181,7 +193,11 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
         .as_deref()
         .is_none_or(|quote| is_dollar_quote(quote) || is_home_quote(result.source, quote));
 
-    if pair == needle || ticker == needle || (base == needle && main) {
+    if pair == needle
+        || ticker == needle
+        || (base == needle && main)
+        || is_index_ticker(result, needle)
+    {
         0
     } else if main && needle.starts_with(&base) && pair.starts_with(needle) {
         1
@@ -473,5 +489,14 @@ mod tests {
         let antero = SearchResult::new(DataSource::Yahoo, "AR — Antero Resources", "AR");
         let results = merge_ranked(vec![vec![binance("AR", "USDT")], vec![antero]], "ar");
         assert_eq!(results[0].source, Binance);
+    }
+
+    /// Yahoo's list answers `SPX` with `^GSPC`, whose own id says nothing of it.
+    #[test]
+    fn an_index_leads_for_the_ticker_people_know_it_by() {
+        let other = SearchResult::new(DataSource::Yahoo, "SPXU — ProShares", "SPXU");
+        let index = SearchResult::new(DataSource::Yahoo, "^GSPC — S&P 500", "^GSPC");
+        let ranked = rank_results(vec![other, index], "spx");
+        assert_eq!(ranked[0].full_symbol, "^GSPC");
     }
 }

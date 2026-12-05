@@ -15,6 +15,7 @@ use crate::i18n::tr;
 use crate::model::chart::canvas::ButtonVisibility;
 use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
+use crate::ui::shortcut;
 use crate::ui::theme;
 use eframe::egui::{self, CursorIcon, Id, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, vec2};
 
@@ -318,7 +319,10 @@ pub fn navigation(
         let response = ui
             .interact(rect, id.with(action), Sense::click())
             .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text(action.label());
+            .on_hover_text(match action {
+                NavAction::Reset => shortcut::RESET_VIEW.hint(action.label()),
+                _ => action.label().to_owned(),
+            });
         let response = accessibility::label(response, action.label());
         paint_button(ui, rect, action.icon(), response.hovered(), true, opacity);
         if response.clicked() && opacity >= CLICKABLE {
@@ -638,7 +642,7 @@ mod tests {
             let mut clicked = None;
             click_at(&ctx, buttons[1].center(), |ui| {
                 // The pointer is over the chart, as it is when it reaches a button.
-                if let Some(action) = navigation(ui, Id::new("nav"), plot(), &[], &style, true) {
+                if let Some(action) = navigation(ui, Id::unique("nav"), plot(), &[], &style, true) {
                     clicked = Some(action);
                 }
             });
@@ -652,7 +656,7 @@ mod tests {
         let ctx = egui::Context::default();
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0));
         let other = ViewportId::from_hash_of("other window");
-        let id = Id::new(("nav-buttons", 1_u64));
+        let id = Id::unique(("nav-buttons", 1_u64));
         let frame = |viewport, time, hovered| {
             let mut opacity = 0.0;
             let input = RawInput {
@@ -694,7 +698,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut clicked = None;
         click_at(&ctx, buttons[0].center(), |ui| {
-            if let Some(action) = navigation(ui, Id::new("nav"), plot(), &[], &style, false) {
+            if let Some(action) = navigation(ui, Id::unique("nav"), plot(), &[], &style, false) {
                 clicked = Some(action);
             }
         });

@@ -354,6 +354,7 @@ mod tests {
                 retry: Retry::Never,
                 max_body_bytes: None,
                 pace: None,
+                body: None,
             }]
         );
         assert_eq!(rig.credentials.alpaca_lookups(), 1);

@@ -43,6 +43,11 @@ pub(super) const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 const SLOW_REFRESH_INTERVAL: Duration = Duration::from_secs(15);
 const SLOW_RETRY_INTERVAL: Duration = Duration::from_secs(45);
 
+/// Whether `source` gives few requests, so that a failure is not asked again at once.
+pub(super) fn is_rationed(source: DataSource) -> bool {
+    service::is_paced(source) || source.metered_poll(None).is_some()
+}
+
 /// A replay that leaves a chart fewer bars than this has it fetch older ones.
 const REPLAY_CONTEXT: usize = 200;
 
@@ -195,6 +200,14 @@ impl Chart {
         self.card.is_none()
     }
 
+    /// Whether the source answered that it lists no such market: nothing to stream, and some
+    /// venues close the whole connection that asks.
+    pub(super) fn is_unlisted(&self) -> bool {
+        self.error
+            .as_ref()
+            .is_some_and(ProviderError::is_unknown_symbol)
+    }
+
     /// Whether indicators and scripts can be put on this chart: a market chart whose source has
     /// a price to study (not a prediction market or a CoinMarketCap gauge).
     pub(super) fn takes_indicators(&self) -> bool {
@@ -221,6 +234,7 @@ impl Chart {
             | DataSource::Okx
             | DataSource::Kraken
             | DataSource::Bybit
+            | DataSource::Bitget
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
@@ -229,7 +243,12 @@ impl Chart {
             | DataSource::Yahoo
             | DataSource::Oanda
             | DataSource::Tiingo => self.source.display_symbol(&self.symbol),
-            DataSource::DexScreener => self.source.base_asset(&self.display_title()),
+            DataSource::Hyperliquid if !self.source.is_opaque(&self.symbol) => {
+                self.source.display_symbol(&self.symbol)
+            }
+            DataSource::DexScreener | DataSource::Hyperliquid => {
+                self.source.base_asset(&self.display_title())
+            }
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => {
                 String::new()
             }
@@ -246,11 +265,13 @@ impl Chart {
     pub(super) fn apply_watchlist_metadata(&mut self, item: &WatchlistInstrument) {
         let source = item.instrument.source;
         self.chart.set_title(
-            (source == DataSource::DexScreener || source.is_prediction_market()).then(|| {
-                item.display_name
-                    .clone()
-                    .unwrap_or_else(|| item.name.clone())
-            }),
+            (source.is_opaque(&item.instrument.symbol) || source.is_prediction_market()).then(
+                || {
+                    item.display_name
+                        .clone()
+                        .unwrap_or_else(|| item.name.clone())
+                },
+            ),
         );
         self.image_url = item.image_url.clone();
     }
@@ -296,15 +317,25 @@ impl Chart {
         current
     }
 
+    /// Drops the candles held and all that came of asking for them: they answer a market or
+    /// timeframe the chart is leaving, and so do the error shown and the request still out. The
+    /// caller fetches.
+    pub(super) fn forget_candles(&mut self) {
+        self.candles.clear();
+        self.error = None;
+        self.inbox = None;
+        self.loading = false;
+        self.forget_live();
+        self.reset_history();
+    }
+
     fn clear_market_data(&mut self) {
         self.chart.set_series(Vec::new());
         self.pm_series.clear();
         self.last_paper_quote = None;
         self.last_data_ms = None;
         self.data_timeframe = None;
-        self.forget_live();
-        self.candles.clear();
-        self.reset_history();
+        self.forget_candles();
     }
 
     pub(super) fn restored(
@@ -326,6 +357,7 @@ impl Chart {
         chart.chart.set_y_zoom(saved.y_zoom);
         chart.chart.set_appearance(saved.appearance);
         chart.chart.set_pine_instances(instances);
+        chart.chart.set_legend_collapsed(saved.legend_collapsed);
         chart.chart.set_visible_candles(saved.candle_count as usize);
         chart.chart.restore_viewport(saved.viewport);
         chart.indicators = saved.indicators;
@@ -371,6 +403,8 @@ impl Chart {
         let (sender, receiver) = mpsc::channel();
         let symbol = self.symbol.clone();
         let source = self.source;
+        self.chart
+            .set_market_volume(source.provides_volume(&symbol, timeframe));
         let choices = self.pm_series.clone();
         let repaint = ctx.clone();
 
@@ -408,11 +442,20 @@ impl Chart {
 
     /// How long after a fetch began the next one is due at `now_ms`.
     pub(super) fn refresh_after(&self, now_ms: i64) -> Duration {
-        match (self.refresh_cadence(), self.error.is_some()) {
-            (SLOW_REFRESH_INTERVAL, true) => SLOW_RETRY_INTERVAL,
-            // A failed fetch is asked again as soon as any other, open market or not.
-            (cadence, false) if self.source.bars_are_settled(now_ms) => cadence.max(SETTLED_POLL),
-            (cadence, _) => cadence,
+        let cadence = self.refresh_cadence();
+        if self.error.is_some() {
+            // A failed fetch is asked again as soon as any other, open market or not; where
+            // requests are rationed it is left alone rather than spending them on retries.
+            return if is_rationed(self.source) {
+                cadence.max(SLOW_RETRY_INTERVAL)
+            } else {
+                cadence
+            };
+        }
+        if self.source.bars_are_settled(&self.symbol, now_ms) {
+            cadence.max(SETTLED_POLL)
+        } else {
+            cadence
         }
     }
 
@@ -428,10 +471,11 @@ impl Chart {
 
     /// How often the source is asked for candles while it answers.
     fn refresh_cadence(&self) -> Duration {
-        if service::is_paced(self.source) {
-            SLOW_REFRESH_INTERVAL
-        } else {
-            REFRESH_INTERVAL
+        let since_push = self.live.map(|mark| mark.age());
+        match self.source.metered_poll(since_push) {
+            Some(poll) => poll,
+            None if service::is_paced(self.source) => SLOW_REFRESH_INTERVAL,
+            None => REFRESH_INTERVAL,
         }
     }
 
@@ -449,7 +493,7 @@ impl Chart {
             return None;
         }
         Countdown::resolve(&CountdownInput {
-            chart_type: appearance.style.effective_type(self.source),
+            chart_type: self.chart.effective_chart_type(self.source),
             source: self.source,
             timeframe,
             newest: self.candles.last(),
@@ -494,8 +538,10 @@ impl Chart {
         let gap = (oldest - cut).max(0) / timeframe.nominal_ms();
         // A market with closing hours trades a part of the clock, so it needs that much less:
         // US equities six and a half hours of five days in seven, currencies five days in seven.
-        let (trading, clock) = match self.source.grid() {
+        let (trading, clock) = match self.source.market_grid(&self.symbol) {
             Grid::UsEquities if timeframe.is_intraday() => (13 * 5, 48 * 7),
+            // `^VIX` trades thirteen hours of its five days.
+            Grid::CboeFull if timeframe.is_intraday() => (13 * 5, 24 * 7),
             Grid::Utc => (1, 1),
             _ => (5, 7),
         };
@@ -631,7 +677,7 @@ impl Chart {
             Ok(fetched) => {
                 let live_open = self.live.and_then(|mark| mark.guard_for(self.last_fetch));
                 let fresh = self.live_fold.merge_fetched(
-                    self.source.grid(),
+                    self.source.market_grid(&self.symbol),
                     timeframe,
                     fetched.candles,
                     fetched.bars,
@@ -802,6 +848,19 @@ mod tests {
         ));
         assert_eq!(binance.refresh_after(MIDSESSION), REFRESH_INTERVAL);
         assert_eq!(dex.refresh_after(MIDSESSION), SLOW_RETRY_INTERVAL);
+    }
+
+    #[test]
+    fn a_metered_chart_asks_seldom_while_its_socket_delivers() {
+        let mut chart = Chart::blank(1, "BTC", DataSource::Hyperliquid);
+        let quiet = chart.refresh_after(MIDSESSION);
+        assert_eq!(Some(quiet), DataSource::Hyperliquid.metered_poll(None));
+        chart.live = Some(LiveMark::new(0, Instant::now()));
+        assert!(chart.refresh_after(MIDSESSION) >= Duration::from_secs(60));
+        chart.live = Some(LiveMark::new(0, Instant::now() - Duration::from_secs(30)));
+        assert_eq!(chart.refresh_after(MIDSESSION), quiet);
+        chart.error = Some(ProviderError::refused(DataSource::Hyperliquid, "down"));
+        assert_eq!(chart.refresh_after(MIDSESSION), SLOW_RETRY_INTERVAL);
     }
 
     #[test]
@@ -1023,6 +1082,28 @@ mod tests {
     }
 
     #[test]
+    fn a_new_market_is_not_told_what_the_old_one_answered() {
+        let mut chart = Chart::blank(1, "GONE", DataSource::Binance);
+        chart.error = Some(ProviderError::new(
+            DataSource::Binance,
+            ErrorKind::UnknownSymbol,
+        ));
+        let (_sender, receiver) = mpsc::channel();
+        chart.inbox = Some(receiver);
+        chart.loading = true;
+
+        chart.replace_market(&WatchlistInstrument::from_market(
+            DataSource::Binance,
+            "BTCUSDT",
+            "BTCUSDT",
+        ));
+
+        assert_eq!(chart.error, None);
+        assert!(!chart.is_unlisted(), "the new market is streamed at once");
+        assert!(chart.inbox.is_none() && !chart.loading);
+    }
+
+    #[test]
     fn replacing_a_chart_from_a_watchlist_updates_its_market_metadata() {
         let mut chart = Chart::blank(1, "OldPairAddress", DataSource::DexScreener);
         chart.chart.set_title(Some("OLD/USDC".into()));
@@ -1115,6 +1196,7 @@ mod tests {
             ],
             image_url: Some("https://img/fed.png".into()),
             overlays: Default::default(),
+            legend_collapsed: false,
         };
         let encoded = serde_json::to_value(&saved).expect("serialize");
         assert_eq!(encoded["pm_series"][0]["tokenID"], "111");

@@ -162,7 +162,7 @@ fn show_panel(
     height: f32,
 ) -> egui::FullOutput {
     frames(screen, 3, |ui| {
-        egui::Panel::bottom(egui::Id::new("broker-gallery"))
+        egui::Panel::bottom(egui::Id::unique("broker-gallery"))
             .exact_size(height)
             .frame(egui::Frame::new().fill(crate::ui::kit::window()))
             .show(ui, |ui| {
@@ -297,7 +297,7 @@ fn an_edit_is_previewed_confirmed_and_sent_as_an_edit_never_a_cancel_and_replace
     let mut run = |events: Vec<egui::Event>, state: &mut BrokerPanelState| {
         screen.run(events, |ui| {
             theme::sync(ui.ctx());
-            egui::Panel::bottom(egui::Id::new("edit-gallery"))
+            egui::Panel::bottom(egui::Id::unique("edit-gallery"))
                 .exact_size(300.0)
                 .show(ui, |ui| {
                     draw(ui, state, &rig.host);
@@ -473,7 +473,7 @@ fn an_edit_cannot_be_reviewed_before_or_without_the_brokers_preview() {
     let mut run = |events: Vec<egui::Event>, state: &mut BrokerPanelState| {
         screen.run(events, |ui| {
             theme::sync(ui.ctx());
-            egui::Panel::bottom(egui::Id::new("edit-gate"))
+            egui::Panel::bottom(egui::Id::unique("edit-gate"))
                 .exact_size(300.0)
                 .show(ui, |ui| {
                     draw(ui, state, &rig.host);
@@ -553,7 +553,7 @@ fn a_review_of_an_edit_does_not_survive_the_order_changing_under_it() {
     let mut run = |events: Vec<egui::Event>, state: &mut BrokerPanelState| {
         screen.run(events, |ui| {
             theme::sync(ui.ctx());
-            egui::Panel::bottom(egui::Id::new("edit-changes"))
+            egui::Panel::bottom(egui::Id::unique("edit-changes"))
                 .exact_size(300.0)
                 .show(ui, |ui| {
                     draw(ui, state, &rig.host);
@@ -708,7 +708,6 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
 /// header and can be pressed, and the star stays at the right edge with the pills to its left.
 #[test]
 fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
-    use crate::model::IndicatorConfig;
     use crate::ui::chart::card::{ChartCard, ChartCardAction};
     use degenview_market_core::DataSource;
 
@@ -720,7 +719,6 @@ fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
     card.live.bid = Some("74,380.32".to_owned());
     card.live.ask = Some("74,396.74".to_owned());
     let mut screen = Screen::new(Vec2::new(width, 60.0));
-    let indicators = IndicatorConfig::default();
 
     // Presses at `x` along the header's middle and reports what the header said.
     let mut press = |x: f32| -> ChartCardAction {
@@ -759,7 +757,6 @@ fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
                             ui,
                             "BTC-USD",
                             DataSource::Coinbase,
-                            &indicators,
                             &[],
                             false,
                             false,
@@ -876,7 +873,7 @@ fn the_trading_panel_can_be_resized_on_every_tab_with_and_without_orders() {
             let mut draw = |screen: &mut Screen, events: Vec<egui::Event>| {
                 screen.run(events, |ui| {
                     theme::sync(ui.ctx());
-                    let shown = egui::Panel::bottom(egui::Id::new("resize-gallery"))
+                    let shown = egui::Panel::bottom(egui::Id::unique("resize-gallery"))
                         .resizable(true)
                         .default_size(340.0)
                         .min_size(280.0)

@@ -21,7 +21,7 @@ impl ChartWorkspace {
         let shut = !session::is_trading(now_ms);
         for chart in &mut self.charts {
             let mut extended: Option<ExtendedQuote> = None;
-            if shut && chart.is_market() && chart.source.has_extended_hours() {
+            if shut && chart.is_market() && chart.source.has_extended_hours(&chart.symbol) {
                 let market = InstrumentId::new(chart.source, chart.symbol.as_str());
                 extended = self
                     .quote_book

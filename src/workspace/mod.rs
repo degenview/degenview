@@ -2,12 +2,13 @@ use crate::clock::now_ms;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
+use crate::model::IndicatorKey;
 use crate::model::alert::PriceAlert;
 use crate::model::chart::sync::SyncHub;
 use crate::model::tab::link::LinkColor;
 use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{BuiltIn, ChartColumn, ChartSyncSettings, Drawing, DrawingCommand};
+use crate::model::{ChartColumn, ChartSyncSettings, Drawing, DrawingCommand};
 use crate::service::live::LiveFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
@@ -193,7 +194,7 @@ pub struct ChartWorkspace {
     /// Scripts being set up by clicking their chart.
     script_setups: pine::setup::ScriptSetups,
     /// The indicator selected from its chip, and its chart.
-    selected_indicator: Option<(u64, crate::ui::chart::indicator_strip::Kind)>,
+    selected_indicator: Option<(u64, IndicatorKey)>,
     /// What lay over the charts when the last frame ended: what the user saw as they pressed.
     over_charts: grid::OverCharts,
     /// The settings of a compared market, up beside its row on the chart's overlay card.
@@ -653,7 +654,7 @@ impl ChartWorkspace {
         self.show_broker_dialogs(&ctx);
         self.sync_context_panels();
         if self.context.tree_chart.is_some() {
-            egui::Panel::right(egui::Id::new(("object_tree", self.id)))
+            egui::Panel::right(egui::Id::unique(("object_tree", self.id)))
                 .resizable(true)
                 .default_size(280.0)
                 .min_size(220.0)
@@ -666,7 +667,7 @@ impl ChartWorkspace {
                 .show(ui, |ui| self.show_tree_panel(ui));
         }
         if self.context.stats_chart.is_some() {
-            egui::Panel::right(egui::Id::new(("session_stats", self.id)))
+            egui::Panel::right(egui::Id::unique(("session_stats", self.id)))
                 .resizable(true)
                 .default_size(340.0)
                 .min_size(280.0)
@@ -679,7 +680,7 @@ impl ChartWorkspace {
                 .show(ui, |ui| self.show_stats_panel(ui));
         }
         if self.context.logs.chart.is_some() {
-            egui::Panel::right(egui::Id::new(("pine_logs", self.id)))
+            egui::Panel::right(egui::Id::unique(("pine_logs", self.id)))
                 .resizable(true)
                 .default_size(320.0)
                 .min_size(240.0)
@@ -692,7 +693,7 @@ impl ChartWorkspace {
                 .show(ui, |ui| self.show_logs_panel(ui));
         }
         if self.context.table_chart.is_some() {
-            egui::Panel::bottom(egui::Id::new(("chart_table", self.id)))
+            egui::Panel::bottom(egui::Id::unique(("chart_table", self.id)))
                 .resizable(true)
                 .default_size(260.0)
                 .min_size(150.0)
@@ -1076,6 +1077,7 @@ mod tests {
                     image_url: None,
                     card: None,
                     overlays: Default::default(),
+                    legend_collapsed: false,
                 },
                 PersistedChart {
                     timeframe: None,
@@ -1121,6 +1123,7 @@ mod tests {
                     image_url: None,
                     card: None,
                     overlays: Default::default(),
+                    legend_collapsed: false,
                 },
             ],
             columns: vec![ChartColumn::new(10, vec![1]), ChartColumn::new(11, vec![2])],

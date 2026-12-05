@@ -66,12 +66,17 @@ pub fn chart(
                 && preview
                     .market
                     .source
-                    .bars_are_settled(crate::clock::now_ms());
+                    .bars_are_settled(preview.market.ticker.as_str(), crate::clock::now_ms());
             at.elapsed()
                 >= if settled {
                     SETTLED_POLL
                 } else {
-                    REFRESH_INTERVAL
+                    // The preview has no socket.
+                    preview
+                        .market
+                        .source
+                        .metered_poll(None)
+                        .unwrap_or(REFRESH_INTERVAL)
                 }
         })
     {
@@ -141,7 +146,7 @@ pub fn chart(
     // The stale banner, over the top of the chart.
     if preview.stale {
         let rect = stale_banner(ui, area);
-        let response = ui.interact(rect, Id::new("preview-stale"), Sense::click());
+        let response = ui.interact(rect, Id::unique("preview-stale"), Sense::click());
         if response.clicked() {
             cmds.borrow_mut().push(Cmd::SetDrawerTab(
                 crate::pine_studio::library::prefs::DrawerTab::Problems,
@@ -258,7 +263,7 @@ fn error_banner(ui: &mut Ui, area: Rect, message: &str) -> bool {
         retry,
         theme::SYSTEM_ACCENT,
     );
-    ui.interact(retry_rect, Id::new("preview-retry"), Sense::click())
+    ui.interact(retry_rect, Id::unique("preview-retry"), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand)
         .clicked()
 }

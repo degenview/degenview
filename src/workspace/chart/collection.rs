@@ -147,7 +147,9 @@ impl ChartWorkspace {
     pub fn constructed_bars(&self, chart_id: u64) -> Option<Vec<Kline>> {
         let data = self.chart_data(chart_id)?;
         let chart = self.charts.iter().find(|chart| chart.id == chart_id)?;
-        chart.chart.constructed_bars(data.candles, chart.source)
+        chart
+            .chart
+            .constructed_bars(data.candles, (&chart.symbol, chart.source))
     }
 
     /// Adds a chart for `instrument` through the same path as the Add Chart sheet: an existing
@@ -247,7 +249,9 @@ impl ChartWorkspace {
         chart.own_timeframe = (timeframe != self.shared_timeframe).then_some(timeframe);
         let chosen = degenview_market_core::lock::lock(&self.store).default_chart_template_cached();
         if let Some(look) = &chosen.look {
-            let scope = crate::model::chart::template::scope_for_new_chart(look, source);
+            let has_volume = chart.chart.has_volume(source);
+            let scope =
+                crate::model::chart::template::scope_for_new_chart(look, source, has_volume);
             chart.chart.apply_template(look, scope);
         }
         chart
@@ -268,14 +272,14 @@ impl ChartWorkspace {
     ) {
         let instrument = InstrumentId::new(result.source, &result.full_symbol);
         let outcome = self.add_chart_for(&instrument, ctx);
-        if result.source == DataSource::DexScreener
+        if result.source.is_opaque(&result.full_symbol)
             && let Some(chart) = self
                 .charts
                 .iter_mut()
                 .find(|chart| chart.id == outcome.chart_id)
         {
-            // DEXScreener fetches by pair address, but that opaque id should never become the
-            // card title. Keep the search result's BASE/QUOTE label alongside it.
+            // The id is an address (DEXScreener) or a number (Hyperliquid's `@107`) and should
+            // never become the card title. Keep the search result's BASE/QUOTE label alongside it.
             chart.chart.set_title(Some(result.symbol.clone()));
         }
         if result.source.is_prediction_market()
@@ -331,7 +335,7 @@ impl ChartWorkspace {
         let title = tr!("Remove {chart}?", chart = chart.display_title());
         let result = crate::ui::kit::confirm(
             ctx,
-            egui::Id::new("remove-chart"),
+            egui::Id::unique("remove-chart"),
             &crate::ui::kit::Confirm {
                 icon: crate::ui::icons::Icon::Trash,
                 title: &title,
@@ -361,7 +365,8 @@ impl ChartWorkspace {
             .iter_mut()
             .find(|chart| chart.id == chart_id && chart.is_market())
             .ok_or(ChartTypeError::NoSuchChart)?;
-        if let Some(reason) = chart_type.unsupported_reason(chart.source) {
+        let has_volume = chart.chart.has_volume(chart.source);
+        if let Some(reason) = chart_type.unsupported_reason(chart.source, has_volume) {
             return Err(ChartTypeError::Unsupported(reason));
         }
         if chart.chart.effective_chart_type(chart.source) == chart_type {
@@ -490,7 +495,7 @@ impl ChartWorkspace {
         let title = chart.display_title();
         // A stock's chart is titled by its ticker; its row carries the company as a search hit does.
         let title = match crate::service::discovery::names::stock_company(&chart.symbol)
-            .filter(|_| chart.source.is_stock() && chart.chart.title().is_none())
+            .filter(|_| chart.source.trades_us_session() && chart.chart.title().is_none())
         {
             Some(company) => format!(
                 "{title}{}{company}",
@@ -754,6 +759,29 @@ mod tests {
     }
 
     #[test]
+    fn a_numbered_spot_pair_shows_its_pair_and_a_named_market_its_own_name() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(8);
+        let hit = |symbol: &str, id: &str| SearchResult {
+            symbol: symbol.into(),
+            full_symbol: id.into(),
+            source: DataSource::Hyperliquid,
+            price: None,
+            event: None,
+            base: None,
+            quote: None,
+            names: Default::default(),
+        };
+
+        workspace.add_from_search(&hit("HYPE/USDC", "@107"), &ctx);
+        workspace.add_from_search(&hit("BTC", "BTC"), &ctx);
+
+        assert_eq!(workspace.charts[0].symbol, "@107");
+        assert_eq!(workspace.charts[0].display_title(), "HYPE/USDC");
+        assert_eq!(workspace.persisted().charts[1].title, None);
+    }
+
+    #[test]
     fn added_charts_persist_and_restore() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(3);
@@ -778,6 +806,59 @@ mod tests {
         });
         let mut output = ctx.run_ui(input, |ui| workspace.handle_keyboard(ui));
         output.textures_delta.clear();
+    }
+
+    #[test]
+    fn option_r_resets_the_focused_charts_view() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(3);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.charts[0].chart.place_prices_for_test(1.0, 2.0);
+
+        press_option(&mut workspace, &ctx, egui::Key::R);
+        assert!(workspace.charts[0].chart.prices_are_autoscaled());
+    }
+
+    #[test]
+    fn option_r_works_with_the_plot_focused_but_not_while_typing_or_under_a_dialog() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(3);
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let autoscaled =
+            |workspace: &ChartWorkspace| workspace.charts[0].chart.prices_are_autoscaled();
+        let place = |workspace: &mut ChartWorkspace| {
+            workspace.charts[0].chart.place_prices_for_test(1.0, 2.0);
+        };
+
+        // Tab reaches the plot: focused, and no text is being typed.
+        ctx.memory_mut(|memory| memory.request_focus(egui::Id::unique("plot")));
+        place(&mut workspace);
+        press_option(&mut workspace, &ctx, egui::Key::R);
+        assert!(autoscaled(&workspace));
+
+        let mut text = String::new();
+        let field = egui::Id::unique("field");
+        ctx.memory_mut(|memory| memory.request_focus(field));
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            ui.add(egui::TextEdit::singleline(&mut text).id(field));
+        });
+        output.textures_delta.clear();
+        place(&mut workspace);
+        press_option(&mut workspace, &ctx, egui::Key::R);
+        assert!(!autoscaled(&workspace), "a text field keeps the key");
+
+        ctx.memory_mut(|memory| memory.surrender_focus(field));
+        // The modal counts from the frame after it is first drawn.
+        for _ in 0..2 {
+            let mut output = ctx.run_ui(Default::default(), |ui| {
+                egui::Modal::new(egui::Id::unique("dialog")).show(ui.ctx(), |ui| {
+                    ui.label("dialog");
+                });
+            });
+            output.textures_delta.clear();
+        }
+        press_option(&mut workspace, &ctx, egui::Key::R);
+        assert!(!autoscaled(&workspace), "a dialog keeps the key");
     }
 
     #[test]

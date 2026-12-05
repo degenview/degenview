@@ -1,7 +1,7 @@
 //! One applied script's background runner: a persistent `ExecutionController` fed the chart's
 //! bars on the work queue, latest request first.
 
-use super::super::KlineSecurityDataProvider;
+use super::super::{KlineSecurityDataProvider, SeriesHold};
 use crate::pine::compiler::program::{ChartTheme, InputValue, SymbolInfo, VisualOutput};
 use crate::pine::logs::LogBatch;
 use crate::pine::runtime::execution::ExecutionController;
@@ -46,6 +46,8 @@ pub(super) struct WorkerConfig {
     pub(super) bar_seconds: Option<f64>,
     /// The length of the timeframe the chart is set to.
     pub(super) timeframe_seconds: Option<f64>,
+    /// Keeps the `request.*` series the run reads.
+    pub(super) series: SeriesHold,
 }
 
 enum WorkerEngine {
@@ -136,7 +138,9 @@ impl PineWorker {
                         request.visible_range,
                         Limits::default(),
                         &LibraryRegistry,
-                        Some(Box::new(KlineSecurityDataProvider)),
+                        Some(Box::new(KlineSecurityDataProvider::holding(
+                            config.series.clone(),
+                        ))),
                         Some(Arc::clone(&cancellation)),
                     ) {
                         Ok(controller) => {
@@ -150,7 +154,11 @@ impl PineWorker {
                                 None => controller,
                             }))
                         }
-                        Err(error) => WorkerEngine::Failed(error),
+                        Err(error) => {
+                            // A script that does not compile reads nothing.
+                            config.series.settle();
+                            WorkerEngine::Failed(error)
+                        }
                     },
                     engine => engine,
                 };

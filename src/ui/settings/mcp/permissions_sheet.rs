@@ -42,7 +42,7 @@ pub(super) fn permissions_sheet(
     };
     let mut close = false;
 
-    sheet::show(ctx, Id::new("mcp-permissions"), SHEET_WIDTH, |ui| {
+    sheet::show(ctx, Id::unique("mcp-permissions"), SHEET_WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| match client {
             Some(client) => {
@@ -228,7 +228,7 @@ fn client_remote_block(
                     let width = ui.available_width();
                     let response = field(
                         ui,
-                        Id::new("mcp-range"),
+                        Id::unique("mcp-range"),
                         &mut state.range_text,
                         "192.168.1.0/24",
                         width,
@@ -308,7 +308,7 @@ fn range_chip(ui: &mut Ui, text: &str) -> bool {
     );
     let response = ui.interact(
         mark,
-        ui.id().with(("mcp-range-remove", text)),
+        ui.scope_id().with(("mcp-range-remove", text)),
         Sense::click(),
     );
     icons::paint(

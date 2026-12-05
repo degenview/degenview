@@ -9,6 +9,7 @@ mod indicators;
 pub(in crate::ui) mod overlay;
 pub mod overlay_popover;
 mod scripts;
+mod status_line;
 pub(in crate::ui) mod style;
 pub(in crate::ui) mod style_preview;
 pub mod templates;
@@ -55,36 +56,42 @@ pub enum Tab {
     Overlays,
     /// The corporate events marked on a stock's chart.
     Events,
+    /// What the status line and the indicator legend write.
+    StatusLine,
 }
 
 impl Tab {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Indicators,
         Self::Scripts,
+        Self::StatusLine,
         Self::Overlays,
         Self::Appearance,
         Self::Canvas,
         Self::Events,
     ];
 
-    /// The pages a chart from `source` offers: CoinMarketCap's indices take no indicators or
-    /// compared markets, a line chart takes no scripts, and only a stock has corporate events.
-    fn for_source(source: DataSource) -> &'static [Self] {
+    /// The pages a chart of `symbol` from `source` offers: CoinMarketCap's indices take no
+    /// indicators or compared markets, a line chart takes no scripts, and only a stock has
+    /// corporate events.
+    fn for_market(source: DataSource, symbol: &str) -> &'static [Self] {
         if source == DataSource::CoinMarketCap {
             &[Self::Appearance, Self::Canvas]
         } else if !source.takes_indicators() {
             &[
                 Self::Indicators,
+                Self::StatusLine,
                 Self::Overlays,
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else if source.is_stock() {
+        } else if source.is_stock(symbol) {
             &Self::ALL
         } else {
             &[
                 Self::Indicators,
                 Self::Scripts,
+                Self::StatusLine,
                 Self::Overlays,
                 Self::Appearance,
                 Self::Canvas,
@@ -100,6 +107,7 @@ impl Tab {
             Self::Canvas => tr!("Canvas"),
             Self::Overlays => tr!("Compare"),
             Self::Events => tr!("Events"),
+            Self::StatusLine => tr!("Status line"),
         }
     }
 
@@ -111,6 +119,7 @@ impl Tab {
             Self::Canvas => Icon::MacWindow,
             Self::Overlays => Icon::Compare,
             Self::Events => Icon::Calendar,
+            Self::StatusLine => Icon::List,
         }
     }
 }
@@ -177,12 +186,12 @@ pub fn show(
     let mut action = None;
     let was_templating = state.templates.has_dialog();
     let page_height = page_height(ctx.content_rect().height());
-    let tabs = Tab::for_source(c.source);
+    let tabs = Tab::for_market(c.source, c.symbol);
     if !tabs.contains(&state.tab) {
         state.tab = tabs[0];
     }
     let ((), clicked_outside) =
-        sheet::show_dismissable(ctx, Id::new("chart-settings"), WIDTH, |ui| {
+        sheet::show_dismissable(ctx, Id::unique("chart-settings"), WIDTH, |ui| {
             ui.add_space(24.0);
             sheet::inset(ui, |ui| header(ui, &c));
             ui.add_space(16.0);
@@ -204,6 +213,7 @@ pub fn show(
                             match state.tab {
                                 Tab::Indicators => indicators_page(ui, &mut c),
                                 Tab::Events => events::events_page(ui, &mut c),
+                                Tab::StatusLine => status_line::page(ui, c.card),
                                 Tab::Scripts => {
                                     if let Some(next) = scripts_page(ui, state, &mut c) {
                                         action = Some(next);
@@ -237,7 +247,7 @@ pub fn show(
                                     super::settings::canvas::show(
                                         ui,
                                         c.card,
-                                        Id::new(("chart-canvas", c.symbol)),
+                                        Id::unique(("chart-canvas", c.symbol)),
                                         |ui, card| templates::menu(ui, templates, store, card),
                                     );
                                 }
@@ -300,7 +310,12 @@ fn tab_bar(ui: &mut Ui, state: &mut ChartSettingsState, tabs: &[Tab]) {
         })
         .collect();
     ui.vertical_centered(|ui| {
-        kit::tab_bar_regular(ui, Id::new("chart-settings-tabs"), &items, &mut state.tab);
+        kit::tab_bar_regular(
+            ui,
+            Id::unique("chart-settings-tabs"),
+            &items,
+            &mut state.tab,
+        );
     });
 }
 

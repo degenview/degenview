@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Intraday charts of Alpaca stocks open with a full set of candles instead of only a few weeks of them.",
+      "de": "Intraday-Charts von Alpaca-Aktien öffnen mit dem vollen Satz an Kerzen statt nur mit denen weniger Wochen.",
+      "es": "Los gráficos intradía de acciones de Alpaca se abren con todas sus velas en lugar de solo las de unas pocas semanas.",
+      "ru": "Внутридневные графики акций Alpaca открываются с полным набором свечей, а не только за несколько недель.",
+      "zh": "Alpaca 股票的日内图表打开时会显示完整数量的 K 线，而不是只有几周的数据。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "Bitvavo charts no longer end their history early where the exchange returns fewer candles than asked.",
+      "de": "Bitvavo-Charts beenden ihren Verlauf nicht mehr zu früh, wenn die Börse weniger Kerzen liefert als angefragt.",
+      "es": "Los gráficos de Bitvavo ya no cortan el historial antes de tiempo cuando el exchange devuelve menos velas de las pedidas.",
+      "ru": "Графики Bitvavo больше не обрывают историю раньше времени, когда биржа возвращает меньше свечей, чем запрошено.",
+      "zh": "当交易所返回的 K 线少于请求数量时，Bitvavo 图表不再过早结束历史数据。"
+    }
+  }
+]

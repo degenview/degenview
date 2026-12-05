@@ -4,13 +4,17 @@
 
 use super::proxy;
 use degenview_market::venue::socket::{Frame, Keepalive, Session};
+use degenview_market_core::lock::lock;
 use std::io;
 use std::net::TcpStream;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tungstenite::{Message, WebSocket, stream::MaybeTlsStream};
 
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
+/// How often a socket with changeable subscriptions looks for a change.
+const CHANGE_POLL: Duration = Duration::from_millis(250);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const PING_AFTER: Duration = Duration::from_secs(15);
 const PONG_TIMEOUT: Duration = Duration::from_secs(10);
@@ -41,18 +45,26 @@ pub fn connect(
 }
 
 pub fn configure(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Result<()> {
-    let stream = match socket.get_mut() {
-        MaybeTlsStream::Plain(stream) => stream,
-        MaybeTlsStream::Rustls(stream) => &mut stream.sock,
-        _ => {
-            return Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "unsupported TLS stream",
-            ));
-        }
-    };
-    stream.set_read_timeout(Some(READ_TIMEOUT))?;
-    stream.set_write_timeout(Some(READ_TIMEOUT))
+    set_read_timeout(socket, READ_TIMEOUT)?;
+    tcp(socket)?.set_write_timeout(Some(READ_TIMEOUT))
+}
+
+fn set_read_timeout(
+    socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
+    timeout: Duration,
+) -> io::Result<()> {
+    tcp(socket)?.set_read_timeout(Some(timeout))
+}
+
+fn tcp(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Result<&mut TcpStream> {
+    match socket.get_mut() {
+        MaybeTlsStream::Plain(stream) => Ok(stream),
+        MaybeTlsStream::Rustls(stream) => Ok(&mut stream.sock),
+        _ => Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "unsupported TLS stream",
+        )),
+    }
 }
 
 pub struct Health {
@@ -219,21 +231,102 @@ pub fn run_frames(
 pub fn run_linked(
     session: &Session,
     shutdown: &AtomicBool,
+    on_link: impl FnMut(bool),
+    on_frame: impl FnMut(Frame<'_>) -> bool,
+) {
+    run_session(session, None, shutdown, on_link, on_frame);
+}
+
+/// Like [`run`], for a socket whose subscriptions change while it is open: what `changes` is
+/// handed goes out on the connection there is, and a reconnect asks for the latest set.
+pub fn run_changing(
+    session: &Session,
+    changes: &Changes,
+    shutdown: &AtomicBool,
+    mut on_text: impl FnMut(&str) -> bool,
+) {
+    run_session(
+        session,
+        Some(changes),
+        shutdown,
+        |_| {},
+        |frame| match frame {
+            Frame::Text(text) => on_text(text),
+            Frame::Binary(_) => true,
+        },
+    );
+}
+
+/// The subscriptions of an open socket, changed by its owner and sent by its thread.
+#[derive(Default)]
+pub struct Changes(Mutex<Wanted>);
+
+#[derive(Default)]
+struct Wanted {
+    /// What a connection asks for in place of its session's messages, once anything changed.
+    subscribe: Option<Vec<String>>,
+    /// What the open connection has yet to be told.
+    unsent: Vec<String>,
+}
+
+impl Changes {
+    /// `messages` tell the open connection about the change; `subscribe` asks a new one for
+    /// everything wanted now.
+    pub fn change(&self, subscribe: Vec<String>, messages: Vec<String>) {
+        let mut wanted = lock(&self.0);
+        wanted.subscribe = Some(subscribe);
+        wanted.unsent.extend(messages);
+    }
+
+    /// What a new connection sends. It covers every change so far.
+    fn on_connect(&self, session: &Session) -> Vec<String> {
+        let mut wanted = lock(&self.0);
+        wanted.unsent.clear();
+        wanted
+            .subscribe
+            .clone()
+            .unwrap_or_else(|| session.subscribe.clone())
+    }
+
+    fn take_unsent(&self) -> Vec<String> {
+        std::mem::take(&mut lock(&self.0).unsent)
+    }
+}
+
+fn send_all(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>, messages: &[String]) -> bool {
+    messages
+        .iter()
+        .all(|message| socket.send(Message::Text(message.as_str().into())).is_ok())
+}
+
+fn run_session(
+    session: &Session,
+    changes: Option<&Changes>,
+    shutdown: &AtomicBool,
     mut on_link: impl FnMut(bool),
     mut on_frame: impl FnMut(Frame<'_>) -> bool,
 ) {
     let mut backoff = Backoff::new();
     while !shutdown.load(Ordering::Acquire) {
         if let Ok((mut socket, route)) = connect(&session.url, &session.host, session.port) {
-            let subscribed = session
-                .subscribe
-                .iter()
-                .all(|message| socket.send(Message::Text(message.as_str().into())).is_ok());
+            let subscribed = match changes {
+                Some(changes) => {
+                    // A quiet socket must still send a change soon.
+                    set_read_timeout(&mut socket, CHANGE_POLL).is_ok()
+                        && send_all(&mut socket, &changes.on_connect(session))
+                }
+                None => send_all(&mut socket, &session.subscribe),
+            };
             if subscribed {
                 let mut health = Health::new(session.max_data_silence, session.keepalive, route);
                 on_link(true);
                 let mut listening = true;
                 while listening && !shutdown.load(Ordering::Acquire) {
+                    if let Some(changes) = changes
+                        && !send_all(&mut socket, &changes.take_unsent())
+                    {
+                        break;
+                    }
                     match health.read(&mut socket) {
                         Ok(Some(Message::Text(text))) => {
                             backoff.reset();
@@ -317,6 +410,45 @@ mod tests {
         };
         run(&session, &AtomicBool::new(false), |_| false);
         assert_eq!(server.join().unwrap(), ["one", "two", "three"]);
+    }
+
+    #[test]
+    fn a_change_goes_out_on_the_open_connection_and_a_new_one_asks_for_the_latest() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let read = |socket: &mut tungstenite::WebSocket<TcpStream>| {
+                socket.read().unwrap().into_text().unwrap().to_string()
+            };
+            let (stream, _) = listener.accept().unwrap();
+            let mut first = tungstenite::accept(stream).unwrap();
+            let opened = read(&mut first);
+            first.send(Message::Text("up".into())).unwrap();
+            let changed = read(&mut first);
+            drop(first);
+            let (stream, _) = listener.accept().unwrap();
+            let mut second = tungstenite::accept(stream).unwrap();
+            let reopened = read(&mut second);
+            second.send(Message::Text("again".into())).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            [opened, changed, reopened]
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["first".to_owned()],
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let changes = Changes::default();
+        run_changing(&session, &changes, &AtomicBool::new(false), |text| {
+            if text == "up" {
+                changes.change(vec!["latest".to_owned()], vec!["join".to_owned()]);
+            }
+            text != "again"
+        });
+        assert_eq!(server.join().unwrap(), ["first", "join", "latest"]);
     }
 
     #[test]

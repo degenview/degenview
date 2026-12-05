@@ -20,7 +20,7 @@ enum ChartCommand {
     Focus(u64),
     Settings(u64),
     Remove(u64),
-    Indicator(u64, crate::ui::chart::indicator_strip::Action),
+    Indicator(u64, crate::ui::chart::indicator_action::Action),
     Move {
         chart_id: u64,
         to_column: u64,
@@ -168,11 +168,11 @@ impl ChartWorkspace {
         // Cues sit above the cards, on the grid's own layer.
         let painter_ui = egui::Ui::new(
             ctx.clone(),
-            egui::Id::new("grid-drop-cues"),
+            egui::Id::unique("grid-drop-cues"),
             egui::UiBuilder::new()
                 .layer_id(egui::LayerId::new(
                     egui::Order::Foreground,
-                    egui::Id::new("grid-drop-cues-layer"),
+                    egui::Id::unique("grid-drop-cues-layer"),
                 ))
                 .max_rect(grid_rect),
         );
@@ -310,6 +310,7 @@ impl ChartWorkspace {
         let mut drawing_commands: Vec<(u64, Vec<DrawingCommand>)> = Vec::new();
         let mut drawing_select: Option<(u64, Vec<u64>)> = None;
         let mut drawing_put_down = false;
+        let mut pressed_chart: Option<u64> = None;
         let picture_work = self.content.work_snapshot(self.focused);
         let mut picture_used = false;
         let mut picture_replace: Option<(u64, u64)> = None;
@@ -514,6 +515,12 @@ impl ChartWorkspace {
                                         }
                                         chart.chart.set_setup_view(setup);
                                         chart.chart.set_selected_indicator(selected_here);
+                                        chart.chart.set_configuring(
+                                            self.script_popover.as_ref().and_then(|popover| {
+                                                (popover.chart_id() == chart_id)
+                                                    .then(|| popover.instance_id())
+                                            }),
+                                        );
                                         chart.chart.set_marked_script(marked_here);
                                         let countdown = chart.bar_countdown(
                                             timeframe,
@@ -533,7 +540,7 @@ impl ChartWorkspace {
                                                 &mut self.sync_hub,
                                                 chart_id,
                                                 sync,
-                                                chart.source,
+                                                (&chart.symbol, chart.source),
                                                 candles,
                                             );
                                         }
@@ -547,7 +554,7 @@ impl ChartWorkspace {
                                                 &mut self.link_state.hub,
                                                 chart_id,
                                                 link_view,
-                                                chart.source,
+                                                (&chart.symbol, chart.source),
                                                 candles,
                                             );
                                         }
@@ -585,12 +592,12 @@ impl ChartWorkspace {
                                                     + egui::Vec2::splat(padding),
                                                 egui::vec2(
                                                     ui.available_width() - 2.0 * padding,
-                                                    ui::CHART_HEADER_HEIGHT,
+                                                    chart.chart.header_height(),
                                                 ),
                                             );
                                             chart
                                                 .chart
-                                                .set_top_inset(padding + ui::CHART_HEADER_HEIGHT);
+                                                .set_top_inset(padding + header_rect.height());
                                             let selected = selected_drawing
                                                 .as_ref()
                                                 .filter(|(chart, _)| *chart == chart_id)
@@ -672,7 +679,6 @@ impl ChartWorkspace {
                                                 &mut header_ui,
                                                 &chart.symbol,
                                                 chart.source,
-                                                &chart.indicators,
                                                 candles,
                                                 replay_ms.is_some(),
                                                 favorites.contains(&instrument.key()),
@@ -791,9 +797,6 @@ impl ChartWorkspace {
                                 if drawn.inner.settings_requested {
                                     commands.push(ChartCommand::Settings(chart_id));
                                 }
-                                if let Some(action) = drawn.inner.indicator_action {
-                                    commands.push(ChartCommand::Indicator(chart_id, action));
-                                }
                                 if drawn.inner.toggle_favorite {
                                     favorite_toggles.push(chart_id);
                                 }
@@ -813,6 +816,12 @@ impl ChartWorkspace {
                                 live_actions.append(&mut self.charts[index].chart.live.actions);
                                 if let Some(side) = drawn.inner.live_trade {
                                     live_trade = Some((chart_id, side));
+                                }
+                                // Anywhere on the card: its plot, axes, panes and header.
+                                if column_ui.input(|input| input.pointer.any_pressed())
+                                    && column_ui.rect_contains_pointer(drawn.response.rect)
+                                {
+                                    pressed_chart = Some(chart_id);
                                 }
                                 zones.cards.push((column.id, chart_id, drawn.response.rect));
                             }
@@ -959,6 +968,14 @@ impl ChartWorkspace {
         if drawing_put_down {
             self.put_down_tool();
         }
+        // One measurement at a time: the next press on another chart takes it off.
+        if let Some(pressed) = pressed_chart {
+            for chart in &mut self.charts {
+                if chart.id != pressed {
+                    chart.chart.end_measure();
+                }
+            }
+        }
         // A zoom puts the tool down, is an undo step, and the chart it was made on becomes the
         // focused one, which is the one Zoom out goes back on. Every chart is asked, so none keeps
         // a stale flag.
@@ -1057,7 +1074,7 @@ impl ChartWorkspace {
 
     /// Where the workspace notes whether a field is being typed into.
     pub(in crate::workspace) fn typing_id(&self) -> egui::Id {
-        egui::Id::new(("typing-over-charts", self.id))
+        egui::Id::unique(("typing-over-charts", self.id))
     }
 
     /// One press of Esc that no drawing or menu took lets go of one thing, the one taken up last:
@@ -1132,7 +1149,12 @@ mod freeze_tests {
             frozen: false,
             owner_id,
             x_fraction: 0.25,
-            time: Some(1_700_000_000_000.0),
+            time: Some(crate::model::chart::sync::BarPeriod {
+                from: 1_700_000_000_000,
+                until: 1_700_003_600_000,
+                dated: false,
+                opens: 1_700_000_000_000,
+            }),
             level: Some(HoverLevel::Price(12.5)),
         }
     }
@@ -1143,11 +1165,7 @@ mod freeze_tests {
         assert!(frozen.frozen);
         assert_eq!(
             (frozen.x_fraction, frozen.time, frozen.level),
-            (
-                0.25,
-                Some(1_700_000_000_000.0),
-                Some(HoverLevel::Price(12.5))
-            )
+            (0.25, crosshair(3).time, Some(HoverLevel::Price(12.5)))
         );
         assert!(
             freeze(Some(crosshair(3)), 4).is_none(),

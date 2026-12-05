@@ -1,4 +1,4 @@
-//! How a venue asks the network: one GET, and what to do when it fails.
+//! How a venue asks the network: a GET, or a query it POSTs, and what to do when it fails.
 
 use crate::error::{ProviderError, Statuses};
 use degenview_market_core::Listing;
@@ -38,7 +38,7 @@ impl Error {
     }
 }
 
-/// A host with a schedule of its own: its requests keep a minimum gap, whoever asks.
+/// A host with a schedule of its own, which its requests keep to whoever asks.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Pace {
     CoinGecko,
@@ -46,9 +46,23 @@ pub enum Pace {
     Kraken,
     /// Tiingo's free plan: 50 requests an hour, 1,000 a day.
     Tiingo,
+    /// Alpaca's budget of requests a minute: they go at once while there is room. `waits` is
+    /// whether this one may be held back until there is (where its thread can be held; the
+    /// adapter's say); one that does not is only counted.
+    Alpaca {
+        waits: bool,
+    },
 }
 
-/// A GET and the terms it is made on. Its `Debug` names the headers and leaves their values out:
+impl Pace {
+    /// Whether the host takes one request at a time with a gap between, so that it is asked less
+    /// often and from one worker. A budget a minute is neither.
+    pub fn spaces_requests(self) -> bool {
+        !matches!(self, Self::Alpaca { .. })
+    }
+}
+
+/// A request's address and the terms it is made on. Its `Debug` names the headers and leaves their values out:
 /// they carry the user's keys.
 #[derive(Clone, Copy)]
 pub struct Request<'a> {
@@ -155,6 +169,12 @@ pub trait Http: Send + Sync {
     /// (Yahoo hands out its cookie on a 404). Only a request that got no answer is an `Err`;
     /// reading the status is the caller's, and `request.retry` and `request.statuses` do not apply.
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error>;
+
+    /// The answer to a POST of the JSON document `body`, whatever its status, for a host whose
+    /// public queries are POSTed (Hyperliquid) and whose refusal says what was wrong in its body.
+    /// As [`Http::get_raw`]: only no answer is an `Err`, and `request.retry` and
+    /// `request.statuses` do not apply. `request.headers` are sent beside the content type.
+    fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error>;
 }
 
 impl dyn Http + '_ {

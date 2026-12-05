@@ -249,7 +249,11 @@ pub fn window_controls(ui: &mut Ui, strip: Rect, maximized: bool) -> Option<Cont
             pos2(left, strip.top()),
             vec2(CONTROL_WIDTH, strip.height() - 1.0),
         );
-        let response = ui.interact(rect, Id::new(("window-control", key)), title_bar_button());
+        let response = ui.interact(
+            rect,
+            Id::unique(("window-control", key)),
+            title_bar_button(),
+        );
         let response = crate::ui::accessibility::label(response, name).on_hover_text(name);
         let danger = control == Control::Close;
         if response.hovered() {
@@ -551,7 +555,7 @@ mod tests {
         let (mut content_pressed, mut content_clicked) = (false, false);
         let mut output = ctx.run_ui(input, |ui| {
             let rect = ui.ctx().content_rect();
-            let content = ui.interact(rect, Id::new("content"), Sense::click_and_drag());
+            let content = ui.interact(rect, Id::unique("content"), Sense::click_and_drag());
             content_pressed = content.is_pointer_button_down_on();
             content_clicked = content.clicked();
             if content.hovered() || content_pressed {
@@ -737,7 +741,7 @@ mod tests {
         };
         let mut output = ctx.run_ui(input, |ui| {
             let band = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 44.0));
-            title_bar(ui, band, Id::new("title"));
+            title_bar(ui, band, Id::unique("title"));
         });
         output.textures_delta.clear();
         output.viewport_output[&egui::ViewportId::ROOT]

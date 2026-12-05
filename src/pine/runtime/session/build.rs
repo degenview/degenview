@@ -189,7 +189,10 @@ impl Session {
             reclaim,
             intrabar: FastMap::default(),
             intrabar_objects: Vec::new(),
+            request_carried: FastMap::default(),
+            request_path: Vec::new(),
             intrabar_key: String::new(),
+            slice_claims: Default::default(),
             halted: None,
             bulk_replay: false,
             varip_fields,
@@ -205,6 +208,7 @@ impl Session {
             last_bar_time: None,
             first_bar_time: None,
             history_end: None,
+            history_close: None,
             now_ms: None,
             visible_range,
             last_committed_open_time: None,
@@ -248,9 +252,8 @@ impl Session {
                 .unwrap_or_default(),
         );
         // The trading days the risk rules count are the exchange's.
-        broker.zone = Some(
-            crate::pine::time::trading_session::MarketSessions::for_kind(&self.symbol.kind).zone(),
-        );
+        broker.zone =
+            Some(crate::pine::time::trading_session::MarketSessions::of(&self.symbol).zone());
         RuntimeState {
             broker,
             ..RuntimeState::before_first_bar()

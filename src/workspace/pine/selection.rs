@@ -2,19 +2,19 @@
 //! to drag; so does the one whose settings are up. One thing is selected at a time: selecting an
 //! indicator lets go of the drawings, and selecting a drawing lets go of the indicator.
 
+use crate::model::IndicatorKey;
 use crate::model::pine::command::{ScriptChange, ScriptCommand};
 use crate::pine::inputs::values;
 use crate::ui::PointMove;
-use crate::ui::chart::indicator_strip::Kind;
 use crate::workspace::ChartWorkspace;
 
 impl ChartWorkspace {
-    pub(in crate::workspace) fn select_indicator(&mut self, chart_id: u64, kind: Kind) {
+    pub(in crate::workspace) fn select_indicator(&mut self, chart_id: u64, kind: IndicatorKey) {
         self.tools.clear_selection();
         // The settings of another script would keep its points on the chart, and a drag would
         // edit that one.
         let others = self.script_popover.as_ref().is_some_and(
-            |popover| !matches!(kind, Kind::Script(id) if popover.is_for(chart_id, id)),
+            |popover| !matches!(kind, IndicatorKey::Script(id) if popover.is_for(chart_id, id)),
         );
         if others {
             self.script_popover = None;
@@ -44,8 +44,8 @@ impl ChartWorkspace {
             .iter()
             .find(|chart| chart.id == chart_id)
             .is_some_and(|chart| match kind {
-                Kind::Script(id) => chart.chart.pine_instances().iter().any(|i| i.id == id),
-                Kind::BuiltIn(built_in) => built_in.applied(&chart.indicators),
+                IndicatorKey::Script(id) => chart.chart.pine_instances().iter().any(|i| i.id == id),
+                IndicatorKey::BuiltIn(built_in) => built_in.applied(&chart.indicators),
             });
         if !applied {
             self.selected_indicator = None;
@@ -53,7 +53,7 @@ impl ChartWorkspace {
     }
 
     /// The selected indicator, if it is on this chart.
-    pub(in crate::workspace) fn selected_on(&self, chart_id: u64) -> Option<Kind> {
+    pub(in crate::workspace) fn selected_on(&self, chart_id: u64) -> Option<IndicatorKey> {
         self.selected_indicator
             .filter(|(chart, _)| *chart == chart_id)
             .map(|(_, kind)| kind)
@@ -66,8 +66,8 @@ impl ChartWorkspace {
             .filter(|popover| popover.chart_id() == chart_id)
             .map(|popover| popover.instance_id())
             .or_else(|| match self.selected_on(chart_id)? {
-                Kind::Script(id) => Some(id),
-                Kind::BuiltIn(_) => None,
+                IndicatorKey::Script(id) => Some(id),
+                IndicatorKey::BuiltIn(_) => None,
             })
     }
 
@@ -93,7 +93,7 @@ impl ChartWorkspace {
         else {
             return;
         };
-        let declaration = chart.chart.declaration(&instance.source);
+        let declaration = chart.chart.declaration(instance);
         let Some(point) = declaration.points.get(moved.index) else {
             return;
         };
@@ -154,7 +154,7 @@ mod tests {
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
         let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
         assert_eq!(workspace.marked_script(chart), None);
-        workspace.select_indicator(chart, Kind::Script(3));
+        workspace.select_indicator(chart, IndicatorKey::Script(3));
         assert_eq!(workspace.marked_script(chart), Some(3));
         assert_eq!(workspace.marked_script(chart + 1), None);
         workspace.escape_over_charts(&ctx);
@@ -169,14 +169,14 @@ mod tests {
         let mut workspace = empty_workspace(13);
         let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
         let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
-        workspace.select_indicator(chart, Kind::Script(3));
+        workspace.select_indicator(chart, IndicatorKey::Script(3));
         workspace.select_drawings(chart, vec![1]);
         assert_eq!(workspace.selected_on(chart), None);
         assert_eq!(workspace.tools.selected_on(chart), [1]);
-        workspace.select_indicator(chart, Kind::Script(3));
+        workspace.select_indicator(chart, IndicatorKey::Script(3));
         assert!(workspace.tools.selected_on(chart).is_empty());
         workspace.select_drawings(chart, Vec::new());
-        assert_eq!(workspace.selected_on(chart), Some(Kind::Script(3)));
+        assert_eq!(workspace.selected_on(chart), Some(IndicatorKey::Script(3)));
     }
 
     /// Picking another script while one's settings are up (from the folded list, which the
@@ -194,9 +194,9 @@ mod tests {
         };
         let (first, second) = (add(&mut workspace), add(&mut workspace));
         workspace.toggle_script_popover(chart, first, egui::Rect::ZERO);
-        workspace.select_indicator(chart, Kind::Script(first));
+        workspace.select_indicator(chart, IndicatorKey::Script(first));
         assert_eq!(workspace.marked_script(chart), Some(first));
-        workspace.select_indicator(chart, Kind::Script(second));
+        workspace.select_indicator(chart, IndicatorKey::Script(second));
         assert_eq!(workspace.marked_script(chart), Some(second));
         assert!(workspace.script_popover.is_none());
     }
@@ -210,15 +210,15 @@ mod tests {
         let id = workspace
             .insert_script(chart, NewScript::new(None, "R", SCRIPT))
             .unwrap();
-        workspace.select_indicator(chart, Kind::Script(id));
+        workspace.select_indicator(chart, IndicatorKey::Script(id));
         workspace.reconcile_selection();
-        assert_eq!(workspace.selected_on(chart), Some(Kind::Script(id)));
+        assert_eq!(workspace.selected_on(chart), Some(IndicatorKey::Script(id)));
         workspace.edit_script(chart, &ScriptCommand::Remove(id));
         workspace.reconcile_selection();
         assert_eq!(workspace.selected_on(chart), None);
 
         workspace.charts[0].indicators.show_bollinger = false;
-        workspace.select_indicator(chart, Kind::BuiltIn(BuiltIn::Bollinger));
+        workspace.select_indicator(chart, IndicatorKey::BuiltIn(BuiltIn::Bollinger));
         workspace.reconcile_selection();
         assert_eq!(workspace.selected_on(chart), None);
     }

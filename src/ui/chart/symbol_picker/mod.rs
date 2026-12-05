@@ -395,7 +395,7 @@ impl SymbolPicker {
         if !self.open {
             return None;
         }
-        let search_id = Id::new("symbol_picker_search");
+        let search_id = Id::unique("symbol_picker_search");
         self.claim_keys(ctx, search_id);
         self.caches.names.poll(ctx, self.backend);
         let keys = Keys::read(ctx);
@@ -429,7 +429,7 @@ impl SymbolPicker {
             .cloned()
             .and_then(|result| self.search.related(ctx, &result));
         let mut picked: Option<(Pick, PickKind)> = None;
-        let modal = egui::Modal::new(Id::new("symbol_picker"))
+        let modal = egui::Modal::new(Id::unique("symbol_picker"))
             .backdrop_color(Color32::from_black_alpha(110))
             .frame(
                 egui::Frame::new()
@@ -541,9 +541,7 @@ impl SymbolPicker {
         if !self.scope.searches() {
             return nothing(false);
         }
-        let listing = self
-            .search
-            .listing(ctx, &lookup.query, self.scope, lookup.venue);
+        let listing = self.search.listing(ctx, &lookup, self.scope);
         if self.scope == Scope::Predictions {
             self.events.set(listing.results.iter());
             self.keep_ticks_listed();
@@ -574,8 +572,7 @@ impl SymbolPicker {
     fn rows(&self, listing: &Listing) -> Rows {
         let lookup = self.lookup();
         let in_scope = |result: &SearchResult| {
-            self.scope.includes(result.source)
-                && lookup.venue.is_none_or(|venue| venue == result.source)
+            self.scope.shows(result) && lookup.venue.is_none_or(|venue| venue == result.source)
         };
         match self.scope {
             Scope::Watchlists => {
@@ -624,16 +621,23 @@ impl SymbolPicker {
                 });
                 return Rows::of_items(items, head.as_deref());
             }
-            Scope::All | Scope::Stocks | Scope::Crypto | Scope::Forex => {}
+            Scope::All | Scope::Stocks | Scope::Indices | Scope::Crypto | Scope::Forex => {}
         }
         if !lookup.is_empty() {
-            let head = lookup.unsupported.as_ref().map(|prefix| {
+            let head = lookup.unread_prefix(&listing.results).map(|prefix| {
                 tr!(
                     "{prefix} isn't supported · matches from other venues",
                     prefix = prefix
                 )
             });
             return Rows::of(listing.results.clone(), head.as_deref());
+        }
+        // The indices are few and all known: their tab lists them, not only the recent ones.
+        if self.scope == Scope::Indices {
+            return Rows::of(
+                search::us_indices().into_iter().filter(in_scope).collect(),
+                Some(tr!("US indices")),
+            );
         }
         let recent: Vec<SearchResult> = self
             .recents

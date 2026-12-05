@@ -201,6 +201,7 @@ mod tests {
                 retry: Retry::Never,
                 max_body_bytes: None,
                 pace: None,
+                body: None,
             }]
         );
     }

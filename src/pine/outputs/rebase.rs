@@ -154,6 +154,8 @@ impl VisualOutput {
             mut strategy,
             behind_chart,
             scale_none,
+            format,
+            precision,
         } = self;
         for plot in &mut plots {
             map.series(&mut plot.values, run_bars);
@@ -230,6 +232,8 @@ impl VisualOutput {
             strategy,
             behind_chart,
             scale_none,
+            format,
+            precision,
         }
     }
 }

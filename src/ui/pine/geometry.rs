@@ -7,6 +7,7 @@
 use crate::model::chart::canvas::Window;
 use crate::model::chart::viewport::MIN_VISIBLE;
 use crate::pine::compiler::program::VisualOutput;
+pub use crate::pine::outputs::series_index;
 use crate::pine::outputs::{
     DISPLAY_PANE, FontFamily, Horizontal, LabelStyle, LineExtend, LineOutput, LineStyle,
     MarkerLocation, MarkerOutput, MarkerShape, PlotStyle, Size, TableCell, TableOutput,
@@ -1132,13 +1133,6 @@ pub fn grid_lines(table: &TableOutput, layout: &TableLayout, frame: Rect) -> Vec
 
 // MARK: Series alignment
 
-/// Per-bar series are right-aligned with the candles: the last value belongs to the last candle.
-/// The index into a series of `series_len` for the visible candle `candle_index`.
-pub fn series_index(series_len: usize, candle_count: usize, candle_index: usize) -> Option<usize> {
-    let index = series_len as isize - candle_count as isize + candle_index as isize;
-    (index >= 0 && (index as usize) < series_len).then_some(index as usize)
-}
-
 /// The visible candle slot of an absolute Pine `bar_index` (drawing-object coordinates); may be
 /// negative or past the last candle.
 pub fn candle_index_for_bar(bar: i64, bar_count: usize, candle_count: usize) -> i64 {
@@ -1160,13 +1154,7 @@ impl VisibleBars {
     /// on screen: scrolled back, the plot's right edge lies on a bar.
     pub fn from_window(window: Window, bars: usize) -> Self {
         let tail = bars.saturating_sub(window.end);
-        let future = if tail == 0 {
-            let newest_edge = f64::from(window.lead) + (bars - window.start) as f64;
-            // A sliver of a slot (float noise from the offset) is not a slot.
-            (window.slots as f64 - newest_edge - 1e-3).ceil().max(0.0) as usize
-        } else {
-            0
-        };
+        let future = if tail == 0 { window.ahead } else { 0 };
         Self {
             count: window.count(),
             tail,
@@ -2325,6 +2313,21 @@ mod tests {
             },
             "no bars, so the margin is all empty"
         );
+    }
+
+    #[test]
+    fn empty_slots_are_counted_the_same_over_uneven_slots() {
+        use crate::model::chart::canvas::visible_window_of;
+        use crate::model::chart::viewport::BarWidths;
+        // Half the bars are wide: far fewer than the 100 even slots would hold are on screen.
+        let volumes = (0..500).map(|index| if index % 2 == 0 { 100.0 } else { 1.0 });
+        let widths = BarWidths::by_volume(volumes).expect("volume");
+        for (offset, future) in [(0.0, 10), (4.5, 6)] {
+            let window = visible_window_of(500, 100, offset, 10, Some(&widths));
+            let shown = VisibleBars::from_window(window, 500);
+            assert!(shown.count < 100, "{shown:?}");
+            assert_eq!((shown.tail, shown.future), (0, future), "{offset}");
+        }
     }
 
     #[test]

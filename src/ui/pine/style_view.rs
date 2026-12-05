@@ -85,7 +85,7 @@ fn row_view(
 ) -> Option<HashMap<String, String>> {
     let hidden = style.is_hidden(row.kind, row.output_id);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
-    let id = Id::new(("style-row", row.id()));
+    let id = Id::unique(("style-row", row.id()));
     let mut next = None;
 
     // Right to left: revert, visibility, colour, width — then the title takes what is left.
