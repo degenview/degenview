@@ -346,11 +346,11 @@ pub fn show(
         picker_kit::SHEET_SIZE.x.min(screen.x - 32.0).max(560.0),
         picker_kit::SHEET_SIZE.y.min(screen.y - 32.0).max(440.0),
     );
-    let search_id = Id::new(SEARCH_ID);
+    let search_id = Id::unique(SEARCH_ID);
     let field_focused = ctx.memory(|memory| memory.has_focus(search_id));
     let mut outcome = None;
 
-    egui::Modal::new(Id::new("portfolio-asset-picker"))
+    egui::Modal::new(Id::unique("portfolio-asset-picker"))
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()

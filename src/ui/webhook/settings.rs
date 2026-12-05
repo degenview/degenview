@@ -545,7 +545,7 @@ fn more_menu(
     let response = kit::hover_button(
         ui,
         slot,
-        egui::Id::new(("webhook-more", endpoint.id)),
+        egui::Id::unique(("webhook-more", endpoint.id)),
         Icon::Ellipsis,
         &tr!("More actions for {name}", name = endpoint.name),
         true,
@@ -599,7 +599,7 @@ fn delete_dialog(
     let message = delete_message((input.reference_count)(id));
     match kit::confirm(
         ctx,
-        egui::Id::new("webhook-delete"),
+        egui::Id::unique("webhook-delete"),
         &kit::Confirm {
             icon: Icon::Trash,
             title: &title,

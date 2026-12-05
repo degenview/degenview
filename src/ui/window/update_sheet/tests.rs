@@ -161,7 +161,7 @@ fn a_sheet_with_a_great_many_changes_stays_within_its_cap() {
         }
         screen
             .ctx
-            .memory(|memory| memory.area_rect(Id::new("update-review")))
+            .memory(|memory| memory.area_rect(Id::unique("update-review")))
             .expect("the sheet is on screen")
             .height()
     };
@@ -186,7 +186,7 @@ fn settled_rect(size: Vec2, view: &UpdateView) -> egui::Rect {
     }
     screen
         .ctx
-        .memory(|memory| memory.area_rect(Id::new("update-review")))
+        .memory(|memory| memory.area_rect(Id::unique("update-review")))
         .expect("the sheet is on screen")
 }
 
@@ -265,6 +265,7 @@ fn wheel(delta: f32) -> Vec<Event> {
             delta: Vec2::new(0.0, delta),
             phase: egui::TouchPhase::Move,
             modifiers: Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         },
     ]
 }

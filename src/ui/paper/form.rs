@@ -49,7 +49,7 @@ pub fn text_field(
     is_error: bool,
     accessory: Option<&str>,
 ) -> bool {
-    let id = Id::new(("paper-text-field", salt));
+    let id = Id::unique(("paper-text-field", salt));
     let focused = ui.memory(|memory| memory.has_focus(id));
     let (rect, background) = ui.allocate_exact_size(
         Vec2::new(ui.available_width(), FIELD_HEIGHT),

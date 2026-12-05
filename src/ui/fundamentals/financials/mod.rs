@@ -197,7 +197,7 @@ pub fn show(ui: &mut Ui, state: &mut FinancialsState, input: &Input) {
         })
         .collect();
     let before = state.page;
-    kit::tab_bar(ui, Id::new("financials-pages"), &items, &mut state.page);
+    kit::tab_bar(ui, Id::unique("financials-pages"), &items, &mut state.page);
     if before != state.page {
         state.chosen = None;
     }
@@ -249,7 +249,12 @@ pub fn show(ui: &mut Ui, state: &mut FinancialsState, input: &Input) {
                 .collect();
             let shown = state.statement.min(STATEMENTS.len() - 1);
             let mut chosen = shown;
-            kit::segmented(ui, Id::new("financials-statement"), &options, &mut chosen);
+            kit::segmented(
+                ui,
+                Id::unique("financials-statement"),
+                &options,
+                &mut chosen,
+            );
             if chosen != shown {
                 state.statement = chosen;
                 state.chosen = None;
@@ -292,7 +297,7 @@ fn statement(
         .map(|&kind| (kind, labels::period(kind)))
         .collect();
     ui.horizontal(|ui| {
-        kit::segmented(ui, Id::new("financials-period"), &options, &mut kind);
+        kit::segmented(ui, Id::unique("financials-period"), &options, &mut kind);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if let (Some(currency), false) = (&facts.currency, statement == Statement::Ratios) {
                 caption(ui, &tr!("Figures in {currency}", currency = currency));

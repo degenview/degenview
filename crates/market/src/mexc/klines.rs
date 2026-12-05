@@ -6,7 +6,7 @@ use super::wire::{MARKET_STATUSES, rows_of};
 use super::{BASE_URL, Mexc};
 use crate::error::{Asked, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
-use crate::paging::Paging;
+use crate::paging::{HistoryStart, Paging};
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -20,6 +20,7 @@ const PAGING: Paging = Paging {
     page: 500,
     max_candles: 20_000,
     pause: Duration::ZERO,
+    history_start: HistoryStart::ShortPage,
 };
 
 /// The oldest start a window may have: a `startTime` of 0 answers nothing.

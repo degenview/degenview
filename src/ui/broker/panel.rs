@@ -592,7 +592,7 @@ fn history_tab(
         .show(ui, |ui| {
             kit::segmented(
                 ui,
-                Id::new("broker-history-filter"),
+                Id::unique("broker-history-filter"),
                 &[
                     (HistoryChoice::All, tr!("All")),
                     (HistoryChoice::Filled, tr!("Filled")),
@@ -835,7 +835,7 @@ fn dialogs_with(
                 )
             })
             .collect();
-        let outcome = dialog::show(ctx, Id::new("broker-cancel-ask"), &spec, |ui| {
+        let outcome = dialog::show(ctx, Id::unique("broker-cancel-ask"), &spec, |ui| {
             ui.add_space(10.0);
             for line in &preview {
                 ui.label(kit::text(
@@ -933,7 +933,7 @@ fn draw_review(ctx: &egui::Context, lines: &[ReviewLine]) -> Option<EditEvent> {
     );
     spec.dismiss = tr!("Back");
     spec.cautious = true;
-    let outcome = dialog::show(ctx, Id::new("broker-edit-confirm"), &spec, |ui| {
+    let outcome = dialog::show(ctx, Id::unique("broker-edit-confirm"), &spec, |ui| {
         ui.add_space(12.0);
         for line in lines {
             ui.horizontal(|ui| {
@@ -966,7 +966,7 @@ fn draw_form(ctx: &egui::Context, session: &mut EditSession, form: &EditForm) ->
     let mut events = Vec::new();
     let mut close = false;
     let mut review = false;
-    sheet::show(ctx, Id::new("broker-edit"), 440.0, |ui| {
+    sheet::show(ctx, Id::unique("broker-edit"), 440.0, |ui| {
         badge::rule(ui);
         sheet::inset(ui, |ui| {
             ui.add_space(20.0);

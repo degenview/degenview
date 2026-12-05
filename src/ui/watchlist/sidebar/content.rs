@@ -103,7 +103,7 @@ pub(super) fn content(
                         );
                         let more = ui.interact(
                             more_rect,
-                            Id::new(("watchlist-row-more", item.id)),
+                            Id::unique(("watchlist-row-more", item.id)),
                             Sense::click(),
                         );
                         let more = crate::ui::accessibility::label(

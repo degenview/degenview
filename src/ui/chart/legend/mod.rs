@@ -465,7 +465,7 @@ fn show_row(
         paint_resting(Some(ui), painter, row, &rest, place, look);
         return;
     }
-    let id = Id::new(("legend-row", chart_id, row.key));
+    let id = Id::unique(("legend-row", chart_id, row.key));
     let hover = pill(painter, row, room, look);
     let resting = Rect::from_min_size(place.min, vec2(rest.width(row).min(room), place.height()));
     let pill = Rect::from_min_size(
@@ -654,7 +654,11 @@ fn show_toggle(
     if live.interactive {
         outcome.covered.push(rect);
         let response = ui
-            .interact(rect, Id::new(("legend-toggle", chart_id)), Sense::click())
+            .interact(
+                rect,
+                Id::unique(("legend-toggle", chart_id)),
+                Sense::click(),
+            )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let response = crate::ui::accessibility::label(response, label).on_hover_text(label);
         hovered = response.hovered() || response.has_focus();

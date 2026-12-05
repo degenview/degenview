@@ -100,7 +100,7 @@ fn fallback_choice(ui: &mut Ui, layout: &str, fallback: &Fallback, actions: &mut
     let mut chosen = fallback.timeframe;
     kit::segmented(
         ui,
-        Id::new(("tradingview-fallback", layout)),
+        Id::unique(("tradingview-fallback", layout)),
         &options,
         &mut chosen,
     );

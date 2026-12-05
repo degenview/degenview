@@ -78,7 +78,7 @@ pub(super) fn tab_row(
         let response = ui
             .interact(
                 rect,
-                Id::new(("symbol_picker_tab", tab as u8)),
+                Id::unique(("symbol_picker_tab", tab as u8)),
                 Sense::click(),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -136,7 +136,7 @@ fn filter_button(ui: &mut Ui, area: Rect, menu: &FilterMenu, compact: bool) -> O
         vec2(width, CONTROL),
     );
     let response = ui
-        .interact(rect, Id::new("symbol_picker_venue"), Sense::click())
+        .interact(rect, Id::unique("symbol_picker_venue"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(response, menu.tip);
     let response = if compact {

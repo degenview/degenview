@@ -693,7 +693,7 @@ const FLYOUT_CORNER: f32 = 16.0;
 
 /// The id of the tile that has `key` (a tile whose tooltip changes with its state names itself).
 fn tile_id(key: &str) -> Id {
-    Id::new(("tool-sidebar", key))
+    Id::unique(("tool-sidebar", key))
 }
 
 /// The key of the cursor tile, the one tile with a menu that is not a `Menu`.
@@ -902,7 +902,7 @@ fn tool_menu(
     ui.set_max_height(max_height);
     ui.set_min_height(max_height);
     let mut first = true;
-    let seen = Id::new(("tool-sidebar-menu-focused", menu.key()));
+    let seen = Id::unique(("tool-sidebar-menu-focused", menu.key()));
     egui::ScrollArea::vertical()
         .max_height(max_height)
         .auto_shrink([false, true])
@@ -978,7 +978,7 @@ fn menu_row(
     let star = kit::star_button(
         ui,
         row_star_target(rect),
-        Id::new(("tool-sidebar-star", tool)),
+        Id::unique(("tool-sidebar-star", tool)),
         tool.label(),
         favorite,
     );
@@ -1059,7 +1059,7 @@ pub(super) fn row_star_target(rect: Rect) -> Rect {
 /// The tile every strip control shares: glyph, hover wash, press feedback, active styles, the
 /// red count badge and the label that slides out beside the strip.
 fn tile_button(ui: &mut Ui, rect: Rect, tile: &Tile, strip_right: f32) -> egui::Response {
-    let id = Id::new((
+    let id = Id::unique((
         "tool-sidebar",
         if tile.key.is_empty() {
             tile.tooltip
@@ -2398,7 +2398,7 @@ mod tests {
             favorites_bar::show(
                 ui.ctx(),
                 &FavoritesBarInput {
-                    id: Id::new("test-favorites-bar"),
+                    id: Id::unique("test-favorites-bar"),
                     items: &items,
                     active_tool: Tool::Cursor,
                     cursor: CursorMode::Cross,
@@ -2479,7 +2479,7 @@ mod tests {
         let top = ctx.layer_id_at(star).expect("something is under the star");
         assert_ne!(
             top.id,
-            Id::new("test-favorites-bar"),
+            Id::unique("test-favorites-bar"),
             "the bar is above the open menu"
         );
         let actions = click(&mut |events| run(&ctx, events, &starred, prefs), star);

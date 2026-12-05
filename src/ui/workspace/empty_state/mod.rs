@@ -162,7 +162,7 @@ fn pause_button(ui: &mut Ui, rect: Rect, paused: bool) -> egui::Response {
         (Icon::PauseFill, tr!("Pause animation"))
     };
     let response = ui
-        .interact(rect, ui.id().with("pause-animation"), Sense::click())
+        .interact(rect, ui.scope_id().with("pause-animation"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(response, label).on_hover_text(label);
     let color = if response.hovered() || response.has_focus() {
@@ -238,7 +238,11 @@ fn import_link(ui: &mut Ui) -> egui::Response {
         ui.allocate_exact_size(vec2(ui.available_width(), galley.size().y), Sense::hover());
     let rect = Rect::from_center_size(row.center(), galley.size());
     let response = ui
-        .interact(rect, ui.id().with("import-tradingview"), Sense::click())
+        .interact(
+            rect,
+            ui.scope_id().with("import-tradingview"),
+            Sense::click(),
+        )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(response, text);
     let color = if response.hovered() {

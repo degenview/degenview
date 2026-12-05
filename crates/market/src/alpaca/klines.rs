@@ -1,12 +1,15 @@
-//! Alpaca candles: `{"bars": [{"t": ISO, "o", "h", "l", "c", "v", "vw"}]}`, newest first, between
-//! a `start` and an `end`. The free plan serves SIP data 15 minutes late, which decides the
+//! Alpaca candles: `{"bars": [{"t": ISO, "o", "h", "l", "c", "v", "vw"}], "next_page_token"}`,
+//! newest first, between a `start` and an `end`. A page can end well short of its `limit` (about
+//! five weeks of intraday bars on IEX, measured 2026-12-05), so only an answer without a token
+//! has reached the `start`. The free plan serves SIP data 15 minutes late, which decides the
 //! requests worth making.
 
 use super::wire::bars_statuses;
 use super::{Alpaca, BARS_URL};
 use crate::candles::plan;
 use crate::error::{ErrorKind, ProviderError};
-use crate::ports::http::Request;
+use crate::ports::http::{Pace, Request};
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::bucket;
@@ -181,13 +184,34 @@ impl Alpaca {
                 degenview_market_core::calendar::iso8601(end)
             ));
         }
-        let body = self.http.fetch(
-            DataSource::Alpaca,
-            &Request::get(&url)
-                .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
-                .statuses(bars_statuses(feed)),
-        )?;
-        let mut bars = parse_bars(&body, bar)?;
+        // The same request again with each page's token, until there are enough bars or the
+        // answer reaches `start`. Newest first, so what is enough is the newest. A long history
+        // is what spends Alpaca's budget, so the pages after the first wait for room in it. The
+        // first never does: a refresh is one page, and some are asked on the UI thread.
+        let mut bars = Vec::new();
+        let mut next: Option<String> = None;
+        loop {
+            let page_url = match &next {
+                Some(token) => format!("{url}&page_token={}", encode_component(token)),
+                None => url.clone(),
+            };
+            let body = self.http.fetch(
+                DataSource::Alpaca,
+                &Request::get(&page_url)
+                    .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
+                    .statuses(bars_statuses(feed))
+                    .paced(Pace::Alpaca {
+                        waits: next.is_some(),
+                    }),
+            )?;
+            let page = parse_bars(&body, bar)?;
+            bars.extend(page.bars);
+            next = page.next_page_token;
+            if next.is_none() || bars.len() >= limit {
+                break;
+            }
+        }
+        bars.truncate(limit);
         // The newest page of a market with no bars at all is an error; an older page with none is
         // the start of its history.
         if bars.is_empty() && end_ms.is_none() {
@@ -204,8 +228,16 @@ impl Alpaca {
     }
 }
 
-/// `{"bars": [{"t": ISO, "o", "h", "l", "c", "v", "vw"}]}` newest first.
-fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError> {
+/// One answer of the bars endpoint.
+struct Page {
+    /// Newest first, as the request asks.
+    bars: Vec<Kline>,
+    /// What asks for the bars older than these; none once the answer reaches its `start`.
+    next_page_token: Option<String>,
+}
+
+/// `{"bars": [{"t": ISO, "o", "h", "l", "c", "v", "vw"}], "next_page_token": text or null}`.
+fn parse_bars(body: &str, length: Timeframe) -> Result<Page, ProviderError> {
     let value: Value = serde_json::from_str(body)
         .map_err(|error| ProviderError::malformed(DataSource::Alpaca, error))?;
     let bars = value
@@ -235,7 +267,15 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
             volume,
         });
     }
-    Ok(out)
+    let next_page_token = value
+        .get("next_page_token")
+        .and_then(Value::as_str)
+        .filter(|token| !token.is_empty())
+        .map(str::to_owned);
+    Ok(Page {
+        bars: out,
+        next_page_token,
+    })
 }
 
 #[cfg(test)]
@@ -277,6 +317,71 @@ mod tests {
                 .all(|pair| pair[0].open_time < pair[1].open_time)
         );
         assert_eq!(rig.credentials.alpaca_lookups(), 1);
+    }
+
+    /// A page of daily bars of these days of November 2026, newest first, as Alpaca answers one.
+    fn page_of(days: &[u32], token: Option<&str>) -> String {
+        let bars: Vec<String> = days
+            .iter()
+            .map(|day| {
+                format!(r#"{{"t":"2026-11-{day:02}T05:00:00Z","o":1,"h":2,"l":1,"c":2,"v":1}}"#)
+            })
+            .collect();
+        let token = token.map_or_else(|| "null".to_owned(), |token| format!(r#""{token}""#));
+        format!(
+            r#"{{"bars":[{}],"next_page_token":{token}}}"#,
+            bars.join(",")
+        )
+    }
+
+    fn days_of(bars: &[Kline]) -> Vec<i64> {
+        bars.iter()
+            .map(|bar| (bar.open_time - day_ms(2026, 11, 1)) / DAY_MS + 1)
+            .collect()
+    }
+
+    #[test]
+    fn a_short_page_is_followed_by_its_token_until_the_count_is_there() {
+        let rig = Rig::new();
+        // The fake gives the first route that matches, so the token's come first.
+        rig.http
+            .on("page_token=second%3D", &page_of(&[11, 10], Some("third")))
+            .on("/AAPL/bars?", &page_of(&[13, 12], Some("second=")));
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&symbol("AAPL"), Timeframe::DAY_1, 3))
+            .expect("bars");
+        assert_eq!(days_of(&bars), [11, 12, 13]);
+        let urls = rig.http.urls();
+        assert_eq!(urls.len(), 2, "no page past the count: {urls:?}");
+        assert_eq!(urls[1], format!("{}&page_token=second%3D", urls[0]));
+        // Only the page after the first holds back when the budget a minute is spent.
+        let paces: Vec<_> = rig.http.sent().iter().map(|sent| sent.pace).collect();
+        assert_eq!(
+            paces,
+            [
+                Some(http::Pace::Alpaca { waits: false }),
+                Some(http::Pace::Alpaca { waits: true }),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_page_without_a_token_has_reached_the_start() {
+        let rig = Rig::new();
+        rig.http
+            .on("page_token=second", &page_of(&[11], None))
+            .on("/AAPL/bars?", &page_of(&[13, 12], Some("second")));
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("AAPL"),
+                Timeframe::DAY_1,
+                day_ms(2026, 11, 1),
+                day_ms(2026, 11, 14),
+                10,
+            ))
+            .expect("bars");
+        assert_eq!(days_of(&bars), [11, 12, 13]);
+        assert_eq!(rig.http.urls().len(), 2);
     }
 
     #[test]
@@ -362,7 +467,7 @@ mod tests {
     fn a_bar_stamped_with_an_offset_opens_at_the_same_instant() {
         let open_time = |t: &str| {
             let body = format!(r#"{{"bars":[{{"t":"{t}","o":1,"h":2,"l":1,"c":2}}]}}"#);
-            parse_bars(&body, Timeframe::DAY_1).unwrap()[0].open_time
+            parse_bars(&body, Timeframe::DAY_1).unwrap().bars[0].open_time
         };
         assert_eq!(
             open_time("2026-11-27T00:00:00-05:00"),
@@ -422,28 +527,38 @@ mod tests {
 
     #[test]
     fn an_hourly_bar_closes_a_millisecond_before_the_next_hour() {
-        let bars = parse_bars(&one_bar("2026-10-09T14:00:00Z"), Timeframe::HOUR_1).unwrap();
+        let bars = parse_bars(&one_bar("2026-10-09T14:00:00Z"), Timeframe::HOUR_1)
+            .unwrap()
+            .bars;
         assert_eq!(bars[0].close_time, bars[0].open_time + 3_600_000 - 1);
     }
 
     #[test]
     fn a_daily_bar_keeps_alpacas_new_york_midnight_offset() {
-        let bars = parse_bars(&one_bar("2026-10-09T04:00:00Z"), Timeframe::DAY_1).unwrap();
+        let bars = parse_bars(&one_bar("2026-10-09T04:00:00Z"), Timeframe::DAY_1)
+            .unwrap()
+            .bars;
         assert_eq!(bars[0].open_time, day_ms(2026, 10, 9) + 4 * 3_600_000);
         assert_eq!(bars[0].close_time, day_ms(2026, 10, 10) + 4 * 3_600_000 - 1);
     }
 
     #[test]
     fn a_monthly_bar_closes_before_the_next_month_opens() {
-        let bars = parse_bars(&one_bar("2026-11-01T04:00:00Z"), Timeframe::MONTH_1).unwrap();
+        let bars = parse_bars(&one_bar("2026-11-01T04:00:00Z"), Timeframe::MONTH_1)
+            .unwrap()
+            .bars;
         assert_eq!(bars[0].close_time, day_ms(2026, 12, 1) + 4 * 3_600_000 - 1);
-        let february = parse_bars(&one_bar("2024-02-01T05:00:00Z"), Timeframe::MONTH_1).unwrap();
+        let february = parse_bars(&one_bar("2024-02-01T05:00:00Z"), Timeframe::MONTH_1)
+            .unwrap()
+            .bars;
         assert_eq!(
             february[0].close_time,
             day_ms(2024, 3, 1) + 5 * 3_600_000 - 1,
             "a leap February has 29 days"
         );
-        let december = parse_bars(&one_bar("2026-12-01T05:00:00Z"), Timeframe::MONTH_1).unwrap();
+        let december = parse_bars(&one_bar("2026-12-01T05:00:00Z"), Timeframe::MONTH_1)
+            .unwrap()
+            .bars;
         assert_eq!(
             december[0].close_time,
             day_ms(2027, 1, 1) + 5 * 3_600_000 - 1
@@ -452,7 +567,9 @@ mod tests {
 
     #[test]
     fn a_weekly_bar_spans_seven_days() {
-        let bars = parse_bars(&one_bar("2026-10-05T04:00:00Z"), Timeframe::WEEK_1).unwrap();
+        let bars = parse_bars(&one_bar("2026-10-05T04:00:00Z"), Timeframe::WEEK_1)
+            .unwrap()
+            .bars;
         assert_eq!(bars[0].close_time, bars[0].open_time + 7 * DAY_MS - 1);
     }
 
@@ -511,6 +628,7 @@ mod tests {
             Timeframe::new(30, TimeUnit::Minute).unwrap(),
         )
         .unwrap()
+        .bars
     }
 
     #[test]
@@ -563,6 +681,7 @@ mod tests {
             Timeframe::new(30, TimeUnit::Minute).unwrap(),
         )
         .unwrap()
+        .bars
     }
 
     #[test]
@@ -594,7 +713,7 @@ mod tests {
             {"t":"2026-11-27T18:45:00Z","o":644.74,"h":645.16,"l":644.74,"c":645.16,"v":50}
         ]}"#;
         let quarter = Timeframe::new(15, TimeUnit::Minute).unwrap();
-        let bars = parse_bars(body, quarter).unwrap();
+        let bars = parse_bars(body, quarter).unwrap().bars;
         let close = day_ms(2026, 11, 27) + 18 * 3_600_000;
         for timeframe in ["15m", "45m", "1h", "4h"] {
             let timeframe = Timeframe::parse(timeframe).unwrap();

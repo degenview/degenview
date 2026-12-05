@@ -389,7 +389,7 @@ pub fn positions_table(
                 _ => {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     let key = (position.account_id, &position.instrument.key);
-                    let more = egui::Id::new(("paper-position-more", key));
+                    let more = egui::Id::unique(("paper-position-more", key));
                     let (rect, _) =
                         ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::hover());
                     let response = kit::hover_button(
@@ -455,7 +455,7 @@ fn reverse_dialog(
     let message = reverse_message(position.side());
     let result = kit::confirm(
         ctx,
-        egui::Id::new("paper-reverse"),
+        egui::Id::unique("paper-reverse"),
         &Confirm {
             icon: Icon::ArrowLeftRight,
             title: &title,

@@ -44,7 +44,7 @@ impl DrawingProperties {
         if self.tool.caps().has(Caps::TEXT) {
             page.section(ui, tr!("Text"), None);
             let mut text = self.draft.text().to_owned();
-            let focused_id = Id::new("drawing-text");
+            let focused_id = Id::unique("drawing-text");
             let focused = ui.memory(|memory| memory.has_focus(focused_id));
             kit::field_frame(focused).show(ui, |ui| {
                 let response = ui.add(
@@ -82,7 +82,7 @@ impl DrawingProperties {
             |ui| {
                 number_field(
                     ui,
-                    Id::new("drawing-text-size"),
+                    Id::unique("drawing-text-size"),
                     f64::from(style.text.size),
                     1.0,
                     f64::from(crate::model::drawings::style::TEXT_SIZE_RANGE.0)
@@ -170,7 +170,7 @@ impl DrawingProperties {
                     card::card(ui, Icon::ArrowLeftRight, tr!("Width"), None, |ui| {
                         number_field(
                             ui,
-                            Id::new("drawing-box-width"),
+                            Id::unique("drawing-box-width"),
                             f64::from(style.wrapped_width()),
                             10.0,
                             f64::from(MIN_BOX_WIDTH)..=f64::from(MAX_BOX_WIDTH),
