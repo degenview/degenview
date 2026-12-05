@@ -958,6 +958,32 @@ fn a_late_markets_header_words_explain_themselves() {
     assert!(said);
 }
 
+#[test]
+fn a_removed_script_releases_what_was_compiled_for_it() {
+    const SOURCE: &str = "//@version=6\nindicator(\"T\")\nplot(close)";
+    let compiled = |card: &ChartCard, id: u64| {
+        let instance = card.pine_instances().iter().find(|i| i.id == id);
+        Arc::downgrade(&card.declaration(instance.expect("on the chart")))
+    };
+    let mut card = ChartCard::default();
+    let removed = card.add_pine_instance(None, "A", SOURCE);
+    let kept = card.add_pine_instance(None, "B", SOURCE);
+
+    let first = compiled(&card, removed);
+    let second = compiled(&card, kept);
+    card.remove_pine_instance(removed);
+    assert!(first.upgrade().is_none());
+    assert!(second.upgrade().is_some());
+
+    card.set_pine_instances(Vec::new());
+    assert!(second.upgrade().is_none());
+
+    card.set_pine_source(Some(SOURCE.to_owned()));
+    let preview = compiled(&card, PREVIEW_INSTANCE);
+    card.set_pine_source(None);
+    assert!(preview.upgrade().is_none());
+}
+
 /// A "Latest" gauge card writes its reading itself, so only the index charts that draw a series,
 /// which have no price axis tag, write the value under their title.
 #[test]
