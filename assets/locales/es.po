@@ -10871,6 +10871,14 @@ msgstr "Pausar (Shift–Flecha abajo)"
 msgid "Pause a price alert"
 msgstr "Pausar una alerta de precio"
 
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr "Pausar animación"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
+msgstr "Reproducir animación"
+
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"
 msgstr "Pausar alerta"

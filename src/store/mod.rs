@@ -15,6 +15,7 @@ pub mod alert;
 pub mod asset_store;
 pub mod candle_archive;
 pub mod chart;
+mod deferred;
 pub mod drawing_favorites;
 pub mod drawing_template;
 pub mod editor_theme;
@@ -22,6 +23,7 @@ pub mod frame_cache;
 pub mod identity;
 pub mod language;
 pub mod mcp;
+pub mod new_tab;
 pub mod paper;
 pub mod pine;
 pub mod portfolio;
@@ -109,6 +111,8 @@ pub struct Store {
     /// What the UI reads every frame (the saved-layout index, script alerts, webhook endpoints),
     /// rebuilt only when the database changed (see `frame_cache`).
     frame_caches: frame_cache::FrameCaches,
+    /// Settings chosen and still being written (see `deferred`).
+    deferred: deferred::Deferred,
 }
 
 impl Store {
@@ -119,6 +123,7 @@ impl Store {
         let store = Self {
             connection,
             frame_caches: Default::default(),
+            deferred: Default::default(),
         };
         store.create_schema()?;
         Ok(store)
@@ -137,6 +142,7 @@ impl Store {
         let store = Self {
             connection,
             frame_caches: Default::default(),
+            deferred: Default::default(),
         };
         store.create_schema()?;
         Ok(store)
