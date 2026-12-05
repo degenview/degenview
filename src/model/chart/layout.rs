@@ -1,3 +1,5 @@
+use crate::model::indicators::IndicatorConfig;
+use crate::model::pine::instance::PineInstance;
 use degenview_market_core::{DataSource, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -80,7 +82,7 @@ impl ChartColumn {
 }
 
 /// The per-chart configuration that participates in a layout fingerprint.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ChartConfig {
     pub id: u64,
     pub symbol: String,
@@ -101,11 +103,19 @@ pub struct ChartConfig {
         skip_serializing_if = "crate::model::overlay::OverlayList::is_empty"
     )]
     pub overlays: crate::model::overlay::OverlayList,
+    /// The built-in indicators on the chart and which of them are hidden.
+    #[serde(default)]
+    pub indicators: IndicatorConfig,
+    /// The Pine scripts on the chart in their draw order, without their pane layouts
+    /// ([`PineInstance::without_pane_layout`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scripts: Vec<PineInstance>,
 }
 
 /// The part of a workspace a saved layout owns, reduced to what decides
-/// "has this changed?". Zoom, focus, and watchlist edits are excluded.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+/// "has this changed?". Zoom, pane heights and folding, focus, and watchlist edits are excluded;
+/// drawings are compared apart, chart by chart.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct LayoutSnapshot {
     pub timeframe: Timeframe,
     pub configs: Vec<ChartConfig>,
@@ -197,6 +207,8 @@ mod tests {
                     appearance: crate::model::ChartAppearance::default(),
                     card: None,
                     overlays: Default::default(),
+                    indicators: Default::default(),
+                    scripts: Vec::new(),
                 },
                 ChartConfig {
                     id: 2,
@@ -207,6 +219,8 @@ mod tests {
                     appearance: crate::model::ChartAppearance::default(),
                     card: None,
                     overlays: Default::default(),
+                    indicators: Default::default(),
+                    scripts: Vec::new(),
                 },
             ],
             columns: vec![vec![1], vec![2]],
@@ -235,6 +249,8 @@ mod tests {
                 appearance: crate::model::ChartAppearance::default(),
                 card: None,
                 overlays: Default::default(),
+                indicators: Default::default(),
+                scripts: Vec::new(),
             }],
             columns: vec![vec![1]],
             sync: Default::default(),

@@ -11,6 +11,7 @@ use crate::i18n::tr;
 use super::{ChartWorkspace, PersistedChart, PersistedWorkspace, UnsavedBase};
 use crate::clock::now_ms;
 use crate::model::drawings::market::MarketDrawings;
+use crate::model::pine::instance::PineInstance;
 use crate::model::watchlist::new_id;
 use crate::model::{ChartColumn, ChartConfig, LayoutSnapshot, SavedView};
 use crate::ui::workspace::layout_prompts::{self, NameOutcome, NamePrompt, UnsavedChoice};
@@ -106,6 +107,13 @@ impl ChartWorkspace {
                     appearance: chart.chart.appearance(),
                     card: chart.card,
                     overlays: chart.overlays.clone(),
+                    indicators: chart.indicators,
+                    scripts: chart
+                        .chart
+                        .pine_instances()
+                        .iter()
+                        .map(PineInstance::without_pane_layout)
+                        .collect(),
                 })
                 .collect(),
             columns: self
@@ -118,13 +126,14 @@ impl ChartWorkspace {
     }
 
     /// Whether the tab holds anything the saved layout does not: what "(unsaved)" says, what the
-    /// "save changes?" question asks about and what Autosave writes. Zoom, focus and watchlist
-    /// edits do not count, nor do shared drawings, which are stored as they are made.
+    /// "save changes?" question asks about and what Autosave writes. Zoom, pane heights and
+    /// folding, focus and watchlist edits do not count, nor do shared drawings, which are stored
+    /// as they are made.
     pub fn is_dirty(&self) -> bool {
         self.fingerprint_changed() || self.drawings_dirty()
     }
 
-    /// Whether the charts, their arrangement or their settings differ from the last save.
+    /// Whether the charts, their arrangement, settings or indicators differ from the last save.
     fn fingerprint_changed(&self) -> bool {
         self.layout
             .baseline
@@ -1075,6 +1084,54 @@ mod tests {
             workspace.load_saved_views()[1].charts[0].drawings.count(),
             2
         );
+    }
+
+    #[test]
+    fn indicators_and_scripts_mark_the_layout_unsaved_until_taken_back() {
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        assert!(workspace.save_named("Nico".to_owned(), None));
+
+        workspace.charts[0].indicators.show_ema = true;
+        assert!(workspace.is_dirty(), "a built-in indicator was added");
+        workspace.charts[0].indicators.show_ema = false;
+        assert!(!workspace.is_dirty());
+
+        let card = &mut workspace.charts[0].chart;
+        let script = card.add_pine_instance(None, "Mine", "plot(close)");
+        assert!(workspace.is_dirty(), "a script was added");
+        assert!(workspace.save_active(true));
+
+        let card = &mut workspace.charts[0].chart;
+        card.set_pine_visible(script, false);
+        assert!(workspace.is_dirty(), "its settings changed");
+        assert!(
+            restart(&workspace).is_dirty(),
+            "still unsaved after a restart"
+        );
+        workspace.charts[0].chart.set_pine_visible(script, true);
+        assert!(!workspace.is_dirty());
+
+        workspace.charts[0].chart.remove_pine_instance(script);
+        assert!(workspace.is_dirty(), "a script was removed");
+        assert_eq!(live_ids(&workspace, chart), Vec::<u64>::new());
+    }
+
+    #[test]
+    fn folding_or_resizing_a_script_pane_is_not_an_edit() {
+        let mut workspace = empty_workspace(8);
+        chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        let card = &mut workspace.charts[0].chart;
+        card.add_pine_instance(None, "Mine", "plot(close)");
+        assert!(workspace.save_named("Nico".to_owned(), None));
+
+        let card = &mut workspace.charts[0].chart;
+        let mut instances = card.pine_instances().to_vec();
+        instances[0].pane.collapsed = true;
+        instances[0].pane.share = Some(0.3);
+        card.set_pine_instances(instances);
+
+        assert!(!workspace.is_dirty());
     }
 
     #[test]

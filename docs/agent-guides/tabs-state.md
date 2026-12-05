@@ -10,8 +10,9 @@
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
   per tab/window.
 - Layout dirty state (`ChartWorkspace::is_dirty`) is a comparison with what was saved, not a flag
-  or an edit counter: a `LayoutSnapshot` fingerprint (timeframe, chart configs, columns) and each
-  chart's own drawings; not zoom, replay or market data. Shared drawings are stored as they are
+  or an edit counter: a `LayoutSnapshot` fingerprint (timeframe, chart configs with their indicators and
+  Pine scripts, columns, linking) and each chart's own drawings; not zoom, pane heights and folding,
+  replay or market data. Shared drawings are stored as they are
   made and count only on a tab with no saved layout, which alone holds its layout-shared ones. It
   decides "(unsaved)", the "save changes?" question and what Autosave writes.
   `store::chart::saved_view` owns the library, the workspace the active layout. Named layouts
