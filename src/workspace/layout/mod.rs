@@ -8,7 +8,7 @@ use super::drawing::merge_remote_markets;
 use super::layout::autosave::AutosaveState;
 use crate::i18n::tr;
 
-use super::{ChartWorkspace, PersistedChart, PersistedWorkspace};
+use super::{ChartWorkspace, PersistedChart, PersistedWorkspace, UnsavedBase};
 use crate::clock::now_ms;
 use crate::model::watchlist::new_id;
 use crate::model::{ChartColumn, ChartConfig, LayoutSnapshot, SavedView};
@@ -52,7 +52,42 @@ impl ChartWorkspace {
             active_view: self.layout.active_view_id,
             custom_title: self.custom_title.clone(),
             link: self.link,
+            unsaved: self.unsaved_base(),
         }
+    }
+
+    /// What the unsaved edits started from, for the session to keep; `None` when there are none.
+    fn unsaved_base(&self) -> Option<UnsavedBase> {
+        let layout = self
+            .layout
+            .baseline
+            .as_ref()
+            .filter(|_| self.is_dirty())
+            .cloned();
+        let drawings = self.drawings_dirty().then(|| {
+            self.layout
+                .saved_drawings
+                .iter()
+                .map(|(chart, drawings)| (*chart, drawings.clone()))
+                .collect()
+        });
+        (layout.is_some() || drawings.is_some()).then_some(UnsavedBase { layout, drawings })
+    }
+
+    /// The baseline of a tab restored from the session. Edits that were not saved stay unsaved,
+    /// and what the open layout has gained since (another Mac, another tab) is merged in.
+    pub(super) fn restore_baseline(&mut self, unsaved: Option<UnsavedBase>) {
+        self.set_baseline();
+        if let Some(UnsavedBase { layout, drawings }) = unsaved {
+            if layout.is_some() {
+                self.layout.baseline = layout;
+            }
+            if let Some(drawings) = drawings {
+                self.layout.saved_drawings = drawings.into_iter().collect();
+                self.layout.drawings_version += 1;
+            }
+        }
+        self.adopt_remote_layout();
     }
 
     pub fn layout_snapshot(&self) -> LayoutSnapshot {
@@ -644,6 +679,85 @@ mod tests {
             .map(Drawing::id)
             .collect();
         assert_eq!(ids, [1, 3, 7]);
+    }
+
+    /// What a restart does: the tab row is written, read back and restored over the same store.
+    fn restart(workspace: &ChartWorkspace) -> ChartWorkspace {
+        let row = serde_json::to_string(&workspace.persisted()).expect("encode");
+        ChartWorkspace::restored(
+            serde_json::from_str(&row).expect("decode"),
+            workspace.watchlist.clone(),
+            workspace.quote_book.clone(),
+            workspace.quote_coordinator.clone(),
+            workspace.store.clone(),
+            &eframe::egui::Context::default(),
+        )
+    }
+
+    #[test]
+    fn drawings_not_saved_before_a_restart_are_still_unsaved_after_it() {
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
+        assert!(workspace.save_named("Nico".to_owned(), Some(true)));
+        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(3, 300))]);
+
+        let mut restored = restart(&workspace);
+
+        assert_eq!(live_ids(&restored, chart), [1, 2, 3]);
+        assert!(restored.drawings_dirty());
+        assert!(!restored.is_dirty(), "the layout itself was saved");
+        assert!(restored.flush_autosave());
+        assert_eq!(restored.load_saved_views()[0].charts[0].drawings.count(), 3);
+    }
+
+    #[test]
+    fn a_restart_merges_unsaved_drawings_with_what_the_layout_gained_meanwhile() {
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
+        assert!(workspace.save_named("Nico".to_owned(), Some(true)));
+        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(3, 300))]);
+        // While the app was closed, as far as this tab knows: 2 deleted and 7 drawn.
+        store_remote_drawings(
+            &workspace,
+            chart,
+            vec![rectangle(1, 100), rectangle(7, 700)],
+        );
+
+        let restored = restart(&workspace);
+
+        assert_eq!(live_ids(&restored, chart), [1, 3, 7]);
+        assert!(restored.drawings_dirty());
+    }
+
+    #[test]
+    fn a_clean_tab_restores_what_the_layout_holds_now() {
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
+        assert!(workspace.save_named("Nico".to_owned(), Some(true)));
+        store_remote_drawings(
+            &workspace,
+            chart,
+            vec![rectangle(1, 100), rectangle(7, 700)],
+        );
+
+        let restored = restart(&workspace);
+
+        assert_eq!(live_ids(&restored, chart), [1, 7]);
+        assert!(!restored.drawings_dirty());
+        assert!(restored.persisted().unsaved.is_none());
+    }
+
+    #[test]
+    fn a_layout_change_not_saved_before_a_restart_still_asks_after_it() {
+        let mut workspace = empty_workspace(8);
+        chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
+        assert!(workspace.save_named("Nico".to_owned(), None));
+        chart_with_drawings(&mut workspace, "ETHUSDT", &[]);
+        assert!(workspace.is_dirty());
+
+        let restored = restart(&workspace);
+
+        assert!(restored.is_dirty());
     }
 
     #[test]
