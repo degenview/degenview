@@ -388,7 +388,7 @@ pub fn more_tile(ui: &mut Ui, rect: Rect, hidden: usize) -> Response {
     let response = tile(
         ui,
         rect,
-        Id::new("empty-favorites-more"),
+        Id::unique("empty-favorites-more"),
         tr!("Show every favorite in the watchlist"),
     );
     let response = crate::ui::accessibility::label(
@@ -439,7 +439,7 @@ pub fn layout_card(ui: &mut Ui, rect: Rect, layout: &LayoutSummary) -> Response 
     let response = tile(
         ui,
         rect,
-        Id::new(("empty-layout", layout.id)),
+        Id::unique(("empty-layout", layout.id)),
         &tr!("Open {layout}", layout = layout.name),
     );
     let subtitle = tr_n!(

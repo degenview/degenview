@@ -119,7 +119,7 @@ mod tests {
                         ui.spacing_mut().item_spacing.x = 10.0;
                         kit::segmented(
                             ui,
-                            Id::new("gallery-mode"),
+                            Id::unique("gallery-mode"),
                             &[(0, "Liquidations"), (1, "Taker flow"), (2, "Book")],
                             &mut mode,
                         );
@@ -156,7 +156,7 @@ mod tests {
                                 count: 0,
                             },
                         ];
-                        kit::tab_bar_slim(ui, Id::new("gallery-tabs"), &items, &mut tab);
+                        kit::tab_bar_slim(ui, Id::unique("gallery-tabs"), &items, &mut tab);
                     });
                     ui.add_space(14.0);
                     ui.horizontal(|ui| {
@@ -175,14 +175,14 @@ mod tests {
                                 count: 0,
                             },
                         ];
-                        kit::tab_bar_regular(ui, Id::new("gallery-regular"), &items, &mut tab);
+                        kit::tab_bar_regular(ui, Id::unique("gallery-regular"), &items, &mut tab);
                     });
                     ui.add_space(14.0);
                     ui.horizontal(|ui| {
                         ui.add_space(14.0);
                         kit::segmented_filling(
                             ui,
-                            Id::new("gallery-fill"),
+                            Id::unique("gallery-fill"),
                             &[(0, "All"), (1, "Unresolved"), (2, "Mine")],
                             &mut mode,
                             300.0,

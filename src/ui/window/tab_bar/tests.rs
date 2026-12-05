@@ -98,11 +98,11 @@ fn the_tab_menu_ends_with_the_tab_linking_section() {
     }
 
     let swatch = |color: LinkColor| {
-        ctx.read_response(Id::new(("tab-link-swatch", color.key())))
+        ctx.read_response(Id::unique(("tab-link-swatch", color.key())))
             .map(|response| response.rect)
     };
     let blue = swatch(LinkColor::Blue).expect("the section is in the menu");
-    let move_row = ctx.read_response(Id::new(("tab-link-option", "symbol")));
+    let move_row = ctx.read_response(Id::unique(("tab-link-option", "symbol")));
     assert!(move_row.is_some(), "the switches are there too");
     // It is the last thing in the menu, under the tab rows.
     assert!(blue.top() > on_tab.y + 150.0, "{blue:?}");
@@ -372,7 +372,7 @@ fn a_tab_that_cannot_be_linked_has_no_section() {
         frame(Vec::new());
     }
     assert!(
-        ctx.read_response(Id::new(("tab-link-swatch", LinkColor::Blue.key())))
+        ctx.read_response(Id::unique(("tab-link-swatch", LinkColor::Blue.key())))
             .is_none()
     );
 }

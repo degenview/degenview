@@ -226,7 +226,7 @@ pub fn drag_label(ctx: &egui::Context, label: &str) {
     let Some(pos) = ctx.pointer_latest_pos() else {
         return;
     };
-    egui::Area::new(egui::Id::new("chart-drag-label"))
+    egui::Area::new(egui::Id::unique("chart-drag-label"))
         .order(egui::Order::Tooltip)
         .fixed_pos(pos + vec2(14.0, 14.0))
         .interactable(false)

@@ -142,7 +142,7 @@ pub(super) fn available_row(
     let switch = switch_at(
         ui,
         rect,
-        Id::new(("script-switch", &script.id)),
+        Id::unique(("script-switch", &script.id)),
         false,
         &script.name,
     );
@@ -216,7 +216,7 @@ pub(super) fn instance_row(
     let switch = switch_at(
         ui,
         rect,
-        Id::new(("instance-switch", row.id)),
+        Id::unique(("instance-switch", row.id)),
         row.visible,
         &row.title,
     );
@@ -230,7 +230,7 @@ pub(super) fn instance_row(
         let response = ui.interact(
             hit,
             // The settings button and the remove button: not the tip, which is translated.
-            Id::new(("instance-button", row.id, destructive)),
+            Id::unique(("instance-button", row.id, destructive)),
             Sense::click(),
         );
         if response.hovered() {

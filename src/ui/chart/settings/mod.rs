@@ -191,7 +191,7 @@ pub fn show(
         state.tab = tabs[0];
     }
     let ((), clicked_outside) =
-        sheet::show_dismissable(ctx, Id::new("chart-settings"), WIDTH, |ui| {
+        sheet::show_dismissable(ctx, Id::unique("chart-settings"), WIDTH, |ui| {
             ui.add_space(24.0);
             sheet::inset(ui, |ui| header(ui, &c));
             ui.add_space(16.0);
@@ -247,7 +247,7 @@ pub fn show(
                                     super::settings::canvas::show(
                                         ui,
                                         c.card,
-                                        Id::new(("chart-canvas", c.symbol)),
+                                        Id::unique(("chart-canvas", c.symbol)),
                                         |ui, card| templates::menu(ui, templates, store, card),
                                     );
                                 }
@@ -310,7 +310,12 @@ fn tab_bar(ui: &mut Ui, state: &mut ChartSettingsState, tabs: &[Tab]) {
         })
         .collect();
     ui.vertical_centered(|ui| {
-        kit::tab_bar_regular(ui, Id::new("chart-settings-tabs"), &items, &mut state.tab);
+        kit::tab_bar_regular(
+            ui,
+            Id::unique("chart-settings-tabs"),
+            &items,
+            &mut state.tab,
+        );
     });
 }
 

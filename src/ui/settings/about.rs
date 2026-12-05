@@ -544,7 +544,7 @@ fn footer(
                                 let mut choice = host.channel();
                                 kit::segmented(
                                     ui,
-                                    egui::Id::new("about-update-channel"),
+                                    egui::Id::unique("about-update-channel"),
                                     &Channel::ALL.map(|channel| (channel, channel.label())),
                                     &mut choice,
                                 );
@@ -908,7 +908,7 @@ fn row(ui: &mut Ui, icon: Icon, tint: Color32, title: &str, trailing: impl FnOnc
 
 /// "Copy" the build summary for a bug report; it reads "Copied" for a moment after.
 fn copy_button(ui: &mut Ui, build: Option<i64>) {
-    let copied_at = egui::Id::new("about-copied-at");
+    let copied_at = egui::Id::unique("about-copied-at");
     let now = ui.input(|input| input.time);
     let copied = ui
         .data(|data| data.get_temp::<f64>(copied_at))

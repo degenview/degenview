@@ -683,7 +683,7 @@ fn escape_in_a_number_field_leaves_the_field_before_the_sheet() {
         output.textures_delta.clear();
         (actions.len(), card.appearance().canvas.margins.right)
     };
-    let edit = egui::Id::new(("chart-canvas", "BTCUSDT"))
+    let edit = egui::Id::unique(("chart-canvas", "BTCUSDT"))
         .with("margin-right")
         .with("edit");
     let escape = || vec![key(egui::Key::Escape, egui::Modifiers::NONE)];

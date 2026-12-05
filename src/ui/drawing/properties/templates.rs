@@ -221,7 +221,7 @@ impl DrawingProperties {
         let Some(prompt) = &mut self.prompt else {
             return;
         };
-        let id = Id::new("drawing-template-name");
+        let id = Id::unique("drawing-template-name");
         let mut done: Option<bool> = None;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;

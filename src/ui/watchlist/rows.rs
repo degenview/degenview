@@ -168,7 +168,7 @@ pub fn column_header(
         );
         let response = ui.interact(
             hit.expand2(Vec2::new(3.0, 0.0)),
-            Id::new(("wl-col", id)),
+            Id::unique(("wl-col", id)),
             if key.is_some() {
                 Sense::click()
             } else {

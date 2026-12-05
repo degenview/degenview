@@ -136,6 +136,95 @@ fn live_yahoo_serves_stock_candles_search_and_prices_through_its_cookie_and_crum
     assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
 }
 
+/// A candle that opens a request is the one a longer request holds, volume included. `SPY`, an
+/// NYSE share and a thinly traded one lose it where `AAPL` does not.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_first_candle_of_a_window_is_whole() {
+    let yahoo = &venues().yahoo;
+    let natives = [
+        Timeframe::MINUTE_1,
+        Timeframe::MINUTE_5,
+        Timeframe::MINUTE_15,
+        Timeframe::MINUTE_30,
+    ];
+    for ticker in ["AAPL", "SPY", "BRK-B", "VALU"] {
+        let market = symbol(DataSource::Yahoo, ticker);
+        for timeframe in natives {
+            let wide = yahoo
+                .fetch_candles(&CandleRequest::latest(&market, timeframe, 900))
+                .expect("wide window");
+            // One mid way, and the newest one after a night.
+            let middle = wide.len() / 2;
+            let open = (1..wide.len() - 1)
+                .rev()
+                .find(|&at| wide[at].open_time - wide[at - 1].open_time > 3_600_000)
+                .expect("a night");
+            for at in [middle, open] {
+                let want = &wide[at];
+                let got = yahoo
+                    .fetch_candles(&CandleRequest::between(
+                        &market,
+                        timeframe,
+                        want.open_time,
+                        want.open_time + 5 * timeframe.nominal_ms(),
+                        5,
+                    ))
+                    .expect("narrow window");
+                println!(
+                    "{ticker} {timeframe} wide {want:?}\nnarrow {:?}",
+                    got.first()
+                );
+                assert_eq!(got.first(), Some(want), "{ticker} {timeframe}");
+            }
+        }
+    }
+    // Yahoo appends `^VIX`'s latest closing value to a range that ends mid session.
+    let vix = symbol(DataSource::Yahoo, "^VIX");
+    let five = Timeframe::MINUTE_5;
+    let wide = yahoo
+        .fetch_candles(&CandleRequest::latest(&vix, five, 300))
+        .expect("wide window");
+    let at = wide.len() - 40;
+    let ranged = yahoo
+        .fetch_candles(&CandleRequest::between(
+            &vix,
+            five,
+            wide[at - 5].open_time,
+            wide[at].open_time + five.nominal_ms(),
+            10,
+        ))
+        .expect("range that ends mid session");
+    assert_eq!(ranged.last(), Some(&wide[at]));
+    // Every count asked for is had, past the first window.
+    let counted = yahoo
+        .fetch_candles(&CandleRequest::latest(&vix, Timeframe::MINUTE_1, 2_326))
+        .expect("^VIX minutes");
+    assert_eq!(counted.len(), 2_326);
+    // Also past the holidays Yahoo sends rows for, which no candle takes.
+    for (timeframe, count) in [(five, 3_000), (Timeframe::DAY_1, 500)] {
+        let counted = yahoo
+            .fetch_candles(&CandleRequest::latest(&vix, timeframe, count))
+            .expect("^VIX candles");
+        assert_eq!(counted.len(), count, "{timeframe}");
+    }
+    let aapl = symbol(DataSource::Yahoo, "AAPL");
+    // Longer than Yahoo answers at once, so windows meet inside it.
+    let weeks = yahoo
+        .fetch_candles(&CandleRequest::latest(&aapl, Timeframe::MINUTE_1, 6_000))
+        .expect("several windows");
+    let empty: Vec<i64> = weeks[..weeks.len() - 1]
+        .iter()
+        .filter(|candle| candle.volume == 0.0 && candle.high != candle.low)
+        .map(|candle| candle.open_time)
+        .collect();
+    println!(
+        "{} one minute candles, without volume: {empty:?}",
+        weeks.len()
+    );
+    assert!(empty.is_empty(), "{empty:?}");
+}
+
 /// Writes Yahoo's candles of `DEGENVIEW_DUMP_SYMBOL` (default AAPL) in each timeframe of
 /// `DEGENVIEW_DUMP_TIMEFRAMES` (comma separated) as JSON to `DEGENVIEW_DUMP_FILE`, to be compared
 /// with another chart's bars.
@@ -714,6 +803,60 @@ fn live_bitvavo_serves_candles_pairs_and_every_native() {
         ))
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+}
+
+/// Pages that hold fewer rows than asked, with years behind them: `ETH-EUR`'s minutes and the
+/// hours of a market that trades a fraction of them.
+#[test]
+#[ignore = "needs the network"]
+fn live_bitvavo_pages_past_its_short_pages() {
+    let bitvavo = &venues().bitvavo;
+    for (market, timeframe, wanted) in [
+        ("ETH-EUR", Timeframe::MINUTE_1, 12_000),
+        ("QKC-EUR", Timeframe::HOUR_1, 200),
+        ("QKC-EUR", Timeframe::HOUR_1, 3_000),
+    ] {
+        let candles = bitvavo
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Bitvavo, market),
+                timeframe,
+                wanted,
+            ))
+            .expect("candles");
+        assert_eq!(candles.len(), wanted, "{market} {timeframe}");
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{market} {timeframe}"
+        );
+    }
+}
+
+/// Alpaca ends a page well short of its limit, with a token for the rest. Needs paper keys in
+/// `DEGENVIEW_ALPACA_KEY_ID` and `DEGENVIEW_ALPACA_SECRET_KEY`.
+#[test]
+#[ignore = "needs the network and Alpaca keys"]
+fn live_alpaca_follows_its_page_tokens() {
+    if std::env::var_os(crate::service::keychain::api_keys::ALPACA_KEY_ID_ENV).is_none() {
+        eprintln!("no Alpaca keys in the environment: nothing checked");
+        return;
+    }
+    // An hour folds from half hours: both counts take many pages.
+    for (timeframe, wanted) in [
+        (Timeframe::parse("30m").unwrap(), 2_000),
+        (Timeframe::HOUR_1, 500),
+    ] {
+        let candles = venues()
+            .alpaca
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Alpaca, "AAPL"),
+                timeframe,
+                wanted,
+            ))
+            .expect("candles");
+        assert_eq!(candles.len(), wanted, "{timeframe}");
+    }
 }
 
 /// The socket takes every candle length up to a day (one it does not know refuses the whole

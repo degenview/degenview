@@ -847,7 +847,7 @@ impl DrawingLayer {
         }
         if self.table_cell.is_some() {
             ui.ctx()
-                .data_mut(|data| data.insert_temp(egui::Id::new(TABLE_CELL_FLAG), true));
+                .data_mut(|data| data.insert_temp(egui::Id::unique(TABLE_CELL_FLAG), true));
         }
         self.place_waiting_content(frame, proj);
         self.replace_picture(frame);
@@ -1509,7 +1509,7 @@ impl DrawingLayer {
         if tool.caps().has(Caps::TEXT_FIRST) {
             // Nothing without its text: the editor opens, and the drawing is added with what is
             // typed. Escape leaves nothing behind.
-            self.begin_draft_text_edit(drawing, proj);
+            self.begin_draft_text_edit(drawing, frame, proj);
         } else {
             frame.commands.push(DrawingCommand::Add(drawing));
             frame.select = Some(vec![id]);

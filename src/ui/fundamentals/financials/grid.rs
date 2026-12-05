@@ -151,7 +151,7 @@ pub(super) fn grid(
             );
             let response = ui.interact(
                 name,
-                Id::new(("financials-row", row.metric)),
+                Id::unique(("financials-row", row.metric)),
                 Sense::click(),
             );
             let response = crate::ui::accessibility::label(response, labels::metric(row.metric));
@@ -263,7 +263,7 @@ fn value(
             if growth < 0.0 { theme::DOWN } else { theme::UP },
         );
     }
-    ui.interact(visible, Id::new(("financials-cell", id)), Sense::hover())
+    ui.interact(visible, Id::unique(("financials-cell", id)), Sense::hover())
         .on_hover_ui(|ui| provenance(ui, metric, cell));
 }
 

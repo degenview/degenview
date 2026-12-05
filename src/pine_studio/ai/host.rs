@@ -356,7 +356,7 @@ impl PineStudio {
         if let Some(open) = self.open.as_ref() {
             open.editor.surrender_focus(ctx);
         }
-        ctx.memory_mut(|memory| memory.surrender_focus(egui::Id::new("ai-input")));
+        ctx.memory_mut(|memory| memory.surrender_focus(egui::Id::unique("ai-input")));
     }
 
     /// Draws the review sheet and acts on what it reported this frame.

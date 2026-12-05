@@ -320,7 +320,7 @@ fn esc_gives_up_the_setup_only_after_what_lies_on_top() {
 
     // Any sheet or dialog.
     frame(&ctx, |ctx| {
-        crate::ui::kit::sheet::show(ctx, egui::Id::new("some sheet"), 200.0, |_| {});
+        crate::ui::kit::sheet::show(ctx, egui::Id::unique("some sheet"), 200.0, |_| {});
     });
     workspace.escape_over_charts(&ctx);
     assert_eq!(asking(&workspace), Some(chart));
@@ -329,7 +329,7 @@ fn esc_gives_up_the_setup_only_after_what_lies_on_top() {
     frame(&ctx, |_| {});
     frame(&ctx, |ctx| {
         let anchor = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::splat(10.0));
-        let id = egui::Id::new("some popover");
+        let id = egui::Id::unique("some popover");
         crate::ui::kit::popover::show(ctx, id, anchor, 200.0, 8, false, |_| {});
     });
     workspace.escape_over_charts(&ctx);
