@@ -7,6 +7,9 @@
 //! `period1` and `period2`: `range=max` is silently coarsened by Yahoo. Prices are split-adjusted
 //! only (the `quote` arrays, never `adjclose`), as TradingView shows a stock and as Alpaca's bars are
 //! asked for.
+//!
+//! A `period1` is never in a weekend: Yahoo answers `^VIX`'s days with a 500 ("Server caught an
+//! exception") for one on the Sunday US daylight saving time begins.
 
 use super::Yahoo;
 use super::auth::Auth;
@@ -73,6 +76,19 @@ fn lookback_start_ms(timeframe: Timeframe, requested: i64, now_ms: i64) -> i64 {
     let span =
         (timeframe.nominal_ms() as f64 * requested.max(1) as f64 * gap_factor(timeframe)) as i64;
     (now_ms - span.max(min_lookback_ms(timeframe))).max(EARLIEST_MS)
+}
+
+/// `start_ms`, or the Monday after it when it falls in a weekend (UTC). No market charted here
+/// trades at one, so a window that opens on the Monday holds the same bars.
+fn skip_weekend(start_ms: i64) -> i64 {
+    let mut day = start_ms.div_euclid(DAY_MS);
+    if session::is_weekday(day) {
+        return start_ms;
+    }
+    while !session::is_weekday(day) {
+        day += 1;
+    }
+    day * DAY_MS
 }
 
 /// The earliest time a request for bars of `timeframe` may start at.
@@ -161,6 +177,11 @@ impl Yahoo {
         start_ms: i64,
         end_ms: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
+        let start_ms = skip_weekend(start_ms);
+        // Nothing but a weekend: no bar to ask for.
+        if start_ms >= end_ms {
+            return Ok(Vec::new());
+        }
         let url = format!(
             "{CHART_URL}/{}?interval={}&period1={}&period2={}&includePrePost=false",
             path_segment(symbol),
@@ -467,6 +488,46 @@ mod tests {
             )
         );
         assert!(!bars.is_empty());
+    }
+
+    /// Yahoo fails `^VIX`'s days from 2024-03-10, the Sunday US daylight saving time began, which
+    /// is where 500 of them asked for on 2026-12-05 start.
+    #[test]
+    fn a_window_that_opens_in_a_weekend_is_asked_for_from_the_monday() {
+        // 2024-03-09, 10 and 11 (Saturday to Monday), and 2024-03-20.
+        let (saturday, sunday, monday) = (19_791 * DAY_MS, 19_792 * DAY_MS, 19_793 * DAY_MS);
+        let end = 19_802 * DAY_MS;
+        let ten = 10 * 3_600_000;
+        for (start, asked) in [
+            (saturday + ten, monday),
+            (sunday + ten, monday),
+            (monday + ten, monday + ten),
+        ] {
+            let rig = Rig::new();
+            rig.http.on("/v8/finance/chart/", DAYS);
+            let _ = venue(&rig).fetch_candles(&CandleRequest::between(
+                &symbol("^VIX"),
+                Timeframe::DAY_1,
+                start,
+                end,
+                500,
+            ));
+            let urls = rig.http.urls();
+            let from = format!("period1={}&", asked / 1000);
+            assert!(urls[0].contains(&from), "{from}: {urls:?}");
+        }
+        let rig = Rig::new();
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("^VIX"),
+                Timeframe::DAY_1,
+                saturday,
+                sunday + ten,
+                500,
+            ))
+            .expect("bars");
+        assert!(bars.is_empty());
+        assert!(rig.http.sent().is_empty());
     }
 
     #[test]

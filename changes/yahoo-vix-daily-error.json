@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "The VIX daily chart no longer fails with \"HTTP 500\" on some days.",
+      "de": "Der Tageschart des VIX schlägt nicht mehr an manchen Tagen mit „HTTP 500“ fehl.",
+      "es": "El gráfico diario del VIX ya no falla algunos días con «HTTP 500».",
+      "ru": "Дневной график VIX больше не выдаёт в отдельные дни ошибку «HTTP 500».",
+      "zh": "VIX 日线图不再在某些日子因“HTTP 500”而加载失败。"
+    }
+  }
+]
