@@ -805,6 +805,60 @@ fn live_bitvavo_serves_candles_pairs_and_every_native() {
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
 }
 
+/// Pages that hold fewer rows than asked, with years behind them: `ETH-EUR`'s minutes and the
+/// hours of a market that trades a fraction of them.
+#[test]
+#[ignore = "needs the network"]
+fn live_bitvavo_pages_past_its_short_pages() {
+    let bitvavo = &venues().bitvavo;
+    for (market, timeframe, wanted) in [
+        ("ETH-EUR", Timeframe::MINUTE_1, 12_000),
+        ("QKC-EUR", Timeframe::HOUR_1, 200),
+        ("QKC-EUR", Timeframe::HOUR_1, 3_000),
+    ] {
+        let candles = bitvavo
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Bitvavo, market),
+                timeframe,
+                wanted,
+            ))
+            .expect("candles");
+        assert_eq!(candles.len(), wanted, "{market} {timeframe}");
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{market} {timeframe}"
+        );
+    }
+}
+
+/// Alpaca ends a page well short of its limit, with a token for the rest. Needs paper keys in
+/// `DEGENVIEW_ALPACA_KEY_ID` and `DEGENVIEW_ALPACA_SECRET_KEY`.
+#[test]
+#[ignore = "needs the network and Alpaca keys"]
+fn live_alpaca_follows_its_page_tokens() {
+    if std::env::var_os(crate::service::keychain::api_keys::ALPACA_KEY_ID_ENV).is_none() {
+        eprintln!("no Alpaca keys in the environment: nothing checked");
+        return;
+    }
+    // An hour folds from half hours: both counts take many pages.
+    for (timeframe, wanted) in [
+        (Timeframe::parse("30m").unwrap(), 2_000),
+        (Timeframe::HOUR_1, 500),
+    ] {
+        let candles = venues()
+            .alpaca
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Alpaca, "AAPL"),
+                timeframe,
+                wanted,
+            ))
+            .expect("candles");
+        assert_eq!(candles.len(), wanted, "{timeframe}");
+    }
+}
+
 /// The socket takes every candle length up to a day (one it does not know refuses the whole
 /// subscribe, so each has to be accepted), and the forming bar arrives on it.
 #[test]

@@ -18,7 +18,7 @@ use super::catalog::Catalog;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::credentials::Credentials;
-use super::ports::http::Http;
+use super::ports::http::{Http, Pace};
 use super::venue::Venue;
 use super::venue::candles::Candles;
 use super::venue::info::{Caching, VenueInfo};
@@ -63,7 +63,8 @@ impl Alpaca {
 static INFO: VenueInfo = VenueInfo {
     id: DataSource::Alpaca,
     caching: Caching::Always(Duration::ZERO),
-    pace: None,
+    // The lane of its candle requests; each says itself whether it waits (`klines`).
+    pace: Some(Pace::Alpaca { waits: true }),
 };
 
 impl Venue for Alpaca {
