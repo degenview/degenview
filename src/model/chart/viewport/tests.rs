@@ -773,3 +773,28 @@ mod zoom_to_a_rectangle {
         assert!(range.minimum > 0.0);
     }
 }
+
+#[test]
+fn the_slot_middle_under_a_point_stays_inside_the_plot() {
+    use super::zoom::Slots;
+    // Slots 10 wide from x = 100; the plot ends in the middle of one and begins 7 into one.
+    let slots = Slots {
+        first: 5.7,
+        left: 100.0,
+        width: 10.0,
+    };
+    let plot = (100.0, 200.0);
+    assert!((slots.middle_under(144.0, plot) - 148.0).abs() < 1e-3);
+    assert!((slots.middle_under(152.9, plot) - 148.0).abs() < 1e-3);
+    assert!((slots.middle_under(153.1, plot) - 158.0).abs() < 1e-3);
+    // The cut slot at the left has its middle at 98, off the plot: the next one stands in.
+    assert!((slots.middle_under(101.0, plot) - 108.0).abs() < 1e-3);
+    assert!((slots.middle_under(200.0, plot) - 198.0).abs() < 1e-3);
+    // No slot middle to stand on, or no slots at all: the point stays.
+    assert_eq!(slots.middle_under(101.0, (100.0, 102.0)), 101.0);
+    let none = Slots {
+        width: 0.0,
+        ..slots
+    };
+    assert_eq!(none.middle_under(150.0, (150.0, 150.0)), 150.0);
+}

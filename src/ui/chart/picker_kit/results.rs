@@ -64,7 +64,10 @@ pub(crate) fn result_row(
         let label = painter.layout_no_wrap(
             crate::format::in_currency(
                 &crate::format::price(price),
-                Some(&result.source.price_currency(&result.full_symbol)),
+                result
+                    .source
+                    .written_currency(&result.full_symbol)
+                    .as_deref(),
             ),
             FontId::monospace(size::CALLOUT - 0.5),
             theme::text_secondary(),

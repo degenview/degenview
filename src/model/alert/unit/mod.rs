@@ -7,6 +7,7 @@
 //! rates for; a market priced in anything else (bitcoin, lira) is only watched in its own quote.
 
 use crate::format::{group_thousands, in_currency};
+use crate::i18n::tr;
 use crate::model::alert::{AlertAsset, AlertCurrency};
 use degenview_market_core::market::currency::is_dollar_quote;
 use serde::{Deserialize, Serialize};
@@ -27,6 +28,11 @@ pub enum PriceUnit {
 /// The market's quote: `EUR`, `USDT`, `BTC`.
 fn quote_of(asset: &AlertAsset) -> String {
     asset.source().price_currency(&asset.instrument.symbol)
+}
+
+/// The currency a price on the market is written with: none for an index, whose level is points.
+fn written_of(asset: &AlertAsset) -> Option<String> {
+    asset.source().written_currency(&asset.instrument.symbol)
 }
 
 /// The alert currency a quote is, when it is one: a dollar coin counts as dollars.
@@ -55,8 +61,10 @@ fn quoted_digits(asset: &AlertAsset, value: f64) -> String {
 impl PriceUnit {
     /// `currency` on `asset`'s market: its own quote where that is the currency, else a
     /// conversion. `None` where the quote cannot be converted.
+    ///
+    /// An index takes no currency at all: its level is points.
     pub fn of(currency: AlertCurrency, asset: &AlertAsset) -> Option<Self> {
-        let own = currency_of(&quote_of(asset))?;
+        let own = currency_of(&written_of(asset)?)?;
         Some(if own == currency {
             Self::Quote
         } else {
@@ -66,7 +74,8 @@ impl PriceUnit {
 
     /// What an alert on `asset`'s market can be checked in, its own quote first.
     pub fn choices(asset: &AlertAsset) -> Vec<Self> {
-        let conversions = currency_of(&quote_of(asset))
+        let conversions = written_of(asset)
+            .and_then(|quote| currency_of(&quote))
             .into_iter()
             .flat_map(|own| {
                 AlertCurrency::ALL
@@ -77,9 +86,11 @@ impl PriceUnit {
         std::iter::once(Self::Quote).chain(conversions).collect()
     }
 
-    /// The currency code: `USD` for dollars and dollar coins alike.
+    /// The currency code: `USD` for dollars and dollar coins alike, and `points` for an index.
+    /// As MCP states it; a screen shows [`Self::short_label`].
     pub fn code(self, asset: &AlertAsset) -> String {
         match self {
+            Self::Quote if written_of(asset).is_none() => "points".to_owned(),
             Self::Quote => {
                 let quote = quote_of(asset);
                 if is_dollar_quote(&quote) {
@@ -92,18 +103,28 @@ impl PriceUnit {
         }
     }
 
+    /// [`Self::code`] as a screen writes it.
+    pub fn short_label(self, asset: &AlertAsset) -> String {
+        if self == Self::Quote && written_of(asset).is_none() {
+            tr!("Points").to_owned()
+        } else {
+            self.code(asset)
+        }
+    }
+
     /// The code and, for a currency the app has a name for, the name: `EUR — Euro`.
     pub fn menu_label(self, asset: &AlertAsset) -> String {
-        let code = self.code(asset);
+        let code = self.short_label(asset);
         match currency_of(&code) {
             Some(currency) => format!("{code} \u{2014} {}", currency.display_name()),
             None => code,
         }
     }
 
-    /// The sign written before a typed price: `$`, `€`, `BTC`.
+    /// The sign written before a typed price: `$`, `€`, `BTC`, and none for an index.
     pub fn glyph(self, asset: &AlertAsset) -> String {
         match self {
+            Self::Quote if written_of(asset).is_none() => String::new(),
             Self::Quote => {
                 let code = self.code(asset);
                 match code.as_str() {
@@ -122,7 +143,10 @@ impl PriceUnit {
                 let digits = quoted_digits(asset, value.abs());
                 let amount = group_thousands(&digits);
                 let sign = if value < 0.0 { "-" } else { "" };
-                format!("{sign}{}", in_currency(&amount, Some(&quote_of(asset))))
+                format!(
+                    "{sign}{}",
+                    in_currency(&amount, written_of(asset).as_deref())
+                )
             }
             Self::Converted(currency) => currency.format_price(value),
         }

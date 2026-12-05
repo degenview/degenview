@@ -11,13 +11,19 @@ use eframe::egui::Pos2;
 /// How near (px) the pointer must be to a price of a bar for the weak magnet to take it.
 pub(super) const WEAK_RADIUS: f32 = 20.0;
 
-/// The anchor `pointer` snaps to under `mode`, or `None` when it stays where it is (magnet off,
-/// no bars, over the blank space beyond the data, or, for the weak magnet, too far away).
-pub(super) fn snap(pointer: Pos2, proj: &Projection, mode: MagnetMode) -> Option<Anchor> {
-    if mode == MagnetMode::Off || proj.times.len() == 0 || !pointer.x.is_finite() {
+/// The anchor `pointer` snaps to under `mode` on the bar at `column`, or `None` when it stays
+/// where it is (magnet off, no bars, over the blank space beyond the data, or, for the weak
+/// magnet, too far from the pointer).
+pub(super) fn snap(
+    pointer: Pos2,
+    column: f32,
+    proj: &Projection,
+    mode: MagnetMode,
+) -> Option<Anchor> {
+    if mode == MagnetMode::Off || proj.times.len() == 0 || !column.is_finite() {
         return None;
     }
-    let index = proj.times.index_of(proj.time(pointer.x)).round();
+    let index = proj.times.index_of(proj.time(column)).round();
     if index < 0.0 || index >= proj.times.len() as f64 {
         return None;
     }
