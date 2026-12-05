@@ -136,6 +136,62 @@ fn live_yahoo_serves_stock_candles_search_and_prices_through_its_cookie_and_crum
     assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
 }
 
+/// A candle that opens a request is the one a longer request holds, volume included.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_first_candle_of_a_window_is_whole() {
+    let yahoo = &venues().yahoo;
+    let aapl = symbol(DataSource::Yahoo, "AAPL");
+    let natives = [
+        Timeframe::MINUTE_1,
+        Timeframe::MINUTE_5,
+        Timeframe::MINUTE_15,
+        Timeframe::MINUTE_30,
+    ];
+    for timeframe in natives {
+        let wide = yahoo
+            .fetch_candles(&CandleRequest::latest(&aapl, timeframe, 300))
+            .expect("wide window");
+        // One mid session, and the newest one after a night.
+        let middle = wide.len() / 2;
+        let open = (1..wide.len() - 1)
+            .rev()
+            .find(|&at| wide[at].open_time - wide[at - 1].open_time > 3_600_000)
+            .expect("a night");
+        for at in [middle, open] {
+            let want = &wide[at];
+            let got = yahoo
+                .fetch_candles(&CandleRequest::between(
+                    &aapl,
+                    timeframe,
+                    want.open_time,
+                    want.open_time + 5 * timeframe.nominal_ms(),
+                    5,
+                ))
+                .expect("narrow window");
+            println!(
+                "{timeframe} wide {want:?}\n{timeframe} narrow {:?}",
+                got.first()
+            );
+            assert_eq!(got.first(), Some(want), "{timeframe}");
+        }
+    }
+    // Longer than Yahoo answers at once, so windows meet inside it.
+    let weeks = yahoo
+        .fetch_candles(&CandleRequest::latest(&aapl, Timeframe::MINUTE_1, 6_000))
+        .expect("several windows");
+    let empty: Vec<i64> = weeks[..weeks.len() - 1]
+        .iter()
+        .filter(|candle| candle.volume == 0.0 && candle.high != candle.low)
+        .map(|candle| candle.open_time)
+        .collect();
+    println!(
+        "{} one minute candles, without volume: {empty:?}",
+        weeks.len()
+    );
+    assert!(empty.is_empty(), "{empty:?}");
+}
+
 /// Writes Yahoo's candles of `DEGENVIEW_DUMP_SYMBOL` (default AAPL) in each timeframe of
 /// `DEGENVIEW_DUMP_TIMEFRAMES` (comma separated) as JSON to `DEGENVIEW_DUMP_FILE`, to be compared
 /// with another chart's bars.
