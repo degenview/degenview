@@ -9,11 +9,13 @@
   (`ChartWorkspace::update_market_data`). Fetching never belongs in `ui` alone.
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
   per tab/window.
-- Layout dirty state is a `LayoutSnapshot` fingerprint, not a flag: timeframe, chart configs,
-  columns; not zoom, drawings, replay, market data. Autosave layouts also write on drawing-only
-  edits (`ChartWorkspace::drawings_dirty`) so drawings reach iCloud Sync; the toolbar's unsaved
-  state ignores them. `store::chart::saved_view` owns the library, the workspace the active layout. Named
-  layouts autosave after two seconds and flush before switch/quit; Unnamed never autosaves.
+- Layout dirty state (`ChartWorkspace::is_dirty`) is a comparison with what was saved, not a flag
+  or an edit counter: a `LayoutSnapshot` fingerprint (timeframe, chart configs, columns) and each
+  chart's own drawings; not zoom, replay or market data. Shared drawings are stored as they are
+  made and count only on a tab with no saved layout, which alone holds its layout-shared ones. It
+  decides "(unsaved)", the "save changes?" question and what Autosave writes.
+  `store::chart::saved_view` owns the library, the workspace the active layout. Named layouts
+  autosave after two seconds and flush before switch/quit; Unnamed never autosaves.
 - A tab saves its layout id (`PersistedWorkspace::active_view`); the name is looked up on restore,
   a deleted layout restores as Unnamed. While a tab holds unsaved edits its row also keeps what
   they started from (`PersistedWorkspace::unsaved`), so a restart keeps them unsaved; the open
