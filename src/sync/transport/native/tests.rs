@@ -126,6 +126,13 @@ fn every_event_kind_decodes() {
                 message: "offline".into(),
             },
         ),
+        (
+            r#"{"event":"fetch_error","kind":"permission","message":"no"}"#,
+            TransportEvent::FetchFailed {
+                kind: ErrorKind::Permission,
+                message: "no".into(),
+            },
+        ),
     ];
     for (json, expected) in cases {
         assert_eq!(event_from_json(json).unwrap(), expected, "{json}");

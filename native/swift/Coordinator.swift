@@ -241,7 +241,17 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
             try await engine.fetchChanges(CKSyncEngine.FetchChangesOptions(scope: .all, operationGroup: group))
             // A zone that failed need not make the whole fetch throw.
             if let error = lock.withLock({ zoneFetchError }) { throw error }
-        } catch { return fail(Codec.kind(of: error), error.localizedDescription) }
+        } catch {
+            // The code only: a description can name records.
+            let cause = error as NSError
+            NSLog("DegenView sync: fetch failed: %@ %ld", cause.domain, cause.code)
+            // Not an `error`: the core counts failed fetches apart from everything else.
+            emitter.emit([
+                "event": "fetch_error", "kind": Codec.kind(of: error),
+                "message": error.localizedDescription,
+            ])
+            return
+        }
         // Only here, never on `didFetchChanges`: the engine sends that for a failed fetch too, and
         // the core takes completion to mean it has been told everything. `fetchChanges` returns
         // after the delegate has handled every event of the fetch, so this follows them.

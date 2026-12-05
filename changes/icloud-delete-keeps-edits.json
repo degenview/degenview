@@ -20,5 +20,16 @@
       "ru": "Синхронизация iCloud: Mac, догоняющий изменения после долгого перерыва, больше не удаляет объекты, если соединение обрывается на полпути.",
       "zh": "iCloud 同步：长时间未同步的 Mac 在追赶更新时，如果连接中途断开，不再删除项目。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "iCloud Sync: when changes from iCloud keep failing to arrive, Settings now shows an error instead of looking up to date.",
+      "de": "iCloud-Synchronisation: Kommen Änderungen aus iCloud wiederholt nicht an, zeigen die Einstellungen jetzt einen Fehler an, statt aktuell zu wirken.",
+      "es": "Sincronización de iCloud: cuando los cambios de iCloud siguen sin llegar, Ajustes ahora muestra un error en lugar de aparentar estar al día.",
+      "ru": "Синхронизация iCloud: если изменения из iCloud раз за разом не доходят, в настройках теперь показывается ошибка, а не видимость, что всё актуально.",
+      "zh": "iCloud 同步：当 iCloud 的更改持续无法到达时，“设置”现在会显示错误，而不是看起来已是最新。"
+    }
   }
 ]

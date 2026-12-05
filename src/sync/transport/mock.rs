@@ -333,7 +333,7 @@ impl MockTransport {
             }
         };
         if let Some(Fault::Fetch(kind)) = failing {
-            self.events.push_back(TransportEvent::Error {
+            self.events.push_back(TransportEvent::FetchFailed {
                 kind,
                 message: format!("{kind:?}"),
             });

@@ -196,6 +196,12 @@ pub enum TransportEvent {
         kind: ErrorKind,
         message: String,
     },
+    /// A fetch failed. Nothing it was meant to bring can be counted on, and no `FetchComplete`
+    /// follows.
+    FetchFailed {
+        kind: ErrorKind,
+        message: String,
+    },
     /// The engine could not carry out a send at all, so no per-record result will follow for what
     /// was staged. (A send that runs reports each record in `Sent`.)
     SendFailed {

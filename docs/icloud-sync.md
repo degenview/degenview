@@ -312,7 +312,10 @@ The rule holds for a delete still queued on this Mac too:
   fetch itself.
 * Only a fetch that succeeded counts. The bridge reports `fetch_complete` after `fetchChanges`
   returns without an error, not on `didFetchChanges`, which `CKSyncEngine` also sends for a failed
-  fetch.
+  fetch. A failed one is `fetch_error`, apart from every other error. While no fetch succeeds,
+  deletes stay queued and a Mac that has not joined is not asked to; uploads go on. Settings shows
+  the error for a cause that cannot pass by itself at once, and for others (not a lost network,
+  which reads "Waiting for the network") after three failures in a row.
 * A fetched record that this Mac has a delete queued for is compared with what was last synced.
   Unchanged, the delete stands (a catch-up from scratch hands back records nobody touched).
   Changed, or written by a newer version, the delete is withdrawn and the record applied.

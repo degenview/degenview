@@ -183,6 +183,10 @@ pub struct SyncCore<T: SyncTransport> {
     /// Uploads in a row that failed for no reason the engine recognises. A few are noise; a run of
     /// them is something the user should be told about.
     failure_streak: u32,
+    /// Why the latest fetch failed, and how many have failed in a row. A fetch that succeeds
+    /// forgets both; an upload that succeeds says nothing about them.
+    fetch_error: Option<(ErrorKind, String)>,
+    fetch_failures: u32,
     pause: Option<PauseReason>,
     unapplied: HashSet<u64>,
     pending_state: Option<Vec<u8>>,
@@ -232,6 +236,8 @@ impl<T: SyncTransport> SyncCore<T> {
             send_failures: 0,
             send_hold_until_ms: 0,
             failure_streak: 0,
+            fetch_error: None,
+            fetch_failures: 0,
             pause: None,
             unapplied: HashSet::new(),
             pending_state: None,
@@ -702,6 +708,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 }
             }
             TransportEvent::Error { kind, message } => self.on_error(kind, message),
+            TransportEvent::FetchFailed { kind, message } => self.on_fetch_failed(kind, message),
             TransportEvent::SendFailed { kind, message } => self.on_send_failed(kind, message),
         }
         self.pump();
@@ -722,6 +729,7 @@ impl<T: SyncTransport> SyncCore<T> {
         // The engine forgets what it had staged on any account change; the outbox is the record.
         self.inflight.clear();
         self.forget_fetches();
+        self.forget_fetch_failures();
         match change {
             AccountChange::SignOut => self.account = Account::Unavailable,
             AccountChange::SignIn { user_hash } | AccountChange::Switch { user_hash } => {
@@ -793,22 +801,44 @@ impl<T: SyncTransport> SyncCore<T> {
             self.cloud_delete = CloudDelete::Failed;
             self.cloud_delete_error = Some(delete_failure_text(kind, &message));
         }
+        if !self.recover_from(kind) {
+            // The engine's own "failed to send changes" follows the record's real reason; keep
+            // the reason.
+            let has_reason = kind == ErrorKind::Unknown
+                && self.failure_streak > 0
+                && matches!(self.last_error, Some((ErrorKind::Unknown, _)));
+            if !has_reason {
+                self.last_error = Some((kind, message));
+            }
+        }
+    }
+
+    /// Does what an error of this kind calls for. False when there is nothing to do but tell.
+    fn recover_from(&mut self, kind: ErrorKind) -> bool {
         match classify(kind, 0, 0, None) {
             Disposition::WaitForAccount => self.account = Account::Unavailable,
             Disposition::StaleToken => self.restart_from_scratch(),
             Disposition::EnsureZone => self.transport.send(TransportCommand::EnsureZone),
-            _ => {
-                // The engine's own "failed to send changes" follows the record's real reason;
-                // keep the reason.
-                let has_reason = kind == ErrorKind::Unknown
-                    && self.failure_streak > 0
-                    && matches!(self.last_error, Some((ErrorKind::Unknown, _)));
-                if !has_reason {
-                    self.last_error = Some((kind, message));
-                }
-            }
+            _ => return false,
+        }
+        true
+    }
+
+    fn on_fetch_failed(&mut self, kind: ErrorKind, message: String) {
+        // The engine being replaced; the new one has not been asked anything yet.
+        if self.engine_starting {
+            return;
         }
         self.fetch_in_flight = false;
+        self.fetch_failures = self.fetch_failures.saturating_add(1);
+        // Kept whatever is done about it: a recovery that does not work must not stay unseen.
+        self.fetch_error = Some((kind, message));
+        self.recover_from(kind);
+    }
+
+    fn forget_fetch_failures(&mut self) {
+        self.fetch_error = None;
+        self.fetch_failures = 0;
     }
 
     /// Drops the checkpoint and fetches everything again.
@@ -996,6 +1026,7 @@ impl<T: SyncTransport> SyncCore<T> {
         // Only this ends a fetch: results and state updates arrive while it is still running.
         self.fetch_in_flight = false;
         self.fetch_completed = true;
+        self.forget_fetch_failures();
         if let Some(mark) = self.fetch_mark.take() {
             self.fetched_through = mark;
         }
@@ -1339,7 +1370,10 @@ impl<T: SyncTransport> SyncCore<T> {
             conflicts,
             last_send_ms: state.as_ref().and_then(|s| s.last_send_ms),
             last_fetch_ms: state.as_ref().and_then(|s| s.last_fetch_ms),
-            last_error: self.last_error.as_ref().map(|(_, message)| message.clone()),
+            last_error: self
+                .failing()
+                .or(self.last_error.as_ref())
+                .map(|(_, message)| message.clone()),
             cloud_deleted: self.cloud_delete == CloudDelete::Confirmed,
             cloud_deleting: self.cloud_delete == CloudDelete::Requested,
             cloud_delete_error: self.cloud_delete_error.clone(),
@@ -1370,13 +1404,14 @@ impl<T: SyncTransport> SyncCore<T> {
                 }
             }
         }
-        if !self.network_up || matches!(self.last_error, Some((ErrorKind::Network, _))) {
+        if !self.network_up
+            || [&self.last_error, &self.fetch_error]
+                .iter()
+                .any(|error| matches!(error, Some((ErrorKind::Network, _))))
+        {
             return Phase::WaitingForNetwork;
         }
-        if let Some((kind, _)) = &self.last_error
-            && (!is_transient(*kind)
-                || (*kind == ErrorKind::Unknown && self.failure_streak >= UNEXPLAINED_FAILURES))
-        {
+        if let Some((kind, _)) = self.failing() {
             return Phase::Error(*kind);
         }
         if self.cloud_delete == CloudDelete::Requested {
@@ -1407,6 +1442,23 @@ impl<T: SyncTransport> SyncCore<T> {
         } else {
             Phase::Ready
         }
+    }
+}
+
+impl<T: SyncTransport> SyncCore<T> {
+    /// The error worth showing: one that cannot pass by itself, or one that has not passed after
+    /// several tries. An upload's comes before a fetch's.
+    fn failing(&self) -> Option<&(ErrorKind, String)> {
+        let upload = self.last_error.as_ref().filter(|(kind, _)| {
+            !is_transient(*kind)
+                || (*kind == ErrorKind::Unknown && self.failure_streak >= UNEXPLAINED_FAILURES)
+        });
+        upload.or_else(|| {
+            self.fetch_error.as_ref().filter(|(kind, _)| {
+                *kind != ErrorKind::Network
+                    && (!is_transient(*kind) || self.fetch_failures >= UNEXPLAINED_FAILURES)
+            })
+        })
     }
 }
 

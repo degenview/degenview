@@ -4,6 +4,7 @@
 use super::apply::{layout_of, outbox_len, pair, put, put_layouts, rows, settle, watchlist};
 use super::core::Mac;
 use crate::model::{Anchor, Drawing, DrawingStyle, Tool};
+use crate::sync::engine::core::Phase;
 use crate::sync::transport::mock::{Fault, MockCloud};
 use crate::sync::transport::{ErrorKind, SentDeleted, TransportCommand, TransportEvent};
 use serde_json::Value;
@@ -268,6 +269,55 @@ fn a_failed_catch_up_from_scratch_removes_nothing_until_one_succeeds() {
     b.core.request_sync();
     b.run();
     assert_eq!(names(&b, "watchlist"), ["Kept"]);
+}
+
+#[test]
+fn fetches_that_keep_failing_are_shown_until_one_succeeds() {
+    let (cloud, mut a, _b) = pair();
+    a.core.start();
+    a.run();
+    for _ in 0..3 {
+        cloud.inject(Fault::Fetch(ErrorKind::Unknown));
+    }
+    for attempt in 1..=3 {
+        a.core.request_sync();
+        a.run();
+        let shown = matches!(a.phase(), Phase::Error(ErrorKind::Unknown));
+        assert_eq!(shown, attempt == 3, "attempt {attempt}: {:?}", a.phase());
+    }
+    assert!(a.core.status().last_error.is_some());
+    a.core.request_sync();
+    a.run();
+    assert_eq!(a.phase(), Phase::UpToDate);
+    assert_eq!(a.core.status().last_error, None);
+}
+
+#[test]
+fn an_upload_that_lands_does_not_hide_failing_fetches() {
+    let (cloud, mut a, _b) = pair();
+    a.core.start();
+    a.run();
+    cloud.inject(Fault::Fetch(ErrorKind::Permission));
+    a.core.request_sync();
+    a.run();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    a.run();
+    assert_eq!(cloud.names(), ["watchlist.10"]);
+    assert_eq!(a.phase(), Phase::Error(ErrorKind::Permission));
+}
+
+#[test]
+fn a_fetch_that_got_through_ends_the_wait_for_the_network() {
+    let (cloud, mut a, _b) = pair();
+    a.core.start();
+    a.run();
+    cloud.inject(Fault::Fetch(ErrorKind::Network));
+    a.core.request_sync();
+    a.run();
+    assert_eq!(a.phase(), Phase::WaitingForNetwork);
+    a.core.request_sync();
+    a.run();
+    assert_eq!(a.phase(), Phase::UpToDate);
 }
 
 #[test]
