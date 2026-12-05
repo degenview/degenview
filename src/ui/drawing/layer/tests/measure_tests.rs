@@ -3,9 +3,10 @@
 
 use super::*;
 
-const FROM: Pos2 = pos2(200.0, 200.0);
-const TO: Pos2 = pos2(420.0, 110.0);
-const AWAY: Pos2 = pos2(700.0, 300.0);
+// Each on the middle of a bar, where a measurement's points stand.
+const FROM: Pos2 = pos2(250.0, 200.0);
+const TO: Pos2 = pos2(450.0, 110.0);
+const AWAY: Pos2 = pos2(750.0, 300.0);
 
 /// The measurement's two ends on screen, if one is up.
 fn ends(rig: &Rig) -> Option<(Pos2, Pos2)> {
@@ -117,8 +118,8 @@ fn shift_click_on_a_finished_measurement_starts_the_next() {
     let mut rig = Rig::new();
     shift_drag(&mut rig, FROM, TO);
     shift_click(&mut rig, AWAY);
-    rig.move_to(pos2(800.0, 250.0));
-    assert_ends(&rig, AWAY, pos2(800.0, 250.0));
+    rig.move_to(pos2(850.0, 250.0));
+    assert_ends(&rig, AWAY, pos2(850.0, 250.0));
 }
 
 #[test]
