@@ -201,6 +201,13 @@ fn live_yahoo_first_candle_of_a_window_is_whole() {
         .fetch_candles(&CandleRequest::latest(&vix, Timeframe::MINUTE_1, 2_326))
         .expect("^VIX minutes");
     assert_eq!(counted.len(), 2_326);
+    // Also past the holidays Yahoo sends rows for, which no candle takes.
+    for (timeframe, count) in [(five, 3_000), (Timeframe::DAY_1, 500)] {
+        let counted = yahoo
+            .fetch_candles(&CandleRequest::latest(&vix, timeframe, count))
+            .expect("^VIX candles");
+        assert_eq!(counted.len(), count, "{timeframe}");
+    }
     let aapl = symbol(DataSource::Yahoo, "AAPL");
     // Longer than Yahoo answers at once, so windows meet inside it.
     let weeks = yahoo

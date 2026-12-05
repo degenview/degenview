@@ -30,7 +30,7 @@ use super::wire::{
 use crate::candles::market_plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::{index, session};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
@@ -145,7 +145,7 @@ impl CandleSource for Yahoo {
             Span::Latest(_) => {
                 let since = lookback_start_ms(base, requested as i64, now).max(earliest);
                 let fetched =
-                    self.fetch_bars(symbol.as_str(), base, since..now, i64::MAX, requested)?;
+                    self.fetch_bars(symbol.as_str(), plan, since..now, i64::MAX, requested)?;
                 // A market with no bar in the newest window has nothing to chart.
                 if fetched.bars.is_empty() {
                     return Err(ProviderError::new(DataSource::Yahoo, ErrorKind::NoData));
@@ -162,7 +162,7 @@ impl CandleSource for Yahoo {
                     return Ok(Vec::new());
                 }
                 let fetched =
-                    self.fetch_bars(symbol.as_str(), base, start..end_ms, end_ms, requested)?;
+                    self.fetch_bars(symbol.as_str(), plan, start..end_ms, end_ms, requested)?;
                 Ok(plan.shape_since(fetched.bars, requested, fetched.whole_from, max))
             }
         }
@@ -170,12 +170,14 @@ impl CandleSource for Yahoo {
 }
 
 impl Yahoo {
-    /// The newest `limit` bars of `bar` that open from `asked.start` and before `until`, oldest
-    /// first, asked for in windows Yahoo serves over `asked`, newest window first.
+    /// The newest `limit` of `plan`'s base bars that open from `asked.start` and before `until`,
+    /// oldest first, asked for in windows Yahoo serves over `asked`, newest window first. Only
+    /// bars its grid takes are counted: Yahoo sends rows no candle is made of (`^VIX`'s on a
+    /// holiday), which would otherwise leave the chart short of what it asked for.
     fn fetch_bars(
         &self,
         symbol: &str,
-        bar: Timeframe,
+        plan: FoldPlan,
         asked: Range<i64>,
         until: i64,
         limit: usize,
@@ -186,6 +188,7 @@ impl Yahoo {
                 ErrorKind::UnknownSymbol,
             ));
         }
+        let bar = plan.base();
         let window = window_ms(bar);
         let lead = lead_ms(bar);
         let earliest = earliest_start_ms(bar, self.clock.now_ms());
@@ -205,7 +208,7 @@ impl Yahoo {
             // An older window ends where the newer one starts.
             let before = if hi == asked.end { until } else { hi };
             let (page, dropped) = self.fetch_window(symbol, bar, lo..hi, before)?;
-            bars.extend(page);
+            bars.extend(plan.grid().retain_traded(page, bar));
             dropped_to = dropped_to.max(dropped);
             hi = lo;
         }
@@ -837,6 +840,44 @@ mod tests {
                 .expect("bars");
             assert_eq!(bars.len(), 1, "{end}: {bars:?}");
             assert_eq!((bars[0].open_time, bars[0].close), (at, 19.97), "{end}");
+        }
+    }
+
+    /// Cboe calculates `^VIX` on some holidays and Yahoo sends those rows, which no candle takes:
+    /// they are none of the bars counted. Thanksgiving, 2026-11-26.
+    #[test]
+    fn a_holidays_rows_are_not_among_the_bars_counted() {
+        // 12:00 UTC on that Thursday.
+        let holiday = Rig::NOON + 10 * DAY_MS;
+        let (wednesday, friday) = (holiday - DAY_MS, holiday + DAY_MS);
+        // 15:00 UTC, 10:00 New York: two rows a day, after one from the week before.
+        let at = |day: i64| day + 3 * 3_600_000;
+        let mut rows = vec![(at(holiday - 6 * DAY_MS), 20.0, 0)];
+        for day in [wednesday, holiday, friday] {
+            rows.extend([(at(day), 20.0, 0), (at(day) + FIVE, 20.0, 0)]);
+        }
+        let both = |day: i64| [at(day), at(day) + FIVE];
+        for (name, count, opens) in [
+            ("5m", 4, [both(wednesday), both(friday)].concat()),
+            // Folded from the five minute rows, a candle a day.
+            ("10m", 2, vec![at(wednesday), at(friday)]),
+        ] {
+            let rig = Rig::new();
+            rig.clock
+                .advance(std::time::Duration::from_secs(15 * 86_400));
+            rig.http.on(
+                "/v8/finance/chart/%5EVIX?",
+                &answered("^VIX", "CXI", "INDEX", &rows),
+            );
+            let bars = venue(&rig)
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol("^VIX"),
+                    Timeframe::parse(name).unwrap(),
+                    count,
+                ))
+                .expect("bars");
+            let read: Vec<i64> = bars.iter().map(|c| c.open_time).collect();
+            assert_eq!(read, opens, "{name}");
         }
     }
 
