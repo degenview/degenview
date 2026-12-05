@@ -591,7 +591,7 @@ impl Engine {
                 let quote = self.with_stream_reference(planned.listing, key, *quote, now);
                 updates.insert(
                     key.clone(),
-                    WatchlistQuote::from_source(source, &quote, now),
+                    WatchlistQuote::from_source((request.symbol.as_str(), source), &quote, now),
                 );
                 self.received.insert(key.clone(), now);
                 self.rejected.remove(key);
@@ -682,7 +682,8 @@ impl Engine {
                 continue;
             };
             let confirmed = confirmed_ms(source, quote.timestamp_ms, *confirmed);
-            if evaluate_freshness(source, confirmed, now) == Freshness::Stale {
+            let symbol = key.split_once(':').map_or("", |(_, symbol)| symbol);
+            if evaluate_freshness((symbol, source), confirmed, now) == Freshness::Stale {
                 updates.insert(key.clone(), quote.with_freshness(Freshness::Stale));
             }
         }
@@ -721,7 +722,7 @@ impl Engine {
             }
             latest.insert(
                 key.clone(),
-                WatchlistQuote::from_source(tick.source, &tick.quote, now),
+                WatchlistQuote::from_source((&tick.product_id, tick.source), &tick.quote, now),
             );
             heard.insert(tick.source);
         }

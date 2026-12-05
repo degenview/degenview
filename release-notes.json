@@ -1,6 +1,353 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.44",
+      "date": "2026-12-05",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "Indicators are now listed on the chart and in their panes, with their settings and live values, as on TradingView. Hover a row to hide, set up or remove it. Right-click a row to choose what the rows show.",
+            "de": "Indikatoren stehen jetzt mit Einstellungen und Live-Werten direkt im Chart und in ihren Bereichen, wie bei TradingView. Zeigen Sie auf eine Zeile, um sie auszublenden, einzustellen oder zu entfernen. Ein Rechtsklick auf eine Zeile legt fest, was die Zeilen anzeigen.",
+            "es": "Los indicadores ahora aparecen en el gráfico y en sus paneles, con sus parámetros y valores en vivo, como en TradingView. Pasa el cursor por una fila para ocultarla, configurarla o quitarla. Haz clic derecho en una fila para elegir qué muestran.",
+            "ru": "Индикаторы теперь перечислены прямо на графике и в своих панелях, с настройками и текущими значениями, как в TradingView. Наведите на строку, чтобы скрыть, настроить или удалить индикатор. Щёлкните строку правой кнопкой, чтобы выбрать, что в них показывать.",
+            "zh": "指标现在直接列在图表及各自的窗格中，并显示参数和实时数值，与 TradingView 一致。将鼠标移到某一行即可隐藏、设置或移除。右键单击某一行可选择各行显示的内容。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Bitget is a new market: chart its spot pairs and USDT perpetual futures (written BTCUSDT.P), with live candles and watchlist prices.",
+            "de": "Bitget ist als neuer Markt dabei: Spot-Paare und USDT-Perpetual-Futures (geschrieben BTCUSDT.P) lassen sich im Chart anzeigen, mit Live-Kerzen und Watchlist-Kursen.",
+            "es": "Bitget es un mercado nuevo: grafica sus pares spot y sus futuros perpetuos en USDT (escritos BTCUSDT.P), con velas en vivo y precios en las listas de seguimiento.",
+            "ru": "Добавлена биржа Bitget: графики спотовых пар и бессрочных фьючерсов в USDT (записываются как BTCUSDT.P) с живыми свечами и ценами в списках наблюдения.",
+            "zh": "新增 Bitget 市场：可查看其现货交易对和 USDT 永续合约图表（写作 BTCUSDT.P），支持实时 K 线和自选列表价格。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Hyperliquid perpetuals and spot markets can be charted, with live candles and watchlist prices, and so can the markets other teams list there, such as trade.xyz's S&P 500 and Nasdaq 100.",
+            "de": "Perpetuals und Spot-Märkte von Hyperliquid lassen sich im Chart anzeigen, mit Live-Kerzen und Kursen in der Watchlist, ebenso die Märkte, die andere Teams dort anbieten, etwa S&P 500 und Nasdaq 100 von trade.xyz.",
+            "es": "Los perpetuos y los mercados al contado de Hyperliquid se pueden ver en gráficos, con velas en vivo y precios en la lista de seguimiento, igual que los mercados que otros equipos listan allí, como el S&P 500 y el Nasdaq 100 de trade.xyz.",
+            "ru": "Бессрочные контракты и спотовые рынки Hyperliquid можно открывать на графике, со свечами в реальном времени и ценами в списке наблюдения, как и рынки, которые там размещают другие команды, например S&P 500 и Nasdaq 100 от trade.xyz.",
+            "zh": "现在可以查看 Hyperliquid 的永续合约和现货市场图表，支持实时 K 线和自选列表价格，也包括其他团队在其上架的市场，例如 trade.xyz 的标普 500 和纳斯达克 100。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "The charts of a tab can be on different timeframes: turn off Sync timeframe in Link charts.",
+            "de": "Die Charts eines Tabs können verschiedene Zeiteinheiten haben: unter „Charts verknüpfen“ die Option „Zeiteinheit synchronisieren“ ausschalten.",
+            "es": "Los gráficos de una pestaña pueden estar en marcos temporales distintos: desactive «Sincronizar marco temporal» en «Vincular gráficos».",
+            "ru": "Графики одной вкладки могут быть на разных таймфреймах: выключите «Синхронизировать таймфрейм» в меню «Связывание графиков».",
+            "zh": "同一标签页中的图表可以使用不同周期：在“链接图表”中关闭“同步周期”。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "US stock market indices (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX and more) can be charted through Yahoo Finance, with no API key, and the symbol search has an Indices tab. Prices Yahoo publishes late, such as the VIX, are marked as delayed on the chart, in watchlists and in the search.",
+            "de": "US-Aktienindizes (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX und weitere) lassen sich über Yahoo Finance ohne API-Schlüssel in Charts anzeigen, und die Symbolsuche hat einen Tab „Indizes“. Kurse, die Yahoo verzögert veröffentlicht, etwa der VIX, sind im Chart, in Watchlists und in der Suche als verzögert gekennzeichnet.",
+            "es": "Los índices bursátiles de EE. UU. (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX y otros) se pueden ver en gráficos mediante Yahoo Finance, sin clave de API, y la búsqueda de símbolos tiene una pestaña Índices. Los precios que Yahoo publica con retraso, como el VIX, se marcan como retrasados en el gráfico, en las listas de seguimiento y en la búsqueda.",
+            "ru": "Графики фондовых индексов США (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX и других) доступны через Yahoo Finance без API-ключа, а в поиске инструментов появилась вкладка «Индексы». Цены, которые Yahoo публикует с задержкой, например VIX, помечаются как задержанные на графике, в списках наблюдения и в поиске.",
+            "zh": "现在可以通过 Yahoo Finance 查看美国股指（标普 500、纳斯达克 100、道琼斯、罗素 2000、VIX 等）的图表，无需 API 密钥；品种搜索新增了“指数”标签页。Yahoo 延迟发布的价格（如 VIX）会在图表、自选列表和搜索中标记为延迟。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The crosshair's vertical line now jumps from candle to candle and stands in the middle of each, as on TradingView.",
+            "de": "Die senkrechte Linie des Fadenkreuzes springt jetzt von Kerze zu Kerze und steht in deren Mitte, wie bei TradingView.",
+            "es": "La línea vertical del cursor en cruz salta ahora de vela en vela y se sitúa en el centro de cada una, como en TradingView.",
+            "ru": "Вертикальная линия перекрестия теперь переходит от свечи к свече и стоит посередине каждой, как в TradingView.",
+            "zh": "十字光标的竖线现在逐根 K 线跳动，停在每根 K 线的正中，与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Drawing points now land on the candle under the pointer, a dragged drawing moves candle by candle, and brush strokes are smoothed, all as on TradingView.",
+            "de": "Punkte von Zeichnungen landen jetzt auf der Kerze unter dem Zeiger, eine verschobene Zeichnung bewegt sich Kerze für Kerze, und Pinselstriche werden geglättet, alles wie bei TradingView.",
+            "es": "Los puntos de los dibujos caen ahora en la vela bajo el puntero, un dibujo arrastrado se mueve vela a vela y los trazos de pincel se suavizan, todo como en TradingView.",
+            "ru": "Точки рисунков теперь ставятся на свечу под указателем, перетаскиваемый рисунок движется по свечам, а штрихи кисти сглаживаются — всё как в TradingView.",
+            "zh": "绘图的点现在落在指针下方的 K 线上，拖动绘图时逐根 K 线移动，画笔笔迹会做平滑处理，均与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Scroll a chart past its newest candle and the time axis goes on with the coming dates and times, with grid lines and the crosshair's time tag, as on TradingView. A stock's coming dates skip market holidays, which drawings placed ahead now allow for too.",
+            "de": "Wird ein Chart über die neueste Kerze hinaus verschoben, läuft die Zeitachse mit den kommenden Daten und Uhrzeiten weiter, samt Gitterlinien und Zeitmarke des Fadenkreuzes, wie bei TradingView. Bei Aktien werden Börsenfeiertage übersprungen, auch bei vorausgesetzten Zeichnungen.",
+            "es": "Al desplazar un gráfico más allá de su última vela, el eje de tiempo continúa con las fechas y horas venideras, con líneas de cuadrícula y la etiqueta de hora del cursor en cruz, como en TradingView. En las acciones se omiten los festivos bursátiles, también en los dibujos situados por delante.",
+            "ru": "Если прокрутить график дальше последней свечи, ось времени продолжается будущими датами и временем, с линиями сетки и меткой времени перекрестия, как в TradingView. Для акций биржевые праздники пропускаются — это учитывают и рисунки, поставленные вперёд.",
+            "zh": "将图表滚动到最新 K 线之后，时间轴会继续显示未来的日期和时间，并带有网格线和十字光标的时间标签，与 TradingView 一致。 股票的未来日期会跳过休市假日，提前放置的绘图也是如此。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Hold Shift and drag on a chart to measure the change in price, the bars and the time without picking the Ruler. Shift+click, move and click does the same, and the next click or Esc removes it.",
+            "de": "Mit gedrückter Umschalttaste über einen Chart ziehen misst Kursänderung, Balken und Zeit, ohne das Lineal zu wählen. Umschalt+Klick, bewegen und klicken geht auch, und der nächste Klick oder Esc entfernt die Messung.",
+            "es": "Mantén pulsada Mayús y arrastra sobre un gráfico para medir el cambio de precio, las barras y el tiempo sin elegir la Regla. También sirve Mayús+clic, mover y hacer clic, y el siguiente clic o Esc quita la medición.",
+            "ru": "Удерживайте Shift и протяните мышью по графику, чтобы измерить изменение цены, число баров и время, не выбирая «Линейку». Можно и так: Shift+щелчок, переместить и щёлкнуть. Следующий щелчок или Esc убирает измерение.",
+            "zh": "按住 Shift 在图表上拖动，即可测量价格变化、K线数量和时长，无需选择标尺。也可以按住 Shift 单击，移动后再单击；下一次单击或按 Esc 即可清除。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Open, high, low and close now stay on one line above the chart, also when the crosshair is away.",
+            "de": "Eröffnung, Hoch, Tief und Schluss stehen jetzt in einer Zeile über dem Chart, auch ohne Fadenkreuz.",
+            "es": "Apertura, máximo, mínimo y cierre ahora se quedan en una línea sobre el gráfico, también sin la cruz.",
+            "ru": "Открытие, максимум, минимум и закрытие теперь всегда видны одной строкой над графиком, даже без перекрестия.",
+            "zh": "开盘价、最高价、最低价和收盘价现在固定显示在图表上方的一行中，即使没有十字线。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "The price and time axes can be dragged while a drawing waits for its next point, and such a drag no longer places that point.",
+            "de": "Preis- und Zeitachse lassen sich ziehen, während eine Zeichnung auf ihren nächsten Punkt wartet, und ein solches Ziehen setzt diesen Punkt nicht mehr.",
+            "es": "El eje de precios y el eje de tiempo se pueden arrastrar mientras un dibujo espera su siguiente punto, y ese arrastre ya no coloca el punto.",
+            "ru": "Шкалу цен и шкалу времени можно перетаскивать, пока рисунок ждёт следующую точку, и такое перетаскивание больше не ставит эту точку.",
+            "zh": "绘图等待下一个点时，现在可以拖动价格轴和时间轴，且这样的拖动不会再放置该点。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "With linked charts, pointing at a stock's Friday now shows Friday on the other charts too, not Saturday: each chart marks its own candle of that time.",
+            "de": "Bei verknüpften Charts zeigt der Zeiger auf dem Freitag einer Aktie nun auch in den anderen Charts den Freitag, nicht den Samstag: Jeder Chart markiert seine eigene Kerze dieser Zeit.",
+            "es": "Con gráficos vinculados, al señalar el viernes de una acción los demás gráficos muestran ahora también el viernes, no el sábado: cada gráfico marca su propia vela de ese momento.",
+            "ru": "В связанных графиках наведение на пятницу акции теперь и на других графиках показывает пятницу, а не субботу: каждый график отмечает свою свечу этого времени.",
+            "zh": "在联动图表中，指向股票的周五时，其他图表现在也显示周五而不是周六：每个图表都会标记自己对应时间的 K 线。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "In Pine scripts, array.slice() now stays linked to the array it was taken from, as on TradingView: a change to one shows in the other.",
+            "de": "In Pine-Skripten bleibt array.slice() jetzt wie bei TradingView mit dem Ursprungs-Array verbunden: Eine Änderung an dem einen zeigt sich im anderen.",
+            "es": "En los scripts de Pine, array.slice() ahora sigue vinculado al array del que se tomó, como en TradingView: un cambio en uno se ve en el otro.",
+            "ru": "В скриптах Pine функция array.slice() теперь остаётся связанной с исходным массивом, как в TradingView: изменение одного видно в другом.",
+            "zh": "在 Pine 脚本中，array.slice() 现在与 TradingView 一样保持与原数组的关联：修改其中一个，另一个也会随之改变。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "In Pine scripts, clearing a table cell now clears only that cell, not everything after it, as on TradingView.",
+            "de": "In Pine-Skripten leert das Löschen einer Tabellenzelle jetzt nur diese Zelle und nicht alles danach, wie auf TradingView.",
+            "es": "En los scripts de Pine, borrar una celda de una tabla ahora borra solo esa celda y no todo lo que viene después, como en TradingView.",
+            "ru": "В скриптах Pine очистка ячейки таблицы теперь очищает только эту ячейку, а не всё после неё, как в TradingView.",
+            "zh": "在 Pine 脚本中，清除表格单元格现在只清除该单元格，而不是其后的所有内容，与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "A Pine script that passes a time zone TradingView does not know, such as EST or an empty text, now stops with TradingView's error instead of reading it as UTC.",
+            "de": "Ein Pine-Skript, das eine TradingView unbekannte Zeitzone übergibt, etwa EST oder einen leeren Text, bricht jetzt mit der Fehlermeldung von TradingView ab, statt sie als UTC zu lesen.",
+            "es": "Un script de Pine que pasa una zona horaria que TradingView no conoce, como EST o un texto vacío, ahora se detiene con el error de TradingView en lugar de interpretarla como UTC.",
+            "ru": "Скрипт Pine, передающий часовой пояс, неизвестный TradingView, например EST или пустую строку, теперь останавливается с ошибкой TradingView, а не читает его как UTC.",
+            "zh": "当 Pine 脚本传入 TradingView 无法识别的时区（如 EST 或空文本）时，现在会像 TradingView 一样报错并停止，而不是按 UTC 处理。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine scripts can use any time zone name, such as Asia/Bahrain or Asia/Jerusalem, with that zone's own daylight saving and history.",
+            "de": "Pine-Skripte können jeden Zeitzonennamen verwenden, etwa Asia/Bahrain oder Asia/Jerusalem, mit der Sommerzeit und Geschichte dieser Zone.",
+            "es": "Los scripts de Pine pueden usar cualquier nombre de zona horaria, como Asia/Bahrain o Asia/Jerusalem, con el horario de verano y el historial de esa zona.",
+            "ru": "Скрипты Pine могут использовать любое название часового пояса, например Asia/Bahrain или Asia/Jerusalem, с его собственным летним временем и историей.",
+            "zh": "Pine 脚本可以使用任意时区名称（如 Asia/Bahrain 或 Asia/Jerusalem），并采用该时区自身的夏令时和历史规则。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine scripts that read another symbol or a shorter timeframe now keep updating as you step through bar replay.",
+            "de": "Pine-Skripte, die ein anderes Symbol oder einen kürzeren Zeitrahmen lesen, werden jetzt auch beim schrittweisen Bar-Replay weiter aktualisiert.",
+            "es": "Los scripts de Pine que leen otro símbolo o un marco temporal más corto ahora siguen actualizándose al avanzar paso a paso en la repetición de barras.",
+            "ru": "Скрипты Pine, читающие другой инструмент или меньший таймфрейм, теперь продолжают обновляться при пошаговом воспроизведении баров.",
+            "zh": "读取其他品种或更小周期的 Pine 脚本现在会在 K 线回放逐步前进时持续更新。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Importing a TradingView layout keeps each chart's own timeframe.",
+            "de": "Beim Import eines TradingView-Layouts behält jeder Chart seine eigene Zeiteinheit.",
+            "es": "Al importar un diseño de TradingView, cada gráfico conserva su propio marco temporal.",
+            "ru": "При импорте макета TradingView у каждого графика сохраняется свой таймфрейм.",
+            "zh": "导入 TradingView 布局时，每个图表保留各自的周期。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "As on TradingView, Pine now rejects assigning a field of a call's result, such as array.get(a, 0).v := 2 (put the object in a variable first), and accepts parentheses around part of the path.",
+            "de": "Wie TradingView lehnt Pine jetzt die Zuweisung an ein Feld eines Aufrufergebnisses ab, etwa array.get(a, 0).v := 2 (das Objekt zuerst in eine Variable legen), und erlaubt Klammern um einen Teil des Pfads.",
+            "es": "Como en TradingView, Pine ahora rechaza asignar un campo del resultado de una llamada, como array.get(a, 0).v := 2 (guarda antes el objeto en una variable), y admite paréntesis alrededor de parte de la ruta.",
+            "ru": "Как и в TradingView, Pine теперь не принимает присваивание полю результата вызова, например array.get(a, 0).v := 2 (сначала поместите объект в переменную), и допускает скобки вокруг части пути.",
+            "zh": "与 TradingView 一致，Pine 现在拒绝对调用结果的字段赋值，例如 array.get(a, 0).v := 2（请先把对象放入变量），并允许用括号括住路径的一部分。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "A script pane's price scale now follows the script's percent, volume or decimal-places setting.",
+            "de": "Die Preisskala eines Skriptfensters richtet sich jetzt nach der Einstellung des Skripts für Prozent, Volumen oder Nachkommastellen.",
+            "es": "La escala de precios del panel de un script ahora respeta su ajuste de porcentaje, volumen o decimales.",
+            "ru": "Шкала на панели скрипта теперь учитывает заданные в скрипте проценты, объём или число знаков после запятой.",
+            "zh": "脚本窗格的价格刻度现在会按照脚本设置的百分比、成交量或小数位数显示。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "A Pine table placed at a position written as a word, such as \"bottom_left\", now appears there, and an empty (na) or unknown position stops the script, as on TradingView.",
+            "de": "Eine Pine-Tabelle, deren Position als Wort wie \"bottom_left\" angegeben ist, erscheint jetzt dort, und eine leere (na) oder unbekannte Position stoppt das Skript, wie auf TradingView.",
+            "es": "Una tabla de Pine cuya posición se escribe como una palabra, por ejemplo \"bottom_left\", ahora aparece allí, y una posición vacía (na) o desconocida detiene el script, como en TradingView.",
+            "ru": "Таблица Pine, позиция которой задана словом, например \"bottom_left\", теперь появляется там, а пустая (na) или неизвестная позиция останавливает скрипт, как в TradingView.",
+            "zh": "以单词（例如 \"bottom_left\"）指定位置的 Pine 表格现在会显示在该位置；位置为空（na）或未知时脚本会停止运行，与 TradingView 一致。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine's timestamp() no longer ignores a time zone given as timezone = ….",
+            "de": "timestamp() in Pine ignoriert eine als timezone = … angegebene Zeitzone nicht mehr.",
+            "es": "timestamp() de Pine ya no ignora una zona horaria indicada como timezone = ….",
+            "ru": "Функция timestamp() в Pine больше не игнорирует часовой пояс, заданный как timezone = ….",
+            "zh": "Pine 的 timestamp() 不再忽略以 timezone = … 指定的时区。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine time zones written as GMT+0530 or UTC+0530 are no longer read as UTC.",
+            "de": "Pine-Zeitzonen in der Schreibweise GMT+0530 oder UTC+0530 werden nicht mehr als UTC gelesen.",
+            "es": "Las zonas horarias de Pine escritas como GMT+0530 o UTC+0530 ya no se interpretan como UTC.",
+            "ru": "Часовые пояса Pine в записи GMT+0530 или UTC+0530 больше не читаются как UTC.",
+            "zh": "Pine 中写作 GMT+0530 或 UTC+0530 的时区不再被当作 UTC。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "In Pine scripts, an object kept with varip now rolls back its fields not declared varip on every live tick, as on TradingView.",
+            "de": "In Pine-Skripten werden bei einem mit varip gehaltenen Objekt die nicht als varip deklarierten Felder jetzt wie bei TradingView bei jedem Live-Tick zurückgesetzt.",
+            "es": "En los scripts de Pine, un objeto guardado con varip ahora revierte en cada tick en vivo los campos no declarados como varip, como en TradingView.",
+            "ru": "В скриптах Pine у объекта, сохранённого через varip, поля без varip теперь откатываются на каждом тике в реальном времени, как в TradingView.",
+            "zh": "在 Pine 脚本中，用 varip 保存的对象现在会像 TradingView 一样，在每个实时 tick 上回滚未声明为 varip 的字段。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Option+R (Alt+R) resets the chart view, and “Reset chart view” is now in the chart’s right-click menu.",
+            "de": "Option+R (Alt+R) setzt die Chart-Ansicht zurück, und „Chart-Ansicht zurücksetzen“ steht jetzt im Rechtsklickmenü des Charts.",
+            "es": "Opción+R (Alt+R) restablece la vista del gráfico, y «Restablecer vista del gráfico» ya está en el menú contextual del gráfico.",
+            "ru": "Option+R (Alt+R) сбрасывает вид графика, а пункт «Сбросить вид графика» теперь есть в контекстном меню графика.",
+            "zh": "按 Option+R（Alt+R）即可重置图表视图，图表的右键菜单中现在也有“重置图表视图”。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "The time under the crosshair now names the weekday, as in Fri 04 Dec '26, and daily and longer charts show the date alone.",
+            "de": "Die Zeit unter dem Fadenkreuz nennt jetzt den Wochentag, wie in Fr 04 Dez '26, und Charts ab Tageskerzen zeigen nur das Datum.",
+            "es": "La hora bajo la cruz ahora indica el día de la semana, como en vie 04 dic '26, y los gráficos diarios o más largos muestran solo la fecha.",
+            "ru": "Время под перекрестием теперь показывает день недели, например пт 04 дек. '26, а на дневных и более крупных графиках остаётся только дата.",
+            "zh": "十字光标处的时间现在会显示星期几，例如 周五 2026-12-04；日线及以上周期只显示日期。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Undo now also takes back hiding a built-in indicator and changing the EMA period.",
+            "de": "Rückgängig nimmt jetzt auch das Ausblenden eines eingebauten Indikators und das Ändern der EMA-Periode zurück.",
+            "es": "Deshacer ahora también revierte ocultar un indicador integrado y cambiar el periodo de la EMA.",
+            "ru": "Отмена теперь возвращает и скрытие встроенного индикатора, и смену периода EMA.",
+            "zh": "撤销现在也能撤回隐藏内置指标和更改 EMA 周期的操作。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Pine script alerts on stocks now use the New York trading session, as the same script does on a chart.",
+            "de": "Pine-Skript-Alarme auf Aktien verwenden jetzt die New Yorker Handelssitzung, wie dasselbe Skript im Chart.",
+            "es": "Las alertas de scripts Pine sobre acciones usan ahora la sesión de Nueva York, como el mismo script en un gráfico.",
+            "ru": "Оповещения Pine-скриптов по акциям теперь используют торговую сессию Нью-Йорка, как тот же скрипт на графике.",
+            "zh": "股票上的 Pine 脚本提醒现在与图表上的同一脚本一样，使用纽约交易时段。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "A chart that showed a loading error no longer keeps showing it after you pick another market or timeframe.",
+            "de": "Ein Chart, der einen Ladefehler anzeigte, zeigt ihn nicht mehr weiter an, nachdem du einen anderen Markt oder Zeitrahmen gewählt hast.",
+            "es": "Un gráfico que mostraba un error de carga ya no lo sigue mostrando después de elegir otro mercado u otra temporalidad.",
+            "ru": "График, показывавший ошибку загрузки, больше не оставляет её на экране после выбора другого рынка или таймфрейма.",
+            "zh": "图表显示加载错误后，切换到其他市场或时间周期时不再继续显示该错误。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "A script's table in a corner of the chart is no longer covered by the chart's navigation or pane buttons: they move beside it.",
+            "de": "Die Tabelle eines Skripts in einer Ecke des Charts wird nicht mehr von den Navigations- oder Bereichs-Buttons des Charts verdeckt: Sie rücken neben die Tabelle.",
+            "es": "La tabla de un script en una esquina del gráfico ya no queda tapada por los botones de navegación o de panel del gráfico: se colocan a su lado.",
+            "ru": "Таблица скрипта в углу графика больше не закрывается кнопками навигации или панели: они встают рядом с ней.",
+            "zh": "脚本放在图表角落的表格不再被图表的导航或窗格按钮遮挡：按钮会移到表格旁边。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "In Pine scripts, syminfo.session is now \"regular\", as on TradingView, so a script that checks for that word takes the same path.",
+            "de": "In Pine-Skripten ist syminfo.session jetzt wie bei TradingView \"regular\", sodass ein Skript, das auf dieses Wort prüft, denselben Weg nimmt.",
+            "es": "En los scripts de Pine, syminfo.session ahora es \"regular\", como en TradingView, así que un script que comprueba esa palabra sigue el mismo camino.",
+            "ru": "В скриптах Pine значение syminfo.session теперь \"regular\", как в TradingView, поэтому скрипт, проверяющий это слово, идёт по той же ветке.",
+            "zh": "在 Pine 脚本中，syminfo.session 现在与 TradingView 一样为 \"regular\"，因此检查该词的脚本会走相同的分支。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.43",
       "date": "2026-12-04",
       "changes": [

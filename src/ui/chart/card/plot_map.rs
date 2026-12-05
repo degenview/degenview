@@ -55,15 +55,15 @@ impl PlotMap {
 impl ChartCard {
     /// The map of the plot last drawn; `None` before the chart has been drawn with bars.
     /// `candles` are those the chart shows (cut at a replay cursor).
-    pub fn plot_map(&self, candles: &[Kline], source: DataSource) -> Option<PlotMap> {
+    pub fn plot_map(&self, candles: &[Kline], market: (&str, DataSource)) -> Option<PlotMap> {
         let view = self.drawn?;
         let bars = self
-            .constructed_bars(candles, source)
+            .constructed_bars(candles, market)
             .unwrap_or_else(|| candles.to_vec());
-        let chart_type = self.appearance.style.effective_type(source);
+        let chart_type = self.effective_chart_type(market.1);
         (!bars.is_empty() && view.plot.width() > 0.0 && view.plot.height() > 0.0).then(|| PlotMap {
             view,
-            calendar: self.bar_calendar(chart_type, source),
+            calendar: self.bar_calendar(chart_type, market),
             bars,
         })
     }

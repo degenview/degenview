@@ -124,7 +124,7 @@ impl Tabs {
                             &mut tab.hub,
                             1,
                             settings,
-                            DataSource::Binance,
+                            ("X", DataSource::Binance),
                             &tab.candles,
                         );
                     }

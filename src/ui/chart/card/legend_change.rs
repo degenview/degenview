@@ -58,13 +58,13 @@ impl ChartCard {
         &self,
         crosshair: Option<&CrosshairInfo>,
         chart_id: u64,
-        source: DataSource,
+        market: (&str, DataSource),
         plot: Rect,
         view: &View,
         bars: &[Kline],
     ) -> Option<usize> {
         let slots = view.geometry(plot, bars.len()).slots();
-        let x = self.crosshair_column(crosshair?, chart_id, source, plot, slots, bars)?;
+        let x = self.crosshair_column(crosshair?, chart_id, market, plot, slots, bars)?;
         let slot = ((x - plot.left()) / view.slot_width - view.lead).floor();
         let index = view.start + usize::try_from(slot as isize).ok()?;
         (index < view.end).then_some(index)
