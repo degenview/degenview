@@ -186,22 +186,6 @@ impl Store {
     pub fn execute_raw(&self, sql: &str) -> rusqlite::Result<usize> {
         self.connection.execute(sql, [])
     }
-
-    pub(crate) fn in_savepoint<R, E: From<rusqlite::Error>>(
-        &self,
-        name: &str,
-        f: impl FnOnce() -> Result<R, E>,
-    ) -> Result<R, E> {
-        self.connection
-            .execute_batch(&format!("SAVEPOINT {name}"))?;
-        let result = f();
-        if result.is_err() {
-            self.connection
-                .execute_batch(&format!("ROLLBACK TO {name}"))?;
-        }
-        self.connection.execute_batch(&format!("RELEASE {name}"))?;
-        result
-    }
 }
 
 /// A row of a synced table as raw JSON. Ids come from the row's own `id` field.

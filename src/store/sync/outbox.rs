@@ -226,7 +226,7 @@ impl Store {
         system_fields: &[u8],
         now_ms: i64,
     ) -> rusqlite::Result<()> {
-        self.in_savepoint("ack_saved", || {
+        self.in_transaction(|| {
             self.connection.execute(
                 "UPDATE sync_entity SET synced_hash = ?3, system_fields = ?4, cloud_modified_ms = ?5
                  WHERE entity_type = ?1 AND sync_id = ?2",
@@ -242,7 +242,7 @@ impl Store {
     /// longer deleted here, the delete was one already on its way when it came back: the cloud
     /// has lost it, so it is uploaded again.
     pub fn ack_deleted(&self, seq: i64, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
-        self.in_savepoint("ack_deleted", || {
+        self.in_transaction(|| {
             self.connection
                 .execute("DELETE FROM sync_outbox WHERE seq = ?1", [seq])?;
             match self.entity_meta(kind, sync_id)? {
@@ -289,10 +289,10 @@ impl Store {
     /// deletes go now; a transaction names its portfolio only inside its record, so its delete
     /// goes when that record is fetched ([`SYNC_REVIVED`]).
     pub fn withdraw_delete(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
-        if !self.delete_queued(kind, sync_id)? {
-            return Ok(());
-        }
-        self.in_savepoint("withdraw_delete", || {
+        self.in_transaction(|| {
+            if !self.delete_queued(kind, sync_id)? {
+                return Ok(());
+            }
             self.cancel_outbox(kind, sync_id)?;
             let children = |prefix: &str, matching: String| {
                 self.connection.query_row(
