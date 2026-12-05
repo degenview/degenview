@@ -4,7 +4,7 @@
 use super::*;
 use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::viewport::zoom::{self, Selection, Slots};
-use crate::model::chart::viewport::{HorizontalViewport, VerticalViewport};
+use crate::model::chart::viewport::{BarWidths, HorizontalViewport, VerticalViewport};
 use crate::ui::pine::geometry::{label_room, marker_room};
 use degenview_market_core::market::bucket::Calendar;
 
@@ -25,8 +25,11 @@ pub(super) struct View {
     pub(super) start: usize,
     pub(super) end: usize,
     pub(super) scale: PriceScale,
+    /// The width of an ordinary slot; see [`Self::slots`] for a bar's own.
     pub(super) slot_width: f32,
     pub(super) lead: f32,
+    /// Uneven slots (Volume Candles).
+    pub(super) widths: Option<Arc<BarWidths>>,
     /// The free slots kept past the newest bar.
     pub(super) reserved: usize,
     /// The script bars on screen: what every script value range is fitted to.
@@ -50,15 +53,17 @@ pub(super) struct Framing<'a> {
 
 /// Where a view's bars and prices lie on its plot, in points: what a rectangle drawn over the
 /// plot is read against, and what a picture of the chart is framed by.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ViewGeometry {
     /// The first bar drawn and one past the last.
     pub start: usize,
     pub end: usize,
     /// Slots between the plot's left edge and the first drawn bar's own slot.
     pub lead: f32,
-    /// Points per bar slot.
+    /// Points per ordinary bar slot.
     pub slot_width: f32,
+    /// Uneven slots (Volume Candles).
+    pub widths: Option<Arc<BarWidths>>,
     /// The prices at the bottom and top of the price scale.
     pub minimum: f64,
     pub maximum: f64,
@@ -77,6 +82,7 @@ impl ViewGeometry {
             first: self.start as f64 - f64::from(self.lead),
             left: f64::from(self.plot.left()),
             width: f64::from(self.slot_width),
+            widths: self.widths.clone(),
         }
     }
 
@@ -111,7 +117,7 @@ impl ViewGeometry {
     /// The bars across `selection`, kept to a chart's own limits (what Zoom In shows). `None` for
     /// a rectangle too narrow to be a choice.
     pub(super) fn zoomed_bars(&self, selection: &Selection) -> Option<HorizontalViewport> {
-        zoom::horizontal(selection, self.slots(), self.total, self.reserved)
+        zoom::horizontal(selection, &self.slots(), self.total, self.reserved)
     }
 
     /// The view as the Studio reframes it: where it starts, how many slots it spans across the
@@ -121,8 +127,11 @@ impl ViewGeometry {
     pub fn framing_base(&self) -> Base {
         let slots = f64::from(self.plot.width() / self.slot_width);
         let first = self.start as f64 - f64::from(self.lead);
+        // The slot coordinate on the plot's right edge, which a viewport's offset counts from.
+        let across = self.slots();
+        let edge = across.slot_at(across.units_at(first) + slots);
         Base {
-            start_bar_center: first + slots / 2.0,
+            start_bar_center: edge - slots / 2.0,
             bars_in_view: slots,
             price: PriceRange::new(self.minimum, self.maximum),
             logarithmic: self.logarithmic,
@@ -137,7 +146,7 @@ impl ViewGeometry {
     /// it is too flat to choose any). Reads, never changes, the chart it was measured on. It
     /// reserves no slots: draw it with [`SnapshotFrame::exactly`](super::SnapshotFrame::exactly).
     pub fn viewport_for(&self, selection: &Selection) -> Option<ChartViewport> {
-        let horizontal = zoom::portion(selection, self.slots(), self.total)?;
+        let horizontal = zoom::portion(selection, &self.slots(), self.total)?;
         Some(ChartViewport {
             horizontal,
             vertical: VerticalViewport {
@@ -149,6 +158,16 @@ impl ViewGeometry {
 }
 
 impl View {
+    /// How this view's bars lie across `plot`.
+    pub(super) fn slots(&self, plot: Rect) -> Slots {
+        Slots {
+            first: self.start as f64 - f64::from(self.lead),
+            left: f64::from(plot.left()),
+            width: f64::from(self.slot_width),
+            widths: self.widths.clone(),
+        }
+    }
+
     /// Where this view lies on `plot`.
     pub(super) fn geometry(&self, plot: Rect, total: usize) -> ViewGeometry {
         ViewGeometry {
@@ -156,6 +175,7 @@ impl View {
             end: self.end,
             lead: self.lead,
             slot_width: self.slot_width,
+            widths: self.widths.clone(),
             minimum: self.scale.minimum,
             maximum: self.scale.maximum,
             logarithmic: self.scale.logarithmic,
@@ -184,11 +204,21 @@ impl View {
             start: self.start,
             slot_width: self.slot_width,
             lead: self.lead,
+            widths: self.widths.clone(),
         }
     }
 }
 
 impl ChartCard {
+    /// The uneven slots `bars` are drawn in as `chart_type`: those of Volume Candles, which
+    /// follow each bar's volume. `None` for every other type, and without volume.
+    pub(super) fn weigh(&self, bars: &[Kline], chart_type: ChartType) -> Option<Arc<BarWidths>> {
+        (chart_type == ChartType::VolumeCandles)
+            .then(|| BarWidths::by_volume(bars.iter().map(|bar| bar.volume)))
+            .flatten()
+            .map(Arc::new)
+    }
+
     /// The clock the bars a frame draws follow; `None` for a price-based chart, a series whose
     /// times no grid tells (`DataSource::bar_clock`) and before a timeframe is set.
     pub(super) fn bar_calendar(
@@ -236,7 +266,8 @@ impl ChartCard {
         mode: PriceScaleMode,
         chart_type: ChartType,
     ) -> Option<View> {
-        let window = self.window(framing, candles.len());
+        let widths = self.weigh(candles, chart_type);
+        let window = self.window(framing, candles.len(), widths.as_deref());
         let (start, end) = (window.start, window.end);
         let shown = &candles[start..end];
         if shown.is_empty() {
@@ -317,6 +348,7 @@ impl ChartCard {
             },
             slot_width,
             lead: window.lead,
+            widths,
             reserved: framing.reserved,
             visible: VisibleBars::from_window(window, candles.len()),
         })
@@ -325,19 +357,20 @@ impl ChartCard {
     /// The open times of the first and last candle the plot shows: what `chart.left_visible_bar_time`
     /// and `chart.right_visible_bar_time` read. A run that reads them is given this range.
     pub(crate) fn visible_open_range(&self, candles: &[Kline]) -> Option<(i64, i64)> {
-        let window = self.window(self.framing(), candles.len());
+        let window = self.window(self.framing(), candles.len(), self.bar_widths.as_deref());
         candles
             .get(window.start..window.end)
             .and_then(|visible| Some((visible.first()?.open_time, visible.last()?.open_time)))
     }
 
     /// The bars the plot shows out of `len`, and where they sit in its slots.
-    fn window(&self, framing: Framing, len: usize) -> Window {
-        chart::canvas::visible_window(
+    fn window(&self, framing: Framing, len: usize, widths: Option<&BarWidths>) -> Window {
+        chart::canvas::visible_window_of(
             len,
             framing.viewport.horizontal.visible,
             framing.viewport.horizontal.right_offset,
             framing.reserved,
+            widths,
         )
     }
 
@@ -383,7 +416,7 @@ impl ChartCard {
         }
     }
 
-    /// The width of one candle slot: the plot shared by the visible candles and the free slots an
+    /// The width of one ordinary candle slot: the plot shared by the visible candles and the free slots an
     /// overlay script reserves past the last one.
     pub(super) fn slot_width(&self, framing: Framing, plot: Rect) -> f32 {
         plot.width() / (framing.viewport.horizontal.visible + framing.reserved) as f32

@@ -173,11 +173,12 @@ impl ChartCard {
         let horizontal = &viewport.horizontal;
         let margin = usize::from(self.appearance.canvas.margins.sanitized().right);
         let future_bars = overlay_future_bars(overlays());
-        let window = chart::canvas::visible_window(
+        let window = chart::canvas::visible_window_of(
             bars,
             horizontal.visible,
             horizontal.right_offset,
             reserved.unwrap_or(margin.max(future_bars)),
+            self.bar_widths.as_deref(),
         );
         overlay_extent(
             overlays(),
@@ -341,6 +342,7 @@ impl ChartCard {
                 .map(|view| PriceRange::new(view.scale.minimum, view.scale.maximum)),
             total: bars.len(),
             slot_width: self.slot_width(self.framing(), plot),
+            widths: self.bar_widths.clone(),
             reserved: self.framing().reserved,
             scale_height: view
                 .as_ref()
@@ -566,6 +568,7 @@ impl ChartCard {
             .as_ref()
             .map_or(candles, |built| built.klines.as_slice());
         self.keep_view_on_its_bars(bars);
+        self.bar_widths = self.weigh(bars, chart_type);
         self.begin_sync_frame();
         let series = self.pine_series(symbol, source, self.timeframe, candles);
         let placed = self.pine_outputs(ui.ctx(), series, bars);
@@ -769,20 +772,12 @@ impl ChartCard {
         let Some(position) = response.hover_pos().filter(|point| plot.contains(*point)) else {
             return;
         };
-        let Some(index) = overlay::candle_at(
-            position.x,
-            plot.left(),
-            view.slot_width,
-            view.lead,
-            view.start,
-            view.end,
-        ) else {
+        let slots = view.slots(plot);
+        let Some(index) = overlay::candle_at(position.x, &slots, view.start, view.end) else {
             return;
         };
         let open_time = time_of(index);
-        let x = plot.left()
-            + view.slot_width * ((index - view.start) as f32 + 0.5)
-            + view.slot_width * view.lead;
+        let x = slots.centre(index as f64);
         overlay::paint_selection(
             painter,
             self.below_header(plot),

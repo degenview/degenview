@@ -129,6 +129,7 @@ fn paint(ui: &Ui, plot: Rect, appearance: &ChartAppearance, chart_type: ChartTyp
         box_size: series.as_ref().and_then(|series| series.size),
         previous_close: None,
         slot_width: slot,
+        width_for: &|_| slot,
         x_for: &x_for,
         scale: &scale,
         palette: Palette::new(appearance.bullish, appearance.bearish),

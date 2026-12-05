@@ -83,9 +83,15 @@ fn visible_price_move(
     visible_count: usize,
     right_offset: f64,
     reserved: usize,
+    widths: Option<&crate::model::chart::viewport::BarWidths>,
 ) -> Option<(f64, f64)> {
-    let window =
-        chart::canvas::visible_window(candles.len(), visible_count, right_offset, reserved);
+    let window = chart::canvas::visible_window_of(
+        candles.len(),
+        visible_count,
+        right_offset,
+        reserved,
+        widths,
+    );
     let visible = candles.get(window.start..window.end)?;
     let (Some(first), Some(last)) = (visible.first(), visible.last()) else {
         return None;
@@ -393,6 +399,9 @@ pub struct ChartCard {
     market_volume: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
+    /// The uneven slots of the bars last drawn (Volume Candles), for what reads the view between
+    /// frames. View state.
+    bar_widths: Option<Arc<crate::model::chart::viewport::BarWidths>>,
     /// The built-in indicators of the bars last painted. Behind a lock for painting, which only
     /// reads the card.
     indicator_cache: std::sync::Mutex<IndicatorCache>,
@@ -550,6 +559,7 @@ impl Default for ChartCard {
             timeframe: None,
             market_volume: true,
             time_axis: Default::default(),
+            bar_widths: None,
             indicator_cache: Default::default(),
             countdown: None,
             extended: None,
@@ -742,6 +752,7 @@ impl ChartCard {
             self.viewport.horizontal.visible,
             self.viewport.horizontal.right_offset,
             self.reserved_slots(),
+            self.bar_widths.as_deref(),
         )
     }
 

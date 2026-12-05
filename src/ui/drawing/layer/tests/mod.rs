@@ -48,6 +48,7 @@ fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projection<'a> {
         times: TimeIndex::new(data, None),
         start: 0,
         slot_width: 100.0,
+        widths: None,
         lead: 0.0,
         measure: super::TextMeasure::for_tests(),
     }

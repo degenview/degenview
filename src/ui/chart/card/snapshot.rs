@@ -106,7 +106,7 @@ impl FrozenOutputs {
 
 /// Where a snapshot puts its parts, in points from the corner of the frame it is drawn in: what
 /// a caller needs to frame a picture of it, read the way [`ChartCard::paint_snapshot`] lays it out.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SnapshotGeometry {
     pub view: ViewGeometry,
     pub axis_width: f32,

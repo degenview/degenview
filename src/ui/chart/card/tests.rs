@@ -367,12 +367,13 @@ fn the_visible_change_uses_visible_closes_after_pan_and_zoom() {
         candle(95.0, 90.0),
         candle(115.0, 120.0),
     ];
-    let percent =
-        |count, offset| visible_price_move(&candles, count, offset, 0).map(|(_, percent)| percent);
+    let percent = |count, offset| {
+        visible_price_move(&candles, count, offset, 0, None).map(|(_, percent)| percent)
+    };
     assert_eq!(percent(2, 0.0), Some(30.0 / 90.0 * 100.0));
     assert_eq!(percent(2, 1.0), Some(-20.0 / 110.0 * 100.0));
     assert_eq!(percent(1, 0.0), None);
-    assert_eq!(visible_price_move(&[], 2, 0.0, 0), None);
+    assert_eq!(visible_price_move(&[], 2, 0.0, 0, None), None);
 }
 
 fn hourly(closes: &[f64]) -> Vec<Kline> {

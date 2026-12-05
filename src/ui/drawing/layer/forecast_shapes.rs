@@ -519,6 +519,8 @@ fn bars_pattern(
     let mut path: Vec<Pos2> = Vec::new();
     for (index, bar) in pattern.shown().iter().enumerate() {
         let x = proj.x_at_index(first + index as f64);
+        let slot = proj.width_at(first + index as f64);
+        let half = series::candle_half_width(slot);
         if x < plot.left() || x > plot.right() {
             continue;
         }
@@ -548,7 +550,7 @@ fn bars_pattern(
             low,
             close,
             half,
-            slot: proj.slot_width,
+            slot,
             look,
         });
         screen.hit.push(Rect::from_min_max(
@@ -614,6 +616,8 @@ fn ghost_feed(
     let plot = proj.plot.expand2(vec2(half + 2.0, 0.0));
     for (index, candle) in candles.iter().enumerate() {
         let x = proj.x_at_index(from + (index + 1) as f64);
+        let slot = proj.width_at(from + (index + 1) as f64);
+        let half = series::candle_half_width(slot);
         if x < plot.left() || x > plot.right() {
             continue;
         }
@@ -631,7 +635,7 @@ fn ghost_feed(
             low,
             close,
             half,
-            slot: proj.slot_width,
+            slot,
             look: CandleLook::Body {
                 fill: if up { options.up } else { options.down },
                 border: options.draw_border.then_some(if up {

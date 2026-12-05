@@ -210,8 +210,8 @@ fn profile(
             RowSize::Height(f64::from(options.ticks) * proj.format.tick_size(bars[first].close))
         }
     };
-    let left = proj.x_at_index(first as f64) - proj.slot_width / 2.0;
-    let right = proj.x_at_index(last as f64) + proj.slot_width / 2.0;
+    let left = proj.x_at_index(first as f64) - proj.width_at(first as f64) / 2.0;
+    let right = proj.x_at_index(last as f64) + proj.width_at(last as f64) / 2.0;
     let Some(built) = forecast::volume_profile::profile(
         bars,
         first,

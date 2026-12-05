@@ -177,8 +177,7 @@ impl ChartCard {
                 Some(built) => events::constructed_bar_of(source, &built.series.bars)?,
                 None => source,
             };
-            let x =
-                plot.left() + view.slot_width * (bar as f32 - view.start as f32 + 0.5 + view.lead);
+            let x = view.slots(plot).centre(bar as f64);
             (plot.left()..=plot.right())
                 .contains(&x)
                 .then_some((x, event))

@@ -11,6 +11,7 @@
 use super::{ChartCard, Projection, View};
 use crate::i18n::tr;
 use crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT;
+use crate::model::chart::viewport::zoom::Slots;
 use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::kit::time_text;
 use crate::ui::replay::overlay::{self, ReplayChartFrame};
@@ -20,30 +21,12 @@ use eframe::egui::{
 
 /// The candle whose slot holds `x`, the nearest end when `x` is past the candles: a drag that
 /// leaves the plot still ends on the first or last candle shown.
-fn candle_clamped(
-    x: f32,
-    plot_left: f32,
-    slot_width: f32,
-    lead: f32,
-    start: usize,
-    end: usize,
-) -> Option<usize> {
-    if slot_width <= 0.0 || end == 0 {
+fn candle_clamped(x: f32, slots: &Slots, start: usize, end: usize) -> Option<usize> {
+    if slots.width <= 0.0 || end <= start {
         return None;
     }
-    let slot = ((x - plot_left) / slot_width - lead).floor() as isize;
-    let first = start as isize;
-    let last = end as isize - 1;
-    if last < first {
-        return None;
-    }
-    Some((slot + first).clamp(first, last) as usize)
-}
-
-fn candle_x(index: usize, plot: Rect, view: &View) -> f32 {
-    plot.left()
-        + view.slot_width * ((index as f32 - view.start as f32) + 0.5)
-        + view.slot_width * view.lead
+    let slot = slots.at(x).floor() as isize;
+    Some(slot.clamp(start as isize, end as isize - 1) as usize)
 }
 
 /// "Oct 9, 14:03 – 14:45", or "Oct 9, 14:03" for one bar.
@@ -82,15 +65,8 @@ fn paint_tag(painter: &Painter, plot: Rect, centre_x: f32, y: f32, text: String,
 }
 
 impl View {
-    fn candle_clamped(&self, x: f32, plot_left: f32) -> Option<usize> {
-        candle_clamped(
-            x,
-            plot_left,
-            self.slot_width,
-            self.lead,
-            self.start,
-            self.end,
-        )
+    fn candle_clamped(&self, x: f32, plot: Rect) -> Option<usize> {
+        candle_clamped(x, &self.slots(plot), self.start, self.end)
     }
 }
 
@@ -128,7 +104,7 @@ impl ChartCard {
             .or_else(|| ui.input(|input| input.pointer.latest_pos()));
         let under = pointer
             .filter(|point| plot.contains(*point) || response.dragged() || response.drag_stopped())
-            .and_then(|point| view.candle_clamped(point.x, plot.left()));
+            .and_then(|point| view.candle_clamped(point.x, plot));
         let Some(under) = under else {
             return;
         };
@@ -136,7 +112,7 @@ impl ChartCard {
         if response.drag_started_by(egui::PointerButton::Primary) {
             let origin = ui
                 .input(|input| input.pointer.press_origin())
-                .and_then(|point| view.candle_clamped(point.x, plot.left()))
+                .and_then(|point| view.candle_clamped(point.x, plot))
                 .unwrap_or(under);
             ui.ctx()
                 .data_mut(|data| data.insert_temp(anchor_id, origin));
@@ -147,10 +123,10 @@ impl ChartCard {
             Some(anchor) => (anchor.min(under), anchor.max(under)),
             None => (under, under),
         };
-        let half = view.slot_width / 2.0;
+        let slots = view.slots(plot);
         let band = Rect::from_min_max(
-            Pos2::new(candle_x(first, plot, view) - half, plot.top()),
-            Pos2::new(candle_x(last, plot, view) + half, plot.bottom()),
+            Pos2::new(slots.x(first as f64), plot.top()),
+            Pos2::new(slots.x(last as f64 + 1.0), plot.bottom()),
         )
         .intersect(plot);
         let clipped = painter.with_clip_rect(plot);
@@ -203,9 +179,9 @@ impl ChartCard {
         let Some((from_ms, to_ms)) = self.logs_range else {
             return;
         };
-        let half = projection.slot_width / 2.0;
-        let left = projection.x(from_ms.min(to_ms)) - half;
-        let right = projection.x(from_ms.max(to_ms)) + half;
+        let (from, to) = (from_ms.min(to_ms), from_ms.max(to_ms));
+        let left = projection.x(from) - projection.width_at_time(from) / 2.0;
+        let right = projection.x(to) + projection.width_at_time(to) / 2.0;
         if !(left.is_finite() && right.is_finite()) || right < plot.left() || left > plot.right() {
             return;
         }
@@ -256,13 +232,19 @@ mod tests {
     #[test]
     fn the_candle_is_clamped_to_the_ones_shown() {
         // Slots of 100px, candles 3..8 shown.
-        let at = |x| candle_clamped(x, 0.0, 100.0, 0.0, 3, 8);
+        let slots = |width| Slots {
+            first: 3.0,
+            left: 0.0,
+            width,
+            widths: None,
+        };
+        let at = |x| candle_clamped(x, &slots(100.0), 3, 8);
         assert_eq!(at(-500.0), Some(3));
         assert_eq!(at(50.0), Some(3));
         assert_eq!(at(250.0), Some(5));
         assert_eq!(at(9_000.0), Some(7));
-        assert_eq!(candle_clamped(10.0, 0.0, 0.0, 0.0, 3, 8), None);
-        assert_eq!(candle_clamped(10.0, 0.0, 100.0, 0.0, 0, 0), None);
+        assert_eq!(candle_clamped(10.0, &slots(0.0), 3, 8), None);
+        assert_eq!(candle_clamped(10.0, &slots(100.0), 0, 0), None);
     }
 
     #[test]

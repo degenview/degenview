@@ -11,6 +11,10 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod bar_widths;
+pub use bar_widths::BarWidths;
+use bar_widths::{slot_at, units_at};
+
 /// The default number of bars across the plot.
 pub const DEFAULT_VISIBLE: usize = 120;
 /// The fewest bars the plot may show.
@@ -235,18 +239,12 @@ impl HorizontalViewport {
     }
 
     /// Drags the chart `dx` points to the right from where it was when the drag began at
-    /// `origin`, over bars `slot_width` points wide. The chart follows the pointer exactly:
+    /// `origin`, over slots laid out as `scroll` says. The chart follows the pointer exactly:
     /// dragging right reveals older bars. Fractions of a bar are kept.
-    pub fn pan(&mut self, origin: f64, dx: f32, slot_width: f32, total: usize) {
-        if slot_width > 0.0 && slot_width.is_finite() {
-            self.right_offset = origin + f64::from(dx) / f64::from(slot_width);
+    pub fn pan(&mut self, origin: f64, dx: f32, scroll: Scroll<'_>, total: usize) {
+        if scroll.slot_width > 0.0 && scroll.slot_width.is_finite() {
+            self.right_offset = scroll.moved(origin, f64::from(dx), total);
         }
-        self.clamp(total);
-    }
-
-    /// Moves by whole `bars` (the scroll buttons and keys).
-    pub fn scroll_by(&mut self, bars: f64, total: usize) {
-        self.right_offset += bars;
         self.clamp(total);
     }
 
@@ -267,7 +265,14 @@ impl HorizontalViewport {
     /// `anchor` is the fraction of the plot's width, 0 at its left edge and 1 at its right (where
     /// the newest bar rests, and where [`set_visible`](Self::set_visible) alone keeps it), and
     /// `reserved` the free slots past the newest bar that share the plot.
-    pub fn zoom_at(&mut self, count: usize, anchor: f64, reserved: usize, total: usize) {
+    pub fn zoom_at(
+        &mut self,
+        count: usize,
+        anchor: f64,
+        reserved: usize,
+        total: usize,
+        widths: Option<&BarWidths>,
+    ) {
         let anchor = if anchor.is_finite() {
             anchor.clamp(0.0, 1.0)
         } else {
@@ -279,7 +284,13 @@ impl HorizontalViewport {
         let offset = self.right_offset;
         self.visible = count.clamp(MIN_VISIBLE, Self::max_visible(total));
         let slots_after = (self.visible + reserved) as f64;
-        self.right_offset = offset + (1.0 - anchor) * (slots_before - slots_after);
+        let end = (total + reserved) as f64;
+        // The right edge moves in units, so what lies `1 - anchor` from it stays put.
+        let edge = units_at(widths, end - offset) - (1.0 - anchor) * (slots_before - slots_after);
+        self.right_offset = match widths {
+            None => offset + (1.0 - anchor) * (slots_before - slots_after),
+            Some(_) => end - slot_at(widths, edge),
+        };
         self.clamp(total);
     }
 
@@ -288,6 +299,30 @@ impl HorizontalViewport {
         if factor.is_finite() && factor > 0.0 {
             let wanted = (origin_visible as f64 * factor).round() as usize;
             self.set_visible(wanted, total);
+        }
+    }
+}
+
+/// What a sideways move is measured against: the width of an ordinary slot, the uneven slots if
+/// any and the free slots past the newest bar.
+#[derive(Clone, Copy, Debug)]
+pub struct Scroll<'a> {
+    pub slot_width: f32,
+    pub widths: Option<&'a BarWidths>,
+    pub reserved: usize,
+}
+
+impl Scroll<'_> {
+    /// The right offset after the chart moves `dx` points to the right from `offset`.
+    pub fn moved(&self, offset: f64, dx: f64, total: usize) -> f64 {
+        let units = dx / f64::from(self.slot_width);
+        match self.widths {
+            None => offset + units,
+            Some(_) => {
+                let end = (total + self.reserved) as f64;
+                let edge = units_at(self.widths, end - offset) - units;
+                end - slot_at(self.widths, edge)
+            }
         }
     }
 }
@@ -324,19 +359,19 @@ impl PanGesture {
         self.offset += bars;
     }
 
-    /// Applies the pointer's total movement since the press. `slot_width` and `plot_height` are the
+    /// Applies the pointer's total movement since the press. `scroll` and `plot_height` are the
     /// plot's current measures, `total` the bars the chart has.
     #[allow(clippy::too_many_arguments)]
     pub fn update(
         &mut self,
         view: &mut ChartViewport,
         (dx, dy): (f32, f32),
-        slot_width: f32,
+        scroll: Scroll<'_>,
         plot_height: f32,
         total: usize,
         logarithmic: bool,
     ) {
-        view.horizontal.pan(self.offset, dx, slot_width, total);
+        view.horizontal.pan(self.offset, dx, scroll, total);
         self.engaged |= dy.abs() >= VERTICAL_ENGAGE;
         if self.engaged {
             view.vertical = self.vertical;

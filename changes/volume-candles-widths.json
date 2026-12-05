@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Volume candles now look like TradingView's: they sit side by side, and a candle takes more room on the time axis the more it traded.",
+      "de": "Volumenkerzen sehen jetzt wie bei TradingView aus: Sie stehen dicht nebeneinander, und eine Kerze nimmt auf der Zeitachse umso mehr Platz ein, je mehr gehandelt wurde.",
+      "es": "Las velas de volumen ahora se ven como en TradingView: van una junto a otra, y una vela ocupa más espacio en el eje de tiempo cuanto más volumen tuvo.",
+      "ru": "Объёмные свечи теперь выглядят как в TradingView: они стоят вплотную, и чем больше объём свечи, тем больше места она занимает на оси времени.",
+      "zh": "成交量蜡烛图现在与 TradingView 一致：蜡烛彼此紧邻，成交量越大的蜡烛在时间轴上占的宽度越大。"
+    }
+  }
+]

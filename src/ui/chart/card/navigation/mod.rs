@@ -8,7 +8,10 @@
 
 mod wheel;
 
+use std::sync::Arc;
+
 use super::ChartCard;
+use crate::model::chart::viewport::{BarWidths, Scroll};
 use crate::model::chart::viewport::{
     ChartViewport, MIN_VISIBLE, PanGesture, PriceRange, VerticalViewport,
 };
@@ -99,6 +102,8 @@ pub(super) struct Navigation<'a> {
     pub shown: Option<PriceRange>,
     pub total: usize,
     pub slot_width: f32,
+    /// Uneven slots (Volume Candles).
+    pub widths: Option<Arc<BarWidths>>,
     /// The free slots past the newest bar that share the plot with the bars shown.
     pub reserved: usize,
     /// The height the price scale spans: the plot's, less the part the header covers.
@@ -119,6 +124,17 @@ fn plot_pointer(shape: crate::model::PointerShape) -> Option<CursorIcon> {
         PointerShape::Crosshair => Some(CursorIcon::Crosshair),
         PointerShape::Arrow => None,
         PointerShape::Hidden => Some(CursorIcon::None),
+    }
+}
+
+impl Navigation<'_> {
+    /// What a sideways move is measured against.
+    fn scroll(&self) -> Scroll<'_> {
+        Scroll {
+            slot_width: self.slot_width,
+            widths: self.widths.as_deref(),
+            reserved: self.reserved,
+        }
     }
 }
 
@@ -224,8 +240,10 @@ impl ChartCard {
             && pointer.is_some_and(|point| nav.regions.of(point) == Region::PriceAxis);
         if scroll.x.abs() > scroll.y.abs() {
             // Swiping right moves the chart right, as dragging does.
-            let bars = f64::from(scroll.x) / f64::from(nav.slot_width.max(1.0));
-            self.viewport.horizontal.scroll_by(bars, nav.total);
+            let horizontal = &mut self.viewport.horizontal;
+            let mut by = nav.scroll();
+            by.slot_width = by.slot_width.max(1.0);
+            horizontal.pan(horizontal.right_offset, scroll.x, by, nav.total);
         }
         // Each wheel event is a step of its own, applied at once: egui's smoothed delta would
         // spread a notch over several frames and lose where one ends and the next begins.
@@ -279,7 +297,13 @@ impl ChartCard {
             horizontal.visible as f64
         };
         let wanted = from * factor;
-        horizontal.zoom_at(wanted.round() as usize, anchor, nav.reserved, nav.total);
+        horizontal.zoom_at(
+            wanted.round() as usize,
+            anchor,
+            nav.reserved,
+            nav.total,
+            nav.widths.as_deref(),
+        );
         self.zoom_exact = if wanted.round() as usize == horizontal.visible {
             wanted
         } else {
@@ -330,7 +354,7 @@ impl ChartCard {
                 drag.update(
                     &mut self.viewport,
                     (dx, dy),
-                    nav.slot_width,
+                    nav.scroll(),
                     nav.scale_height,
                     nav.total,
                     nav.logarithmic,
