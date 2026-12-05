@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Intraday charts of Alpaca stocks load their full history instead of stopping after a few weeks.",
+      "de": "Intraday-Charts von Alpaca-Aktien laden ihren vollen Verlauf, statt nach wenigen Wochen abzubrechen.",
+      "es": "Los gráficos intradía de acciones de Alpaca cargan todo su historial en lugar de detenerse tras unas semanas.",
+      "ru": "Внутридневные графики акций Alpaca загружают всю историю, а не обрываются через несколько недель.",
+      "zh": "Alpaca 股票的日内图表现在会加载完整历史，而不是只到几周前就中断。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "Bitvavo charts no longer end their history early where the exchange returns fewer candles than asked.",
+      "de": "Bitvavo-Charts beenden ihren Verlauf nicht mehr zu früh, wenn die Börse weniger Kerzen liefert als angefragt.",
+      "es": "Los gráficos de Bitvavo ya no cortan el historial antes de tiempo cuando el exchange devuelve menos velas de las pedidas.",
+      "ru": "Графики Bitvavo больше не обрывают историю раньше времени, когда биржа возвращает меньше свечей, чем запрошено.",
+      "zh": "当交易所返回的 K 线少于请求数量时，Bitvavo 图表不再过早结束历史数据。"
+    }
+  }
+]
