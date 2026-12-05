@@ -45,7 +45,13 @@ newest price at the right, over a faint chart grid (five horizontal lines across
 starts below it; the fade fill reaches 340 pt down. The fill is a vertex-coloured mesh, the one gradient on
 this page, asked for as decoration; cards stay flat. It asks for a frame every
 33 ms for as long as the page is drawn, focused or not (a window behind another still shows it, and a frame
-every 250 ms made it crawl); the system does not draw a hidden or minimised window, so that costs nothing. There is no reduced-motion setting in the app yet.
+every 250 ms made it crawl); the system does not draw a hidden or minimised window, so that costs nothing.
+
+Playing is not free: with a software renderer (a virtual machine, a missing graphics driver) these frames
+take several cores. A bare pause icon in the page's top right corner stops it: the picture holds
+(`backdrop::Clock`, which carries on from there when played) and asks for no frames. The choice is the
+`newTab.animationPaused` setting (`store/new_tab.rs`), shared by every blank tab, kept on this computer
+(not synced). It plays by default. There is no reduced-motion setting in the app yet.
 
 ## Checking it
 

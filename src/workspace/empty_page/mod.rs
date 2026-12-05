@@ -114,12 +114,17 @@ impl ChartWorkspace {
             .take(empty_state::ITEM_LIMIT)
             .collect();
         let trends = self.empty_page.trends.snapshot();
+        let animation_paused = self
+            .store
+            .lock()
+            .is_ok_and(|store| *store.new_tab_animation_paused_cached());
         let input = empty_state::EmptyStateInput {
             favorites: &favorites,
             hidden_favorites,
             recents: &page.recents,
             layouts: &page.layouts,
             trends: &trends,
+            animation_paused,
         };
         let output = empty_state::show(ui, &input, &mut self.empty_page.state);
         let repaint = ctx.clone();
@@ -163,6 +168,14 @@ impl ChartWorkspace {
                     self.store_recents(&page.recents);
                 }
                 EmptyStateAction::ShowFavorites => self.watchlist_pane.set_visible(true),
+                EmptyStateAction::SetAnimationPaused(paused) => {
+                    if let Ok(store) = self.store.lock()
+                        && let Err(error) = store.set_new_tab_animation_paused(paused)
+                    {
+                        eprintln!("Could not save the animation choice: {error}");
+                    }
+                    ctx.request_repaint();
+                }
             }
         }
         self.empty_page.data = Some(page);
