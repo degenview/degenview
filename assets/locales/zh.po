@@ -2693,6 +2693,11 @@ msgid "Change over the last 24 hours"
 msgstr "过去 24 小时的涨跌"
 
 #: src/model/watchlist/quote.rs
+msgctxt "watchlist status"
+msgid "Delayed"
+msgstr "延迟"
+
+#: src/model/watchlist/quote.rs
 msgid "Change over the market's comparison window"
 msgstr "市场对比区间内的涨跌"
 
@@ -4318,6 +4323,10 @@ msgstr "添加到自选列表的加密货币和股票会显示在这里。"
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
 msgstr "加密货币交易所"
+
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr "加密市场情绪"
 
 #: src/ui/alert/editor.rs src/ui/paper/account_sheet.rs
 msgid "Currency"
@@ -6185,8 +6194,8 @@ msgid "Filter by portfolio"
 msgstr "按投资组合筛选"
 
 #: src/ui/chart/symbol_picker/search.rs
-msgid "Filter indices and portfolio views"
-msgstr "筛选指数和投资组合视图"
+msgid "Filter sentiment charts and portfolio views"
+msgstr "筛选情绪图表和投资组合视图"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Filter levels"
@@ -7385,6 +7394,10 @@ msgstr "指标：添加到当前图表"
 msgid "Indicators: this chart takes none"
 msgstr "指标：此图表不支持"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr "指数"
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr "无穷"
@@ -7821,6 +7834,10 @@ msgstr "布局名称"
 msgid "Layout name only"
 msgstr "仅布局名称"
 
+#: src/model/tab/title.rs
+msgid "stale"
+msgstr "已过时"
+
 #: src/ui/workspace/toolbar.rs
 msgid "Layout: {help}"
 msgstr "布局：{help}"
@@ -8096,6 +8113,10 @@ msgstr "第 {line} 行：手续费不是大于或等于零的数字。"
 #: src/model/portfolio/csv.rs
 msgid "Line {line}: the price is not a number of zero or more."
 msgstr "第 {line} 行：价格不是大于或等于零的数字。"
+
+#: src/model/portfolio/csv.rs
+msgid "Line {line}: this market can't be held in a portfolio."
+msgstr "第 {line} 行：该市场无法在投资组合中持有。"
 
 #: src/model/portfolio/csv.rs
 msgid "Line {line}: total value differs from price × amount."
@@ -8604,10 +8625,6 @@ msgstr "休市"
 #: src/ui/settings/network/mod.rs
 msgid "Market data, live price feeds, updates, link previews, webhooks, AI requests, chart sharing and live trading."
 msgstr "行情数据、实时价格推送、更新、链接预览、Webhook、AI 请求、图表分享和实盘交易。"
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
-msgstr "市场指数"
 
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Market open"
@@ -9826,6 +9843,10 @@ msgstr "不是有效的时段。写法如 0930-1600，天数跟在冒号后（09
 #: src/ui/settings/brokers.rs
 msgid "Not allowed"
 msgstr "不允许"
+
+#: src/model/watchlist/text.rs
+msgid "Not an index DegenView charts"
+msgstr "DegenView 不支持显示该指数"
 
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
@@ -11159,6 +11180,10 @@ msgstr "螺旋线上的点"
 msgid "Point {number}"
 msgstr "点 {number}"
 
+#: src/model/alert/unit/mod.rs
+msgid "Points"
+msgstr "点"
+
 #: src/model/drawings/tool.rs
 msgid "Polyline"
 msgstr "多段线"
@@ -12041,6 +12066,10 @@ msgstr "从收藏中移除"
 #: src/ui/chart/card/header.rs
 msgid "Remove from watchlist"
 msgstr "从自选列表移除"
+
+#: src/ui/chart/card/header.rs
+msgid "Data is delayed"
+msgstr "数据有延迟"
 
 #: src/ui/webhook/editor.rs
 msgid "Remove header"
@@ -16034,6 +16063,15 @@ msgstr "此密钥可以转移资金。DegenView 从不转移资金，也不需�
 msgid "This key can view but not trade."
 msgstr "此密钥只能查看，不能交易。"
 
+#: src/model/portfolio/mod.rs
+msgid "This market can't be held in a portfolio."
+msgstr "该市场无法在投资组合中持有。"
+
+#: src/model/chart/kind.rs
+#: src/ui/chart/settings/indicators.rs
+msgid "This market has no volume at this timeframe"
+msgstr "该市场在此时间周期没有成交量"
+
 #: src/ui/settings/brokers.rs
 msgid "This key can view but not trade. You can watch balances and orders; to place orders, create a key with the Trade permission."
 msgstr "此密钥只能查看，不能交易。你可以查看余额和订单；要下单，需创建带有交易权限的密钥。"
@@ -16635,6 +16673,18 @@ msgstr "排版"
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "US Dollar"
 msgstr "美元"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
+msgstr "搜索指数"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
+msgstr "输入指数名称或代码：US500、DE30、JP225。"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
+msgstr "美国股指"
 
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
@@ -17963,10 +18013,6 @@ msgstr "color.red、math.pi 及其他固定值。"
 #: src/service/update/archive.rs
 msgid "could not measure it ({error})"
 msgstr "无法测量其大小（{error}）"
-
-#: src/model/tab/title.rs
-msgid "delayed"
-msgstr "延迟"
 
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"
@@ -21929,6 +21975,16 @@ msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency}
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"
+
+#: src/model/labels.rs
+msgid "{count} min delayed"
+msgid_plural "{count} min delayed"
+msgstr[0] "延迟 {count} 分钟"
+
+#: src/model/labels.rs
+msgctxt "badge beside a delayed price"
+msgid "D"
+msgstr "D"
 
 #: src/ui/chart/legend/mod.rs
 msgid "Hide indicators legend"

@@ -143,6 +143,9 @@ impl LeaderKind {
 pub enum Geometry {
     Highlighter {
         points: Vec<Anchor>,
+        /// See [`Drawing::Brush`]'s.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        smooth: bool,
     },
     /// A thick filled arrow from `a` to `b`.
     ArrowMarker {
@@ -563,7 +566,7 @@ impl Geometry {
     /// Every anchor, in the order they were placed.
     pub fn anchors(&self) -> Vec<Anchor> {
         match self {
-            Self::Highlighter { points }
+            Self::Highlighter { points, .. }
             | Self::Path { points }
             | Self::Polyline { points, .. }
             | Self::Fib { points, .. }
@@ -638,7 +641,7 @@ impl Geometry {
     /// Mutable access to every anchor, in placement order.
     pub fn anchors_mut(&mut self) -> Vec<&mut Anchor> {
         match self {
-            Self::Highlighter { points }
+            Self::Highlighter { points, .. }
             | Self::Path { points }
             | Self::Polyline { points, .. }
             | Self::Fib { points, .. }
@@ -799,6 +802,7 @@ impl Geometry {
         Some(match tool {
             Tool::Highlighter => Self::Highlighter {
                 points: anchors.to_vec(),
+                smooth: false,
             },
             Tool::ArrowMarker => Self::ArrowMarker { a: first, b: last },
             Tool::Arrow => Self::Arrow { a: first, b: last },
@@ -1040,6 +1044,7 @@ impl Geometry {
         let geometry = match (tool, anchors) {
             (Tool::Highlighter, points) if !points.is_empty() => Self::Highlighter {
                 points: points.to_vec(),
+                smooth: false,
             },
             (Tool::ArrowMarker, [a, b]) if a != b => Self::ArrowMarker { a: *a, b: *b },
             (Tool::Arrow, [a, b]) if a != b => Self::Arrow { a: *a, b: *b },
@@ -1261,6 +1266,10 @@ pub enum Drawing {
         visibility: Visibility,
         #[serde(default, skip_serializing_if = "Filing::is_empty")]
         filing: Filing,
+        /// A stroke sampled on bars and drawn along TradingView's curve. Strokes saved before
+        /// have thinned samples that curve would pull out of shape, and keep their own rounding.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        smooth: bool,
     },
     Ruler {
         id: u64,
@@ -1434,6 +1443,7 @@ impl Drawing {
                     hidden: false,
                     visibility: Visibility::ALL,
                     filing: Filing::default(),
+                    smooth: false,
                 }
             }
             tool => Self::Shape {
@@ -1447,6 +1457,18 @@ impl Drawing {
                 filing: Filing::default(),
             },
         })
+    }
+
+    /// Draws a freehand stroke's samples along TradingView's curve. Nothing for other drawings.
+    pub fn smooth_stroke(&mut self) {
+        if let Self::Brush { smooth, .. }
+        | Self::Shape {
+            geometry: Geometry::Highlighter { smooth, .. },
+            ..
+        } = self
+        {
+            *smooth = true;
+        }
     }
 
     /// The ruler is a transient measurement: never saved, never in undo history.
@@ -1936,6 +1958,21 @@ mod tests {
             Tool::Brush.default_style(),
             "the old orange survives"
         );
+    }
+
+    #[test]
+    fn only_a_stroke_taken_on_bars_is_stored_as_smooth() {
+        for tool in [Tool::Brush, Tool::Highlighter] {
+            let style = tool.default_style();
+            let mut drawing = Drawing::build(tool, 1, &[anchor(0, 1.0)], style).unwrap();
+            // A stroke saved before reads and writes as it was, without the word.
+            let old = serde_json::to_string(&drawing).unwrap();
+            assert!(!old.contains("smooth"), "{old}");
+            drawing.smooth_stroke();
+            let new = serde_json::to_string(&drawing).unwrap();
+            assert!(new.contains("\"smooth\":true"), "{new}");
+            assert_eq!(serde_json::from_str::<Drawing>(&new).unwrap(), drawing);
+        }
     }
 
     #[test]

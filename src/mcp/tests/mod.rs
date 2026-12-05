@@ -1178,7 +1178,7 @@ fn stub_app(
                 chart_type: "candles".into(),
                 constructed: false,
                 replay_ms: None,
-                now_ms: i64::MAX,
+                market_time_ms: i64::MAX,
             };
             Ok(McpReply::IndicatorValues(Box::new(
                 crate::mcp::indicator::indicator_values(&meta, &chart.candles, &request),

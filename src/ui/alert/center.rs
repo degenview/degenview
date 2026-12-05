@@ -727,6 +727,16 @@ fn mark(ui: &egui::Ui, at: Pos2, icon: Icon, id: Id, tip: &str) -> f32 {
     11.0 + 6.0
 }
 
+/// The "D" of a market published late, among a row's marks: the alert fires that much after the
+/// price traded.
+fn late_mark(ui: &egui::Ui, at: Pos2, delay: std::time::Duration, alert: AlertId) -> f32 {
+    let rect = kit::paint_delay_badge(ui, ui.painter(), at.x, at.y);
+    let _ = ui
+        .interact(rect, Id::new(("alert-delay", alert)), Sense::hover())
+        .on_hover_text(crate::model::labels::data_delay(delay));
+    rect.width() + 6.0
+}
+
 /// A two-line, right-aligned column: a semibold value over a caption.
 pub(in crate::ui) fn value_column(
     ui: &egui::Ui,
@@ -1033,6 +1043,9 @@ fn rule_row(
                 (Icon::Repeat, tr!("Triggers every time"))
             };
             let mut width = mark(ui, at, frequency, Id::new(("alert-frequency", id)), tip);
+            if let Some(delay) = alert.asset.data_delay() {
+                width += late_mark(ui, at + Vec2::new(width, 0.0), delay, id);
+            }
             if !alert.webhook_endpoint_ids.is_empty() {
                 let count = alert.webhook_endpoint_ids.len();
                 width += mark(
@@ -1476,6 +1489,44 @@ mod tests {
         assert_eq!(toggle_title(AlertState::Active), "Pause");
         assert_eq!(toggle_title(AlertState::Triggered), "Re-enable");
         assert_eq!(toggle_title(AlertState::Paused), "Resume");
+    }
+
+    /// An alert on a late market says so in its row: it fires that much after the price traded.
+    #[test]
+    fn a_late_markets_alert_row_is_marked() {
+        use crate::ui::render_tests::Screen;
+        let rows = |symbol: &str| {
+            let mut late = alert(symbol, symbol, AlertState::Active, 0);
+            late.asset =
+                AlertAsset::new(InstrumentId::new(DataSource::Yahoo, symbol), symbol, symbol);
+            let alerts = [late];
+            let health = AlertRuntimeHealth::default();
+            let muted = Default::default();
+            let input = AlertCenterInput {
+                load_error: None,
+                alerts: &alerts,
+                history: &[],
+                health: &health,
+                quote: &|_| None,
+                webhook_summary: &|_| None,
+                script_alerts: &[],
+                muted: &muted,
+                sync_enabled: false,
+                now_ms: 0,
+                utc_offset_secs: 0,
+            };
+            let mut state = AlertCenterState::default();
+            let mut screen = Screen::new(egui::vec2(720.0, 480.0));
+            let mut output = None;
+            for _ in 0..3 {
+                output = Some(screen.run(Vec::new(), |ui| {
+                    show(ui, &mut state, &input);
+                }));
+            }
+            Screen::words(&output.expect("ran"))
+        };
+        assert!(rows("^VIX").iter().any(|word| word == "D"));
+        assert!(!rows("^GSPC").iter().any(|word| word == "D"));
     }
 
     #[test]

@@ -299,7 +299,7 @@ impl ChartWorkspace {
             bar_countdown: appearance.canvas.bar_countdown,
             status: appearance.canvas,
             bar_countdown_eligible: chart::countdown::eligible(
-                appearance.style.effective_type(chart.source),
+                chart.chart.effective_chart_type(chart.source),
                 chart.source,
             ),
             ..Facts::default()
@@ -900,9 +900,10 @@ impl ChartWorkspace {
     /// What a chart's plot showed when it was last drawn.
     fn plot_map(&self, chart: &Chart) -> Option<PlotMap> {
         let cut = self.replay.cut_for(chart, self.shared_timeframe);
-        chart
-            .chart
-            .plot_map(displayed_candles(&chart.candles, cut), chart.source)
+        chart.chart.plot_map(
+            displayed_candles(&chart.candles, cut),
+            (&chart.symbol, chart.source),
+        )
     }
 
     /// Adds a copy of `clip` to a chart as one undoable step, placed as TradingView places a

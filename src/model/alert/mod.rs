@@ -333,6 +333,11 @@ impl AlertAsset {
     pub fn source(&self) -> DataSource {
         self.instrument.source
     }
+
+    /// How late the market's prices are published; `None` where they are current.
+    pub fn data_delay(&self) -> Option<std::time::Duration> {
+        self.instrument.source.data_delay(&self.instrument.symbol)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
