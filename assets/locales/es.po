@@ -22198,3 +22198,15 @@ msgstr "Línea de estado"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "Los parámetros con que se calcula un indicador, tras su nombre."
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing is hidden, as in TradingView: show it from the Object tree"
+msgid_plural "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+msgstr[0] "{count} dibujo está oculto, como en TradingView: muéstralo desde el Árbol de objetos"
+msgstr[1] "{count} dibujos están ocultos, como en TradingView: muéstralos desde el Árbol de objetos"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing isn’t shown on its chart’s interval, as in TradingView"
+msgid_plural "{count} drawings aren’t shown on their chart’s interval, as in TradingView"
+msgstr[0] "{count} dibujo no se muestra en el intervalo de su gráfico, como en TradingView"
+msgstr[1] "{count} dibujos no se muestran en el intervalo de su gráfico, como en TradingView"
