@@ -27,6 +27,48 @@ impl OandaEnvironment {
     }
 }
 
+/// A market Oanda quotes without listing it among an account's tradeable instruments.
+#[derive(Clone, Copy, Debug)]
+pub struct QuotedMarket {
+    /// Oanda's id, as `BASE_QUOTE`: `XAU_USD`, `SPX500_USD`.
+    pub name: &'static str,
+    /// How Oanda writes it for people: `Gold`, `S&P 500`.
+    pub display_name: &'static str,
+}
+
+const fn quoted(name: &'static str, display_name: &'static str) -> QuotedMarket {
+    QuotedMarket { name, display_name }
+}
+
+/// The metals, index, commodity and crypto markets `/v3/instruments/{instrument}/candles` answers
+/// for without an account, while `/v3/accounts/{id}/instruments` names them only where the
+/// account's regulatory division trades them: a forex-only account's search would find no gold.
+///
+/// Hand-listed: Oanda renames a CFD now and then, and a name it no longer knows answers 400.
+/// `docs/agent-guides/market-data.md` says how to check the list against a live account.
+pub const QUOTED_MARKETS: [QuotedMarket; 20] = [
+    quoted("XAU_USD", "Gold"),
+    quoted("XAG_USD", "Silver"),
+    quoted("SPX500_USD", "S&P 500"),
+    quoted("NAS100_USD", "Nasdaq 100"),
+    quoted("US30_USD", "Wall Street 30"),
+    quoted("DE30_EUR", "Germany 30"),
+    quoted("UK100_GBP", "UK 100"),
+    quoted("JP225_USD", "Japan 225"),
+    quoted("EU50_EUR", "Europe 50"),
+    quoted("FR40_EUR", "France 40"),
+    quoted("HK33_HKD", "Hong Kong 33"),
+    quoted("AU200_AUD", "Australia 200"),
+    quoted("WTICO_USD", "WTI Crude Oil"),
+    quoted("BCO_USD", "Brent Crude Oil"),
+    quoted("NATGAS_USD", "Natural Gas"),
+    quoted("COPPER_USD", "Copper"),
+    quoted("BTC_USD", "Bitcoin"),
+    quoted("ETH_USD", "Ethereum"),
+    quoted("LTC_USD", "Litecoin"),
+    quoted("BCH_USD", "Bitcoin Cash"),
+];
+
 /// The Oanda account id, personal access token and the environment they belong to, as one login.
 /// How it is stored is the keychain's business (`service::keychain::api_keys`); its `Debug` leaves
 /// the token out, so a login in a log or a failed assertion does not leak it.
@@ -91,6 +133,23 @@ mod tests {
                 environment: OandaEnvironment::Practice,
             }
         );
+    }
+
+    #[test]
+    fn every_quoted_market_is_one_oanda_id_written_once() {
+        for (index, market) in QUOTED_MARKETS.iter().enumerate() {
+            let (base, quote) = market.name.split_once('_').expect(market.name);
+            assert!(!base.is_empty() && !quote.is_empty(), "{}", market.name);
+            assert_eq!(market.name.to_uppercase(), market.name);
+            assert!(!market.display_name.is_empty(), "{}", market.name);
+            assert!(
+                !QUOTED_MARKETS[..index]
+                    .iter()
+                    .any(|earlier| earlier.name == market.name),
+                "{} twice",
+                market.name
+            );
+        }
     }
 
     #[test]

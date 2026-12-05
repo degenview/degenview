@@ -288,6 +288,16 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   signs it. Do not build an Oanda URL anywhere else. One answer uses one login: it is looked up once
   and passed down (`klines_range`), never per page, and what is kept between answers (the watchlist's
   day-ago references) is kept per environment.
+- **Oanda's `/accounts/{id}/instruments` is what the account may trade**, not what it can be
+  charted: a forex-only division lists 68 currency pairs and no gold. Candles come from
+  `/v3/instruments/{instrument}/candles`, which needs no account, so
+  `market-core`'s `QUOTED_MARKETS` names the metals, index, commodity and crypto CFDs search offers
+  beside the account's own (`catalog::with_quoted_markets`, the account's entry standing where both
+  name one). Those ids are hand-listed and Oanda renames a CFD now and then: check one with
+  `curl -H "Authorization: Bearer $T" "https://api-fxpractice.oanda.com/v3/instruments/XAU_USD/candles?count=1"`
+  — a name Oanda no longer knows answers 400, so drop it from the table. The `/pricing` records carry
+  `status: tradeable | non-tradeable`, which is how far a quoted-only market goes: prices and candles,
+  no order.
 - **Tiingo's archive** is the venue's, through the `CandleArchive` port (`degenview_market::ports::archive`,
   implemented by `service::wiring::archive` on `store::candle_archive`; tests use `ports::fakes::MemoryArchive`
   and the app's tests an in-memory database). It stores candles by series (source, symbol, length)
