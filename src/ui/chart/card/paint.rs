@@ -530,12 +530,6 @@ impl ChartCard {
         self.timeframe.is_some_and(Timeframe::is_subminute)
     }
 
-    /// How wide the crosshair's time tag is: 16 characters of the axis font, 19 with seconds.
-    pub(super) fn time_tag_width(&self, style: &CanvasStyle) -> f32 {
-        let characters = if self.shows_seconds() { 19.0 } else { 16.0 };
-        116.0 * style.time_size / 9.0 * characters / 16.0
-    }
-
     /// The time labels, on the bars the vertical grid stands on: the heaviest on screen bold.
     pub(super) fn draw_time_axis(
         &self,
