@@ -583,7 +583,7 @@ fn usable(bar: &Kline) -> bool {
 }
 
 /// Groups the usable bars into sessions. `bars` is oldest first, as the chart holds it.
-fn sessions(bars: &[Kline], bar_ms: i64, hours: MarketHours, intraday: bool) -> Vec<Day> {
+fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
     let us = MarketSessions::for_kind("stock");
     let mut days: Vec<Day> = Vec::new();
     for (index, bar) in bars.iter().enumerate() {
@@ -595,7 +595,9 @@ fn sessions(bars: &[Kline], bar_ms: i64, hours: MarketHours, intraday: bool) -> 
             let c = calendar::components(bar.open_time);
             (c.year, c.month, c.day)
         } else if hours == MarketHours::UsStock {
-            let last = bar.open_time + bar_ms - 1;
+            // Its own end, not a length after its open: a bar cut short at 09:30 (`^VIX`'s) holds
+            // nothing of the session, though a whole length from its open would reach into it.
+            let last = bar.close_time;
             if !(us.is_regular(bar.open_time) || us.is_regular(last)) {
                 continue;
             }
@@ -747,7 +749,7 @@ pub fn compute(
     if outcome.needs_intraday() && !intraday {
         return Err(Unavailable::NeedsIntraday);
     }
-    let days = sessions(bars, bar_ms, hours, intraday);
+    let days = sessions(bars, hours, intraday);
     if days.is_empty() {
         return Err(Unavailable::NoBars);
     }

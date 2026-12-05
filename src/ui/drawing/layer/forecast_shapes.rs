@@ -223,7 +223,7 @@ pub(super) fn sized_position(tool: Tool, entry: Anchor, proj: &Projection) -> Op
         at.x + width,
         at.y + side.sign() as f32 * proj.plot.height() * STOP_HEIGHT,
     );
-    let time_ms = proj.time(at.x + width);
+    let time_ms = proj.bar_time(at.x + width);
     let sized = [
         entry,
         Anchor {

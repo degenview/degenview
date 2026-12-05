@@ -61,7 +61,7 @@ pub(super) struct Picker {
 impl Picker {
     fn new(current: &PreviewMarket) -> Self {
         Self {
-            asset: if current.source.is_stock() {
+            asset: if current.source.trades_us_session() {
                 AssetType::Stock
             } else {
                 AssetType::Crypto
@@ -182,7 +182,7 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     let recents: Vec<PreviewMarket> = preview
         .recents
         .iter()
-        .filter(|m| m.source.is_stock() == (picker.asset == AssetType::Stock))
+        .filter(|m| m.source.trades_us_session() == (picker.asset == AssetType::Stock))
         // An Alpaca market needs its keys; a Yahoo one does not.
         .filter(|m| m.source != DataSource::Alpaca || alpaca_configured())
         .cloned()
@@ -509,7 +509,8 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
     let searches = sources.into_iter().map(|source| {
         let query = query.clone();
         work_queue::start_search(source, Some(ctx.into()), move || {
-            service::search(source, &query).unwrap_or_default()
+            service::search(source, &query)
+                .unwrap_or_else(|_| service::known_matches(source, &query))
         })
     });
     picker.search = Some(PendingAll::new(searches));

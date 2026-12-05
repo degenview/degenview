@@ -16,7 +16,25 @@ impl ChartCard {
     /// one would make the charts disagree about the date. Such a chart neither leads nor follows;
     /// every time-based type, and the line charts of prediction markets, do.
     pub fn takes_part_in_sync(&self, source: DataSource) -> bool {
-        source.is_line_chart() || !self.appearance.style.effective_type(source).is_synthetic()
+        source.is_line_chart() || !self.effective_chart_type(source).is_synthetic()
+    }
+
+    /// The time scale of `candles` as this chart shares it with the others: past its newest bar it
+    /// runs on by the same calendar as its time axis.
+    pub(super) fn sync_axis<'a>(
+        &self,
+        market: (&str, DataSource),
+        candles: &'a [Kline],
+    ) -> TimeAxis<'a> {
+        let (_, source) = market;
+        let drawn = self.effective_chart_type(source);
+        // A line (a prediction market, a CoinMarketCap index) has points of its own spacing,
+        // whatever the timeframe says.
+        let line = source.is_line_chart();
+        TimeAxis::new(candles)
+            .of_length(self.timeframe.filter(|_| !line))
+            .of_points(self.timeframe.filter(|_| line))
+            .counted_by(self.bar_calendar(drawn, market))
     }
 
     /// Brings the viewport to where the chart that last navigated left the others, before this
@@ -28,9 +46,10 @@ impl ChartCard {
         hub: &mut SyncHub,
         id: u64,
         settings: ChartSyncSettings,
-        source: DataSource,
+        market: (&str, DataSource),
         candles: &[Kline],
     ) -> bool {
+        let (_, source) = market;
         if !self.takes_part_in_sync(source) {
             return false;
         }
@@ -47,7 +66,7 @@ impl ChartCard {
         hub.deliver(
             id,
             settings,
-            &TimeAxis::new(candles),
+            &self.sync_axis(market, candles),
             &mut self.viewport.horizontal,
         )
     }
@@ -60,7 +79,8 @@ impl ChartCard {
 
     /// What the user's navigation did to the horizontal viewport this frame, if anything the
     /// other charts share. Called after the body is drawn; the vertical viewport is not looked at.
-    pub(super) fn end_sync_frame(&mut self, source: DataSource, candles: &[Kline]) {
+    pub(super) fn end_sync_frame(&mut self, market: (&str, DataSource), candles: &[Kline]) {
+        let (_, source) = market;
         self.sync_change = None;
         let Some(before) = self.sync_baseline.take() else {
             return;
@@ -69,7 +89,7 @@ impl ChartCard {
             self.sync_change = HorizontalChange::between(
                 &before,
                 &self.viewport.horizontal,
-                &TimeAxis::new(candles),
+                &self.sync_axis(market, candles),
             );
         }
     }

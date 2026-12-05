@@ -24,7 +24,7 @@ use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
-use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use security_cache::SeriesCache;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -45,8 +45,7 @@ impl KlineSecurityDataProvider {
     /// The series `key` asks for, as far as the chart reaches: held from the last ask and extended,
     /// or fetched. A ticker construction is applied to the whole of it.
     fn serve(key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
-        let (plain, modifier) = ticker::split(&key.symbol);
-        let settle_ms = resolve_symbol(plain).and_then(|(source, _)| source.settle_delay_ms());
+        let settle_ms = settle_ms_of(&key.symbol);
         let candles = SECURITY_CACHE.candles(
             key,
             chart,
@@ -55,7 +54,7 @@ impl KlineSecurityDataProvider {
             || Self::fetch(key, chart, None),
             |from| Self::fetch(key, chart, Some(from)),
         )?;
-        Some(construct(modifier, candles))
+        Some(construct(&key.symbol, candles, now_ms()))
     }
 
     /// The source's candles for `key`: the whole series, or those from the one opening at `since`.
@@ -92,8 +91,7 @@ impl KlineSecurityDataProvider {
         };
         // The candles the source itself has that `target` folds from, so a length it serves only
         // by folding (30 s on Gate.io, from its 10 s) is asked for in a length it can answer.
-        let listing = InstrumentId::new(source, symbol.as_str()).listing();
-        let Some(plan) = listing.plan(target) else {
+        let Some(plan) = VenueSymbol::new(source, symbol.as_str()).plan(target) else {
             return Ok(None);
         };
         let base_ms = plan.base().nominal_ms();
@@ -250,7 +248,14 @@ fn ranged_or_newest(
 impl SecurityDataProvider for KlineSecurityDataProvider {
     fn grid(&self, symbol: &str) -> Grid {
         let (plain, _) = ticker::split(symbol);
-        resolve_symbol(plain).map_or(Grid::Utc, |(source, _)| source.grid())
+        resolve_symbol(plain).map_or(Grid::Utc, |(source, symbol)| source.market_grid(&symbol))
+    }
+
+    fn data_delay_ms(&self, symbol: &str) -> i64 {
+        let (plain, _) = ticker::split(symbol);
+        resolve_symbol(plain)
+            .and_then(|(source, symbol)| source.data_delay(&symbol))
+            .map_or(0, |delay| delay.as_millis() as i64)
     }
 
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
@@ -293,12 +298,29 @@ fn intrabars_or_series(
     }
 }
 
-/// The bars `modifier` builds from the real `candles`, or the candles themselves for a plain ticker.
-fn construct(modifier: Option<ticker::TickerModifier>, candles: Vec<Kline>) -> Vec<Kline> {
-    match modifier {
-        Some(modifier) => ticker::apply(&modifier, &candles, now_ms()),
-        None => candles,
-    }
+/// How long after a candle of `symbol` closes by the clock it may still change: what its source
+/// takes to be done with a candle, on top of what a late market's data is behind by.
+fn settle_ms_of(symbol: &str) -> Option<i64> {
+    let (plain, _) = ticker::split(symbol);
+    let (source, symbol) = resolve_symbol(plain)?;
+    let late = source
+        .data_delay(&symbol)
+        .map_or(0, |delay| delay.as_millis() as i64);
+    Some(source.settle_delay_ms()? + late)
+}
+
+/// The bars the construction `symbol` carries builds from the real `candles`, or the candles
+/// themselves for a plain ticker. The last candle is forming until its own market's data is past
+/// it, which for a late market is after the clock is.
+fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
+    let (plain, modifier) = ticker::split(symbol);
+    let Some(modifier) = modifier else {
+        return candles;
+    };
+    let market_ms = resolve_symbol(plain).map_or(now_ms, |(source, symbol)| {
+        source.market_time_ms(&symbol, now_ms)
+    });
+    ticker::apply(&modifier, &candles, market_ms)
 }
 
 /// `SOURCE:SYMBOL` resolves to that source; a bare symbol defaults to Binance, the chart's default
@@ -408,6 +430,47 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_late_markets_requested_candle_settles_its_delay_later() {
+        let current = settle_ms_of("YAHOO:^GSPC").expect("settles");
+        assert_eq!(settle_ms_of("YAHOO:^VIX"), Some(current + 15 * 60_000));
+        assert_eq!(
+            settle_ms_of("YAHOO:^VIX@renko(traditional,1,false,close)"),
+            Some(current + 15 * 60_000)
+        );
+        assert_eq!(settle_ms_of("COINGECKO:bitcoin"), None);
+    }
+
+    /// A requested Renko of a late market builds no brick from the candle its data is still
+    /// inside of, as the market's own chart does not.
+    #[test]
+    fn a_late_markets_constructed_request_waits_for_its_data() {
+        const MINUTE: i64 = 60_000;
+        let candles: Vec<Kline> = [10.0, 13.0]
+            .into_iter()
+            .enumerate()
+            .map(|(index, close)| Kline {
+                close,
+                open: close,
+                high: close,
+                low: close,
+                ..bar(index as i64 * MINUTE)
+            })
+            .map(|kline| Kline {
+                close_time: kline.open_time + MINUTE - 1,
+                ..kline
+            })
+            .collect();
+        let renko = |symbol: &str| format!("{symbol}@renko(traditional,1,false,close)");
+        // Five minutes after the last candle closed by the clock.
+        let now = 7 * MINUTE;
+        let late = construct(&renko("YAHOO:^VIX"), candles.clone(), now);
+        let current = construct(&renko("YAHOO:^GSPC"), candles.clone(), now);
+        let forming = construct(&renko("YAHOO:^GSPC"), candles, MINUTE + 1);
+        assert_eq!(late, forming);
+        assert_ne!(late, current);
+    }
 
     fn bar(open_time: i64) -> Kline {
         Kline {

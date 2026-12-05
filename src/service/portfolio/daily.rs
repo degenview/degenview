@@ -13,17 +13,6 @@ use degenview_market_core::{DataSource, Kline, Timeframe};
 /// The most daily bars one request asks for; Binance caps a page at 1000.
 pub(super) const MAX_BARS: u32 = 1_000;
 
-/// The symbol a data source understands: the key minus its `source:` prefix.
-pub fn market_symbol(asset: &PortfolioAsset) -> String {
-    asset
-        .key
-        .split_once(':')
-        .map(|(_, symbol)| symbol)
-        .filter(|symbol| !symbol.is_empty())
-        .unwrap_or(&asset.symbol)
-        .to_owned()
-}
-
 /// Whole days spanned, plus slack for a partial first and current day.
 pub(crate) fn days(span_ms: i64) -> u32 {
     (span_ms.max(0) as f64 / DAY_MS as f64).ceil() as u32 + 2
@@ -130,7 +119,7 @@ pub(crate) fn daily_candles(
 ) -> Result<Daily, HistoryGap> {
     let first = start_ms - LOOKBACK_MS;
     let wanted = days(now_ms - first);
-    let symbol = degenview_market_core::VenueSymbol::new(asset.source, &market_symbol(asset));
+    let symbol = degenview_market_core::VenueSymbol::new(asset.source, asset.market_symbol());
     let mut daily = fetch_daily(&daily_ask(asset.source, wanted), |ask| match *ask {
         DailyAsk::Range => crate::service::fetch_candles(
             &degenview_market::venue::candles::CandleRequest::between(
