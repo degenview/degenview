@@ -417,3 +417,41 @@ fn a_drawing_shared_within_an_unnamed_tab_is_unsaved_until_the_first_save() {
     assert!(workspace.save_named("Nico".to_owned(), None));
     assert!(!workspace.is_dirty());
 }
+
+#[test]
+fn a_shared_drawing_over_the_charts_own_leaves_the_layout_clean() {
+    let ctx = egui::Context::default();
+    for reach in [Reach::Layout, Reach::Global] {
+        let (mut workspace, chart) = sharing(reach, &[1, 2]);
+        assert!(workspace.save_named("Nico".to_owned(), None));
+
+        let drawn = draw(&mut workspace, chart, 300);
+        assert!(!workspace.is_dirty(), "{reach:?}: drawn");
+        assert!(!restart(&workspace).is_dirty(), "{reach:?}: restarted");
+        workspace.apply_drawing_commands(
+            chart,
+            vec![DrawingCommand::Replace {
+                id: drawn,
+                drawing: rectangle(drawn, 900),
+            }],
+        );
+        assert!(!workspace.is_dirty(), "{reach:?}: moved");
+        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Remove(drawn)]);
+        assert!(!workspace.is_dirty(), "{reach:?}: removed");
+        workspace.undo(&ctx);
+        assert!(!workspace.is_dirty(), "{reach:?}: brought back");
+
+        workspace.apply_drawing_commands(
+            chart,
+            vec![DrawingCommand::Reorder {
+                ids: vec![drawn],
+                step: -2,
+            }],
+        );
+        assert_eq!(ids(&workspace, chart), [drawn, 1, 2]);
+        assert!(
+            !workspace.is_dirty(),
+            "{reach:?}: sent below the chart's own"
+        );
+    }
+}
