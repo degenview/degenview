@@ -297,6 +297,49 @@ bar over the window: a grip of dots, then one button per favorite.
   other is clicked.
 - **Not done.** No keyboard way to reorder, no per-chart list, no star on the ruler or Zoom In.
 
+## Points stand on bars
+
+The time of a placed or dragged point is the open of the bar under the pointer, empty space past
+either end included: the bar the crosshair's column stands on (`Projection::bar_anchor`). The price
+is the pointer's own. A drawing dragged whole (and a note's label) steps by the bars the pointer
+crosses, counted in time so a point on a bar stays exactly on one; a point between two bars (one
+placed by an older build or on a shorter timeframe) keeps its place between them until its own
+handle is dragged. A duplicate moves at least one bar across.
+`Projection::anchor` stays exact, for screen points worked out from a shape's own size (a picture's
+corner, a pinned table let loose). A point held to a shape (Shift's square and 45 degree line, the
+fixed Gann square) takes its bar first and its height follows (`Projection::on_column`), so the
+shape stays exact and a square's side is a whole number of bars. A held shape with any width keeps
+at least one bar of it (the next bar over, or the other side at the plot's edge), so a short drag
+cannot leave a square too narrow to draw.
+
+The magnet takes the bar from that column, but the weak magnet's 20 px radius is measured from the
+pointer itself.
+
+### Brush and Highlighter
+
+A stroke's samples stand on bars too: one where the pointer enters a bar, another each time the
+price has moved 2 px from the last, none thinned away afterwards. It is drawn along TradingView's
+curve (`geometry::brush_curve`): each segment cut into 5, each of those points the mean of its
+neighbours at offsets -4..=3 (weights 2,1,1,1,2,1,1,1 over 10, ends repeated), the stroke's own
+last point after them. Only a stroke carrying `smooth` is drawn so: new ones and those imported
+from TradingView. Strokes saved before have thinned samples that the curve would pull out of shape,
+and keep the Chaikin rounding. A build that does not know the field draws a new stroke the old way
+and drops the field if it saves the drawing again.
+
+### Against TradingView
+
+Observed live (BTCUSDT 1m, magnet off, 2026-12-04): trend line points land mid-bar, a dragged end
+steps bar to bar, a dragged line moves in whole bars. The brush's stored points (`getPoints`) carry
+bar times, its `smooth` property is 5, and synthetic pointer moves 1 px apart left one point per bar
+across and one every 2 to 3 px of price. The curve was measured from the vertices it draws on its
+canvas for strokes made with `createMultipointShape`; the test
+`a_brush_curve_is_the_one_tradingview_draws` holds them.
+
+On 2026-12-05: pointer steps of 0.25 to 2.6 px never left two brush samples closer than 2 px;
+flag, note, table, text and arrow mark placed at different places within one bar all took that bar's
+time; and a trend line under Shift was 45 degrees to the pixel after taking its bar. **Not
+measured:** pictures, and whether the 5 steps change with another `smooth` value.
+
 ## Magnet and Keep drawing
 
 The strip's magnet cycles Off → Weak → Strong. Strong snaps an anchor to the open, high, low or
@@ -379,7 +422,7 @@ A drawing edit does not mark a saved layout as unsaved, but an Autosave layout w
 Drawings project through the bars the chart draws: the constructed series on Renko, Kagi and the
 others, and the replay-truncated candles during replay. Times between bars interpolate. Times
 beyond the data count the bars the series can have there (`bucket::Calendar`: a stock's nights and
-weekends are none, a half day holds fewer; holidays are not known and count as weekdays); bars
+weekends and holidays are none, a half day holds fewer; a currency pair's weekend holds none); bars
 that follow no clock the app knows (a price-based chart type, a line chart's points, Oanda's weekend-closed markets:
 `DataSource::bar_clock`) extrapolate at their average interval. So a drawing anchored after the replay cursor
 stays where it is. Changing the chart type, the timeframe or the replay position never rewrites an

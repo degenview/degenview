@@ -17,6 +17,7 @@ use crate::model::chart::countdown::{self, Countdown};
 use crate::model::chart::kind::{ChartStyle, ChartType, DataClass};
 use crate::model::chart::look::Palette;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
 use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
 use crate::model::paper::PaperOrderSide;
@@ -127,12 +128,12 @@ pub struct CrosshairInfo {
     /// readouts are drawn (no lines, no tags).
     pub frozen: bool,
     pub owner_id: u64,
-    /// Where the pointer is on the owner's plot, as a share of its width. Only the owner reads
-    /// it: another chart's plot has other bars under that share.
+    /// Where the pointer is on the owner's plot, as a share of its width; the column stands in
+    /// the middle of the slot under it. Only the owner reads it: another chart's plot has other bars under that share.
     pub x_fraction: f64,
-    /// The time (ms) under the pointer, when the owner's slots have one. A price-based chart's
-    /// do not, and then no other chart has a column to draw.
-    pub time: Option<f64>,
+    /// The period of the bar under the pointer, when the owner's slots are time. A price-based
+    /// chart's are not, and then no other chart has a column to draw.
+    pub time: Option<BarPeriod>,
     /// What the pointer is level with on the owner: the horizontal line and its tag.
     pub level: Option<HoverLevel>,
 }
@@ -173,7 +174,7 @@ pub struct ChartPointer {
     /// Where the pointer is across the plot's width: on the price plot or a script pane under it.
     pub hover_x_fraction: Option<f64>,
     /// The time (ms) under the pointer, on a chart whose slots are time.
-    pub hover_time: Option<f64>,
+    pub hover_time: Option<BarPeriod>,
     /// What the pointer is level with: on the price plot, or in a script pane that has a scale.
     pub hover_level: Option<HoverLevel>,
     /// The time and price under the pointer on the price plot, through the chart's own projection.

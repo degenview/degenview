@@ -40,6 +40,7 @@ use super::geometry as geo;
 use super::render::{
     self, HANDLE_RADIUS, HIT_TOLERANCE, RulerCorner, RulerPart, RulerReadout, TimeIndex,
 };
+use crate::model::chart::viewport::zoom::Slots;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
@@ -54,16 +55,16 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 pub(in crate::ui) use text::TextMeasure;
 
-/// Brush samples closer than this (px) to the previous one are dropped.
-const BRUSH_MIN_STEP: f32 = 1.5;
+/// Brush samples closer than this (px) to the previous one are dropped. TradingView takes one every
+/// 2 px (measured 2026-12-05); just under, so that a 2 px move still counts after the trip through
+/// the price and back.
+const BRUSH_MIN_STEP: f32 = 1.99;
 /// A drag shorter than this (px) starts a click-move-click draft instead.
 const MIN_DRAG: f32 = 4.0;
 /// A drawing whose anchors all lie within this many px of its first is not made.
 const MIN_EXTENT: f32 = 2.0;
 /// A click this near (px) the first vertex of an open shape closes it.
 const CLOSE_RADIUS: f32 = 9.0;
-/// How far (px) a finished stroke may stray from the sampled one when it is simplified.
-const SIMPLIFY_EPSILON: f32 = 0.4;
 /// The reach (px) of a handle beyond its drawn radius.
 const HANDLE_REACH: f32 = HANDLE_RADIUS + 3.0;
 /// The note left in the context for the workspace: a table's cell is selected on some chart, so
@@ -376,17 +377,63 @@ impl Projection<'_> {
         }
     }
 
-    /// The anchor on the bar whose slot holds `point`, at that bar's open (also before the first
-    /// bar and after the last), and whether the magnet took the price from the bar.
+    /// What the pointer at `point` points at: the anchor on the bar the crosshair's column
+    /// stands on, at that bar's open (also before the first bar and after the last), and whether
+    /// the magnet took the price from the bar. [`Self::anchor`] is for a screen point worked out
+    /// from a shape's own size, which belongs to no bar.
     pub(in crate::ui) fn bar_anchor(&self, point: Pos2, magnet: MagnetMode) -> (Anchor, bool) {
-        if let Some(snapped) = snap::snap(point, self, magnet) {
+        let column = self
+            .slots()
+            .middle_under(point.x, (self.plot.left(), self.plot.right()));
+        if let Some(snapped) = snap::snap(point, column, self, magnet) {
             return (snapped, true);
         }
         let anchor = Anchor {
-            time_ms: self.times.time_at(self.index_at(point.x).round()),
+            time_ms: self.bar_time(column),
             price: self.scale.price(point.y),
         };
         (anchor, false)
+    }
+
+    /// `shaped`, a point held square or to an angle from `from`, moved onto the middle of the bar
+    /// that takes it, its height following so that the shape stays, as TradingView's. A shape
+    /// with any width keeps a bar of it, so that there is something to see: the next bar over, or
+    /// the one on the other side at the plot's edge. A point straight above `from` stays there.
+    pub(in crate::ui) fn on_column(&self, from: Pos2, shaped: Pos2) -> Pos2 {
+        let slots = self.slots();
+        let within = (self.plot.left(), self.plot.right());
+        let mut x = slots.middle_under(shaped.x, within);
+        let was = shaped.x - from.x;
+        if was.abs() <= 0.5 {
+            return Pos2::new(x, shaped.y);
+        }
+        if (x - from.x).abs() <= 0.5 {
+            let step = self.slot_width.copysign(was);
+            x = slots.middle_under(from.x + step, within);
+            if (x - from.x).abs() <= 0.5 {
+                x = slots.middle_under(from.x - step, within);
+            }
+        }
+        let scale = ((x - from.x) / was).abs();
+        Pos2::new(x, from.y + (shaped.y - from.y) * scale)
+    }
+
+    /// The open of the bar whose slot holds `x`, on screen or not.
+    pub(in crate::ui) fn bar_time(&self, x: f32) -> i64 {
+        self.times.time_at(self.index_at(x).round())
+    }
+
+    /// Whole bar slots from the one holding `from` to the one holding `to`.
+    fn slots_between(&self, from: f32, to: f32) -> f64 {
+        self.index_at(to).round() - self.index_at(from).round()
+    }
+
+    fn slots(&self) -> Slots {
+        Slots {
+            first: self.start as f64 - f64::from(self.lead),
+            left: f64::from(self.plot.left()),
+            width: f64::from(self.slot_width),
+        }
     }
 
     fn key(&self) -> ProjectionKey {
@@ -528,28 +575,25 @@ fn hit_legacy(drawing: &Drawing, pointer: Pos2, proj: &Projection) -> Option<Par
 
 // MARK: Gestures
 
-/// `anchor`, kept from constructing a degenerate shape: the pointer for the second anchor of a
-/// box under Shift is held square, and a line under Shift to a multiple of 45 degrees.
-fn constrained(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Pos2 {
+/// Where a second anchor is held to keep a shape: a box under Shift square, a line under Shift on
+/// a multiple of 45 degrees. `None` where the pointer is free.
+fn held(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Option<Pos2> {
+    let first = first?;
     // A signpost's plate is straight above or below its anchor, whatever the modifiers.
-    if tool == Tool::Signpost
-        && let Some(first) = first
-    {
-        return Pos2::new(first.x, pointer.y);
+    if tool == Tool::Signpost {
+        return Some(Pos2::new(first.x, pointer.y));
     }
     // A fixed Gann square is always square on the screen, and is placed so.
-    if tool == Tool::GannSquareFixed
-        && let Some(first) = first
-    {
-        return geo::constrained_corner(first, pointer, true);
+    if tool == Tool::GannSquareFixed {
+        return Some(geo::constrained_corner(first, pointer, true));
     }
-    let Some(first) = first.filter(|_| shift) else {
-        return pointer;
-    };
+    if !shift {
+        return None;
+    }
     match tool {
         // The trend line of circles at 45 degrees is the one that makes them round.
         Tool::Rectangle | Tool::Ellipse | Tool::FibCircles => {
-            geo::constrained_corner(first, pointer, true)
+            Some(geo::constrained_corner(first, pointer, true))
         }
         Tool::TrendLine
         | Tool::Ray
@@ -557,7 +601,21 @@ fn constrained(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> P
         | Tool::ExtendedLine
         | Tool::TrendAngle
         | Tool::Arrow
-        | Tool::ArrowMarker => geo::snap_angle(first, pointer),
+        | Tool::ArrowMarker => Some(geo::snap_angle(first, pointer)),
+        _ => None,
+    }
+}
+
+/// `pointer`, or where [`held`] keeps it, on the bar that takes it: the shape holds there too.
+fn constrained(
+    tool: Tool,
+    first: Option<Pos2>,
+    pointer: Pos2,
+    shift: bool,
+    proj: &Projection,
+) -> Pos2 {
+    match (first, held(tool, first, pointer, shift)) {
+        (Some(from), Some(shaped)) => proj.on_column(from, shaped),
         _ => pointer,
     }
 }
@@ -796,7 +854,7 @@ impl DrawingLayer {
             && let Some(point) = pointer.filter(|point| plot.contains(*point))
         {
             let first = draft.placed.first().map(|anchor| proj.point(*anchor));
-            let point = constrained(draft.tool, first, point, modifiers.shift);
+            let point = constrained(draft.tool, first, point, modifiers.shift, proj);
             draft.rubber = Self::anchor_for(draft.tool, point, modifiers, frame, proj);
         }
 
@@ -804,9 +862,9 @@ impl DrawingLayer {
         self.claims_drag()
     }
 
-    /// The anchor a placed or dragged point lands on: snapped by the magnet (inverted while the
-    /// invert key is held) for every tool except the freehand ones, whose samples are the
-    /// pointer's own.
+    /// The anchor a placed or dragged point lands on: on the bar under the pointer, its price
+    /// snapped by the magnet (inverted while the invert key is held; Shift holds it off, and a
+    /// freehand stroke never takes it).
     fn anchor_for(
         tool: Tool,
         point: Pos2,
@@ -815,13 +873,12 @@ impl DrawingLayer {
         proj: &Projection,
     ) -> Anchor {
         let freehand = tool.spec().placement == Placement::Freehand;
-        if !freehand
-            && !modifiers.shift
-            && let Some(snapped) = snap::snap(point, proj, frame.magnet.inverted(modifiers.command))
-        {
-            return snapped;
-        }
-        proj.anchor(point)
+        let magnet = if freehand || modifiers.shift {
+            MagnetMode::Off
+        } else {
+            frame.magnet.inverted(modifiers.command)
+        };
+        proj.bar_anchor(point, magnet).0
     }
 
     fn handle_keys(
@@ -1028,18 +1085,19 @@ impl DrawingLayer {
             Some(Gesture::Draft(draft)) if draft.dragging => {
                 let tool = draft.tool;
                 if tool.spec().placement == Placement::Freehand {
-                    let anchor = proj.anchor(pointer);
+                    let anchor = Self::anchor_for(tool, pointer, modifiers, frame, proj);
                     draft.rubber = anchor;
-                    let far_enough = draft
-                        .placed
-                        .last()
-                        .is_none_or(|last| proj.point(*last).distance(pointer) >= BRUSH_MIN_STEP);
+                    // Measured sample to sample: a pointer resting beside its bar's middle
+                    // adds nothing.
+                    let far_enough = draft.placed.last().is_none_or(|last| {
+                        proj.point(*last).distance(proj.point(anchor)) >= BRUSH_MIN_STEP
+                    });
                     if far_enough && draft.placed.len() < MAX_POINTS {
                         draft.placed.push(anchor);
                     }
                 } else {
                     let first = draft.placed.first().map(|anchor| proj.point(*anchor));
-                    let point = constrained(tool, first, pointer, modifiers.shift);
+                    let point = constrained(tool, first, pointer, modifiers.shift, proj);
                     draft.rubber = Self::anchor_for(tool, point, modifiers, frame, proj);
                 }
             }
@@ -1080,7 +1138,7 @@ impl DrawingLayer {
                 }
                 let first = draft.placed.first().map(|anchor| proj.point(*anchor));
                 let release = at.map(|point| {
-                    let point = constrained(tool, first, point, modifiers.shift);
+                    let point = constrained(tool, first, point, modifiers.shift, proj);
                     Self::anchor_for(tool, point, modifiers, frame, proj)
                 });
                 let fresh = draft.placed_at_press == 0;
@@ -1131,19 +1189,21 @@ impl DrawingLayer {
                     self.finish_open(draft, false, frame, proj);
                     return;
                 }
+                // A click on the first vertex lands on it, however wide the bar it stands on.
+                let landing = proj.point(Self::anchor_for(tool, point, modifiers, frame, proj));
                 let closes = matches!(tool.spec().placement, Placement::Open { closable: true })
                     && draft.placed.len() >= 3
-                    && draft
-                        .placed
-                        .first()
-                        .is_some_and(|first| proj.point(*first).distance(point) <= CLOSE_RADIUS);
+                    && draft.placed.first().is_some_and(|first| {
+                        let first = proj.point(*first);
+                        first.distance(point).min(first.distance(landing)) <= CLOSE_RADIUS
+                    });
                 if closes {
                     self.finish_open(draft, true, frame, proj);
                     return;
                 }
             }
             let first = draft.placed.first().map(|anchor| proj.point(*anchor));
-            let point = constrained(tool, first, point, modifiers.shift);
+            let point = constrained(tool, first, point, modifiers.shift, proj);
             draft
                 .placed
                 .push(Self::anchor_for(tool, point, modifiers, frame, proj));
@@ -1312,14 +1372,7 @@ impl DrawingLayer {
     ) {
         self.gesture = None;
         let tool = draft.tool;
-        let mut anchors = draft.placed;
-        if tool.spec().placement == Placement::Freehand {
-            let screen: Vec<Pos2> = anchors.iter().map(|anchor| proj.point(*anchor)).collect();
-            anchors = geo::simplify_indices(&screen, SIMPLIFY_EPSILON)
-                .into_iter()
-                .map(|index| anchors[index])
-                .collect();
-        }
+        let anchors = draft.placed;
         // Anchors that all land within a couple of pixels of the first make a shape nobody
         // can see or grab: treat the gesture as a mis-click.
         let spec = tool.spec();
@@ -1377,6 +1430,7 @@ impl DrawingLayer {
         let Some(mut drawing) = built else {
             return;
         };
+        drawing.smooth_stroke();
         if closed && let Some(Geometry::Polyline { closed, .. }) = drawing.geometry_mut() {
             *closed = true;
         }
@@ -1601,9 +1655,10 @@ impl DrawingLayer {
                 })
             }
         };
-        let Some(preview) = preview else {
+        let Some(mut preview) = preview else {
             return;
         };
+        preview.smooth_stroke();
         // Handles on the placed anchors, except for a freehand stroke, which has none.
         let handles = tool.spec().placement != Placement::Freehand;
         self.paint_drawing(painter, proj, &preview, true, handles, true);

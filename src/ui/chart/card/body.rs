@@ -6,6 +6,7 @@ use super::events;
 use super::frame::FrameLayout;
 use super::*;
 use crate::i18n::tr;
+use crate::model::MagnetMode;
 use crate::model::chart::sync::TimeAxis;
 use crate::pine::time::bucket::seconds_of;
 use crate::service::provider_message;
@@ -382,8 +383,8 @@ impl ChartCard {
 
 /// Where the pointer is on the chart, for the workspace's crosshair and the other charts'. The
 /// price plot and the script panes under it share the time axis, so either gives a column; each
-/// gives a level on its own scale. `time` is the chart's time scale, given only when its slots are
-/// time (see [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
+/// gives a level on its own scale. The time shared is the period of the bar under the pointer.
+/// `time` is the chart's time scale, given only when its slots are time (see [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
 pub(super) fn report_hover(
     pointer: &mut ChartPointer,
     response: &Response,
@@ -408,11 +409,13 @@ pub(super) fn report_hover(
     pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
     pointer.hover_time = time.and_then(|axis| {
         let slots = view.geometry(plot, axis.len()).slots();
-        axis.time_at(slots.at(position.x))
+        // The slot the column stands on, which at an edge of the plot is not always the pointer's.
+        let column = slots.middle_under(position.x, (plot.left(), plot.right()));
+        axis.bar_period(slots.at(column))
     });
     if on_plot {
         pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));
-        pointer.hover_anchor = Some(projection.anchor(position));
+        pointer.hover_anchor = Some(projection.bar_anchor(position, MagnetMode::Off).0);
     } else if let Some((pane, (id, pine))) = on_pane {
         let shown = &layout.bars[view.start..view.end];
         pointer.hover_level =
@@ -462,7 +465,7 @@ impl ChartCard {
         // A Duplicate asked for from outside is for this draw. One that could not make it (no
         // candles yet, a placeholder, a held pointer) must not make it later out of nowhere.
         self.layer.forget_clone_request();
-        self.end_sync_frame(source, candles);
+        self.end_sync_frame((symbol, source), candles);
         if let (Some(error), false, Some(rect)) = (error, candles.is_empty(), pointer.rect) {
             refresh_warning(ui, rect, error, source);
         }
@@ -675,7 +678,7 @@ impl ChartCard {
         pointer.on_overlay_card = on_overlay_card;
         self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
-        let hovered = self.crosshair_bar(crosshair, chart_id, source, plot, &view, bars);
+        let hovered = self.crosshair_bar(crosshair, chart_id, (symbol, source), plot, &view, bars);
         self.bar_change = self.header_change(&painter, &data, &layout, &view, hovered);
         if layout.main_visible && self.cursor.caps().highlights {
             let now = ui.input(|input| input.time);
@@ -712,7 +715,9 @@ impl ChartCard {
             );
         }
         self.paint_markers(&painter, &layout, &view, &projection);
-        let time = self.takes_part_in_sync(source).then(|| TimeAxis::new(bars));
+        let time = self
+            .takes_part_in_sync(source)
+            .then(|| self.sync_axis((symbol, source), bars));
         body::report_hover(&mut pointer, &response, &layout, &view, &projection, time);
 
         pointer.clicked = response.clicked() && !self.marker_claims_drag();

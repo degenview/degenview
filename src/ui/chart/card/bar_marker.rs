@@ -215,11 +215,11 @@ mod tests {
         card.scroll_to_time(100 * 3_600_000, &bars);
         // The next frame starts from where the view was before the scroll, so it sees the move.
         card.begin_sync_frame();
-        card.end_sync_frame(DataSource::Binance, &bars);
+        card.end_sync_frame(("X", DataSource::Binance), &bars);
         assert!(card.sync_change.is_some());
         // And a frame after that has nothing new to report.
         card.begin_sync_frame();
-        card.end_sync_frame(DataSource::Binance, &bars);
+        card.end_sync_frame(("X", DataSource::Binance), &bars);
         assert!(card.sync_change.is_none());
     }
 

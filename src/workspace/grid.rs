@@ -539,7 +539,7 @@ impl ChartWorkspace {
                                                 &mut self.sync_hub,
                                                 chart_id,
                                                 sync,
-                                                chart.source,
+                                                (&chart.symbol, chart.source),
                                                 candles,
                                             );
                                         }
@@ -553,7 +553,7 @@ impl ChartWorkspace {
                                                 &mut self.link_state.hub,
                                                 chart_id,
                                                 link_view,
-                                                chart.source,
+                                                (&chart.symbol, chart.source),
                                                 candles,
                                             );
                                         }
@@ -1134,7 +1134,12 @@ mod freeze_tests {
             frozen: false,
             owner_id,
             x_fraction: 0.25,
-            time: Some(1_700_000_000_000.0),
+            time: Some(crate::model::chart::sync::BarPeriod {
+                from: 1_700_000_000_000,
+                until: 1_700_003_600_000,
+                dated: false,
+                opens: 1_700_000_000_000,
+            }),
             level: Some(HoverLevel::Price(12.5)),
         }
     }
@@ -1145,11 +1150,7 @@ mod freeze_tests {
         assert!(frozen.frozen);
         assert_eq!(
             (frozen.x_fraction, frozen.time, frozen.level),
-            (
-                0.25,
-                Some(1_700_000_000_000.0),
-                Some(HoverLevel::Price(12.5))
-            )
+            (0.25, crosshair(3).time, Some(HoverLevel::Price(12.5)))
         );
         assert!(
             freeze(Some(crosshair(3)), 4).is_none(),
