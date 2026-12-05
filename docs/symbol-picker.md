@@ -217,8 +217,9 @@ Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken,
 exchange's main quote first: EUR on Bitvavo, USDT on Binance, OKX, Bybit, Bitget, Gate.io and MEXC, USD on Coinbase and Kraken, USDC on Hyperliquid, whose perpetuals name no quote and count as that; then USD, USDT, USDC...), then
 a pair before its perpetual (Binance, Bybit and Bitget list `BTCUSDT`, then `BTCUSDT.P`, labelled "Perpetual"), then
 the provider's own order. A coin or a share has no quote and counts as dollars. Each provider still
-keeps its first 20 (`catalog::search::HITS`; `WIDE_HITS`, 30, for Alpaca, Oanda and Tiingo, 20 of each of
-Binance's two markets) after ranking, so the dollar markets are never cut off by the odd quotes.
+keeps its first 20 (`catalog::search::HITS`; `WIDE_HITS`, 30, for Alpaca and Tiingo; 50 for Oanda,
+`WIDE_HITS` and one for each of its `QUOTED_MARKETS`; Binance 20 of each of its two markets) after
+ranking, so the dollar markets are never cut off by the odd quotes.
 
 ## Search
 

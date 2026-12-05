@@ -1480,3 +1480,56 @@ fn live_yahoo_quotes_are_as_late_as_declared() {
         );
     }
 }
+
+#[test]
+#[ignore = "needs the network and an Oanda login in DEGENVIEW_OANDA_ACCOUNT_ID and DEGENVIEW_OANDA_ACCESS_TOKEN"]
+fn live_oanda_answers_for_every_market_it_quotes_without_trading_it() {
+    use crate::service::keychain::api_keys::{OANDA_ACCESS_TOKEN_ENV, OANDA_ACCOUNT_ID_ENV};
+    use degenview_market::venue::Venue;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    use degenview_market_core::market::oanda::QUOTED_MARKETS;
+    if std::env::var(OANDA_ACCOUNT_ID_ENV).is_err()
+        || std::env::var(OANDA_ACCESS_TOKEN_ENV).is_err()
+    {
+        return;
+    }
+    let oanda = &venues().oanda;
+    // The account trades currency pairs only; gold is found beside them.
+    let hits = search(oanda, "xauusd").expect("search");
+    assert_eq!(hits[0].symbol, "XAU_USD");
+    let quotes: &dyn QuoteSource = oanda.quotes().expect("a quote source");
+    let mut priced = 0;
+    let mut unpriced = Vec::new();
+    for market in QUOTED_MARKETS {
+        let market_symbol = symbol(DataSource::Oanda, market.name);
+        // A name the venue no longer knows answers 400 here: the table has moved with Oanda.
+        oanda
+            .fetch_candles(&CandleRequest::latest(
+                &market_symbol,
+                Timeframe::MINUTE_1,
+                1,
+            ))
+            .unwrap_or_else(|error| panic!("{}: {error:?}", market.name));
+        // And it has to come back from `/pricing`, or its watchlist row stays blank for good.
+        let requests = [QuoteRequest::plain(DataSource::Oanda, market.name)];
+        let outcome = quotes
+            .fetch_quotes(Market::Spot, &requests)
+            .unwrap_or_else(|error| panic!("{}: {error:?}", market.name))
+            .outcome;
+        if outcome.quotes.contains_key(market.name) {
+            priced += 1;
+        } else {
+            unpriced.push(market.name);
+        }
+    }
+    // A shut market answers with no prices at all, which says nothing of one name.
+    if priced == 0 {
+        eprintln!("no prices at all: the market is shut");
+        return;
+    }
+    assert!(
+        unpriced.is_empty(),
+        "{unpriced:?} are quoted but not priced"
+    );
+}
