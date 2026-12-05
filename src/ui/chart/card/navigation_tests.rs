@@ -293,6 +293,45 @@ fn dragging_left_moves_toward_newer_bars_and_then_into_empty_space() {
 }
 
 #[test]
+fn shift_and_a_drag_measures_instead_of_panning() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.drag(from, Vec2::new(100.0, 40.0));
+    rig.modifiers = Modifiers::NONE;
+    rig.frames(&[]);
+    assert_eq!(rig.offset(), 0.0, "the chart stayed");
+    assert!(rig.card.viewport.vertical.is_auto());
+    assert!(rig.card.measure_drawing().is_some());
+    assert_eq!(rig.commands, 0, "no drawing was added");
+    // A plain drag pans again and takes the measurement with it.
+    rig.drag(from, Vec2::new(100.0, 0.0));
+    assert!(rig.offset() > 0.0);
+    assert!(rig.card.measure_drawing().is_none());
+}
+
+#[test]
+fn escape_takes_a_measurement_off_even_under_a_pointer_the_drawing_layer_does_not_have() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.drag(from, Vec2::new(100.0, 40.0));
+    rig.modifiers = Modifiers::NONE;
+    // Zoom In takes the pointer from the layer; the key is still the measurement's.
+    rig.card.set_zoom_armed(true);
+    rig.escape_consumed = false;
+    rig.frame(vec![egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }]);
+    assert!(rig.card.measure_drawing().is_none());
+    assert!(rig.escape_consumed);
+}
+
+#[test]
 fn whitespace_past_the_newest_bar_is_bounded() {
     let mut rig = Rig::new();
     let from = Pos2::new(rig.rect.left() + 500.0, rig.rect.top() + 180.0);

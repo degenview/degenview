@@ -751,4 +751,148 @@ mod tests {
             Some("edited".to_owned())
         );
     }
+
+    /// A two-chart workspace driven by pointer events, as the window drives it.
+    struct Grid {
+        ctx: egui::Context,
+        workspace: ChartWorkspace,
+        paper: std::sync::Arc<std::sync::Mutex<crate::host::paper::PaperHost>>,
+        time: f64,
+    }
+
+    impl Grid {
+        fn new() -> Self {
+            let mut workspace = empty_workspace(1);
+            for symbol in ["BTCUSDT", "ETHUSDT"] {
+                chart_with_drawings(&mut workspace, symbol, &[]);
+            }
+            for chart in &mut workspace.charts {
+                chart.candles = (0..80).map(|i| candle(i * 60_000, 1.5)).collect();
+                chart.loading = false;
+            }
+            let store = std::sync::Arc::new(std::sync::Mutex::new(
+                crate::store::Store::open_in_memory().expect("in-memory store"),
+            ));
+            let paper = std::sync::Arc::new(std::sync::Mutex::new(
+                crate::host::paper::PaperHost::load(store),
+            ));
+            let mut grid = Self {
+                ctx: egui::Context::default(),
+                workspace,
+                paper,
+                time: 0.0,
+            };
+            grid.rest();
+            grid
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) {
+            self.time += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1400.0, 900.0),
+                )),
+                time: Some(self.time),
+                events,
+                focused: true,
+                ..Default::default()
+            };
+            let (workspace, paper) = (&mut self.workspace, &self.paper);
+            let mut output = self.ctx.run_ui(input, |ui| {
+                workspace.ui(ui, paper);
+            });
+            output.textures_delta.clear();
+        }
+
+        fn rest(&mut self) {
+            for _ in 0..4 {
+                self.frame(Vec::new());
+            }
+        }
+
+        fn click(&mut self, at: egui::Pos2, modifiers: egui::Modifiers) {
+            self.frame(vec![
+                egui::Event::ModifiersChanged(modifiers),
+                egui::Event::PointerMoved(at),
+            ]);
+            self.frame(Vec::new());
+            for pressed in [true, false] {
+                self.frame(vec![egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers,
+                }]);
+            }
+            self.frame(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+            self.rest();
+        }
+
+        /// A point of chart `index`'s plot, `x` points right of its middle.
+        fn plot(&self, index: usize, x: f32) -> egui::Pos2 {
+            self.workspace.charts[index].chart.body_rect().center() + egui::vec2(x, 0.0)
+        }
+
+        fn measured(&self) -> Vec<bool> {
+            self.workspace
+                .charts
+                .iter()
+                .map(|chart| chart.chart.measure_drawing().is_some())
+                .collect()
+        }
+
+        fn measure_on(&mut self, index: usize) {
+            self.click(self.plot(index, -60.0), egui::Modifiers::SHIFT);
+            self.click(self.plot(index, 60.0), egui::Modifiers::NONE);
+        }
+    }
+
+    #[test]
+    fn one_measurement_at_a_time_across_charts_and_never_a_drawing() {
+        let mut grid = Grid::new();
+        grid.measure_on(0);
+        assert_eq!(grid.measured(), [true, false]);
+        assert!(grid.workspace.charts[0].drawings.is_empty());
+        // A click on the other chart takes it off.
+        grid.click(grid.plot(1, 0.0), egui::Modifiers::NONE);
+        assert_eq!(grid.measured(), [false, false]);
+        // So does a measurement started there.
+        grid.measure_on(0);
+        grid.measure_on(1);
+        assert_eq!(grid.measured(), [false, true]);
+    }
+
+    #[test]
+    fn what_puts_a_ruler_measurement_away_puts_the_shift_one_away_too() {
+        let take: [fn(&mut ChartWorkspace); 3] = [
+            |workspace| workspace.arm_tool(crate::model::Tool::TrendLine),
+            |workspace| workspace.arm_zoom_in(),
+            |workspace| workspace.drop_rulers(),
+        ];
+        for (index, take) in take.into_iter().enumerate() {
+            let mut grid = Grid::new();
+            grid.measure_on(0);
+            take(&mut grid.workspace);
+            assert_eq!(grid.measured(), [false, false], "case {index}");
+        }
+    }
+
+    #[test]
+    fn escape_takes_the_measurement_before_the_selection() {
+        let mut grid = Grid::new();
+        let chart = grid.workspace.charts[0].id;
+        grid.workspace.charts[0].drawings.push(rectangle(1, 0));
+        grid.measure_on(0);
+        grid.workspace.select_drawings(chart, vec![1]);
+        grid.frame(vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        assert_eq!(grid.measured(), [false, false]);
+        assert_eq!(grid.workspace.tools.selected_on(chart), vec![1]);
+    }
 }

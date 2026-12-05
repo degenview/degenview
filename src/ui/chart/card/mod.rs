@@ -982,6 +982,17 @@ pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
 }
 
 impl ChartCard {
+    /// Takes off a measurement made with Shift from the cursor.
+    pub fn end_measure(&mut self) {
+        self.layer.end_measure();
+    }
+
+    /// The measurement made with Shift that is on the chart, as the Ruler drawing it looks like:
+    /// a snapshot shows what the chart does. It is not one of the chart's drawings.
+    pub fn measure_drawing(&self) -> Option<crate::model::Drawing> {
+        self.layer.measure_drawing()
+    }
+
     /// The drawings whose note is open (a pin's), so a snapshot can show them as they stand.
     pub fn open_notes(&self) -> Vec<u64> {
         self.layer.open_notes()

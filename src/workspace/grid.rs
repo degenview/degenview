@@ -310,6 +310,7 @@ impl ChartWorkspace {
         let mut drawing_commands: Vec<(u64, Vec<DrawingCommand>)> = Vec::new();
         let mut drawing_select: Option<(u64, Vec<u64>)> = None;
         let mut drawing_put_down = false;
+        let mut pressed_chart: Option<u64> = None;
         let picture_work = self.content.work_snapshot(self.focused);
         let mut picture_used = false;
         let mut picture_replace: Option<(u64, u64)> = None;
@@ -715,6 +716,9 @@ impl ChartWorkspace {
                                             }
                                             drawing_escape |= frame.escape_consumed;
                                             drawing_put_down |= frame.put_down;
+                                            if frame.plot_pressed {
+                                                pressed_chart = Some(chart_id);
+                                            }
                                             picture_used |= frame.content_used;
                                             if let Some(drawing_id) = frame.replace_request {
                                                 picture_replace = Some((chart_id, drawing_id));
@@ -960,6 +964,14 @@ impl ChartWorkspace {
         }
         if drawing_put_down {
             self.put_down_tool();
+        }
+        // One measurement at a time: the next press on another chart takes it off.
+        if let Some(pressed) = pressed_chart {
+            for chart in &mut self.charts {
+                if chart.id != pressed {
+                    chart.chart.end_measure();
+                }
+            }
         }
         // A zoom puts the tool down, is an undo step, and the chart it was made on becomes the
         // focused one, which is the one Zoom out goes back on. Every chart is asked, so none keeps

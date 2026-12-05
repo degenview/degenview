@@ -226,7 +226,9 @@ impl ChartWorkspace {
         let drawings = if hidden {
             Vec::new()
         } else {
-            chart.drawings.clone()
+            let mut drawings = chart.drawings.clone();
+            drawings.extend(chart.chart.measure_drawing());
+            drawings
         };
         ChartParts {
             chart_id: chart.id,
