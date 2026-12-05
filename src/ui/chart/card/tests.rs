@@ -983,3 +983,76 @@ fn a_removed_script_releases_what_was_compiled_for_it() {
     card.set_pine_source(None);
     assert!(preview.upgrade().is_none());
 }
+
+/// A "Latest" gauge card writes its reading itself, so only the index charts that draw a series,
+/// which have no price axis tag, write the value under their title.
+#[test]
+fn only_a_cmc_series_writes_its_value_under_the_title() {
+    use crate::ui::render_tests::Screen;
+    use degenview_market_core::market::cmc;
+    let candles = [point(0, 56.0)];
+    for (symbol, _) in cmc::CHART_TYPES {
+        let card = ChartCard::default();
+        let mut screen = Screen::new(egui::vec2(700.0, 60.0));
+        let output = screen.run(Vec::new(), |ui| {
+            card.header(
+                ui,
+                symbol,
+                DataSource::CoinMarketCap,
+                &candles,
+                false,
+                false,
+                &[],
+                &mut ChartCardAction::default(),
+                1,
+            );
+        });
+        let series = !cmc::is_latest(symbol);
+        let words = Screen::words(&output);
+        assert_eq!(
+            words.iter().any(|word| word == "56 / 100"),
+            series,
+            "{symbol}: {words:?}"
+        );
+        assert_eq!(card.header_height() > HEADER_HEIGHT, series, "{symbol}");
+    }
+}
+
+/// The header is drawn over the top of the plot, so a gauge keeps every word it writes below it.
+#[test]
+fn a_cmc_gauge_stays_clear_of_the_header() {
+    use crate::ui::render_tests::Screen;
+    use degenview_market_core::market::cmc::{self, Classification, LatestReading};
+    let reading = LatestReading {
+        value: 56.0,
+        classification: Classification::Greed,
+        yearly_high: Some((68.0, "2026-12-03".to_owned())),
+        yearly_low: Some((14.0, "2025-12-19".to_owned())),
+        altcoin_market_cap: Some(7.5e11),
+        history: (0..90)
+            .map(|day| (day * 86_400_000, (day % 100) as f64))
+            .collect(),
+    };
+    let mut card = ChartCard::default();
+    card.set_top_inset(HEADER_HEIGHT);
+    for symbol in [cmc::FEAR_GREED_LATEST, cmc::ALTCOIN_LATEST] {
+        for size in [
+            egui::vec2(360.0, 180.0),
+            egui::vec2(520.0, 260.0),
+            egui::vec2(900.0, 600.0),
+        ] {
+            let plot = Rect::from_min_size(egui::pos2(0.0, 0.0), size);
+            let mut screen = Screen::new(size);
+            let output = screen.run(Vec::new(), |ui| {
+                card.paint_gauge(ui, ui.painter(), plot, symbol, &reading);
+            });
+            for word in Screen::words(&output) {
+                let at = Screen::position_of(&output, &word).expect("drawn");
+                assert!(
+                    at.y >= HEADER_HEIGHT,
+                    "{symbol} at {size:?}: {word:?} at {at:?} is under the header"
+                );
+            }
+        }
+    }
+}

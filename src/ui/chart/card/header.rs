@@ -272,10 +272,14 @@ impl ChartCard {
                         }
                     });
                     // A second row only for what the first has no room for: the change, or the
-                    // value of an index, which is no price and has no axis tag to read it from.
+                    // value of an index series, written on its 0–100 scale. A gauge card writes
+                    // its reading itself.
                     let index = candles
                         .last()
-                        .filter(|_| source == DataSource::CoinMarketCap)
+                        .filter(|_| {
+                            source == DataSource::CoinMarketCap
+                                && !body::draws_gauge(symbol, source)
+                        })
                         .map(|last| format!("{:.0} / 100", last.close));
                     let wrapped = change
                         .filter(|_| inline_change.is_none())

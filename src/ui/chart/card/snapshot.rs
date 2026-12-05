@@ -263,9 +263,7 @@ impl ChartCard {
             return Err(SnapshotError::Empty);
         }
         let source = input.source;
-        if source == DataSource::CoinMarketCap
-            && degenview_market_core::market::cmc::is_latest(input.symbol)
-        {
+        if body::draws_gauge(input.symbol, source) {
             return Err(SnapshotError::Unsupported);
         }
         let frame = &input.frame;
