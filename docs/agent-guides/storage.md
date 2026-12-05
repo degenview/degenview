@@ -17,6 +17,9 @@ See [iCloud Sync](../icloud-sync.md) and [Tabs and state](tabs-state.md) for fea
   a hand-written `BEGIN` or `SAVEPOINT`. It takes the write lock before reading: a transaction that
   reads and only then writes is refused with `database is locked` at once when another process (the
   background alert service) is writing, whatever the busy timeout.
+  Whatever decides what the write replaces or removes (a strict read, "is it still empty") is read
+  inside the closure; before the lock another connection can still change it
+  (`store::other_writer` tests this).
 - **A write can wait on the UI thread.** It waits up to the 5 s busy timeout for another connection.
   The app's own writers hold the lock for milliseconds (measured on a 4 MB store on macOS: every
   snapshot save under 7 ms), so the long wait needs a hung process or an outside tool.

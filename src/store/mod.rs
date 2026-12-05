@@ -22,6 +22,8 @@ pub mod frame_cache;
 pub mod identity;
 pub mod language;
 pub mod mcp;
+#[cfg(test)]
+pub(crate) mod other_writer;
 pub mod paper;
 pub mod pine;
 pub mod portfolio;
@@ -102,6 +104,40 @@ pub enum SettingEntries {
     Unreadable,
     /// The entries, still as JSON; the ids that are no numbers are left out.
     Entries(std::collections::HashMap<u64, serde_json::Value>),
+}
+
+/// A part of an open transaction (a savepoint), undone when dropped unless kept: on an error, a
+/// panic caught further out, or a release that failed.
+struct Part<'a> {
+    connection: &'a Connection,
+    kept: bool,
+}
+
+impl<'a> Part<'a> {
+    fn begin(connection: &'a Connection) -> rusqlite::Result<Self> {
+        connection.execute_batch("SAVEPOINT nested")?;
+        Ok(Self {
+            connection,
+            kept: false,
+        })
+    }
+
+    fn keep(mut self) -> rusqlite::Result<()> {
+        self.connection.execute_batch("RELEASE nested")?;
+        self.kept = true;
+        Ok(())
+    }
+}
+
+impl Drop for Part<'_> {
+    fn drop(&mut self) {
+        if !self.kept {
+            // Nothing to do about a failure: SQLite may have undone the whole transaction.
+            let _ = self
+                .connection
+                .execute_batch("ROLLBACK TO nested; RELEASE nested");
+        }
+    }
 }
 
 pub struct Store {
@@ -384,9 +420,6 @@ impl Store {
         items: &[T],
         writer: Writer,
     ) -> rusqlite::Result<()> {
-        // Refuse to rewrite a collection containing rows this version cannot decode.
-        // This also protects callers still using the lossy `documents` read.
-        self.documents_strict::<T>(table)?;
         let encoded: Vec<_> = items
             .iter()
             .enumerate()
@@ -397,6 +430,10 @@ impl Store {
             })
             .collect::<rusqlite::Result<_>>()?;
         self.in_transaction(|| {
+            // Refuse to rewrite a collection containing rows this version cannot decode.
+            // This also protects callers still using the lossy `documents` read. Asked with
+            // the write lock held, so these are the rows that get replaced.
+            self.documents_strict::<T>(table)?;
             // With sync on, the upload intent commits with the rows or not at all.
             let tracked = self.tracked_old_rows(table)?;
             self.connection
@@ -466,6 +503,9 @@ impl Store {
     /// busy timeout, while a transaction that has read and only then writes is refused at once.
     ///
     /// Inside a transaction already open, `f` runs as a part of it that rolls back on its own.
+    ///
+    /// Whatever decides what the write replaces or removes is read inside `f`: before the lock,
+    /// another connection can still change it.
     pub(crate) fn in_transaction<R, E: From<rusqlite::Error>>(
         &self,
         f: impl FnOnce() -> Result<R, E>,
@@ -478,13 +518,10 @@ impl Store {
             transaction.commit()?;
             return Ok(value);
         }
-        self.connection.execute_batch("SAVEPOINT nested")?;
-        let result = f();
-        if result.is_err() {
-            self.connection.execute_batch("ROLLBACK TO nested")?;
-        }
-        self.connection.execute_batch("RELEASE nested")?;
-        result
+        let part = Part::begin(&self.connection)?;
+        let value = f()?;
+        part.keep()?;
+        Ok(value)
     }
 
     // MARK: Settings
@@ -587,6 +624,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use other_writer::{database, while_another_writes};
     use serde::{Deserialize, Serialize};
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -717,37 +755,60 @@ mod tests {
     /// holds the write lock first.
     #[test]
     fn a_save_waits_for_another_writer_instead_of_failing() {
-        let dir = std::env::temp_dir().join(format!("degenview-writers-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("dir");
-        let path = dir.join("degenview.sqlite");
+        let path = database("writers");
         let store = Store::open(&path).expect("open");
         let paper = store.paper_trading().expect("paper");
         let ledger = store.portfolio_ledger().expect("ledger");
 
-        let while_another_writes = |save: &dyn Fn() -> rusqlite::Result<()>| {
-            let other = path.clone();
-            let (locked, wait) = std::sync::mpsc::channel();
-            let writer = std::thread::spawn(move || {
-                let other = Connection::open(other).expect("second connection");
-                other.execute_batch("BEGIN IMMEDIATE").expect("lock");
-                locked.send(()).expect("say so");
-                std::thread::sleep(Duration::from_millis(100));
-                other.execute_batch("COMMIT").expect("unlock");
-            });
-            wait.recv().expect("the lock is held");
-            save().expect("saved once the other writer was done");
-            writer.join().expect("writer");
-        };
-        while_another_writes(&|| store.save_paper_trading(&paper));
-        while_another_writes(&|| store.save_portfolio_ledger(&ledger));
+        while_another_writes(&path, "", || store.save_paper_trading(&paper)).expect("paper");
+        while_another_writes(&path, "", || store.save_portfolio_ledger(&ledger))
+            .expect("portfolio");
         // A transaction that reads first, as every save with iCloud Sync on does.
-        while_another_writes(&|| {
+        let reads_first = || {
             store.in_transaction(|| {
                 store.setting::<String>("k");
                 store.set_setting("k", &"v")
             })
+        };
+        while_another_writes(&path, "", reads_first).expect("setting");
+    }
+
+    #[test]
+    fn a_row_committed_while_the_save_waited_is_validated_like_any_other() {
+        let path = database("late-row");
+        let store = Store::open(&path).expect("open");
+        let items: Vec<Doc> = Vec::new();
+        let late = "INSERT INTO saved_view (id, position, payload) VALUES ('late', 0, '{}')";
+
+        let saved = while_another_writes(&path, late, || {
+            store.replace_documents("saved_view", &items)
         });
-        std::fs::remove_dir_all(&dir).ok();
+
+        assert!(saved.is_err(), "a row it cannot read is never written over");
+        let kept: i64 = store
+            .connection
+            .query_row("SELECT COUNT(*) FROM saved_view", [], |row| row.get(0))
+            .expect("count");
+        assert_eq!(kept, 1);
+    }
+
+    #[test]
+    fn a_nested_write_that_panics_is_rolled_back_even_when_the_panic_is_caught() {
+        let store = Store::open_in_memory().expect("open");
+        let outer: rusqlite::Result<()> = store.in_transaction(|| {
+            store.set_setting("outer", &1)?;
+            let nested = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                store.in_transaction(|| -> rusqlite::Result<()> {
+                    store.set_setting("inner", &1)?;
+                    panic!("half way");
+                })
+            }));
+            assert!(nested.is_err());
+            Ok(())
+        });
+        outer.expect("outer");
+        assert_eq!(store.setting::<u32>("outer"), Some(1));
+        assert_eq!(store.setting::<u32>("inner"), None);
     }
 
     #[test]
