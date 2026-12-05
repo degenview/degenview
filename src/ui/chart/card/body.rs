@@ -254,6 +254,11 @@ impl ChartCard {
         }
         let moving = self.marker_claims_drag();
         drawing.escape_consumed |= self.layer.cancel_measure_on_escape(ui, response);
+        // A mode that takes the pointer's presses (not a hover over a legend row or a marker)
+        // would leave a half-placed measurement holding the pan.
+        if replay.selecting || picking || zooming || self.snapshot_select {
+            self.layer.end_unfinished_measure();
+        }
         if layout.main_visible
             && let Some(view) = &view
         {

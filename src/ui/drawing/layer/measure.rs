@@ -40,6 +40,14 @@ impl DrawingLayer {
         self.measure = None;
     }
 
+    /// Lets go of one still being placed, whose pointer something else has taken. A finished one
+    /// stays to be read.
+    pub(in crate::ui) fn end_unfinished_measure(&mut self) {
+        if self.is_measuring() {
+            self.measure = None;
+        }
+    }
+
     /// The measurement on screen as the Ruler drawing it looks like, for painting and for a
     /// snapshot of the chart. It is never among the chart's drawings.
     pub(in crate::ui) fn measure_drawing(&self) -> Option<Drawing> {

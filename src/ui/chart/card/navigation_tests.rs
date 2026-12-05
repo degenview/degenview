@@ -332,6 +332,20 @@ fn escape_takes_a_measurement_off_even_under_a_pointer_the_drawing_layer_does_no
 }
 
 #[test]
+fn a_half_placed_measurement_gives_way_to_picking_bars() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.press(from);
+    rig.release(from);
+    rig.modifiers = Modifiers::NONE;
+    assert!(rig.card.measure_drawing().is_some());
+    rig.selecting = true;
+    rig.frames(&[]);
+    assert!(rig.card.measure_drawing().is_none());
+}
+
+#[test]
 fn whitespace_past_the_newest_bar_is_bounded() {
     let mut rig = Rig::new();
     let from = Pos2::new(rig.rect.left() + 500.0, rig.rect.top() + 180.0);
