@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 9,
+    "text": {
+      "en": "iCloud Sync: deleting something that another Mac has just edited now keeps the edited version on both Macs, instead of leaving them showing different things.",
+      "de": "iCloud-Synchronisation: Wird etwas gelöscht, das ein anderer Mac gerade bearbeitet hat, bleibt jetzt auf beiden Macs die bearbeitete Fassung erhalten, statt dass sie Unterschiedliches anzeigen.",
+      "es": "Sincronización de iCloud: al eliminar algo que otro Mac acaba de editar, ahora se conserva la versión editada en ambos Mac, en lugar de que muestren cosas distintas.",
+      "ru": "Синхронизация iCloud: если удалить то, что только что изменили на другом Mac, теперь на обоих Mac остаётся изменённая версия, а не разное содержимое.",
+      "zh": "iCloud 同步：删除另一台 Mac 刚编辑过的内容时，两台 Mac 现在都会保留编辑后的版本，而不再显示不同的内容。"
+    }
+  }
+]

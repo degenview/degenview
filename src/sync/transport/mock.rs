@@ -331,7 +331,8 @@ impl MockTransport {
                 Change::Deleted(name, writer) => (name, writer, true),
                 Change::Forgotten => continue,
             };
-            if writer == &self.device && !self.echo_own {
+            // A catch-up from no checkpoint lists everything, this Mac's own writes included.
+            if writer == &self.device && !self.echo_own && self.token > 0 {
                 continue;
             }
             if !order.iter().any(|(n, _)| n == name) {
@@ -373,6 +374,7 @@ impl SyncTransport for MockTransport {
                     .as_deref()
                     .and_then(|bytes| bytes.try_into().ok())
                     .map_or(0, |bytes| u64::from_le_bytes(bytes) as usize);
+                self.staged.clear();
                 self.events.push_back(TransportEvent::Ready);
             }
             TransportCommand::AccountCheck => {

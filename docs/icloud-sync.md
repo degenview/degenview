@@ -303,8 +303,22 @@ list that is not built yet.
 
 **Edit beats delete**: if the stale Mac changed the item, the item comes back everywhere, and a
 layout brings its drawings back with it. Deleting at least five items and over half of a kind in
-one write is *held* for explicit confirmation instead of propagating. A delete is never sent
-before the session has completed a fetch, so an edit made elsewhere is seen first.
+one write is *held* for explicit confirmation instead of propagating.
+
+The rule holds for a delete still queued on this Mac too:
+
+* A delete is sent only after a fetch asked for *after* it was queued has been applied, with no
+  other fetch still unanswered, so an edit made elsewhere is seen first. The queue asks for that
+  fetch itself.
+* A fetched record that this Mac has a delete queued for is compared with what was last synced.
+  Unchanged, the delete stands (a catch-up from scratch hands back records nobody touched).
+  Changed, or written by a newer version, the delete is withdrawn and the record applied.
+* A layout brought back this way also brings back its drawings, and a portfolio its transactions.
+  This Mac no longer holds them, so it drops their deletes and fetches everything again from the
+  start (`sync.refetch`; `sync.revived_portfolios` names the portfolios until that fetch is
+  applied). A drawing or transaction edit alone does not bring back a deleted layout or portfolio.
+* If a delete that was already on its way is confirmed for something that is back, it is uploaded
+  again.
 
 iCloud does not replay old deletions to a device whose checkpoint is too old. So a Mac whose
 checkpoint expired, or that has not fetched for 60 days, starts from scratch, and once that
@@ -514,6 +528,8 @@ It is on `main` too.
 * A delete reaching iCloud before another Mac's concurrent edit of the same item is seen can still
   lose that edit (CloudKit deletes are unconditional); the delete-after-fetch rule narrows the
   window, it cannot close it.
+* A drawing added on one Mac to a layout another Mac deletes at the same time stays in iCloud as a
+  record without a layout. Nothing shows it.
 * If another Mac deletes a layout while this one has edited it, the layout returns; but a drawing
   deletion that reached this Mac in an earlier batch than the layout deletion has already removed
   that drawing locally.

@@ -12,7 +12,9 @@
 use super::outbox::{Disposition, classify, is_transient};
 use crate::model::encoding::sha256_hex;
 use crate::store::SharedStore;
-use crate::store::sync::{InboxRecord, Load, OutboxOp, OutboxRow, OutboxState, SyncState};
+use crate::store::sync::{
+    InboxRecord, Load, OutboxOp, OutboxRow, OutboxState, SYNC_REFETCH, SYNC_REVIVED, SyncState,
+};
 use crate::sync::record::policy::{EntityKind, Merge, merge_of};
 use crate::sync::record::validate::{Verdict, validate};
 use crate::sync::record::{RecordName, SCHEMA_VERSION, SyncRecord, to_wire};
@@ -154,6 +156,9 @@ pub struct SyncCore<T: SyncTransport> {
     network_up: bool,
     inflight: HashMap<i64, Inflight>,
     fetch_in_flight: bool,
+    /// An engine was asked to start and has not said it is ready. What a fetch reports until then
+    /// is the previous engine's.
+    engine_starting: bool,
     /// When the fetch in flight was asked for, so one that never reports back cannot block every
     /// later fetch.
     fetch_started_ms: i64,
@@ -161,6 +166,13 @@ pub struct SyncCore<T: SyncTransport> {
     quiet_fetch: bool,
     /// A fetch ran to the end since the checkpoint was last dropped.
     fetch_completed: bool,
+    /// The queue position when the unanswered fetch was asked for: it can tell this Mac nothing
+    /// about what was queued later.
+    fetch_mark: Option<i64>,
+    /// `fetch_mark` of the last fetch that ran to the end, and of the last one whose changes are
+    /// all applied. Deletes queued up to the latter may be sent.
+    fetched_through: i64,
+    applied_through: i64,
     initial_fetch_done: bool,
     last_error: Option<(ErrorKind, String)>,
     /// Which operation `last_error` is about, when it is a database error.
@@ -207,9 +219,13 @@ impl<T: SyncTransport> SyncCore<T> {
             network_up: true,
             inflight: HashMap::new(),
             fetch_in_flight: false,
+            engine_starting: false,
             fetch_started_ms: 0,
             quiet_fetch: false,
             fetch_completed: false,
+            fetch_mark: None,
+            fetched_through: 0,
+            applied_through: 0,
             initial_fetch_done: false,
             last_error: None,
             store_error_what: None,
@@ -289,15 +305,17 @@ impl<T: SyncTransport> SyncCore<T> {
         let away = state
             .last_fetch_ms
             .is_some_and(|last| self.now() - last > STALE_AFTER_MS);
+        let again = away || self.take_refetch_request();
         let engine_state = match (&state.engine_state, &state.engine_state_account_hash) {
-            (Some(bytes), Some(owner)) if state.account_hash.as_ref() == Some(owner) && !away => {
+            (Some(bytes), Some(owner)) if state.account_hash.as_ref() == Some(owner) && !again => {
                 Some(bytes.clone())
             }
             _ => None,
         };
-        if away && state.initial_sync_done {
+        if again && state.initial_sync_done {
             self.stale_seen = Some(HashSet::new());
         }
+        self.engine_starting = true;
         self.transport.send(TransportCommand::Start {
             zone: state.zone_name,
             engine_state,
@@ -314,7 +332,7 @@ impl<T: SyncTransport> SyncCore<T> {
         self.cloud_delete_error = None;
         self.account = Account::Unknown;
         self.inflight.clear();
-        self.fetch_in_flight = false;
+        self.forget_fetches();
     }
 
     /// Resumes after the user resolved a pause.
@@ -434,10 +452,58 @@ impl<T: SyncTransport> SyncCore<T> {
         self.quiet_fetch = self.quiet_fetch && quiet;
         let stuck = self.fetch_in_flight && now - self.fetch_started_ms > FETCH_STUCK_MS;
         if self.can_sync() && (!self.fetch_in_flight || stuck) {
+            // An earlier fetch that never answered keeps its older, safer mark.
+            let mark = lock(&self.store).outbox_high_water().unwrap_or(0);
+            self.fetch_mark.get_or_insert(mark);
             self.fetch_in_flight = true;
             self.quiet_fetch = quiet;
             self.fetch_started_ms = now;
             self.transport.send(TransportCommand::Fetch);
+        }
+    }
+
+    /// Nothing asked of the engine before now will be answered.
+    fn forget_fetches(&mut self) {
+        self.fetch_in_flight = false;
+        self.fetch_mark = None;
+        self.fetched_through = 0;
+        self.applied_through = 0;
+    }
+
+    fn take_refetch_request(&mut self) -> bool {
+        let store = lock(&self.store);
+        let asked = store.refetch_requested();
+        if asked && let Err(error) = store.remove_setting(SYNC_REFETCH) {
+            drop(store);
+            self.note_store_error("start fetching again", &error);
+        }
+        asked
+    }
+
+    /// The fetch from the start that brought revived portfolios' transactions back is applied.
+    fn forget_revived(&mut self) {
+        if self.fetched_through == 0 {
+            return;
+        }
+        let store = lock(&self.store);
+        if store.refetch_requested() || store.revived_portfolios().is_empty() {
+            return;
+        }
+        if let Err(error) = store.remove_setting(SYNC_REVIVED) {
+            drop(store);
+            self.note_store_error("finish bringing a portfolio back", &error);
+        }
+    }
+
+    /// Records this Mac dropped have to be handed over again, which only a catch-up from the start
+    /// does. Not while a fetch is unanswered: its end would be taken for the catch-up's.
+    fn refetch_if_asked(&mut self) {
+        if self.fetch_mark.is_none()
+            && self.unapplied.is_empty()
+            && self.can_sync()
+            && self.take_refetch_request()
+        {
+            self.restart_from_scratch();
         }
     }
 
@@ -474,6 +540,14 @@ impl<T: SyncTransport> SyncCore<T> {
             }
         };
 
+        // A delete is final in the cloud, so it goes only once a fetch asked for after it was
+        // queued has been applied, with no other still unanswered: an edit made elsewhere is
+        // seen first and wins. Nor while a fetch from the start is still owed: it may bring
+        // some of them back.
+        let may_delete = self.fetch_mark.is_none()
+            && self.unapplied.is_empty()
+            && !lock(&self.store).refetch_requested();
+        let mut wants_fetch = false;
         let mut staged = Vec::new();
         for row in due {
             if self.inflight.contains_key(&row.seq)
@@ -481,9 +555,8 @@ impl<T: SyncTransport> SyncCore<T> {
             {
                 continue;
             }
-            // A delete is final in the cloud, so never send one before this session has caught up
-            // with what other Macs changed: an edit made elsewhere should win.
-            if row.op == OutboxOp::Delete && !self.initial_fetch_done {
+            if row.op == OutboxOp::Delete && !(may_delete && row.seq <= self.applied_through) {
+                wants_fetch |= row.seq > self.fetched_through;
                 continue;
             }
             if staged.len() >= STAGE_BATCH {
@@ -513,6 +586,10 @@ impl<T: SyncTransport> SyncCore<T> {
                 changes: staged,
             });
             self.transport.send(TransportCommand::Send);
+        }
+        // A fetch already unanswered will ask again when it ends.
+        if wants_fetch && self.fetch_mark.is_none() {
+            self.start_fetch(true);
         }
     }
 
@@ -597,7 +674,7 @@ impl<T: SyncTransport> SyncCore<T> {
 
     pub fn handle(&mut self, event: TransportEvent) -> Vec<Effect> {
         match event {
-            TransportEvent::Ready => {}
+            TransportEvent::Ready => self.engine_starting = false,
             TransportEvent::Account(status) => self.on_account(status),
             TransportEvent::AccountChange(change) => self.on_account_change(change),
             TransportEvent::Fetched { records, deletions } => self.on_fetched(records, deletions),
@@ -644,7 +721,7 @@ impl<T: SyncTransport> SyncCore<T> {
     fn on_account_change(&mut self, change: AccountChange) {
         // The engine forgets what it had staged on any account change; the outbox is the record.
         self.inflight.clear();
-        self.fetch_in_flight = false;
+        self.forget_fetches();
         match change {
             AccountChange::SignOut => self.account = Account::Unavailable,
             AccountChange::SignIn { user_hash } | AccountChange::Switch { user_hash } => {
@@ -743,11 +820,14 @@ impl<T: SyncTransport> SyncCore<T> {
         self.pending_state = None;
         self.initial_fetch_done = false;
         self.fetch_completed = false;
-        self.fetch_in_flight = false;
+        self.forget_fetches();
+        // The new engine holds nothing staged by the old one.
+        self.inflight.clear();
         if self.state().is_some_and(|s| s.initial_sync_done) {
             self.stale_seen = Some(HashSet::new());
         }
         if let Some(state) = self.state() {
+            self.engine_starting = true;
             self.transport.send(TransportCommand::Start {
                 zone: state.zone_name,
                 engine_state: None,
@@ -759,7 +839,6 @@ impl<T: SyncTransport> SyncCore<T> {
     // MARK: Fetch
 
     fn on_fetched(&mut self, raw: Vec<RawRecord>, deletions: Vec<String>) {
-        self.fetch_in_flight = false;
         if let Some(seen) = self.stale_seen.as_mut() {
             seen.extend(raw.iter().map(|record| record.name.clone()));
         }
@@ -869,7 +948,11 @@ impl<T: SyncTransport> SyncCore<T> {
         };
         match validate(&record) {
             Verdict::NewerSchema => {
-                if let Err(error) = keep(super::apply::NEWER_SCHEMA, &raw, self) {
+                // A newer version wrote it, so it was edited: a delete queued here must not go.
+                let kept = keep(super::apply::NEWER_SCHEMA, &raw, self).and_then(|()| {
+                    lock(&self.store).withdraw_delete(record.name.kind, &record.name.id)
+                });
+                if let Err(error) = kept {
                     self.hold_checkpoint(&error);
                 }
                 None
@@ -905,10 +988,24 @@ impl<T: SyncTransport> SyncCore<T> {
     /// Mac was away; remove it here too, unless it was edited since (then the edit wins and it is
     /// uploaded again), or unless so much is missing that something is probably wrong.
     fn on_fetch_complete(&mut self) {
-        // A fetch that found nothing new sends no state update, so this is the only sign it ended.
+        // The end of a fetch the engine being replaced was still running says nothing about what
+        // the new one has listed.
+        if self.engine_starting {
+            return;
+        }
+        // Only this ends a fetch: results and state updates arrive while it is still running.
         self.fetch_in_flight = false;
         self.fetch_completed = true;
+        if let Some(mark) = self.fetch_mark.take() {
+            self.fetched_through = mark;
+        }
         self.flush_state();
+        self.remove_unlisted();
+        self.refetch_if_asked();
+    }
+
+    /// The end of a catch-up from scratch: what iCloud no longer lists was deleted.
+    fn remove_unlisted(&mut self) {
         let Some(seen) = self.stale_seen.take() else {
             return;
         };
@@ -942,7 +1039,6 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 
     fn on_state(&mut self, bytes: Vec<u8>) {
-        self.fetch_in_flight = false;
         self.pending_state = Some(bytes);
         self.flush_state();
     }
@@ -955,6 +1051,7 @@ impl<T: SyncTransport> SyncCore<T> {
             self.note_store_error("release merged changes for upload", &error);
         }
         self.flush_state();
+        self.refetch_if_asked();
         self.pump();
     }
 
@@ -968,6 +1065,8 @@ impl<T: SyncTransport> SyncCore<T> {
         if self.fetch_completed {
             self.initial_fetch_done = true;
         }
+        self.applied_through = self.fetched_through;
+        self.forget_revived();
         let Some(bytes) = self.pending_state.take() else {
             return;
         };
