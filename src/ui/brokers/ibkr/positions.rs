@@ -138,14 +138,14 @@ pub(super) fn shares(quantity: f64) -> String {
 
 /// `$1,204.60`, a sum of money in the position's own currency: cents, never the long tail a float
 /// carries (`$4.306069999` is `$4.31`).
-fn money(value: f64, currency: &str) -> String {
+pub(super) fn money(value: f64, currency: &str) -> String {
     format::amount(value, currency)
 }
 
 /// A row's gain or loss: the sum at the cent, in the colour of the sign it shows. A sum that rounds
 /// to nothing is neither a gain nor a loss, so it keeps the row's own colour rather than a red
 /// `$0.00`.
-fn money_cell(ui: &mut Ui, value: f64, currency: &str) {
+pub(super) fn money_cell(ui: &mut Ui, value: f64, currency: &str) {
     let cents = (value * 100.0).round() / 100.0;
     let colour = if cents < 0.0 {
         theme::DOWN

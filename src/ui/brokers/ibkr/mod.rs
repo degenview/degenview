@@ -16,6 +16,7 @@ mod positions;
 mod sold_options;
 mod summary;
 mod trades;
+mod views;
 
 use super::{Broker, PAGE_MARGIN, centred};
 use crate::clock::now_ms;
@@ -170,7 +171,9 @@ impl Ibkr {
         };
 
         card::section_title(ui, tr!("Current positions"), None);
-        if report.positions.is_empty() {
+        if let Some(raw) = &snapshot.report {
+            views::positions(ui, raw, report);
+        } else if report.positions.is_empty() {
             positions::empty(ui, report);
         } else {
             positions::table(ui, &report.positions);
