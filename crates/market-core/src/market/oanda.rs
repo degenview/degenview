@@ -62,7 +62,7 @@ pub const QUOTED_MARKETS: [QuotedMarket; 20] = [
     quoted("WTICO_USD", "WTI Crude Oil"),
     quoted("BCO_USD", "Brent Crude Oil"),
     quoted("NATGAS_USD", "Natural Gas"),
-    quoted("COPPER_USD", "Copper"),
+    quoted("XCU_USD", "Copper"),
     quoted("BTC_USD", "Bitcoin"),
     quoted("ETH_USD", "Ethereum"),
     quoted("LTC_USD", "Litecoin"),
