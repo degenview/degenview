@@ -58,6 +58,7 @@ impl Counts {
             EntityKind::Setting => self.settings += 1,
             // Counted with their portfolio and layout.
             EntityKind::LayoutDrawing
+            | EntityKind::SyncedDrawing
             | EntityKind::DrawingAsset
             | EntityKind::PortfolioTransaction => {}
         }

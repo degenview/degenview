@@ -13,6 +13,7 @@ pub mod market;
 pub mod patch;
 pub mod regression;
 pub mod style;
+pub mod synced;
 pub mod template;
 pub mod tool;
 
