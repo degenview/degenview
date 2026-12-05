@@ -4,6 +4,7 @@
 use super::ChartWorkspace;
 use super::chart::drawing_sets::SharedChanges;
 use super::chart::{Chart, MarketState};
+use crate::model::drawings::moved_by;
 use crate::model::drawings::patch::DrawingPatch;
 use crate::model::overlay::OverlayId;
 use crate::model::watchlist::WatchlistInstrument;
@@ -344,6 +345,7 @@ impl ChartWorkspace {
         };
         // One batch is one undo step, and a batch that changes nothing (or only a ruler) none.
         let market = chart.drawing_market();
+        let moved = moved_by(&commands, &chart.drawings);
         if let Some(shared) = chart.drawings.apply(&market, commands) {
             self.layout.drawings_edited();
             // A restyle that follows another of the same drawing moments ago is part of it.
@@ -354,6 +356,7 @@ impl ChartWorkspace {
                 None
             } else {
                 DrawingPatch::between(&before, &chart.drawings.without_rulers())
+                    .map(|step| step.moving(moved).renumbering(shared.renumbered.clone()))
             };
             self.history.record_drawing_edit(
                 chart_id,

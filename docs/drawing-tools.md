@@ -474,7 +474,9 @@ yet.
   to write to the shared rows. An id from `FIRST_ID` (2^32) up is a shared drawing.
 * **Stacking.** One order for both. A shared row carries a number (`z`); an own drawing carries one
   (`filing.z`) only where its place among the shared ones needs it, so a chart that shares nothing
-  is written as before (`model::drawings::layers`).
+  is written as before (`model::drawings::layers`). A shared row's number is read by every chart,
+  so an edit changes as few as it can, and undo puts back those it changed. A group is where its
+  lowest drawing is: the numbers of the others say only their order within it.
 * **Published at once**, autosave on or off. Every tab reads the rows again when the store's
   `synced_revision` moves (`workspace::drawing::shared`), which iCloud's changes move too.
 * **Undo** takes a shared drawing back like an own one: the same patch, written to its row. A
@@ -482,7 +484,8 @@ yet.
   a save or a layout's deletion lands in the layout the tab is on now.
 * **Unsaved tab.** What is shared within a layout stays in the tab (`PersistedWorkspace::shared`)
   until the first save names one. Saving a copy of a layout copies its shared drawings under new
-  ids; deleting the open layout leaves them to the tab.
+  ids; deleting the open layout leaves them to the tab. A tab whose layout was deleted elsewhere
+  (another tab, another Mac) becomes unsaved too, and keeps copies under new ids.
 
 ## Replay, synthetic charts, panes
 

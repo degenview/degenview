@@ -40,21 +40,18 @@ impl SharedDrawings {
 impl ChartWorkspace {
     /// Puts on every chart the shared drawings it shows now. Cheap when nothing changed.
     pub fn follow_shared_drawings(&mut self) {
-        let revision = self
-            .store
-            .lock()
-            .ok()
-            .and_then(|store| store.synced_revision().ok());
-        if revision != self.shared.revision
-            && let Some(rows) = self
-                .store
-                .lock()
-                .ok()
-                .and_then(|store| store.synced_drawings().ok())
-        {
-            self.shared.stored = rows;
-            self.shared.revision = revision;
-            self.shared.changed();
+        if let Some(gone) = self.read_shared_drawings() {
+            // Deleted by another tab or Mac. Its rows went with it; this tab keeps copies of
+            // those it had read, under ids of their own, as others may keep theirs too.
+            let carried = self
+                .shared
+                .stored
+                .iter()
+                .filter(|row| row.scope == Scope::Layout(gone))
+                .cloned()
+                .collect();
+            self.become_unnamed(copied(carried));
+            self.read_shared_drawings();
         }
         let layout = self.layout.active_view_id();
         let here = Scope::Layout(layout.unwrap_or(UNSAVED));
@@ -81,12 +78,34 @@ impl ChartWorkspace {
         }
     }
 
+    /// Reads the rows again if the store's changed. Reads nothing, and returns the id, when the
+    /// open layout is not stored any more: what is held of it is still wanted.
+    fn read_shared_drawings(&mut self) -> Option<u64> {
+        let store = self.store.lock().ok()?;
+        if let Some(id) = self.layout.active_view_id()
+            && matches!(store.has_saved_view(id), Ok(false))
+        {
+            return Some(id);
+        }
+        let revision = store.synced_revision().ok();
+        if revision != self.shared.revision
+            && let Ok(rows) = store.synced_drawings()
+        {
+            self.shared.stored = rows;
+            self.shared.revision = revision;
+            self.shared.changed();
+        }
+        None
+    }
+
     /// Writes what an edit changed of the shared drawings, and shows it on the other charts.
     pub(in crate::workspace) fn publish_shared(&mut self, changes: SharedChanges) {
         if changes.is_empty() {
             return;
         }
-        let SharedChanges { mut put, remove } = changes;
+        let SharedChanges {
+            mut put, remove, ..
+        } = changes;
         // What belongs to the unsaved layout stays in the tab.
         let (unsaved, stored): (Vec<_>, Vec<_>) = put
             .drain(..)
@@ -133,19 +152,10 @@ impl ChartWorkspace {
         carried: Vec<SyncedDrawing>,
         copies: bool,
     ) {
-        let rows: Vec<SyncedDrawing> = carried
-            .into_iter()
-            // A newer version's drawing cannot be given another id.
-            .filter(|row| !copies || row.drawing.tool().is_some())
-            .map(|mut row| {
-                row.scope = Scope::Layout(id);
-                if copies {
-                    row.id = SyncedDrawing::new_id();
-                    row.drawing = row.drawing.with_id(row.id);
-                }
-                row
-            })
-            .collect();
+        let mut rows = if copies { copied(carried) } else { carried };
+        for row in &mut rows {
+            row.scope = Scope::Layout(id);
+        }
         self.shared.unsaved.clear();
         if let Ok(store) = self.store.lock()
             && let Err(error) = store.put_synced_drawings(&rows)
@@ -176,6 +186,19 @@ impl ChartWorkspace {
         self.shared.unsaved.clear();
         self.shared.changed();
     }
+}
+
+/// The drawings of `rows` again, under ids of their own. A newer version's drawing cannot be given
+/// another id, and is left out.
+fn copied(rows: Vec<SyncedDrawing>) -> Vec<SyncedDrawing> {
+    rows.into_iter()
+        .filter(|row| row.drawing.tool().is_some())
+        .map(|mut row| {
+            row.id = SyncedDrawing::new_id();
+            row.drawing = row.drawing.with_id(row.id);
+            row
+        })
+        .collect()
 }
 
 #[cfg(test)]

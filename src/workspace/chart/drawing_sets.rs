@@ -7,15 +7,15 @@
 //! outside: every write is one of the methods here, and says what it changed of the shared ones.
 
 use super::Chart;
-use crate::model::drawings::apply_commands;
 use crate::model::drawings::layers::{self, Layer};
 use crate::model::drawings::market::MarketDrawings;
-use crate::model::drawings::patch::DrawingPatch;
+use crate::model::drawings::patch::{DrawingPatch, Renumbered};
 use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
+use crate::model::drawings::{apply_commands, moved_by};
 use crate::model::{Drawing, DrawingCommand};
 use crate::workspace::drawing::is_ruler;
 use degenview_market_core::InstrumentId;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Whether a drawing is shared between charts, which its id says.
 pub(in crate::workspace) fn is_shared(drawing: &Drawing) -> bool {
@@ -35,6 +35,8 @@ struct Place {
 pub(in crate::workspace) struct SharedChanges {
     pub put: Vec<SyncedDrawing>,
     pub remove: Vec<u64>,
+    /// The stacking numbers that changed, for the undo step.
+    pub renumbered: Renumbered,
 }
 
 impl SharedChanges {
@@ -125,7 +127,13 @@ impl ChartDrawings {
         commands: Vec<DrawingCommand>,
     ) -> Option<SharedChanges> {
         let before = self.shared_rows();
-        apply_commands(&mut self.shown, commands).then(|| self.settle(market, before))
+        let were: HashSet<u64> = self.shown.iter().map(Drawing::stored_id).collect();
+        let mut placed = moved_by(&commands, &self.shown);
+        apply_commands(&mut self.shown, commands).then(|| {
+            let new = self.shown.iter().map(Drawing::stored_id);
+            placed.extend(new.filter(|id| !were.contains(id)));
+            self.settle(market, before, &placed)
+        })
     }
 
     /// Takes an edit of the drawings on screen back, and returns the step that redoes it; `None`
@@ -137,7 +145,16 @@ impl ChartDrawings {
     ) -> Option<(DrawingPatch, SharedChanges)> {
         let before = self.shared_rows();
         let inverse = step.revert(&mut self.shown)?;
-        Some((inverse, self.settle(market, before)))
+        // The numbers the edit changed go back, unless changed again since. What comes back keeps
+        // the number it had.
+        for (id, (was, became)) in step.renumbered() {
+            if let Some(place) = self.places.get_mut(id).filter(|place| place.z == *became) {
+                place.z = *was;
+            }
+        }
+        let changes = self.settle(market, before, step.moved());
+        let inverse = inverse.renumbering(changes.renumbered.clone());
+        Some((inverse, changes))
     }
 
     /// The shared drawings on screen, as rows.
@@ -161,7 +178,12 @@ impl ChartDrawings {
 
     /// After an edit: places the new shared drawings, numbers the stack so it is read back as it
     /// is now, and says which shared rows changed from `before`.
-    fn settle(&mut self, market: &str, before: Vec<SyncedDrawing>) -> SharedChanges {
+    fn settle(
+        &mut self,
+        market: &str,
+        before: Vec<SyncedDrawing>,
+        placed: &HashSet<u64>,
+    ) -> SharedChanges {
         let mut layers = Vec::new();
         for drawing in self.shown.iter_mut().filter(|d| !is_ruler(d)) {
             let shared = is_shared(drawing);
@@ -174,7 +196,16 @@ impl ChartDrawings {
             } else {
                 drawing.filing().and_then(|filing| filing.z)
             };
-            layers.push(Layer { z, shared });
+            layers.push(Layer {
+                z,
+                shared: shared.then(|| drawing.stored_id()),
+                placed: placed.contains(&drawing.stored_id()),
+                group: drawing
+                    .filing()
+                    .filter(|_| shared)
+                    .and_then(|filing| filing.groups.first())
+                    .map(|group| group.id),
+            });
         }
         let numbers = layers::number(&layers);
         let reach = self.new_reach;
@@ -194,7 +225,15 @@ impl ChartDrawings {
             }
         }
         let after = self.shared_rows();
+        let renumbered = after
+            .iter()
+            .filter_map(|row| {
+                let was = before.iter().find(|was| was.id == row.id)?.z;
+                (was != row.z).then_some((row.id, (was, row.z)))
+            })
+            .collect();
         SharedChanges {
+            renumbered,
             remove: before
                 .iter()
                 .map(|row| row.id)
