@@ -100,7 +100,7 @@ pub fn apply_batch(
     batch: &RemoteBatch,
     ctx: &ApplyCtx,
 ) -> Result<ApplyReport, SyncError> {
-    store.in_savepoint("apply_remote", || {
+    store.in_transaction(|| {
         let mut work = Work::new(store, scripts, ctx);
         let mut records: Vec<&RemoteRecord> = batch.records.iter().collect();
         // Drawings in id order, so a fresh Mac stacks them in the order they were drawn.
