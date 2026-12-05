@@ -11,13 +11,14 @@
 use super::Yahoo;
 use super::auth::Auth;
 use super::wire::{
-    CHART_STATUSES, CHART_URL, api_error, is_empty_range, is_symbol, is_us_stock, json,
+    CHART_STATUSES, CHART_URL, api_error, is_charted, is_empty_range, is_symbol, json,
     path_segment, price,
 };
-use crate::candles::plan;
+use crate::candles::market_plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
-use degenview_market_core::market::session;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::{index, session};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
 
@@ -86,7 +87,7 @@ impl CandleSource for Yahoo {
             timeframe,
             span,
         } = *request;
-        let plan = plan(DataSource::Yahoo, timeframe)?;
+        let plan = market_plan(symbol, timeframe)?;
         let requested = plan.base_count(span.count()).min(MAX_BARS);
         let now = self.clock.now_ms();
         let base = plan.base();
@@ -202,6 +203,32 @@ fn open_ms(timeframe: Timeframe, stamp_ms: i64) -> i64 {
     }
 }
 
+/// Yahoo stamps `^VIX`'s closing value at the very moment its day shuts (seen on a half day:
+/// 13:15, one price, which its daily candle closes at). No candle opens there, so it closes the
+/// day's last one, as TradingView's does from 30 minutes up. Below that TradingView draws a candle
+/// of its own for it; Yahoo's past full days carry no such value, so none is drawn here.
+fn take_closing_print(bars: &mut Vec<Kline>, grid: Grid) {
+    if grid != Grid::CboeFull {
+        return;
+    }
+    let mut kept: Vec<Kline> = Vec::with_capacity(bars.len());
+    for bar in bars.drain(..) {
+        let day = session::local_day(bar.open_time);
+        match kept.last_mut() {
+            Some(last)
+                if bar.open_time == grid.day_close_ms(day)
+                    && session::local_day(last.open_time) == day =>
+            {
+                last.high = last.high.max(bar.high);
+                last.low = last.low.min(bar.low);
+                last.close = bar.close;
+            }
+            _ => kept.push(bar),
+        }
+    }
+    *bars = kept;
+}
+
 /// `{"chart":{"result":[{"timestamp":[…],"indicators":{"quote":[{"open":[…],…}]}}],"error":null}}`.
 /// A row with a missing price is left out, its neighbours kept.
 fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError> {
@@ -221,7 +248,9 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
             .pointer(&format!("/meta/{name}"))
             .and_then(Value::as_str)
     };
-    if !is_us_stock(
+    let symbol = meta("symbol").unwrap_or_default();
+    if !is_charted(
+        symbol,
         meta("exchangeName"),
         meta("instrumentType"),
         meta("currency"),
@@ -249,6 +278,8 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
         column("volume"),
     );
     let at = |column: Option<&Vec<Value>>, row: usize| column?.get(row)?.as_f64();
+    // Some indices carry another market's turnover, or part of it: none is drawn for them.
+    let has_volume = index::find(symbol).is_none_or(|index| index.has_volume(length.is_intraday()));
     let mut out = Vec::with_capacity(stamps.len());
     for (row, stamp) in stamps.iter().enumerate() {
         let (Some(stamp), Some(o), Some(h), Some(l), Some(c)) = (
@@ -264,12 +295,15 @@ fn parse_bars(body: &str, length: Timeframe) -> Result<Vec<Kline>, ProviderError
         out.push(Kline {
             open_time: opened,
             close_time: close_ms(length, opened),
-            open: price(o),
-            high: price(h),
-            low: price(l),
-            close: price(c),
-            volume: at(volume, row).unwrap_or(0.0),
+            open: price(symbol, o),
+            high: price(symbol, h),
+            low: price(symbol, l),
+            close: price(symbol, c),
+            volume: at(volume, row).filter(|_| has_volume).unwrap_or(0.0),
         });
+    }
+    if length.is_intraday() {
+        take_closing_print(&mut out, DataSource::Yahoo.market_grid(symbol));
     }
     Ok(out)
 }
@@ -323,6 +357,79 @@ mod tests {
         assert_eq!(bars[2].open_time, 1_794_528_000_000);
         assert_eq!(bars[0].open_time % DAY_MS, 0);
         assert_eq!(bars[0].close_time, bars[0].open_time + DAY_MS - 1);
+    }
+
+    #[test]
+    fn a_listed_index_is_charted_and_one_with_no_volume_of_its_own_reports_none() {
+        let body = |symbol: &str, kind: &str| {
+            format!(
+                r#"{{"chart":{{"result":[{{"meta":{{"symbol":"{symbol}","currency":"USD",
+                "exchangeName":"SNP","instrumentType":"{kind}"}},"timestamp":[1794580200],
+                "indicators":{{"quote":[{{"open":[1],"high":[2],"low":[1],"close":[2],
+                "volume":[500]}}]}}}}],"error":null}}}}"#
+            )
+        };
+        let volume = |symbol: &str| {
+            parse_bars(&body(symbol, "INDEX"), Timeframe::DAY_1).expect("bars")[0].volume
+        };
+        assert_eq!(volume("^GSPC"), 500.0);
+        assert_eq!(volume("^RUT"), 0.0);
+        // The Nasdaq 100's daily figure is the Composite's: only its intraday bars keep theirs.
+        assert_eq!(volume("^NDX"), 0.0);
+        assert_eq!(
+            parse_bars(&body("^NDX", "INDEX"), Timeframe::MINUTE_30).expect("bars")[0].volume,
+            500.0
+        );
+        // Other hours, so not listed; and a listed symbol that is not what the list says.
+        for (symbol, kind) in [("^TNX", "INDEX"), ("^GSPC", "EQUITY")] {
+            assert_eq!(
+                parse_bars(&body(symbol, kind), Timeframe::DAY_1)
+                    .unwrap_err()
+                    .kind,
+                ErrorKind::UnknownSymbol,
+                "{symbol} {kind}"
+            );
+        }
+    }
+
+    /// 27 November 2026, a half day: the 13:00 quarter hour and the closing value Yahoo stamps at
+    /// 13:15 (18:15 UTC).
+    #[test]
+    fn vix_closing_print_closes_the_days_last_candle() {
+        let body = |symbol: &str| {
+            format!(
+                r#"{{"chart":{{"result":[{{"meta":{{"symbol":"{symbol}","currency":"USD",
+                "exchangeName":"CXI","instrumentType":"INDEX"}},"timestamp":[1795802400,1795803300],
+                "indicators":{{"quote":[{{"open":[23.99,23.81],"high":[24.12,23.81],
+                "low":[23.86,23.81],"close":[23.86,23.81],"volume":[0,0]}}]}}}}],"error":null}}}}"#
+            )
+        };
+        let bars = parse_bars(&body("^VIX"), Timeframe::MINUTE_15).expect("bars");
+        assert_eq!(bars.len(), 1);
+        assert_eq!(
+            (bars[0].open, bars[0].high, bars[0].low, bars[0].close),
+            (23.99, 24.12, 23.81, 23.81)
+        );
+        // Another index's answer is left as it came.
+        let other = parse_bars(&body("^GSPC"), Timeframe::MINUTE_15).expect("bars");
+        assert_eq!(other.len(), 2);
+    }
+
+    /// Yahoo cuts half hours on the clock, which `^VIX`'s day (from 03:15) does not: its lengths
+    /// fold from quarter hours, where a share's hours fold from half hours.
+    #[test]
+    fn vix_hours_are_asked_for_as_quarter_hours() {
+        for (ticker, interval) in [("^VIX", "interval=15m&"), ("AAPL", "interval=30m&")] {
+            let rig = Rig::new();
+            rig.http.on("/v8/finance/chart/", MINUTES);
+            let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
+                &symbol(ticker),
+                Timeframe::HOUR_1,
+                3,
+            ));
+            let urls = rig.http.urls();
+            assert!(urls[0].contains(interval), "{ticker}: {urls:?}");
+        }
     }
 
     #[test]

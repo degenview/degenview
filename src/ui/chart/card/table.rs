@@ -36,7 +36,7 @@ impl ChartCard {
         bars: &[Kline],
         chart_type: ChartType,
         line: bool,
-        source: DataSource,
+        (symbol, source): (&str, DataSource),
         indicators: &IndicatorConfig,
         outputs: &[(Arc<VisualOutput>, VisualOrder, u64)],
     ) {
@@ -114,10 +114,10 @@ impl ChartCard {
         self.table_feed = Some(Arc::new(TableFeed {
             bars_label: chart_type.label().to_owned(),
             ohlc: !line,
-            volume: source.provides_volume(),
+            volume: self.has_volume(source),
             seconds: self.shows_seconds(),
             timeframe: self.timeframe,
-            grid: source.grid(),
+            grid: source.market_grid(symbol),
             bars: bars.to_vec(),
             extras,
         }));

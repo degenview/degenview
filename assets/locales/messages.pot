@@ -4836,6 +4836,10 @@ msgstr ""
 msgid "Crypto exchanges"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr ""
+
 #: src/ui/alert/editor.rs
 #: src/ui/paper/account_sheet.rs
 msgid "Currency"
@@ -4984,6 +4988,10 @@ msgstr ""
 #: src/model/chart/kind.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
+msgstr ""
+
+#: src/ui/chart/card/header.rs
+msgid "Data is delayed"
 msgstr ""
 
 #: src/ui/portfolio/asset_detail.rs
@@ -7044,16 +7052,16 @@ msgstr ""
 msgid "Filter by portfolio"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/search.rs
-msgid "Filter indices and portfolio views"
-msgstr ""
-
 #: src/ui/pine/logs_view/mod.rs
 msgid "Filter levels"
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "Filter objects"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Filter sentiment charts and portfolio views"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs
@@ -8459,6 +8467,10 @@ msgstr ""
 msgid "Indicators: this chart takes none"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr ""
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr ""
@@ -9297,6 +9309,10 @@ msgid "Line {line}: the price is not a number of zero or more."
 msgstr ""
 
 #: src/model/portfolio/csv.rs
+msgid "Line {line}: this market can't be held in a portfolio."
+msgstr ""
+
+#: src/model/portfolio/csv.rs
 msgid "Line {line}: total value differs from price × amount."
 msgstr ""
 
@@ -9857,10 +9873,6 @@ msgstr ""
 msgid ""
 "Market data, live price feeds, updates, link previews, webhooks, AI requests, "
 "chart sharing and live trading."
-msgstr ""
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
@@ -11179,6 +11191,10 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Not allowed"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Not an index DegenView charts"
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -12726,6 +12742,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point {number}"
+msgstr ""
+
+#: src/model/alert/unit/mod.rs
+msgid "Points"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -15025,6 +15045,10 @@ msgstr ""
 
 #: src/ui/settings/pine_studio/font_picker/mod.rs
 msgid "Search fonts"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -18313,6 +18337,15 @@ msgid ""
 "orders, create a key with the Trade permission."
 msgstr ""
 
+#: src/model/portfolio/mod.rs
+msgid "This market can't be held in a portfolio."
+msgstr ""
+
+#: src/model/chart/kind.rs
+#: src/ui/chart/settings/indicators.rs
+msgid "This market has no volume at this timeframe"
+msgstr ""
+
 #: src/model/chart/kind.rs
 msgid "This market is drawn as a line"
 msgstr ""
@@ -19006,6 +19039,10 @@ msgstr ""
 msgid "Type a ticker, a company or a pair: BTC, AAPL, ETHUSDT."
 msgstr ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
+msgstr ""
+
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr ""
@@ -19026,6 +19063,10 @@ msgstr ""
 #: src/model/alert/mod.rs
 #: src/model/portfolio/mod.rs
 msgid "US Dollar"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
 msgstr ""
 
 #: src/model/session_stats/mod.rs
@@ -20473,10 +20514,6 @@ msgstr ""
 msgid "could not measure it ({error})"
 msgstr ""
 
-#: src/model/tab/title.rs
-msgid "delayed"
-msgstr ""
-
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"
 msgstr ""
@@ -20760,6 +20797,10 @@ msgstr ""
 #: src/service/net/http.rs
 #: src/service/provider_message.rs
 msgid "response exceeds {limit} bytes"
+msgstr ""
+
+#: src/model/tab/title.rs
+msgid "stale"
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -21411,6 +21452,12 @@ msgstr[1] ""
 #: src/ui/tradingview/choose/mod.rs
 msgid "{count} matched"
 msgid_plural "{count} matched"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/model/labels.rs
+msgid "{count} min delayed"
+msgid_plural "{count} min delayed"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -23114,6 +23161,11 @@ msgctxt "badge"
 msgid "TP"
 msgstr ""
 
+#: src/model/labels.rs
+msgctxt "badge beside a delayed price"
+msgid "D"
+msgstr ""
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgctxt "bar index"
 msgid "Index"
@@ -23656,6 +23708,11 @@ msgstr ""
 #: src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"
 msgid "Columns"
+msgstr ""
+
+#: src/model/watchlist/quote.rs
+msgctxt "watchlist status"
+msgid "Delayed"
 msgstr ""
 
 #: src/ui/window/tab_link_menu/mod.rs

@@ -468,6 +468,57 @@ pub fn simplify_indices(points: &[Pos2], epsilon: f32) -> Vec<usize> {
         .collect()
 }
 
+/// The parts [`brush_curve`] cuts every segment into.
+const CURVE_STEPS: usize = 5;
+
+/// What [`brush_curve`] averages for a point: its neighbours' offsets and their weights, tenths.
+const CURVE_WEIGHTS: [(isize, f32); 8] = [
+    (-4, 2.0),
+    (-3, 1.0),
+    (-2, 1.0),
+    (-1, 1.0),
+    (0, 2.0),
+    (1, 1.0),
+    (2, 1.0),
+    (3, 1.0),
+];
+
+/// A freehand stroke as TradingView draws it, measured from the lines it puts on its canvas:
+/// every segment is cut into [`CURVE_STEPS`] equal parts, each of those points becomes the
+/// weighted mean of its neighbours (the ends stand in for the ones past them), and the stroke's
+/// own last point follows.
+pub fn brush_curve(points: &[Pos2]) -> Vec<Pos2> {
+    let [.., last] = *points else {
+        return Vec::new();
+    };
+    if points.len() < 2 {
+        return points.to_vec();
+    }
+    let mut fine = Vec::with_capacity((points.len() - 1) * CURVE_STEPS + 1);
+    fine.push(points[0]);
+    for pair in points.windows(2) {
+        fine.extend(
+            (1..=CURVE_STEPS).map(|step| lerp(pair[0], pair[1], step as f32 / CURVE_STEPS as f32)),
+        );
+    }
+    let end = fine.len() as isize - 1;
+    let mut curve: Vec<Pos2> = (0..=end)
+        .map(|index| {
+            // Summed as offsets from the point itself, which keeps the figures small.
+            let at = fine[index as usize];
+            let pull = CURVE_WEIGHTS
+                .iter()
+                .fold(Vec2::ZERO, |sum, (offset, weight)| {
+                    let other = fine[(index + offset).clamp(0, end) as usize];
+                    sum + (other - at) * *weight
+                });
+            at + pull / 10.0
+        })
+        .collect();
+    curve.push(last);
+    curve
+}
+
 /// Chaikin corner cutting, `passes` times, ends kept. Skipped (the points returned as they are)
 /// once the result would pass `limit` points.
 pub fn smooth(points: &[Pos2], passes: usize, limit: usize) -> Vec<Pos2> {

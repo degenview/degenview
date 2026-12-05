@@ -225,6 +225,7 @@ pub struct AlertInfo {
     /// For `rises_by` / `falls_by`: the percentage, and the price it counts from.
     pub percent: Option<String>,
     pub reference_price: Option<String>,
+    /// The currency the prices are in, or `points` for a stock market index.
     pub currency: String,
     /// `once` or `every_time`.
     pub frequency: AlertFrequencyKind,

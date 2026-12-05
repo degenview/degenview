@@ -247,6 +247,13 @@ Esc, switching tool, losing window focus, or the card going unseen (another tab)
 without a command, so a cancelled drawing is never an undo entry. A press and release within two
 pixels of each other makes no shape. Only the primary button draws and pans.
 
+A draft holds the pointer only while a press is held on the plot (`Gesture::holds_press`, which is
+what `claims_drag` asks). Between two clicks the price axis, the time axis and the script panes are
+dragged as ever and the draft stays. A drag begun off the plot is the chart's even when it ends on
+the plot: it places no point. Measured on TradingView (web, signed in, 2026-12-05): with a trend
+line half placed, both axes scale and the line stays half placed. **Different here:** there a drag
+of the plot also pans while it sets the second point; here the draft's drag does not pan.
+
 Selection hit-tests the real geometry: strokes, arrow glyphs, curves, and the interior of filled
 shapes. A selected drawing's handles win over everything beneath them. Shift-click builds a
 selection, which moves, locks, hides, duplicates and deletes together as one step.
@@ -298,6 +305,49 @@ bar over the window: a grip of dots, then one button per favorite.
   other is clicked.
 - **Not done.** No keyboard way to reorder, no per-chart list, no star on the ruler or Zoom In.
 
+## Points stand on bars
+
+The time of a placed or dragged point is the open of the bar under the pointer, empty space past
+either end included: the bar the crosshair's column stands on (`Projection::bar_anchor`). The price
+is the pointer's own. A drawing dragged whole (and a note's label) steps by the bars the pointer
+crosses, counted in time so a point on a bar stays exactly on one; a point between two bars (one
+placed by an older build or on a shorter timeframe) keeps its place between them until its own
+handle is dragged. A duplicate moves at least one bar across.
+`Projection::anchor` stays exact, for screen points worked out from a shape's own size (a picture's
+corner, a pinned table let loose). A point held to a shape (Shift's square and 45 degree line, the
+fixed Gann square) takes its bar first and its height follows (`Projection::on_column`), so the
+shape stays exact and a square's side is a whole number of bars. A held shape with any width keeps
+at least one bar of it (the next bar over, or the other side at the plot's edge), so a short drag
+cannot leave a square too narrow to draw.
+
+The magnet takes the bar from that column, but the weak magnet's 20 px radius is measured from the
+pointer itself.
+
+### Brush and Highlighter
+
+A stroke's samples stand on bars too: one where the pointer enters a bar, another each time the
+price has moved 2 px from the last, none thinned away afterwards. It is drawn along TradingView's
+curve (`geometry::brush_curve`): each segment cut into 5, each of those points the mean of its
+neighbours at offsets -4..=3 (weights 2,1,1,1,2,1,1,1 over 10, ends repeated), the stroke's own
+last point after them. Only a stroke carrying `smooth` is drawn so: new ones and those imported
+from TradingView. Strokes saved before have thinned samples that the curve would pull out of shape,
+and keep the Chaikin rounding. A build that does not know the field draws a new stroke the old way
+and drops the field if it saves the drawing again.
+
+### Against TradingView
+
+Observed live (BTCUSDT 1m, magnet off, 2026-12-04): trend line points land mid-bar, a dragged end
+steps bar to bar, a dragged line moves in whole bars. The brush's stored points (`getPoints`) carry
+bar times, its `smooth` property is 5, and synthetic pointer moves 1 px apart left one point per bar
+across and one every 2 to 3 px of price. The curve was measured from the vertices it draws on its
+canvas for strokes made with `createMultipointShape`; the test
+`a_brush_curve_is_the_one_tradingview_draws` holds them.
+
+On 2026-12-05: pointer steps of 0.25 to 2.6 px never left two brush samples closer than 2 px;
+flag, note, table, text and arrow mark placed at different places within one bar all took that bar's
+time; and a trend line under Shift was 45 degrees to the pixel after taking its bar. **Not
+measured:** pictures, and whether the 5 steps change with another `smooth` value.
+
 ## Magnet and Keep drawing
 
 The strip's magnet cycles Off → Weak → Strong. Strong snaps an anchor to the open, high, low or
@@ -316,6 +366,41 @@ asked for this; it was not observed on TradingView.
 
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).
+
+## Measuring with Shift
+
+With the cursor in hand (Cross, Dot or Arrow), **Shift and a drag** on empty plot, or **Shift+click,
+move and click**, shows the Ruler's box and readout without arming the Ruler
+(`ui/drawing/layer/measure.rs`). Its points land where the Ruler's would, magnet included: Shift is
+the gesture here and does not turn the magnet off.
+
+It is the layer's own view state, never a `Drawing`: no command, no undo step, nothing saved,
+synced, listed by the Object tree or MCP. A picture of the chart shows it, as it shows the chart.
+
+| Input | Measurement being placed | Finished measurement |
+|---|---|---|
+| Click, with or without Shift | sets the second point | removes it; the click does nothing else |
+| Shift+click on empty plot | sets the second point | removes it and starts the next |
+| Shift+click on a drawing | sets the second point | removes it and adds the drawing to the selection |
+| Drag the plot | places the second point (no pan) | removes it and pans |
+| Drag an axis | scales as usual; it stays | the same |
+| Escape, right-click | removes it (no menu) | the same |
+| Another tool, cursor, market or timeframe | removes it | the same |
+| A press anywhere on another card of the tab (plot, axis, pane, header; any button) | removes it | the same |
+
+A click means the modifiers recorded on its button event, not the frame's last ones. A picture of the
+chart shows the measurement with **Hide all drawings** on too, as the chart does.
+
+Losing window focus drops one being placed and keeps a finished one. Over a drawing or its handles
+Shift keeps what it did (a click builds the selection, a drag is the chart's), and with a tool armed
+it still constrains. Escape is spent on the measurement, not on the selection behind it.
+
+Measured on TradingView (web, signed in, 2026-12-05): Shift+click starts it, the pointer is followed
+without Shift, the next click (Shift or not) sets the end, then a click removes it, a Shift+click
+starts the next, a drag pans and removes it, and Escape and a right-click remove it with no menu.
+**Different here:** press-drag-release with Shift finishes the measurement in one gesture; the
+TradingView article describes only the clicks. **Not verified on TradingView:** Shift on one of its
+drawings, and the other cursors.
 
 ## Styles, text, templates
 
@@ -404,7 +489,7 @@ yet.
 Drawings project through the bars the chart draws: the constructed series on Renko, Kagi and the
 others, and the replay-truncated candles during replay. Times between bars interpolate. Times
 beyond the data count the bars the series can have there (`bucket::Calendar`: a stock's nights and
-weekends are none, a half day holds fewer; holidays are not known and count as weekdays); bars
+weekends and holidays are none, a half day holds fewer; a currency pair's weekend holds none); bars
 that follow no clock the app knows (a price-based chart type, a line chart's points, Oanda's weekend-closed markets:
 `DataSource::bar_clock`) extrapolate at their average interval. So a drawing anchored after the replay cursor
 stays where it is. Changing the chart type, the timeframe or the replay position never rewrites an

@@ -139,7 +139,7 @@ impl ChartWorkspace {
         }) {
             let timeframe = chart.timeframe_in(shared);
             if let Some(open_time) = chart.live_fold.apply(
-                source.grid(),
+                source.market_grid(symbol),
                 timeframe,
                 base,
                 &mut chart.candles,

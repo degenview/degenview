@@ -2716,6 +2716,11 @@ msgid "Change over the last 24 hours"
 msgstr "Variación en las últimas 24 horas"
 
 #: src/model/watchlist/quote.rs
+msgctxt "watchlist status"
+msgid "Delayed"
+msgstr "Retrasado"
+
+#: src/model/watchlist/quote.rs
 msgid "Change over the market's comparison window"
 msgstr "Cambio en la ventana de comparación del mercado"
 
@@ -4349,6 +4354,10 @@ msgstr "Las criptomonedas y acciones que añadas a una lista de seguimiento apar
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
 msgstr "Exchanges de criptomonedas"
+
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr "Sentimiento cripto"
 
 #: src/ui/alert/editor.rs src/ui/paper/account_sheet.rs
 msgid "Currency"
@@ -6219,8 +6228,8 @@ msgid "Filter by portfolio"
 msgstr "Filtrar por cartera"
 
 #: src/ui/chart/symbol_picker/search.rs
-msgid "Filter indices and portfolio views"
-msgstr "Filtrar índices y vistas de cartera"
+msgid "Filter sentiment charts and portfolio views"
+msgstr "Filtrar gráficos de sentimiento y vistas de cartera"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Filter levels"
@@ -7421,6 +7430,10 @@ msgstr "Indicadores: añade uno al gráfico activo"
 msgid "Indicators: this chart takes none"
 msgstr "Indicadores: este gráfico no admite ninguno"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr "Índices"
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr "Infinito"
@@ -7857,6 +7870,10 @@ msgstr "Nombre del diseño"
 msgid "Layout name only"
 msgstr "Solo el nombre del diseño"
 
+#: src/model/tab/title.rs
+msgid "stale"
+msgstr "desactualizado"
+
 #: src/ui/workspace/toolbar.rs
 msgid "Layout: {help}"
 msgstr "Diseño: {help}"
@@ -8132,6 +8149,10 @@ msgstr "Línea {line}: la comisión no es un número igual o mayor que cero."
 #: src/model/portfolio/csv.rs
 msgid "Line {line}: the price is not a number of zero or more."
 msgstr "Línea {line}: el precio no es un número igual o mayor que cero."
+
+#: src/model/portfolio/csv.rs
+msgid "Line {line}: this market can't be held in a portfolio."
+msgstr "Línea {line}: este mercado no se puede mantener en una cartera."
 
 #: src/model/portfolio/csv.rs
 msgid "Line {line}: total value differs from price × amount."
@@ -8640,10 +8661,6 @@ msgstr "Mercado cerrado"
 #: src/ui/settings/network/mod.rs
 msgid "Market data, live price feeds, updates, link previews, webhooks, AI requests, chart sharing and live trading."
 msgstr "Datos de mercado, precios en vivo, actualizaciones, vistas previas de enlaces, webhooks, solicitudes de IA, compartir gráficos y trading en real."
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
-msgstr "Índices de mercado"
 
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Market open"
@@ -9844,6 +9861,10 @@ msgstr "No es una sesión. Escríbela como 0930-1600, con los días tras dos pun
 #: src/ui/settings/brokers.rs
 msgid "Not allowed"
 msgstr "No permitido"
+
+#: src/model/watchlist/text.rs
+msgid "Not an index DegenView charts"
+msgstr "No es un índice que DegenView muestre"
 
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
@@ -11178,6 +11199,10 @@ msgstr "Punto en la espiral"
 msgid "Point {number}"
 msgstr "Punto {number}"
 
+#: src/model/alert/unit/mod.rs
+msgid "Points"
+msgstr "Puntos"
+
 #: src/model/drawings/tool.rs
 msgid "Polyline"
 msgstr "Polilínea"
@@ -12064,6 +12089,10 @@ msgstr "Quitar de favoritos"
 #: src/ui/chart/card/header.rs
 msgid "Remove from watchlist"
 msgstr "Quitar de la lista de seguimiento"
+
+#: src/ui/chart/card/header.rs
+msgid "Data is delayed"
+msgstr "Los datos llevan retraso"
 
 #: src/ui/webhook/editor.rs
 msgid "Remove header"
@@ -16052,6 +16081,15 @@ msgstr "Esta clave puede mover fondos. DegenView nunca mueve fondos y no lo nece
 msgid "This key can view but not trade."
 msgstr "Esta clave puede ver, pero no operar."
 
+#: src/model/portfolio/mod.rs
+msgid "This market can't be held in a portfolio."
+msgstr "Este mercado no se puede mantener en una cartera."
+
+#: src/model/chart/kind.rs
+#: src/ui/chart/settings/indicators.rs
+msgid "This market has no volume at this timeframe"
+msgstr "Este mercado no tiene volumen en este marco temporal"
+
 #: src/ui/settings/brokers.rs
 msgid "This key can view but not trade. You can watch balances and orders; to place orders, create a key with the Trade permission."
 msgstr "Esta clave puede consultar pero no operar. Puedes ver saldos y órdenes; para enviar órdenes, crea una clave con el permiso de trading."
@@ -16655,6 +16693,18 @@ msgstr "Tipografía"
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "US Dollar"
 msgstr "Dólar estadounidense"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
+msgstr "Buscar índices"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
+msgstr "Escribe el nombre o el ticker de un índice: US500, DE30, JP225."
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
+msgstr "Índices de EE. UU."
 
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
@@ -17992,10 +18042,6 @@ msgstr "color.red, math.pi y el resto de valores fijos."
 #: src/service/update/archive.rs
 msgid "could not measure it ({error})"
 msgstr "no se ha podido medir ({error})"
-
-#: src/model/tab/title.rs
-msgid "delayed"
-msgstr "con retraso"
 
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"
@@ -22097,6 +22143,17 @@ msgstr "Orden simulada de {symbol} cancelada: cotiza en {quote}, que una cuenta 
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "Posición simulada de {quantity} {symbol} eliminada sin ganancias ni pérdidas: cotiza en {quote}, que una cuenta en {currency} no puede contabilizar"
+
+#: src/model/labels.rs
+msgid "{count} min delayed"
+msgid_plural "{count} min delayed"
+msgstr[0] "{count} min de retraso"
+msgstr[1] "{count} min de retraso"
+
+#: src/model/labels.rs
+msgctxt "badge beside a delayed price"
+msgid "D"
+msgstr "D"
 
 #: src/ui/chart/legend/mod.rs
 msgid "Hide indicators legend"

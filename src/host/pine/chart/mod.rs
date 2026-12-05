@@ -444,7 +444,10 @@ impl ChartRuns {
         let revision = RunRevision {
             candles: bars.fingerprint,
             visible_range: chart.visible_range,
-            last_is_closed: last_candle_is_closed(chart.bars, now_ms),
+            last_is_closed: last_candle_is_closed(
+                chart.bars,
+                chart.series.symbol.market_time_ms(now_ms),
+            ),
         };
         let bars = Arc::clone(&bars.bars);
         let visible_ids: HashSet<u64> = instances
