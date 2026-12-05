@@ -1,4 +1,5 @@
 use super::Biquote;
+use super::klines::bars_url;
 use super::quotes::close_before;
 use crate::ports::fakes::Rig;
 use crate::venue::candles::{CandleRequest, CandleSource};
@@ -151,4 +152,39 @@ fn the_previous_close_is_the_day_before_a_weekend_included() {
     let share = [bar("2026-11-12", 1.0), bar("2026-11-13", 2.0)];
     assert_eq!(close_before(&share, day("2026-11-16")), Some(2.0));
     assert_eq!(close_before(&share, day("2026-11-12")), None);
+}
+
+#[test]
+fn the_oldest_week_of_a_rolling_window_is_dropped_when_its_first_days_are_gone() {
+    let rig = Rig::new();
+    // Tuesday 29 April 2025 is the oldest day kept: its week began on Monday.
+    let rows: Vec<String> = ["04-29", "04-30", "05-01", "05-02", "05-05", "05-06"]
+        .iter()
+        .map(|day| {
+            format!(r#"{{"openTime":"2025-{day}T00:00:00Z","open":1,"high":1,"low":1,"close":1}}"#)
+        })
+        .collect();
+    rig.http
+        .on("/ohlc", &format!(r#"{{"bars":[{}]}}"#, rows.join(",")));
+    rig.http
+        .on("/ohlc", &format!(r#"{{"bars":[{}]}}"#, rows.join(",")));
+    let symbol = VenueSymbol::new(DataSource::Biquote, "EURUSD");
+    let monday = parse_iso8601("2025-05-05T00:00:00Z").unwrap();
+    for request in [
+        CandleRequest::latest(&symbol, Timeframe::WEEK_1, 50),
+        CandleRequest::between(&symbol, Timeframe::WEEK_1, 0, monday + 7 * 86_400_000, 50),
+    ] {
+        let weeks = venue(&rig).fetch_candles(&request).expect("candles");
+        let opens: Vec<i64> = weeks.iter().map(|week| week.open_time).collect();
+        assert_eq!(opens, [monday]);
+    }
+}
+
+#[test]
+fn a_range_ending_just_after_a_bar_opens_asks_for_that_bar() {
+    let midnight = parse_iso8601("2026-11-16T00:00:00Z").unwrap();
+    let url = |before| bars_url("EURUSD", Timeframe::HOUR_1, 10, Some(before));
+    assert!(url(midnight + 1).contains("&to=2026-11-16T00%3A00%3A00"));
+    // A cursor at the open itself still leaves the bar out.
+    assert!(url(midnight).contains("&to=2026-11-15T23%3A59%3A59"));
 }

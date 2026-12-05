@@ -27,7 +27,6 @@ fn input<'a>(timeframe: Timeframe, newest: Option<&'a Kline>, now_ms: i64) -> Co
     CountdownInput {
         chart_type: ChartType::Candles,
         source: DataSource::Binance,
-        symbol: "BTCUSDT",
         timeframe,
         newest,
         now_ms,
@@ -287,7 +286,7 @@ fn price_based_types_have_no_countdown_and_heikin_ashi_has() {
             "{chart_type:?}"
         );
         assert_eq!(
-            eligible(chart_type, DataSource::Binance, "BTCUSDT"),
+            eligible(chart_type, DataSource::Binance),
             chart_type.is_time_based()
         );
     }
@@ -297,7 +296,7 @@ fn price_based_types_have_no_countdown_and_heikin_ashi_has() {
 fn only_sources_with_utc_candles_count_down() {
     let counting: Vec<_> = DataSource::ALL
         .into_iter()
-        .filter(|source| source.counts_down_bars("EURUSD"))
+        .filter(|source| source.counts_down_bars())
         .collect();
     assert_eq!(
         counting,
@@ -314,25 +313,13 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Hyperliquid,
             DataSource::DexScreener,
             DataSource::Oanda,
-            DataSource::Biquote,
         ]
     );
 }
 
 #[test]
-fn a_biquote_share_or_index_has_no_countdown_and_its_currencies_and_coins_do() {
-    for (symbol, counts) in [
-        ("AAPL", false),
-        ("US500", false),
-        ("EURUSD", true),
-        ("BTCUSD", true),
-    ] {
-        assert_eq!(
-            eligible(ChartType::Candles, DataSource::Biquote, symbol),
-            counts,
-            "{symbol}"
-        );
-    }
+fn biquote_publishes_no_hours_so_its_charts_have_no_countdown() {
+    assert!(!eligible(ChartType::Candles, DataSource::Biquote));
 }
 
 #[test]

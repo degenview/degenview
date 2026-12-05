@@ -451,13 +451,12 @@ fn price_line(
     height
 }
 
-/// Whether the market trades now: crypto around the clock, a share when its market is open.
-/// `None` while a share's market has not said.
+/// Whether the market trades now: crypto around the clock, a share or a biquote market when its
+/// quote says so. `None` while it has not said.
 fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'static str, bool)> {
     if MarketHours::for_source(result.source) == MarketHours::UsStock
-        || result
-            .source
-            .is_shutting_biquote_market(&result.full_symbol)
+        // biquote publishes no hours and shuts some of its tokens too: only its quote says.
+        || result.source == DataSource::Biquote
     {
         return match quote.map(|quote| quote.freshness) {
             Some(Freshness::Live) => Some((tr!("Market open"), true)),
@@ -607,6 +606,20 @@ fn signed_percent(percent: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_biquote_token_is_open_or_shut_as_its_quote_says() {
+        let token = SearchResult::new(DataSource::Biquote, "KOUSDT", "KOUSDT");
+        let quoted = |freshness| WatchlistQuote {
+            freshness,
+            ..WatchlistQuote::default()
+        };
+        let shut = status(&token, Some(&quoted(Freshness::MarketClosed)));
+        assert_eq!(shut.map(|(_, open)| open), Some(false));
+        let trading = status(&token, Some(&quoted(Freshness::Live)));
+        assert_eq!(trading.map(|(_, open)| open), Some(true));
+        assert_eq!(status(&token, None), None);
+    }
 
     #[test]
     fn changes_carry_their_sign() {

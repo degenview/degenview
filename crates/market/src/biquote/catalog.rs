@@ -4,7 +4,7 @@
 //! since `GOLD` or a company's name is not spelled by an id.
 
 use super::{BASE_URL, Biquote};
-use crate::catalog::search::WIDE_HITS;
+use crate::catalog::search::HITS;
 use crate::error::ProviderError;
 use crate::ports::http::Request;
 use crate::venue::search::{Cut, Found, NamedAssets, SearchResult, SymbolSearch};
@@ -72,7 +72,7 @@ impl SymbolSearch for Biquote {
             .filter(|instrument| instrument.matches(&needle))
             .map(Instrument::hit)
             .collect();
-        Ok(Found::ranked(hits, needle, Cut::First(WIDE_HITS)))
+        Ok(Found::ranked(hits, needle, Cut::First(HITS)))
     }
 }
 

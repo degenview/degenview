@@ -287,9 +287,10 @@ impl ChartCard {
             // The countdown's width comes from what the chart could show, not from what it shows
             // now, so the axis keeps its width as the digits change and as the countdown comes
             // and goes with the connection.
-            if let Some(timeframe) = self.timeframe.filter(|_| {
-                style.bar_countdown && countdown::eligible(chart_type, data.source, data.symbol)
-            }) {
+            if let Some(timeframe) = self
+                .timeframe
+                .filter(|_| style.bar_countdown && countdown::eligible(chart_type, data.source))
+            {
                 for text in countdown::widest_texts(timeframe) {
                     widest = widest.max(measure(&text));
                 }

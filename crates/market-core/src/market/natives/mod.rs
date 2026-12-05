@@ -8,7 +8,6 @@
 use super::bucket::{FoldPlan, Grid};
 use super::samples;
 use super::source::DataSource;
-use crate::market::grammar::biquote;
 use crate::market::index::IndexHours;
 use crate::{TimeUnit, Timeframe};
 use std::time::Duration;
@@ -425,18 +424,14 @@ impl DataSource {
         (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
     }
 
-    /// Whether the bars of `symbol` close on the UTC clock, which a countdown to a bar's close
-    /// needs.
+    /// Whether the source's bars close on the UTC clock, which a countdown to a bar's close needs.
     /// Not a source without candles of its own (CoinGecko's are cut from price samples that come
     /// minutes late, the rest draw lines), and not a stock's: its bars follow a session with
-    /// holidays that nothing here knows, so a countdown would run through a closed market. That
-    /// holds for the shares and indices biquote lists next to its currencies and coins.
-    pub fn counts_down_bars(self, symbol: &str) -> bool {
-        let session = matches!(
-            self.biquote_class(symbol),
-            Some(biquote::Class::Stock | biquote::Class::Index)
-        );
-        !self.natives().is_empty() && self.grid() == Grid::Utc && !session
+    /// holidays that nothing here knows, so a countdown would run through a closed market. Nor
+    /// biquote's, for the same reason: it publishes no hours, and shuts its currencies, indices,
+    /// shares and some of its tokens.
+    pub fn counts_down_bars(self) -> bool {
+        !self.natives().is_empty() && self.grid() == Grid::Utc && self != Self::Biquote
     }
 
     /// How `timeframe` is made from the source's own candles; `None` for a source that has none

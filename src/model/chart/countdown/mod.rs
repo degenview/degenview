@@ -30,13 +30,13 @@ const STALE_AFTER_REFRESHES: i64 = 3;
 /// trusted for this market (a stamp the provider rounds to a second is not a disagreement).
 const CLOSE_TOLERANCE_MS: i64 = SECOND_MS;
 
-/// Whether a chart of `chart_type` of `symbol` on `source` has bars that close on a clock. A price-based type
+/// Whether a chart of `chart_type` on `source` has bars that close on a clock. A price-based type
 /// (Renko, Kagi, Line Break, Point & Figure, Range) closes a bar when the price has moved, which
 /// no countdown can promise. Heikin Ashi has one bar per source candle and counts down with it.
 /// A source whose candles are not cut on the UTC grid, or are not real-time bars, has no
 /// countdown either (see [`DataSource::counts_down_bars`]).
-pub fn eligible(chart_type: ChartType, source: DataSource, symbol: &str) -> bool {
-    chart_type.is_time_based() && source.counts_down_bars(symbol)
+pub fn eligible(chart_type: ChartType, source: DataSource) -> bool {
+    chart_type.is_time_based() && source.counts_down_bars()
 }
 
 /// What is known of one chart at one instant.
@@ -45,7 +45,6 @@ pub struct CountdownInput<'a> {
     /// The type the chart draws (`ChartStyle::effective_type`).
     pub chart_type: ChartType,
     pub source: DataSource,
-    pub symbol: &'a str,
     pub timeframe: Timeframe,
     /// The newest candle of the market, which is the forming bar while the market is live.
     pub newest: Option<&'a Kline>,
@@ -71,7 +70,7 @@ impl Countdown {
     /// clock-cut bars, a replay, nothing loaded, data that stopped arriving, a provider whose
     /// candles are not on the grid.
     pub fn resolve(input: &CountdownInput) -> Option<Self> {
-        if !eligible(input.chart_type, input.source, input.symbol) || input.replay {
+        if !eligible(input.chart_type, input.source) || input.replay {
             return None;
         }
         let newest = input.newest?;

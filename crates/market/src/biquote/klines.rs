@@ -24,7 +24,7 @@ const PAGING: Paging = Paging {
     page: MAX_PER_REQUEST,
     max_candles: MAX_PER_REQUEST,
     pause: Duration::ZERO,
-    history_start: HistoryStart::ShortPage,
+    history_start: HistoryStart::Rolling,
 };
 
 pub(super) fn bars_url(id: &str, bar: Timeframe, limit: usize, before: Option<i64>) -> String {
@@ -33,10 +33,11 @@ pub(super) fn bars_url(id: &str, bar: Timeframe, limit: usize, before: Option<i6
         encode_component(id),
         bar.interval(),
     );
-    // `to` takes the bar that opens at it, so ask for the second before the cursor.
+    // `to` takes the bar that opens at it and is written in whole seconds, so ask for the second
+    // the millisecond before the cursor falls in.
     if let Some(before) = before {
         url.push_str("&to=");
-        url.push_str(&encode_component(&iso8601(before.saturating_sub(1_000))));
+        url.push_str(&encode_component(&iso8601(before.saturating_sub(1))));
     }
     url
 }

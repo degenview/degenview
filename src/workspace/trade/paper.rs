@@ -46,7 +46,7 @@ impl ChartWorkspace {
                 let market = InstrumentId::new(chart.source, chart.symbol.as_str());
                 let snapshot = self.quote_book.get(&market);
                 snapshot_demand.push(market);
-                snapshot_quote(instrument.key, snapshot.as_ref(), wall_clock)
+                snapshot_quote(instrument.key, chart.source, snapshot.as_ref(), wall_clock)
             };
             let Some(quote) = quote else {
                 continue;
@@ -172,9 +172,12 @@ pub(in crate::workspace) fn paper_quote_owner(workspace_id: u64) -> u64 {
 
 /// A paper quote from a real-time snapshot of the market (the watchlist quote book), for charts
 /// whose own bars may be late. Withheld unless the snapshot is current; the book ages an
-/// unrefreshed one into `Stale` itself.
+/// unrefreshed one into `Stale` itself. Where a price is only as new as its tick
+/// ([`DataSource::prices_age_from_their_tick`]) it is stamped with the tick's time, so the engine's
+/// age limit sees how old it is.
 fn snapshot_quote(
     instrument_key: String,
+    source: DataSource,
     snapshot: Option<&WatchlistQuote>,
     now_ms: i64,
 ) -> Option<PaperQuote> {
@@ -187,12 +190,16 @@ fn snapshot_quote(
         Freshness::MarketClosed => false,
         _ => return None,
     };
+    let timestamp = snapshot
+        .timestamp_ms
+        .filter(|_| source.prices_age_from_their_tick())
+        .map_or(now_ms, |tick_ms| tick_ms.min(now_ms));
     Some(PaperQuote {
         instrument_key,
         bid: None,
         ask: None,
         last: Some(last),
-        timestamp: now_ms,
+        timestamp,
         is_market_open,
     })
 }
@@ -308,6 +315,23 @@ mod tests {
         assert!(crypto.is_market_open);
     }
 
+    #[test]
+    fn a_snapshot_of_an_old_tick_is_stamped_with_the_ticks_time() {
+        let tick = WatchlistQuote {
+            timestamp_ms: Some(1_000),
+            ..snapshot(Some(50.95), Freshness::Live)
+        };
+        let stamp = |source| {
+            snapshot_quote("x".into(), source, Some(&tick), 100_000)
+                .expect("quote")
+                .timestamp
+        };
+        assert_eq!(stamp(DataSource::Biquote), 1_000);
+        assert_eq!(stamp(DataSource::Tiingo), 1_000);
+        // Alpaca's time is its last trade's, which says nothing against the price still standing.
+        assert_eq!(stamp(DataSource::Alpaca), 100_000);
+    }
+
     fn snapshot(last: Option<f64>, freshness: Freshness) -> WatchlistQuote {
         WatchlistQuote {
             last,
@@ -319,12 +343,19 @@ mod tests {
     #[test]
     fn a_current_snapshot_prices_a_late_chart_stamped_with_the_read_time() {
         let live = snapshot(Some(200.0), Freshness::Live);
-        let quote = snapshot_quote("alpaca:AAPL".into(), Some(&live), 5_000).expect("quote");
+        let quote = snapshot_quote("alpaca:AAPL".into(), DataSource::Alpaca, Some(&live), 5_000)
+            .expect("quote");
         assert_eq!(quote.last, Some(200.0));
         assert_eq!(quote.timestamp, 5_000);
         assert!(quote.is_market_open);
         let closed = snapshot(Some(200.0), Freshness::MarketClosed);
-        let quote = snapshot_quote("alpaca:AAPL".into(), Some(&closed), 5_000).expect("quote");
+        let quote = snapshot_quote(
+            "alpaca:AAPL".into(),
+            DataSource::Alpaca,
+            Some(&closed),
+            5_000,
+        )
+        .expect("quote");
         assert!(!quote.is_market_open);
     }
 
@@ -338,7 +369,15 @@ mod tests {
             Some(snapshot(Some(f64::NAN), Freshness::Live)),
             None,
         ] {
-            assert!(snapshot_quote("alpaca:AAPL".into(), quote.as_ref(), 5_000).is_none());
+            assert!(
+                snapshot_quote(
+                    "alpaca:AAPL".into(),
+                    DataSource::Alpaca,
+                    quote.as_ref(),
+                    5_000
+                )
+                .is_none()
+            );
         }
     }
 

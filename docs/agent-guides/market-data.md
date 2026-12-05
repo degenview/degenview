@@ -378,13 +378,20 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - <a id="biquote"></a>**biquote** (`crates/market/src/biquote/`, <https://biquote.io/docs/>; measured
   2026-12-05) lists currencies, metals, oil, indices, US shares, coins and Turkish bazaar gold in one
   source, so what a market is comes from its id (`grammar::biquote::class`): picker tabs, labels,
-  artwork, whether it shuts. Prices are indicative mid prices from third parties.
+  artwork. Prices are indicative mid prices from third parties.
   - Rolling retention, not an archive: 1m 300 bars, 5m 288, 15m and 30m 192, 1h 168, 4h 180,
-    1D 500. Weeks and months fold from days, so a 1W chart has about 70 bars.
+    1D 500. Weeks and months fold from days, so a 1W chart has about 70 bars. A short answer is
+    therefore not the market's start (`HistoryStart::Rolling`): an oldest fold that begins before
+    the first bar kept is dropped.
   - `volume` is filled for the `…USDT` markets only (`provides_volume`); `tickVolume` is not read.
   - `/symbols` is mostly dead names: `quotedWithinDays=7` keeps about 730 of 2,100.
   - A quote's `marketState` becomes `SourceQuote::market_closed`, the only thing that says a shut
     market is shut, so paper orders price from the quote book (`bars_are_real_time` is false).
+    Tokens close too (`UNHUSDT`, class crypto), so the picker asks the quote of every market.
+    With no hours published, no chart has a bar countdown.
+  - A tick may be minutes old while the market is `open` (Turkish dealers), so paper trading ages
+    the quote from its tick (`prices_age_from_their_tick`); the watchlist does not.
+  - Search keeps its best hits of each kind (`Cut::First`), so a tab is not emptied by the rest.
   - The day change is measured from the previous daily close, read once a day per market
     (a currency's short Sunday bar is passed over). `dayDiffPercent` measured against a close two
     days back and is not read.
