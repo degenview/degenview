@@ -11,6 +11,7 @@ use crate::model::chart::sync::TimeAxis;
 use crate::pine::time::bucket::seconds_of;
 use crate::service::provider_message;
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
+use degenview_market_core::market::cmc::LatestReading;
 
 /// What one call to [`ChartCard::body`] draws and reports on.
 pub(super) struct BodyArgs<'a> {
@@ -73,7 +74,26 @@ pub(super) fn source_bar_seconds(
     (seconds > 0.0).then(|| seconds.round())
 }
 
+/// Whether the card's body is a CoinMarketCap "Latest" gauge: it writes the reading itself, and
+/// draws no series.
+pub(super) fn draws_gauge(symbol: &str, source: DataSource) -> bool {
+    source == DataSource::CoinMarketCap && degenview_market_core::market::cmc::is_latest(symbol)
+}
+
 impl ChartCard {
+    /// The gauge of a "Latest" card, in what the header leaves of the plot. Returns its
+    /// accessibility description.
+    pub(super) fn paint_gauge(
+        &self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        plot: Rect,
+        symbol: &str,
+        reading: &LatestReading,
+    ) -> String {
+        crate::ui::chart::cmc_gauge::paint(ui, painter, self.below_header(plot), symbol, reading)
+    }
+
     /// What stands in for the chart when there is nothing to plot: the error, nothing, or the CMC
     /// gauge. `true` when it did, and the frame ends there.
     pub(super) fn paint_placeholder(
@@ -117,12 +137,9 @@ impl ChartCard {
             }
             return true;
         }
-        if args.source == DataSource::CoinMarketCap
-            && degenview_market_core::market::cmc::is_latest(args.symbol)
-        {
+        if draws_gauge(args.symbol, args.source) {
             if let Some(reading) = crate::service::cmc_latest_reading(args.symbol) {
-                let description =
-                    crate::ui::chart::cmc_gauge::paint(ui, painter, rect, args.symbol, &reading);
+                let description = self.paint_gauge(ui, painter, rect, args.symbol, &reading);
                 response.widget_info(|| {
                     egui::WidgetInfo::labeled(egui::WidgetType::Panel, true, &description)
                 });
