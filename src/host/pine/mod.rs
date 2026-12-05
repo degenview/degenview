@@ -1022,8 +1022,9 @@ mod tests {
     /// Kraken serves its newest candles only, how many is not for the app to say.
     #[test]
     fn nothing_is_put_before_candles_of_a_venue_with_no_known_reach() {
-        // Kraken serves its newest 720; Alpaca ends a page at a window of its own.
-        for symbol in ["KRAKEN:ETH/USD", "ALPACA:AAPL"] {
+        // Kraken serves its newest 720; Alpaca ends a page at a window of its own; a Bitvavo
+        // page can be short in the middle of its history, which ends a paged request there.
+        for symbol in ["KRAKEN:ETH/USD", "ALPACA:AAPL", "BITVAVO:ETH-EUR"] {
             let key = SecurityKey {
                 symbol: symbol.to_owned(),
                 ..series_key(3_600.0, SeriesDepth::Chart)

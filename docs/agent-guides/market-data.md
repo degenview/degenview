@@ -469,7 +469,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   series is fetched instead for: intrabars from a series of its own length or the reverse;
   intrabars by `calc_bars_count` (the fetch's extra base candles seed a ticker construction); more
   than one request of the venue reaches (`CandleSource::request_reach`, in its base candles), and
-  older candles at all where that is not one number (None: Kraken's newest 720, Alpaca's page window, Tiingo, the
+  older candles at all where that is not one number (None: Kraken's newest 720, Alpaca's page window, Bitvavo's short pages, Tiingo, the
   venues that serve no range); and a source that cannot serve older candles by themselves. A new
   venue adds nothing to be safe: the default never puts two requests together.
 - A candle folded from finer ones holds what the ask's end let in. One the chart's end cuts
