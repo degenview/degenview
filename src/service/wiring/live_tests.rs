@@ -150,7 +150,7 @@ fn live_yahoo_first_candle_of_a_window_is_whole() {
     ];
     for timeframe in natives {
         let wide = yahoo
-            .fetch_candles(&CandleRequest::latest(&aapl, timeframe, 300))
+            .fetch_candles(&CandleRequest::latest(&aapl, timeframe, 900))
             .expect("wide window");
         // One mid session, and the newest one after a night.
         let middle = wide.len() / 2;
