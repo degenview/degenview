@@ -115,6 +115,17 @@ impl Held {
         (complete || fresh).then(|| self.candles[..count].to_vec())
     }
 
+    /// The open of the candle to ask the source from, for a chart ending at `end_ms`: the newest
+    /// held before it, or the first that may have changed if that is older. None when nothing held
+    /// opens before the end.
+    fn ask_from(&self, end_ms: Option<i64>) -> Option<i64> {
+        let newest = self.candles[..before_end(&self.candles, end_ms)].last()?;
+        Some(
+            self.unsettled_from
+                .map_or(newest.open_time, |from| from.min(newest.open_time)),
+        )
+    }
+
     /// Whether the oldest `count` candles are final.
     fn is_final(&self, count: usize) -> bool {
         let newest = count
@@ -375,58 +386,47 @@ impl<'a> Reader<'a> {
         all: impl FnOnce() -> Option<Vec<Kline>>,
         since: impl FnOnce(i64) -> Option<Vec<Kline>>,
     ) -> Option<Vec<Kline>> {
-        let held = match self.held(slot) {
-            Some(held) => Some(held),
-            None => match self.cache.relative(slot) {
-                Some(relative) => match (self.reach)(&relative.candles) {
-                    Reach::Series(candles) => {
-                        // As old as what it was made of: its newest candles are refreshed as
-                        // theirs would be.
-                        let held = Held {
-                            candles,
-                            ..relative
-                        };
-                        self.keep(slot.clone(), held.clone());
-                        Some(held)
-                    }
-                    Reach::Whole => None,
-                    Reach::Failed => return None,
-                },
-                None => None,
-            },
-        };
-        let extended = match held {
-            Some(held) => {
-                if let Some(candles) = held.answer(end_ms, settle_ms, now_ms, self.folded) {
-                    return Some(candles);
-                }
-                match held.candles[..before_end(&held.candles, end_ms)].last() {
-                    Some(newest) => {
-                        // From the first that may have changed, if that is older than the newest.
-                        let from = held
-                            .unsettled_from
-                            .map_or(newest.open_time, |from| from.min(newest.open_time));
-                        splice(held.candles, since(from)?, from)
-                    }
-                    None => None,
-                }
-            }
-            None => None,
-        };
-        let mut candles = match extended {
-            Some(candles) => candles,
-            None => all()?,
-        };
-        let fetched = Held {
-            candles: candles.clone(),
-            end_ms,
-            fetched_at: now_ms,
+        let fetched = |candles: Vec<Kline>| Held {
             unsettled_from: settle_ms
                 .and_then(|settle| first_unsettled(&candles, settle, now_ms, end_ms)),
+            candles,
+            end_ms,
+            fetched_at: now_ms,
         };
-        self.keep(slot.clone(), fetched);
-        candles.truncate(before_end(&candles, end_ms));
-        Some(candles)
+        // This chart's own series, or the one held for another that this one's is made of.
+        let (held, relative) = match self.held(slot) {
+            Some(own) => (Some(own), false),
+            None => (self.cache.relative(slot), true),
+        };
+        let current = match held {
+            Some(held) => match held.answer(end_ms, settle_ms, now_ms, self.folded) {
+                Some(answer) if !relative => return Some(answer),
+                // As old as it was: what is made of it is refreshed when it would have been.
+                Some(_) => Some(held),
+                None => match held.ask_from(end_ms) {
+                    Some(from) => splice(held.candles, since(from)?, from).map(fetched),
+                    None => None,
+                },
+            },
+            None => None,
+        };
+        // Only once it is up to this chart's end is a relative cut or added to: how far back it
+        // is to reach is counted from there, as by a fetch of the whole series.
+        let current = match current {
+            Some(current) if relative => match (self.reach)(&current.candles) {
+                Reach::Series(candles) => Some(Held { candles, ..current }),
+                Reach::Whole => None,
+                Reach::Failed => return None,
+            },
+            current => current,
+        };
+        let current = match current {
+            Some(current) => current,
+            None => fetched(all()?),
+        };
+        let answer = current.candles[..before_end(&current.candles, end_ms)].to_vec();
+        self.keep(slot.clone(), current);
+        Some(answer)
     }
 }
 
@@ -878,6 +878,31 @@ mod tests {
             .candles(&key(), from(60, 60), SETTLE, LATER, never, tail)
             .unwrap();
         assert_eq!(closes(&answer), [(60, 1.0), (120, 2.0)]);
+    }
+
+    /// A series held for a chart that ends earlier (bar replay) is brought up to the new end
+    /// before it is cut: it reaches back as far as a fetch of the new ask, not further.
+    #[test]
+    fn a_series_held_short_of_the_end_is_brought_up_to_it_before_it_is_cut() {
+        let (cache, hold) = seeded();
+        // The newest two before the chart's end, as a fetch by count gives them.
+        let newest_two =
+            |held: &[Kline]| Reach::Series(held[held.len().saturating_sub(2)..].to_vec());
+        let chart = Some(ChartSpan {
+            start_ms: 60,
+            end_ms: 360,
+            spacing_ms: 60,
+        });
+        let tail = |from| {
+            assert_eq!(from, 120);
+            Some(candles(&[120, 180, 240, 300], 2.0))
+        };
+        let answer = cache
+            .held_by(&hold)
+            .reaching(&newest_two)
+            .candles(&key(), chart, SETTLE, LATER, never, tail)
+            .unwrap();
+        assert_eq!(closes(&answer), [(240, 2.0), (300, 2.0)]);
     }
 
     #[test]

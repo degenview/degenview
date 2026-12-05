@@ -459,7 +459,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   candles of OKX: 25 s), and the script waits for every one of them.
 - The chart's start only says how far back its answer reaches, never which series it is. A start
   nothing is held for (older history paged in, another chart timeframe) is answered from a series
-  held for another one (`KlineSecurityDataProvider::reach`): cut where this one begins (the newest
+  held for another one (`KlineSecurityDataProvider::reach`). That one is first brought up to this
+  chart's end, so how far back it reaches is counted from there: one held for a bar replay would
+  otherwise keep its old start and grow by everything since. It is then cut where this one begins (the newest
   `series_count`, or for intrabars of the chart's span, from `chart_intrabar_start`), or with only
   the older candles fetched and put before it. It must give what a fresh fetch would, so the whole
   series is fetched instead for: intrabars from a series of its own length or the reverse;
