@@ -198,7 +198,9 @@ impl Ibkr {
             tr!("Past trades"),
             Some(tr!("The fills the statement carries, newest first.")),
         );
-        if report.trades.is_empty() {
+        if let Some(raw) = &snapshot.report {
+            views::trades(ui, raw, report);
+        } else if report.trades.is_empty() {
             trades::empty(ui, report);
         } else {
             trades::table(ui, &report.trades);

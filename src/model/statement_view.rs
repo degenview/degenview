@@ -5,7 +5,8 @@
 //! Pure: no words for a person and no drawing. The app supplies the titles and formats the values.
 
 use crate::model::statement_columns::column_key;
-use degenview_broker_core::{Cell, Section};
+use degenview_broker_core::ibkr::flex;
+use degenview_broker_core::{Cell, Section, TradeSide};
 
 /// One column of a view: what its header says and how its cell is read.
 #[derive(Clone, Debug, PartialEq)]
@@ -18,7 +19,10 @@ pub struct ViewColumn {
 #[derive(Clone, Debug, PartialEq)]
 pub enum CellSpec {
     Text(ColumnRef),
+    /// A signed size: a position's shares, where a short is negative.
     Count(ColumnRef),
+    /// An unsigned size: a fill's shares, where the side already carries the sign.
+    Size(ColumnRef),
     Price {
         value: ColumnRef,
         currency: ColumnRef,
@@ -27,6 +31,12 @@ pub enum CellSpec {
         value: ValueExpr,
         currency: ColumnRef,
     },
+    /// The moment of a fill: `DateTime`, or `OpenDateTime` for a closed lot, in the statement's
+    /// New York time.
+    Moment,
+    /// The side of a fill: `Buy/Sell`, or the quantity's sign when the statement leaves the side
+    /// out; a closed lot is read as the fill that opened it.
+    Side,
 }
 
 impl CellSpec {
@@ -42,11 +52,26 @@ impl CellSpec {
     /// read their value; a count reads its column; a text column has no number.
     pub fn number(&self, section: &Section, row: usize) -> Option<f64> {
         match self {
-            Self::Text(_) => None,
+            Self::Text(_) | Self::Moment | Self::Side => None,
             Self::Count(column) => number(section, row, *column),
+            Self::Size(column) => number(section, row, *column).map(f64::abs),
             Self::Price { value, .. } => number(section, row, *value),
             Self::Money { value, .. } => value.eval(section, row),
         }
+    }
+
+    /// The fill's moment for a [`Self::Moment`] column, in UTC milliseconds.
+    pub fn moment(&self, section: &Section, row: usize) -> Option<i64> {
+        matches!(self, Self::Moment)
+            .then(|| trade_moment(section, row))
+            .flatten()
+    }
+
+    /// The fill's side for a [`Self::Side`] column.
+    pub fn side(&self, section: &Section, row: usize) -> Option<TradeSide> {
+        matches!(self, Self::Side)
+            .then(|| trade_side(section, row))
+            .flatten()
     }
 
     /// The currency a price or a sum of money is written in, or `""` for the other kinds.
@@ -111,12 +136,23 @@ pub enum RowFilter {
     /// The shares the account holds: a stock with a symbol, a non-zero quantity and a cost basis
     /// above nothing. It is what the Positions table has always listed.
     SharesHeld,
+    /// The shares the account traded: a stock fill with a symbol, a price, a size and a moment.
+    /// Option, bond and currency fills are the tables of their own.
+    StockFills,
 }
 
 impl RowFilter {
     fn matches(self, section: &Section, row: usize) -> bool {
         match self {
             Self::All => true,
+            Self::StockFills => {
+                text(section, row, ASSET_CLASS).eq_ignore_ascii_case("STK")
+                    && !text(section, row, SYMBOL).trim().is_empty()
+                    && number(section, row, TRADE_PRICE).is_some_and(|price| price > 0.0)
+                    && number(section, row, QUANTITY).is_some_and(|quantity| quantity != 0.0)
+                    && trade_moment(section, row).is_some()
+                    && trade_side(section, row).is_some()
+            }
             Self::SharesHeld => {
                 let category = text(section, row, ASSET_CLASS);
                 let summary = text(section, row, LEVEL_OF_DETAIL);
@@ -132,20 +168,37 @@ impl RowFilter {
     }
 }
 
-/// One statement table: its section, the rows it reads and its columns.
+/// How a view orders the rows it reads.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Sort {
+    #[default]
+    None,
+    /// The statement writes its Trades section grouped by ticker, not by time: the fills table
+    /// reads newest first.
+    NewestFirst,
+}
+
+/// One statement table: its section, the rows it reads, their order and its columns.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatementView {
     pub section: String,
     pub filter: RowFilter,
+    pub sort: Sort,
     pub columns: Vec<ViewColumn>,
 }
 
 impl StatementView {
-    /// The row indices of `section` this view reads, in the delivery's order.
+    /// The row indices of `section` this view reads, filtered and ordered.
     pub fn rows(&self, section: &Section) -> Vec<usize> {
-        (0..section.rows.len())
+        let mut rows: Vec<usize> = (0..section.rows.len())
             .filter(|row| self.filter.matches(section, *row))
-            .collect()
+            .collect();
+        if self.sort == Sort::NewestFirst {
+            rows.sort_by_key(|row| {
+                std::cmp::Reverse(trade_moment(section, *row).unwrap_or(i64::MIN))
+            });
+        }
+        rows
     }
 }
 
@@ -156,6 +209,47 @@ pub const COST_BASIS_PRICE: ColumnRef = ColumnRef::One("CostBasisPrice");
 pub const MARK_PRICE: ColumnRef = ColumnRef::One("MarkPrice");
 pub const CURRENCY: ColumnRef = ColumnRef::Any(&["CurrencyPrimary", "Currency"]);
 pub const LEVEL_OF_DETAIL: ColumnRef = ColumnRef::One("LevelOfDetail");
+pub const TRADE_PRICE: ColumnRef = ColumnRef::One("TradePrice");
+pub const BUY_SELL: ColumnRef = ColumnRef::Any(&["Buy/Sell", "Side"]);
+pub const DATETIME: ColumnRef = ColumnRef::One("DateTime");
+pub const OPEN_DATETIME: ColumnRef = ColumnRef::One("OpenDateTime");
+pub const TRADE_DATE: ColumnRef = ColumnRef::One("TradeDate");
+pub const TRADE_TIME: ColumnRef = ColumnRef::One("TradeTime");
+
+/// The moment a fill's row names, in UTC milliseconds: `DateTime`, or `OpenDateTime` for a closed
+/// lot. A statement that writes a date and a time in columns of their own reads the same.
+fn trade_moment(section: &Section, row: usize) -> Option<i64> {
+    if text(section, row, LEVEL_OF_DETAIL).eq_ignore_ascii_case("CLOSED_LOT") {
+        return flex::parse_instant(text(section, row, OPEN_DATETIME));
+    }
+    let datetime = text(section, row, DATETIME);
+    if !datetime.is_empty() {
+        return flex::parse_instant(datetime);
+    }
+    let date = text(section, row, TRADE_DATE);
+    (!date.is_empty())
+        .then(|| flex::parse_instant(&format!("{date};{}", text(section, row, TRADE_TIME))))
+        .flatten()
+}
+
+/// The side of a fill: `Buy/Sell`, or the quantity's sign when the statement leaves the side out.
+/// A closed lot names the side that closed it, so it reads as the fill that opened it.
+fn trade_side(section: &Section, row: usize) -> Option<TradeSide> {
+    let quantity = number(section, row, QUANTITY)?;
+    let side = match text(section, row, BUY_SELL) {
+        text if text.eq_ignore_ascii_case("BUY") => TradeSide::Buy,
+        text if text.eq_ignore_ascii_case("SELL") => TradeSide::Sell,
+        _ if quantity < 0.0 => TradeSide::Sell,
+        _ => TradeSide::Buy,
+    };
+    if text(section, row, LEVEL_OF_DETAIL).eq_ignore_ascii_case("CLOSED_LOT") {
+        return Some(match side {
+            TradeSide::Buy => TradeSide::Sell,
+            TradeSide::Sell => TradeSide::Buy,
+        });
+    }
+    Some(side)
+}
 
 /// The number in `column`'s cell: empty, `-` and `--` are the statement saying it has none, and
 /// thousands separators and spaces are dropped the way the typed reader drops them.
@@ -240,6 +334,7 @@ mod tests {
         StatementView {
             section: "Open Positions".to_owned(),
             filter: RowFilter::SharesHeld,
+            sort: Sort::None,
             columns: vec![
                 ViewColumn {
                     title: "Ticker".to_owned(),
@@ -340,6 +435,159 @@ mod tests {
             ],
         };
         assert_eq!(view().rows(&section), vec![2]);
+    }
+
+    fn trades() -> Section {
+        Section {
+            name: "Trades".to_owned(),
+            columns: vec![
+                "AssetClass".to_owned(),
+                "Symbol".to_owned(),
+                "Quantity".to_owned(),
+                "TradePrice".to_owned(),
+                "Buy/Sell".to_owned(),
+                "DateTime".to_owned(),
+                "OpenDateTime".to_owned(),
+                "CurrencyPrimary".to_owned(),
+                "LevelOfDetail".to_owned(),
+            ],
+            rows: vec![
+                vec![
+                    Cell::Text("STK".to_owned()),
+                    Cell::Text("AAPL".to_owned()),
+                    Cell::Text("10".to_owned()),
+                    Cell::Text("100".to_owned()),
+                    Cell::Text("BUY".to_owned()),
+                    Cell::Text("20260203;132255".to_owned()),
+                    Cell::Empty,
+                    Cell::Text("USD".to_owned()),
+                    Cell::Text("EXECUTION".to_owned()),
+                ],
+                vec![
+                    Cell::Text("STK".to_owned()),
+                    Cell::Text("AAPL".to_owned()),
+                    Cell::Text("-4".to_owned()),
+                    Cell::Text("120".to_owned()),
+                    Cell::Text("SELL".to_owned()),
+                    Cell::Text("20260508;094554".to_owned()),
+                    Cell::Empty,
+                    Cell::Text("USD".to_owned()),
+                    Cell::Text("EXECUTION".to_owned()),
+                ],
+                vec![
+                    Cell::Text("STK".to_owned()),
+                    Cell::Text("MSFT".to_owned()),
+                    Cell::Text("1".to_owned()),
+                    Cell::Text("400".to_owned()),
+                    Cell::Text("BUY".to_owned()),
+                    Cell::Text("20260306;153719".to_owned()),
+                    Cell::Empty,
+                    Cell::Text("USD".to_owned()),
+                    Cell::Text("EXECUTION".to_owned()),
+                ],
+                vec![
+                    Cell::Text("OPT".to_owned()),
+                    Cell::Text("AAPL  260116C00200000".to_owned()),
+                    Cell::Text("1".to_owned()),
+                    Cell::Text("4.2".to_owned()),
+                    Cell::Text("BUY".to_owned()),
+                    Cell::Text("20260203;140000".to_owned()),
+                    Cell::Empty,
+                    Cell::Text("USD".to_owned()),
+                    Cell::Text("EXECUTION".to_owned()),
+                ],
+                vec![
+                    Cell::Text("STK".to_owned()),
+                    Cell::Text("HIMS".to_owned()),
+                    Cell::Text("-100".to_owned()),
+                    Cell::Text("16.0019".to_owned()),
+                    Cell::Text("SELL".to_owned()),
+                    Cell::Empty,
+                    Cell::Text("20260210;142000".to_owned()),
+                    Cell::Text("USD".to_owned()),
+                    Cell::Text("CLOSED_LOT".to_owned()),
+                ],
+            ],
+        }
+    }
+
+    fn trades_view() -> StatementView {
+        StatementView {
+            section: "Trades".to_owned(),
+            filter: RowFilter::StockFills,
+            sort: Sort::NewestFirst,
+            columns: vec![
+                ViewColumn {
+                    title: "When".to_owned(),
+                    spec: CellSpec::Moment,
+                },
+                ViewColumn {
+                    title: "Ticker".to_owned(),
+                    spec: CellSpec::Text(SYMBOL),
+                },
+                ViewColumn {
+                    title: "Side".to_owned(),
+                    spec: CellSpec::Side,
+                },
+                ViewColumn {
+                    title: "Shares".to_owned(),
+                    spec: CellSpec::Size(QUANTITY),
+                },
+                ViewColumn {
+                    title: "Price".to_owned(),
+                    spec: CellSpec::Price {
+                        value: TRADE_PRICE,
+                        currency: CURRENCY,
+                    },
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn the_stock_fills_read_newest_first_and_skip_other_assets() {
+        let section = trades();
+        let view = trades_view();
+        let rows = view.rows(&section);
+        let tickers: Vec<&str> = rows
+            .iter()
+            .map(|row| view.columns[1].spec.text(&section, *row).unwrap())
+            .collect();
+        assert_eq!(tickers, vec!["AAPL", "MSFT", "HIMS", "AAPL"]);
+        assert_eq!(
+            view.columns[2].spec.side(&section, rows[0]),
+            Some(TradeSide::Sell)
+        );
+        assert_eq!(
+            view.columns[2].spec.side(&section, rows[2]),
+            Some(TradeSide::Buy)
+        );
+        assert_eq!(view.columns[3].spec.number(&section, rows[0]), Some(4.0));
+        assert_eq!(view.columns[4].spec.number(&section, rows[0]), Some(120.0));
+        assert!(view.columns[0].spec.moment(&section, rows[0]).is_some());
+    }
+
+    #[test]
+    fn a_closed_lot_reads_its_open_moment_and_the_fill_that_opened_it() {
+        let section = trades();
+        let view = trades_view();
+        let rows = view.rows(&section);
+        let hims = rows[2];
+        assert_eq!(
+            view.columns[0].spec.moment(&section, hims),
+            flex::parse_instant("20260210;142000")
+        );
+        assert_eq!(
+            view.columns[2].spec.side(&section, hims),
+            Some(TradeSide::Buy)
+        );
+    }
+
+    #[test]
+    fn a_stock_row_without_a_moment_is_not_a_fill() {
+        let mut section = trades();
+        section.rows[0][5] = Cell::Empty;
+        assert!(!trades_view().rows(&section).contains(&0));
     }
 
     #[test]

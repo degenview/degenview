@@ -829,6 +829,12 @@ fn traded_at(header: &Header, record: &[String]) -> Option<i64> {
     instant(&format!("{date};{clock}"))
 }
 
+/// The instant a statement date names, in New York time, for a caller that formats a fill's
+/// moment: `20261021;095643`, or a bare `20261021` at the session's open.
+pub fn parse_instant(text: &str) -> Option<i64> {
+    instant(text)
+}
+
 /// The instant a statement date names, in New York time: `20261021;095643`, or a bare `20261021`
 /// at the session's open — which is what a lot the statement dates only has to go on. `None` for
 /// text this app cannot read.
