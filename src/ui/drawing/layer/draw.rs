@@ -19,7 +19,7 @@ use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{ArrowReadout, HANDLE_RADIUS};
 use crate::ui::{chart::series, theme};
 use eframe::egui::{
-    self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind,
+    self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
     epaint::TextShape, pos2, vec2,
 };
 use std::f32::consts::FRAC_PI_2;
