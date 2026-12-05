@@ -391,6 +391,28 @@ impl Store {
         Ok(())
     }
 
+    /// Gives these entries new queue positions, keeping everything else about them. One that is
+    /// no longer queued is skipped.
+    pub fn renumber_outbox(&self, seqs: &[i64]) -> rusqlite::Result<()> {
+        if seqs.is_empty() {
+            return Ok(());
+        }
+        self.in_transaction(|| {
+            for seq in seqs {
+                // Replacing the row by its own copy: the entity is unique, so the old one goes.
+                self.connection.execute(
+                    "INSERT OR REPLACE INTO sync_outbox
+                        (entity_type, sync_id, op, state, queued_ms, attempts, next_attempt_ms,
+                         last_error)
+                     SELECT entity_type, sync_id, op, state, queued_ms, attempts, next_attempt_ms,
+                         last_error FROM sync_outbox WHERE seq = ?1",
+                    [seq],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
     /// Makes an entry due immediately without counting a failed attempt.
     /// Edits that were refused because the cloud had a newer version wait for it to be merged
     /// in; once it has been, they go out at once.

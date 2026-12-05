@@ -94,8 +94,8 @@ impl Store {
         Ok(())
     }
 
-    /// This Mac and iCloud turn out to hold the same content: counts as iCloud does, one on when
-    /// an upload is still waiting. See [`Store::link_entity`].
+    /// This Mac and iCloud turn out to hold the same content: counts as iCloud does, unless an
+    /// upload is still waiting. See [`Store::link_entity`].
     pub fn adopt_revision(
         &self,
         kind: EntityKind,
@@ -104,9 +104,10 @@ impl Store {
     ) -> rusqlite::Result<()> {
         let revision = i64::try_from(cloud_revision).unwrap_or(i64::MAX - 1);
         self.connection.execute(
-            "UPDATE sync_entity SET logical_revision = ?3 + EXISTS
+            "UPDATE sync_entity SET logical_revision = CASE WHEN EXISTS
                 (SELECT 1 FROM sync_outbox
                  WHERE entity_type = ?1 AND sync_id = ?2 AND op = 'upsert')
+                THEN MAX(logical_revision, ?3 + 1) ELSE ?3 END
              WHERE entity_type = ?1 AND sync_id = ?2",
             params![kind.prefix(), sync_id, revision],
         )?;
@@ -173,11 +174,15 @@ impl Store {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, NULL)
              ON CONFLICT (entity_type, sync_id) DO UPDATE SET
                 local_id = excluded.local_id,
-                -- The cloud's count, not this Mac's: edits and deletes it never saw would make the
-                -- next edit from elsewhere look stale. An upload still waiting counts one on.
-                logical_revision = excluded.logical_revision + EXISTS
+                -- With nothing waiting, the cloud's count: edits and deletes it never saw would
+                -- make the next edit from elsewhere look stale. A waiting upload will carry this
+                -- Mac's count there, so that one is kept, above the cloud's: a late copy of an
+                -- older version must not lower it.
+                logical_revision = CASE WHEN EXISTS
                     (SELECT 1 FROM sync_outbox
-                     WHERE entity_type = ?1 AND sync_id = ?2 AND op = 'upsert'),
+                     WHERE entity_type = ?1 AND sync_id = ?2 AND op = 'upsert')
+                    THEN MAX(logical_revision, excluded.logical_revision + 1)
+                    ELSE excluded.logical_revision END,
                 synced_hash = excluded.synced_hash,
                 local_hash = excluded.synced_hash,
                 base_payload = excluded.base_payload,

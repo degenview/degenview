@@ -316,7 +316,9 @@ The rule holds for a delete still queued on this Mac too:
   other fetch still unanswered, so an edit made elsewhere is seen first. The queue asks for that
   fetch itself. Each `fetch` carries an id that its answer returns, so a late answer from before
   an account change, a new engine or the delete does not count. A checkpoint the replaced engine
-  reports is not saved.
+  reports is not saved. Uploads still on their way when the
+  core stops waiting for them (a new engine, an account change) get new queue positions, so a late
+  answer cannot be taken for the next send's.
 * Only a fetch that succeeded counts. The bridge reports `fetch_complete` after `fetchChanges`
   returns without an error, not on `didFetchChanges`, which `CKSyncEngine` also sends for a failed
   fetch. A failed one is `fetch_error`, apart from every other error. While no fetch succeeds,

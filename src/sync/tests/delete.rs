@@ -453,3 +453,29 @@ fn after_a_lost_acknowledgement_the_next_edit_from_elsewhere_still_arrives() {
     settle(&mut a, &mut b);
     assert_eq!(names(&b, "watchlist"), ["Two"]);
 }
+
+#[test]
+fn an_answer_to_a_send_the_core_gave_up_on_is_not_credited_to_the_next_one() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "One", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    put(&b, &[watchlist(10, "Two", &[(1, "AAA")], false)]);
+    b.core.tick();
+    let old = b.core.transport_mut().take_events();
+    // A new engine: what was on its way is sent again.
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    for event in old {
+        if matches!(event, TransportEvent::Sent { .. }) {
+            b.deliver(event);
+        }
+    }
+    assert_eq!(outbox_len(&b), 1, "the second send is still unanswered");
+    settle(&mut a, &mut b);
+    assert_eq!(names(&a, "watchlist"), ["Two"]);
+    assert_eq!(outbox_len(&b), 0);
+}

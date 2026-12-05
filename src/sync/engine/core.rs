@@ -368,7 +368,7 @@ impl<T: SyncTransport> SyncCore<T> {
         self.cloud_delete = CloudDelete::Idle;
         self.cloud_delete_error = None;
         self.account = Account::Unknown;
-        self.inflight.clear();
+        self.forget_inflight();
         self.forget_fetches();
     }
 
@@ -498,6 +498,19 @@ impl<T: SyncTransport> SyncCore<T> {
             self.quiet_fetch = quiet;
             self.fetch_started_ms = now;
             self.transport.send(TransportCommand::Fetch { id });
+        }
+    }
+
+    /// Nothing staged is waited for any longer: it will be sent again. An engine being replaced
+    /// still answers for what it was sending, and an answer says only which queue entry it is
+    /// for, so each entry gets a new place: a late answer must not be taken for the next send's.
+    fn forget_inflight(&mut self) {
+        let mut seqs: Vec<i64> = self.inflight.keys().copied().collect();
+        self.inflight.clear();
+        seqs.sort_unstable();
+        let renumbered = lock(&self.store).renumber_outbox(&seqs);
+        if let Err(error) = renumbered {
+            self.note_store_error("queue changes to send again", &error);
         }
     }
 
@@ -751,7 +764,7 @@ impl<T: SyncTransport> SyncCore<T> {
 
     fn on_account_change(&mut self, change: AccountChange) {
         // The engine forgets what it had staged on any account change; the outbox is the record.
-        self.inflight.clear();
+        self.forget_inflight();
         self.forget_fetches();
         self.forget_fetch_failures();
         match change {
@@ -802,7 +815,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 for error in [forgot.err(), reconciled.err()].into_iter().flatten() {
                     self.note_store_error("start over after iCloud reset its data", &error);
                 }
-                self.inflight.clear();
+                self.forget_inflight();
             }
         }
     }
@@ -813,7 +826,7 @@ impl<T: SyncTransport> SyncCore<T> {
     /// "in flight" until the next launch.)
     fn on_send_failed(&mut self, kind: ErrorKind, message: String) {
         self.on_error(kind, message);
-        self.inflight.clear();
+        self.forget_inflight();
         let delay = super::outbox::backoff_ms(self.send_failures, 0, None);
         self.send_failures = self.send_failures.saturating_add(1);
         self.send_hold_until_ms = self.now() + delay;
@@ -877,7 +890,7 @@ impl<T: SyncTransport> SyncCore<T> {
         // Whatever is owed, this covers it.
         self.refetch_serving = lock(&self.store).refetch_owed();
         // The new engine holds nothing staged by the old one.
-        self.inflight.clear();
+        self.forget_inflight();
         if self.state().is_some_and(|s| s.initial_sync_done) {
             self.stale_seen = Some(HashSet::new());
         }
