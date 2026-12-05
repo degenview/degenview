@@ -188,3 +188,21 @@ fn a_range_ending_just_after_a_bar_opens_asks_for_that_bar() {
     // A cursor at the open itself still leaves the bar out.
     assert!(url(midnight).contains("&to=2026-11-15T23%3A59%3A59"));
 }
+
+#[test]
+fn volume_is_the_amount_traded_where_there_is_one_and_the_tick_count_elsewhere() {
+    let rig = Rig::new();
+    let bars = r#"{"bars":[{"openTime":"2026-11-16T10:00:00Z","open":1,"high":1,"low":1,"close":1,"volume":0,"tickVolume":9}]}"#;
+    rig.http.on("/EURUSD/ohlc", bars);
+    rig.http.on("/BTCUSDT/ohlc", bars);
+    let volume = |symbol| {
+        let symbol = VenueSymbol::new(DataSource::Biquote, symbol);
+        venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::HOUR_1, 10))
+            .expect("candles")[0]
+            .volume
+    };
+    assert_eq!(volume("EURUSD"), 9.0);
+    // Nothing traded is no volume, however often the price moved.
+    assert_eq!(volume("BTCUSDT"), 0.0);
+}

@@ -383,7 +383,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     1D 500. Weeks and months fold from days, so a 1W chart has about 70 bars. A short answer is
     therefore not the market's start (`HistoryStart::Rolling`): an oldest fold that begins before
     the first bar kept is dropped.
-  - `volume` is filled for the `…USDT` markets only (`provides_volume`); `tickVolume` is not read.
+  - `volume` is filled for the `…USDT` markets only, and reads as turnover in USDT (compared with
+    Binance's hours, not documented). Every other market charts `tickVolume`, the count of price
+    changes, as Oanda's volume is.
   - `/symbols` is mostly dead names: `quotedWithinDays=7` keeps about 730 of 2,100.
   - A quote's `marketState` becomes `SourceQuote::market_closed`, the only thing that says a shut
     market is shut, so paper orders price from the quote book (`bars_are_real_time` is false).

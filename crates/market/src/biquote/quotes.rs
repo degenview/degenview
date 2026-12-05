@@ -153,7 +153,10 @@ fn parse(
 fn previous_close(http: &dyn Http, symbol: &str, day: i64) -> Result<Option<f64>, ProviderError> {
     let url = bars_url(symbol, Timeframe::DAY_1, BARS_FOR_PREVIOUS, None);
     let body = http.fetch(DataSource::Biquote, &Request::get(&url))?;
-    Ok(close_before(&parse_bars(&body, Timeframe::DAY_1)?, day))
+    Ok(close_before(
+        &parse_bars(&body, symbol, Timeframe::DAY_1)?,
+        day,
+    ))
 }
 
 /// The close of the newest daily bar before `day` among `bars`, oldest first. Currencies have a

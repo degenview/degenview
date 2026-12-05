@@ -245,17 +245,16 @@ impl DataSource {
     }
 
     /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
-    /// reports turnover, and it is not an index with none of its own in bars of that length.
+    /// reports a volume, and it is not an index with none of its own in bars of that length.
     pub fn provides_volume(self, symbol: &str, timeframe: Timeframe) -> bool {
         self.reports_volume()
-            // biquote has traded amounts for its USDT markets only.
-            && (self != Self::Biquote || self.quote_asset(symbol).as_deref() == Some("USDT"))
             && self
                 .index(symbol)
                 .is_none_or(|index| index.has_volume(timeframe.is_intraday()))
     }
 
-    /// Whether this source reports per-candle turnover at all. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
+    /// Whether this source reports a volume per candle at all: turnover, or for Oanda and most of
+    /// biquote the count of price changes. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
     /// quotes with no traded amount, and the line charts report none at all.
     pub fn reports_volume(self) -> bool {
         matches!(

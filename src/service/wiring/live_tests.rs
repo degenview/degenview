@@ -1559,6 +1559,11 @@ fn live_biquote_searches_charts_and_quotes_every_kind_of_market() {
                 ))
                 .expect(length);
             assert!(!candles.is_empty(), "{id} {length}");
+            // A traded amount or a tick count: every market draws volume bars.
+            assert!(
+                candles.iter().any(|candle| candle.volume > 0.0),
+                "{id} {length}"
+            );
             assert!(
                 candles
                     .windows(2)
