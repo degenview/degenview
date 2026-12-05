@@ -1046,22 +1046,39 @@ mod tests {
     /// Kraken serves its newest candles only, how many is not for the app to say.
     #[test]
     fn nothing_is_put_before_candles_of_a_venue_with_no_known_reach() {
-        // Kraken serves its newest 720; Alpaca ends a page at a window of its own; a Bitvavo
-        // page can be short in the middle of its history, which ends a paged request there.
-        for symbol in ["KRAKEN:ETH/USD", "ALPACA:AAPL", "BITVAVO:ETH-EUR"] {
+        let key = SecurityKey {
+            symbol: "KRAKEN:ETH/USD".to_owned(),
+            ..series_key(3_600.0, SeriesDepth::Chart)
+        };
+        let hourly = held(1_000 * HOUR, HOUR, 600);
+        // Fewer than held: cut.
+        let chart = minutes(1_500 * HOUR, 1_600 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
+        assert_eq!(opens(reach), (1_100 * HOUR, 1_599 * HOUR, 500));
+        // More: fetched whole.
+        let chart = minutes(800 * HOUR, 1_600 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
+        assert_eq!(reach, Reach::Whole);
+    }
+
+    /// Alpaca follows its page tokens and Bitvavo pages past a short answer, so a request of
+    /// either reaches as far as it counts and older candles can be put before held ones.
+    #[test]
+    fn venues_that_page_to_the_count_get_only_the_older_candles() {
+        for symbol in ["ALPACA:AAPL", "BITVAVO:ETH-EUR"] {
             let key = SecurityKey {
                 symbol: symbol.to_owned(),
                 ..series_key(3_600.0, SeriesDepth::Chart)
             };
-            let hourly = held(1_000 * HOUR, HOUR, 600);
-            // Fewer than held: cut.
-            let chart = minutes(1_500 * HOUR, 1_600 * HOUR);
-            let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
-            assert_eq!(opens(reach), (1_100 * HOUR, 1_599 * HOUR, 500), "{symbol}");
-            // More: fetched whole.
-            let chart = minutes(800 * HOUR, 1_600 * HOUR);
-            let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
-            assert_eq!(reach, Reach::Whole, "{symbol}");
+            let hourly = held(1_000 * HOUR, HOUR, 500);
+            let chart = minutes(800 * HOUR, 1_500 * HOUR);
+            let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, |older| {
+                assert_eq!(older.span, 0..1_001 * HOUR, "{symbol}");
+                let count = i64::try_from(older.count).unwrap();
+                Ok(held((1_001 - count) * HOUR, HOUR, count))
+            });
+            let wanted = 701 + WARM_UP_CANDLES;
+            assert_eq!(opens(reach).2, wanted, "{symbol}");
         }
     }
 
