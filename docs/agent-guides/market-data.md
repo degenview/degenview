@@ -456,8 +456,31 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   chart start and chart bar length, and every later ask (the 30 s live refresh, a new chart bar, a
   rebuilt session) fetches from the newest held candle on, or from the first that may have changed if
   that is older, and splices that in, so the older candles keep their places. A history of tens of thousands of candles is many pages (20,000 one-minute
-  candles of OKX: 25 s), and the script waits for every one of them. The whole series is fetched again
-  only when the newer candles leave a hole, the chart's start moves, nothing held the series any more
+  candles of OKX: 25 s), and the script waits for every one of them.
+- The chart's start only says how far back its answer reaches, never which series it is. A start
+  nothing is held for (older history paged in, another chart timeframe) is answered from a series
+  held for another one (`KlineSecurityDataProvider::reach`). That one is first brought up to this
+  chart's end, so how far back it reaches is counted from there: one held for a bar replay would
+  otherwise keep its old start and grow by everything since. It is then cut where this one begins (the newest
+  `series_count`, or for intrabars of the chart's span, from `chart_intrabar_start`), or with only
+  the older candles fetched and put before it. That request reaches over the held series' first
+  candle and its copy is kept: a venue can shape the first candle of an answer by where the request
+  began (Yahoo gives it less than its volume). Not a candle the chart ends inside of: the older
+  request would bring it whole. It must give what a fresh fetch would, so the whole series is
+  fetched instead for: intrabars from a series of its own length or the reverse;
+  intrabars by `calc_bars_count` (the fetch's extra base candles seed a ticker construction); more
+  than one request of the venue reaches (`CandleSource::request_reach`, in its base candles), and
+  older candles at all where that is not one number (None: Kraken's newest 720, Alpaca's page window, Bitvavo's short pages, Tiingo, the
+  venues that serve no range); and a source that cannot serve older candles by themselves. A new
+  venue adds nothing to be safe: the default never puts two requests together.
+- A candle folded from finer ones holds what the ask's end let in. One the chart's end cuts
+  through (a bar replay stopped inside it, another chart ending earlier) is not answered from a
+  fetch for another end: it is fetched again from its open. A venue's own candle is whole.
+- One fetch of a slot runs at a time (a chart's script and its alert ask at once): whoever
+  comes meanwhile waits and takes its answer, or its failure. Another start of the same series never
+  waits, so a short ask (the alerts ask on the UI thread) is not behind a long one.
+- The whole series is fetched again
+  only when the newer candles leave a hole, nothing held the series any more
   (see [Pine](pine.md#requestsecurity-slices), host cache lifetime), or the app restarts. A candle is
   final once it was fetched `DataSource::settle_delay_ms` after its close and no ask's end cut it off
   (a source that folds finer candles gives that one half formed); a source's correction later than
