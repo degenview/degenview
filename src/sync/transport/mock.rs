@@ -71,8 +71,15 @@ impl MockCloud {
     /// checkpoint predates this can no longer be told what was deleted.
     pub fn compact_deletions(&self) {
         let mut inner = self.inner.lock().unwrap();
-        for change in &mut inner.log {
-            if matches!(change, Change::Deleted(..)) {
+        let Inner { log, records, .. } = &mut *inner;
+        for change in log {
+            // Nothing is left of a record that is gone: not even that it was once saved.
+            let gone = match change {
+                Change::Saved(name, _) => !records.contains_key(name),
+                Change::Deleted(..) => true,
+                Change::Forgotten => false,
+            };
+            if gone {
                 *change = Change::Forgotten;
             }
         }

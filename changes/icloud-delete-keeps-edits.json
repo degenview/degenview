@@ -14,11 +14,11 @@
     "kind": "fixed",
     "rank": 7,
     "text": {
-      "en": "iCloud Sync: a Mac catching up after a long break no longer removes items when the connection drops partway through.",
-      "de": "iCloud-Synchronisation: Ein Mac, der nach längerer Pause aufholt, entfernt keine Einträge mehr, wenn dabei die Verbindung abbricht.",
-      "es": "Sincronización de iCloud: un Mac que se pone al día tras una pausa larga ya no elimina elementos si la conexión se corta a mitad del proceso.",
-      "ru": "Синхронизация iCloud: Mac, догоняющий изменения после долгого перерыва, больше не удаляет объекты, если соединение обрывается на полпути.",
-      "zh": "iCloud 同步：长时间未同步的 Mac 在追赶更新时，如果连接中途断开，不再删除项目。"
+      "en": "iCloud Sync: a Mac catching up after a long break no longer removes items because the connection dropped or because they were added meanwhile, and quitting partway no longer leaves deleted items behind.",
+      "de": "iCloud-Synchronisation: Ein Mac, der nach längerer Pause aufholt, entfernt keine Einträge mehr, weil die Verbindung abbrach oder weil sie währenddessen hinzugefügt wurden, und ein Beenden mittendrin lässt gelöschte Einträge nicht mehr zurück.",
+      "es": "Sincronización de iCloud: un Mac que se pone al día tras una pausa larga ya no elimina elementos porque se cortara la conexión o porque se añadieran mientras tanto, y salir a mitad del proceso ya no deja elementos eliminados.",
+      "ru": "Синхронизация iCloud: Mac, догоняющий изменения после долгого перерыва, больше не удаляет объекты из-за обрыва соединения или из-за того, что их добавили в это время, а выход на полпути больше не оставляет удалённые объекты.",
+      "zh": "iCloud 同步：长时间未同步的 Mac 在追赶更新时，不再因连接中断或期间新增而删除项目；中途退出也不再遗留已删除的项目。"
     }
   },
   {

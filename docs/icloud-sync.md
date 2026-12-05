@@ -346,6 +346,11 @@ catch-up succeeds, anything it holds that iCloud no longer lists is treated as d
 and over a quarter of what is synced, it removes nothing and says so: that looks like a problem,
 not a clean-up.
 
+A catch-up keeps everything this Mac knows iCloud holds: what a fetch listed, what this Mac's own
+upload put there, and what a refused upload returned. An upload made during a catch-up is not
+necessarily listed by any fetch. The catch-up is owed (`sync.refetch`, as above) until its removals
+are applied, so after a quit it starts over, and no delete is sent meanwhile.
+
 ### Alerts
 
 Only the **definition** syncs (condition, asset, frequency, note, webhook endpoint ids, paused or

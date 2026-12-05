@@ -479,3 +479,75 @@ fn an_answer_to_a_send_the_core_gave_up_on_is_not_credited_to_the_next_one() {
     assert_eq!(names(&a, "watchlist"), ["Two"]);
     assert_eq!(outbox_len(&b), 0);
 }
+
+#[test]
+fn what_this_mac_uploads_during_a_catch_up_is_not_taken_for_deleted() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Old", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    // The catch-up hands over what iCloud holds, then fails before its end.
+    for event in b.core.transport_mut().take_events() {
+        match event {
+            TransportEvent::FetchComplete { id } => b.deliver(TransportEvent::FetchFailed {
+                id,
+                kind: ErrorKind::Network,
+                message: String::new(),
+            }),
+            event => b.deliver(event),
+        }
+    }
+    // Made and uploaded before the rest is fetched, so no fetch lists it.
+    put(
+        &b,
+        &[
+            watchlist(10, "Old", &[(1, "AAA")], false),
+            watchlist(11, "New", &[(2, "BBB")], false),
+        ],
+    );
+    b.run();
+    b.core.request_sync();
+    b.run();
+    assert_eq!(cloud.names(), ["watchlist.10", "watchlist.11"]);
+    assert_eq!(names(&b, "watchlist"), ["Old", "New"]);
+}
+
+#[test]
+fn quitting_during_a_catch_up_does_not_forget_what_was_deleted() {
+    // Quit before anything is answered, or with the removals worked out but not yet applied.
+    for answered in [false, true] {
+        let (cloud, mut a, mut b) = pair();
+        a.core.start();
+        b.core.start();
+        put(
+            &a,
+            &[
+                watchlist(10, "Kept", &[(1, "AAA")], false),
+                watchlist(11, "Gone", &[(2, "BBB")], false),
+            ],
+        );
+        settle(&mut a, &mut b);
+        cloud.delete_from_elsewhere("watchlist.11", "Mac C");
+        cloud.compact_deletions();
+        b.deliver(TransportEvent::Error {
+            kind: ErrorKind::ChangeTokenExpired,
+            message: String::new(),
+        });
+        if answered {
+            for event in b.core.transport_mut().take_events() {
+                b.hold_applies |= matches!(event, TransportEvent::FetchComplete { .. });
+                b.deliver(event);
+            }
+            assert_eq!(names(&b, "watchlist"), ["Kept", "Gone"]);
+            b.hold_applies = false;
+        }
+        b.relaunch(&cloud, "Mac B");
+        b.start();
+        assert_eq!(names(&b, "watchlist"), ["Kept"], "answered: {answered}");
+    }
+}

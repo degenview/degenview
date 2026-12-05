@@ -52,7 +52,9 @@ pub enum Load {
 }
 
 /// The setting saying a fetch of everything from the start is owed, as a count of the times one
-/// was asked for. It stays until such a fetch has been applied, so quitting does not lose it.
+/// was asked for: records this Mac dropped have to be handed over again, or it is catching up on
+/// what was deleted while it was away. It stays until such a fetch has been applied, so quitting
+/// does not lose it.
 const SYNC_REFETCH: &str = "sync.refetch";
 /// The setting naming the portfolios (shared ids) an edit brought back while their transactions'
 /// deletes were queued. Kept until the fetch from the start has handed those over.
@@ -313,7 +315,7 @@ impl Store {
                              WHERE entity_type = ?1 AND op = 'delete' AND sync_id LIKE ?2",
                             params![prefix, matching],
                         )?;
-                        self.set_setting(SYNC_REFETCH, &(self.refetch_owed() + 1))?;
+                        self.owe_refetch()?;
                     }
                 }
                 EntityKind::Portfolio => {
@@ -322,7 +324,7 @@ impl Store {
                         let mut revived = self.revived_portfolios();
                         revived.push(sync_id.to_string());
                         self.set_setting(SYNC_REVIVED, &revived)?;
-                        self.set_setting(SYNC_REFETCH, &(self.refetch_owed() + 1))?;
+                        self.owe_refetch()?;
                     }
                 }
                 _ => {}
@@ -339,6 +341,11 @@ impl Store {
     /// when none is owed.
     pub fn refetch_owed(&self) -> u64 {
         self.setting(SYNC_REFETCH).unwrap_or(0)
+    }
+
+    /// Asks for a fetch of everything from the start.
+    pub fn owe_refetch(&self) -> rusqlite::Result<()> {
+        self.set_setting(SYNC_REFETCH, &(self.refetch_owed() + 1))
     }
 
     /// A fetch from the start that covers the first `served` requests has been applied. Nothing
