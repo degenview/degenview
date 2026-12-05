@@ -6,7 +6,9 @@ use super::core::Mac;
 use crate::model::{Anchor, Drawing, DrawingStyle, Tool};
 use crate::sync::engine::core::Phase;
 use crate::sync::transport::mock::{Fault, MockCloud};
-use crate::sync::transport::{ErrorKind, SentDeleted, TransportCommand, TransportEvent};
+use crate::sync::transport::{
+    AccountChange, ErrorKind, SentDeleted, TransportCommand, TransportEvent,
+};
 use serde_json::Value;
 
 fn trend(id: u64) -> Drawing {
@@ -212,12 +214,15 @@ fn the_end_of_an_old_fetch_does_not_make_a_catch_up_from_scratch_delete_anything
     b.core.start();
     put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
     settle(&mut a, &mut b);
+    b.core.request_sync();
+    let old = last_fetch(&mut b);
+    b.core.transport_mut().take_events();
     b.deliver(TransportEvent::Error {
         kind: ErrorKind::ChangeTokenExpired,
         message: String::new(),
     });
     // A fetch the replaced engine was running reports its end before the new engine is ready.
-    b.deliver(TransportEvent::FetchComplete);
+    b.deliver(TransportEvent::FetchComplete { id: old });
     assert_eq!(names(&b, "watchlist"), ["Tech"]);
     b.run();
     assert_eq!(names(&b, "watchlist"), ["Tech"]);
@@ -233,7 +238,7 @@ fn results_arriving_do_not_start_a_second_fetch() {
         let commands = &mac.core.transport_mut().commands;
         commands
             .iter()
-            .filter(|command| matches!(command, TransportCommand::Fetch))
+            .filter(|command| matches!(command, TransportCommand::Fetch { .. }))
             .count()
     };
     let before = asked(&mut b);
@@ -336,4 +341,115 @@ fn a_delete_waits_out_a_failed_fetch() {
     settle(&mut a, &mut b);
     assert_eq!(cloud.delete_attempts(), 1);
     assert!(cloud.names().is_empty());
+}
+
+#[test]
+fn quitting_before_a_revived_layout_is_fetched_again_does_not_lose_its_drawings() {
+    let (cloud, mut a, mut b) = with_a_layout();
+    put_layouts(&a, &[layout_of(10, "Renamed", &[trend(1)])]);
+    a.run();
+    put_layouts(&b, &[]);
+    b.core.request_sync();
+    for event in b.core.transport_mut().take_events() {
+        if matches!(event, TransportEvent::Fetched { .. }) {
+            b.deliver(event);
+        }
+    }
+    b.relaunch(&cloud, "Mac B");
+    b.core.start();
+    b.relaunch(&cloud, "Mac B");
+    b.start();
+    settle(&mut a, &mut b);
+    assert_layout_everywhere(&cloud, &a, &b, "Renamed");
+}
+
+fn last_fetch(mac: &mut Mac) -> u64 {
+    let commands = &mac.core.transport_mut().commands;
+    commands
+        .iter()
+        .rev()
+        .find_map(|command| match command {
+            TransportCommand::Fetch { id } => Some(*id),
+            _ => None,
+        })
+        .expect("a fetch was asked for")
+}
+
+#[test]
+fn a_late_answer_to_an_earlier_fetch_does_not_let_a_newer_delete_go() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    b.core.request_sync();
+    let earlier = last_fetch(&mut b);
+    b.core.transport_mut().take_events();
+    // The account signs in again while that fetch runs, and the list is deleted.
+    put(&b, &[]);
+    b.deliver(TransportEvent::AccountChange(AccountChange::SignIn {
+        user_hash: "acct".into(),
+    }));
+    assert_ne!(last_fetch(&mut b), earlier);
+    b.core.transport_mut().take_events();
+    b.deliver(TransportEvent::FetchComplete { id: earlier });
+    assert_eq!(cloud.delete_attempts(), 0);
+    assert_eq!(outbox_len(&b), 1, "the delete still waits");
+}
+
+#[test]
+fn a_replaced_engines_checkpoint_is_not_saved() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    let saved = |mac: &Mac| {
+        let store = mac.store.lock().unwrap();
+        store.sync_state().unwrap().unwrap().engine_state
+    };
+    assert!(saved(&b).is_some());
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    // Sent by the old engine before the new one is ready.
+    b.deliver(TransportEvent::State(vec![0; 8]));
+    assert_eq!(saved(&b), None);
+}
+
+#[test]
+fn a_save_over_the_same_content_at_a_newer_revision_is_not_stale_elsewhere() {
+    let (cloud, mut a, mut b) = with_a_layout();
+    put_layouts(&b, &[layout_of(10, "Two", &[trend(1)])]);
+    settle(&mut a, &mut b);
+    // The same content again under a later revision, as the upload after a revival leaves it.
+    for name in ["Other", "Two", "Other", "Two"] {
+        put_layouts(&a, &[layout_of(10, name, &[trend(1)])]);
+    }
+    a.run();
+    // B has not fetched that, so its next rename meets it as a conflict.
+    put_layouts(&b, &[layout_of(10, "Three", &[trend(1)])]);
+    b.run();
+    settle(&mut a, &mut b);
+    assert_layout_everywhere(&cloud, &a, &b, "Three");
+}
+
+#[test]
+fn after_a_lost_acknowledgement_the_next_edit_from_elsewhere_still_arrives() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.start();
+    put(&b, &[watchlist(10, "One", &[(1, "AAA")], false)]);
+    // The upload reaches iCloud; B is quit before it hears so.
+    b.core.tick();
+    b.relaunch(&cloud, "Mac B");
+    put(&b, &[watchlist(10, "Other", &[(1, "AAA")], false)]);
+    put(&b, &[watchlist(10, "One", &[(1, "AAA")], false)]);
+    b.start();
+    settle(&mut a, &mut b);
+    assert_eq!(names(&a, "watchlist"), ["One"]);
+    put(&a, &[watchlist(10, "Two", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    assert_eq!(names(&b, "watchlist"), ["Two"]);
 }

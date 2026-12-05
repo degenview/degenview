@@ -51,11 +51,12 @@ pub enum Load {
     NotStored,
 }
 
-/// The setting asking the next chance to fetch everything again from the start.
-pub const SYNC_REFETCH: &str = "sync.refetch";
+/// The setting saying a fetch of everything from the start is owed, as a count of the times one
+/// was asked for. It stays until such a fetch has been applied, so quitting does not lose it.
+const SYNC_REFETCH: &str = "sync.refetch";
 /// The setting naming the portfolios (shared ids) an edit brought back while their transactions'
 /// deletes were queued. Kept until the fetch from the start has handed those over.
-pub const SYNC_REVIVED: &str = "sync.revived_portfolios";
+const SYNC_REVIVED: &str = "sync.revived_portfolios";
 
 impl Store {
     /// Everything waiting to upload, oldest first.
@@ -312,7 +313,7 @@ impl Store {
                              WHERE entity_type = ?1 AND op = 'delete' AND sync_id LIKE ?2",
                             params![prefix, matching],
                         )?;
-                        self.set_setting(SYNC_REFETCH, &true)?;
+                        self.set_setting(SYNC_REFETCH, &(self.refetch_owed() + 1))?;
                     }
                 }
                 EntityKind::Portfolio => {
@@ -321,7 +322,7 @@ impl Store {
                         let mut revived = self.revived_portfolios();
                         revived.push(sync_id.to_string());
                         self.set_setting(SYNC_REVIVED, &revived)?;
-                        self.set_setting(SYNC_REFETCH, &true)?;
+                        self.set_setting(SYNC_REFETCH, &(self.refetch_owed() + 1))?;
                     }
                 }
                 _ => {}
@@ -334,9 +335,22 @@ impl Store {
         self.setting(SYNC_REVIVED).unwrap_or_default()
     }
 
-    /// Whether a fetch from the start is still to be asked for.
-    pub fn refetch_requested(&self) -> bool {
-        self.setting::<bool>(SYNC_REFETCH) == Some(true)
+    /// How many times a fetch from the start has been asked for since one was last applied; zero
+    /// when none is owed.
+    pub fn refetch_owed(&self) -> u64 {
+        self.setting(SYNC_REFETCH).unwrap_or(0)
+    }
+
+    /// A fetch from the start that covers the first `served` requests has been applied. Nothing
+    /// is cleared when more were asked for while it ran.
+    pub fn finish_refetch(&self, served: u64) -> rusqlite::Result<()> {
+        self.in_transaction(|| {
+            if self.refetch_owed() == served {
+                self.remove_setting(SYNC_REFETCH)?;
+                self.remove_setting(SYNC_REVIVED)?;
+            }
+            Ok(())
+        })
     }
 
     /// An upload failed and will be retried at `next_attempt_ms`.

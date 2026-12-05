@@ -95,7 +95,7 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         case "ensure_zone": ensureZone()
         case "stage": await stage(command)
         case "send": await send()
-        case "fetch": await fetch()
+        case "fetch": await fetch((command["id"] as? NSNumber)?.uint64Value ?? 0)
         case "delete_zone": await deleteZone()
         case "stop": stop()
         default: fail("unknown", "unknown command \(name)")
@@ -229,7 +229,7 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         }
     }
 
-    private func fetch() async {
+    private func fetch(_ id: UInt64) async {
         guard let engine = lockedEngine() else { return }
         // A user-initiated group: the engine's own scheduling treats a background app's fetches as
         // discretionary and can skip the network for minutes.
@@ -247,7 +247,7 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
             NSLog("DegenView sync: fetch failed: %@ %ld", cause.domain, cause.code)
             // Not an `error`: the core counts failed fetches apart from everything else.
             emitter.emit([
-                "event": "fetch_error", "kind": Codec.kind(of: error),
+                "event": "fetch_error", "id": id, "kind": Codec.kind(of: error),
                 "message": error.localizedDescription,
             ])
             return
@@ -255,7 +255,7 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         // Only here, never on `didFetchChanges`: the engine sends that for a failed fetch too, and
         // the core takes completion to mean it has been told everything. `fetchChanges` returns
         // after the delegate has handled every event of the fetch, so this follows them.
-        emitter.emit(["event": "fetch_complete"])
+        emitter.emit(["event": "fetch_complete", "id": id])
     }
 
     private func deleteZone() async {

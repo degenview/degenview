@@ -137,7 +137,10 @@ pub enum TransportCommand {
         changes: Vec<StagedChange>,
     },
     Send,
-    Fetch,
+    /// Answered by `FetchComplete` or `FetchFailed` with the same id.
+    Fetch {
+        id: u64,
+    },
     DeleteZone,
     Stop,
 }
@@ -188,7 +191,10 @@ pub enum TransportEvent {
     /// A fetch succeeded: everything iCloud holds newer than the checkpoint has been delivered.
     /// Never sent for a failed fetch, whose results may be partial: an `Error` follows instead.
     /// What a catch-up from scratch does not list by now is deleted here, and queued deletes go.
-    FetchComplete,
+    FetchComplete {
+        /// The `Fetch` command this answers.
+        id: u64,
+    },
     /// The zone this Mac asked to delete is gone (confirmation of `DeleteZone`).
     ZoneDeleted,
     Network {
@@ -201,6 +207,7 @@ pub enum TransportEvent {
     /// A fetch failed. Nothing it was meant to bring can be counted on, and no `FetchComplete`
     /// follows.
     FetchFailed {
+        id: u64,
         kind: ErrorKind,
         message: String,
     },

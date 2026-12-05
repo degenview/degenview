@@ -42,5 +42,16 @@
       "ru": "Синхронизация iCloud: изменение, отправленное вместе с конфликтующим, больше не остаётся неотправленным навсегда.",
       "zh": "iCloud 同步：与冲突更改一起发送的更改，不再永远停留在未发送状态。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "iCloud Sync: after two Macs changed the same item at once, one of them no longer stays on the old version for good.",
+      "de": "iCloud-Synchronisation: Haben zwei Macs denselben Eintrag gleichzeitig geändert, bleibt keiner der beiden mehr dauerhaft auf der alten Fassung.",
+      "es": "Sincronización de iCloud: cuando dos Mac cambian lo mismo a la vez, ninguno se queda ya para siempre con la versión antigua.",
+      "ru": "Синхронизация iCloud: после одновременного изменения одного объекта на двух Mac ни один из них больше не остаётся навсегда со старой версией.",
+      "zh": "iCloud 同步：两台 Mac 同时更改同一项目后，其中一台不再永远停留在旧版本。"
+    }
   }
 ]

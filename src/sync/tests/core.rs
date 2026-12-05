@@ -247,6 +247,19 @@ impl Mac {
         self.now.fetch_add(ms, Ordering::Relaxed);
     }
 
+    /// The app was quit or killed and launched again: a new core on the same database, not yet
+    /// started.
+    pub(in crate::sync) fn relaunch(&mut self, cloud: &MockCloud, name: &str) {
+        let now = self.now.clone();
+        let mut core = SyncCore::new(
+            self.store.clone(),
+            MockTransport::new(cloud, name, "acct"),
+            Box::new(move || now.load(Ordering::Relaxed)),
+        );
+        core.set_script_cache(self.script_cache.clone());
+        self.core = core;
+    }
+
     pub(in crate::sync) fn start(&mut self) {
         self.core.start();
         self.run();

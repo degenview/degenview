@@ -12,9 +12,7 @@
 use super::outbox::{Disposition, classify, is_transient};
 use crate::model::encoding::sha256_hex;
 use crate::store::SharedStore;
-use crate::store::sync::{
-    InboxRecord, Load, OutboxOp, OutboxRow, OutboxState, SYNC_REFETCH, SYNC_REVIVED, SyncState,
-};
+use crate::store::sync::{InboxRecord, Load, OutboxOp, OutboxRow, OutboxState, SyncState};
 use crate::sync::record::policy::{EntityKind, Merge, merge_of};
 use crate::sync::record::validate::{Verdict, validate};
 use crate::sync::record::{RecordName, SCHEMA_VERSION, SyncRecord, to_wire};
@@ -158,9 +156,12 @@ pub struct SyncCore<T: SyncTransport> {
     network_up: bool,
     inflight: HashMap<i64, Inflight>,
     fetch_in_flight: bool,
-    /// An engine was asked to start and has not said it is ready. What a fetch reports until then
-    /// is the previous engine's.
+    /// An engine was asked to start and has not said it is ready. A checkpoint reported until
+    /// then is the previous engine's.
     engine_starting: bool,
+    /// The id the next fetch is asked under, and the oldest one whose answer still counts.
+    next_fetch: u64,
+    first_counted_fetch: u64,
     /// When the fetch in flight was asked for, so one that never reports back cannot block every
     /// later fetch.
     fetch_started_ms: i64,
@@ -168,13 +169,16 @@ pub struct SyncCore<T: SyncTransport> {
     quiet_fetch: bool,
     /// A fetch ran to the end since the checkpoint was last dropped.
     fetch_completed: bool,
-    /// The queue position when the unanswered fetch was asked for: it can tell this Mac nothing
-    /// about what was queued later.
-    fetch_mark: Option<i64>,
+    /// The oldest fetch not yet answered: its id, and the queue position when it was asked for.
+    /// Neither it nor a later one can tell this Mac anything about what was queued after that.
+    fetch_mark: Option<(u64, i64)>,
     /// `fetch_mark` of the last fetch that ran to the end, and of the last one whose changes are
     /// all applied. Deletes queued up to the latter may be sent.
     fetched_through: i64,
     applied_through: i64,
+    /// How many requests for a fetch from the start (see `Store::refetch_owed`) the running
+    /// engine is fetching for; zero when it is not.
+    refetch_serving: u64,
     initial_fetch_done: bool,
     last_error: Option<(ErrorKind, String)>,
     /// Which operation `last_error` is about, when it is a database error.
@@ -226,12 +230,15 @@ impl<T: SyncTransport> SyncCore<T> {
             inflight: HashMap::new(),
             fetch_in_flight: false,
             engine_starting: false,
+            next_fetch: 1,
+            first_counted_fetch: 1,
             fetch_started_ms: 0,
             quiet_fetch: false,
             fetch_completed: false,
             fetch_mark: None,
             fetched_through: 0,
             applied_through: 0,
+            refetch_serving: 0,
             initial_fetch_done: false,
             last_error: None,
             store_error_what: None,
@@ -314,7 +321,10 @@ impl<T: SyncTransport> SyncCore<T> {
         let away = state
             .last_fetch_ms
             .is_some_and(|last| self.now() - last > STALE_AFTER_MS);
-        let again = away || self.take_refetch_request();
+        let owed = lock(&self.store).refetch_owed();
+        let again = away || owed > 0;
+        self.refetch_serving = owed;
+        self.fetch_completed = false;
         let engine_state = match (&state.engine_state, &state.engine_state_account_hash) {
             (Some(bytes), Some(owner)) if state.account_hash.as_ref() == Some(owner) && !again => {
                 Some(bytes.clone())
@@ -480,45 +490,36 @@ impl<T: SyncTransport> SyncCore<T> {
         let stuck = self.fetch_in_flight && now - self.fetch_started_ms > FETCH_STUCK_MS;
         if self.can_sync() && (!self.fetch_in_flight || stuck) {
             // An earlier fetch that never answered keeps its older, safer mark.
+            let id = self.next_fetch;
+            self.next_fetch += 1;
             let mark = lock(&self.store).outbox_high_water().unwrap_or(0);
-            self.fetch_mark.get_or_insert(mark);
+            self.fetch_mark.get_or_insert((id, mark));
             self.fetch_in_flight = true;
             self.quiet_fetch = quiet;
             self.fetch_started_ms = now;
-            self.transport.send(TransportCommand::Fetch);
+            self.transport.send(TransportCommand::Fetch { id });
         }
     }
 
-    /// Nothing asked of the engine before now will be answered.
+    /// No answer to anything asked of the engine before now counts.
     fn forget_fetches(&mut self) {
+        self.first_counted_fetch = self.next_fetch;
         self.fetch_in_flight = false;
         self.fetch_mark = None;
         self.fetched_through = 0;
         self.applied_through = 0;
     }
 
-    fn take_refetch_request(&mut self) -> bool {
-        let store = lock(&self.store);
-        let asked = store.refetch_requested();
-        if asked && let Err(error) = store.remove_setting(SYNC_REFETCH) {
-            drop(store);
-            self.note_store_error("start fetching again", &error);
-        }
-        asked
-    }
-
-    /// The fetch from the start that brought revived portfolios' transactions back is applied.
-    fn forget_revived(&mut self) {
-        if self.fetched_through == 0 {
+    /// The fetch from the start this engine is making has ended and all of it is applied, so
+    /// what it was owed for is back.
+    fn finish_refetch(&mut self) {
+        if self.refetch_serving == 0 || !self.fetch_completed {
             return;
         }
-        let store = lock(&self.store);
-        if store.refetch_requested() || store.revived_portfolios().is_empty() {
-            return;
-        }
-        if let Err(error) = store.remove_setting(SYNC_REVIVED) {
-            drop(store);
-            self.note_store_error("finish bringing a portfolio back", &error);
+        let finished = lock(&self.store).finish_refetch(self.refetch_serving);
+        match finished {
+            Ok(()) => self.refetch_serving = 0,
+            Err(error) => self.note_store_error("finish fetching again", &error),
         }
     }
 
@@ -528,7 +529,7 @@ impl<T: SyncTransport> SyncCore<T> {
         if self.fetch_mark.is_none()
             && self.unapplied.is_empty()
             && self.can_sync()
-            && self.take_refetch_request()
+            && lock(&self.store).refetch_owed() > self.refetch_serving
         {
             self.restart_from_scratch();
         }
@@ -573,7 +574,7 @@ impl<T: SyncTransport> SyncCore<T> {
         // some of them back.
         let may_delete = self.fetch_mark.is_none()
             && self.unapplied.is_empty()
-            && !lock(&self.store).refetch_requested();
+            && lock(&self.store).refetch_owed() == 0;
         let mut wants_fetch = false;
         let mut staged = Vec::new();
         for row in due {
@@ -712,7 +713,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 failed,
             } => self.on_sent(saved, deleted, failed),
             TransportEvent::Zone(event) => self.on_zone(event),
-            TransportEvent::FetchComplete => self.on_fetch_complete(),
+            TransportEvent::FetchComplete { id } => self.on_fetch_complete(id),
             TransportEvent::ZoneDeleted => {
                 if self.cloud_delete == CloudDelete::Requested {
                     self.cloud_delete = CloudDelete::Confirmed;
@@ -729,7 +730,9 @@ impl<T: SyncTransport> SyncCore<T> {
                 }
             }
             TransportEvent::Error { kind, message } => self.on_error(kind, message),
-            TransportEvent::FetchFailed { kind, message } => self.on_fetch_failed(kind, message),
+            TransportEvent::FetchFailed { id, kind, message } => {
+                self.on_fetch_failed(id, kind, message)
+            }
             TransportEvent::SendFailed { kind, message } => self.on_send_failed(kind, message),
         }
         self.pump();
@@ -845,9 +848,8 @@ impl<T: SyncTransport> SyncCore<T> {
         true
     }
 
-    fn on_fetch_failed(&mut self, kind: ErrorKind, message: String) {
-        // The engine being replaced; the new one has not been asked anything yet.
-        if self.engine_starting {
+    fn on_fetch_failed(&mut self, id: u64, kind: ErrorKind, message: String) {
+        if id < self.first_counted_fetch {
             return;
         }
         self.fetch_in_flight = false;
@@ -872,6 +874,8 @@ impl<T: SyncTransport> SyncCore<T> {
         self.initial_fetch_done = false;
         self.fetch_completed = false;
         self.forget_fetches();
+        // Whatever is owed, this covers it.
+        self.refetch_serving = lock(&self.store).refetch_owed();
         // The new engine holds nothing staged by the old one.
         self.inflight.clear();
         if self.state().is_some_and(|s| s.initial_sync_done) {
@@ -1038,18 +1042,22 @@ impl<T: SyncTransport> SyncCore<T> {
     /// A catch-up from scratch ran to the end. What iCloud no longer lists was deleted while this
     /// Mac was away; remove it here too, unless it was edited since (then the edit wins and it is
     /// uploaded again), or unless so much is missing that something is probably wrong.
-    fn on_fetch_complete(&mut self) {
-        // The end of a fetch the engine being replaced was still running says nothing about what
-        // the new one has listed.
-        if self.engine_starting {
+    fn on_fetch_complete(&mut self, id: u64) {
+        // The end of a fetch asked of a replaced engine or for another account says nothing
+        // about what this one has listed.
+        if id < self.first_counted_fetch {
             return;
         }
         // Only this ends a fetch: results and state updates arrive while it is still running.
         self.fetch_in_flight = false;
         self.fetch_completed = true;
         self.forget_fetch_failures();
-        if let Some(mark) = self.fetch_mark.take() {
+        // A late answer to a fetch asked before the marked one vouches for nothing queued since.
+        if let Some((first, mark)) = self.fetch_mark
+            && id >= first
+        {
             self.fetched_through = mark;
+            self.fetch_mark = None;
         }
         self.flush_state();
         self.remove_unlisted();
@@ -1091,6 +1099,10 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 
     fn on_state(&mut self, bytes: Vec<u8>) {
+        // The replaced engine's checkpoint would undo starting from scratch.
+        if self.engine_starting {
+            return;
+        }
         self.pending_state = Some(bytes);
         self.flush_state();
     }
@@ -1118,7 +1130,7 @@ impl<T: SyncTransport> SyncCore<T> {
             self.initial_fetch_done = true;
         }
         self.applied_through = self.fetched_through;
-        self.forget_revived();
+        self.finish_refetch();
         let Some(bytes) = self.pending_state.take() else {
             return;
         };
@@ -1301,8 +1313,9 @@ impl<T: SyncTransport> SyncCore<T> {
         if let Some(hash) = entry.and_then(|entry| entry.hash)
             && sha256_hex(&record.payload) == hash
         {
-            let _ =
-                lock(&self.store).ack_saved(row.seq, row.kind, &row.sync_id, &hash, &fields, now);
+            let store = lock(&self.store);
+            let _ = store.ack_saved(row.seq, row.kind, &row.sync_id, &hash, &fields, now);
+            let _ = store.adopt_revision(row.kind, &row.sync_id, record.revision);
             return;
         }
         let meta = lock(&self.store)
@@ -1338,13 +1351,13 @@ impl<T: SyncTransport> SyncCore<T> {
                     )
             })
         {
-            let _ = store.set_system_fields(row.kind, &row.sync_id, &fields);
+            let _ = store.save_over(row.kind, &row.sync_id, &fields, record.revision);
             let _ = store.retry_now(row.seq);
             return;
         }
         if local_wins {
             // Save over the cloud's version: take its change tag and go again.
-            let _ = store.set_system_fields(row.kind, &row.sync_id, &fields);
+            let _ = store.save_over(row.kind, &row.sync_id, &fields, record.revision);
             let _ = store.retry_now(row.seq);
             return;
         }

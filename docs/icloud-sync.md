@@ -113,7 +113,9 @@ Private database, zone `DegenViewZone`, **one record type `DegenViewSyncRecord`*
 entity never need a manual schema deploy. `recordName = <kind>.<id>`, deterministic from the
 entity's identity, so repeated uploads and downloads hit the same record. Plain fields:
 `schemaVersion`, `entityType`, `revision`, `originDevice`, `payloadSize`. Encrypted
-(`encryptedValues`): `payload` (JSON), `modifiedAtMs`. A record this build cannot read when it
+(`encryptedValues`): `payload` (JSON), `modifiedAtMs`. A Mac that saves over a cloud
+version it conflicted with numbers its save above that version's `revision`, because a Mac holding
+the higher number discards a lower one as stale. A record this build cannot read when it
 arrives (a kind it does not know, `unknown_type`, or a schema above its own, `newer_schema`) is kept
 untouched in the inbox. An update that teaches it to read the record applies it: `apply_batch` looks at
 those entries again on every apply, and a launch with any waiting (after the first sync) asks for one
@@ -312,7 +314,9 @@ The rule holds for a delete still queued on this Mac too:
 
 * A delete is sent only after a fetch asked for *after* it was queued has been applied, with no
   other fetch still unanswered, so an edit made elsewhere is seen first. The queue asks for that
-  fetch itself.
+  fetch itself. Each `fetch` carries an id that its answer returns, so a late answer from before
+  an account change, a new engine or the delete does not count. A checkpoint the replaced engine
+  reports is not saved.
 * Only a fetch that succeeded counts. The bridge reports `fetch_complete` after `fetchChanges`
   returns without an error, not on `didFetchChanges`, which `CKSyncEngine` also sends for a failed
   fetch. A failed one is `fetch_error`, apart from every other error. While no fetch succeeds,
@@ -326,8 +330,10 @@ The rule holds for a delete still queued on this Mac too:
   Changed, or written by a newer version, the delete is withdrawn and the record applied.
 * A layout brought back this way also brings back its drawings, and a portfolio its transactions.
   This Mac no longer holds them, so it drops their deletes and fetches everything again from the
-  start (`sync.refetch`; `sync.revived_portfolios` names the portfolios until that fetch is
-  applied). A drawing or transaction edit alone does not bring back a deleted layout or portfolio.
+  start. That fetch stays owed (`sync.refetch`, with `sync.revived_portfolios` naming the
+  portfolios) until it has been applied, across quits, and no delete is sent meanwhile. A drawing
+  or transaction deleted on its own just before its layout or portfolio comes back with it. A
+  drawing or transaction edit alone does not bring back a deleted layout or portfolio.
 * If a delete that was already on its way is confirmed for something that is back, it is uploaded
   again.
 
