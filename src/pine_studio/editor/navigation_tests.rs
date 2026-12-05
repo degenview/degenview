@@ -375,6 +375,30 @@ fn a_middle_button_drag_selects_a_column() {
 }
 
 #[test]
+fn the_column_selections_middle_press_pastes_nothing() {
+    let source = "abcdef\nabcdef\nabcdef\n";
+    let mut h = Harness::new(source);
+    h.place(0, 0);
+    let start = h.at(0, 1);
+    h.frame(vec![Event::PointerMoved(start)]);
+    // On X11 and Wayland the same press also arrives as a paste of the PRIMARY selection.
+    h.frame(vec![
+        Event::PointerButton {
+            pos: start,
+            button: PointerButton::Middle,
+            pressed: true,
+            modifiers: Modifiers::default(),
+        },
+        Event::MiddleClickPaste {
+            pos: start,
+            text: "zzz".to_owned(),
+        },
+    ]);
+    h.frame(vec![]);
+    assert_eq!(h.state.source, source);
+}
+
+#[test]
 fn ctrl_shift_arrows_add_carets_above_and_below() {
     let mut h = Harness::new("abc\nabc\nabc\n");
     let middle = h.index(1, 2);

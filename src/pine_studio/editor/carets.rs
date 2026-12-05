@@ -289,7 +289,16 @@ pub(super) fn apply(ctx: &egui::Context, state: &mut EditorState, text_area: Rec
 
 /// Records modifier-clicks and column-select presses (without taking them: egui still needs
 /// them), and drops the extras on a plain click.
+///
+/// The middle button starts a column selection here. On X11 and Wayland the same press also
+/// arrives as a paste of the PRIMARY selection, which the field would write into the script, so
+/// that one is taken.
 fn note_pointer(ctx: &egui::Context, state: &mut EditorState, text_area: Rect) {
+    ctx.input_mut(|input| {
+        input.events.retain(|event| {
+            !matches!(event, Event::MiddleClickPaste { pos, .. } if text_area.contains(*pos))
+        });
+    });
     let events = ctx.input(|input| input.events.clone());
     for event in &events {
         let Event::PointerButton {
