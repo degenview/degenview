@@ -183,8 +183,6 @@ impl ChartWorkspace {
             diverged |= merged != remote;
             if merged != local {
                 chart.set_stored_drawings(merged);
-                // An undo step would put back drawings that were since added or removed elsewhere.
-                self.history.forget_drawings(chart.id);
                 changed = true;
             }
             self.layout.saved_drawings.insert(chart.id, remote);
@@ -835,6 +833,21 @@ mod tests {
 
         assert_eq!(live_ids(&second, chart), [1, 2]);
         assert!(!second.drawings_dirty());
+    }
+
+    #[test]
+    fn undo_still_works_after_another_tab_saves_and_leaves_its_drawings() {
+        let (mut first, mut second, chart) = two_tabs();
+        draw(&mut second, chart, 2);
+        draw_at(&mut first, chart, 3, 900);
+        assert!(first.flush_autosave());
+        second.follow_stored_layout();
+
+        second.undo(&eframe::egui::Context::default());
+
+        let mut ids = drawing_ids(&second, chart);
+        ids.sort_unstable();
+        assert_eq!(ids, [1, 3], "its own drawing went, the other tab's stayed");
     }
 
     #[test]

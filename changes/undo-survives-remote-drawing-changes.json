@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Undo is no longer lost when drawings of the open layout change in another tab or on another Mac. It takes back your own edits and leaves the others' alone.",
+      "de": "„Rückgängig“ geht nicht mehr verloren, wenn sich Zeichnungen des geöffneten Layouts in einem anderen Tab oder auf einem anderen Mac ändern. Es nimmt Ihre eigenen Änderungen zurück und lässt die anderen unangetastet.",
+      "es": "Ya no se pierde la posibilidad de deshacer cuando los dibujos del diseño abierto cambian en otra pestaña o en otro Mac. Deshace sus propios cambios y deja intactos los demás.",
+      "ru": "Отмена больше не теряется, когда фигуры открытого макета меняются в другой вкладке или на другом Mac. Она отменяет ваши правки и не трогает чужие.",
+      "zh": "当打开的布局中的绘图在另一个标签页或另一台 Mac 上发生变化时，撤销记录不再丢失。撤销只收回您自己的修改，不影响其他修改。"
+    }
+  }
+]
