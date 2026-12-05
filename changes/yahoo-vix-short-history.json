@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "VIX charts load the full number of candles, no longer fewer when a market holiday falls in the history.",
+      "de": "VIX-Charts laden die volle Anzahl an Kerzen und nicht mehr weniger, wenn ein Börsenfeiertag in den Verlauf fällt.",
+      "es": "Los gráficos del VIX cargan el número completo de velas, ya no menos cuando hay un festivo bursátil en el historial.",
+      "ru": "Графики VIX загружают полное число свечей, а не меньшее, когда в историю попадает биржевой праздник.",
+      "zh": "VIX 图表现在会加载完整数量的 K 线，历史区间内包含休市日时不再减少。"
+    }
+  }
+]
