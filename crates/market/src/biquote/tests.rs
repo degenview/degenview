@@ -206,3 +206,60 @@ fn volume_is_the_amount_traded_where_there_is_one_and_the_tick_count_elsewhere()
     // Nothing traded is no volume, however often the price moved.
     assert_eq!(volume("BTCUSDT"), 0.0);
 }
+
+/// The daily candles of `symbol` when biquote answers `days` (date, open, high, low, close, ticks).
+fn days_of(symbol: &str, days: &[(&str, [f64; 5])]) -> Vec<(i64, [f64; 5])> {
+    let rows: Vec<String> = days
+        .iter()
+        .map(|(day, [o, h, l, c, v])| {
+            format!(
+                r#"{{"openTime":"{day}T00:00:00Z","open":{o},"high":{h},"low":{l},"close":{c},"volume":{v},"tickVolume":{v}}}"#
+            )
+        })
+        .collect();
+    let rig = Rig::new();
+    rig.http
+        .on("/ohlc", &format!(r#"{{"bars":[{}]}}"#, rows.join(",")));
+    let symbol = VenueSymbol::new(DataSource::Biquote, symbol);
+    venue(&rig)
+        .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::DAY_1, 50))
+        .expect("candles")
+        .iter()
+        .map(|c| (c.open_time, [c.open, c.high, c.low, c.close, c.volume]))
+        .collect()
+}
+
+fn midnight(day: &str) -> i64 {
+    parse_iso8601(&format!("{day}T00:00:00Z")).unwrap()
+}
+
+#[test]
+fn a_sunday_evening_is_the_start_of_mondays_candle() {
+    // Friday, the two hours of Sunday 29 November, Monday, and the next Sunday evening.
+    let days = [
+        ("2026-11-27", [1.0, 1.2, 0.9, 1.1, 100.0]),
+        ("2026-11-29", [1.3, 1.6, 1.25, 1.35, 5.0]),
+        ("2026-11-30", [1.35, 1.5, 1.2, 1.4, 90.0]),
+        ("2026-12-06", [1.7, 1.8, 1.65, 1.75, 3.0]),
+    ];
+    assert_eq!(
+        days_of("EURUSD", &days),
+        [
+            (midnight("2026-11-27"), [1.0, 1.2, 0.9, 1.1, 100.0]),
+            (midnight("2026-11-30"), [1.3, 1.6, 1.2, 1.4, 95.0]),
+            // No Monday yet: the opening hours are already Monday's candle.
+            (midnight("2026-12-07"), [1.7, 1.8, 1.65, 1.75, 3.0]),
+        ]
+    );
+}
+
+#[test]
+fn a_sunday_stays_a_day_where_the_market_traded_the_saturday_or_never_shuts() {
+    let days = [
+        ("2026-11-28", [1.0, 1.0, 1.0, 1.0, 1.0]),
+        ("2026-11-29", [2.0, 2.0, 2.0, 2.0, 1.0]),
+        ("2026-11-30", [3.0, 3.0, 3.0, 3.0, 1.0]),
+    ];
+    assert_eq!(days_of("USDTRY_HKN", &days).len(), 3);
+    assert_eq!(days_of("BTCUSD", &days[1..]).len(), 2);
+}

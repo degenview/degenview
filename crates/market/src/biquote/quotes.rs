@@ -21,7 +21,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 const DAY_MS: i64 = 24 * 60 * 60_000;
-/// Daily bars asked for a previous close: today's, the day before, and the two behind a Sunday.
+/// Daily bars asked for a previous close: today's, the day before, and the two behind a Sunday
+/// evening that Monday's takes in.
 const BARS_FOR_PREVIOUS: usize = 4;
 
 /// The UTC day a close was read for, and the close; `None` where there is no earlier day.
@@ -159,16 +160,10 @@ fn previous_close(http: &dyn Http, symbol: &str, day: i64) -> Result<Option<f64>
     ))
 }
 
-/// The close of the newest daily bar before `day` among `bars`, oldest first. Currencies have a
-/// short Sunday bar between Friday and Monday, which is passed over: its close is not a day's.
+/// The close of the newest daily bar before `day` among `bars`, oldest first.
 pub(super) fn close_before(bars: &[Kline], day: i64) -> Option<f64> {
-    let day_of = |bar: &Kline| bar.open_time.div_euclid(DAY_MS);
-    let mut earlier = bars.iter().rev().filter(|bar| day_of(bar) < day);
-    let newest = earlier.next()?;
-    // 1970-01-01 was a Thursday.
-    let sunday = (day_of(newest) + 4).rem_euclid(7) == 0;
-    let friday = earlier
-        .next()
-        .filter(|before| sunday && day_of(before) == day_of(newest) - 2);
-    Some(friday.unwrap_or(newest).close)
+    bars.iter()
+        .rev()
+        .find(|bar| bar.open_time.div_euclid(DAY_MS) < day)
+        .map(|bar| bar.close)
 }

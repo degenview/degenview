@@ -394,8 +394,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - A tick may be minutes old while the market is `open` (Turkish dealers), so paper trading ages
     the quote from its tick (`prices_age_from_their_tick`); the watchlist does not.
   - Search keeps its best hits of each kind (`Cut::First`), so a tab is not emptied by the rest.
-  - The day change is measured from the previous daily close, read once a day per market
-    (a currency's short Sunday bar is passed over). `dayDiffPercent` measured against a close two
+  - Daily bars are cut at UTC midnight, with a two-hour bar of its own for Sunday evening; that one
+    is joined into Monday's (`join_sunday_openings`), so days and weeks hold what TradingView's do.
+  - Against TradingView (2026-12-06, 30 bars each): 15m and 1h of `EURUSD`, `XAUUSD`, `USDJPY`
+    within 0.2 bp median, coins within 3 bp, `US500` a steady 9 bp off OANDA's. What differs: days
+    of currencies, metals and indices end at UTC midnight, not 17:00 New York, and 4h bars start on
+    UTC hours, not 22:00 (biquote keeps too little of its short bars to cut them again); share bars
+    include early trading and start on the hour; share daily history has holes (7 weekdays missing
+    in November on `AAPL`, `MSFT`, `NVDA`, `TSLA`).
+  - The day change is measured from the previous daily close, read once a day per market. `dayDiffPercent` measured against a close two
     days back and is not read.
   - `/latest` leaves unknown symbols out; unknown symbols answer `ohlc` with no bars. 15,000
     requests a minute per address: no pace. Terms allow display and caching, not reselling the feed.

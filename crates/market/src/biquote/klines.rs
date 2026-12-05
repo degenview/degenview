@@ -3,6 +3,10 @@
 //! one-minute bars, a week of hours, 500 days), so an older page runs out quickly. Only the USDT
 //! markets carry a traded amount (turnover in USDT); every other market's volume is its tick
 //! count, how many times its price changed, as Oanda's is.
+//!
+//! A market shut on Saturdays has a daily bar of its own for Sunday evening, the first hours of
+//! the new week. Those hours belong to Monday's candle, as on TradingView, so the two are joined:
+//! left apart they are an extra candle, and each week would end on the next week's opening.
 
 use super::{BASE_URL, Biquote};
 use crate::candles::normalize;
@@ -14,9 +18,12 @@ use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::calendar::{iso8601, parse_iso8601};
+use degenview_market_core::market::grammar::biquote::{self, Class};
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use serde_json::Value;
 use std::time::Duration;
+
+const DAY_MS: i64 = 24 * 60 * 60_000;
 
 /// The most bars one request returns, which is more than biquote keeps of any length.
 const MAX_PER_REQUEST: usize = 1_000;
@@ -44,7 +51,7 @@ pub(super) fn bars_url(id: &str, bar: Timeframe, limit: usize, before: Option<i6
 }
 
 /// `{"symbol","interval","bars":[{"openTime":ISO,"open","high","low","close","volume",…}]}`,
-/// oldest first.
+/// oldest first. Daily bars come with Sunday evening already in Monday's.
 pub(super) fn parse_bars(
     body: &str,
     id: &str,
@@ -75,7 +82,53 @@ pub(super) fn parse_bars(
             })
         })
         .collect();
-    Ok(normalize(candles))
+    let candles = normalize(candles);
+    Ok(if has_sunday_openings(id, bar) {
+        join_sunday_openings(candles)
+    } else {
+        candles
+    })
+}
+
+/// Whether the bars may hold a Sunday evening apart: daily ones of a market that is not a coin's.
+fn has_sunday_openings(id: &str, bar: Timeframe) -> bool {
+    bar == Timeframe::DAY_1 && biquote::class(id) != Class::Crypto
+}
+
+/// `days` (oldest first) with every Sunday that follows no Saturday made part of the Monday after
+/// it, or stamped as that Monday while it has none yet. A market that traded on the Saturday (the
+/// Turkish dealers) was never shut, and its Sunday stays a day.
+fn join_sunday_openings(days: Vec<Kline>) -> Vec<Kline> {
+    let day_of = |bar: &Kline| bar.open_time.div_euclid(DAY_MS);
+    let mut joined: Vec<Kline> = Vec::with_capacity(days.len());
+    let mut opening: Option<Kline> = None;
+    let mut newest_day = None;
+    for mut bar in days {
+        let day = day_of(&bar);
+        // 1970-01-01 was a Thursday.
+        let sunday = (day + 4).rem_euclid(7) == 0;
+        let after_saturday = newest_day == Some(day - 1);
+        newest_day = Some(day);
+        if sunday && !after_saturday {
+            bar.open_time += DAY_MS;
+            bar.close_time += DAY_MS;
+            joined.extend(opening.replace(bar));
+            continue;
+        }
+        if let Some(first) = opening.take() {
+            if day_of(&first) == day {
+                bar.open = first.open;
+                bar.high = bar.high.max(first.high);
+                bar.low = bar.low.min(first.low);
+                bar.volume += first.volume;
+            } else {
+                joined.push(first);
+            }
+        }
+        joined.push(bar);
+    }
+    joined.extend(opening);
+    joined
 }
 
 struct Klines<'a> {
@@ -93,7 +146,13 @@ impl KlineEndpoint for Klines<'_> {
         limit: usize,
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let url = bars_url(id, base, limit, before);
+        // Joining the Sundays leaves up to one bar in six fewer, so as many more are asked for.
+        let asked = if has_sunday_openings(id, base) {
+            (limit + limit / 5 + 2).min(MAX_PER_REQUEST)
+        } else {
+            limit
+        };
+        let url = bars_url(id, base, asked, before);
         let body = self.http.fetch(DataSource::Biquote, &Request::get(&url))?;
         let mut candles = parse_bars(&body, id, base)?;
         // The newest page can hold one bar more than it was asked for.
