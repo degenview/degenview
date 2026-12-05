@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Hold Shift and drag on a chart to measure the change in price, the bars and the time without picking the Ruler. Shift+click, move and click does the same, and the next click or Esc removes it.",
+      "de": "Mit gedrückter Umschalttaste über einen Chart ziehen misst Kursänderung, Balken und Zeit, ohne das Lineal zu wählen. Umschalt+Klick, bewegen und klicken geht auch, und der nächste Klick oder Esc entfernt die Messung.",
+      "es": "Mantén pulsada Mayús y arrastra sobre un gráfico para medir el cambio de precio, las barras y el tiempo sin elegir la Regla. También sirve Mayús+clic, mover y hacer clic, y el siguiente clic o Esc quita la medición.",
+      "ru": "Удерживайте Shift и протяните мышью по графику, чтобы измерить изменение цены, число баров и время, не выбирая «Линейку». Можно и так: Shift+щелчок, переместить и щёлкнуть. Следующий щелчок или Esc убирает измерение.",
+      "zh": "按住 Shift 在图表上拖动，即可测量价格变化、K线数量和时长，无需选择标尺。也可以按住 Shift 单击，移动后再单击；下一次单击或按 Esc 即可清除。"
+    }
+  }
+]

@@ -142,7 +142,7 @@ fn escape_takes_it_off_and_keeps_the_selection() {
 }
 
 #[test]
-fn escape_during_a_drag_does_not_hand_the_rest_of_it_to_the_pan() {
+fn escape_during_a_drag_leaves_nothing_holding_the_chart() {
     let mut rig = Rig::new();
     rig.modifiers = Modifiers::SHIFT;
     rig.move_to(FROM);
@@ -150,12 +150,13 @@ fn escape_during_a_drag_does_not_hand_the_rest_of_it_to_the_pan() {
     rig.move_to(TO);
     rig.key(Key::Escape);
     assert!(ends(&rig).is_none());
-    rig.press(FROM);
+    // egui ends a drag on Escape: the rest of the press neither measures nor stays claimed.
     rig.move_to(AWAY);
-    assert!(rig.layer.claims_drag(), "the same press still");
     rig.release(AWAY);
-    assert!(!rig.layer.claims_drag());
+    rig.modifiers = Modifiers::NONE;
+    rig.settle();
     assert!(ends(&rig).is_none());
+    assert!(!rig.layer.claims_drag());
 }
 
 #[test]

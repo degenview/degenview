@@ -316,6 +316,37 @@ asked for this; it was not observed on TradingView.
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).
 
+## Measuring with Shift
+
+With the cursor in hand (Cross, Dot or Arrow), **Shift and a drag** on empty plot, or **Shift+click,
+move and click**, shows the Ruler's box and readout without arming the Ruler
+(`ui/drawing/layer/measure.rs`). Its points land where the Ruler's would, magnet included: Shift is
+the gesture here and does not turn the magnet off.
+
+It is the layer's own view state, never a `Drawing`: no command, no undo step, nothing saved,
+synced, listed by the Object tree or MCP. A picture of the chart shows it, as it shows the chart.
+
+| Input | Measurement being placed | Finished measurement |
+|---|---|---|
+| Click, with or without Shift | sets the second point | removes it; the click does nothing else |
+| Shift+click on empty plot | sets the second point | removes it and starts the next |
+| Shift+click on a drawing | sets the second point | removes it and adds the drawing to the selection |
+| Drag the plot | places the second point (no pan) | removes it and pans |
+| Escape, right-click | removes it (no menu) | the same |
+| Another tool, cursor, market or timeframe | removes it | the same |
+| A click or drag on another chart of the tab | removes it | the same |
+
+Losing window focus drops one being placed and keeps a finished one. Over a drawing or its handles
+Shift keeps what it did (a click builds the selection, a drag is the chart's), and with a tool armed
+it still constrains. Escape is spent on the measurement, not on the selection behind it.
+
+Measured on TradingView (web, signed in, 2026-12-05): Shift+click starts it, the pointer is followed
+without Shift, the next click (Shift or not) sets the end, then a click removes it, a Shift+click
+starts the next, a drag pans and removes it, and Escape and a right-click remove it with no menu.
+**Different here:** press-drag-release with Shift finishes the measurement in one gesture; the
+TradingView article describes only the clicks. **Not verified on TradingView:** Shift on one of its
+drawings, and the other cursors.
+
 ## Styles, text, templates
 
 `DrawingStyle` (`model/drawings/style.rs`) holds stroke, fill, text style, extension, middle line,

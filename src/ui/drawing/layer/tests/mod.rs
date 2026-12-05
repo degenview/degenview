@@ -459,7 +459,7 @@ impl Rig {
             let response = ui.allocate_rect(PLOT, Sense::click_and_drag());
             let proj = projection(data, scale);
             // As the card does: the measurement's Escape comes first.
-            frame.escape_consumed |= layer.cancel_measure_on_escape(ui);
+            frame.escape_consumed |= layer.cancel_measure_on_escape(ui, &response);
             layer.update(ui, &response, &proj, &mut frame);
             if release {
                 layer.release(&mut frame, &proj);

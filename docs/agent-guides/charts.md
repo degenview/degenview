@@ -136,6 +136,10 @@ Read [chart overlays](../chart-overlays.md) first.
   included) is `Drawing::Shape { geometry: Geometry, style, text, locked, hidden, visibility }`. New
   fields need `#[serde(default)]`. Never store a pixel or derived corner. No older stored form has
   shipped: no compatibility readers.
+- The measurement made with Shift from the cursor is not a drawing but `DrawingLayer` view state
+  (`layer/measure.rs`, [Measuring with Shift](../drawing-tools.md#measuring-with-shift)). It goes
+  where the Ruler's goes (`Chart::drop_rulers`); code that wants it asks the card
+  (`measure_drawing`), as the snapshot does.
 - Style fields only some tools use are omitted at default (`skip_serializing_if`): `DrawingStyle` is
   written whole, else every drawing and synced record carries a pitchfork's levels.
 - A tool = one row of `Tool::spec()` (`Placement`, `Caps`) and `Tool::default_style()`, a `Geometry`

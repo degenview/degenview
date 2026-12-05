@@ -53,13 +53,17 @@ impl DrawingLayer {
     /// Escape takes the measurement off. It runs on every frame, also on those whose pointer
     /// belongs to something else, so the key never falls through to the tool or the selection
     /// while a measurement is up. Returns whether the key was spent.
-    pub(in crate::ui) fn cancel_measure_on_escape(&mut self, ui: &egui::Ui) -> bool {
+    pub(in crate::ui) fn cancel_measure_on_escape(
+        &mut self,
+        ui: &egui::Ui,
+        response: &Response,
+    ) -> bool {
         if self.measure.is_none() || !crate::ui::kit::focus::escape_below_popups(ui.ctx()) {
             return false;
         }
         self.measure = None;
-        // The rest of a press that was measuring does not pan.
-        self.cancelled_drag = ui.input(|input| input.pointer.primary_down());
+        // As for a draft: whatever is left of a drag that was measuring does not pan.
+        self.cancelled_drag = response.dragged();
         true
     }
 

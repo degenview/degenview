@@ -253,7 +253,7 @@ impl ChartCard {
             );
         }
         let moving = self.marker_claims_drag();
-        drawing.escape_consumed |= self.layer.cancel_measure_on_escape(ui);
+        drawing.escape_consumed |= self.layer.cancel_measure_on_escape(ui, response);
         if layout.main_visible
             && let Some(view) = &view
         {
