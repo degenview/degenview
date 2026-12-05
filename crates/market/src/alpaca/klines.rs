@@ -183,9 +183,13 @@ impl Alpaca {
             feed.query()
         );
         if let Some(end) = end {
+            // Alpaca's `end` includes the bar that opens on it and ours does not. Left in, that
+            // bar would take one of the `limit` and the caller, which drops it, would get one
+            // fewer than there are. Bars open on whole seconds, so the millisecond before is
+            // enough: it is written as the second before.
             url.push_str(&format!(
                 "&end={}",
-                degenview_market_core::calendar::iso8601(end)
+                degenview_market_core::calendar::iso8601(end - 1)
             ));
         }
         // The same request again with each page's token, until there are enough bars or the
@@ -410,15 +414,26 @@ mod tests {
             )),
             "{url}"
         );
-        assert!(
-            url.ends_with(&format!(
-                "&end={}",
-                degenview_market_core::calendar::iso8601(end)
-            )),
-            "{url}"
-        );
+        assert!(url.ends_with("&end=2026-11-12T23:59:59.000Z"), "{url}");
         // The bar that opens at 05:00 on the 13th is after the range's end.
         assert_eq!(bars.len(), 2);
+    }
+
+    /// Older candles are asked up to the open of a bar already held. Alpaca counts a bar on its
+    /// `end` against the limit, so the end sent stops short of it.
+    #[test]
+    fn a_range_ending_on_a_bars_open_does_not_ask_alpaca_for_that_bar() {
+        let rig = Rig::new();
+        rig.http.on("/AAPL/bars?", DAYS);
+        // A daily bar opens at New York's midnight, 05:00 UTC in November.
+        let on_a_bar = day_ms(2026, 11, 12) + 5 * 3_600_000;
+        let aapl = symbol("AAPL");
+        let request =
+            CandleRequest::between(&aapl, Timeframe::DAY_1, day_ms(2026, 11, 1), on_a_bar, 2);
+        venue(&rig).fetch_candles(&request).expect("bars");
+        let url = rig.http.urls().remove(0);
+        assert!(url.contains("&limit=2&"), "{url}");
+        assert!(url.ends_with("&end=2026-11-12T04:59:59.000Z"), "{url}");
     }
 
     #[test]

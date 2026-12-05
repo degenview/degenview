@@ -179,8 +179,11 @@ impl KlineSecurityDataProvider {
         let fits = |candles: usize| {
             limit.is_none_or(|limit| candles.saturating_add(1).saturating_mul(per_candle) <= limit)
         };
+        // Nothing held may be left: a chart with no finer candles in its span was given the
+        // market's own newest ones (`intrabars_or_series`), which can all be older than where this
+        // one begins. A fetch for it falls back the same way, so only a fetch answers it.
         let cut = |from: usize| {
-            if fits(count - from) {
+            if from < count && fits(count - from) {
                 Reach::Series(held[from..].to_vec())
             } else {
                 Reach::Whole
@@ -1013,6 +1016,21 @@ mod tests {
     }
 
     /// A Heikin Ashi of two five-minute intrabars is seeded by the third the fetch brings.
+    /// A thinly traded market with nothing finer in a chart's span gives that chart its own newest
+    /// candles instead, all of them older. Cutting those where another chart begins left it none.
+    #[test]
+    fn held_candles_that_all_open_before_the_chart_are_not_cut_to_nothing() {
+        let key = series_key(60.0, SeriesDepth::Chart);
+        let older = held(0, 60_000, 25);
+        let chart = Some(ChartSpan {
+            start_ms: 1_000 * HOUR,
+            end_ms: 1_100 * HOUR,
+            spacing_ms: 900_000,
+        });
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &older, no_older);
+        assert_eq!(reach, Reach::Whole);
+    }
+
     #[test]
     fn intrabars_by_count_are_never_made_of_held_ones() {
         const FIVE: i64 = 5 * 60_000;
