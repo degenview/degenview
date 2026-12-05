@@ -179,6 +179,28 @@ fn live_yahoo_first_candle_of_a_window_is_whole() {
             }
         }
     }
+    // Yahoo appends `^VIX`'s latest closing value to a range that ends mid session.
+    let vix = symbol(DataSource::Yahoo, "^VIX");
+    let five = Timeframe::MINUTE_5;
+    let wide = yahoo
+        .fetch_candles(&CandleRequest::latest(&vix, five, 300))
+        .expect("wide window");
+    let at = wide.len() - 40;
+    let ranged = yahoo
+        .fetch_candles(&CandleRequest::between(
+            &vix,
+            five,
+            wide[at - 5].open_time,
+            wide[at].open_time + five.nominal_ms(),
+            10,
+        ))
+        .expect("range that ends mid session");
+    assert_eq!(ranged.last(), Some(&wide[at]));
+    // Every count asked for is had, past the first window.
+    let counted = yahoo
+        .fetch_candles(&CandleRequest::latest(&vix, Timeframe::MINUTE_1, 2_326))
+        .expect("^VIX minutes");
+    assert_eq!(counted.len(), 2_326);
     let aapl = symbol(DataSource::Yahoo, "AAPL");
     // Longer than Yahoo answers at once, so windows meet inside it.
     let weeks = yahoo
