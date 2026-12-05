@@ -68,13 +68,13 @@ impl Session {
         self.known_bars = self
             .keeps_known_bars
             .then(|| std::sync::Arc::new(bars.iter().chain(live).cloned().collect()));
-        self.history_end = bars.last().map(|bar| {
-            let end = self.bucket_end_of(bar.open_time);
-            match self.now_ms {
-                Some(now) if precedes_live_bar => end.max(now),
-                _ => end,
-            }
+        self.history_close = bars.last().map(|bar| {
+            (
+                self.bucket_end_of(bar.open_time),
+                self.now_ms.filter(|_| precedes_live_bar),
+            )
         });
+        self.history_end = self.history_end_for(self.symbol.data_delay_ms);
         self.bulk_replay = true;
         let mut failed_bar = 0;
         let result = self.replay_history(bars, bars.len(), precedes_live_bar, &mut failed_bar);
@@ -301,7 +301,8 @@ impl Session {
         // history now ends where it does. `load_history` has already set where its own bars end.
         if replaying && !self.bulk_replay {
             let end = self.bucket_end_of(open_time);
-            self.history_end = self.history_end.map(|loaded| loaded.max(end));
+            self.history_close = self.history_close.map(|(loaded, at)| (loaded.max(end), at));
+            self.history_end = self.history_end_for(self.symbol.data_delay_ms);
         }
         self.working.instructions = 0;
         self.logs

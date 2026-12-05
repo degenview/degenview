@@ -211,7 +211,12 @@ impl PreviewState {
         self.timeframe.label().hash(&mut market);
         RunIdentity {
             candles: self.candles_fingerprint,
-            last_is_closed: crate::host::pine::chart::last_candle_is_closed(&self.candles, now_ms),
+            last_is_closed: crate::host::pine::chart::last_candle_is_closed(
+                &self.candles,
+                self.market
+                    .source
+                    .market_time_ms(&self.market.ticker, now_ms),
+            ),
             market: market.finish(),
             light,
             inputs: inputs_fingerprint(&self.input_values),

@@ -87,6 +87,19 @@ impl Slots {
     pub fn x(&self, slot: f64) -> f32 {
         (self.left + (slot - self.first) * self.width) as f32
     }
+
+    /// The `x` of the middle of the slot under `x`, where the crosshair stands. A slot cut by an
+    /// edge of `from..=to` so far that its middle lies outside gives way to its neighbour inside;
+    /// with no slot middle in that range, `x` stays.
+    pub fn middle_under(&self, x: f32, (from, to): (f32, f32)) -> f32 {
+        let first = (self.at(from) - 0.5).ceil();
+        let last = (self.at(to) - 0.5).floor();
+        if self.width > 0.0 && first <= last {
+            self.x(self.at(x).floor().clamp(first, last) + 0.5)
+        } else {
+            x
+        }
+    }
 }
 
 /// The slot coordinates `selection`'s left and right edges lie on, `None` when the rectangle is

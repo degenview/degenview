@@ -41,7 +41,7 @@ pub fn show(
     let types: Vec<ChartType> = ChartGroup::ALL
         .into_iter()
         .flat_map(ChartType::in_group)
-        .filter(|kind| kind.supported_by(source))
+        .filter(|kind| kind.supported_by(source, card.has_volume(source)))
         .collect();
     let labels: Vec<String> = types.iter().map(|kind| kind.label().to_owned()).collect();
     let selected = types.iter().position(|kind| *kind == current).unwrap_or(0);

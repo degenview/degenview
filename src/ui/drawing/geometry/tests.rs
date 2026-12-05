@@ -761,3 +761,55 @@ fn a_dense_long_stroke_masks_in_reasonable_time() {
     let mask = rasterize_stroke(&points, 20.0, 2.0).unwrap();
     assert!(mask.coverage.contains(&255));
 }
+
+/// The vertices TradingView put on its canvas for strokes of known points (2026-12-04), 30 px a
+/// bar.
+#[test]
+fn a_brush_curve_is_the_one_tradingview_draws() {
+    // Ten bars in one segment: where along it each vertex lies.
+    let curve = brush_curve(&[pos2(104.0, 284.76), pos2(404.0, 208.26)]);
+    let along = [0.12, 0.22, 0.34, 0.46, 0.58, 0.72, 1.0];
+    assert_eq!(curve.len(), along.len());
+    for (point, along) in curve.iter().zip(along) {
+        assert!(
+            (point.x - (104.0 + 300.0 * along)).abs() < 0.01,
+            "{point:?}"
+        );
+    }
+    // Segments of six, one and two bars.
+    let curve = brush_curve(&[
+        pos2(74.0, 287.053),
+        pos2(254.0, 207.609),
+        pos2(284.0, 247.331),
+        pos2(344.0, 227.47),
+    ]);
+    let drawn = [
+        (95.6, 277.52),
+        (113.6, 269.58),
+        (135.2, 260.04),
+        (157.4, 251.3),
+        (180.2, 243.36),
+        (207.2, 234.62),
+        (228.2, 230.65),
+        (246.2, 229.06),
+        (261.8, 228.66),
+        (275.0, 229.46),
+        (282.8, 233.83),
+        (291.8, 235.81),
+        (301.4, 236.61),
+        (310.4, 236.61),
+        (318.8, 235.81),
+        (327.2, 233.03),
+        (344.0, 227.47),
+    ];
+    assert_eq!(curve.len(), drawn.len());
+    for (point, (x, y)) in curve.iter().zip(drawn) {
+        assert!(
+            point.distance(pos2(x, y)) < 0.02,
+            "{point:?} is not {x} {y}"
+        );
+    }
+    // A dot stays where it is.
+    assert_eq!(brush_curve(&[pos2(3.0, 4.0)]), [pos2(3.0, 4.0)]);
+    assert!(brush_curve(&[]).is_empty());
+}
