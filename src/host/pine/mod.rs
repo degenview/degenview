@@ -1061,26 +1061,22 @@ mod tests {
         assert_eq!(reach, Reach::Whole);
     }
 
-    /// Kraken serves its newest candles only, how many is not for the app to say. Yahoo answers an
-    /// intraday range that ends before a split with the prices from before it, so older candles
-    /// asked for by themselves need not fit the held ones.
+    /// Kraken serves its newest candles only, how many is not for the app to say.
     #[test]
     fn nothing_is_put_before_candles_of_a_venue_with_no_known_reach() {
-        for symbol in ["KRAKEN:ETH/USD", "YAHOO:AAPL"] {
-            let key = SecurityKey {
-                symbol: symbol.to_owned(),
-                ..series_key(3_600.0, SeriesDepth::Chart)
-            };
-            let hourly = held(1_000 * HOUR, HOUR, 600);
-            // Fewer than held: cut.
-            let chart = minutes(1_500 * HOUR, 1_600 * HOUR);
-            let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
-            assert_eq!(opens(reach), (1_100 * HOUR, 1_599 * HOUR, 500), "{symbol}");
-            // More: fetched whole.
-            let chart = minutes(800 * HOUR, 1_600 * HOUR);
-            let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
-            assert_eq!(reach, Reach::Whole, "{symbol}");
-        }
+        let key = SecurityKey {
+            symbol: "KRAKEN:ETH/USD".to_owned(),
+            ..series_key(3_600.0, SeriesDepth::Chart)
+        };
+        let hourly = held(1_000 * HOUR, HOUR, 600);
+        // Fewer than held: cut.
+        let chart = minutes(1_500 * HOUR, 1_600 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
+        assert_eq!(opens(reach), (1_100 * HOUR, 1_599 * HOUR, 500));
+        // More: fetched whole.
+        let chart = minutes(800 * HOUR, 1_600 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
+        assert_eq!(reach, Reach::Whole);
     }
 
     /// Alpaca follows its page tokens and Bitvavo pages past a short answer, so a request of

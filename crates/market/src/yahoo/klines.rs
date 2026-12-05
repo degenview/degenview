@@ -6,7 +6,7 @@
 //! 30 days and is answered 8 days at a time, 5 to 30 minutes reach back 60 days. Always asked with a
 //! `period1` and `period2`: `range=max` is silently coarsened by Yahoo. Prices are split-adjusted
 //! only (the `quote` arrays, never `adjclose`), as TradingView shows a stock and as Alpaca's bars are
-//! asked for.
+//! asked for. Yahoo adjusts intraday bars only in part, by where the request ends: see `splits`.
 //!
 //! The first bar of an intraday answer is not to be trusted (measured 2026-12-05). With `period1`
 //! at or shortly before it, it has no volume or only part of it: `AAPL` needs a minute of lead,
@@ -24,16 +24,12 @@
 //! with a later `period2` and dropped only if that answer holds a later trade and not the bar
 //! (`Yahoo::confirm_end`).
 //!
-//! An intraday range that ends before a split is answered with the prices from before it, one that
-//! ends after it with adjusted ones (measured 2026-12-05 on `SENEB`, 5:1 on 11-17; days are
-//! adjusted whatever the range). So the source states no `CandleSource::request_reach`: the answers
-//! of two requests are not put together.
-//!
 //! A `period1` is never in a weekend: Yahoo answers `^VIX`'s days with a 500 ("Server caught an
 //! exception") for one on the Sunday US daylight saving time begins.
 
 use super::Yahoo;
 use super::auth::Auth;
+use super::splits::{self, Split};
 use super::wire::{
     CHART_STATUSES, CHART_URL, api_error, is_charted, is_empty_range, is_symbol, json,
     path_segment, price,
@@ -141,6 +137,10 @@ fn earliest_start_ms(timeframe: Timeframe, now_ms: i64) -> i64 {
 }
 
 impl CandleSource for Yahoo {
+    fn request_reach(&self) -> Option<usize> {
+        Some(MAX_BARS)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let CandleRequest {
             symbol,
@@ -201,6 +201,13 @@ impl Yahoo {
             ));
         }
         let bar = plan.base();
+        let mut fetch = Fetch {
+            symbol,
+            bar,
+            since: asked.start,
+            now,
+            splits: None,
+        };
         let window = window_ms(bar);
         let lead = lead_ms(bar);
         let earliest = earliest_start_ms(bar, now);
@@ -219,7 +226,7 @@ impl Yahoo {
             }
             // An older window ends where the newer one starts.
             let before = if hi == asked.end { until } else { hi };
-            let (page, dropped) = self.fetch_window(symbol, bar, lo..hi, before, now)?;
+            let (page, dropped) = self.fetch_window(&mut fetch, lo..hi, before)?;
             bars.extend(plan.grid().retain_traded(page, bar));
             dropped_to = dropped_to.max(dropped);
             hi = lo;
@@ -233,17 +240,16 @@ impl Yahoo {
         Ok(Bars { bars, whole_from })
     }
 
-    /// The bars of `bar` that open from `asked.start` and before `before`, as one request over
-    /// `asked` answers them (what an answer holds beyond that is not counted by whoever pages),
-    /// and where the bar ends that was left out for coming first, if one was.
+    /// The bars of the fetch's length that open from `asked.start` and before `before`, as one
+    /// request over `asked` answers them (what an answer holds beyond that is not counted by
+    /// whoever pages), and where the bar ends that was left out for coming first, if one was.
     fn fetch_window(
         &self,
-        symbol: &str,
-        bar: Timeframe,
+        fetch: &mut Fetch<'_>,
         asked: Range<i64>,
         before: i64,
-        now: i64,
     ) -> Result<(Vec<Kline>, Option<i64>), ProviderError> {
+        let bar = fetch.bar;
         let Range {
             start: start_ms,
             end: end_ms,
@@ -256,7 +262,7 @@ impl Yahoo {
         let lead = lead_ms(bar);
         let wanted_from = start_ms - lead;
         let from = wanted_from.max(earliest_start_ms(bar, self.clock.now_ms()));
-        let mut bars = self.ask(symbol, bar, from..end_ms, before)?;
+        let mut bars = self.ask(fetch, from..end_ms, before)?;
         let mut dropped_to = None;
         // A day opens here at its date's midnight, before the moment Yahoo stamps and picks it by,
         // so a day's answer is kept as it is.
@@ -268,30 +274,24 @@ impl Yahoo {
                 dropped_to = Some(dropped.open_time + bar.nominal_ms());
             } else if let Some(first) = bars.first_mut().filter(|bar| bar.open_time >= start_ms) {
                 // No bar traded in the lead, so a wanted one came first.
-                self.ask_again(symbol, bar, first);
+                self.ask_again(fetch, first);
             }
             bars.retain(|candle| candle.open_time >= start_ms);
         }
         // Yahoo ends an answer with the price now, past `period2` too.
         bars.retain(|candle| candle.open_time < before);
         if lead > 0 {
-            self.confirm_end(symbol, bar, &mut bars, end_ms, now);
+            self.confirm_end(fetch, &mut bars, end_ms);
         }
         Ok((bars, dropped_to))
     }
 
     /// Drops the bars Yahoo made up at the end of an answer to a request up to `asked_to`: flat,
     /// with no volume, and missing from a longer answer that holds a later trade. A real one is in
-    /// both. `now` is when the fetch began: a range that reaches it has nothing later to ask for.
+    /// both. A range that reaches the time the fetch began has nothing later to ask for.
     /// Without a longer answer to judge by, a refused or failed request included, they stay.
-    fn confirm_end(
-        &self,
-        symbol: &str,
-        bar: Timeframe,
-        bars: &mut Vec<Kline>,
-        asked_to: i64,
-        now: i64,
-    ) {
+    fn confirm_end(&self, fetch: &mut Fetch<'_>, bars: &mut Vec<Kline>, asked_to: i64) {
+        let (bar, now) = (fetch.bar, fetch.now);
         let quiet = bars.iter().rev().take_while(|bar| is_quiet(bar)).count();
         let Some(newest) = bars.last().filter(|_| quiet > 0).map(|bar| bar.open_time) else {
             return;
@@ -308,7 +308,7 @@ impl Yahoo {
             return;
         }
         let from = (open - bar.nominal_ms()).max(earliest_start_ms(bar, now));
-        let Ok(longer) = self.ask(symbol, bar, from..to, to) else {
+        let Ok(longer) = self.ask(fetch, from..to, to) else {
             return;
         };
         // Only a trade shows what Yahoo made up: the price it appends is quiet too.
@@ -329,10 +329,11 @@ impl Yahoo {
     /// Replaces `first` by the same bar from a request that starts long before it, if that answer
     /// holds a bar before it. With none (a market that did not trade, or was not yet listed) the
     /// bar stays as it came, and so it does when the request is refused or fails.
-    fn ask_again(&self, symbol: &str, bar: Timeframe, first: &mut Kline) {
+    fn ask_again(&self, fetch: &mut Fetch<'_>, first: &mut Kline) {
+        let bar = fetch.bar;
         let open = first.open_time;
         let from = (open - long_lead_ms(bar)).max(earliest_start_ms(bar, self.clock.now_ms()));
-        let Ok(answer) = self.ask(symbol, bar, from..open + bar.nominal_ms(), open) else {
+        let Ok(answer) = self.ask(fetch, from..open + bar.nominal_ms(), open) else {
             return;
         };
         let at = answer.iter().position(|candle| candle.open_time == open);
@@ -342,25 +343,67 @@ impl Yahoo {
     }
 
     /// One request: Yahoo's bars from `asked.start` (a weekend's moved to its Monday) to
-    /// `asked.end`, none of them stamped after `until`.
+    /// `asked.end`, none of them stamped after `until`, on today's share count.
     fn ask(
         &self,
-        symbol: &str,
-        bar: Timeframe,
+        fetch: &mut Fetch<'_>,
         asked: Range<i64>,
         until: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
+        let Fetch { symbol, bar, .. } = *fetch;
+        let period2 = (asked.end + 999).div_euclid(1000);
+        // Days come adjusted.
+        let events = if bar.is_intraday() {
+            "&events=split"
+        } else {
+            ""
+        };
         let url = format!(
-            "{CHART_URL}/{}?interval={}&period1={}&period2={}&includePrePost=false",
+            "{CHART_URL}/{}?interval={}&period1={}&period2={period2}&includePrePost=false{events}",
             path_segment(symbol),
             token(bar),
             skip_weekend(asked.start).div_euclid(1000),
-            (asked.end + 999).div_euclid(1000),
         );
-        let answer = self.send_answer(&url, Auth::Cookie)?;
-        // A window with no bar (older than the listing) is an empty range, not a failure.
-        if is_empty_range(answer.status, &answer.body) {
+        let Some(body) = self.chart(&url)? else {
             return Ok(Vec::new());
+        };
+        // A split takes effect for an answer on its date, so one that ends today misses none.
+        let ends_earlier = session::local_day(period2 * 1000) < session::local_day(fetch.now);
+        let later = if bar.is_intraday() && index::find(symbol).is_none() && ends_earlier {
+            self.later_splits(fetch)?
+        } else {
+            &[]
+        };
+        parse_bars(&body, bar, until, later)
+    }
+
+    /// The splits from the fetch's first bar to now, asked for once a fetch: those an answer that
+    /// ends in the past knows nothing of. Without them its prices cannot be told apart from
+    /// adjusted ones, so a refusal is the request's.
+    fn later_splits<'a>(&self, fetch: &'a mut Fetch<'_>) -> Result<&'a [Split], ProviderError> {
+        if fetch.splits.is_none() {
+            // A week of days before it, so that the answer has bars to list a split with.
+            let url = format!(
+                "{CHART_URL}/{}?interval=1d&period1={}&period2={}&events=split",
+                path_segment(fetch.symbol),
+                skip_weekend((fetch.since - 7 * DAY_MS).max(EARLIEST_MS)).div_euclid(1000),
+                fetch.now.div_euclid(1000),
+            );
+            let splits = match self.chart(&url)? {
+                Some(body) => parse_splits(&body)?,
+                None => Vec::new(),
+            };
+            fetch.splits = Some(splits);
+        }
+        Ok(fetch.splits.as_deref().unwrap_or_default())
+    }
+
+    /// The body of a chart request, `None` for a window with no bar (older than the listing),
+    /// which is an empty range and not a failure.
+    fn chart(&self, url: &str) -> Result<Option<String>, ProviderError> {
+        let answer = self.send_answer(url, Auth::Cookie)?;
+        if is_empty_range(answer.status, &answer.body) {
+            return Ok(None);
         }
         if !(200..=299).contains(&answer.status) {
             return Err(ProviderError::http_with(
@@ -369,8 +412,21 @@ impl Yahoo {
                 crate::ports::http::Error::Status(answer.status),
             ));
         }
-        parse_bars(&answer.body, bar, until)
+        Ok(Some(answer.body))
     }
+}
+
+/// What the requests of one fetch share.
+struct Fetch<'a> {
+    symbol: &'a str,
+    /// The length asked of Yahoo.
+    bar: Timeframe,
+    /// Where the bars wanted begin: no request of the fetch ends before it.
+    since: i64,
+    /// When the fetch began.
+    now: i64,
+    /// The splits from `since` to `now`, once an answer needed them.
+    splits: Option<Vec<Split>>,
 }
 
 /// Whether nothing traded in `bar` and its price did not move: a quiet minute, or one Yahoo made up.
@@ -432,19 +488,42 @@ fn take_closing_print(bars: &mut Vec<Kline>, length: Timeframe, grid: Grid) {
     *bars = kept;
 }
 
-/// `{"chart":{"result":[{"timestamp":[…],"indicators":{"quote":[{"open":[…],…}]}}],"error":null}}`.
-/// A row with a missing price is left out, its neighbours kept, as is one stamped after `until`
-/// (one at `until` may be the closing value of the candle before it).
-fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, ProviderError> {
-    let value = json(body)?;
+/// `{"chart":{"result":[…],"error":null}}`: the one result of a chart answer, if it has one.
+fn parse_result(body: &str) -> Result<Option<Value>, ProviderError> {
+    let mut value = json(body)?;
     let chart = value
-        .get("chart")
+        .get_mut("chart")
         .ok_or_else(|| ProviderError::malformed(DataSource::Yahoo, "no chart"))?;
     if let Some(error) = chart.get("error").filter(|error| !error.is_null()) {
         return Err(api_error(error));
     }
-    let Some(result) = chart.pointer("/result/0") else {
+    Ok(chart.pointer_mut("/result/0").map(Value::take))
+}
+
+fn parse_splits(body: &str) -> Result<Vec<Split>, ProviderError> {
+    Ok(parse_result(body)?
+        .as_ref()
+        .map(splits::listed)
+        .unwrap_or_default())
+}
+
+/// A result's `{"timestamp":[…],"indicators":{"quote":[{"open":[…],…}]}}`. A row with a missing
+/// price is left out, its neighbours kept, as is one stamped after `until` (one at `until` may be
+/// the closing value of the candle before it). `later` are the splits an intraday answer may not
+/// reach (see `splits`); a day's answer is adjusted as it is.
+fn parse_bars(
+    body: &str,
+    length: Timeframe,
+    until: i64,
+    later: &[Split],
+) -> Result<Vec<Kline>, ProviderError> {
+    let Some(result) = parse_result(body)? else {
         return Ok(Vec::new());
+    };
+    let answered = if length.is_intraday() {
+        splits::listed(&result)
+    } else {
+        Vec::new()
     };
     // Which market this is, before its prices are taken for dollars on the New York session.
     let meta = |name: &str| {
@@ -499,14 +578,16 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
         if opened > until {
             continue;
         }
+        let adjusted = splits::adjustment(stamp * 1000, &answered, later);
+        let price = |value: f64| price(symbol, value / adjusted.price_divisor);
         out.push(Kline {
             open_time: opened,
             close_time: close_ms(length, opened),
-            open: price(symbol, o),
-            high: price(symbol, h),
-            low: price(symbol, l),
-            close: price(symbol, c),
-            volume: at(volume, row).filter(|_| has_volume).unwrap_or(0.0),
+            open: price(o),
+            high: price(h),
+            low: price(l),
+            close: price(c),
+            volume: at(volume, row).filter(|_| has_volume).unwrap_or(0.0) * adjusted.volume_factor,
         });
     }
     if length.is_intraday() {
@@ -520,7 +601,10 @@ mod tests {
     use super::*;
     use crate::ports::fakes::Rig;
     use crate::venue::candles::CandleRequest;
-    use crate::yahoo::tests::{DAYS, MINUTES, venue};
+    use crate::yahoo::tests::{
+        DAYS, INVZ_AFTER, INVZ_BEFORE, INVZ_SPLITS, MINUTES, SENEA_AFTER, SENEA_BEFORE,
+        SENEA_SPLITS, venue,
+    };
     use degenview_market_core::VenueSymbol;
 
     fn symbol(text: &str) -> VenueSymbol {
@@ -529,7 +613,7 @@ mod tests {
 
     #[test]
     fn a_row_with_no_price_is_left_out_and_its_neighbours_kept() {
-        let bars = parse_bars(MINUTES, Timeframe::MINUTE_5, i64::MAX).expect("bars");
+        let bars = parse_bars(MINUTES, Timeframe::MINUTE_5, i64::MAX, &[]).expect("bars");
         assert_eq!(bars.len(), 2);
         assert_eq!(bars[0].open_time, 1_794_580_200_000);
         assert_eq!(bars[0].close_time, 1_794_580_200_000 + 300_000 - 1);
@@ -549,7 +633,7 @@ mod tests {
         "instrumentType":"EQUITY"},"timestamp":[1796222760,1796222829],
         "indicators":{"quote":[{"open":[350.12,350.99],"high":[350.87,350.99],"low":[350.12,350.99],
         "close":[350.795,350.99],"volume":[151098,0]}]}}],"error":null}}"#;
-        let bars = parse_bars(body, Timeframe::MINUTE_1, i64::MAX).expect("bars");
+        let bars = parse_bars(body, Timeframe::MINUTE_1, i64::MAX, &[]).expect("bars");
         assert_eq!(bars.len(), 2);
         assert_eq!(bars[1].open_time, 1_796_222_820_000);
         assert_eq!(bars[1].close_time, 1_796_222_820_000 + 60_000 - 1);
@@ -559,7 +643,7 @@ mod tests {
 
     #[test]
     fn a_days_bar_opens_at_the_utc_midnight_of_its_trading_date() {
-        let bars = parse_bars(DAYS, Timeframe::DAY_1, i64::MAX).expect("bars");
+        let bars = parse_bars(DAYS, Timeframe::DAY_1, i64::MAX, &[]).expect("bars");
         // Stamped 09:30 New York on 2026-11-13, 14:30 UTC.
         assert_eq!(bars[2].open_time, 1_794_528_000_000);
         assert_eq!(bars[0].open_time % DAY_MS, 0);
@@ -577,21 +661,23 @@ mod tests {
             )
         };
         let volume = |symbol: &str| {
-            parse_bars(&body(symbol, "INDEX"), Timeframe::DAY_1, i64::MAX).expect("bars")[0].volume
+            parse_bars(&body(symbol, "INDEX"), Timeframe::DAY_1, i64::MAX, &[]).expect("bars")[0]
+                .volume
         };
         assert_eq!(volume("^GSPC"), 500.0);
         assert_eq!(volume("^RUT"), 0.0);
         // The Nasdaq 100's daily figure is the Composite's: only its intraday bars keep theirs.
         assert_eq!(volume("^NDX"), 0.0);
         assert_eq!(
-            parse_bars(&body("^NDX", "INDEX"), Timeframe::MINUTE_30, i64::MAX).expect("bars")[0]
-                .volume,
+            parse_bars(&body("^NDX", "INDEX"), Timeframe::MINUTE_30, i64::MAX, &[]).expect("bars")
+                [0]
+            .volume,
             500.0
         );
         // Other hours, so not listed; and a listed symbol that is not what the list says.
         for (symbol, kind) in [("^TNX", "INDEX"), ("^GSPC", "EQUITY")] {
             assert_eq!(
-                parse_bars(&body(symbol, kind), Timeframe::DAY_1, i64::MAX)
+                parse_bars(&body(symbol, kind), Timeframe::DAY_1, i64::MAX, &[])
                     .unwrap_err()
                     .kind,
                 ErrorKind::UnknownSymbol,
@@ -612,14 +698,14 @@ mod tests {
                 "low":[23.86,23.81],"close":[23.86,23.81],"volume":[0,0]}}]}}}}],"error":null}}}}"#
             )
         };
-        let bars = parse_bars(&body("^VIX"), Timeframe::MINUTE_15, i64::MAX).expect("bars");
+        let bars = parse_bars(&body("^VIX"), Timeframe::MINUTE_15, i64::MAX, &[]).expect("bars");
         assert_eq!(bars.len(), 1);
         assert_eq!(
             (bars[0].open, bars[0].high, bars[0].low, bars[0].close),
             (23.99, 24.12, 23.81, 23.81)
         );
         // Another index's answer is left as it came.
-        let other = parse_bars(&body("^GSPC"), Timeframe::MINUTE_15, i64::MAX).expect("bars");
+        let other = parse_bars(&body("^GSPC"), Timeframe::MINUTE_15, i64::MAX, &[]).expect("bars");
         assert_eq!(other.len(), 2);
     }
 
@@ -644,19 +730,19 @@ mod tests {
     fn a_chart_error_is_an_unknown_symbol_or_a_refusal_in_yahoos_words() {
         let missing = r#"{"chart":{"result":null,"error":{"code":"Not Found","description":"No data found"}}}"#;
         assert_eq!(
-            parse_bars(missing, Timeframe::DAY_1, i64::MAX)
+            parse_bars(missing, Timeframe::DAY_1, i64::MAX, &[])
                 .unwrap_err()
                 .kind,
             ErrorKind::UnknownSymbol
         );
         let other = r#"{"chart":{"result":null,"error":{"code":"Bad Request","description":"interval not served"}}}"#;
         assert_eq!(
-            parse_bars(other, Timeframe::DAY_1, i64::MAX)
+            parse_bars(other, Timeframe::DAY_1, i64::MAX, &[])
                 .unwrap_err()
                 .kind,
             ErrorKind::Refused(Some("interval not served".to_owned()))
         );
-        assert!(parse_bars("[", Timeframe::DAY_1, i64::MAX).is_err());
+        assert!(parse_bars("[", Timeframe::DAY_1, i64::MAX, &[]).is_err());
     }
 
     #[test]
@@ -723,7 +809,7 @@ mod tests {
 
     #[test]
     fn a_minute_request_is_asked_a_week_at_a_time_newest_first_and_stops_at_its_reach() {
-        let rig = Rig::new();
+        let rig = unsplit_rig();
         for _ in 0..12 {
             rig.http.on("/v8/finance/chart/AAPL?", &shares(&[]));
         }
@@ -738,7 +824,9 @@ mod tests {
                 100_000,
             ))
             .expect("bars");
-        let urls = rig.http.urls();
+        let urls = bar_urls(&rig);
+        // The windows that end before today share one request for the splits since.
+        assert_eq!(rig.http.sent().len(), urls.len() + 1);
         // 29 days of reach in 3-day windows, the last taking the 5 days left: only it starts
         // where the reach ends, so only its first bar can be one to drop.
         assert_eq!(urls.len(), 9, "{urls:?}");
@@ -765,6 +853,20 @@ mod tests {
         )
     }
 
+    /// A rig where a fetch that asks for the splits past its range is told of none.
+    fn unsplit_rig() -> Rig {
+        let rig = Rig::new();
+        rig.http.on("?interval=1d&", &shares(&[]));
+        rig
+    }
+
+    /// The addresses of the requests for bars, the one for the splits left out.
+    fn bar_urls(rig: &Rig) -> Vec<String> {
+        let mut urls = rig.http.urls();
+        urls.retain(|url| !url.contains("?interval=1d&"));
+        urls
+    }
+
     /// `AAPL`'s rows, each (stamp, volume).
     fn shares(rows: &[(i64, u32)]) -> String {
         let rows: Vec<(i64, f64, u32)> = rows.iter().map(|&(at, v)| (at, 1.0, v)).collect();
@@ -789,7 +891,7 @@ mod tests {
         volumes: &[u32],
         max: usize,
     ) -> (Vec<(i64, f64)>, String) {
-        let rig = Rig::new();
+        let rig = unsplit_rig();
         rig.clock.advance(std::time::Duration::from_secs(4 * 3_600));
         rig.http
             .on("/v8/finance/chart/AAPL?", &five_minutes(first_ms, volumes));
@@ -803,7 +905,7 @@ mod tests {
             ))
             .expect("bars");
         let read = bars.iter().map(|c| (c.open_time, c.volume)).collect();
-        (read, rig.http.urls().remove(0))
+        (read, bar_urls(&rig).remove(0))
     }
 
     /// 15:00 UTC on Monday 2026-11-16, half an hour into the US session.
@@ -848,7 +950,7 @@ mod tests {
     /// whole in the window it is taken from.
     #[test]
     fn windows_meet_between_bars() {
-        let rig = Rig::new();
+        let rig = unsplit_rig();
         for _ in 0..2 {
             rig.http.on("/v8/finance/chart/AAPL?", &shares(&[]));
         }
@@ -863,7 +965,7 @@ mod tests {
             ))
             .expect("bars");
         let seam = Rig::NOON - 3 * DAY_MS;
-        let urls = rig.http.urls();
+        let urls = bar_urls(&rig);
         assert_eq!(urls.len(), 2, "{urls:?}");
         // Four days before the Friday seam is the Monday.
         let from = format!("period1={}&", (seam - 4 * DAY_MS) / 1000);
@@ -953,7 +1055,7 @@ mod tests {
         // 15:30 UTC, where an hour of the US session opens, is 59 days after another.
         let now = Rig::NOON + 3 * 3_600_000 + half;
         let earliest = now - 59 * DAY_MS;
-        let rig = Rig::new();
+        let rig = unsplit_rig();
         rig.clock
             .advance(std::time::Duration::from_secs(3 * 3_600 + 1_800));
         let rows: Vec<(i64, u32)> = (0..4).map(|row| (earliest + row * half, 100)).collect();
@@ -986,7 +1088,7 @@ mod tests {
         let mut first = vec![(seam - minute, 1)];
         first.extend((1..asked).rev().map(|n| (end - n * minute, 1)));
         first.push((end + 60 * minute, 2));
-        let rig = Rig::new();
+        let rig = unsplit_rig();
         rig.clock.advance(std::time::Duration::from_secs(4 * 3_600));
         rig.http.on("/v8/finance/chart/AAPL?", &shares(&first));
         let older = shares(&[(end - 5 * DAY_MS - minute, 1), (seam - minute, 3)]);
@@ -1000,7 +1102,7 @@ mod tests {
                 2,
             ))
             .expect("bars");
-        assert_eq!(rig.http.urls().len(), 2, "{:?}", rig.http.urls());
+        assert_eq!(bar_urls(&rig).len(), 2, "{:?}", bar_urls(&rig));
     }
 
     /// A fetch of two windows is whole from where it was asked, not from where its newest
@@ -1020,7 +1122,7 @@ mod tests {
                 vec![(start, 7.0), (start + 2 * minute, 8.0)],
             ),
         ] {
-            let rig = Rig::new();
+            let rig = unsplit_rig();
             rig.clock.advance(std::time::Duration::from_secs(4 * 3_600));
             rig.http.on("/v8/finance/chart/AAPL?", &shares(&[]));
             let led = [&[(start - minute, 1)][..], &rows[..]].concat();
@@ -1035,7 +1137,7 @@ mod tests {
                 ))
                 .expect("bars");
             let read: Vec<(i64, f64)> = bars.iter().map(|c| (c.open_time, c.volume)).collect();
-            assert_eq!(read, shown, "{name}: {:?}", rig.http.urls());
+            assert_eq!(read, shown, "{name}: {:?}", bar_urls(&rig));
         }
     }
 
@@ -1186,7 +1288,7 @@ mod tests {
     #[test]
     fn a_long_quiet_stretch_leaves_the_newest_bar_to_be_confirmed() {
         let (old, recent) = (IN_SESSION - 35 * DAY_MS, IN_SESSION);
-        let rig = Rig::new();
+        let rig = unsplit_rig();
         rig.clock
             .advance(std::time::Duration::from_secs(48 * 3_600));
         rig.http.on(
@@ -1208,7 +1310,7 @@ mod tests {
             .expect("bars");
         let read: Vec<i64> = bars.iter().map(|c| c.open_time).collect();
         assert_eq!(read, [old]);
-        let urls = rig.http.urls();
+        let urls = bar_urls(&rig);
         let asked = format!("period1={}&", (recent - FIVE) / 1000);
         assert!(urls[1].contains(&asked), "{asked}: {urls:?}");
     }
@@ -1254,6 +1356,154 @@ mod tests {
             .expect("bars");
         assert!(bars.is_empty());
         assert!(rig.http.sent().is_empty());
+    }
+
+    /// 23:45 UTC on 2026-12-05, when the split answers were recorded.
+    const RECORDED: u64 = 1_796_514_316_000;
+
+    /// A rig whose clock reads [`RECORDED`].
+    fn recorded_rig() -> Rig {
+        let rig = Rig::new();
+        rig.clock.advance(std::time::Duration::from_millis(
+            RECORDED - Rig::NOON.unsigned_abs(),
+        ));
+        rig
+    }
+
+    /// The five minute bars of `ticker` that open from `start` to `before`, from a fetch up to
+    /// `end`, as (open time, open, close, volume).
+    fn split_bars(
+        rig: &Rig,
+        ticker: &str,
+        start: i64,
+        end: i64,
+        before: i64,
+    ) -> Vec<(i64, f64, f64, f64)> {
+        venue(rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol(ticker),
+                Timeframe::MINUTE_5,
+                start,
+                end,
+                500,
+            ))
+            .expect("bars")
+            .iter()
+            .filter(|c| c.open_time < before)
+            .map(|c| (c.open_time, c.open, c.close, c.volume))
+            .collect()
+    }
+
+    /// Yahoo gave `SENEA`'s bar of 11-12 as 168.13 to a range that ended that day and 33.626 to
+    /// one that reached the split, with 370 shares both times. `INVZ`'s reverse split is the same.
+    #[test]
+    fn a_range_that_ends_before_a_split_agrees_with_one_that_reaches_past_it() {
+        let senea = (1_794_507_600_000, 1_794_508_200_000);
+        let invz = (1_796_148_300_000, 1_796_149_800_000);
+        for (ticker, (start, end), answers, expected) in [
+            (
+                "SENEA",
+                senea,
+                (SENEA_BEFORE, SENEA_AFTER, SENEA_SPLITS),
+                // Five new shares for an old one.
+                (1, (33.626, 33.626, 370.0 * 5.0)),
+            ),
+            (
+                "INVZ",
+                invz,
+                (INVZ_BEFORE, INVZ_AFTER, INVZ_SPLITS),
+                // One new share for twenty.
+                (5, (2.716, 2.708, 14_482.0 * 0.05)),
+            ),
+        ] {
+            let (before, after, splits) = answers;
+            let address = format!("/v8/finance/chart/{ticker}?");
+
+            let rig = recorded_rig();
+            rig.http.on(&format!("{address}interval=1d&"), splits);
+            rig.http.on(&format!("{address}interval=5m&"), before);
+            let past = split_bars(&rig, ticker, start, end, end);
+
+            let (count, first) = expected;
+            assert_eq!(past.len(), count, "{ticker}: {past:?}");
+            let (open_time, open, close, volume) = past[0];
+            assert_eq!(open_time, start, "{ticker}");
+            assert_eq!((open, close), (first.0, first.1), "{ticker}");
+            assert!((volume - first.2).abs() < 1e-9, "{ticker}: {volume}");
+            let urls = rig.http.urls();
+            assert_eq!(urls.len(), 2, "{ticker}: {urls:?}");
+            assert!(urls[0].ends_with("&events=split"), "{urls:?}");
+            let listing = format!(
+                "interval=1d&period1={}&period2={}&events=split",
+                skip_weekend(start - 7 * DAY_MS) / 1000,
+                RECORDED / 1000
+            );
+            assert!(urls[1].ends_with(&listing), "{listing}: {urls:?}");
+
+            // A range up to now lists the split itself and asks nothing more.
+            let rig = recorded_rig();
+            rig.http.on(&format!("{address}interval=5m&"), after);
+            let whole = split_bars(&rig, ticker, start, RECORDED as i64, end);
+            assert_eq!(whole, past, "{ticker}");
+            assert_eq!(rig.http.sent().len(), 1, "{ticker}");
+        }
+    }
+
+    /// A range that ends before today but after a split lists it: only the volume is left to do.
+    #[test]
+    fn a_split_the_answer_lists_is_not_applied_to_its_prices_again() {
+        let rig = recorded_rig();
+        rig.http.on("AAPL?interval=1d&", SENEA_SPLITS);
+        let after = SENEA_AFTER.replace("SENEA", "AAPL");
+        rig.http.on("AAPL?interval=5m&", &after);
+        let (start, end) = (1_794_507_600_000, 1_796_000_000_000);
+        let bars = split_bars(&rig, "AAPL", start, end, end);
+        assert_eq!(bars, [(start, 33.626, 33.626, 1_850.0)]);
+    }
+
+    /// Prices that cannot be told apart from adjusted ones are not shown.
+    #[test]
+    fn a_range_in_the_past_fails_when_its_splits_cannot_be_asked() {
+        let rig = recorded_rig();
+        rig.http
+            .on_raw("SENEA?interval=1d&", 429, "Too Many Requests", &[]);
+        rig.http.on("SENEA?interval=5m&", SENEA_BEFORE);
+        let error = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("SENEA"),
+                Timeframe::MINUTE_5,
+                1_794_507_600_000,
+                1_794_508_200_000,
+                500,
+            ))
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::RateLimited);
+    }
+
+    /// An index has no splits to ask for.
+    #[test]
+    fn an_index_is_asked_for_no_splits() {
+        let rig = recorded_rig();
+        let at = 1_794_507_600_000;
+        rig.http.on(
+            "%5EGSPC?",
+            &answered(
+                "^GSPC",
+                "SNP",
+                "INDEX",
+                &[(at - FIVE, 19.9, 1), (at, 19.97, 1)],
+            ),
+        );
+        venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("^GSPC"),
+                Timeframe::MINUTE_5,
+                at,
+                at + FIVE,
+                10,
+            ))
+            .expect("bars");
+        assert_eq!(rig.http.sent().len(), 1);
     }
 
     #[test]
