@@ -332,9 +332,13 @@ synced, listed by the Object tree or MCP. A picture of the chart shows it, as it
 | Shift+click on empty plot | sets the second point | removes it and starts the next |
 | Shift+click on a drawing | sets the second point | removes it and adds the drawing to the selection |
 | Drag the plot | places the second point (no pan) | removes it and pans |
+| Drag an axis | scales as usual; it stays | the same |
 | Escape, right-click | removes it (no menu) | the same |
 | Another tool, cursor, market or timeframe | removes it | the same |
-| A click or drag on another chart of the tab | removes it | the same |
+| A press anywhere on another card of the tab (plot, axis, pane, header; any button) | removes it | the same |
+
+A click means the modifiers recorded on its button event, not the frame's last ones. A picture of the
+chart shows the measurement with **Hide all drawings** on too, as the chart does.
 
 Losing window focus drops one being placed and keeps a finished one. Over a drawing or its handles
 Shift keeps what it did (a click builds the selection, a drag is the chart's), and with a tool armed

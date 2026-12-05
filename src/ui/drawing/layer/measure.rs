@@ -28,9 +28,16 @@ enum Phase {
 }
 
 impl DrawingLayer {
-    /// A measurement is being made: the pointer is its own, so a drag does not pan, and it is
-    /// painted dashed like a Ruler draft.
-    pub(super) fn is_measuring(&self) -> bool {
+    /// The button is down on a measurement: that drag is its own, so the chart does not pan.
+    /// Between its two clicks nothing is held, and a drag elsewhere (an axis, a pane) is not its.
+    pub(super) fn measure_holds_press(&self) -> bool {
+        self.measure
+            .is_some_and(|measure| matches!(measure.phase, Phase::Pressed { .. }))
+    }
+
+    /// A measurement is being made: it follows the pointer and is painted dashed like a Ruler
+    /// draft.
+    pub(in crate::ui) fn is_measuring(&self) -> bool {
         self.measure
             .is_some_and(|measure| measure.phase != Phase::Held)
     }

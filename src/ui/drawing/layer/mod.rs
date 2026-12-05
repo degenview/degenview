@@ -111,8 +111,6 @@ pub struct DrawingFrame<'a> {
     pub select: Option<Vec<u64>>,
     /// An Escape press was spent cancelling a draft, edit or measurement on this card.
     pub escape_consumed: bool,
-    /// The plot was clicked or a drag began on it: measurements on the other charts go.
-    pub plot_pressed: bool,
     /// The held tool is to be put down, back to the crosshair: a drawing was committed with
     /// `keep_drawing` off, or the chart was right-clicked.
     pub put_down: bool,
@@ -199,7 +197,6 @@ impl<'a> DrawingFrame<'a> {
             commands: Vec::new(),
             select: None,
             escape_consumed: false,
-            plot_pressed: false,
             put_down: false,
             open_properties: None,
             style_copied: None,
@@ -568,10 +565,30 @@ fn constrained(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> P
     }
 }
 
+/// The modifiers the primary button was pressed or released with, when that was this frame. The
+/// frame's own are its last state: a key let go just after the button, within the same frame, is
+/// already gone from them.
+fn button_modifiers(ui: &egui::Ui, pressed: bool) -> Option<egui::Modifiers> {
+    ui.input(|input| {
+        input.events.iter().rev().find_map(|event| match event {
+            egui::Event::PointerButton {
+                button: PointerButton::Primary,
+                pressed: down,
+                modifiers,
+                ..
+            } if *down == pressed => Some(*modifiers),
+            _ => None,
+        })
+    })
+}
+
 impl DrawingLayer {
     /// Whether a gesture owns the plot drag, so the card must not pan.
     pub(in crate::ui) fn claims_drag(&self) -> bool {
-        self.gesture.is_some() || self.is_measuring() || self.sweep.is_some() || self.cancelled_drag
+        self.gesture.is_some()
+            || self.measure_holds_press()
+            || self.sweep.is_some()
+            || self.cancelled_drag
     }
 
     /// The pointer is over a drawing it could pick (last frame's hover).
@@ -770,15 +787,11 @@ impl DrawingLayer {
         }
 
         let primary = PointerButton::Primary;
-        frame.plot_pressed = (response.clicked() || response.drag_started_by(primary))
-            && press
-                .or_else(|| response.interact_pointer_pos())
-                .or(pointer)
-                .is_some_and(|point| plot.contains(point));
         if response.drag_started_by(primary) {
             let began = press.filter(|point| plot.contains(*point));
             if let Some(point) = began {
-                self.begin_drag(point, modifiers, frame, proj);
+                let held = button_modifiers(ui, true).unwrap_or(modifiers);
+                self.begin_drag(point, held, frame, proj);
             } else if matches!(&self.gesture, Some(Gesture::Draft(_))) {
                 self.begin_press_in_draft();
             }
@@ -792,8 +805,9 @@ impl DrawingLayer {
         if response.drag_stopped_by(primary) {
             self.cancelled_drag = false;
             let at = pointer.map(|point| proj.clamp(point));
-            self.measure_drag_stopped(at, modifiers, frame, proj);
-            self.finish_drag(at, modifiers, frame, proj);
+            let held = button_modifiers(ui, false).unwrap_or(modifiers);
+            self.measure_drag_stopped(at, held, frame, proj);
+            self.finish_drag(at, held, frame, proj);
         }
         if response.clicked()
             && let Some(point) = response
@@ -803,8 +817,9 @@ impl DrawingLayer {
         {
             // A fast third click (egui counts it as a triple) is still the second click of a double.
             let double = response.double_clicked() || response.triple_clicked();
-            if !self.measure_click(point, modifiers, frame, proj) {
-                self.click(point, modifiers, double, frame, proj);
+            let held = button_modifiers(ui, false).unwrap_or(modifiers);
+            if !self.measure_click(point, held, frame, proj) {
+                self.click(point, held, double, frame, proj);
             }
         }
         if frame.is_menu_click(response)

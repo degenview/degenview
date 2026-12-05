@@ -209,7 +209,8 @@ impl ChartWorkspace {
     /// What chart `index` is made of, read from the workspace as the chart on screen shows it:
     /// the candles cut at the replay's time, its indicators, the notes that are open and the
     /// pictures that are loaded. Drawings are left out while the workspace hides them all, so a
-    /// picture shows what the chart does and a capture knows it has none to offer. The market's
+    /// picture shows what the chart does and a capture knows it has none to offer; a Shift
+    /// measurement on screen is in it either way. The market's
     /// logo is not looked up: only a Studio capture shows one. The countdown is the one at
     /// `now_ms`, the instant of the capture, and stays that in the picture.
     fn chart_parts(
@@ -223,13 +224,13 @@ impl ChartWorkspace {
         let timeframe = chart.timeframe_in(self.shared_timeframe);
         let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
         let hidden = self.tools.hides_all();
-        let drawings = if hidden {
+        let mut drawings = if hidden {
             Vec::new()
         } else {
-            let mut drawings = chart.drawings.clone();
-            drawings.extend(chart.chart.measure_drawing());
-            drawings
+            chart.drawings.clone()
         };
+        // No drawing, so hiding those leaves it on the chart.
+        drawings.extend(chart.chart.measure_drawing());
         ChartParts {
             chart_id: chart.id,
             symbol: chart.symbol.clone(),

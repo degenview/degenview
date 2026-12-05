@@ -864,6 +864,33 @@ mod tests {
     }
 
     #[test]
+    fn any_press_on_another_chart_takes_the_measurement_off() {
+        let mut grid = Grid::new();
+        let axis = |grid: &Grid, index: usize| {
+            let card = grid.workspace.charts[index].chart.snapshot_frame();
+            egui::pos2(card.right() - 10.0, card.center().y)
+        };
+        // Its own price axis leaves it.
+        grid.measure_on(0);
+        grid.click(axis(&grid, 0), egui::Modifiers::NONE);
+        assert_eq!(grid.measured(), [true, false]);
+        // The other chart's price axis takes it off.
+        grid.click(axis(&grid, 1), egui::Modifiers::NONE);
+        assert_eq!(grid.measured(), [false, false]);
+        // So does a right-click there.
+        grid.measure_on(0);
+        let at = grid.plot(1, 0.0);
+        grid.frame(vec![egui::Event::PointerMoved(at)]);
+        grid.frame(vec![egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Secondary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        assert_eq!(grid.measured(), [false, false]);
+    }
+
+    #[test]
     fn what_puts_a_ruler_measurement_away_puts_the_shift_one_away_too() {
         let take: [fn(&mut ChartWorkspace); 3] = [
             |workspace| workspace.arm_tool(crate::model::Tool::TrendLine),

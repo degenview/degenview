@@ -73,7 +73,8 @@ fn shift_click_then_a_click_measures_with_or_without_shift_still_held() {
         // The end follows the pointer, Shift or not.
         rig.move_to(AWAY);
         assert_ends(&rig, FROM, AWAY);
-        assert!(rig.layer.claims_drag());
+        // Nothing is held down: a drag begun elsewhere on the chart is not the measurement's.
+        assert!(!rig.layer.claims_drag());
         if held {
             shift_click(&mut rig, TO);
         } else {
@@ -316,16 +317,32 @@ fn shift_does_not_turn_the_magnet_off_for_a_measurement() {
     assert!((from.y - rig.scale.y(110.0)).abs() < 0.5, "{from:?}");
 }
 
+/// Presses with Shift held, then lets go of the button and of Shift within one frame.
+fn shift_click_letting_go_at_once(rig: &mut Rig, at: Pos2) {
+    rig.modifiers = Modifiers::SHIFT;
+    rig.move_to(at);
+    rig.press(at);
+    let release = rig.button(at, false, PointerButton::Primary);
+    rig.modifiers = Modifiers::NONE;
+    rig.sent_modifiers = Modifiers::NONE;
+    rig.frame(vec![release, Event::ModifiersChanged(Modifiers::NONE)]);
+}
+
 #[test]
-fn a_press_on_the_plot_is_reported_for_the_other_charts() {
+fn a_click_means_the_modifiers_it_was_made_with() {
     let mut rig = Rig::new();
-    assert!(!rig.plot_pressed);
-    rig.click(AWAY);
-    assert!(rig.plot_pressed);
-    rig.plot_pressed = false;
-    rig.drag(FROM, TO);
-    assert!(rig.plot_pressed);
-    rig.plot_pressed = false;
-    rig.move_to(AWAY);
-    assert!(!rig.plot_pressed, "hovering is not a press");
+    shift_click_letting_go_at_once(&mut rig, FROM);
+    rig.move_to(TO);
+    assert_ends(&rig, FROM, TO);
+
+    // The same click on a drawing adds it to the selection.
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    rig.selected.clear();
+    let first = rig.rect_with(300.0);
+    rig.selected = vec![first];
+    rig.settle();
+    let at = rig.body(id);
+    shift_click_letting_go_at_once(&mut rig, at);
+    assert!(rig.selected.contains(&first) && rig.selected.contains(&id));
 }

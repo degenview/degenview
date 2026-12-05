@@ -716,9 +716,6 @@ impl ChartWorkspace {
                                             }
                                             drawing_escape |= frame.escape_consumed;
                                             drawing_put_down |= frame.put_down;
-                                            if frame.plot_pressed {
-                                                pressed_chart = Some(chart_id);
-                                            }
                                             picture_used |= frame.content_used;
                                             if let Some(drawing_id) = frame.replace_request {
                                                 picture_replace = Some((chart_id, drawing_id));
@@ -819,6 +816,12 @@ impl ChartWorkspace {
                                 live_actions.append(&mut self.charts[index].chart.live.actions);
                                 if let Some(side) = drawn.inner.live_trade {
                                     live_trade = Some((chart_id, side));
+                                }
+                                // Anywhere on the card: its plot, axes, panes and header.
+                                if column_ui.input(|input| input.pointer.any_pressed())
+                                    && column_ui.rect_contains_pointer(drawn.response.rect)
+                                {
+                                    pressed_chart = Some(chart_id);
                                 }
                                 zones.cards.push((column.id, chart_id, drawn.response.rect));
                             }
