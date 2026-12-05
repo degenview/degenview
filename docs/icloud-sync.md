@@ -70,6 +70,9 @@ SettingsPage ← SyncView ← SyncHost (app thread: apply, actions)   ──mpsc
   batches tagged with the account they belong to, clears an entry only when the cloud accepted
   that exact `seq`, retries with backoff per failure kind (honouring server retry-after), and
   saves the engine checkpoint only after a fetched batch was applied.
+  A custom zone saves a batch whole, so one failing record fails the rest with
+  `batchRequestFailed`: those are sent again, with nothing shown. A change blocked as too large is
+  tried once more by each new app version.
 * **Apply** (`src/sync/engine/apply/`, one file per record kind) writes one fetched batch in one transaction. Each remote row is
   checked against this version's own model first; a table holding a row this version cannot read
   is never rewritten; what cannot be applied is kept in `sync_inbox`, never dropped.
@@ -316,6 +319,8 @@ The rule holds for a delete still queued on this Mac too:
   deletes stay queued and a Mac that has not joined is not asked to; uploads go on. Settings shows
   the error for a cause that cannot pass by itself at once, and for others (not a lost network,
   which reads "Waiting for the network") after three failures in a row.
+* The engine fetches every zone of the database. The bridge takes records and deletions from its
+  own zone only.
 * A fetched record that this Mac has a delete queued for is compared with what was last synced.
   Unchanged, the delete stands (a catch-up from scratch hands back records nobody touched).
   Changed, or written by a newer version, the delete is withdrawn and the record applied.

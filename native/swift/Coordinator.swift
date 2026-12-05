@@ -319,8 +319,11 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
                 emitter.emit(["event": "zone", "kind": kind])
             }
         case .fetchedRecordZoneChanges(let changes):
-            let records = changes.modifications.map { Codec.json($0.record) }
-            let deletions = changes.deletions.map { $0.recordID.recordName }
+            // The engine fetches every zone of the database. Only ours holds this app's data.
+            let records = changes.modifications.filter { $0.record.recordID.zoneID == zoneID }
+                .map { Codec.json($0.record) }
+            let deletions = changes.deletions.filter { $0.recordID.zoneID == zoneID }
+                .map { $0.recordID.recordName }
             if !records.isEmpty || !deletions.isEmpty {
                 emitter.emit(["event": "fetched", "records": records, "deletions": deletions])
             }

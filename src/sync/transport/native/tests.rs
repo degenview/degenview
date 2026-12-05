@@ -213,6 +213,7 @@ fn malformed_events_are_errors_not_panics() {
 #[test]
 fn unknown_error_names_are_classified_as_unknown() {
     assert_eq!(error_kind("quota"), ErrorKind::Quota);
+    assert_eq!(error_kind("batch_failed"), ErrorKind::BatchFailed);
     assert_eq!(error_kind("zone_not_found"), ErrorKind::ZoneNotFound);
     assert_eq!(error_kind("unknown_item"), ErrorKind::UnknownItem);
     assert_eq!(error_kind("something new"), ErrorKind::Unknown);

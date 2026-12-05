@@ -24,6 +24,8 @@ pub enum ErrorKind {
     /// The saved fetch position is too old; start over from scratch.
     ChangeTokenExpired,
     TooLarge,
+    /// Not saved only because another record of the same batch failed.
+    BatchFailed,
     Permission,
     /// This Mac could not read or write its own sync data (a full disk, a damaged database). Never
     /// sent by the cloud: the core raises it when a database write fails.

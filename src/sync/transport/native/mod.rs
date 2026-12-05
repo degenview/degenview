@@ -127,6 +127,7 @@ pub fn error_kind(name: &str) -> ErrorKind {
         "unknown_item" => ErrorKind::UnknownItem,
         "change_token_expired" => ErrorKind::ChangeTokenExpired,
         "too_large" => ErrorKind::TooLarge,
+        "batch_failed" => ErrorKind::BatchFailed,
         "permission" => ErrorKind::Permission,
         _ => ErrorKind::Unknown,
     }

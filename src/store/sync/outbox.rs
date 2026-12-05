@@ -389,6 +389,16 @@ impl Store {
         Ok(())
     }
 
+    /// Puts every blocked change back in the queue.
+    pub fn unblock_outbox(&self) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE sync_outbox SET state = 'pending', next_attempt_ms = NULL
+             WHERE state = 'blocked'",
+            [],
+        )?;
+        Ok(())
+    }
+
     pub fn retry_now(&self, seq: i64) -> rusqlite::Result<()> {
         self.connection.execute(
             "UPDATE sync_outbox SET next_attempt_ms = NULL WHERE seq = ?1",

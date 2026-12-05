@@ -31,5 +31,16 @@
       "ru": "Синхронизация iCloud: если изменения из iCloud раз за разом не доходят, в настройках теперь показывается ошибка, а не видимость, что всё актуально.",
       "zh": "iCloud 同步：当 iCloud 的更改持续无法到达时，“设置”现在会显示错误，而不是看起来已是最新。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 8,
+    "text": {
+      "en": "iCloud Sync: a change that was sent along with a conflicting one is no longer left unsent for good.",
+      "de": "iCloud-Synchronisation: Eine Änderung, die zusammen mit einer widersprüchlichen gesendet wurde, bleibt nicht mehr dauerhaft ungesendet.",
+      "es": "Sincronización de iCloud: un cambio enviado junto con otro en conflicto ya no se queda sin enviar para siempre.",
+      "ru": "Синхронизация iCloud: изменение, отправленное вместе с конфликтующим, больше не остаётся неотправленным навсегда.",
+      "zh": "iCloud 同步：与冲突更改一起发送的更改，不再永远停留在未发送状态。"
+    }
   }
 ]

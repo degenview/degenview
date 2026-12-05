@@ -43,6 +43,8 @@ const MERGE_RETRY_MS: i64 = 5_000;
 
 /// Failed uploads in a row, with no recognised cause, after which the page says so.
 const UNEXPLAINED_FAILURES: u32 = 3;
+/// The version that last gave the blocked changes another try.
+pub const BLOCKED_RETRIED_BY: &str = "sync.blocked_retried_by";
 
 const KEEP_FETCHED: &str = "keep what iCloud sent";
 const SAVE_POSITION: &str = "save the sync position";
@@ -304,6 +306,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 deletions: Vec::new(),
             }));
         }
+        self.retry_blocked_after_update();
         // An older build running beside this one (or before it) writes rows without queuing them.
         self.reconcile_needed = true;
         // The checkpoint is only valid for the account it was saved under, and only trusted if
@@ -327,6 +330,24 @@ impl<T: SyncTransport> SyncCore<T> {
             engine_state,
         });
         self.transport.send(TransportCommand::AccountCheck);
+    }
+
+    /// A change an earlier version gave up on gets one more try from each new one: the reason may
+    /// have been that version's.
+    fn retry_blocked_after_update(&mut self) {
+        let version = env!("CARGO_PKG_VERSION").to_string();
+        let result = {
+            let store = lock(&self.store);
+            if store.setting::<String>(BLOCKED_RETRIED_BY).as_ref() == Some(&version) {
+                return;
+            }
+            store
+                .unblock_outbox()
+                .and_then(|()| store.set_setting(BLOCKED_RETRIED_BY, &version))
+        };
+        if let Err(error) = result {
+            self.note_store_error("try blocked changes again", &error);
+        }
     }
 
     pub fn stop(&mut self) {
@@ -1218,6 +1239,13 @@ impl<T: SyncTransport> SyncCore<T> {
         // The entry was superseded or already cleared; the next pass handles the new one.
         let Some(row) = row else { return };
         let attempts = row.attempts;
+        // Nothing is wrong with this record, so nothing is said about it: it goes again once the
+        // one that failed has been dealt with.
+        if failure.kind == ErrorKind::BatchFailed {
+            let delay = super::outbox::backoff_ms(attempts, row.seq, None);
+            let _ = lock(&self.store).fail_outbox(row.seq, now + delay, &failure.message);
+            return;
+        }
         match classify(failure.kind, attempts, row.seq, failure.retry_after_s) {
             Disposition::RetryAfter(delay) => {
                 self.retry_later(row.seq, now + delay, &failure);
