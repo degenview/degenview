@@ -115,10 +115,12 @@ fn it_names_the_hovered_bar_and_else_the_last_one() {
     };
     reads(&mut harness, candles.last().expect("candles"));
 
-    hover(&mut harness, 0.5);
+    // Inside a slot: on an edge the neighbouring bars are both under the pointer.
+    let at = 0.503;
+    hover(&mut harness, f64::from(at));
     let (items, plot) = line(&mut harness);
     let probe = harness.card.probe.expect("drawn");
-    let slot = ((plot.width() * 0.5) / probe.slot_width - probe.lead).floor() as usize;
+    let slot = ((plot.width() * at) / probe.slot_width - probe.lead).floor() as usize;
     let under = &candles[probe.start + slot];
     assert!(
         words(&items).contains(&format!("C {}", format(&harness, under.close))),

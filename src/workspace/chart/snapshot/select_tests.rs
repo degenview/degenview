@@ -959,3 +959,35 @@ fn gallery_of_the_portion_selection() {
         screen.run(vec![button(to, false)], |ui| rig.paint(ui));
     }
 }
+
+#[test]
+fn a_snapshot_holds_the_measurement_on_screen_with_the_drawings_hidden_too() {
+    for hidden in [false, true] {
+        let mut rig = Rig::new(&["BTCUSDT"]);
+        if hidden {
+            rig.workspace.tools.toggle_hide_all();
+        }
+        for (at, modifiers) in [(0.3, Modifiers::SHIFT), (0.6, Modifiers::NONE)] {
+            let at = rig.at(0, (at, at));
+            rig.frame(vec![
+                Event::ModifiersChanged(modifiers),
+                Event::PointerMoved(at),
+            ]);
+            for pressed in [true, false] {
+                rig.frame(vec![Event::PointerButton {
+                    pos: at,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers,
+                }]);
+            }
+        }
+        rig.settle();
+        let measured = rig.card(0).measure_drawing().expect("a measurement");
+        let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
+        let parts = rig
+            .workspace
+            .chart_parts(&rig.ctx, index, false, crate::clock::now_ms());
+        assert_eq!(parts.drawings, vec![measured], "hidden: {hidden}");
+    }
+}

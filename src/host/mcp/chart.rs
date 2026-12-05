@@ -533,7 +533,10 @@ pub fn indicator_readings(
         chart_type: data.chart_type.slug().to_owned(),
         constructed: constructed.is_some(),
         replay_ms: data.replay_ms,
-        now_ms: now_ms(),
+        market_time_ms: data
+            .instrument
+            .source
+            .market_time_ms(&data.instrument.symbol, now_ms()),
     };
     let bars = constructed.as_deref().unwrap_or(data.candles);
     Ok(indicator_values(&meta, bars, request))

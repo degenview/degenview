@@ -849,11 +849,11 @@ fn circles_are_round_when_the_trend_line_is_at_45_degrees() {
     assert!(ring.is_some(), "the 0.5 circle is round");
     // And Shift holds the second anchor on that diagonal while the first is placed.
     let first = pos2(100.0, 100.0);
-    let held = constrained(Tool::FibCircles, Some(first), pos2(300.0, 160.0), true);
-    assert_eq!(held, pos2(300.0, 300.0));
+    let corner = held(Tool::FibCircles, Some(first), pos2(300.0, 160.0), true);
+    assert_eq!(corner, Some(pos2(300.0, 300.0)));
     assert_eq!(
-        constrained(Tool::FibCircles, Some(first), pos2(300.0, 160.0), false),
-        pos2(300.0, 160.0)
+        held(Tool::FibCircles, Some(first), pos2(300.0, 160.0), false),
+        None
     );
 }
 

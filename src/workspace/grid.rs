@@ -310,6 +310,7 @@ impl ChartWorkspace {
         let mut drawing_commands: Vec<(u64, Vec<DrawingCommand>)> = Vec::new();
         let mut drawing_select: Option<(u64, Vec<u64>)> = None;
         let mut drawing_put_down = false;
+        let mut pressed_chart: Option<u64> = None;
         let picture_work = self.content.work_snapshot(self.focused);
         let mut picture_used = false;
         let mut picture_replace: Option<(u64, u64)> = None;
@@ -539,7 +540,7 @@ impl ChartWorkspace {
                                                 &mut self.sync_hub,
                                                 chart_id,
                                                 sync,
-                                                chart.source,
+                                                (&chart.symbol, chart.source),
                                                 candles,
                                             );
                                         }
@@ -553,7 +554,7 @@ impl ChartWorkspace {
                                                 &mut self.link_state.hub,
                                                 chart_id,
                                                 link_view,
-                                                chart.source,
+                                                (&chart.symbol, chart.source),
                                                 candles,
                                             );
                                         }
@@ -816,6 +817,12 @@ impl ChartWorkspace {
                                 if let Some(side) = drawn.inner.live_trade {
                                     live_trade = Some((chart_id, side));
                                 }
+                                // Anywhere on the card: its plot, axes, panes and header.
+                                if column_ui.input(|input| input.pointer.any_pressed())
+                                    && column_ui.rect_contains_pointer(drawn.response.rect)
+                                {
+                                    pressed_chart = Some(chart_id);
+                                }
                                 zones.cards.push((column.id, chart_id, drawn.response.rect));
                             }
                         }
@@ -960,6 +967,14 @@ impl ChartWorkspace {
         }
         if drawing_put_down {
             self.put_down_tool();
+        }
+        // One measurement at a time: the next press on another chart takes it off.
+        if let Some(pressed) = pressed_chart {
+            for chart in &mut self.charts {
+                if chart.id != pressed {
+                    chart.chart.end_measure();
+                }
+            }
         }
         // A zoom puts the tool down, is an undo step, and the chart it was made on becomes the
         // focused one, which is the one Zoom out goes back on. Every chart is asked, so none keeps
@@ -1134,7 +1149,12 @@ mod freeze_tests {
             frozen: false,
             owner_id,
             x_fraction: 0.25,
-            time: Some(1_700_000_000_000.0),
+            time: Some(crate::model::chart::sync::BarPeriod {
+                from: 1_700_000_000_000,
+                until: 1_700_003_600_000,
+                dated: false,
+                opens: 1_700_000_000_000,
+            }),
             level: Some(HoverLevel::Price(12.5)),
         }
     }
@@ -1145,11 +1165,7 @@ mod freeze_tests {
         assert!(frozen.frozen);
         assert_eq!(
             (frozen.x_fraction, frozen.time, frozen.level),
-            (
-                0.25,
-                Some(1_700_000_000_000.0),
-                Some(HoverLevel::Price(12.5))
-            )
+            (0.25, crosshair(3).time, Some(HoverLevel::Price(12.5)))
         );
         assert!(
             freeze(Some(crosshair(3)), 4).is_none(),
