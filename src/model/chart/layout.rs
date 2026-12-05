@@ -103,13 +103,33 @@ pub struct ChartConfig {
         skip_serializing_if = "crate::model::overlay::OverlayList::is_empty"
     )]
     pub overlays: crate::model::overlay::OverlayList,
-    /// The built-in indicators on the chart and which of them are hidden.
-    #[serde(default)]
+    /// The indicators and scripts on the chart. Every fingerprint a tab takes has them; `None`
+    /// only in a base the session stored with a build that did not compare them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub studies: Option<ChartStudies>,
+}
+
+/// The built-in indicators and Pine scripts on a chart, as a layout's fingerprint compares them.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ChartStudies {
+    /// The built-in indicators and which of them are hidden.
     pub indicators: IndicatorConfig,
-    /// The Pine scripts on the chart in their draw order, without their pane layouts
+    /// The scripts in their draw order, without their pane layouts
     /// ([`PineInstance::without_pane_layout`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<PineInstance>,
+}
+
+impl ChartStudies {
+    pub fn new(indicators: IndicatorConfig, scripts: &[PineInstance]) -> Self {
+        Self {
+            indicators,
+            scripts: scripts
+                .iter()
+                .map(PineInstance::without_pane_layout)
+                .collect(),
+        }
+    }
 }
 
 /// The part of a workspace a saved layout owns, reduced to what decides
@@ -207,8 +227,7 @@ mod tests {
                     appearance: crate::model::ChartAppearance::default(),
                     card: None,
                     overlays: Default::default(),
-                    indicators: Default::default(),
-                    scripts: Vec::new(),
+                    studies: None,
                 },
                 ChartConfig {
                     id: 2,
@@ -219,8 +238,7 @@ mod tests {
                     appearance: crate::model::ChartAppearance::default(),
                     card: None,
                     overlays: Default::default(),
-                    indicators: Default::default(),
-                    scripts: Vec::new(),
+                    studies: None,
                 },
             ],
             columns: vec![vec![1], vec![2]],
@@ -249,8 +267,7 @@ mod tests {
                 appearance: crate::model::ChartAppearance::default(),
                 card: None,
                 overlays: Default::default(),
-                indicators: Default::default(),
-                scripts: Vec::new(),
+                studies: None,
             }],
             columns: vec![vec![1]],
             sync: Default::default(),

@@ -19,7 +19,8 @@
   autosave after two seconds and flush before switch/quit; Unnamed never autosaves.
 - A tab saves its layout id (`PersistedWorkspace::active_view`); the name is looked up on restore,
   a deleted layout restores as Unnamed. While a tab holds unsaved edits its row also keeps what
-  they started from (`PersistedWorkspace::unsaved`), so a restart keeps them unsaved; the open
+  they started from (`PersistedWorkspace::unsaved`), so a restart keeps them unsaved (a base
+  stored before indicators and scripts were compared takes them from the layout's row); the open
   layout's stored drawings are then merged in three ways. Never take the stored layout as that
   base: what it gained while the tab was closed would count as deleted here.
 - The same layout can be open in several tabs. A visible tab merges the stored drawings in after

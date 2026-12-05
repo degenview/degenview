@@ -11,9 +11,8 @@ use crate::i18n::tr;
 use super::{ChartWorkspace, PersistedChart, PersistedWorkspace, UnsavedBase};
 use crate::clock::now_ms;
 use crate::model::drawings::market::MarketDrawings;
-use crate::model::pine::instance::PineInstance;
 use crate::model::watchlist::new_id;
-use crate::model::{ChartColumn, ChartConfig, LayoutSnapshot, SavedView};
+use crate::model::{ChartColumn, ChartConfig, ChartStudies, LayoutSnapshot, SavedView};
 use crate::ui::workspace::layout_prompts::{self, NameOutcome, NamePrompt, UnsavedChoice};
 use eframe::egui;
 
@@ -82,14 +81,43 @@ impl ChartWorkspace {
     pub(super) fn restore_baseline(&mut self, unsaved: Option<UnsavedBase>) {
         self.set_baseline();
         if let Some(UnsavedBase { layout, drawings }) = unsaved {
-            if layout.is_some() {
-                self.layout.baseline = layout;
+            if let Some(mut layout) = layout {
+                self.complete_studies(&mut layout);
+                self.layout.baseline = Some(layout);
             }
             if let Some(drawings) = drawings {
                 self.layout.saved_drawings = drawings.into_iter().collect();
             }
         }
         self.merge_stored_layout();
+    }
+
+    /// A base stored by a build that did not compare indicators and scripts holds none. They
+    /// come from the saved layout's row, which is what was saved; for a chart it does not hold,
+    /// or a tab with no layout, from the chart as it is now.
+    fn complete_studies(&self, base: &mut LayoutSnapshot) {
+        if base.configs.iter().all(|config| config.studies.is_some()) {
+            return;
+        }
+        let saved = self.active_view();
+        let now = self.layout_snapshot();
+        for config in base.configs.iter_mut().filter(|c| c.studies.is_none()) {
+            let row = saved
+                .iter()
+                .flat_map(|view| &view.charts)
+                .find(|chart| chart.id == config.id);
+            config.studies = match row {
+                Some(row) => {
+                    let (indicators, scripts) = row.opened_studies();
+                    Some(ChartStudies::new(indicators, &scripts))
+                }
+                None => now
+                    .configs
+                    .iter()
+                    .find(|other| other.id == config.id)
+                    .and_then(|other| other.studies.clone()),
+            };
+        }
     }
 
     pub fn layout_snapshot(&self) -> LayoutSnapshot {
@@ -107,13 +135,10 @@ impl ChartWorkspace {
                     appearance: chart.chart.appearance(),
                     card: chart.card,
                     overlays: chart.overlays.clone(),
-                    indicators: chart.indicators,
-                    scripts: chart
-                        .chart
-                        .pine_instances()
-                        .iter()
-                        .map(PineInstance::without_pane_layout)
-                        .collect(),
+                    studies: Some(ChartStudies::new(
+                        chart.indicators,
+                        chart.chart.pine_instances(),
+                    )),
                 })
                 .collect(),
             columns: self
@@ -715,8 +740,25 @@ mod tests {
     /// What a restart does: the tab row is written, read back and restored over the same store.
     fn restart(workspace: &ChartWorkspace) -> ChartWorkspace {
         let row = serde_json::to_string(&workspace.persisted()).expect("encode");
+        reopen(workspace, &row)
+    }
+
+    /// Restarts from the row a build that compared no indicators or scripts would have stored.
+    fn restart_from_a_base_without_studies(workspace: &ChartWorkspace) -> ChartWorkspace {
+        let mut row = serde_json::to_value(workspace.persisted()).expect("encode");
+        let configs = row["unsaved"]["layout"]["configs"]
+            .as_array_mut()
+            .expect("an unsaved layout base");
+        for config in configs {
+            let config = config.as_object_mut().expect("a chart config");
+            config.remove("studies").expect("compared now");
+        }
+        reopen(workspace, &row.to_string())
+    }
+
+    fn reopen(workspace: &ChartWorkspace, row: &str) -> ChartWorkspace {
         ChartWorkspace::restored(
-            serde_json::from_str(&row).expect("decode"),
+            serde_json::from_str(row).expect("decode"),
             workspace.watchlist.clone(),
             workspace.quote_book.clone(),
             workspace.quote_coordinator.clone(),
@@ -1115,6 +1157,34 @@ mod tests {
         workspace.charts[0].chart.remove_pine_instance(script);
         assert!(workspace.is_dirty(), "a script was removed");
         assert_eq!(live_ids(&workspace, chart), Vec::<u64>::new());
+    }
+
+    /// A base without them, taken as "no indicators", would match no chart that has any, and the
+    /// tab would stay unsaved for good. What was saved is in the layout's row.
+    #[test]
+    fn a_base_stored_without_studies_takes_them_from_the_saved_layout() {
+        use crate::model::chart::price_scale::PriceScaleMode;
+        let mut workspace = empty_workspace(8);
+        chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        workspace.charts[0].indicators.show_ema = true;
+        let card = &mut workspace.charts[0].chart;
+        card.add_pine_instance(None, "Mine", "plot(close)");
+        assert!(workspace.save_named("Nico".to_owned(), None));
+        let saved_mode = workspace.charts[0].scale_mode;
+
+        workspace.charts[0].scale_mode = PriceScaleMode::Logarithmic;
+        let mut restored = restart_from_a_base_without_studies(&workspace);
+        assert!(restored.is_dirty());
+        restored.charts[0].scale_mode = saved_mode;
+        assert!(!restored.is_dirty(), "the only edit was taken back");
+
+        // An indicator the older build changed without marking it is still not in the layout.
+        workspace.charts[0].indicators.show_volume = true;
+        let mut restored = restart_from_a_base_without_studies(&workspace);
+        restored.charts[0].scale_mode = saved_mode;
+        assert!(restored.is_dirty());
+        restored.charts[0].indicators.show_volume = false;
+        assert!(!restored.is_dirty());
     }
 
     #[test]
