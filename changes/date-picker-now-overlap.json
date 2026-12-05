@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "In the date and time picker, “Now” no longer covers the minute arrows, so clicking them changes the minute instead of jumping to the current time.",
+      "de": "In der Datums- und Zeitauswahl überdeckt „Jetzt“ die Minutenpfeile nicht mehr. Ein Klick darauf ändert jetzt die Minute, statt zur aktuellen Zeit zu springen.",
+      "es": "En el selector de fecha y hora, «Ahora» ya no tapa las flechas de los minutos: al pulsarlas cambian los minutos en lugar de saltar a la hora actual.",
+      "ru": "В окне выбора даты и времени надпись «Сейчас» больше не закрывает стрелки минут: нажатие на них меняет минуты, а не переключает на текущее время.",
+      "zh": "在日期和时间选择器中，“现在”不再遮挡分钟箭头，点击箭头会调整分钟，而不是跳到当前时间。"
+    }
+  }
+]
