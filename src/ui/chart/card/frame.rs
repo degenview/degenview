@@ -412,11 +412,14 @@ impl ChartCard {
         let previous_close = view.start.checked_sub(1).map(|index| bars[index].close);
         let shown = &bars[view.start..view.end];
         let shown_synthetic = synthetic_bars.map(|all| &all[view.start..view.end]);
-        let (scale, slot_width, lead) = (&view.scale, view.slot_width, view.lead);
-        let x_for =
-            |index: usize| plot.left() + slot_width * (index as f32 + 0.5) + slot_width * lead;
-        let x_for_index =
-            |index: i64| plot.left() + slot_width * (index as f32 + 0.5) + slot_width * lead;
+        let (scale, slot_width) = (&view.scale, view.slot_width);
+        let slots = view.slots(plot);
+        // Both count from the first bar shown.
+        let at = |index: i64| view.start as f64 + index as f64;
+        let x_for = |index: usize| slots.centre(at(index as i64));
+        let x_for_index = |index: i64| slots.centre(at(index));
+        let width_for = |index: usize| slots.width_of(at(index as i64));
+        let width_for_index = |index: i64| slots.width_of(at(index));
         // Bars lying after the last one shown: the scripts' series are indexed from the end.
         let tail = bars.len() - view.end;
         // An overlay on `scale.none` maps its values on a hidden scale of its own; every other
@@ -465,6 +468,7 @@ impl ChartCard {
                         margins: margin_lines,
                         slot_width,
                         x_for_index: &x_for_index,
+                        width_for: &width_for_index,
                         y_for,
                         price_y: &price_y,
                     },
@@ -553,6 +557,7 @@ impl ChartCard {
                 box_size: data.constructed.and_then(|built| built.series.size),
                 previous_close,
                 slot_width,
+                width_for: &width_for,
                 x_for: &x_for,
                 scale,
                 palette: Palette::new(self.appearance.bullish, self.appearance.bearish),
@@ -572,7 +577,7 @@ impl ChartCard {
             .series(bars, &drawn_indicators);
         let series = all_series.window(view.start, view.start + shown.len());
         if !line && drawn_indicators.show_volume {
-            self.draw_volume(&clipped, plot, &x_for, slot_width, shown, colors);
+            self.draw_volume(&clipped, plot, &x_for, &width_for, shown, colors);
         }
         if drawn_indicators.show_ema {
             self.draw_ema(&clipped, &x_for, scale, &series.ema);
@@ -734,6 +739,7 @@ impl ChartCard {
                     view.visible,
                     slot_width,
                     &x_for_index,
+                    &width_for_index,
                     style,
                     &tick_xs,
                     pointer,
@@ -862,7 +868,8 @@ impl ChartCard {
                     scale,
                     shown,
                     slot_width,
-                    lead,
+                    &slots,
+                    view.start,
                     style,
                     main_visible,
                     &info,

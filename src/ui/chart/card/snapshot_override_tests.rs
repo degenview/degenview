@@ -3,11 +3,12 @@
 //! the card.
 
 use super::canvas_tests::{Drawn, Harness, gather, wait_for_run};
-use super::snapshot::SnapshotGeometry;
+use super::snapshot::{SnapshotFrame, SnapshotGeometry};
 use super::snapshot_tests::{dumped, everything_on, input, settled};
 use super::*;
 use crate::model::ChartCanvas;
 use crate::model::chart::canvas::visible_window;
+use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::snapshot::{SnapshotDimensions, SnapshotScale};
 use crate::model::chart::viewport::zoom::Selection;
 use crate::model::chart::viewport::{HorizontalViewport, VerticalViewport};
@@ -1270,5 +1271,38 @@ plot({forced}, color = color.fuchsia, force_overlay = true)
                     .all(|(point, bar)| (point.y - y(bar.close)).abs() < 1.0)
         }),
         "no path follows the closes"
+    );
+}
+
+#[test]
+fn the_studios_starting_view_of_volume_sized_slots_is_the_charts() {
+    use crate::model::chart::kind::ChartType;
+    use crate::model::chart::snapshot::framing::Framing;
+    let mut harness = Harness::new(ChartCanvas::default());
+    let bars = harness.candles.len();
+    for (index, bar) in harness.candles.iter_mut().enumerate() {
+        bar.volume = if index < bars / 2 { 1000.0 } else { 10.0 };
+    }
+    harness.card.set_chart_type(ChartType::VolumeCandles);
+    harness.card.set_market_volume(true);
+    // Scrolled back to where wide and narrow slots meet.
+    harness.card.viewport.horizontal.right_offset = bars as f64 / 2.0 - 40.0;
+    settled(&mut harness);
+    let live = geometry(&harness, &input(&harness, false));
+    let base = Base {
+        reserved: live.view.reserved,
+        ..live.view.framing_base()
+    };
+    assert!(base.widths.is_some(), "the slots are uneven");
+
+    let mut framed = input(&harness, false);
+    framed.frame = SnapshotFrame::exactly(Framing::default().viewport(&base, base.plot));
+    let picture = geometry(&harness, &framed).view;
+    assert_eq!(picture.start, live.view.start);
+    assert!(
+        (picture.lead - live.view.lead).abs() < 0.6,
+        "{} != {}",
+        picture.lead,
+        live.view.lead
     );
 }

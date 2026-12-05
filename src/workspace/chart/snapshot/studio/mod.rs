@@ -72,7 +72,7 @@ impl StudioSession {
         };
         let composition = composition::layout(self.capture.size(), &self.config);
         let plot = composition::plot_in(&composition, chart.base(), chart.size());
-        Some((*chart.base(), plot))
+        Some((chart.base().clone(), plot))
     }
 
     /// Puts the framing back inside the limits of the composition it has now: the limits move

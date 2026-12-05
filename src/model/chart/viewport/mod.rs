@@ -5,11 +5,16 @@
 //! resolves to. Nothing keeps an offset of its own, and nothing here touches data: a viewport only
 //! says which bars and which prices are on screen.
 //!
-//! Horizontal state counts in bars and is continuous: the chart follows the pointer by fractions of
-//! a bar. Vertical state is either automatic (the visible bars decide the range) or manual (the
+//! Horizontal state is continuous: the offset counts bars and the chart follows the pointer by
+//! fractions of one; how many fit counts ordinary slot widths (see [`axis`]). Vertical state is either automatic (the visible bars decide the range) or manual (the
 //! user has placed the range). Everything is pure so the gestures can be tested without a window.
 
 use serde::{Deserialize, Serialize};
+
+pub mod axis;
+pub mod bar_widths;
+pub use axis::BarAxis;
+pub use bar_widths::BarWidths;
 
 /// The default number of bars across the plot.
 pub const DEFAULT_VISIBLE: usize = 120;
@@ -174,7 +179,8 @@ impl VerticalViewport {
 /// Where the bars sit across the plot, and how many fit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HorizontalViewport {
-    /// Bars across the plot, not counting the free slots past the newest.
+    /// Ordinary slot widths across the plot, not counting the free slots past the newest: the
+    /// bars in view, where every slot is even.
     pub visible: usize,
     /// How far the view is scrolled back from the newest bar, in bars. Positive shows older
     /// history; negative scrolls past the newest bar into empty space. Fractional while dragging.
@@ -191,13 +197,23 @@ impl Default for HorizontalViewport {
 }
 
 impl HorizontalViewport {
-    /// The offsets the view may take over `total` bars: back until only [`MIN_VISIBLE`] bars of
-    /// history are left, forward until only [`MIN_BARS_AHEAD`] bars of the series remain on
-    /// screen.
-    pub fn offset_limits(&self, total: usize) -> (f64, f64) {
-        let oldest = total.saturating_sub(MIN_VISIBLE) as f64;
-        let furthest = self.visible.saturating_sub(MIN_BARS_AHEAD) as f64;
-        (-furthest, oldest.max(-furthest))
+    /// The offsets the view may take: back until the oldest [`MIN_VISIBLE`] slot widths of bars
+    /// are left at the right of the plot, forward until only [`MIN_BARS_AHEAD`] bars of the
+    /// series remain on screen.
+    pub fn offset_limits<'a>(&self, axis: impl Into<BarAxis<'a>>) -> (f64, f64) {
+        let axis = axis.into();
+        let oldest = axis
+            .offset_at((MIN_VISIBLE + axis.reserved) as f64)
+            .max(0.0);
+        let first_kept = axis.units_at(axis.total as f64 - MIN_BARS_AHEAD as f64);
+        // Never past zero: two bars wider than the plot must not push a chart off its newest.
+        let furthest = axis.offset_at(first_kept + self.slots(&axis)).min(0.0);
+        (furthest, oldest.max(furthest))
+    }
+
+    /// The units across the plot: the bars' share and the free slots.
+    fn slots(&self, axis: &BarAxis<'_>) -> f64 {
+        (self.visible + axis.reserved) as f64
     }
 
     /// Whether the newest bar is held where the right margin puts it.
@@ -212,21 +228,22 @@ impl HorizontalViewport {
         self.right_offset < reserved as f64 + 0.5 && self.right_offset > 0.5 - self.visible as f64
     }
 
-    /// The offset moved no further than needed for at least one of `total` bars to be in view:
-    /// what a picture of the chart keeps, which may show fewer bars than a chart does.
-    pub fn keeping_a_bar(self, total: usize) -> Self {
-        let least = 1.0 - self.visible as f64;
+    /// The offset moved no further than needed for at least one bar to be in view: what a picture
+    /// of the chart keeps, which may show fewer bars than a chart does.
+    pub fn keeping_a_bar<'a>(self, axis: impl Into<BarAxis<'a>>) -> Self {
+        let axis = axis.into();
+        let last = axis.units_at(axis.total as f64) - 1.0;
+        let least = axis.offset_at(last + self.slots(&axis));
+        let most = axis.offset_at((1 + axis.reserved) as f64);
         Self {
-            right_offset: self
-                .right_offset
-                .clamp(least, (total as f64 - 1.0).max(least)),
+            right_offset: self.right_offset.clamp(least, most.max(least)),
             ..self
         }
     }
 
     /// Keeps the offset a number the window can use and inside its limits.
-    pub fn clamp(&mut self, total: usize) {
-        let (low, high) = self.offset_limits(total);
+    pub fn clamp<'a>(&mut self, axis: impl Into<BarAxis<'a>>) {
+        let (low, high) = self.offset_limits(axis);
         self.right_offset = if self.right_offset.is_finite() {
             self.right_offset.clamp(low, high)
         } else {
@@ -235,59 +252,61 @@ impl HorizontalViewport {
     }
 
     /// Drags the chart `dx` points to the right from where it was when the drag began at
-    /// `origin`, over bars `slot_width` points wide. The chart follows the pointer exactly:
-    /// dragging right reveals older bars. Fractions of a bar are kept.
-    pub fn pan(&mut self, origin: f64, dx: f32, slot_width: f32, total: usize) {
+    /// `origin`, over ordinary slots `slot_width` points wide. The chart follows the pointer
+    /// exactly: dragging right reveals older bars. Fractions of a bar are kept.
+    pub fn pan<'a>(&mut self, origin: f64, dx: f32, slot_width: f32, axis: impl Into<BarAxis<'a>>) {
+        let axis = axis.into();
         if slot_width > 0.0 && slot_width.is_finite() {
-            self.right_offset = origin + f64::from(dx) / f64::from(slot_width);
+            self.right_offset = axis.moved(origin, f64::from(dx) / f64::from(slot_width));
         }
-        self.clamp(total);
+        self.clamp(axis);
     }
 
-    /// Moves by whole `bars` (the scroll buttons and keys).
-    pub fn scroll_by(&mut self, bars: f64, total: usize) {
-        self.right_offset += bars;
-        self.clamp(total);
+    /// The most slot widths the plot may show: enough for all the bars, but never fewer than the
+    /// default, so a market with little history (a young pool, a coarse timeframe) keeps the same
+    /// bar width as a deep one and leaves the free space on the left instead of jumping to fit.
+    pub fn max_visible<'a>(axis: impl Into<BarAxis<'a>>) -> usize {
+        let axis = axis.into();
+        (axis.units_at(axis.total as f64).ceil() as usize).max(DEFAULT_VISIBLE)
     }
 
-    /// The most bars the plot may show over `total`: all of them, but never fewer than the default,
-    /// so a market with little history (a young pool, a coarse timeframe) keeps the same bar width
-    /// as a deep one and leaves the free space on the left instead of jumping to fit.
-    pub fn max_visible(total: usize) -> usize {
-        total.max(DEFAULT_VISIBLE)
+    pub fn set_visible<'a>(&mut self, count: usize, axis: impl Into<BarAxis<'a>>) {
+        let axis = axis.into();
+        self.visible = count.clamp(MIN_VISIBLE, Self::max_visible(axis));
+        self.clamp(axis);
     }
 
-    pub fn set_visible(&mut self, count: usize, total: usize) {
-        self.visible = count.clamp(MIN_VISIBLE, Self::max_visible(total));
-        self.clamp(total);
-    }
-
-    /// Shows `count` bars (within the limits of [`set_visible`](Self::set_visible)) while the slot
-    /// at `anchor` stays where it is on the plot, so the bar under the pointer does not slide.
-    /// `anchor` is the fraction of the plot's width, 0 at its left edge and 1 at its right (where
-    /// the newest bar rests, and where [`set_visible`](Self::set_visible) alone keeps it), and
-    /// `reserved` the free slots past the newest bar that share the plot.
-    pub fn zoom_at(&mut self, count: usize, anchor: f64, reserved: usize, total: usize) {
+    /// Shows `count` slot widths (within the limits of [`set_visible`](Self::set_visible)) while
+    /// what is at `anchor` stays where it is on the plot, so the bar under the pointer does not
+    /// slide. `anchor` is the fraction of the plot's width, 0 at its left edge and 1 at its right
+    /// (where the newest bar rests, and where [`set_visible`](Self::set_visible) alone keeps it).
+    pub fn zoom_at<'a>(&mut self, count: usize, anchor: f64, axis: impl Into<BarAxis<'a>>) {
+        let axis = axis.into();
         let anchor = if anchor.is_finite() {
             anchor.clamp(0.0, 1.0)
         } else {
             1.0
         };
-        let slots_before = (self.visible + reserved) as f64;
+        let before = self.slots(&axis);
         // The offset moves before it is clamped: `set_visible` clamping the old one first would
         // eat a negative offset (the view in the empty space past the newest bar) on zooming in.
         let offset = self.right_offset;
-        self.visible = count.clamp(MIN_VISIBLE, Self::max_visible(total));
-        let slots_after = (self.visible + reserved) as f64;
-        self.right_offset = offset + (1.0 - anchor) * (slots_before - slots_after);
-        self.clamp(total);
+        self.visible = count.clamp(MIN_VISIBLE, Self::max_visible(axis));
+        // The right edge moves so that what lies `1 - anchor` from it stays put.
+        self.right_offset = axis.moved(offset, (1.0 - anchor) * (before - self.slots(&axis)));
+        self.clamp(axis);
     }
 
-    /// Drags the time axis: `factor` is how many more bars are shown, the newest bar staying put.
-    pub fn stretch(&mut self, origin_visible: usize, factor: f64, total: usize) {
+    /// Drags the time axis: `factor` is how much more is shown, the newest bar staying put.
+    pub fn stretch<'a>(
+        &mut self,
+        origin_visible: usize,
+        factor: f64,
+        axis: impl Into<BarAxis<'a>>,
+    ) {
         if factor.is_finite() && factor > 0.0 {
             let wanted = (origin_visible as f64 * factor).round() as usize;
-            self.set_visible(wanted, total);
+            self.set_visible(wanted, axis);
         }
     }
 }
@@ -324,19 +343,19 @@ impl PanGesture {
         self.offset += bars;
     }
 
-    /// Applies the pointer's total movement since the press. `slot_width` and `plot_height` are the
-    /// plot's current measures, `total` the bars the chart has.
+    /// Applies the pointer's total movement since the press. `slot_width` and `plot_height` are
+    /// the plot's current measures, `axis` the bars it shows.
     #[allow(clippy::too_many_arguments)]
-    pub fn update(
+    pub fn update<'a>(
         &mut self,
         view: &mut ChartViewport,
         (dx, dy): (f32, f32),
         slot_width: f32,
         plot_height: f32,
-        total: usize,
+        axis: impl Into<BarAxis<'a>>,
         logarithmic: bool,
     ) {
-        view.horizontal.pan(self.offset, dx, slot_width, total);
+        view.horizontal.pan(self.offset, dx, slot_width, axis);
         self.engaged |= dy.abs() >= VERTICAL_ENGAGE;
         if self.engaged {
             view.vertical = self.vertical;
