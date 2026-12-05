@@ -263,7 +263,7 @@ impl Yahoo {
                 dropped_to = Some(dropped.open_time + bar.nominal_ms());
             } else if let Some(first) = bars.first_mut().filter(|bar| bar.open_time >= start_ms) {
                 // No bar traded in the lead, so a wanted one came first.
-                self.ask_again(symbol, bar, first)?;
+                self.ask_again(symbol, bar, first);
             }
             bars.retain(|candle| candle.open_time >= start_ms);
         }
@@ -323,21 +323,17 @@ impl Yahoo {
 
     /// Replaces `first` by the same bar from a request that starts long before it, if that answer
     /// holds a bar before it. With none (a market that did not trade, or was not yet listed) the
-    /// bar stays as it came.
-    fn ask_again(
-        &self,
-        symbol: &str,
-        bar: Timeframe,
-        first: &mut Kline,
-    ) -> Result<(), ProviderError> {
+    /// bar stays as it came, and so it does when the request is refused or fails.
+    fn ask_again(&self, symbol: &str, bar: Timeframe, first: &mut Kline) {
         let open = first.open_time;
         let from = (open - long_lead_ms(bar)).max(earliest_start_ms(bar, self.clock.now_ms()));
-        let answer = self.ask(symbol, bar, from..open + bar.nominal_ms(), open)?;
+        let Ok(answer) = self.ask(symbol, bar, from..open + bar.nominal_ms(), open) else {
+            return;
+        };
         let at = answer.iter().position(|candle| candle.open_time == open);
         if let Some(at) = at.filter(|&at| at > 0) {
             *first = answer[at].clone();
         }
-        Ok(())
     }
 
     /// One request: Yahoo's bars from `asked.start` (a weekend's moved to its Monday) to
@@ -1036,6 +1032,30 @@ mod tests {
             let read: Vec<(i64, f64)> = bars.iter().map(|c| (c.open_time, c.volume)).collect();
             assert_eq!(read, shown, "{name}: {:?}", rig.http.urls());
         }
+    }
+
+    /// The request from further back only corrects the first bar: refused, it costs no bars.
+    #[test]
+    fn a_range_is_kept_when_the_request_from_further_back_is_refused() {
+        let start = IN_SESSION;
+        let rig = Rig::new();
+        rig.clock.advance(std::time::Duration::from_secs(4 * 3_600));
+        rig.http
+            .on("/v8/finance/chart/AAPL?", &five_minutes(start, &[0, 833]));
+        rig.http
+            .on_raw("/v8/finance/chart/AAPL?", 429, "Too Many Requests", &[]);
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("AAPL"),
+                Timeframe::MINUTE_5,
+                start,
+                start + 3_600_000,
+                500,
+            ))
+            .expect("bars");
+        let read: Vec<(i64, f64)> = bars.iter().map(|c| (c.open_time, c.volume)).collect();
+        assert_eq!(read, [(start, 0.0), (start + FIVE, 833.0)]);
+        assert_eq!(rig.http.sent().len(), 2);
     }
 
     /// A thinly traded share may have no bar in the lead (Thanksgiving and a half day), which
