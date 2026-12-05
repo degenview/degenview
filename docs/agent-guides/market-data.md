@@ -400,8 +400,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     within 0.2 bp median, coins within 3 bp, `US500` a steady 9 bp off OANDA's. What differs: days
     of currencies, metals and indices end at UTC midnight, not 17:00 New York, and 4h bars start on
     UTC hours, not 22:00 (biquote keeps too little of its short bars to cut them again); share bars
-    include early trading and start on the hour; share daily history has holes (7 weekdays missing
-    in November on `AAPL`, `MSFT`, `NVDA`, `TSLA`).
+    include early trading and start on the hour; share daily history has holes (6 trading days between 23 November and 2 December on `AAPL`;
+    `MSFT`, `NVDA` and `TSLA` miss as many).
   - The day change is measured from the previous daily close, read once a day per market. `dayDiffPercent` measured against a close two
     days back and is not read.
   - `/latest` leaves unknown symbols out; unknown symbols answer `ohlc` with no bars. 15,000
