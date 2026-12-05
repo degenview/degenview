@@ -10,6 +10,7 @@ use crate::i18n::tr;
 
 use super::{ChartWorkspace, PersistedChart, PersistedWorkspace, UnsavedBase};
 use crate::clock::now_ms;
+use crate::model::drawings::synced::SyncedDrawing;
 use crate::model::watchlist::new_id;
 use crate::model::{ChartColumn, ChartConfig, LayoutSnapshot, SavedView};
 use crate::ui::workspace::layout_prompts::{self, NameOutcome, NamePrompt, UnsavedChoice};
@@ -441,14 +442,19 @@ impl ChartWorkspace {
             self.layout.error = Some(tr!("Couldn’t delete the layout: {error}", error = error));
             return;
         }
-        // The tab keeps its charts and becomes unnamed.
         if let Some(carried) = carried {
-            self.layout.active_view_id = None;
-            self.layout.active_view_name = None;
-            self.layout.autosave = AutosaveState::default();
-            self.keep_as_unsaved(carried);
+            self.become_unnamed(carried);
         }
         self.follow_shared_drawings();
+    }
+
+    /// The open layout is no more: the tab keeps its charts, and what was shared within the
+    /// layout, and is one with no saved layout.
+    pub(in crate::workspace) fn become_unnamed(&mut self, carried: Vec<SyncedDrawing>) {
+        self.layout.active_view_id = None;
+        self.layout.active_view_name = None;
+        self.layout.autosave = AutosaveState::default();
+        self.keep_as_unsaved(carried);
     }
 
     /// Drops everything that refers to a chart or its drawings by id. A layout's ids start over,
