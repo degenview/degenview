@@ -23,6 +23,9 @@
   any database write (`follow_stored_layout`) and every save merges first
   (`merge_stored_layout`), so no tab writes over drawings it never saw. New drawings that took the
   same id are both kept. Charts added or removed are still the last save's.
+- Shared drawings are not part of a layout's JSON: each is a row every workspace follows
+  (`follow_shared_drawings`: each frame, on a market change, and before saving the layout). See
+  [Drawing tools](../drawing-tools.md#shared-drawings).
 - `ChartWorkspace::title()` (focused-chart title, else layout name, else “New tab”) names the OS
   window, accessibility label and Move Tab to Window rows. The strip paints a chart tab from
   `ChartWorkspace::tab_chart()` via `model::tab::title`: logo, symbol, `▲`/`▼`, price and change,

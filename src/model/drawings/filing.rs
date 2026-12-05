@@ -39,11 +39,20 @@ pub struct Filing {
     /// The groups it is in, the outermost first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<GroupTag>,
+    /// Where it is stacked among shared drawings ([`super::layers`]); absent on a chart that
+    /// shows none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<i64>,
 }
 
 impl Filing {
     pub fn is_empty(&self) -> bool {
-        self.name.is_empty() && self.groups.is_empty()
+        !self.is_filed() && self.z.is_none()
+    }
+
+    /// Whether the user named the drawing or put it in a group.
+    pub fn is_filed(&self) -> bool {
+        !self.name.is_empty() || !self.groups.is_empty()
     }
 
     /// Brings what was read from outside within the limits the app keeps.

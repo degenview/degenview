@@ -4603,6 +4603,10 @@ msgstr ""
 msgid "Couldn’t rename the layout: {error}"
 msgstr ""
 
+#: src/workspace/drawing/shared/mod.rs
+msgid "Couldn’t save the drawing: {error}"
+msgstr ""
+
 #: src/workspace/layout/mod.rs
 msgid "Couldn’t save the layout: {error}"
 msgstr ""

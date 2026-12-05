@@ -377,7 +377,7 @@ impl DegenViewApp {
                 .filter_map(|saved| match saved {
                     PersistedTab::Chart(workspace) => Some(TabSlot::new(TabContent::Chart(
                         Box::new(ChartWorkspace::restored(
-                            workspace,
+                            *workspace,
                             Arc::clone(&watchlist),
                             quote_book.clone(),
                             quote_coordinator.clone(),
@@ -505,6 +505,9 @@ impl eframe::App for DegenViewApp {
         }
         self.tick_sync(ctx);
         self.tick_editor_themes();
+        // Drawings shared between charts change from any tab, window or Mac.
+        self.tabs
+            .each_chart(|workspace| workspace.follow_shared_drawings());
         self.tabs.tick_quotes(
             ctx,
             &self.quote_book,

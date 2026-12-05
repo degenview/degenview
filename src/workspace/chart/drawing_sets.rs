@@ -1,28 +1,69 @@
-//! The drawings of one chart: the set of the market on screen and the sets of the markets it
+//! The drawings of one chart: what is on screen for its market, and the sets of the markets it
 //! showed before.
 //!
-//! [`ChartDrawings`] reads as the list of the market on screen, so everything that draws, selects,
-//! edits or lists drawings sees that market's alone. The sets of the other markets wait and come
-//! back when the chart shows them again. Nothing changes the list from outside: every write is one
-//! of the methods here.
+//! [`ChartDrawings`] reads as one list, bottom first: the chart's own drawings of the market and
+//! the shared ones it shows ([`crate::workspace::drawing::shared`]), so everything that draws,
+//! selects, edits or lists drawings need not tell them apart. Nothing changes the list from
+//! outside: every write is one of the methods here, and says what it changed of the shared ones.
 
 use super::Chart;
-use crate::model::drawings::apply_commands;
+use crate::model::drawings::layers::{self, Layer};
 use crate::model::drawings::market::MarketDrawings;
-use crate::model::drawings::patch::DrawingPatch;
+use crate::model::drawings::patch::{DrawingPatch, Renumbered};
+use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
+use crate::model::drawings::{apply_commands, moved_by};
 use crate::model::{Drawing, DrawingCommand};
 use crate::workspace::drawing::is_ruler;
 use degenview_market_core::InstrumentId;
+use std::collections::{HashMap, HashSet};
+
+/// Whether a drawing is shared between charts, which its id says.
+pub(in crate::workspace) fn is_shared(drawing: &Drawing) -> bool {
+    drawing.stored_id() >= FIRST_ID
+}
+
+/// Where a shared drawing belongs. Not in which layout: a chart only shows those of the tab's.
+#[derive(Clone, Debug)]
+struct Place {
+    reach: Reach,
+    market: String,
+    z: i64,
+}
+
+/// What an edit changed of the shared drawings, for the workspace to publish.
+#[derive(Debug, Default, PartialEq)]
+pub(in crate::workspace) struct SharedChanges {
+    pub put: Vec<SyncedDrawing>,
+    pub remove: Vec<u64>,
+    /// The stacking numbers that changed, for the undo step.
+    pub renumbered: Renumbered,
+}
+
+impl SharedChanges {
+    pub(in crate::workspace) fn is_empty(&self) -> bool {
+        self.put.is_empty() && self.remove.is_empty()
+    }
+}
 
 /// See the [module](self).
 #[derive(Debug)]
 pub(in crate::workspace) struct ChartDrawings {
     /// The drawings of the market on screen, bottom first.
     shown: Vec<Drawing>,
-    /// The drawings of the markets the chart showed before, by market key.
+    /// The chart's own drawings of the markets it showed before, by market key.
     parked: MarketDrawings,
-    /// The next id a drawing takes: one counter for every market, ids being unique per chart.
+    /// The next id an own drawing takes: one counter for every market, ids being unique per chart.
     next_id: u64,
+    /// Every shared drawing the chart has shown, so an undo can put one back where it was.
+    places: HashMap<u64, Place>,
+    /// The tab's layout, which is the one a drawing shared within a layout belongs to.
+    layout: u64,
+    /// How far a drawing made here is shared; `None` keeps it the chart's own.
+    new_reach: Option<Reach>,
+    /// The id the next shared drawing made here takes.
+    next_shared: u64,
+    /// What the shared drawings on screen were last read from, to read them only when it changes.
+    pub(in crate::workspace) fed: Option<(u64, String, Option<u64>)>,
 }
 
 impl std::ops::Deref for ChartDrawings {
@@ -39,24 +80,195 @@ impl Default for ChartDrawings {
             shown: Vec::new(),
             parked: MarketDrawings::default(),
             next_id: 1,
+            places: HashMap::new(),
+            layout: 0,
+            new_reach: None,
+            next_shared: SyncedDrawing::new_id(),
+            fed: None,
         }
     }
 }
 
 impl ChartDrawings {
-    /// The first id no drawing of this chart has had.
+    /// The first id the next drawing made here may take.
     pub(in crate::workspace) fn next_id(&self) -> u64 {
-        self.next_id
+        match self.new_reach {
+            Some(_) => self.next_shared,
+            None => self.next_id,
+        }
     }
 
-    /// Takes every id below `next` as used. The counter never goes back.
+    /// Takes every id below `next` as used. The counter of own drawings never goes back.
     pub(in crate::workspace) fn reserve_ids(&mut self, next: u64) {
-        self.next_id = self.next_id.max(next);
+        if next <= FIRST_ID {
+            self.next_id = self.next_id.max(next);
+        } else if next > self.next_shared {
+            self.next_shared = SyncedDrawing::new_id();
+        }
     }
 
-    /// Applies a batch of commands to the drawings on screen. Whether anything changed.
-    pub(in crate::workspace) fn apply(&mut self, commands: Vec<DrawingCommand>) -> bool {
-        apply_commands(&mut self.shown, commands)
+    /// The tab's layout, and how far a drawing made from now on is shared.
+    pub(in crate::workspace) fn share_as(&mut self, layout: u64, new_reach: Option<Reach>) {
+        self.layout = layout;
+        self.new_reach = new_reach;
+    }
+
+    /// How far the drawing `id` is shared; `None` for an own drawing.
+    // Until the sync menu reads it.
+    #[allow(dead_code)]
+    pub(in crate::workspace) fn reach_of(&self, id: u64) -> Option<Reach> {
+        self.places.get(&id).map(|place| place.reach)
+    }
+
+    /// Applies a batch of commands to the drawings on screen. `None` when nothing changed.
+    pub(in crate::workspace) fn apply(
+        &mut self,
+        market: &str,
+        commands: Vec<DrawingCommand>,
+    ) -> Option<SharedChanges> {
+        let before = self.shared_rows();
+        let were: HashSet<u64> = self.shown.iter().map(Drawing::stored_id).collect();
+        let mut placed = moved_by(&commands, &self.shown);
+        apply_commands(&mut self.shown, commands).then(|| {
+            let new = self.shown.iter().map(Drawing::stored_id);
+            placed.extend(new.filter(|id| !were.contains(id)));
+            self.settle(market, before, &placed)
+        })
+    }
+
+    /// Takes an edit of the drawings on screen back, and returns the step that redoes it; `None`
+    /// when nothing of it is left to take back.
+    pub(in crate::workspace) fn revert(
+        &mut self,
+        market: &str,
+        step: &DrawingPatch,
+    ) -> Option<(DrawingPatch, SharedChanges)> {
+        let before = self.shared_rows();
+        let inverse = step.revert(&mut self.shown)?;
+        // The numbers the edit changed go back, unless changed again since. What comes back keeps
+        // the number it had.
+        for (id, (was, became)) in step.renumbered() {
+            if let Some(place) = self.places.get_mut(id).filter(|place| place.z == *became) {
+                place.z = *was;
+            }
+        }
+        let changes = self.settle(market, before, step.moved());
+        let inverse = inverse.renumbering(changes.renumbered.clone());
+        Some((inverse, changes))
+    }
+
+    /// The shared drawings on screen, as rows.
+    fn shared_rows(&self) -> Vec<SyncedDrawing> {
+        self.shown
+            .iter()
+            .filter(|drawing| is_shared(drawing))
+            .filter_map(|drawing| {
+                let id = drawing.stored_id();
+                let place = self.places.get(&id)?;
+                Some(SyncedDrawing {
+                    id,
+                    scope: place.reach.scope(self.layout),
+                    market: place.market.clone(),
+                    z: place.z,
+                    drawing: drawing.clone(),
+                })
+            })
+            .collect()
+    }
+
+    /// After an edit: places the new shared drawings, numbers the stack so it is read back as it
+    /// is now, and says which shared rows changed from `before`.
+    fn settle(
+        &mut self,
+        market: &str,
+        before: Vec<SyncedDrawing>,
+        placed: &HashSet<u64>,
+    ) -> SharedChanges {
+        let mut layers = Vec::new();
+        for drawing in self.shown.iter_mut().filter(|d| !is_ruler(d)) {
+            let shared = is_shared(drawing);
+            let z = if shared {
+                // The number of a shared drawing is its row's, whatever a copy brought along.
+                if let Some(filing) = drawing.filing_mut() {
+                    filing.z = None;
+                }
+                self.places.get(&drawing.stored_id()).map(|place| place.z)
+            } else {
+                drawing.filing().and_then(|filing| filing.z)
+            };
+            layers.push(Layer {
+                z,
+                shared: shared.then(|| drawing.stored_id()),
+                placed: placed.contains(&drawing.stored_id()),
+                group: drawing
+                    .filing()
+                    .filter(|_| shared)
+                    .and_then(|filing| filing.groups.first())
+                    .map(|group| group.id),
+            });
+        }
+        let numbers = layers::number(&layers);
+        let reach = self.new_reach;
+        for (drawing, number) in self.shown.iter_mut().filter(|d| !is_ruler(d)).zip(numbers) {
+            if is_shared(drawing) {
+                let place = self
+                    .places
+                    .entry(drawing.stored_id())
+                    .or_insert_with(|| Place {
+                        reach: reach.unwrap_or(Reach::Global),
+                        market: market.to_owned(),
+                        z: 0,
+                    });
+                place.z = number.unwrap_or(place.z);
+            } else if let Some(filing) = drawing.filing_mut() {
+                filing.z = number;
+            }
+        }
+        let after = self.shared_rows();
+        let renumbered = after
+            .iter()
+            .filter_map(|row| {
+                let was = before.iter().find(|was| was.id == row.id)?.z;
+                (was != row.z).then_some((row.id, (was, row.z)))
+            })
+            .collect();
+        SharedChanges {
+            renumbered,
+            remove: before
+                .iter()
+                .map(|row| row.id)
+                .filter(|id| after.iter().all(|row| row.id != *id))
+                .collect(),
+            put: after
+                .into_iter()
+                .filter(|row| !before.contains(row))
+                .collect(),
+        }
+    }
+
+    /// The shared drawings to show now, which replace the ones shown.
+    pub(in crate::workspace) fn set_shared<'a>(
+        &mut self,
+        rows: impl IntoIterator<Item = &'a SyncedDrawing>,
+    ) {
+        let shared = rows
+            .into_iter()
+            .map(|row| {
+                let place = Place {
+                    reach: row.scope.reach(),
+                    market: row.market.clone(),
+                    z: row.z,
+                };
+                self.places.insert(row.id, place);
+                (row.z, row.drawing.clone())
+            })
+            .collect();
+        let (rulers, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.shown)
+            .into_iter()
+            .partition(is_ruler);
+        let own = rest.into_iter().filter(|d| !is_shared(d)).collect();
+        self.shown = layers::merge(own, shared);
+        self.shown.extend(rulers);
     }
 
     /// The drawings on screen that are kept: all but the rulers.
@@ -73,42 +285,51 @@ impl ChartDrawings {
         self.shown.retain(|drawing| !is_ruler(drawing));
     }
 
-    /// Takes an edit of the drawings on screen back, and returns the step that redoes it; `None`
-    /// when nothing of it is left to take back.
-    pub(in crate::workspace) fn revert(&mut self, step: &DrawingPatch) -> Option<DrawingPatch> {
-        step.revert(&mut self.shown)
+    /// The chart's own drawings on screen.
+    fn own(&self) -> Vec<Drawing> {
+        self.shown
+            .iter()
+            .filter(|drawing| !is_ruler(drawing) && !is_shared(drawing))
+            .cloned()
+            .collect()
     }
 
-    /// Everything drawn on the chart, market by market, rulers left out. `market` is the one on
+    /// Everything of the chart's own, market by market, rulers left out. `market` is the one on
     /// screen.
     fn stored(&self, market: &str) -> MarketDrawings {
         let mut all = self.parked.clone();
-        all.put(market, self.without_rulers());
+        all.put(market, self.own());
         all
     }
 
-    /// Replaces every set: the one of `market` goes on screen, the rest wait. A ruler on screen
-    /// stays, and ids already used stay taken.
+    /// Replaces every set of the chart's own: the one of `market` goes on screen, the rest wait.
+    /// A ruler and the shared drawings on screen stay, and ids already used stay taken.
     fn set_stored(&mut self, market: &str, mut stored: MarketDrawings) {
         if let Some(highest) = stored.highest_id() {
-            self.reserve_ids(highest + 1);
+            self.reserve_ids((highest + 1).min(FIRST_ID));
         }
         // The canvas paints this order: it has to be the one the Object tree shows.
         stored.normalize();
+        let shared = self
+            .shared_rows()
+            .into_iter()
+            .map(|row| (row.z, row.drawing))
+            .collect();
         self.shown.retain(is_ruler);
-        let mut shown = stored.take(market);
-        shown.append(&mut self.shown);
-        self.shown = shown;
+        let rulers = std::mem::take(&mut self.shown);
+        self.shown = layers::merge(stored.take(market), shared);
+        self.shown.extend(rulers);
         self.parked = stored;
     }
 
-    /// The market on screen changed from `from` to `to`: keeps what is drawn under the first and
-    /// brings back what was drawn on the second. A ruler measures the market it was drawn on, so
-    /// it goes.
+    /// The market on screen changed from `from` to `to`: keeps the chart's own drawings under the
+    /// first and brings back those of the second. The shared ones of the second are read anew. A
+    /// ruler measures the market it was drawn on, so it goes.
     fn switch_market(&mut self, from: &str, to: &str) {
-        self.drop_rulers();
-        let left = std::mem::replace(&mut self.shown, self.parked.take(to));
+        let left = self.own();
+        self.shown = self.parked.take(to);
         self.parked.put(from, left);
+        self.fed = None;
     }
 
     /// The list on screen, for tests that set a chart up.

@@ -452,6 +452,7 @@ impl ChartWorkspace {
     /// The chart shows another market than its candles: loads them, and forgets what refers to
     /// the old ones (the views a zoom could go back to, the series Tab Linking compares).
     pub(in crate::workspace) fn market_changed(&mut self, chart_id: u64, ctx: &egui::Context) {
+        self.follow_shared_drawings();
         let shared = self.shared_timeframe;
         if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
             let timeframe = chart.timeframe_in(shared);

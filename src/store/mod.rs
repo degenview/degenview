@@ -164,6 +164,7 @@ impl Store {
                 tab_ids TEXT NOT NULL
             );",
         )?;
+        self.create_synced_revision()?;
 
         // Portfolio ledger. Transaction order is significant to validation, so `position`
         // preserves it; snapshots are append-only history kept in rowid order.

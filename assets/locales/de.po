@@ -4134,6 +4134,10 @@ msgstr "{symbol} konnte nicht geladen werden. Dieser Tab behält {previous}."
 msgid "Couldn’t rename the layout: {error}"
 msgstr "Das Layout konnte nicht umbenannt werden: {error}"
 
+#: src/workspace/drawing/shared/mod.rs
+msgid "Couldn’t save the drawing: {error}"
+msgstr "Die Zeichnung konnte nicht gespeichert werden: {error}"
+
 #: src/workspace/layout/mod.rs
 msgid "Couldn’t save the layout: {error}"
 msgstr "Das Layout konnte nicht gespeichert werden: {error}"

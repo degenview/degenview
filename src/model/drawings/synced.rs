@@ -23,6 +23,32 @@ pub enum Scope {
     Layout(u64),
 }
 
+/// How far a drawing is shared, whichever layout that is.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Reach {
+    Layout,
+    Global,
+}
+
+impl Reach {
+    /// The scope of a drawing shared this far from within `layout`.
+    pub fn scope(self, layout: u64) -> Scope {
+        match self {
+            Self::Layout => Scope::Layout(layout),
+            Self::Global => Scope::Global,
+        }
+    }
+}
+
+impl Scope {
+    pub fn reach(self) -> Reach {
+        match self {
+            Self::Layout(_) => Reach::Layout,
+            Self::Global => Reach::Global,
+        }
+    }
+}
+
 /// One shared drawing.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct SyncedDrawing {
@@ -41,7 +67,6 @@ pub struct SyncedDrawing {
 
 impl SyncedDrawing {
     /// A fresh id. Random, since every Mac hands them out on its own.
-    #[allow(dead_code)] // The app that shares drawings comes next.
     pub fn new_id() -> u64 {
         let mut bytes = [0; 8];
         // Without a random source the clock still tells two drawings of one Mac apart.
