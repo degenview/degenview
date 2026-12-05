@@ -59,6 +59,7 @@ impl KlineSecurityDataProvider {
         let candles = SECURITY_CACHE
             .held_by(&self.hold)
             .reaching(&reach)
+            .folded(folds(key))
             .candles(
                 key,
                 chart,
@@ -148,7 +149,8 @@ impl KlineSecurityDataProvider {
 
     /// `held`, candles of `key`'s series as it was read for a chart that starts elsewhere, made into
     /// what this one reads: cut where it begins, or with the older candles, which `older` fetches,
-    /// put before them. The same candles a fetch of the whole series would give.
+    /// put before them. Only what a fetch of the whole series would give: never more than one
+    /// request of the venue reaches, and not intrabars by count.
     fn reach(
         key: &SecurityKey,
         chart: Option<ChartSpan>,
@@ -158,7 +160,9 @@ impl KlineSecurityDataProvider {
         let (Some(chart), Some(first)) = (chart, held.first()) else {
             return Reach::Whole;
         };
-        let count = held.partition_point(|candle| candle.open_time < chart.end_ms);
+        let before_end =
+            |candles: &[Kline]| candles.partition_point(|candle| candle.open_time < chart.end_ms);
+        let count = before_end(held);
         let (plain, _) = ticker::split(&key.symbol);
         let (Some((source, symbol)), Some(timeframe)) =
             (resolve_symbol(plain), timeframe_of(key.interval))
@@ -168,17 +172,31 @@ impl KlineSecurityDataProvider {
         if count == 0 {
             return Reach::Whole;
         }
-        let plan = is_finer(key, chart.spacing_ms)
-            .then(|| VenueSymbol::new(source, symbol.as_str()).plan(timeframe))
-            .flatten();
-        let (wanted, plan) = match plan {
+        let fold = VenueSymbol::new(source, symbol.as_str()).plan(timeframe);
+        let per_candle = fold.as_ref().map_or(1, |plan| plan.per_target());
+        let limit = crate::service::request_reach(source);
+        // Whether one request reaches `candles` of the series, and the one a fold may drop.
+        let fits = |candles: usize| {
+            limit.is_none_or(|limit| candles.saturating_add(1).saturating_mul(per_candle) <= limit)
+        };
+        let cut = |from: usize| {
+            if fits(count - from) {
+                Reach::Series(held[from..].to_vec())
+            } else {
+                Reach::Whole
+            }
+        };
+        let intrabars = fold.filter(|_| is_finer(key, chart.spacing_ms));
+        // `expected`: how many candles the series would have with the older ones.
+        let (wanted, plan, expected) = match intrabars {
             // Intrabars of the chart's whole span go by time.
             Some(plan) if key.depth == SeriesDepth::Chart => {
                 let start = chart_intrabar_start(&plan, timeframe, chart);
                 if first.open_time <= start {
-                    let from = held.partition_point(|candle| candle.open_time < start);
-                    return Reach::Series(held[from..].to_vec());
+                    return cut(held.partition_point(|candle| candle.open_time < start));
                 }
+                let missing = (first.open_time - start) / timeframe.shortest_ms().max(1);
+                let expected = count.saturating_add(usize::try_from(missing).unwrap_or(usize::MAX));
                 let wanted = Older {
                     source,
                     symbol,
@@ -186,17 +204,16 @@ impl KlineSecurityDataProvider {
                     span: start..first.open_time,
                     count: MAX_SERIES_CANDLES,
                 };
-                (wanted, Some(plan))
+                (wanted, Some(plan), expected)
             }
-            // Everything else is the newest so many.
-            plan => {
+            // Intrabars by count are what the fold of so many base candles leaves, and a ticker
+            // construction is seeded by the first: only the same fetch gives them.
+            Some(_) => return Reach::Whole,
+            // The series' own length: the newest so many.
+            None => {
                 let asked = series_count(key.depth, timeframe, Some(chart));
                 if count >= asked {
-                    return Reach::Series(held[count - asked..].to_vec());
-                }
-                // Which base candles make up the missing intrabars is not known.
-                if plan.is_some() {
-                    return Reach::Whole;
+                    return cut(count - asked);
                 }
                 let wanted = Older {
                     source,
@@ -205,9 +222,14 @@ impl KlineSecurityDataProvider {
                     span: 0..first.open_time,
                     count: asked - count,
                 };
-                (wanted, None)
+                (wanted, None, asked)
             }
         };
+        // Where one request ends is not known, or short of what the two would make: a fetch of the
+        // whole series stops there by itself.
+        if limit.is_none() || !fits(expected) {
+            return Reach::Whole;
+        }
         let mut candles = match older(&wanted) {
             Ok(candles) => match plan {
                 Some(plan) => fold_intrabars(plan, candles),
@@ -223,6 +245,9 @@ impl KlineSecurityDataProvider {
         };
         candles.retain(|candle| candle.open_time < first.open_time);
         candles.extend_from_slice(held);
+        if !fits(before_end(&candles)) {
+            return Reach::Whole;
+        }
         Reach::Series(candles)
     }
 
@@ -361,6 +386,19 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
     fn candles_over(&self, key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
         self.serve(key, Some(chart))
     }
+}
+
+/// Whether `key`'s candles are folded from finer ones of its venue.
+fn folds(key: &SecurityKey) -> bool {
+    let (plain, _) = ticker::split(&key.symbol);
+    let (Some((source, symbol)), Some(timeframe)) =
+        (resolve_symbol(plain), timeframe_of(key.interval))
+    else {
+        return false;
+    };
+    VenueSymbol::new(source, symbol.as_str())
+        .plan(timeframe)
+        .is_some_and(|plan| !plan.is_native())
 }
 
 /// Candles to be put before those held: the newest `count` that open in `span`.
@@ -911,6 +949,55 @@ mod tests {
             Ok(held(9 * HOUR, MINUTE, 60))
         });
         assert_eq!(opens(reach), (9 * HOUR, 12 * HOUR - MINUTE, 180));
+    }
+
+    /// A Heikin Ashi of two five-minute intrabars is seeded by the third the fetch brings.
+    #[test]
+    fn intrabars_by_count_are_never_made_of_held_ones() {
+        const FIVE: i64 = 5 * 60_000;
+        let key = series_key(300.0, SeriesDepth::Newest(2));
+        let chart = span(0, 10 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &held(0, FIVE, 120), no_older);
+        assert_eq!(reach, Reach::Whole);
+    }
+
+    /// OKX reaches 36,000 candles back: a cache that put two requests together would give a
+    /// script bars it loses when the same chart is opened again.
+    #[test]
+    fn nothing_is_made_longer_than_one_request_of_the_venue_gives() {
+        const SECOND: i64 = 1_000;
+        let key = SecurityKey {
+            symbol: "OKX:ETH-USDT".to_owned(),
+            ..series_key(1.0, SeriesDepth::Chart)
+        };
+        let end = 100_000 * SECOND;
+        let newest = held(end - 35_000 * SECOND, SECOND, 35_000);
+        let longer = minutes(end - 60_000 * SECOND, end);
+        let reach = KlineSecurityDataProvider::reach(&key, longer, &newest, no_older);
+        assert_eq!(reach, Reach::Whole);
+        // Nor cut from one that grew past it.
+        let grown = held(end - 40_000 * SECOND, SECOND, 40_000);
+        let nearly = minutes(end - 39_000 * SECOND, end);
+        let reach = KlineSecurityDataProvider::reach(&key, nearly, &grown, no_older);
+        assert_eq!(reach, Reach::Whole);
+    }
+
+    /// Kraken serves its newest candles only, how many is not for the app to say.
+    #[test]
+    fn nothing_is_put_before_candles_of_a_venue_with_no_known_reach() {
+        let key = SecurityKey {
+            symbol: "KRAKEN:ETH/USD".to_owned(),
+            ..series_key(3_600.0, SeriesDepth::Chart)
+        };
+        let hourly = held(1_000 * HOUR, HOUR, 600);
+        // Fewer than held: cut.
+        let chart = minutes(1_500 * HOUR, 1_600 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
+        assert_eq!(opens(reach), (1_100 * HOUR, 1_599 * HOUR, 500));
+        // More: fetched whole.
+        let chart = minutes(800 * HOUR, 1_600 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
+        assert_eq!(reach, Reach::Whole);
     }
 
     #[test]

@@ -97,6 +97,10 @@ pub(crate) fn interval(timeframe: Timeframe) -> Option<&'static str> {
 }
 
 impl CandleSource for Gate {
+    fn request_reach(&self) -> Option<usize> {
+        Some(PAGING.max_candles)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let klines = self.klines();
         kline_endpoint::candles(&klines, klines.now_ms, request)

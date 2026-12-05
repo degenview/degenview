@@ -461,10 +461,17 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   nothing is held for (older history paged in, another chart timeframe) is answered from a series
   held for another one (`KlineSecurityDataProvider::reach`): cut where this one begins (the newest
   `series_count`, or for intrabars of the chart's span, from `chart_intrabar_start`), or with only
-  the older candles fetched and put before it. That gives the candles a fresh fetch would. Intrabars
-  are not made of a series of its own length, nor the other way round. Too few intrabars by
-  `calc_bars_count`, and a source that cannot serve older candles by themselves, fetch the whole
-  series. One fetch of a slot runs at a time (a chart's script and its alert ask at once): whoever
+  the older candles fetched and put before it. It must give what a fresh fetch would, so the whole
+  series is fetched instead for: intrabars from a series of its own length or the reverse;
+  intrabars by `calc_bars_count` (the fetch's extra base candles seed a ticker construction); more
+  than one request of the venue reaches (`CandleSource::request_reach`, in its base candles), and
+  older candles at all where that is not one number (None: Kraken's newest 720, Tiingo, the
+  venues that serve no range); and a source that cannot serve older candles by themselves. A new
+  venue adds nothing to be safe: the default never puts two requests together.
+- A candle folded from finer ones holds what the ask's end let in. One the chart's end cuts
+  through (a bar replay stopped inside it, another chart ending earlier) is not answered from a
+  fetch for another end: it is fetched again from its open. A venue's own candle is whole.
+- One fetch of a slot runs at a time (a chart's script and its alert ask at once): whoever
   comes meanwhile waits and takes its answer, or its failure. Another start of the same series never
   waits, so a short ask (the alerts ask on the UI thread) is not behind a long one.
 - The whole series is fetched again

@@ -44,6 +44,17 @@ pub fn for_source(source: DataSource) -> &'static dyn Venue {
     wiring::venues().venue(source)
 }
 
+/// [`CandleSource::request_reach`] of `source`; None too for a venue that serves the newest
+/// candles only.
+///
+/// [`CandleSource::request_reach`]: degenview_market::venue::candles::CandleSource::request_reach
+pub fn request_reach(source: DataSource) -> Option<usize> {
+    match for_source(source).candles() {
+        degenview_market::venue::candles::Candles::Ranged(candles) => candles.request_reach(),
+        degenview_market::venue::candles::Candles::Newest(_) => None,
+    }
+}
+
 /// The venue of `exchange`, with its order book, liquidations and trades.
 pub fn for_exchange(exchange: Exchange) -> &'static dyn ExchangeVenue {
     wiring::venues().exchange(exchange)

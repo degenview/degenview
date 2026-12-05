@@ -84,6 +84,10 @@ fn lookback_start_ms(timeframe: Timeframe, requested: i64, now_ms: i64) -> i64 {
 }
 
 impl CandleSource for Alpaca {
+    fn request_reach(&self) -> Option<usize> {
+        Some(MAX_BARS)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let CandleRequest {
             symbol,

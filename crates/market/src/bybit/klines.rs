@@ -60,6 +60,10 @@ impl KlineEndpoint for Bybit {
 }
 
 impl CandleSource for Bybit {
+    fn request_reach(&self) -> Option<usize> {
+        Some(PAGING.max_candles)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         kline_endpoint::candles(self, self.clock.now_ms(), request)
     }

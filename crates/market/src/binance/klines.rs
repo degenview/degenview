@@ -34,6 +34,10 @@ impl Target {
 }
 
 impl CandleSource for Binance {
+    fn request_reach(&self) -> Option<usize> {
+        Some(usize::MAX)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let CandleRequest {
             symbol,

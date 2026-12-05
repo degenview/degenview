@@ -93,8 +93,20 @@ impl Held {
         end_ms: Option<i64>,
         settle_ms: Option<i64>,
         now_ms: i64,
+        folded: bool,
     ) -> Option<Vec<Kline>> {
         let count = before_end(&self.candles, end_ms);
+        // A candle folded from finer ones that the chart's end cuts through holds what came
+        // after that end, unless it was fetched for a chart ending there.
+        let cut = folded
+            && self.end_ms != end_ms
+            && self.candles[..count]
+                .last()
+                .zip(end_ms)
+                .is_some_and(|(newest, end)| newest.close_time >= end);
+        if cut {
+            return None;
+        }
         // Final candles up to the chart's end, with one held past them, are the whole answer
         // however long ago they came: a bar replay of a chart that was live is answered from
         // memory, step after step.
@@ -198,6 +210,7 @@ pub(super) struct Reader<'a> {
     cache: &'a SeriesCache,
     hold: &'a SeriesHold,
     reach: Reaching<'a>,
+    folded: bool,
 }
 
 impl SeriesCache {
@@ -208,6 +221,7 @@ impl SeriesCache {
             cache: self,
             hold,
             reach: &|_| Reach::Whole,
+            folded: false,
         }
     }
 
@@ -287,6 +301,12 @@ impl SeriesCache {
 }
 
 impl<'a> Reader<'a> {
+    /// The series' candles are folded from finer ones, so the chart's end decides what the one it
+    /// falls inside of holds. A venue's own candle is whole wherever the chart ends.
+    pub(super) fn folded(self, folded: bool) -> Self {
+        Self { folded, ..self }
+    }
+
     /// Answers a chart that starts where no series is held out of one held for elsewhere.
     pub(super) fn reaching(self, reach: Reaching<'a>) -> Self {
         Self { reach, ..self }
@@ -326,7 +346,7 @@ impl<'a> Reader<'a> {
             chart: chart.map(|chart| (chart.start_ms, chart.spacing_ms)),
         };
         let end_ms = chart.map(|chart| chart.end_ms);
-        let memory = |held: &Held| held.answer(end_ms, settle_ms, now_ms);
+        let memory = |held: &Held| held.answer(end_ms, settle_ms, now_ms, self.folded);
         // What memory answers waits for nobody.
         if let Some(candles) = self.held(&slot).as_ref().and_then(memory) {
             return Some(candles);
@@ -377,7 +397,7 @@ impl<'a> Reader<'a> {
         };
         let extended = match held {
             Some(held) => {
-                if let Some(candles) = held.answer(end_ms, settle_ms, now_ms) {
+                if let Some(candles) = held.answer(end_ms, settle_ms, now_ms, self.folded) {
                     return Some(candles);
                 }
                 match held.candles[..before_end(&held.candles, end_ms)].last() {
@@ -536,6 +556,46 @@ mod tests {
             .candles(&key(), chart(120), SETTLE, SEEDED + 1, never, no_tail)
             .unwrap();
         assert_eq!(closes(&answer), [(0, 1.0), (60, 1.0)]);
+    }
+
+    /// A replay that stops inside a candle folded from finer ones must not read what came after:
+    /// the same series on another chart that reached further holds the whole candle.
+    #[test]
+    fn a_folded_candle_the_chart_ends_inside_is_asked_for_again() {
+        let (cache, hold) = seeded();
+        // The candle from 60 to 119, from one held for the chart that ran to 180.
+        let half = |from| {
+            assert_eq!(from, 60);
+            Some(candles(&[60], 9.0))
+        };
+        let answer = cache
+            .held_by(&hold)
+            .folded(true)
+            .candles(&key(), chart(90), SETTLE, SEEDED + 1, never, half)
+            .unwrap();
+        assert_eq!(closes(&answer), [(0, 1.0), (60, 9.0)]);
+        // Asked again for the same end, it is what was fetched for it.
+        let again = cache
+            .held_by(&hold)
+            .folded(true)
+            .candles(&key(), chart(90), SETTLE, SEEDED + 2, never, no_tail)
+            .unwrap();
+        assert_eq!(again, answer);
+    }
+
+    #[test]
+    fn a_venues_own_candle_and_a_folded_one_that_closed_are_read_from_memory() {
+        let (cache, hold) = seeded();
+        // A venue's own candle is whole wherever the chart ends; a folded one that closed by the
+        // chart's end is not cut.
+        for (folded, end) in [(false, 90), (true, 120)] {
+            let answer = cache
+                .held_by(&hold)
+                .folded(folded)
+                .candles(&key(), chart(end), SETTLE, SEEDED + 1, never, no_tail)
+                .unwrap();
+            assert_eq!(answer.len(), 2);
+        }
     }
 
     #[test]
