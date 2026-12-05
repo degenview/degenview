@@ -3,13 +3,14 @@
 //!
 //! The line is a pure function of the clock (straight segments between hashed vertices that
 //! scroll past at a steady pace), so it keeps no state, never repeats and looks the same in any
-//! two frames at the same time.
+//! two frames at the same time. All a pause needs is a clock of its own that stands still
+//! ([`Clock`]); the paused picture asks for no frames.
 
 use crate::ui::kit::loading::hash;
 use crate::ui::kit::sparkline::fade_fill;
 use crate::ui::theme;
 use eframe::egui::epaint::PathStroke;
-use eframe::egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, Ui, pos2, vec2};
+use eframe::egui::{Color32, Id, Mesh, Painter, Pos2, Rect, Shape, Stroke, Ui, pos2, vec2};
 use std::time::Duration;
 
 /// The pause between frames while it plays (about 30 per second).
@@ -133,13 +134,43 @@ fn smoothstep(value: f32) -> f32 {
     value * value * (3.0 - 2.0 * value)
 }
 
-/// Paints the picture in the top of `area` and asks for the next frame. It keeps playing while the
-/// window is behind another (the page is still on screen); a window that is hidden or minimised
-/// is not drawn by the system, so it costs nothing then.
-pub fn show(ui: &Ui, area: Rect) {
-    let time = ui.input(|input| input.time);
+/// The picture's own time: the app's, less all the time spent paused, so a pause holds the picture
+/// where it was and playing carries on from there.
+#[derive(Clone, Copy, Debug, Default)]
+struct Clock {
+    /// The picture's time while it stands still.
+    frozen: Option<f64>,
+    /// How far the picture is behind the app's time.
+    behind: f64,
+}
+
+impl Clock {
+    fn time(&mut self, now: f64, paused: bool) -> f64 {
+        if paused {
+            *self.frozen.get_or_insert(now - self.behind)
+        } else {
+            if let Some(frozen) = self.frozen.take() {
+                self.behind = now - frozen;
+            }
+            now - self.behind
+        }
+    }
+}
+
+/// Paints the picture in the top of `area` and, unless `paused`, asks for the next frame. It keeps
+/// playing while the window is behind another (the page is still on screen); a window that is
+/// hidden or minimised is not drawn by the system, so it costs nothing then. Every blank tab
+/// shows the same clock.
+pub fn show(ui: &Ui, area: Rect, paused: bool) {
+    let now = ui.input(|input| input.time);
+    let time = ui.data_mut(|data| {
+        data.get_temp_mut_or_default::<Clock>(Id::new("new-tab-backdrop"))
+            .time(now, paused)
+    });
     paint(&ui.painter().with_clip_rect(area), area, time);
-    ui.ctx().request_repaint_after(FRAME);
+    if !paused {
+        ui.ctx().request_repaint_after(FRAME);
+    }
 }
 
 /// The grid behind the line: faint, fading in from the left, out toward the right edge's last
@@ -327,6 +358,18 @@ mod tests {
                     .iter()
                     .any(|&other| (other - (x - moved)).abs() < 0.01)
         }));
+    }
+
+    #[test]
+    fn a_pause_holds_the_picture_and_playing_carries_on_from_it() {
+        let mut clock = Clock::default();
+        assert_eq!(clock.time(10.0, false), 10.0);
+        assert_eq!(clock.time(11.0, true), 11.0);
+        assert_eq!(clock.time(60.0, true), 11.0, "stands still");
+        assert_eq!(clock.time(61.0, false), 11.0, "no jump");
+        assert_eq!(clock.time(63.0, false), 13.0);
+        assert_eq!(clock.time(70.0, true), 20.0, "a second pause");
+        assert_eq!(clock.time(75.0, false), 20.0);
     }
 
     #[test]
