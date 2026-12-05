@@ -162,7 +162,7 @@ fn pause_button(ui: &mut Ui, rect: Rect, paused: bool) -> egui::Response {
         (Icon::PauseFill, tr!("Pause animation"))
     };
     let response = ui
-        .interact(rect, ui.id().with("pause-animation"), Sense::click())
+        .interact(rect, ui.scope_id().with("pause-animation"), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(response, label).on_hover_text(label);
     let color = if response.hovered() || response.has_focus() {
