@@ -118,7 +118,7 @@ const FARTHEST: f64 = 100_000.0;
 /// The time a bar covers, in milliseconds since the epoch: what a pointer on one chart shares with
 /// the others. A bar of a day or longer covers the calendar day, week, month or year its first
 /// trading date is in, midnight to midnight UTC, whatever hour its provider stamps it at; a shorter
-/// one the length of its timeframe from its open, cut where the next bar opens.
+/// one the length of its timeframe from its open, cut where its session ends or the next bar opens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarPeriod {
     pub from: i64,
@@ -398,6 +398,13 @@ impl<'a> TimeAxis<'a> {
                 .min(self.step.unwrap_or(i64::MAX)),
         };
         let mut until = open.saturating_add(length.max(1));
+        // The calendar's own bar ends where its session does, short of its length if need be.
+        // A bar stamped off the grid is not one of those buckets.
+        if let Some(Calendar { grid, timeframe }) = self.calendar
+            && grid.bucket_start_ms(timeframe, open) == open
+        {
+            until = until.min(grid.next_bucket_start_ms(timeframe, open));
+        }
         if next > open {
             until = until.min(next);
         }
