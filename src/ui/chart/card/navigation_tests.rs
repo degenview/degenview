@@ -395,6 +395,67 @@ fn a_long_press_between_the_two_clicks_shows_no_values_tooltip() {
     }
 }
 
+/// A chart with a Trend Line waiting for its second click.
+fn half_drawn() -> Rig {
+    let mut rig = Rig::new();
+    rig.tool = crate::model::Tool::TrendLine;
+    let from = rig.in_plot();
+    rig.press(from);
+    rig.release(from);
+    rig.frames(&[]);
+    rig
+}
+
+/// The click that gives a half drawn Trend Line its second point.
+fn finish_the_line(rig: &mut Rig) {
+    let at = rig.in_plot() + Vec2::new(120.0, 40.0);
+    assert_eq!(rig.commands, 0, "not placed yet");
+    rig.press(at);
+    rig.release(at);
+    assert_eq!(rig.commands, 1, "the line was still waiting");
+}
+
+#[test]
+fn a_half_placed_drawing_leaves_the_axes_to_be_dragged() {
+    let mut rig = half_drawn();
+    let before = rig.range();
+    rig.drag(rig.on_price_axis(), Vec2::new(0.0, 80.0));
+    assert_ne!(rig.range(), before, "the prices stretched");
+    let width = rig.slot_width();
+    rig.drag(rig.on_time_axis(), Vec2::new(80.0, 0.0));
+    assert_ne!(rig.slot_width(), width, "the bars stretched");
+    finish_the_line(&mut rig);
+}
+
+#[test]
+fn a_drag_begun_on_an_axis_places_no_point_though_it_ends_on_the_plot() {
+    let mut rig = half_drawn();
+    let from = rig.on_price_axis();
+    rig.drag(from, rig.in_plot() - from);
+    finish_the_line(&mut rig);
+}
+
+#[test]
+fn a_drag_of_the_plot_places_the_next_point_and_does_not_pan() {
+    let mut rig = half_drawn();
+    rig.drag(rig.in_plot(), Vec2::new(90.0, 30.0));
+    assert_eq!(rig.offset(), 0.0);
+    assert!(rig.card.viewport.vertical.is_auto());
+    assert_eq!(rig.commands, 1);
+}
+
+#[test]
+fn the_axes_show_their_resize_pointers_while_a_drawing_is_half_placed() {
+    let mut rig = half_drawn();
+    for (at, icon) in [
+        (rig.on_price_axis(), egui::CursorIcon::ResizeVertical),
+        (rig.on_time_axis(), egui::CursorIcon::ResizeHorizontal),
+    ] {
+        rig.frames(&[egui::Event::PointerMoved(at)]);
+        assert_eq!(rig.cursor, icon);
+    }
+}
+
 #[test]
 fn whitespace_past_the_newest_bar_is_bounded() {
     let mut rig = Rig::new();

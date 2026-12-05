@@ -466,6 +466,17 @@ enum Gesture {
     Edit(Edit),
 }
 
+impl Gesture {
+    /// A press on the plot is held on it. An edit lasts exactly as long as its press; a draft
+    /// also waits between clicks, holding nothing.
+    fn holds_press(&self) -> bool {
+        match self {
+            Self::Draft(draft) => draft.dragging,
+            Self::Edit(_) => true,
+        }
+    }
+}
+
 struct CacheEntry {
     drawing: Drawing,
     key: ProjectionKey,
@@ -583,9 +594,10 @@ fn button_modifiers(ui: &egui::Ui, pressed: bool) -> Option<egui::Modifiers> {
 }
 
 impl DrawingLayer {
-    /// Whether a gesture owns the plot drag, so the card must not pan.
+    /// Whether the press being held is the drawings', so the card must not act on its drag.
+    /// Something waiting for its next click holds none: the axes and panes stay draggable.
     pub(in crate::ui) fn claims_drag(&self) -> bool {
-        self.gesture.is_some()
+        self.gesture.as_ref().is_some_and(Gesture::holds_press)
             || self.measure_holds_press()
             || self.sweep.is_some()
             || self.cancelled_drag
@@ -787,14 +799,12 @@ impl DrawingLayer {
         }
 
         let primary = PointerButton::Primary;
-        if response.drag_started_by(primary) {
-            let began = press.filter(|point| plot.contains(*point));
-            if let Some(point) = began {
-                let held = button_modifiers(ui, true).unwrap_or(modifiers);
-                self.begin_drag(point, held, frame, proj);
-            } else if matches!(&self.gesture, Some(Gesture::Draft(_))) {
-                self.begin_press_in_draft();
-            }
+        // Only a drag begun on the plot is the drawings': one on an axis or a pane is the chart's.
+        if response.drag_started_by(primary)
+            && let Some(point) = press.filter(|point| plot.contains(*point))
+        {
+            let held = button_modifiers(ui, true).unwrap_or(modifiers);
+            self.begin_drag(point, held, frame, proj);
         }
         if response.dragged_by(primary)
             && let Some(point) = pointer

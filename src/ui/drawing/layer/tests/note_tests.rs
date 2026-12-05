@@ -419,10 +419,7 @@ fn a_note_and_a_callout_wait_for_their_text_after_both_points() {
     for tool in [Tool::Note, Tool::Callout, Tool::Signpost] {
         let mut rig = Rig::with_tool(tool);
         rig.click(POINTS[0]);
-        assert!(
-            rig.layer.claims_drag(),
-            "{tool:?} waits for its second point"
-        );
+        assert!(rig.drafting(), "{tool:?} waits for its second point");
         rig.click(POINTS[1]);
         rig.settle();
         assert!(rig.layer.is_editing_text(), "{tool:?} opens its editor");
@@ -445,7 +442,7 @@ fn abandoning_the_edits_drops_a_draft_so_keeping_it_later_adds_nothing() {
     ] {
         let mut rig = Rig::with_tool(tool);
         rig.click(POINTS[0]);
-        if rig.layer.claims_drag() {
+        if rig.drafting() {
             rig.click(POINTS[1]);
         }
         rig.settle();

@@ -40,7 +40,9 @@ the last bar can be brought into view.
 ## Gestures
 
 Which gesture a press starts is decided by where it lands (`navigation::Regions`) and, over the
-plot, by whether a drawing gesture claimed it (`DrawingLayer::claims_drag`, checked first).
+plot, by whether a drawing gesture claimed it (`DrawingLayer::claims_drag`, checked first). Only a
+press held on the plot is claimed: a [half placed drawing or
+measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 
 | Input | Result |
 | --- | --- |
