@@ -291,14 +291,20 @@ pub(super) fn apply(ctx: &egui::Context, state: &mut EditorState, text_area: Rec
 /// them), and drops the extras on a plain click.
 ///
 /// The middle button starts a column selection here. On X11 and Wayland the same press also
-/// arrives as a paste of the PRIMARY selection, which the field would write into the script, so
-/// that one is taken.
+/// arrives as a paste of the PRIMARY selection, which the code field would write into the script,
+/// so that one is taken. Only when the code field is what the pointer is on: a text box floating
+/// over the code keeps its paste.
 fn note_pointer(ctx: &egui::Context, state: &mut EditorState, text_area: Rect) {
-    ctx.input_mut(|input| {
-        input.events.retain(|event| {
-            !matches!(event, Event::MiddleClickPaste { pos, .. } if text_area.contains(*pos))
+    let on_code = ctx
+        .read_response(state.id)
+        .is_some_and(|code| code.contains_pointer());
+    if on_code {
+        ctx.input_mut(|input| {
+            input
+                .events
+                .retain(|event| !matches!(event, Event::MiddleClickPaste { .. }));
         });
-    });
+    }
     let events = ctx.input(|input| input.events.clone());
     for event in &events {
         let Event::PointerButton {
