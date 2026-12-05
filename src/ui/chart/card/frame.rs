@@ -842,7 +842,7 @@ impl ChartCard {
                     slots,
                     bars,
                 )
-                    .map(|x| (crosshair, x))
+                .map(|x| (crosshair, x))
             })
             .and_then(|(crosshair, x)| {
                 self.draw_crosshair(
