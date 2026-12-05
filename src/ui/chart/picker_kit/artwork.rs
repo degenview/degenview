@@ -3,6 +3,7 @@
 use crate::ui::kit::{self, BOLD};
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::grammar::biquote::Class;
 use eframe::egui::{self, Color32, CornerRadius, Rect, Ui};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
@@ -21,24 +22,34 @@ pub(in crate::ui) fn ticker_icon(
     monogram(ui, rect, symbol);
 }
 
+/// Whether the icon cache is asked about this source's markets. Every source is named, so a new
+/// one cannot be left out unnoticed.
 fn supports_ticker_icon_lookup(source: DataSource) -> bool {
-    matches!(
-        source,
+    match source {
         DataSource::Binance
-            | DataSource::Coinbase
-            | DataSource::Okx
-            | DataSource::Kraken
-            | DataSource::Bybit
-            | DataSource::Bitget
-            | DataSource::Gate
-            | DataSource::Mexc
-            | DataSource::Bitvavo
-            | DataSource::Hyperliquid
-            | DataSource::CoinGecko
-            | DataSource::DexScreener
-            | DataSource::Alpaca
-            | DataSource::Yahoo
-    )
+        | DataSource::Coinbase
+        | DataSource::Okx
+        | DataSource::Kraken
+        | DataSource::Bybit
+        | DataSource::Bitget
+        | DataSource::Gate
+        | DataSource::Mexc
+        | DataSource::Bitvavo
+        | DataSource::Hyperliquid
+        | DataSource::CoinGecko
+        | DataSource::DexScreener
+        | DataSource::Alpaca
+        | DataSource::Yahoo
+        // Its shares and coins have artwork; the cache finds none for its pairs and indices.
+        | DataSource::Biquote => true,
+        // Currency pairs and the CFDs beside them have none, and a prediction market brings its
+        // own.
+        DataSource::Oanda
+        | DataSource::Tiingo
+        | DataSource::Polymarket
+        | DataSource::Kalshi
+        | DataSource::CoinMarketCap => false,
+    }
 }
 
 /// A hue-seeded circle with the symbol's first two letters, a touch larger than the kit's.
@@ -76,7 +87,20 @@ pub(crate) fn result_icon(ui: &Ui, rect: Rect, result: &SearchResult) {
         return;
     }
     let base = base_symbol(result);
-    match result.source {
+    if shares_a_coins_artwork(result.source, &result.full_symbol) {
+        let coin = result
+            .source
+            .multiple_of(&result.full_symbol)
+            .unwrap_or_else(|| base.clone());
+        ticker_icon(ui, rect, &base, DataSource::Binance, &format!("{coin}USDT"));
+    } else {
+        ticker_icon(ui, rect, &base, result.source, &result.full_symbol);
+    }
+}
+
+/// Whether `symbol` is a coin's market, whose artwork every market of that coin shares.
+fn shares_a_coins_artwork(source: DataSource, symbol: &str) -> bool {
+    match source {
         DataSource::Binance
         | DataSource::Coinbase
         | DataSource::Okx
@@ -87,20 +111,26 @@ pub(crate) fn result_icon(ui: &Ui, rect: Rect, result: &SearchResult) {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Hyperliquid
-        | DataSource::CoinGecko
-            if !result.source.is_builder_market(&result.full_symbol) =>
-        {
-            let coin = result
-                .source
-                .multiple_of(&result.full_symbol)
-                .unwrap_or_else(|| base.clone());
-            ticker_icon(ui, rect, &base, DataSource::Binance, &format!("{coin}USDT"));
-        }
-        source => ticker_icon(ui, rect, &base, source, &result.full_symbol),
+        | DataSource::CoinGecko => !source.is_builder_market(symbol),
+        _ => source.biquote_class(symbol) == Some(Class::Crypto),
     }
 }
 
 /// The ticker without a trading pair or company name: "BTC/USDT" → "BTC".
 fn base_symbol(result: &SearchResult) -> String {
     result.base_asset()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn biquote_markets_are_looked_up_and_its_coins_share_their_coins_artwork() {
+        assert!(supports_ticker_icon_lookup(DataSource::Biquote));
+        let shared = |symbol| shares_a_coins_artwork(DataSource::Biquote, symbol);
+        assert!(shared("BTCUSD"));
+        assert!(!shared("AAPL"));
+        assert!(!shared("EURUSD"));
+    }
 }
