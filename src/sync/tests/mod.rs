@@ -2,6 +2,7 @@ mod apply;
 mod asset;
 mod core;
 mod crash;
+mod fuzz;
 mod initial;
 mod paper;
 mod perf;

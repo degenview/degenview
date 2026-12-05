@@ -5,9 +5,11 @@ use super::{
     ConflictRecord, EntityKind, EntityLink, OutboxOp, Outcome, RemoteRecord, Side, Stamp, Work,
     canonical_json, conflict_copy_name, merge, project_row_in, row_decodes, sha256_hex,
 };
+use crate::store::sync::InboxRecord;
 use crate::sync::engine::SyncError;
 use crate::sync::record::ids::Direction;
-use crate::sync::record::project::map_chart_cards;
+use crate::sync::record::project::{Projected, map_chart_cards};
+use crate::sync::record::{RecordName, SCHEMA_VERSION};
 use serde_json::Value;
 
 impl Work<'_> {
@@ -167,6 +169,31 @@ impl Work<'_> {
         )?)
     }
 
+    /// Keeps a confirmed drawing of a removed layout as one waiting for its layout.
+    fn set_aside_drawing(&mut self, drawing: &Projected) -> Result<(), SyncError> {
+        let kind = EntityKind::LayoutDrawing;
+        let Some(meta) = self.store.entity_meta(kind, &drawing.sync_id)? else {
+            return Ok(());
+        };
+        let Some(name) = RecordName::new(kind, drawing.sync_id.clone()) else {
+            return Ok(());
+        };
+        Ok(self.store.put_inbox(
+            &InboxRecord {
+                record_name: name.render(),
+                entity_type: kind.prefix().to_string(),
+                schema_version: SCHEMA_VERSION,
+                reason: "orphan".to_string(),
+                payload: drawing.payload.clone(),
+                system_fields: meta.system_fields,
+                revision: meta.revision.max(1) as u64,
+                origin_device: meta.origin_device,
+                modified_ms: self.ctx.now_ms,
+            },
+            self.ctx.now_ms,
+        )?)
+    }
+
     pub(super) fn delete_layout(&mut self, id: &str) -> Result<(), SyncError> {
         let kind = EntityKind::Layout;
         if !self.table_writable("saved_view")? {
@@ -178,12 +205,22 @@ impl Work<'_> {
             self.store.tombstone_entity(kind, id, id, self.ctx.now_ms)?;
             return Ok(());
         };
-        let drawings: Vec<String> =
+        let drawings: Vec<Projected> =
             project_row_in(self.ids, "saved_view", id, &local.row.to_string())
                 .into_iter()
                 .filter(|e| e.kind == EntityKind::LayoutDrawing)
-                .map(|e| e.sync_id)
                 .collect();
+        // A drawing added or changed here that iCloud has not confirmed is an edit the Mac that
+        // deleted the layout cannot have seen.
+        let mut unconfirmed = false;
+        for drawing in &drawings {
+            let kind = EntityKind::LayoutDrawing;
+            let confirmed = self
+                .store
+                .entity_meta(kind, &drawing.sync_id)?
+                .is_some_and(|m| m.synced_hash.as_deref() == Some(drawing.hash.as_str()));
+            unconfirmed |= !confirmed;
+        }
         let edited_since = meta
             .as_ref()
             .is_none_or(|m| m.synced_hash.as_deref() != Some(local.hash.as_str()))
@@ -191,28 +228,32 @@ impl Work<'_> {
                 .store
                 .outbox_entry(kind, id)?
                 .is_some_and(|row| row.op == OutboxOp::Upsert);
-        if edited_since {
+        if edited_since || unconfirmed {
             // An edit beats a delete: the layout and its drawings come back from this Mac.
             self.store.forget_synced(kind, id)?;
             self.store.queue_entity_upsert(kind, id, id)?;
             for drawing in &drawings {
+                let kind = EntityKind::LayoutDrawing;
+                self.store.forget_synced(kind, &drawing.sync_id)?;
                 self.store
-                    .forget_synced(EntityKind::LayoutDrawing, drawing)?;
-                self.store
-                    .queue_entity_upsert(EntityKind::LayoutDrawing, drawing, drawing)?;
+                    .queue_entity_upsert(kind, &drawing.sync_id, &drawing.local_id)?;
             }
             self.report.kept_local += 1;
             return Ok(());
         }
+        // The cloud may still hold some of these: drawings the deleting Mac never knew of. Each
+        // is set aside, to return if the layout does, since iCloud does not send it again; the
+        // deletion of one the cloud dropped too takes its copy away.
         for drawing in &drawings {
+            self.set_aside_drawing(drawing)?;
+            let kind = EntityKind::LayoutDrawing;
             self.store.tombstone_entity(
-                EntityKind::LayoutDrawing,
-                drawing,
-                drawing,
+                kind,
+                &drawing.sync_id,
+                &drawing.local_id,
                 self.ctx.now_ms,
             )?;
-            self.store
-                .cancel_outbox(EntityKind::LayoutDrawing, drawing)?;
+            self.store.cancel_outbox(kind, &drawing.sync_id)?;
         }
         self.store.tombstone_entity(kind, id, id, self.ctx.now_ms)?;
         self.store.cancel_outbox(kind, id)?;

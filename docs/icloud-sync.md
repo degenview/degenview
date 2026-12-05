@@ -303,8 +303,45 @@ list that is not built yet.
 
 **Edit beats delete**: if the stale Mac changed the item, the item comes back everywhere, and a
 layout brings its drawings back with it. Deleting at least five items and over half of a kind in
-one write is *held* for explicit confirmation instead of propagating. A delete is never sent
-before the session has completed a fetch, so an edit made elsewhere is seen first.
+one write is *held* for explicit confirmation instead of propagating.
+
+**A delete waits for a fetch of its own.** CloudKit deletes by record name: it takes no change tag,
+so the server cannot refuse a delete made from an old version, as it refuses an old save. A queued
+delete is therefore sent only after a fetch that began after it was queued has ended and been
+applied (`DeleteGate`; positions in the queue, not clocks). That fetch is asked for at once, and
+again every ten seconds while it fails; going offline or an account change starts over. Fetches
+carry a number which `fetch_complete` returns, since they queue up behind one another, and a
+completion clears only what was queued before its own fetch was asked for. The Swift bridge reports
+`fetch_complete` only when the zone was read.
+
+A fetched record this Mac had not seen calls off a waiting delete of it when it is applied (so a
+delete made while it waited is called off too), or on arrival when this version cannot read it; the
+version the delete was made from (its own upload coming back, a fetch
+from scratch) does not. A layout with its drawings, and a portfolio with its transactions, stand or
+fall together: when any of them changed elsewhere, the whole delete is called off and everything
+is fetched again, because iCloud does not resend what did not change (noted on disk as
+`sync.refetch`, so a quit does not lose it). So a drawing or transaction
+deleted on its own, still waiting when its layout or portfolio is brought back, returns too (for
+transactions, whichever portfolio it was in: a deleted one no longer says).
+
+An upload that reaches iCloud between that fetch and the delete cannot be stopped. When the
+deleting Mac reads it after all, it restores the item and uploads it again: a delete is noted as
+done only once what was fetched is applied (`note_deleted`). If it never reads it, it is lost.
+
+**Fetching everything again** (an expired token, a Mac long away, a called-off layout or portfolio
+delete) is noted on disk (`sync.refetch`) until it has arrived and been applied, and no checkpoint
+is saved meanwhile: one from a fetch still out when it began would, after a quit, resume past
+records iCloud never sends again. A completion of a fetch asked before it began never ends it, which
+would otherwise remove everything it had not listed.
+
+**Keeping a delete and the cloud in step.** A delete waiting here is dropped when another Mac's
+deletion of the same item arrives: sent later, it would take whatever had been put back. An upload
+confirmed for something deleted here meanwhile queues the delete again. A fetched record is not
+dropped as already held while a batch still to be applied removes it. Once applied, a record's
+revision replaces this Mac's count unless an upload is waiting, so edits that never went up do not
+make later changes look old. A layout removed by another Mac's delete keeps what the cloud may
+still hold of its drawings set aside, to return if the layout does, and is not removed at all while
+a drawing of it is unconfirmed.
 
 iCloud does not replay old deletions to a device whose checkpoint is too old. So a Mac whose
 checkpoint expired, or that has not fetched for 60 days, starts from scratch, and once that

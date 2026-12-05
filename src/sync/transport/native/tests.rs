@@ -25,7 +25,7 @@ fn commands_serialize_with_the_fields_the_bridge_reads() {
         (TransportCommand::AccountCheck, "account_check"),
         (TransportCommand::EnsureZone, "ensure_zone"),
         (TransportCommand::Send, "send"),
-        (TransportCommand::Fetch, "fetch"),
+        (TransportCommand::Fetch { id: 1 }, "fetch"),
         (TransportCommand::DeleteZone, "delete_zone"),
         (TransportCommand::Stop, "stop"),
     ] {
@@ -300,7 +300,7 @@ fn commands_reach_the_bridge_and_its_events_reach_the_sink() {
     let (api, bridge) = install(ABI_VERSION, false);
     let (sink, seen) = collecting_sink();
     let mut transport = NativeTransport::new(api, sink).unwrap();
-    transport.send(TransportCommand::Fetch);
+    transport.send(TransportCommand::Fetch { id: 1 });
     transport.send(TransportCommand::Send);
     assert_eq!(bridge.commands.lock().unwrap().len(), 2);
     assert!(bridge.commands.lock().unwrap()[0].contains("\"fetch\""));
@@ -357,7 +357,7 @@ fn a_bridge_that_cannot_start_is_reported_and_leaves_an_inert_transport() {
     let (sink, seen) = collecting_sink();
     let factory = CloudKitFactory::new(api);
     let mut transport = factory.create(sink);
-    transport.send(TransportCommand::Fetch);
+    transport.send(TransportCommand::Fetch { id: 1 });
     assert!(matches!(
         seen.lock().unwrap()[0],
         TransportEvent::Error { .. }

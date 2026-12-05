@@ -136,7 +136,15 @@ impl Store {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, NULL)
              ON CONFLICT (entity_type, sync_id) DO UPDATE SET
                 local_id = excluded.local_id,
-                logical_revision = MAX(logical_revision, excluded.logical_revision),
+                -- With an upload waiting, its number must stay above both. Without one this Mac
+                -- holds what the cloud does, and a count raised by edits that never went up (a
+                -- delete called off) would have every later change taken for an old one.
+                logical_revision = CASE
+                    WHEN EXISTS (SELECT 1 FROM sync_outbox
+                                 WHERE entity_type = ?1 AND sync_id = ?2 AND op = 'upsert')
+                    THEN MAX(logical_revision, excluded.logical_revision)
+                    ELSE excluded.logical_revision
+                END,
                 synced_hash = excluded.synced_hash,
                 local_hash = excluded.synced_hash,
                 base_payload = excluded.base_payload,
@@ -174,6 +182,16 @@ impl Store {
                 synced_hash = NULL, system_fields = NULL, base_payload = NULL, local_hash = NULL,
                 deleted = 1, deleted_ms = excluded.deleted_ms",
             params![kind.prefix(), sync_id, local_id, now_ms],
+        )?;
+        Ok(())
+    }
+
+    /// Drops an entity and whatever was queued for it, as though this Mac had never had it.
+    pub fn untrack(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
+        self.cancel_outbox(kind, sync_id)?;
+        self.connection.execute(
+            "DELETE FROM sync_entity WHERE entity_type = ?1 AND sync_id = ?2",
+            params![kind.prefix(), sync_id],
         )?;
         Ok(())
     }
