@@ -32,6 +32,10 @@ pub(super) fn show(
                 cards::layout(ui, layout, actions);
                 ui.add_space(CARD_GAP);
             }
+            if !plan.global.drawings.is_empty() || !plan.global.left_out.is_empty() {
+                cards::global(ui, &plan.global);
+                ui.add_space(CARD_GAP);
+            }
         }
         if !plan.watchlists.is_empty() {
             heading(ui, Icon::List, tr!("Watchlists"));

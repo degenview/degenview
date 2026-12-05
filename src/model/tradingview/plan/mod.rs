@@ -3,8 +3,11 @@
 //! add ([`Plan`]) and everything that is left out of them ([`LeftOut`]). Building a plan changes
 //! nothing; the preview shows it and the host applies it.
 
+mod drawings;
 mod layout;
 mod mapping;
+
+pub use drawings::{PlannedGlobal, PlannedShared};
 
 pub use mapping::{Mappings, Market, Match, Unmatched, Usage};
 
@@ -12,10 +15,11 @@ use super::library::{Library, WatchRow};
 use crate::model::ChartSyncSettings;
 use crate::model::pine::script_name;
 use crate::model::tradingview::TvSymbol;
+use crate::model::tradingview::drawing::RawDrawing;
 use crate::model::tradingview::placement::Spot;
 use crate::model::watchlist::{MAX_NAME_CHARS, Watchlist, WatchlistInstrument};
 use crate::model::{ChartAppearance, ChartColumn, PersistedChart};
-use degenview_market_core::{DataSource, Timeframe};
+use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// The prices worked out for [`Selection::spots`]; `None` is a spot that has none.
@@ -78,8 +82,19 @@ impl Selection {
             .iter()
             .filter(|layout| self.layouts.contains(&layout.id))
             .flat_map(|layout| &layout.drawings)
+            .chain(self.global(library))
             .filter_map(|raw| Spot::of(raw, mappings.market(&raw.symbol)?))
             .collect()
+    }
+
+    /// The globally synced drawings that come along: they belong to no layout, and show once any
+    /// is imported.
+    fn global<'a>(&self, library: &'a Library) -> &'a [RawDrawing] {
+        let any = library
+            .layouts
+            .iter()
+            .any(|layout| self.layouts.contains(&layout.id));
+        if any { &library.global.drawings } else { &[] }
     }
 
     pub fn symbols(&self, library: &Library) -> Vec<(TvSymbol, Usage)> {
@@ -105,6 +120,9 @@ impl Selection {
                 count(&drawing.symbol, |u| u.drawings += 1);
             }
         }
+        for drawing in self.global(library) {
+            count(&drawing.symbol, |u| u.drawings += 1);
+        }
         for list in &library.watchlists {
             if self.watchlists.contains(&list.id) {
                 for symbol in list.symbols() {
@@ -128,6 +146,8 @@ pub struct Taken {
     pub layouts: Vec<String>,
     pub watchlists: Vec<String>,
     pub scripts: Vec<String>,
+    /// The ids of the shared drawings here, and of those deleted.
+    pub drawings: HashSet<u64>,
 }
 
 /// What an import added.
@@ -147,11 +167,13 @@ pub struct Plan {
     pub layouts: Vec<PlannedLayout>,
     pub watchlists: Vec<PlannedWatchlist>,
     pub scripts: Vec<PlannedScript>,
+    pub global: PlannedGlobal,
 }
 
 impl Plan {
     pub fn drawing_count(&self) -> usize {
-        self.layouts.iter().map(|layout| layout.drawings).sum()
+        let layouts: usize = self.layouts.iter().map(|layout| layout.drawings).sum();
+        layouts + self.global.drawings.len()
     }
 }
 
@@ -167,7 +189,9 @@ pub struct PlannedLayout {
     pub columns: Vec<ChartColumn>,
     /// Applied scripts of the account's own: `(chart id, instance id, TradingView script id)`.
     pub own_scripts: Vec<(u64, u64, String)>,
+    /// All its drawings, those synced in the layout included.
     pub drawings: usize,
+    pub shared: Vec<PlannedShared>,
     pub left_out: Vec<LeftOut>,
 }
 
@@ -181,6 +205,13 @@ pub struct Fallback {
 }
 
 impl PlannedLayout {
+    /// How many drawings `chart` holds or will show of those synced in the layout.
+    pub fn drawings_on(&self, chart: &PersistedChart) -> usize {
+        let market = InstrumentId::new(chart.source, &chart.symbol).key();
+        let synced = self.shared.iter().filter(|shared| shared.market == market);
+        chart.drawings.count() + synced.count()
+    }
+
     /// The timeframes the charts open on, each once, in chart order.
     pub fn intervals(&self) -> Vec<Timeframe> {
         let mut intervals = Vec::new();
@@ -297,6 +328,10 @@ pub enum LeftOut {
         symbol: String,
         count: usize,
     },
+    /// Drawings synced in the layout, which stay so.
+    SyncedInLayout(usize),
+    /// Globally synced drawings imported before, or deleted since.
+    AlreadyHere(usize),
 }
 
 impl LeftOut {
@@ -312,6 +347,8 @@ impl LeftOut {
             | Self::SameMarket(_)
             | Self::DefaultLevels(_)
             | Self::OtherMarket { .. }
+            | Self::SyncedInLayout(_)
+            | Self::AlreadyHere(_)
             | Self::HiddenDrawings(_)
             | Self::HiddenOnInterval(_)
             | Self::PostsEstimated(_)
@@ -377,7 +414,7 @@ pub fn plan(
         .collect();
 
     let mut layout_names = lower(&taken.layouts);
-    let layouts = library
+    let layouts: Vec<PlannedLayout> = library
         .layouts
         .iter()
         .filter(|found| selection.layouts.contains(&found.id))
@@ -461,10 +498,17 @@ pub fn plan(
         })
         .collect();
 
+    let global = if layouts.iter().any(|layout| !layout.charts.is_empty()) {
+        drawings::global(library, mappings, placements, &ticks, &taken.drawings)
+    } else {
+        PlannedGlobal::default()
+    };
+
     Plan {
         layouts,
         watchlists,
         scripts,
+        global,
     }
 }
 

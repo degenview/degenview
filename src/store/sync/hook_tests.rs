@@ -767,3 +767,33 @@ fn writes_inside_an_outer_transaction_are_tracked_and_roll_back_together() {
     assert!(outbox(&store).is_empty());
     assert!(store.documents::<Raw>("watchlist").is_empty());
 }
+
+#[test]
+fn a_deleted_shared_drawing_keeps_its_id_taken() {
+    use crate::model::drawings::synced::{FIRST_ID, Scope, SyncedDrawing};
+    use crate::model::{Anchor, Drawing, Tool};
+
+    let store = store(true);
+    let anchors = [(0, 1.0), (10, 2.0)].map(|(time_ms, price)| Anchor { time_ms, price });
+    let id = FIRST_ID + 7;
+    let drawing = Drawing::build(
+        Tool::Rectangle,
+        id,
+        &anchors,
+        Tool::Rectangle.default_style(),
+    )
+    .unwrap();
+    store
+        .put_synced_drawings(&[SyncedDrawing {
+            id,
+            scope: Scope::Global,
+            market: "BINANCE:BTCUSDT".into(),
+            z: 0,
+            drawing,
+        }])
+        .unwrap();
+    assert!(store.known_synced_ids().unwrap().contains(&id));
+    store.remove_synced_drawings(&[id]).unwrap();
+    assert!(store.synced_drawings().unwrap().is_empty());
+    assert!(store.known_synced_ids().unwrap().contains(&id));
+}

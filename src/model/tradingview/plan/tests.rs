@@ -1,5 +1,6 @@
 use super::*;
 use crate::model::BuiltIn;
+use crate::model::drawings::synced::{FIRST_ID, Reach};
 use crate::model::tradingview::drawing::RawDrawing;
 use crate::model::tradingview::{fixtures, parse};
 use degenview_market_core::{DataSource, InstrumentId};
@@ -110,6 +111,7 @@ fn watchlists_keep_sections_and_count_what_has_no_market() {
 fn names_in_use_are_never_taken_over() {
     let library = library();
     let taken = Taken {
+        drawings: Default::default(),
         layouts: vec!["majors".into()],
         watchlists: vec!["Coins".into(), "Coins 2".into()],
         scripts: vec!["My bands".into()],
@@ -138,6 +140,7 @@ fn a_script_is_numbered_past_a_name_spelt_another_way() {
     second.name = "Cafe\u{301}".into();
     library.scripts.push(second);
     let taken = Taken {
+        drawings: Default::default(),
         scripts: vec!["cafe\u{301}".into()],
         ..Taken::default()
     };
@@ -614,4 +617,87 @@ fn groups_and_names_come_over_as_they_were_in_the_object_tree() {
         "Loose Between Levels[Weekly[-] High] - Moved",
         "the drawing naming an unknown group is in none"
     );
+}
+
+fn in_every_mode(taken: &Taken, selection: impl FnOnce(&Library) -> Selection) -> Plan {
+    let library = parse::library(fixtures::documents_in_every_mode());
+    plan(
+        &library,
+        &selection(&library),
+        &mapped(),
+        &Default::default(),
+        taken,
+        &ChartAppearance::default(),
+    )
+}
+
+#[test]
+fn each_drawing_stays_synced_as_it_was_in_tradingview() {
+    let plan = in_every_mode(&Taken::default(), Selection::all);
+    let layout = &plan.layouts[0];
+    let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+    // The two of the fixtures and the one not synced are the chart's own.
+    assert_eq!(layout.charts[0].drawings.get(&key).len(), 3);
+    assert_eq!((layout.shared.len(), plan.global.drawings.len()), (1, 1));
+    assert_eq!((layout.drawings, plan.drawing_count()), (4, 5));
+    assert!(layout.left_out.contains(&LeftOut::SyncedInLayout(1)));
+    assert_eq!(layout.drawings_on(&layout.charts[0]), 4);
+    assert_eq!(layout.drawings_on(&layout.charts[1]), 0);
+    for shared in layout.shared.iter().chain(&plan.global.drawings) {
+        assert_eq!(shared.market, key);
+        assert!(shared.drawing.stored_id() >= FIRST_ID);
+    }
+    // The chart's own drawings say where they stack among the shared ones.
+    for own in layout.charts[0].drawings.get(&key) {
+        let z = own.filing().and_then(|filing| filing.z);
+        assert_eq!(z, Some(layout.shared[0].z));
+    }
+}
+
+#[test]
+fn a_globally_synced_drawing_is_added_once() {
+    let first = in_every_mode(&Taken::default(), Selection::all);
+    let id = first.global.drawings[0].drawing.stored_id();
+    let again = in_every_mode(&Taken::default(), Selection::all);
+    assert_eq!(again.global.drawings[0].drawing.stored_id(), id);
+    assert_ne!(
+        again.layouts[0].shared[0].drawing.stored_id(),
+        first.layouts[0].shared[0].drawing.stored_id(),
+        "the layout is a new one, with drawings of its own"
+    );
+
+    let taken = Taken {
+        drawings: [id].into(),
+        ..Taken::default()
+    };
+    let here = in_every_mode(&taken, Selection::all);
+    assert!(here.global.drawings.is_empty());
+    assert_eq!(here.global.left_out, [LeftOut::AlreadyHere(1)]);
+}
+
+#[test]
+fn globally_synced_drawings_come_with_a_layout() {
+    let none = in_every_mode(&Taken::default(), |library| Selection {
+        layouts: Default::default(),
+        ..Selection::all(library)
+    });
+    assert_eq!(none.global, PlannedGlobal::default());
+}
+
+#[test]
+fn a_drawing_that_changed_mode_is_where_it_was_seen_last() {
+    let line = |mode| fixtures::sharing(fixtures::trend_line("moved"), mode);
+    let found = parse::library(vec![
+        fixtures::sources("Ab", 1, &[line(1)]),
+        fixtures::global_sources(2, &[line(2)]),
+    ]);
+    assert_eq!(found.global.drawings.len(), 1);
+    assert!(found.layouts.is_empty(), "nothing left in the layout");
+
+    let back = parse::library(vec![
+        fixtures::global_sources(1, &[line(2)]),
+        fixtures::sources("Ab", 2, &[line(1)]),
+    ]);
+    assert!(back.global.drawings.is_empty());
+    assert_eq!(back.layouts[0].drawings[0].reach, Some(Reach::Layout));
 }

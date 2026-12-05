@@ -5,6 +5,7 @@
 
 use super::Store;
 use crate::model::drawings::synced::{Scope, SyncedDrawing};
+use crate::sync::record::policy::EntityKind;
 use rusqlite::{OptionalExtension, params};
 use std::collections::HashSet;
 
@@ -48,6 +49,20 @@ impl Store {
             .filter_map(|payload| serde_json::from_str::<SyncedDrawing>(payload).ok())
             .filter(SyncedDrawing::is_sound)
             .collect())
+    }
+
+    /// The ids taken: of every row, readable or not, and of those deleted while sync was on.
+    pub fn known_synced_ids(&self) -> rusqlite::Result<HashSet<u64>> {
+        let mut statement = self.connection.prepare(&format!(
+            "SELECT id FROM {TABLE}
+             UNION SELECT sync_id FROM sync_entity WHERE entity_type = ?1 AND deleted = 1"
+        ))?;
+        let ids = statement
+            .query_map([EntityKind::SyncedDrawing.prefix()], |row| {
+                row.get::<_, String>(0)
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(ids.iter().filter_map(|id| id.parse().ok()).collect())
     }
 
     /// Writes `rows` over those of the same ids. With sync on, what changed is queued for upload
