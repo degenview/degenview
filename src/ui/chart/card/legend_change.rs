@@ -58,13 +58,13 @@ impl ChartCard {
         &self,
         crosshair: Option<&CrosshairInfo>,
         chart_id: u64,
-        source: DataSource,
+        market: (&str, DataSource),
         plot: Rect,
         view: &View,
         bars: &[Kline],
     ) -> Option<usize> {
         let slots = view.geometry(plot, bars.len()).slots();
-        let x = self.crosshair_column(crosshair?, chart_id, source, plot, slots, bars)?;
+        let x = self.crosshair_column(crosshair?, chart_id, market, plot, slots, bars)?;
         let slot = ((x - plot.left()) / view.slot_width - view.lead).floor();
         let index = view.start + usize::try_from(slot as isize).ok()?;
         (index < view.end).then_some(index)
@@ -253,7 +253,11 @@ mod tests {
             line("B", Color32::GOLD, &[0.90, 0.80]),
         ]);
         let change = drawn(&mut harness);
-        assert_eq!(harness.card.leading_choice(), Some(("B", 0.80)));
+        let leader = harness
+            .card
+            .leading_line()
+            .map(|(line, last)| (line.label.as_str(), last.close));
+        assert_eq!(leader, Some(("B", 0.80)));
         assert_eq!(change.price, 0.80);
         assert_eq!(change.text(None), "−11.11%");
         let down = harness.card.bar_colors(ChartType::Candles).down;

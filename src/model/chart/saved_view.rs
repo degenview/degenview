@@ -64,6 +64,7 @@ mod tests {
                 image_url: None,
                 card: None,
                 overlays: Default::default(),
+                legend_collapsed: false,
             }],
             columns: Some(vec![ChartColumn::new(1, vec![1])]),
             candle_count: 200,

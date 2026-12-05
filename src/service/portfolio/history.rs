@@ -16,7 +16,7 @@ use crate::model::portfolio::{
 };
 use crate::service::keychain::key_standing;
 use crate::service::notify::Notify;
-use crate::service::portfolio::daily::{Daily, daily_candles, market_symbol};
+use crate::service::portfolio::daily::{Daily, daily_candles};
 use crate::service::portfolio::quotes::PortfolioFxRates;
 use degenview_market_core::Kline;
 use degenview_market_core::lock::lock;
@@ -42,7 +42,7 @@ fn intraday_bars(asset: &PortfolioAsset) -> Option<IntradayBars> {
         (Timeframe::MINUTE_15, 120, 900_000)
     };
     let mut bars =
-        crate::service::fetch_klines(asset.source, &market_symbol(asset), timeframe, limit).ok()?;
+        crate::service::fetch_klines(asset.source, asset.market_symbol(), timeframe, limit).ok()?;
     if bars.is_empty() {
         return None;
     }

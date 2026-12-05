@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use super::arrays::Array;
 use super::fast_hash::FastMap;
 use super::rewind::{Log, SiteMark, StateMark, Table};
 
@@ -149,7 +150,7 @@ pub struct RuntimeState {
     // Reference-typed objects live in the state so realtime rollback restores them
     // together with the variables that point at them. The collections and objects among them are
     // freed once nothing reaches them (`runtime::reclaim`).
-    pub arrays: Table<Vec<RuntimeValue>>,
+    pub arrays: Table<Array>,
     pub maps: Table<Map>,
     pub matrices: Table<Matrix>,
     /// Instances of script-defined types, by handle.
@@ -168,6 +169,9 @@ pub struct RuntimeState {
     pub alerts: Vec<AlertEvent>,
     pub broker: Broker,
     pub next_reference: usize,
+    /// The copies slices came apart onto (`array::detach_slices`). No name holds one, and an
+    /// unconfirmed tick does not roll one back: its elements, or for a slice of a slice its end.
+    pub(crate) detached_copies: Vec<usize>,
     /// When the unreachable collections are next looked for (`runtime::reclaim`).
     pub(crate) sweep: Schedule,
     pub bar_index: i64,

@@ -30,12 +30,12 @@ fn picking() -> Harness {
     harness
 }
 
-/// Draws until there are `count` panes and `script`'s run is over.
+/// Draws until there are `count` panes and `script` has run. A pane is there before its script has
+/// run, and `pine_busy` answers only for a slow run, so neither says the run is over.
 fn wait_for_panes(harness: &mut Harness, count: usize, script: u64) {
-    wait_until("the script's pane never appeared", || {
+    wait_until("the script's pane never ran", || {
         harness.draw();
-        harness.card.pane_ids.len() == count
-            && !harness.card.pine_busy(script, std::time::Instant::now())
+        harness.card.pane_ids.len() == count && harness.card.pine_status(script).is_some()
     });
 }
 
@@ -547,6 +547,8 @@ fn a_pane_with_nothing_drawn_gives_no_price() {
     harness.card.set_setup_view(asking(Some(asked)));
     wait_for_panes(&mut harness, 1, asked);
     assert_eq!(harness.card.pane_ids, [asked]);
+    // The pane is there from the start; one more frame lays the run's values in it.
+    harness.draw();
     let plot = harness.card.probe.expect("a plot").plot;
     click(
         &mut harness,
@@ -569,6 +571,8 @@ fn asking_a_drawn_pane(axes: PointAxes) -> (Harness, Pos2) {
     harness.card.set_setup_view(view);
     wait_for_panes(&mut harness, 1, asked);
     assert_eq!(harness.card.pane_ids, [asked]);
+    // The pane is there from the start; one more frame lays the run's values in it.
+    harness.draw();
     let plot = harness.card.probe.expect("a plot").plot;
     (harness, in_the_pane(plot))
 }
@@ -617,6 +621,8 @@ fn a_time_is_picked_on_a_pane_that_has_no_price_scale() {
     harness.card.set_setup_view(view);
     wait_for_panes(&mut harness, 1, asked);
     assert_eq!(harness.card.pane_ids, [asked]);
+    // The pane is there from the start; one more frame lays the run's values in it.
+    harness.draw();
     let plot = harness.card.probe.expect("a plot").plot;
     click(
         &mut harness,

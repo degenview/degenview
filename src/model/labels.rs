@@ -3,11 +3,12 @@
 //! as the crate that owns them has no interface language; what a person reads about them is written
 //! here, and every caller asks for it by function.
 
-use crate::i18n::{tr, tr_c};
+use crate::i18n::{tr, tr_c, tr_n};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::liquidation::MinSize;
 use degenview_market_core::market::oanda::OandaEnvironment;
 use degenview_market_core::{Listing, TimeUnit, Timeframe};
+use std::time::Duration;
 
 /// How a message names a listing: `Binance`, `Binance perp`.
 pub fn listing(listing: Listing) -> String {
@@ -46,6 +47,17 @@ pub fn timeframe_description(timeframe: Timeframe) -> String {
         (TimeUnit::Week, _) => tr!("{count}-week candles", count = count),
         (TimeUnit::Month, _) => tr!("{count}-month candles", count = count),
     }
+}
+
+/// How late a market is published: `15 min delayed`.
+pub fn data_delay(delay: Duration) -> String {
+    let minutes = delay.as_secs().div_ceil(60);
+    tr_n!(minutes, "{count} min delayed", "{count} min delayed")
+}
+
+/// The letter of the badge beside a late price, as TradingView marks one.
+pub fn delay_badge() -> &'static str {
+    tr_c!("badge beside a delayed price", "D")
 }
 
 pub fn oanda_environment(environment: OandaEnvironment) -> &'static str {

@@ -115,7 +115,7 @@ seasonals, technicals, analyst ratings, bonds and options.
   exchange's scheduled holidays (`session::is_holiday`); closures called once are not in it.
   A bar of a day or less takes the first bar trading on or after the date; a longer bar takes the
   one whose period holds it. Past the newest bar, the slot comes from
-  `degenview_market_core::market::bucket::Calendar` (weekends skipped, holidays not known).
+  `degenview_market_core::market::bucket::Calendar` (weekends and holidays skipped).
 - **A replay shows nothing past its newest bar**: Alpaca states no announcement date, so an
   upcoming action cannot be shown as known then.
 - **Earnings**: an `E` is dated by the 8-K item 2.02 that announced the results, else by the

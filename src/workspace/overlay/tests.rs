@@ -172,7 +172,7 @@ fn a_refresh_adds_to_an_overlays_candles_and_a_gap_starts_them_again() {
         frame(&mut hub, 1, &list, now);
         fake.run_jobs();
         hub.poll(&egui::Context::default(), now);
-        now += refresh_after(DataSource::CoinGecko, 1, false);
+        now += refresh_after(DataSource::CoinGecko, 1, false, None);
         hub.feed(&bitcoin, Timeframe::HOUR_1)
             .unwrap()
             .candles
@@ -356,38 +356,46 @@ fn a_market_the_source_cannot_chart_at_this_timeframe_is_blocked_and_not_asked_a
 
 #[test]
 fn a_compared_stock_is_asked_less_often_while_the_market_is_shut() {
-    assert_eq!(refresh_after(DataSource::Alpaca, 1, false), MIN_REFRESH);
-    assert_eq!(refresh_after(DataSource::Alpaca, 1, true), SETTLED_POLL);
+    assert_eq!(
+        refresh_after(DataSource::Alpaca, 1, false, None),
+        MIN_REFRESH
+    );
+    assert_eq!(
+        refresh_after(DataSource::Alpaca, 1, true, None),
+        SETTLED_POLL
+    );
 }
 
 #[test]
 fn refreshing_slows_down_as_more_markets_are_active() {
     assert_eq!(
-        refresh_after(DataSource::Binance, 1, false),
+        refresh_after(DataSource::Binance, 1, false, None),
         Duration::from_secs(5)
     );
     assert_eq!(
-        refresh_after(DataSource::Binance, 100, false),
+        refresh_after(DataSource::Binance, 100, false, None),
         Duration::from_secs(25)
     );
     assert_eq!(
-        refresh_after(DataSource::Binance, 1_000, false),
+        refresh_after(DataSource::Binance, 1_000, false, None),
         Duration::from_secs(250)
     );
     assert_eq!(
-        refresh_after(DataSource::CoinGecko, 1, false),
+        refresh_after(DataSource::CoinGecko, 1, false, None),
         Duration::from_secs(15)
     );
     assert_eq!(
-        refresh_after(DataSource::Kraken, 1, false),
+        refresh_after(DataSource::Kraken, 1, false, None),
         Duration::from_secs(15)
     );
 }
 
 #[test]
 fn the_sources_an_overlay_asks_less_often_are_the_ones_whose_host_keeps_a_schedule() {
-    // The three that were listed by hand before it was read from the venues, and Tiingo.
+    // The three that were listed by hand before it was read from the venues, and Tiingo; and
+    // Hyperliquid, whose requests are weighed, while no socket delivers.
     let slow = [
+        DataSource::Hyperliquid,
         DataSource::Kraken,
         DataSource::CoinGecko,
         DataSource::DexScreener,
@@ -396,7 +404,7 @@ fn the_sources_an_overlay_asks_less_often_are_the_ones_whose_host_keeps_a_schedu
     for source in DataSource::ALL {
         let is_slow = slow.contains(&source);
         assert_eq!(
-            refresh_after(source, 1, false),
+            refresh_after(source, 1, false, None),
             if is_slow {
                 SLOW_MIN_REFRESH
             } else {

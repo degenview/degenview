@@ -63,7 +63,20 @@ opacity. Every row writes straight into the chart, which repaints at once.
   on its own scale and shares the vertical one.
 - **Axis labels, as TradingView's** (measured on its live chart, 2026-12-02; the crate
   `degenview-chart-core` is pure arithmetic and runs anywhere, a browser included):
-  - *Time axis.* Every bar is weighed by the biggest calendar unit that changed since the bar
+  - *Time axis.* The axis runs on past the newest bar: panned into the empty space, the slots
+    there carry the times of the bars to come, by the series' own `Calendar` (a stock skips nights,
+    weekends and the NYSE's holidays, a Tiingo currency pair the weekend), and are weighed,
+    labelled, given grid lines and named by the crosshair like any bar. A series with no `Calendar`
+    (a price-based chart, a line chart, Oanda with its weekend closure) has an axis that ends at
+    its newest bar. Checked against live
+    TradingView (2026-12-03: BTCUSDT 1m to 1W, AAPL 5m to 1M, OANDA:EURUSD 15m to 1M): the same
+    future bar times, and the same labels at TradingView's default view. Which labels fit depends
+    on how many future bars are weighed: TradingView adds them as it is scrolled, we weigh a step
+    of 256 at least, so far into the empty space a label can differ (seen on AAPL 5m and EURUSD
+    15m, one each). Two differences are of stocks: TradingView's own holiday list ends with 2027,
+    and it stamps a future week or month at its first trading day where we keep the Monday or the
+    1st, as our providers' bars do.
+    Every bar is weighed by the biggest calendar unit that changed since the bar
     before it, in the chart's time zone: year 70, month 60, ISO week 50, day 40, then the roundest
     hour boundary it crossed (30, 31 for a multiple of 3, 32 for a multiple of 6) or minute boundary
     (20, 21 for a multiple of 5, 22 for :30). A label says `HH:MM` (with seconds under a minute), a
@@ -93,12 +106,18 @@ opacity. Every row writes straight into the chart, which repaints at once.
 - **Crosshair.** Colour, opacity, thickness (1–4 pt) and style. The vertical line runs through the
   price chart and on through every pane; the horizontal line and price tag belong to the chart
   under the pointer. It is drawn above the series, the scripts and the drawings. Restyling does
-  not move it. (The crosshair follows the pointer freely; it does not snap to a bar.)
-- **OHLC values.** On/off for the box of values in the plot's top-left corner while the pointer is
-  over the chart (open, high, low, close, and volume, `Mkt`, constructed-bar and script-candle values
-  where they apply). On by default. Off hides the whole box; the crosshair lines, the price and time
-  tags and the ring on a line chart's bar stay. The switch is DegenView's own, not stated by the
-  TradingView pages cited above. Snapshots never contain the box (it belongs to the crosshair).
+  not move it. (The crosshair's vertical line stands in the middle of the bar slot under the pointer; only its horizontal line follows the pointer freely.)
+- **Status line.** The switches live on their own page: Chart values, Bar change values, and the
+  legend's titles, inputs and values (see [Indicator legend](indicator-legend.md)).
+- **Chart values.** On/off for the values line under the header (`card/values_line.rs`): one row, as
+  TradingView's status line, with open, high, low, close and volume, `Mkt`, constructed-bar and
+  script-candle values where they apply. It names the bar under the crosshair (a linked chart's too),
+  or else the last bar, also while that is panned out of view. Under a cursor with no readout
+  (Demonstration, Eraser) it stays on the last bar. It never wraps: what does not fit is left out
+  from the end, a constructed bar's source candles first. On by default (`ohlc_readout`); the
+  crosshair itself does not depend on it. A pane maximized over the price chart hides it. Snapshots
+  contain it, naming the last bar. TradingView measures: 24px row, 13px text, a half-transparent
+  patch of the chart's background (probed 2026-12-04).
 - **Countdown to bar close.** On/off for the time the forming bar has left, a second row inside the
   main series' last-price tag on the price axis ([the countdown](#countdown-to-bar-close) below).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. On by
@@ -387,7 +406,8 @@ market, not the look.
 ## Known differences from TradingView
 
 - No per-pane background, grid or scale text settings; one canvas serves every pane.
-- The crosshair does not snap to bars or have TradingView's Magnet modes.
+- The crosshair has none of TradingView's Magnet modes: its horizontal line never snaps to a
+  bar's prices.
 - The watermark has no separate symbol/description/interval toggles or custom text.
 - Only solid/dashed/dotted line styles (TradingView's library has more).
 - Pine `chart.bg_color`/`fg_color` follow the app theme, not a custom backdrop.

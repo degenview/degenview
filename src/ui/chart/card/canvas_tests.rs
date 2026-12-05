@@ -8,6 +8,7 @@ use crate::model::chart::canvas::{
     WatermarkMode,
 };
 use crate::model::chart::kind::LineDash;
+use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::viewport::MIN_VISIBLE as MIN_VISIBLE_CANDLES;
 use crate::model::{ChartCanvas, IndicatorConfig, SmallPrices};
 use crate::service::work_queue::wait_until;
@@ -741,6 +742,187 @@ fn the_vertical_grid_stands_on_the_time_labels() {
     }
 }
 
+/// The x of the newest bar's slot on the last frame.
+fn newest_bar_x(harness: &Harness) -> f32 {
+    let probe = harness.card.probe.expect("a frame was drawn");
+    let index = harness.candles.len() - 1 - probe.start;
+    probe.plot.left() + probe.slot_width * (index as f32 + 0.5 + probe.lead)
+}
+
+/// The x of every time label and of every vertical grid line on `harness`'s next frames.
+fn time_axis_xs(harness: &mut Harness) -> (Vec<f32>, Vec<f32>) {
+    let (drawn, pointer) = harness.draw();
+    let rect = pointer.rect.expect("chart");
+    let labels = drawn
+        .texts
+        .iter()
+        .filter(|(pos, text, _)| pos.y > rect.bottom() - 30.0 && is_time_label(text))
+        .map(|(pos, ..)| pos.x)
+        .collect();
+    let verticals = drawn
+        .segments
+        .iter()
+        .filter(|(points, _)| {
+            points[0].x == points[1].x && (points[1].y - points[0].y).abs() > 100.0
+        })
+        .map(|(points, _)| points[0].x)
+        .collect();
+    (labels, verticals)
+}
+
+#[test]
+fn the_time_axis_and_its_grid_run_on_past_the_newest_bar() {
+    // Panned until about half the plot is empty.
+    let mut harness = zoomed(100, -50.0);
+    let (labels, verticals) = time_axis_xs(&mut harness);
+    let newest = newest_bar_x(&harness);
+    let plot = harness.card.probe.expect("a frame was drawn").plot;
+    let ahead: Vec<f32> = labels.iter().copied().filter(|x| *x > newest).collect();
+    assert!(ahead.len() >= 2, "newest at {newest}, labels {labels:?}");
+    assert!(
+        labels
+            .iter()
+            .any(|x| *x > plot.right() - plot.width() / 4.0),
+        "up to the right edge: {labels:?}"
+    );
+    for x in ahead {
+        assert!(
+            verticals.iter().any(|line| (line - x).abs() < 6.0),
+            "no grid line at {x}: {verticals:?}"
+        );
+    }
+}
+
+/// Zoomed far out, a plot is wider than a step of slots: only the empty ones on screen are worked
+/// out, not as many as the plot holds, which at a hundred thousand bars stalled a frame.
+#[test]
+fn the_times_projected_follow_the_empty_slots_on_screen() {
+    let projected = |right_offset| {
+        let mut harness = zoomed(300, right_offset);
+        harness.draw();
+        harness
+            .card
+            .time_axis
+            .lock()
+            .expect("the cache")
+            .projected()
+    };
+    assert_eq!(projected(100.0), 256, "scrolled back into history");
+    assert_eq!(projected(0.0), 256, "the right margin alone");
+    assert_eq!(projected(-298.0), 512, "all but two bars scrolled away");
+}
+
+/// What the other charts of a workspace are told, and what a drawing anchored there stores: past
+/// the newest bar both are the times the axis names, on a stock across Christmas.
+#[test]
+fn a_place_past_the_newest_bar_is_the_same_time_to_the_axis_the_sync_and_a_drawing() {
+    use degenview_market_core::market::bucket::{Calendar, Grid};
+    let calendar = Calendar {
+        grid: Grid::UsEquities,
+        timeframe: Timeframe::DAY_1,
+    };
+    // Midnight UTC of Wednesday 2026-12-23: the 24th trades, then Christmas and a weekend.
+    let newest = 20_810 * 24 * HOUR;
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.source = DataSource::Yahoo;
+    harness.card.set_timeframe(Timeframe::DAY_1);
+    harness.candles = series(60)
+        .into_iter()
+        .enumerate()
+        .map(|(index, candle)| {
+            let open = calendar.after(newest, index as f64 - 59.0);
+            Kline {
+                open_time: open,
+                close_time: open + 24 * HOUR - 1,
+                ..candle
+            }
+        })
+        .collect();
+    harness.card.viewport.horizontal.right_offset = -30.0;
+    harness.draw();
+    let probe = harness.card.probe.expect("a frame was drawn");
+    // The middle of the second empty slot.
+    let index = harness.candles.len() + 1 - probe.start;
+    let x = probe.plot.left() + probe.slot_width * (index as f32 + 0.5 + probe.lead);
+    harness.pointer = Some(Pos2::new(x, probe.plot.center().y));
+    let (_, pointer) = harness.draw();
+
+    let monday = calendar.after(newest, 2.0);
+    assert_eq!(
+        monday,
+        newest + 5 * 24 * HOUR,
+        "past the holiday and weekend"
+    );
+    let shared = pointer.hover_time.expect("a time to share").from;
+    assert!(
+        (monday..calendar.after(newest, 3.0)).contains(&shared),
+        "{shared} is not in Monday's slot"
+    );
+    let anchor = pointer.hover_anchor.expect("a place for a drawing");
+    assert_eq!(anchor.time_ms, monday);
+}
+
+#[test]
+fn a_price_based_charts_time_axis_ends_at_its_newest_bar() {
+    let mut harness = zoomed(100, -50.0);
+    harness.card.appearance_mut().style.chart_type = ChartType::Renko;
+    let (labels, _) = time_axis_xs(&mut harness);
+    let newest = newest_bar_x(&harness);
+    assert!(
+        labels.iter().all(|x| *x <= newest + 1.0),
+        "newest at {newest}, labels {labels:?}"
+    );
+}
+
+/// A chart panned into the empty space, with its own crosshair there: whether the time under it
+/// is named.
+fn names_the_time_ahead(mut harness: Harness) -> bool {
+    harness.crosshair = Some(CrosshairInfo {
+        frozen: false,
+        owner_id: 1,
+        x_fraction: 0.9,
+        time: None,
+        level: None,
+    });
+    let (drawn, _) = harness.draw();
+    let probe = harness.card.probe.expect("a frame was drawn");
+    let x = probe.plot.left() + probe.plot.width() * 0.9;
+    let slot = probe.start as i64
+        + ((x - probe.plot.left()) / probe.slot_width - probe.lead).floor() as i64;
+    assert!(slot >= harness.candles.len() as i64, "slot {slot} is empty");
+    let wanted = crate::ui::chart::time_tag::text(
+        slot * HOUR,
+        harness.card.timeframe,
+        DataSource::Binance.market_grid("X"),
+    );
+    drawn.texts.iter().any(|(_, text, _)| *text == wanted)
+}
+
+#[test]
+fn the_crosshair_names_the_time_past_the_newest_bar() {
+    assert!(names_the_time_ahead(zoomed(100, -50.0)));
+}
+
+/// Oanda's markets shut for the weekend, which no calendar here counts: naming times ahead at the
+/// bars' average spacing would put candles into the closure.
+#[test]
+fn a_chart_without_a_bar_calendar_names_no_time_past_its_newest_bar() {
+    let oanda = || {
+        let mut harness = zoomed(100, -50.0);
+        harness.source = DataSource::Oanda;
+        harness
+    };
+    let mut harness = oanda();
+    let (labels, _) = time_axis_xs(&mut harness);
+    let newest = newest_bar_x(&harness);
+    assert!(!labels.is_empty());
+    assert!(
+        labels.iter().all(|x| *x <= newest + 1.0),
+        "newest at {newest}, labels {labels:?}"
+    );
+    assert!(!names_the_time_ahead(oanda()));
+}
+
 #[test]
 fn switched_off_grids_draw_no_lines() {
     let mut canvas = ChartCanvas::default();
@@ -1210,7 +1392,12 @@ fn the_crosshair_takes_its_style_and_stays_above_the_series() {
         frozen: false,
         owner_id: 99,
         x_fraction: 0.5,
-        time: Some(harness.candles[250].open_time as f64),
+        time: Some(BarPeriod {
+            from: harness.candles[250].open_time,
+            until: harness.candles[251].open_time,
+            dated: false,
+            opens: harness.candles[250].open_time,
+        }),
         level: Some(HoverLevel::Price(230.0)),
     });
     let (other, _) = harness.draw();
@@ -1235,7 +1422,13 @@ fn crosshair_time_on(mut harness: Harness, time: Option<f64>) -> Option<f64> {
         frozen: false,
         owner_id: 99,
         x_fraction: 0.5,
-        time,
+        // An hour's bar of the chart sharing it.
+        time: time.map(|time| BarPeriod {
+            from: time as i64,
+            until: time as i64 + HOUR,
+            dated: false,
+            opens: time as i64,
+        }),
         level: Some(HoverLevel::Price(230.0)),
     });
     let (drawn, _) = harness.draw();
@@ -1263,10 +1456,49 @@ fn zoomed(visible: usize, right_offset: f64) -> Harness {
 }
 
 #[test]
+fn the_crosshair_column_jumps_from_the_middle_of_a_bar_to_the_next() {
+    let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
+    let mut harness = zoomed(40, 0.0);
+    let canvas = &mut harness.card.appearance_mut().canvas;
+    canvas.crosshair.color = Some([255, 128, 0, 200]);
+    canvas.crosshair.dash = LineDash::Solid;
+    harness.draw();
+    let probe = harness.card.probe.expect("a frame was drawn");
+    let middle = |slot: f32| probe.plot.left() + probe.slot_width * (slot + 0.5 + probe.lead);
+    // The column drawn for a pointer `slot` bar slots past the first bar drawn.
+    let mut column = |slot: f32| {
+        let pointer = probe.plot.left() + probe.slot_width * (slot + probe.lead);
+        harness.crosshair = Some(CrosshairInfo {
+            frozen: false,
+            owner_id: 1,
+            x_fraction: f64::from((pointer - probe.plot.left()) / probe.plot.width()),
+            time: None,
+            level: None,
+        });
+        let (drawn, _) = harness.draw();
+        drawn
+            .segments
+            .iter()
+            .find(|(points, stroke)| stroke.color == colour && points[0].x == points[1].x)
+            .map(|(points, _)| points[0].x)
+            .expect("a column")
+    };
+    // Anywhere over a bar's slot, on a bar or in the empty space past the newest.
+    for bar in [10.0, 41.0] {
+        let drawn = [column(bar + 0.05), column(bar + 0.5), column(bar + 0.95)];
+        assert_eq!(drawn, [drawn[0]; 3]);
+        assert!((drawn[0] - middle(bar)).abs() <= 1.0, "{drawn:?}");
+        assert!((column(bar + 1.05) - middle(bar + 1.0)).abs() <= 1.0);
+    }
+}
+
+#[test]
 fn charts_of_any_zoom_draw_the_shared_crosshair_at_the_same_time() {
-    let wanted = 260.0 * HOUR as f64 + HOUR as f64 / 4.0;
+    let shared = 260.0 * HOUR as f64 + HOUR as f64 / 4.0;
+    // The column stands on the bar holding that instant: its middle.
+    let wanted = 260.5 * HOUR as f64;
     for harness in [zoomed(60, 0.0), zoomed(200, 30.0), zoomed(120, 45.5)] {
-        let drawn = crosshair_time_on(harness, Some(wanted)).expect("a column");
+        let drawn = crosshair_time_on(harness, Some(shared)).expect("a column");
         // The line is snapped to a pixel, up to a fifth of a bar at the widest zoom.
         assert!(
             (drawn - wanted).abs() < HOUR as f64 / 5.0,
@@ -1327,7 +1559,17 @@ fn a_chart_reports_the_time_under_its_pointer_only_when_its_slots_are_time() {
     let slot = probe.start as f64 - f64::from(probe.lead)
         + f64::from(at.x - probe.plot.left()) / f64::from(probe.slot_width);
     let time = pointer.hover_time.expect("a time");
-    assert!((time - slot * HOUR as f64).abs() < HOUR as f64 / 100.0);
+    // The bar under the pointer, as it opens: not a place between two bars.
+    let from = slot.floor() as i64 * HOUR;
+    assert_eq!(
+        time,
+        BarPeriod {
+            from,
+            until: from + HOUR,
+            dated: false,
+            opens: from
+        }
+    );
 
     harness.card.appearance_mut().style.chart_type = ChartType::Kagi;
     let (_, pointer) = harness.draw();
@@ -1725,13 +1967,13 @@ fn the_pine_studio_preview_also_waits_for_real_output() {
 }
 
 #[test]
-fn an_own_pane_appears_only_after_the_script_confirms_it() {
+fn an_own_pane_stands_from_what_the_script_declares() {
     let mut harness = Harness::new(ChartCanvas::default());
     let id = harness.card.add_pine_instance(None, "Pane", PANE_SCRIPT);
 
     harness.frame();
     assert!(harness.card.pine_status(id).is_none());
-    assert_eq!(harness.card.pane_count(), 0);
+    assert_eq!(harness.card.pane_count(), 1, "before the first run is in");
 
     wait_for_run(&mut harness, id);
     assert!(!harness.card.pine_status(id).unwrap().output.overlay);
@@ -2180,7 +2422,9 @@ fn a_pane_tag_keeps_its_ranges_places_and_is_longest_at_an_end() {
         (-0.002, 0.003, 0.0012345, "0.001234"),
     ] {
         let scale = PriceScale::linear(low, high, 0.0, 100.0);
-        assert_eq!(pane_tag_label(&scale, value), expected, "{low}..{high}");
+        let pine = Default::default();
+        let tag = pane_tag_label(&pine, &scale, value);
+        assert_eq!(tag, expected, "{low}..{high}");
     }
     for (low, high) in [
         (-1.2, 1.2),
@@ -2192,12 +2436,50 @@ fn a_pane_tag_keeps_its_ranges_places_and_is_longest_at_an_end() {
         (1_000_000.0, 9_000_000.0),
     ] {
         let scale = PriceScale::linear(low, high, 0.0, 100.0);
-        let length = |value| pane_tag_label(&scale, value).chars().count();
+        let pine = Default::default();
+        let length = |value| pane_tag_label(&pine, &scale, value).chars().count();
         let longest = length(low).max(length(high));
         for step in 0..=20_000 {
             let value = low + (high - low) * f64::from(step) / 20_000.0;
             assert!(length(value) <= longest, "{value} in {low}..{high}");
         }
+    }
+}
+
+/// A pane's scale writes numbers as its script declares them, ticks and the crosshair's tag
+/// alike, as on TradingView.
+#[test]
+fn a_panes_scale_follows_the_declared_format() {
+    for (format, value, written) in [
+        ("format.percent", "close / 1000", "%"),
+        ("format.volume", "close * 1000", "K"),
+    ] {
+        let mut harness = Harness::new(ChartCanvas::default());
+        let source = format!("//@version=6\nindicator(\"P\", format = {format})\nplot({value})\n");
+        let id = harness.card.add_pine_instance(None, "P", &source);
+        wait_for_run(&mut harness, id);
+        let (drawn, _) = harness.draw();
+        let plot = harness.card.probe.expect("a plot").plot;
+        // Under the price plot and right of it: the pane's scale. The time axis stands between.
+        let labels: Vec<&str> = drawn
+            .texts
+            .iter()
+            .filter(|(at, ..)| at.x > plot.right() && at.y > plot.bottom() + 30.0)
+            .map(|(_, text, _)| text.as_str())
+            .filter(|text| *text != "0")
+            .collect();
+        assert!(labels.len() >= 2, "{format}: {labels:?}");
+        assert!(
+            labels.iter().all(|text| text.ends_with(written)),
+            "{format}: {labels:?}"
+        );
+
+        let pine = crate::pine::compiler::program::VisualOutput {
+            format: Some(format.trim_start_matches("format.").to_owned()),
+            ..Default::default()
+        };
+        let scale = PriceScale::linear(0.0, 5_000.0, 0.0, 100.0);
+        assert!(pane_tag_label(&pine, &scale, 2_500.0).ends_with(written));
     }
 }
 
@@ -2529,10 +2811,10 @@ fn a_maximized_pane_stays_clear_of_the_header() {
     }
 }
 
-/// A pane squeezed to a strip beside a maximized one has no room for its chart: it shows its
-/// name alone, as a folded pane does.
+/// A pane squeezed to a strip beside a maximized one has no room for its chart: it keeps its
+/// legend row, name first, and draws nothing else, as a folded pane does.
 #[test]
-fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_name() {
+fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_legend_row() {
     let mut harness = with_panes(ChartCanvas::default());
     let ids = harness.card.pane_ids.clone();
     // The first maximized leaves the second a strip at the bottom of the chart.
@@ -2546,7 +2828,12 @@ fn a_pane_squeezed_beside_a_maximized_one_shows_only_its_name() {
         .filter(|(at, ..)| at.y > strip)
         .map(|(_, text, _)| text.as_str())
         .collect();
-    assert_eq!(names, [harness.card.script_name(ids[1])]);
+    // The row's values follow the name once the run is in.
+    assert_eq!(names.first(), Some(&harness.card.script_name(ids[1])));
+    assert!(
+        names[1..].iter().all(|value| value.parse::<f64>().is_ok()),
+        "{names:?}"
+    );
     let lines = drawn
         .paths
         .iter()
@@ -2746,7 +3033,7 @@ fn only_a_series_that_follows_a_clock_is_counted_on_one_past_its_data() {
         (DataSource::CoinMarketCap, false),
         (DataSource::Oanda, false),
     ] {
-        let calendar = harness.card.bar_calendar(ChartType::Candles, source);
+        let calendar = harness.card.bar_calendar(ChartType::Candles, ("X", source));
         assert_eq!(calendar.is_some(), counted, "{source:?}");
     }
 }

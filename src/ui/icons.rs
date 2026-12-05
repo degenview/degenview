@@ -116,6 +116,8 @@ pub enum Icon {
     PlayCircle,
     /// `</>`: the source of something.
     Code,
+    /// `{}`: open the code.
+    Braces,
     /// An arrow into a vertical bar: bring that bar into view.
     ScrollToBar,
     CheckCircle,
@@ -1159,6 +1161,26 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(5.6, 3.8), p(1.8, 8.0), p(5.6, 12.2)]);
             line(&[p(10.4, 3.8), p(14.2, 8.0), p(10.4, 12.2)]);
             line(&[p(9.2, 2.8), p(6.8, 13.2)]);
+        }
+        Icon::Braces => {
+            line(&[
+                p(6.4, 2.6),
+                p(4.8, 3.4),
+                p(4.8, 6.6),
+                p(3.0, 8.0),
+                p(4.8, 9.4),
+                p(4.8, 12.6),
+                p(6.4, 13.4),
+            ]);
+            line(&[
+                p(9.6, 2.6),
+                p(11.2, 3.4),
+                p(11.2, 6.6),
+                p(13.0, 8.0),
+                p(11.2, 9.4),
+                p(11.2, 12.6),
+                p(9.6, 13.4),
+            ]);
         }
         Icon::ScrollToBar => {
             line(&[p(13.2, 2.6), p(13.2, 13.4)]);

@@ -1,5 +1,5 @@
 //! How each venue names its markets, in one place per venue. Binance and Bybit write `BTCUSDT`,
-//! Coinbase and OKX `BTC-USD`, Bitvavo `BTC-EUR`, Kraken `BTC/USD`, Gate.io `BTC_USDT`; Alpaca's and Oanda's ids are
+//! Coinbase and OKX `BTC-USD`, Bitvavo `BTC-EUR`, Kraken `BTC/USD`, Gate.io `BTC_USDT`, Hyperliquid `BTC`, `xyz:SP500` and `@107`; Alpaca's and Oanda's ids are
 //! in capitals and CoinGecko's in lower case; a prediction market is an opaque id. What a person types
 //! (`btc`, `BTC/USDT`, `xbt-usd`), what the app files a market under (keys, drawings,
 //! watchlists, synced layouts) and what the venue's API takes follow from the venue's grammar,
@@ -16,6 +16,7 @@ mod coingecko;
 mod dashed;
 mod dexscreener;
 mod gate;
+mod hyperliquid;
 mod joined;
 pub mod kalshi;
 mod kraken;
@@ -47,6 +48,12 @@ pub trait SymbolGrammar: Sync {
         symbol.to_owned()
     }
 
+    /// Whether ids that differ only in case name one market. False where the venue tells its
+    /// names apart by case, and takes no other spelling than the listed one.
+    fn folds_case(&self) -> bool {
+        true
+    }
+
     /// The market's name as its exchange writes it. Nothing is reformatted, only upper-cased where
     /// the exchange's own ids are.
     fn display(&self, symbol: &str) -> String {
@@ -66,9 +73,22 @@ pub trait SymbolGrammar: Sync {
     }
 
     /// Which of the venue's markets the market named by `id` is, an id as [`Self::id`] writes it:
-    /// the one reading of a market, whatever it was typed as. Only Binance and Bybit list perpetuals.
+    /// the one reading of a market, whatever it was typed as. Binance, Bybit, Bitget and Hyperliquid list perpetuals.
     fn market(&self, _id: &str) -> Market {
         Market::Spot
+    }
+
+    /// Whether the id says nothing about the market to a reader (a pool's address, a spot pair
+    /// Hyperliquid numbers `@107`), so the market is shown by the label the venue's search gave it.
+    fn is_opaque(&self, _id: &str) -> bool {
+        false
+    }
+
+    /// The coin a market trades in multiples of, when its name says so (Hyperliquid's `kPEPE`
+    /// is 1,000 PEPE). The market keeps its own name; the coin's name and artwork are the
+    /// coin's.
+    fn multiple_of(&self, _id: &str) -> Option<String> {
+        None
     }
 
     /// The short name of the market that trades `asset`: `BTC`, or `BTC.P` for a perpetual, which
@@ -106,13 +126,15 @@ pub trait SymbolGrammar: Sync {
 pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
     match source {
         DataSource::Alpaca => &alpaca::Grammar,
-        DataSource::Binance | DataSource::Bybit => &perpetual::Grammar,
+        DataSource::Binance | DataSource::Bybit => &perpetual::Grammar { requoted: true },
+        DataSource::Bitget => &perpetual::Grammar { requoted: false },
         DataSource::Bitvavo => &bitvavo::Grammar,
         DataSource::CoinGecko => &coingecko::Grammar,
         DataSource::CoinMarketCap => &cmc::Grammar,
         DataSource::Coinbase => &coinbase::Grammar,
         DataSource::DexScreener => &dexscreener::Grammar,
         DataSource::Gate => &gate::Grammar,
+        DataSource::Hyperliquid => &hyperliquid::Grammar,
         DataSource::Kalshi => &kalshi::Grammar,
         DataSource::Kraken => &kraken::Grammar,
         DataSource::Mexc => &mexc::Grammar,
@@ -124,7 +146,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
     }
 }
 
-/// What pairs are priced in away from Binance, Bybit and MEXC, longest first.
+/// What pairs are priced in away from Binance, Bybit, Bitget and MEXC, longest first.
 pub const KNOWN_QUOTES: [&str; 14] = [
     "PYUSD", "USDT", "USDC", "USDE", "USD", "EUR", "GBP", "JPY", "BRL", "AUD", "CAD", "CHF", "BTC",
     "ETH",

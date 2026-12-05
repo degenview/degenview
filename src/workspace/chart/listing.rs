@@ -144,7 +144,7 @@ impl ChartWorkspace {
         self.listings
             .resolve_rows(&mut lock(&self.watchlist), Some(ctx.into()));
         for chart in &mut self.charts {
-            let listing = (chart.is_market() && chart.source.is_stock())
+            let listing = (chart.is_market() && chart.source.trades_us_session())
                 .then(|| {
                     self.listings
                         .get(chart.source, &chart.symbol, Some(ctx.into()))

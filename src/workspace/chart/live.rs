@@ -77,13 +77,14 @@ impl ChartWorkspace {
     }
 
     /// The candle lengths to stream for `listing`, each with its markets: the charts' own and
-    /// the markets compared on them, once however many charts and overlays name them.
+    /// the markets compared on them, once however many charts and overlays name them, and none
+    /// the source lists no market for.
     fn wanted_feeds(&self, listing: Listing) -> Vec<(Timeframe, Vec<VenueSymbol>)> {
         let source = listing.source;
         let charts = self
             .charts
             .iter()
-            .filter(|chart| chart.is_market() && chart.source == source)
+            .filter(|chart| chart.is_market() && chart.source == source && !chart.is_unlisted())
             .filter_map(|chart| {
                 let instrument = InstrumentId::new(source, chart.symbol.as_str());
                 (instrument.listing() == listing).then(|| {
@@ -131,13 +132,14 @@ impl ChartWorkspace {
                 && listing
                     .plan(chart.timeframe_in(shared))
                     .is_some_and(|plan| plan.base() == base)
-                && InstrumentId::new(source, chart.symbol.as_str())
-                    .canonical_symbol()
-                    .eq_ignore_ascii_case(symbol)
+                && source.same_id(
+                    &InstrumentId::new(source, chart.symbol.as_str()).canonical_symbol(),
+                    symbol,
+                )
         }) {
             let timeframe = chart.timeframe_in(shared);
             if let Some(open_time) = chart.live_fold.apply(
-                source.grid(),
+                source.market_grid(symbol),
                 timeframe,
                 base,
                 &mut chart.candles,
@@ -155,6 +157,7 @@ mod tests {
     use super::*;
     use crate::workspace::chart::Chart;
     use crate::workspace::test_support::{candle, empty_workspace};
+    use degenview_market::error::{ErrorKind, ProviderError};
     use degenview_market_core::DataSource;
 
     /// A tab that is not on screen is never drawn; its data must arrive all the same.
@@ -288,6 +291,54 @@ mod tests {
         );
         assert_eq!(workspace.charts[0].last_data_ms, None);
         assert_eq!(workspace.charts[0].data_timeframe, None);
+    }
+
+    /// Hyperliquid closes the connection that subscribes to a name it does not list, and one
+    /// connection carries every chart.
+    #[test]
+    fn a_market_the_source_does_not_list_is_not_streamed() {
+        let mut workspace = empty_workspace(1);
+        workspace.shared_timeframe = Timeframe::MINUTE_1;
+        for (id, symbol) in [(1, "BTC"), (2, "NOPE")] {
+            workspace
+                .charts
+                .push(Chart::blank(id, symbol, DataSource::Hyperliquid));
+        }
+        let listing = InstrumentId::new(DataSource::Hyperliquid, "BTC").listing();
+        let names = |workspace: &ChartWorkspace| -> Vec<String> {
+            workspace
+                .wanted_feeds(listing)
+                .into_iter()
+                .flat_map(|(_, symbols)| symbols)
+                .map(|symbol| symbol.as_str().to_owned())
+                .collect()
+        };
+        assert_eq!(names(&workspace), ["BTC", "NOPE"], "not yet answered");
+        workspace.charts[1].error = Some(ProviderError::new(
+            DataSource::Hyperliquid,
+            ErrorKind::UnknownSymbol,
+        ));
+        assert_eq!(names(&workspace), ["BTC"]);
+    }
+
+    #[test]
+    fn a_hyperliquid_bar_reaches_only_the_name_spelled_as_listed() {
+        let mut workspace = empty_workspace(1);
+        for (id, symbol) in [(1, "BTC"), (2, "btc")] {
+            let mut chart = Chart::blank(id, symbol, DataSource::Hyperliquid);
+            chart.candles = vec![candle(1, 1.0)];
+            workspace.charts.push(chart);
+        }
+        let base = workspace.shared_timeframe;
+        workspace.apply_live_kline(
+            InstrumentId::new(DataSource::Hyperliquid, "BTC").listing(),
+            base,
+            "BTC",
+            candle(2, 5.0),
+            Instant::now(),
+        );
+        let lens: Vec<usize> = workspace.charts.iter().map(|c| c.candles.len()).collect();
+        assert_eq!(lens, [2, 1]);
     }
 
     #[test]

@@ -2,9 +2,10 @@
 //! point at.
 
 use super::events::{self, Placed as PlacedEvent};
-use super::frame::{FrameData, FrameLayout, Overlays, PaneSlot, paint_pane_title, pane_title};
+use super::frame::{FrameData, FrameLayout, Overlays, PaneSlot};
 use super::overlays::OverlayFrame;
 use super::*;
+use crate::ui::chart::legend as legend_ui;
 use crate::ui::chart::scale_menu;
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use crate::ui::{kit, theme};
@@ -25,11 +26,13 @@ pub(super) struct LiveOverlays<'a> {
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
     pub scale_mode: Option<PriceScaleMode>,
-    pub overlay_action: Option<indicator_strip::Action>,
+    pub overlay_action: Option<indicator_action::Action>,
     pub on_overlay_card: bool,
     pub events: events::PointerOutcome,
     /// Whether a press on an event marker is the marker's this frame.
     pub markers_enabled: bool,
+    /// What the indicator legend asked for.
+    pub legend: legend_ui::Outcome,
 }
 
 /// The widest a script tooltip gets before it wraps (inferred: TradingView does not document it).
@@ -103,14 +106,26 @@ impl Overlays for LiveOverlays<'_> {
         });
     }
 
-    fn pane(&mut self, painter: &egui::Painter, layout: &FrameLayout, slot: &PaneSlot) {
-        // A script waiting for its inputs names its empty pane and has nothing to act on yet.
+    fn legend(&mut self, painter: &egui::Painter, plan: &legend_ui::Plan, look: legend_ui::Look) {
+        // A click that means something else, or a drag begun on the plot, passes the rows by.
+        let interactive = !self.replay.selecting
+            && !self.card.snapshot_select
+            && self.card.setup.pick.is_none()
+            && !self.response.dragged();
+        let live = legend_ui::Live {
+            selected: self.card.selected_indicator(),
+            open: self.card.configuring,
+            interactive,
+        };
+        self.legend = legend_ui::show(self.ui, painter, self.chart_id, plan, look, live);
+    }
+
+    fn pane(&mut self, _painter: &egui::Painter, layout: &FrameLayout, slot: &PaneSlot) {
+        // A script waiting for its inputs has nothing to act on yet.
         if self.card.pending_script(slot.id).is_some() {
-            paint_pane_title(painter, layout, slot, true);
             return;
         }
         let hovered = self.ui.rect_contains_pointer(slot.rect);
-        paint_pane_title(painter, layout, slot, hovered);
         // The panes of waiting scripts come last and there is nothing in them to trade places with.
         let waiting = self
             .card
@@ -124,7 +139,7 @@ impl Overlays for LiveOverlays<'_> {
             egui::Id::new(("pane-buttons", self.chart_id, slot.id)),
             slot.rect,
             layout.plot.right(),
-            pane_title(painter, layout, slot).1,
+            slot.legend,
             slot.tables,
             &layout.style,
             buttons::PaneState {

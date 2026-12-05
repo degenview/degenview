@@ -553,9 +553,14 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
         ticker: ticker.to_owned(),
         ticker_id: symbol_key.to_owned(),
         currency: source.map_or_else(|| "USD".to_owned(), |source| source.price_currency(ticker)),
-        kind: "crypto".to_owned(),
+        kind: source
+            .map_or("crypto", |source| source.syminfo_kind(ticker))
+            .to_owned(),
         base_currency: None,
-        grid: source.map_or(Grid::Utc, |source| source.grid()),
+        grid: source.map_or(Grid::Utc, |source| source.market_grid(ticker)),
+        data_delay_ms: source
+            .and_then(|source| source.data_delay(ticker))
+            .map_or(0, |delay| delay.as_millis() as i64),
         ..SymbolInfo::default()
     }
 }
@@ -1456,6 +1461,24 @@ mod tests {
             ("NOWHERE:THING", "USD"),
         ] {
             assert_eq!(symbol_info(key).currency, currency, "{key}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod symbol_info_tests {
+    use super::symbol_info;
+
+    /// An alert reads the same `syminfo.type` as a chart, so its sessions are the market's own.
+    #[test]
+    fn an_alerts_market_says_what_kind_it_is() {
+        for (key, kind) in [
+            ("YAHOO:AAPL", "stock"),
+            ("ALPACA:AAPL", "stock"),
+            ("YAHOO:^GSPC", "index"),
+            ("BINANCE:BTCUSDT", "crypto"),
+        ] {
+            assert_eq!(symbol_info(key).kind, kind, "{key}");
         }
     }
 }

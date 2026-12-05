@@ -1,5 +1,6 @@
 //! The interpreter: the session that runs a compiled program bar by bar, the state it accumulates, runtime values, call routing and the request.* sites.
 
+pub mod arrays;
 pub mod call_binding;
 pub(in crate::pine) mod call_routes;
 pub mod containers;

@@ -5,8 +5,9 @@ pub mod canvas;
 pub(in crate::ui) mod card;
 pub(in crate::ui) mod cmc_gauge;
 pub mod context_menu;
+pub mod indicator_action;
 pub mod indicator_picker;
-pub mod indicator_strip;
+pub(in crate::ui) mod legend;
 pub mod notice;
 pub mod object_tree;
 #[cfg(test)]
@@ -20,4 +21,5 @@ pub mod settings;
 pub mod snapshot_scene;
 pub mod symbol_picker;
 pub mod table_view;
+pub(in crate::ui) mod time_tag;
 pub mod type_menu;

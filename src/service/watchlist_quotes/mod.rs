@@ -154,7 +154,10 @@ fn run(
 
         // One socket per streamed source, for every product any visible sidebar shows of it.
         for (source, stream, products) in streams {
-            if sockets.get(&source).map(QuoteSocket::products) == Some(products.as_slice()) {
+            if let Some(socket) = sockets.get_mut(&source)
+                && !products.is_empty()
+                && (socket.products() == products || socket.retarget(stream, &products))
+            {
                 continue;
             }
             sockets.remove(&source);

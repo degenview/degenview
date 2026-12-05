@@ -26,15 +26,23 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are the
   the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
   paints the subscript count.
+- The time-axis tag (crosshair, locked time line, point pick, drawings' time lines) is
+  `ui::chart::time_tag` and reads as TradingView's: `Fri 04 Dec '26   21:56`, with seconds below a
+  minute, the date alone from a day up. The date is `i18n::datetime::axis_date`. Other screens keep
+  `format::timestamp`.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
 ## The header over the plot
 
-- Plot reaches the card's top edge; header (logo, symbol, compare pills, indicators, price) is drawn
-  over it after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset(HEADER_HEIGHT)`.
+- Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it
+  after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset`. It is one row
+  (`ChartCard::header_height`), two where the change wraps under the title or a CoinMarketCap index
+  series writes its value there. A "Latest" gauge card (`card::body::draws_gauge`) writes its
+  reading itself, in the plot below the header (`ChartCard::paint_gauge`), so its header does not.
+  The header shows no price: the axis tag and the values line do.
   `PriceScale.top`/`height` start below it (`view`'s `top_inset`): bars clear it by default, may be
   panned under. Plot, grid, clip and pointer areas are the whole card.
-- Top-anchored items (OHLC/compare readouts, replay pick tag and badge, logs-range tag,
+- Top-anchored items (values line, indicator legend, compare readouts, replay pick tag and badge, logs-range tag,
   paper-trading pills) use `ChartCard::below_header(plot)` or `top_inset`, never `plot.top()`.
   Vertical pan converts pixels via `scale.height`, not `plot.height()`.
 - Snapshot: no header, zero inset, `snapshot_size()` drops the strip; geometry is the plot below the
@@ -49,9 +57,8 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 - After the title comes one bar's change (`card/legend_change.rs`), as TradingView's legend reads
   it (measured 2026-12-03): close against the previous bar's close, `+7.60 (+2.94%)`, for the bar
   under the crosshair and else the last one; a bar that did not move has no sign. Where the title
-  row cannot hold all of it, it wraps beside the price under the title. Prediction markets and
-  indices show the percent alone, and a chart of several outcomes names the leading one's, as the
-  price beside it does.
+  row cannot hold all of it, it wraps under the title. Prediction markets and
+  indices show the percent alone, and a chart of several outcomes shows the leading one's.
 - Where the plot draws bars, its colour is the one that bar is drawn in, not the change's sign:
   `SeriesFrame::tint` shares the painters' own rules (`barcolor()`, the type's colours). On a line
   or area (and a line chart) it is green or red by the close against the previous one:
@@ -135,6 +142,10 @@ Read [chart overlays](../chart-overlays.md) first.
   included) is `Drawing::Shape { geometry: Geometry, style, text, locked, hidden, visibility }`. New
   fields need `#[serde(default)]`. Never store a pixel or derived corner. No older stored form has
   shipped: no compatibility readers.
+- The measurement made with Shift from the cursor is not a drawing but `DrawingLayer` view state
+  (`layer/measure.rs`, [Measuring with Shift](../drawing-tools.md#measuring-with-shift)). It goes
+  where the Ruler's goes (`Chart::drop_rulers`); code that wants it asks the card
+  (`measure_drawing`), as the snapshot does.
 - Style fields only some tools use are omitted at default (`skip_serializing_if`): `DrawingStyle` is
   written whole, else every drawing and synced record carries a pitchfork's levels.
 - A tool = one row of `Tool::spec()` (`Placement`, `Caps`) and `Tool::default_style()`, a `Geometry`

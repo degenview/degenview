@@ -113,7 +113,8 @@ impl ExecutionController {
         self
     }
 
-    /// Says how long the feed may still be changing a bar after its close, see
+    /// Says how long the feed may still be changing a bar after its close, on top of the delay its
+    /// market is published late by ([`SymbolInfo::data_delay_ms`]), see
     /// [`DataSource::settle_delay_ms`](degenview_market_core::DataSource::settle_delay_ms). Without it a bar
     /// closes by the clock, on the values it has then.
     pub fn with_settle_delay(mut self, delay_ms: Option<i64>) -> Self {
@@ -157,6 +158,16 @@ impl ExecutionController {
         self.session
             .detach_profiler()
             .map(|runtime| runtime.finish(completeness))
+    }
+
+    /// How many candles of requests have something kept for their next live tick.
+    #[cfg(test)]
+    pub(crate) fn carried_candles(&self) -> usize {
+        self.session
+            .request_carried
+            .values()
+            .map(std::collections::HashMap::len)
+            .sum()
     }
 
     /// Fixes the bar length scripts read as `timeframe.in_seconds()`. A price-based chart's bars
@@ -318,13 +329,16 @@ impl ExecutionController {
     /// has not closed is not one: a price-based chart's bars built from the forming candle close at
     /// no set time, and can be taken back.
     fn may_still_change(&self, bar: &Kline, now_ms: i64) -> bool {
-        bar.close_time <= now_ms && self.settle_delay_ms.is_some() && !self.has_settled(bar, now_ms)
+        bar.close_time <= self.session.symbol.market_time_ms(now_ms)
+            && self.settle_delay_ms.is_some()
+            && !self.has_settled(bar, now_ms)
     }
 
     /// Whether the newest bar, with nothing newer to go by, is finished.
     fn has_settled(&self, bar: &Kline, now_ms: i64) -> bool {
+        let market_ms = self.session.symbol.market_time_ms(now_ms);
         self.settle_delay_ms
-            .is_some_and(|delay| bar.close_time.saturating_add(delay) <= now_ms)
+            .is_some_and(|delay| bar.close_time.saturating_add(delay) <= market_ms)
     }
 
     fn can_apply_incrementally(&self, next: &[Kline], now_ms: i64) -> bool {
@@ -500,6 +514,35 @@ mod tests {
         (0..count)
             .map(|i| bar(i * 60_000, 10.0 + i as f64))
             .collect()
+    }
+
+    /// Ten minutes after the clock passed a late market's bar its values are still coming: it is
+    /// a tick, not a closed bar, until the quarter hour is over.
+    #[test]
+    fn a_late_markets_bar_closes_when_its_data_gets_there() {
+        let mut controller = ExecutionController::new(
+            "//@version=6\nindicator(\"T\")\nplot(barstate.isconfirmed ? 1 : 0)",
+            HashMap::new(),
+            SymbolInfo {
+                data_delay_ms: 900_000,
+                ..SymbolInfo::default()
+            },
+            None,
+            Limits::default(),
+            &NoLibraries,
+            None,
+            None,
+        )
+        .expect("valid controller");
+        let confirmed = |update: &ExecutionUpdate| update.output.plots[0].values.last().copied();
+
+        let loaded = controller.update(&[bar(0, 10.0)], None, 660_000);
+        assert_eq!(confirmed(&loaded), Some(Some(0.0)), "still forming");
+        let later = controller.update(&[bar(0, 11.0)], None, 670_000);
+        assert!(!later.rebuilt, "a tick, not another history");
+        assert_eq!(confirmed(&later), Some(Some(0.0)));
+        let done = controller.update(&[bar(0, 11.0)], None, 960_000);
+        assert_eq!(confirmed(&done), Some(Some(1.0)));
     }
 
     /// A feed that corrects bars for a while after they closed: the script keeps what it saw,

@@ -127,6 +127,7 @@ fn stub_related(asset: &str) -> Vec<SearchResult> {
 
 const STUB: Backend = Backend {
     search: stub_search,
+    known: |_, _| Vec::new(),
     related: stub_related,
     trending: stub_trending,
     coin_names: stub_coin_names,
@@ -547,6 +548,10 @@ fn tab_walks_the_market_tabs_and_each_narrows_the_list() {
     assert_eq!(rig.names(), ["BTC — Grayscale Bitcoin Mini Trust"]);
     rig.key(Key::Tab, Modifiers::NONE);
     rig.settle();
+    assert_eq!(rig.picker.scope, Scope::Indices);
+    assert!(rig.names().is_empty());
+    rig.key(Key::Tab, Modifiers::NONE);
+    rig.settle();
     assert_eq!(rig.picker.scope, Scope::Crypto);
     assert!(!rig.names().iter().any(|name| name.contains("Grayscale")));
     rig.key(Key::Tab, Modifiers::NONE);
@@ -643,7 +648,7 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, and Oanda."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, and Oanda."),
         "{shown:?}"
     );
     assert!(
@@ -751,6 +756,7 @@ fn the_watchlists_tab_is_the_last_tab_and_tab_wraps_to_all() {
     let mut rig = Rig::new(1100.0, "btc");
     for expected in [
         Scope::Stocks,
+        Scope::Indices,
         Scope::Crypto,
         Scope::Forex,
         Scope::Predictions,
@@ -1139,7 +1145,7 @@ fn the_dashboards_tab_lists_the_indices_then_the_portfolio_views() {
     assert_eq!(names.len(), 8, "{names:?}");
     assert_eq!(names[0], "Altcoin Season History");
     assert_eq!(names[4], "Portfolio Value Chart");
-    assert_eq!(rig.heads(), ["Market indices", "Portfolio"]);
+    assert_eq!(rig.heads(), ["Crypto sentiment", "Portfolio"]);
     // Nothing on this tab has a price to fetch.
     assert!(rig.picker.highlighted().is_none());
     rig.type_text("allocation");
@@ -1194,7 +1200,7 @@ fn the_portfolio_filter_scopes_the_cards() {
 fn without_a_portfolio_the_tab_offers_the_indices_and_says_where_views_come_from() {
     let mut rig = dashboards_rig(false);
     assert_eq!(rig.names().len(), 4);
-    assert_eq!(rig.heads(), ["Market indices"]);
+    assert_eq!(rig.heads(), ["Crypto sentiment"]);
     let ctx = rig.screen.ctx.clone();
     let listing = rig.picker.listing(&ctx);
     assert!(rig.picker.rows(&listing).note.is_some());
@@ -1460,7 +1466,7 @@ fn a_venue_nothing_serves_is_named_and_the_symbol_searched_everywhere() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "KUCOIN isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, and Oanda."),
+            == "KUCOIN isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, and Oanda."),
         "{shown:?}"
     );
     assert!(
@@ -1477,7 +1483,7 @@ fn a_plain_miss_lists_the_venues_that_were_searched() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, and Oanda."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, and Oanda."),
         "{shown:?}"
     );
     rig.picker.set_venue(Some(DataSource::Coinbase));
@@ -1559,9 +1565,10 @@ fn comparing_offers_only_the_tabs_whose_markets_can_be_drawn_over_a_chart() {
         seen.push(rig.picker.scope);
     }
     assert_eq!(
-        seen[..5],
+        seen[..6],
         [
             Scope::Stocks,
+            Scope::Indices,
             Scope::Crypto,
             Scope::Forex,
             Scope::Watchlists,
