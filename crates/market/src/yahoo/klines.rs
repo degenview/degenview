@@ -24,6 +24,11 @@
 //! with a later `period2` and dropped only if that answer holds a later trade and not the bar
 //! (`Yahoo::confirm_end`).
 //!
+//! An intraday range that ends before a split is answered with the prices from before it, one that
+//! ends after it with adjusted ones (measured 2026-12-05 on `SENEB`, 5:1 on 11-17; days are
+//! adjusted whatever the range). So the source states no `CandleSource::request_reach`: the answers
+//! of two requests are not put together.
+//!
 //! A `period1` is never in a weekend: Yahoo answers `^VIX`'s days with a 500 ("Server caught an
 //! exception") for one on the Sunday US daylight saving time begins.
 
