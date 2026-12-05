@@ -3,8 +3,9 @@ use super::framing::{
     RUBBER_REACH, SNAP, Step, multiplier_text, resist,
 };
 use crate::model::chart::canvas::visible_window;
-use crate::model::chart::viewport::{ChartViewport, HorizontalViewport, PriceRange};
+use crate::model::chart::viewport::{BarWidths, ChartViewport, HorizontalViewport, PriceRange};
 use eframe::egui::{Vec2, vec2};
+use std::sync::Arc;
 
 const PLOT: Vec2 = vec2(800.0, 400.0);
 
@@ -830,4 +831,50 @@ fn a_dial_is_written_with_up_to_two_decimals_and_no_trailing_zeros() {
     ] {
         assert_eq!(multiplier_text(value), text, "{value}");
     }
+}
+
+// MARK: Uneven slots (Volume Candles)
+
+/// 500 bars, the oldest 200 far wider than the rest, captured with its centre among the narrow
+/// ones and 130 units across.
+fn uneven_base() -> (Base, Arc<BarWidths>) {
+    let volumes = (0..500).map(|index| if index < 200 { 1000.0 } else { 10.0 });
+    let widths = Arc::new(BarWidths::by_volume(volumes).expect("volume"));
+    let base = Base {
+        start_bar_center: widths.units_at(350.0),
+        bars_in_view: 130.0,
+        total_bars: 500,
+        reserved: 10,
+        widths: Some(Arc::clone(&widths)),
+        ..base()
+    };
+    (base, widths)
+}
+
+/// The unit at the middle of `view`'s picture, which reserves no slots.
+fn middle_unit(view: &ChartViewport, widths: &BarWidths) -> f64 {
+    let right = widths.units_at(500.0 - view.horizontal.right_offset);
+    right - view.horizontal.visible as f64 / 2.0
+}
+
+#[test]
+fn the_width_dial_keeps_the_middle_of_uneven_slots() {
+    let (base, widths) = uneven_base();
+    for width in [MIN, 1.0, MAX] {
+        let view = framed(width, 1.0, 0.0, 0.0).viewport(&base, PLOT);
+        let middle = middle_unit(&view, &widths);
+        assert!(
+            (middle - base.start_bar_center).abs() < 1e-6,
+            "{width}: {middle} != {}",
+            base.start_bar_center
+        );
+    }
+}
+
+#[test]
+fn a_move_over_uneven_slots_is_as_far_as_the_pointer_went() {
+    let (base, widths) = uneven_base();
+    let view = framed(1.0, 1.0, -10.0, 0.0).viewport(&base, PLOT);
+    let moved = base.start_bar_center - middle_unit(&view, &widths);
+    assert!((moved - 10.0).abs() < 1e-6, "{moved}");
 }

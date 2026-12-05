@@ -586,7 +586,7 @@ fn every_drag_direction_captures_the_same_portion() {
         rig.drag(start, end);
         let capture = single(&rig);
         sizes.push(capture.size());
-        bases.push(*capture.base());
+        bases.push(capture.base().clone());
     }
     assert!(sizes.iter().all(|size| *size == sizes[0]), "{sizes:?}");
     assert!(bases.iter().all(|base| *base == bases[0]));

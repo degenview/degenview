@@ -285,7 +285,7 @@ impl ChartCard {
             IndicatorConfig::default()
         };
         let viewport = frame.viewport.as_ref().unwrap_or(&self.viewport);
-        let extent = self.extent_of(viewport, &outputs, line, bars.len(), frame.reserved);
+        let extent = self.extent_of(viewport, &outputs, line, (bars, chart_type), frame.reserved);
         let framing = Framing {
             viewport,
             extent: &extent,

@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use super::bar_widths::{BarWidths, slot_at, units_at};
-use super::{HorizontalViewport, MIN_RELATIVE_SPAN, PriceRange};
+use super::{BarAxis, HorizontalViewport, MIN_RELATIVE_SPAN, PriceRange};
 
 /// The narrowest rectangle, in points, that counts as a selection. Below it the press was a click
 /// with a little hand jitter, and a zoom to it would be extreme.
@@ -187,10 +187,11 @@ pub fn horizontal(
     reserved: usize,
 ) -> Option<HorizontalViewport> {
     let across = slots_across(selection, slots)?;
+    let axis = BarAxis::new(total, reserved, slots.widths.as_deref());
     let mut view = HorizontalViewport::default();
-    view.set_visible(bars_between(slots, across, reserved), total);
+    view.set_visible(bars_between(slots, across, reserved), axis);
     view.right_offset = centred_offset(slots, across, view.visible, total, reserved);
-    view.clamp(total);
+    view.clamp(axis);
     Some(view)
 }
 
@@ -211,7 +212,7 @@ pub fn portion(selection: &Selection, slots: &Slots, total: usize) -> Option<Hor
         visible,
         right_offset: offset,
     };
-    Some(picture.keeping_a_bar(total))
+    Some(picture.keeping_a_bar(BarAxis::new(total, 0, slots.widths.as_deref())))
 }
 
 /// The price range between two prices read off the plot's price scale, for a manual range.

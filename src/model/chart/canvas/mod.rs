@@ -575,6 +575,8 @@ pub struct Window {
     pub lead: f32,
     /// All the slots of the plot.
     pub slots: usize,
+    /// Empty slots past the newest bar that reach into the plot, a partly shown one included.
+    pub ahead: usize,
 }
 
 impl Window {
@@ -624,6 +626,8 @@ pub fn visible_window_of(
         end,
         lead: (start as f64 - first) as f32,
         slots,
+        // A sliver of a slot (float noise from the offset) is not a slot.
+        ahead: (edge - len as f64 - 1e-3).ceil().max(0.0) as usize,
     }
 }
 

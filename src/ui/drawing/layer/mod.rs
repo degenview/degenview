@@ -421,10 +421,13 @@ impl Projection<'_> {
             return Pos2::new(x, shaped.y);
         }
         if (x - from.x).abs() <= 0.5 {
-            let step = self.slot_width.copysign(was);
-            x = slots.middle_under(from.x + step, within);
+            // By bar, not by distance: a wide slot swallows a step of an ordinary one.
+            let own = slots.at(from.x).floor();
+            let beside = |step: f64| slots.middle_under(slots.centre(own + step), within);
+            let step = f64::from(was.signum());
+            x = beside(step);
             if (x - from.x).abs() <= 0.5 {
-                x = slots.middle_under(from.x - step, within);
+                x = beside(-step);
             }
         }
         let scale = ((x - from.x) / was).abs();

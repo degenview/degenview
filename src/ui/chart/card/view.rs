@@ -127,17 +127,15 @@ impl ViewGeometry {
     pub fn framing_base(&self) -> Base {
         let slots = f64::from(self.plot.width() / self.slot_width);
         let first = self.start as f64 - f64::from(self.lead);
-        // The slot coordinate on the plot's right edge, which a viewport's offset counts from.
-        let across = self.slots();
-        let edge = across.slot_at(across.units_at(first) + slots);
         Base {
-            start_bar_center: edge - slots / 2.0,
+            start_bar_center: self.slots().units_at(first) + slots / 2.0,
             bars_in_view: slots,
             price: PriceRange::new(self.minimum, self.maximum),
             logarithmic: self.logarithmic,
             total_bars: self.total,
             reserved: self.reserved,
             plot: self.plot.size(),
+            widths: self.widths.clone(),
         }
     }
 
@@ -214,9 +212,17 @@ impl ChartCard {
     /// follow each bar's volume. `None` for every other type, and without volume.
     pub(super) fn weigh(&self, bars: &[Kline], chart_type: ChartType) -> Option<Arc<BarWidths>> {
         (chart_type == ChartType::VolumeCandles)
-            .then(|| BarWidths::by_volume(bars.iter().map(|bar| bar.volume)))
+            .then(|| self.width_cache.of(bars))
             .flatten()
-            .map(Arc::new)
+    }
+
+    /// [`Self::weigh`] as the chart is set now: for what measures the view outside the passes
+    /// that are told the type they draw.
+    pub(super) fn bar_widths(&self, bars: &[Kline]) -> Option<Arc<BarWidths>> {
+        let chart_type = self.appearance.style.chart_type;
+        self.market_volume
+            .then(|| self.weigh(bars, chart_type))
+            .flatten()
     }
 
     /// The clock the bars a frame draws follow; `None` for a price-based chart, a series whose
@@ -357,7 +363,8 @@ impl ChartCard {
     /// The open times of the first and last candle the plot shows: what `chart.left_visible_bar_time`
     /// and `chart.right_visible_bar_time` read. A run that reads them is given this range.
     pub(crate) fn visible_open_range(&self, candles: &[Kline]) -> Option<(i64, i64)> {
-        let window = self.window(self.framing(), candles.len(), self.bar_widths.as_deref());
+        let widths = self.bar_widths(candles);
+        let window = self.window(self.framing(), candles.len(), widths.as_deref());
         candles
             .get(window.start..window.end)
             .and_then(|visible| Some((visible.first()?.open_time, visible.last()?.open_time)))

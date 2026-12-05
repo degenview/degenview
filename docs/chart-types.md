@@ -110,14 +110,17 @@ else on the chart (volume bars, indicators, scripts, drawings, crosshair, time a
 same slots. Bars without volume fall back to even slots.
 
 `viewport::BarWidths` holds the widths and `viewport::zoom::Slots` is the one mapping between bars
-and pixels; nothing else works out a bar's x. The viewport is unchanged: `visible` counts ordinary
-slots across the plot and `right_offset` still counts bars, so a plot shows more or fewer bars than
-`visible`.
+and pixels; nothing else works out a bar's x. The viewport holds two measures: `visible` counts
+ordinary slot widths ("units") across the plot and `right_offset` counts bars, so a plot shows more
+or fewer bars than `visible`. `viewport::BarAxis` is the one place they are turned into each other;
+pan and zoom limits, Scroll to bar, the Screenshot Studio's framing and linked charts' time ranges
+all go through it. Never add or subtract `visible` and a bar count directly. The chart card builds
+the width table once per series and shares it (`card/width_cache.rs`).
 
 Not verified, or not done:
 
-* a chart linked to a Volume Candles chart matches its right edge, not the exact span of time;
-* the time labels are spaced for the narrowest slot, so they can be sparser than TradingView's.
+* the time labels are spaced for the narrowest slot, so they can be sparser than TradingView's;
+* older history is asked for by the bar count the plot would hold in even slots.
 
 ## Candle geometry
 

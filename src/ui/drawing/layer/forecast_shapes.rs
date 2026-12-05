@@ -502,6 +502,11 @@ fn forecast(
     Some(screen)
 }
 
+/// Whether a candle `half` wide either side of `x` is wholly past a side of the plot.
+fn off_plot(proj: &Projection, x: f32, half: f32) -> bool {
+    x + half < proj.plot.left() - 2.0 || x - half > proj.plot.right() + 2.0
+}
+
 // MARK: Bars pattern
 
 fn bars_pattern(
@@ -513,15 +518,13 @@ fn bars_pattern(
     let mut screen = Screen::empty();
     screen.handles = vertex_handles(points);
     let first = proj.times.index_of(pattern.at.time_ms);
-    let half = series::candle_half_width(proj.slot_width);
     let color = style.stroke.color;
-    let plot = proj.plot.expand2(vec2(half + 2.0, 0.0));
     let mut path: Vec<Pos2> = Vec::new();
     for (index, bar) in pattern.shown().iter().enumerate() {
         let x = proj.x_at_index(first + index as f64);
         let slot = proj.width_at(first + index as f64);
         let half = series::candle_half_width(slot);
-        if x < plot.left() || x > plot.right() {
+        if off_plot(proj, x, half) {
             continue;
         }
         let y = |offset: f64| proj.scale.y(pattern.at.price + offset);
@@ -612,13 +615,11 @@ fn ghost_feed(
         f64::from(options.variance) / 100.0,
         seed,
     );
-    let half = series::candle_half_width(proj.slot_width);
-    let plot = proj.plot.expand2(vec2(half + 2.0, 0.0));
     for (index, candle) in candles.iter().enumerate() {
         let x = proj.x_at_index(from + (index + 1) as f64);
         let slot = proj.width_at(from + (index + 1) as f64);
         let half = series::candle_half_width(slot);
-        if x < plot.left() || x > plot.right() {
+        if off_plot(proj, x, half) {
             continue;
         }
         let [open, high, low, close] = [

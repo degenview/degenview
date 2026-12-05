@@ -1361,3 +1361,28 @@ fn a_broken_place_or_time_is_answered_without_a_hang() {
         );
     }
 }
+
+// MARK: Uneven slots (Volume Candles)
+
+#[test]
+fn a_range_over_uneven_slots_is_the_bars_on_screen_and_comes_back_whole() {
+    use crate::model::chart::viewport::BarWidths;
+    let data = bars(T0, HOUR, 500);
+    let volumes = (0..500).map(|index| if index < 400 { 10.0 } else { 100.0 });
+    let widths = BarWidths::by_volume(volumes).expect("volume");
+    let axis = TimeAxis::new(&data).weighted(Some(&widths));
+    let leader = view(120, 0.0);
+    let range = axis.range_of(&leader).expect("bars");
+    // The newest 100 bars are wide: far fewer than 120 fill the plot.
+    let left = widths.slot_at(widths.units_at(500.0) - 120.0);
+    assert!(left > 380.0, "{left}");
+    assert!((range.left - axis.time_at(left).expect("bars")).abs() < 1.0);
+
+    // The same chart following that range shows what the leader does, at the same zoom.
+    let change = HorizontalChange::between(&view(60, 0.0), &leader, &axis).expect("zoomed");
+    let followed = follow(BOTH, &change, None, &axis, &view(60, 0.0));
+    assert_eq!(followed.viewport, leader);
+    // A chart of even slots shows the same time range, in its own count of bars.
+    let even = follow(BOTH, &change, None, &TimeAxis::new(&data), &view(60, 0.0));
+    assert_eq!(even.viewport.visible, (500.0 - left).round() as usize);
+}
