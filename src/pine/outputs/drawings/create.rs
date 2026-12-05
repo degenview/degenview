@@ -322,13 +322,14 @@ pub(super) fn chart_point(
     args: &[Arg],
     state: &mut RuntimeState,
     bar: &Kline,
+    time_now: i64,
 ) -> Result<RuntimeValue, Diagnostic> {
     let b = bind(args, parameters(name));
     let mut index = b.get("index").cloned();
     let mut time = b.get("time").cloned();
     if name == "chart.point.now" {
         index = Some(RuntimeValue::Int(state.bar_index));
-        time = Some(RuntimeValue::Int(bar.open_time));
+        time = Some(RuntimeValue::Int(time_now));
     }
     let price = b
         .get("price")

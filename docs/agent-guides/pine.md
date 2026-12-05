@@ -576,6 +576,14 @@ workers that fetch candles.
   `ta.vwap` and `strategy.risk.max_intraday_filled_orders` start the day at 04:00 extended, 20:00
   on 24 hours and 21:00 on 23 hours, as ours do on the same bar times. Reading `session.is*` on its
   23 hour chart fails there ("Internal server study error"), so those flags are by analogy.
+- A stock's day, week or month bar is stamped at a midnight, and a script reads TradingView's times
+  instead (`Session::bar_sessions`, so not on a price-based chart and by the chart's own
+  `Timeframe`; measured on `NASDAQ:AAPL`): `time` 09:30 on its first
+  trading day, `time_close` the close of its last (13:00 on a half day), `time_tradingday` that last
+  day. Only what a script reads is converted (`Session::script_time`, and everything built on it:
+  history, calendar parts, `time()`, trade and `chart.point.now` times, `{{time}}`). Bar keys
+  (ticks, alert events, logs, requests) stay the stamps. A new way of handing a script a bar's time
+  goes through `script_time`.
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
   UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
   `session::is_early_close`, regular to 13:00 and post- to 17:00). On a regular chart

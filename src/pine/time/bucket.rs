@@ -3,7 +3,7 @@
 //! [`Grid`]: a length that is a whole timeframe (`30S`, `5` minutes, `1D`, `2W`, `3M`, `12M`) gets
 //! its buckets, quarters and years included. Any other length (90.5 seconds) floors onto the epoch.
 
-use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::bucket::{Calendar, Grid, Sessions};
 use degenview_market_core::{TimeUnit, Timeframe};
 
 const MINUTE: i64 = 60;
@@ -101,6 +101,19 @@ pub fn following_end(grid: Grid, start: i64, seconds: f64) -> i64 {
         Some(timeframe) => grid.following_end_ms(timeframe, start),
         None => start + 2 * epoch_grid_ms(seconds),
     }
+}
+
+/// The sessions of a stock's day, week or month bar stamped `open_time`; `None` for any other.
+pub fn sessions(grid: Grid, open_time: i64, seconds: f64) -> Option<Sessions> {
+    let timeframe = timeframe_of(seconds)?;
+    Calendar { grid, timeframe }.sessions(open_time)
+}
+
+/// The `time` a script reads for the bar stamped `open_time`: the stamp, except that TradingView
+/// opens a stock's day, week or month at 09:30 on its first trading day. What the app keys bars by
+/// stays the stamp.
+pub fn script_time(grid: Grid, open_time: i64, seconds: f64) -> i64 {
+    sessions(grid, open_time, seconds).map_or(open_time, |sessions| sessions.open_ms)
 }
 
 /// Where the bar that opens at `open_time` closes (exclusive), for a bar length in seconds: the end of
