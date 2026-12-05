@@ -248,9 +248,10 @@ impl Validator<'_> {
         body: &[Statement],
         range: SourceRange,
     ) {
-        // A method may share a builtin's name: it is picked by receiver type. A reserved word it
-        // may not.
-        if self.methods.contains(name) {
+        // A method may share a builtin's name, picked by receiver type, and a builtin function's
+        // name is free for a function, which also leaves a builtin variable of it (`year`) as it
+        // was: neither warns. A reserved word neither may take.
+        if self.methods.contains(name) || symbol_catalog::is_function(name) {
             self.check_reserved(name, range);
         } else {
             self.check_name(name, range, None);
