@@ -274,6 +274,16 @@ impl ChartDrawings {
         all
     }
 
+    /// Whether [`Self::stored`] would give `saved`, without building it: asked every frame.
+    fn stored_is(&self, market: &str, saved: &MarketDrawings) -> bool {
+        let shown = self
+            .shown
+            .iter()
+            .filter(|drawing| !is_ruler(drawing) && !is_shared(drawing));
+        let waiting = saved.sets().filter(|(key, _)| *key != market);
+        shown.eq(saved.get(market)) && self.parked.sets().eq(waiting)
+    }
+
     /// Replaces every set of the chart's own: the one of `market` goes on screen, the rest wait.
     /// A ruler and the shared drawings on screen stay, and ids already used stay taken.
     fn set_stored(&mut self, market: &str, mut stored: MarketDrawings) {
@@ -355,6 +365,11 @@ impl Chart {
     /// a layout is compared with.
     pub(in crate::workspace) fn stored_drawings(&self) -> MarketDrawings {
         self.drawings.stored(&self.drawing_market())
+    }
+
+    /// Whether [`Self::stored_drawings`] is `saved`.
+    pub(in crate::workspace) fn stored_drawings_are(&self, saved: &MarketDrawings) -> bool {
+        self.drawings.stored_is(&self.drawing_market(), saved)
     }
 
     /// Puts `stored` on the chart: the set of the market it shows becomes the drawings, the rest
