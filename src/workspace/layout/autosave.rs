@@ -127,6 +127,7 @@ mod tests {
                 appearance: crate::model::ChartAppearance::default(),
                 card: None,
                 overlays: Default::default(),
+                studies: None,
             }],
             columns: vec![vec![1]],
             sync: Default::default(),
