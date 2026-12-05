@@ -7517,6 +7517,10 @@ msgid "Its answers are fixed examples. The balances, orders and fills do not cha
 msgstr "它的返回是固定的示例。下单、修改或撤单时，余额、订单和成交都不会变化，也没有实时价格。"
 
 #: src/host/mcp/confirmation.rs
+msgid "Its drawings go with it, except synced ones."
+msgstr "它的绘图也会一并删除，已同步的除外。"
+
+#: src/host/mcp/confirmation.rs
 msgid "Its drawings go with it."
 msgstr "它的绘图也会一并删除。"
 
@@ -9774,6 +9778,15 @@ msgstr[0] "{count} 个新版本"
 msgid "{count} of them is synced and goes from other charts too."
 msgid_plural "{count} of them are synced and go from other charts too."
 msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。"
+
+#: src/host/mcp/confirmation.rs
+msgid ""
+"{count} of them is synced and goes from other charts too. The user can undo it"
+" in the app."
+msgid_plural ""
+"{count} of them are synced and go from other charts too. The user can undo it "
+"in the app."
+msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。用户可以在应用中撤销。"
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
