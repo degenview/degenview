@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The price and time axes can be dragged while a drawing waits for its next point, and such a drag no longer places that point.",
+      "de": "Preis- und Zeitachse lassen sich ziehen, während eine Zeichnung auf ihren nächsten Punkt wartet, und ein solches Ziehen setzt diesen Punkt nicht mehr.",
+      "es": "El eje de precios y el eje de tiempo se pueden arrastrar mientras un dibujo espera su siguiente punto, y ese arrastre ya no coloca el punto.",
+      "ru": "Шкалу цен и шкалу времени можно перетаскивать, пока рисунок ждёт следующую точку, и такое перетаскивание больше не ставит эту точку.",
+      "zh": "绘图等待下一个点时，现在可以拖动价格轴和时间轴，且这样的拖动不会再放置该点。"
+    }
+  }
+]

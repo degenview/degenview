@@ -22,6 +22,7 @@ mod gann_tests;
 mod line_shapes;
 #[cfg(test)]
 mod line_tests;
+mod measure;
 mod menu;
 mod note_shapes;
 mod pattern_shapes;
@@ -109,7 +110,7 @@ pub struct DrawingFrame<'a> {
     pub commands: Vec<DrawingCommand>,
     /// `Some(x)` means set the selection to `x` (`Some(vec![])` clears it).
     pub select: Option<Vec<u64>>,
-    /// An Escape press was spent cancelling a draft or edit on this card.
+    /// An Escape press was spent cancelling a draft, edit or measurement on this card.
     pub escape_consumed: bool,
     /// The held tool is to be put down, back to the crosshair: a drawing was committed with
     /// `keep_drawing` off, or the chart was right-clicked.
@@ -512,6 +513,17 @@ enum Gesture {
     Edit(Edit),
 }
 
+impl Gesture {
+    /// A press on the plot is held on it. An edit lasts exactly as long as its press; a draft
+    /// also waits between clicks, holding nothing.
+    fn holds_press(&self) -> bool {
+        match self {
+            Self::Draft(draft) => draft.dragging,
+            Self::Edit(_) => true,
+        }
+    }
+}
+
 struct CacheEntry {
     drawing: Drawing,
     key: ProjectionKey,
@@ -521,6 +533,8 @@ struct CacheEntry {
 #[derive(Default)]
 pub(in crate::ui) struct DrawingLayer {
     gesture: Option<Gesture>,
+    /// A measurement made with Shift from the cursor: view state, never a drawing.
+    measure: Option<measure::Measure>,
     /// The Eraser's sweep: what the pointer has passed over since the press.
     sweep: Option<erase::Sweep>,
     /// The Eraser is over a locked drawing, which it leaves alone.
@@ -620,10 +634,31 @@ fn constrained(
     }
 }
 
+/// The modifiers the primary button was pressed or released with, when that was this frame. The
+/// frame's own are its last state: a key let go just after the button, within the same frame, is
+/// already gone from them.
+fn button_modifiers(ui: &egui::Ui, pressed: bool) -> Option<egui::Modifiers> {
+    ui.input(|input| {
+        input.events.iter().rev().find_map(|event| match event {
+            egui::Event::PointerButton {
+                button: PointerButton::Primary,
+                pressed: down,
+                modifiers,
+                ..
+            } if *down == pressed => Some(*modifiers),
+            _ => None,
+        })
+    })
+}
+
 impl DrawingLayer {
-    /// Whether a gesture owns the plot drag, so the card must not pan.
+    /// Whether the press being held is the drawings', so the card must not act on its drag.
+    /// Something waiting for its next click holds none: the axes and panes stay draggable.
     pub(in crate::ui) fn claims_drag(&self) -> bool {
-        self.gesture.is_some() || self.sweep.is_some() || self.cancelled_drag
+        self.gesture.as_ref().is_some_and(Gesture::holds_press)
+            || self.measure_holds_press()
+            || self.sweep.is_some()
+            || self.cancelled_drag
     }
 
     /// The pointer is over a drawing it could pick (last frame's hover).
@@ -648,10 +683,11 @@ impl DrawingLayer {
 
     /// Drops everything in progress on the drawings shown, committing nothing: the gesture, an
     /// inline text edit (a draft too, so keeping it later adds nothing), the table cell being
-    /// started or selected and the open menu. For a chart that shows another market, whose
-    /// drawings these are not.
+    /// started or selected, a measurement and the open menu. For a chart that shows another
+    /// market, whose drawings these are not.
     pub(in crate::ui) fn abandon(&mut self) {
         self.abort();
+        self.measure = None;
         self.sweep = None;
         self.text_edit = None;
         self.pending_cell = None;
@@ -776,6 +812,15 @@ impl DrawingLayer {
         if matches!(&self.gesture, Some(Gesture::Draft(draft)) if draft.tool != frame.tool) {
             self.abort();
         }
+        // A measurement is the cursor's: another tool, a cursor that does not pick, or a window
+        // that loses focus while it is being made ends it.
+        if frame.tool != Tool::Cursor
+            || frame.erases()
+            || frame.is_inert()
+            || (!focused && self.is_measuring())
+        {
+            self.measure = None;
+        }
         if frame.erases() {
             self.update_eraser(ui, response, proj, frame, pointer, unseen);
             self.set_cursor(ui, pointer.filter(|_| response.hovered()), frame, plot);
@@ -804,6 +849,7 @@ impl DrawingLayer {
 
         self.hover = None;
         if self.gesture.is_none()
+            && !self.is_measuring()
             && response.hovered()
             && let Some(point) = pointer.filter(|point| plot.contains(*point))
         {
@@ -811,23 +857,25 @@ impl DrawingLayer {
         }
 
         let primary = PointerButton::Primary;
-        if response.drag_started_by(primary) {
-            let began = press.filter(|point| plot.contains(*point));
-            if let Some(point) = began {
-                self.begin_drag(point, modifiers, frame, proj);
-            } else if matches!(&self.gesture, Some(Gesture::Draft(_))) {
-                self.begin_press_in_draft();
-            }
+        // Only a drag begun on the plot is the drawings': one on an axis or a pane is the chart's.
+        if response.drag_started_by(primary)
+            && let Some(point) = press.filter(|point| plot.contains(*point))
+        {
+            let held = button_modifiers(ui, true).unwrap_or(modifiers);
+            self.begin_drag(point, held, frame, proj);
         }
         if response.dragged_by(primary)
             && let Some(point) = pointer
         {
+            self.measure_to(proj.clamp(point), modifiers, frame, proj);
             self.continue_drag(proj.clamp(point), modifiers, frame, proj);
         }
         if response.drag_stopped_by(primary) {
             self.cancelled_drag = false;
             let at = pointer.map(|point| proj.clamp(point));
-            self.finish_drag(at, modifiers, frame, proj);
+            let held = button_modifiers(ui, false).unwrap_or(modifiers);
+            self.measure_drag_stopped(at, held, frame, proj);
+            self.finish_drag(at, held, frame, proj);
         }
         if response.clicked()
             && let Some(point) = response
@@ -837,7 +885,10 @@ impl DrawingLayer {
         {
             // A fast third click (egui counts it as a triple) is still the second click of a double.
             let double = response.double_clicked() || response.triple_clicked();
-            self.click(point, modifiers, double, frame, proj);
+            let held = button_modifiers(ui, false).unwrap_or(modifiers);
+            if !self.measure_click(point, held, frame, proj) {
+                self.click(point, held, double, frame, proj);
+            }
         }
         if frame.is_menu_click(response)
             && let Some(point) = response
@@ -845,7 +896,15 @@ impl DrawingLayer {
                 .or(pointer)
                 .filter(|point| plot.contains(*point))
         {
-            self.secondary_click(point, frame, proj);
+            // A right-click takes a measurement off and opens no menu.
+            if self.measure.take().is_none() {
+                self.secondary_click(point, frame, proj);
+            }
+        }
+
+        // A measurement started by a click follows the pointer.
+        if let Some(point) = pointer.filter(|point| plot.contains(*point)) {
+            self.measure_to(point, modifiers, frame, proj);
         }
 
         // A draft follows the pointer between clicks.
@@ -888,7 +947,8 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
-        let escape = crate::ui::kit::focus::escape_below_popups(ui.ctx());
+        // A press already spent (on a measurement, a script's point) is not spent twice.
+        let escape = !frame.escape_consumed && crate::ui::kit::focus::escape_below_popups(ui.ctx());
         let (enter, delete, backspace) = ui.input(|input| {
             (
                 input.key_pressed(egui::Key::Enter),
@@ -978,6 +1038,9 @@ impl DrawingLayer {
         if let Some(Gesture::Draft(_)) = &self.gesture {
             // A press while a draft waits for its next anchor: the anchor lands at release.
             self.begin_press_in_draft();
+            return;
+        }
+        if self.measure_drag_started(press, modifiers, frame, proj) {
             return;
         }
         if frame.tool == Tool::Cursor {
@@ -1469,6 +1532,7 @@ impl DrawingLayer {
             Some(Gesture::Edit(_)) => Some(CursorIcon::Grabbing),
             Some(Gesture::Draft(_)) => Some(CursorIcon::Crosshair),
             None if !over_plot => None,
+            None if self.is_measuring() => Some(CursorIcon::Crosshair),
             None if frame.erases() && self.erase_blocked => Some(CursorIcon::NotAllowed),
             None if frame.erases() => Some(CursorIcon::Crosshair),
             None if frame.tool != Tool::Cursor => Some(CursorIcon::Crosshair),
@@ -1561,6 +1625,10 @@ impl DrawingLayer {
 
         if let Some(Gesture::Draft(draft)) = &gesture {
             self.paint_draft(&clipped, proj, frame, draft);
+        }
+        if let Some(measure) = self.measure_drawing() {
+            let draft = self.is_measuring();
+            self.paint_drawing(&clipped, proj, &measure, false, false, draft);
         }
         // The picture waiting to be placed follows the pointer, faint, where a click would put it.
         if frame.tool.caps().has(Caps::CONTENT)

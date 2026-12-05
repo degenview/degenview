@@ -246,6 +246,13 @@ Esc, switching tool, losing window focus, or the card going unseen (another tab)
 without a command, so a cancelled drawing is never an undo entry. A press and release within two
 pixels of each other makes no shape. Only the primary button draws and pans.
 
+A draft holds the pointer only while a press is held on the plot (`Gesture::holds_press`, which is
+what `claims_drag` asks). Between two clicks the price axis, the time axis and the script panes are
+dragged as ever and the draft stays. A drag begun off the plot is the chart's even when it ends on
+the plot: it places no point. Measured on TradingView (web, signed in, 2026-12-05): with a trend
+line half placed, both axes scale and the line stays half placed. **Different here:** there a drag
+of the plot also pans while it sets the second point; here the draft's drag does not pan.
+
 Selection hit-tests the real geometry: strokes, arrow glyphs, curves, and the interior of filled
 shapes. A selected drawing's handles win over everything beneath them. Shift-click builds a
 selection, which moves, locks, hides, duplicates and deletes together as one step.
@@ -358,6 +365,41 @@ asked for this; it was not observed on TradingView.
 
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).
+
+## Measuring with Shift
+
+With the cursor in hand (Cross, Dot or Arrow), **Shift and a drag** on empty plot, or **Shift+click,
+move and click**, shows the Ruler's box and readout without arming the Ruler
+(`ui/drawing/layer/measure.rs`). Its points land where the Ruler's would, magnet included: Shift is
+the gesture here and does not turn the magnet off.
+
+It is the layer's own view state, never a `Drawing`: no command, no undo step, nothing saved,
+synced, listed by the Object tree or MCP. A picture of the chart shows it, as it shows the chart.
+
+| Input | Measurement being placed | Finished measurement |
+|---|---|---|
+| Click, with or without Shift | sets the second point | removes it; the click does nothing else |
+| Shift+click on empty plot | sets the second point | removes it and starts the next |
+| Shift+click on a drawing | sets the second point | removes it and adds the drawing to the selection |
+| Drag the plot | places the second point (no pan) | removes it and pans |
+| Drag an axis | scales as usual; it stays | the same |
+| Escape, right-click | removes it (no menu) | the same |
+| Another tool, cursor, market or timeframe | removes it | the same |
+| A press anywhere on another card of the tab (plot, axis, pane, header; any button) | removes it | the same |
+
+A click means the modifiers recorded on its button event, not the frame's last ones. A picture of the
+chart shows the measurement with **Hide all drawings** on too, as the chart does.
+
+Losing window focus drops one being placed and keeps a finished one. Over a drawing or its handles
+Shift keeps what it did (a click builds the selection, a drag is the chart's), and with a tool armed
+it still constrains. Escape is spent on the measurement, not on the selection behind it.
+
+Measured on TradingView (web, signed in, 2026-12-05): Shift+click starts it, the pointer is followed
+without Shift, the next click (Shift or not) sets the end, then a click removes it, a Shift+click
+starts the next, a drag pans and removes it, and Escape and a right-click remove it with no menu.
+**Different here:** press-drag-release with Shift finishes the measurement in one gesture; the
+TradingView article describes only the clicks. **Not verified on TradingView:** Shift on one of its
+drawings, and the other cursors.
 
 ## Styles, text, templates
 

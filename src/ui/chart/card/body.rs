@@ -254,6 +254,12 @@ impl ChartCard {
             );
         }
         let moving = self.marker_claims_drag();
+        drawing.escape_consumed |= self.layer.cancel_measure_on_escape(ui, response);
+        // A mode that takes the pointer's presses (not a hover over a legend row or a marker)
+        // leaves a half-placed measurement no way to be finished.
+        if replay.selecting || picking || zooming || self.snapshot_select {
+            self.layer.end_unfinished_measure();
+        }
         if layout.main_visible
             && let Some(view) = &view
         {
@@ -301,9 +307,11 @@ impl ChartCard {
         // Not while a drawing tool is armed: its press places anchors and drags out shapes, which
         // the drawing layer (run above, before this) has already begun by the time a hold shows.
         if layout.main_visible && !held && !picking && drawing.tool == crate::model::Tool::Cursor {
+            // A press while a measurement is being made sets its second point.
             let blocked = replay.selecting
                 || moving
                 || self.layer.claims_drag()
+                || self.layer.is_measuring()
                 || self.demonstration_claims_drag();
             self.handle_hold(ui, response, plot, blocked);
         } else {
