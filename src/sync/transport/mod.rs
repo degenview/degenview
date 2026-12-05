@@ -24,6 +24,8 @@ pub enum ErrorKind {
     /// The saved fetch position is too old; start over from scratch.
     ChangeTokenExpired,
     TooLarge,
+    /// Not saved only because another record of the same batch failed.
+    BatchFailed,
     Permission,
     /// This Mac could not read or write its own sync data (a full disk, a damaged database). Never
     /// sent by the cloud: the core raises it when a database write fails.
@@ -183,7 +185,9 @@ pub enum TransportEvent {
         failed: Vec<SendFailure>,
     },
     Zone(ZoneEvent),
-    /// A fetch ran to the end: everything iCloud holds newer than the checkpoint has been delivered.
+    /// A fetch succeeded: everything iCloud holds newer than the checkpoint has been delivered.
+    /// Never sent for a failed fetch, whose results may be partial: an `Error` follows instead.
+    /// What a catch-up from scratch does not list by now is deleted here, and queued deletes go.
     FetchComplete,
     /// The zone this Mac asked to delete is gone (confirmation of `DeleteZone`).
     ZoneDeleted,
@@ -191,6 +195,12 @@ pub enum TransportEvent {
         available: bool,
     },
     Error {
+        kind: ErrorKind,
+        message: String,
+    },
+    /// A fetch failed. Nothing it was meant to bring can be counted on, and no `FetchComplete`
+    /// follows.
+    FetchFailed {
         kind: ErrorKind,
         message: String,
     },

@@ -136,7 +136,10 @@ impl Store {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, NULL)
              ON CONFLICT (entity_type, sync_id) DO UPDATE SET
                 local_id = excluded.local_id,
-                logical_revision = MAX(logical_revision, excluded.logical_revision),
+                -- A delete this record overrides counted a revision the cloud never saw: kept, it
+                -- would make the next edit from elsewhere look stale.
+                logical_revision = CASE WHEN deleted THEN excluded.logical_revision
+                    ELSE MAX(logical_revision, excluded.logical_revision) END,
                 synced_hash = excluded.synced_hash,
                 local_hash = excluded.synced_hash,
                 base_payload = excluded.base_payload,

@@ -31,6 +31,8 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
     private var container: CKContainer?
     private var engine: CKSyncEngine?
     private var zoneID = CKRecordZone.ID(zoneName: "DegenViewZone", ownerName: CKCurrentUserDefaultName)
+    /// What went wrong fetching our zone in the fetch that is running.
+    private var zoneFetchError: Error?
 
     private let commands: AsyncStream<Data>
     private let commandSink: AsyncStream<Data>.Continuation
@@ -234,9 +236,26 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         let group = CKOperationGroup()
         group.name = "DegenView fetch"
         group.defaultConfiguration.qualityOfService = .userInitiated
+        lock.withLock { zoneFetchError = nil }
         do {
             try await engine.fetchChanges(CKSyncEngine.FetchChangesOptions(scope: .all, operationGroup: group))
-        } catch { fail(Codec.kind(of: error), error.localizedDescription) }
+            // A zone that failed need not make the whole fetch throw.
+            if let error = lock.withLock({ zoneFetchError }) { throw error }
+        } catch {
+            // The code only: a description can name records.
+            let cause = error as NSError
+            NSLog("DegenView sync: fetch failed: %@ %ld", cause.domain, cause.code)
+            // Not an `error`: the core counts failed fetches apart from everything else.
+            emitter.emit([
+                "event": "fetch_error", "kind": Codec.kind(of: error),
+                "message": error.localizedDescription,
+            ])
+            return
+        }
+        // Only here, never on `didFetchChanges`: the engine sends that for a failed fetch too, and
+        // the core takes completion to mean it has been told everything. `fetchChanges` returns
+        // after the delegate has handled every event of the fetch, so this follows them.
+        emitter.emit(["event": "fetch_complete"])
     }
 
     private func deleteZone() async {
@@ -300,13 +319,18 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
                 emitter.emit(["event": "zone", "kind": kind])
             }
         case .fetchedRecordZoneChanges(let changes):
-            let records = changes.modifications.map { Codec.json($0.record) }
-            let deletions = changes.deletions.map { $0.recordID.recordName }
+            // The engine fetches every zone of the database. Only ours holds this app's data.
+            let records = changes.modifications.filter { $0.record.recordID.zoneID == zoneID }
+                .map { Codec.json($0.record) }
+            let deletions = changes.deletions.filter { $0.recordID.zoneID == zoneID }
+                .map { $0.recordID.recordName }
             if !records.isEmpty || !deletions.isEmpty {
                 emitter.emit(["event": "fetched", "records": records, "deletions": deletions])
             }
-        case .didFetchChanges:
-            emitter.emit(["event": "fetch_complete"])
+        case .didFetchRecordZoneChanges(let done) where done.zoneID == zoneID:
+            if let error = done.error {
+                lock.withLock { zoneFetchError = error }
+            }
         case .sentRecordZoneChanges(let sent):
             sentRecordZoneChanges(sent, engine: syncEngine)
         case .sentDatabaseChanges(let sent):

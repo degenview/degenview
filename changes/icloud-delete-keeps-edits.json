@@ -1,0 +1,46 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 9,
+    "text": {
+      "en": "iCloud Sync: deleting something that another Mac has just edited now keeps the edited version on both Macs, instead of leaving them showing different things.",
+      "de": "iCloud-Synchronisation: Wird etwas gelöscht, das ein anderer Mac gerade bearbeitet hat, bleibt jetzt auf beiden Macs die bearbeitete Fassung erhalten, statt dass sie Unterschiedliches anzeigen.",
+      "es": "Sincronización de iCloud: al eliminar algo que otro Mac acaba de editar, ahora se conserva la versión editada en ambos Mac, en lugar de que muestren cosas distintas.",
+      "ru": "Синхронизация iCloud: если удалить то, что только что изменили на другом Mac, теперь на обоих Mac остаётся изменённая версия, а не разное содержимое.",
+      "zh": "iCloud 同步：删除另一台 Mac 刚编辑过的内容时，两台 Mac 现在都会保留编辑后的版本，而不再显示不同的内容。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 7,
+    "text": {
+      "en": "iCloud Sync: a Mac catching up after a long break no longer removes items when the connection drops partway through.",
+      "de": "iCloud-Synchronisation: Ein Mac, der nach längerer Pause aufholt, entfernt keine Einträge mehr, wenn dabei die Verbindung abbricht.",
+      "es": "Sincronización de iCloud: un Mac que se pone al día tras una pausa larga ya no elimina elementos si la conexión se corta a mitad del proceso.",
+      "ru": "Синхронизация iCloud: Mac, догоняющий изменения после долгого перерыва, больше не удаляет объекты, если соединение обрывается на полпути.",
+      "zh": "iCloud 同步：长时间未同步的 Mac 在追赶更新时，如果连接中途断开，不再删除项目。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "iCloud Sync: when changes from iCloud keep failing to arrive, Settings now shows an error instead of looking up to date.",
+      "de": "iCloud-Synchronisation: Kommen Änderungen aus iCloud wiederholt nicht an, zeigen die Einstellungen jetzt einen Fehler an, statt aktuell zu wirken.",
+      "es": "Sincronización de iCloud: cuando los cambios de iCloud siguen sin llegar, Ajustes ahora muestra un error en lugar de aparentar estar al día.",
+      "ru": "Синхронизация iCloud: если изменения из iCloud раз за разом не доходят, в настройках теперь показывается ошибка, а не видимость, что всё актуально.",
+      "zh": "iCloud 同步：当 iCloud 的更改持续无法到达时，“设置”现在会显示错误，而不是看起来已是最新。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 8,
+    "text": {
+      "en": "iCloud Sync: a change that was sent along with a conflicting one is no longer left unsent for good.",
+      "de": "iCloud-Synchronisation: Eine Änderung, die zusammen mit einer widersprüchlichen gesendet wurde, bleibt nicht mehr dauerhaft ungesendet.",
+      "es": "Sincronización de iCloud: un cambio enviado junto con otro en conflicto ya no se queda sin enviar para siempre.",
+      "ru": "Синхронизация iCloud: изменение, отправленное вместе с конфликтующим, больше не остаётся неотправленным навсегда.",
+      "zh": "iCloud 同步：与冲突更改一起发送的更改，不再永远停留在未发送状态。"
+    }
+  }
+]

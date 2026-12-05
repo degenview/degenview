@@ -127,6 +127,7 @@ pub fn error_kind(name: &str) -> ErrorKind {
         "unknown_item" => ErrorKind::UnknownItem,
         "change_token_expired" => ErrorKind::ChangeTokenExpired,
         "too_large" => ErrorKind::TooLarge,
+        "batch_failed" => ErrorKind::BatchFailed,
         "permission" => ErrorKind::Permission,
         _ => ErrorKind::Unknown,
     }
@@ -246,6 +247,14 @@ pub fn event_from_json(text_json: &str) -> Result<TransportEvent, String> {
                 .get("available")
                 .and_then(Value::as_bool)
                 .unwrap_or(true),
+        },
+        "fetch_error" => TransportEvent::FetchFailed {
+            kind: error_kind(&text(&value, "kind")?),
+            message: value
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .into(),
         },
         "send_error" => TransportEvent::SendFailed {
             kind: error_kind(&text(&value, "kind")?),

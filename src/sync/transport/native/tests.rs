@@ -126,6 +126,13 @@ fn every_event_kind_decodes() {
                 message: "offline".into(),
             },
         ),
+        (
+            r#"{"event":"fetch_error","kind":"permission","message":"no"}"#,
+            TransportEvent::FetchFailed {
+                kind: ErrorKind::Permission,
+                message: "no".into(),
+            },
+        ),
     ];
     for (json, expected) in cases {
         assert_eq!(event_from_json(json).unwrap(), expected, "{json}");
@@ -206,6 +213,7 @@ fn malformed_events_are_errors_not_panics() {
 #[test]
 fn unknown_error_names_are_classified_as_unknown() {
     assert_eq!(error_kind("quota"), ErrorKind::Quota);
+    assert_eq!(error_kind("batch_failed"), ErrorKind::BatchFailed);
     assert_eq!(error_kind("zone_not_found"), ErrorKind::ZoneNotFound);
     assert_eq!(error_kind("unknown_item"), ErrorKind::UnknownItem);
     assert_eq!(error_kind("something new"), ErrorKind::Unknown);
