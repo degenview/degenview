@@ -116,6 +116,19 @@ fn panning_ahead_over_uneven_slots_keeps_the_newest_two_bars() {
 }
 
 #[test]
+fn newest_bars_wider_than_the_plot_leave_the_chart_on_its_newest() {
+    // A restored view may be narrower than a chart zooms to; its two newest bars fill it.
+    let widths = BarWidths::by_volume((0..300).map(|index| if index < 298 { 1.0 } else { 60.0 }))
+        .expect("volume");
+    let mut view = HorizontalViewport {
+        visible: 5,
+        right_offset: 0.0,
+    };
+    view.clamp(BarAxis::new(300, 0, Some(&widths)));
+    assert!(view.follows_latest(), "{}", view.right_offset);
+}
+
+#[test]
 fn zooming_out_over_wide_slots_can_show_every_bar() {
     let widths = heavy_history();
     let axis = BarAxis::new(500, 10, Some(&widths));

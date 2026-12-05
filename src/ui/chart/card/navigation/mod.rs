@@ -453,12 +453,12 @@ impl ChartCard {
             }
             // The chart's right edge moves back in time: older bars come into view.
             NavAction::ScrollLeft => {
-                self.viewport.horizontal.right_offset = (offset + step).min(maximum);
+                self.viewport.horizontal.right_offset = axis.moved(offset, step).min(maximum);
             }
             // The buttons stop at the newest bar; only a drag goes on into empty space.
             NavAction::ScrollRight => {
                 if offset > 0.0 {
-                    self.viewport.horizontal.right_offset = (offset - step).max(0.0);
+                    self.viewport.horizontal.right_offset = axis.moved(offset, -step).max(0.0);
                 }
             }
             NavAction::Reset => self.reset_view(),

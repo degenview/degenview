@@ -67,7 +67,9 @@ impl ChartCard {
         hub.deliver(
             id,
             settings,
-            &self.sync_axis(market, candles).weighted(widths.as_deref()),
+            &self
+                .sync_axis(market, candles)
+                .weighted(widths.as_deref(), self.reserved_slots()),
             &mut self.viewport.horizontal,
         )
     }
@@ -91,7 +93,9 @@ impl ChartCard {
             self.sync_change = HorizontalChange::between(
                 &before,
                 &self.viewport.horizontal,
-                &self.sync_axis(market, candles).weighted(widths.as_deref()),
+                &self
+                    .sync_axis(market, candles)
+                    .weighted(widths.as_deref(), self.reserved_slots()),
             );
         }
     }

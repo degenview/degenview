@@ -176,6 +176,9 @@ pub struct TimeAxis<'a> {
     step: Option<i64>,
     /// Uneven slots (Volume Candles): how many bars a viewport's slot widths hold.
     widths: Option<&'a BarWidths>,
+    /// The free slots the chart keeps past the newest bar. Over uneven slots, which bars they
+    /// lie on once scrolled back decides where the bars in view end.
+    reserved: usize,
 }
 
 impl<'a> TimeAxis<'a> {
@@ -186,18 +189,47 @@ impl<'a> TimeAxis<'a> {
             timeframe: None,
             step: None,
             widths: None,
+            reserved: 0,
         }
     }
 
-    /// The same scale, drawn in slots as wide as `widths` says.
-    pub fn weighted(self, widths: Option<&'a BarWidths>) -> Self {
-        Self { widths, ..self }
+    /// The same scale, drawn in slots as wide as `widths` says, `reserved` of them kept free
+    /// past the newest bar.
+    pub fn weighted(self, widths: Option<&'a BarWidths>, reserved: usize) -> Self {
+        Self {
+            widths,
+            reserved,
+            ..self
+        }
     }
 
-    /// The bars a viewport of this chart looks at. The free slots past the newest are left out:
-    /// they hold no time.
+    /// The bars a viewport of this chart looks at.
     fn bar_axis(&self) -> BarAxis<'a> {
-        BarAxis::new(self.bars.len(), 0, self.widths)
+        BarAxis::new(self.bars.len(), self.reserved, self.widths)
+    }
+
+    /// The slot coordinates `view`'s bars lie between: the plot, less the free slots' width at
+    /// its right.
+    fn slots_of(&self, view: &HorizontalViewport) -> (f64, f64) {
+        if self.widths.is_none() {
+            let right = self.bars.len() as f64 - view.right_offset;
+            return (right - view.visible as f64, right);
+        }
+        let axis = self.bar_axis();
+        let right = axis.right_edge(view.right_offset) - axis.reserved as f64;
+        (
+            axis.slot_at(right - view.visible as f64),
+            axis.slot_at(right),
+        )
+    }
+
+    /// The offset that puts the slot coordinate `right` where [`Self::slots_of`] ends.
+    fn offset_showing(&self, right: f64) -> f64 {
+        if self.widths.is_none() {
+            return self.bars.len() as f64 - right;
+        }
+        let axis = self.bar_axis();
+        axis.offset_at(axis.units_at(right) + axis.reserved as f64)
     }
 
     /// The same scale, for candles of this length. Not for a line whose points merely follow a
@@ -599,12 +631,7 @@ impl<'a> TimeAxis<'a> {
 
     /// The time range a viewport shows, `None` for an empty chart.
     pub fn range_of(&self, view: &HorizontalViewport) -> Option<TimeRange> {
-        let axis = self.bar_axis();
-        let right = self.bars.len() as f64 - view.right_offset;
-        let left = match self.widths {
-            None => right - view.visible as f64,
-            Some(_) => axis.slot_at(axis.units_at(right) - view.visible as f64),
-        };
+        let (left, right) = self.slots_of(view);
         Some(TimeRange {
             left: self.time_at(left)?,
             right: self.time_at(right)?,
@@ -739,7 +766,7 @@ pub fn follow(
             next.set_visible(wanted, bars);
             // A chart with less history cannot show all of it yet; older bars may still load.
             reached = next.visible >= wanted;
-            wanted_offset = Some(total as f64 - right);
+            wanted_offset = Some(axis.offset_showing(right));
         }
     } else if zooms && let Some(zoom) = zoom {
         // Only zoom linked: the same factor about the follower's own right edge.
@@ -749,7 +776,7 @@ pub fn follow(
         }
     }
     if moves && wanted_offset.is_none() {
-        wanted_offset = right.map(|right| total as f64 - right);
+        wanted_offset = right.map(|right| axis.offset_showing(right));
     }
 
     if let Some(offset) = wanted_offset.filter(|offset| offset.is_finite()) {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::chart::viewport::MIN_VISIBLE;
+use crate::model::chart::viewport::{BarAxis, MIN_VISIBLE};
 use degenview_market_core::TimeUnit;
 use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::bucket::{Calendar, Grid};
@@ -1370,7 +1370,7 @@ fn a_range_over_uneven_slots_is_the_bars_on_screen_and_comes_back_whole() {
     let data = bars(T0, HOUR, 500);
     let volumes = (0..500).map(|index| if index < 400 { 10.0 } else { 100.0 });
     let widths = BarWidths::by_volume(volumes).expect("volume");
-    let axis = TimeAxis::new(&data).weighted(Some(&widths));
+    let axis = TimeAxis::new(&data).weighted(Some(&widths), 10);
     let leader = view(120, 0.0);
     let range = axis.range_of(&leader).expect("bars");
     // The newest 100 bars are wide: far fewer than 120 fill the plot.
@@ -1385,4 +1385,33 @@ fn a_range_over_uneven_slots_is_the_bars_on_screen_and_comes_back_whole() {
     // A chart of even slots shows the same time range, in its own count of bars.
     let even = follow(BOTH, &change, None, &TimeAxis::new(&data), &view(60, 0.0));
     assert_eq!(even.viewport.visible, (500.0 - left).round() as usize);
+}
+
+#[test]
+fn a_scrolled_back_range_over_uneven_slots_allows_for_the_free_slots_on_bars() {
+    use crate::model::chart::viewport::BarWidths;
+    let data = bars(T0, HOUR, 500);
+    // The oldest 200 are far wider than the rest.
+    let volumes = (0..500).map(|index| if index < 200 { 1000.0 } else { 10.0 });
+    let widths = BarWidths::by_volume(volumes).expect("volume");
+    let axis = TimeAxis::new(&data).weighted(Some(&widths), 10);
+    // Wide bars fill the free slots at the right; narrow ones lie further right still.
+    let leader = view(40, 305.0);
+    let drawn_left = widths.slot_at(widths.units_at(510.0 - 305.0) - 50.0);
+    let range = axis.range_of(&leader).expect("bars");
+    assert!((range.left - axis.time_at(drawn_left).expect("bars")).abs() < 1.0);
+
+    // As far back as the leader can go, an identical chart follows all the way.
+    let mut oldest = view(40, 0.0);
+    oldest.right_offset = oldest.offset_limits(BarAxis::new(500, 10, Some(&widths))).1;
+    for target in [leader, oldest] {
+        let change = HorizontalChange::between(&view(40, 0.0), &target, &axis).expect("moved");
+        let followed = follow(POSITION, &change, None, &axis, &view(40, 0.0));
+        assert!(followed.reached, "{target:?}");
+        assert!(
+            (followed.viewport.right_offset - target.right_offset).abs() < 1e-6,
+            "{:?} != {target:?}",
+            followed.viewport
+        );
+    }
 }

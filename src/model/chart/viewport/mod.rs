@@ -206,7 +206,8 @@ impl HorizontalViewport {
             .offset_at((MIN_VISIBLE + axis.reserved) as f64)
             .max(0.0);
         let first_kept = axis.units_at(axis.total as f64 - MIN_BARS_AHEAD as f64);
-        let furthest = axis.offset_at(first_kept + self.slots(&axis));
+        // Never past zero: two bars wider than the plot must not push a chart off its newest.
+        let furthest = axis.offset_at(first_kept + self.slots(&axis)).min(0.0);
         (furthest, oldest.max(furthest))
     }
 
