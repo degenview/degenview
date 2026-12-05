@@ -419,7 +419,7 @@ pub(in crate::ui) fn show(
     let mut shown = Shown::default();
     let now = ui.input(|input| input.time);
     for line in lines {
-        let id = Id::new(("alert-line", line.id));
+        let id = Id::unique(("alert-line", line.id));
         let (drag_key, hold_key) = (id.with("y"), id.with("hold"));
         let dragging_y = ui.ctx().data(|data| data.get_temp::<f32>(drag_key));
         let hold = ui
@@ -1077,7 +1077,7 @@ mod tests {
         assert!(
             pointer
                 .ctx
-                .data(|data| data.get_temp::<Hold>(Id::new(("alert-line", 1)).with("hold")))
+                .data(|data| data.get_temp::<Hold>(Id::unique(("alert-line", 1)).with("hold")))
                 .is_some_and(|hold| hold.price == 104.0)
         );
     }
@@ -1114,7 +1114,7 @@ mod tests {
             !pointer.ctx.input(|input| input.key_pressed(Key::Escape)),
             "spent on the drag: nothing else answers it"
         );
-        let key = Id::new(("alert-line", 1)).with("y");
+        let key = Id::unique(("alert-line", 1)).with("y");
         assert!(pointer.ctx.data(|data| data.get_temp::<f32>(key)).is_none());
         pointer.moved(Pos2::new(Pointer::tag().x, 200.0));
         assert!(pointer.release(200.0).moves.is_empty());

@@ -249,9 +249,7 @@ pub fn tile_chip_starred(
 ) -> StarredChip {
     let (rect, chip) = ui.allocate_exact_size(extent, Sense::click());
     let chip = chip.on_hover_cursor(egui::CursorIcon::PointingHand);
-    chip.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, true, selected, label)
-    });
+    chip.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
     let target = Rect::from_center_size(
         pos2(rect.right() - CHIP_STAR_CENTRE, rect.center().y),
         Vec2::splat(CHIP_STAR_TARGET),

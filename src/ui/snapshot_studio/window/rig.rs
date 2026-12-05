@@ -102,7 +102,7 @@ impl Rig {
             };
             output = Some(show(
                 ui.ctx(),
-                Id::new(ID),
+                Id::unique(ID),
                 &Input {
                     config: &scenario.config,
                     areas: scenario.areas,

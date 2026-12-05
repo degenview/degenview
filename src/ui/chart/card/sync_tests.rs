@@ -199,6 +199,7 @@ impl Linked {
             delta,
             phase: egui::TouchPhase::Move,
             modifiers: Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         }]);
         self.frames(4);
     }

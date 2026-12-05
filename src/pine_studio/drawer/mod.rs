@@ -129,7 +129,7 @@ pub fn bar(
         let tab_rect = Rect::from_min_size(pos2(x, rect.center().y - 11.0), vec2(width, 22.0));
         let response = ui.interact(
             tab_rect,
-            Id::new(("drawer-tab", candidate as u8)),
+            Id::unique(("drawer-tab", candidate as u8)),
             Sense::click(),
         );
         // Without its name the tab says it on pointing, and to a screen reader.
@@ -209,7 +209,7 @@ pub fn bar(
         Vec2::splat(22.0),
     );
     let response = ui
-        .interact(chevron, Id::new("drawer-chevron"), Sense::click())
+        .interact(chevron, Id::unique("drawer-chevron"), Sense::click())
         .on_hover_text(if open {
             tr!("Hide panel")
         } else {

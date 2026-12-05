@@ -462,7 +462,7 @@ impl TabBar<'_> {
     }
 
     fn id(&self, name: &str) -> Id {
-        Id::new(("window-tab-bar", self.window, name))
+        Id::unique(("window-tab-bar", self.window, name))
     }
 
     /// How far this strip's tabs are scrolled. The wheel or a trackpad over the strip moves them;
@@ -540,11 +540,8 @@ impl TabBar<'_> {
         let close_rect = close_rect(rect);
         let response = ui.interact(rect, self.id("tab").with(tab.id), Sense::click_and_drag());
         let close = ui.interact(close_rect, self.id("close").with(tab.id), Sense::click());
-        let response = crate::ui::accessibility::label_as(
-            response,
-            egui::WidgetType::SelectableLabel,
-            tab.title.clone(),
-        );
+        let response =
+            crate::ui::accessibility::label_as(response, egui::Role::Button, tab.title.clone());
         let close = crate::ui::accessibility::label(close, tr!("Close {title}", title = tab.title));
 
         let look = Look {

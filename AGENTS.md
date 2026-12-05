@@ -124,7 +124,7 @@ certificate is imported, use `--locked`, add no git or non-crates.io dependency 
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate
-`degenview-eframe` on crates.io (eframe 0.36.2 plus a Wayland fix, repository `degenview/eframe`),
+`degenview-eframe` on crates.io (eframe 0.37.0 plus a Wayland fix, repository `degenview/eframe`),
 pinned like `degenview-brokers`; go back to upstream `eframe` once egui ships the fix. Never ask for,
 store or use a GitHub token with `admin:ssh_signing_key`,
 `admin:*` or `delete_repo` scope; never push a tag. Details:

@@ -141,7 +141,7 @@ impl ChartCard {
             if let Some(reading) = crate::service::cmc_latest_reading(args.symbol) {
                 let description = self.paint_gauge(ui, painter, rect, args.symbol, &reading);
                 response.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::Panel, true, &description)
+                    egui::WidgetInfo::labeled(egui::Role::Pane, true, &description)
                 });
             }
             return true;
@@ -527,7 +527,7 @@ impl ChartCard {
         let (response, painter) = ui.allocate_painter(size, Sense::click_and_drag());
         let response = crate::ui::accessibility::label_as(
             response,
-            egui::WidgetType::Panel,
+            egui::Role::Pane,
             tr!(
                 "{title} {source} chart",
                 title = self.display_title(symbol, source),

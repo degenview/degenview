@@ -166,7 +166,7 @@ impl ChartWorkspace {
         });
         let output = window::show(
             ctx,
-            Id::new(("snapshot-studio", self.id)),
+            Id::unique(("snapshot-studio", self.id)),
             &Input {
                 config: &session.config,
                 areas,

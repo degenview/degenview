@@ -217,7 +217,7 @@ fn menu(ui: &mut egui::Ui, row: &ScriptAlertRow, actions: &mut Vec<AlertCenterAc
 }
 
 fn card(ui: &mut egui::Ui, row: &ScriptAlertRow, actions: &mut Vec<AlertCenterAction>) {
-    let (rect, response) = center::card(ui, Id::new(("script-alert-card", row.id)));
+    let (rect, response) = center::card(ui, Id::unique(("script-alert-card", row.id)));
     let center_y = rect.center().y;
     let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     if !row.active {
@@ -249,7 +249,7 @@ fn card(ui: &mut egui::Ui, row: &ScriptAlertRow, actions: &mut Vec<AlertCenterAc
     center::more_button(
         ui,
         more,
-        Id::new(("script-alert-more", row.id)),
+        Id::unique(("script-alert-more", row.id)),
         &script_menu(),
         |ui| {
             menu(ui, row, actions);
@@ -260,7 +260,7 @@ fn card(ui: &mut egui::Ui, row: &ScriptAlertRow, actions: &mut Vec<AlertCenterAc
     if let Some(problem) = &row.problem {
         ui.interact(
             badge,
-            Id::new(("script-alert-problem", row.id)),
+            Id::unique(("script-alert-problem", row.id)),
             Sense::hover(),
         )
         .on_hover_text(problem);

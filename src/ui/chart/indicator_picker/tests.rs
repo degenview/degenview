@@ -277,7 +277,7 @@ fn f_stars_the_selected_indicator_only_when_not_typing() {
     assert!(rig.picker.favorites.is_empty());
     rig.screen
         .ctx
-        .memory_mut(|memory| memory.surrender_focus(Id::new("indicator_picker_search")));
+        .memory_mut(|memory| memory.surrender_focus(Id::unique("indicator_picker_search")));
     rig.key(Key::F, Modifiers::NONE);
     assert_eq!(rig.picker.favorites, ["bundled:rsi"]);
     rig.key(Key::F, Modifiers::NONE);

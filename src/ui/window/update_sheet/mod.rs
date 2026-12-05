@@ -125,7 +125,7 @@ pub fn show(ctx: &egui::Context, view: &UpdateView, installed: &str) -> Option<O
     else {
         return None;
     };
-    let id = Id::new("update-review");
+    let id = Id::unique("update-review");
     let primary_id = id.with("primary");
     let ring = kit::focus::start_on(ctx, id, Some(primary_id));
     let mut outcome = None;
@@ -267,7 +267,7 @@ fn notes_list(
                     )
                     .show(ui, |ui| groups(ui, notes_id, ring, notes, locale));
                 let beyond = kit::scroll::Beyond::of(
-                    output.state.offset.y,
+                    output.state.clamped_offset().y,
                     output.content_size.y,
                     output.inner_rect.height(),
                 );
@@ -331,7 +331,7 @@ fn toolbar(ui: &mut Ui, notes_id: Id, notes: &ReleaseNotes) {
 /// The id of the state of `version`'s group in the notes of the update to `offered`.
 #[cfg(test)]
 fn state_id(offered: &str, version: &str) -> Id {
-    Id::new("update-review")
+    Id::unique("update-review")
         .with(("notes", offered))
         .with(version.to_owned())
 }
@@ -339,7 +339,7 @@ fn state_id(offered: &str, version: &str) -> Id {
 /// The id of `version`'s row, which keyboard focus can be put on.
 #[cfg(test)]
 fn row_id(offered: &str, version: &str) -> Id {
-    Id::new("update-review")
+    Id::unique("update-review")
         .with(("notes", offered))
         .with(("row", version.to_owned()))
 }

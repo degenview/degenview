@@ -375,6 +375,68 @@ fn a_middle_button_drag_selects_a_column() {
 }
 
 #[test]
+fn the_column_selections_middle_press_pastes_nothing() {
+    let source = "abcdef\nabcdef\nabcdef\n";
+    let mut h = Harness::new(source);
+    h.place(0, 0);
+    let start = h.at(0, 1);
+    h.frame(vec![Event::PointerMoved(start)]);
+    // On X11 and Wayland the same press also arrives as a paste of the PRIMARY selection.
+    h.frame(vec![
+        Event::PointerButton {
+            pos: start,
+            button: PointerButton::Middle,
+            pressed: true,
+            modifiers: Modifiers::default(),
+        },
+        Event::MiddleClickPaste {
+            pos: start,
+            text: "zzz".to_owned(),
+        },
+    ]);
+    h.frame(vec![]);
+    assert_eq!(h.state.source, source);
+}
+
+#[test]
+fn a_text_box_floating_over_the_code_still_takes_a_middle_click_paste() {
+    let mut h = Harness::new(SCRIPT);
+    let use_at = h.index(3, 20);
+    h.place(use_at, use_at);
+    h.frame(vec![key(Key::F2, Modifiers::default())]);
+    h.frame(vec![]);
+    h.frame(vec![]);
+    let field = h
+        .ctx
+        .read_response(egui::Id::unique("script-rename-field"))
+        .expect("the rename box is open")
+        .rect;
+    // Past the end of the name, over the code.
+    let end = egui::pos2(field.max.x - 4.0, field.center().y);
+    assert!(h.area.contains(end));
+    h.frame(vec![Event::PointerMoved(end)]);
+    h.frame(vec![
+        Event::PointerButton {
+            pos: end,
+            button: PointerButton::Middle,
+            pressed: true,
+            modifiers: Modifiers::default(),
+        },
+        Event::MiddleClickPaste {
+            pos: end,
+            text: "gth".to_owned(),
+        },
+    ]);
+    h.frame(vec![]);
+    h.frame(vec![key(Key::Enter, Modifiers::default())]);
+    h.frame(vec![]);
+    assert_eq!(
+        h.state.source,
+        "//@version=6\nindicator(\"T\")\nlength = 14\nplot(ta.sma(close, length))\n"
+    );
+}
+
+#[test]
 fn ctrl_shift_arrows_add_carets_above_and_below() {
     let mut h = Harness::new("abc\nabc\nabc\n");
     let middle = h.index(1, 2);

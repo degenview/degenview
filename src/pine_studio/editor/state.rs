@@ -23,7 +23,7 @@ use std::time::Instant;
 impl EditorState {
     pub fn new(script_id: &str, source: &str, saved_source: &str) -> Self {
         Self {
-            id: Id::new(("script-editor", script_id)),
+            id: Id::unique(("script-editor", script_id)),
             source: source.to_owned(),
             saved_source: saved_source.to_owned(),
             saved_key: diff::text_key(saved_source),
