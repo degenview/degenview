@@ -272,7 +272,7 @@ fn the_plot_map_agrees_with_what_was_drawn() {
     let candles = rig.candles.clone();
     let map = rig
         .card
-        .plot_map(&candles, DataSource::Binance)
+        .plot_map(&candles, ("BTCUSDT", DataSource::Binance))
         .expect("a drawn plot");
     let index = probe.start + 5;
     let anchor = crate::model::drawings::Anchor {
