@@ -977,7 +977,7 @@ pub fn supports_alerts(source: DataSource) -> bool {
 /// is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves them alone.
 pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
     ctx.data_mut(|data| {
-        data.remove_temp::<bool>(egui::Id::new(crate::ui::drawing::layer::TABLE_CELL_FLAG))
+        data.remove_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
             .unwrap_or(false)
     })
 }

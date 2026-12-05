@@ -832,6 +832,7 @@ fn the_charts_stand_back_while_it_runs() {
         delta: vec2(0.0, -5.0),
         phase: egui::TouchPhase::Move,
         modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
     }]);
     assert_eq!(rig.view_of(0), view, "the wheel does not zoom");
     rig.release(rig.at(0, (0.8, 0.8)));

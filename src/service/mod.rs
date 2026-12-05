@@ -90,7 +90,10 @@ pub fn streams_candles(listing: Listing) -> bool {
 /// Whether the host of `source`'s provider keeps a schedule of its own for requests (one every few
 /// seconds), so its charts are asked for less often.
 pub fn is_paced(source: DataSource) -> bool {
-    for_source(source).info().pace.is_some()
+    for_source(source)
+        .info()
+        .pace
+        .is_some_and(degenview_market::ports::http::Pace::spaces_requests)
 }
 
 /// Settings ▸ Alpaca ▸ Test Connection, with the keys typed on the page.

@@ -4,7 +4,7 @@
 //! is here: the fold plan, the cap before the fold, the pages and the shape of the answer.
 
 use super::candles::plan;
-use super::paging::Paging;
+use super::paging::{HistoryStart, Paging};
 use super::venue::candles::{CandleRequest, Span};
 use crate::error::ProviderError;
 use degenview_market_core::market::bucket::FoldPlan;
@@ -70,8 +70,9 @@ fn latest<E: KlineEndpoint>(
     let plan = plan(E::SOURCE, timeframe)?;
     let id = symbol.as_str();
     let requested = E::PAGING.requested(plan, limit);
-    if requested > E::PAGING.page {
-        // More base candles than one request holds: page back from now.
+    if requested > E::PAGING.page || E::PAGING.history_start == HistoryStart::EmptyPage {
+        // More base candles than one request holds, or than it may happen to hold: page back from
+        // now.
         return page_back(endpoint, id, plan, 0, now_ms + 1, limit);
     }
     let rows = endpoint.page(id, plan.base(), requested, None)?;
@@ -162,6 +163,7 @@ mod tests {
             page: 100,
             max_candles: 1_000,
             pause: Duration::ZERO,
+            history_start: HistoryStart::ShortPage,
         };
 
         fn page(

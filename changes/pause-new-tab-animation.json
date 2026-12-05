@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "The animation on a new tab can be paused with the button in its top right corner. This uses much less CPU on computers without graphics acceleration.",
+      "de": "Die Animation auf einem neuen Tab lässt sich mit der Schaltfläche oben rechts anhalten. Auf Computern ohne Grafikbeschleunigung verbraucht das deutlich weniger CPU.",
+      "es": "La animación de una pestaña nueva se puede pausar con el botón de la esquina superior derecha. En equipos sin aceleración gráfica, así se usa mucha menos CPU.",
+      "ru": "Анимацию на новой вкладке можно приостановить кнопкой в правом верхнем углу. На компьютерах без графического ускорения это заметно снижает нагрузку на процессор.",
+      "zh": "新标签页上的动画可以用右上角的按钮暂停。在没有图形加速的电脑上，这样可大幅降低 CPU 占用。"
+    }
+  }
+]

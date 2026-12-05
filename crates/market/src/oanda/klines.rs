@@ -9,7 +9,7 @@ use super::Oanda;
 use super::wire::{Api, MARKET_STATUSES, api_request};
 use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
-use crate::paging::Paging;
+use crate::paging::{HistoryStart, Paging};
 use crate::ports::http::Retry;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::oanda::OandaCredentials;
@@ -26,6 +26,7 @@ const PAGING: Paging = Paging {
     page: MAX_PER_REQUEST - 1,
     max_candles: 40 * (MAX_PER_REQUEST - 1),
     pause: Duration::ZERO,
+    history_start: HistoryStart::ShortPage,
 };
 
 impl Api {
@@ -437,6 +438,7 @@ mod tests {
             page: 3,
             max_candles: 9,
             pause: Duration::ZERO,
+            history_start: HistoryStart::ShortPage,
         };
         for includes_cursor in [true, false] {
             let candles = paging

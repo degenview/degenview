@@ -303,7 +303,7 @@ pub(super) fn pointer(
         };
         let response = ui.interact(
             placed.rect,
-            Id::new(("chart-event", chart_id, key.0, key.1.epoch_days())),
+            Id::unique(("chart-event", chart_id, key.0, key.1.epoch_days())),
             Sense::click(),
         );
         let response = accessibility::label(response, name(placed.marker.kind));
@@ -336,7 +336,7 @@ pub(super) fn pointer(
         DASH,
         DASH,
     ));
-    let id = Id::new(("chart-event-popover", chart_id));
+    let id = Id::unique(("chart-event-popover", chart_id));
     // Clear of the marker, which the popover's point would otherwise cover.
     let anchor = shown.rect.expand(2.0);
     let pinned = open.is_some();
