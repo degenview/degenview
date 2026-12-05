@@ -29,13 +29,13 @@ const INDICES: [&str; 15] = [
 ];
 
 /// The currencies biquote quotes against each other (read from its list, 2026-12-05).
-const CURRENCIES: [&str; 70] = [
-    "AED", "AMD", "AOA", "ARS", "AUD", "BDT", "BHD", "BND", "BRL", "BWP", "CAD", "CHF", "CLP",
-    "CNH", "CNY", "COP", "CZK", "DKK", "DZD", "EGP", "EUR", "GBP", "GEL", "GHS", "GTQ", "HKD",
-    "HNL", "HUF", "IDR", "ILS", "INR", "IQD", "ISK", "JOD", "JPY", "KES", "KRW", "KWD", "KZT",
-    "LBP", "LKR", "MAD", "MXN", "MYR", "NGN", "NOK", "NPR", "NZD", "PHP", "PKR", "PLN", "QAR",
-    "RON", "RUB", "SAR", "SEK", "SGD", "SYP", "THB", "TMT", "TND", "TRY", "TWD", "UAH", "USD",
-    "UZS", "VND", "VUV", "XOF", "ZAR",
+const CURRENCIES: [&str; 78] = [
+    "AED", "AMD", "AOA", "ARS", "AUD", "AZN", "BDT", "BGN", "BHD", "BND", "BRL", "BWP", "CAD",
+    "CHF", "CLP", "CNH", "CNY", "COP", "CZK", "DKK", "DZD", "EGP", "EUR", "GBP", "GEL", "GHS",
+    "GTQ", "HKD", "HNL", "HRK", "HUF", "IDR", "ILS", "INR", "IQD", "ISK", "JOD", "JPY", "KES",
+    "KGS", "KRW", "KWD", "KZT", "LBP", "LKR", "MAD", "MXN", "MYR", "NGN", "NOK", "NPR", "NZD",
+    "OMR", "PHP", "PKR", "PLN", "QAR", "RON", "RUB", "RUR", "SAR", "SEK", "SGD", "SYP", "THB",
+    "TJS", "TMT", "TND", "TRY", "TWD", "UAH", "UGX", "USD", "UZS", "VND", "VUV", "XOF", "ZAR",
 ];
 
 /// Metals, written like currencies.
@@ -169,6 +169,8 @@ mod tests {
             ("ATAESKI_HRM", "ATAESKI", Some("TRY")),
             ("USDINR", "USD", Some("INR")),
             ("BWPUSD", "BWP", Some("USD")),
+            // biquote calls this one a share.
+            ("USDUGX", "USD", Some("UGX")),
             ("AAPL", "AAPL", None),
             ("US500_X100", "US500_X100", None),
             ("STOXX50", "STOXX50", None),
