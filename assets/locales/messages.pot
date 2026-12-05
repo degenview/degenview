@@ -5845,10 +5845,15 @@ msgstr ""
 msgid "Drawing the image…"
 msgstr ""
 
+#: src/host/tradingview/apply.rs
 #: src/model/chart/object_tree/mod.rs
 #: src/ui/snapshot_studio/window/toolbar.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Drawings"
+msgstr ""
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Drawings synced globally"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -21247,11 +21252,37 @@ msgstr[1] ""
 
 #: src/ui/tradingview/words.rs
 msgid ""
+"{count} drawing is hidden, as in TradingView: show it from the Object tree"
+msgid_plural ""
+"{count} drawings are hidden, as in TradingView: show them from the Object tree"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid ""
 "{count} drawing is on {symbol} ({exchange}): switch the chart to that market "
 "to see it"
 msgid_plural ""
 "{count} drawings are on {symbol} ({exchange}): switch the chart to that market"
 " to see them"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid ""
+"{count} drawing is synced in the layout, as in TradingView: every chart of its"
+" market shows it"
+msgid_plural ""
+"{count} drawings are synced in the layout, as in TradingView: every chart of "
+"their market shows them"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid ""
+"{count} drawing isn’t shown on its chart’s interval, as in TradingView"
+msgid_plural ""
+"{count} drawings aren’t shown on their chart’s interval, as in TradingView"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -21270,6 +21301,12 @@ msgstr[1] ""
 #: src/ui/tradingview/words.rs
 msgid "{count} drawing that couldn’t be read"
 msgid_plural "{count} drawings that couldn’t be read"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing was imported before and isn’t added again"
+msgid_plural "{count} drawings were imported before and aren’t added again"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -23133,7 +23170,7 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr ""
 
-#: src/model/tradingview/plan/layout.rs
+#: src/model/tradingview/plan/drawings.rs
 #: src/ui/chart/object_tree/mod.rs
 msgctxt "a group of drawings in the Object tree"
 msgid "Group"

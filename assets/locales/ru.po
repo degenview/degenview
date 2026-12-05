@@ -5585,6 +5585,10 @@ msgstr "Отрисовка изображения…"
 msgid "Drawings"
 msgstr "Рисунки"
 
+#: src/ui/tradingview/preview/cards.rs
+msgid "Drawings synced globally"
+msgstr "Рисунки с глобальной синхронизацией"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "Drawn on the price axis' labels."
 msgstr "Линии по меткам ценовой шкалы."
@@ -22834,6 +22838,17 @@ msgstr[1] "{count} рисунка находятся на {symbol} ({exchange}):
 msgstr[2] "{count} рисунков находятся на {symbol} ({exchange}): переключите график на этот рынок, чтобы увидеть их"
 
 #: src/ui/tradingview/words.rs
+msgid ""
+"{count} drawing is synced in the layout, as in TradingView: every chart of its"
+" market shows it"
+msgid_plural ""
+"{count} drawings are synced in the layout, as in TradingView: every chart of "
+"their market shows them"
+msgstr[0] "{count} рисунок синхронизирован в макете, как в TradingView: он виден на всех графиках своего рынка"
+msgstr[1] "{count} рисунка синхронизированы в макете, как в TradingView: они видны на всех графиках своего рынка"
+msgstr[2] "{count} рисунков синхронизированы в макете, как в TradingView: они видны на всех графиках своего рынка"
+
+#: src/ui/tradingview/words.rs
 msgid "{count} drawing on {symbol}, which has no market"
 msgid_plural "{count} drawings on {symbol}, which has no market"
 msgstr[0] "{count} рисунок на {symbol}, которому не сопоставлен рынок"
@@ -22853,6 +22868,13 @@ msgid_plural "{count} drawings that couldn’t be read"
 msgstr[0] "{count} рисунок не удалось прочитать"
 msgstr[1] "{count} рисунка не удалось прочитать"
 msgstr[2] "{count} рисунков не удалось прочитать"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing was imported before and isn’t added again"
+msgid_plural "{count} drawings were imported before and aren’t added again"
+msgstr[0] "{count} рисунок уже был импортирован и не добавляется снова"
+msgstr[1] "{count} рисунка уже были импортированы и не добавляются снова"
+msgstr[2] "{count} рисунков уже были импортированы и не добавляются снова"
 
 #: src/ui/tradingview/words.rs
 msgid "{count} picture: TradingView keeps it online"
@@ -23982,3 +24004,17 @@ msgstr "Строка состояния"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "Параметры расчёта индикатора после его названия."
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing is hidden, as in TradingView: show it from the Object tree"
+msgid_plural "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+msgstr[0] "{count} рисунок скрыт, как в TradingView: показать его можно в Дереве объектов"
+msgstr[1] "{count} рисунка скрыты, как в TradingView: показать их можно в Дереве объектов"
+msgstr[2] "{count} рисунков скрыты, как в TradingView: показать их можно в Дереве объектов"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing isn’t shown on its chart’s interval, as in TradingView"
+msgid_plural "{count} drawings aren’t shown on their chart’s interval, as in TradingView"
+msgstr[0] "{count} рисунок не виден на интервале своего графика, как в TradingView"
+msgstr[1] "{count} рисунка не видны на интервале своего графика, как в TradingView"
+msgstr[2] "{count} рисунков не видны на интервале своего графика, как в TradingView"

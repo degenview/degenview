@@ -5206,6 +5206,10 @@ msgstr "Bild wird gezeichnet …"
 msgid "Drawings"
 msgstr "Zeichnungen"
 
+#: src/ui/tradingview/preview/cards.rs
+msgid "Drawings synced globally"
+msgstr "Global synchronisierte Zeichnungen"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "Drawn on the price axis' labels."
 msgstr "Verläuft an den Beschriftungen der Preisachse."
@@ -21176,6 +21180,12 @@ msgstr[0] "{count} Zeichnung, die nicht gelesen werden konnte"
 msgstr[1] "{count} Zeichnungen, die nicht gelesen werden konnten"
 
 #: src/ui/tradingview/words.rs
+msgid "{count} drawing was imported before and isn’t added again"
+msgid_plural "{count} drawings were imported before and aren’t added again"
+msgstr[0] "{count} Zeichnung wurde schon importiert und wird nicht erneut hinzugefügt"
+msgstr[1] "{count} Zeichnungen wurden schon importiert und werden nicht erneut hinzugefügt"
+
+#: src/ui/tradingview/words.rs
 msgid "{count} picture: TradingView keeps it online"
 msgid_plural "{count} pictures: TradingView keeps them online"
 msgstr[0] "{count} Bild: TradingView speichert es online"
@@ -21243,6 +21253,16 @@ msgid "{count} drawing is on {symbol} ({exchange}): switch the chart to that mar
 msgid_plural "{count} drawings are on {symbol} ({exchange}): switch the chart to that market to see them"
 msgstr[0] "{count} Zeichnung liegt auf {symbol} ({exchange}): Wechsle den Chart zu diesem Markt, um sie zu sehen"
 msgstr[1] "{count} Zeichnungen liegen auf {symbol} ({exchange}): Wechsle den Chart zu diesem Markt, um sie zu sehen"
+
+#: src/ui/tradingview/words.rs
+msgid ""
+"{count} drawing is synced in the layout, as in TradingView: every chart of its"
+" market shows it"
+msgid_plural ""
+"{count} drawings are synced in the layout, as in TradingView: every chart of "
+"their market shows them"
+msgstr[0] "{count} Zeichnung ist wie in TradingView im Layout synchronisiert: Alle Charts ihres Markts zeigen sie"
+msgstr[1] "{count} Zeichnungen sind wie in TradingView im Layout synchronisiert: Alle Charts ihres Markts zeigen sie"
 
 msgid "None of its symbols has a market, so it isn’t imported"
 msgstr "Keinem der Symbole ist ein Markt zugeordnet, daher wird die Liste nicht importiert"
@@ -22311,3 +22331,15 @@ msgstr "Statuszeile"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "Die Einstellungen, mit denen ein Indikator berechnet wird, hinter seinem Namen."
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing is hidden, as in TradingView: show it from the Object tree"
+msgid_plural "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+msgstr[0] "{count} Zeichnung ist wie in TradingView ausgeblendet: über den Objektbaum einblenden"
+msgstr[1] "{count} Zeichnungen sind wie in TradingView ausgeblendet: über den Objektbaum einblenden"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing isn’t shown on its chart’s interval, as in TradingView"
+msgid_plural "{count} drawings aren’t shown on their chart’s interval, as in TradingView"
+msgstr[0] "{count} Zeichnung wird wie in TradingView im Intervall ihres Charts nicht angezeigt"
+msgstr[1] "{count} Zeichnungen werden wie in TradingView im Intervall ihres Charts nicht angezeigt"

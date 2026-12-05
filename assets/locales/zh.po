@@ -5173,6 +5173,10 @@ msgstr "正在绘制图片…"
 msgid "Drawings"
 msgstr "绘图"
 
+#: src/ui/tradingview/preview/cards.rs
+msgid "Drawings synced globally"
+msgstr "全局同步的绘图"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "Drawn on the price axis' labels."
 msgstr "绘制在价格轴标签上。"
@@ -20925,6 +20929,11 @@ msgid "{count} drawing that couldn’t be read"
 msgid_plural "{count} drawings that couldn’t be read"
 msgstr[0] "{count} 个无法读取的绘图"
 
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing was imported before and isn’t added again"
+msgid_plural "{count} drawings were imported before and aren’t added again"
+msgstr[0] "{count} 个绘图之前已导入，不会再次添加"
+
 msgid "{count} picture: TradingView keeps it online"
 msgid_plural "{count} pictures: TradingView keeps them online"
 msgstr[0] "{count} 张图片：TradingView 将其保存在线上"
@@ -20986,6 +20995,15 @@ msgstr[0] "{count} 个锚定 VWAP 失去百分比通道"
 msgid "{count} drawing is on {symbol} ({exchange}): switch the chart to that market to see it"
 msgid_plural "{count} drawings are on {symbol} ({exchange}): switch the chart to that market to see them"
 msgstr[0] "{count} 个绘图位于 {symbol}（{exchange}）：将图表切换到该市场即可看到"
+
+#: src/ui/tradingview/words.rs
+msgid ""
+"{count} drawing is synced in the layout, as in TradingView: every chart of its"
+" market shows it"
+msgid_plural ""
+"{count} drawings are synced in the layout, as in TradingView: every chart of "
+"their market shows them"
+msgstr[0] "{count} 个绘图像在 TradingView 中一样在布局内同步：该市场的所有图表都会显示"
 
 msgid "None of its symbols has a market, so it isn’t imported"
 msgstr "其中没有任何代码匹配到市场，因此不导入"
@@ -22046,3 +22064,13 @@ msgstr "状态栏"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "计算指标所用的参数，显示在名称之后。"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing is hidden, as in TradingView: show it from the Object tree"
+msgid_plural "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+msgstr[0] "{count} 个绘图与 TradingView 中一样处于隐藏状态：可在对象树中显示"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing isn’t shown on its chart’s interval, as in TradingView"
+msgid_plural "{count} drawings aren’t shown on their chart’s interval, as in TradingView"
+msgstr[0] "{count} 个绘图与 TradingView 中一样，不在其图表的周期上显示"

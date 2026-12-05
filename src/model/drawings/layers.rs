@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 use super::{Drawing, groups};
 
 /// How far apart numbers are handed out, leaving room to put drawings between two.
-const GAP: i64 = 1 << 20;
+pub const GAP: i64 = 1 << 20;
 
 /// What the order needs to know of one drawing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

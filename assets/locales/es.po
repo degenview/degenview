@@ -5206,6 +5206,10 @@ msgstr "Dibujando la imagen…"
 msgid "Drawings"
 msgstr "Dibujos"
 
+#: src/ui/tradingview/preview/cards.rs
+msgid "Drawings synced globally"
+msgstr "Dibujos sincronizados globalmente"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "Drawn on the price axis' labels."
 msgstr "Se dibuja en las etiquetas del eje de precios."
@@ -21109,6 +21113,12 @@ msgid_plural "{count} drawings that couldn’t be read"
 msgstr[0] "{count} dibujo que no se pudo leer"
 msgstr[1] "{count} dibujos que no se pudieron leer"
 
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing was imported before and isn’t added again"
+msgid_plural "{count} drawings were imported before and aren’t added again"
+msgstr[0] "{count} dibujo ya se importó y no se vuelve a añadir"
+msgstr[1] "{count} dibujos ya se importaron y no se vuelven a añadir"
+
 msgid "{count} picture: TradingView keeps it online"
 msgid_plural "{count} pictures: TradingView keeps them online"
 msgstr[0] "{count} imagen: TradingView la guarda en línea"
@@ -21182,6 +21192,16 @@ msgid "{count} drawing is on {symbol} ({exchange}): switch the chart to that mar
 msgid_plural "{count} drawings are on {symbol} ({exchange}): switch the chart to that market to see them"
 msgstr[0] "{count} dibujo está en {symbol} ({exchange}): cambia el gráfico a ese mercado para verlo"
 msgstr[1] "{count} dibujos están en {symbol} ({exchange}): cambia el gráfico a ese mercado para verlos"
+
+#: src/ui/tradingview/words.rs
+msgid ""
+"{count} drawing is synced in the layout, as in TradingView: every chart of its"
+" market shows it"
+msgid_plural ""
+"{count} drawings are synced in the layout, as in TradingView: every chart of "
+"their market shows them"
+msgstr[0] "{count} dibujo está sincronizado en el diseño, como en TradingView: lo muestran todos los gráficos de su mercado"
+msgstr[1] "{count} dibujos están sincronizados en el diseño, como en TradingView: los muestran todos los gráficos de su mercado"
 
 msgid "None of its symbols has a market, so it isn’t imported"
 msgstr "Ninguno de sus símbolos tiene mercado, así que no se importa"
@@ -22250,3 +22270,15 @@ msgstr "Línea de estado"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "Los parámetros con que se calcula un indicador, tras su nombre."
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing is hidden, as in TradingView: show it from the Object tree"
+msgid_plural "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+msgstr[0] "{count} dibujo está oculto, como en TradingView: muéstralo desde el Árbol de objetos"
+msgstr[1] "{count} dibujos están ocultos, como en TradingView: muéstralos desde el Árbol de objetos"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing isn’t shown on its chart’s interval, as in TradingView"
+msgid_plural "{count} drawings aren’t shown on their chart’s interval, as in TradingView"
+msgstr[0] "{count} dibujo no se muestra en el intervalo de su gráfico, como en TradingView"
+msgstr[1] "{count} dibujos no se muestran en el intervalo de su gráfico, como en TradingView"
