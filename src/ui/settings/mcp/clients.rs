@@ -61,7 +61,7 @@ pub(super) fn client_row(ui: &mut Ui, client: &McpClient, input: &McpSettingsInp
     } else {
         0
     };
-    clickable_card(ui, Id::new(("mcp-client", &client.id)), |ui| {
+    clickable_card(ui, Id::unique(("mcp-client", &client.id)), |ui| {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
             ui.horizontal(|ui| {

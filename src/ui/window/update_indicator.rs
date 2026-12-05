@@ -201,7 +201,7 @@ pub fn show(ui: &mut Ui, layout: &Layout, right: f32, top: f32, height: f32) -> 
     } else {
         Sense::hover()
     };
-    let response = ui.interact(rect, egui::Id::new("update-indicator"), sense);
+    let response = ui.interact(rect, egui::Id::unique("update-indicator"), sense);
     let response = crate::ui::accessibility::label(response, &look.tooltip)
         .on_hover_text(&look.tooltip)
         .on_hover_cursor(if look.clickable {
@@ -331,7 +331,7 @@ fn paint_pulse(ui: &Ui, rect: Rect, label: &str, tint: Color32) {
     let ctx = ui.ctx();
     let now = ui.input(|input| input.time);
     // Keyed on the label so a new phase (Update, then Restart) gets its own pulse.
-    let id = egui::Id::new(("update-indicator-seen", label));
+    let id = egui::Id::unique(("update-indicator-seen", label));
     let began = ctx.data_mut(|data| *data.get_temp_mut_or_insert_with(id, || now));
     let elapsed = now - began;
     if elapsed >= PULSE_PERIOD * PULSE_COUNT {

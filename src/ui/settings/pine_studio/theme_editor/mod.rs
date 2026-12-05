@@ -228,7 +228,7 @@ fn rows_column(
     let search = |ui: &mut Ui, query: &mut String, width: f32| {
         kit::search_field(
             ui,
-            Id::new("editor-theme-search"),
+            Id::unique("editor-theme-search"),
             query,
             tr!("Search colors"),
             width.max(80.0),
@@ -238,7 +238,12 @@ fn rows_column(
     // titles do not fit (a 320-point window), the tabs are plain titles.
     if width >= ICON_TABS {
         ui.allocate_ui(vec2(width, 30.0), |ui| {
-            kit::tab_bar(ui, Id::new("editor-theme-tabs"), &items, &mut editing.tab);
+            kit::tab_bar(
+                ui,
+                Id::unique("editor-theme-tabs"),
+                &items,
+                &mut editing.tab,
+            );
         });
     } else {
         let options = [
@@ -248,7 +253,7 @@ fn rows_column(
         ];
         kit::segmented_filling(
             ui,
-            Id::new("editor-theme-tabs"),
+            Id::unique("editor-theme-tabs"),
             &options,
             &mut editing.tab,
             width,

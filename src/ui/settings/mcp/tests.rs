@@ -684,7 +684,7 @@ fn controls_beside_each_other_are_the_same_height() {
     let (mut field_height, mut button_height) = (0.0, 0.0);
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
         let mut text = String::from("8765");
-        field_height = field_with_rect(ui, Id::new("t"), &mut text, "", 72.0)
+        field_height = field_with_rect(ui, Id::unique("t"), &mut text, "", 72.0)
             .1
             .height();
         button_height = kit::sheet_button(ui, "Apply", true, true).rect.height();

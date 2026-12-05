@@ -471,7 +471,7 @@ impl Rig {
         let release = std::mem::take(&mut self.release_next);
         let mut output = self.ctx.run_ui(input, |ui| {
             if let Some(cover) = cover {
-                egui::Area::new(egui::Id::new("cover"))
+                egui::Area::new(egui::Id::unique("cover"))
                     .order(egui::Order::Foreground)
                     .fixed_pos(cover.min)
                     .show(ui.ctx(), |ui| ui.allocate_rect(cover, Sense::click()));
@@ -546,7 +546,7 @@ impl Rig {
         let screen = self.screen_of(id);
         let toolbar = self
             .ctx
-            .memory(|memory| memory.area_rect(egui::Id::new("drawing-toolbar")))
+            .memory(|memory| memory.area_rect(egui::Id::unique("drawing-toolbar")))
             .map(|rect| rect.expand(10.0));
         body_point(&screen, toolbar)
     }
@@ -2127,7 +2127,7 @@ fn the_toolbar_floats_over_a_selection_only_while_nothing_is_in_progress() {
     let id = rig.rect_with(0.0);
     rig.selected = vec![id];
     rig.settle();
-    let toolbar = egui::Id::new("drawing-toolbar");
+    let toolbar = egui::Id::unique("drawing-toolbar");
     let shown = |rig: &Rig| rig.ctx.memory(|memory| memory.area_rect(toolbar)).is_some();
     assert!(shown(&rig), "a selected drawing has its toolbar");
     let bounds = rig.screen_of(id).bounds;

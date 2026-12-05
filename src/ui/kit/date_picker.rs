@@ -647,7 +647,7 @@ mod tests {
 
     #[test]
     fn escape_out_of_a_typed_hour_drops_it_and_goes_no_further() {
-        let id = Id::new("hour");
+        let id = Id::unique("hour");
         let (values, left_over) = crate::ui::kit::focus::testing::type_then_press(
             id.with("edit"),
             Some("09"),

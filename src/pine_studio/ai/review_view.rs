@@ -56,7 +56,7 @@ pub fn show(ctx: &egui::Context, review: &Review, proposal: &Proposal) -> Vec<Re
     let mut actions = Vec::new();
     let size = sheet_size(ctx.content_rect().size());
     keyboard(ctx, review, &mut actions);
-    sheet::show(ctx, Id::new("ai-review-sheet"), size.x, |ui| {
+    sheet::show(ctx, Id::unique("ai-review-sheet"), size.x, |ui| {
         header(ui, size.x, review, proposal, &mut actions);
         rule(ui);
         let body_height = (size.y - HEADER_HEIGHT - FOOTER_HEIGHT).max(120.0);
@@ -338,7 +338,7 @@ fn rail(
         );
         let response = ui.interact(
             at.expand(4.0),
-            Id::new(("ai-review-link", id)),
+            Id::unique(("ai-review-link", id)),
             Sense::click(),
         );
         ui.painter().galley(at.min, galley, kit::ACCENT);
@@ -483,7 +483,7 @@ fn rail_item(
     );
     let toggle = ui.interact(
         check.expand(8.0),
-        Id::new(("ai-review-check", index)),
+        Id::unique(("ai-review-check", index)),
         Sense::click(),
     );
     if toggle.clicked() {
@@ -639,7 +639,7 @@ fn paint_row(
                 pos2((visible.right() - 76.0).max(rect.left() + 260.0), middle),
                 vec2(120.0, 16.0),
             );
-            let toggle = ui.interact(chip, Id::new(("ai-review-chip", *hunk)), Sense::click());
+            let toggle = ui.interact(chip, Id::unique(("ai-review-chip", *hunk)), Sense::click());
             let (label, color) = if accepted {
                 (tr!("✓ Accepted"), kit::GREEN)
             } else {

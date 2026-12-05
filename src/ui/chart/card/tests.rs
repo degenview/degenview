@@ -715,11 +715,17 @@ fn gallery_of_the_stock_header() {
     }
 }
 
-/// The words the header paints for a stock whose company is known, in a card `width` wide.
-fn stock_header_words(width: f32) -> (Vec<String>, Vec<String>) {
+/// The words the header paints for a stock whose company is known, in a card `width` wide, and
+/// whether the company's name was cut short. Only the name: egui's own placeholder for an image
+/// that did not load (these screens install no loaders) is elided in the small source badge.
+fn stock_header_words(width: f32) -> (Vec<String>, bool) {
     use crate::ui::render_tests::Screen;
-    let (_, output) = stock_header_frame(width, "MSFT", "Microsoft Corporation");
-    (Screen::words(&output), Screen::truncated_text(&output))
+    let company = "Microsoft Corporation";
+    let (_, output) = stock_header_frame(width, "MSFT", company);
+    let cut = Screen::truncated_text(&output)
+        .iter()
+        .any(|text| text == company);
+    (Screen::words(&output), cut)
 }
 
 fn stock_header_frame(
@@ -778,12 +784,9 @@ fn a_stock_headers_suffix_gives_way_before_its_name_is_cut() {
         stage = now;
         seen[now] = true;
         if now < 2 {
-            assert!(
-                cut.is_empty(),
-                "the name was cut beside its suffix at {width}"
-            );
+            assert!(!cut, "the name was cut beside its suffix at {width}");
         }
-        if !cut.is_empty() {
+        if cut {
             seen[3] = true;
         }
     }

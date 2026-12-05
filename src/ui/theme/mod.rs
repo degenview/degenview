@@ -412,6 +412,9 @@ fn install_styles(ctx: &egui::Context) {
             style.visuals.widgets.inactive.corner_radius = 6.0.into();
             style.visuals.widgets.hovered.corner_radius = 6.0.into();
             style.visuals.widgets.active.corner_radius = 6.0.into();
+            // egui 0.37 raised these two defaults (from 2); frames and open menus keep their shape.
+            style.visuals.widgets.noninteractive.corner_radius = 2.0.into();
+            style.visuals.widgets.open.corner_radius = 2.0.into();
         });
     }
 }

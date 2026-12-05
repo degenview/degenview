@@ -80,7 +80,7 @@ pub fn show(
     now_ms: i64,
 ) -> Option<PriceAlertEditorOutcome> {
     let mut outcome = None;
-    let shown = egui::Modal::new(Id::new("price-alert-editor"))
+    let shown = egui::Modal::new(Id::unique("price-alert-editor"))
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
@@ -138,7 +138,11 @@ pub fn show(
         )
     });
     let typing_message = ctx.memory(|memory| {
-        memory.has_focus(Id::new("price-alert-webhooks").with("message").with("text"))
+        memory.has_focus(
+            Id::unique("price-alert-webhooks")
+                .with("message")
+                .with("text"),
+        )
     });
     if escape {
         outcome = Some(PriceAlertEditorOutcome::Cancel);
@@ -190,7 +194,7 @@ fn form(
     let before = state.draft.direction;
     kit::tab_bar(
         ui,
-        Id::new("price-alert-direction"),
+        Id::unique("price-alert-direction"),
         &items,
         &mut state.draft.direction,
     );
@@ -215,7 +219,7 @@ fn form(
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             kit::segmented(
                 ui,
-                Id::new("price-alert-frequency"),
+                Id::unique("price-alert-frequency"),
                 &[
                     (AlertFrequency::Once, tr!("Once")),
                     (AlertFrequency::EveryTime, tr!("Every time")),
@@ -232,7 +236,7 @@ fn form(
     });
     ui.add_space(18.0);
 
-    let note_id = Id::new("price-alert-note");
+    let note_id = Id::unique("price-alert-note");
     let focused = ui.memory(|memory| memory.has_focus(note_id));
     kit::field_frame(focused).show(ui, |ui| {
         ui.horizontal(|ui| {
@@ -256,7 +260,7 @@ fn form(
     let mut message = std::mem::take(&mut state.draft.webhook_message);
     let open_settings = picker::send_section(
         ui,
-        Id::new("price-alert-webhooks"),
+        Id::unique("price-alert-webhooks"),
         &mut state.draft.sends_to_webhooks,
         &mut state.draft.webhook_ids,
         endpoints,
@@ -423,7 +427,7 @@ fn value_field(ui: &mut egui::Ui, id: Id, label: &str, content: impl FnOnce(&mut
 fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
     let focus = std::mem::take(&mut state.focus_value);
     if state.draft.direction.is_percent() {
-        let id = Id::new("price-alert-percent");
+        let id = Id::unique("price-alert-percent");
         value_field(ui, id, "By", |ui, _| {
             let width = ui.available_width() - 24.0;
             let response =
@@ -466,7 +470,7 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
         return;
     }
 
-    let id = Id::new("price-alert-target");
+    let id = Id::unique("price-alert-target");
     let mut unit = state.draft.unit();
     let asset = state.draft.asset().clone();
     value_field(ui, id, tr!("Target price"), |ui, _| {

@@ -500,7 +500,7 @@ impl DrawingLayer {
             });
             (keep, tab, input.key_pressed(Key::Escape))
         });
-        let field = Id::new(("drawing-text-field", editing.id));
+        let field = Id::unique(("drawing-text-field", editing.id));
         let mut left = false;
         // A field that starts with text in it has the caret after it, to add to it.
         if !editing.focused {
@@ -523,7 +523,7 @@ impl DrawingLayer {
             HorizontalAlign::Center => Align::Center,
             HorizontalAlign::Right => Align::RIGHT,
         };
-        egui::Area::new(Id::new("drawing-text-editor"))
+        egui::Area::new(Id::unique("drawing-text-editor"))
             .order(Order::Foreground)
             .pivot(Align2::CENTER_CENTER)
             .fixed_pos(editing.anchor)
@@ -547,7 +547,7 @@ impl DrawingLayer {
                                 .id(field)
                                 .font(FontId::proportional(style.size))
                                 .text_color(series::color(style.color).to_opaque())
-                                .horizontal_align(halign)
+                                .align(egui::Align2([halign, egui::Align::TOP]))
                                 .layouter(&mut layouter)
                                 .desired_width(editing.width)
                                 .desired_rows(1)

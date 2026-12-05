@@ -99,7 +99,7 @@ fn recent(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
             let response = tiles::market_row(
                 ui,
                 rect,
-                Id::new(("empty-recent", index)),
+                Id::unique(("empty-recent", index)),
                 Market {
                     icon_symbol: &market.symbol,
                     canonical_symbol: &market.full_symbol,
@@ -153,7 +153,7 @@ fn favorites(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
             if tiles::market_tile(
                 ui,
                 rect,
-                Id::new(("empty-favorite", item.id)),
+                Id::unique(("empty-favorite", item.id)),
                 Market {
                     icon_symbol: &item.label,
                     canonical_symbol: &item.instrument.canonical_symbol(),
@@ -215,7 +215,7 @@ fn starters(
             if tiles::market_tile(
                 ui,
                 rect,
-                Id::new((id, ticker)),
+                Id::unique((id, ticker)),
                 Market {
                     icon_symbol: ticker,
                     canonical_symbol: &symbol,

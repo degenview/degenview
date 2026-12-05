@@ -847,7 +847,7 @@ impl DrawingLayer {
         }
         if self.table_cell.is_some() {
             ui.ctx()
-                .data_mut(|data| data.insert_temp(egui::Id::new(TABLE_CELL_FLAG), true));
+                .data_mut(|data| data.insert_temp(egui::Id::unique(TABLE_CELL_FLAG), true));
         }
         self.place_waiting_content(frame, proj);
         self.replace_picture(frame);

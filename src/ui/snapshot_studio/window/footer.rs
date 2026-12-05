@@ -36,7 +36,7 @@ pub(super) fn framing(ui: &mut Ui, input: &Input<'_>, width: f32, output: &mut O
         );
         let value = framing.dial(dial);
         let readout = multiplier_text(value);
-        let id = Id::new(("studio-dial", index));
+        let id = Id::unique(("studio-dial", index));
         let mut sub = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         let result = ruler(
             &mut sub,
@@ -108,7 +108,7 @@ fn reset_button(ui: &mut Ui, row: Rect) -> egui::Response {
         size,
     );
     let response = ui
-        .interact(rect, Id::new("studio-reset-view"), Sense::click())
+        .interact(rect, Id::unique("studio-reset-view"), Sense::click())
         .on_hover_text(tr!("Back to the view the capture started with"))
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(response, tr!("Reset view"));

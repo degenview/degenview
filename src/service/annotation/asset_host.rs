@@ -141,23 +141,25 @@ const FROZEN_ID: &str = "frozen-assets";
 
 /// Puts the host in the context, for painting to find.
 pub fn install(ctx: &egui::Context, host: Arc<AssetHost>) {
-    ctx.data_mut(|data| data.insert_temp(egui::Id::new(HOST_ID), host));
+    ctx.data_mut(|data| data.insert_temp(egui::Id::unique(HOST_ID), host));
 }
 
 /// The host in the context, if there is one.
 pub fn host(ctx: &egui::Context) -> Option<Arc<AssetHost>> {
-    ctx.data(|data| data.get_temp::<Arc<AssetHost>>(egui::Id::new(HOST_ID)))
+    ctx.data(|data| data.get_temp::<Arc<AssetHost>>(egui::Id::unique(HOST_ID)))
 }
 
 /// Gives a context (a snapshot's) the pictures to paint instead of a host.
 pub fn freeze(ctx: &egui::Context, frozen: FrozenAssets) {
-    ctx.data_mut(|data| data.insert_temp(egui::Id::new(FROZEN_ID), frozen));
+    ctx.data_mut(|data| data.insert_temp(egui::Id::unique(FROZEN_ID), frozen));
 }
 
 /// The picture named `id` as the context shows it: from what it was handed, else from the host,
 /// else missing.
 pub fn lookup(ctx: &egui::Context, id: &str) -> AssetImage {
-    if let Some(frozen) = ctx.data(|data| data.get_temp::<FrozenAssets>(egui::Id::new(FROZEN_ID))) {
+    if let Some(frozen) =
+        ctx.data(|data| data.get_temp::<FrozenAssets>(egui::Id::unique(FROZEN_ID)))
+    {
         return frozen.0.get(id).map_or(AssetImage::Missing, |image| {
             AssetImage::Ready(Arc::clone(image))
         });

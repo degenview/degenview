@@ -31,7 +31,7 @@ fn added(summary: &Summary) -> Vec<String> {
 
 /// How long the sheet has been on screen, so its picture plays once from the start.
 fn since_shown(ui: &Ui) -> f64 {
-    let id = Id::new("tradingview-done-since");
+    let id = Id::unique("tradingview-done-since");
     let (now, frame) = (ui.input(|input| input.time), ui.ctx().cumulative_frame_nr());
     let began = ui.data_mut(|data| {
         let seen: Option<(u64, f64)> = data.get_temp(id);

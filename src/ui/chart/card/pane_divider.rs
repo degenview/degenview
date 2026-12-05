@@ -83,7 +83,7 @@ impl ChartCard {
             }
             let grab =
                 Rect::from_x_y_ranges(rect.x_range(), (rect.top() - GRAB)..=(rect.top() + GRAB));
-            let id = Id::new(("pane-divider", chart_id, pane.id));
+            let id = Id::unique(("pane-divider", chart_id, pane.id));
             let response = ui.interact(grab, id, Sense::drag());
             if response.hovered() || response.dragged() {
                 ui.ctx().set_cursor_icon(CursorIcon::ResizeVertical);
