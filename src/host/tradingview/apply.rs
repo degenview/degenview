@@ -163,6 +163,9 @@ fn add_layouts(
                 last_opened_at_ms: None,
                 autosave: None,
                 sync: layout.sync(),
+                sync_symbol: false,
+                column_weights: None,
+                row_weights: None,
             }
         })
         .collect();

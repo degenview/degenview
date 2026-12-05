@@ -105,7 +105,7 @@ pub struct ChartConfig {
 
 /// The part of a workspace a saved layout owns, reduced to what decides
 /// "has this changed?". Zoom, focus, and watchlist edits are excluded.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct LayoutSnapshot {
     pub timeframe: Timeframe,
     pub configs: Vec<ChartConfig>,
@@ -113,6 +113,14 @@ pub struct LayoutSnapshot {
     /// Linking is part of the layout: changing it is a change to be saved.
     #[serde(default)]
     pub sync: crate::model::ChartSyncSettings,
+    /// Whether one chart's market switch follows on every other market chart.
+    #[serde(default)]
+    pub sync_symbol: bool,
+    /// Column and row proportions, so dragging a splitter is a change to be saved.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub column_weights: Vec<f32>,
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
+    pub row_weights: std::collections::HashMap<u64, Vec<f32>>,
 }
 
 /// Grid sizing math, ported from the Swift `ChartLayout` constants.
@@ -133,6 +141,134 @@ impl ChartLayout {
             return false;
         }
         available_width / candidate as f32 >= Self::GRID_MIN_COLUMN_WIDTH
+    }
+}
+
+/// Presets for multi-chart grid layouts in the style of TradingView.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+pub enum GridLayoutPreset {
+    Single,
+    TwoColumns,
+    TwoRows,
+    /// One chart on the left filling the height, two stacked on the right.
+    ThreeLeftFocus,
+    /// Two stacked on the left, one on the right filling the height.
+    ThreeRightFocus,
+    ThreeColumns,
+    /// Two columns of two charts.
+    FourGrid,
+    /// Two charts on the left, three stacked on the right.
+    FiveSplit,
+    /// Three columns of two charts.
+    SixGrid,
+}
+
+impl GridLayoutPreset {
+    pub fn required_charts(&self) -> usize {
+        match self {
+            Self::Single => 1,
+            Self::TwoColumns | Self::TwoRows => 2,
+            Self::ThreeLeftFocus | Self::ThreeRightFocus | Self::ThreeColumns => 3,
+            Self::FourGrid => 4,
+            Self::FiveSplit => 5,
+            Self::SixGrid => 6,
+        }
+    }
+
+    /// Arranges `chart_ids` into the columns this preset describes, minting column ids from
+    /// `next_id`. Charts beyond what the preset needs stay in the last column.
+    pub fn arrange_columns(&self, chart_ids: &[u64], next_id: &mut u64) -> Vec<ChartColumn> {
+        if chart_ids.is_empty() {
+            return Vec::new();
+        }
+
+        let mut fresh = || {
+            let id = *next_id;
+            *next_id += 1;
+            id
+        };
+
+        match self {
+            Self::Single | Self::TwoRows => {
+                vec![ChartColumn::new(fresh(), chart_ids.to_vec())]
+            }
+            Self::TwoColumns => {
+                if chart_ids.len() == 1 {
+                    vec![ChartColumn::new(fresh(), chart_ids.to_vec())]
+                } else {
+                    vec![
+                        ChartColumn::new(fresh(), vec![chart_ids[0]]),
+                        ChartColumn::new(fresh(), chart_ids[1..].to_vec()),
+                    ]
+                }
+            }
+            Self::ThreeLeftFocus => {
+                if chart_ids.len() == 1 {
+                    vec![ChartColumn::new(fresh(), chart_ids.to_vec())]
+                } else {
+                    vec![
+                        ChartColumn::new(fresh(), vec![chart_ids[0]]),
+                        ChartColumn::new(fresh(), chart_ids[1..].to_vec()),
+                    ]
+                }
+            }
+            Self::ThreeRightFocus => {
+                if chart_ids.len() == 1 {
+                    vec![ChartColumn::new(fresh(), chart_ids.to_vec())]
+                } else if chart_ids.len() == 2 {
+                    vec![
+                        ChartColumn::new(fresh(), vec![chart_ids[0]]),
+                        ChartColumn::new(fresh(), vec![chart_ids[1]]),
+                    ]
+                } else {
+                    vec![
+                        ChartColumn::new(fresh(), chart_ids[..chart_ids.len() - 1].to_vec()),
+                        ChartColumn::new(fresh(), chart_ids[chart_ids.len() - 1..].to_vec()),
+                    ]
+                }
+            }
+            Self::ThreeColumns => {
+                if chart_ids.len() == 1 {
+                    vec![ChartColumn::new(fresh(), chart_ids.to_vec())]
+                } else if chart_ids.len() == 2 {
+                    vec![
+                        ChartColumn::new(fresh(), vec![chart_ids[0]]),
+                        ChartColumn::new(fresh(), vec![chart_ids[1]]),
+                    ]
+                } else {
+                    vec![
+                        ChartColumn::new(fresh(), vec![chart_ids[0]]),
+                        ChartColumn::new(fresh(), vec![chart_ids[1]]),
+                        ChartColumn::new(fresh(), chart_ids[2..].to_vec()),
+                    ]
+                }
+            }
+            Self::FourGrid => {
+                if chart_ids.len() <= 2 {
+                    vec![ChartColumn::new(fresh(), chart_ids.to_vec())]
+                } else {
+                    vec![
+                        ChartColumn::new(fresh(), chart_ids[..2].to_vec()),
+                        ChartColumn::new(fresh(), chart_ids[2..].to_vec()),
+                    ]
+                }
+            }
+            Self::FiveSplit => {
+                if chart_ids.len() <= 2 {
+                    vec![ChartColumn::new(fresh(), chart_ids.to_vec())]
+                } else {
+                    let split = chart_ids.len().min(2);
+                    vec![
+                        ChartColumn::new(fresh(), chart_ids[..split].to_vec()),
+                        ChartColumn::new(fresh(), chart_ids[split..].to_vec()),
+                    ]
+                }
+            }
+            Self::SixGrid => chart_ids
+                .chunks(2)
+                .map(|chunk| ChartColumn::new(fresh(), chunk.to_vec()))
+                .collect(),
+        }
     }
 }
 
@@ -216,6 +352,9 @@ mod tests {
                 horizontal_position: true,
                 horizontal_zoom: true,
             },
+            sync_symbol: false,
+            column_weights: Vec::new(),
+            row_weights: Default::default(),
         };
         let encoded = serde_json::to_string(&snapshot).expect("serialize");
         let decoded: LayoutSnapshot = serde_json::from_str(&encoded).expect("deserialize");
@@ -238,6 +377,9 @@ mod tests {
             }],
             columns: vec![vec![1]],
             sync: Default::default(),
+            sync_symbol: false,
+            column_weights: Vec::new(),
+            row_weights: Default::default(),
         };
         let mut other = base.clone();
         assert_eq!(base, other);
@@ -253,6 +395,96 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<LayoutSnapshot>(&encoded).unwrap(),
             other
+        );
+    }
+
+    #[test]
+    fn arrange_columns_handles_all_presets_with_exact_counts() {
+        let mut next_id = 100;
+        let mut arranged = |preset: GridLayoutPreset, ids: &[u64]| -> Vec<Vec<u64>> {
+            preset
+                .arrange_columns(ids, &mut next_id)
+                .into_iter()
+                .map(|column| column.chart_ids)
+                .collect()
+        };
+
+        assert_eq!(arranged(GridLayoutPreset::Single, &[1]), vec![vec![1]]);
+        assert_eq!(
+            arranged(GridLayoutPreset::TwoColumns, &[1, 2]),
+            vec![vec![1], vec![2]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::TwoRows, &[1, 2]),
+            vec![vec![1, 2]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::ThreeLeftFocus, &[1, 2, 3]),
+            vec![vec![1], vec![2, 3]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::ThreeRightFocus, &[1, 2, 3]),
+            vec![vec![1, 2], vec![3]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::ThreeColumns, &[1, 2, 3]),
+            vec![vec![1], vec![2], vec![3]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::FourGrid, &[1, 2, 3, 4]),
+            vec![vec![1, 2], vec![3, 4]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::FiveSplit, &[1, 2, 3, 4, 5]),
+            vec![vec![1, 2], vec![3, 4, 5]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::SixGrid, &[1, 2, 3, 4, 5, 6]),
+            vec![vec![1, 2], vec![3, 4], vec![5, 6]]
+        );
+    }
+
+    #[test]
+    fn arrange_columns_handles_fewer_and_more_charts_than_preset_needs() {
+        let mut next_id = 100;
+        let mut arranged = |preset: GridLayoutPreset, ids: &[u64]| -> Vec<Vec<u64>> {
+            preset
+                .arrange_columns(ids, &mut next_id)
+                .into_iter()
+                .map(|column| column.chart_ids)
+                .collect()
+        };
+
+        assert!(arranged(GridLayoutPreset::Single, &[]).is_empty());
+        assert!(arranged(GridLayoutPreset::FourGrid, &[]).is_empty());
+        assert_eq!(arranged(GridLayoutPreset::TwoColumns, &[1]), vec![vec![1]]);
+        assert_eq!(
+            arranged(GridLayoutPreset::ThreeLeftFocus, &[1, 2]),
+            vec![vec![1], vec![2]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::ThreeRightFocus, &[1, 2]),
+            vec![vec![1], vec![2]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::ThreeColumns, &[1, 2]),
+            vec![vec![1], vec![2]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::FourGrid, &[1, 2, 3]),
+            vec![vec![1, 2], vec![3]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::Single, &[1, 2, 3]),
+            vec![vec![1, 2, 3]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::TwoColumns, &[1, 2, 3, 4]),
+            vec![vec![1], vec![2, 3, 4]]
+        );
+        assert_eq!(
+            arranged(GridLayoutPreset::FiveSplit, &[1, 2, 3, 4, 5, 6]),
+            vec![vec![1, 2], vec![3, 4, 5, 6]]
         );
     }
 }

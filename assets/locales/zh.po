@@ -21996,3 +21996,43 @@ msgstr "状态栏"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "计算指标所用的参数，显示在名称之后。"
+
+#: src/ui/workspace/toolbar.rs
+msgid "1 chart"
+msgstr "1 个图表"
+
+#: src/ui/workspace/toolbar.rs
+msgid "2 charts"
+msgstr "2 个图表"
+
+#: src/ui/workspace/toolbar.rs
+msgid "3 charts"
+msgstr "3 个图表"
+
+#: src/ui/workspace/toolbar.rs
+msgid "4 charts"
+msgstr "4 个图表"
+
+#: src/ui/workspace/toolbar.rs
+msgid "5 charts"
+msgstr "5 个图表"
+
+#: src/ui/workspace/toolbar.rs
+msgid "6 charts"
+msgstr "6 个图表"
+
+#: src/model/chart/context/mod.rs
+msgid "Close chart"
+msgstr "关闭图表"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "复制图表"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Select grid layout"
+msgstr "选择网格布局"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Sync Symbol"
+msgstr "同步品种"

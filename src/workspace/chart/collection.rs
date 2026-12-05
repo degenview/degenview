@@ -420,10 +420,123 @@ impl ChartWorkspace {
         }
     }
 
+    /// Duplicates a chart into the grid, keeping its market, look and timeframe.
+    pub(in crate::workspace) fn duplicate_chart(
+        &mut self,
+        chart_id: u64,
+        ctx: &egui::Context,
+    ) -> Option<u64> {
+        let chart = self.charts.iter().find(|chart| chart.id == chart_id)?;
+        if let Some(card) = chart.card {
+            let id = self.fresh_id();
+            self.charts.push(Chart::portfolio_card(id, card));
+            self.place_in_grid(id);
+            self.focused = Some(id);
+            return Some(id);
+        }
+        let shared = self.shared_timeframe;
+        let (
+            symbol,
+            source,
+            title,
+            image_url,
+            scale_mode,
+            indicators,
+            appearance,
+            timeframe,
+            overlays,
+        ) = (
+            chart.symbol.clone(),
+            chart.source,
+            chart.chart.title().map(str::to_owned),
+            chart.image_url.clone(),
+            chart.scale_mode,
+            chart.indicators,
+            chart.chart.appearance(),
+            chart.timeframe_in(shared),
+            chart.overlays.clone(),
+        );
+        let id = self.fresh_id();
+        let mut new_chart = Chart::new(id, symbol, source, timeframe, ctx);
+        new_chart.own_timeframe = (timeframe != shared).then_some(timeframe);
+        if let Some(title) = title {
+            new_chart.chart.set_title(Some(title));
+        }
+        new_chart.image_url = image_url;
+        new_chart.scale_mode = scale_mode;
+        new_chart.indicators = indicators;
+        new_chart.chart.set_appearance(appearance);
+        new_chart.overlays = overlays;
+        self.charts.push(new_chart);
+        self.place_in_grid(id);
+        self.focused = Some(id);
+        Some(id)
+    }
+
+    /// Closes a chart and focuses a neighbour in its column, or the first chart left.
+    pub(in crate::workspace) fn close_chart(&mut self, chart_id: u64) {
+        if self.charts.len() <= 1 {
+            return;
+        }
+        let neighbour = self.columns.iter().find_map(|column| {
+            let position = column.chart_ids.iter().position(|id| *id == chart_id)?;
+            column
+                .chart_ids
+                .get(position + 1)
+                .or_else(|| {
+                    position
+                        .checked_sub(1)
+                        .and_then(|i| column.chart_ids.get(i))
+                })
+                .copied()
+        });
+        let focused_before = self.focused;
+        self.remove_chart(chart_id);
+        if focused_before == Some(chart_id) || self.focused.is_none() {
+            self.focused = neighbour.or_else(|| self.charts.first().map(|chart| chart.id));
+        }
+        self.validate_grid_weights();
+    }
+
     /// Shows `item` on the chart, keeping its settings and place in the grid; its drawings are the
     /// market's own (see `Chart::file_drawings`). Returns
     /// whether the market changed; the chart already showing it is only focused.
     pub(in crate::workspace) fn switch_chart(
+        &mut self,
+        chart_id: u64,
+        item: &WatchlistInstrument,
+        ctx: &egui::Context,
+    ) -> bool {
+        if !self.switch_chart_without_sync(chart_id, item, ctx) {
+            return false;
+        }
+        if self.sync_symbol {
+            self.sync_other_market_charts(chart_id, item, ctx);
+        }
+        true
+    }
+
+    /// Switches every other market chart to `item`, leaving each chart's timeframe alone and
+    /// returning focus to the chart the change started on.
+    pub(in crate::workspace) fn sync_other_market_charts(
+        &mut self,
+        source_chart_id: u64,
+        item: &WatchlistInstrument,
+        ctx: &egui::Context,
+    ) {
+        let other_ids: Vec<u64> = self
+            .charts
+            .iter()
+            .filter(|chart| chart.id != source_chart_id && chart.is_market())
+            .map(|chart| chart.id)
+            .collect();
+        for other_id in other_ids {
+            self.switch_chart_without_sync(other_id, item, ctx);
+        }
+        self.focus_chart(source_chart_id);
+    }
+
+    fn switch_chart_without_sync(
         &mut self,
         chart_id: u64,
         item: &WatchlistInstrument,
@@ -516,7 +629,7 @@ mod tests {
     use crate::store::SharedStore;
     use crate::store::watchlist::WatchlistStore;
     use crate::workspace::PersistedWorkspace;
-    use crate::workspace::test_support::empty_workspace;
+    use crate::workspace::test_support::{chart_with_drawings, empty_workspace};
     use std::sync::{Arc, Mutex};
 
     #[test]
@@ -1081,5 +1194,54 @@ mod tests {
             read.series[0].values.last().copied().flatten(),
             last_rsi(&cut)
         );
+    }
+
+    #[test]
+    fn sync_symbol_switches_every_market_chart_and_keeps_each_timeframe() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        let first = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        let second = chart_with_drawings(&mut workspace, "ETHUSDT", &[]);
+        let third = chart_with_drawings(&mut workspace, "XRPUSDT", &[]);
+        workspace.charts[0].own_timeframe = Some(Timeframe::HOUR_1);
+        workspace.charts[1].own_timeframe = Some(Timeframe::HOUR_4);
+        workspace.charts[2].own_timeframe = Some(Timeframe::DAY_1);
+        workspace.focused = Some(first);
+        workspace.sync_symbol = true;
+
+        let sol = WatchlistInstrument::from_market(DataSource::Binance, "SOLUSDT", "SOLUSDT");
+        assert!(workspace.switch_chart(first, &sol, &ctx));
+
+        assert!(
+            workspace
+                .charts
+                .iter()
+                .all(|chart| chart.symbol == "SOLUSDT")
+        );
+        assert_eq!(workspace.charts[0].own_timeframe, Some(Timeframe::HOUR_1));
+        assert_eq!(workspace.charts[1].own_timeframe, Some(Timeframe::HOUR_4));
+        assert_eq!(workspace.charts[2].own_timeframe, Some(Timeframe::DAY_1));
+        assert_eq!(workspace.focused, Some(first));
+        assert_eq!(second, workspace.charts[1].id);
+        assert_eq!(third, workspace.charts[2].id);
+    }
+
+    #[test]
+    fn closing_a_chart_focuses_a_neighbour_in_its_column() {
+        let mut workspace = empty_workspace(1);
+        let first = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        let second = chart_with_drawings(&mut workspace, "ETHUSDT", &[]);
+        let third = chart_with_drawings(&mut workspace, "XRPUSDT", &[]);
+        // The default layout is two rows on the left (first, third) and one on the right.
+        workspace.columns = vec![
+            crate::model::ChartColumn::new(10, vec![first, third]),
+            crate::model::ChartColumn::new(11, vec![second]),
+        ];
+        workspace.focused = Some(third);
+
+        workspace.close_chart(third);
+
+        assert_eq!(workspace.focused, Some(first));
+        assert!(workspace.charts.iter().all(|chart| chart.id != third));
     }
 }

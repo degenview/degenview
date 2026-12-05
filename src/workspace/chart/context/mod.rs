@@ -296,6 +296,7 @@ impl ChartWorkspace {
                 chart.chart.effective_chart_type(chart.source),
                 chart.source,
             ),
+            can_close: self.charts.len() > 1,
             ..Facts::default()
         };
         match &context.target {
@@ -515,6 +516,14 @@ impl ChartWorkspace {
                 }
             }
             Command::Paste => self.paste(ctx, &context),
+            Command::DuplicateChart => {
+                self.duplicate_chart(chart_id, ctx);
+            }
+            Command::CloseChart => {
+                if self.charts.len() > 1 {
+                    self.close_chart(chart_id);
+                }
+            }
             Command::AddAlert => self.start_alert(&context, host),
             Command::QuickOrder(order) => {
                 if let Some(price) = context.price() {

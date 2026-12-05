@@ -130,6 +130,9 @@ mod tests {
             }],
             columns: vec![vec![1]],
             sync: Default::default(),
+            sync_symbol: false,
+            column_weights: Vec::new(),
+            row_weights: Default::default(),
         }
     }
 

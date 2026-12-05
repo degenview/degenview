@@ -22259,3 +22259,43 @@ msgstr "Statuszeile"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "Die Einstellungen, mit denen ein Indikator berechnet wird, hinter seinem Namen."
+
+#: src/ui/workspace/toolbar.rs
+msgid "1 chart"
+msgstr "1 Chart"
+
+#: src/ui/workspace/toolbar.rs
+msgid "2 charts"
+msgstr "2 Charts"
+
+#: src/ui/workspace/toolbar.rs
+msgid "3 charts"
+msgstr "3 Charts"
+
+#: src/ui/workspace/toolbar.rs
+msgid "4 charts"
+msgstr "4 Charts"
+
+#: src/ui/workspace/toolbar.rs
+msgid "5 charts"
+msgstr "5 Charts"
+
+#: src/ui/workspace/toolbar.rs
+msgid "6 charts"
+msgstr "6 Charts"
+
+#: src/model/chart/context/mod.rs
+msgid "Close chart"
+msgstr "Chart schließen"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "Chart duplizieren"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Select grid layout"
+msgstr "Rasterlayout auswählen"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Sync Symbol"
+msgstr "Symbol synchronisieren"

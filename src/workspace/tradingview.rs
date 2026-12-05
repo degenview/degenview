@@ -113,6 +113,9 @@ mod tests {
             last_opened_at_ms: None,
             autosave: None,
             sync: planned.sync(),
+            sync_symbol: false,
+            column_weights: None,
+            row_weights: None,
         };
 
         let mut workspace = empty_workspace(1);

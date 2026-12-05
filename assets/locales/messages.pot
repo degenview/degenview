@@ -176,6 +176,10 @@ msgstr ""
 msgid "1 bar"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "1 chart"
+msgstr ""
+
 #: src/service/snapshot/providers/imgbb.rs
 msgid "1 day"
 msgstr ""
@@ -196,6 +200,10 @@ msgstr ""
 msgid "180 days"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "2 charts"
+msgstr ""
+
 #: src/ui/portfolio/overview/hero.rs
 #: src/ui/portfolio/statistics/hero.rs
 msgid "24h"
@@ -209,6 +217,10 @@ msgstr ""
 msgid "24h volume"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "3 charts"
+msgstr ""
+
 #: src/model/portfolio/statistics.rs
 #: src/service/snapshot/providers/imgbb.rs
 msgid "30 days"
@@ -218,6 +230,14 @@ msgstr ""
 msgid "30D Range"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "4 charts"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "5 charts"
+msgstr ""
+
 #: src/ui/market_flow/flow.rs
 #: src/ui/market_flow/mod.rs
 msgid "5 minutes"
@@ -225,6 +245,10 @@ msgstr ""
 
 #: src/pine_studio/drawer/simulation.rs
 msgid "5th percentile"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "6 charts"
 msgstr ""
 
 #: src/model/portfolio/statistics.rs
@@ -3643,6 +3667,10 @@ msgstr ""
 msgid "Close at market"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+msgid "Close chart"
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Close every open position at market"
 msgstr ""
@@ -5932,6 +5960,10 @@ msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Duplicate Transaction"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -15222,6 +15254,10 @@ msgstr ""
 msgid "Select bar on chart"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "Select grid layout"
+msgstr ""
+
 #: src/ui/tradingview/choose/cards.rs
 msgid "Select none"
 msgstr ""
@@ -16621,6 +16657,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Sync Now"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Sync Symbol"
 msgstr ""
 
 #: src/ui/workspace/link_charts.rs

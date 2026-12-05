@@ -70,7 +70,7 @@ Left to right: symbol (the focused chart's market, opens the [symbol picker](sym
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |
 timeframe dropdown (one button, the current timeframe and a chevron that
 turns up while the picker is open) and one button per favorite timeframe | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle | Pine Studio, Portfolio |
-snapshot menu, chart settings | layout menu.
+snapshot menu, chart settings | grid layout, layout menu.
 
 - Every button is a `Button` (id, glyph, label, tooltip, enabled, lit, action). `measure` lays the
   labels out, `arrange` places the two runs, `paint_button` draws one. Tests use `arrange`, so the
@@ -154,6 +154,14 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   [Snapshots](snapshots.md#select-portion); a selection opens the [Studio](snapshots.md#the-studio-window)), the hosted rows, then Configure Snapshots….
 - The chart-type pick goes through `set_chart_type_for_mcp`, so the toolbar, the MCP tool and the
   menu share one rule.
+- **Grid layout** (the rectangle icon, left of the layout menu) lists `1 chart` … `6 charts` and
+  `Sync Symbol`. A preset adds or closes charts until the tab has the number it names, then arranges
+  the columns (`GridLayoutPreset::arrange_columns`) and resets their proportions. Dragging a column
+  or row edge resizes the two neighbours; the ratios are saved with the layout
+  (`column_weights` / `row_weights`). `Sync Symbol` keeps on changing one chart's market to the
+  focused chart's market on every other market chart of the tab, each chart keeping its own
+  timeframe. In a multi-chart tab each card's header shows the favourite star and a close cross;
+  the cross asks for confirmation before the card leaves the tab.
 
 ## Verified and not
 
