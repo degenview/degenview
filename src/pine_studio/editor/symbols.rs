@@ -25,10 +25,12 @@
 //!   completion, and a name it cannot type is left untyped, never guessed.
 
 use crate::i18n::tr;
+use crate::pine::check::builtin_overloads::{self, Callee};
 use crate::pine::check::identifier_rules;
 use crate::pine::compiler::symbol_catalog;
 use crate::pine::syntax::lexer::Lexer;
 use crate::pine::syntax::token::{Token, TokenKind};
+use std::collections::HashMap;
 use std::ops::Range;
 
 pub type SymbolId = usize;
@@ -112,6 +114,8 @@ pub struct SymbolTable {
     pub types: Vec<TypeInfo>,
     /// Where each statement's tokens sit, and the scope they read in.
     statement_scopes: Vec<(Range<usize>, ScopeId)>,
+    /// Functions named like a builtin with a call that only the run can give to one of the two.
+    undecided: Vec<SymbolId>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -409,6 +413,12 @@ impl SymbolTable {
         new_name: &str,
     ) -> Result<Vec<(Range<usize>, String)>, RenameError> {
         check_name(new_name)?;
+        // Under another name the call could no longer fall to the builtin.
+        if new_name != self.symbols[id].name
+            && self.group(id).iter().any(|s| self.undecided.contains(s))
+        {
+            return Err(RenameError::Conflict);
+        }
         let edits: Vec<(Range<usize>, String)> = self
             .occurrences(id)
             .into_iter()
@@ -549,6 +559,7 @@ pub fn analyze(source: &str) -> SymbolTable {
         statements: &statements,
         chars: &chars,
         current_type: None,
+        builtin_calls: builtin_calls(source),
     };
     builder.table.scopes.push(Scope {
         parent: None,
@@ -560,6 +571,23 @@ pub fn analyze(source: &str) -> SymbolTable {
         .references
         .sort_by_key(|r| (r.range.start, r.range.end));
     builder.table
+}
+
+/// [`builtin_overloads::calls`] with the editor's character offsets.
+fn builtin_calls(source: &str) -> HashMap<usize, Callee> {
+    let by_unit = builtin_overloads::calls(source);
+    if by_unit.is_empty() {
+        return by_unit;
+    }
+    let mut unit = 0;
+    let mut by_character = HashMap::new();
+    for (index, character) in source.chars().enumerate() {
+        if let Some(choice) = by_unit.get(&unit) {
+            by_character.insert(index, *choice);
+        }
+        unit += character.len_utf16();
+    }
+    by_character
 }
 
 fn statements(chars: &[char], tokens: &[Token]) -> Vec<Statement> {
@@ -632,6 +660,8 @@ struct Builder<'a> {
     chars: &'a [char],
     /// The `type` whose field lines are being read.
     current_type: Option<usize>,
+    /// `builtin_overloads::calls`, by character.
+    builtin_calls: HashMap<usize, Callee>,
 }
 
 impl Builder<'_> {
@@ -744,7 +774,11 @@ impl Builder<'_> {
                         .filter(|before| *before == 0 || tokens[*before - 1].kind != TokenKind::Dot)
                         .and_then(|before| {
                             let name = tokens[before].name()?;
-                            self.lookup(scope, name, true, tokens[before].range.start, false)
+                            let at = tokens[before].range.start;
+                            if self.builtin_calls.get(&at) == Some(&Callee::Builtin) {
+                                return None;
+                            }
+                            self.lookup(scope, name, true, at, false)
                         });
                     calls.push(callee);
                 }
@@ -788,8 +822,20 @@ impl Builder<'_> {
                 continue;
             }
             let callable = next == Some(&TokenKind::LeftParen);
+            // A call that shares a builtin's name may be the builtin's, which is not ours.
+            let choice = self
+                .builtin_calls
+                .get(&token.range.start)
+                .copied()
+                .filter(|_| callable);
+            if choice == Some(Callee::Builtin) {
+                continue;
+            }
             if let Some(symbol) = self.lookup(scope, name, callable, position, false) {
                 self.reference(token.range.clone(), symbol);
+                if choice == Some(Callee::Either) {
+                    self.table.undecided.push(symbol);
+                }
             }
         }
     }
@@ -1627,14 +1673,30 @@ mod tests {
     #[test]
     fn rename_refuses_builtins_keywords_and_junk() {
         let source = script("aa = 1\nplot(aa)\n");
-        for bad in [
-            "close", "ta.sma", "plot", "if", "1a", "a b", "", "in", "true",
-        ] {
+        for bad in ["close", "ta.sma", "if", "1a", "a b", "", "in", "true"] {
             assert!(
                 matches!(renamed(&source, "aa", 0, bad), Err(RenameError::Invalid(_))),
                 "{bad:?}"
             );
         }
+    }
+
+    #[test]
+    fn rename_a_function_of_a_builtins_name_leaves_the_builtins_calls() {
+        let source = script("nz(string a) => str.length(a)\nx = nz(\"ab\")\ny = nz(5)\n");
+        let renamed = renamed(&source, "nz", 0, "custom").unwrap();
+        assert!(renamed.contains("custom(string a)"), "{renamed}");
+        assert!(renamed.contains("x = custom(\"ab\")"), "{renamed}");
+        assert!(renamed.contains("y = nz(5)"), "{renamed}");
+    }
+
+    #[test]
+    fn rename_refuses_a_function_the_run_may_trade_for_the_builtin() {
+        let source = script("same(x) => x\nfixnan(string s) => 1.0\ny = fixnan(same(close))\n");
+        assert!(matches!(
+            renamed(&source, "fixnan", 0, "custom"),
+            Err(RenameError::Conflict)
+        ));
     }
 
     #[test]

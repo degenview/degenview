@@ -13,7 +13,8 @@ use super::members::{
     returns_reference,
 };
 use super::reads::Reads;
-use crate::pine::compiler::is_builtin_namespace;
+use crate::pine::check::builtin_overloads;
+use crate::pine::compiler::{is_builtin_namespace, symbol_catalog};
 use crate::pine::syntax::ast::{Argument, DeclarationMode, Expression, Parameter, Statement};
 use crate::pine::syntax::scopes::{Binding, Bindings, LocalId, head};
 use crate::pine::syntax::traversal;
@@ -155,7 +156,11 @@ impl<'a> Functions<'a> {
     fn callees<'s>(&'s self, name: &str, target: &'s Option<usize>) -> &'s [usize] {
         match target {
             Some(id) => std::slice::from_ref(id),
-            None => self.named(name),
+            // A bare builtin name is the builtin, whatever the script also declares.
+            None => match builtin_overloads::split(name) {
+                (written, false) if symbol_catalog::is_function(written) => &[],
+                (written, _) => self.named(written),
+            },
         }
     }
 }
