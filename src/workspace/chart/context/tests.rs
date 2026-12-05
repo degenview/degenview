@@ -5,7 +5,7 @@ use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::command::NewScript;
 use crate::model::{Anchor, IndicatorKey, Tool};
 use degenview_market_core::Kline;
-use eframe::egui::{OutputCommand, pos2};
+use eframe::egui::{OutputCommand, pos2, vec2};
 
 struct Rig {
     workspace: ChartWorkspace,
@@ -54,6 +54,15 @@ impl Rig {
             .chart_id;
         let chart = self.chart_mut(id);
         chart.candles = (0..10).map(|index| kline(index, last)).collect();
+        id
+    }
+
+    /// A second chart of a market a chart already shows.
+    fn another_chart(&mut self, symbol: &str, last: f64) -> u64 {
+        self.workspace
+            .add_chart_with_symbol(symbol, DataSource::Binance, &self.ctx);
+        let id = self.workspace.charts.last().expect("added").id;
+        self.chart_mut(id).candles = (0..10).map(|index| kline(index, last)).collect();
         id
     }
 
@@ -498,7 +507,7 @@ fn removing_drawings_asks_first_then_is_one_undo_step() {
 }
 
 #[test]
-fn paste_adds_new_drawings_at_the_click_as_one_undoable_step() {
+fn paste_from_the_menu_adds_new_drawings_as_one_undoable_step() {
     let mut rig = Rig::new();
     let source = rig.chart("BTCUSDT", 100.0);
     let target = rig.chart("ETHUSDT", 50.0);
@@ -520,16 +529,10 @@ fn paste_adds_new_drawings_at_the_click_as_one_undoable_step() {
     let pasted = rig.drawing_ids(target);
     assert_eq!(pasted.len(), 2);
     assert_eq!(rig.drawing_ids(source), [1, 2], "the source is untouched");
-    // The first pasted point is at the click: the clicked price and time.
+    // Not at the click: neither chart has been drawn, so the anchors are the copied ones.
     let chart = rig.chart_mut(target);
-    let anchors = chart.drawings[0].anchors();
-    assert_eq!(anchors[0].price, 200.0);
-    assert_eq!(anchors[0].time_ms, 5 * 86_400_000);
-    // Relationships are kept: the second starts as far after the first as it did.
-    assert_eq!(
-        chart.drawings[1].anchors()[0].time_ms,
-        5 * 86_400_000 + 1_000
-    );
+    assert_eq!(chart.drawings[0].anchors(), rectangle(1, 1_000).anchors());
+    assert_eq!(chart.drawings[1].anchors(), rectangle(2, 2_000).anchors());
     assert_eq!(
         rig.workspace.tools.selection().cloned(),
         Some((target, pasted))
@@ -566,27 +569,87 @@ fn pasting_foreign_clipboard_text_is_ignored_and_damaged_text_reported() {
     assert!(rig.drawing_ids(chart).is_empty());
 }
 
-#[test]
-fn a_keyboard_paste_lands_under_the_pointer_of_the_hovered_chart() {
-    let mut rig = Rig::new();
-    let source = rig.chart("BTCUSDT", 100.0);
-    let target = rig.chart("ETHUSDT", 50.0);
-    rig.chart_mut(source).drawings = vec![rectangle(1, 1_000)];
+/// A day's worth of milliseconds: the rig's candles are daily.
+const DAY: i64 = 86_400_000;
+
+/// Draws `rig`'s chart as a plot 400 by 300 points over 100 bars, so a point is one price unit
+/// when `prices` spans 300.
+fn draw_plot(rig: &mut Rig, chart: u64, prices: (f64, f64)) {
+    let plot = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 300.0));
+    rig.chart_mut(chart).chart.pretend_drawn(plot, 100, prices);
+}
+
+/// Copies the one drawing of `source` and pastes it on the chart the pointer is over.
+fn copy_and_paste(rig: &mut Rig, source: u64, over: u64) {
     rig.workspace.tools.select(source, vec![1]);
     rig.workspace.copy_selection(&rig.ctx);
     let text = rig.copied().remove(0);
+    // Wherever on the chart the pointer is, a paste does not go there.
     rig.workspace.note_hover(
-        target,
+        over,
         Some(Anchor {
             time_ms: 7_000,
             price: 55.0,
         }),
     );
     rig.workspace.paste_text(&rig.ctx, &text);
+}
+
+fn anchors_of(rig: &mut Rig, chart: u64) -> Vec<Anchor> {
+    let pasted = rig.chart_mut(chart).drawings.last().expect("a drawing");
+    pasted.anchors().to_vec()
+}
+
+#[test]
+fn pasting_on_another_chart_of_the_same_market_keeps_time_and_price() {
+    let mut rig = Rig::new();
+    let source = rig.chart("BTCUSDT", 100.0);
+    let target = rig.another_chart("BTCUSDT", 100.0);
+    draw_plot(&mut rig, source, (0.0, 300.0));
+    draw_plot(&mut rig, target, (0.0, 600.0));
+    rig.chart_mut(source).drawings = vec![rectangle(1, 3 * DAY)];
+
+    copy_and_paste(&mut rig, source, target);
+
     assert_eq!(rig.drawing_ids(source), [1]);
-    assert_eq!(rig.drawing_ids(target).len(), 1);
-    let anchors = rig.chart_mut(target).drawings[0].anchors();
-    assert_eq!((anchors[0].time_ms, anchors[0].price), (7_000, 55.0));
+    let original = rectangle(1, 3 * DAY).anchors().to_vec();
+    assert_eq!(anchors_of(&mut rig, target), original);
+}
+
+#[test]
+fn pasting_on_the_chart_it_came_from_keeps_the_times_and_lands_a_little_higher() {
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    draw_plot(&mut rig, chart, (0.0, 300.0));
+    rig.chart_mut(chart).drawings = vec![rectangle(1, 3 * DAY)];
+
+    copy_and_paste(&mut rig, chart, chart);
+
+    let pasted = anchors_of(&mut rig, chart);
+    let original = rectangle(1, 3 * DAY).anchors().to_vec();
+    for (new, old) in pasted.iter().zip(&original) {
+        assert!((new.time_ms - old.time_ms).abs() <= 100, "{new:?} {old:?}");
+        assert!((new.price - old.price - 40.0).abs() < 0.01, "{new:?}");
+    }
+}
+
+#[test]
+fn pasting_on_another_market_keeps_the_place_on_screen() {
+    let mut rig = Rig::new();
+    let source = rig.chart("BTCUSDT", 100.0);
+    let target = rig.chart("ETHUSDT", 50.0);
+    draw_plot(&mut rig, source, (0.0, 300.0));
+    // Twice the prices on the same height: 100 and 110 sat a third up the first plot.
+    draw_plot(&mut rig, target, (1_000.0, 1_600.0));
+    rig.chart_mut(source).drawings = vec![rectangle(1, 3 * DAY)];
+
+    copy_and_paste(&mut rig, source, target);
+
+    let pasted = anchors_of(&mut rig, target);
+    // A third of 600 above 1000, and 40 points (80 on this scale) higher.
+    assert!((pasted[0].price - 1_280.0).abs() < 0.01, "{pasted:?}");
+    assert!((pasted[1].price - 1_300.0).abs() < 0.01, "{pasted:?}");
+    assert!((pasted[0].time_ms - 3 * DAY).abs() <= 100, "{pasted:?}");
 }
 
 #[test]
