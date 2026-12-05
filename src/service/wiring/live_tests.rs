@@ -136,46 +136,50 @@ fn live_yahoo_serves_stock_candles_search_and_prices_through_its_cookie_and_crum
     assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
 }
 
-/// A candle that opens a request is the one a longer request holds, volume included.
+/// A candle that opens a request is the one a longer request holds, volume included. `SPY`, an
+/// NYSE share and a thinly traded one lose it where `AAPL` does not.
 #[test]
 #[ignore = "needs the network"]
 fn live_yahoo_first_candle_of_a_window_is_whole() {
     let yahoo = &venues().yahoo;
-    let aapl = symbol(DataSource::Yahoo, "AAPL");
     let natives = [
         Timeframe::MINUTE_1,
         Timeframe::MINUTE_5,
         Timeframe::MINUTE_15,
         Timeframe::MINUTE_30,
     ];
-    for timeframe in natives {
-        let wide = yahoo
-            .fetch_candles(&CandleRequest::latest(&aapl, timeframe, 900))
-            .expect("wide window");
-        // One mid session, and the newest one after a night.
-        let middle = wide.len() / 2;
-        let open = (1..wide.len() - 1)
-            .rev()
-            .find(|&at| wide[at].open_time - wide[at - 1].open_time > 3_600_000)
-            .expect("a night");
-        for at in [middle, open] {
-            let want = &wide[at];
-            let got = yahoo
-                .fetch_candles(&CandleRequest::between(
-                    &aapl,
-                    timeframe,
-                    want.open_time,
-                    want.open_time + 5 * timeframe.nominal_ms(),
-                    5,
-                ))
-                .expect("narrow window");
-            println!(
-                "{timeframe} wide {want:?}\n{timeframe} narrow {:?}",
-                got.first()
-            );
-            assert_eq!(got.first(), Some(want), "{timeframe}");
+    for ticker in ["AAPL", "SPY", "BRK-B", "VALU"] {
+        let market = symbol(DataSource::Yahoo, ticker);
+        for timeframe in natives {
+            let wide = yahoo
+                .fetch_candles(&CandleRequest::latest(&market, timeframe, 900))
+                .expect("wide window");
+            // One mid way, and the newest one after a night.
+            let middle = wide.len() / 2;
+            let open = (1..wide.len() - 1)
+                .rev()
+                .find(|&at| wide[at].open_time - wide[at - 1].open_time > 3_600_000)
+                .expect("a night");
+            for at in [middle, open] {
+                let want = &wide[at];
+                let got = yahoo
+                    .fetch_candles(&CandleRequest::between(
+                        &market,
+                        timeframe,
+                        want.open_time,
+                        want.open_time + 5 * timeframe.nominal_ms(),
+                        5,
+                    ))
+                    .expect("narrow window");
+                println!(
+                    "{ticker} {timeframe} wide {want:?}\nnarrow {:?}",
+                    got.first()
+                );
+                assert_eq!(got.first(), Some(want), "{ticker} {timeframe}");
+            }
         }
     }
+    let aapl = symbol(DataSource::Yahoo, "AAPL");
     // Longer than Yahoo answers at once, so windows meet inside it.
     let weeks = yahoo
         .fetch_candles(&CandleRequest::latest(&aapl, Timeframe::MINUTE_1, 6_000))
