@@ -23,6 +23,7 @@ use crate::service::discovery::coin_index;
 use degenview_market::venue::coins::CoinDirectory;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::grammar::biquote::Class;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -199,7 +200,8 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
-        | DataSource::Hyperliquid => source.base_asset(symbol).to_lowercase(),
+        | DataSource::Hyperliquid
+        | DataSource::Biquote => source.base_asset(symbol).to_lowercase(),
         _ => symbol.to_lowercase(),
     }
 }
@@ -224,6 +226,12 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     }
     if source.trades_us_session() {
         return stock_icon(ticker);
+    }
+    match source.biquote_class(ticker) {
+        Some(Class::Stock) => return stock_icon(ticker),
+        // No coin and no company stands behind a currency pair or an index.
+        Some(Class::Forex | Class::Index) => return (None, false),
+        Some(Class::Crypto) | None => {}
     }
     // A share or a commodity under a coin's ticker would take that coin's artwork.
     if source.is_builder_market(ticker) {

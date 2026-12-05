@@ -454,7 +454,11 @@ fn price_line(
 /// Whether the market trades now: crypto around the clock, a share when its market is open.
 /// `None` while a share's market has not said.
 fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'static str, bool)> {
-    if MarketHours::for_source(result.source) == MarketHours::UsStock {
+    if MarketHours::for_source(result.source) == MarketHours::UsStock
+        || result
+            .source
+            .is_shutting_biquote_market(&result.full_symbol)
+    {
         return match quote.map(|quote| quote.freshness) {
             Some(Freshness::Live) => Some((tr!("Market open"), true)),
             Some(Freshness::MarketClosed) => Some((tr!("Market closed"), false)),

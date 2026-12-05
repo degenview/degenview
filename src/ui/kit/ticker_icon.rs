@@ -4,6 +4,7 @@
 use super::{BOLD, galley_on, source_logo, window};
 use crate::service::image::icon;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::grammar::biquote::Class;
 use eframe::egui::{self, Color32, CornerRadius, FontId, Painter, Rect, Ui, Vec2};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
@@ -35,6 +36,11 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, symbol: &str, source: DataSource) {
             Some((DataSource::Binance, format!("{coin}USDT")))
         }
         DataSource::Alpaca | DataSource::Yahoo => Some((source, base.clone())),
+        DataSource::Biquote => match source.biquote_class(symbol) {
+            Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
+            Some(Class::Stock) => Some((source, base.clone())),
+            _ => None,
+        },
         _ => None,
     };
     if let Some((source, market)) = &lookup

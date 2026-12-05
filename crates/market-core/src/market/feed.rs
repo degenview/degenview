@@ -99,10 +99,12 @@ impl DataSource {
     }
 
     /// Whether the last close of a chart of `timeframe` is a price of this moment on every
-    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, and
-    /// for bars read from what is kept, which may end long ago.
+    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, for
+    /// bars read from what is kept, which may end long ago, and for biquote, whose shut markets
+    /// answer with their last bars and say so only beside a quote.
     pub fn bars_are_real_time(self, timeframe: Timeframe) -> bool {
         !(self.answers_from_kept_prices()
+            || self == Self::Biquote
             || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
     }
 }

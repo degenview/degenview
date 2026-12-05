@@ -31,6 +31,7 @@ No account. No subscription.
 ### Markets
 
 - **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Hyperliquid, CoinGecko and on-chain DEX pairs, searchable side by side.
+- **Forex, metals, indices and more** from [biquote](https://biquote.io), with no key: indicative prices with a short chart history.
 - **Binance, Bybit and Bitget perpetual futures** (USDⓈ-M, linear and USDT-margined) next to spot, written `BTCUSDT.P`, with their own history and live candles, and on Binance and Bybit their order book.
 - **US stocks and ETFs** through Yahoo Finance with no key, or through Alpaca with a free key for its feed and longer intraday history.
 - **Forex, metals and index CFDs** through Oanda, in charts, symbol search and watchlists. Needs your Oanda account ID and access token, of a live or a practice account.

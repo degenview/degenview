@@ -1,0 +1,154 @@
+use super::Biquote;
+use super::quotes::close_before;
+use crate::ports::fakes::Rig;
+use crate::venue::candles::{CandleRequest, CandleSource};
+use crate::venue::quotes::{QuoteRequest, QuoteSource};
+use crate::venue::search::{NamedAssets, SymbolSearch};
+use degenview_market_core::calendar::parse_iso8601;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
+
+fn venue(rig: &Rig) -> Biquote {
+    Biquote::new(&rig.context())
+}
+
+const BARS: &str = r#"{"symbol":"EURUSD","interval":"1h","bars":[
+    {"openTime":"2026-11-16T11:00:00Z","open":1.2,"high":1.3,"low":1.1,"close":1.25,"volume":0,"tickVolume":9,"isOpen":true},
+    {"openTime":"2026-11-16T10:00:00Z","open":1.1,"high":1.2,"low":1.0,"close":1.2,"volume":0,"tickVolume":9,"isOpen":false}
+]}"#;
+
+#[test]
+fn candles_come_oldest_first_from_one_short_answer() {
+    let rig = Rig::new();
+    rig.http.on("/EURUSD/ohlc", BARS);
+    let symbol = VenueSymbol::new(DataSource::Biquote, "eur/usd");
+    let candles = venue(&rig)
+        .fetch_candles(&CandleRequest::latest(&symbol, Timeframe::HOUR_1, 500))
+        .expect("candles");
+    assert_eq!(candles.len(), 2);
+    assert_eq!(candles[0].close, 1.2);
+    assert_eq!(candles[1].close_time - candles[1].open_time, 3_599_999);
+    let urls = rig.http.urls();
+    assert_eq!(urls.len(), 1, "a short page ends the history: {urls:?}");
+    assert!(
+        urls[0].starts_with("https://biquote.io/api/EURUSD/ohlc?interval=1h&limit="),
+        "{urls:?}"
+    );
+}
+
+#[test]
+fn an_older_page_ends_before_the_cursor() {
+    let rig = Rig::new();
+    rig.http.on("/ohlc", r#"{"bars":[]}"#);
+    let symbol = VenueSymbol::new(DataSource::Biquote, "EURUSD");
+    let end = parse_iso8601("2026-11-16T10:00:00Z").unwrap();
+    let candles = venue(&rig)
+        .fetch_candles(&CandleRequest::between(
+            &symbol,
+            Timeframe::HOUR_1,
+            0,
+            end,
+            100,
+        ))
+        .expect("candles");
+    assert!(candles.is_empty());
+    assert!(
+        rig.http.urls()[0].contains("&to=2026-11-16T09%3A59%3A59"),
+        "{:?}",
+        rig.http.urls()
+    );
+}
+
+#[test]
+fn only_markets_quoted_this_week_are_searched_by_id_and_description() {
+    let rig = Rig::new();
+    rig.http.on(
+        "/symbols?quotedWithinDays=7",
+        r#"[{"name":"XAUUSD","description":"Gold / US Dollar"},
+            {"name":"AAPL","description":"Apple Inc."},
+            {"name":"EURUSD","description":"Euro vs US Dollar"}]"#,
+    );
+    let biquote = venue(&rig);
+    let gold = biquote.search_tickers("gold").expect("hits").hits;
+    assert_eq!(gold.len(), 1);
+    assert_eq!(gold[0].symbol, "XAUUSD");
+    assert_eq!(gold[0].base.as_deref(), Some("XAU"));
+    assert_eq!(gold[0].quote.as_deref(), Some("USD"));
+    assert_eq!(gold[0].names.base.as_deref(), Some("Gold"));
+    let apple = biquote.search_tickers("appl").expect("hits").hits;
+    assert_eq!(apple[0].symbol, "AAPL");
+    assert_eq!(apple[0].quote, None);
+    assert_eq!(
+        biquote.fetch_asset_names(),
+        [("AAPL".to_owned(), "Apple Inc.".to_owned())]
+    );
+    assert_eq!(rig.http.sent().len(), 1, "one list for every search");
+}
+
+#[test]
+fn quotes_say_what_is_shut_and_what_is_unknown() {
+    let rig = Rig::new();
+    rig.http.on(
+        "/latest?symbols=EURUSD&symbols=NOPE",
+        r#"{"EURUSD":{"mid":1.082775,"timestamp":"2026-11-16T11:58:30Z","marketState":"closed","dayDiffPercent":-9}}"#,
+    );
+    rig.http.on(
+        "/EURUSD/ohlc",
+        r#"{"bars":[
+        {"openTime":"2026-11-16T00:00:00Z","open":1,"high":1,"low":1,"close":1.1},
+        {"openTime":"2026-11-15T00:00:00Z","open":1,"high":1,"low":1,"close":1.05},
+        {"openTime":"2026-11-13T00:00:00Z","open":1,"high":1,"low":1,"close":1.04}]}"#,
+    );
+    let biquote = venue(&rig);
+    let asked = [
+        QuoteRequest::plain(DataSource::Biquote, "EURUSD"),
+        QuoteRequest::plain(DataSource::Biquote, "NOPE"),
+    ];
+    let first = biquote.fetch_quotes(Market::Spot, &asked).expect("quotes");
+    let quote = first.outcome.quotes["EURUSD"];
+    assert_eq!(quote.price, 1.082775);
+    assert!(quote.market_closed);
+    assert_eq!(quote.previous_day_price, None);
+    assert!(first.outcome.rejected.contains("NOPE"));
+    first.background.expect("the close is read behind").run();
+
+    rig.http.on(
+        "/latest?symbols=EURUSD&symbols=NOPE",
+        r#"{"EURUSD":{"mid":1.083,"timestamp":"2026-11-16T11:59:00Z","marketState":"open"}}"#,
+    );
+    let second = biquote.fetch_quotes(Market::Spot, &asked).expect("quotes");
+    // Monday 16 November: Friday's close, past the Sunday bar.
+    assert_eq!(
+        second.outcome.quotes["EURUSD"].previous_day_price,
+        Some(1.04)
+    );
+    assert!(second.background.is_none());
+}
+
+#[test]
+fn the_previous_close_is_the_day_before_a_weekend_included() {
+    let bar = |day: &str, close: f64| {
+        let open_time = parse_iso8601(&format!("{day}T00:00:00Z")).unwrap();
+        Kline {
+            open_time,
+            close_time: open_time,
+            open: close,
+            high: close,
+            low: close,
+            close,
+            volume: 0.0,
+        }
+    };
+    let day = |text: &str| bar(text, 0.0).open_time / 86_400_000;
+    // A coin trades every day: Sunday's close is Monday's reference.
+    let coin = [
+        bar("2026-11-14", 1.0),
+        bar("2026-11-15", 2.0),
+        bar("2026-11-16", 3.0),
+    ];
+    assert_eq!(close_before(&coin, day("2026-11-16")), Some(2.0));
+    // A share: Friday's close, nothing between.
+    let share = [bar("2026-11-12", 1.0), bar("2026-11-13", 2.0)];
+    assert_eq!(close_before(&share, day("2026-11-16")), Some(2.0));
+    assert_eq!(close_before(&share, day("2026-11-12")), None);
+}
