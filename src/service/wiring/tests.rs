@@ -47,6 +47,12 @@ mod transport {
             rate_limit::geckoterminal()
         ));
         assert!(std::ptr::eq(limiter(Pace::Kraken), rate_limit::kraken()));
+        for waits in [true, false] {
+            assert!(std::ptr::eq(
+                limiter(Pace::Alpaca { waits }),
+                rate_limit::alpaca()
+            ));
+        }
         assert!(!std::ptr::eq(
             limiter(Pace::CoinGecko),
             limiter(Pace::GeckoTerminal)

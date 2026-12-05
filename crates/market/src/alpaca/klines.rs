@@ -8,7 +8,7 @@ use super::wire::bars_statuses;
 use super::{Alpaca, BARS_URL};
 use crate::candles::plan;
 use crate::error::{ErrorKind, ProviderError};
-use crate::ports::http::Request;
+use crate::ports::http::{Pace, Request};
 use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::calendar::parse_iso8601;
@@ -185,7 +185,9 @@ impl Alpaca {
             ));
         }
         // The same request again with each page's token, until there are enough bars or the
-        // answer reaches `start`. Newest first, so what is enough is the newest.
+        // answer reaches `start`. Newest first, so what is enough is the newest. A long history
+        // is what spends Alpaca's budget, so the pages after the first wait for room in it. The
+        // first never does: a refresh is one page, and some are asked on the UI thread.
         let mut bars = Vec::new();
         let mut next: Option<String> = None;
         loop {
@@ -197,7 +199,10 @@ impl Alpaca {
                 DataSource::Alpaca,
                 &Request::get(&page_url)
                     .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
-                    .statuses(bars_statuses(feed)),
+                    .statuses(bars_statuses(feed))
+                    .paced(Pace::Alpaca {
+                        waits: next.is_some(),
+                    }),
             )?;
             let page = parse_bars(&body, bar)?;
             bars.extend(page.bars);
@@ -349,6 +354,15 @@ mod tests {
         let urls = rig.http.urls();
         assert_eq!(urls.len(), 2, "no page past the count: {urls:?}");
         assert_eq!(urls[1], format!("{}&page_token=second%3D", urls[0]));
+        // Only the page after the first holds back when the budget a minute is spent.
+        let paces: Vec<_> = rig.http.sent().iter().map(|sent| sent.pace).collect();
+        assert_eq!(
+            paces,
+            [
+                Some(http::Pace::Alpaca { waits: false }),
+                Some(http::Pace::Alpaca { waits: true }),
+            ]
+        );
     }
 
     #[test]

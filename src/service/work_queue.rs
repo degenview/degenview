@@ -315,6 +315,8 @@ struct Lanes {
     geckoterminal: WorkQueue,
     kraken: WorkQueue,
     tiingo: WorkQueue,
+    /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
+    alpaca: WorkQueue,
 }
 
 impl Lanes {
@@ -326,6 +328,7 @@ impl Lanes {
             geckoterminal: WorkQueue::new(1),
             kraken: WorkQueue::new(1),
             tiingo: WorkQueue::new(1),
+            alpaca: WorkQueue::new(4),
         }
     }
 
@@ -337,18 +340,18 @@ impl Lanes {
             Some(Pace::GeckoTerminal) => &self.geckoterminal,
             Some(Pace::Kraken) => &self.kraken,
             Some(Pace::Tiingo) => &self.tiingo,
+            Some(Pace::Alpaca { .. }) => &self.alpaca,
             None => &self.general,
         }
     }
 
-    /// The workers that suit a search of `source`'s provider: its lane when it has one, otherwise
-    /// the search workers.
+    /// The workers that suit a search of `source`'s provider: its lane where its host spaces
+    /// requests, otherwise the search workers (a search never waits for a budget of candles).
     fn of_search(&self, source: DataSource) -> &WorkQueue {
-        let queue = self.of(source);
-        if std::ptr::eq(queue, &self.general) {
-            &self.searches
+        if crate::service::is_paced(source) {
+            self.of(source)
         } else {
-            queue
+            &self.searches
         }
     }
 }
@@ -563,8 +566,20 @@ mod tests {
                 "lane {index} is shared"
             );
         }
+        // A budget a minute: candles on workers of their own, so that a wait holds up no other
+        // provider's, and searches (which never wait) on the search ones.
+        let alpaca = lanes.of(DataSource::Alpaca);
+        assert!(std::ptr::eq(alpaca, &lanes.alpaca));
+        assert!(std::ptr::eq(
+            lanes.of_search(DataSource::Alpaca),
+            &lanes.searches
+        ));
+        assert!(!crate::service::is_paced(DataSource::Alpaca));
         // An unlimited provider keeps the general workers, and its searches the search ones.
-        for source in DataSource::ALL {
+        for source in DataSource::ALL
+            .into_iter()
+            .filter(|source| *source != DataSource::Alpaca)
+        {
             let limited = [
                 DataSource::CoinGecko,
                 DataSource::DexScreener,

@@ -8,16 +8,12 @@ pub struct NetHttp;
 
 impl Http for NetHttp {
     fn get(&self, request: &Request<'_>) -> Result<String, Error> {
-        send(
-            request,
-            |pace| limiter(pace).wait_for_slot(),
-            http::get_text_with_limit,
-        )
+        send(request, wait, http::get_text_with_limit)
     }
 
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {
         if let Some(pace) = request.pace {
-            limiter(pace).wait_for_slot();
+            wait(pace);
         }
         http::get_raw(
             request.url,
@@ -30,7 +26,7 @@ impl Http for NetHttp {
 
     fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error> {
         if let Some(pace) = request.pace {
-            limiter(pace).wait_for_slot();
+            wait(pace);
         }
         http::post_json_raw(
             request.url,
@@ -51,6 +47,14 @@ fn answer(raw: http::Raw) -> Answer {
     }
 }
 
+/// Waits for the turn of a request on `pace`; one that only counts goes at once.
+fn wait(pace: Pace) {
+    match pace {
+        Pace::Alpaca { waits: false } => limiter(pace).count(),
+        _ => limiter(pace).wait_for_slot(),
+    }
+}
+
 /// The schedule a host keeps for its requests, whoever asks.
 pub(super) fn limiter(pace: Pace) -> &'static RateLimiter {
     match pace {
@@ -58,6 +62,7 @@ pub(super) fn limiter(pace: Pace) -> &'static RateLimiter {
         Pace::GeckoTerminal => rate_limit::geckoterminal(),
         Pace::Kraken => rate_limit::kraken(),
         Pace::Tiingo => rate_limit::tiingo(),
+        Pace::Alpaca { .. } => rate_limit::alpaca(),
     }
 }
 
