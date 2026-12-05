@@ -13,7 +13,7 @@
 
 use std::sync::Mutex;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
@@ -124,6 +124,8 @@ impl Paints {
 }
 
 static PAINTS: Paints = Paints::new();
+/// Set once the first window's screenshot comes back.
+static ANSWERED: AtomicBool = AtomicBool::new(false);
 
 fn since_start() -> Duration {
     static START: OnceLock<Instant> = OnceLock::new();
@@ -143,9 +145,6 @@ impl CallbackTrait for Painted {
         PAINTS.record(since_start());
     }
 }
-
-/// Tags the screenshot the first window asks for, so no other screenshot is taken for it.
-struct FrameProbe;
 
 /// The first window to build its UI is the one that is watched.
 struct Watch {
@@ -172,7 +171,7 @@ pub fn observe(ctx: &egui::Context, mut reached: impl FnMut(Milestone)) {
     }
     let pass = Pass {
         now: since_start(),
-        answered: !first_pass && answered(ctx),
+        answered: ANSWERED.load(Ordering::Relaxed),
         painted: PAINTS.snapshot(),
     };
     let milestones = watch.tracker.on_pass(&pass);
@@ -180,9 +179,7 @@ pub fn observe(ctx: &egui::Context, mut reached: impl FnMut(Milestone)) {
     drop(watch);
 
     if first_pass {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(
-            FrameProbe,
-        )));
+        ctx.request_screenshot(|_| ANSWERED.store(true, Ordering::Relaxed));
         ctx.request_repaint();
     }
     if !finished {
@@ -195,20 +192,8 @@ pub fn observe(ctx: &egui::Context, mut reached: impl FnMut(Milestone)) {
     }
 }
 
-fn answered(ctx: &egui::Context) -> bool {
-    ctx.input(|input| {
-        input.events.iter().any(|event| match event {
-            egui::Event::Screenshot { user_data, .. } => user_data
-                .data
-                .as_ref()
-                .is_some_and(|data| data.is::<FrameProbe>()),
-            _ => false,
-        })
-    })
-}
-
 fn add_probe(ctx: &egui::Context) {
-    let layer = egui::LayerId::new(egui::Order::Background, egui::Id::new("graphics-probe"));
+    let layer = egui::LayerId::new(egui::Order::Background, egui::Id::unique("graphics-probe"));
     // A few points, inside the window: a callback with no area is not painted.
     let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(4.0, 4.0));
     ctx.layer_painter(layer)

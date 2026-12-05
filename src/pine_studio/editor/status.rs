@@ -113,7 +113,7 @@ impl ProblemsChip {
         icons::paint(ui.painter(), icon, self.icon, self.color);
         let at = pos2(icon.right() + CHIP_GAP, centre_y - text.size().y / 2.0);
         ui.painter().galley(at, text, self.color);
-        ui.interact(rect, ui.id().with("problems-chip"), Sense::hover())
+        ui.interact(rect, ui.scope_id().with("problems-chip"), Sense::hover())
             .on_hover_text(self.hover.as_str())
     }
 }

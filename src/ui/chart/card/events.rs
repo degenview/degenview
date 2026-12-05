@@ -153,7 +153,8 @@ impl ChartCard {
     /// The markers of the events in view, at the foot of `plot`.
     pub(super) fn event_markers(&self, data: &FrameData, view: &View, plot: Rect) -> Vec<Placed> {
         // The candles' own clock, whatever is drawn from them.
-        let (Some(timeframe), Some(grid)) = (self.timeframe, data.source.bar_clock()) else {
+        let (Some(timeframe), Some(grid)) = (self.timeframe, data.source.bar_clock(data.symbol))
+        else {
             return Vec::new();
         };
         let calendar = Calendar { grid, timeframe };
@@ -302,7 +303,7 @@ pub(super) fn pointer(
         };
         let response = ui.interact(
             placed.rect,
-            Id::new(("chart-event", chart_id, key.0, key.1.epoch_days())),
+            Id::unique(("chart-event", chart_id, key.0, key.1.epoch_days())),
             Sense::click(),
         );
         let response = accessibility::label(response, name(placed.marker.kind));
@@ -335,7 +336,7 @@ pub(super) fn pointer(
         DASH,
         DASH,
     ));
-    let id = Id::new(("chart-event-popover", chart_id));
+    let id = Id::unique(("chart-event-popover", chart_id));
     // Clear of the marker, which the popover's point would otherwise cover.
     let anchor = shown.rect.expand(2.0);
     let pinned = open.is_some();

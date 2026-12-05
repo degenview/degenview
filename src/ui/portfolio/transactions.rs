@@ -504,7 +504,7 @@ fn pager(
     ui.put(size_rect, |ui: &mut egui::Ui| {
         grid::dropdown_inline(
             ui,
-            egui::Id::new("portfolio-transactions-page-size"),
+            egui::Id::unique("portfolio-transactions-page-size"),
             &tr!("{size} per page", size = state.page_size),
             &size_labels,
             |ui| {
@@ -524,7 +524,7 @@ fn pager(
         let response = ui
             .interact(
                 rect,
-                egui::Id::new(("portfolio-transactions-page", name)),
+                egui::Id::unique(("portfolio-transactions-page", name)),
                 Sense::click(),
             )
             .on_hover_cursor(if enabled {
@@ -571,7 +571,7 @@ fn toolbar(
     input: &TransactionsInput,
     actions: &mut Vec<TransactionAction>,
 ) {
-    let search_id = egui::Id::new("portfolio-transactions-search");
+    let search_id = egui::Id::unique("portfolio-transactions-search");
     ui.add_space(12.0);
     ui.horizontal(|ui| {
         ui.add_space(INSET);
@@ -590,7 +590,7 @@ fn toolbar(
             .collect();
         grid::dropdown(
             ui,
-            egui::Id::new("portfolio-type-filter"),
+            egui::Id::unique("portfolio-type-filter"),
             kind_label,
             state.filters.kind.is_some(),
             &kind_choices,
@@ -628,7 +628,7 @@ fn toolbar(
             .collect();
         grid::dropdown(
             ui,
-            egui::Id::new("portfolio-asset-filter"),
+            egui::Id::unique("portfolio-asset-filter"),
             asset_label,
             state.filters.asset_key.is_some(),
             &asset_names,
@@ -1115,7 +1115,7 @@ fn transaction_row(
     let capsule = paint_type_capsule(ui, cells[2], tx.kind, item.type_name());
     ui.interact(
         capsule,
-        egui::Id::new(("portfolio-transaction-type", tx.id)),
+        egui::Id::unique(("portfolio-transaction-type", tx.id)),
         Sense::hover(),
     )
     .on_hover_text(tr!("Source: {source}", source = item.source_name()));
@@ -1174,7 +1174,7 @@ fn transaction_row(
     if !tx.notes.is_empty() {
         ui.interact(
             notes,
-            egui::Id::new(("portfolio-transaction-notes", tx.id)),
+            egui::Id::unique(("portfolio-transaction-notes", tx.id)),
             Sense::hover(),
         )
         .on_hover_text(&tx.notes);
@@ -1183,7 +1183,7 @@ fn transaction_row(
     grid::row_menu_button(
         ui,
         cells[7],
-        egui::Id::new(("portfolio-transaction-menu", tx.id)),
+        egui::Id::unique(("portfolio-transaction-menu", tx.id)),
         &tr!(
             "Actions for {ticker} {kind}",
             ticker = item.ticker(),
@@ -1204,7 +1204,7 @@ fn transaction_row(
         quantity = f.quantity(tx.quantity, QuantitySign::None),
         date = date_time_text(tx.timestamp, input.utc_offset_secs),
     );
-    accessibility::label_as(row.response.clone(), egui::WidgetType::Button, spoken);
+    accessibility::label_as(row.response.clone(), egui::Role::Button, spoken);
 }
 
 fn row_menu(ui: &mut egui::Ui, id: u64, actions: &mut Vec<TransactionAction>) {

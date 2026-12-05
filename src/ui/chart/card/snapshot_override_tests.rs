@@ -120,6 +120,60 @@ fn busy_harness() -> (Harness, u64) {
     (harness, id)
 }
 
+// MARK: Delayed markets
+
+/// Whether the chart of `symbol` on Yahoo carries the "D" mark: as drawn live, and in a picture.
+fn marked(harness: &mut Harness, symbol: &str) -> (bool, bool) {
+    use crate::ui::render_tests::Screen;
+    let mut screen = Screen::new(harness.card.snapshot_size());
+    let candles = harness.candles.clone();
+    let mut live = Vec::new();
+    for _ in 0..3 {
+        let output = screen.run(Vec::new(), |ui| {
+            let mut drawing = DrawingFrame::new(&[], crate::model::Tool::Cursor, None, 1);
+            let mut replay = ReplayChartFrame {
+                selecting: false,
+                active: false,
+                picked_ms: None,
+                picked_range: None,
+            };
+            harness.card.body(
+                ui,
+                symbol,
+                &candles,
+                false,
+                None,
+                PriceScaleMode::Regular,
+                DataSource::Yahoo,
+                &harness.indicators,
+                None,
+                1,
+                &mut drawing,
+                &mut replay,
+            );
+        });
+        live = Screen::words(&output);
+    }
+    let mut picture = input(harness, false);
+    picture.symbol = symbol;
+    picture.source = DataSource::Yahoo;
+    let pictured = gather(&painted(harness, &picture))
+        .texts
+        .iter()
+        .any(|(_, text, _)| text == "D");
+    (live.iter().any(|word| word == "D"), pictured)
+}
+
+#[test]
+fn a_late_markets_price_is_marked_live_and_in_its_picture_but_not_in_replay() {
+    let mut harness = settled_harness();
+    assert_eq!(marked(&mut harness, "^VIX"), (true, true));
+    assert_eq!(marked(&mut harness, "^GSPC"), (false, false));
+    let cut = harness.candles[harness.candles.len() / 2].open_time;
+    harness.card.set_series_cutoff(Some(cut));
+    assert_eq!(marked(&mut harness, "^VIX"), (false, false));
+}
+
 // MARK: Bars and prices
 
 #[test]
@@ -845,6 +899,11 @@ fn frozen_outputs_are_drawn_whatever_the_scripts_do_afterwards() {
     kept.frame.outputs = Some(&frozen);
     assert_eq!(dumped(&painted(&harness, &kept)), before);
     assert_eq!(geometry(&harness, &kept), tall);
+    // The picture brings its own declarations: painting it puts nothing back on the card.
+    assert_eq!(
+        harness.card.declarations.len(),
+        harness.card.pine_instances().len()
+    );
 }
 
 #[test]

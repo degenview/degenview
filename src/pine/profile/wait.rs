@@ -56,8 +56,20 @@ impl SecurityDataProvider for WaitMeter {
         self.timed(|inner| inner.candles_over(key, chart))
     }
 
+    fn replay_started(&self) {
+        self.inner.replay_started();
+    }
+
+    fn replay_finished(&self) {
+        self.inner.replay_finished();
+    }
+
     /// Not a fetch, so not a wait.
     fn grid(&self, symbol: &str) -> Grid {
         self.inner.grid(symbol)
+    }
+
+    fn data_delay_ms(&self, symbol: &str) -> i64 {
+        self.inner.data_delay_ms(symbol)
     }
 }

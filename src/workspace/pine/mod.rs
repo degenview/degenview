@@ -440,7 +440,8 @@ impl ChartWorkspace {
                     chart.chart.construction(chart.source),
                     &chart.candles,
                     chart.timeframe_in(self.shared_timeframe),
-                    now_ms,
+                    // Only the building of a price-based type's bars reads it.
+                    chart.source.market_time_ms(&chart.symbol, now_ms),
                 );
                 ChartFeed {
                     on: self.chart_key(chart.id),

@@ -12,6 +12,7 @@ mod card_tests;
 mod erase_tests;
 mod image_tests;
 mod inert_tests;
+mod measure_tests;
 mod note_tests;
 mod table_tests;
 
@@ -57,15 +58,16 @@ fn anchor(time_ms: i64, price: f64) -> Anchor {
 }
 
 /// Seven well-separated points inside the plot: the longest tool takes seven, and the first four
-/// are what the tools of three or four points have always been placed with.
+/// are what the tools of three or four points have always been placed with. Each stands in the
+/// middle of a bar's 100 px slot, where a point placed there lands.
 const POINTS: [Pos2; 7] = [
-    pos2(200.0, 200.0),
-    pos2(420.0, 110.0),
-    pos2(640.0, 270.0),
-    pos2(520.0, 340.0),
-    pos2(720.0, 150.0),
-    pos2(800.0, 300.0),
-    pos2(880.0, 120.0),
+    pos2(250.0, 200.0),
+    pos2(450.0, 110.0),
+    pos2(650.0, 270.0),
+    pos2(550.0, 340.0),
+    pos2(750.0, 150.0),
+    pos2(850.0, 300.0),
+    pos2(950.0, 120.0),
 ];
 
 // MARK: Projection and editing
@@ -247,7 +249,9 @@ fn a_duplicate_is_offset_unlocked_and_has_its_own_id() {
     assert!(!copy.locked());
     let (before, after) = (original.anchors(), copy.anchors());
     let moved = proj.point(after[0]) - proj.point(before[0]);
-    assert!((moved - edit::DUPLICATE_OFFSET).length() < 0.5, "{moved:?}");
+    // A bar here is wider than the offset: the copy takes the next one.
+    let offset = vec2(proj.slot_width, edit::DUPLICATE_OFFSET.y);
+    assert!((moved - offset).length() < 0.5, "{moved:?}");
 }
 
 // MARK: The magnet
@@ -259,19 +263,34 @@ fn the_strong_magnet_takes_the_nearest_price_of_the_nearest_bar() {
     let proj = projection(&data, &scale);
     // Near the high of the third bar.
     let near_high = pos2(250.0, scale.y(109.0));
-    let snapped = snap::snap(near_high, &proj, MagnetMode::Strong).unwrap();
+    let snapped = snap::snap(near_high, near_high.x, &proj, MagnetMode::Strong).unwrap();
     assert_eq!((snapped.time_ms, snapped.price), (120_000, 110.0));
     // Far from every price of the bar, strong still snaps, weak does not.
     let between = pos2(250.0, scale.y(97.0));
-    assert!(snap::snap(between, &proj, MagnetMode::Strong).is_some());
-    assert!(snap::snap(between, &proj, MagnetMode::Weak).is_none());
+    assert!(snap::snap(between, between.x, &proj, MagnetMode::Strong).is_some());
+    assert!(snap::snap(between, between.x, &proj, MagnetMode::Weak).is_none());
     // Weak takes it once it is close enough.
     let close = pos2(255.0, scale.y(105.0) + 6.0);
     assert_eq!(
-        snap::snap(close, &proj, MagnetMode::Weak).map(|snapped| snapped.price),
+        snap::snap(close, close.x, &proj, MagnetMode::Weak).map(|snapped| snapped.price),
         Some(105.0)
     );
-    assert!(snap::snap(near_high, &proj, MagnetMode::Off).is_none());
+    assert!(snap::snap(near_high, near_high.x, &proj, MagnetMode::Off).is_none());
+}
+
+/// The crosshair's column picks the bar; the weak magnet's radius is measured from the pointer.
+#[test]
+fn the_weak_magnet_measures_from_the_pointer_not_the_bar_middle() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    // Level with the third bar's close, beside its middle at 250.
+    let beside = |off: f32| pos2(250.0 + off, scale.y(105.0) + 1.0);
+    let (near, snapped) = proj.bar_anchor(beside(18.0), MagnetMode::Weak);
+    assert_eq!((near.time_ms, near.price, snapped), (120_000, 105.0, true));
+    let (far, snapped) = proj.bar_anchor(beside(24.0), MagnetMode::Weak);
+    assert_eq!((far.time_ms, snapped), (120_000, false));
+    assert!(proj.bar_anchor(beside(24.0), MagnetMode::Strong).1);
 }
 
 #[test]
@@ -281,11 +300,11 @@ fn the_magnet_ignores_space_beyond_the_data_and_empty_charts() {
     let mut proj = projection(&data, &scale);
     proj.lead = 0.0;
     // The data ends at x = 1000 (ten 100 px slots); further right is open space.
-    assert!(snap::snap(pos2(1200.0, 200.0), &proj, MagnetMode::Strong).is_none());
-    assert!(snap::snap(pos2(-150.0, 200.0), &proj, MagnetMode::Strong).is_none());
+    assert!(snap::snap(pos2(1200.0, 200.0), 1200.0, &proj, MagnetMode::Strong).is_none());
+    assert!(snap::snap(pos2(-150.0, 200.0), -150.0, &proj, MagnetMode::Strong).is_none());
     let none: Vec<Kline> = Vec::new();
     let empty = projection(&none, &scale);
-    assert!(snap::snap(pos2(100.0, 100.0), &empty, MagnetMode::Strong).is_none());
+    assert!(snap::snap(pos2(100.0, 100.0), 100.0, &empty, MagnetMode::Strong).is_none());
 }
 
 #[test]
@@ -293,7 +312,7 @@ fn the_magnet_works_on_a_log_scale() {
     let data = candles();
     let scale = scale(true);
     let proj = projection(&data, &scale);
-    let snapped = snap::snap(pos2(150.0, scale.y(91.0)), &proj, MagnetMode::Strong).unwrap();
+    let snapped = snap::snap(pos2(150.0, scale.y(91.0)), 150.0, &proj, MagnetMode::Strong).unwrap();
     assert_eq!((snapped.time_ms, snapped.price), (60_000, 90.0));
 }
 
@@ -407,6 +426,11 @@ impl Rig {
         rig
     }
 
+    /// A drawing is being placed.
+    fn drafting(&self) -> bool {
+        matches!(self.layer.gesture, Some(Gesture::Draft(_)))
+    }
+
     fn with_tool(tool: Tool) -> Self {
         let mut rig = Self::new();
         rig.tool = tool;
@@ -447,13 +471,15 @@ impl Rig {
         let release = std::mem::take(&mut self.release_next);
         let mut output = self.ctx.run_ui(input, |ui| {
             if let Some(cover) = cover {
-                egui::Area::new(egui::Id::new("cover"))
+                egui::Area::new(egui::Id::unique("cover"))
                     .order(egui::Order::Foreground)
                     .fixed_pos(cover.min)
                     .show(ui.ctx(), |ui| ui.allocate_rect(cover, Sense::click()));
             }
             let response = ui.allocate_rect(PLOT, Sense::click_and_drag());
             let proj = projection(data, scale);
+            // As the card does: the measurement's Escape comes first.
+            frame.escape_consumed |= layer.cancel_measure_on_escape(ui, &response);
             layer.update(ui, &response, &proj, &mut frame);
             if release {
                 layer.release(&mut frame, &proj);
@@ -520,7 +546,7 @@ impl Rig {
         let screen = self.screen_of(id);
         let toolbar = self
             .ctx
-            .memory(|memory| memory.area_rect(egui::Id::new("drawing-toolbar")))
+            .memory(|memory| memory.area_rect(egui::Id::unique("drawing-toolbar")))
             .map(|rect| rect.expand(10.0));
         body_point(&screen, toolbar)
     }
@@ -777,9 +803,10 @@ fn the_legacy_tools_still_place_as_before() {
     for tool in [Tool::TrendLine, Tool::FibRetracement, Tool::Ruler] {
         let mut rig = Rig::with_tool(tool);
         rig.click(POINTS[0]);
+        assert!(rig.drafting(), "{tool:?} waits for its second click");
         assert!(
-            rig.layer.claims_drag(),
-            "{tool:?} waits for its second click"
+            !rig.layer.claims_drag(),
+            "{tool:?}: and holds nothing meanwhile"
         );
         rig.click(POINTS[1]);
         assert_eq!(rig.drawings.len(), 1, "{tool:?}");
@@ -829,7 +856,7 @@ fn a_two_point_shape_can_also_be_dragged_out() {
             0,
             "{tool:?} is not done after two anchors"
         );
-        assert!(rig.layer.claims_drag());
+        assert!(rig.drafting());
         rig.click(POINTS[1]);
         assert_eq!(rig.drawings.len(), 1, "{tool:?}");
         assert_eq!(rig.undo_steps, 1);
@@ -851,7 +878,7 @@ fn escape_cancels_an_unfinished_drawing_without_an_undo_entry() {
         }
         let mut rig = Rig::with_tool(tool);
         rig.click(POINTS[0]);
-        assert!(rig.layer.claims_drag(), "{tool:?} is waiting");
+        assert!(rig.drafting(), "{tool:?} is waiting");
         rig.move_to(POINTS[1]);
         rig.key(Key::Escape);
         assert!(rig.layer.gesture.is_none(), "{tool:?}");
@@ -866,7 +893,7 @@ fn escape_cancels_an_unfinished_drawing_without_an_undo_entry() {
 fn switching_tools_abandons_the_draft() {
     let mut rig = Rig::with_tool(Tool::Rectangle);
     rig.click(POINTS[0]);
-    assert!(rig.layer.claims_drag());
+    assert!(rig.drafting());
     rig.tool = Tool::Triangle;
     rig.move_to(POINTS[1]);
     assert!(rig.layer.gesture.is_none());
@@ -879,7 +906,7 @@ fn switching_tools_abandons_the_draft() {
 fn losing_focus_or_the_card_being_unseen_abandons_the_gesture() {
     let mut rig = Rig::with_tool(Tool::Arc);
     rig.click(POINTS[0]);
-    assert!(rig.layer.claims_drag());
+    assert!(rig.drafting());
     rig.focused = false;
     rig.frame(Vec::new());
     assert!(rig.layer.gesture.is_none(), "focus loss");
@@ -887,7 +914,7 @@ fn losing_focus_or_the_card_being_unseen_abandons_the_gesture() {
     rig.settle();
 
     rig.click(POINTS[0]);
-    assert!(rig.layer.claims_drag());
+    assert!(rig.drafting());
     // Frames pass without this card running (another tab is showing).
     for _ in 0..3 {
         let _ = rig.ctx.run_ui(RawInput::default(), |_| {});
@@ -950,7 +977,7 @@ fn keep_drawing_on_starts_another_ruler_at_the_next_press() {
     rig.click(POINTS[1]);
     rig.click(POINTS[2]);
     assert_eq!(rig.tool, Tool::Ruler);
-    assert!(rig.layer.claims_drag(), "the click began a measurement");
+    assert!(rig.drafting(), "the click began a measurement");
 }
 
 #[test]
@@ -995,7 +1022,7 @@ fn every_placed_tool_can_be_selected_moved_and_deleted() {
         let at = rig.body(id);
 
         // Drag the body: every anchor moves, in one step.
-        rig.drag(at, at + vec2(40.0, 25.0));
+        rig.drag(at, at + vec2(100.0, 25.0));
         assert_eq!(rig.undo_steps, steps + 1, "{tool:?} move is one step");
         let after = rig.last().anchors();
         assert_eq!(after.len(), before.len());
@@ -1057,11 +1084,16 @@ fn every_handle_of_every_tool_reshapes_it() {
             }
             let before = rig.last().clone();
             let steps = rig.undo_steps;
-            // Away from the other handles, inside the plot.
+            // Away from the other handles, inside the plot. A fixed square's side is whole bars,
+            // so its corner is taken further.
+            let reach = match tool {
+                Tool::GannSquareFixed => vec2(130.0, 130.0),
+                _ => vec2(60.0, 12.0),
+            };
             let to = if pos.x < 700.0 {
-                pos + vec2(60.0, 12.0)
+                pos + reach
             } else {
-                pos - vec2(60.0, 12.0)
+                pos - reach
             };
             rig.drag(pos, to);
             assert_eq!(rig.undo_steps, steps + 1, "{tool:?} {part:?}");
@@ -1147,7 +1179,7 @@ fn shift_click_builds_a_selection_that_moves_together_in_one_step() {
     rig.modifiers = Modifiers::NONE;
     assert_eq!(rig.selected.len(), 2, "{:?}", rig.selected);
     let before: Vec<_> = rig.drawings.iter().map(Drawing::anchors).collect();
-    rig.drag(b, b + vec2(60.0, 0.0));
+    rig.drag(b, b + vec2(100.0, 0.0));
     assert_eq!(rig.undo_steps, steps + 1, "moving a selection is one step");
     for (index, old) in before.iter().enumerate() {
         assert!(
@@ -1343,7 +1375,129 @@ fn vertices_are_added_by_double_click_on_a_selected_path_is_not_a_properties_req
     assert_eq!(rig.opened, Some(id));
 }
 
+// MARK: Bars
+
+/// The anchor in the middle of bar `index` of the rig's minute bars, 100 px each.
+fn on_bar(anchor: Anchor, index: i64) {
+    assert_eq!(anchor.time_ms, index * 60_000, "{anchor:?}");
+}
+
+#[test]
+fn a_point_lands_on_the_bar_under_the_pointer_and_keeps_the_pointers_price() {
+    let mut rig = Rig::with_tool(Tool::TrendLine);
+    // Anywhere in a bar's slot, past the newest of the ten bars too.
+    rig.click(pos2(203.0, 200.0));
+    rig.click(pos2(1297.0 - 300.0, 110.0));
+    let anchors = rig.last().anchors();
+    on_bar(anchors[0], 2);
+    on_bar(anchors[1], 9);
+    assert!((anchors[0].price - rig.scale.price(200.0)).abs() < 1e-6);
+
+    // A dragged end steps to the bar under the pointer.
+    rig.tool = Tool::Cursor;
+    rig.settle();
+    let end = rig.px(anchors[0]);
+    rig.drag(end, pos2(490.0, 300.0));
+    on_bar(rig.last().anchors()[0], 4);
+    on_bar(rig.last().anchors()[1], 9);
+}
+
+#[test]
+fn a_drawing_moves_by_the_bars_the_pointer_crosses_and_stays_on_them() {
+    let mut rig = Rig::with_tool(Tool::TrendLine);
+    rig.click(POINTS[0]);
+    rig.click(POINTS[1]);
+    rig.tool = Tool::Cursor;
+    rig.selected = vec![rig.last().id()];
+    rig.settle();
+    let grab = rig
+        .px(rig.last().anchors()[0])
+        .lerp(rig.px(rig.last().anchors()[1]), 0.5);
+    // Within the slot it was grabbed in: only up and down.
+    rig.drag(grab, grab + vec2(30.0, 40.0));
+    on_bar(rig.last().anchors()[0], 2);
+    on_bar(rig.last().anchors()[1], 4);
+    // Into the next slot: one bar.
+    rig.settle();
+    let (a, b) = (
+        rig.px(rig.last().anchors()[0]),
+        rig.px(rig.last().anchors()[1]),
+    );
+    let grab = a.lerp(b, (380.0 - a.x) / (b.x - a.x));
+    rig.drag(grab, grab + vec2(40.0, 0.0));
+    on_bar(rig.last().anchors()[0], 3);
+    on_bar(rig.last().anchors()[1], 5);
+}
+
+/// Presses just left of the edge between two bars' slots, strays far enough to be a drag and
+/// lets go 3 px from the press, across the edge.
+fn wobble_across_a_bar_edge(rig: &mut Rig) {
+    let press = pos2(298.0, 200.0);
+    let release = pos2(301.0, 200.0);
+    rig.move_to(press);
+    rig.press(press);
+    rig.move_to(pos2(330.0, 200.0));
+    rig.move_to(release);
+    rig.release(release);
+}
+
+#[test]
+fn a_wobble_onto_the_next_bar_leaves_the_line_waiting_for_its_second_point() {
+    let mut rig = Rig::with_tool(Tool::TrendLine);
+    wobble_across_a_bar_edge(&mut rig);
+    assert!(rig.drafting());
+    assert!(rig.drawings.is_empty(), "{:?}", rig.drawings);
+    rig.click(POINTS[1]);
+    let anchors = rig.last().anchors();
+    on_bar(anchors[0], 2);
+    on_bar(anchors[1], 4);
+}
+
 // MARK: Shift, magnet and freehand
+
+/// A short drag or second click and a corner dragged onto the other one's bar all keep a bar of
+/// width: the next one over, or the one on the other side at the plot's edge.
+#[test]
+fn a_shape_held_wide_is_never_narrower_than_a_bar() {
+    let size = |rig: &Rig| {
+        let anchors = rig.last().anchors();
+        let delta = rig.px(anchors[1]) - rig.px(anchors[0]);
+        (delta.x.round(), delta.y.abs().round())
+    };
+    for (from, by, width) in [
+        (pos2(450.0, 200.0), vec2(20.0, 30.0), 100.0),
+        (pos2(450.0, 200.0), vec2(-20.0, 30.0), -100.0),
+        (pos2(950.0, 200.0), vec2(20.0, 30.0), -100.0),
+    ] {
+        let mut dragged = Rig::with_tool(Tool::GannSquareFixed);
+        dragged.drag(from, from + by);
+        let mut clicked = Rig::with_tool(Tool::GannSquareFixed);
+        clicked.click(from);
+        clicked.click(from + by);
+        for rig in [dragged, clicked] {
+            assert_eq!(size(&rig), (width, 100.0), "{by:?} from {from:?}");
+        }
+    }
+
+    // The far corner of a square two bars wide, taken back onto its first corner's bar.
+    for (to, width) in [(pos2(470.0, 230.0), 100.0), (pos2(430.0, 230.0), -100.0)] {
+        let mut rig = Rig::with_tool(Tool::GannSquareFixed);
+        rig.click(pos2(450.0, 200.0));
+        rig.click(pos2(650.0, 250.0));
+        rig.tool = Tool::Cursor;
+        rig.selected = vec![rig.last().id()];
+        rig.settle();
+        let corner = rig.px(rig.last().anchors()[1]);
+        rig.drag(corner, to);
+        assert_eq!(size(&rig), (width, 100.0), "corner to {to:?}");
+    }
+
+    // A line held to 45 degrees keeps its angle.
+    let mut line = Rig::with_tool(Tool::TrendLine);
+    line.modifiers = Modifiers::SHIFT;
+    line.drag(pos2(450.0, 200.0), pos2(470.0, 220.0));
+    assert_eq!(size(&line), (100.0, 100.0));
+}
 
 #[test]
 fn shift_squares_a_rectangle_and_circles_an_ellipse_and_levels_a_line() {
@@ -1351,7 +1505,8 @@ fn shift_squares_a_rectangle_and_circles_an_ellipse_and_levels_a_line() {
         let mut rig = Rig::with_tool(tool);
         rig.modifiers = Modifiers::SHIFT;
         rig.click(POINTS[0]);
-        rig.click(pos2(500.0, 260.0));
+        // Wider than tall by the pointer: the square takes the width, two bars of it.
+        rig.click(pos2(450.0, 160.0));
         let anchors = rig.last().anchors();
         let (a, b) = (rig.px(anchors[0]), rig.px(anchors[1]));
         let size = b - a;
@@ -1360,6 +1515,17 @@ fn shift_squares_a_rectangle_and_circles_an_ellipse_and_levels_a_line() {
             "{tool:?} {size:?}"
         );
     }
+    // A diagonal stays 45 degrees where its end moves onto a bar.
+    let mut diagonal = Rig::with_tool(Tool::TrendLine);
+    diagonal.modifiers = Modifiers::SHIFT;
+    diagonal.click(POINTS[0]);
+    diagonal.click(POINTS[0] + vec2(230.0, 200.0));
+    let anchors = diagonal.last().anchors();
+    let delta = diagonal.px(anchors[1]) - diagonal.px(anchors[0]);
+    assert!(
+        delta.x > 50.0 && (delta.x - delta.y).abs() < 1.0,
+        "{delta:?}"
+    );
     let mut line = Rig::with_tool(Tool::Arrow);
     line.modifiers = Modifiers::SHIFT;
     line.click(POINTS[0]);
@@ -1388,7 +1554,7 @@ fn the_magnet_snaps_placed_anchors_but_not_brush_samples() {
     let free = inverted.last().anchors();
     assert!(free[0].price != 110.0 && free[0].price != 105.0);
 
-    // A freehand stroke keeps the pointer's own samples.
+    // A freehand stroke takes no price from the magnet.
     let mut brush = Rig::with_tool(Tool::Brush);
     brush.magnet = MagnetMode::Strong;
     brush.drag_path(&[pos2(220.0, 133.0), pos2(260.0, 191.0), pos2(310.0, 152.0)]);
@@ -1401,25 +1567,45 @@ fn the_magnet_snaps_placed_anchors_but_not_brush_samples() {
 }
 
 #[test]
-fn a_brush_stroke_is_one_drawing_simplified_but_faithful() {
+fn a_brush_stroke_keeps_a_sample_per_bar_and_price_and_curves_them() {
     let mut rig = Rig::with_tool(Tool::Brush);
-    // A long, nearly straight wobbling stroke has many samples.
-    let path: Vec<Pos2> = (0..120)
-        .map(|i| pos2(100.0 + i as f32 * 5.0, 200.0 + (i as f32 * 0.7).sin() * 0.2))
+    // Across three of the rig's 100 px bars, then down within the third, 1 px at a time.
+    let path: Vec<Pos2> = (0..=200)
+        .map(|i| pos2(150.0 + i as f32, 100.0))
+        .chain((1..=60).map(|i| pos2(350.0, 100.0 + i as f32)))
         .collect();
     rig.drag_path(&path);
     assert_eq!(rig.drawings.len(), 1);
     assert_eq!(rig.undo_steps, 1);
     let points = rig.last().anchors();
-    assert!(points.len() >= 2 && points.len() < 20, "{}", points.len());
-    let first = rig.px(points[0]);
-    let last = rig.px(*points.last().unwrap());
-    assert!(first.distance(path[0]) < 8.0 && last.distance(*path.last().unwrap()) < 8.0);
+    // Every time is a bar's, and a bar is sampled again only where the price moves on.
+    assert!(
+        points.iter().all(|point| point.time_ms % 60_000 == 0),
+        "{points:?}"
+    );
+    let flat = |time_ms| {
+        points
+            .iter()
+            .filter(|point| point.time_ms == time_ms && point.price == points[0].price)
+            .count()
+    };
+    assert_eq!((flat(60_000), flat(120_000), flat(180_000)), (1, 1, 1));
+    // Nothing is thinned: the 60 px straight down keep a sample every 2 px, as TradingView.
+    assert!(points.len() >= 32 && points.len() <= 36, "{}", points.len());
+    assert!(matches!(rig.last(), Drawing::Brush { smooth: true, .. }));
+
     // A click without a drag leaves a dot.
     let mut dot = Rig::with_tool(Tool::Highlighter);
     dot.click(POINTS[0]);
     assert_eq!(dot.drawings.len(), 1);
     assert_eq!(dot.last().anchors().len(), 1);
+    assert!(matches!(
+        dot.last(),
+        Drawing::Shape {
+            geometry: Geometry::Highlighter { smooth: true, .. },
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -1427,7 +1613,7 @@ fn a_barely_moved_two_point_press_is_a_click_not_a_collapsed_shape() {
     let mut rig = Rig::with_tool(Tool::Rectangle);
     rig.drag(POINTS[0], POINTS[0] + vec2(1.0, 0.0));
     assert!(rig.drawings.is_empty());
-    assert!(rig.layer.claims_drag(), "it waits for the second click");
+    assert!(rig.drafting(), "it waits for the second click");
     // A second click on the same spot makes no rectangle and abandons the draft.
     rig.click(POINTS[0]);
     assert!(rig.drawings.is_empty());
@@ -1941,7 +2127,7 @@ fn the_toolbar_floats_over_a_selection_only_while_nothing_is_in_progress() {
     let id = rig.rect_with(0.0);
     rig.selected = vec![id];
     rig.settle();
-    let toolbar = egui::Id::new("drawing-toolbar");
+    let toolbar = egui::Id::unique("drawing-toolbar");
     let shown = |rig: &Rig| rig.ctx.memory(|memory| memory.area_rect(toolbar)).is_some();
     assert!(shown(&rig), "a selected drawing has its toolbar");
     let bounds = rig.screen_of(id).bounds;

@@ -187,8 +187,8 @@ pub fn bar_of(day: Day, candles: &[Kline], calendar: Calendar, future: bool) -> 
     if !future {
         return None;
     }
-    // The session's open lies inside the date's bar at every length; a weekend counts as the
-    // next weekday.
+    // The session's open lies inside the date's bar at every length; a weekend or holiday counts
+    // as the next trading day.
     let steps = calendar
         .steps(last.open_time, session::open_ms(day))
         .floor()

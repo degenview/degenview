@@ -23,7 +23,7 @@ pub(super) fn modals(
     if let Some(notice) = input.error {
         let dismissed = kit::notice(
             ctx,
-            Id::new("watchlist-error"),
+            Id::unique("watchlist-error"),
             &kit::Notice {
                 icon: Icon::Triangle,
                 tint: theme::ORANGE,
@@ -50,10 +50,10 @@ pub(super) fn prompt_window(
     let mut commit = false;
     let mut cancel = false;
     let message = kind.message();
-    let field_id = Id::new("watchlist-prompt-name");
+    let field_id = Id::unique("watchlist-prompt-name");
     let valid = Watchlist::validated(&state.prompt_text).is_ok();
     let fresh = ctx.data_mut(|data| data.get_temp::<bool>(field_id).is_none());
-    sheet::show(ctx, Id::new("watchlist-prompt"), PROMPT_WIDTH, |ui| {
+    sheet::show(ctx, Id::unique("watchlist-prompt"), PROMPT_WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             sheet::header(ui, Icon::List, kind.title(), &message, theme::ACCENT);
@@ -163,7 +163,7 @@ fn delete_window(
     let title = tr!("Delete “{name}”?", name = list.name);
     let result = kit::confirm(
         ctx,
-        Id::new("watchlist-delete"),
+        Id::unique("watchlist-delete"),
         &Confirm {
             icon: Icon::Trash,
             title: &title,
@@ -193,7 +193,7 @@ fn import_window(
     };
     let mut close = false;
     let mut submit = false;
-    sheet::show(ctx, Id::new("watchlist-import"), 460.0, |ui| {
+    sheet::show(ctx, Id::unique("watchlist-import"), 460.0, |ui| {
         ui.set_height(380.0);
         ui.add_space(20.0);
         sheet::inset(ui, |ui| {

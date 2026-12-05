@@ -4,6 +4,45 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.44 (2026-12-05)
+
+### New
+
+- Indicators are now listed on the chart and in their panes, with their settings and live values, as on TradingView. Hover a row to hide, set up or remove it. Right-click a row to choose what the rows show.
+- Bitget is a new market: chart its spot pairs and USDT perpetual futures (written BTCUSDT.P), with live candles and watchlist prices.
+- Hyperliquid perpetuals and spot markets can be charted, with live candles and watchlist prices, and so can the markets other teams list there, such as trade.xyz's S&P 500 and Nasdaq 100.
+- The charts of a tab can be on different timeframes: turn off Sync timeframe in Link charts.
+- US stock market indices (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX and more) can be charted through Yahoo Finance, with no API key, and the symbol search has an Indices tab. Prices Yahoo publishes late, such as the VIX, are marked as delayed on the chart, in watchlists and in the search.
+- The crosshair's vertical line now jumps from candle to candle and stands in the middle of each, as on TradingView.
+- Drawing points now land on the candle under the pointer, a dragged drawing moves candle by candle, and brush strokes are smoothed, all as on TradingView.
+- Scroll a chart past its newest candle and the time axis goes on with the coming dates and times, with grid lines and the crosshair's time tag, as on TradingView. A stock's coming dates skip market holidays, which drawings placed ahead now allow for too.
+- Hold Shift and drag on a chart to measure the change in price, the bars and the time without picking the Ruler. Shift+click, move and click does the same, and the next click or Esc removes it.
+- Open, high, low and close now stay on one line above the chart, also when the crosshair is away.
+- Importing a TradingView layout keeps each chart's own timeframe.
+- Option+R (Alt+R) resets the chart view, and “Reset chart view” is now in the chart’s right-click menu.
+- The time under the crosshair now names the weekday, as in Fri 04 Dec '26, and daily and longer charts show the date alone.
+
+### Fixed
+
+- The price and time axes can be dragged while a drawing waits for its next point, and such a drag no longer places that point.
+- With linked charts, pointing at a stock's Friday now shows Friday on the other charts too, not Saturday: each chart marks its own candle of that time.
+- In Pine scripts, array.slice() now stays linked to the array it was taken from, as on TradingView: a change to one shows in the other.
+- In Pine scripts, clearing a table cell now clears only that cell, not everything after it, as on TradingView.
+- A Pine script that passes a time zone TradingView does not know, such as EST or an empty text, now stops with TradingView's error instead of reading it as UTC.
+- Pine scripts can use any time zone name, such as Asia/Bahrain or Asia/Jerusalem, with that zone's own daylight saving and history.
+- Pine scripts that read another symbol or a shorter timeframe now keep updating as you step through bar replay.
+- As on TradingView, Pine now rejects assigning a field of a call's result, such as array.get(a, 0).v := 2 (put the object in a variable first), and accepts parentheses around part of the path.
+- A script pane's price scale now follows the script's percent, volume or decimal-places setting.
+- A Pine table placed at a position written as a word, such as "bottom_left", now appears there, and an empty (na) or unknown position stops the script, as on TradingView.
+- Pine's timestamp() no longer ignores a time zone given as timezone = ….
+- Pine time zones written as GMT+0530 or UTC+0530 are no longer read as UTC.
+- In Pine scripts, an object kept with varip now rolls back its fields not declared varip on every live tick, as on TradingView.
+- Undo now also takes back hiding a built-in indicator and changing the EMA period.
+- Pine script alerts on stocks now use the New York trading session, as the same script does on a chart.
+- A chart that showed a loading error no longer keeps showing it after you pick another market or timeframe.
+- A script's table in a corner of the chart is no longer covered by the chart's navigation or pane buttons: they move beside it.
+- In Pine scripts, syminfo.session is now "regular", as on TradingView, so a script that checks for that word takes the same path.
+
 ## 0.6.0-rc.43 (2026-12-04)
 
 ### New

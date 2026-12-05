@@ -128,9 +128,13 @@ impl Linked {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
                     let id = index as u64 + 1;
                     // The workspace's turn for a chart: hear of the others, draw, tell them.
-                    member
-                        .card
-                        .follow_sync(hub, id, settings, member.source, &member.candles);
+                    member.card.follow_sync(
+                        hub,
+                        id,
+                        settings,
+                        ("X", member.source),
+                        &member.candles,
+                    );
                     let mut frame = DrawingFrame::new(&[], Tool::Cursor, None, 100);
                     let mut replay = ReplayChartFrame {
                         selecting: false,
@@ -195,6 +199,7 @@ impl Linked {
             delta,
             phase: egui::TouchPhase::Move,
             modifiers: Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         }]);
         self.frames(4);
     }

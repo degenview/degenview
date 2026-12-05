@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Intraday charts from Yahoo Finance no longer show some candles with too little or no volume.",
+      "de": "Intraday-Charts von Yahoo Finance zeigen bei einigen Kerzen nicht mehr zu wenig oder gar kein Volumen.",
+      "es": "Los gráficos intradía de Yahoo Finance ya no muestran algunas velas con menos volumen del real o sin volumen.",
+      "ru": "На внутридневных графиках Yahoo Finance у некоторых свечей больше не показывается заниженный или нулевой объём.",
+      "zh": "来自 Yahoo Finance 的分时图表中，部分 K 线不再出现成交量偏少或缺失的情况。"
+    }
+  }
+]

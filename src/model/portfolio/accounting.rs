@@ -2,6 +2,7 @@
 //! Static accounting changes only with ledger edits; live valuation is applied
 //! separately so quote ticks never replay transactions.
 
+use crate::model::portfolio::holdable;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
@@ -146,6 +147,9 @@ pub fn validate(
 ) -> Result<(), PortfolioError> {
     if transaction.asset.key.trim().is_empty() {
         return Err(PortfolioError::InvalidAsset);
+    }
+    if !holdable(transaction.asset.source, transaction.asset.market_symbol()) {
+        return Err(PortfolioError::NotHoldable);
     }
     if !transaction.quantity.is_finite() || transaction.quantity <= 0.0 {
         return Err(PortfolioError::InvalidQuantity);
@@ -575,6 +579,27 @@ mod tests {
             validate(&base, None, &[]),
             Err(PortfolioError::MissingPrice)
         ));
+    }
+
+    /// An index is a number and a perpetual a contract: no ledger takes either, whoever asks.
+    #[test]
+    fn only_an_asset_can_be_traded_into_a_ledger() {
+        for (source, key, held) in [
+            (DataSource::Yahoo, "Yahoo Finance:AAPL", true),
+            (DataSource::Yahoo, "Yahoo Finance:^GSPC", false),
+            (DataSource::Yahoo, "^gspc", false),
+            (DataSource::Binance, "Binance:BTCUSDT", true),
+            (DataSource::Binance, "Binance:BTCUSDT.P", false),
+        ] {
+            let mut transaction = tx(1, 1, key, PortfolioTransactionType::Buy, 1.0, 100.0, 100);
+            transaction.asset.source = source;
+            transaction.asset.symbol = key.to_owned();
+            assert_eq!(
+                validate(&transaction, None, &[]).is_ok(),
+                held,
+                "{source:?} {key}"
+            );
+        }
     }
 
     #[test]

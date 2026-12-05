@@ -346,21 +346,35 @@ mod tests {
         assert_flags(&fill, "missing order");
     }
 
+    /// The checks run on every load and before every save, so they must look ids up, not search
+    /// the rows for them. There is nothing to count from outside (the ids are plain numbers in the
+    /// standard sets), so the history is made large enough that the two cannot be confused: with
+    /// lookups this takes a fraction of a second, and one search per row takes minutes. The bound
+    /// sits far from both, so a busy machine cannot cross it.
     #[test]
-    fn a_thousand_orders_are_checked_in_a_blink() {
+    fn a_long_history_is_checked_without_searching_it_for_every_row() {
+        const ROWS: u64 = 200_000;
         let mut snapshot = sound();
-        let template = snapshot.orders[0].clone();
-        for index in 0..5_000u64 {
-            let mut order = template.clone();
-            order.id = 1_000_000 + index;
+        let order = snapshot.orders[0].clone();
+        let fill = snapshot.fills[0].clone();
+        let mut parent = order.id;
+        for index in 0..ROWS {
+            let id = 1_000_000 + index;
+            let mut order = order.clone();
+            order.id = id;
+            // Each names a row just before it: far down the list for a search from the start.
+            order.parent_order_id = Some(parent);
+            parent = id;
             snapshot.orders.push(order);
+            let mut fill = fill.clone();
+            fill.id = id;
+            fill.order_id = id;
+            snapshot.fills.push(fill);
         }
         let started = std::time::Instant::now();
-        assert!(snapshot.integrity_issues().is_empty());
-        assert!(
-            started.elapsed().as_millis() < 250,
-            "{:?}",
-            started.elapsed()
-        );
+        assert_eq!(snapshot.integrity_issues(), Vec::<String>::new());
+        let took = started.elapsed();
+        println!("{ROWS} orders and fills checked in {took:?}");
+        assert!(took < std::time::Duration::from_secs(30), "{took:?}");
     }
 }

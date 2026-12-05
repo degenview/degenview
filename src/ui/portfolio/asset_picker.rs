@@ -16,7 +16,6 @@ use crate::ui::theme;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
-use degenview_market_core::exchange::Market;
 use degenview_market_core::market::well_known;
 use eframe::egui::{self, Color32, Id, Rect, Stroke, Ui, pos2, vec2};
 use std::sync::Arc;
@@ -225,7 +224,7 @@ impl AssetPickerState {
 
     /// Selects a recent market on the section that owns its source, switching to it.
     fn pick_recent(&mut self, result: SearchResult) {
-        self.select_tab(if result.source.is_stock() {
+        self.select_tab(if result.source.trades_us_session() {
             PickerTab::Stocks
         } else {
             PickerTab::Crypto
@@ -310,9 +309,9 @@ impl AssetPickerState {
     }
 }
 
-/// Whether a portfolio can hold `result`: a perpetual is a contract, not an asset.
+/// Whether a portfolio can hold `result`.
 fn holdable(result: &SearchResult) -> bool {
-    result.market() == Market::Spot
+    crate::model::portfolio::holdable(result.source, &result.full_symbol)
 }
 
 // MARK: View
@@ -347,11 +346,11 @@ pub fn show(
         picker_kit::SHEET_SIZE.x.min(screen.x - 32.0).max(560.0),
         picker_kit::SHEET_SIZE.y.min(screen.y - 32.0).max(440.0),
     );
-    let search_id = Id::new(SEARCH_ID);
+    let search_id = Id::unique(SEARCH_ID);
     let field_focused = ctx.memory(|memory| memory.has_focus(search_id));
     let mut outcome = None;
 
-    egui::Modal::new(Id::new("portfolio-asset-picker"))
+    egui::Modal::new(Id::unique("portfolio-asset-picker"))
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
@@ -934,6 +933,16 @@ mod tests {
         let words = crate::ui::render_tests::Screen::words(&output.expect("a frame"));
 
         assert!(words.iter().any(|word| word == "BTCUSDT.P"), "{words:?}");
+    }
+
+    #[test]
+    fn an_index_cannot_be_held() {
+        assert!(holdable(&hit(DataSource::Yahoo, "AAPL", "AAPL")));
+        assert!(!holdable(&hit(
+            DataSource::Yahoo,
+            "^GSPC — S&P 500",
+            "^GSPC"
+        )));
     }
 
     #[test]

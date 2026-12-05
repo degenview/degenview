@@ -121,7 +121,7 @@ impl ChartCard {
         view: &View,
         replay: &mut ReplayChartFrame,
     ) {
-        let anchor_id = Id::new(("logs-range-anchor", response.id));
+        let anchor_id = Id::unique(("logs-range-anchor", response.id));
         let accent = overlay::range_accent();
         let pointer = response
             .hover_pos()

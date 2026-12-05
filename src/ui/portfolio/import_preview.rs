@@ -176,7 +176,7 @@ pub fn show(
 ) -> Option<ImportPreviewOutcome> {
     let mut outcome = None;
     let preview = input.preview;
-    sheet::show(ctx, Id::new("portfolio-import-preview"), SIZE.x, |ui| {
+    sheet::show(ctx, Id::unique("portfolio-import-preview"), SIZE.x, |ui| {
         ui.set_height(SIZE.y);
         let top = ui.cursor().top();
         ui.add_space(HEADER_PADDING);

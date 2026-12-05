@@ -34,15 +34,77 @@ pub enum Grid {
     /// The regular US equity session, [`session`]: intraday buckets anchor at its open and end at
     /// its close, and only candles inside it exist.
     UsEquities,
+    /// `^VIX`'s day, as TradingView's full trading hours cut `CBOE:VIX` (measured 2026-12-04): one
+    /// run of candles from 03:15 to 16:15 New York (13:15 on a half day) whose intraday buckets
+    /// count from 03:15 and again from 09:30. Exchange holidays hold no candles.
+    CboeFull,
     /// The forex trading day, [`forex`]: every bucket is cut on days that roll over at 17:00 New
     /// York, and only candles of the trading days that close on a weekday exist.
     Forex,
 }
 
 impl Grid {
+    /// Whether the candles keep a New York session: its days open and shut, and weekends and
+    /// nights hold none.
+    pub fn is_us_session(self) -> bool {
+        matches!(self, Self::UsEquities | Self::CboeFull)
+    }
+
+    /// When the session of the New York day `day` opens.
+    pub fn day_open_ms(self, day: i64) -> i64 {
+        let open = session::open_ms(day);
+        match self {
+            Self::CboeFull => open - (session::OPEN_MS - session::CBOE_OPEN_MS),
+            _ => open,
+        }
+    }
+
+    /// When it shuts.
+    pub fn day_close_ms(self, day: i64) -> i64 {
+        let close = session::close_ms(day);
+        match self {
+            Self::CboeFull => close + session::CBOE_LATE_MS,
+            _ => close,
+        }
+    }
+
+    /// How far into a session the buckets start over: `^VIX`'s at 09:30, six and a quarter hours
+    /// after it opens.
+    pub(super) fn second_anchor_ms(self) -> Option<i64> {
+        (self == Self::CboeFull).then_some(session::OPEN_MS - session::CBOE_OPEN_MS)
+    }
+
+    /// Whether the session is open at `t_ms`. A holiday counts as a weekday for a stock, which
+    /// has no candle to show for it, and not for `^VIX`, whose provider sends some.
+    pub fn is_open(self, t_ms: i64) -> bool {
+        if self != Self::CboeFull {
+            return session::is_open(t_ms);
+        }
+        let day = session::local_day(t_ms);
+        session::is_trading_day(day)
+            && (self.day_open_ms(day)..self.day_close_ms(day)).contains(&t_ms)
+    }
+
+    /// Whether a candle that opens at `t_ms`, of a day or shorter, falls on a holiday this grid
+    /// leaves out. Its date is the UTC one, for a day's candle and an intraday one alike.
+    fn on_holiday(self, t_ms: i64) -> bool {
+        self == Self::CboeFull && session::is_holiday(session::bar_day(t_ms))
+    }
+
+    /// Where the run of buckets that holds `t_ms` starts and ends.
+    fn run(self, t_ms: i64) -> (i64, i64) {
+        let day = session::local_day(t_ms);
+        let (open, close) = (self.day_open_ms(day), self.day_close_ms(day));
+        match self.second_anchor_ms().map(|after| open + after) {
+            Some(second) if t_ms >= second => (second, close),
+            Some(second) => (open, second),
+            None => (open, close),
+        }
+    }
+
     /// Whether `timeframe` is cut on the session rather than the UTC day on this grid.
     fn anchors(self, timeframe: Timeframe) -> bool {
-        self == Self::UsEquities && timeframe.is_intraday()
+        self.is_us_session() && timeframe.is_intraday()
     }
 
     /// Open time of the bucket of `timeframe` that contains `t_ms`.
@@ -59,9 +121,9 @@ impl Grid {
         if !self.anchors(timeframe) {
             return utc_bucket_start_ms(timeframe, t_ms);
         }
-        let open = session::open_ms(session::local_day(t_ms));
+        let (anchor, _) = self.run(t_ms);
         let length = timeframe.nominal_ms();
-        open + (t_ms - open).div_euclid(length) * length
+        anchor + (t_ms - anchor).div_euclid(length) * length
     }
 
     /// Open time of the bucket after the one that contains `t_ms`; on the session grid the last
@@ -75,7 +137,7 @@ impl Grid {
             return utc_next_bucket_start_ms(timeframe, t_ms);
         }
         let start = self.bucket_start_ms(timeframe, t_ms);
-        let close = session::close_ms(session::local_day(start));
+        let (_, close) = self.run(start);
         let next = start + timeframe.nominal_ms();
         if start < close { next.min(close) } else { next }
     }
@@ -102,7 +164,7 @@ impl Grid {
                 while !session::is_weekday(day) {
                     day -= 1;
                 }
-                session::close_ms(day)
+                self.day_close_ms(day)
             }
         };
         if close > start_ms { close } else { next }
@@ -116,17 +178,17 @@ impl Grid {
     pub fn following_end_ms(self, timeframe: Timeframe, start_ms: i64) -> i64 {
         let mut next = self.next_bucket_start_ms(timeframe, start_ms);
         match self {
-            Self::UsEquities if !timeframe.is_intraday() => {
+            Self::UsEquities | Self::CboeFull if !timeframe.is_intraday() => {
                 while !has_weekday(next, self.next_bucket_start_ms(timeframe, next)) {
                     next = self.next_bucket_start_ms(timeframe, next);
                 }
             }
-            Self::UsEquities if !session::is_open(next) => {
+            Self::UsEquities | Self::CboeFull if !self.is_open(next) => {
                 let mut day = session::local_day(start_ms) + 1;
-                while !session::is_weekday(day) {
+                while !self.is_open(self.day_open_ms(day)) {
                     day += 1;
                 }
-                next = session::open_ms(day);
+                next = self.day_open_ms(day);
             }
             Self::Forex => {
                 while !has_trading_day(next, self.next_bucket_start_ms(timeframe, next)) {
@@ -144,6 +206,8 @@ impl Grid {
     pub fn is_traded(self, timeframe: Timeframe, t_ms: i64) -> bool {
         match self {
             Self::Forex => forex::is_open(t_ms),
+            Self::CboeFull if timeframe.is_intraday() => self.is_open(t_ms),
+            Self::CboeFull => timeframe > Timeframe::DAY_1 || !self.on_holiday(t_ms),
             _ => !self.anchors(timeframe) || session::is_open(t_ms),
         }
     }
@@ -154,7 +218,9 @@ impl Grid {
     /// hours of trading in the extended hours as in the session (04:00 to 20:00 against 09:30 to
     /// 16:00); a request for three times as many leaves enough of the session in the answer.
     pub fn fetch_slack(self, base: Timeframe) -> usize {
-        if self.anchors(base) {
+        // `^VIX`'s answers hold next to nothing outside its day: no hours around it, only whole
+        // holidays, which its fetch leaves out before it counts.
+        if self == Self::UsEquities && self.anchors(base) {
             EXTENDED_HOURS_SLACK
         } else {
             1
@@ -169,6 +235,18 @@ impl Grid {
     fn aligns(self, base: Timeframe) -> bool {
         match self {
             Self::Forex => base.is_intraday() && HOUR_MS % base.nominal_ms() == 0,
+            // Both runs of the day, and a half day's shorter second one.
+            Self::CboeFull => {
+                !self.anchors(base)
+                    || [
+                        session::CBOE_OPEN_MS,
+                        session::OPEN_MS - session::CBOE_OPEN_MS,
+                        session::CLOSE_MS + session::CBOE_LATE_MS - session::OPEN_MS,
+                        session::EARLY_CLOSE_MS + session::CBOE_LATE_MS - session::OPEN_MS,
+                    ]
+                    .iter()
+                    .all(|span| span % base.nominal_ms() == 0)
+            }
             _ => {
                 !self.anchors(base)
                     || (session::OPEN_MS % base.nominal_ms() == 0
@@ -206,7 +284,10 @@ impl Grid {
     pub fn fold(self, candles: &[Kline], timeframe: Timeframe, truncated: bool) -> Vec<Kline> {
         let traded: Vec<&Kline> = candles
             .iter()
-            .filter(|candle| self.is_traded(timeframe, candle.open_time))
+            // The candles folded are a day long at most, whatever `timeframe` is.
+            .filter(|candle| {
+                self.is_traded(timeframe, candle.open_time) && !self.on_holiday(candle.open_time)
+            })
             .collect();
         let mut out: Vec<Kline> = Vec::new();
         for candle in &traded {
@@ -236,7 +317,7 @@ impl Grid {
     pub fn dated_ms(self, t_ms: i64) -> i64 {
         match self {
             Self::Forex => forex::trading_day(t_ms) * DAY_MS,
-            Self::Utc | Self::UsEquities => t_ms,
+            Self::Utc | Self::UsEquities | Self::CboeFull => t_ms,
         }
     }
 

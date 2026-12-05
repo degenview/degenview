@@ -194,10 +194,10 @@ impl ChartCard {
     pub(super) fn bar_calendar(
         &self,
         chart_type: ChartType,
-        source: DataSource,
+        (symbol, source): (&str, DataSource),
     ) -> Option<Calendar> {
         let timeframe = self.timeframe?;
-        let grid = source.bar_clock()?;
+        let grid = source.bar_clock(symbol)?;
         chart_type
             .is_time_based()
             .then_some(Calendar { grid, timeframe })

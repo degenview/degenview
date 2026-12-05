@@ -123,7 +123,7 @@ fn confirm_delete(ctx: &egui::Context, state: &mut TiingoState, actions: &mut Ve
     }
     match kit::confirm(
         ctx,
-        egui::Id::new("settings-delete-tiingo-history"),
+        egui::Id::unique("settings-delete-tiingo-history"),
         &kit::Confirm {
             icon: Icon::Trash,
             title: tr!("Delete the price history?"),

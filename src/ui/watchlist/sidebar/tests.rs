@@ -100,7 +100,7 @@ fn the_name_prompt_keeps_its_size_from_frame_to_frame() {
             output.textures_delta.clear();
             ctx.memory(|memory| {
                 memory
-                    .area_rect(Id::new("watchlist-prompt"))
+                    .area_rect(Id::unique("watchlist-prompt"))
                     .map_or(egui::Vec2::ZERO, |rect| rect.size())
             })
         })
@@ -515,7 +515,7 @@ fn show_under_modal(
         },
         |ui| {
             actions = show(ui, state, &input);
-            egui::Modal::new(egui::Id::new("over-the-sidebar")).show(ui.ctx(), |ui| {
+            egui::Modal::new(egui::Id::unique("over-the-sidebar")).show(ui.ctx(), |ui| {
                 ui.label("A dialog");
             });
         },
