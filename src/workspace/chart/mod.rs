@@ -317,15 +317,25 @@ impl Chart {
         current
     }
 
+    /// Drops the candles held and all that came of asking for them: they answer a market or
+    /// timeframe the chart is leaving, and so do the error shown and the request still out. The
+    /// caller fetches.
+    pub(super) fn forget_candles(&mut self) {
+        self.candles.clear();
+        self.error = None;
+        self.inbox = None;
+        self.loading = false;
+        self.forget_live();
+        self.reset_history();
+    }
+
     fn clear_market_data(&mut self) {
         self.chart.set_series(Vec::new());
         self.pm_series.clear();
         self.last_paper_quote = None;
         self.last_data_ms = None;
         self.data_timeframe = None;
-        self.forget_live();
-        self.candles.clear();
-        self.reset_history();
+        self.forget_candles();
     }
 
     pub(super) fn restored(
@@ -1069,6 +1079,28 @@ mod tests {
         chart.receive_older(Timeframe::HOUR_1);
         chart.reset_history();
         assert!(chart.older.should_request(true, true, 2, Instant::now()));
+    }
+
+    #[test]
+    fn a_new_market_is_not_told_what_the_old_one_answered() {
+        let mut chart = Chart::blank(1, "GONE", DataSource::Binance);
+        chart.error = Some(ProviderError::new(
+            DataSource::Binance,
+            ErrorKind::UnknownSymbol,
+        ));
+        let (_sender, receiver) = mpsc::channel();
+        chart.inbox = Some(receiver);
+        chart.loading = true;
+
+        chart.replace_market(&WatchlistInstrument::from_market(
+            DataSource::Binance,
+            "BTCUSDT",
+            "BTCUSDT",
+        ));
+
+        assert_eq!(chart.error, None);
+        assert!(!chart.is_unlisted(), "the new market is streamed at once");
+        assert!(chart.inbox.is_none() && !chart.loading);
     }
 
     #[test]
