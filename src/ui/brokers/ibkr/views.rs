@@ -100,7 +100,11 @@ pub(super) fn positions(ui: &mut Ui, report: &Report, typed: &ParsedPositions) -
                     }
                     None => dash_large(ui),
                 },
-                CellSpec::Size(_) | CellSpec::Moment | CellSpec::Side => dash_large(ui),
+                CellSpec::Size(_)
+                | CellSpec::Moment
+                | CellSpec::Side
+                | CellSpec::Contract
+                | CellSpec::Percent(_) => dash_large(ui),
             }
         },
     );
@@ -186,6 +190,7 @@ pub(super) fn trades(ui: &mut Ui, report: &Report, typed: &ParsedPositions) -> b
                     }
                     None => dash(ui),
                 },
+                CellSpec::Contract | CellSpec::Percent(_) => dash(ui),
             }
         },
     );
@@ -270,6 +275,253 @@ fn trades_view() -> StatementView {
     }
 }
 
+/// The option fills table from the report's Trades section. The section is drawn only when the
+/// statement carried a contract fill.
+pub(super) fn option_fills(ui: &mut Ui, report: &Report) -> bool {
+    let view = option_fills_view();
+    let Some(section) = report.section(&view.section) else {
+        return false;
+    };
+    let rows = view.rows(section);
+    if rows.is_empty() {
+        return false;
+    }
+    ui.add_space(20.0);
+    crate::ui::settings::card::section_title(
+        ui,
+        tr!("Option fills"),
+        Some(tr!(
+            "The contracts the statement bought and sold, newest first."
+        )),
+    );
+    let whens: Vec<String> = rows
+        .iter()
+        .filter_map(|row| view.columns[0].spec.moment(section, *row).map(compact_text))
+        .collect();
+    let contracts: Vec<String> = rows
+        .iter()
+        .map(|row| {
+            super::option_fills::contract_from_symbol(
+                view.columns[1].spec.contract(section, *row).unwrap_or(""),
+            )
+        })
+        .collect();
+    let when = table::texts_width(ui, 92.0, whens.iter().map(String::as_str));
+    let contract = table::texts_width(ui, 170.0, contracts.iter().map(String::as_str));
+    let side = table::tags_width(ui, 56.0, [tr!("Buy"), tr!("Sell")]);
+    let columns = [
+        table::col(tr!("When"), when, 0.6, false),
+        table::col(tr!("Contract"), contract, 1.2, false),
+        table::col(tr!("Side"), side, 0.0, false),
+        table::col(tr!("Contracts"), 100.0, 0.6, true),
+        table::col(tr!("Premium"), 110.0, 0.8, true),
+    ];
+    table::show_rows(
+        ui,
+        "ibkr-option-fills-view",
+        &columns,
+        rows.len(),
+        false,
+        |ui, row, column| {
+            let source = rows[row];
+            let spec = &view.columns[column].spec;
+            match spec {
+                CellSpec::Moment => match spec.moment(section, source) {
+                    Some(moment) => {
+                        table::figure(ui, &compact_text(moment), theme::text_secondary())
+                    }
+                    None => dash(ui),
+                },
+                CellSpec::Contract => table::text_cell(
+                    ui,
+                    &super::option_fills::contract_from_symbol(
+                        spec.contract(section, source).unwrap_or(""),
+                    ),
+                    theme::text_primary(),
+                ),
+                CellSpec::Side => match spec.side(section, source) {
+                    Some(side) => table::tag(
+                        ui,
+                        super::trades::side_label(side),
+                        super::trades::side_tint(side),
+                    ),
+                    None => dash(ui),
+                },
+                CellSpec::Size(_) => match spec.number(section, source) {
+                    Some(value) => {
+                        table::figure(ui, &super::positions::shares(value), theme::text_primary())
+                    }
+                    None => dash(ui),
+                },
+                CellSpec::Price { .. } => match spec.number(section, source) {
+                    Some(value) => table::figure(
+                        ui,
+                        &super::positions::price(value, spec.currency(section, source)),
+                        theme::text_primary(),
+                    ),
+                    None => dash(ui),
+                },
+                CellSpec::Text(_) => table::text_cell(
+                    ui,
+                    spec.text(section, source).unwrap_or(""),
+                    theme::text_primary(),
+                ),
+                CellSpec::Count(_) | CellSpec::Money { .. } | CellSpec::Percent(_) => dash(ui),
+            }
+        },
+    );
+    true
+}
+
+/// The bond fills table from the report's Trades section.
+pub(super) fn bonds(ui: &mut Ui, report: &Report) -> bool {
+    let view = bonds_view();
+    let Some(section) = report.section(&view.section) else {
+        return false;
+    };
+    let rows = view.rows(section);
+    if rows.is_empty() {
+        return false;
+    }
+    ui.add_space(20.0);
+    crate::ui::settings::card::section_title(
+        ui,
+        tr!("Bond fills"),
+        Some(tr!(
+            "The bonds the statement bought and sold, newest first, each priced as a percentage \
+             of its face value."
+        )),
+    );
+    let whens: Vec<String> = rows
+        .iter()
+        .filter_map(|row| view.columns[0].spec.moment(section, *row).map(compact_text))
+        .collect();
+    let bonds: Vec<&str> = rows
+        .iter()
+        .map(|row| view.columns[1].spec.text(section, *row).unwrap_or(""))
+        .collect();
+    let when = table::texts_width(ui, 92.0, whens.iter().map(String::as_str));
+    let bond = table::texts_width(ui, 96.0, bonds);
+    let side = table::tags_width(ui, 56.0, [tr!("Buy"), tr!("Sell")]);
+    let columns = [
+        table::col(tr!("When"), when, 0.6, false),
+        table::col(tr!("Bond"), bond, 1.0, false),
+        table::col(tr!("Side"), side, 0.0, false),
+        table::col(tr!("Face value"), 110.0, 0.7, true),
+        table::col(tr!("Price"), 100.0, 0.7, true),
+    ];
+    table::show_rows(
+        ui,
+        "ibkr-bond-fills-view",
+        &columns,
+        rows.len(),
+        false,
+        |ui, row, column| {
+            let source = rows[row];
+            let spec = &view.columns[column].spec;
+            match spec {
+                CellSpec::Moment => match spec.moment(section, source) {
+                    Some(moment) => {
+                        table::figure(ui, &compact_text(moment), theme::text_secondary())
+                    }
+                    None => dash(ui),
+                },
+                CellSpec::Text(_) => table::text_cell(
+                    ui,
+                    spec.text(section, source).unwrap_or(""),
+                    theme::text_primary(),
+                ),
+                CellSpec::Side => match spec.side(section, source) {
+                    Some(side) => table::tag(
+                        ui,
+                        super::trades::side_label(side),
+                        super::trades::side_tint(side),
+                    ),
+                    None => dash(ui),
+                },
+                CellSpec::Size(_) => match spec.number(section, source) {
+                    Some(value) => {
+                        table::figure(ui, &super::positions::shares(value), theme::text_primary())
+                    }
+                    None => dash(ui),
+                },
+                CellSpec::Percent(_) => match spec.number(section, source) {
+                    Some(value) => {
+                        table::figure(ui, &super::bonds::percent(value), theme::text_primary())
+                    }
+                    None => dash(ui),
+                },
+                CellSpec::Count(_) | CellSpec::Money { .. } | CellSpec::Price { .. } => dash(ui),
+                CellSpec::Contract => dash(ui),
+            }
+        },
+    );
+    true
+}
+
+fn option_fills_view() -> StatementView {
+    StatementView {
+        section: "Trades".to_owned(),
+        filter: RowFilter::OptionFills,
+        sort: Sort::NewestFirst,
+        columns: vec![
+            ViewColumn {
+                title: tr!("When").to_owned(),
+                spec: CellSpec::Moment,
+            },
+            ViewColumn {
+                title: tr!("Contract").to_owned(),
+                spec: CellSpec::Contract,
+            },
+            ViewColumn {
+                title: tr!("Side").to_owned(),
+                spec: CellSpec::Side,
+            },
+            ViewColumn {
+                title: tr!("Contracts").to_owned(),
+                spec: CellSpec::Size(QUANTITY),
+            },
+            ViewColumn {
+                title: tr!("Premium").to_owned(),
+                spec: CellSpec::Price {
+                    value: TRADE_PRICE,
+                    currency: CURRENCY,
+                },
+            },
+        ],
+    }
+}
+
+fn bonds_view() -> StatementView {
+    StatementView {
+        section: "Trades".to_owned(),
+        filter: RowFilter::BondFills,
+        sort: Sort::NewestFirst,
+        columns: vec![
+            ViewColumn {
+                title: tr!("When").to_owned(),
+                spec: CellSpec::Moment,
+            },
+            ViewColumn {
+                title: tr!("Bond").to_owned(),
+                spec: CellSpec::Text(SYMBOL),
+            },
+            ViewColumn {
+                title: tr!("Side").to_owned(),
+                spec: CellSpec::Side,
+            },
+            ViewColumn {
+                title: tr!("Face value").to_owned(),
+                spec: CellSpec::Size(QUANTITY),
+            },
+            ViewColumn {
+                title: tr!("Price").to_owned(),
+                spec: CellSpec::Percent(TRADE_PRICE),
+            },
+        ],
+    }
+}
+
 fn cell_text(spec: &CellSpec, section: &Section, row: usize) -> Option<String> {
     match spec {
         CellSpec::Text(_) => Some(spec.text(section, row).unwrap_or("").to_owned()),
@@ -286,6 +538,10 @@ fn cell_text(spec: &CellSpec, section: &Section, row: usize) -> Option<String> {
         CellSpec::Side => spec
             .side(section, row)
             .map(|side| super::trades::side_label(side).to_owned()),
+        CellSpec::Contract => Some(super::option_fills::contract_from_symbol(
+            spec.contract(section, row).unwrap_or(""),
+        )),
+        CellSpec::Percent(_) => spec.number(section, row).map(super::bonds::percent),
     }
 }
 
@@ -548,6 +804,210 @@ mod tests {
         let msft = words.iter().position(|word| word == "MSFT").expect("MSFT");
         let hims = words.iter().position(|word| word == "HIMS").expect("HIMS");
         assert!(msft < hims, "newest first: {words:?}");
+    }
+
+    fn option_report() -> Report {
+        let columns = [
+            "AssetClass",
+            "Symbol",
+            "Quantity",
+            "TradePrice",
+            "Buy/Sell",
+            "DateTime",
+            "OpenDateTime",
+            "CurrencyPrimary",
+            "LevelOfDetail",
+        ];
+        let rows = vec![
+            row([
+                "OPT",
+                "SOFI  260115C00015000",
+                "2",
+                "4.2",
+                "BUY",
+                "20260203;140000",
+                "",
+                "USD",
+                "EXECUTION",
+            ]),
+            row([
+                "OPT",
+                "SOFI  260115C00015000",
+                "-2",
+                "6.4",
+                "SELL",
+                "20260205;140000",
+                "",
+                "USD",
+                "EXECUTION",
+            ]),
+            row([
+                "STK",
+                "AAPL",
+                "10",
+                "100",
+                "BUY",
+                "20260203;132255",
+                "",
+                "USD",
+                "EXECUTION",
+            ]),
+        ];
+        Report {
+            sections: vec![Section {
+                name: "Trades".to_owned(),
+                columns: columns.iter().map(|column| (*column).to_owned()).collect(),
+                rows,
+            }],
+        }
+    }
+
+    fn bond_report() -> Report {
+        let columns = [
+            "AssetClass",
+            "Symbol",
+            "Quantity",
+            "TradePrice",
+            "Buy/Sell",
+            "DateTime",
+            "OpenDateTime",
+            "CurrencyPrimary",
+            "LevelOfDetail",
+        ];
+        let rows = vec![
+            row([
+                "BOND",
+                "US912828XG87",
+                "10000",
+                "98.5156",
+                "BUY",
+                "20260205;101500",
+                "",
+                "USD",
+                "EXECUTION",
+            ]),
+            row([
+                "BOND",
+                "US38141GXK75",
+                "-5000",
+                "101.25",
+                "SELL",
+                "20260204;153000",
+                "",
+                "USD",
+                "EXECUTION",
+            ]),
+        ];
+        Report {
+            sections: vec![Section {
+                name: "Trades".to_owned(),
+                columns: columns.iter().map(|column| (*column).to_owned()).collect(),
+                rows,
+            }],
+        }
+    }
+
+    fn draw_option_fills(screen: &mut Screen, report: &Report) -> eframe::egui::FullOutput {
+        let size = screen.size;
+        screen.run(Vec::new(), |ui| {
+            let page = eframe::egui::Rect::from_min_size(eframe::egui::Pos2::ZERO, size);
+            ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(page), |ui| {
+                eframe::egui::Frame::new()
+                    .fill(theme::background())
+                    .inner_margin(8)
+                    .show(ui, |ui| {
+                        crate::ui::brokers::centred(ui, |ui| {
+                            option_fills(ui, report);
+                        });
+                    });
+            });
+        })
+    }
+
+    fn draw_bonds(screen: &mut Screen, report: &Report) -> eframe::egui::FullOutput {
+        let size = screen.size;
+        screen.run(Vec::new(), |ui| {
+            let page = eframe::egui::Rect::from_min_size(eframe::egui::Pos2::ZERO, size);
+            ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(page), |ui| {
+                eframe::egui::Frame::new()
+                    .fill(theme::background())
+                    .inner_margin(8)
+                    .show(ui, |ui| {
+                        crate::ui::brokers::centred(ui, |ui| {
+                            bonds(ui, report);
+                        });
+                    });
+            });
+        })
+    }
+
+    #[test]
+    fn the_option_fills_view_reads_contracts_and_premiums() {
+        let mut screen = Screen::new(vec2(1200.0, 500.0));
+        let words = Screen::words(&draw_option_fills(&mut screen, &option_report()));
+        for expected in [
+            "Option fills",
+            "When",
+            "Contract",
+            "Side",
+            "Contracts",
+            "Premium",
+            "SOFI 15 Call · Jan 15, 2026",
+            "Buy",
+            "Sell",
+            "2",
+            "$4.20",
+            "$6.40",
+        ] {
+            assert!(
+                words.iter().any(|word| word == expected),
+                "{expected} is not in the table: {words:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_bond_fills_view_reads_face_values_and_percent_prices() {
+        let mut screen = Screen::new(vec2(1200.0, 500.0));
+        let words = Screen::words(&draw_bonds(&mut screen, &bond_report()));
+        for expected in [
+            "Bond fills",
+            "Bond",
+            "Face value",
+            "Price",
+            "US912828XG87",
+            "US38141GXK75",
+            "10,000",
+            "5,000",
+            "98.5156%",
+            "101.25%",
+        ] {
+            assert!(
+                words.iter().any(|word| word == expected),
+                "{expected} is not in the table: {words:?}"
+            );
+        }
+    }
+
+    /// The option and bond fill views in both themes: `DEGENVIEW_GALLERY_DIR=<dir> cargo test
+    /// --lib ibkr_option_bond_views_gallery -- --ignored`.
+    #[test]
+    #[ignore = "writes images for a person to look at: DEGENVIEW_GALLERY_DIR=… cargo test --lib ibkr_option_bond_views_gallery -- --ignored"]
+    fn ibkr_option_bond_views_gallery() {
+        use crate::ui::render_tests::gallery_dir;
+        use crate::ui::theme::{AppTheme, apply};
+        for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+            let mut screen = Screen::new(vec2(1200.0, 360.0));
+            apply(&screen.ctx, app_theme);
+            let output = draw_option_fills(&mut screen, &option_report());
+            if gallery_dir().is_some() {
+                screen.save(&format!("ibkr-option-fills-view-{name}"), output);
+            }
+            let output = draw_bonds(&mut screen, &bond_report());
+            if gallery_dir().is_some() {
+                screen.save(&format!("ibkr-bond-fills-view-{name}"), output);
+            }
+        }
     }
 
     /// The Past trades view in both themes: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib

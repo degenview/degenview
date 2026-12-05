@@ -37,6 +37,10 @@ pub enum CellSpec {
     /// The side of a fill: `Buy/Sell`, or the quantity's sign when the statement leaves the side
     /// out; a closed lot is read as the fill that opened it.
     Side,
+    /// An option's contract, named from its symbol.
+    Contract,
+    /// A bond's price, quoted as a percentage of its face value.
+    Percent(ColumnRef),
 }
 
 impl CellSpec {
@@ -52,12 +56,17 @@ impl CellSpec {
     /// read their value; a count reads its column; a text column has no number.
     pub fn number(&self, section: &Section, row: usize) -> Option<f64> {
         match self {
-            Self::Text(_) | Self::Moment | Self::Side => None,
+            Self::Text(_) | Self::Moment | Self::Side | Self::Contract => None,
             Self::Count(column) => number(section, row, *column),
             Self::Size(column) => number(section, row, *column).map(f64::abs),
-            Self::Price { value, .. } => number(section, row, *value),
+            Self::Price { value, .. } | Self::Percent(value) => number(section, row, *value),
             Self::Money { value, .. } => value.eval(section, row),
         }
+    }
+
+    /// The symbol an option's contract is read from, for a [`Self::Contract`] column.
+    pub fn contract<'a>(&self, section: &'a Section, row: usize) -> Option<&'a str> {
+        matches!(self, Self::Contract).then(|| text(section, row, SYMBOL))
     }
 
     /// The fill's moment for a [`Self::Moment`] column, in UTC milliseconds.
@@ -139,20 +148,19 @@ pub enum RowFilter {
     /// The shares the account traded: a stock fill with a symbol, a price, a size and a moment.
     /// Option, bond and currency fills are the tables of their own.
     StockFills,
+    /// The option contracts the account traded.
+    OptionFills,
+    /// The bonds the account traded.
+    BondFills,
 }
 
 impl RowFilter {
     fn matches(self, section: &Section, row: usize) -> bool {
         match self {
             Self::All => true,
-            Self::StockFills => {
-                text(section, row, ASSET_CLASS).eq_ignore_ascii_case("STK")
-                    && !text(section, row, SYMBOL).trim().is_empty()
-                    && number(section, row, TRADE_PRICE).is_some_and(|price| price > 0.0)
-                    && number(section, row, QUANTITY).is_some_and(|quantity| quantity != 0.0)
-                    && trade_moment(section, row).is_some()
-                    && trade_side(section, row).is_some()
-            }
+            Self::StockFills => fill(section, row, "STK"),
+            Self::OptionFills => fill(section, row, "OPT"),
+            Self::BondFills => fill(section, row, "BOND"),
             Self::SharesHeld => {
                 let category = text(section, row, ASSET_CLASS);
                 let summary = text(section, row, LEVEL_OF_DETAIL);
@@ -215,6 +223,17 @@ pub const DATETIME: ColumnRef = ColumnRef::One("DateTime");
 pub const OPEN_DATETIME: ColumnRef = ColumnRef::One("OpenDateTime");
 pub const TRADE_DATE: ColumnRef = ColumnRef::One("TradeDate");
 pub const TRADE_TIME: ColumnRef = ColumnRef::One("TradeTime");
+
+/// Whether a row is a fill of `category` that the tables can place: a market, a price, a size, a
+/// moment and a side.
+fn fill(section: &Section, row: usize, category: &str) -> bool {
+    text(section, row, ASSET_CLASS).eq_ignore_ascii_case(category)
+        && !text(section, row, SYMBOL).trim().is_empty()
+        && number(section, row, TRADE_PRICE).is_some_and(|price| price > 0.0)
+        && number(section, row, QUANTITY).is_some_and(|quantity| quantity != 0.0)
+        && trade_moment(section, row).is_some()
+        && trade_side(section, row).is_some()
+}
 
 /// The moment a fill's row names, in UTC milliseconds: `DateTime`, or `OpenDateTime` for a closed
 /// lot. A statement that writes a date and a time in columns of their own reads the same.

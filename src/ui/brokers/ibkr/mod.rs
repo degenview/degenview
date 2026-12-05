@@ -207,7 +207,9 @@ impl Ibkr {
         }
         // The contracts are a table of their own: a premium is not a share's price, and a statement
         // of shares only leaves the section out, rather than draw a table with no rows.
-        if !report.option_fills.is_empty() {
+        if let Some(raw) = &snapshot.report {
+            views::option_fills(ui, raw);
+        } else if !report.option_fills.is_empty() {
             ui.add_space(20.0);
             card::section_title(
                 ui,
@@ -219,7 +221,9 @@ impl Ibkr {
             option_fills::table(ui, &report.option_fills);
         }
         // Bonds too, and for the same reason: a bond is quoted as a percentage of its face value.
-        if !report.bond_fills.is_empty() {
+        if let Some(raw) = &snapshot.report {
+            views::bonds(ui, raw);
+        } else if !report.bond_fills.is_empty() {
             ui.add_space(20.0);
             card::section_title(
                 ui,

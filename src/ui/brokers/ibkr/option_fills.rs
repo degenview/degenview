@@ -63,8 +63,13 @@ pub(super) fn table(ui: &mut Ui, fills: &[Trade]) {
 /// the trade. A symbol the reader can place on no strike and no expiry is written as the statement
 /// wrote it, since there is nothing else to say about it.
 fn contract_text(fill: &Trade) -> String {
-    let Some(contract) = parse_occ(&fill.symbol) else {
-        return fill.symbol.trim().to_owned();
+    contract_from_symbol(&fill.symbol)
+}
+
+/// A contract named from the symbol a fill row carries, for a view that has no parsed `Trade`.
+pub(super) fn contract_from_symbol(symbol: &str) -> String {
+    let Some(contract) = parse_occ(symbol) else {
+        return symbol.trim().to_owned();
     };
     contract_parts(
         &contract.underlying,

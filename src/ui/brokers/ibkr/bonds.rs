@@ -57,7 +57,7 @@ pub(super) fn table(ui: &mut Ui, fills: &[Trade]) {
 
 /// A bond's price as the statement quotes it — a percentage of its face value — to four decimals,
 /// the trailing zeros dropped: `98.5156%`, `101.25%`, `100%`.
-fn percent(price: f64) -> String {
+pub(super) fn percent(price: f64) -> String {
     let text = format!("{price:.4}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     format!("{}%", group_thousands(text))
