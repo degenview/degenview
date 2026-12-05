@@ -282,9 +282,7 @@ impl Store {
                 })
             })
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        self.in_savepoint("replace_transactions", || {
-            self.replace_transaction_rows(&rows)
-        })
+        self.in_transaction(|| self.replace_transaction_rows(&rows))
     }
 
     /// Valuation history is derived from the ledger, so a change to the ledger invalidates it

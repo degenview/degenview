@@ -10831,6 +10831,14 @@ msgstr "暂停（Shift–下箭头）"
 msgid "Pause a price alert"
 msgstr "暂停价格提醒"
 
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr "暂停动画"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
+msgstr "播放动画"
+
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"
 msgstr "暂停提醒"
