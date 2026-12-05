@@ -24805,3 +24805,47 @@ msgstr "Область"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "Свернуть"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "The sections and columns the Flex statement returned."
+msgstr "Разделы и столбцы, которые вернул отчёт Flex."
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "This app does not read this section yet."
+msgstr "Это приложение пока не читает этот раздел."
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "What this query carries"
+msgstr "Что содержит этот запрос"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Refresh to see every section and column the query carries."
+msgstr "Обновите, чтобы увидеть все разделы и столбцы запроса."
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] "{count} столбец"
+msgstr[1] "{count} столбца"
+msgstr[2] "{count} столбцов"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Show as table"
+msgstr "Показать таблицей"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Every section in this query is read by the page. Open a section and choose Show as table to see all its columns."
+msgstr "Страница уже читает все разделы этого запроса. Откройте раздел и выберите «Показать таблицей», чтобы увидеть все его столбцы."
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Choose which columns the table shows, in what order, and what each is called."
+msgstr "Выберите, какие столбцы показывает таблица, в каком порядке и как называется каждый."
+
+#: src/ui/brokers/ibkr/data.rs
+#: src/ui/brokers/ibkr/data_table.rs
+msgid "Not in this statement: {columns}"
+msgstr "Нет в этом отчёте: {columns}"
+
+#: src/ui/brokers/ibkr/data_table.rs
+msgid "No columns are shown."
+msgstr "Столбцы не показаны."

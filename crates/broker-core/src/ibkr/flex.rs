@@ -7,6 +7,7 @@
 
 use crate::csv::parse_records;
 use crate::option::{Contract, OptionRight, SoldOption, closed_options, match_sales, parse_occ};
+use crate::report::{Cell, Report, Section};
 use crate::statement::{
     AssetCategory, NAV_SECTIONS, Nav, POSITIONS_SECTION, ParsedPositions, Position, SkipReason,
     Skipped, Trade, TradeSide, normalize,
@@ -32,7 +33,7 @@ const DAY_MS: i64 = 86_400_000;
 /// The names of the columns this reader knows, in every spelling IBKR writes. The one-table shape
 /// writes no section name, so its first row is told apart by being made of these names rather than
 /// of values: no data row holds three of them.
-const COLUMN_NAMES: [&str; 44] = [
+const COLUMN_NAMES: [&str; 51] = [
     "accountid",
     "clientaccountid",
     "accountalias",
@@ -62,6 +63,13 @@ const COLUMN_NAMES: [&str; 44] = [
     "tradeprice",
     "datetime",
     "opendatetime",
+    "date",
+    "settledate",
+    "transactionid",
+    "transactiontype",
+    "exchang",
+    "taxdescription",
+    "taxamount",
     "buysell",
     "price",
     "strike",
@@ -184,6 +192,131 @@ pub fn parse(csv: &str) -> ParsedPositions {
     parsed
 }
 
+/// Reads a Flex statement's CSV into every section and column it carried, including the ones this
+/// app has no typed table for. Both shapes are read the way [`parse`] reads them: a query with
+/// several sections leads every row with its name and a `Header`/`Data` marker, and a query with
+/// one section writes the column names as the first row.
+///
+/// A row that stops short of its header is padded with empty cells; a row longer than its header
+/// keeps only the cells the header names. The report is the statement's text, so nothing here
+/// turns a cell into a number or a date.
+pub fn parse_report(csv: &str) -> Report {
+    let mut report = Report::default();
+    // The section a one-table statement's rows belong to: it writes no section name, so the table
+    // in force is the one its column names made.
+    let mut flat: Option<usize> = None;
+    // A sectioned statement may write another section's rows in between, so each section is found
+    // by the name its own rows carry rather than by the last header read.
+    let mut sections: HashMap<String, usize> = HashMap::new();
+    for record in parse_records(csv) {
+        let kind = record.get(1).map_or("", String::as_str);
+        if kind.eq_ignore_ascii_case("Header") {
+            let name = record.first().map_or("", String::as_str).trim();
+            if name.is_empty() {
+                continue;
+            }
+            let index = section_index(&mut report, name);
+            report.sections[index].columns =
+                columns(record.get(2..).map_or(&[][..], |values| values));
+            sections.insert(normalize(name), index);
+            continue;
+        }
+        if kind.eq_ignore_ascii_case("Data") {
+            let name = record.first().map_or("", String::as_str).trim();
+            if let Some(&index) = sections.get(&normalize(name)) {
+                append(
+                    &mut report.sections[index],
+                    record.get(2..).map_or(&[][..], |values| values),
+                );
+            }
+            continue;
+        }
+        if MARKERS
+            .iter()
+            .any(|marker| kind.eq_ignore_ascii_case(marker))
+        {
+            continue;
+        }
+        // The one-table shape: the first row is the column names and the rows under them are its
+        // data. Its section has no name of its own, so the columns name it where they can.
+        if is_columns_row(&record) {
+            let table = Header::flat(&record);
+            let name = section_name(&table).unwrap_or("Statement");
+            // Every header in the one-table shape opens another table, even when two of them look
+            // alike. Reusing a name would overwrite the first table's columns with the second's.
+            let index = flat_section_index(&mut report, name);
+            report.sections[index].columns = columns(&record);
+            flat = Some(index);
+            continue;
+        }
+        if let Some(index) = flat {
+            append(&mut report.sections[index], &record);
+        }
+    }
+    report
+}
+
+/// The section `name` names, added if the statement has not carried it yet. A name is compared the
+/// way every section name is ([`normalize`]), so one section is not split in two by a spelling.
+fn section_index(report: &mut Report, name: &str) -> usize {
+    if let Some(index) = report
+        .sections
+        .iter()
+        .position(|section| normalize(&section.name) == normalize(name))
+    {
+        return index;
+    }
+    report.sections.push(Section {
+        name: name.to_owned(),
+        columns: Vec::new(),
+        rows: Vec::new(),
+    });
+    report.sections.len() - 1
+}
+
+/// The section a one-table statement's next header opens. Each header is a table of its own, so a
+/// name already used is given the next number rather than borrowing the first table's columns.
+fn flat_section_index(report: &mut Report, base: &str) -> usize {
+    let mut name = base.to_owned();
+    let mut number = 2;
+    while report.sections.iter().any(|section| section.name == name) {
+        name = format!("{base} {number}");
+        number += 1;
+    }
+    report.sections.push(Section {
+        name,
+        columns: Vec::new(),
+        rows: Vec::new(),
+    });
+    report.sections.len() - 1
+}
+
+/// The column names of a header row, as the statement spelled them.
+fn columns(names: &[String]) -> Vec<String> {
+    names.iter().map(|name| name.trim().to_owned()).collect()
+}
+
+/// One data row added under `section`'s header: every cell it carried, padded with empties to the
+/// header's width and cut to it where the row carried more. A row can be short because the
+/// statement is cut, which is no reason to lose the cells it did carry.
+fn append(section: &mut Section, values: &[String]) {
+    let width = section.columns.len();
+    let mut row: Vec<Cell> = values
+        .iter()
+        .take(width)
+        .map(|value| {
+            let text = value.trim();
+            if text.is_empty() {
+                Cell::Empty
+            } else {
+                Cell::Text(text.to_owned())
+            }
+        })
+        .collect();
+    row.resize(width, Cell::Empty);
+    section.rows.push(row);
+}
+
 /// What the rows read so far add up to, beside the positions themselves: the account's option fills,
 /// which band each one belongs to, and the day the statement was taken.
 #[derive(Default)]
@@ -208,6 +341,10 @@ struct Reading {
 enum Table {
     Positions,
     Trades,
+    /// A Transaction Fees section: the trade's symbol, quantity and price without a side, and a
+    /// tax description or amount instead. It is the fourth table a one-table query can concatenate
+    /// after its Trades table, and it must not be read as another set of fills.
+    Fees,
     Nav,
     #[default]
     Other,
@@ -235,7 +372,11 @@ impl Header {
         header.section = Some(section.to_owned());
         header.table = match normalize(section).as_str() {
             POSITIONS_SECTION => Table::Positions,
+            // A sectioned query can call its fee table `Trades` as well; the tax columns are what
+            // tell the two apart when the section name does not.
+            TRADES if header.has_fee_columns() => Table::Fees,
             TRADES => Table::Trades,
+            "transactionfees" | "fees" => Table::Fees,
             name if NAV_SECTIONS.contains(&name) => Table::Nav,
             _ => Table::Other,
         };
@@ -253,6 +394,8 @@ impl Header {
         let mut header = Self::of(record, 0);
         header.table = if header.has_nav_columns() {
             Table::Nav
+        } else if header.has_fee_columns() {
+            Table::Fees
         } else if header.has_trade_columns() {
             Table::Trades
         } else if header.has_position_columns() {
@@ -333,6 +476,15 @@ impl Header {
             .any(|key| self.index(key).is_some())
     }
 
+    /// Whether these columns are a Transaction Fees table: it repeats a trade's symbol, quantity
+    /// and price, but carries a tax description or amount and no side. It is asked about before a
+    /// trades table, which it otherwise looks like in the one-table shape.
+    fn has_fee_columns(&self) -> bool {
+        ["taxdescription", "taxamount"]
+            .iter()
+            .any(|key| self.index(key).is_some())
+    }
+
     /// Whether these columns are a fill's: a market and the price it traded at, plus one of the
     /// columns only a trades table has. A trades table also names a quantity and a report date,
     /// which is why it is asked about before [`Self::has_position_columns`].
@@ -370,6 +522,7 @@ fn section_name(header: &Header) -> Option<&'static str> {
     match header.table {
         Table::Positions => Some("Open Positions"),
         Table::Trades => Some("Trades"),
+        Table::Fees => Some("Transaction Fees"),
         Table::Nav => Some("Equity Summary in Base"),
         Table::Other => None,
     }
@@ -437,6 +590,10 @@ fn read(parsed: &mut ParsedPositions, reading: &mut Reading, header: &Header, re
             } else {
                 parsed.trades_skipped += 1;
             }
+        }
+        Table::Fees => {
+            // A fee row is the report's to show, not a fill to chart: its price is the trade it
+            // belongs to, and its tax is no share's price.
         }
         Table::Nav => {
             if let Some(nav) = net_asset_value(header, record) {

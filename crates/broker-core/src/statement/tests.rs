@@ -1,6 +1,6 @@
 //! What a stored statement still reads as, and how a statement's own names are compared.
 
-use super::{ParsedPositions, SkipReason};
+use super::{ParsedPositions, SkipReason, is_read_section};
 
 /// A statement stored before the option rows were drawn calls a row that has no line `NotAStock`:
 /// it still reads, so an upgrade leaves the IBKR tab as it was until the next refresh.
@@ -162,6 +162,29 @@ fn a_statement_stored_before_the_bonds_were_read_still_reads() {
 
 /// The summary's section is named the way every section is compared, and is neither of the two the
 /// page's tables are read from.
+/// The sections the page's typed tables read, told apart from the ones a report carries as they
+/// are: the data panel names the second kind instead of pretending they are charted.
+#[test]
+fn the_sections_the_app_reads_are_told_apart_from_the_rest() {
+    for named in [
+        "Open Positions",
+        "trades",
+        "Equity Summary in Base",
+        "NAV in Base",
+        "netAssetValueInBase",
+    ] {
+        assert!(is_read_section(named), "{named:?}");
+    }
+    for named in [
+        "Cash Transactions",
+        "Dividends",
+        "",
+        "Open Positions Detail",
+    ] {
+        assert!(!is_read_section(named), "{named:?}");
+    }
+}
+
 #[test]
 fn the_summary_section_is_named_without_case_or_spaces() {
     for named in [

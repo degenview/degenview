@@ -118,7 +118,7 @@ impl BrokerTab {
                 }
             }
             View::Page(broker) => {
-                open_settings = self.ibkr.page(ui, &snapshot, broker);
+                open_settings = self.ibkr.page(ui, &snapshot, host, broker);
             }
         }
         if refresh {

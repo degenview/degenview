@@ -8,6 +8,8 @@
 //! in the Keychain.
 
 mod bonds;
+mod data;
+mod data_table;
 mod not_charted;
 mod option_fills;
 mod positions;
@@ -17,7 +19,7 @@ mod trades;
 
 use super::{Broker, PAGE_MARGIN, centred};
 use crate::clock::now_ms;
-use crate::host::ibkr::IbkrSnapshot;
+use crate::host::ibkr::{IbkrHost, IbkrSnapshot};
 use crate::i18n::tr;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, size, time_text::relative_time};
@@ -30,6 +32,8 @@ pub(super) struct Ibkr {
     id: u64,
     /// Whether the rows the statement carried that no chart takes are unfolded.
     skips_open: bool,
+    /// Which section the data panel's table shows.
+    data: data::DataState,
 }
 
 impl Ibkr {
@@ -37,11 +41,18 @@ impl Ibkr {
         Self {
             id,
             skips_open: false,
+            data: data::DataState::default(),
         }
     }
 
     /// Draws the page. Returns whether the empty state's Open Settings button was clicked.
-    pub(super) fn page(&mut self, ui: &mut Ui, snapshot: &IbkrSnapshot, broker: Broker) -> bool {
+    pub(super) fn page(
+        &mut self,
+        ui: &mut Ui,
+        snapshot: &IbkrSnapshot,
+        host: &mut IbkrHost,
+        broker: Broker,
+    ) -> bool {
         if let Some(problem) = snapshot.problem.clone() {
             egui::Panel::top(egui::Id::new(("ibkr-problem", self.id)))
                 .frame(
@@ -69,6 +80,7 @@ impl Ibkr {
         }
 
         let mut open_settings = false;
+        let mut data_change = None;
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
@@ -81,17 +93,28 @@ impl Ibkr {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         centred(ui, |ui| {
-                            open_settings = self.body(ui, snapshot, broker);
+                            let (opened, change) = self.body(ui, snapshot, broker);
+                            open_settings = opened;
+                            data_change = change;
                         });
                     });
             });
+        if let Some(change) = data_change {
+            host.set_column_choices(&change.section, change.choices);
+        }
         open_settings
     }
 
     /// The page, from its heading down: what the statement is, what the account was worth, and the
     /// tables the statement fills — the positions it holds, the shares it traded, the contracts it
-    /// bought and sold and the bonds it traded. Returns whether Open Settings was clicked.
-    fn body(&mut self, ui: &mut Ui, snapshot: &IbkrSnapshot, broker: Broker) -> bool {
+    /// bought and sold and the bonds it traded. Returns whether Open Settings was clicked and the
+    /// column choices the sheet changed.
+    fn body(
+        &mut self,
+        ui: &mut Ui,
+        snapshot: &IbkrSnapshot,
+        broker: Broker,
+    ) -> (bool, Option<data::DataChange>) {
         ui.add_space(PAGE_MARGIN);
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.label(kit::text(
@@ -113,8 +136,15 @@ impl Ibkr {
         if summary::card(ui, snapshot) {
             ui.add_space(18.0);
         }
+        // What the query carried, including a generic table for a section the typed tables below
+        // cannot show.
+        let data = data::panel(ui, snapshot, &mut self.data);
+        let change = data.change;
+        if data.drawn {
+            ui.add_space(18.0);
+        }
 
-        let Some(report) = &snapshot.report else {
+        let Some(report) = &snapshot.positions else {
             let area =
                 egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), 220.0));
             kit::empty_state(
@@ -136,7 +166,7 @@ impl Ibkr {
                     open_settings = true;
                 }
             });
-            return open_settings;
+            return (open_settings, change);
         };
 
         card::section_title(ui, tr!("Current positions"), None);
@@ -201,7 +231,7 @@ impl Ibkr {
             ui.add_space(10.0);
             not_charted::section(ui, report, &mut self.skips_open);
         }
-        false
+        (false, change)
     }
 }
 
@@ -221,7 +251,7 @@ fn statement_note(snapshot: &IbkrSnapshot) -> String {
     if snapshot.reading {
         return tr!("Reading the statement…").to_owned();
     }
-    let Some(report) = &snapshot.report else {
+    let Some(report) = &snapshot.positions else {
         return if snapshot.is_connected() {
             tr!("Refresh to read the statement.").to_owned()
         } else {

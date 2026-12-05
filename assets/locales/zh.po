@@ -23642,3 +23642,45 @@ msgstr "范围"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "最小化"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "The sections and columns the Flex statement returned."
+msgstr "Flex 报表返回的分区和列。"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "This app does not read this section yet."
+msgstr "此应用尚未读取此分区。"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "What this query carries"
+msgstr "此查询包含的内容"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Refresh to see every section and column the query carries."
+msgstr "刷新以查看查询的所有分区和列。"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] "{count} 列"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Show as table"
+msgstr "以表格显示"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Every section in this query is read by the page. Open a section and choose Show as table to see all its columns."
+msgstr "页面已读取此查询的所有分区。展开一个分区并选择“以表格显示”，即可查看其所有列。"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Choose which columns the table shows, in what order, and what each is called."
+msgstr "选择表格显示哪些列、按什么顺序显示，以及每列的名称。"
+
+#: src/ui/brokers/ibkr/data.rs
+#: src/ui/brokers/ibkr/data_table.rs
+msgid "Not in this statement: {columns}"
+msgstr "此报表中没有：{columns}"
+
+#: src/ui/brokers/ibkr/data_table.rs
+msgid "No columns are shown."
+msgstr "未显示任何列。"

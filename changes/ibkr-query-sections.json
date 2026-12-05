@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "The IBKR page now shows every section and column the Flex query returned, including the ones the app does not read yet, and can show any of those sections as a plain table. A Transaction Fees table that follows Trades in the same query is kept as its own section. The raw table's columns can be shown or hidden, reordered and renamed.",
+      "de": "Die IBKR-Seite zeigt jetzt jeden Abschnitt und jede Spalte, die die Flex-Abfrage geliefert hat, auch die, die die App noch nicht liest, und kann jeden dieser Abschnitte als einfache Tabelle anzeigen. Eine Tabelle „Transaction Fees“, die in derselben Abfrage nach Trades kommt, bleibt ein eigener Abschnitt. Die Spalten der Rohtabelle lassen sich ein- und ausblenden, umsortieren und umbenennen.",
+      "es": "La página de IBKR ahora muestra todas las secciones y columnas que devolvió la consulta Flex, incluidas las que la aplicación aún no lee, y puede mostrar cualquiera de esas secciones como una tabla simple. Una tabla «Transaction Fees» que sigue a Trades en la misma consulta se mantiene como una sección propia. Las columnas de la tabla sin formato se pueden mostrar u ocultar, reordenar y renombrar.",
+      "ru": "Страница IBKR теперь показывает все разделы и столбцы, которые вернул запрос Flex, включая те, которые приложение пока не читает, и может показать любой из этих разделов простой таблицей. Таблица «Transaction Fees», идущая после Trades в том же запросе, остаётся отдельным разделом. Столбцы необработанной таблицы можно показывать или скрывать, менять их порядок и переименовывать.",
+      "zh": "IBKR 页面现在显示 Flex 查询返回的所有分区和列，包括应用尚未读取的部分，并可将其中任一分区显示为普通表格。同一查询中跟在 Trades 后面的 Transaction Fees 表会保留为独立分区。原始表格的列可以显示或隐藏、重新排序和重命名。"
+    }
+  }
+]

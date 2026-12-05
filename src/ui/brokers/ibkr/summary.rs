@@ -22,7 +22,7 @@ use eframe::egui::{self, Ui};
 /// the page leaves the space it would have taken rather than draw an empty card.
 pub(super) fn card(ui: &mut Ui, snapshot: &IbkrSnapshot) -> bool {
     let Some(nav) = snapshot
-        .report
+        .positions
         .as_ref()
         .and_then(|report| report.nav.as_ref())
     else {
@@ -194,7 +194,7 @@ mod tests {
             ..IbkrSnapshot::default()
         };
         if let Some(nav) = nav {
-            snapshot.report = Some(Arc::new(ParsedPositions {
+            snapshot.positions = Some(Arc::new(ParsedPositions {
                 nav: Some(nav),
                 ..ParsedPositions::default()
             }));

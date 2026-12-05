@@ -3464,6 +3464,11 @@ msgstr ""
 msgid "Choose where to trade"
 msgstr ""
 
+#: src/ui/brokers/ibkr/data.rs
+msgid ""
+"Choose which columns the table shows, in what order, and what each is called."
+msgstr ""
+
 #: src/model/drawings/style.rs
 #: src/model/drawings/tool.rs
 msgid "Circle"
@@ -3891,6 +3896,7 @@ msgid "Colour {hex}"
 msgstr ""
 
 #: src/model/chart/kind.rs
+#: src/ui/brokers/ibkr/data.rs
 msgid "Columns"
 msgstr ""
 
@@ -5737,6 +5743,7 @@ msgstr ""
 msgid "Donchian Channels"
 msgstr ""
 
+#: src/ui/brokers/ibkr/data.rs
 #: src/ui/chart/indicator_picker/mod.rs
 #: src/ui/chart/settings/mod.rs
 #: src/ui/chart/settings/templates/mod.rs
@@ -6634,6 +6641,12 @@ msgstr ""
 msgid ""
 "Every position, order, fill, history and journal entry in this account is "
 "removed. This can't be undone."
+msgstr ""
+
+#: src/ui/brokers/ibkr/data.rs
+msgid ""
+"Every section in this query is read by the page. Open a section and choose "
+"Show as table to see all its columns."
 msgstr ""
 
 #: src/ui/webhook/picker.rs
@@ -7855,6 +7868,7 @@ msgstr ""
 msgid "Hide Watchlists"
 msgstr ""
 
+#: src/ui/brokers/ibkr/data.rs
 #: src/ui/chart/settings/compare.rs
 msgid "Hide all"
 msgstr ""
@@ -10408,6 +10422,7 @@ msgstr ""
 msgid "Move Up"
 msgstr ""
 
+#: src/ui/brokers/ibkr/data.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move down"
 msgstr ""
@@ -10440,6 +10455,7 @@ msgstr ""
 msgid "Move to Section"
 msgstr ""
 
+#: src/ui/brokers/ibkr/data.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move up"
 msgstr ""
@@ -10960,6 +10976,10 @@ msgstr ""
 msgid "No colors match “{query}”."
 msgstr ""
 
+#: src/ui/brokers/ibkr/data_table.rs
+msgid "No columns are shown."
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 msgid "No copied drawings to paste"
 msgstr ""
@@ -11420,6 +11440,11 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Not in any line"
+msgstr ""
+
+#: src/ui/brokers/ibkr/data.rs
+#: src/ui/brokers/ibkr/data_table.rs
+msgid "Not in this statement: {columns}"
 msgstr ""
 
 #: src/ui/workspace/link_charts.rs
@@ -13854,6 +13879,10 @@ msgstr ""
 msgid "Refresh to read the statement."
 msgstr ""
 
+#: src/ui/brokers/ibkr/data.rs
+msgid "Refresh to see every section and column the query carries."
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Registration failed"
 msgstr ""
@@ -15943,6 +15972,7 @@ msgstr ""
 msgid "Show alerts inside DegenView while the app is open."
 msgstr ""
 
+#: src/ui/brokers/ibkr/data.rs
 #: src/ui/chart/settings/compare.rs
 msgid "Show all"
 msgstr ""
@@ -15953,6 +15983,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/style.rs
 msgid "Show an emoji on the marker at the anchor."
+msgstr ""
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Show as table"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -18233,6 +18267,10 @@ msgstr ""
 msgid "The secret store stopped answering."
 msgstr ""
 
+#: src/ui/brokers/ibkr/data.rs
+msgid "The sections and columns the Flex statement returned."
+msgstr ""
+
 #: src/service/annotation/link_fetch.rs
 msgid "The service refused the request ({status})."
 msgstr ""
@@ -18573,6 +18611,10 @@ msgstr ""
 msgid ""
 "This alert came from another Mac and is switched off on this one, so it "
 "notifies from one Mac only. Choose Watch on This Mac to turn it on here too."
+msgstr ""
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "This app does not read this section yet."
 msgstr ""
 
 #: src/service/update/code_signature.rs
@@ -20383,6 +20425,10 @@ msgstr ""
 msgid "What syncs"
 msgstr ""
 
+#: src/ui/brokers/ibkr/data.rs
+msgid "What this query carries"
+msgstr ""
+
 #: src/ui/trade/order_sheet/form.rs
 msgid ""
 "What trading this order is expected to cost. The venue's own check replaces "
@@ -21584,6 +21630,12 @@ msgid_plural "{count} closed trades"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/brokers/ibkr/data.rs
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "{count} compile error"
 msgid_plural "{count} compile errors"
@@ -22051,6 +22103,7 @@ msgid_plural "{count} requests from {peer} refused within a minute"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/brokers/ibkr/data.rs
 #: src/ui/brokers/ibkr/not_charted.rs
 msgid "{count} row"
 msgid_plural "{count} rows"

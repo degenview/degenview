@@ -8,6 +8,7 @@ use eframe::egui::{
     self, Align, Color32, CornerRadius, Layout, Rect, ScrollArea, Sense, Stroke, Ui, UiBuilder,
     pos2, vec2,
 };
+use std::borrow::Cow;
 
 pub const ROW_HEIGHT: f32 = 36.0;
 /// The row height of a page's roomier table (the Broker tab's positions): a little taller than
@@ -29,9 +30,9 @@ pub const FOOTER_HEIGHT: f32 = 45.0;
 
 /// One column: its header, the narrowest it may get, how much of the spare width it takes and
 /// which edge its content sits against.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Col {
-    pub title: &'static str,
+    pub title: Cow<'static, str>,
     pub min: f32,
     pub grow: f32,
     pub right: bool,
@@ -39,7 +40,18 @@ pub struct Col {
 
 pub const fn col(title: &'static str, min: f32, grow: f32, right: bool) -> Col {
     Col {
-        title,
+        title: Cow::Borrowed(title),
+        min,
+        grow,
+        right,
+    }
+}
+
+/// A column whose header is only known when the table is built — a statement's own column name,
+/// for one. A fixed header uses [`col`], which borrows it without allocating.
+pub fn owned_col(title: impl Into<String>, min: f32, grow: f32, right: bool) -> Col {
+    Col {
+        title: Cow::Owned(title.into()),
         min,
         grow,
         right,
@@ -154,8 +166,8 @@ fn draw(
     let fitted: Vec<Col> = cols
         .iter()
         .map(|col| Col {
-            min: col.min.max(header_width(ui, col.title)),
-            ..*col
+            min: col.min.max(header_width(ui, col.title.as_ref())),
+            ..col.clone()
         })
         .collect();
     let cols = fitted.as_slice();
@@ -298,7 +310,7 @@ fn header(ui: &mut Ui, cols: &[Col], spans: &[(f32, f32)], width: f32, frame_top
         }
         let galley = kit::galley(
             ui,
-            col.title,
+            col.title.as_ref(),
             size::CAPTION + 1.0,
             SEMIBOLD,
             theme::text_secondary(),

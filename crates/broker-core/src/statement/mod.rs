@@ -26,6 +26,13 @@ pub(crate) const TRADES_SECTION: &str = "trades";
 pub(crate) const NAV_SECTIONS: [&str; 3] =
     ["equitysummaryinbase", "navinbase", "netassetvalueinbase"];
 
+/// Whether this app reads `name`'s section into one of its typed tables. A section it does not
+/// read is still carried by a [`crate::report::Report`] and can be shown as it is.
+pub fn is_read_section(name: &str) -> bool {
+    let name = normalize(name);
+    name == POSITIONS_SECTION || name == TRADES_SECTION || NAV_SECTIONS.contains(&name.as_str())
+}
+
 /// A header or section name, compared ignoring case, spaces, underscores and punctuation: IBKR
 /// writes `Cost Basis Price` in its CSV and `costBasisPrice` in its XML, and both must read.
 pub(crate) fn normalize(text: &str) -> String {

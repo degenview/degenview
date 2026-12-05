@@ -189,6 +189,17 @@ state and charts lose the account's cost-basis lines, fill arrows and option ban
 be read again without it. The pages live in `ui/brokers/` (`picker.rs`, and `ibkr/` beneath it),
 which is not `ui/broker/`, the live trading panel.
 
+Above the tables the page states what the query carried: every section, its row count and the columns
+under its header, including the sections this app does not read yet. The report behind it is the
+statement as its delivery wrote it, kept beside the typed statement in the local-only settings
+`ibkr.report` and `ibkr.statement`. Any section can be shown as a plain table under the panel: its
+own column names and cells, exactly as the delivery wrote them, with a picker to switch between the
+sections the query carried. The columns can be shown or hidden, reordered and renamed; a chosen
+column the statement no longer carries is named under the table. A one-table query that concatenates
+several tables is read table by table, and a Transaction Fees table that follows Trades is kept as
+its own section by its tax columns. A statement written before the report existed still reads: the
+typed page is unchanged, and the panel waits for the next refresh.
+
 Each table takes the height its rows need, so the page scrolls as one and every row the statement gave
 is there. The fills are listed newest first, sorted by their own moment: IBKR writes its Trades section
 grouped by ticker, in no time order at all, so the section's order is never taken for a timeline.
@@ -236,10 +247,10 @@ that says nothing.
 
 | Piece | Where |
 | --- | --- |
-| Reading the CSV | `crates/broker-core` (`ibkr/flex.rs`, on `csv::parse_records`). Header-driven: every column is found by name in both spellings IBKR writes (`Cost Basis Price` and `costBasisPrice`), and a row that cannot be charted keeps its reason. Both shapes of the file read the same: several sections led by their name with `Header`/`Data` markers, and the one-section file whose first row is the column names. |
+| Reading the CSV | `crates/broker-core` (`ibkr/flex.rs`, on `csv::parse_records`). Header-driven: every column is found by name in both spellings IBKR writes (`Cost Basis Price` and `costBasisPrice`), and a row that cannot be charted keeps its reason. Both shapes of the file read the same: several sections led by their name with `Header`/`Data` markers, and the one-section file whose first row is the column names. `parse_report` keeps every section, column and row in a `Report`; `parse` is the typed projection of it. |
 | The statement's types | `degenview_broker_core`: `statement` (the positions, the fills, the rows not charted and why) and `option` (a short option's strike, expiry and premium, what a closed one was bought back for, and so what it made). The words are the app's — `model/statement.rs` says what a reason reads as — and the statement is stored as it comes back from the crate. |
 | The account's value | `statement::Nav` holds the figure, the account's currency, what it splits into and the report date; `ibkr/flex.rs` keeps the latest day of the **Equity Summary in Base** section — or of `NAV in Base` / `NetAssetValue in Base` — for the account the positions are held in, and a row without a total is no figure at all. `host/ibkr/mod.rs` converts it to dollars with the app's own `FxRateService` on the worker and caches both with the statement (`nav_usd`), so a restart draws both figures without a fetch; `ui/brokers/ibkr/summary.rs` draws them. |
-| The fetch | `host/ibkr/mod.rs`: the query id (the local-only setting `ibkr.flexQueryId`, entered in Settings ▸ Brokers), the token (the operating system's secret store, entered there too) and the statement last read (the local-only setting `ibkr.statement`), so a restart shows what the account held without asking IBKR again while the token is still saved. Never iCloud. |
+| The fetch | `host/ibkr/mod.rs`: the query id (the local-only setting `ibkr.flexQueryId`, entered in Settings ▸ Brokers), the token (the operating system's secret store, entered there too) and the statement last read (the local-only settings `ibkr.statement` and `ibkr.report`, the second the statement as its delivery wrote it), so a restart shows what the account held without asking IBKR again while the token is still saved. Never iCloud. |
 | What a chart draws | `workspace/ibkr.rs` hands each market chart the cost basis of its holding, the fills of it and the options sold of it, gathered once per statement; `ui/chart/card/cost_basis.rs` draws the level, `ui/chart/card/ibkr_trades.rs` the arrows, `ui/chart/card/sold_options.rs` the option bands. Each kind is an eye-only row in the Object tree (**Cost basis**, **Trades**, **Options sold**) while the chart has data for it: hiding one keeps the statement's data, is per chart, and is saved with the layout. A chart shows all three until the user hides one. |
 
 A **Trades** section is read at either level of detail. At `EXECUTION` level each row is a fill: the

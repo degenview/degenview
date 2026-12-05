@@ -24711,3 +24711,46 @@ msgstr "Área"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "Minimizar"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "The sections and columns the Flex statement returned."
+msgstr "Las secciones y columnas que devolvió el extracto Flex."
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "This app does not read this section yet."
+msgstr "Esta aplicación aún no lee esta sección."
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "What this query carries"
+msgstr "Lo que contiene esta consulta"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Refresh to see every section and column the query carries."
+msgstr "Actualiza para ver todas las secciones y columnas de la consulta."
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] "{count} columna"
+msgstr[1] "{count} columnas"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Show as table"
+msgstr "Mostrar como tabla"
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Every section in this query is read by the page. Open a section and choose Show as table to see all its columns."
+msgstr "La página ya lee todas las secciones de esta consulta. Abre una sección y elige «Mostrar como tabla» para ver todas sus columnas."
+
+#: src/ui/brokers/ibkr/data.rs
+msgid "Choose which columns the table shows, in what order, and what each is called."
+msgstr "Elige qué columnas muestra la tabla, en qué orden y cómo se llama cada una."
+
+#: src/ui/brokers/ibkr/data.rs
+#: src/ui/brokers/ibkr/data_table.rs
+msgid "Not in this statement: {columns}"
+msgstr "No está en este extracto: {columns}"
+
+#: src/ui/brokers/ibkr/data_table.rs
+msgid "No columns are shown."
+msgstr "No se muestra ninguna columna."

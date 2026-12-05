@@ -20,6 +20,7 @@ pub mod pine;
 pub mod portfolio;
 pub mod session_stats;
 pub mod statement;
+pub mod statement_columns;
 pub mod tab;
 pub mod timezone;
 pub mod tradingview;

@@ -13,8 +13,8 @@ pub mod client;
 mod tests;
 
 use crate::service::net::http::{self, Retry};
-use degenview_broker_core::ParsedPositions;
 use degenview_broker_core::ibkr::flex;
+use degenview_broker_core::{ParsedPositions, Report};
 
 /// The largest statement that is read: a year of trades in CSV is a few megabytes.
 const MAX_STATEMENT_BYTES: u64 = 64 * 1024 * 1024;
@@ -57,9 +57,18 @@ impl Transport for NetTransport {
     }
 }
 
-/// One statement, asked for and waited for, parsed into the positions the tab shows. Blocks for as
-/// long as IBKR takes to build it: call it from a job, not from a frame.
-pub fn fetch_positions(token: &str, query_id: &str) -> Result<ParsedPositions, FlexError> {
+/// One statement, asked for and waited for, read both ways: into the typed positions and fills the
+/// page and charts draw today, and into the report that keeps every section and column the query
+/// carried. Blocks for as long as IBKR takes to build it: call it from a job, not from a frame.
+pub struct FetchedStatement {
+    pub report: Report,
+    pub positions: ParsedPositions,
+}
+
+pub fn fetch_statement(token: &str, query_id: &str) -> Result<FetchedStatement, FlexError> {
     let csv = client::statement(token, query_id, &NetTransport, std::thread::sleep)?;
-    Ok(flex::parse(&csv))
+    Ok(FetchedStatement {
+        report: flex::parse_report(&csv),
+        positions: flex::parse(&csv),
+    })
 }
