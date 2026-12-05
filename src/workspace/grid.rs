@@ -603,6 +603,15 @@ impl ChartWorkspace {
                                                 .filter(|(chart, _)| *chart == chart_id)
                                                 .map(|(_, drawings)| drawings.clone())
                                                 .unwrap_or_default();
+                                            // A group picked as one goes as one: asked about its
+                                            // locked drawings even when it holds only one.
+                                            let selected_group =
+                                                !crate::model::drawings::groups::picked_groups(
+                                                    &chart.drawings,
+                                                    &selected,
+                                                    self.context.picks(chart_id),
+                                                )
+                                                .is_empty();
                                             let (pending, place_now, replace_with) =
                                                 picture_work.for_chart(chart_id);
                                             let mut frame = DrawingFrame::new(
@@ -614,6 +623,7 @@ impl ChartWorkspace {
                                             .with_pending_content(pending)
                                             .with_picture_work(place_now, replace_with)
                                             .with_selection(selected)
+                                            .with_group_selected(selected_group)
                                             .with_view(timeframe, hide_all_drawings)
                                             .with_behavior(magnet, keep_drawing)
                                             .with_style_clipboard(style_clipboard)

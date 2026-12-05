@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Remove all drawings now asks whether to remove locked drawings too, instead of removing them without asking.",
+      "de": "„Alle Zeichnungen entfernen“ fragt jetzt, ob auch gesperrte Zeichnungen entfernt werden sollen, statt sie ohne Nachfrage zu löschen.",
+      "es": "«Eliminar todos los dibujos» ahora pregunta si también quieres eliminar los dibujos bloqueados, en lugar de borrarlos sin preguntar.",
+      "ru": "«Удалить все рисунки» теперь спрашивает, удалять ли и заблокированные рисунки, а не удаляет их без вопроса.",
+      "zh": "“删除所有绘图”现在会询问是否一并删除已锁定的绘图，而不是不经询问直接删除。"
+    }
+  }
+]

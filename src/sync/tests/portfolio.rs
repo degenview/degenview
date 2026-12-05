@@ -660,7 +660,15 @@ fn delete_after_upload(uploaded_at: i64, now: i64) -> (usize, usize) {
         .find(|row| row.kind == EntityKind::PortfolioTransaction)
         .expect("the purchase is queued");
     receiver
-        .ack_saved(row.seq, row.kind, &row.sync_id, "sent", &[1], uploaded_at)
+        .ack_saved(
+            row.seq,
+            row.kind,
+            &row.sync_id,
+            "sent",
+            &[1],
+            None,
+            uploaded_at,
+        )
         .unwrap();
     apply_at(
         &receiver,

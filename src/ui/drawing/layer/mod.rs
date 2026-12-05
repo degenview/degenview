@@ -82,6 +82,8 @@ pub struct DrawingFrame<'a> {
     pub tool: Tool,
     /// The selected drawings, only those that belong to this chart.
     pub selected: Vec<u64>,
+    /// The selection holds a group picked as a group.
+    pub group_selected: bool,
     /// First unused id; the layer increments it for every drawing it creates.
     pub next_id: u64,
     /// The chart's timeframe: a drawing shows only on the ones it is visible on.
@@ -162,11 +164,11 @@ pub enum LinkRequest {
 }
 
 impl<'a> DrawingFrame<'a> {
-    /// Removes `ids`. A single locked drawing stays; several with a locked one among them are
-    /// left for the workspace to ask about, so that nothing is half done meanwhile.
+    /// Removes `ids`. A single locked drawing stays; several with a locked one among them, or a
+    /// group's, are left for the workspace to ask about, so that nothing is half done meanwhile.
     pub(super) fn remove(&mut self, ids: &[u64]) {
         let locked = |id: &u64| self.drawings.iter().any(|d| d.id() == *id && d.locked());
-        if ids.len() > 1 && ids.iter().any(locked) {
+        if (ids.len() > 1 || self.group_selected) && ids.iter().any(locked) {
             self.remove_requested = Some(ids.to_vec());
             return;
         }
@@ -203,6 +205,7 @@ impl<'a> DrawingFrame<'a> {
             style_copied: None,
             copy_requested: false,
             remove_requested: None,
+            group_selected: false,
             background_click: None,
             reveal_all: false,
             pending_content: None,
@@ -218,6 +221,11 @@ impl<'a> DrawingFrame<'a> {
 
     pub fn with_selection(mut self, selected: Vec<u64>) -> Self {
         self.selected = selected;
+        self
+    }
+
+    pub fn with_group_selected(mut self, group_selected: bool) -> Self {
+        self.group_selected = group_selected;
         self
     }
 
@@ -568,6 +576,8 @@ pub(in crate::ui) struct DrawingLayer {
     pointer: Option<Pos2>,
     /// Drawings asked to be duplicated from outside the chart.
     pending_clone: Option<Vec<u64>>,
+    /// Whether the last draw could have made such copies.
+    can_clone: bool,
     /// The right-click menu, while it is open.
     menu: Option<menu::MenuState>,
     /// The frame the layer last ran on: a gap means the card was not shown, and a gesture

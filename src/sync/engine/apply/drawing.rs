@@ -125,9 +125,13 @@ impl Work<'_> {
                             .store
                             .outbox_entry(EntityKind::LayoutDrawing, &sync_id)?
                             .map_or(self.ctx.now_ms, |row| row.queued_ms);
+                        let base: Option<Value> = meta
+                            .as_ref()
+                            .and_then(|m| m.base_payload.as_deref())
+                            .and_then(|bytes| serde_json::from_slice(bytes).ok());
                         let outcome = merge(
                             EntityKind::LayoutDrawing,
-                            None,
+                            base.as_ref(),
                             Side {
                                 value: &projected,
                                 stamp: Stamp::new(
@@ -178,7 +182,7 @@ impl Work<'_> {
             local_id: sync_id,
             synced_hash: remote_hash,
             system_fields: record.system_fields.clone(),
-            base_payload: None,
+            base_payload: Some(remote_payload),
             revision: record.record.revision as i64,
             origin_device: record.record.origin_device.clone(),
             now_ms: self.ctx.now_ms,

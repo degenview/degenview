@@ -14,15 +14,17 @@ pub const MAX_NAME_CHARS: usize = 100;
 
 /// One group a drawing is in, and what the drawing says about it: its name, and by its place in
 /// the path the group it is in. Drawings merged from two computers can disagree; `groups` then
-/// takes the newest.
+/// takes the newest name and the newest place, each on its own.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct GroupTag {
     pub id: u64,
     pub name: String,
-    /// How many times an edit here changed the group's name or place ([`super::groups::supersede`]).
-    /// The highest is the one that counts.
+    /// How many times an edit here changed the group's name, and the group it is in
+    /// ([`super::groups::supersede`]). The highest is the one that counts.
     #[serde(default, skip_serializing_if = "is_zero")]
-    pub rev: u32,
+    pub name_rev: u32,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub place_rev: u32,
 }
 
 fn is_zero(rev: &u32) -> bool {
