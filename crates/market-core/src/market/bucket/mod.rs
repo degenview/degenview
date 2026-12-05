@@ -26,7 +26,7 @@ mod calendar;
 mod grid;
 mod plan;
 
-pub use calendar::Calendar;
+pub use calendar::{Calendar, Sessions};
 pub use grid::Grid;
 pub use plan::FoldPlan;
 

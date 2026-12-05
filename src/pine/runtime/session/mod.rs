@@ -290,6 +290,18 @@ impl Session {
         }
     }
 
+    /// The `time` the script reads for the bar stamped `open_time` (`bucket::script_time`).
+    pub(crate) fn script_time(&self, open_time: i64) -> i64 {
+        crate::pine::time::bucket::script_time(self.symbol.grid, open_time, self.bar_seconds)
+    }
+
+    /// The `time_close` the script reads: a stock's day, week or month closes with its last
+    /// session, any other bar at its end.
+    pub(crate) fn script_time_close(&self, bar: &Kline) -> i64 {
+        crate::pine::time::bucket::sessions(self.symbol.grid, bar.open_time, self.bar_seconds)
+            .map_or_else(|| self.bar_end(bar), |sessions| sessions.close_ms)
+    }
+
     /// The chart's bar length when it is told rather than read off the bars: a price-based
     /// chart's candle length, else the timeframe the chart is set to.
     pub(crate) fn known_bar_seconds(&self) -> Option<f64> {

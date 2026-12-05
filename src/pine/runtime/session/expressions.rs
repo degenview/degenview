@@ -338,16 +338,20 @@ impl Session {
             "hlcc4" => Some(RuntimeValue::Float(
                 (bar.high + bar.low + 2.0 * bar.close) / 4.0,
             )),
-            "time" => Some(RuntimeValue::Int(bar.open_time)),
-            "time_close" => Some(RuntimeValue::Int(self.bar_end(bar))),
+            "time" => Some(RuntimeValue::Int(self.script_time(bar.open_time))),
+            "time_close" => Some(RuntimeValue::Int(self.script_time_close(bar))),
             "bar_index" => Some(RuntimeValue::Int(self.working.bar_index)),
             "last_bar_index" => Some(RuntimeValue::Int(self.last_bar_index)),
             "last_bar_time" => self
                 .last_bar_time
-                .map(RuntimeValue::Int)
+                .map(|open| RuntimeValue::Int(self.script_time(open)))
                 .or(Some(RuntimeValue::Na)),
             "year" | "month" | "dayofmonth" | "hour" | "minute" | "second" | "dayofweek"
-            | "weekofyear" => Some(crate::pine::time::part(name, bar.open_time, 0)),
+            | "weekofyear" => Some(crate::pine::time::part(
+                name,
+                self.script_time(bar.open_time),
+                0,
+            )),
             _ => {
                 if let Some(value) = builtins::strategy_value(name, &self.working.broker, bar.close)
                 {
