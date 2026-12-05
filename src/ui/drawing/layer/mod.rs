@@ -1509,7 +1509,7 @@ impl DrawingLayer {
         if tool.caps().has(Caps::TEXT_FIRST) {
             // Nothing without its text: the editor opens, and the drawing is added with what is
             // typed. Escape leaves nothing behind.
-            self.begin_draft_text_edit(drawing, proj);
+            self.begin_draft_text_edit(drawing, frame, proj);
         } else {
             frame.commands.push(DrawingCommand::Add(drawing));
             frame.select = Some(vec![id]);
