@@ -182,6 +182,9 @@ pub(super) enum LabelPlace {
     On,
     /// Beside the point, pushed away along the label's `push`.
     Beside,
+    /// On the point as its `edge` says, then moved as far as it takes to be whole inside the
+    /// plot: a note that has to be read wherever its point is.
+    Within,
 }
 
 /// Text pinned to a point of a shape: the name of a pivot, a Fibonacci ratio on its line. It is

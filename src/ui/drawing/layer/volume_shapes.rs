@@ -18,7 +18,7 @@ use crate::model::forecast::style::{ProfileOptions, ProfileVolume, RowsLayout};
 use crate::model::forecast::volume_profile::RowSize;
 use crate::model::{Anchor, Geometry};
 use crate::ui::drawing::geometry::line as lines;
-use eframe::egui::{Pos2, Rect, pos2, vec2};
+use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
 
 /// How far (px) beyond the shape its labels may reach, for its bounds.
 const REACH: f32 = 60.0;
@@ -28,6 +28,8 @@ const MIN_ROW_HEIGHT: f32 = 0.5;
 const OUTSIDE_VALUE_AREA: f32 = 0.55;
 /// The opacity of the shade between a VWAP's bands.
 const BAND_SHADE: f32 = 0.12;
+/// Space (px) between a note and the point or histogram it stands above.
+const NOTE_GAP: f32 = 7.0;
 
 /// Builds the screen shape of an anchored VWAP or a volume profile. `anchors` are the geometry's
 /// anchors on screen, already checked to be finite.
@@ -66,8 +68,9 @@ fn before_the_loaded_bars(proj: &Projection, time_ms: i64) -> bool {
     proj.times.index_of(time_ms) < -0.5
 }
 
-/// A grey note on a plate, for what cannot be shown.
-fn note(at: Pos2, text: &str) -> PivotLabel {
+/// A grey note on a plate, for what cannot be shown, on `at` as `edge` says
+/// ([`PivotLabel::edge`]) and always whole inside the plot.
+fn note(at: Pos2, edge: Vec2, text: &str) -> PivotLabel {
     PivotLabel {
         at,
         text: text.to_owned(),
@@ -75,11 +78,16 @@ fn note(at: Pos2, text: &str) -> PivotLabel {
             fill: [88, 88, 88, 255],
             ink: [255, 255, 255, 255],
         },
-        place: LabelPlace::Beside,
+        place: LabelPlace::Within,
         push: vec2(0.0, -1.0),
-        edge: vec2(0.0, 0.0),
+        edge,
         on_select: false,
     }
+}
+
+/// A note standing above a point.
+fn note_above(at: Pos2, text: &str) -> PivotLabel {
+    note(at - vec2(0.0, NOTE_GAP), vec2(0.0, 1.0), text)
 }
 
 // MARK: Anchored VWAP
@@ -156,12 +164,15 @@ fn vwap(
         )
     });
     screen.handles = vertex_handles(&[at]);
-    if series.is_empty() && first < bars.len() {
-        screen.labels.push(note(at, tr!("No volume data")));
-    } else if before_the_loaded_bars(proj, anchor.time_ms) {
-        screen
-            .labels
-            .push(note(at, tr!("From the loaded bars only")));
+    // A VWAP runs from its anchor rightwards: one anchored past the plot has nothing to say yet.
+    if at.x <= proj.plot.right() {
+        if series.is_empty() && first < bars.len() {
+            screen.labels.push(note_above(at, tr!("No volume data")));
+        } else if before_the_loaded_bars(proj, anchor.time_ms) {
+            screen
+                .labels
+                .push(note_above(at, tr!("From the loaded bars only")));
+        }
     }
     Some(screen)
 }
@@ -210,6 +221,8 @@ fn profile(
     };
     let left = proj.x_at_index(first as f64) - proj.width_at(first as f64) / 2.0;
     let right = proj.x_at_index(last as f64) + proj.width_at(last as f64) / 2.0;
+    // A range scrolled out of sight takes its notes with it.
+    let on_plot = right >= proj.plot.left() && left <= proj.plot.right();
     let Some(built) = forecast::volume_profile::profile(
         bars,
         first,
@@ -217,24 +230,17 @@ fn profile(
         size,
         f64::from(options.value_area) / 100.0,
     ) else {
-        screen.labels.push(note(
-            pos2(left.max(proj.plot.left()), proj.plot.top() + 20.0),
-            tr!("No volume data"),
-        ));
+        // Where the histogram was asked for: between the two points, or above the only one.
+        let text = tr!("No volume data");
+        match points {
+            [a, b] if on_plot => screen.labels.push(note(a.lerp(*b, 0.5), Vec2::ZERO, text)),
+            [at] if on_plot => screen.labels.push(note_above(*at, text)),
+            _ => {}
+        }
         return Some(screen);
     };
 
     histogram(&mut screen, &built, options, proj, left, right);
-    let starts = match range {
-        Range::Fixed(a, b) => a.time_ms.min(b.time_ms),
-        Range::Anchored(at) => at.time_ms,
-    };
-    if before_the_loaded_bars(proj, starts) {
-        screen.labels.push(note(
-            pos2(left.max(proj.plot.left()), proj.plot.top() + 20.0),
-            tr!("From the loaded bars only"),
-        ));
-    }
     // The point of control and the edges of the value area, across the range.
     let line = |price: f64, to: f32, color: Rgba, width: f32, dash: LineDash| Styled {
         path: vec![
@@ -276,6 +282,17 @@ fn profile(
         proj.scale.y(built.rows[0].low),
     );
     let (top, bottom) = (top.min(bottom), top.max(bottom));
+    let starts = match range {
+        Range::Fixed(a, b) => a.time_ms.min(b.time_ms),
+        Range::Anchored(at) => at.time_ms,
+    };
+    if on_plot && before_the_loaded_bars(proj, starts) {
+        screen.labels.push(note(
+            pos2(left, top - NOTE_GAP),
+            vec2(-1.0, 1.0),
+            tr!("From the loaded bars only"),
+        ));
+    }
     screen.guides.extend([
         [pos2(left, top), pos2(right, top)],
         [pos2(left, bottom), pos2(right, bottom)],

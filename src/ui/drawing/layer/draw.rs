@@ -3,7 +3,7 @@
 //! neutral plates behind labels and the handle faces.
 
 use super::Projection;
-use super::shape::{HandleSpot, LabelLook, LabelPlace, Screen, Tag, TextPlace};
+use super::shape::{HandleSpot, LabelLook, LabelPlace, PivotLabel, Screen, Tag, TextPlace};
 use crate::i18n::tr;
 use crate::model::Drawing;
 use crate::model::chart::kind::LineDash;
@@ -922,6 +922,29 @@ fn paint_candle(painter: &Painter, candle: &super::shape::Candle) {
 
 /// Space (px) between a pivot and the name beside it.
 const LABEL_GAP: f32 = 7.0;
+
+/// Where a label whose plate is `outer` big goes, `along` px further along its push than at
+/// first. `plot` is what the painter is clipped to.
+pub(super) fn label_rect(label: &PivotLabel, outer: Vec2, along: f32, plot: Rect) -> Rect {
+    let distance = match label.place {
+        LabelPlace::On | LabelPlace::Within => along,
+        LabelPlace::Beside => LABEL_GAP + outer.y / 2.0 + along,
+    };
+    let center = label.at + label.push * distance - label.edge * outer / 2.0;
+    let rect = Rect::from_center_size(center, outer);
+    if label.place != LabelPlace::Within {
+        return rect;
+    }
+    // The left and top edges win where the plate is bigger than the plot.
+    rect.translate(vec2(
+        (plot.right() - rect.right())
+            .min(0.0)
+            .max(plot.left() - rect.left()),
+        (plot.bottom() - rect.bottom())
+            .min(0.0)
+            .max(plot.top() - rect.top()),
+    ))
+}
 /// Space (px) kept between two labels that would meet.
 const LABEL_CLEARANCE: f32 = 2.0;
 /// How many times a label gives way to the ones already placed before it stays where it is.
@@ -956,10 +979,7 @@ fn draw_labels(painter: &Painter, screen: &Screen, style: &DrawingStyle, selecte
         let step = outer.y + LABEL_CLEARANCE;
         let rect_at = |tries: usize| {
             let along = tries as f32 * step;
-            let center = match label.place {
-                LabelPlace::On => label.at + label.push * along,
-                LabelPlace::Beside => label.at + label.push * (LABEL_GAP + outer.y / 2.0 + along),
-            } - label.edge * outer / 2.0;
+            let center = label_rect(label, outer, along, painter.clip_rect()).center();
             Rect::from_center_size(pos2(snap(center.x), snap(center.y)), outer)
         };
         let mut rect = rect_at(0);

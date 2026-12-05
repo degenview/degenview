@@ -11,7 +11,7 @@ use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::forecast::style::ProfileVolume;
 use crate::model::pattern::bars::{BarsMode, BarsPattern};
 use degenview_market_core::Kline;
-use eframe::egui::pos2;
+use eframe::egui::{Vec2, pos2};
 
 fn built_on(
     tool: Tool,
@@ -929,6 +929,60 @@ fn a_profile_with_no_volume_says_so() {
     );
     assert!(screen.boxes.is_empty());
     assert_eq!(texts(&screen), ["No volume data"]);
+    // Between the two points, where the histogram was asked for: bars 0 and 5 at 100.
+    assert!(near(screen.labels[0].at, pos2(300.0, 200.0)));
+}
+
+/// A plate the size of a short note's.
+const NOTE: Vec2 = Vec2::new(110.0, 22.0);
+
+fn silent() -> Vec<Kline> {
+    let mut bars = flat();
+    for bar in &mut bars {
+        bar.volume = 0.0;
+    }
+    bars
+}
+
+#[test]
+fn a_note_is_whole_inside_the_plot_wherever_its_points_are() {
+    // At the top edge, far under the bottom one and at the left edge.
+    for price in [120.0, 20.0] {
+        for tool in [
+            Tool::FixedRangeVolumeProfile,
+            Tool::AnchoredVolumeProfile,
+            Tool::AnchoredVwap,
+        ] {
+            let anchors = [at(0, price), at(1, price)];
+            let count = if tool == Tool::FixedRangeVolumeProfile {
+                2
+            } else {
+                1
+            };
+            let screen = built_on(
+                tool,
+                &anchors[..count],
+                tool.default_style(),
+                &silent(),
+                false,
+            );
+            assert_eq!(texts(&screen), ["No volume data"], "{tool:?}");
+            let rect = draw::label_rect(&screen.labels[0], NOTE, 0.0, PLOT);
+            assert!(PLOT.contains_rect(rect), "{tool:?} at {price}: {rect:?}");
+        }
+    }
+}
+
+#[test]
+fn a_profile_scrolled_out_of_sight_keeps_its_note_with_it() {
+    let tool = Tool::FixedRangeVolumeProfile;
+    let drawing = Drawing::build(tool, 1, &[at(0, 100.0), at(2, 100.0)], tool.default_style())
+        .expect("built");
+    let (data, scale) = (silent(), scale(false));
+    let mut proj = projection(&data, &scale);
+    proj.start = 6;
+    let screen = shape::build(&drawing, &proj).expect("projected");
+    assert!(screen.labels.is_empty(), "{:?}", texts(&screen));
 }
 
 #[test]
