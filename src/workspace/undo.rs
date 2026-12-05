@@ -1,6 +1,7 @@
 //! Undo and redo of drawing, indicator and market changes, and how a burst of restyles becomes one
-//! step. A session can edit for days, so the history is bounded: at most [`STEP_LIMIT`] steps, and
-//! a step shares with the one before it every drawing and script the edit left alone.
+//! step. A session can edit for days, so the history is bounded: at most [`STEP_LIMIT`] steps. A
+//! step shares with the one before it every drawing the edit left alone, and a script's source is
+//! shared by every copy of its instance.
 
 use super::ChartWorkspace;
 use super::chart::{Chart, MarketState};
@@ -33,7 +34,7 @@ pub(super) enum Snapshot {
     /// The applied built-in indicators.
     BuiltIns(IndicatorConfig),
     /// The scripts on the chart.
-    Scripts(Vec<Arc<PineInstance>>),
+    Scripts(Vec<PineInstance>),
     /// The market the chart showed before it was replaced. Putting it back reloads the candles.
     Market(MarketState),
     /// The markets compared on the chart, with their looks: configuration only, never candles.
@@ -60,15 +61,7 @@ impl Snapshot {
 
     /// The scripts `chart` holds now.
     pub(super) fn scripts_of(chart: &Chart) -> Self {
-        Self::Scripts(
-            chart
-                .chart
-                .pine_instances()
-                .iter()
-                .cloned()
-                .map(Arc::new)
-                .collect(),
-        )
+        Self::Scripts(chart.chart.pine_instances().to_vec())
     }
 
     /// The drawings this holds, if any.
@@ -80,34 +73,18 @@ impl Snapshot {
         }
     }
 
-    /// The scripts this holds, if any.
-    fn scripts(&self) -> Option<&[Arc<PineInstance>]> {
-        match self {
-            Self::Scripts(scripts) => Some(scripts),
-            Self::All(parts) => parts.iter().find_map(Self::scripts),
-            _ => None,
-        }
-    }
-
-    /// Takes from the newest step of `chart_id` on `below` every drawing and script that is the
-    /// same here, so this one costs only what its edit changed.
+    /// Takes from the newest step of `chart_id` on `below` every drawing that is the same here, so
+    /// this one costs only what its edit changed.
     fn share_with(&mut self, below: &VecDeque<UndoEntry>, chart_id: u64) {
-        let held = || {
-            below
-                .iter()
-                .rev()
-                .filter(|entry| entry.chart_id == chart_id)
-                .map(|entry| &entry.before)
-        };
         match self {
             Self::Drawings(drawings) => {
-                if let Some(older) = held().find_map(Self::drawings) {
-                    share(drawings, older, Drawing::id);
-                }
-            }
-            Self::Scripts(scripts) => {
-                if let Some(older) = held().find_map(Self::scripts) {
-                    share(scripts, older, |script| script.id);
+                let older = below
+                    .iter()
+                    .rev()
+                    .filter(|entry| entry.chart_id == chart_id)
+                    .find_map(|entry| entry.before.drawings());
+                if let Some(older) = older {
+                    share(drawings, older);
                 }
             }
             Self::All(parts) => {
@@ -169,10 +146,8 @@ impl Snapshot {
             Self::BuiltIns(config) => {
                 Self::BuiltIns(std::mem::replace(&mut chart.indicators, config))
             }
-            Self::Scripts(scripts) => {
+            Self::Scripts(mut scripts) => {
                 let current = Self::scripts_of(chart);
-                let mut scripts: Vec<PineInstance> =
-                    scripts.into_iter().map(Arc::unwrap_or_clone).collect();
                 // The step says which scripts are on the chart, not how their panes are laid out:
                 // a script still there keeps its pane as the user has it now.
                 for script in &mut scripts {
@@ -207,19 +182,25 @@ impl Snapshot {
     }
 }
 
-/// Makes every item of `items` that `older` holds unchanged that same copy.
-fn share<T: PartialEq>(items: &mut [Arc<T>], older: &[Arc<T>], id: impl Fn(&T) -> u64) {
-    let older: HashMap<u64, &Arc<T>> = older.iter().map(|item| (id(item), item)).collect();
-    for item in items {
-        if let Some(&held) = older.get(&id(item))
-            && *held == *item
-        {
-            *item = Arc::clone(held);
+/// Makes every drawing that `older` holds unchanged that same copy. Rows are looked up by the id
+/// they were saved with, which a row this version cannot read may lack (0), and matched by all they
+/// hold.
+fn share(drawings: &mut [Arc<Drawing>], older: &[Arc<Drawing>]) {
+    let mut held: HashMap<u64, Vec<&Arc<Drawing>>> = HashMap::new();
+    for drawing in older {
+        held.entry(drawing.stored_id()).or_default().push(drawing);
+    }
+    for drawing in drawings {
+        let same = held
+            .get(&drawing.stored_id())
+            .and_then(|rows| rows.iter().find(|row| ***row == *drawing));
+        if let Some(&same) = same {
+            *drawing = Arc::clone(same);
         }
     }
 }
 
-/// Puts a step on `stack`, sharing what it has in common with the step below and dropping the
+/// Puts a step on `stack`, sharing the drawings it has in common with the step below and dropping the
 /// oldest past [`STEP_LIMIT`].
 fn push(stack: &mut VecDeque<UndoEntry>, mut entry: UndoEntry) {
     entry.before.share_with(stack, entry.chart_id);
@@ -565,6 +546,7 @@ impl Chart {
 mod tests {
     use super::*;
     use crate::model::Tool;
+    use crate::model::pine::command::NewScript;
     use crate::workspace::test_support::{
         chart_with_drawings, drawing_ids, empty_workspace, rectangle,
     };
@@ -653,23 +635,73 @@ mod tests {
         assert!(Arc::ptr_eq(&held[0][1], &held[1][1]), "the one left alone");
     }
 
+    /// Changing a script's settings must not copy its source into the step.
     #[test]
-    fn a_step_shares_the_scripts_its_edit_left_alone() {
-        let script = |id| Arc::new(PineInstance::new(id, None, "a", "plot(close)"));
-        let mut history = UndoHistory::default();
-        history.record(1, Snapshot::Scripts(vec![script(1)]));
-        history.record(2, Snapshot::Scripts(vec![script(1)]));
-        history.record(
-            1,
-            Snapshot::All(vec![Snapshot::Scripts(vec![script(1), script(2)])]),
-        );
-        let held: Vec<&[Arc<PineInstance>]> = history
+    fn steps_hold_one_copy_of_a_source_whatever_settings_change() {
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        let id = workspace
+            .insert_script(
+                chart,
+                NewScript {
+                    script_id: None,
+                    name: "a".into(),
+                    source: "plot(close)".into(),
+                    inputs: Default::default(),
+                    visible: true,
+                },
+            )
+            .expect("added");
+        for _ in 0..3 {
+            workspace.toggle_script(chart, id);
+        }
+        let live = workspace.charts[0].chart.pine_instances()[0]
+            .source
+            .as_ptr();
+        let held: Vec<*const u8> = workspace
+            .history
             .undo
             .iter()
-            .filter_map(|entry| entry.before.scripts())
+            .filter_map(|entry| match &entry.before {
+                Snapshot::Scripts(scripts) => scripts.first().map(|s| s.source.as_ptr()),
+                _ => None,
+            })
             .collect();
-        assert!(Arc::ptr_eq(&held[0][0], &held[2][0]), "same chart");
-        assert!(!Arc::ptr_eq(&held[0][0], &held[1][0]), "another chart");
+        assert_eq!(held, vec![live; 3], "the steps after the add");
+    }
+
+    /// Every row this build cannot read answers `id()` with 0.
+    #[test]
+    fn a_step_shares_the_rows_it_cannot_read() {
+        let unreadable =
+            |body: serde_json::Value| Drawing::Unreadable(serde_json::json!({ "Later": body }));
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
+        workspace.charts[0].drawings.extend([
+            unreadable(serde_json::json!({ "id": 7 })),
+            unreadable(serde_json::json!({ "id": 8 })),
+            unreadable(serde_json::json!({ "note": "no id" })),
+            unreadable(serde_json::json!({ "note": "no id either" })),
+        ]);
+        for time in [500, 600] {
+            workspace.apply_drawing_commands(
+                chart,
+                vec![DrawingCommand::Replace {
+                    id: 1,
+                    drawing: rectangle(1, time),
+                }],
+            );
+        }
+        let held: Vec<&[Arc<Drawing>]> = workspace
+            .history
+            .undo
+            .iter()
+            .filter_map(|entry| entry.before.drawings())
+            .collect();
+        let shared: Vec<bool> = (1..5)
+            .map(|row| Arc::ptr_eq(&held[0][row], &held[1][row]))
+            .collect();
+        assert_eq!(shared, vec![true; 4]);
     }
 
     #[test]

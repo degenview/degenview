@@ -246,8 +246,9 @@ Read [chart overlays](../chart-overlays.md) first.
   Restoring a saved chart (`set_pine_instances`) is not a change.
 - Undo: one typed stack (`Snapshot`) of drawings, or indicators and scripts. Bulk changes = one
   `apply_drawing_commands` batch or one `remember_indicators` entry. It keeps `STEP_LIMIT` steps,
-  and a step shares unchanged drawings and scripts with the chart's step before (`Arc`): push only
-  through `UndoHistory`, and put a new snapshot's heavy data behind an `Arc` that `share_with` fills.
+  and a step shares unchanged drawings with the chart's step before (`Arc<Drawing>`): push only
+  through `UndoHistory`. Heavy data that a step copies must be shared: either in the model, as
+  `PineInstance::source` (`Arc<str>`) is, or behind an `Arc` that `share_with` fills.
   [Chart context menus](../chart-context-menu.md).
 
 ## Snapshots

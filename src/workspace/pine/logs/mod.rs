@@ -78,7 +78,7 @@ fn source_target(instance: &PineInstance, event: &LogEvent) -> Result<SourceTarg
             script_id: Some(script_id.clone()),
             library: None,
             offset,
-            ran_source: Some(instance.source.clone()),
+            ran_source: Some(instance.source.to_string()),
         }),
         (None, None) => Err(tr!(
             "This script was not added from a saved script, so there is no source to open."
