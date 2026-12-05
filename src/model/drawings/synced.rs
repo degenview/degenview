@@ -23,8 +23,9 @@ pub enum Scope {
     Layout(u64),
 }
 
-/// How far a drawing is shared, whichever layout that is.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// How far a drawing is shared, whichever layout that is: the further one is the greater.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Reach {
     Layout,
     Global,

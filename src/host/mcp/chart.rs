@@ -430,6 +430,8 @@ pub fn add_drawings(
     chart_id: u64,
     specs: &[NewDrawing],
 ) -> Result<DrawingsChangeResult, McpError> {
+    // The chart has to know how far a new drawing is shared before it hands out ids.
+    workspace.follow_shared_drawings();
     let data = workspace
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;

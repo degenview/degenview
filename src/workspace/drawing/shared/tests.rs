@@ -13,14 +13,19 @@ use eframe::egui;
 fn sharing(mode: Reach, own: &[u64]) -> (ChartWorkspace, u64) {
     let mut workspace = empty_workspace(8);
     let chart = chart_with_drawings(&mut workspace, "BTCUSDT", own);
-    workspace.shared.new_reach = Some(mode);
+    share_new_ones(&mut workspace, Some(mode));
     workspace.follow_shared_drawings();
     (workspace, chart)
 }
 
+fn share_new_ones(workspace: &mut ChartWorkspace, reach: Option<Reach>) {
+    workspace.drawing_templates();
+    workspace.tools.prefs.sync = reach;
+}
+
 /// Changes the mode of new drawings, and lets a frame pass.
 fn draw_from_now(workspace: &mut ChartWorkspace, reach: Option<Reach>) {
-    workspace.shared.new_reach = reach;
+    share_new_ones(workspace, reach);
     workspace.follow_shared_drawings();
 }
 
@@ -303,6 +308,50 @@ fn a_drawing_shared_in_a_layout_stays_in_it() {
 }
 
 #[test]
+fn the_choices_made_in_one_tab_are_every_tabs_at_once() {
+    use crate::model::{CursorMode, MagnetMode};
+    let mut first = empty_workspace(1);
+    let mut second = ChartWorkspace::empty(
+        2,
+        first.timeframe(),
+        first.watchlist.clone(),
+        first.quote_book.clone(),
+        first.quote_coordinator.clone(),
+        first.store.clone(),
+    );
+    let chart = chart_with_drawings(&mut second, "BTCUSDT", &[]);
+    first.follow_shared_drawings();
+    second.follow_shared_drawings();
+    second.tools.choose_cursor(CursorMode::Dot);
+    second.sync_drawing_prefs();
+
+    // Chosen in the first tab: new drawings are the chart's own, and the magnet is strong.
+    share_new_ones(&mut first, None);
+    first.tools.prefs.magnet = MagnetMode::Strong;
+    first.tools.choose_cursor(CursorMode::Arrow);
+    first.sync_drawing_prefs();
+
+    second.follow_shared_drawings();
+    assert_eq!(second.tools.prefs.sync, None);
+    assert_eq!(second.tools.magnet(), MagnetMode::Strong);
+    assert_eq!(second.tools.chosen_cursor(), CursorMode::Dot, "its own");
+    let drawn = draw(&mut second, chart, 100);
+    assert!(
+        drawn < FIRST_ID,
+        "the chart's own, as chosen in the first tab"
+    );
+
+    // Saving an option of its own undoes nothing chosen in the first tab.
+    second.tools.toggle_values_tooltip();
+    second.sync_drawing_prefs();
+    let stored = second.drawing_templates().prefs();
+    assert_eq!(stored.sync, None);
+    assert_eq!(stored.magnet, MagnetMode::Strong);
+    assert_eq!(stored.cursor, CursorMode::Arrow);
+    assert!(!stored.values_tooltip);
+}
+
+#[test]
 fn an_unnamed_tab_keeps_its_layout_drawings_until_the_first_save() {
     let (mut workspace, chart) = sharing(Reach::Layout, &[]);
     let second = another_chart(&mut workspace);
@@ -353,6 +402,7 @@ fn deleting_the_open_layout_leaves_the_tab_its_drawings() {
 #[test]
 fn without_a_sharing_mode_a_drawing_is_the_charts_own() {
     let mut workspace = empty_workspace(8);
+    share_new_ones(&mut workspace, None);
     let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
     workspace.follow_shared_drawings();
 
@@ -380,4 +430,84 @@ fn an_undo_after_the_first_save_restores_into_that_layout() {
 
     assert_eq!(stored(&workspace)[0].scope, Scope::Layout(one));
     assert_eq!(ids(&workspace, chart), [drawn]);
+}
+
+fn reaches(workspace: &ChartWorkspace, chart: u64) -> Vec<Option<Reach>> {
+    workspace
+        .charts
+        .iter()
+        .find(|c| c.id == chart)
+        .expect("chart")
+        .drawings
+        .iter()
+        .map(|d| d.filing().and_then(|filing| filing.reach))
+        .collect()
+}
+
+#[test]
+fn sharing_a_drawing_and_taking_it_back_moves_it_and_undoes() {
+    let (mut workspace, chart) = sharing(Reach::Global, &[]);
+    share_new_ones(&mut workspace, None);
+    workspace.follow_shared_drawings();
+    let second = another_chart(&mut workspace);
+    let own = draw(&mut workspace, chart, 300);
+    workspace.tools.select(chart, vec![own]);
+
+    workspace.share_drawings(chart, &[own], Some(Reach::Global));
+
+    let shared = ids(&workspace, chart)[0];
+    assert!(shared >= FIRST_ID, "numbered as a shared one");
+    assert_eq!(ids(&workspace, second), [shared]);
+    assert_eq!(workspace.tools.selected_on(chart), [shared]);
+    assert_eq!(stored(&workspace)[0].scope, Scope::Global);
+
+    // Only how far it is shared changes between the two shared modes.
+    workspace.share_drawings(chart, &[shared], Some(Reach::Layout));
+    assert_eq!(ids(&workspace, chart), [shared]);
+    assert_eq!(stored(&workspace).len(), 0, "an unnamed tab keeps it");
+    workspace.share_drawings(chart, &[shared], Some(Reach::Global));
+
+    workspace.share_drawings(chart, &[shared], None);
+    assert!(
+        ids(&workspace, second).is_empty(),
+        "only where it was changed"
+    );
+    assert!(stored(&workspace).is_empty());
+    assert!(ids(&workspace, chart)[0] < FIRST_ID);
+
+    workspace.undo(&egui::Context::default());
+    assert_eq!(ids(&workspace, chart), [shared]);
+    assert_eq!(ids(&workspace, second), [shared]);
+    assert_eq!(reaches(&workspace, chart), [Some(Reach::Global)]);
+}
+
+#[test]
+fn a_group_is_shared_as_one_as_far_as_its_furthest_member() {
+    let (mut workspace, chart) = sharing(Reach::Global, &[]);
+    share_new_ones(&mut workspace, None);
+    workspace.follow_shared_drawings();
+    let own = draw(&mut workspace, chart, 300);
+    let other = draw(&mut workspace, chart, 400);
+    workspace.share_drawings(chart, &[other], Some(Reach::Global));
+    let shared = ids(&workspace, chart)[1];
+
+    workspace.apply_drawing_commands(
+        chart,
+        vec![DrawingCommand::Group {
+            items: vec![Item::Drawing(own), Item::Drawing(shared)],
+            id: 7,
+            name: "A".to_owned(),
+        }],
+    );
+    assert_eq!(
+        reaches(&workspace, chart),
+        [Some(Reach::Global), Some(Reach::Global)]
+    );
+    assert_eq!(stored(&workspace).len(), 2);
+
+    // Taking one back takes the group.
+    let first = ids(&workspace, chart)[0];
+    workspace.share_drawings(chart, &[first], None);
+    assert_eq!(reaches(&workspace, chart), [None, None]);
+    assert!(stored(&workspace).is_empty());
 }

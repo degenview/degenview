@@ -9963,6 +9963,18 @@ msgstr "Новый столбец"
 msgid "New drawings start with the built-in style again"
 msgstr "Новые рисунки снова используют встроенный стиль"
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: no sync"
+msgstr "Новые рисунки: без синхронизации"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync globally"
+msgstr "Новые рисунки: синхронизация везде"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync in layout"
+msgstr "Новые рисунки: синхронизация в макете"
+
 #: src/ui/trade/panel_header.rs
 msgid "New order"
 msgstr "Новый ордер"
@@ -10450,6 +10462,10 @@ msgstr "На этом графике нет скриптов"
 msgid "No scripts yet"
 msgstr "Скриптов пока нет"
 
+#: src/ui/drawing/sync.rs
+msgid "No sync"
+msgstr "Без синхронизации"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Collapse all"
 msgstr "Свернуть все"
@@ -10498,6 +10514,13 @@ msgid_plural "{count} new versions"
 msgstr[0] "{count} новая версия"
 msgstr[1] "{count} новые версии"
 msgstr[2] "{count} новых версий"
+
+#: src/workspace/drawing/mod.rs
+msgid "{count} of them is synced and goes from other charts too."
+msgid_plural "{count} of them are synced and go from other charts too."
+msgstr[0] "{count} из них синхронизирован и исчезнет и с других графиков."
+msgstr[1] "{count} из них синхронизированы и исчезнут и с других графиков."
+msgstr[2] "{count} из них синхронизированы и исчезнут и с других графиков."
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
@@ -15587,9 +15610,17 @@ msgstr "Синхронизировать данные DegenView с iCloud"
 msgid "Sync Now"
 msgstr "Синхронизировать сейчас"
 
+#: src/ui/drawing/sync.rs
+msgid "Sync globally"
+msgstr "Синхронизировать везде"
+
 #: src/ui/workspace/link_charts.rs
 msgid "Sync horizontal position"
 msgstr "Синхронизировать позицию по времени"
+
+#: src/ui/drawing/sync.rs
+msgid "Sync in layout"
+msgstr "Синхронизировать в макете"
 
 #: src/ui/workspace/link_charts.rs
 msgid "Sync timeframe"
@@ -15602,6 +15633,10 @@ msgid ""
 msgstr ""
 "Синхронизация отключена. Все данные на этом Mac сохранены, а другие ваши Mac "
 "спросят, что делать с их копиями."
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Sync new drawings"
+msgstr "Синхронизация новых рисунков"
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Sync this tab’s charts with other tabs."

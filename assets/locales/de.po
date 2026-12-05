@@ -9279,6 +9279,18 @@ msgstr "Neue Spalte"
 msgid "New drawings start with the built-in style again"
 msgstr "Neue Zeichnungen beginnen wieder mit dem integrierten Stil"
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: no sync"
+msgstr "Neue Zeichnungen: nicht synchronisiert"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync globally"
+msgstr "Neue Zeichnungen: überall synchronisiert"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync in layout"
+msgstr "Neue Zeichnungen: im Layout synchronisiert"
+
 #: src/ui/trade/panel_header.rs
 msgid "New order"
 msgstr "Neue Order"
@@ -9747,6 +9759,10 @@ msgstr "Keine Skripte in diesem Chart"
 msgid "No scripts yet"
 msgstr "Noch keine Skripte"
 
+#: src/ui/drawing/sync.rs
+msgid "No sync"
+msgstr "Nicht synchronisieren"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Collapse all"
 msgstr "Alle einklappen"
@@ -9792,6 +9808,12 @@ msgid "{count} new version"
 msgid_plural "{count} new versions"
 msgstr[0] "{count} neue Version"
 msgstr[1] "{count} neue Versionen"
+
+#: src/workspace/drawing/mod.rs
+msgid "{count} of them is synced and goes from other charts too."
+msgid_plural "{count} of them are synced and go from other charts too."
+msgstr[0] "{count} davon ist synchronisiert und verschwindet auch aus anderen Charts."
+msgstr[1] "{count} davon sind synchronisiert und verschwinden auch aus anderen Charts."
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
@@ -14606,9 +14628,17 @@ msgstr "DegenView-Daten mit iCloud synchronisieren"
 msgid "Sync Now"
 msgstr "Jetzt synchronisieren"
 
+#: src/ui/drawing/sync.rs
+msgid "Sync globally"
+msgstr "Überall synchronisieren"
+
 #: src/ui/workspace/link_charts.rs
 msgid "Sync horizontal position"
 msgstr "Horizontale Position synchronisieren"
+
+#: src/ui/drawing/sync.rs
+msgid "Sync in layout"
+msgstr "Im Layout synchronisieren"
 
 #: src/ui/workspace/link_charts.rs
 msgid "Sync timeframe"
@@ -14617,6 +14647,10 @@ msgstr "Zeiteinheit synchronisieren"
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "Die Synchronisation ist aus. Auf diesem Mac ist noch alles vorhanden, und deine anderen Macs fragen, was mit ihren Kopien geschehen soll."
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Sync new drawings"
+msgstr "Neue Zeichnungen synchronisieren"
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Sync this tab’s charts with other tabs."

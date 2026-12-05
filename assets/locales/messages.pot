@@ -10571,6 +10571,18 @@ msgstr ""
 msgid "New drawings start with the built-in style again"
 msgstr ""
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: no sync"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync globally"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync in layout"
+msgstr ""
+
 #: src/ui/trade/panel_header.rs
 msgid "New order"
 msgstr ""
@@ -11088,6 +11100,10 @@ msgstr ""
 #: src/pine_studio/library/empty_library.rs
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
+msgstr ""
+
+#: src/ui/drawing/sync.rs
+msgid "No sync"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -16627,14 +16643,26 @@ msgstr ""
 msgid "Sync Now"
 msgstr ""
 
+#: src/ui/drawing/sync.rs
+msgid "Sync globally"
+msgstr ""
+
 #: src/ui/workspace/link_charts.rs
 msgid "Sync horizontal position"
+msgstr ""
+
+#: src/ui/drawing/sync.rs
+msgid "Sync in layout"
 msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
 "ask what to do with their copies."
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Sync new drawings"
 msgstr ""
 
 #: src/ui/window/tab_link_menu/mod.rs
@@ -21528,6 +21556,12 @@ msgstr[1] ""
 #: src/ui/window/update_sheet/mod.rs
 msgid "{count} new version"
 msgid_plural "{count} new versions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/workspace/drawing/mod.rs
+msgid "{count} of them is synced and goes from other charts too."
+msgid_plural "{count} of them are synced and go from other charts too."
 msgstr[0] ""
 msgstr[1] ""
 

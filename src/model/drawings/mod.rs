@@ -1707,6 +1707,14 @@ pub enum DrawingCommand {
         id: u64,
         name: String,
     },
+    /// Shares the drawing `id` as far as `reach`, or makes it the chart's own again. It takes
+    /// `new_id` when that moves it between the chart's own and the shared ones, which are
+    /// numbered apart; else `new_id` is `id`.
+    Share {
+        id: u64,
+        new_id: u64,
+        reach: Option<synced::Reach>,
+    },
     /// The user's own name for a drawing, by the id it is stored with; empty takes it away.
     RenameDrawing {
         id: u64,
@@ -1761,6 +1769,20 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 // By the id a row was saved with, so one this version cannot read can be deleted.
                 drawings.retain(|d| d.stored_id() != id);
                 changed |= drawings.len() != before && !ruler;
+            }
+            DrawingCommand::Share { id, new_id, reach } => {
+                let Some(slot) = drawings
+                    .iter_mut()
+                    .find(|d| d.id() == id && d.filing().is_some())
+                else {
+                    continue;
+                };
+                let mut shared = slot.clone().with_id(new_id);
+                if let Some(filing) = shared.filing_mut() {
+                    filing.reach = reach;
+                }
+                changed |= *slot != shared;
+                *slot = shared;
             }
             DrawingCommand::Reorder { ids, step } => {
                 let ids: Vec<u64> = ids
