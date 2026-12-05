@@ -17,7 +17,7 @@ use crate::pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::pine::outputs::drawings;
 use crate::pine::time::bucket::{seconds_of, timeframe_of};
 use crate::pine::{Diagnostic, Limits};
-use degenview_market_core::market::bucket::Calendar;
+use degenview_market_core::market::bucket::{Calendar, Sessions};
 use degenview_market_core::{Kline, Timeframe};
 
 mod bookkeeping;
@@ -304,6 +304,25 @@ impl Session {
             .or_else(|| timeframe_of(self.bar_seconds))?;
         let grid = self.symbol.bar_grid()?;
         Some(Calendar { grid, timeframe })
+    }
+
+    /// The sessions a script reads the chart's bar stamped `open_time` by: a stock's day, week or
+    /// month ([`Session::calendar`]).
+    pub(crate) fn bar_sessions(&self, open_time: i64) -> Option<Sessions> {
+        self.calendar()?.sessions(open_time)
+    }
+
+    /// The `time` the script reads for the bar stamped `open_time`.
+    pub(crate) fn script_time(&self, open_time: i64) -> i64 {
+        self.bar_sessions(open_time)
+            .map_or(open_time, |sessions| sessions.open_ms)
+    }
+
+    /// The `time_close` the script reads: a stock's day, week or month closes with its last
+    /// session, any other bar at its end.
+    pub(crate) fn script_time_close(&self, bar: &Kline) -> i64 {
+        self.bar_sessions(bar.open_time)
+            .map_or_else(|| self.bar_end(bar), |sessions| sessions.close_ms)
     }
 
     /// The chart's bar length when it is told rather than read off the bars: a price-based

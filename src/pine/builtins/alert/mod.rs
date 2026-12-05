@@ -41,6 +41,7 @@ pub fn call(
     mintick: f64,
     bar_seconds: f64,
     bar: &Kline,
+    time: i64,
     range: SourceRange,
 ) -> Result<Option<AlertEvent>, Diagnostic> {
     if name == "alert" {
@@ -70,7 +71,10 @@ pub fn call(
             .and_then(RuntimeValue::text_value)
             .or_else(|| b.get("title").and_then(RuntimeValue::text_value))
             .unwrap_or("");
-        let message = render(template, &message_context(symbol, bar, flags, bar_seconds));
+        let message = render(
+            template,
+            &message_context(symbol, bar, time, flags, bar_seconds),
+        );
         Ok(record(
             state,
             site,
@@ -125,9 +129,11 @@ fn allocate(state: &mut RuntimeState) -> usize {
 fn message_context(
     symbol: &SymbolInfo,
     bar: &Kline,
+    time: i64,
     flags: &BarFlags,
     bar_seconds: f64,
 ) -> AlertMessageContext {
+    // `{{time}}` is the script's `time`; the event itself is keyed by the bar's stamp.
     AlertMessageContext {
         ticker: (!symbol.ticker.is_empty()).then(|| symbol.ticker.clone()),
         exchange: exchange_prefix(symbol),
@@ -137,12 +143,8 @@ fn message_context(
         low: Some(bar.low),
         close: Some(bar.close),
         volume: Some(bar.volume),
-        time_ms: Some(bar.open_time),
-        now_ms: if flags.is_realtime {
-            now_ms()
-        } else {
-            bar.open_time
-        },
+        time_ms: Some(time),
+        now_ms: if flags.is_realtime { now_ms() } else { time },
     }
 }
 
@@ -239,6 +241,7 @@ mod tests {
             0.01,
             3600.0,
             &bar(),
+            bar().open_time,
             SourceRange::ZERO,
         )
     }
