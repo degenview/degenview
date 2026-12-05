@@ -189,10 +189,14 @@ impl KlineSecurityDataProvider {
         let intrabars = fold.filter(|_| is_finer(key, chart.spacing_ms));
         // The first candle held was the first of its answer, which where the request began can
         // shape (Yahoo gives that one less than its volume): the older request reaches over it,
-        // and its copy is the one kept.
-        let overlap = held
-            .get(1)
-            .map_or(first.close_time + 1, |second| second.open_time);
+        // and its copy is the one kept. Not one the chart ends inside of: the older request would
+        // bring it whole, with what came after that end.
+        let reread = first.close_time < chart.end_ms;
+        let overlap = if reread {
+            first.close_time + 1
+        } else {
+            first.open_time
+        };
         // `expected`: how many candles the series would have with the older ones.
         let (wanted, plan, expected) = match intrabars {
             // Intrabars of the chart's whole span go by time.
@@ -226,7 +230,7 @@ impl KlineSecurityDataProvider {
                     symbol,
                     timeframe,
                     span: 0..overlap,
-                    count: asked - count + 1,
+                    count: asked - count + usize::from(reread),
                 };
                 (wanted, None, asked)
             }
@@ -949,6 +953,26 @@ mod tests {
                 .all(|w| w[1].open_time - w[0].open_time == HOUR)
         );
         assert_eq!(made.last(), hourly.last());
+    }
+
+    /// A replay stopped inside the held series' first candle has it half formed: an older request
+    /// reaching over it would bring the whole one, with what came after the replay's end.
+    #[test]
+    fn a_first_candle_the_chart_ends_inside_is_not_read_again() {
+        let key = series_key(3_600.0, SeriesDepth::Chart);
+        let half = held(1_000 * HOUR, HOUR, 1);
+        let chart = minutes(800 * HOUR, 1_000 * HOUR + HOUR / 2);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &half, |older| {
+            assert_eq!(older.span.end, 1_000 * HOUR);
+            let count = i64::try_from(older.count).unwrap();
+            Ok(held((1_000 - count) * HOUR, HOUR, count))
+        });
+        let Reach::Series(made) = reach else {
+            panic!("no series: {reach:?}");
+        };
+        assert_eq!(made.last(), half.last());
+        // The one that holds the chart's end and the warm-up before it, as a fetch gives them.
+        assert_eq!(made.len(), 201 + WARM_UP_CANDLES);
     }
 
     #[test]

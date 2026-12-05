@@ -465,8 +465,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `series_count`, or for intrabars of the chart's span, from `chart_intrabar_start`), or with only
   the older candles fetched and put before it. That request reaches over the held series' first
   candle and its copy is kept: a venue can shape the first candle of an answer by where the request
-  began (Yahoo gives it less than its volume). It must give what a fresh fetch would, so the whole
-  series is fetched instead for: intrabars from a series of its own length or the reverse;
+  began (Yahoo gives it less than its volume). Not a candle the chart ends inside of: the older
+  request would bring it whole. It must give what a fresh fetch would, so the whole series is
+  fetched instead for: intrabars from a series of its own length or the reverse;
   intrabars by `calc_bars_count` (the fetch's extra base candles seed a ticker construction); more
   than one request of the venue reaches (`CandleSource::request_reach`, in its base candles), and
   older candles at all where that is not one number (None: Kraken's newest 720, Alpaca's page window, Bitvavo's short pages, Tiingo, the
