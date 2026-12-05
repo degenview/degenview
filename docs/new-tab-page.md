@@ -51,7 +51,8 @@ Playing is not free: with a software renderer (a virtual machine, a missing grap
 take several cores. A bare pause icon in the page's top right corner stops it: the picture holds
 (`backdrop::Clock`, which carries on from there when played) and asks for no frames. The choice is the
 `newTab.animationPaused` setting (`store/new_tab.rs`), shared by every blank tab, kept on this computer
-(not synced). It plays by default. There is no reduced-motion setting in the app yet.
+(not synced). The click applies at once; the write follows off the UI thread (`store/deferred.rs`).
+It plays by default. There is no reduced-motion setting in the app yet.
 
 ## Checking it
 

@@ -117,7 +117,7 @@ impl ChartWorkspace {
         let animation_paused = self
             .store
             .lock()
-            .is_ok_and(|store| *store.new_tab_animation_paused_cached());
+            .is_ok_and(|store| store.new_tab_animation_paused());
         let input = empty_state::EmptyStateInput {
             favorites: &favorites,
             hidden_favorites,

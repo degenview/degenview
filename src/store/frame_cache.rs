@@ -189,11 +189,11 @@ impl Store {
             .get(self.change_stamp(), || self.default_chart_template())
     }
 
-    /// `new_tab_animation_paused`, read again only after a write.
-    pub fn new_tab_animation_paused_cached(&self) -> Arc<bool> {
+    /// The saved half of `new_tab_animation_paused`, read again only after a write.
+    pub(super) fn cached_new_tab_animation_paused(&self, read: impl FnOnce() -> bool) -> Arc<bool> {
         self.frame_caches
             .new_tab_animation_paused
-            .get(self.change_stamp(), || self.new_tab_animation_paused())
+            .get(self.change_stamp(), read)
     }
 
     /// How many of `event_id`'s webhook deliveries arrived, of how many were attempted; `None`
