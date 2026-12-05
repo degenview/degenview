@@ -187,6 +187,12 @@ impl KlineSecurityDataProvider {
             }
         };
         let intrabars = fold.filter(|_| is_finer(key, chart.spacing_ms));
+        // The first candle held was the first of its answer, which where the request began can
+        // shape (Yahoo gives that one less than its volume): the older request reaches over it,
+        // and its copy is the one kept.
+        let overlap = held
+            .get(1)
+            .map_or(first.close_time + 1, |second| second.open_time);
         // `expected`: how many candles the series would have with the older ones.
         let (wanted, plan, expected) = match intrabars {
             // Intrabars of the chart's whole span go by time.
@@ -201,7 +207,7 @@ impl KlineSecurityDataProvider {
                     source,
                     symbol,
                     timeframe: plan.base(),
-                    span: start..first.open_time,
+                    span: start..overlap,
                     count: MAX_SERIES_CANDLES,
                 };
                 (wanted, Some(plan), expected)
@@ -219,8 +225,8 @@ impl KlineSecurityDataProvider {
                     source,
                     symbol,
                     timeframe,
-                    span: 0..first.open_time,
-                    count: asked - count,
+                    span: 0..overlap,
+                    count: asked - count + 1,
                 };
                 (wanted, None, asked)
             }
@@ -243,8 +249,12 @@ impl KlineSecurityDataProvider {
             // The source does not serve older candles by themselves.
             Err(_) => return Reach::Whole,
         };
-        candles.retain(|candle| candle.open_time < first.open_time);
-        candles.extend_from_slice(held);
+        candles.retain(|candle| candle.open_time < overlap);
+        let read = candles.last().map(|candle| candle.open_time);
+        let rest = held
+            .iter()
+            .filter(|candle| read.is_none_or(|read| candle.open_time > read));
+        candles.extend(rest.cloned());
         if !fits(before_end(&candles)) {
             return Reach::Whole;
         }
@@ -904,14 +914,35 @@ mod tests {
         // 700 hours of chart, the one that holds its end and the warm-up.
         let wanted = 701 + WARM_UP_CANDLES;
         let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, |older| {
-            assert_eq!(older.span, 0..1_000 * HOUR);
-            assert_eq!(older.count, wanted - 500);
-            // One the held series has already.
+            assert_eq!(older.span, 0..1_001 * HOUR);
+            assert_eq!(older.count, wanted - 500 + 1);
+            // The newest of them is the first the held series has.
             let count = i64::try_from(older.count).unwrap();
             Ok(held((1_001 - count) * HOUR, HOUR, count))
         });
-        let first = (1_001 - (wanted as i64 - 500)) * HOUR;
-        assert_eq!(opens(reach), (first, 1_499 * HOUR, wanted - 1));
+        let first = (1_000 - (wanted as i64 - 500)) * HOUR;
+        assert_eq!(opens(reach), (first, 1_499 * HOUR, wanted));
+    }
+
+    /// A venue can shape the first candle of an answer by where its request began (Yahoo gives it
+    /// less than its volume), so the held one is not left in the middle of a longer series.
+    #[test]
+    fn the_first_candle_held_is_read_again_with_the_older_ones() {
+        let key = series_key(3_600.0, SeriesDepth::Chart);
+        let mut hourly = held(1_000 * HOUR, HOUR, 500);
+        hourly[0].volume = 0.0;
+        let chart = minutes(800 * HOUR, 1_500 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, |older| {
+            assert_eq!(older.span.end, 1_001 * HOUR);
+            Ok(held(500 * HOUR, HOUR, 501))
+        });
+        let Reach::Series(made) = reach else {
+            panic!("no series: {reach:?}");
+        };
+        let at = made.iter().position(|c| c.open_time == 1_000 * HOUR).unwrap();
+        assert_eq!(made[at].volume, held(0, HOUR, 1)[0].volume);
+        assert!(made.windows(2).all(|w| w[1].open_time - w[0].open_time == HOUR));
+        assert_eq!(made.last(), hourly.last());
     }
 
     #[test]
@@ -944,7 +975,7 @@ mod tests {
         assert_eq!(opens(reach), (11 * HOUR, 12 * HOUR - MINUTE, 60));
         // Starting earlier: only what lies before is fetched.
         let reach = KlineSecurityDataProvider::reach(&key, hours(9 * HOUR), &minutely, |older| {
-            assert_eq!(older.span, 9 * HOUR..10 * HOUR);
+            assert_eq!(older.span, 9 * HOUR..10 * HOUR + MINUTE);
             assert_eq!(older.timeframe, Timeframe::MINUTE_1);
             Ok(held(9 * HOUR, MINUTE, 60))
         });
