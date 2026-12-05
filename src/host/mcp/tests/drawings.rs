@@ -42,10 +42,13 @@ fn bitcoin(id: u64, store: &SharedStore) -> (ChartWorkspace, u64) {
 
 fn store_syncing(sync: Option<Reach>) -> SharedStore {
     let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
-    DrawingTemplateStore::new(store.clone()).set_prefs(&DrawingPrefs {
-        sync,
-        ..DrawingPrefs::default()
-    });
+    DrawingTemplateStore::new(store.clone()).sync_prefs(
+        &DrawingPrefs::default(),
+        &DrawingPrefs {
+            sync,
+            ..DrawingPrefs::default()
+        },
+    );
     store
 }
 
