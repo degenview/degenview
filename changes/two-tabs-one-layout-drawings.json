@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 9,
+    "text": {
+      "en": "With the same saved layout open in two tabs, saving one no longer erases drawings made in the other, and both tabs show them.",
+      "de": "Ist dasselbe gespeicherte Layout in zwei Tabs offen, löscht das Speichern im einen nicht mehr die Zeichnungen aus dem anderen, und beide Tabs zeigen sie.",
+      "es": "Con el mismo diseño guardado abierto en dos pestañas, guardar en una ya no borra los dibujos hechos en la otra, y ambas pestañas los muestran.",
+      "ru": "Если один сохранённый макет открыт в двух вкладках, сохранение в одной больше не стирает рисунки, сделанные в другой, и обе вкладки их показывают.",
+      "zh": "当同一个已保存布局在两个标签页中打开时，保存其中一个不会再抹掉另一个中画的绘图，两个标签页都会显示它们。"
+    }
+  }
+]

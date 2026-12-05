@@ -19,6 +19,10 @@
   they started from (`PersistedWorkspace::unsaved`), so a restart keeps them unsaved; the open
   layout's stored drawings are then merged in three ways. Never take the stored layout as that
   base: what it gained while the tab was closed would count as deleted here.
+- The same layout can be open in several tabs. A visible tab merges the stored drawings in after
+  any database write (`follow_stored_layout`) and every save merges first
+  (`merge_stored_layout`), so no tab writes over drawings it never saw. New drawings that took the
+  same id are both kept. Charts added or removed are still the last save's.
 - `ChartWorkspace::title()` (focused-chart title, else layout name, else “New tab”) names the OS
   window, accessibility label and Move Tab to Window rows. The strip paints a chart tab from
   `ChartWorkspace::tab_chart()` via `model::tab::title`: logo, symbol, `▲`/`▼`, price and change,

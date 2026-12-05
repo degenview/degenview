@@ -87,7 +87,7 @@ impl ChartWorkspace {
                 self.layout.drawings_version += 1;
             }
         }
-        self.adopt_remote_layout();
+        self.merge_stored_layout();
     }
 
     pub fn layout_snapshot(&self) -> LayoutSnapshot {
@@ -140,11 +140,24 @@ impl ChartWorkspace {
             .collect();
     }
 
-    /// Another Mac changed the layout this tab has open and iCloud Sync stored the merged result.
-    /// Brings its drawings into the live charts without losing what was drawn here since the last
-    /// save, and without writing anything back: without this the tab keeps showing (and with
-    /// Autosave later saves) the old drawings, which would delete the other Mac's from iCloud.
-    pub fn adopt_remote_layout(&mut self) {
+    /// Merges the stored layout in when the database has been written since this tab last looked.
+    pub(super) fn follow_stored_layout(&mut self) {
+        let stamp = self
+            .store
+            .lock()
+            .ok()
+            .and_then(|store| store.change_stamp());
+        if stamp.is_none() || stamp != self.layout.seen_stamp {
+            self.merge_stored_layout();
+            self.layout.seen_stamp = stamp;
+        }
+    }
+
+    /// Brings what the open layout's stored row holds into the live charts: another tab on the
+    /// layout saved it, or iCloud Sync merged another Mac's edit into it. Loses nothing drawn here
+    /// since the last save, and writes nothing back. A save does this first: a tab that wrote its
+    /// own lists over the row would delete what it never saw, and sync would carry that on.
+    pub fn merge_stored_layout(&mut self) {
         let Some(view) = self.active_view() else {
             return;
         };
@@ -253,6 +266,7 @@ impl ChartWorkspace {
     /// Writes the live layout over the open one, keeping its autosave choice. A failure leaves
     /// the layout dirty; `report` says whether to interrupt with an alert (autosave only flags it).
     pub(super) fn save_active(&mut self, report: bool) -> bool {
+        self.merge_stored_layout();
         let Some(existing) = self.active_view() else {
             return false;
         };
@@ -587,7 +601,7 @@ mod tests {
             chart,
             vec![rectangle(1, 100), unreadable(50), unreadable(51)],
         );
-        workspace.adopt_remote_layout();
+        workspace.merge_stored_layout();
         store_remote_drawings(
             &workspace,
             chart,
@@ -598,7 +612,7 @@ mod tests {
                 unreadable(52),
             ],
         );
-        workspace.adopt_remote_layout();
+        workspace.merge_stored_layout();
 
         let stored_ids = |drawings: &[Drawing]| -> Vec<u64> {
             drawings.iter().map(Drawing::stored_id).collect()
@@ -636,7 +650,7 @@ mod tests {
             chart,
             vec![rectangle(1, 100), rectangle(7, 700)],
         );
-        workspace.adopt_remote_layout();
+        workspace.merge_stored_layout();
 
         assert_eq!(live_ids(&workspace, chart), [1, 7]);
         assert!(
@@ -665,7 +679,7 @@ mod tests {
             chart,
             vec![rectangle(1, 100), rectangle(7, 700)],
         );
-        workspace.adopt_remote_layout();
+        workspace.merge_stored_layout();
 
         assert_eq!(live_ids(&workspace, chart), [1, 3, 7]);
         assert!(
@@ -760,6 +774,88 @@ mod tests {
         assert!(restored.is_dirty());
     }
 
+    fn rectangle_priced(id: u64, price: f64) -> Drawing {
+        let anchors = [
+            crate::model::Anchor {
+                time_ms: 100,
+                price,
+            },
+            crate::model::Anchor {
+                time_ms: 110,
+                price: price * 1.000_37,
+            },
+        ];
+        let tool = crate::model::Tool::Rectangle;
+        Drawing::build(tool, id, &anchors, tool.default_style()).expect("rectangle")
+    }
+
+    fn draw(workspace: &mut ChartWorkspace, chart: u64, id: u64) {
+        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(id, 300))]);
+    }
+
+    fn draw_at(workspace: &mut ChartWorkspace, chart: u64, id: u64, left: i64) {
+        workspace.apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(id, left))]);
+    }
+
+    /// A second tab on the layout the first has open.
+    fn two_tabs() -> (ChartWorkspace, ChartWorkspace, u64) {
+        let mut first = empty_workspace(8);
+        let chart = chart_with_drawings(&mut first, "BTCUSDT", &[1]);
+        assert!(first.save_named("Nico".to_owned(), Some(true)));
+        let second = restart(&first);
+        (first, second, chart)
+    }
+
+    #[test]
+    fn a_tab_never_saves_over_what_another_tab_saved_to_the_layout() {
+        let (mut first, mut second, chart) = two_tabs();
+        // Each tab hands its new drawing the next number it knows of: the same one.
+        draw(&mut first, chart, 2);
+        assert!(first.flush_autosave());
+        draw_at(&mut second, chart, 2, 600);
+        second.apply_drawing_commands(chart, vec![DrawingCommand::Add(rectangle(3, 900))]);
+
+        assert!(second.flush_autosave());
+
+        let stored = second.load_saved_views()[0].charts[0].drawings.clone();
+        let mut ids: Vec<u64> = stored.all().map(Drawing::id).collect();
+        ids.sort_unstable();
+        assert_eq!(ids.len(), 4, "the first and the three new ones: {ids:?}");
+        ids.dedup();
+        assert_eq!(ids.len(), 4, "each under an id of its own: {ids:?}");
+    }
+
+    #[test]
+    fn a_tab_shows_what_another_tab_saved_to_the_layout() {
+        let (mut first, mut second, chart) = two_tabs();
+        draw(&mut first, chart, 2);
+        assert!(first.flush_autosave());
+
+        second.follow_stored_layout();
+
+        assert_eq!(live_ids(&second, chart), [1, 2]);
+        assert!(!second.drawings_dirty());
+    }
+
+    #[test]
+    fn a_tabs_own_save_is_not_a_change_to_merge_back() {
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        assert!(workspace.save_named("Nico".to_owned(), Some(true)));
+        // Prices as a pointer gives them: all of a double's digits.
+        for step in 0..64u32 {
+            let price = 48_123.456_789 + f64::from(step) * 0.000_137_913_7;
+            let command = DrawingCommand::Add(rectangle_priced(u64::from(step) + 1, price));
+            workspace.apply_drawing_commands(chart, vec![command]);
+        }
+        assert!(workspace.flush_autosave());
+
+        workspace.follow_stored_layout();
+
+        assert!(workspace.history.can_undo(), "the undo steps stay");
+        assert!(!workspace.drawings_dirty());
+    }
+
     #[test]
     fn showing_another_market_is_not_a_drawing_edit() {
         use crate::model::watchlist::WatchlistInstrument;
@@ -772,7 +868,7 @@ mod tests {
         let other = WatchlistInstrument::from_market(DataSource::Binance, "ETHUSDT", "ETHUSDT");
         workspace.switch_chart(chart, &other, &ctx);
         assert!(!workspace.drawings_dirty(), "the sets moved, none changed");
-        workspace.adopt_remote_layout();
+        workspace.merge_stored_layout();
         assert!(!workspace.drawings_dirty());
         assert!(drawing_ids(&workspace, chart).is_empty());
     }
@@ -803,7 +899,7 @@ mod tests {
             .unwrap()
             .replace_saved_views(&views)
             .unwrap();
-        workspace.adopt_remote_layout();
+        workspace.merge_stored_layout();
 
         assert_eq!(live_ids(&workspace, chart), [7]);
         workspace.switch_chart(
@@ -833,7 +929,7 @@ mod tests {
             .unwrap()
             .replace_saved_views(&views)
             .unwrap();
-        workspace.adopt_remote_layout();
+        workspace.merge_stored_layout();
 
         assert!(workspace.flush_autosave());
         let saved = workspace.load_saved_views();
@@ -852,7 +948,7 @@ mod tests {
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
         assert!(workspace.save_named("Nico".to_owned(), Some(true)));
         workspace.apply_drawing_commands(chart, vec![DrawingCommand::Remove(1)]);
-        workspace.adopt_remote_layout();
+        workspace.merge_stored_layout();
         assert_eq!(
             live_ids(&workspace, chart),
             [2],
