@@ -11,7 +11,7 @@ use super::ChartWorkspace;
 use crate::i18n::{tr, tr_n};
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::{Drawing, DrawingCommand};
-use crate::store::drawing_template::DrawingTemplateStore;
+use crate::store::drawing_template::{DrawingPrefs, DrawingTemplateStore};
 use crate::ui::drawing::properties::{self, DrawingProperties};
 use crate::workspace::chart::drawing_sets::is_shared;
 use eframe::egui;
@@ -192,13 +192,20 @@ impl ChartWorkspace {
         }
     }
 
-    /// Saves the strip's options when they changed.
-    pub(super) fn save_drawing_prefs(&mut self) {
-        let prefs = self.tools.prefs;
-        if prefs != self.tools.saved_prefs {
-            self.tools.saved_prefs = prefs;
-            self.drawing_templates().set_prefs(&prefs);
-        }
+    /// Saves the strip's options this tab changed and takes up those chosen elsewhere: in
+    /// another tab, or on another Mac. The cursor stays the tab's own; the stored one is what
+    /// the next tab starts on.
+    pub(super) fn sync_drawing_prefs(&mut self) {
+        let (seen, mine) = (self.tools.saved_prefs, self.tools.prefs);
+        let now = self.drawing_templates().sync_prefs(&seen, &mine);
+        // Read again: opening the preferences for the first time also set the tab's cursor.
+        let cursor = if seen == mine {
+            self.tools.prefs.cursor
+        } else {
+            mine.cursor
+        };
+        self.tools.prefs = DrawingPrefs { cursor, ..now };
+        self.tools.saved_prefs = self.tools.prefs;
     }
 
     /// Opens the properties dialog of one drawing (replacing any other that was open).

@@ -84,7 +84,7 @@ impl ChartWorkspace {
                 ToolSidebarAction::ToggleFavorite(item) => self.toggle_favorite(item),
             }
         }
-        self.save_drawing_prefs();
+        self.sync_drawing_prefs();
         actions
     }
 
@@ -294,7 +294,7 @@ mod tests {
         workspace.tools.choose_cursor(CursorMode::Arrow);
         assert!(!workspace.tools.zoom_armed);
         // Saved with the strip's options, so the next tab starts on it.
-        workspace.save_drawing_prefs();
+        workspace.sync_drawing_prefs();
         assert_eq!(
             workspace.drawing_templates().prefs().cursor,
             CursorMode::Arrow
@@ -365,7 +365,7 @@ mod tests {
             workspace.tools.selection().is_none(),
             "nothing stays picked"
         );
-        workspace.save_drawing_prefs();
+        workspace.sync_drawing_prefs();
         assert_eq!(
             workspace.drawing_templates().prefs().cursor,
             CursorMode::Dot,
@@ -394,7 +394,7 @@ mod tests {
         let _ = workspace.drawing_templates();
         assert!(workspace.tools.values_tooltip());
         workspace.tools.toggle_values_tooltip();
-        workspace.save_drawing_prefs();
+        workspace.sync_drawing_prefs();
         assert!(!workspace.drawing_templates().prefs().values_tooltip);
     }
 }

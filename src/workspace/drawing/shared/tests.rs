@@ -186,6 +186,50 @@ fn a_drawing_shared_in_a_layout_stays_in_it() {
 }
 
 #[test]
+fn the_choices_made_in_one_tab_are_every_tabs_at_once() {
+    use crate::model::{CursorMode, MagnetMode};
+    let mut first = empty_workspace(1);
+    let mut second = ChartWorkspace::empty(
+        2,
+        first.timeframe(),
+        first.watchlist.clone(),
+        first.quote_book.clone(),
+        first.quote_coordinator.clone(),
+        first.store.clone(),
+    );
+    let chart = chart_with_drawings(&mut second, "BTCUSDT", &[]);
+    first.follow_shared_drawings();
+    second.follow_shared_drawings();
+    second.tools.choose_cursor(CursorMode::Dot);
+    second.sync_drawing_prefs();
+
+    // Chosen in the first tab: new drawings are the chart's own, and the magnet is strong.
+    share_new_ones(&mut first, None);
+    first.tools.prefs.magnet = MagnetMode::Strong;
+    first.tools.choose_cursor(CursorMode::Arrow);
+    first.sync_drawing_prefs();
+
+    second.follow_shared_drawings();
+    assert_eq!(second.tools.prefs.sync, None);
+    assert_eq!(second.tools.magnet(), MagnetMode::Strong);
+    assert_eq!(second.tools.chosen_cursor(), CursorMode::Dot, "its own");
+    let drawn = draw(&mut second, chart, 100);
+    assert!(
+        drawn < FIRST_ID,
+        "the chart's own, as chosen in the first tab"
+    );
+
+    // Saving an option of its own undoes nothing chosen in the first tab.
+    second.tools.toggle_values_tooltip();
+    second.sync_drawing_prefs();
+    let stored = second.drawing_templates().prefs();
+    assert_eq!(stored.sync, None);
+    assert_eq!(stored.magnet, MagnetMode::Strong);
+    assert_eq!(stored.cursor, CursorMode::Arrow);
+    assert!(!stored.values_tooltip);
+}
+
+#[test]
 fn an_unnamed_tab_keeps_its_layout_drawings_until_the_first_save() {
     let (mut workspace, chart) = sharing(Reach::Layout, &[]);
     let second = another_chart(&mut workspace);

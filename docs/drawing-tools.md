@@ -395,6 +395,9 @@ The market includes the exchange, so spot and perpetual stay apart.
 * **Choosing.** The tool strip's globe sets the mode new drawings take (`DrawingPrefs::sync`,
   synced between Macs; Sync in layout unless chosen otherwise). A drawing's own mode is changed
   from its menu on the chart or in the Object tree, which marks shared drawings.
+* **One set of options.** The default mode, the magnet and the strip's other options are the
+  app's, not a tab's: every tab takes up a change when it next draws
+  (`ChartWorkspace::sync_drawing_prefs`) and writes only what it changed itself.
 * **Moving between own and shared** gives the drawing a new id (`DrawingCommand::Share`): the two
   are numbered apart. Taking a drawing out of sync leaves it on the chart it was changed on.
 * **A group has one mode.** Changing a member changes the group; grouping drawings of different
