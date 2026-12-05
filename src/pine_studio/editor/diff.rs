@@ -73,20 +73,23 @@ fn lines(text: &str) -> Vec<&str> {
     text.split_inclusive('\n').collect()
 }
 
+/// The line-by-line edit script, over anything that compares as lines do.
+fn line_ops<T: Eq + Hash>(old: &[T], new: &[T], deadline: Option<Instant>) -> Vec<DiffOp> {
+    similar::capture_diff_slices_deadline(Algorithm::Myers, old, new, deadline)
+}
+
 impl DiffSnapshot {
     pub fn compute(saved: &str, current: &str) -> Self {
+        Self::compute_until(saved, current, Instant::now() + DEADLINE)
+    }
+
+    fn compute_until(saved: &str, current: &str, deadline: Instant) -> Self {
         if saved == current {
             return Self::default();
         }
         let old = lines(saved);
         let new = lines(current);
-        let ops = similar::capture_diff_slices_deadline(
-            Algorithm::Myers,
-            &old,
-            &new,
-            Some(Instant::now() + DEADLINE),
-        );
-        let hunks = ops
+        let hunks = line_ops(&old, &new, Some(deadline))
             .into_iter()
             .filter_map(|op| {
                 let (kind, old_lines, new_lines) = match op {
@@ -350,6 +353,7 @@ pub fn revert_edit(hunk: &DiffHunk, current: &str) -> Result<Edit, Stale> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
 
     fn hunks(saved: &str, current: &str) -> Vec<DiffHunk> {
         DiffSnapshot::compute(saved, current).hunks
@@ -736,30 +740,76 @@ mod tests {
         }
     }
 
-    #[test]
-    fn diffing_a_big_script_is_fast() {
-        for count in [500usize, 5_000] {
-            let saved: String = (0..count)
-                .map(|i| format!("value{i} = ta.sma(close, {i})\n"))
-                .collect();
-            let mut current = saved.clone();
-            for step in (0..count).step_by(count / 20) {
-                current = current.replace(
-                    &format!("value{step} = ta.sma(close, {step})\n"),
-                    &format!("value{step} = ta.ema(close, {step})\nextra{step} = 1\n"),
-                );
-            }
-            let started = std::time::Instant::now();
-            let snapshot = DiffSnapshot::compute(&saved, &current);
-            let took = started.elapsed();
-            println!(
-                "diff {count} lines, {} hunks: {took:?}",
-                snapshot.hunks().len()
+    /// `count` lines of a script, and the same with every 20th part of it changed.
+    fn big_script(count: usize) -> (String, String) {
+        let saved: String = (0..count)
+            .map(|i| format!("value{i} = ta.sma(close, {i})\n"))
+            .collect();
+        let mut current = saved.clone();
+        for step in (0..count).step_by(count / 20) {
+            current = current.replace(
+                &format!("value{step} = ta.sma(close, {step})\n"),
+                &format!("value{step} = ta.ema(close, {step})\nextra{step} = 1\n"),
             );
-            assert_eq!(snapshot.hunks().len(), 20);
-            // Loose: unoptimised test builds are an order slower than release.
-            assert!(took < Duration::from_millis(250), "{took:?}");
         }
+        (saved, current)
+    }
+
+    /// A line that counts how often it is compared.
+    struct Counted<'a>(&'a str, &'a Cell<usize>);
+
+    impl PartialEq for Counted<'_> {
+        fn eq(&self, other: &Self) -> bool {
+            self.1.set(self.1.get() + 1);
+            self.0 == other.0
+        }
+    }
+
+    impl Eq for Counted<'_> {}
+
+    impl Hash for Counted<'_> {
+        fn hash<H: Hasher>(&self, state: &mut H) {
+            self.0.hash(state);
+        }
+    }
+
+    /// The cost is counted, not timed, so a busy machine cannot change the answer: comparisons
+    /// grow with the script's length, not with its square as a table of every pair of lines would.
+    #[test]
+    fn diffing_a_big_script_compares_each_line_only_a_few_times() {
+        for count in [500usize, 5_000] {
+            let (saved, current) = big_script(count);
+            let compared = Cell::new(0);
+            let counted = |text| -> Vec<Counted<'_>> {
+                lines(text)
+                    .into_iter()
+                    .map(|line| Counted(line, &compared))
+                    .collect()
+            };
+            let (old, new) = (counted(&saved), counted(&current));
+            line_ops(&old, &new, None);
+            let budget = 40 * (old.len() + new.len());
+            println!("diff {count} lines: {} of {budget}", compared.get());
+            assert!(
+                compared.get() <= budget,
+                "{count} lines took {} comparisons",
+                compared.get()
+            );
+        }
+    }
+
+    /// What keeps a pathological pair from stalling the editor is the deadline: past it the diff
+    /// is coarser, and still one that reverts to the saved text.
+    #[test]
+    fn a_diff_that_runs_out_of_time_is_still_a_valid_one() {
+        let (saved, current) = big_script(5_000);
+        let mut text = current;
+        let late = DiffSnapshot::compute_until(&saved, &text, Instant::now());
+        for hunk in late.hunks().iter().rev() {
+            text = revert_edit(hunk, &text).expect("current").apply(&text);
+        }
+        assert!(!late.is_clean());
+        assert_eq!(text, saved);
     }
 
     #[test]

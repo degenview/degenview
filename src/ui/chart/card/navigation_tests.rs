@@ -186,7 +186,7 @@ impl Rig {
             pos,
             button: egui::PointerButton::Primary,
             pressed,
-            modifiers: Modifiers::NONE,
+            modifiers: self.modifiers,
         }
     }
 
@@ -323,6 +323,170 @@ fn dragging_left_moves_toward_newer_bars_and_then_into_empty_space() {
     rig.drag(from, Vec2::new(-150.0, 0.0));
     assert!(rig.offset() < 0.0, "past the newest bar: {}", rig.offset());
     assert!(!rig.card.viewport.horizontal.follows_latest());
+}
+
+#[test]
+fn shift_and_a_drag_measures_instead_of_panning() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.drag(from, Vec2::new(100.0, 40.0));
+    rig.modifiers = Modifiers::NONE;
+    rig.frames(&[]);
+    assert_eq!(rig.offset(), 0.0, "the chart stayed");
+    assert!(rig.card.viewport.vertical.is_auto());
+    assert!(rig.card.measure_drawing().is_some());
+    assert_eq!(rig.commands, 0, "no drawing was added");
+    // A plain drag pans again and takes the measurement with it.
+    rig.drag(from, Vec2::new(100.0, 0.0));
+    assert!(rig.offset() > 0.0);
+    assert!(rig.card.measure_drawing().is_none());
+}
+
+#[test]
+fn escape_takes_a_measurement_off_even_under_a_pointer_the_drawing_layer_does_not_have() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.drag(from, Vec2::new(100.0, 40.0));
+    rig.modifiers = Modifiers::NONE;
+    // Zoom In takes the pointer from the layer; the key is still the measurement's.
+    rig.card.set_zoom_armed(true);
+    rig.escape_consumed = false;
+    rig.frame(vec![egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }]);
+    assert!(rig.card.measure_drawing().is_none());
+    assert!(rig.escape_consumed);
+}
+
+#[test]
+fn a_half_placed_measurement_gives_way_to_picking_bars() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.press(from);
+    rig.release(from);
+    rig.modifiers = Modifiers::NONE;
+    assert!(rig.card.measure_drawing().is_some());
+    rig.selecting = true;
+    rig.frames(&[]);
+    assert!(rig.card.measure_drawing().is_none());
+}
+
+/// A chart with a measurement whose second point is still to be set.
+fn half_measured() -> Rig {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.press(from);
+    rig.release(from);
+    rig.modifiers = Modifiers::NONE;
+    rig.frames(&[]);
+    assert!(rig.card.measure_drawing().is_some());
+    rig
+}
+
+#[test]
+fn a_half_placed_measurement_leaves_the_axes_to_be_dragged() {
+    let mut rig = half_measured();
+    let before = rig.range();
+    rig.drag(rig.on_price_axis(), Vec2::new(0.0, 80.0));
+    assert_ne!(rig.range(), before, "the prices stretched");
+    let width = rig.slot_width();
+    rig.drag(rig.on_time_axis(), Vec2::new(80.0, 0.0));
+    assert_ne!(rig.slot_width(), width, "the bars stretched");
+    assert!(rig.card.measure_drawing().is_some(), "still being placed");
+}
+
+#[test]
+fn a_drag_of_the_plot_places_the_second_point_and_does_not_pan() {
+    let mut rig = half_measured();
+    rig.drag(rig.in_plot(), Vec2::new(90.0, 30.0));
+    assert_eq!(rig.offset(), 0.0);
+    assert!(rig.card.measure_drawing().is_some());
+}
+
+#[test]
+fn a_long_press_between_the_two_clicks_shows_no_values_tooltip() {
+    for measuring in [false, true] {
+        let mut rig = if measuring {
+            half_measured()
+        } else {
+            Rig::new()
+        };
+        rig.card.set_values_tooltip(true);
+        rig.press(rig.in_plot());
+        for _ in 0..60 {
+            rig.frame(Vec::new());
+        }
+        assert_eq!(rig.card.shows_values_tooltip(), !measuring);
+    }
+}
+
+/// A chart with a Trend Line waiting for its second click.
+fn half_drawn() -> Rig {
+    let mut rig = Rig::new();
+    rig.tool = crate::model::Tool::TrendLine;
+    let from = rig.in_plot();
+    rig.press(from);
+    rig.release(from);
+    rig.frames(&[]);
+    rig
+}
+
+/// The click that gives a half drawn Trend Line its second point.
+fn finish_the_line(rig: &mut Rig) {
+    let at = rig.in_plot() + Vec2::new(120.0, 40.0);
+    assert_eq!(rig.commands, 0, "not placed yet");
+    rig.press(at);
+    rig.release(at);
+    assert_eq!(rig.commands, 1, "the line was still waiting");
+}
+
+#[test]
+fn a_half_placed_drawing_leaves_the_axes_to_be_dragged() {
+    let mut rig = half_drawn();
+    let before = rig.range();
+    rig.drag(rig.on_price_axis(), Vec2::new(0.0, 80.0));
+    assert_ne!(rig.range(), before, "the prices stretched");
+    let width = rig.slot_width();
+    rig.drag(rig.on_time_axis(), Vec2::new(80.0, 0.0));
+    assert_ne!(rig.slot_width(), width, "the bars stretched");
+    finish_the_line(&mut rig);
+}
+
+#[test]
+fn a_drag_begun_on_an_axis_places_no_point_though_it_ends_on_the_plot() {
+    let mut rig = half_drawn();
+    let from = rig.on_price_axis();
+    rig.drag(from, rig.in_plot() - from);
+    finish_the_line(&mut rig);
+}
+
+#[test]
+fn a_drag_of_the_plot_places_the_next_point_and_does_not_pan() {
+    let mut rig = half_drawn();
+    rig.drag(rig.in_plot(), Vec2::new(90.0, 30.0));
+    assert_eq!(rig.offset(), 0.0);
+    assert!(rig.card.viewport.vertical.is_auto());
+    assert_eq!(rig.commands, 1);
+}
+
+#[test]
+fn the_axes_show_their_resize_pointers_while_a_drawing_is_half_placed() {
+    let mut rig = half_drawn();
+    for (at, icon) in [
+        (rig.on_price_axis(), egui::CursorIcon::ResizeVertical),
+        (rig.on_time_axis(), egui::CursorIcon::ResizeHorizontal),
+    ] {
+        rig.frames(&[egui::Event::PointerMoved(at)]);
+        assert_eq!(rig.cursor, icon);
+    }
 }
 
 #[test]

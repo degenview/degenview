@@ -227,7 +227,11 @@ impl ChartCard {
 
     /// The scripts' last runs, frozen for a snapshot to draw whatever happens to them next.
     pub fn snapshot_outputs(&self, input: &SnapshotInput) -> FrozenOutputs {
-        let constructed = self.constructed_for(input.candles, self.plotted_type(input.source));
+        let constructed = self.constructed_for(
+            input.candles,
+            self.plotted_type(input.source),
+            (input.symbol, input.source),
+        );
         let bars = constructed
             .as_ref()
             .map_or(input.candles, |built| built.klines.as_slice());
@@ -251,16 +255,14 @@ impl ChartCard {
             return Err(SnapshotError::Empty);
         }
         let source = input.source;
-        if source == DataSource::CoinMarketCap
-            && degenview_market_core::market::cmc::is_latest(input.symbol)
-        {
+        if body::draws_gauge(input.symbol, source) {
             return Err(SnapshotError::Unsupported);
         }
         let frame = &input.frame;
         let style = CanvasStyle::resolve(&self.appearance.canvas).restyled(frame.restyle);
         let line = source.is_line_chart();
         let chart_type = self.plotted_type(source);
-        let constructed = self.constructed_for(candles, chart_type);
+        let constructed = self.constructed_for(candles, chart_type, (input.symbol, source));
         let bars: &[Kline] = constructed
             .as_ref()
             .map_or(candles, |built| built.klines.as_slice());
@@ -302,6 +304,7 @@ impl ChartCard {
             }),
             countdown: input.countdown,
             extended: input.extended,
+            delay: self.shown_delay(input.symbol, source),
         };
         let layout = self.frame_layout(&data, framing, rect, 0.0, painter, &style);
         let view = self

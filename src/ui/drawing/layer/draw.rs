@@ -13,6 +13,7 @@ use crate::model::drawings::style::{
 use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::chart::canvas::{dash_pattern, dashed};
 use crate::ui::chart::price_text;
+use crate::ui::chart::time_tag;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{ArrowReadout, HANDLE_RADIUS};
@@ -1096,6 +1097,7 @@ pub(super) fn paint_tag(
     plot: Rect,
     proj: &Projection,
     style: &CanvasStyle,
+    time_text: &dyn Fn(i64) -> String,
 ) {
     match tag {
         Tag::Price { y, price, color } => {
@@ -1116,28 +1118,15 @@ pub(super) fn paint_tag(
                 Color32::WHITE,
             );
         }
-        Tag::Time { x, time_ms, color } => {
-            let width = 116.0 * style.time_size / 9.0;
-            let height = style.time_axis_height() - 6.0;
-            // Kept on the chart, so a line at its edge still shows a whole tag.
-            let x = crate::ui::kit::fit::keep_within(
-                x,
-                plot.left() + width / 2.0,
-                plot.right() - width / 2.0,
-            );
-            let area = Rect::from_center_size(
-                Pos2::new(x, rect.bottom() - style.time_axis_height() / 2.0),
-                vec2(width, height),
-            );
-            painter.rect_filled(area, 3.0, series::color(color).to_opaque());
-            painter.text(
-                area.center(),
-                Align2::CENTER_CENTER,
-                crate::format::timestamp(time_ms),
-                style.time_font(),
-                Color32::WHITE,
-            );
-        }
+        Tag::Time { x, time_ms, color } => time_tag::paint(
+            painter,
+            plot,
+            rect,
+            x,
+            time_text(time_ms),
+            series::color(color).to_opaque(),
+            style,
+        ),
     }
 }
 

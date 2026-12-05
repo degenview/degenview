@@ -80,6 +80,15 @@ pub trait SecurityDataProvider: Send {
         self.candles(key)
     }
 
+    /// How late the prices of `symbol` are published, as [`SymbolInfo::data_delay_ms`] says of the
+    /// chart's own. On time unless said.
+    ///
+    /// [`SymbolInfo::data_delay_ms`]: crate::pine::compiler::program::SymbolInfo::data_delay_ms
+    fn data_delay_ms(&self, symbol: &str) -> i64 {
+        let _ = symbol;
+        0
+    }
+
     /// Where `symbol`'s market cuts its buckets, so a higher timeframe of it closes where its
     /// candles do (a stock's day at the close, not at midnight). The UTC grid unless said.
     fn grid(&self, symbol: &str) -> Grid {

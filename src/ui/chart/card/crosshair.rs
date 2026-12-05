@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::i18n::{tr, tr_c};
-use crate::model::chart::sync::TimeAxis;
 use crate::model::chart::viewport::zoom::Slots;
+use crate::ui::chart::time_tag;
 use degenview_market_core::market::bucket::{Calendar, Grid};
 
 /// A part of the chart the crosshair's lines run through.
@@ -15,25 +15,28 @@ enum Area {
 }
 
 impl ChartCard {
-    /// Where the crosshair's column lies on this chart's plot. The owner's is under its pointer.
-    /// Any other chart's is at the same instant, wherever that falls on its own bars; a chart
+    /// Where the crosshair's column lies on this chart's plot: always the middle of a slot. The
+    /// owner's is the slot under its pointer, as TradingView's, which jumps from bar to bar.
+    /// Any other chart's is on its own bar that holds the time of the bar under that pointer; a chart
     /// without a time scale, or one that does not reach the instant on screen, has none.
     pub(super) fn crosshair_column(
         &self,
         crosshair: &CrosshairInfo,
         chart_id: u64,
-        source: DataSource,
+        market: (&str, DataSource),
         plot: Rect,
         slots: Slots,
         bars: &[Kline],
     ) -> Option<f32> {
         if crosshair.owner_id == chart_id {
-            return Some(plot.left() + plot.width() * crosshair.x_fraction as f32);
+            let pointer = plot.left() + plot.width() * crosshair.x_fraction as f32;
+            return Some(slots.middle_under(pointer, (plot.left(), plot.right())));
         }
-        if !self.takes_part_in_sync(source) {
+        if !self.takes_part_in_sync(market.1) {
             return None;
         }
-        let x = slots.x(TimeAxis::new(bars).x_at(crosshair.time?)?);
+        let slot = self.sync_axis(market, bars).slot_of(crosshair.time?)?;
+        let x = slots.x(slot + 0.5);
         plot.x_range().contains(x).then_some(x)
     }
 
@@ -144,11 +147,12 @@ impl ChartCard {
         let bar = usize::try_from(raw_index)
             .ok()
             .and_then(|index| candles.get(index).map(|candle| (index, candle)));
-        // A point can be picked where there is no bar yet: its time is shown there too.
+        // Past the newest bar the axis goes on, so the time is named there too; and a point can
+        // be picked where there is no bar at all.
+        let ahead = info.calendar.is_some() && raw_index >= candles.len() as isize;
         let time = bar.map(|(_, candle)| candle.open_time).or_else(|| {
-            asked?;
-            let times = TimeIndex::new(candles, info.calendar);
-            Some(times.time_at(raw_index as f64))
+            (ahead || asked.is_some())
+                .then(|| TimeIndex::new(candles, info.calendar).time_at(raw_index as f64))
         });
         if let Some(time_ms) = time
             && caps.axis_tags
@@ -201,21 +205,14 @@ impl ChartCard {
         style: &CanvasStyle,
         grid: Grid,
     ) {
-        let time_tag = Rect::from_center_size(
-            Pos2::new(x, rect.bottom() - style.time_axis_height() / 2.0),
-            Vec2::new(self.time_tag_width(style), style.time_axis_height() - 6.0),
-        )
-        .intersect(Rect::from_min_max(
-            Pos2::new(plot.left(), plot.bottom()),
-            Pos2::new(plot.right(), rect.bottom()),
-        ));
-        painter.rect_filled(time_tag, 3.0, Color32::from_gray(79));
-        painter.text(
-            time_tag.center(),
-            Align2::CENTER_CENTER,
-            self.time_text(time_ms, grid),
-            style.time_font(),
-            Color32::WHITE,
+        time_tag::paint(
+            painter,
+            plot,
+            rect,
+            x,
+            time_tag::text(time_ms, self.timeframe, grid),
+            Color32::from_gray(79),
+            style,
         );
     }
 
