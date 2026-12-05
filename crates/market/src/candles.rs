@@ -2,8 +2,19 @@
 //! it. Bucket boundaries, folds and gap filling are `degenview_market_core::market::bucket`.
 
 use crate::error::ProviderError;
+use degenview_market_core::VenueSymbol;
 use degenview_market_core::market::bucket::FoldPlan;
 use degenview_market_core::{Kline, Listing, Timeframe};
+
+/// [`plan`] for one known market, on the hours it keeps ([`VenueSymbol::plan`]).
+pub(crate) fn market_plan(
+    symbol: &VenueSymbol,
+    timeframe: Timeframe,
+) -> Result<FoldPlan, ProviderError> {
+    symbol
+        .plan(timeframe)
+        .ok_or_else(|| ProviderError::unsupported(symbol.listing(), timeframe))
+}
 
 /// How a source's market makes `timeframe` from the candles it has, or the error that it cannot.
 pub(crate) fn plan(

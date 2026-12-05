@@ -8,6 +8,7 @@
 //! non-empty records, header = line 1, as before.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::portfolio::holdable;
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioHolding, PortfolioSnapshot,
     PortfolioSource, PortfolioTransaction, PortfolioTransactionType,
@@ -363,6 +364,25 @@ pub fn preview(csv: &str, portfolios: &[Portfolio], mint: &mut Mint) -> CsvPrevi
                 .push(tr!("Line {line}: missing asset_id.", line = line));
             continue;
         }
+        let asset = PortfolioAsset {
+            key: value("asset_id").to_owned(),
+            symbol: value("symbol").to_owned(),
+            name: match value("name") {
+                "" => value("symbol"),
+                name => name,
+            }
+            .to_owned(),
+            source,
+            quote_currency: currency,
+            metadata: HashMap::new(),
+        };
+        if !holdable(source, asset.market_symbol()) {
+            result.errors.push(tr!(
+                "Line {line}: this market can't be held in a portfolio.",
+                line = line
+            ));
+            continue;
+        }
         let price = decimal(value("price")).filter(|price| *price >= 0.0);
         if price.is_none() && !value("price").trim().is_empty() {
             result.errors.push(tr!(
@@ -380,22 +400,11 @@ pub fn preview(csv: &str, portfolios: &[Portfolio], mint: &mut Mint) -> CsvPrevi
             continue;
         }
         let fee_currency = parse_currency(value("fee_currency")).unwrap_or(currency);
-        let name = match value("name") {
-            "" => value("symbol"),
-            name => name,
-        };
         let external_id = Some(value("external_id").to_owned()).filter(|id| !id.is_empty());
         let transaction = PortfolioTransaction {
             id: (mint.next_id)(),
             portfolio_id: portfolio.id,
-            asset: PortfolioAsset {
-                key: value("asset_id").to_owned(),
-                symbol: value("symbol").to_owned(),
-                name: name.to_owned(),
-                source,
-                quote_currency: currency,
-                metadata: HashMap::new(),
-            },
+            asset,
             kind,
             quantity,
             price,
@@ -812,6 +821,21 @@ mod tests {
             ..original
         };
         assert_eq!(*imported, expected);
+    }
+
+    #[test]
+    fn a_row_naming_an_index_is_refused() {
+        let csv = format!(
+            "{HEADER}\n\
+             Main,Yahoo Finance:^GSPC,^GSPC,S&P 500,Yahoo Finance,Buy,1,100,USD,0,USD,\
+             2024-03-05T14:30:00Z,,id"
+        );
+        let result = run(|mint| preview(&csv, &portfolios(), mint));
+        assert!(result.transactions.is_empty());
+        assert_eq!(
+            result.errors,
+            ["Line 2: this market can't be held in a portfolio."]
+        );
     }
 
     #[test]
