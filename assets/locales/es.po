@@ -22206,3 +22206,43 @@ msgstr "Línea de estado"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "Los parámetros con que se calcula un indicador, tras su nombre."
+
+#: src/ui/workspace/toolbar.rs
+msgid "1 chart"
+msgstr "1 gráfico"
+
+#: src/ui/workspace/toolbar.rs
+msgid "2 charts"
+msgstr "2 gráficos"
+
+#: src/ui/workspace/toolbar.rs
+msgid "3 charts"
+msgstr "3 gráficos"
+
+#: src/ui/workspace/toolbar.rs
+msgid "4 charts"
+msgstr "4 gráficos"
+
+#: src/ui/workspace/toolbar.rs
+msgid "5 charts"
+msgstr "5 gráficos"
+
+#: src/ui/workspace/toolbar.rs
+msgid "6 charts"
+msgstr "6 gráficos"
+
+#: src/model/chart/context/mod.rs
+msgid "Close chart"
+msgstr "Cerrar gráfico"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "Duplicar gráfico"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Select grid layout"
+msgstr "Seleccionar diseño de cuadrícula"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Sync Symbol"
+msgstr "Sincronizar símbolo"

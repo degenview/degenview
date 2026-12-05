@@ -28,11 +28,20 @@ impl ChartCard {
         watchlists: &[WatchlistMembership],
         action: &mut ChartCardAction,
         drag_id: u64,
+        multi: bool,
     ) {
         let header_width = ui.available_width();
         // The body sets the card's own copy; the header is drawn from the market it is given.
         let places = source.quoted_decimals(symbol);
-        // The right end holds the star and little else.
+        // A multi-chart card closes itself; CoinMarketCap's single chart has nothing else to close.
+        let show_close = multi || source == DataSource::CoinMarketCap;
+        let buttons_width = if show_close {
+            BTN_SIZE * 2.0 + BTN_GAP
+        } else {
+            BTN_SIZE
+        };
+        let buttons_reserved = buttons_width + BUTTONS_GAP_AFTER + BUTTONS_RIGHT_PAD;
+        // The right end holds the star, the close cross and little else.
         let paper_price = if self.paper.trading_enabled {
             candles
                 .last()
@@ -54,11 +63,11 @@ impl ChartCard {
             } else {
                 0.0
             }
-            // The star and the gap after it.
-            + STAR_END
-            // And what the pills need beyond the star to stay clear of the price axis.
+            // The star and close buttons and the gap after them.
+            + buttons_reserved
+            // And what the pills need beyond the buttons to stay clear of the price axis.
             + if paper_price.is_some() || live_pills {
-                (self.axis_clearance() - STAR_END).max(0.0)
+                (self.axis_clearance() - buttons_reserved).max(0.0)
             } else {
                 0.0
             };
@@ -319,18 +328,8 @@ impl ChartCard {
                 });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if source == DataSource::CoinMarketCap
-                        && icons::button(
-                            ui,
-                            Icon::Xmark,
-                            27.0,
-                            theme::text_secondary(),
-                            tr!("Remove Chart"),
-                        )
-                        .clicked()
-                    {
-                        action.remove_requested = true;
-                    }
+                    ui.spacing_mut().item_spacing.x = BUTTONS_GAP_AFTER;
+                    ui.add_space(BUTTONS_RIGHT_PAD);
                     let favorite_icon = if is_favorite {
                         Icon::StarFill
                     } else {
@@ -346,18 +345,38 @@ impl ChartCard {
                     } else {
                         tr!("Add to watchlist")
                     };
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    // At the header's top, not centred in it: the star then sits the same distance
-                    // from the card's top edge as from its right edge.
+                    // The star and the close cross share one compact row at the header's top.
                     let favorite = ui
                         .allocate_ui_with_layout(
-                            Vec2::new(27.0, ui.available_height()),
+                            Vec2::new(buttons_width, ui.available_height()),
                             egui::Layout::top_down(egui::Align::Min),
                             |ui| {
-                                // The star's points sit low in its square and its sides inset
-                                // from it: lift it until the two margins read the same.
-                                ui.add_space(-3.5);
-                                icons::button(ui, favorite_icon, 27.0, favorite_color, favorite_tip)
+                                ui.add_space(-1.0);
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = BTN_GAP;
+                                    let favorite = icons::button(
+                                        ui,
+                                        favorite_icon,
+                                        BTN_SIZE,
+                                        favorite_color,
+                                        favorite_tip,
+                                    );
+                                    if show_close
+                                        && icons::button(
+                                            ui,
+                                            Icon::Xmark,
+                                            BTN_SIZE,
+                                            theme::text_secondary(),
+                                            tr!("Remove Chart"),
+                                        )
+                                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                        .clicked()
+                                    {
+                                        action.remove_requested = true;
+                                    }
+                                    favorite
+                                })
+                                .inner
                             },
                         )
                         .inner;
@@ -424,8 +443,14 @@ impl ChartCard {
     }
 }
 
-/// How far from the header's right edge the star's own room reaches: its width and the gap after.
-const STAR_END: f32 = 27.0 + 4.0;
+/// Compact size for the header buttons (favorite star and close cross).
+const BTN_SIZE: f32 = 18.0;
+/// Spacing between the star and the close cross.
+const BTN_GAP: f32 = 2.0;
+/// Gap after the button group before adjacent elements like trade pills.
+const BUTTONS_GAP_AFTER: f32 = 4.0;
+/// Extra breathing room to the right of the rightmost header button.
+const BUTTONS_RIGHT_PAD: f32 = 3.0;
 
 /// The gap between the trade pills and the price axis they must stay left of.
 const AXIS_GAP: f32 = 8.0;

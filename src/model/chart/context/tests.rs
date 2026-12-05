@@ -855,3 +855,18 @@ fn the_status_line_menu_greys_inputs_while_titles_are_off() {
     // Greyed, and still checked: the choice is kept for when the titles come back.
     assert_eq!(greyed, [("Indicator inputs".to_owned(), true)]);
 }
+
+#[test]
+fn duplicate_is_always_offered_and_close_needs_another_chart() {
+    let menu = menu(&context(Some(1.0)), &facts());
+    assert!(find(&menu, &Command::DuplicateChart).is_some());
+    assert!(find(&menu, &Command::CloseChart).is_none());
+
+    let facts = Facts {
+        can_close: true,
+        ..facts()
+    };
+    let with_close = super::menu(&context(Some(1.0)), &facts);
+    let close = find(&with_close, &Command::CloseChart).expect("close");
+    assert_eq!(close.label, "Close chart");
+}

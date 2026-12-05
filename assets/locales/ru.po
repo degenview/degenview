@@ -23936,3 +23936,43 @@ msgstr "Строка состояния"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "Параметры расчёта индикатора после его названия."
+
+#: src/ui/workspace/toolbar.rs
+msgid "1 chart"
+msgstr "1 график"
+
+#: src/ui/workspace/toolbar.rs
+msgid "2 charts"
+msgstr "2 графика"
+
+#: src/ui/workspace/toolbar.rs
+msgid "3 charts"
+msgstr "3 графика"
+
+#: src/ui/workspace/toolbar.rs
+msgid "4 charts"
+msgstr "4 графика"
+
+#: src/ui/workspace/toolbar.rs
+msgid "5 charts"
+msgstr "5 графиков"
+
+#: src/ui/workspace/toolbar.rs
+msgid "6 charts"
+msgstr "6 графиков"
+
+#: src/model/chart/context/mod.rs
+msgid "Close chart"
+msgstr "Закрыть график"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "Дублировать график"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Select grid layout"
+msgstr "Выбрать сетку графиков"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Sync Symbol"
+msgstr "Синхр. символ"

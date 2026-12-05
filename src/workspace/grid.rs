@@ -15,6 +15,27 @@ use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+/// The band, in points, that grabs a column or row edge to resize it. The cards still abut, so
+/// the author's hairline seams remain the only visible division at rest.
+pub const COLUMN_SPLITTER_WIDTH: f32 = 6.0;
+pub const ROW_SPLITTER_HEIGHT: f32 = 6.0;
+/// The smallest a column or row may be dragged to, whatever the panel size.
+pub const MIN_COLUMN_WIDTH: f32 = 180.0;
+pub const MIN_ROW_HEIGHT: f32 = 80.0;
+
+/// Makes `weights` sum to one, or replaces broken values with an equal split.
+fn normalize_weights(weights: &mut [f32]) {
+    let sum: f32 = weights.iter().sum();
+    if sum > 0.0 && sum.is_finite() && (sum - 1.0).abs() > 0.001 {
+        for weight in weights.iter_mut() {
+            *weight /= sum;
+        }
+    } else if !(sum > 0.0 && sum.is_finite()) {
+        let equal = 1.0 / weights.len().max(1) as f32;
+        weights.fill(equal);
+    }
+}
+
 /// A deferred mutation the grid collects while drawing, applied after the pass.
 enum ChartCommand {
     Focus(u64),
@@ -63,6 +84,193 @@ fn favorite_keys(lists: &[crate::model::watchlist::Watchlist]) -> HashSet<String
 }
 
 impl ChartWorkspace {
+    /// Builds the tab this preset describes: duplicates the focused chart until there are
+    /// enough, closes the extra ones, then arranges and sizes the columns and rows.
+    pub fn apply_grid_preset(
+        &mut self,
+        preset: crate::model::GridLayoutPreset,
+        ctx: &egui::Context,
+    ) {
+        if self.charts.is_empty() {
+            return;
+        }
+
+        let needed = preset.required_charts();
+        let initial_focus = self.focused;
+        let target_id = self
+            .focused
+            .filter(|id| self.charts.iter().any(|chart| chart.id == *id))
+            .or_else(|| self.charts.first().map(|chart| chart.id));
+
+        if let Some(target_id) = target_id {
+            while self.charts.len() < needed {
+                if self.duplicate_chart(target_id, ctx).is_none() {
+                    break;
+                }
+            }
+
+            if self.charts.len() > needed {
+                let mut kept_ids = Vec::with_capacity(needed);
+                kept_ids.push(target_id);
+                for chart in &self.charts {
+                    if kept_ids.len() >= needed {
+                        break;
+                    }
+                    if chart.id != target_id {
+                        kept_ids.push(chart.id);
+                    }
+                }
+                let to_remove: Vec<u64> = self
+                    .charts
+                    .iter()
+                    .map(|chart| chart.id)
+                    .filter(|id| !kept_ids.contains(id))
+                    .collect();
+                for id in to_remove {
+                    self.remove_chart(id);
+                }
+            }
+
+            if let Some(position) = self.charts.iter().position(|chart| chart.id == target_id)
+                && position > 0
+            {
+                let focused_chart = self.charts.remove(position);
+                self.charts.insert(0, focused_chart);
+            }
+        }
+
+        let chart_ids: Vec<u64> = self.charts.iter().map(|chart| chart.id).collect();
+        let mut next_column_id = self.next_id;
+        self.columns = preset.arrange_columns(&chart_ids, &mut next_column_id);
+        self.next_id = next_column_id;
+
+        self.row_weights.clear();
+        let column_count = self.columns.len().max(1);
+        match preset {
+            crate::model::GridLayoutPreset::Single => {
+                self.column_weights = vec![1.0];
+            }
+            crate::model::GridLayoutPreset::ThreeLeftFocus if column_count == 2 => {
+                self.column_weights = vec![0.65, 0.35];
+            }
+            crate::model::GridLayoutPreset::ThreeRightFocus if column_count == 2 => {
+                self.column_weights = vec![0.35, 0.65];
+            }
+            crate::model::GridLayoutPreset::FiveSplit if column_count == 2 => {
+                self.column_weights = vec![0.65, 0.35];
+            }
+            _ => {
+                self.column_weights = vec![1.0 / column_count as f32; column_count];
+            }
+        }
+
+        if matches!(preset, crate::model::GridLayoutPreset::FiveSplit) && self.columns.len() == 2 {
+            let left = self.columns[0].id;
+            let right = self.columns[1].id;
+            self.row_weights.insert(left, vec![0.5, 0.5]);
+            self.row_weights
+                .insert(right, vec![1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0]);
+        } else {
+            for column in &self.columns {
+                let rows = column.chart_ids.len().max(1);
+                self.row_weights
+                    .insert(column.id, vec![1.0 / rows as f32; rows]);
+            }
+        }
+
+        self.focused = initial_focus
+            .filter(|id| self.charts.iter().any(|chart| chart.id == *id))
+            .or_else(|| self.charts.first().map(|chart| chart.id));
+        ctx.request_repaint();
+    }
+
+    /// Normalizes the column and row weights after charts or columns changed, filling missing
+    /// entries and dropping those of columns that are gone.
+    pub fn validate_grid_weights(&mut self) {
+        let column_count = self.columns.len();
+        if column_count == 0 {
+            self.column_weights.clear();
+            self.row_weights.clear();
+            return;
+        }
+
+        if self.column_weights.len() != column_count {
+            if column_count == 2 {
+                let left = self.columns[0].chart_ids.len();
+                let right = self.columns[1].chart_ids.len();
+                self.column_weights = match (left, right) {
+                    // The 3- and 5-chart presets keep the wide column on the left; a plain
+                    // two-column tab stays even, as it was before presets existed.
+                    (1, 2) | (2, 3) => vec![0.65, 0.35],
+                    _ => vec![0.5, 0.5],
+                };
+            } else {
+                self.column_weights = vec![1.0 / column_count as f32; column_count];
+            }
+        } else {
+            normalize_weights(&mut self.column_weights);
+        }
+
+        self.row_weights
+            .retain(|id, _| self.columns.iter().any(|column| column.id == *id));
+        for column in &self.columns {
+            let row_count = column.chart_ids.len().max(1);
+            let weights = self
+                .row_weights
+                .entry(column.id)
+                .or_insert_with(|| vec![1.0 / row_count as f32; row_count]);
+            if weights.len() != row_count {
+                *weights = vec![1.0 / row_count as f32; row_count];
+            } else {
+                normalize_weights(weights);
+            }
+        }
+    }
+
+    /// Moves the edge between column `index` and the next one by `delta_x` points.
+    pub fn resize_column(&mut self, index: usize, delta_x: f32, usable_width: f32) {
+        if usable_width <= 1.0 || delta_x == 0.0 || index + 1 >= self.column_weights.len() {
+            return;
+        }
+        let delta = delta_x / usable_width;
+        let sum = self.column_weights[index] + self.column_weights[index + 1];
+        let min = (MIN_COLUMN_WIDTH / usable_width).max(0.10).min(sum * 0.45);
+        let max = sum - min;
+        if min < max {
+            let left = (self.column_weights[index] + delta).clamp(min, max);
+            self.column_weights[index] = left;
+            self.column_weights[index + 1] = sum - left;
+        }
+    }
+
+    /// Moves the edge between row `row_index` and the next one in `column_id` by `delta_y`.
+    pub fn resize_row(
+        &mut self,
+        column_id: u64,
+        row_index: usize,
+        delta_y: f32,
+        usable_height: f32,
+    ) {
+        if usable_height <= 1.0 || delta_y == 0.0 {
+            return;
+        }
+        let Some(weights) = self.row_weights.get_mut(&column_id) else {
+            return;
+        };
+        if row_index + 1 >= weights.len() {
+            return;
+        }
+        let delta = delta_y / usable_height;
+        let sum = weights[row_index] + weights[row_index + 1];
+        let min = (MIN_ROW_HEIGHT / usable_height).max(0.10).min(sum * 0.45);
+        let max = sum - min;
+        if min < max {
+            let top = (weights[row_index] + delta).clamp(min, max);
+            weights[row_index] = top;
+            weights[row_index + 1] = sum - top;
+        }
+    }
+
     pub(super) fn place_in_grid(&mut self, chart_id: u64) {
         if self.columns.is_empty() || self.columns.len() < 2 {
             let column_id = self.fresh_id();
@@ -385,188 +593,116 @@ impl ChartWorkspace {
             .chain(previewed.map(|_| 0))
             .collect();
 
+        self.validate_grid_weights();
+        let total_slots = column_count + usize::from(previewed.is_some());
+        let preview_weight = if previewed.is_some() {
+            1.0 / total_slots as f32
+        } else {
+            0.0
+        };
+        let usable_width = available.x.max(1.0);
+        let min_column_width = MIN_COLUMN_WIDTH.min(usable_width / total_slots as f32);
+        let column_widths: Vec<f32> = (0..total_slots)
+            .map(|index| {
+                if index < column_count {
+                    let weight = self
+                        .column_weights
+                        .get(index)
+                        .copied()
+                        .unwrap_or(1.0 / column_count as f32);
+                    (usable_width * weight * (1.0 - preview_weight)).max(min_column_width)
+                } else {
+                    (usable_width * preview_weight).max(min_column_width)
+                }
+            })
+            .collect();
+        let row_heights: Vec<Vec<f32>> = plan
+            .iter()
+            .map(|column| {
+                let rows = column.chart_ids.len().max(1);
+                let weights = self
+                    .row_weights
+                    .get(&column.id)
+                    .map(Vec::as_slice)
+                    .filter(|weights| weights.len() == rows)
+                    .unwrap_or(&[]);
+                (0..rows)
+                    .map(|row| {
+                        let weight = weights.get(row).copied().unwrap_or(1.0 / rows as f32);
+                        (available.y * weight).max(MIN_ROW_HEIGHT.min(available.y / rows as f32))
+                    })
+                    .collect()
+            })
+            .chain(previewed.map(|_| Vec::new()))
+            .collect();
+        let mut column_resizes: Vec<(usize, f32)> = Vec::new();
+        let mut row_resizes: Vec<(u64, usize, f32)> = Vec::new();
+        let mut column_edges: Vec<(usize, f32)> = Vec::new();
+
         ui.horizontal_top(|ui| {
             // Cards abut, in a column and across them; inside a card the usual spacing returns.
             let spacing = ui.spacing().item_spacing;
             ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
-            ui.allocate_ui_with_layout(
-                egui::vec2(available.x, available.y),
-                egui::Layout::left_to_right(egui::Align::Min),
-                |ui| {
-                    ui.columns(column_count + usize::from(previewed.is_some()), |uis| {
-                        for (column_index, column_ui) in uis.iter_mut().enumerate() {
-                            let Some(column) = plan.get(column_index) else {
-                                // The previewed new column: a dashed placeholder where it would be.
-                                let rect = column_ui.max_rect();
-                                let card = egui::Rect::from_min_size(
-                                    rect.min,
-                                    egui::vec2(rect.width(), card_height),
-                                );
-                                ui::workspace::grid_drop::new_column_placeholder(column_ui, card);
-                                zones.new_column = Some(egui::Rect::from_min_size(
-                                    rect.min,
-                                    egui::vec2(rect.width(), available.y),
-                                ));
+            for column_index in 0..total_slots {
+                let column_width = column_widths[column_index];
+                let column_response = ui.allocate_ui_with_layout(
+                    egui::vec2(column_width, available.y),
+                    egui::Layout::top_down(egui::Align::Min),
+                    |column_ui| {
+                        let Some(column) = plan.get(column_index) else {
+                            // The previewed new column: a dashed placeholder where it would be.
+                            let rect = column_ui.max_rect();
+                            let card = egui::Rect::from_min_size(
+                                rect.min,
+                                egui::vec2(rect.width(), card_height),
+                            );
+                            ui::workspace::grid_drop::new_column_placeholder(column_ui, card);
+                            zones.new_column = Some(egui::Rect::from_min_size(
+                                rect.min,
+                                egui::vec2(rect.width(), available.y),
+                            ));
+                            return;
+                        };
+                        let column_rect = column_ui.max_rect();
+                        zones.columns.push((
+                            column.id,
+                            egui::Rect::from_min_size(
+                                column_rect.min,
+                                egui::vec2(column_rect.width(), available.y),
+                            ),
+                        ));
+                        for (row, &chart_id) in column.chart_ids.iter().enumerate() {
+                            let Some(&index) = index_map.get(&chart_id) else {
                                 continue;
                             };
-                            let column_rect = column_ui.max_rect();
-                            zones.columns.push((
-                                column.id,
-                                egui::Rect::from_min_size(
-                                    column_rect.min,
-                                    egui::vec2(column_rect.width(), available.y),
-                                ),
-                            ));
-                            for (row, &chart_id) in column.chart_ids.iter().enumerate() {
-                                let Some(&index) = index_map.get(&chart_id) else {
-                                    continue;
-                                };
-                                let is_focused = multi && focused == Some(chart_id);
-                                let slot = ui::workspace::grid_card::Slot {
-                                    column_lengths: &column_lengths,
-                                    column: column_index,
-                                    row,
-                                };
-                                let outline = if replaying {
-                                    Some(ui::theme::REPLAY)
-                                } else {
-                                    is_focused.then_some(ui::theme::ACCENT)
-                                };
+                            let is_focused = multi && focused == Some(chart_id);
+                            let slot = ui::workspace::grid_card::Slot {
+                                column_lengths: &column_lengths,
+                                column: column_index,
+                                row,
+                            };
+                            let outline = if replaying {
+                                Some(ui::theme::REPLAY)
+                            } else {
+                                is_focused.then_some(ui::theme::ACCENT)
+                            };
 
-                                let selected_here = self.selected_on(chart_id);
-                                let marked_here = self.marked_script(chart_id);
-                                let drawn = column_ui.allocate_ui_with_layout(
-                                    egui::vec2(column_ui.available_width(), card_height),
-                                    egui::Layout::top_down(egui::Align::Min),
-                                    |ui| {
-                                        if previewed == Some(chart_id) {
-                                            ui.multiply_opacity(0.35);
-                                        }
-                                        let chart = &mut self.charts[index];
-                                        if let Some(mut shown) = chart.card {
-                                            let instrument = shown.instrument_id();
-                                            let memberships: Vec<crate::ui::WatchlistMembership> =
-                                                watchlist_memberships
-                                                    .iter()
-                                                    .map(|(id, name, instruments)| {
-                                                        crate::ui::WatchlistMembership {
-                                                            id: *id,
-                                                            name: name.clone(),
-                                                            contains_market: instruments
-                                                                .contains(&instrument.key()),
-                                                        }
-                                                    })
-                                                    .collect();
-                                            return ui::workspace::grid_card::show(
-                                                ui,
-                                                slot,
-                                                outline,
-                                                |ui| {
-                                                    ui.spacing_mut().item_spacing = spacing;
-                                                    ui::workspace::grid_card::padded(ui, |ui| {
-                                                        let mut action = ChartCardAction::default();
-                                                        let data = card_env.as_ref().map(|env| {
-                                                            let runtime = chart
-                                                                .card_runtime
-                                                                .get_or_insert_with(|| {
-                                                                    env.runtime()
-                                                                });
-                                                            env.view(runtime, &shown, ui.ctx())
-                                                        });
-                                                        let scope = data.as_ref().map_or_else(
-                                                            || shown.scope_name(&[]),
-                                                            |data| data.scope_name.clone(),
-                                                        );
-                                                        ui::portfolio::cards::header(
-                                                            ui,
-                                                            &shown,
-                                                            &scope,
-                                                            chart_id,
-                                                            favorites.contains(&instrument.key()),
-                                                            &memberships,
-                                                            &mut action,
-                                                        );
-                                                        if ui::portfolio::cards::body(
-                                                            ui,
-                                                            &mut shown,
-                                                            data.as_ref(),
-                                                            chart_id,
-                                                        ) {
-                                                            action.focus_requested = true;
-                                                        }
-                                                        chart.card = Some(shown);
-                                                        action
-                                                    })
-                                                },
-                                            );
-                                        }
-                                        let timeframe = chart.timeframe_in(shared_timeframe);
-                                        let replay_ms =
-                                            self.replay.cut_for(chart, shared_timeframe);
-                                        chart.chart.set_series_cutoff(replay_ms);
-                                        chart.chart.set_replay_end(self.replay.end_ms());
-                                        let gap = chart.replay_gap(timeframe, replay_ms);
-                                        chart.chart.set_replay_gap(gap);
-                                        chart.chart.set_timeframe(timeframe);
-                                        let mut setup = self.script_setups.view(chart_id);
-                                        setup.press_spent = self.over_charts.press_spent;
-                                        if sheet_up && let Some(pick) = &mut setup.pick {
-                                            pick.prompt = None;
-                                        }
-                                        chart.chart.set_setup_view(setup);
-                                        chart.chart.set_selected_indicator(selected_here);
-                                        chart.chart.set_configuring(
-                                            self.script_popover.as_ref().and_then(|popover| {
-                                                (popover.chart_id() == chart_id)
-                                                    .then(|| popover.instance_id())
-                                            }),
-                                        );
-                                        chart.chart.set_marked_script(marked_here);
-                                        let countdown = chart.bar_countdown(
-                                            timeframe,
-                                            replay_ms.is_some(),
-                                            now_ms,
-                                        );
-                                        chart.chart.set_countdown(countdown);
-                                        // The next frame is wanted when the text changes, not
-                                        // sooner: a tab that is not drawn asks for nothing.
-                                        if let Some(countdown) = countdown {
-                                            ui.ctx()
-                                                .request_repaint_after(countdown.next_repaint());
-                                        }
-                                        let candles = displayed_candles(&chart.candles, replay_ms);
-                                        if linked {
-                                            chart.chart.follow_sync(
-                                                &mut self.sync_hub,
-                                                chart_id,
-                                                sync,
-                                                (&chart.symbol, chart.source),
-                                                candles,
-                                            );
-                                        }
-                                        if link_focus == Some(chart_id) && candles.is_empty() {
-                                            link_waiting = true;
-                                        }
-                                        if link_focus == Some(chart_id) && !candles.is_empty() {
-                                            // A follower's move is made before the frame's baseline,
-                                            // so it is never announced back.
-                                            chart.chart.follow_sync(
-                                                &mut self.link_state.hub,
-                                                chart_id,
-                                                link_view,
-                                                (&chart.symbol, chart.source),
-                                                candles,
-                                            );
-                                        }
-                                        let instrument =
-                                            InstrumentId::new(chart.source, &chart.symbol);
-                                        events::feed(
-                                            self.fundamentals.as_ref(),
-                                            ui.ctx(),
-                                            &mut chart.chart,
-                                            &instrument,
-                                            self.focused == Some(chart_id),
-                                        );
+                            let selected_here = self.selected_on(chart_id);
+                            let marked_here = self.marked_script(chart_id);
+                            let row_height = row_heights[column_index]
+                                .get(row)
+                                .copied()
+                                .unwrap_or(card_height);
+                            let drawn = column_ui.allocate_ui_with_layout(
+                                egui::vec2(column_ui.available_width(), row_height),
+                                egui::Layout::top_down(egui::Align::Min),
+                                |ui| {
+                                    if previewed == Some(chart_id) {
+                                        ui.multiply_opacity(0.35);
+                                    }
+                                    let chart = &mut self.charts[index];
+                                    if let Some(mut shown) = chart.card {
+                                        let instrument = shown.instrument_id();
                                         let memberships: Vec<crate::ui::WatchlistMembership> =
                                             watchlist_memberships
                                                 .iter()
@@ -579,257 +715,452 @@ impl ChartWorkspace {
                                                     }
                                                 })
                                                 .collect();
-                                        ui::workspace::grid_card::show(ui, slot, outline, |ui| {
-                                            ui.spacing_mut().item_spacing = spacing;
-                                            let mut action = ChartCardAction::default();
-                                            // The chart reaches the card's edges and the header is drawn over
-                                            // it afterwards, so its widgets sit above the plot's own pointer
-                                            // area and its empty space still pans the chart.
-                                            let padding =
-                                                f32::from(ui::workspace::grid_card::PADDING);
-                                            let header_rect = egui::Rect::from_min_size(
-                                                ui.available_rect_before_wrap().min
-                                                    + egui::Vec2::splat(padding),
-                                                egui::vec2(
-                                                    ui.available_width() - 2.0 * padding,
-                                                    chart.chart.header_height(),
-                                                ),
-                                            );
-                                            chart
-                                                .chart
-                                                .set_top_inset(padding + header_rect.height());
-                                            let selected = selected_drawing
+                                        return ui::workspace::grid_card::show(
+                                            ui,
+                                            slot,
+                                            outline,
+                                            |ui| {
+                                                ui.spacing_mut().item_spacing = spacing;
+                                                ui::workspace::grid_card::padded(ui, |ui| {
+                                                    let mut action = ChartCardAction::default();
+                                                    let data = card_env.as_ref().map(|env| {
+                                                        let runtime = chart
+                                                            .card_runtime
+                                                            .get_or_insert_with(|| env.runtime());
+                                                        env.view(runtime, &shown, ui.ctx())
+                                                    });
+                                                    let scope = data.as_ref().map_or_else(
+                                                        || shown.scope_name(&[]),
+                                                        |data| data.scope_name.clone(),
+                                                    );
+                                                    ui::portfolio::cards::header(
+                                                        ui,
+                                                        &shown,
+                                                        &scope,
+                                                        chart_id,
+                                                        favorites.contains(&instrument.key()),
+                                                        &memberships,
+                                                        &mut action,
+                                                    );
+                                                    if ui::portfolio::cards::body(
+                                                        ui,
+                                                        &mut shown,
+                                                        data.as_ref(),
+                                                        chart_id,
+                                                    ) {
+                                                        action.focus_requested = true;
+                                                    }
+                                                    chart.card = Some(shown);
+                                                    action
+                                                })
+                                            },
+                                        );
+                                    }
+                                    let timeframe = chart.timeframe_in(shared_timeframe);
+                                    let replay_ms = self.replay.cut_for(chart, shared_timeframe);
+                                    chart.chart.set_series_cutoff(replay_ms);
+                                    chart.chart.set_replay_end(self.replay.end_ms());
+                                    let gap = chart.replay_gap(timeframe, replay_ms);
+                                    chart.chart.set_replay_gap(gap);
+                                    chart.chart.set_timeframe(timeframe);
+                                    let mut setup = self.script_setups.view(chart_id);
+                                    setup.press_spent = self.over_charts.press_spent;
+                                    if sheet_up && let Some(pick) = &mut setup.pick {
+                                        pick.prompt = None;
+                                    }
+                                    chart.chart.set_setup_view(setup);
+                                    chart.chart.set_selected_indicator(selected_here);
+                                    chart.chart.set_configuring(
+                                        self.script_popover.as_ref().and_then(|popover| {
+                                            (popover.chart_id() == chart_id)
+                                                .then(|| popover.instance_id())
+                                        }),
+                                    );
+                                    chart.chart.set_marked_script(marked_here);
+                                    let countdown =
+                                        chart.bar_countdown(timeframe, replay_ms.is_some(), now_ms);
+                                    chart.chart.set_countdown(countdown);
+                                    // The next frame is wanted when the text changes, not
+                                    // sooner: a tab that is not drawn asks for nothing.
+                                    if let Some(countdown) = countdown {
+                                        ui.ctx().request_repaint_after(countdown.next_repaint());
+                                    }
+                                    let candles = displayed_candles(&chart.candles, replay_ms);
+                                    if linked {
+                                        chart.chart.follow_sync(
+                                            &mut self.sync_hub,
+                                            chart_id,
+                                            sync,
+                                            (&chart.symbol, chart.source),
+                                            candles,
+                                        );
+                                    }
+                                    if link_focus == Some(chart_id) && candles.is_empty() {
+                                        link_waiting = true;
+                                    }
+                                    if link_focus == Some(chart_id) && !candles.is_empty() {
+                                        // A follower's move is made before the frame's baseline,
+                                        // so it is never announced back.
+                                        chart.chart.follow_sync(
+                                            &mut self.link_state.hub,
+                                            chart_id,
+                                            link_view,
+                                            (&chart.symbol, chart.source),
+                                            candles,
+                                        );
+                                    }
+                                    let instrument = InstrumentId::new(chart.source, &chart.symbol);
+                                    events::feed(
+                                        self.fundamentals.as_ref(),
+                                        ui.ctx(),
+                                        &mut chart.chart,
+                                        &instrument,
+                                        self.focused == Some(chart_id),
+                                    );
+                                    let memberships: Vec<crate::ui::WatchlistMembership> =
+                                        watchlist_memberships
+                                            .iter()
+                                            .map(|(id, name, instruments)| {
+                                                crate::ui::WatchlistMembership {
+                                                    id: *id,
+                                                    name: name.clone(),
+                                                    contains_market: instruments
+                                                        .contains(&instrument.key()),
+                                                }
+                                            })
+                                            .collect();
+                                    ui::workspace::grid_card::show(ui, slot, outline, |ui| {
+                                        ui.spacing_mut().item_spacing = spacing;
+                                        let mut action = ChartCardAction::default();
+                                        // The chart reaches the card's edges and the header is drawn over
+                                        // it afterwards, so its widgets sit above the plot's own pointer
+                                        // area and its empty space still pans the chart.
+                                        let padding = f32::from(ui::workspace::grid_card::PADDING);
+                                        let header_rect = egui::Rect::from_min_size(
+                                            ui.available_rect_before_wrap().min
+                                                + egui::Vec2::splat(padding),
+                                            egui::vec2(
+                                                ui.available_width() - 2.0 * padding,
+                                                chart.chart.header_height(),
+                                            ),
+                                        );
+                                        chart.chart.set_top_inset(padding + header_rect.height());
+                                        let selected = selected_drawing
+                                            .as_ref()
+                                            .filter(|(chart, _)| *chart == chart_id)
+                                            .map(|(_, drawings)| drawings.clone())
+                                            .unwrap_or_default();
+                                        let (pending, place_now, replace_with) =
+                                            picture_work.for_chart(chart_id);
+                                        let mut frame = DrawingFrame::new(
+                                            &chart.drawings,
+                                            active_tool,
+                                            None,
+                                            chart.next_drawing_id,
+                                        )
+                                        .with_pending_content(pending)
+                                        .with_picture_work(place_now, replace_with)
+                                        .with_selection(selected)
+                                        .with_view(timeframe, hide_all_drawings)
+                                        .with_behavior(magnet, keep_drawing)
+                                        .with_style_clipboard(style_clipboard)
+                                        .with_keys_blocked(dialog_open)
+                                        .with_cursor(cursor)
+                                        .with_defaults(&drawing_defaults)
+                                        .with_preview(
+                                            drawing_preview
                                                 .as_ref()
-                                                .filter(|(chart, _)| *chart == chart_id)
-                                                .map(|(_, drawings)| drawings.clone())
-                                                .unwrap_or_default();
-                                            let (pending, place_now, replace_with) =
-                                                picture_work.for_chart(chart_id);
-                                            let mut frame = DrawingFrame::new(
-                                                &chart.drawings,
-                                                active_tool,
-                                                None,
-                                                chart.next_drawing_id,
+                                                .filter(|(preview_chart, _)| {
+                                                    *preview_chart == chart_id
+                                                })
+                                                .map(|(_, draft)| draft),
+                                        );
+                                        chart.chart.set_zoom_armed(zoom_armed);
+                                        let cursor = if asking_chart == Some(chart_id) {
+                                            CursorMode::Cross
+                                        } else {
+                                            cursor
+                                        };
+                                        chart.chart.set_cursor_mode(cursor);
+                                        chart.chart.set_values_tooltip(values_tooltip);
+                                        chart.chart.set_snapshot_select(selecting_portion);
+                                        let for_logs = logs_chart == Some(chart_id);
+                                        chart.chart.set_logs_range(logs_range.filter(|_| for_logs));
+                                        chart.chart.set_pick_kind(if for_logs && logs_picking {
+                                            PickKind::LogsRange
+                                        } else {
+                                            PickKind::Replay
+                                        });
+                                        let mut replay_frame = ReplayChartFrame {
+                                            // Select portion has the pointer: nothing is
+                                            // picked meanwhile, and the pick waits.
+                                            selecting: (replay_selecting
+                                                || (for_logs && logs_picking))
+                                                && !selecting_portion,
+                                            active: replay_active,
+                                            picked_ms: None,
+                                            picked_range: None,
+                                        };
+                                        let mut pointer = chart.chart.body(
+                                            ui,
+                                            &chart.symbol,
+                                            candles,
+                                            chart.loading,
+                                            chart.error.as_ref(),
+                                            chart.scale_mode,
+                                            chart.source,
+                                            &chart.indicators,
+                                            crosshair.as_ref(),
+                                            chart_id,
+                                            &mut frame,
+                                            &mut replay_frame,
+                                        );
+                                        let mut header_ui = ui.new_child(
+                                            egui::UiBuilder::new().max_rect(header_rect),
+                                        );
+                                        chart.chart.header(
+                                            &mut header_ui,
+                                            &chart.symbol,
+                                            chart.source,
+                                            candles,
+                                            replay_ms.is_some(),
+                                            favorites.contains(&instrument.key()),
+                                            &memberships,
+                                            &mut action,
+                                            chart_id,
+                                            multi,
+                                        );
+                                        if let Some(range) = replay_frame.picked_range {
+                                            logs_picked = Some(range);
+                                        }
+                                        if let Some(picked_ms) = replay_frame.picked_ms {
+                                            replay_picked = Some((chart_id, picked_ms));
+                                        }
+                                        if link_focus == Some(chart_id)
+                                            && let Some(change) = chart.chart.link_change()
+                                        {
+                                            self.link_state.outbox.push(
+                                                crate::model::tab::link::LinkSignal::View(change),
+                                            );
+                                        }
+                                        if linked
+                                            && chart.chart.publish_sync(
+                                                &mut self.sync_hub,
+                                                chart_id,
+                                                sync,
                                             )
-                                            .with_pending_content(pending)
-                                            .with_picture_work(place_now, replace_with)
-                                            .with_selection(selected)
-                                            .with_view(timeframe, hide_all_drawings)
-                                            .with_behavior(magnet, keep_drawing)
-                                            .with_style_clipboard(style_clipboard)
-                                            .with_keys_blocked(dialog_open)
-                                            .with_cursor(cursor)
-                                            .with_defaults(&drawing_defaults)
-                                            .with_preview(
-                                                drawing_preview
-                                                    .as_ref()
-                                                    .filter(|(preview_chart, _)| {
-                                                        *preview_chart == chart_id
-                                                    })
-                                                    .map(|(_, draft)| draft),
-                                            );
-                                            chart.chart.set_zoom_armed(zoom_armed);
-                                            let cursor = if asking_chart == Some(chart_id) {
-                                                CursorMode::Cross
-                                            } else {
-                                                cursor
-                                            };
-                                            chart.chart.set_cursor_mode(cursor);
-                                            chart.chart.set_values_tooltip(values_tooltip);
-                                            chart.chart.set_snapshot_select(selecting_portion);
-                                            let for_logs = logs_chart == Some(chart_id);
-                                            chart
-                                                .chart
-                                                .set_logs_range(logs_range.filter(|_| for_logs));
-                                            chart.chart.set_pick_kind(
-                                                if for_logs && logs_picking {
-                                                    PickKind::LogsRange
-                                                } else {
-                                                    PickKind::Replay
-                                                },
-                                            );
-                                            let mut replay_frame = ReplayChartFrame {
-                                                // Select portion has the pointer: nothing is
-                                                // picked meanwhile, and the pick waits.
-                                                selecting: (replay_selecting
-                                                    || (for_logs && logs_picking))
-                                                    && !selecting_portion,
-                                                active: replay_active,
-                                                picked_ms: None,
-                                                picked_range: None,
-                                            };
-                                            let mut pointer = chart.chart.body(
-                                                ui,
-                                                &chart.symbol,
-                                                candles,
-                                                chart.loading,
-                                                chart.error.as_ref(),
-                                                chart.scale_mode,
-                                                chart.source,
-                                                &chart.indicators,
-                                                crosshair.as_ref(),
+                                        {
+                                            navigated = true;
+                                        }
+                                        chart.next_drawing_id = frame.next_id;
+                                        if let Some(select) = frame.select {
+                                            drawing_select = Some((chart_id, select));
+                                        }
+                                        drawing_escape |= frame.escape_consumed;
+                                        drawing_put_down |= frame.put_down;
+                                        picture_used |= frame.content_used;
+                                        if let Some(drawing_id) = frame.replace_request {
+                                            picture_replace = Some((chart_id, drawing_id));
+                                        }
+                                        if frame.copy_image.is_some() {
+                                            picture_copy = frame.copy_image.take();
+                                        }
+                                        if let Some((drawing_id, request)) = frame.link_request {
+                                            link_request = Some((chart_id, drawing_id, request));
+                                        }
+                                        drawing_reveal |= frame.reveal_all;
+                                        drawing_copy |= frame.copy_requested;
+                                        if let Some(ids) = frame.remove_requested.take() {
+                                            drawing_removal = Some((chart_id, ids));
+                                        }
+                                        if let Some(price) = frame.alert_price {
+                                            drawing_alert = Some((chart_id, price));
+                                        }
+                                        if frame.style_copied.is_some() {
+                                            drawing_style_copied = frame.style_copied;
+                                        }
+                                        if let Some(drawing_id) = frame.open_properties {
+                                            drawing_properties_request =
+                                                Some((chart_id, drawing_id));
+                                        }
+                                        let frame_commands = std::mem::take(&mut frame.commands);
+                                        if !frame_commands.is_empty() {
+                                            drawing_commands.push((chart_id, frame_commands));
+                                        }
+                                        if pointer.clicked {
+                                            action.focus_requested = true;
+                                            // A click that only shut a menu or popover
+                                            // lets go of nothing more.
+                                            deselect_indicator |= asking_chart != Some(chart_id)
+                                                && !self.over_charts.press_spent;
+                                        }
+                                        if pointer.on_overlay_card && crosshair_update.is_none() {
+                                            crosshair_update = freeze(crosshair, chart_id);
+                                        }
+                                        if let Some(overlay_action) = pointer.overlay_action.take()
+                                        {
+                                            commands.push(ChartCommand::Indicator(
                                                 chart_id,
-                                                &mut frame,
-                                                &mut replay_frame,
-                                            );
-                                            let mut header_ui = ui.new_child(
-                                                egui::UiBuilder::new().max_rect(header_rect),
-                                            );
-                                            chart.chart.header(
-                                                &mut header_ui,
-                                                &chart.symbol,
-                                                chart.source,
-                                                candles,
-                                                replay_ms.is_some(),
-                                                favorites.contains(&instrument.key()),
-                                                &memberships,
-                                                &mut action,
-                                                chart_id,
-                                            );
-                                            if let Some(range) = replay_frame.picked_range {
-                                                logs_picked = Some(range);
-                                            }
-                                            if let Some(picked_ms) = replay_frame.picked_ms {
-                                                replay_picked = Some((chart_id, picked_ms));
-                                            }
-                                            if link_focus == Some(chart_id)
-                                                && let Some(change) = chart.chart.link_change()
-                                            {
-                                                self.link_state.outbox.push(
-                                                    crate::model::tab::link::LinkSignal::View(
-                                                        change,
-                                                    ),
-                                                );
-                                            }
-                                            if linked
-                                                && chart.chart.publish_sync(
-                                                    &mut self.sync_hub,
-                                                    chart_id,
-                                                    sync,
-                                                )
-                                            {
-                                                navigated = true;
-                                            }
-                                            chart.next_drawing_id = frame.next_id;
-                                            if let Some(select) = frame.select {
-                                                drawing_select = Some((chart_id, select));
-                                            }
-                                            drawing_escape |= frame.escape_consumed;
-                                            drawing_put_down |= frame.put_down;
-                                            picture_used |= frame.content_used;
-                                            if let Some(drawing_id) = frame.replace_request {
-                                                picture_replace = Some((chart_id, drawing_id));
-                                            }
-                                            if frame.copy_image.is_some() {
-                                                picture_copy = frame.copy_image.take();
-                                            }
-                                            if let Some((drawing_id, request)) = frame.link_request
-                                            {
-                                                link_request =
-                                                    Some((chart_id, drawing_id, request));
-                                            }
-                                            drawing_reveal |= frame.reveal_all;
-                                            drawing_copy |= frame.copy_requested;
-                                            if let Some(ids) = frame.remove_requested.take() {
-                                                drawing_removal = Some((chart_id, ids));
-                                            }
-                                            if let Some(price) = frame.alert_price {
-                                                drawing_alert = Some((chart_id, price));
-                                            }
-                                            if frame.style_copied.is_some() {
-                                                drawing_style_copied = frame.style_copied;
-                                            }
-                                            if let Some(drawing_id) = frame.open_properties {
-                                                drawing_properties_request =
-                                                    Some((chart_id, drawing_id));
-                                            }
-                                            let frame_commands =
-                                                std::mem::take(&mut frame.commands);
-                                            if !frame_commands.is_empty() {
-                                                drawing_commands.push((chart_id, frame_commands));
-                                            }
-                                            if pointer.clicked {
-                                                action.focus_requested = true;
-                                                // A click that only shut a menu or popover
-                                                // lets go of nothing more.
-                                                deselect_indicator |= asking_chart
-                                                    != Some(chart_id)
-                                                    && !self.over_charts.press_spent;
-                                            }
-                                            if pointer.on_overlay_card && crosshair_update.is_none()
-                                            {
-                                                crosshair_update = freeze(crosshair, chart_id);
-                                            }
-                                            if let Some(overlay_action) =
-                                                pointer.overlay_action.take()
-                                            {
-                                                commands.push(ChartCommand::Indicator(
-                                                    chart_id,
-                                                    overlay_action,
-                                                ));
-                                            }
-                                            if let Some(anchor) = pointer.hover_anchor {
-                                                hover_update = Some((chart_id, anchor));
-                                            }
-                                            if let Some(request) = pointer.context.clone() {
-                                                context_request = Some((chart_id, request));
-                                            }
-                                            if let Some(x_fraction) = pointer.hover_x_fraction {
-                                                crosshair_update = Some(CrosshairInfo {
-                                                    frozen: false,
-                                                    owner_id: chart_id,
-                                                    x_fraction,
-                                                    time: pointer.hover_time,
-                                                    level: pointer.hover_level,
-                                                });
-                                            }
-                                            action
-                                        })
-                                    },
-                                );
+                                                overlay_action,
+                                            ));
+                                        }
+                                        if let Some(anchor) = pointer.hover_anchor {
+                                            hover_update = Some((chart_id, anchor));
+                                        }
+                                        if let Some(request) = pointer.context.clone() {
+                                            context_request = Some((chart_id, request));
+                                        }
+                                        if let Some(x_fraction) = pointer.hover_x_fraction {
+                                            crosshair_update = Some(CrosshairInfo {
+                                                frozen: false,
+                                                owner_id: chart_id,
+                                                x_fraction,
+                                                time: pointer.hover_time,
+                                                level: pointer.hover_level,
+                                            });
+                                        }
+                                        action
+                                    })
+                                },
+                            );
 
-                                if drawn.inner.focus_requested {
-                                    commands.push(ChartCommand::Focus(chart_id));
-                                }
-                                if drawn.inner.remove_requested {
-                                    commands.push(ChartCommand::Remove(chart_id));
-                                }
-                                if drawn.inner.settings_requested {
-                                    commands.push(ChartCommand::Settings(chart_id));
-                                }
-                                if drawn.inner.toggle_favorite {
-                                    favorite_toggles.push(chart_id);
-                                }
-                                if let Some(change) = drawn.inner.watchlist_change {
-                                    watchlist_changes.push((chart_id, change));
-                                }
-                                if let Some(side) = drawn.inner.quick_trade {
-                                    let cut =
-                                        self.replay.cut_for(&self.charts[index], shared_timeframe);
-                                    let reference_price =
-                                        displayed_candles(&self.charts[index].candles, cut)
-                                            .last()
-                                            .map(|candle| candle.close);
-                                    quick_trade = Some((chart_id, side, reference_price));
-                                }
-                                paper_actions.append(&mut self.charts[index].chart.paper.actions);
-                                live_actions.append(&mut self.charts[index].chart.live.actions);
-                                if let Some(side) = drawn.inner.live_trade {
-                                    live_trade = Some((chart_id, side));
-                                }
-                                // Anywhere on the card: its plot, axes, panes and header.
-                                if column_ui.input(|input| input.pointer.any_pressed())
-                                    && column_ui.rect_contains_pointer(drawn.response.rect)
-                                {
-                                    pressed_chart = Some(chart_id);
-                                }
-                                zones.cards.push((column.id, chart_id, drawn.response.rect));
+                            if drawn.inner.focus_requested {
+                                commands.push(ChartCommand::Focus(chart_id));
+                            }
+                            if drawn.inner.remove_requested {
+                                commands.push(ChartCommand::Remove(chart_id));
+                            }
+                            if drawn.inner.settings_requested {
+                                commands.push(ChartCommand::Settings(chart_id));
+                            }
+                            if drawn.inner.toggle_favorite {
+                                favorite_toggles.push(chart_id);
+                            }
+                            if let Some(change) = drawn.inner.watchlist_change {
+                                watchlist_changes.push((chart_id, change));
+                            }
+                            if let Some(side) = drawn.inner.quick_trade {
+                                let cut =
+                                    self.replay.cut_for(&self.charts[index], shared_timeframe);
+                                let reference_price =
+                                    displayed_candles(&self.charts[index].candles, cut)
+                                        .last()
+                                        .map(|candle| candle.close);
+                                quick_trade = Some((chart_id, side, reference_price));
+                            }
+                            paper_actions.append(&mut self.charts[index].chart.paper.actions);
+                            live_actions.append(&mut self.charts[index].chart.live.actions);
+                            if let Some(side) = drawn.inner.live_trade {
+                                live_trade = Some((chart_id, side));
+                            }
+                            // Anywhere on the card: its plot, axes, panes and header.
+                            if column_ui.input(|input| input.pointer.any_pressed())
+                                && column_ui.rect_contains_pointer(drawn.response.rect)
+                            {
+                                pressed_chart = Some(chart_id);
+                            }
+                            zones.cards.push((column.id, chart_id, drawn.response.rect));
+                        }
+
+                        // The row edges sit over the seams, after every card, so no card's
+                        // pointer area takes the band before it can be dragged.
+                        let mut boundary = column_rect.top();
+                        for (row, height) in row_heights[column_index]
+                            .iter()
+                            .take(column.chart_ids.len().saturating_sub(1))
+                            .enumerate()
+                        {
+                            boundary += height;
+                            let band = egui::Rect::from_min_max(
+                                egui::pos2(
+                                    column_rect.left(),
+                                    boundary - ROW_SPLITTER_HEIGHT / 2.0,
+                                ),
+                                egui::pos2(
+                                    column_rect.right(),
+                                    boundary + ROW_SPLITTER_HEIGHT / 2.0,
+                                ),
+                            );
+                            let response = column_ui.interact(
+                                band,
+                                egui::Id::new(("row-splitter", column.id, row)),
+                                egui::Sense::drag(),
+                            );
+                            if response.hovered() || response.dragged() {
+                                column_ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeRow);
+                            }
+                            let color = if response.dragged() {
+                                ui::theme::ACCENT
+                            } else if response.hovered() {
+                                ui::theme::ACCENT.gamma_multiply(0.7)
+                            } else {
+                                egui::Color32::TRANSPARENT
+                            };
+                            if color != egui::Color32::TRANSPARENT {
+                                column_ui.painter().line_segment(
+                                    [
+                                        egui::pos2(band.left() + 4.0, boundary),
+                                        egui::pos2(band.right() - 4.0, boundary),
+                                    ],
+                                    egui::Stroke::new(2.0, color),
+                                );
+                            }
+                            if dragged.is_none() && response.dragged() {
+                                row_resizes.push((column.id, row, response.drag_delta().y));
                             }
                         }
-                    });
-                },
-            );
+                    },
+                );
+
+                if column_index + 1 < column_count {
+                    column_edges.push((column_index, column_response.response.rect.right()));
+                }
+            }
+
+            // Column edges after every column, for the same reason as the row edges.
+            for (index, boundary) in column_edges {
+                let band = egui::Rect::from_min_max(
+                    egui::pos2(boundary - COLUMN_SPLITTER_WIDTH / 2.0, grid_rect.top()),
+                    egui::pos2(boundary + COLUMN_SPLITTER_WIDTH / 2.0, grid_rect.bottom()),
+                );
+                let response = ui.interact(
+                    band,
+                    egui::Id::new(("column-splitter", index)),
+                    egui::Sense::drag(),
+                );
+                if response.hovered() || response.dragged() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeColumn);
+                }
+                let color = if response.dragged() {
+                    ui::theme::ACCENT
+                } else if response.hovered() {
+                    ui::theme::ACCENT.gamma_multiply(0.7)
+                } else {
+                    egui::Color32::TRANSPARENT
+                };
+                if color != egui::Color32::TRANSPARENT {
+                    ui.painter().line_segment(
+                        [
+                            egui::pos2(boundary, band.top() + 4.0),
+                            egui::pos2(boundary, band.bottom() - 4.0),
+                        ],
+                        egui::Stroke::new(2.0, color),
+                    );
+                }
+                if dragged.is_none() && response.dragged() {
+                    column_resizes.push((index, response.drag_delta().x));
+                }
+            }
         });
+
+        for (index, delta) in column_resizes {
+            self.resize_column(index, delta, usable_width);
+            ctx.request_repaint();
+        }
+        for (column_id, row, delta) in row_resizes {
+            self.resize_row(column_id, row, delta, available.y);
+            ctx.request_repaint();
+        }
 
         self.sync_hub.end_frame();
         self.link_state.end_frame(link_waiting);
@@ -1174,5 +1505,93 @@ mod freeze_tests {
         assert!(freeze(None, 3).is_none());
         // Freezing again changes nothing: the pointer stays on the card for many frames.
         assert!(freeze(Some(frozen), 3).is_some_and(|again| again.frozen));
+    }
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use crate::model::GridLayoutPreset;
+    use crate::workspace::test_support::{chart_with_drawings, empty_workspace};
+    use eframe::egui;
+
+    #[test]
+    fn three_left_focus_sets_the_tradingview_proportions() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        let first = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        workspace.focused = Some(first);
+
+        workspace.apply_grid_preset(GridLayoutPreset::ThreeLeftFocus, &ctx);
+
+        assert_eq!(workspace.charts.len(), 3);
+        assert_eq!(workspace.columns.len(), 2);
+        assert_eq!(workspace.columns[0].chart_ids, vec![first]);
+        assert_eq!(workspace.columns[1].chart_ids.len(), 2);
+        assert_eq!(workspace.column_weights, vec![0.65, 0.35]);
+    }
+
+    #[test]
+    fn six_grid_is_three_columns_of_two_equal_rows() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        let first = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        workspace.focused = Some(first);
+
+        workspace.apply_grid_preset(GridLayoutPreset::SixGrid, &ctx);
+
+        assert_eq!(workspace.charts.len(), 6);
+        assert_eq!(workspace.columns.len(), 3);
+        for column in &workspace.columns {
+            assert_eq!(column.chart_ids.len(), 2);
+            let weights = workspace.row_weights.get(&column.id).expect("row weights");
+            assert_eq!(weights.len(), 2);
+            assert!((weights[0] - 0.5).abs() < 1e-5);
+            assert!((weights[1] - 0.5).abs() < 1e-5);
+        }
+        for weight in &workspace.column_weights {
+            assert!((weight - 1.0 / 3.0).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn single_keeps_the_focused_chart_and_removes_the_rest() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        let first = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        workspace.focused = Some(first);
+        workspace.apply_grid_preset(GridLayoutPreset::FourGrid, &ctx);
+        let keep = workspace.charts[2].id;
+        workspace.focused = Some(keep);
+
+        workspace.apply_grid_preset(GridLayoutPreset::Single, &ctx);
+
+        assert_eq!(workspace.charts.len(), 1);
+        assert_eq!(workspace.charts[0].id, keep);
+        assert_eq!(workspace.columns.len(), 1);
+        assert_eq!(workspace.columns[0].chart_ids, vec![keep]);
+        assert_eq!(workspace.column_weights, vec![1.0]);
+    }
+
+    #[test]
+    fn resizing_columns_keeps_the_pair_sum_and_the_minimum() {
+        let mut workspace = empty_workspace(1);
+        workspace.column_weights = vec![0.5, 0.5];
+        workspace.resize_column(0, 100.0, 1000.0);
+        assert!((workspace.column_weights.iter().sum::<f32>() - 1.0).abs() < 1e-5);
+        assert!(workspace.column_weights[0] > 0.5);
+
+        workspace.resize_column(0, 10_000.0, 1000.0);
+        assert!((workspace.column_weights.iter().sum::<f32>() - 1.0).abs() < 1e-5);
+        assert!((workspace.column_weights[1] - 0.18).abs() < 1e-5);
+    }
+
+    #[test]
+    fn resizing_rows_keeps_the_pair_sum() {
+        let mut workspace = empty_workspace(1);
+        workspace.row_weights.insert(7, vec![0.5, 0.5]);
+        workspace.resize_row(7, 0, 80.0, 1000.0);
+        let weights = workspace.row_weights.get(&7).expect("weights");
+        assert!((weights.iter().sum::<f32>() - 1.0).abs() < 1e-5);
+        assert!(weights[0] > 0.5);
     }
 }

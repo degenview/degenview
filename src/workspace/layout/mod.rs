@@ -49,6 +49,9 @@ impl ChartWorkspace {
             columns: self.columns.clone(),
             focused: self.focused,
             sync: self.sync,
+            sync_symbol: self.sync_symbol,
+            column_weights: self.column_weights.clone(),
+            row_weights: self.row_weights.clone(),
             active_view: self.layout.active_view_id,
             custom_title: self.custom_title.clone(),
             link: self.link,
@@ -78,6 +81,9 @@ impl ChartWorkspace {
                 .map(|column| column.chart_ids.clone())
                 .collect(),
             sync: self.sync,
+            sync_symbol: self.sync_symbol,
+            column_weights: self.column_weights.clone(),
+            row_weights: self.row_weights.clone(),
         }
     }
 
@@ -290,6 +296,17 @@ impl ChartWorkspace {
             last_opened_at_ms,
             autosave,
             sync: persisted.sync,
+            sync_symbol: persisted.sync_symbol,
+            column_weights: if persisted.column_weights.is_empty() {
+                None
+            } else {
+                Some(persisted.column_weights)
+            },
+            row_weights: if persisted.row_weights.is_empty() {
+                None
+            } else {
+                Some(persisted.row_weights)
+            },
         }
     }
 
@@ -430,7 +447,10 @@ impl ChartWorkspace {
         self.replay.forget_source_chart();
         // The saved charts already carry the timeframes that go with these settings.
         self.sync = view.sync;
+        self.sync_symbol = view.sync_symbol;
         self.sync_hub.reset();
+        self.column_weights = view.column_weights.clone().unwrap_or_default();
+        self.row_weights = view.row_weights.clone().unwrap_or_default();
         self.drop_rulers();
         self.forget_replaced_charts();
         self.layout.active_view_id = Some(view.id);
