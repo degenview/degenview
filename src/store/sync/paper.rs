@@ -181,7 +181,7 @@ impl Store {
             return Ok(false);
         };
         let sync_id = ids.to_global_string(&id);
-        self.in_savepoint("drop_default_paper", || {
+        self.in_transaction(|| {
             self.delete_paper_account(&id)?;
             self.cancel_outbox(kind, &sync_id)?;
             self.tombstone_entity(kind, &sync_id, &id, now_ms)

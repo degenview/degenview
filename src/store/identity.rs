@@ -23,7 +23,7 @@ impl Store {
     /// Takes this database to new hardware: counter ids move to the old tag's form, then the device
     /// identity, the engine checkpoint and the id tag are replaced. One savepoint: all of it or none.
     pub fn move_to_new_device(&self, hardware_hash: &str) -> Result<(), RawDataError> {
-        self.in_savepoint("move_to_new_device", || {
+        self.in_transaction(|| {
             let state = self
                 .sync_state()?
                 .ok_or(rusqlite::Error::QueryReturnedNoRows)?;

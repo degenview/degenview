@@ -24,8 +24,7 @@ impl Store {
     pub fn put_asset(&self, asset: &StoredAsset) -> rusqlite::Result<bool> {
         let payload = serde_json::to_string(asset)
             .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
-        self.connection.execute_batch("SAVEPOINT put_asset")?;
-        let result = (|| {
+        self.in_transaction(|| {
             let inserted = self.connection.execute(
                 &format!(
                     "INSERT OR IGNORE INTO {TABLE} (id, position, payload) VALUES (?1, 0, ?2)"
@@ -36,12 +35,7 @@ impl Store {
                 self.track_documents(TABLE, &[], &[(asset.id.clone(), 0, payload)])?;
             }
             Ok(inserted)
-        })();
-        if result.is_err() {
-            self.connection.execute_batch("ROLLBACK TO put_asset")?;
-        }
-        self.connection.execute_batch("RELEASE put_asset")?;
-        result
+        })
     }
 
     /// Keeps a picture that came from the cloud: the same row, with nothing queued, since the

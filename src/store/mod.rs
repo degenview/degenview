@@ -4,7 +4,7 @@
 //! `setting` table holds single keyed values. Payloads stay JSON so nested models
 //! can evolve through serde defaults instead of schema migrations.
 
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::path::Path;
@@ -396,10 +396,7 @@ impl Store {
                 Ok((item.document_id(), position as i64, payload))
             })
             .collect::<rusqlite::Result<_>>()?;
-        // SAVEPOINT also works when a snapshot writer already owns a transaction.
-        self.connection
-            .execute_batch("SAVEPOINT replace_documents")?;
-        let result = (|| {
+        self.in_transaction(|| {
             // With sync on, the upload intent commits with the rows or not at all.
             let tracked = self.tracked_old_rows(table)?;
             self.connection
@@ -417,13 +414,7 @@ impl Store {
                 self.keep_timeframes(table, &encoded, writer)?;
             }
             Ok(())
-        })();
-        if result.is_err() {
-            self.connection
-                .execute_batch("ROLLBACK TO replace_documents")?;
-        }
-        self.connection.execute_batch("RELEASE replace_documents")?;
-        result
+        })
     }
 
     // MARK: Payload rows
@@ -466,20 +457,34 @@ impl Store {
             .collect()
     }
 
-    /// Runs `f` inside one SQLite transaction: a mid-write failure rolls everything back, so a
-    /// multi-table replacement (portfolio/paper/alert snapshots) never leaves a partial row set.
-    fn in_transaction(&self, f: impl FnOnce() -> rusqlite::Result<()>) -> rusqlite::Result<()> {
-        self.connection.execute_batch("BEGIN")?;
-        match f() {
-            Ok(()) => {
-                self.connection.execute_batch("COMMIT")?;
-                Ok(())
-            }
-            Err(error) => {
-                let _ = self.connection.execute_batch("ROLLBACK");
-                Err(error)
-            }
+    /// Runs `f` as one transaction: a mid-write failure rolls everything back, so a multi-table
+    /// replacement (portfolio/paper/alert snapshots) never leaves a partial row set. Every write
+    /// of more than one statement goes through here.
+    ///
+    /// The write lock is taken before anything is read. Another connection (the background alert
+    /// service, a second process) may be writing: taking the lock up front waits for it up to the
+    /// busy timeout, while a transaction that has read and only then writes is refused at once.
+    ///
+    /// Inside a transaction already open, `f` runs as a part of it that rolls back on its own.
+    pub(crate) fn in_transaction<R, E: From<rusqlite::Error>>(
+        &self,
+        f: impl FnOnce() -> Result<R, E>,
+    ) -> Result<R, E> {
+        if self.connection.is_autocommit() {
+            // Rolls back when dropped: on an error, a panic or a commit that failed.
+            let transaction =
+                Transaction::new_unchecked(&self.connection, TransactionBehavior::Immediate)?;
+            let value = f()?;
+            transaction.commit()?;
+            return Ok(value);
         }
+        self.connection.execute_batch("SAVEPOINT nested")?;
+        let result = f();
+        if result.is_err() {
+            self.connection.execute_batch("ROLLBACK TO nested")?;
+        }
+        self.connection.execute_batch("RELEASE nested")?;
+        result
     }
 
     // MARK: Settings
@@ -549,8 +554,7 @@ impl Store {
         if !tracked {
             return self.apply_setting(key, value);
         }
-        self.connection.execute_batch("SAVEPOINT write_setting")?;
-        let result = (|| {
+        self.in_transaction(|| {
             let old: Option<String> = self
                 .connection
                 .query_row("SELECT value FROM setting WHERE key = ?1", [key], |row| {
@@ -559,12 +563,7 @@ impl Store {
                 .optional()?;
             self.apply_setting(key, value)?;
             self.track_setting(key, old.as_deref(), value)
-        })();
-        if result.is_err() {
-            self.connection.execute_batch("ROLLBACK TO write_setting")?;
-        }
-        self.connection.execute_batch("RELEASE write_setting")?;
-        result
+        })
     }
 
     fn apply_setting(&self, key: &str, value: Option<&str>) -> rusqlite::Result<()> {
@@ -714,10 +713,47 @@ mod tests {
         assert_eq!(payload, "not json");
     }
 
+    /// A writer that reads before it writes is refused at once, busy timeout or not, unless it
+    /// holds the write lock first.
+    #[test]
+    fn a_save_waits_for_another_writer_instead_of_failing() {
+        let dir = std::env::temp_dir().join(format!("degenview-writers-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let path = dir.join("degenview.sqlite");
+        let store = Store::open(&path).expect("open");
+        let paper = store.paper_trading().expect("paper");
+        let ledger = store.portfolio_ledger().expect("ledger");
+
+        let while_another_writes = |save: &dyn Fn() -> rusqlite::Result<()>| {
+            let other = path.clone();
+            let (locked, wait) = std::sync::mpsc::channel();
+            let writer = std::thread::spawn(move || {
+                let other = Connection::open(other).expect("second connection");
+                other.execute_batch("BEGIN IMMEDIATE").expect("lock");
+                locked.send(()).expect("say so");
+                std::thread::sleep(Duration::from_millis(100));
+                other.execute_batch("COMMIT").expect("unlock");
+            });
+            wait.recv().expect("the lock is held");
+            save().expect("saved once the other writer was done");
+            writer.join().expect("writer");
+        };
+        while_another_writes(&|| store.save_paper_trading(&paper));
+        while_another_writes(&|| store.save_portfolio_ledger(&ledger));
+        // A transaction that reads first, as every save with iCloud Sync on does.
+        while_another_writes(&|| {
+            store.in_transaction(|| {
+                store.setting::<String>("k");
+                store.set_setting("k", &"v")
+            })
+        });
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn a_mid_transaction_failure_rolls_everything_back() {
         let store = Store::open_in_memory().expect("open");
-        let result = store.in_transaction(|| {
+        let result: rusqlite::Result<()> = store.in_transaction(|| {
             store.set_setting("half.written", &"value").expect("write");
             Err(rusqlite::Error::QueryReturnedNoRows)
         });
