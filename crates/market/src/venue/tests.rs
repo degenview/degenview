@@ -228,6 +228,7 @@ fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
             (Kraken, Pace::Kraken),
             (CoinGecko, Pace::CoinGecko),
             (DexScreener, Pace::GeckoTerminal),
+            (Alpaca, Pace::Alpaca { waits: true }),
             (Tiingo, Pace::Tiingo),
         ]
     );
