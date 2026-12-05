@@ -9,11 +9,9 @@ use crate::ui::kit::sheet_parts::{card_background, problem_card};
 use crate::ui::kit::{self, sheet};
 use crate::ui::theme;
 use eframe::egui::{self, Align, Color32, Id, Layout, Sense, Ui, UiBuilder, pos2, vec2};
-use std::time::Duration;
 
 const ROW_HEIGHT: f32 = 44.0;
 const ROW_GAP: f32 = 6.0;
-const FRAME: Duration = Duration::from_millis(16);
 
 /// What was added, in words.
 fn added(summary: &Summary) -> Vec<String> {
@@ -54,7 +52,7 @@ pub(super) fn show(ui: &mut Ui, height: f32, summary: &Summary, actions: &mut Ve
             ui.allocate_exact_size(vec2(ui.available_width(), art::HEIGHT), Sense::hover());
         art::arrived(ui, picture, since, whole);
         if whole && since < art::ARRIVAL {
-            ui.ctx().request_repaint_after(FRAME);
+            ui.ctx().request_repaint();
         }
         ui.add_space(18.0);
         let title = if whole {
