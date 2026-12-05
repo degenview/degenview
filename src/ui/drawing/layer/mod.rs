@@ -495,8 +495,15 @@ struct Draft {
     rubber: Anchor,
     /// The button is held from the press that began this draft.
     dragging: bool,
-    /// How many anchors there were when the current press began.
-    placed_at_press: usize,
+    /// Where the button went down, while it is still the press that began this draft.
+    opening_press: Option<Pos2>,
+}
+
+/// Whether a press at `press` that is let go at `release` drew from `from` to `to`: the pointer
+/// travelled, and the two ends are apart. Ends stand on bars, so their distance alone would take
+/// a wobble over the edge between two bars for a drag.
+fn dragged_apart(press: Pos2, release: Pos2, from: Anchor, to: Anchor, proj: &Projection) -> bool {
+    press.distance(release) >= MIN_DRAG && proj.point(from).distance(proj.point(to)) >= MIN_DRAG
 }
 
 /// A placed drawing being moved or reshaped. Every drawing it touches commits together, so a
@@ -1094,7 +1101,7 @@ impl DrawingLayer {
             placed: vec![anchor],
             rubber: anchor,
             dragging: true,
-            placed_at_press: 0,
+            opening_press: Some(press),
         }));
     }
 
@@ -1113,7 +1120,7 @@ impl DrawingLayer {
     fn begin_press_in_draft(&mut self) {
         if let Some(Gesture::Draft(draft)) = &mut self.gesture {
             draft.dragging = true;
-            draft.placed_at_press = draft.placed.len();
+            draft.opening_press = None;
         }
     }
 
@@ -1204,14 +1211,15 @@ impl DrawingLayer {
                     let point = constrained(tool, first, point, modifiers.shift, proj);
                     Self::anchor_for(tool, point, modifiers, frame, proj)
                 });
-                let fresh = draft.placed_at_press == 0;
-                let dragged_far = fresh
-                    && release.is_some_and(|anchor| {
-                        let origin = proj.point(draft.placed[0]);
-                        origin.distance(proj.point(anchor)) >= MIN_DRAG
-                    });
+                let opening = draft.opening_press;
+                let dragged_far =
+                    opening
+                        .zip(at.zip(release))
+                        .is_some_and(|(press, (at, anchor))| {
+                            dragged_apart(press, at, draft.placed[0], anchor, proj)
+                        });
                 if let Some(anchor) = release
-                    && (dragged_far || !fresh)
+                    && (dragged_far || opening.is_none())
                 {
                     draft.placed.push(anchor);
                 }
@@ -1340,7 +1348,7 @@ impl DrawingLayer {
                     placed: vec![anchor],
                     rubber: anchor,
                     dragging: false,
-                    placed_at_press: 0,
+                    opening_press: None,
                 };
                 match tool.spec().placement {
                     // One click is the whole gesture for a dot and for a marker.
@@ -1881,7 +1889,7 @@ impl DrawingLayer {
             placed: vec![at],
             rubber: at,
             dragging: false,
-            placed_at_press: 0,
+            opening_press: None,
         };
         self.commit_draft(draft, false, frame, proj);
     }
