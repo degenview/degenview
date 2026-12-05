@@ -1429,6 +1429,30 @@ fn a_drawing_moves_by_the_bars_the_pointer_crosses_and_stays_on_them() {
     on_bar(rig.last().anchors()[1], 5);
 }
 
+/// Presses just left of the edge between two bars' slots, strays far enough to be a drag and
+/// lets go 3 px from the press, across the edge.
+fn wobble_across_a_bar_edge(rig: &mut Rig) {
+    let press = pos2(298.0, 200.0);
+    let release = pos2(301.0, 200.0);
+    rig.move_to(press);
+    rig.press(press);
+    rig.move_to(pos2(330.0, 200.0));
+    rig.move_to(release);
+    rig.release(release);
+}
+
+#[test]
+fn a_wobble_onto_the_next_bar_leaves_the_line_waiting_for_its_second_point() {
+    let mut rig = Rig::with_tool(Tool::TrendLine);
+    wobble_across_a_bar_edge(&mut rig);
+    assert!(rig.drafting());
+    assert!(rig.drawings.is_empty(), "{:?}", rig.drawings);
+    rig.click(POINTS[1]);
+    let anchors = rig.last().anchors();
+    on_bar(anchors[0], 2);
+    on_bar(anchors[1], 4);
+}
+
 // MARK: Shift, magnet and freehand
 
 /// A short drag or second click and a corner dragged onto the other one's bar all keep a bar of
