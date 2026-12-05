@@ -4,6 +4,9 @@ mod coverage;
 #[cfg(test)]
 mod fonts_tests;
 #[cfg(test)]
+mod scroll_tests;
+mod text_fields;
+#[cfg(test)]
 pub(crate) use coverage::covers;
 
 use degenview_market_core::market::quote::ExtendedSession;
@@ -403,6 +406,7 @@ pub fn install_offscreen(ctx: &egui::Context) {
 
 fn install_styles(ctx: &egui::Context) {
     install_fonts(ctx);
+    text_fields::install(ctx);
     for (egui_theme, palette) in [(egui::Theme::Dark, &DARK), (egui::Theme::Light, &LIGHT)] {
         ctx.set_visuals_of(egui_theme, visuals(egui_theme, palette));
         ctx.style_mut_of(egui_theme, |style| {
@@ -415,6 +419,9 @@ fn install_styles(ctx: &egui::Context) {
             // egui 0.37 raised these two defaults (from 2); frames and open menus keep their shape.
             style.visuals.widgets.noninteractive.corner_radius = 2.0.into();
             style.visuals.widgets.open.corner_radius = 2.0.into();
+            // New in egui 0.37 and on by default: with it a scroll position set from code past the
+            // end is shown there and springs back, so a jump to the last row bounces.
+            style.spacing.scroll.kinetic.rubber_band = false;
         });
     }
 }

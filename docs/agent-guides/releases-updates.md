@@ -189,7 +189,9 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   `Cargo.lock` cover it like any other crate. Remove it once egui ships the fix. Its default features are listed in
   `Cargo.toml` without `system_fonts` (the app picks its own fonts), and a direct `winit` line turns on
   winit's defaults, which that list cannot name; compare both with the new eframe on every upgrade.
-  A direct `egui` line turns on `monochrome_emoji_fonts`, the emoji eframe no longer brings.
+  A direct `egui` line turns on `monochrome_emoji_fonts`, the emoji eframe no longer brings, and
+  `experimental`, which makes the widget theme API public: `ui::theme::text_fields` keeps text fields
+  at their 0.36 size with it. That API may change with any egui release.
 - **Seven-day cooldown.** `.cargo/config.toml` sets `global-min-publish-age = "7 days"` (Cargo
   1.100+), matching Dependabot's `cooldown`: resolving skips crate versions newer than a week.
   `--locked` builds are unaffected. Our own `degenview-brokers` and `degenview-eframe` fall under it

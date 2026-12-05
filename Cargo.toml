@@ -73,9 +73,13 @@ eframe = { package = "degenview-eframe", version = "=0.37.0", default-features =
     "wgpu",
     "x11",
 ] }
-# Only for the emoji fonts egui moved behind a feature in 0.37 (signposts and market names need
-# them); eframe forwards no such feature. Used through `eframe::egui`.
-egui = { version = "0.37.0", default-features = false, features = ["monochrome_emoji_fonts"] }
+# Only for two features eframe does not forward; used through `eframe::egui`. The emoji fonts egui
+# moved behind a feature in 0.37 (signposts and market names need them), and `experimental`, which
+# only makes the widget theme API public (`ui::theme::text_fields`).
+egui = { version = "0.37.0", default-features = false, features = [
+    "experimental",
+    "monochrome_emoji_fonts",
+] }
 # Only for winit's default features (Wayland loaded at run time, client-side decorations), which
 # eframe's own defaults turn on and the list above cannot name. Not used from code.
 winit = "0.30.13"
