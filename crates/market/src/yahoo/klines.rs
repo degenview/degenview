@@ -180,7 +180,7 @@ impl Yahoo {
         let lead = lead_ms(bar);
         let earliest = earliest_start_ms(bar, self.clock.now_ms());
         let mut bars: Vec<Kline> = Vec::new();
-        let mut whole_from = asked.start;
+        let mut dropped_to = None;
         let mut hi = asked.end;
         while hi > asked.start && bars.len() < limit {
             // Between two bars: `period2` cuts off the bar it falls in.
@@ -194,38 +194,38 @@ impl Yahoo {
             }
             // An older window ends where the newer one starts.
             let before = if hi == asked.end { until } else { hi };
-            let page = self.fetch_window(symbol, bar, lo..hi, before)?;
-            bars.extend(page.bars);
-            whole_from = whole_from.max(page.whole_from);
+            let (page, dropped) = self.fetch_window(symbol, bar, lo..hi, before)?;
+            bars.extend(page);
+            dropped_to = dropped_to.max(dropped);
             hi = lo;
         }
         bars.sort_by_key(|candle| candle.open_time);
         bars.dedup_by_key(|candle| candle.open_time);
         let excess = bars.len().saturating_sub(limit);
         bars.drain(..excess);
+        // Whole from where it was asked, not from where a window of it was.
+        let whole_from = dropped_to.map_or(asked.start, |end: i64| end.max(asked.start));
         Ok(Bars { bars, whole_from })
     }
 
     /// The bars of `bar` that open from `asked.start` and before `before`, as one request over
-    /// `asked` answers them: what an answer holds beyond that is not counted by whoever pages.
+    /// `asked` answers them (what an answer holds beyond that is not counted by whoever pages),
+    /// and where the bar ends that was left out for coming first, if one was.
     fn fetch_window(
         &self,
         symbol: &str,
         bar: Timeframe,
         asked: Range<i64>,
         before: i64,
-    ) -> Result<Bars, ProviderError> {
+    ) -> Result<(Vec<Kline>, Option<i64>), ProviderError> {
         let Range {
             start: start_ms,
             end: end_ms,
         } = asked;
-        let none = Bars {
-            bars: Vec::new(),
-            whole_from: start_ms,
-        };
+
         // Nothing but a weekend: no bar to ask for.
         if skip_weekend(start_ms) >= end_ms {
-            return Ok(none);
+            return Ok((Vec::new(), None));
         }
         let lead = lead_ms(bar);
         let wanted_from = start_ms - lead;
@@ -240,7 +240,7 @@ impl Yahoo {
         let answer = self.send_answer(&url, Auth::Cookie)?;
         // A window with no bar (older than the listing) is an empty range, not a failure.
         if is_empty_range(answer.status, &answer.body) {
-            return Ok(none);
+            return Ok((Vec::new(), None));
         }
         if !(200..=299).contains(&answer.status) {
             return Err(ProviderError::http_with(
@@ -250,7 +250,7 @@ impl Yahoo {
             ));
         }
         let mut bars = parse_bars(&answer.body, bar, before)?;
-        let mut whole_from = start_ms;
+        let mut dropped_to = None;
         // A day opens here at its date's midnight, before the moment Yahoo stamps and picks it by,
         // so a day's answer is kept as it is.
         if lead > 0 {
@@ -258,13 +258,13 @@ impl Yahoo {
             // and a longer candle that holds it is then not whole either.
             if from > wanted_from && !bars.is_empty() {
                 let dropped = bars.remove(0);
-                whole_from = whole_from.max(dropped.open_time + bar.nominal_ms());
+                dropped_to = Some(dropped.open_time + bar.nominal_ms());
             }
             bars.retain(|candle| candle.open_time >= start_ms);
         }
         // Yahoo ends an answer with the price now, past `period2` too.
         bars.retain(|candle| candle.open_time < before);
-        Ok(Bars { bars, whole_from })
+        Ok((bars, dropped_to))
     }
 }
 
@@ -272,7 +272,7 @@ impl Yahoo {
 struct Bars {
     bars: Vec<Kline>,
     /// From when on none is missing or partial: where they were asked from, or the end of a bar
-    /// left out for coming first.
+    /// left out for coming first. A longer candle that opens before it is a fragment.
     whole_from: i64,
 }
 
@@ -844,6 +844,41 @@ mod tests {
             ))
             .expect("bars");
         assert_eq!(rig.http.urls().len(), 2, "{:?}", rig.http.urls());
+    }
+
+    /// A fetch of two windows is whole from where it was asked, not from where its newest
+    /// window opens: the older window's bars are neither fragments nor left out.
+    #[test]
+    fn bars_of_an_older_window_are_not_taken_for_fragments() {
+        let minute = Timeframe::MINUTE_1.nominal_ms();
+        // Wednesday 2026-11-11 15:00 and Monday 15:00 UTC: two windows.
+        let (start, end) = (IN_SESSION - 5 * DAY_MS, IN_SESSION);
+        // A minute chart whose only bar is its first, and two minute candles whose oldest holds
+        // one traded minute.
+        for (name, rows, shown) in [
+            ("1m", vec![(start, 7)], vec![(start, 7.0)]),
+            (
+                "2m",
+                vec![(start + minute, 7), (start + 2 * minute, 8)],
+                vec![(start, 7.0), (start + 2 * minute, 8.0)],
+            ),
+        ] {
+            let rig = Rig::new();
+            rig.clock.advance(std::time::Duration::from_secs(4 * 3_600));
+            rig.http.on("/v8/finance/chart/AAPL?", &shares(&[]));
+            rig.http.on("/v8/finance/chart/AAPL?", &shares(&rows));
+            let bars = venue(&rig)
+                .fetch_candles(&CandleRequest::between(
+                    &symbol("AAPL"),
+                    Timeframe::parse(name).unwrap(),
+                    start,
+                    end,
+                    500,
+                ))
+                .expect("bars");
+            let read: Vec<(i64, f64)> = bars.iter().map(|c| (c.open_time, c.volume)).collect();
+            assert_eq!(read, shown, "{name}: {:?}", rig.http.urls());
+        }
     }
 
     #[test]
