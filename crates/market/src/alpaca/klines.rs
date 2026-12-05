@@ -84,10 +84,8 @@ fn lookback_start_ms(timeframe: Timeframe, requested: i64, now_ms: i64) -> i64 {
 }
 
 impl CandleSource for Alpaca {
-    fn request_reach(&self) -> Option<usize> {
-        Some(MAX_BARS)
-    }
-
+    // No `request_reach`: Alpaca ends a page at a window of its own, about five weeks of intraday
+    // bars on IEX however many are asked, and its `next_page_token` is not followed.
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let CandleRequest {
             symbol,
