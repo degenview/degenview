@@ -496,6 +496,7 @@ impl Chart {
         Countdown::resolve(&CountdownInput {
             chart_type: self.chart.effective_chart_type(self.source),
             source: self.source,
+            symbol: &self.symbol,
             timeframe,
             newest: self.candles.last(),
             now_ms,
