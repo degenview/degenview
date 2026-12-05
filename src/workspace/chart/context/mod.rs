@@ -454,7 +454,7 @@ impl ChartWorkspace {
                         has_source: false,
                     });
                 };
-                let overlay = chart.chart.declaration(&instance.source).overlay;
+                let overlay = chart.chart.declaration(instance).overlay;
                 Some(IndicatorFacts {
                     visible: instance.visible,
                     pending: false,

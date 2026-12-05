@@ -457,7 +457,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   rebuilt session) fetches from the newest held candle on, or from the first that may have changed if
   that is older, and splices that in, so the older candles keep their places. A history of tens of thousands of candles is many pages (20,000 one-minute
   candles of OKX: 25 s), and the script waits for every one of them. The whole series is fetched again
-  only when the newer candles leave a hole, the chart's start moves, or the app restarts. A candle is
+  only when the newer candles leave a hole, the chart's start moves, nothing held the series any more
+  (see [Pine](pine.md#requestsecurity-slices), host cache lifetime), or the app restarts. A candle is
   final once it was fetched `DataSource::settle_delay_ms` after its close and no ask's end cut it off
   (a source that folds finer candles gives that one half formed); a source's correction later than
   that is not picked up until then. An ask whose candles are all final, with one held past them, is

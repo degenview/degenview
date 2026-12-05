@@ -1,6 +1,7 @@
 //! What a script declares, known without running it: its title, whether it draws over the price,
-//! its inputs and the chart points they name. Compiled once per source and kept until the script
-//! libraries it compiles against change.
+//! its inputs and the chart points they name. [`Declarations`] keeps it for each script on a chart,
+//! compiled once and kept until the instance goes, its source changes or the script libraries it
+//! compiles against do.
 
 use crate::pine::compiler;
 use crate::pine::compiler::program::InputSchema;
@@ -46,55 +47,42 @@ impl ScriptDeclaration {
     }
 }
 
-/// The declarations of the sources asked about so far, against one state of the libraries.
+/// The declarations of the scripts on one chart, against one state of the libraries.
 #[derive(Default)]
 pub struct Declarations(RefCell<Compiled>);
 
 #[derive(Default)]
 struct Compiled {
     libraries: u64,
-    by_source: HashMap<String, Arc<ScriptDeclaration>>,
-    /// What each instance on a chart was last found to declare, with the text it was found in.
+    /// What each instance was last found to declare, with the text it was found in.
     by_instance: HashMap<u64, (String, Arc<ScriptDeclaration>)>,
 }
 
 impl Declarations {
-    /// [`Self::of`] for a script applied to a chart, which the legend asks about every frame:
-    /// comparing the source with the last one of the instance costs far less than hashing it.
+    /// What the script of instance `id` declares. The legend asks every frame, so the text is
+    /// compared with the last one of the instance, which costs far less than hashing it.
     pub fn of_instance(&self, id: u64, source: &str) -> Arc<ScriptDeclaration> {
-        {
-            let compiled = self.0.borrow();
-            if compiled.libraries == LibraryRegistry::revision()
-                && let Some((text, declared)) = compiled.by_instance.get(&id)
-                && text == source
-            {
-                return Arc::clone(declared);
-            }
+        let libraries = LibraryRegistry::revision();
+        let mut compiled = self.0.borrow_mut();
+        if compiled.libraries != libraries {
+            compiled.libraries = libraries;
+            compiled.by_instance.clear();
         }
-        let declared = self.of(source);
-        self.0
-            .borrow_mut()
+        if let Some((text, declared)) = compiled.by_instance.get(&id)
+            && text == source
+        {
+            return Arc::clone(declared);
+        }
+        let declared = Arc::new(ScriptDeclaration::of(source));
+        compiled
             .by_instance
             .insert(id, (source.to_owned(), Arc::clone(&declared)));
         declared
     }
 
-    pub fn of(&self, source: &str) -> Arc<ScriptDeclaration> {
-        let mut compiled = self.0.borrow_mut();
-        let libraries = LibraryRegistry::revision();
-        if compiled.libraries != libraries {
-            compiled.libraries = libraries;
-            compiled.by_source.clear();
-            compiled.by_instance.clear();
-        }
-        if let Some(known) = compiled.by_source.get(source) {
-            return Arc::clone(known);
-        }
-        let declared = Arc::new(ScriptDeclaration::of(source));
-        compiled
-            .by_source
-            .insert(source.to_owned(), Arc::clone(&declared));
-        declared
+    /// Forgets the instances `stays` says no to.
+    pub fn retain(&self, stays: impl Fn(u64) -> bool) {
+        self.0.borrow_mut().by_instance.retain(|id, _| stays(*id));
     }
 }
 
@@ -108,7 +96,7 @@ mod tests {
         let declarations = Declarations::default();
         let source = "//@version=6\nindicator(\"T\")\nimport me/DeclarationCacheLib/1 as lib\n\
                       plot(lib.one())";
-        let before = declarations.of(source);
+        let before = declarations.of_instance(1, source);
         assert!(!before.valid, "the library is not there yet");
         LibraryRegistry::publish(&[LocalScript {
             id: "declaration-cache-lib".into(),
@@ -122,7 +110,7 @@ mod tests {
             is_favorite: false,
             compile_record: None,
         }]);
-        assert!(!Arc::ptr_eq(&before, &declarations.of(source)));
+        assert!(!Arc::ptr_eq(&before, &declarations.of_instance(1, source)));
     }
 
     #[test]
@@ -142,5 +130,19 @@ mod tests {
             Some("Two")
         );
         assert_eq!(first.title.as_deref(), Some("One"));
+    }
+
+    #[test]
+    fn a_forgotten_instance_and_a_replaced_source_are_released() {
+        let declarations = Declarations::default();
+        let one = "//@version=6\nindicator(\"One\")\nplot(close)";
+        let two = "//@version=6\nindicator(\"Two\")\nplot(close)";
+        let replaced = Arc::downgrade(&declarations.of_instance(1, one));
+        let removed = Arc::downgrade(&declarations.of_instance(2, one));
+        let kept = declarations.of_instance(1, two);
+        assert!(replaced.upgrade().is_none());
+        declarations.retain(|id| id == 1);
+        assert!(removed.upgrade().is_none());
+        assert_eq!(Arc::strong_count(&kept), 2);
     }
 }

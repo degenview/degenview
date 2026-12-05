@@ -51,6 +51,13 @@ impl ChartCard {
             self.pine.remove(old.id);
         }
         self.instances = instances;
+        self.forget_absent_declarations();
+    }
+
+    /// Lets go of what was compiled for scripts no longer on the chart.
+    fn forget_absent_declarations(&self) {
+        self.declarations
+            .retain(|id| self.instances.iter().any(|instance| instance.id == id));
     }
 
     /// Applies a script to the chart, after the ones already there. Returns the new instance's id.
@@ -68,6 +75,7 @@ impl ChartCard {
     pub fn remove_pine_instance(&mut self, id: u64) {
         self.instances.retain(|instance| instance.id != id);
         self.pine.remove(id);
+        self.forget_absent_declarations();
     }
 
     /// Makes the change a person or an agent asked for. Returns whether any script differs.
@@ -220,11 +228,13 @@ impl ChartCard {
                         PineInstance::new(PREVIEW_INSTANCE, None, "Preview", &source);
                     instance.set_input_values(&self.preview_inputs);
                     self.instances = vec![instance];
+                    self.forget_absent_declarations();
                     self.pine.stop_all();
                 }
             },
             None => {
                 self.instances.clear();
+                self.forget_absent_declarations();
                 self.pine.stop_all();
             }
         }

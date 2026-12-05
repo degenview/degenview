@@ -837,6 +837,16 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   - `load_history` receives the live bar's actual `live_open` for `last_bar_time`. Provider ranges
     are `[start, end)`, through the later of the last bar's calendar end and its open plus
     chart length (for off-grid stock bars). `Session::reset` clears `security_series`.
+  - **Host cache lifetime.** `host::pine::security_cache` is process-wide but owns nothing: it
+    holds `Weak` entries, and each `KlineSecurityDataProvider` keeps what it asked for in its
+    `SeriesHold` (the latest per `SecurityKey`). A series goes with its last holder. A chart run
+    that replaces another gets `SeriesHold::succeeding` and `settle`s on its first result, so an
+    input edit refetches nothing and a market or timeframe switch releases the old series. No size
+    cap: evicting a series a live script reads would refetch it every 30 s. The Studio's profiler
+    and debugger find the preview chart's series; they keep nothing between their own runs.
+- **Declarations.** `host::pine::declaration::Declarations` (one per `ChartCard`) is keyed by
+  instance id only; whatever changes `ChartCard::instances` calls `forget_absent_declarations`.
+  A script not yet on a chart is compiled with `ScriptDeclaration::of`.
 
 - **Lookahead.** Without an offset, `lookahead_on` on a historical chart bar returns the requested
   bar as it ended, from the period's first chart bar (probe P04). `load_history` keeps the given

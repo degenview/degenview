@@ -1,6 +1,10 @@
 //! The series `request.security` asked for, kept between runs. Asking again fetches what is newer
 //! than the candles held, never the history a second time: a live chart asks every 30 seconds, and a
 //! series can be tens of thousands of candles, many pages of most venues.
+//!
+//! The cache only finds series; who reads one keeps it ([`SeriesHold`]). A series nothing holds any
+//! more (the script or its chart removed, another market or timeframe) is released with its last
+//! holder.
 
 use crate::pine::runtime::support::{ChartSpan, SecurityKey};
 #[cfg(doc)]
@@ -8,7 +12,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::Kline;
 use degenview_market_core::lock::lock;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, Weak};
 
 /// How long an answer is given again without asking the source, so scripts that read the same
 /// series do not each fetch it.
@@ -66,12 +70,115 @@ fn first_unsettled(
         .map(|candle| candle.open_time)
 }
 
+/// One series in memory, alive while a [`SeriesHold`] keeps it.
+type Entry = Mutex<Held>;
+
+/// The series one consumer of the cache (a script's run) reads, kept while any clone of the hold
+/// lives. It keeps the latest of each series it asked for: a chart that came to start elsewhere
+/// (older history paged in) lets go of what was fetched for where it started before.
+#[derive(Clone, Default)]
+pub struct SeriesHold(Arc<Mutex<Holding>>);
+
+#[derive(Default)]
+struct Holding {
+    asked: HashMap<SecurityKey, Arc<Entry>>,
+    /// What the run this one replaces held, until [`SeriesHold::settle`].
+    inherited: Vec<Arc<Entry>>,
+}
+
+impl SeriesHold {
+    /// A hold for the run that replaces this one's. It keeps this one's series, so the new run
+    /// finds them instead of fetching them again, until it has run and [`settle`](Self::settle)s.
+    pub fn succeeding(&self) -> Self {
+        let holding = lock(&self.0);
+        let mut inherited = holding.inherited.clone();
+        for entry in holding.asked.values() {
+            if !inherited.iter().any(|held| Arc::ptr_eq(held, entry)) {
+                inherited.push(Arc::clone(entry));
+            }
+        }
+        Self(Arc::new(Mutex::new(Holding {
+            asked: HashMap::new(),
+            inherited,
+        })))
+    }
+
+    /// The run has asked for what it reads: lets go of what was only inherited.
+    pub fn settle(&self) {
+        lock(&self.0).inherited = Vec::new();
+    }
+
+    fn keep(&self, key: &SecurityKey, entry: &Arc<Entry>) {
+        lock(&self.0).asked.insert(key.clone(), Arc::clone(entry));
+    }
+}
+
 #[derive(Default)]
 pub(super) struct SeriesCache {
-    held: Mutex<HashMap<Slot, Held>>,
+    entries: Mutex<HashMap<Slot, Weak<Entry>>>,
+}
+
+/// The cache as one consumer reads it: what it asks for, `hold` keeps.
+pub(super) struct Reader<'a> {
+    cache: &'a SeriesCache,
+    hold: &'a SeriesHold,
 }
 
 impl SeriesCache {
+    pub(super) fn held_by<'a>(&'a self, hold: &'a SeriesHold) -> Reader<'a> {
+        Reader { cache: self, hold }
+    }
+
+    /// Puts `fetched` in `slot`'s entry, a new one when nothing holds the old, and forgets the slots
+    /// whose series were released.
+    fn store(&self, slot: Slot, fetched: Held) -> Arc<Entry> {
+        let mut entries = lock(&self.entries);
+        entries.retain(|_, entry| entry.strong_count() > 0);
+        match entries.get(&slot).and_then(Weak::upgrade) {
+            Some(entry) => {
+                *lock(&entry) = fetched;
+                entry
+            }
+            None => {
+                let entry = Arc::new(Mutex::new(fetched));
+                entries.insert(slot, Arc::downgrade(&entry));
+                entry
+            }
+        }
+    }
+
+    /// How many series are in memory.
+    #[cfg(test)]
+    pub(super) fn live(&self) -> usize {
+        lock(&self.entries)
+            .values()
+            .filter(|entry| entry.strong_count() > 0)
+            .count()
+    }
+
+    /// Asks for a one-candle series of `symbol` on behalf of `hold`.
+    #[cfg(test)]
+    pub(super) fn seed(&self, hold: &SeriesHold, symbol: &str) {
+        let key = SecurityKey {
+            symbol: symbol.to_owned(),
+            interval: 60.0,
+            depth: crate::pine::runtime::support::SeriesDepth::Chart,
+        };
+        let candle = Kline {
+            open_time: 0,
+            close_time: 59,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+        };
+        self.held_by(hold)
+            .candles(&key, None, None, 0, || Some(vec![candle]), |_| None);
+    }
+}
+
+impl Reader<'_> {
     /// The candles of `key` that open before the chart's end, oldest first. `all` fetches the whole
     /// series; `since(from)` the candles from the one opening at `from` on, and runs instead when
     /// an older part is already held. `settle_ms` is how long after a candle's close the source may
@@ -95,7 +202,12 @@ impl SeriesCache {
         let before_end = |candles: &[Kline]| {
             candles.partition_point(|candle| end_ms.is_none_or(|end| candle.open_time < end))
         };
-        let held = lock(&self.held).get(&slot).cloned();
+        let known = lock(&self.cache.entries).get(&slot).and_then(Weak::upgrade);
+        let held = known.map(|entry| {
+            // Before anything is asked of the source: a series it fails to extend is still read.
+            self.hold.keep(key, &entry);
+            lock(&entry).clone()
+        });
         let extended = match held {
             // Final candles up to the chart's end, with one held past them, are the whole answer
             // however long ago they came: a bar replay of a chart that was live is answered from
@@ -128,16 +240,14 @@ impl SeriesCache {
             Some(candles) => candles,
             None => all()?,
         };
-        lock(&self.held).insert(
-            slot,
-            Held {
-                candles: candles.clone(),
-                end_ms,
-                fetched_at: now_ms,
-                unsettled_from: settle_ms
-                    .and_then(|settle| first_unsettled(&candles, settle, now_ms, end_ms)),
-            },
-        );
+        let fetched = Held {
+            candles: candles.clone(),
+            end_ms,
+            fetched_at: now_ms,
+            unsettled_from: settle_ms
+                .and_then(|settle| first_unsettled(&candles, settle, now_ms, end_ms)),
+        };
+        self.hold.keep(key, &self.cache.store(slot, fetched));
         candles.truncate(before_end(&candles));
         Some(candles)
     }
@@ -211,22 +321,25 @@ mod tests {
         panic!("newer candles were fetched")
     }
 
-    fn seeded() -> SeriesCache {
-        let cache = SeriesCache::default();
+    fn seeded() -> (SeriesCache, SeriesHold) {
+        let (cache, hold) = (SeriesCache::default(), SeriesHold::default());
         let all = || Some(candles(&[0, 60, 120], 1.0));
-        cache.candles(&key(), chart(180), SETTLE, SEEDED, all, no_tail);
         cache
+            .held_by(&hold)
+            .candles(&key(), chart(180), SETTLE, SEEDED, all, no_tail);
+        (cache, hold)
     }
 
     #[test]
     fn asking_again_fetches_only_from_the_newest_held_candle() {
-        let cache = seeded();
+        let (cache, hold) = seeded();
         let asked = Cell::new(0);
         let tail = |from| {
             asked.set(from);
             Some(candles(&[120, 180], 2.0))
         };
         let answer = cache
+            .held_by(&hold)
             .candles(&key(), chart(240), SETTLE, LATER, never, tail)
             .unwrap();
         assert_eq!(asked.get(), 120);
@@ -239,8 +352,9 @@ mod tests {
 
     #[test]
     fn an_answer_is_given_again_while_it_is_fresh() {
-        let cache = seeded();
+        let (cache, hold) = seeded();
         let answer = cache
+            .held_by(&hold)
             .candles(&key(), chart(180), SETTLE, SEEDED + 1, never, no_tail)
             .unwrap();
         assert_eq!(answer.len(), 3);
@@ -248,9 +362,10 @@ mod tests {
 
     #[test]
     fn a_new_chart_bar_asks_for_newer_candles_while_the_answer_is_fresh() {
-        let cache = seeded();
+        let (cache, hold) = seeded();
         let tail = |_| Some(candles(&[120, 180], 2.0));
         let answer = cache
+            .held_by(&hold)
             .candles(&key(), chart(240), SETTLE, SEEDED + 1, never, tail)
             .unwrap();
         assert_eq!(answer.len(), 4);
@@ -258,8 +373,9 @@ mod tests {
 
     #[test]
     fn a_chart_that_ends_earlier_is_not_given_what_came_after() {
-        let cache = seeded();
+        let (cache, hold) = seeded();
         let answer = cache
+            .held_by(&hold)
             .candles(&key(), chart(120), SETTLE, SEEDED + 1, never, no_tail)
             .unwrap();
         assert_eq!(closes(&answer), [(0, 1.0), (60, 1.0)]);
@@ -267,9 +383,10 @@ mod tests {
 
     #[test]
     fn a_replay_stepping_through_held_candles_asks_nothing() {
-        let cache = seeded();
+        let (cache, hold) = seeded();
         for (end, held) in [(60, 1), (120, 2)] {
             let answer = cache
+                .held_by(&hold)
                 .candles(&key(), chart(end), SETTLE, LATER, never, no_tail)
                 .unwrap();
             assert_eq!(answer.len(), held);
@@ -279,39 +396,49 @@ mod tests {
             assert_eq!(from, 120);
             Some(candles(&[120, 180], 2.0))
         };
-        let answer = cache.candles(&key(), chart(240), SETTLE, LATER, never, tail);
+        let answer = cache
+            .held_by(&hold)
+            .candles(&key(), chart(240), SETTLE, LATER, never, tail);
         assert_eq!(answer.unwrap().len(), 4);
     }
 
     /// A cache that fetched 0, 60 and 120 when only the first had settled.
-    fn seeded_while_settling(settle: Option<i64>) -> (SeriesCache, i64) {
+    fn seeded_while_settling(settle: Option<i64>) -> (SeriesCache, SeriesHold, i64) {
         let fetched = 30_100;
-        let cache = SeriesCache::default();
+        let (cache, hold) = (SeriesCache::default(), SeriesHold::default());
         let all = || Some(candles(&[0, 60, 120], 1.0));
-        cache.candles(&key(), chart(180), settle, fetched, all, no_tail);
-        (cache, fetched + TTL_MS + 1)
+        cache
+            .held_by(&hold)
+            .candles(&key(), chart(180), settle, fetched, all, no_tail);
+        (cache, hold, fetched + TTL_MS + 1)
     }
 
     #[test]
     fn a_candle_the_source_may_still_correct_is_asked_for_again() {
         // A candle held past it says nothing: Coinbase corrects bars that have a successor.
-        let (cache, later) = seeded_while_settling(SETTLE);
+        let (cache, hold, later) = seeded_while_settling(SETTLE);
         let corrected = |from| {
             assert_eq!(from, 60);
             Some(candles(&[60], 9.0))
         };
-        let answer = cache.candles(&key(), chart(120), SETTLE, later, never, corrected);
+        let answer =
+            cache
+                .held_by(&hold)
+                .candles(&key(), chart(120), SETTLE, later, never, corrected);
         assert_eq!(closes(&answer.unwrap()), [(0, 1.0), (60, 9.0)]);
     }
 
     #[test]
     fn newer_candles_are_asked_for_from_the_first_that_may_have_changed() {
-        let (cache, later) = seeded_while_settling(SETTLE);
+        let (cache, hold, later) = seeded_while_settling(SETTLE);
         let corrected = |from| {
             assert_eq!(from, 60);
             Some(candles(&[60, 120, 180], 9.0))
         };
-        let answer = cache.candles(&key(), chart(240), SETTLE, later, never, corrected);
+        let answer =
+            cache
+                .held_by(&hold)
+                .candles(&key(), chart(240), SETTLE, later, never, corrected);
         assert_eq!(
             closes(&answer.unwrap()),
             [(0, 1.0), (60, 9.0), (120, 9.0), (180, 9.0)]
@@ -320,35 +447,43 @@ mod tests {
 
     #[test]
     fn a_source_with_no_settling_time_is_asked_again_for_the_newest() {
-        let (cache, later) = seeded_while_settling(None);
+        let (cache, hold, later) = seeded_while_settling(None);
         let tail = |from| {
             assert_eq!(from, 60);
             Some(candles(&[60], 9.0))
         };
-        let answer = cache.candles(&key(), chart(120), None, later, never, tail);
+        let answer = cache
+            .held_by(&hold)
+            .candles(&key(), chart(120), None, later, never, tail);
         assert_eq!(closes(&answer.unwrap()), [(0, 1.0), (60, 9.0)]);
     }
 
     #[test]
     fn a_candle_cut_off_at_the_charts_end_is_not_final() {
         // Asked for with the chart ending inside the second candle: a folded one is half formed.
-        let cache = SeriesCache::default();
+        let (cache, hold) = (SeriesCache::default(), SeriesHold::default());
         let all = || Some(candles(&[0, 60], 1.0));
-        cache.candles(&key(), chart(90), SETTLE, SEEDED, all, no_tail);
+        cache
+            .held_by(&hold)
+            .candles(&key(), chart(90), SETTLE, SEEDED, all, no_tail);
         let whole = |from| {
             assert_eq!(from, 60);
             Some(candles(&[60], 2.0))
         };
-        let answer = cache.candles(&key(), chart(120), SETTLE, SEEDED + 1, never, whole);
+        let answer =
+            cache
+                .held_by(&hold)
+                .candles(&key(), chart(120), SETTLE, SEEDED + 1, never, whole);
         assert_eq!(closes(&answer.unwrap()), [(0, 1.0), (60, 2.0)]);
     }
 
     #[test]
     fn newer_candles_that_leave_a_hole_fetch_the_series_again() {
-        let cache = seeded();
+        let (cache, hold) = seeded();
         let all = || Some(candles(&[300, 360], 3.0));
         let tail = |_| Some(candles(&[360], 3.0));
         let answer = cache
+            .held_by(&hold)
             .candles(&key(), chart(420), SETTLE, LATER, all, tail)
             .unwrap();
         assert_eq!(closes(&answer), [(300, 3.0), (360, 3.0)]);
@@ -356,20 +491,24 @@ mod tests {
 
     #[test]
     fn a_source_that_does_not_answer_leaves_the_held_candles() {
-        let cache = seeded();
-        let failed = cache.candles(&key(), chart(240), SETTLE, LATER, never, |_| None);
+        let (cache, hold) = seeded();
+        let failed = cache
+            .held_by(&hold)
+            .candles(&key(), chart(240), SETTLE, LATER, never, |_| None);
         assert!(failed.is_none());
         let tail = |from| {
             assert_eq!(from, 120);
             Some(candles(&[120, 180], 2.0))
         };
-        let answer = cache.candles(&key(), chart(240), SETTLE, LATER, never, tail);
+        let answer = cache
+            .held_by(&hold)
+            .candles(&key(), chart(240), SETTLE, LATER, never, tail);
         assert_eq!(answer.unwrap().len(), 4);
     }
 
     #[test]
     fn a_chart_that_starts_elsewhere_fetches_its_own_series() {
-        let cache = seeded();
+        let (cache, hold) = seeded();
         let longer = Some(ChartSpan {
             start_ms: -600,
             end_ms: 180,
@@ -377,8 +516,85 @@ mod tests {
         });
         let all = || Some(candles(&[-600, -540], 4.0));
         let answer = cache
+            .held_by(&hold)
             .candles(&key(), longer, SETTLE, SEEDED + 1, all, no_tail)
             .unwrap();
         assert_eq!(answer.len(), 2);
+    }
+
+    /// The seeded series asked for by `hold`, with a chart that starts at `start_ms`.
+    fn ask(cache: &SeriesCache, hold: &SeriesHold, start_ms: i64) {
+        let span = Some(ChartSpan {
+            start_ms,
+            end_ms: 180,
+            spacing_ms: 60,
+        });
+        let all = || Some(candles(&[0, 60, 120], 1.0));
+        cache
+            .held_by(hold)
+            .candles(&key(), span, SETTLE, SEEDED, all, no_tail);
+    }
+
+    #[test]
+    fn a_series_is_released_with_its_last_holder() {
+        let (cache, first) = seeded();
+        let second = SeriesHold::default();
+        // The second reader is answered from what the first fetched, and keeps it too.
+        cache
+            .held_by(&second)
+            .candles(&key(), chart(180), SETTLE, SEEDED + 1, never, no_tail);
+        drop(first);
+        assert_eq!(cache.live(), 1);
+        drop(second);
+        assert_eq!(cache.live(), 0);
+        // The next series stored forgets the released slot.
+        let third = SeriesHold::default();
+        ask(&cache, &third, -600);
+        assert_eq!(lock(&cache.entries).len(), 1);
+    }
+
+    #[test]
+    fn a_chart_that_starts_elsewhere_lets_go_of_the_old_series() {
+        let (cache, hold) = (SeriesCache::default(), SeriesHold::default());
+        for start_ms in [0, -600, -1_200] {
+            ask(&cache, &hold, start_ms);
+            assert_eq!(cache.live(), 1);
+        }
+    }
+
+    #[test]
+    fn a_replacing_run_finds_the_series_and_settling_lets_go_of_the_unread() {
+        let (cache, first) = seeded();
+        let next = first.succeeding();
+        drop(first);
+        assert_eq!(cache.live(), 1);
+        // Replaced again before it asked for anything: still there.
+        let last = next.succeeding();
+        drop(next);
+        cache
+            .held_by(&last)
+            .candles(&key(), chart(180), SETTLE, SEEDED + 1, never, no_tail);
+        last.settle();
+        assert_eq!(cache.live(), 1, "what was asked for again stays");
+
+        let other = last.succeeding();
+        drop(last);
+        ask(&cache, &other, -600);
+        assert_eq!(cache.live(), 2);
+        other.settle();
+        assert_eq!(cache.live(), 1, "only what the new run reads is left");
+    }
+
+    #[test]
+    fn a_source_that_does_not_answer_a_new_holder_leaves_it_the_candles() {
+        let (cache, first) = seeded();
+        let second = SeriesHold::default();
+        let failed =
+            cache
+                .held_by(&second)
+                .candles(&key(), chart(240), SETTLE, LATER, never, |_| None);
+        assert!(failed.is_none());
+        drop(first);
+        assert_eq!(cache.live(), 1);
     }
 }
