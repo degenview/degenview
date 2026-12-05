@@ -1060,11 +1060,16 @@ fn every_handle_of_every_tool_reshapes_it() {
             }
             let before = rig.last().clone();
             let steps = rig.undo_steps;
-            // Away from the other handles, inside the plot.
+            // Away from the other handles, inside the plot. A fixed square's side is whole bars,
+            // so its corner is taken further.
+            let reach = match tool {
+                Tool::GannSquareFixed => vec2(130.0, 130.0),
+                _ => vec2(60.0, 12.0),
+            };
             let to = if pos.x < 700.0 {
-                pos + vec2(60.0, 12.0)
+                pos + reach
             } else {
-                pos - vec2(60.0, 12.0)
+                pos - reach
             };
             rig.drag(pos, to);
             assert_eq!(rig.undo_steps, steps + 1, "{tool:?} {part:?}");
@@ -1418,6 +1423,17 @@ fn shift_squares_a_rectangle_and_circles_an_ellipse_and_levels_a_line() {
             "{tool:?} {size:?}"
         );
     }
+    // A diagonal stays 45 degrees where its end moves onto a bar.
+    let mut diagonal = Rig::with_tool(Tool::TrendLine);
+    diagonal.modifiers = Modifiers::SHIFT;
+    diagonal.click(POINTS[0]);
+    diagonal.click(POINTS[0] + vec2(230.0, 200.0));
+    let anchors = diagonal.last().anchors();
+    let delta = diagonal.px(anchors[1]) - diagonal.px(anchors[0]);
+    assert!(
+        delta.x > 50.0 && (delta.x - delta.y).abs() < 1.0,
+        "{delta:?}"
+    );
     let mut line = Rig::with_tool(Tool::Arrow);
     line.modifiers = Modifiers::SHIFT;
     line.click(POINTS[0]);
@@ -1482,8 +1498,8 @@ fn a_brush_stroke_keeps_a_sample_per_bar_and_price_and_curves_them() {
             .count()
     };
     assert_eq!((flat(60_000), flat(120_000), flat(180_000)), (1, 1, 1));
-    // Nothing is thinned: the straight way down keeps a sample every few pixels.
-    assert!(points.len() > 15 && points.len() < 30, "{}", points.len());
+    // Nothing is thinned: the 60 px straight down keep a sample every 2 px, as TradingView.
+    assert!(points.len() >= 32 && points.len() <= 36, "{}", points.len());
     assert!(matches!(rig.last(), Drawing::Brush { smooth: true, .. }));
 
     // A click without a drag leaves a dot.

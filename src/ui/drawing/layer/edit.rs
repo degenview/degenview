@@ -5,7 +5,7 @@
 use super::Projection;
 use crate::model::fib;
 use crate::model::fib::gann::GannKind;
-use crate::model::{Anchor, Drawing, Geometry};
+use crate::model::{Anchor, Drawing, Geometry, MagnetMode};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{self, RulerCorner};
@@ -191,9 +191,10 @@ pub(super) fn edited(
                     }),
                     Some(other),
                 ) if index < 2 => {
-                    let corner =
-                        geo::constrained_corner(proj.point(*other), proj.point(target), true);
-                    proj.anchor(corner)
+                    let from = proj.point(*other);
+                    let corner = geo::constrained_corner(from, proj.point(target), true);
+                    proj.bar_anchor(proj.on_column(from, corner), MagnetMode::Off)
+                        .0
                 }
                 _ => target,
             };

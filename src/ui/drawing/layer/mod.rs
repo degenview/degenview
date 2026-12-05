@@ -55,8 +55,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 pub(in crate::ui) use text::TextMeasure;
 
-/// Brush samples closer than this (px) to the previous one are dropped.
-const BRUSH_MIN_STEP: f32 = 2.5;
+/// Brush samples closer than this (px) to the previous one are dropped. TradingView takes one every
+/// 2 px (measured 2026-12-05); just under, so that a 2 px move still counts after the trip through
+/// the price and back.
+const BRUSH_MIN_STEP: f32 = 1.99;
 /// A drag shorter than this (px) starts a click-move-click draft instead.
 const MIN_DRAG: f32 = 4.0;
 /// A drawing whose anchors all lie within this many px of its first is not made.
@@ -394,6 +396,21 @@ impl Projection<'_> {
         (anchor, false)
     }
 
+    /// `shaped`, a point held square or to an angle from `from`, moved onto the middle of the bar
+    /// that takes it, its height following so that the shape stays, as TradingView's. A point on
+    /// `from`'s own bar, or straight above it, keeps its height.
+    pub(in crate::ui) fn on_column(&self, from: Pos2, shaped: Pos2) -> Pos2 {
+        let x = self
+            .slots()
+            .middle_under(shaped.x, (self.plot.left(), self.plot.right()));
+        let (was, now) = (shaped.x - from.x, x - from.x);
+        if was.abs() > 0.5 && now.abs() > 0.5 {
+            Pos2::new(x, from.y + (shaped.y - from.y) * (now / was))
+        } else {
+            Pos2::new(x, shaped.y)
+        }
+    }
+
     /// The open of the bar whose slot holds `x`, on screen or not.
     pub(in crate::ui) fn bar_time(&self, x: f32) -> i64 {
         self.times.time_at(self.index_at(x).round())
@@ -551,28 +568,25 @@ fn hit_legacy(drawing: &Drawing, pointer: Pos2, proj: &Projection) -> Option<Par
 
 // MARK: Gestures
 
-/// `anchor`, kept from constructing a degenerate shape: the pointer for the second anchor of a
-/// box under Shift is held square, and a line under Shift to a multiple of 45 degrees.
-fn constrained(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Pos2 {
+/// Where a second anchor is held to keep a shape: a box under Shift square, a line under Shift on
+/// a multiple of 45 degrees. `None` where the pointer is free.
+fn held(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Option<Pos2> {
+    let first = first?;
     // A signpost's plate is straight above or below its anchor, whatever the modifiers.
-    if tool == Tool::Signpost
-        && let Some(first) = first
-    {
-        return Pos2::new(first.x, pointer.y);
+    if tool == Tool::Signpost {
+        return Some(Pos2::new(first.x, pointer.y));
     }
     // A fixed Gann square is always square on the screen, and is placed so.
-    if tool == Tool::GannSquareFixed
-        && let Some(first) = first
-    {
-        return geo::constrained_corner(first, pointer, true);
+    if tool == Tool::GannSquareFixed {
+        return Some(geo::constrained_corner(first, pointer, true));
     }
-    let Some(first) = first.filter(|_| shift) else {
-        return pointer;
-    };
+    if !shift {
+        return None;
+    }
     match tool {
         // The trend line of circles at 45 degrees is the one that makes them round.
         Tool::Rectangle | Tool::Ellipse | Tool::FibCircles => {
-            geo::constrained_corner(first, pointer, true)
+            Some(geo::constrained_corner(first, pointer, true))
         }
         Tool::TrendLine
         | Tool::Ray
@@ -580,7 +594,21 @@ fn constrained(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> P
         | Tool::ExtendedLine
         | Tool::TrendAngle
         | Tool::Arrow
-        | Tool::ArrowMarker => geo::snap_angle(first, pointer),
+        | Tool::ArrowMarker => Some(geo::snap_angle(first, pointer)),
+        _ => None,
+    }
+}
+
+/// `pointer`, or where [`held`] keeps it, on the bar that takes it: the shape holds there too.
+fn constrained(
+    tool: Tool,
+    first: Option<Pos2>,
+    pointer: Pos2,
+    shift: bool,
+    proj: &Projection,
+) -> Pos2 {
+    match (first, held(tool, first, pointer, shift)) {
+        (Some(from), Some(shaped)) => proj.on_column(from, shaped),
         _ => pointer,
     }
 }
@@ -819,7 +847,7 @@ impl DrawingLayer {
             && let Some(point) = pointer.filter(|point| plot.contains(*point))
         {
             let first = draft.placed.first().map(|anchor| proj.point(*anchor));
-            let point = constrained(draft.tool, first, point, modifiers.shift);
+            let point = constrained(draft.tool, first, point, modifiers.shift, proj);
             draft.rubber = Self::anchor_for(draft.tool, point, modifiers, frame, proj);
         }
 
@@ -1062,7 +1090,7 @@ impl DrawingLayer {
                     }
                 } else {
                     let first = draft.placed.first().map(|anchor| proj.point(*anchor));
-                    let point = constrained(tool, first, pointer, modifiers.shift);
+                    let point = constrained(tool, first, pointer, modifiers.shift, proj);
                     draft.rubber = Self::anchor_for(tool, point, modifiers, frame, proj);
                 }
             }
@@ -1103,7 +1131,7 @@ impl DrawingLayer {
                 }
                 let first = draft.placed.first().map(|anchor| proj.point(*anchor));
                 let release = at.map(|point| {
-                    let point = constrained(tool, first, point, modifiers.shift);
+                    let point = constrained(tool, first, point, modifiers.shift, proj);
                     Self::anchor_for(tool, point, modifiers, frame, proj)
                 });
                 let fresh = draft.placed_at_press == 0;
@@ -1168,7 +1196,7 @@ impl DrawingLayer {
                 }
             }
             let first = draft.placed.first().map(|anchor| proj.point(*anchor));
-            let point = constrained(tool, first, point, modifiers.shift);
+            let point = constrained(tool, first, point, modifiers.shift, proj);
             draft
                 .placed
                 .push(Self::anchor_for(tool, point, modifiers, frame, proj));

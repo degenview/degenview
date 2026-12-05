@@ -306,13 +306,14 @@ crosses, counted in time so a point on a bar stays exactly on one; a point betwe
 placed by an older build or on a shorter timeframe) keeps its place between them until its own
 handle is dragged. A duplicate moves at least one bar across.
 `Projection::anchor` stays exact, for screen points worked out from a shape's own size (a picture's
-corner, a pinned table let loose, a fixed Gann square's corner). A Shift constraint is applied
-before the point takes its bar, so a square or a 45 degree line can be up to half a bar off.
+corner, a pinned table let loose). A point held to a shape (Shift's square and 45 degree line, the
+fixed Gann square) takes its bar first and its height follows (`Projection::on_column`), so the
+shape stays exact and a square's side is a whole number of bars.
 
 ### Brush and Highlighter
 
 A stroke's samples stand on bars too: one where the pointer enters a bar, another each time the
-price has moved 2.5 px from the last, none thinned away afterwards. It is drawn along TradingView's
+price has moved 2 px from the last, none thinned away afterwards. It is drawn along TradingView's
 curve (`geometry::brush_curve`): each segment cut into 5, each of those points the mean of its
 neighbours at offsets -4..=3 (weights 2,1,1,1,2,1,1,1 over 10, ends repeated), the stroke's own
 last point after them. Only a stroke carrying `smooth` is drawn so: new ones and those imported
@@ -327,8 +328,12 @@ steps bar to bar, a dragged line moves in whole bars. The brush's stored points 
 bar times, its `smooth` property is 5, and synthetic pointer moves 1 px apart left one point per bar
 across and one every 2 to 3 px of price. The curve was measured from the vertices it draws on its
 canvas for strokes made with `createMultipointShape`; the test
-`a_brush_curve_is_the_one_tradingview_draws` holds them. **Not measured:** its exact sampling
-distance, and whether the 5 steps change with another `smooth` value.
+`a_brush_curve_is_the_one_tradingview_draws` holds them.
+
+On 2026-12-05: pointer steps of 0.25 to 2.6 px never left two brush samples closer than 2 px;
+flag, note, table, text and arrow mark placed at different places within one bar all took that bar's
+time; and a trend line under Shift was 45 degrees to the pixel after taking its bar. **Not
+measured:** pictures, and whether the 5 steps change with another `smooth` value.
 
 ## Magnet and Keep drawing
 
