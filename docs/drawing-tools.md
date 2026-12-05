@@ -308,7 +308,12 @@ handle is dragged. A duplicate moves at least one bar across.
 `Projection::anchor` stays exact, for screen points worked out from a shape's own size (a picture's
 corner, a pinned table let loose). A point held to a shape (Shift's square and 45 degree line, the
 fixed Gann square) takes its bar first and its height follows (`Projection::on_column`), so the
-shape stays exact and a square's side is a whole number of bars.
+shape stays exact and a square's side is a whole number of bars. A held shape with any width keeps
+at least one bar of it (the next bar over, or the other side at the plot's edge), so a short drag
+cannot leave a square too narrow to draw.
+
+The magnet takes the bar from that column, but the weak magnet's 20 px radius is measured from the
+pointer itself.
 
 ### Brush and Highlighter
 

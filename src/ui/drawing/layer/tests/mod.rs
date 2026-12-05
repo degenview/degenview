@@ -262,19 +262,34 @@ fn the_strong_magnet_takes_the_nearest_price_of_the_nearest_bar() {
     let proj = projection(&data, &scale);
     // Near the high of the third bar.
     let near_high = pos2(250.0, scale.y(109.0));
-    let snapped = snap::snap(near_high, &proj, MagnetMode::Strong).unwrap();
+    let snapped = snap::snap(near_high, near_high.x, &proj, MagnetMode::Strong).unwrap();
     assert_eq!((snapped.time_ms, snapped.price), (120_000, 110.0));
     // Far from every price of the bar, strong still snaps, weak does not.
     let between = pos2(250.0, scale.y(97.0));
-    assert!(snap::snap(between, &proj, MagnetMode::Strong).is_some());
-    assert!(snap::snap(between, &proj, MagnetMode::Weak).is_none());
+    assert!(snap::snap(between, between.x, &proj, MagnetMode::Strong).is_some());
+    assert!(snap::snap(between, between.x, &proj, MagnetMode::Weak).is_none());
     // Weak takes it once it is close enough.
     let close = pos2(255.0, scale.y(105.0) + 6.0);
     assert_eq!(
-        snap::snap(close, &proj, MagnetMode::Weak).map(|snapped| snapped.price),
+        snap::snap(close, close.x, &proj, MagnetMode::Weak).map(|snapped| snapped.price),
         Some(105.0)
     );
-    assert!(snap::snap(near_high, &proj, MagnetMode::Off).is_none());
+    assert!(snap::snap(near_high, near_high.x, &proj, MagnetMode::Off).is_none());
+}
+
+/// The crosshair's column picks the bar; the weak magnet's radius is measured from the pointer.
+#[test]
+fn the_weak_magnet_measures_from_the_pointer_not_the_bar_middle() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    // Level with the third bar's close, beside its middle at 250.
+    let beside = |off: f32| pos2(250.0 + off, scale.y(105.0) + 1.0);
+    let (near, snapped) = proj.bar_anchor(beside(18.0), MagnetMode::Weak);
+    assert_eq!((near.time_ms, near.price, snapped), (120_000, 105.0, true));
+    let (far, snapped) = proj.bar_anchor(beside(24.0), MagnetMode::Weak);
+    assert_eq!((far.time_ms, snapped), (120_000, false));
+    assert!(proj.bar_anchor(beside(24.0), MagnetMode::Strong).1);
 }
 
 #[test]
@@ -284,11 +299,11 @@ fn the_magnet_ignores_space_beyond_the_data_and_empty_charts() {
     let mut proj = projection(&data, &scale);
     proj.lead = 0.0;
     // The data ends at x = 1000 (ten 100 px slots); further right is open space.
-    assert!(snap::snap(pos2(1200.0, 200.0), &proj, MagnetMode::Strong).is_none());
-    assert!(snap::snap(pos2(-150.0, 200.0), &proj, MagnetMode::Strong).is_none());
+    assert!(snap::snap(pos2(1200.0, 200.0), 1200.0, &proj, MagnetMode::Strong).is_none());
+    assert!(snap::snap(pos2(-150.0, 200.0), -150.0, &proj, MagnetMode::Strong).is_none());
     let none: Vec<Kline> = Vec::new();
     let empty = projection(&none, &scale);
-    assert!(snap::snap(pos2(100.0, 100.0), &empty, MagnetMode::Strong).is_none());
+    assert!(snap::snap(pos2(100.0, 100.0), 100.0, &empty, MagnetMode::Strong).is_none());
 }
 
 #[test]
@@ -296,7 +311,7 @@ fn the_magnet_works_on_a_log_scale() {
     let data = candles();
     let scale = scale(true);
     let proj = projection(&data, &scale);
-    let snapped = snap::snap(pos2(150.0, scale.y(91.0)), &proj, MagnetMode::Strong).unwrap();
+    let snapped = snap::snap(pos2(150.0, scale.y(91.0)), 150.0, &proj, MagnetMode::Strong).unwrap();
     assert_eq!((snapped.time_ms, snapped.price), (60_000, 90.0));
 }
 
@@ -1406,6 +1421,50 @@ fn a_drawing_moves_by_the_bars_the_pointer_crosses_and_stays_on_them() {
 }
 
 // MARK: Shift, magnet and freehand
+
+/// A short drag or second click and a corner dragged onto the other one's bar all keep a bar of
+/// width: the next one over, or the one on the other side at the plot's edge.
+#[test]
+fn a_shape_held_wide_is_never_narrower_than_a_bar() {
+    let size = |rig: &Rig| {
+        let anchors = rig.last().anchors();
+        let delta = rig.px(anchors[1]) - rig.px(anchors[0]);
+        (delta.x.round(), delta.y.abs().round())
+    };
+    for (from, by, width) in [
+        (pos2(450.0, 200.0), vec2(20.0, 30.0), 100.0),
+        (pos2(450.0, 200.0), vec2(-20.0, 30.0), -100.0),
+        (pos2(950.0, 200.0), vec2(20.0, 30.0), -100.0),
+    ] {
+        let mut dragged = Rig::with_tool(Tool::GannSquareFixed);
+        dragged.drag(from, from + by);
+        let mut clicked = Rig::with_tool(Tool::GannSquareFixed);
+        clicked.click(from);
+        clicked.click(from + by);
+        for rig in [dragged, clicked] {
+            assert_eq!(size(&rig), (width, 100.0), "{by:?} from {from:?}");
+        }
+    }
+
+    // The far corner of a square two bars wide, taken back onto its first corner's bar.
+    for (to, width) in [(pos2(470.0, 230.0), 100.0), (pos2(430.0, 230.0), -100.0)] {
+        let mut rig = Rig::with_tool(Tool::GannSquareFixed);
+        rig.click(pos2(450.0, 200.0));
+        rig.click(pos2(650.0, 250.0));
+        rig.tool = Tool::Cursor;
+        rig.selected = vec![rig.last().id()];
+        rig.settle();
+        let corner = rig.px(rig.last().anchors()[1]);
+        rig.drag(corner, to);
+        assert_eq!(size(&rig), (width, 100.0), "corner to {to:?}");
+    }
+
+    // A line held to 45 degrees keeps its angle.
+    let mut line = Rig::with_tool(Tool::TrendLine);
+    line.modifiers = Modifiers::SHIFT;
+    line.drag(pos2(450.0, 200.0), pos2(470.0, 220.0));
+    assert_eq!(size(&line), (100.0, 100.0));
+}
 
 #[test]
 fn shift_squares_a_rectangle_and_circles_an_ellipse_and_levels_a_line() {

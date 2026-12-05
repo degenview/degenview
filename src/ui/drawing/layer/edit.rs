@@ -5,8 +5,7 @@
 use super::Projection;
 use crate::model::fib;
 use crate::model::fib::gann::GannKind;
-use crate::model::{Anchor, Drawing, Geometry, MagnetMode};
-use crate::ui::drawing::geometry as geo;
+use crate::model::{Anchor, Drawing, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{self, RulerCorner};
 use eframe::egui::{Pos2, Vec2};
@@ -191,10 +190,12 @@ pub(super) fn edited(
                     }),
                     Some(other),
                 ) if index < 2 => {
-                    let from = proj.point(*other);
-                    let corner = geo::constrained_corner(from, proj.point(target), true);
-                    proj.bar_anchor(proj.on_column(from, corner), MagnetMode::Off)
-                        .0
+                    // As when it is placed: the pointer says which way, the target how high.
+                    let toward = Pos2::new(now.x, proj.point(target).y);
+                    let from = Some(proj.point(*other));
+                    let corner =
+                        super::constrained(Tool::GannSquareFixed, from, toward, false, proj);
+                    proj.bar_anchor(corner, MagnetMode::Off).0
                 }
                 _ => target,
             };

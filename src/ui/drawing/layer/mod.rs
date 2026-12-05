@@ -385,30 +385,37 @@ impl Projection<'_> {
         let column = self
             .slots()
             .middle_under(point.x, (self.plot.left(), self.plot.right()));
-        let point = Pos2::new(column, point.y);
-        if let Some(snapped) = snap::snap(point, self, magnet) {
+        if let Some(snapped) = snap::snap(point, column, self, magnet) {
             return (snapped, true);
         }
         let anchor = Anchor {
-            time_ms: self.bar_time(point.x),
+            time_ms: self.bar_time(column),
             price: self.scale.price(point.y),
         };
         (anchor, false)
     }
 
     /// `shaped`, a point held square or to an angle from `from`, moved onto the middle of the bar
-    /// that takes it, its height following so that the shape stays, as TradingView's. A point on
-    /// `from`'s own bar, or straight above it, keeps its height.
+    /// that takes it, its height following so that the shape stays, as TradingView's. A shape
+    /// with any width keeps a bar of it, so that there is something to see: the next bar over, or
+    /// the one on the other side at the plot's edge. A point straight above `from` stays there.
     pub(in crate::ui) fn on_column(&self, from: Pos2, shaped: Pos2) -> Pos2 {
-        let x = self
-            .slots()
-            .middle_under(shaped.x, (self.plot.left(), self.plot.right()));
-        let (was, now) = (shaped.x - from.x, x - from.x);
-        if was.abs() > 0.5 && now.abs() > 0.5 {
-            Pos2::new(x, from.y + (shaped.y - from.y) * (now / was))
-        } else {
-            Pos2::new(x, shaped.y)
+        let slots = self.slots();
+        let within = (self.plot.left(), self.plot.right());
+        let mut x = slots.middle_under(shaped.x, within);
+        let was = shaped.x - from.x;
+        if was.abs() <= 0.5 {
+            return Pos2::new(x, shaped.y);
         }
+        if (x - from.x).abs() <= 0.5 {
+            let step = self.slot_width.copysign(was);
+            x = slots.middle_under(from.x + step, within);
+            if (x - from.x).abs() <= 0.5 {
+                x = slots.middle_under(from.x - step, within);
+            }
+        }
+        let scale = ((x - from.x) / was).abs();
+        Pos2::new(x, from.y + (shaped.y - from.y) * scale)
     }
 
     /// The open of the bar whose slot holds `x`, on screen or not.
