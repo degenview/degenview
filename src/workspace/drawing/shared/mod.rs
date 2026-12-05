@@ -58,8 +58,8 @@ impl ChartWorkspace {
         }
         let layout = self.layout.active_view_id();
         let here = Scope::Layout(layout.unwrap_or(UNSAVED));
-        // Opens the preferences on the first call, which say how far a new drawing is shared.
-        self.drawing_templates();
+        // How far a new drawing is shared is one choice for every tab.
+        self.sync_drawing_prefs();
         let new_reach = self.tools.prefs.sync;
         let generation = self.shared.generation;
         for chart in self.charts.iter_mut().filter(|chart| chart.is_market()) {
