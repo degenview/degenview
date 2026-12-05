@@ -10,7 +10,7 @@
 
 use super::*;
 use crate::pine_studio::editor::multi_cursor::{self, Cell, Motion, Sel, Selections};
-use eframe::egui::{Galley, PointerButton, Pos2};
+use eframe::egui::{Galley, LayerId, PointerButton, Pos2};
 
 /// A modifier-click, seen before egui moved the caret for it.
 struct Press {
@@ -216,8 +216,13 @@ fn react(text: &str, sels: &Selections, event: &Event, is_mac: bool) -> Reaction
 
 /// Before the text field: notes this frame's clicks, then takes the keys that act on every caret.
 /// Returns whether the text changed.
-pub(super) fn apply(ctx: &egui::Context, state: &mut EditorState, text_area: Rect) -> bool {
-    note_pointer(ctx, state, text_area);
+pub(super) fn apply(
+    ctx: &egui::Context,
+    state: &mut EditorState,
+    text_area: Rect,
+    layer: LayerId,
+) -> bool {
+    note_pointer(ctx, state, text_area, layer);
     if !state.carets.extra.is_empty() && state.carets.hash != text_hash(&state.source) {
         state.carets.clear();
     }
@@ -292,12 +297,19 @@ pub(super) fn apply(ctx: &egui::Context, state: &mut EditorState, text_area: Rec
 ///
 /// The middle button starts a column selection here. On X11 and Wayland the same press also
 /// arrives as a paste of the PRIMARY selection, which the code field would write into the script,
-/// so that one is taken. Only when the code field is what the pointer is on: a text box floating
-/// over the code keeps its paste.
-fn note_pointer(ctx: &egui::Context, state: &mut EditorState, text_area: Rect) {
-    let on_code = ctx
-        .read_response(state.id)
-        .is_some_and(|code| code.contains_pointer());
+/// so that one is taken. Only on the code itself: a text box floating over it, in a layer of its
+/// own, keeps its paste. (Not `read_response`: egui's lookup takes the field's focus on a click
+/// elsewhere, which the text view holds back.)
+fn note_pointer(ctx: &egui::Context, state: &mut EditorState, text_area: Rect, layer: LayerId) {
+    let paste_at = ctx.input(|input| {
+        input.events.iter().find_map(|event| match event {
+            Event::MiddleClickPaste { pos, .. } => Some(*pos),
+            _ => None,
+        })
+    });
+    let on_code = paste_at.is_some_and(|pos| {
+        text_area.contains(pos) && ctx.layer_id_at(pos).is_none_or(|top| top == layer)
+    });
     if on_code {
         ctx.input_mut(|input| {
             input
