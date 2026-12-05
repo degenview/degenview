@@ -85,9 +85,9 @@ impl ChartCard {
             .unwrap_or_default()
     }
 
-    /// What the script of `source` declares.
-    pub fn declaration(&self, source: &str) -> Arc<ScriptDeclaration> {
-        self.declarations.of(source)
+    /// What an applied script declares.
+    pub fn declaration(&self, instance: &PineInstance) -> Arc<ScriptDeclaration> {
+        self.declarations.of_instance(instance.id, &instance.source)
     }
 
     /// Whether an applied script has points "Reset points" can ask for again.
@@ -95,6 +95,6 @@ impl ChartCard {
         self.instances
             .iter()
             .find(|instance| instance.id == id)
-            .is_some_and(|instance| !self.declaration(&instance.source).points.is_empty())
+            .is_some_and(|instance| !self.declaration(instance).points.is_empty())
     }
 }

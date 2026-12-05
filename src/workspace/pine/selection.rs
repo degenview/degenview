@@ -93,7 +93,7 @@ impl ChartWorkspace {
         else {
             return;
         };
-        let declaration = chart.chart.declaration(&instance.source);
+        let declaration = chart.chart.declaration(instance);
         let Some(point) = declaration.points.get(moved.index) else {
             return;
         };

@@ -899,6 +899,11 @@ fn frozen_outputs_are_drawn_whatever_the_scripts_do_afterwards() {
     kept.frame.outputs = Some(&frozen);
     assert_eq!(dumped(&painted(&harness, &kept)), before);
     assert_eq!(geometry(&harness, &kept), tall);
+    // The picture brings its own declarations: painting it puts nothing back on the card.
+    assert_eq!(
+        harness.card.declarations.len(),
+        harness.card.pine_instances().len()
+    );
 }
 
 #[test]
