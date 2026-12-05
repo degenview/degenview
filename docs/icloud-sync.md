@@ -310,6 +310,9 @@ The rule holds for a delete still queued on this Mac too:
 * A delete is sent only after a fetch asked for *after* it was queued has been applied, with no
   other fetch still unanswered, so an edit made elsewhere is seen first. The queue asks for that
   fetch itself.
+* Only a fetch that succeeded counts. The bridge reports `fetch_complete` after `fetchChanges`
+  returns without an error, not on `didFetchChanges`, which `CKSyncEngine` also sends for a failed
+  fetch.
 * A fetched record that this Mac has a delete queued for is compared with what was last synced.
   Unchanged, the delete stands (a catch-up from scratch hands back records nobody touched).
   Changed, or written by a newer version, the delete is withdrawn and the record applied.
@@ -322,7 +325,7 @@ The rule holds for a delete still queued on this Mac too:
 
 iCloud does not replay old deletions to a device whose checkpoint is too old. So a Mac whose
 checkpoint expired, or that has not fetched for 60 days, starts from scratch, and once that
-catch-up completes, anything it holds that iCloud no longer lists is treated as deleted elsewhere
+catch-up succeeds, anything it holds that iCloud no longer lists is treated as deleted elsewhere
 (removed if unedited, kept and uploaded again if edited). If that would remove more than 20 items
 and over a quarter of what is synced, it removes nothing and says so: that looks like a problem,
 not a clean-up.

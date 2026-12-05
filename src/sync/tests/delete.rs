@@ -4,7 +4,7 @@
 use super::apply::{layout_of, outbox_len, pair, put, put_layouts, rows, settle, watchlist};
 use super::core::Mac;
 use crate::model::{Anchor, Drawing, DrawingStyle, Tool};
-use crate::sync::transport::mock::MockCloud;
+use crate::sync::transport::mock::{Fault, MockCloud};
 use crate::sync::transport::{ErrorKind, SentDeleted, TransportCommand, TransportEvent};
 use serde_json::Value;
 
@@ -240,4 +240,50 @@ fn results_arriving_do_not_start_a_second_fetch() {
     b.deliver(TransportEvent::State(vec![0; 8]));
     b.core.poll();
     assert_eq!(asked(&mut b), before + 1);
+}
+
+#[test]
+fn a_failed_catch_up_from_scratch_removes_nothing_until_one_succeeds() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(
+        &a,
+        &[
+            watchlist(10, "Kept", &[(1, "AAA")], false),
+            watchlist(11, "Gone", &[(2, "BBB")], false),
+        ],
+    );
+    settle(&mut a, &mut b);
+    // Deleted elsewhere so long ago that only a catch-up from scratch can tell.
+    cloud.delete_from_elsewhere("watchlist.11", "Mac C");
+    cloud.compact_deletions();
+    cloud.inject(Fault::Fetch(ErrorKind::Network));
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    b.run();
+    assert_eq!(names(&b, "watchlist"), ["Kept", "Gone"]);
+    b.core.request_sync();
+    b.run();
+    assert_eq!(names(&b, "watchlist"), ["Kept"]);
+}
+
+#[test]
+fn a_delete_waits_out_a_failed_fetch() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&b, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    cloud.inject(Fault::Fetch(ErrorKind::Network));
+    put(&b, &[]);
+    b.run();
+    b.run();
+    assert_eq!(cloud.delete_attempts(), 0);
+    assert_eq!(outbox_len(&b), 1);
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.delete_attempts(), 1);
+    assert!(cloud.names().is_empty());
 }
