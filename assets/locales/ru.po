@@ -11672,6 +11672,14 @@ msgstr "Пауза (Shift–Стрелка вниз)"
 msgid "Pause a price alert"
 msgstr "Приостановить ценовое оповещение"
 
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr "Приостановить анимацию"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
+msgstr "Воспроизвести анимацию"
+
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"
 msgstr "Приостановить оповещение"

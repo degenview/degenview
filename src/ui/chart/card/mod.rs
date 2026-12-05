@@ -8,7 +8,7 @@ use crate::format;
 use crate::host::pine::chart::{
     ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
 };
-use crate::host::pine::declaration::Declarations;
+use crate::host::pine::declaration::{Declarations, ScriptDeclaration};
 use crate::i18n::tr;
 use crate::model::IndicatorKey;
 use crate::model::chart;

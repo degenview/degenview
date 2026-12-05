@@ -62,6 +62,16 @@ impl ChartFeed {
         self.instances.iter().find(|instance| instance.id == id)
     }
 
+    /// Whether `subscription`, if active, runs on this chart: its chart on its market, with the
+    /// indicator it was armed on.
+    fn runs(&self, subscription: &PineAlertSubscription) -> bool {
+        subscription.is_on(self.on)
+            && subscription.watches(&self.symbol_key, &self.timeframe)
+            && self
+                .instance_of(subscription)
+                .is_some_and(|instance| has_source_of(subscription, instance))
+    }
+
     /// Whether an alert whose tab is not open belongs here now: the chart of the same id, on the
     /// alert's market, running the very script it was armed on. Nothing less is taken, so an
     /// unrelated chart that happens to share the id never claims the alert. An active one also
@@ -393,6 +403,14 @@ impl PineSubscriptionHost {
         if changed {
             let _ = store.replace_pine_subscriptions(&self.subscriptions);
         }
+        // An alert whose chart is closed or shows another market stays armed and waits, without a
+        // run: that holds the script's state and the series it requested.
+        let subscriptions = &self.subscriptions;
+        self.running.retain(|id, _| {
+            subscriptions.iter().any(|subscription| {
+                subscription.id == *id && charts.iter().any(|chart| chart.runs(subscription))
+            })
+        });
         self.rearm = self
             .subscriptions
             .iter()
@@ -448,23 +466,15 @@ impl PineSubscriptionHost {
             timeframe,
             bars,
             run: chart,
-            instances,
+            ..
         } = feed;
         let symbol = chart.symbol(symbol_key);
         let mut fired = Vec::new();
         self.drop_stopped_runs();
         for subscription in &self.subscriptions {
             if !subscription.is_active()
-                || !subscription.is_on(*on)
-                || !subscription.watches(symbol_key, timeframe)
                 || subscription.source.is_empty()
-                || !subscription.instance_id.is_some_and(|instance_id| {
-                    instances.iter().any(|instance| {
-                        instance.id == instance_id
-                            && crate::store::scripts::hash_source(&instance.source)
-                                == subscription.source_hash
-                    })
-                })
+                || !feed.runs(subscription)
             {
                 continue;
             }
@@ -477,6 +487,9 @@ impl PineSubscriptionHost {
                 inputs: subscription.inputs.clone(),
                 chart: chart.clone(),
             };
+            // The run being replaced lives until the new one has run, so the new one finds the
+            // `request.*` series it held.
+            let mut _replaced = None;
             if self
                 .running
                 .get(&subscription.id)
@@ -489,7 +502,7 @@ impl PineSubscriptionHost {
                     None,
                     Limits::default(),
                     &LibraryRegistry,
-                    Some(Box::new(KlineSecurityDataProvider)),
+                    Some(Box::new(KlineSecurityDataProvider::default())),
                     None,
                 )
                 .map(ExecutionController::with_alert_mode)
@@ -509,7 +522,8 @@ impl PineSubscriptionHost {
                     Some(seconds) => controller.with_bar_seconds(seconds),
                     None => controller,
                 });
-                self.running
+                _replaced = self
+                    .running
                     .insert(subscription.id, Running { key, controller });
             }
             let Some(controller) = self
@@ -1147,6 +1161,29 @@ mod tests {
             assert_eq!(host.rearm_block(1), None, "{tab:?}");
             host.rearm(1, &store);
             assert_eq!(store.pine_subscriptions()[0].workspace_id, Some(3));
+            assert_eq!(store.pine_subscriptions()[0].state, PineAlertState::Active);
+        }
+    }
+
+    #[test]
+    fn an_alert_whose_chart_goes_keeps_no_run_and_stays_armed() {
+        let store = Store::open_in_memory().expect("open");
+        store
+            .replace_pine_subscriptions(&[subscription(1, SAYS_NEW)])
+            .expect("write");
+        let mut host = PineSubscriptionHost::load(&store);
+        let there = [chart(1, &[instance(SAYS_NEW)])];
+        let other_market = [ChartFeed {
+            symbol_key: "binance:ETHUSDT".into(),
+            ..chart(1, &[instance(SAYS_NEW)])
+        }];
+        for gone in [&[][..], &other_market] {
+            host.reconcile(&there, &store);
+            host.run_active_on(&there[0], LIVE_NOW);
+            host.reconcile(&there, &store);
+            assert_eq!(host.running.len(), 1);
+            host.reconcile(gone, &store);
+            assert!(host.running.is_empty());
             assert_eq!(store.pine_subscriptions()[0].state, PineAlertState::Active);
         }
     }

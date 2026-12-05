@@ -182,7 +182,7 @@ impl ChartWorkspace {
         else {
             return AddOutcome::Refused;
         };
-        let declaration = chart.chart.declaration(&script.source);
+        let declaration = Arc::new(ScriptDeclaration::of(&script.source));
         let Some(setup) = declaration
             .valid
             .then(|| InputSetup::adding(&declaration.schema))
@@ -231,7 +231,7 @@ impl ChartWorkspace {
         else {
             return;
         };
-        let declaration = chart.chart.declaration(&instance.source);
+        let declaration = chart.chart.declaration(instance);
         let Some(setup) = InputSetup::repicking(&declaration.schema) else {
             return;
         };
