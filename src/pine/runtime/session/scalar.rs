@@ -109,7 +109,9 @@ impl Session {
                 }))
             }
             // `int(x)` truncates toward zero; only `na` and non-finite values have no integer.
-            "int" => Ok(Some(self.arg_value(arguments, 0, None, context)?.truncated())),
+            "int" => Ok(Some(
+                self.arg_value(arguments, 0, None, context)?.truncated(),
+            )),
             // `float(x)` is a cast, not arithmetic: it hands an infinity on as it is.
             "float" => Ok(Some(
                 self.arg_value(arguments, 0, None, context)?
