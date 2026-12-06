@@ -2,7 +2,7 @@
 //! acknowledgements, retries, and the held large deletes the user confirms or drops.
 
 use crate::store::Store;
-use crate::sync::record::policy::EntityKind;
+use crate::sync::record::policy::{EntityKind, Merge, merge_of};
 use crate::sync::record::project::{
     Projected, project_row_in, project_setting, project_transaction,
 };
@@ -211,6 +211,7 @@ impl Store {
 
     /// The cloud accepted an upload. Records what the cloud now holds, then removes the outbox
     /// entry only if it is still the one that was sent: a newer local edit keeps its place.
+    #[allow(clippy::too_many_arguments)]
     pub fn ack_saved(
         &self,
         seq: i64,
@@ -218,6 +219,7 @@ impl Store {
         sync_id: &str,
         sent_hash: &str,
         system_fields: &[u8],
+        sent: Option<&[u8]>,
         now_ms: i64,
     ) -> rusqlite::Result<()> {
         self.in_transaction(|| {
@@ -226,6 +228,14 @@ impl Store {
                  WHERE entity_type = ?1 AND sync_id = ?2",
                 params![kind.prefix(), sync_id, sent_hash, system_fields, now_ms],
             )?;
+            // What was sent is now what both sides agree on, and where the next three-way merge
+            // starts. Left as it was, a later merge reads what this Mac changed before this
+            // upload as not yet seen by the other, and can undo the other's edit.
+            if merge_of(kind, sync_id) == Merge::ThreeWay
+                && let Some(sent) = sent
+            {
+                self.set_base_payload(kind, sync_id, sent)?;
+            }
             self.connection
                 .execute("DELETE FROM sync_outbox WHERE seq = ?1", [seq])?;
             Ok(())

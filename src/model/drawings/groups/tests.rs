@@ -480,7 +480,8 @@ fn tag(id: u64, name: &str, rev: u32) -> GroupTag {
     GroupTag {
         id,
         name: name.to_owned(),
-        rev,
+        name_rev: rev,
+        place_rev: rev,
     }
 }
 
@@ -513,8 +514,8 @@ fn drawings_that_disagree_about_a_group_read_the_same_in_any_order() {
     let b = filed(2, &[tag(10, "Zones", 0)]);
     let one = paths(&[a.clone(), b.clone()]);
     assert_eq!(one, paths(&[b, a]));
-    // As new as each other: the smaller (parent, name), the top of the tree first.
-    assert_eq!(one, [(1, "Zones".to_owned()), (2, "Zones".to_owned())]);
+    // As new as each other: the smaller name, and the smaller parent, the top of the tree first.
+    assert_eq!(one, [(1, "Levels".to_owned()), (2, "Levels".to_owned())]);
 }
 
 #[test]
@@ -563,8 +564,8 @@ fn a_rename_that_arrived_in_part_is_completed_not_undone() {
 /// Undo is an edit: the claim it goes back to must beat the one still on the other computer.
 #[test]
 fn going_back_is_newer_than_what_it_undoes() {
-    let before = create(&lines(2), &[drawing(2), drawing(1)], 10, "A").unwrap();
-    let mut after = before.clone();
+    let start = create(&lines(2), &[drawing(2), drawing(1)], 10, "A").unwrap();
+    let mut after = start.clone();
     apply_commands(
         &mut after,
         vec![DrawingCommand::RenameGroup {
@@ -572,8 +573,8 @@ fn going_back_is_newer_than_what_it_undoes() {
             name: "B".into(),
         }],
     );
-    let was = claims(&after);
-    let mut undone = before;
+    let was = before(&after);
+    let mut undone = start;
     supersede(&was, &mut undone);
     // Half of the other computer's copy still says what was undone.
     undone[0] = after[0].clone();
@@ -662,4 +663,123 @@ fn the_commands_group_move_and_rename_and_refuse_what_cannot_be() {
         );
         assert_eq!(list, kept);
     }
+}
+
+/// One computer renames a group while another moves it: neither is lost.
+#[test]
+fn a_rename_and_a_move_of_one_group_on_two_computers_both_stand() {
+    let start = create(&lines(3), &[drawing(3)], 10, "A").unwrap();
+    let start = create(&start, &[drawing(2)], 20, "B").unwrap();
+    let edit = |command| {
+        let mut list = start.clone();
+        assert!(apply_commands(&mut list, vec![command]));
+        list
+    };
+    let renamed = edit(DrawingCommand::RenameGroup {
+        id: 10,
+        name: "Zones".into(),
+    });
+    let moved = edit(DrawingCommand::Move {
+        items: vec![Item::Group(10)],
+        place: Place::Into(20),
+    });
+    // The one drawing of the group, as each computer holds it, either one winning.
+    let of = |list: &[Drawing]| list.iter().find(|d| d.id() == 3).unwrap().clone();
+    let base = of(&start);
+    for (winner, loser) in [(of(&renamed), of(&moved)), (of(&moved), of(&renamed))] {
+        let merged = merge_versions(Some(&base), &winner, &loser);
+        let names: Vec<&str> = merged
+            .filing()
+            .unwrap()
+            .groups
+            .iter()
+            .map(|group| group.name.as_str())
+            .collect();
+        assert_eq!(names, ["B", "Zones"]);
+    }
+}
+
+/// Shape, name and group of one drawing, changed on two computers.
+#[test]
+fn each_part_of_a_drawing_goes_with_the_side_that_changed_it() {
+    let base = lines(1);
+    let edit = |commands| {
+        let mut list = base.clone();
+        apply_commands(&mut list, commands);
+        list[0].clone()
+    };
+    let named = edit(vec![DrawingCommand::RenameDrawing {
+        id: 1,
+        name: "High".into(),
+    }]);
+    let grouped = edit(vec![DrawingCommand::Group {
+        items: vec![drawing(1)],
+        id: 10,
+        name: "A".into(),
+    }]);
+    let mut reshaped = base[0].clone();
+    reshaped.anchors_mut()[0].price = 9.0;
+    for (winner, loser) in [(&reshaped, &named), (&named, &reshaped)] {
+        let merged = merge_versions(Some(&base[0]), winner, loser);
+        assert_eq!(merged.anchors()[0].price, 9.0);
+        assert_eq!(merged.filing().unwrap().name, "High");
+    }
+    let merged = merge_versions(Some(&base[0]), &grouped, &named);
+    assert_eq!(merged.filing().unwrap().name, "High");
+    assert_eq!(merged.filing().unwrap().groups[0].id, 10);
+
+    // Taken out of the group on one side: nothing of the old group comes back.
+    let out = merge_versions(Some(&grouped), &grouped, &base[0]);
+    assert!(out.filing().unwrap().groups.is_empty());
+    // With nothing known of what they started from, the winner's.
+    assert_eq!(merge_versions(None, &reshaped, &named), reshaped);
+}
+
+/// A drawing from a newer version says which group it is in, and is listed there.
+#[test]
+fn a_drawing_this_version_cannot_read_stays_in_its_group() {
+    use crate::model::drawings::DRAWING_FORMAT;
+    let mut list = create(&lines(2), &[drawing(2)], 10, "A").unwrap();
+    let raw = serde_json::json!({"Shape": {
+        "id": 7,
+        "since": DRAWING_FORMAT + 1,
+        "filing": {"groups": [{"id": 10, "name": "A"}]},
+    }});
+    list.push(Drawing::Unreadable(raw.clone()));
+    normalize(&mut list);
+    assert_eq!(shape(&list), "A[7 2] 1");
+    // The group still counts as picked whole by what can be selected of it.
+    assert_eq!(items_of(&list, &[2]), [Item::Group(10)]);
+
+    // It moves with its group, and a rename here beats what it goes on saying.
+    assert!(apply_commands(
+        &mut list,
+        vec![DrawingCommand::RenameGroup {
+            id: 10,
+            name: "Zones".into(),
+        }],
+    ));
+    assert_eq!(shape(&list), "Zones[7 2] 1");
+    assert!(
+        list.contains(&Drawing::Unreadable(raw)),
+        "written back as it was"
+    );
+}
+
+/// A release from before drawings said their format wrote the winning version: what is taken
+/// from the other one is still marked, so an older build keeps it whole.
+#[test]
+fn a_merged_drawing_always_says_its_format_and_keeps_its_market() {
+    use crate::model::drawings::{FILED_FORMAT, merge_stored};
+    let plain = serde_json::to_value(line(1)).unwrap();
+    let mut named = line(1);
+    named.filing_mut().unwrap().name = "High".into();
+    let mut loser = serde_json::to_value(&named).unwrap();
+    loser["Shape"]["market"] = "BINANCE:BTC".into();
+    loser["Shape"]["since"] = FILED_FORMAT.into();
+    let mut winner = plain.clone();
+    merge_stored(Some(&plain), &mut winner, &loser);
+    assert_eq!(winner["Shape"]["filing"]["name"], "High");
+    assert_eq!(winner["Shape"]["since"], FILED_FORMAT);
+    assert_eq!(winner["Shape"]["market"], "BINANCE:BTC");
 }

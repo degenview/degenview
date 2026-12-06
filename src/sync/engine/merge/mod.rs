@@ -9,6 +9,7 @@
 //! * An edit beats a delete.
 //! * Watchlists merge entry by entry (a market is identified by provider and symbol).
 //! * Object-valued settings merge key by key; other settings are last-writer-wins.
+//! * A drawing's shape, name and group merge three-way, later edit winning where both changed.
 //! * Layouts and scripts never lose a version: the loser is kept as a conflict copy.
 //! * Everything else is last-writer-wins by `(revision, modified time, device id)`.
 
@@ -112,8 +113,8 @@ pub fn merge(kind: EntityKind, base: Option<&Value>, local: Side, remote: Side) 
                 loser: loser.clone(),
             }
         }
-        EntityKind::LayoutDrawing
-        | EntityKind::DrawingAsset
+        EntityKind::LayoutDrawing => Outcome::Resolved(merge_drawing(base, &local, &remote)),
+        EntityKind::DrawingAsset
         | EntityKind::ChartTemplate
         | EntityKind::DrawingTemplate
         | EntityKind::EditorTheme
@@ -129,6 +130,19 @@ fn lww<'a>(local: &Side<'a>, remote: &Side<'a>) -> &'a Value {
     } else {
         remote.value
     }
+}
+
+/// A drawing's shape, name and group each go with the side that changed them since `base`, and
+/// with the later edit where both did: a move of it on one Mac and a rename on the other both
+/// stand.
+fn merge_drawing(base: Option<&Value>, local: &Side, remote: &Side) -> Value {
+    let (winner, loser) = order(local, remote);
+    let mut merged = winner.clone();
+    if let (Some(drawing), Some(other)) = (merged.get_mut("drawing"), loser.get("drawing")) {
+        let base = base.and_then(|base| base.get("drawing"));
+        crate::model::drawings::merge_stored(base, drawing, other);
+    }
+    merged
 }
 
 fn order<'a>(local: &Side<'a>, remote: &Side<'a>) -> (&'a Value, &'a Value) {

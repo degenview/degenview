@@ -13,7 +13,7 @@ use super::outbox::{Disposition, classify, is_transient};
 use crate::model::encoding::sha256_hex;
 use crate::store::SharedStore;
 use crate::store::sync::{InboxRecord, Load, OutboxOp, OutboxRow, OutboxState, SyncState};
-use crate::sync::record::policy::{EntityKind, Merge, merge_of};
+use crate::sync::record::policy::EntityKind;
 use crate::sync::record::validate::{Verdict, validate};
 use crate::sync::record::{RecordName, SCHEMA_VERSION, SyncRecord, to_wire};
 use crate::sync::transport::{
@@ -1020,18 +1020,11 @@ impl<T: SyncTransport> SyncCore<T> {
                                 &name.id,
                                 &hash,
                                 &done.system_fields,
+                                sent.as_deref(),
                                 now,
                             )
                             .err(),
                     );
-                    // What this Mac sent is now what both sides agree on. Left as it was, a later
-                    // merge reads anything this Mac removed before that upload as still present
-                    // here, and drops it when another Mac sets it again.
-                    if merge_of(name.kind, &name.id) == Merge::ThreeWay
-                        && let Some(sent) = sent
-                    {
-                        failed.extend(store.set_base_payload(name.kind, &name.id, &sent).err());
-                    }
                 }
                 // Unknown what was sent (the entry was forgotten across an account change): keep
                 // the new change tag and let the entity upload again; that is harmless.
@@ -1143,8 +1136,15 @@ impl<T: SyncTransport> SyncCore<T> {
         if let Some(hash) = entry.and_then(|entry| entry.hash)
             && sha256_hex(&record.payload) == hash
         {
-            let _ =
-                lock(&self.store).ack_saved(row.seq, row.kind, &row.sync_id, &hash, &fields, now);
+            let _ = lock(&self.store).ack_saved(
+                row.seq,
+                row.kind,
+                &row.sync_id,
+                &hash,
+                &fields,
+                Some(&record.payload),
+                now,
+            );
             return;
         }
         let meta = lock(&self.store)

@@ -807,6 +807,7 @@ fn the_toolbar_and_menu_offer_what_a_row_is_about() {
             list: &[],
             selection: &selection,
             folded: &folded,
+            can_duplicate: true,
             filtering: false,
         };
         menu_entries(row, &view)
@@ -905,6 +906,7 @@ fn a_menu_under_a_filter_speaks_of_the_whole_selection() {
         list: &[],
         selection: &selection,
         folded: &folded,
+        can_duplicate: true,
         filtering: true,
     };
     let words: Vec<&str> = menu_entries(&rows[5], &view)

@@ -926,7 +926,7 @@ fn trend(id: u64, price: f64) -> Value {
 /// A chart in a test layout: its id, symbol, and drawings as `(id, price)`.
 type TestChart<'a> = (u64, &'a str, &'a [(u64, f64)]);
 
-fn layout(id: u64, name: &str, charts: &[TestChart]) -> Raw {
+pub(super) fn layout(id: u64, name: &str, charts: &[TestChart]) -> Raw {
     let indicators = serde_json::to_value(crate::model::IndicatorConfig::default()).unwrap();
     let source = serde_json::to_value(DataSource::Binance).unwrap();
     let charts: Vec<Value> = charts
@@ -1138,6 +1138,67 @@ fn both_macs_editing_the_same_drawing_converge_on_one_version() {
     let (ra, rb) = (rows(&a, "saved_view"), rows(&b, "saved_view"));
     assert_eq!(ra, rb);
     assert_eq!(drawings_of(&ra[0], 1).len(), 1);
+}
+
+/// One Mac files a drawing while the other moves it: whichever edit is later, both stand.
+#[test]
+fn a_drawing_filed_on_one_mac_and_reshaped_on_the_other_keeps_both() {
+    use crate::model::{Anchor, Drawing, Tool};
+    // The layout holding one trend line as this version writes it, at `price`, named `name`.
+    let layout_of = |price: f64, name: &str| {
+        let at = |time_ms| Anchor { time_ms, price };
+        let style = Tool::TrendLine.default_style();
+        let mut line = Drawing::build(Tool::TrendLine, 1, &[at(1), at(2)], style).unwrap();
+        if !name.is_empty() {
+            let filing = line.filing_mut().unwrap();
+            filing.name = name.to_owned();
+        }
+        let mut value = layout(10, "Main", &[(1, "BTC", &[])]).0;
+        let mut stored = serde_json::to_value(&line).unwrap();
+        let since = if name.is_empty() {
+            crate::model::drawings::MARKET_FORMAT
+        } else {
+            crate::model::drawings::FILED_FORMAT
+        };
+        stored["Shape"]["since"] = json!(since);
+        stored["Shape"]["market"] = json!("BINANCE:BTC");
+        value["charts"][0]["drawings"] = json!([stored]);
+        Raw(value)
+    };
+    // `fetched`: the later Mac sees the other's change before it uploads, or only through the
+    // cloud refusing its upload.
+    for (reshaped_first, fetched) in [(true, true), (false, true), (true, false), (false, false)] {
+        let (_cloud, mut a, mut b) = pair();
+        a.core.start();
+        b.core.start();
+        put_layouts(&a, &[layout_of(1.0, "")]);
+        settle(&mut a, &mut b);
+
+        if reshaped_first {
+            put_layouts(&b, &[layout_of(4.0, "")]);
+            put_layouts(&a, &[layout_of(1.0, "High")]);
+        } else {
+            put_layouts(&a, &[layout_of(1.0, "High")]);
+            put_layouts(&b, &[layout_of(4.0, "")]);
+        }
+        if !fetched {
+            a.run();
+            b.run();
+        }
+        settle(&mut a, &mut b);
+        let (ra, rb) = (rows(&a, "saved_view"), rows(&b, "saved_view"));
+        assert_eq!(ra, rb, "{reshaped_first} {fetched}");
+        let drawing = &ra[0]["charts"][0]["drawings"][0]["Shape"];
+        assert_eq!(
+            drawing["filing"]["name"], "High",
+            "{reshaped_first} {fetched}"
+        );
+        assert_eq!(drawing["since"], crate::model::drawings::FILED_FORMAT);
+        assert_eq!(
+            drawing["geometry"]["trend_line"]["a"]["price"], 4.0,
+            "{drawing}"
+        );
+    }
 }
 
 #[test]

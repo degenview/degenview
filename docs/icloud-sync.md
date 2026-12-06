@@ -198,9 +198,9 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A new tool, magnet or cursor value in `drawing.prefs` (and the values-tooltip switch) | That one option falls back to its default; the others are kept. (The fallback is then what this build saves.) An older build that re-saves the setting leaves out the `cursor` it does not know, and that copy syncs back. |
 | A default style (`drawing.defaults`) or a template for a new tool | **Not read at all**: both are read whole, so one entry for a tool this build lacks leaves them unreadable. The build then refuses to change defaults or templates ("Default styles could not be read ...") and leaves them as written. Drawings are unaffected. Every new tool has this effect, once a default or a template is saved for it. |
 
-Groups have no record of their own. Every drawing record carries the claims about its groups, and
-records are last-writer-wins one by one, so a merge can leave drawings disagreeing. Which claim
-counts is the one with the highest `rev` ([Object tree](chart-context-menu.md#groups)); every Mac
+Groups have no record of their own. Every drawing record carries what it knows of its groups, and
+records merge one by one, so a merge can leave drawings disagreeing about a group's name or place.
+Each is settled by its own revision ([Object tree](chart-context-menu.md#groups)); every Mac
 holding the same records reads the same groups.
 
 The rule: **a new tool is a new `Geometry` variant. A change to an existing tool's stored form that an
@@ -287,7 +287,7 @@ converge. Randomized tests exercise this. Ordering ties break on `(revision, edi
 | --- | --- |
 | Watchlist | three-way: a market is its `InstrumentId::key` (`BTC` and `btcusdt` on Binance are one market), so the same market added on two Macs is one row; edit beats delete; order follows whichever side reordered; concurrent inserts ordered by key; a list holding a row this build does not know (a newer shape) is rejected into the inbox rather than merged, and a list stays within the shared 5,000-row / 200-character bounds |
 | Layout | revision-aware; if only cosmetic fields differ, last writer; if charts/columns differ, the loser is kept as a copy named `Name (conflict from <Mac> <date>)` |
-| Drawing | per record last writer; a delete never touches other drawings (stacking order is deliberately **not** synced: it would make one deletion look like an edit of every later drawing) |
+| Drawing | per record, three-way over its shape and look, its name and the group it is in: each goes with the side that changed it, the later edit where both did (and for the whole record when this Mac knows no common version yet); a delete never touches other drawings (stacking order is deliberately **not** synced: it would make one deletion look like an edit of every later drawing) |
 | Pine script | the loser always survives as a conflict-copy script; text being typed is never overwritten (the update waits until it is saved); a name taken here is suffixed and the suffix is not uploaded |
 | Portfolio, transaction | last writer; a change that would make the ledger impossible is held (see above) |
 | Paper account | the changed side wins; both changed: later edit keeps the account, the other becomes a paused copy |
@@ -325,10 +325,10 @@ Switching it on re-baselines it so it cannot fire from a stale comparison. Webho
 not sync, so a synced alert's endpoint ids simply have no target on another Mac.
 
 When two Macs upload before either has fetched, the cloud refuses the second upload. For
-watchlists, settings, layouts, scripts and paper accounts that refusal is not resolved by saving the
+watchlists, settings, layouts, drawings, scripts and paper accounts that refusal is not resolved by saving the
 newer edit over the other: the cloud's version goes to the same merge as a fetched one, the edit
 stays queued, and the result uploads once it has been applied (five attempts at most, then the newer
-side is kept). Drawings, templates, alerts, portfolios and transactions are last-writer-wins, so for
+side is kept). Templates, alerts, portfolios and transactions are last-writer-wins, so for
 them saving the newer edit is the merge.
 
 ## First sync and accounts

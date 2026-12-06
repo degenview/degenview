@@ -128,6 +128,17 @@ impl DrawingLayer {
         self.pending_clone = Some(ids);
     }
 
+    /// Whether a request for copies would be answered: the last draw had a scale to set them
+    /// beside their originals by.
+    pub(in crate::ui) fn can_clone(&self) -> bool {
+        self.can_clone
+    }
+
+    /// A draw is starting; [`Self::overlay`] says whether it reaches a scale.
+    pub(in crate::ui) fn begin_draw(&mut self) {
+        self.can_clone = false;
+    }
+
     /// Drops a request the chart cannot answer now, rather than copying out of the blue later.
     pub(in crate::ui) fn forget_clone_request(&mut self) {
         self.pending_clone = None;
@@ -140,6 +151,7 @@ impl DrawingLayer {
 
     /// Draws what floats over the chart: the toolbar and the open menu.
     pub(in crate::ui) fn overlay(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
+        self.can_clone = true;
         // Asked for from outside the chart (the Object tree's Duplicate): the copies are set
         // beside their originals by this chart's scale, whatever the pointer holds.
         if let Some(ids) = self.pending_clone.take() {

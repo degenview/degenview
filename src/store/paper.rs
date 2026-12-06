@@ -280,7 +280,7 @@ mod tests {
         for row in store.outbox().unwrap() {
             store.remove_outbox(row.seq).unwrap();
             store
-                .ack_saved(row.seq, row.kind, &row.sync_id, "h", &[1], 0)
+                .ack_saved(row.seq, row.kind, &row.sync_id, "h", &[1], None, 0)
                 .unwrap();
         }
         let mut after = snapshot.clone();
