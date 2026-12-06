@@ -225,7 +225,7 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     {
         return (None, false);
     }
-    if source.is_stock() {
+    if source.trades_us_session() {
         return stock_icon(ticker);
     }
     // A share or a commodity under a coin's ticker would take that coin's artwork.

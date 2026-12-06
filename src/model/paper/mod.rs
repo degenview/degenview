@@ -267,7 +267,7 @@ impl PaperInstrument {
         display_name: impl Into<String>,
         source: DataSource,
     ) -> Self {
-        let asset_class = if source.is_stock() {
+        let asset_class = if source.trades_us_session() {
             PaperAssetClass::Stock
         } else if source == DataSource::TqSdk {
             PaperAssetClass::Futures
@@ -287,7 +287,7 @@ impl PaperInstrument {
                 .map_or(0.000_000_01, |places| 1.0 / 10f64.powi(i32::from(places))),
         };
         let (minimum_quantity, quantity_increment) =
-            if source.is_stock() || matches!(source, DataSource::TqSdk) {
+            if source.trades_us_session() || matches!(source, DataSource::TqSdk) {
                 (1.0, 1.0)
             } else {
                 (0.000_000_01, 0.000_000_01)

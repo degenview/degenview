@@ -711,7 +711,7 @@ fn ask_to_restart(
     }
     let outcome = kit::alert(
         ctx,
-        egui::Id::new("settings-language-restart"),
+        egui::Id::unique("settings-language-restart"),
         &kit::Alert {
             icon: Icon::Cycle,
             tint: kit::ORANGE,
@@ -749,7 +749,7 @@ fn sidebar(ui: &mut egui::Ui, state: &mut SettingsState) {
         let response = ui
             .interact(
                 rect,
-                egui::Id::new(("settings-section", section.key())),
+                egui::Id::unique(("settings-section", section.key())),
                 Sense::click(),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand);

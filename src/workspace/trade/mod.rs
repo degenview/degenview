@@ -86,7 +86,7 @@ impl ChartWorkspace {
     ) -> Vec<WorkspaceAction> {
         let mut actions = Vec::new();
         if self.trade.sheet_visible {
-            let sheet_actions = egui::Panel::right(egui::Id::new(("trade_sheet", self.id)))
+            let sheet_actions = egui::Panel::right(egui::Id::unique(("trade_sheet", self.id)))
                 .resizable(true)
                 .default_size(340.0)
                 .min_size(300.0)
@@ -103,7 +103,7 @@ impl ChartWorkspace {
 
         if self.trade.panel_visible {
             let mut panel_actions: Vec<WorkspaceAction> = Vec::new();
-            let events = egui::Panel::bottom(egui::Id::new(("paper_panel", self.id)))
+            let events = egui::Panel::bottom(egui::Id::unique(("paper_panel", self.id)))
                 .resizable(true)
                 .default_size(340.0)
                 .min_size(280.0)

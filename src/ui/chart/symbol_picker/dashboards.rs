@@ -94,7 +94,7 @@ pub fn groups(portfolios: &[Portfolio], scope: Option<u64>, query: &str) -> Vec<
             .filter(matches)
             .collect()
     };
-    [(tr!("Market indices"), gauges), (tr!("Portfolio"), cards)]
+    [(tr!("Crypto sentiment"), gauges), (tr!("Portfolio"), cards)]
         .into_iter()
         .filter(|(_, tiles): &(&str, Vec<Tile>)| !tiles.is_empty())
         .map(|(heading, tiles)| Group { heading, tiles })
@@ -174,7 +174,7 @@ mod tests {
         let groups = groups(&[portfolio(1, "Main")], None, "");
         assert_eq!(
             groups.iter().map(|group| group.heading).collect::<Vec<_>>(),
-            ["Market indices", "Portfolio"]
+            ["Crypto sentiment", "Portfolio"]
         );
         assert_eq!(groups[0].tiles.len(), CHART_TYPES.len());
         assert_eq!(groups[1].tiles.len(), CardKind::ALL.len());
@@ -202,7 +202,7 @@ mod tests {
     fn with_no_portfolio_there_are_no_cards() {
         let groups = groups(&[], None, "");
         assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].heading, "Market indices");
+        assert_eq!(groups[0].heading, "Crypto sentiment");
     }
 
     #[test]

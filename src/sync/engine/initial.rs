@@ -159,7 +159,7 @@ pub fn finish_join(
 
     // Replacing this Mac's collections with iCloud's is one change: clearing and applying commit
     // together or not at all, never a Mac with its own data gone and iCloud's not yet in.
-    let mut report = store.in_savepoint("first_merge", || {
+    let mut report = store.in_transaction(|| {
         if mode == JoinMode::UseCloud {
             store.clear_replaceable_collections()?;
         }

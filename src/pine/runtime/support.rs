@@ -72,12 +72,28 @@ pub trait SecurityDataProvider: Send {
     /// Closed candles of `key`, oldest first, or None when the provider has nothing for it.
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>>;
 
+    /// The run goes back to before its first bar and drops every series it was given.
+    fn replay_started(&self) {}
+
+    /// The replay is through: a series not asked for since it started is one the run no longer
+    /// reads.
+    fn replay_finished(&self) {}
+
     /// The same, for a chart that spans `chart`: a series of finer bars (the intrabars of
     /// `request.security_lower_tf`) must reach back to the chart's first bar to be of any use. A
     /// provider that does not care about the span answers as `candles` does.
     fn candles_over(&self, key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
         let _ = chart;
         self.candles(key)
+    }
+
+    /// How late the prices of `symbol` are published, as [`SymbolInfo::data_delay_ms`] says of the
+    /// chart's own. On time unless said.
+    ///
+    /// [`SymbolInfo::data_delay_ms`]: crate::pine::compiler::program::SymbolInfo::data_delay_ms
+    fn data_delay_ms(&self, symbol: &str) -> i64 {
+        let _ = symbol;
+        0
     }
 
     /// Where `symbol`'s market cuts its buckets, so a higher timeframe of it closes where its

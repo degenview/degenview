@@ -9,7 +9,7 @@ pub mod text;
 use crate::clock::now_ms;
 use crate::i18n::{tr, tr_c};
 use degenview_market_core::market::asset_name::company_name;
-use degenview_market_core::market::well_known;
+use degenview_market_core::market::{index, well_known};
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -340,6 +340,10 @@ impl WatchlistSection {
 /// ("Apple Inc. Common Stock" is "Apple Inc."). A listing that is only the ticker takes the name
 /// of a well-known company, else stays the ticker.
 fn stock_name(listed: &str, ticker: &str) -> String {
+    // An index is no company: it has one name, whatever the caller read it from.
+    if let Some(index) = index::find(ticker) {
+        return index.name.to_owned();
+    }
     let listed = listed.trim();
     if listed.is_empty() || listed.eq_ignore_ascii_case(ticker) {
         return well_known::company(ticker).map_or_else(|| listed.to_owned(), str::to_owned);
@@ -468,7 +472,7 @@ impl WatchlistInstrument {
     /// A stock whose name is only its ticker: it was saved before anything said the company.
     pub fn is_named_by_ticker(&self) -> bool {
         self.card.is_none()
-            && self.instrument.source.is_stock()
+            && self.instrument.source.trades_us_session()
             && self
                 .name
                 .trim()

@@ -471,12 +471,12 @@ fn arrow_keys_move_between_tiles_and_return_picks() {
     let _published = RestorePublished;
     let mut rig = Rig::new(CONTENT);
     rig.settle();
-    let first = Id::new(("editor-theme-tile", ThemeSelection::Auto.as_text()));
-    let second = Id::new((
+    let first = Id::unique(("editor-theme-tile", ThemeSelection::Auto.as_text()));
+    let second = Id::unique((
         "editor-theme-tile",
         ThemeSelection::BuiltIn(BuiltInTheme::Dark).as_text(),
     ));
-    let third = Id::new((
+    let third = Id::unique((
         "editor-theme-tile",
         ThemeSelection::BuiltIn(BuiltInTheme::Light).as_text(),
     ));
@@ -644,6 +644,7 @@ fn the_preview_still_draws_after_the_page_is_scrolled_to_it() {
                 delta: vec2(0.0, -400.0),
                 phase: egui::TouchPhase::Move,
                 modifiers: Modifiers::NONE,
+                source: egui::MouseWheelSource::Unknown,
             },
         ]);
         rig.frame(Vec::new());
@@ -672,6 +673,7 @@ fn the_preview_draws_at_every_window_height() {
                     delta: vec2(0.0, -600.0),
                     phase: egui::TouchPhase::Move,
                     modifiers: Modifiers::NONE,
+                    source: egui::MouseWheelSource::Unknown,
                 },
             ]);
         }
@@ -701,6 +703,7 @@ fn gallery_scrolled_to_the_preview() {
                 delta: vec2(0.0, -400.0),
                 phase: egui::TouchPhase::Move,
                 modifiers: Modifiers::NONE,
+                source: egui::MouseWheelSource::Unknown,
             },
         ]);
         rig.frame(Vec::new());
@@ -747,7 +750,7 @@ fn gallery_dialogs() {
 fn return_keeps_a_typed_size_and_escape_drops_it() {
     let type_then_press = |key| {
         let mut controls = super::Controls::default();
-        let edit = egui::Id::new(("editor-font-size", "test"));
+        let edit = egui::Id::unique(("editor-font-size", "test"));
         crate::ui::kit::focus::testing::type_then_press(edit, Some("20"), key, |ui| {
             super::size_field(ui, &mut controls, "test", 13.0)
         })

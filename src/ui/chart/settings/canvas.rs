@@ -222,7 +222,7 @@ fn fill_preview(ui: &mut Ui, fill: Fill) {
     let (rect, response) = ui.allocate_exact_size(vec2(SWITCH_COLUMN, 24.0), Sense::hover());
     crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::Image,
+        egui::Role::Image,
         match fill {
             Fill::Solid(_) => tr!("Background preview, one color"),
             Fill::Gradient { .. } => tr!("Background preview, a gradient"),
@@ -557,7 +557,7 @@ mod tests {
         for _ in 0..2 {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 let start = ui.cursor().top();
-                show(ui, card, Id::new("test-canvas"), |_, _| {});
+                show(ui, card, Id::unique("test-canvas"), |_, _| {});
                 height = ui.cursor().top() - start;
             });
             output.textures_delta.clear();
@@ -625,7 +625,7 @@ mod tests {
         // Drawing never changes a valid pair.
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            margin_rows(ui, Id::new("m"), &mut margins);
+            margin_rows(ui, Id::unique("m"), &mut margins);
         });
         output.textures_delta.clear();
         assert_eq!((margins.top, margins.bottom), (45, 35));

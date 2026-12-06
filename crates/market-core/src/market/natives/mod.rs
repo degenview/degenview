@@ -8,7 +8,9 @@
 use super::bucket::{FoldPlan, Grid};
 use super::samples;
 use super::source::DataSource;
+use crate::market::index::IndexHours;
 use crate::{TimeUnit, Timeframe};
+use std::time::Duration;
 
 const fn seconds(count: u16) -> Timeframe {
     native(count, TimeUnit::Second)
@@ -331,9 +333,67 @@ impl DataSource {
         }
     }
 
-    /// Where the source's markets cut their buckets: a stock's intraday candles follow the US
-    /// session, a currency pair's the forex trading day, everything else the UTC day.
-    pub fn grid(self) -> Grid {
+    /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
+    /// provider, so this is what everything outside this crate asks. Only `^VIX` has hours other
+    /// than its source's.
+    pub fn market_grid(self, symbol: &str) -> Grid {
+        match self.index(symbol).map(|index| index.hours) {
+            Some(IndexHours::CboeFull) => Grid::CboeFull,
+            Some(IndexHours::Stocks) | None => self.grid(),
+        }
+    }
+
+    /// How late the prices of `symbol` are published; `None` where they are current. A provider
+    /// has a default and a market may say otherwise (a listed index's entry is authoritative, as
+    /// for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
+    /// last close can price an order, which Alpaca's daily bars cannot on a free plan. The app
+    /// marks no delay for those, not knowing the plan.
+    pub fn data_delay(self, symbol: &str) -> Option<Duration> {
+        match self.index(symbol) {
+            Some(index) => index.delay,
+            None => self.default_delay(),
+        }
+    }
+
+    /// The market time the data of `symbol` arriving at `now_ms` has reached: what "has this bar
+    /// closed?" is asked of, since the last bar of a late market is still filling after the clock
+    /// passes its close.
+    pub fn market_time_ms(self, symbol: &str, now_ms: i64) -> i64 {
+        self.data_delay(symbol)
+            .map_or(now_ms, |delay| now_ms - delay.as_millis() as i64)
+    }
+
+    /// The delay of a provider's markets unless one has its own. Every provider has to say, so a
+    /// new one decides.
+    const fn default_delay(self) -> Option<Duration> {
+        match self {
+            Self::Binance
+            | Self::Coinbase
+            | Self::Okx
+            | Self::Kraken
+            | Self::Bybit
+            | Self::Bitget
+            | Self::Gate
+            | Self::Mexc
+            | Self::Bitvavo
+            | Self::Hyperliquid
+            | Self::CoinGecko
+            | Self::DexScreener
+            | Self::Alpaca
+            | Self::TqSdk
+            | Self::Yahoo
+            | Self::Oanda
+            | Self::Tiingo
+            | Self::Polymarket
+            | Self::Kalshi
+            | Self::CoinMarketCap => None,
+        }
+    }
+
+    /// Where the source's markets cut their buckets unless one has hours of its own: a stock's
+    /// intraday candles follow the US session, a currency pair's the forex trading day,
+    /// everything else the UTC day.
+    pub(crate) const fn grid(self) -> Grid {
         match self {
             Self::Alpaca | Self::Yahoo => Grid::UsEquities,
             Self::Tiingo => Grid::Forex,
@@ -341,16 +401,17 @@ impl DataSource {
         }
     }
 
-    /// Whether the source's markets have a pre and post market beside their regular session.
-    pub fn has_extended_hours(self) -> bool {
-        self.grid() == Grid::UsEquities
+    /// Whether `symbol` has a pre and post market beside its regular session. An index is only
+    /// calculated in the session.
+    pub fn has_extended_hours(self, symbol: &str) -> bool {
+        self.market_grid(symbol) == Grid::UsEquities && self.index(symbol).is_none()
     }
 
-    /// The grid the opening times of a source's bars can be counted on past the data held. None
-    /// where they follow no clock known here: a line's points are as far apart as the provider
-    /// spaces them, and a currency market shuts at weekends, which no grid says.
-    pub fn bar_clock(self) -> Option<Grid> {
-        (!self.is_line_chart() && self != Self::Oanda).then(|| self.grid())
+    /// The grid the opening times of the bars of `symbol` can be counted on past the data held.
+    /// None where they follow no clock known here: a line's points are as far apart as the
+    /// provider spaces them, and a currency market shuts at weekends, which no grid says.
+    pub fn bar_clock(self, symbol: &str) -> Option<Grid> {
+        (!self.is_line_chart() && self != Self::Oanda).then(|| self.market_grid(symbol))
     }
 
     /// Whether the source's bars close on the UTC clock, which a countdown to a bar's close needs.

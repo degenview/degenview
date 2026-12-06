@@ -16,8 +16,8 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
 use eframe::egui::{
-    self, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui, WidgetInfo, WidgetType,
-    pos2, vec2,
+    self, Color32, CornerRadius, Id, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2,
+    vec2,
 };
 
 /// The section's usual width inside the menu; [`width`] is what it needs in the language in use.
@@ -202,7 +202,7 @@ pub fn show(ui: &mut Ui, color: Option<LinkColor>, toggles: LinkToggles) -> Opti
 /// The title and what the section is for.
 fn header(ui: &mut Ui, width: f32) {
     let (rect, response) = ui.allocate_exact_size(vec2(width, HEADER), Sense::hover());
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, tr!("Link Tabs")));
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, tr!("Link Tabs")));
     let left = rect.left() + PAD + 2.0;
     let room = rect.right() - PAD - left;
     let title = kit::galley(
@@ -260,7 +260,7 @@ fn caption(ui: &mut Ui, text: &str) {
         label,
         color,
     );
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, text));
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
 }
 
 /// "Link Color" and nine swatches. `Some(Some(c))` picks a colour, `Some(None)` unlinks.
@@ -290,7 +290,7 @@ fn color_card(ui: &mut Ui, width: f32, current: Option<LinkColor>) -> Option<Opt
         let selected = current == Some(color);
         let response = ui.interact(
             hit,
-            Id::new(("tab-link-swatch", color.key())),
+            Id::unique(("tab-link-swatch", color.key())),
             Sense::click(),
         );
         let name = if selected {
@@ -302,7 +302,7 @@ fn color_card(ui: &mut Ui, width: f32, current: Option<LinkColor>) -> Option<Opt
             color.title().to_owned()
         };
         response.widget_info(move || {
-            WidgetInfo::selected(WidgetType::RadioButton, true, selected, name.clone())
+            WidgetInfo::selected(Role::RadioButton, true, selected, name.clone())
         });
         let response = response.on_hover_text(if selected {
             tr!("{color} (click to unlink)", color = color.title())
@@ -349,13 +349,12 @@ fn color_card(ui: &mut Ui, width: f32, current: Option<LinkColor>) -> Option<Opt
 fn option_card(ui: &mut Ui, rect: Rect, row: Row, on: &mut bool) -> bool {
     let response = ui.interact(
         rect,
-        Id::new(("tab-link-option", row.key())),
+        Id::unique(("tab-link-option", row.key())),
         Sense::click(),
     );
     let tip = explanation(row);
     let (name, state) = (row.title().to_owned(), *on);
-    response
-        .widget_info(move || WidgetInfo::selected(WidgetType::Checkbox, true, state, name.clone()));
+    response.widget_info(move || WidgetInfo::selected(Role::CheckBox, true, state, name.clone()));
     let response = response.on_hover_text(tip);
     let mut changed = false;
     if response.clicked() {
@@ -412,7 +411,7 @@ fn option_card(ui: &mut Ui, rect: Rect, row: Row, on: &mut bool) -> bool {
     );
     let progress = ui
         .ctx()
-        .animate_bool(Id::new(("tab-link-switch", row.key())), *on);
+        .animate_bool(Id::unique(("tab-link-switch", row.key())), *on);
     let switch = Rect::from_center_size(
         pos2(rect.right() - 10.0 - SWITCH.x / 2.0, rect.center().y),
         SWITCH,

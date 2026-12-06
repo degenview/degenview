@@ -142,7 +142,7 @@ pub fn watches(
         ui.add_space(8.0);
         let button = kit::push_button_width(ui, None, tr!("Add"));
         let width = ui.available_width() - button - 6.0 - 8.0;
-        let id = ui.id().with("add-watch");
+        let id = ui.scope_id().with("add-watch");
         let response = text_field(
             ui,
             id,
@@ -175,7 +175,7 @@ fn watch_editor(ui: &mut Ui, index: usize, state: &mut PanelUi, actions: &mut Ve
     ui.horizontal(|ui| {
         ui.add_space(8.0);
         let width = ui.available_width() - 8.0;
-        let id = ui.id().with(("edit-watch", index));
+        let id = ui.scope_id().with(("edit-watch", index));
         let response = text_field(ui, id, text, tr!("Expression"), width, true);
         if !response.has_focus() && !response.lost_focus() {
             response.request_focus();
@@ -466,7 +466,7 @@ fn breakpoint_row(
     let dot_hit = Rect::from_center_size(dot, vec2(20.0, 20.0));
     let toggle = ui.interact(
         dot_hit,
-        ui.id().with(("bp-toggle", spec.id)),
+        ui.scope_id().with(("bp-toggle", spec.id)),
         Sense::click(),
     );
     let live = spec.enabled && problem.is_none();
@@ -680,7 +680,7 @@ fn breakpoint_editor(ui: &mut Ui, state: &mut PanelUi, actions: &mut Vec<PanelAc
             hint(ui, tr!("Stops only when this Pine expression is true."));
             text_field(
                 ui,
-                ui.id().with(("bp-condition", id)),
+                ui.scope_id().with(("bp-condition", id)),
                 &mut editor.condition,
                 tr!("e.g. bar_index > 100 and close > open"),
                 width,
@@ -715,7 +715,7 @@ fn breakpoint_editor(ui: &mut Ui, state: &mut PanelUi, actions: &mut Vec<PanelAc
                 if editor.hit != HitKind::Always {
                     text_field(
                         ui,
-                        ui.id().with(("bp-count", id)),
+                        ui.scope_id().with(("bp-count", id)),
                         &mut editor.count,
                         tr_c!("hit count field", "n"),
                         56.0,
@@ -756,7 +756,7 @@ fn breakpoint_editor(ui: &mut Ui, state: &mut PanelUi, actions: &mut Vec<PanelAc
                 );
                 text_field(
                     ui,
-                    ui.id().with(("bp-message", id)),
+                    ui.scope_id().with(("bp-message", id)),
                     &mut editor.message,
                     "Bar {bar_index}: close={close}",
                     width,
@@ -912,7 +912,7 @@ pub fn console(
     ui.horizontal(|ui| {
         ui.add_space(8.0);
         let width = ui.available_width() - 8.0 - 24.0;
-        let id = ui.id().with("console-input");
+        let id = ui.scope_id().with("console-input");
         let response = text_field(
             ui,
             id,

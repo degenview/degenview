@@ -15,6 +15,7 @@ use crate::i18n::tr;
 use crate::model::BuiltIn;
 use crate::model::chart::canvas::PaneHeights;
 use crate::ui::chart::legend as legend_ui;
+use crate::ui::chart::time_tag;
 use crate::ui::pine::chart_render::{hover_targets_in_order, target_at};
 use degenview_market_core::market::bucket::Grid;
 
@@ -55,11 +56,15 @@ pub(super) struct FrameData<'a> {
     /// The scripts the legend names when not the card's own: a picture's, frozen or left out.
     /// A picture has none still being set up.
     pub scripts: Option<&'a [PineInstance]>,
+    /// What a frozen picture's scripts declared, by instance id. `None` asks the card.
+    pub frozen_declared: Option<&'a HashMap<u64, Arc<ScriptDeclaration>>>,
     /// The time the forming bar has left, resolved once for the frame (a snapshot's is the one
     /// it was taken with). `None` when there is nothing to promise.
     pub countdown: Option<Countdown>,
     /// The pre or post market price (a snapshot's is the one it was taken with).
     pub extended: Option<ExtendedQuote>,
+    /// How late the market is published, for the "D" beside its price.
+    pub delay: Option<std::time::Duration>,
 }
 
 impl FrameData<'_> {
@@ -375,7 +380,7 @@ impl ChartCard {
             bar_color_outputs,
             maximized,
             main_visible,
-            grid: data.source.grid(),
+            grid: data.source.market_grid(data.symbol),
         }
     }
 
@@ -407,11 +412,14 @@ impl ChartCard {
         let previous_close = view.start.checked_sub(1).map(|index| bars[index].close);
         let shown = &bars[view.start..view.end];
         let shown_synthetic = synthetic_bars.map(|all| &all[view.start..view.end]);
-        let (scale, slot_width, lead) = (&view.scale, view.slot_width, view.lead);
-        let x_for =
-            |index: usize| plot.left() + slot_width * (index as f32 + 0.5) + slot_width * lead;
-        let x_for_index =
-            |index: i64| plot.left() + slot_width * (index as f32 + 0.5) + slot_width * lead;
+        let (scale, slot_width) = (&view.scale, view.slot_width);
+        let slots = view.slots(plot);
+        // Both count from the first bar shown.
+        let at = |index: i64| view.start as f64 + index as f64;
+        let x_for = |index: usize| slots.centre(at(index as i64));
+        let x_for_index = |index: i64| slots.centre(at(index));
+        let width_for = |index: usize| slots.width_of(at(index as i64));
+        let width_for_index = |index: i64| slots.width_of(at(index));
         // Bars lying after the last one shown: the scripts' series are indexed from the end.
         let tail = bars.len() - view.end;
         // An overlay on `scale.none` maps its values on a hidden scale of its own; every other
@@ -460,6 +468,7 @@ impl ChartCard {
                         margins: margin_lines,
                         slot_width,
                         x_for_index: &x_for_index,
+                        width_for: &width_for_index,
                         y_for,
                         price_y: &price_y,
                     },
@@ -469,9 +478,9 @@ impl ChartCard {
             .collect();
 
         // The time labels, and the vertical grid that stands on them.
-        let grid = data.source.grid();
-        let time_labels =
-            self.time_labels(painter, style, bars, view.start, view.end, slot_width, grid);
+        let grid = data.source.market_grid(data.symbol);
+        let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
+        let time_labels = self.time_labels(painter, style, bars, view, plot, calendar, grid);
         let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
         self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
         canvas::paint_scale_lines(
@@ -548,6 +557,7 @@ impl ChartCard {
                 box_size: data.constructed.and_then(|built| built.series.size),
                 previous_close,
                 slot_width,
+                width_for: &width_for,
                 x_for: &x_for,
                 scale,
                 palette: Palette::new(self.appearance.bullish, self.appearance.bearish),
@@ -567,7 +577,7 @@ impl ChartCard {
             .series(bars, &drawn_indicators);
         let series = all_series.window(view.start, view.start + shown.len());
         if !line && drawn_indicators.show_volume {
-            self.draw_volume(&clipped, plot, &x_for, slot_width, shown, colors);
+            self.draw_volume(&clipped, plot, &x_for, &width_for, shown, colors);
         }
         if drawn_indicators.show_ema {
             self.draw_ema(&clipped, &x_for, scale, &series.ema);
@@ -595,8 +605,13 @@ impl ChartCard {
         }
 
         let format = self.price_format();
-        let calendar = self.bar_calendar(data.chart_type, data.source);
-        let projection = view.projection(plot, bars, format, calendar, painter.ctx());
+        let mut projection = view.projection(plot, bars, format, calendar, painter.ctx());
+        // The header covers the plot's top and the values line stands under it, both painted
+        // over the drawings.
+        let values_line = style.ohlc_readout && main_visible && !bars.is_empty();
+        if values_line {
+            projection.header_bottom += values_line::LINE_HEIGHT;
+        }
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         let event_markers = if main_visible {
             layer.paint(&clipped, &projection, drawing);
@@ -633,6 +648,11 @@ impl ChartCard {
             colors,
         );
         let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
+        // The band of a late market's price, which its "D" stands beside.
+        let delayed_tag = last_price_tag.filter(|_| data.delay.is_some());
+        if let (Some(_), Some(last)) = (delayed_tag, candles.last()) {
+            Self::paint_delay_chip(&main_painter, plot, scale.y(last.close), style);
+        }
         self.paint_overlay_tags(
             &main_painter,
             &clipped,
@@ -643,12 +663,14 @@ impl ChartCard {
             style,
             last_price_tag,
             session_tag,
+            delayed_tag,
         );
         self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
         // clipped painter cannot reach.
         if main_visible {
-            layer.paint_tags(&main_painter, rect, plot, &projection, style);
+            let time_text = |time_ms| time_tag::text(time_ms, self.timeframe, grid);
+            layer.paint_tags(&main_painter, rect, plot, &projection, style, &time_text);
         }
         // The bar under the crosshair, or else the last one: what the values line and the legend
         // name.
@@ -659,7 +681,7 @@ impl ChartCard {
                 self.crosshair_bar(
                     Some(crosshair),
                     decor.chart_id,
-                    data.source,
+                    (data.symbol, data.source),
                     plot,
                     view,
                     bars,
@@ -674,7 +696,6 @@ impl ChartCard {
             ),
             plot.max,
         );
-        let values_line = style.ohlc_readout && main_visible && named_bar.is_some();
         let legend_top = below_header.top()
             + if values_line {
                 values_line::LINE_HEIGHT
@@ -723,6 +744,7 @@ impl ChartCard {
                     view.visible,
                     slot_width,
                     &x_for_index,
+                    &width_for_index,
                     style,
                     &tick_xs,
                     pointer,
@@ -800,7 +822,7 @@ impl ChartCard {
                 grid,
             );
         }
-        let show_volume = data.source.provides_volume();
+        let show_volume = self.has_volume(data.source);
         let info = CrosshairBars {
             calendar,
             chart_type,
@@ -827,8 +849,15 @@ impl ChartCard {
             .crosshair
             .and_then(|crosshair| {
                 let slots = view.geometry(plot, bars.len()).slots();
-                self.crosshair_column(crosshair, decor.chart_id, data.source, plot, slots, bars)
-                    .map(|x| (crosshair, x))
+                self.crosshair_column(
+                    crosshair,
+                    decor.chart_id,
+                    (data.symbol, data.source),
+                    plot,
+                    slots,
+                    bars,
+                )
+                .map(|x| (crosshair, x))
             })
             .and_then(|(crosshair, x)| {
                 self.draw_crosshair(
@@ -844,7 +873,8 @@ impl ChartCard {
                     scale,
                     shown,
                     slot_width,
-                    lead,
+                    &slots,
+                    view.start,
                     style,
                     main_visible,
                     &info,

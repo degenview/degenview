@@ -26,14 +26,20 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are the
   the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
   paints the subscript count.
+- The time-axis tag (crosshair, locked time line, point pick, drawings' time lines) is
+  `ui::chart::time_tag` and reads as TradingView's: `Fri 04 Dec '26   21:56`, with seconds below a
+  minute, the date alone from a day up. The date is `i18n::datetime::axis_date`. Other screens keep
+  `format::timestamp`.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
 ## The header over the plot
 
 - Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it
   after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset`. It is one row
-  (`ChartCard::header_height`), two where the change wraps under the title or an index writes its
-  value there. It shows no price: the axis tag and the values line do.
+  (`ChartCard::header_height`), two where the change wraps under the title or a CoinMarketCap index
+  series writes its value there. A "Latest" gauge card (`card::body::draws_gauge`) writes its
+  reading itself, in the plot below the header (`ChartCard::paint_gauge`), so its header does not.
+  The header shows no price: the axis tag and the values line do.
   `PriceScale.top`/`height` start below it (`view`'s `top_inset`): bars clear it by default, may be
   panned under. Plot, grid, clip and pointer areas are the whole card.
 - Top-anchored items (values line, indicator legend, compare readouts, replay pick tag and badge, logs-range tag,
@@ -136,6 +142,10 @@ Read [chart overlays](../chart-overlays.md) first.
   included) is `Drawing::Shape { geometry: Geometry, style, text, locked, hidden, visibility }`. New
   fields need `#[serde(default)]`. Never store a pixel or derived corner. No older stored form has
   shipped: no compatibility readers.
+- The measurement made with Shift from the cursor is not a drawing but `DrawingLayer` view state
+  (`layer/measure.rs`, [Measuring with Shift](../drawing-tools.md#measuring-with-shift)). It goes
+  where the Ruler's goes (`Chart::drop_rulers`); code that wants it asks the card
+  (`measure_drawing`), as the snapshot does.
 - Style fields only some tools use are omitted at default (`skip_serializing_if`): `DrawingStyle` is
   written whole, else every drawing and synced record carries a pitchfork's levels.
 - A tool = one row of `Tool::spec()` (`Placement`, `Caps`) and `Tool::default_style()`, a `Geometry`

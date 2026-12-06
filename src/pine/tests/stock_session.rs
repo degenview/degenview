@@ -241,3 +241,75 @@ fn a_scripts_four_hour_candle_is_the_charts_own_four_hour_candle() {
         assert_eq!(read_by_the_script, built_by_the_chart, "{field}");
     }
 }
+
+/// Where a requested series' history ends is as far as its own market's data had got, whatever
+/// market the chart is of: a 15 minute candle that closed ten minutes ago is complete for a market
+/// on time and still filling for one published a quarter hour late.
+#[test]
+fn a_requested_series_history_ends_where_its_own_data_does() {
+    // 25 minutes of one minute bars, the last still filling; OTHER's candle ended at 09:45.
+    let bars: Vec<Kline> = (0..25)
+        .map(|minute| candle(open(0) + minute * MINUTE, MINUTE))
+        .collect();
+    let source = "//@version=6\nindicator(\"T\")\n\
+        plot(request.security(\"OTHER\", \"15\", barstate.isconfirmed ? 1 : 0, \
+        lookahead = barmerge.lookahead_on))";
+    let confirmed = |chart_delay: i64, other_delay: i64| {
+        let symbol = SymbolInfo {
+            data_delay_ms: chart_delay,
+            ..stock()
+        };
+        let provider = Quarter(vec![candle(open(0), 15 * MINUTE)], other_delay);
+        // The clock when the chart's data has reached 09:54:30.
+        let now = open(0) + 24 * MINUTE + 30_000 + chart_delay;
+        plotted_at(symbol, source, &bars, 60.0, Some(Box::new(provider)), now)[0]
+    };
+    let late = 15 * MINUTE;
+    assert_eq!(confirmed(0, 0), Some(1.0));
+    assert_eq!(confirmed(late, late), Some(1.0));
+    assert_eq!(confirmed(late, 0), Some(1.0));
+    // At 09:54:30 by the clock its data has only reached 09:39:30.
+    assert_eq!(confirmed(0, late), Some(0.0));
+}
+
+/// The history a late market's script was loaded with ends where its data does, not where the
+/// clock is: a 15 minute candle it was still inside of is not confirmed. A market on time had
+/// finished it by then.
+#[test]
+fn a_late_markets_history_ends_where_its_data_does() {
+    let bars: Vec<Kline> = (0..5)
+        .map(|minute| candle(open(0) + minute * MINUTE, MINUTE))
+        .collect();
+    // The data has reached half way into the fifth minute; the clock is a quarter hour past it.
+    let now = open(0) + 4 * MINUTE + 30_000 + 15 * MINUTE;
+    let source = "//@version=6\nindicator(\"T\")\n\
+        plot(request.security(\"OTHER\", \"15\", barstate.isconfirmed ? 1 : 0, \
+        lookahead = barmerge.lookahead_on))";
+    let first = |other_delay: i64| {
+        let symbol = SymbolInfo {
+            data_delay_ms: 15 * MINUTE,
+            ..stock()
+        };
+        let provider = Quarter(vec![candle(open(0), 15 * MINUTE)], other_delay);
+        plotted_at(symbol, source, &bars, 60.0, Some(Box::new(provider)), now)[..4].to_vec()
+    };
+    assert_eq!(first(15 * MINUTE), vec![Some(0.0); 4]);
+    assert_eq!(first(0), vec![Some(1.0); 4]);
+}
+
+/// Candles of `OTHER`, 15 minute ones, published the second field late.
+struct Quarter(Vec<Kline>, i64);
+
+impl SecurityDataProvider for Quarter {
+    fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
+        (key.interval == 900.0).then(|| self.0.clone())
+    }
+
+    fn grid(&self, _: &str) -> Grid {
+        Grid::UsEquities
+    }
+
+    fn data_delay_ms(&self, _: &str) -> i64 {
+        self.1
+    }
+}

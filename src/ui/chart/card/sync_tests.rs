@@ -128,9 +128,13 @@ impl Linked {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
                     let id = index as u64 + 1;
                     // The workspace's turn for a chart: hear of the others, draw, tell them.
-                    member
-                        .card
-                        .follow_sync(hub, id, settings, member.source, &member.candles);
+                    member.card.follow_sync(
+                        hub,
+                        id,
+                        settings,
+                        ("X", member.source),
+                        &member.candles,
+                    );
                     let mut frame = DrawingFrame::new(&[], Tool::Cursor, None, 100);
                     let mut replay = ReplayChartFrame {
                         selecting: false,
@@ -195,6 +199,7 @@ impl Linked {
             delta,
             phase: egui::TouchPhase::Move,
             modifiers: Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         }]);
         self.frames(4);
     }
@@ -777,4 +782,101 @@ fn a_reset_is_newer_than_a_linked_pan_the_chart_has_not_heard_yet() {
         linked.frames(4);
         assert_eq!(linked.view(0), HorizontalViewport::default(), "{steps}");
     }
+}
+
+// MARK: Volume Candles
+
+/// [`series`] with quiet stretches and spikes, so the slots are far from even.
+fn spiky(start: i64, step: i64, count: usize) -> Vec<Kline> {
+    let mut bars = series(start, step, count);
+    for (index, bar) in bars.iter_mut().enumerate() {
+        let busy = if (index / 37) % 3 == 0 { 6.0 } else { 1.0 };
+        let spike = if index % 23 == 0 { 25.0 } else { 1.0 };
+        bar.volume = (1.0 + (index % 7) as f64) * busy * spike;
+    }
+    bars
+}
+
+impl Linked {
+    /// The times at the left edge of a chart's plot and where its free slots begin, read off
+    /// what it drew. `step` is the length of its bars, which have no gaps.
+    fn drawn_range(&self, chart: usize, step: i64) -> (f64, f64) {
+        let member = &self.members[chart];
+        let probe = member.card.probe.expect("drawn");
+        let widths = member.card.bar_widths(&member.candles);
+        let widths = widths.as_deref();
+        let units = |slot: f64| widths.map_or(slot, |widths| widths.units_at(slot));
+        let slot = |units: f64| widths.map_or(units, |widths| widths.slot_at(units));
+        let first = units(probe.start as f64 - f64::from(probe.lead));
+        let across = f64::from(probe.plot.width() / probe.slot_width);
+        let reserved = member.card.reserved_slots() as f64;
+        let time = |slot: f64| member.candles[0].open_time as f64 + slot * step as f64;
+        (time(slot(first)), time(slot(first + across - reserved)))
+    }
+}
+
+/// Drags and zooms each of two linked charts and checks what both draw: the same right edge after
+/// every gesture, and the same whole range after a zoom. A pan alone keeps each chart's own zoom,
+/// and uneven slots hold more or fewer bars as it goes.
+fn stays_linked(types: [ChartType; 2], steps: [i64; 2]) {
+    let [a, b] = steps;
+    let mut linked = Linked::new(
+        BOTH,
+        vec![
+            Member::new(spiky(T0, a, (800 * HOUR / a) as usize), 0.0, 700.0),
+            Member::new(spiky(T0, b, (800 * HOUR / b) as usize), 710.0, 420.0),
+        ],
+    );
+    for ((member, chart_type), step) in linked.members.iter_mut().zip(types).zip(steps) {
+        member.card.set_chart_type(chart_type);
+        // The space past the newest bar is counted in the chart's own candles.
+        if step != HOUR {
+            member.card.set_timeframe(Timeframe::MINUTE_15);
+        }
+    }
+    linked.frames(3);
+
+    for round in 0..8 {
+        let leader = round % 2;
+        let at = linked.in_plot(leader);
+        match round / 2 {
+            0 => linked.drag(at, Vec2::new(180.0, 0.0)),
+            1 => linked.wheel(at, Vec2::new(0.0, 90.0)),
+            2 => linked.drag(linked.on_time_axis(leader), Vec2::new(-60.0, 0.0)),
+            _ => linked.drag(at, Vec2::new(-70.0, 0.0)),
+        }
+        linked.frames(2);
+        assert!(
+            round > 0 || linked.view(0).right_offset > 0.0,
+            "{types:?}: nothing scrolled"
+        );
+
+        let (left_a, right_a) = linked.drawn_range(0, a);
+        let (left_b, right_b) = linked.drawn_range(1, b);
+        assert!(
+            near(right_a, right_b, MINUTE as f64),
+            "{types:?} round {round}: right edges {} bars apart",
+            (right_a - right_b) / a as f64
+        );
+        let zoomed = matches!(round / 2, 1 | 2);
+        let alike = types[0] == types[1] && a == b;
+        if zoomed || alike {
+            // A follower shows a whole number of ordinary slots, which narrow bars share.
+            assert!(
+                near(left_a, left_b, 1.5 * a.max(b) as f64),
+                "{types:?} round {round}: left edges {} bars apart",
+                (left_a - left_b) / a.max(b) as f64
+            );
+        }
+    }
+}
+
+#[test]
+fn volume_candles_and_even_slots_draw_the_same_time_range() {
+    use ChartType::{Candles, VolumeCandles};
+    stays_linked([VolumeCandles, Candles], [HOUR, HOUR]);
+    stays_linked([Candles, VolumeCandles], [HOUR, HOUR]);
+    stays_linked([VolumeCandles, VolumeCandles], [HOUR, HOUR]);
+    stays_linked([VolumeCandles, Candles], [HOUR, 15 * MINUTE]);
+    stays_linked([VolumeCandles, VolumeCandles], [HOUR, 15 * MINUTE]);
 }

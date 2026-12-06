@@ -82,7 +82,7 @@ fn history_range_control(ui: &mut egui::Ui, selected: &mut PortfolioHistoryRange
         let response = ui
             .interact(
                 segment,
-                egui::Id::new(("portfolio-history-range", range.title())),
+                egui::Id::unique(("portfolio-history-range", range.title())),
                 Sense::click(),
             )
             .on_hover_cursor(CursorIcon::PointingHand);

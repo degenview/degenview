@@ -780,7 +780,7 @@ pub fn oanda_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &OandaCred
                 let chosen = form.credentials.environment;
                 kit::segmented(
                     ui,
-                    egui::Id::new("oanda-environment"),
+                    egui::Id::unique("oanda-environment"),
                     &OandaEnvironment::ALL
                         .map(|environment| (environment, labels::oanda_environment(environment))),
                     &mut form.credentials.environment,

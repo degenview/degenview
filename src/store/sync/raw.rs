@@ -102,7 +102,7 @@ impl Store {
     /// rows were deleted. Alerts and scripts are never cleared; they merge instead.
     pub fn clear_replaceable_collections(&self) -> rusqlite::Result<()> {
         // All five or none: a failure part way must not leave a mixture of cleared and kept.
-        self.in_savepoint("clear_replaceable", || {
+        self.in_transaction(|| {
             for table in [
                 "watchlist",
                 "saved_view",

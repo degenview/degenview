@@ -36,7 +36,7 @@ impl ChartWorkspace {
                 chart.candles.last().and_then(|candle| {
                     paper_quote(
                         instrument.key,
-                        chart.source,
+                        (&chart.symbol, chart.source),
                         candle.close,
                         chart.last_data_ms,
                         wall_clock,
@@ -199,7 +199,7 @@ fn snapshot_quote(
 
 fn paper_quote(
     instrument_key: String,
-    source: DataSource,
+    (symbol, source): (&str, DataSource),
     last: f64,
     data_ms: Option<i64>,
     now_ms: i64,
@@ -208,7 +208,7 @@ fn paper_quote(
         return None;
     }
     let received_at = data_ms?;
-    let is_market_open = match evaluate_freshness(source, received_at, now_ms) {
+    let is_market_open = match evaluate_freshness((symbol, source), received_at, now_ms) {
         Freshness::Live => true,
         Freshness::MarketClosed => false,
         _ => return None,
@@ -248,7 +248,7 @@ mod tests {
     fn quote_carries_the_arrival_time_not_the_read_time() {
         let quote = paper_quote(
             "binance:BTCUSDT".into(),
-            DataSource::Binance,
+            ("BTCUSDT", DataSource::Binance),
             10.0,
             Some(9_000),
             10_000,
@@ -264,7 +264,7 @@ mod tests {
         assert!(
             paper_quote(
                 "binance:BTCUSDT".into(),
-                DataSource::Binance,
+                ("BTCUSDT", DataSource::Binance),
                 10.0,
                 Some(0),
                 46_000
@@ -274,7 +274,7 @@ mod tests {
         assert!(
             paper_quote(
                 "binance:BTCUSDT".into(),
-                DataSource::Binance,
+                ("BTCUSDT", DataSource::Binance),
                 10.0,
                 None,
                 1_000
@@ -289,7 +289,7 @@ mod tests {
         let sunday = 1_793_491_200_000_i64;
         let quote = paper_quote(
             "alpaca:AAPL".into(),
-            DataSource::Alpaca,
+            ("AAPL", DataSource::Alpaca),
             200.0,
             Some(sunday),
             sunday + 1_000,
@@ -299,7 +299,7 @@ mod tests {
         // The same instant on a 24/7 venue is open.
         let crypto = paper_quote(
             "binance:BTCUSDT".into(),
-            DataSource::Binance,
+            ("BTCUSDT", DataSource::Binance),
             1.0,
             Some(sunday),
             sunday + 1_000,

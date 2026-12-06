@@ -299,7 +299,7 @@ impl DrawingProperties {
         // Escape and Return belong to an open calendar before they reach the dialog.
         let calendar_open = self.calendar_open(ctx);
         let window = egui::Window::new(tr!("Drawing properties"))
-            .id(Id::new(("drawing-properties", self.draft.id())))
+            .id(Id::unique(("drawing-properties", self.draft.id())))
             .title_bar(false)
             .resizable(false)
             .collapsible(false)
@@ -361,7 +361,7 @@ impl DrawingProperties {
     }
 
     fn time_id(&self, index: usize) -> Id {
-        Id::new(("drawing-time", self.draft.id(), index))
+        Id::unique(("drawing-time", self.draft.id(), index))
     }
 
     fn calendar_open(&self, ctx: &Context) -> bool {
@@ -398,7 +398,7 @@ impl DrawingProperties {
             ui.vertical_centered(|ui| {
                 kit::tab_bar_regular(
                     ui,
-                    Id::new(("drawing-properties-tabs", self.draft.id())),
+                    Id::unique(("drawing-properties-tabs", self.draft.id())),
                     &items,
                     &mut self.tab,
                 );
