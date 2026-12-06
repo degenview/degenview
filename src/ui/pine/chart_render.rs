@@ -108,6 +108,8 @@ pub struct PineLayer<'a> {
     pub slot_width: f32,
     /// The x of the centre of visible candle slot `i` (negative or past the end allowed).
     pub x_for_index: &'a dyn Fn(i64) -> f32,
+    /// The width of the slot of visible bar `i`: wider or narrower on Volume Candles only.
+    pub width_for: &'a dyn Fn(i64) -> f32,
     /// The y of a value the script wrote (a plot, a drawing's price, `location.absolute`): a price
     /// on the chart's axis, a value of the pane's own scale in a script pane, or of the hidden
     /// scale of an overlay on `scale.none`.
@@ -357,9 +359,10 @@ impl PineLayer<'_> {
                     continue;
                 };
                 let x = self.x_at(i);
+                let half = (self.width_for)(i as i64) / 2.0;
                 let band = Rect::from_min_max(
-                    Pos2::new(x - self.slot_width / 2.0, self.plot.min.y),
-                    Pos2::new(x + self.slot_width / 2.0, self.plot.max.y),
+                    Pos2::new(x - half, self.plot.min.y),
+                    Pos2::new(x + half, self.plot.max.y),
                 );
                 mesh.add_colored_rect(band, rgba(color));
             }
@@ -484,7 +487,7 @@ impl PineLayer<'_> {
             match output.style {
                 PlotStyle::Histogram | PlotStyle::Columns => {
                     let (left, right) = if output.style == PlotStyle::Columns {
-                        snap_column(p.x, self.slot_width, ppp)
+                        snap_column(p.x, (self.width_for)(i as i64), ppp)
                     } else {
                         let half = (self.slot_width * 0.35).max(1.0) / 2.0;
                         (p.x - half, p.x + half)
@@ -581,9 +584,9 @@ impl PineLayer<'_> {
                 }
                 let columns = snap_candle(
                     x,
-                    candle_half_width(self.slot_width),
+                    candle_half_width((self.width_for)(i as i64)),
                     WICK_WIDTH,
-                    self.slot_width,
+                    (self.width_for)(i as i64),
                     ppp,
                 );
                 let rows = snap_rows(
@@ -1840,6 +1843,7 @@ mod tests {
             margins: egui::Rangef::new(0.0, 100.0),
             slot_width: 20.0,
             x_for_index: x,
+            width_for: &|_| 20.0,
             y_for: y,
             price_y: y,
         }

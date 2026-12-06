@@ -98,7 +98,7 @@ pub fn show(ctx: &egui::Context, state: &mut AlertBannerState, now_ms: i64) {
         return;
     }
     let mut dismiss_price = false;
-    egui::Area::new(Id::new("alert-banners"))
+    egui::Area::new(Id::unique("alert-banners"))
         .order(egui::Order::Foreground)
         .anchor(Align2::CENTER_TOP, Vec2::new(0.0, 8.0))
         .show(ctx, |ui| {

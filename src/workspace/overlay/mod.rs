@@ -502,6 +502,35 @@ impl OverlayHub {
         }
     }
 
+    /// Like [`Self::apply_live`], for what a price socket saw of a bar
+    /// (`market::live::extend_live`).
+    pub(super) fn extend_live(
+        &mut self,
+        listing: Listing,
+        base: Timeframe,
+        symbol: &str,
+        seen: &Kline,
+    ) {
+        let source = listing.source;
+        for series in self.series.values_mut() {
+            if series.instrument.source != source
+                || listing
+                    .plan(series.timeframe)
+                    .is_none_or(|plan| plan.base() != base)
+                || !source.same_id(&series.instrument.canonical_symbol(), symbol)
+            {
+                continue;
+            }
+            let mut candles = (*series.candles).clone();
+            let grid = source.market_grid(symbol);
+            if market::live::extend_live(grid, series.timeframe, &mut candles, seen).is_some()
+                && series.set_candles(candles)
+            {
+                self.version += 1;
+            }
+        }
+    }
+
     /// What the live feeds of `listing` should also stream: shown overlay markets, each with the
     /// timeframe it is shown on.
     pub(super) fn streamed(

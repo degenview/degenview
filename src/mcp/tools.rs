@@ -146,6 +146,7 @@ pub enum McpSource {
     Alpaca,
     Yahoo,
     Oanda,
+    Biquote,
 }
 
 impl McpSource {
@@ -166,6 +167,7 @@ impl McpSource {
             Self::Alpaca => DataSource::Alpaca,
             Self::Yahoo => DataSource::Yahoo,
             Self::Oanda => DataSource::Oanda,
+            Self::Biquote => DataSource::Biquote,
         }
     }
 }

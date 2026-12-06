@@ -66,7 +66,7 @@ impl OverlaySettingsPopover {
         own_scales: &[(OverlayId, String)],
         mode: PriceScaleMode,
     ) -> Outcome {
-        let id = Id::new(("overlay-settings-popover", self.chart_id, self.overlay_id));
+        let id = Id::unique(("overlay-settings-popover", self.chart_id, self.overlay_id));
         let mut outcome = Outcome::Open;
         let dismissed = popover::show_placed(
             ctx,
@@ -144,7 +144,7 @@ impl OverlaySettingsPopover {
 }
 
 fn open_id() -> Id {
-    Id::new("open-overlay-settings-popover")
+    Id::unique("open-overlay-settings-popover")
 }
 
 /// Which market's popover is up, as (chart id, overlay id), so the card keeps its row showing

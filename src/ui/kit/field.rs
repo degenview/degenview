@@ -143,7 +143,7 @@ pub fn plain_field(
 /// the language in use (a field would lose its focus and its reveal when the language changes, and two
 /// fields with the same title would share both).
 pub(crate) fn field_id(id_salt: impl std::hash::Hash + std::fmt::Debug) -> Id {
-    Id::new("settings-field").with(id_salt)
+    Id::unique("settings-field").with(id_salt)
 }
 
 /// The title over a form control: a text field, or any other control laid out like one. The

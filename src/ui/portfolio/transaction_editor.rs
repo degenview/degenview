@@ -19,7 +19,7 @@ use eframe::egui::{self, Color32, Id, Rect, RichText, Stroke, Vec2};
 pub const WIDTH: f32 = 500.0;
 
 fn date_id() -> Id {
-    Id::new("portfolio-transaction-date")
+    Id::unique("portfolio-transaction-date")
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -156,21 +156,26 @@ pub fn show(
         date_picker::close(ctx, date_id());
     }
     let picker_was_open = date_picker::is_open(ctx, date_id());
-    sheet::show(ctx, Id::new("portfolio-transaction-editor"), WIDTH, |ui| {
-        egui::ScrollArea::vertical()
-            .max_height((ctx.content_rect().height() - 120.0).clamp(240.0, 650.0))
-            .show(ui, |ui| {
-                ui.add_space(24.0);
-                sheet::inset(ui, |ui| form(ui, state));
-                ui.add_space(20.0);
+    sheet::show(
+        ctx,
+        Id::unique("portfolio-transaction-editor"),
+        WIDTH,
+        |ui| {
+            egui::ScrollArea::vertical()
+                .max_height((ctx.content_rect().height() - 120.0).clamp(240.0, 650.0))
+                .show(ui, |ui| {
+                    ui.add_space(24.0);
+                    sheet::inset(ui, |ui| form(ui, state));
+                    ui.add_space(20.0);
+                });
+            ui.separator();
+            sheet::inset(ui, |ui| {
+                ui.add_space(12.0);
+                footer(ui, state, &mut outcome);
+                ui.add_space(8.0);
             });
-        ui.separator();
-        sheet::inset(ui, |ui| {
-            ui.add_space(12.0);
-            footer(ui, state, &mut outcome);
-            ui.add_space(8.0);
-        });
-    });
+        },
+    );
     if state.draft != previous_draft {
         state.error = None;
     }
@@ -389,7 +394,7 @@ fn form(ui: &mut egui::Ui, state: &mut TransactionEditorState) {
     let mut category = state.draft.category();
     kit::tab_bar(
         ui,
-        Id::new("portfolio-transaction-category"),
+        Id::unique("portfolio-transaction-category"),
         &[
             TabItem {
                 value: Category::Buy,

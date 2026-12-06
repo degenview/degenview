@@ -34,7 +34,7 @@ impl DrawingProperties {
 
         page.section(ui, tr!("Name"), None);
         let mut name = image.name.clone();
-        let focused_id = Id::new("drawing-image-name");
+        let focused_id = Id::unique("drawing-image-name");
         let focused = ui.memory(|memory| memory.has_focus(focused_id));
         kit::field_frame(focused).show(ui, |ui| {
             let response = ui.add(
@@ -55,7 +55,7 @@ impl DrawingProperties {
         if let Some(percent) = card::card(ui, Icon::Sliders, tr!("Opacity (%)"), None, |ui| {
             number_field(
                 ui,
-                Id::new("drawing-image-opacity"),
+                Id::unique("drawing-image-opacity"),
                 f64::from(image.clamped_opacity() * 100.0),
                 5.0,
                 f64::from(low * 100.0)..=f64::from(high * 100.0),
@@ -143,7 +143,7 @@ impl DrawingProperties {
             if let Some(value) = card::card(ui, Icon::Sliders, title, None, |ui| {
                 number_field(
                     ui,
-                    Id::new(id),
+                    Id::unique(id),
                     f64::from(card.size[axis]),
                     10.0,
                     f64::from(low[axis])..=f64::from(high[axis]),

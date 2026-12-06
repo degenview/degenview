@@ -79,9 +79,9 @@ pub fn show_name(
     focus: &mut bool,
 ) -> Option<NameOutcome> {
     let mut outcome = None;
-    let field_id = Id::new("layout-prompt-name");
+    let field_id = Id::unique("layout-prompt-name");
     let can_confirm = !name.trim().is_empty();
-    sheet::show(ctx, Id::new("layout-name-prompt"), WIDTH, |ui| {
+    sheet::show(ctx, Id::unique("layout-name-prompt"), WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             sheet::header(
@@ -157,7 +157,7 @@ pub fn show_unsaved(ctx: &egui::Context, layout_name: &str) -> Option<UnsavedCho
         tr!("Save"),
     );
     spec.leading = Some(tr!("Don’t Save"));
-    dialog::show(ctx, Id::new("layout-unsaved"), &spec, |_| {}).map(|outcome| match outcome {
+    dialog::show(ctx, Id::unique("layout-unsaved"), &spec, |_| {}).map(|outcome| match outcome {
         dialog::Outcome::Accepted => UnsavedChoice::Save,
         dialog::Outcome::Dismissed => UnsavedChoice::Cancel,
         dialog::Outcome::Leading => UnsavedChoice::Discard,
@@ -175,7 +175,7 @@ pub fn show_error(ctx: &egui::Context, message: &str) -> bool {
         tr!("OK"),
     );
     spec.dismiss = "";
-    dialog::show(ctx, Id::new("layout-error"), &spec, |_| {}).is_some()
+    dialog::show(ctx, Id::unique("layout-error"), &spec, |_| {}).is_some()
 }
 
 #[cfg(test)]
@@ -198,9 +198,9 @@ mod tests {
                 output.textures_delta.clear();
                 ctx.memory(|memory| {
                     memory
-                        .area_rect(Id::new("layout-name-prompt"))
-                        .or_else(|| memory.area_rect(Id::new("layout-unsaved")))
-                        .or_else(|| memory.area_rect(Id::new("layout-error")))
+                        .area_rect(Id::unique("layout-name-prompt"))
+                        .or_else(|| memory.area_rect(Id::unique("layout-unsaved")))
+                        .or_else(|| memory.area_rect(Id::unique("layout-error")))
                         .map_or(0.0, |rect| rect.height())
                 })
             })

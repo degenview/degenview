@@ -223,7 +223,7 @@ impl Store {
         system_fields: &[u8],
         now_ms: i64,
     ) -> rusqlite::Result<()> {
-        self.in_savepoint("ack_saved", || {
+        self.in_transaction(|| {
             self.connection.execute(
                 "UPDATE sync_entity SET synced_hash = ?3, system_fields = ?4, cloud_modified_ms = ?5
                  WHERE entity_type = ?1 AND sync_id = ?2",
@@ -237,7 +237,7 @@ impl Store {
 
     /// The cloud confirmed a delete (or that the record was already gone).
     pub fn ack_deleted(&self, seq: i64, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
-        self.in_savepoint("ack_deleted", || {
+        self.in_transaction(|| {
             self.connection.execute(
                 "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL
                  WHERE entity_type = ?1 AND sync_id = ?2 AND deleted = 1",

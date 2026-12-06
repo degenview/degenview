@@ -141,7 +141,7 @@ pub fn show(ui: &mut Ui, state: &mut SummaryState, input: &Input) -> Option<Aske
                 );
                 series_chart::show(
                     ui,
-                    Id::new("summary-eps"),
+                    Id::unique("summary-eps"),
                     &model.earnings.labels,
                     &model.earnings.series,
                     EARNINGS_HEIGHT,
@@ -188,7 +188,7 @@ pub fn show(ui: &mut Ui, state: &mut SummaryState, input: &Input) -> Option<Aske
                     (false, labels::period(PeriodKind::Year)),
                     (true, labels::period(PeriodKind::Quarter)),
                 ];
-                kit::segmented(ui, Id::new("summary-period"), &periods, &mut period);
+                kit::segmented(ui, Id::unique("summary-period"), &periods, &mut period);
                 ui.add_space(6.0);
                 if model.statement.series.is_empty() {
                     if snapshot.facts.data.is_some() {
@@ -199,7 +199,7 @@ pub fn show(ui: &mut Ui, state: &mut SummaryState, input: &Input) -> Option<Aske
                 } else {
                     series_chart::show(
                         ui,
-                        Id::new("summary-statement"),
+                        Id::unique("summary-statement"),
                         &model.statement.labels,
                         &model.statement.series,
                         STATEMENT_HEIGHT,

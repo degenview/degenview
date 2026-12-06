@@ -101,7 +101,7 @@ impl CandleStream for Mexc {
     fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
         Some(CandleSockets {
             sessions: sessions(symbols, base)?,
-            parse: Arc::new(move |frame| parse_kline(frame, base)),
+            parse: Arc::new(move |frame| parse_kline(frame, base).into_iter().collect()),
         })
     }
 }
