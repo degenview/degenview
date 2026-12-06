@@ -193,12 +193,6 @@ pub struct DegenViewApp {
     notifier: Arc<dyn Notifier>,
     actions: Arc<Mutex<Vec<AppAction>>>,
     session: SessionState,
-    /// The root window is a hidden 1×1 surface; it is asked to hide once, because every viewport
-    /// command asks egui for another frame. Windows, macOS and X11 show it for eframe's first frame
-    /// and this hides it. Wayland cannot hide a window, so the root is built hidden and
-    /// `degenview-eframe` (eframe with a Wayland fix) never presents it there; it never maps, and its
-    /// passes never wait on frame callbacks.
-    root_hidden: bool,
 }
 
 impl DegenViewApp {
@@ -464,7 +458,6 @@ impl DegenViewApp {
             notifier,
             actions,
             session: SessionState::new(kept),
-            root_hidden: false,
         }
     }
 }
@@ -536,9 +529,6 @@ impl eframe::App for DegenViewApp {
         self.sync_alerts_viewport(&ctx);
         self.tick_alerts();
         self.alerts.show_banner(&ctx, now_ms());
-        if !std::mem::replace(&mut self.root_hidden, true) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-        }
     }
 
     /// The app is going: start the new version if "Restart Now" was chosen for an update and the quit
