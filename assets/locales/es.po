@@ -22210,3 +22210,23 @@ msgstr "Línea de estado"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "Los parámetros con que se calcula un indicador, tras su nombre."
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Futures"
+msgstr "Futuros"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Currency pairs"
+msgstr "Pares de divisas"
+
+#: src/model/watchlist/text.rs
+msgid "Not a future or currency pair DegenView charts"
+msgstr "No es un futuro ni un par de divisas que DegenView muestre"
+
+#: src/model/session_stats/mod.rs
+msgid "Trading days"
+msgstr "Días de negociación"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the trading day, from 17:00 to 17:00 in New York."
+msgstr "Un día es la jornada de negociación, de 17:00 a 17:00 en Nueva York."
