@@ -420,6 +420,21 @@ impl DataSource {
         !self.natives().is_empty() && self.grid() == Grid::Utc
     }
 
+    /// Whether the bars of the market `symbol` names close on a clock a countdown can follow: the
+    /// source's ([`Self::counts_down_bars`]), or a Yahoo future or currency pair, whose day is the
+    /// forex trading day and whose hours are known ([`Self::trades_at`]), so the count stops where
+    /// the market shuts.
+    pub fn counts_down_bars_of(self, symbol: &str) -> bool {
+        self.counts_down_bars() || self.contract(symbol).is_some()
+    }
+
+    /// Whether the market `symbol` names trades at `t_ms`, where its hours are known: a Yahoo
+    /// future or currency pair's. Any other market is taken to, as a source's candles say.
+    pub fn trades_at(self, symbol: &str, t_ms: i64) -> bool {
+        self.contract(symbol)
+            .is_none_or(|contract| contract.trades_at(t_ms))
+    }
+
     /// How `timeframe` is made from the source's own candles; `None` for a source that has none
     /// or whose candles no fold of reaches it.
     pub fn plan(self, timeframe: Timeframe) -> Option<FoldPlan> {

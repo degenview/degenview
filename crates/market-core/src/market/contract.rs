@@ -9,6 +9,10 @@
 //! (`ES=F`, `ZC=F`, `DX-Y.NYB`); those keep other hours and are not here.
 
 use super::search_text::normalize;
+use super::session::{self, forex};
+
+const HOUR_MS: i64 = 3_600_000;
+const DAY_MS: i64 = 86_400_000;
 
 /// What a contract is.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -135,6 +139,19 @@ impl Contract {
         self.kind == ContractKind::Future
     }
 
+    /// Whether the market trades at `t_ms`. A pair trades from Sunday 17:00 to Friday 17:00 New
+    /// York; a future the same, minus the hour from 17:00 to 18:00 that shuts it every day. Holidays
+    /// are not known here, as for [`forex`].
+    pub fn trades_at(&self, t_ms: i64) -> bool {
+        if !forex::is_open(t_ms) {
+            return false;
+        }
+        let break_start = forex::ROLLOVER_MS;
+        let time_of_day = (t_ms + session::eastern_offset_ms(t_ms)).rem_euclid(DAY_MS);
+        self.kind == ContractKind::Currency
+            || !(break_start..break_start + HOUR_MS).contains(&time_of_day)
+    }
+
     /// Whether `needle` (as [`normalize`] writes text) is a ticker of this contract.
     pub fn is_ticker(&self, needle: &str) -> bool {
         std::iter::once(self.symbol)
@@ -231,6 +248,32 @@ mod tests {
         tickers.sort();
         tickers.dedup();
         assert_eq!(tickers.len(), all);
+    }
+
+    #[test]
+    fn a_future_is_shut_in_its_daily_hour_and_a_pair_is_not() {
+        use crate::calendar::days_from_civil;
+        // January: New York is UTC-5, so 17:00 there is 22:00 UTC.
+        let at = |day: i64, hour: i64, minute: i64| {
+            days_from_civil(2026, 1, day) * DAY_MS + hour * HOUR_MS + minute * 60_000
+        };
+        let gold = find("GC=F").expect("gold");
+        let euro = find("EURUSD=X").expect("euro");
+        // Wednesday 14 January.
+        assert!(gold.trades_at(at(14, 21, 59)));
+        assert!(!gold.trades_at(at(14, 22, 0)));
+        assert!(!gold.trades_at(at(14, 22, 59)));
+        assert!(gold.trades_at(at(14, 23, 0)));
+        assert!(euro.trades_at(at(14, 22, 30)));
+        // Sunday 18 January: the pair opens at 17:00, the future at 18:00.
+        assert!(!euro.trades_at(at(18, 21, 59)));
+        assert!(euro.trades_at(at(18, 22, 0)));
+        assert!(!gold.trades_at(at(18, 22, 30)));
+        assert!(gold.trades_at(at(18, 23, 0)));
+        // Friday 16 January shuts both at 17:00; Saturday holds nothing.
+        assert!(gold.trades_at(at(16, 21, 59)));
+        assert!(!gold.trades_at(at(16, 22, 0)));
+        assert!(!euro.trades_at(at(17, 12, 0)));
     }
 
     #[test]

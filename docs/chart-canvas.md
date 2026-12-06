@@ -315,11 +315,16 @@ hovered label or cell after the tables are drawn (see the Pine guide), and a sna
   up. While the newest candle is the forming bar its own `close_time` must be where the grid puts it
   (within a second), else the countdown is hidden: provider and grid disagree. It is a function of the
   clock alone (a missed frame, sleep, or a clock set back change nothing but the instant asked).
+  The grid is the market's (`DataSource::market_grid`), so a Yahoo future or currency pair counts
+  to the close of its forex trading day (17:00 New York), and a week or month to the close of its
+  last trading day (Friday 17:00), `Grid::session_end_ms`. Not measured against TradingView.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
-  its candle); the source has no clock-cut bars (`DataSource::counts_down_bars`: not line charts,
-  CoinGecko, nor Alpaca, whose bars follow a US session with holidays that nothing models: a
-  countdown would run through a closed market); a replay cuts the chart (`cut_ms`);
+  its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
+  CoinGecko, nor a stock, whose bars follow a US session with holidays that nothing models: a
+  countdown would run through a closed market; a Yahoo future or currency pair is the exception,
+  its hours being known); the market is shut (`DataSource::trades_at`: a pair from Friday 17:00 to
+  Sunday 17:00 New York, a future that and its daily hour from 17:00 to 18:00, no holidays); a replay cuts the chart (`cut_ms`);
   nothing is loaded for the timeframe (`Chart::data_timeframe`); or data has not arrived for three
   refresh intervals of the source (arrival of a refresh or the live feed, not of a trade, so a
   quiet market is not a dead one; a failed refresh alone does not hide it). Both are recorded by
