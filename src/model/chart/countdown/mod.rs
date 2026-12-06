@@ -34,7 +34,8 @@ const CLOSE_TOLERANCE_MS: i64 = SECOND_MS;
 /// (Renko, Kagi, Line Break, Point & Figure, Range) closes a bar when the price has moved, which
 /// no countdown can promise. Heikin Ashi has one bar per source candle and counts down with it.
 /// A source whose candles are not cut on the UTC grid, or are not real-time bars, has no
-/// countdown either (see [`DataSource::counts_down_bars`]).
+/// countdown either (see [`DataSource::counts_down_bars`]). A source that publishes no hours
+/// counts down only while it has the forming bar ([`DataSource::counts_down_only_a_forming_bar`]).
 pub fn eligible(chart_type: ChartType, source: DataSource) -> bool {
     chart_type.is_time_based() && source.counts_down_bars()
 }
@@ -68,7 +69,7 @@ pub struct Countdown {
 impl Countdown {
     /// The countdown to show, or `None` when it would mislead: a chart type or source without
     /// clock-cut bars, a replay, nothing loaded, data that stopped arriving, a provider whose
-    /// candles are not on the grid.
+    /// candles are not on the grid, a market that may be shut.
     pub fn resolve(input: &CountdownInput) -> Option<Self> {
         if !eligible(input.chart_type, input.source) || input.replay {
             return None;
@@ -84,6 +85,14 @@ impl Countdown {
         // it; once the bar has rolled over, the candle is behind and only the clock speaks.
         let forming = bucket_start_ms(input.timeframe, input.now_ms) == newest.open_time;
         if forming && (newest.close_time + 1 - close_ms).abs() > CLOSE_TOLERANCE_MS {
+            return None;
+        }
+        // Where only a candle says the market is open, the next one is waited for as long as
+        // any data is.
+        if !forming
+            && input.source.counts_down_only_a_forming_bar()
+            && input.now_ms - (newest.close_time + 1) > input.refresh_ms * STALE_AFTER_REFRESHES
+        {
             return None;
         }
         // A bar that has just opened has just under its length left, so the text of a bar of an

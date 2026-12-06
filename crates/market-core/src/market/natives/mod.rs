@@ -427,11 +427,16 @@ impl DataSource {
     /// Whether the source's bars close on the UTC clock, which a countdown to a bar's close needs.
     /// Not a source without candles of its own (CoinGecko's are cut from price samples that come
     /// minutes late, the rest draw lines), and not a stock's: its bars follow a session with
-    /// holidays that nothing here knows, so a countdown would run through a closed market. Nor
-    /// biquote's, for the same reason: it publishes no hours, and shuts its currencies, indices,
-    /// shares and some of its tokens.
+    /// holidays that nothing here knows, so a countdown would run through a closed market.
     pub fn counts_down_bars(self) -> bool {
-        !self.natives().is_empty() && self.grid() == Grid::Utc && self != Self::Biquote
+        !self.natives().is_empty() && self.grid() == Grid::Utc
+    }
+
+    /// Whether only a candle of the current period says the market is open, so a countdown waits
+    /// for one: biquote publishes no hours, and shuts its currencies, indices, shares and some
+    /// of its tokens, whose bars then end with the last price.
+    pub fn counts_down_only_a_forming_bar(self) -> bool {
+        self == Self::Biquote
     }
 
     /// How `timeframe` is made from the source's own candles; `None` for a source that has none
