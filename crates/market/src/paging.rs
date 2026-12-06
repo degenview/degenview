@@ -12,6 +12,9 @@ use std::time::Duration;
 pub(crate) enum HistoryStart {
     /// A page holds every row it was asked for unless the history starts inside it.
     ShortPage,
+    /// The exchange keeps the newest rows only, so a short page ends what can be read without
+    /// saying when the market began: the oldest candle folded from it may be a fragment.
+    Rolling,
     /// A page holds what lies in a window of its own, however many rows were asked, so a short
     /// one says nothing. Only a page of the full size that holds nothing older ends the history.
     EmptyPage,
@@ -76,7 +79,7 @@ impl Paging {
                 candles.splice(0..0, batch);
             }
             match self.history_start {
-                HistoryStart::ShortPage => {
+                HistoryStart::ShortPage | HistoryStart::Rolling => {
                     if oldest.is_none() || short || pages >= self.max_candles.div_ceil(self.page) {
                         break;
                     }

@@ -234,7 +234,8 @@ pub(super) fn watchlist(ui: &mut Ui, planned: &PlannedWatchlist) {
             planned.markets == 0,
             |ui, rect| {
                 pictures::logos(ui, rect, marks.len(), |ui, at, index| {
-                    ticker_icon(ui, at, &marks[index].symbol, marks[index].source);
+                    let mark = marks[index];
+                    ticker_icon(ui, at, &mark.symbol, &mark.symbol, mark.source);
                 });
             },
             &words::markets(planned.markets),
