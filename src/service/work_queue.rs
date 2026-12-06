@@ -321,6 +321,11 @@ pub static UPDATES: WorkQueue = WorkQueue::new(1);
 /// borrow a general worker.
 pub static SNAPSHOTS: WorkQueue = WorkQueue::new(2);
 
+/// Background preloading of Favorites charts gets workers of its own, so a preload never queues
+/// in front of a chart load the user asked for: user-initiated fetches keep the general workers
+/// and the providers' lanes, and a preload only ever waits on its own.
+pub static PRELOAD: WorkQueue = WorkQueue::new(2);
+
 /// The workers that requests to market providers run on, and everything else without a pool of its
 /// own. The app has one set, [`LANES`]; a test that has to hold workers busy builds its own, so it
 /// never delays the tests that run beside it.

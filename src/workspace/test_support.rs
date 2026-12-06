@@ -1,12 +1,16 @@
 //! Fixtures the workspace modules' tests share.
 
 use super::ChartWorkspace;
+use super::chart::{Chart, FetchRequest, Fetched};
 use crate::model::{Drawing, Tool};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::watchlist::WatchlistStore;
+use degenview_market::error::ProviderError;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
 use eframe::egui;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 
 pub(super) fn candle(open_time: i64, close: f64) -> Kline {
@@ -18,6 +22,22 @@ pub(super) fn candle(open_time: i64, close: f64) -> Kline {
         low: close,
         close,
         volume: 1.0,
+    }
+}
+
+/// An inbox holding `receiver`, asked for what `chart` shows at `timeframe`: a test's stand-in for
+/// the request `Chart::fetch` leaves behind.
+pub(super) fn inbox_of(
+    chart: &Chart,
+    timeframe: Timeframe,
+    receiver: Receiver<Result<Fetched, ProviderError>>,
+) -> FetchRequest {
+    FetchRequest {
+        receiver,
+        source: chart.source,
+        symbol: chart.symbol.clone(),
+        timeframe,
+        generation: chart.fetch_generation.load(Ordering::Acquire),
     }
 }
 

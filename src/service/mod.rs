@@ -15,6 +15,7 @@ pub mod llm;
 pub mod net;
 pub mod notify;
 pub mod portfolio;
+pub mod preload;
 pub mod provider_message;
 pub mod snapshot;
 pub mod sound;
