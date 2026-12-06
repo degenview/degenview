@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 6,
+    "text": {
+      "en": "Hovering over an indicator in the chart legend no longer crashes the app.",
+      "de": "Wenn du mit der Maus über einen Indikator in der Chartlegende fährst, stürzt die App nicht mehr ab.",
+      "es": "La aplicación ya no se cierra al pasar el puntero por encima de un indicador en la leyenda del gráfico.",
+      "ru": "Приложение больше не завершается аварийно при наведении курсора на индикатор в легенде графика.",
+      "zh": "将鼠标悬停在图表图例中的指标上时，应用不再崩溃。"
+    }
+  }
+]
