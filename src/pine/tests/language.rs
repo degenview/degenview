@@ -318,6 +318,31 @@ fn strategy_settings_the_broker_ignores_are_warned_about() {
 }
 
 #[test]
+fn fill_gaps_is_warned_about_only_when_it_asks_for_bridging() {
+    let diagnostics = |argument: &str| {
+        let source = format!(
+            "//@version=6\nindicator(\"F\", overlay = true)\n\
+             a = plot(close)\nb = plot(open)\nfill(a, b, color.new(color.green, 90){argument})"
+        );
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        program.diagnostics
+    };
+    // `false` is the default: a fill is not drawn where either plot is `na`, which is what is drawn.
+    assert!(diagnostics(", fillgaps = false").is_empty());
+    assert!(diagnostics("").is_empty());
+    // Bridging gaps is not drawn, so asking for it is still warned about.
+    let found = diagnostics(", fillgaps = true");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].code, "PINE7001");
+    assert!(
+        found[0].message.contains("fillgaps"),
+        "{}",
+        found[0].message
+    );
+}
+
+#[test]
 fn a_history_of_a_builtin_variable_reads_the_value_it_had_inside_a_request() {
     // The request asks for the chart's own series, so each history read there is the chart's.
     let session = run(

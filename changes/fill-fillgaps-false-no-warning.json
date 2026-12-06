@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Pine Studio no longer warns that `fillgaps` is ignored when a script writes `fill(..., fillgaps = false)`, which is the default.",
+      "de": "Pine Studio warnt nicht mehr, dass `fillgaps` ignoriert wird, wenn ein Skript `fill(..., fillgaps = false)` schreibt, was der Standardwert ist.",
+      "es": "Pine Studio ya no avisa de que `fillgaps` se ignora cuando un script escribe `fill(..., fillgaps = false)`, que es el valor por defecto.",
+      "ru": "Pine Studio больше не предупреждает, что `fillgaps` игнорируется, когда скрипт пишет `fill(..., fillgaps = false)` — это значение по умолчанию.",
+      "zh": "当脚本写出 `fill(..., fillgaps = false)`（即默认值）时，Pine Studio 不再提示 `fillgaps` 被忽略。"
+    }
+  }
+]

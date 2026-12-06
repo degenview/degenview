@@ -297,7 +297,8 @@ fn ignored_values()
 }
 
 /// An ignored argument that is written out with the value it has anyway changes nothing, so it is
-/// not warned about (`calc_on_order_fills = false` is how many scripts spell the default).
+/// not warned about (`calc_on_order_fills = false` is how many scripts spell the default;
+/// `fillgaps = false` too: a fill is never drawn across a bar where a plot is `na`).
 fn states_the_default(function: &str, argument: &str, value: &Expression) -> bool {
     // `scale.none` is honoured: the chart gives the script a hidden scale of its own.
     if argument == "scale" {
@@ -308,6 +309,7 @@ fn states_the_default(function: &str, argument: &str, value: &Expression) -> boo
     };
     match (function, argument, literal) {
         ("strategy", "calc_on_order_fills", Literal::Bool(false)) => true,
+        ("fill", "fillgaps", Literal::Bool(false)) => true,
         ("strategy", "close_entries_rule", Literal::String(rule)) => rule == "FIFO",
         _ => false,
     }
