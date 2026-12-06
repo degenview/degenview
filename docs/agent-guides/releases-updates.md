@@ -182,10 +182,10 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
 - **Dependencies.** `supply-chain.yml` runs `cargo deny` (`deny.toml`: RustSec advisories, yanked
   crates, crates.io only, license allow list, banned TLS stacks) on every PR and weekly. An `ignore`
   needs a reason. Locally: `cargo install cargo-deny --locked && cargo deny check`.
-  Nothing is patched or vendored. The one dependency we changed is `eframe` (a Wayland fix for hidden
-  viewports, issue #622): it is our own crate `degenview-eframe` (repository `degenview/eframe`, eframe
-  0.37.0 plus that diff), published to crates.io and pinned exactly in `Cargo.toml` as
-  `eframe = { package = "degenview-eframe", version = "=0.37.0" }`, so `cargo deny` and the checksum in
+  Nothing is patched or vendored. The one dependency we changed is `eframe` (window fixes: a hidden
+  viewport is never presented, issues #622 and #733): it is our own crate `degenview-eframe` (repository
+  `degenview/eframe`, eframe 0.37 plus that diff), published to crates.io and pinned exactly in `Cargo.toml` as
+  `eframe = { package = "degenview-eframe", version = "=0.37.2" }`, so `cargo deny` and the checksum in
   `Cargo.lock` cover it like any other crate. Remove it once egui ships the fix. Its default features are listed in
   `Cargo.toml` without `system_fonts` (the app picks its own fonts), and a direct `winit` line turns on
   winit's defaults, which that list cannot name; compare both with the new eframe on every upgrade.
