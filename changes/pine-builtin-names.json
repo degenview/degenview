@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts can name their own variables and functions after built-in functions such as `fill` or `nz`, as on TradingView.",
+      "de": "Pine-Skripte können eigene Variablen und Funktionen wie eingebaute Funktionen nennen, etwa `fill` oder `nz`, wie auf TradingView.",
+      "es": "Los scripts de Pine pueden dar a sus variables y funciones el nombre de funciones integradas como `fill` o `nz`, como en TradingView.",
+      "ru": "Скрипты Pine могут называть свои переменные и функции именами встроенных функций, например `fill` или `nz`, как на TradingView.",
+      "zh": "Pine 脚本可以像在 TradingView 上一样，用内置函数名（如 `fill` 或 `nz`）命名自己的变量和函数。"
+    }
+  }
+]
