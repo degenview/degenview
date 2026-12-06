@@ -621,7 +621,12 @@ impl SymbolPicker {
                 });
                 return Rows::of_items(items, head.as_deref());
             }
-            Scope::All | Scope::Stocks | Scope::Indices | Scope::Crypto | Scope::Forex => {}
+            Scope::All
+            | Scope::Stocks
+            | Scope::Indices
+            | Scope::Crypto
+            | Scope::Forex
+            | Scope::Futures => {}
         }
         if !lookup.is_empty() {
             let head = lookup.unread_prefix(&listing.results).map(|prefix| {
@@ -645,7 +650,22 @@ impl SymbolPicker {
             .map(RecentMarket::result)
             .filter(in_scope)
             .collect();
-        if recent.is_empty() {
+        if recent.is_empty() && matches!(self.scope, Scope::Forex | Scope::Futures) {
+            // The popular markets are crypto and stocks: these tabs offer the markets Yahoo
+            // lists, which are few and all known.
+            let head = if self.scope == Scope::Futures {
+                tr!("Futures")
+            } else {
+                tr!("Currency pairs")
+            };
+            Rows::of(
+                search::yahoo_contracts()
+                    .into_iter()
+                    .filter(in_scope)
+                    .collect(),
+                Some(head),
+            )
+        } else if recent.is_empty() {
             Rows::of(
                 search::popular().into_iter().filter(in_scope).collect(),
                 Some(tr!("Popular")),

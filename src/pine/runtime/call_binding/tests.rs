@@ -331,7 +331,8 @@ indicator(\"T\")
 method nz(float self, float other) => other * 2
 plot(nz(1.0, 21.0))
 ";
-    assert_eq!(route_in(source, "nz"), None);
+    // The call is marked as the script's (`builtin_overloads`), so no builtin family takes it.
+    assert_eq!(route_in(source, "nz#own"), None);
     same_both_ways(source);
     // And it did run the user's method, not the builtin.
     assert!(same_both_ways(source).contains("42"));

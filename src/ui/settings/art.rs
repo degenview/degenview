@@ -25,6 +25,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
     };
     match section {
         SettingsSection::Appearance => art.appearance(),
+        SettingsSection::Graphics => art.graphics(),
         SettingsSection::PineStudio => art.pine_studio(),
         SettingsSection::Alpaca => art.alpaca(),
         SettingsSection::Oanda => art.oanda(),
@@ -45,6 +46,36 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
 }
 
 impl Art<'_> {
+    /// Frame-time bars under a budget line, with a gauge chip over the corner.
+    fn graphics(&self) {
+        let card = self.scene();
+        let base = card.bottom() - 9.0;
+        let budget = card.top() + 12.0;
+        self.painter.extend(Shape::dashed_line(
+            &[
+                pos2(card.left() + 7.0, budget),
+                pos2(card.right() - 7.0, budget),
+            ],
+            Stroke::new(1.0, self.tint.gamma_multiply(0.7)),
+            3.0,
+            2.5,
+        ));
+        // Frame times in px above the baseline; the one over budget is the tinted spike.
+        let frames = [14.0, 17.0, 13.0, 30.0, 15.0, 18.0, 14.0];
+        for (index, height) in frames.into_iter().enumerate() {
+            let x = card.left() + 11.0 + index as f32 * 8.0;
+            let color = if index == 3 { self.tint } else { ghost() };
+            self.painter.rect_filled(
+                Rect::from_min_max(pos2(x - 2.0, base - height), pos2(x + 2.0, base)),
+                1.0,
+                color,
+            );
+        }
+        let chip = Rect::from_center_size(card.right_bottom() + vec2(-3.0, -1.0), vec2(24.0, 15.0));
+        self.chip(chip);
+        self.glyph(Icon::GraphicsCard, chip.center(), 9.0, Color32::WHITE);
+    }
+
     /// Light and dark halves of one card, a chart across both, and a row of colour choices.
     fn appearance(&self) {
         let centre = self.centre - vec2(0.0, 5.0);
