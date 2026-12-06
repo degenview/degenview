@@ -521,18 +521,17 @@ impl Parser {
     }
 
     /// A loop counter or element name, with the optional type in front of it
-    /// (`for int i = …`, `for Zone z in zones`).
+    /// (`for int i = …`, `for Zone z in zones`). A type is there only when another name follows,
+    /// so `for int = 0 to 2` and `for float in values` name the counter or element `int`/`float`.
     fn loop_variable(&mut self) -> Option<String> {
-        let typed_by_keyword = matches!(self.current().kind, TokenKind::TypeKeyword(_));
-        let typed_by_name = matches!(self.current().kind, TokenKind::Identifier(_))
-            && matches!(
-                self.peek(1).map(|token| &token.kind),
-                Some(TokenKind::Identifier(next)) if next != "in"
-            );
-        if typed_by_keyword || typed_by_name {
+        let typed = declared_name(self.current()).is_some()
+            && self
+                .peek(1)
+                .is_some_and(|next| declared_name(next).is_some_and(|name| name != "in"));
+        if typed {
             self.advance();
         }
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        let Some(name) = declared_name(self.current()) else {
             self.error(
                 "PINE2009",
                 "Expected a loop variable.",
@@ -540,7 +539,6 @@ impl Parser {
             );
             return None;
         };
-        let name = name.clone();
         self.advance();
         Some(name)
     }
@@ -580,7 +578,7 @@ impl Parser {
         let mut expect_name = true;
         while i < self.tokens.len() {
             match &self.tokens[i].kind {
-                TokenKind::Identifier(_) if expect_name => expect_name = false,
+                _ if expect_name && declared_name(&self.tokens[i]).is_some() => expect_name = false,
                 TokenKind::Comma if !expect_name => expect_name = true,
                 TokenKind::RightBracket => {
                     return !expect_name
@@ -598,8 +596,8 @@ impl Parser {
         let range = self.current().range;
         self.advance();
         let mut names = Vec::new();
-        while let TokenKind::Identifier(name) = &self.current().kind {
-            names.push(name.clone());
+        while let Some(name) = declared_name(self.current()) {
+            names.push(name);
             self.advance();
             if !self.take(TokenKind::Comma) {
                 break;
@@ -685,8 +683,23 @@ impl Parser {
 
     fn function_parameter(&mut self) -> Option<Parameter> {
         let qualifier = self.skip_qualifier();
-        let type_ref = self.annotated_type_ref();
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        // A type keyword with nothing after it but the end of the parameter is the name
+        // (`f(int) => int`). Behind a qualifier it is a type that lacks its name, which TradingView
+        // refuses (CE10147, measured 2026-12-06) and this parser, as it always did, lets pass.
+        let named_by_keyword = qualifier.is_none()
+            && matches!(self.current().kind, TokenKind::TypeKeyword(_))
+            && self.peek(1).is_some_and(|next| {
+                matches!(
+                    next.kind,
+                    TokenKind::Comma | TokenKind::RightParen | TokenKind::Assign
+                )
+            });
+        let type_ref = if named_by_keyword {
+            None
+        } else {
+            self.annotated_type_ref()
+        };
+        let Some(name) = declared_name(self.current()) else {
             self.error(
                 "PINE2011",
                 "Expected a parameter name.",
@@ -694,7 +707,6 @@ impl Parser {
             );
             return None;
         };
-        let name = name.clone();
         self.advance();
         let mut default_value = None;
         if self.take(TokenKind::Assign) {
@@ -1213,7 +1225,8 @@ impl Parser {
             _ => return None,
         }
         let next = self.peek(1)?;
-        if matches!(&next.kind, TokenKind::Identifier(_)) {
+        // A type, then the name it types (`float x`, `int int`).
+        if next.kind.declared_name().is_some() {
             self.advance();
             return Some(kind);
         }
@@ -1464,7 +1477,7 @@ impl Parser {
     }
 
     fn enum_member(&mut self) -> Option<EnumMember> {
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        let Some(name) = declared_name(self.current()) else {
             self.error(
                 "PINE2015",
                 "Expected an enum member name.",
@@ -1472,7 +1485,6 @@ impl Parser {
             );
             return None;
         };
-        let name = name.clone();
         let range = self.current().range;
         self.advance();
         if !self.take(TokenKind::Assign) {
@@ -1556,11 +1568,10 @@ impl Parser {
         let persistent = self.take(TokenKind::Varip);
         self.skip_qualifier();
         let type_ref = self.annotated_type_ref();
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        let Some(name) = declared_name(self.current()) else {
             self.error("PINE2015", "Expected a field name.", self.current().range);
             return None;
         };
-        let name = name.clone();
         let range = self.current().range;
         self.advance();
         let mut default_value = None;
@@ -1660,15 +1671,17 @@ impl Parser {
     }
 }
 
-/// The name `token` gives a function or method, where one is declared or named after a dot: an
-/// identifier, or the keyword of a type or of `na`, which are builtin functions' names too
-/// (`int(x) => …`, `na(x) => …`).
+/// The name `token` declares, see `TokenKind::declared_name`.
+fn declared_name(token: &Token) -> Option<String> {
+    token.kind.declared_name().map(str::to_owned)
+}
+
+/// The name `token` gives a function or method, where one is declared or named after a dot: a
+/// declared name, or `na`, which is a builtin function's name too (`na(x) => …`).
 fn function_name(token: &Token) -> Option<String> {
     match &token.kind {
-        TokenKind::Identifier(name) => Some(name.clone()),
-        TokenKind::TypeKeyword(kind) => Some(value_type_name(*kind).to_owned()),
         TokenKind::Na => Some("na".to_owned()),
-        _ => None,
+        _ => declared_name(token),
     }
 }
 
@@ -1808,6 +1821,73 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// TradingView's compiler takes a type's keyword for the name of a counter, an element and a
+    /// tuple element (2026-12-04); a keyword in front of another name is still that name's type.
+    #[test]
+    fn a_type_keyword_can_name_a_loop_variable_or_tuple_element() {
+        fn loop_names(statement: &Statement) -> (Option<&str>, &str) {
+            match statement {
+                Statement::ForRange { variable, .. } => (None, variable),
+                Statement::ForIn { index, value, .. } => (index.as_deref(), value),
+                other => panic!("not a loop: {other:?}"),
+            }
+        }
+        for (source, expected) in [
+            ("for int = 0 to 2\n    x = 1\n", (None, "int")),
+            ("for int i = 0 to 2\n    x = 1\n", (None, "i")),
+            ("for int int = 0 to 2\n    x = 1\n", (None, "int")),
+            ("for float in a\n    x = 1\n", (None, "float")),
+            ("for float f in a\n    x = 1\n", (None, "f")),
+            // TradingView refuses a type before an element (CE10159, 2026-12-06); here it is
+            // still read, as it always was, and never taken for the name.
+            ("for Zone z in a\n    x = 1\n", (None, "z")),
+            ("for [int, b] in a\n    x = 1\n", (Some("int"), "b")),
+            ("for [i, string] in a\n    x = 1\n", (Some("i"), "string")),
+            ("for [int i, float f] in a\n    x = 1\n", (Some("i"), "f")),
+        ] {
+            let (statements, diagnostics) = parse(source);
+            assert!(diagnostics.is_empty(), "{source:?}: {diagnostics:?}");
+            assert_eq!(loop_names(&statements[0]), expected, "{source:?}");
+        }
+        for (source, expected) in [
+            ("[int, b] = f()\n", ["int", "b"]),
+            ("[a, bool] = f()\n", ["a", "bool"]),
+            ("[color, string] = f()\n", ["color", "string"]),
+        ] {
+            let (statements, diagnostics) = parse(source);
+            assert!(diagnostics.is_empty(), "{source:?}: {diagnostics:?}");
+            assert!(
+                matches!(
+                    statements.as_slice(),
+                    [Statement::TupleDeclaration { names, .. }] if names == &expected
+                ),
+                "{source:?}: {statements:?}"
+            );
+        }
+        for (source, expected) in [
+            ("f(int) => 1\n", vec!["int"]),
+            ("f(int int) => 1\n", vec!["int"]),
+            ("f(int = 3, float x) => 1\n", vec!["int", "x"]),
+            ("f(float x, int) => 1\n", vec!["x", "int"]),
+            ("f(series int int) => 1\n", vec!["int"]),
+            ("f(array<int> string) => 1\n", vec!["string"]),
+            ("f(float x, string y = \"\") => 1\n", vec!["x", "y"]),
+        ] {
+            let (statements, diagnostics) = parse(source);
+            assert!(diagnostics.is_empty(), "{source:?}: {diagnostics:?}");
+            let [Statement::Function { parameters, .. }] = statements.as_slice() else {
+                panic!("{source:?}: {statements:?}");
+            };
+            let names: Vec<&str> = parameters.iter().map(|p| p.name.as_str()).collect();
+            assert_eq!(names, expected, "{source:?}");
+        }
+        // Not a name: a keyword that is not a type's, or a literal.
+        for source in ["for if = 0 to 2\n    x = 1\n", "[1, b] = f()\n"] {
+            let (_, diagnostics) = parse(source);
+            assert!(!diagnostics.is_empty(), "{source:?}");
+        }
     }
 
     /// What TradingView's compiler takes as the object of a field assignment (v6, 2026-12-04).

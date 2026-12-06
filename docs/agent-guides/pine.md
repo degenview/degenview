@@ -655,11 +655,25 @@
   the script's functions by a call's name goes through `builtin_overloads::split`.
   Known gaps: which `nz` runs for `nz(source = 3)` beside a user `nz(x)` is unconfirmed, the
   builtin here (#1091); a `na` of a type the checker cannot tell goes to the script's function
-  (#1092); a type keyword (`int`) names a variable or a function but not a tuple element or loop
-  counter (#1093), and the editor lists no symbol for a function so named. `time`, `time_close`
+  (#1092). `time`, `time_close`
   and `max_bars_back` are not in the list, so a script's function of one takes every call of it,
   where TradingView gives the builtin a call that does not fit. TradingView also warns about a
   declaration with the builtin's own signature (`method nz(float x)`); DegenView does not.
+- A type's keyword (`int`, `float`, `string`) names a variable, a loop counter or element, a tuple
+  element, a function or a method, as on TradingView (compiler, 2026-12-04). One rule says which
+  token can name a declaration, `TokenKind::declared_name` (identifier or type keyword), and the
+  parser's loop, tuple and function paths and the editor's symbol table (`Tok::name`) all ask it. A
+  keyword in front of another name is still that name's type (`for int i = 0 to 2`,
+  `float x = 1`), and a parameter's type keyword is its name only when `,`, `)` or `=` follows it
+  and no qualifier is in front (`f(int) => int`; TradingView refuses `f(series int)`, CE10147, this parser lets it pass). The
+  editor drops type keywords from the type words of a declaration before it resolves them
+  (`without_type_keywords`): `float x` is no read of a variable called `float`. Measured on
+  TradingView 2026-12-06 (compiler, positive and negative controls): all type keywords name
+  counters, elements, tuple elements, parameters, locals, `type` fields and `enum` members (a
+  type or enum itself cannot be named so, CE10284/CE10278); `na` does too (`for na = 0 to 2`,
+  `[na, b] = f()`, `na = 1`), which is **not done** here (`na` is a literal in an expression).
+  TradingView refuses a type before a `for ... in` element or tuple name (`for int i in`,
+  `for [int i, x] in`: CE10159, CE10013), where this parser still reads one.
 - Calls that skip bars (`check/execution_model.rs`, TradingView's texts, measured 2026-11-29). Three
   separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
   (but not in the condition of a ternary written there, nor in a method's or field's receiver);
