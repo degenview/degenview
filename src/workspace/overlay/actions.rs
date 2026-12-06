@@ -1,11 +1,11 @@
 //! Adding, editing and removing the markets compared on a chart, as undoable steps.
 
-use crate::model::InstrumentId;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::{AddOutcome, OverlayCommand, OverlayId, OverlayScale};
 use crate::ui::chart::settings::overlay_popover::{self, OverlaySettingsPopover};
 use crate::workspace::ChartWorkspace;
 use crate::workspace::undo::Snapshot;
+use degenview_market_core::InstrumentId;
 use eframe::egui;
 use std::time::Instant;
 
@@ -205,10 +205,11 @@ mod tests {
     use super::*;
     use crate::model::overlay::feed::OverlayStatus;
     use crate::model::overlay::{OverlayScale, ScaleChoice};
-    use crate::model::{DataSource, Kline, Timeframe};
-    use crate::service::{LiveCandles, ProviderError};
+    use crate::service::LiveCandles;
     use crate::workspace::test_support::{candle, chart_with_drawings, empty_workspace};
     use crate::workspace::undo::RESTYLE_WINDOW;
+    use degenview_market::error::ProviderError;
+    use degenview_market_core::{DataSource, Kline, Timeframe};
     use eframe::egui;
     use std::sync::Arc;
 
@@ -496,7 +497,10 @@ mod tests {
             _: u32,
         ) -> Result<LiveCandles, ProviderError> {
             if symbol == "BADUSDT" {
-                return Err(ProviderError::other("no such market"));
+                return Err(ProviderError::refused(
+                    degenview_market_core::DataSource::Binance,
+                    "no such market",
+                ));
             }
             Ok((0..5)
                 .map(|n| candle(n * 60_000, 2.0 + n as f64))

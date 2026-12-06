@@ -125,6 +125,9 @@ pub struct DrawingProperties {
     pub chart_id: u64,
     draft: Drawing,
     tool: Tool,
+    /// The look the user has not chosen here: the one the dialog opened with, or the one it
+    /// showed when they forgot the tool's default. OK remembers a look only when it differs.
+    look_baseline: Option<DrawingStyle>,
     tab: Tab,
     coordinates: Vec<CoordinateText>,
     /// No frame has been drawn yet, so a calendar an earlier dialog left open is still to close.
@@ -198,6 +201,7 @@ impl DrawingProperties {
             chart_id,
             draft: drawing.clone(),
             tool,
+            look_baseline: drawing.style().copied(),
             tab: Tab::Style,
             coordinates: Vec::new(),
             fresh: true,
@@ -221,6 +225,12 @@ impl DrawingProperties {
     /// The drawing as edited so far; the chart shows it in place of the stored one.
     pub fn draft(&self) -> &Drawing {
         &self.draft
+    }
+
+    /// Whether OK would give the drawing a look the user chose, one to remember for the
+    /// tool's next drawing.
+    pub fn has_new_look(&self) -> bool {
+        self.draft.style().copied() != self.look_baseline
     }
 
     /// Whether the user asked for another picture since this was last called.
@@ -289,7 +299,7 @@ impl DrawingProperties {
         // Escape and Return belong to an open calendar before they reach the dialog.
         let calendar_open = self.calendar_open(ctx);
         let window = egui::Window::new(tr!("Drawing properties"))
-            .id(Id::new(("drawing-properties", self.draft.id())))
+            .id(Id::unique(("drawing-properties", self.draft.id())))
             .title_bar(false)
             .resizable(false)
             .collapsible(false)
@@ -351,7 +361,7 @@ impl DrawingProperties {
     }
 
     fn time_id(&self, index: usize) -> Id {
-        Id::new(("drawing-time", self.draft.id(), index))
+        Id::unique(("drawing-time", self.draft.id(), index))
     }
 
     fn calendar_open(&self, ctx: &Context) -> bool {
@@ -388,7 +398,7 @@ impl DrawingProperties {
             ui.vertical_centered(|ui| {
                 kit::tab_bar_regular(
                     ui,
-                    Id::new(("drawing-properties-tabs", self.draft.id())),
+                    Id::unique(("drawing-properties-tabs", self.draft.id())),
                     &items,
                     &mut self.tab,
                 );

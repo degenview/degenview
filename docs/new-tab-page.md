@@ -29,9 +29,9 @@ through them. The title is `TITLE2 + 11`, larger than the `TITLE2 + 3` page titl
 Each market tile and row shows the daily closes of its last seven calendar days (a stock's five
 sessions), green when the week ended at or above where it began, red otherwise (`kit::sparkline::paint`).
 `empty_state::show` reports the markets it drew (`EmptyStateOutput::wanted`); the page's own
-`service::market::trend::TrendLoader` (7 days) reads each through `service::fetch_klines` (`1d`, 8
+`service::discovery::trend::TrendLoader` (7 days) reads each through `service::fetch_klines` (`1d`, 8
 candles, on the provider's work-queue lane) and keeps the closes that fall in the week
-(`model::market::trend::closes_within`): fresh for 10 minutes, a market with no history retried
+(`degenview_market_core::market::trend::closes_within`): fresh for 10 minutes, a market with no history retried
 after 5. A failed refresh keeps the week already shown. States: not read yet = faint flat line, no history = nothing,
 else the week. Only markets of the shown tab are read. Keyed by `InstrumentId::key()`; the
 provider id is `InstrumentId::api_symbol()`.
@@ -45,7 +45,14 @@ newest price at the right, over a faint chart grid (five horizontal lines across
 starts below it; the fade fill reaches 340 pt down. The fill is a vertex-coloured mesh, the one gradient on
 this page, asked for as decoration; cards stay flat. It asks for a frame every
 33 ms for as long as the page is drawn, focused or not (a window behind another still shows it, and a frame
-every 250 ms made it crawl); the system does not draw a hidden or minimised window, so that costs nothing. There is no reduced-motion setting in the app yet.
+every 250 ms made it crawl); the system does not draw a hidden or minimised window, so that costs nothing.
+
+Playing is not free: with a software renderer (a virtual machine, a missing graphics driver) these frames
+take several cores. A bare pause icon in the page's top right corner stops it: the picture holds
+(`backdrop::Clock`, which carries on from there when played) and asks for no frames. The choice is the
+`newTab.animationPaused` setting (`store/new_tab.rs`), shared by every blank tab, kept on this computer
+(not synced). The click applies at once; the write follows off the UI thread (`store/deferred.rs`).
+It plays by default. There is no reduced-motion setting in the app yet.
 
 ## Checking it
 

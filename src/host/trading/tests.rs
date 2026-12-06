@@ -1,15 +1,16 @@
 //! Which venues are enabled, what an upgrade keeps, and that choosing from Settings never waits on
 //! the lock the Settings window holds.
 
+use crate::service::work_queue::{JOB_DEADLINE, wait_until};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use degenview_brokers::coinbase::SANDBOX_ID;
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
-use degenview_brokers::{BrokerId, Env, MemorySecretStore, SecretStore, Status};
+use degenview_brokers::{BrokerId, MemorySecretStore, SecretStore, Status};
 
 use super::{ENABLED_KEY, TradingHub};
-use crate::host::broker::{BrokerHost, store_journal};
+use crate::host::broker::{BrokerHost, store_journal, test_support};
 use crate::host::paper::PaperHost;
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::{PaperAccountSettings, PaperCurrency};
@@ -23,15 +24,9 @@ fn store() -> SharedStore {
     Arc::new(Mutex::new(Store::open_in_memory().expect("store")))
 }
 
-fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
-        if ready() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("timed out waiting for {what}");
+#[track_caller]
+fn wait_for(what: &str, ready: impl FnMut() -> bool) {
+    wait_until(&format!("timed out waiting for {what}"), ready);
 }
 
 struct Rig {
@@ -50,17 +45,13 @@ impl Rig {
     fn with_store(store: SharedStore) -> Self {
         let exchange = CoinbaseExchange::start();
         let secrets = Arc::new(MemorySecretStore::new());
-        let env = Env::default()
-            .with_loopback_base_url(exchange.rest.url())
-            .with_loopback_ws_url(exchange.stream.url.clone())
-            .with_stream_timing(degenview_brokers::StreamTiming::fast())
-            .with_request_gap(Duration::from_millis(2));
+        let env = test_support::env(&exchange);
         let brokers = BrokerHost::new(
             secrets.clone(),
             Arc::new(store_journal(store.clone())),
             Some(store.clone()),
             env,
-            |config| config.fast(),
+            test_support::runtime,
         );
         let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
         Self {
@@ -310,17 +301,13 @@ fn saving_a_key_through_the_hub_enables_the_broker_and_a_failed_removal_is_repor
     }
     let exchange = CoinbaseExchange::start();
     let store = store();
-    let env = Env::default()
-        .with_loopback_base_url(exchange.rest.url())
-        .with_loopback_ws_url(exchange.stream.url.clone())
-        .with_stream_timing(degenview_brokers::StreamTiming::fast())
-        .with_request_gap(Duration::from_millis(2));
+    let env = test_support::env(&exchange);
     let brokers = BrokerHost::new(
         Arc::new(Refusing(MemorySecretStore::new())),
         Arc::new(store_journal(store.clone())),
         Some(store.clone()),
         env,
-        |config| config.fast(),
+        test_support::runtime,
     );
     let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
     let hub = TradingHub::new(brokers.clone(), paper, Some(store.clone()));
@@ -375,7 +362,7 @@ fn choosing_a_venue_while_the_caller_holds_the_store_does_not_wait_for_it() {
         let _ = sender.send(());
     });
     receiver
-        .recv_timeout(Duration::from_secs(3))
+        .recv_timeout(JOB_DEADLINE)
         .expect("the choices returned while the store was locked");
     drop(held);
     wait_for("the last choice to be saved", || {

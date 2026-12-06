@@ -12,8 +12,8 @@ use crate::mcp::types::{
 };
 use crate::model::alert::draft::{Direction, PriceAlertDraft};
 use crate::model::alert::{
-    AlertCondition, AlertCurrency, AlertFrequency, AlertId, AlertPrecondition, AlertRuntimeCommand,
-    AlertRuntimeCommandPayload, AlertState, PriceAlert,
+    AlertAsset, AlertCondition, AlertCurrency, AlertFrequency, AlertId, AlertPrecondition,
+    AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState, PriceAlert, PriceUnit,
 };
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::store::{SharedStore, Store};
@@ -238,7 +238,6 @@ pub(super) fn decimal(value: f64) -> String {
 }
 
 pub fn alert_info(alert: &PriceAlert, last_triggered_ms: Option<i64>) -> AlertInfo {
-    let currency = alert.currency;
     let price = decimal;
     let (condition, percent, reference) = match &alert.condition {
         AlertCondition::CrossesAbove { .. } => (AlertConditionKind::CrossesAbove, None, None),
@@ -268,7 +267,7 @@ pub fn alert_info(alert: &PriceAlert, last_triggered_ms: Option<i64>) -> AlertIn
         target_price: alert.condition.target().map(price),
         percent,
         reference_price: reference,
-        currency: currency.code().to_owned(),
+        currency: alert.unit.code(&alert.asset),
         frequency: match alert.frequency {
             AlertFrequency::Once => AlertFrequencyKind::Once,
             AlertFrequency::EveryTime => AlertFrequencyKind::EveryTime,
@@ -281,9 +280,9 @@ pub fn alert_info(alert: &PriceAlert, last_triggered_ms: Option<i64>) -> AlertIn
         },
         note: alert.note.clone(),
         sends_to_webhooks: !alert.webhook_endpoint_ids.is_empty(),
-        created_at: crate::format::iso8601(alert.created_at_ms),
-        updated_at: crate::format::iso8601(alert.updated_at_ms),
-        last_triggered_at: last_triggered_ms.map(crate::format::iso8601),
+        created_at: degenview_market_core::calendar::iso8601(alert.created_at_ms),
+        updated_at: degenview_market_core::calendar::iso8601(alert.updated_at_ms),
+        last_triggered_at: last_triggered_ms.map(degenview_market_core::calendar::iso8601),
     }
 }
 
@@ -362,7 +361,12 @@ pub fn plan_create_alert(
     }
     let asset =
         ChartWorkspace::alert_asset_for(&request.instrument.symbol, request.instrument.source);
-    let mut draft = PriceAlertDraft::new(asset, None, Some(request.currency));
+    let unit = match request.currency {
+        Some(currency) => unit_for(currency, &asset)?,
+        None => PriceUnit::Quote,
+    };
+    let mut draft = PriceAlertDraft::new(asset, None);
+    draft.set_unit(unit);
     draft.direction = if request.crosses_above {
         Direction::Above
     } else {
@@ -381,6 +385,16 @@ pub fn plan_create_alert(
     Ok(CreatePlan::New {
         baseline: draft.current_price(),
         alert: Box::new(alert),
+    })
+}
+
+/// `currency` on the alert's market, refused where the market's quote cannot be converted.
+fn unit_for(currency: AlertCurrency, asset: &AlertAsset) -> Result<PriceUnit, McpError> {
+    PriceUnit::of(currency, asset).ok_or_else(|| {
+        McpError::InvalidArgument(format!(
+            "This market is priced in {}, which cannot be converted; leave currency out",
+            PriceUnit::Quote.code(asset)
+        ))
     })
 }
 
@@ -437,13 +451,9 @@ pub fn plan_update_alert(
             "A percentage alert can only have its frequency and note changed".into(),
         ));
     }
-    let mut draft = PriceAlertDraft::new(
-        existing.asset.clone(),
-        Some(existing.clone()),
-        Some(existing.currency),
-    );
+    let mut draft = PriceAlertDraft::new(existing.asset.clone(), Some(existing.clone()));
     if let Some(currency) = request.currency {
-        draft.set_currency(currency);
+        draft.set_unit(unit_for(currency, &existing.asset)?);
     }
     if let Some(above) = request.crosses_above {
         draft.direction = if above {
@@ -466,7 +476,7 @@ pub fn plan_update_alert(
         McpError::InvalidArgument("target_price must be a positive number".into())
     })?;
     let settings_changed = alert.condition != existing.condition
-        || alert.currency != existing.currency
+        || alert.unit != existing.unit
         || alert.frequency != existing.frequency;
     alert.state = match existing.state {
         AlertState::Paused => AlertState::Paused,

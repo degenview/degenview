@@ -36,8 +36,9 @@ handling in `type_checker.rs`, `user_methods.rs`, or `Session::invoke_with`.
      `this.items`), `Type.new`, `array.new_<T>`/`from`/`copy`/`slice`, element reads (`get`, `first`,
      `last`, `pop`, `shift`, `remove`), `for … in` elements, and the value of each user function's last
      statement.
-   - A call through a variable (`x.name(…)`, `x` in scope or a builtin series such as `close`) is a
-     method call on `x`'s type; so is a call on a builtin value of a namespace (`color.red.name()`)
+   - A call through a variable (`x.name(…)`, `x` in scope or a builtin variable such as `close` or
+     `table.all`) is a method call on `x`'s type (`builtin_types::collection` types `line.all` and its
+     likes, so their array and element methods resolve); so is a call on a builtin value of a namespace (`color.red.name()`)
      unless the whole name is a registered builtin function (`strategy.closedtrades.exit_price`,
      `timeframe.change(timeframe)` with a parameter named `timeframe`).
    - Result: `CompiledProgram::resolutions` (call-site number to callable id) and the diagnostics below.
@@ -48,6 +49,9 @@ handling in `type_checker.rs`, `user_methods.rs`, or `Session::invoke_with`.
    `Session::callables[target]` directly. A dotted name's path is the receiver, read once with
    `resolve_identifier` and passed as the first parameter (`Supplied::Expressions { receiver, .. }`);
    no hidden variables, no name lookup. A call without a target finds its function by name (below).
+   A dotted call that no builtin, constructor or library answers (`levels.push(x)`) is bound
+   `Route::Receiver`: the run reads the receiver straight away instead of first asking every builtin
+   family whether the dotted name is one of theirs (`Session::receiver_call`).
 
 ## Diagnostics
 
@@ -69,7 +73,9 @@ A user method wins over a builtin of the same name only when it takes the call a
 (`tag(x) => x.describe()`), a library's methods, and the debugger's watch expressions. They keep the
 candidates whose first parameter accepts the receiver's value and whose other parameters take the
 arguments *written* (count and names, so nothing is evaluated to decide), and only when several
-remain evaluate the arguments and take the first that fits. A `na` receiver of unknown type fits every
+remain evaluate the arguments and take the one that fits best, ranked as the checker ranks a static
+call: an exact type, then an int for a float, then an untyped parameter; the first declared wins a tie
+(an `int` and a `time` are the same value at run time, so they tie). A `na` receiver of unknown type fits every
 overload, so the first is chosen; a statically typed `float(na)` is resolved at compile time and does
 not have this problem. Across 19 corpus scripts that declare methods, 250 of 273 calls to a declared
 method name were resolved statically (91.6%; a builtin call that shares a method's name counts as
@@ -94,9 +100,11 @@ the Methods page's `maintainQueue`/`calcBB`, `getType`, `fill`/`featureScale` an
 - calling a method as a function (`area(rect)`) is accepted because the engine always did; the
   documentation only shows the dot form;
 - a method called on `na`;
-- `Ty::Any` inside collections: `array.new<T>` for a library type, `map.new<K, V>` and
-  `matrix.new<T>` do not carry their element types, so overloads over those collections are not told
-  apart at compile time.
+- `Ty::Any` inside collections: `array.new<T>` for a library type and `matrix.new<T>` do not
+  carry their element types, so overloads over those collections are not told apart at compile time.
+  `map.new<K, V>` carries both types for static resolution (`m.copy()` and `map.copy(m)` alike, as
+  `array.copy`/`array.slice`/`array.get` and their method forms); a dynamic map receiver is matched
+  by collection kind only at runtime.
 
 ## Known limits
 

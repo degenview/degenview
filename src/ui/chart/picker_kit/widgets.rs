@@ -6,11 +6,11 @@ use super::artwork::{prediction_icon, result_icon};
 use super::recents::RecentMarket;
 use super::results::{result_row, same_market};
 use crate::i18n::tr;
-use crate::model::DataSource;
-use crate::service::SearchResult;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, BOLD, MEDIUM, SEMIBOLD, galley_words, size, text};
 use crate::ui::{kit::source_logo, theme};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui::{
     self, Color32, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
 };
@@ -41,6 +41,7 @@ pub(crate) fn recents_card(
     ui: &mut Ui,
     recents: &mut Vec<RecentMarket>,
     selected: Option<&SearchResult>,
+    offered: fn(&SearchResult) -> bool,
 ) -> RecentsOutcome {
     let mut outcome = RecentsOutcome::default();
     let mut remove = None;
@@ -68,26 +69,33 @@ pub(crate) fn recents_card(
         });
         ui.add_space(8.0);
         let column = (ui.available_width() - RECENT_GAP * (RECENT_COLUMNS - 1.0)) / RECENT_COLUMNS;
-        for (row, group) in recents.chunks(RECENT_COLUMNS as usize).enumerate() {
+        // The list is shared between pickers: each shows the markets it can take, and keeps the
+        // others where they are.
+        let shown: Vec<(usize, SearchResult)> = recents
+            .iter()
+            .enumerate()
+            .map(|(index, market)| (index, market.result()))
+            .filter(|(_, result)| offered(result))
+            .collect();
+        for (row, group) in shown.chunks(RECENT_COLUMNS as usize).enumerate() {
             if row > 0 {
                 ui.add_space(2.0);
             }
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = RECENT_GAP;
-                for (offset, market) in group.iter().enumerate() {
-                    let result = market.result();
-                    let is_selected = selected.is_some_and(|picked| same_market(picked, &result));
-                    let response = result_row(ui, &result, is_selected, true, column);
+                for (index, result) in group {
+                    let is_selected = selected.is_some_and(|picked| same_market(picked, result));
+                    let response = result_row(ui, result, is_selected, true, column);
                     response.context_menu(|ui| {
                         if ui.button(tr!("Remove from Recent")).clicked() {
-                            remove = Some(row * RECENT_COLUMNS as usize + offset);
+                            remove = Some(*index);
                             ui.close();
                         }
                     });
                     if response.double_clicked() {
-                        outcome.commit = Some(result);
+                        outcome.commit = Some(result.clone());
                     } else if response.clicked() {
-                        outcome.pick = Some(result);
+                        outcome.pick = Some(result.clone());
                     }
                 }
             });
@@ -98,7 +106,7 @@ pub(crate) fn recents_card(
         outcome.changed = true;
     }
     if clear {
-        recents.clear();
+        recents.retain(|market| !offered(&market.result()));
         outcome.changed = true;
     }
     outcome
@@ -260,14 +268,21 @@ pub(crate) fn no_results(ui: &mut Ui, title: &str, detail: &str) {
         theme::text_primary(),
         rect.width() - 40.0,
     );
-    let detail = galley_words(
-        ui,
+    // A sentence, not a label: it wraps and is centred, whatever the language's length.
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
         detail,
-        size::BODY,
-        400.0,
-        theme::text_secondary(),
-        rect.width() - 40.0,
+        0.0,
+        egui::TextFormat {
+            font_id: FontId::proportional(size::BODY),
+            color: theme::text_secondary(),
+            coords: egui::epaint::text::VariationCoords::new([("wght", 400.0)]),
+            ..Default::default()
+        },
     );
+    job.wrap.max_width = (rect.width() - 40.0).max(1.0);
+    job.halign = egui::Align::Center;
+    let detail = ui.painter().layout_job(job);
     let total = 40.0 + 14.0 + title.size().y + 6.0 + detail.size().y;
     let mut y = rect.center().y - total / 2.0 - 10.0;
     icons::paint(
@@ -283,11 +298,7 @@ pub(crate) fn no_results(ui: &mut Ui, title: &str, detail: &str) {
         theme::text_primary(),
     );
     y += title.size().y + 6.0;
-    painter.galley(
-        pos2(rect.center().x - detail.size().x / 2.0, y),
-        detail,
-        theme::text_secondary(),
-    );
+    painter.galley(pos2(rect.center().x, y), detail, theme::text_secondary());
 }
 
 /// What the footer calls a pick: the event for several ticked choices, else the market.
@@ -341,9 +352,15 @@ pub(crate) fn selected_banner(ui: &mut Ui, result: &SearchResult, max_width: f32
                 });
                 if let Some(price) = result.price {
                     let price = if result.source.is_prediction_market() {
-                        crate::format::headline(price, true)
+                        crate::format::chance(price)
                     } else {
-                        format!("${}", crate::format::price(price))
+                        crate::format::in_currency(
+                            &crate::format::price(price),
+                            result
+                                .source
+                                .written_currency(&result.full_symbol)
+                                .as_deref(),
+                        )
                     };
                     ui.label(
                         RichText::new(price)

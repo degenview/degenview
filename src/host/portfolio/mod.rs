@@ -9,16 +9,24 @@ pub mod card;
 pub mod import_flow;
 
 use crate::clock::now_ms;
-use crate::model::portfolio::history::{rebuild_start, transactions_fingerprint};
+use crate::model::portfolio::gaps::KeyState;
+use crate::model::portfolio::history::{
+    Bases, RebuiltHistory, rebuild_start, transactions_fingerprint,
+};
 use crate::model::portfolio::ledger::PortfolioLedger;
 use crate::model::portfolio::{
     Portfolio, PortfolioAsset, PortfolioCurrency, PortfolioError, PortfolioLedgerSnapshot,
     PortfolioSnapshot, PortfolioTransaction,
 };
+use crate::service::keychain::api_keys;
+use crate::service::keychain::key_standing::{self, KeyStamp};
+use crate::service::notify::Notify;
 use crate::service::portfolio::history::{HistoryRebuilder, HistoryResult};
 use crate::service::portfolio::quotes::PortfolioFxRates;
 use crate::service::system::timezone::local_utc_offset_secs;
+use crate::service::work_queue::{self, Pending};
 use crate::store::{SharedStore, Store};
+use degenview_market_core::DataSource;
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -41,6 +49,52 @@ pub struct PortfolioHost {
     load_error: Option<PortfolioHostError>,
     last_error: Option<PortfolioHostError>,
     history: HistoryRebuilder,
+    /// What `rebuild_start` knows of the portfolios' transactions in `ledger`.
+    bases: Bases,
+    /// How many ledgers have been published, so what is worked out from the ledger is worked out
+    /// again only when it is another one.
+    revision: u64,
+    /// Until when a wake-up for a saved key that could not be stored is not tried again.
+    keys_paused_until: i64,
+    /// A worker finding out whether the keys marks wait for are saved, which a frame cannot.
+    sampling: Option<Pending<()>>,
+}
+
+/// Whether the history of `portfolio` is kept current: it is in view, and not archived.
+fn is_driven(scope: &HashSet<u64>, portfolio: &Portfolio) -> bool {
+    scope.contains(&portfolio.id) && !portfolio.is_archived
+}
+
+/// How long a mark that could not be saved is left alone before the next try.
+const SAVE_RETRY_MS: i64 = 60_000;
+
+/// How the host asks after the key a source needs.
+#[derive(Clone, Copy)]
+struct Keys {
+    /// What is known without asking anyone, so a frame may call it: lock-free, no Keychain.
+    known: fn(DataSource) -> Option<KeyStamp>,
+    /// Finds out, which can block on the Keychain: for a worker only.
+    sample: fn(DataSource) -> Option<KeyState>,
+    /// Which run of the app this is.
+    run: fn() -> u64,
+}
+
+impl Keys {
+    /// The app's key stores.
+    const APP: Self = Self {
+        known: api_keys::key_stamp,
+        sample: |source| state_of(api_keys::sample_key(source)?),
+        run: key_standing::run,
+    };
+}
+
+/// The state of a key, once it is known whether it is saved.
+fn state_of(stamp: KeyStamp) -> Option<KeyState> {
+    Some(KeyState {
+        configured: stamp.configured?,
+        run: stamp.run,
+        revision: stamp.revision,
+    })
 }
 
 impl PortfolioHost {
@@ -65,6 +119,10 @@ impl PortfolioHost {
                 load_error: None,
                 last_error: None,
                 history: HistoryRebuilder::default(),
+                bases: Bases::default(),
+                revision: 0,
+                keys_paused_until: 0,
+                sampling: None,
             },
             Err(error) => Self {
                 store,
@@ -72,12 +130,21 @@ impl PortfolioHost {
                 load_error: Some(error.clone()),
                 last_error: Some(error),
                 history: HistoryRebuilder::default(),
+                bases: Bases::default(),
+                revision: 0,
+                keys_paused_until: 0,
+                sampling: None,
             },
         }
     }
 
     pub fn snapshot(&self) -> &PortfolioLedgerSnapshot {
         self.ledger.snapshot()
+    }
+
+    /// Which ledger [`Self::snapshot`] is: it changes whenever another one is published.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     /// Re-reads the ledger after iCloud sync changed it underneath. A ledger that cannot be read
@@ -101,7 +168,7 @@ impl PortfolioHost {
                 if !selected_exists {
                     snapshot.selected_portfolio_id = snapshot.portfolios.first().map(|p| p.id);
                 }
-                self.ledger = PortfolioLedger::new(snapshot);
+                self.replace_ledger(PortfolioLedger::new(snapshot));
                 self.load_error = None;
             }
             Err(error) => self.last_error = Some(error),
@@ -109,8 +176,9 @@ impl PortfolioHost {
     }
 
     /// Keeps the daily value history of `scope` current: stores what finished rebuilding and
-    /// starts a rebuild for any portfolio whose history is missing days. A result is dropped
-    /// when the ledger changed under it (the next frame starts a fresh one).
+    /// starts a rebuild for any portfolio whose history is missing days, or left out an asset
+    /// and is due to try again. A result is dropped when the ledger changed under it (the next
+    /// frame starts a fresh one).
     pub fn drive_history(
         &mut self,
         ctx: &egui::Context,
@@ -118,9 +186,22 @@ impl PortfolioHost {
         now_ms: i64,
         fx: &Arc<dyn PortfolioFxRates>,
     ) {
+        self.drive_history_with(ctx, scope, now_ms, fx, Keys::APP);
+    }
+
+    /// [`Self::drive_history`] with `keys` asking after the key a source needs.
+    fn drive_history_with(
+        &mut self,
+        ctx: &egui::Context,
+        scope: &HashSet<u64>,
+        now_ms: i64,
+        fx: &Arc<dyn PortfolioFxRates>,
+        keys: Keys,
+    ) {
         if self.load_error.is_some() {
             return;
         }
+        self.follow_marks(ctx, now_ms, keys);
         for result in self.history.poll(now_ms) {
             self.accept_rebuilt(result, now_ms);
         }
@@ -129,34 +210,72 @@ impl PortfolioHost {
         for portfolio in snapshot
             .portfolios
             .iter()
-            .filter(|portfolio| scope.contains(&portfolio.id) && !portfolio.is_archived)
+            .filter(|portfolio| is_driven(scope, portfolio))
         {
             if !self.history.can_start(portfolio.id, now_ms) {
                 continue;
             }
-            let from = rebuild_start(portfolio.id, snapshot, now_ms, local_utc_offset_secs)
-                .or_else(|| self.history.partial_due(portfolio.id, now_ms));
-            if let Some(from) = from {
+            if let Some(from) = rebuild_start(
+                portfolio.id,
+                snapshot,
+                now_ms,
+                local_utc_offset_secs,
+                &mut self.bases,
+            ) {
                 let transactions: Vec<PortfolioTransaction> = snapshot
                     .transactions
                     .iter()
                     .filter(|transaction| transaction.portfolio_id == portfolio.id)
                     .cloned()
                     .collect();
-                starts.push((portfolio.clone(), transactions, from));
+                let mark = snapshot.unpriced_history.get(&portfolio.id).cloned();
+                starts.push((portfolio.clone(), transactions, mark, from));
             }
         }
-        for (portfolio, transactions, from) in starts {
+        for (portfolio, transactions, mark, from) in starts {
             self.history.start(
                 ctx,
                 &portfolio,
                 transactions,
+                mark,
                 from,
                 now_ms,
                 local_utc_offset_secs,
+                keys.sample,
                 Arc::clone(fx),
             );
         }
+        // Nothing else draws an idle window: ask for the frame at which a stretch is due again.
+        if let Some(at) = self.next_history_wake(scope, now_ms) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(
+                u64::try_from(at - now_ms).unwrap_or_default(),
+            ));
+        }
+    }
+
+    /// The next moment after `now_ms` at which the history of `scope` needs a frame to go on, with
+    /// nothing drawn before it: a stretch due again (a venue's wait, the day a refused key waits,
+    /// the first moment of the next day), a rebuild that was held back being allowed again, or a
+    /// mark that could not be saved being tried again.
+    fn next_history_wake(&self, scope: &HashSet<u64>, now_ms: i64) -> Option<i64> {
+        let snapshot = self.ledger.snapshot();
+        let of_portfolios = snapshot
+            .portfolios
+            .iter()
+            .filter(|portfolio| is_driven(scope, portfolio))
+            .flat_map(|portfolio| {
+                [
+                    snapshot
+                        .unpriced_history
+                        .get(&portfolio.id)
+                        .and_then(|mark| mark.next_wake(now_ms, local_utc_offset_secs)),
+                    self.history.next_start(portfolio.id, now_ms),
+                ]
+            })
+            .flatten();
+        of_portfolios
+            .chain(Some(self.keys_paused_until).filter(|until| *until > now_ms))
+            .min()
     }
 
     /// Whether any of `scope`'s history is being rebuilt right now.
@@ -332,49 +451,124 @@ impl PortfolioHost {
     /// from. The result is for those: if the portfolio has changed since, it is dropped and the
     /// next frame starts a fresh rebuild.
     fn accept_rebuilt(&mut self, result: HistoryResult, now_ms: i64) {
-        let Some(snapshots) = result.snapshots else {
+        let Some(rebuilt) = result.history else {
             return;
         };
         let basis = transactions_fingerprint(
-            &self
-                .ledger
+            self.ledger
                 .snapshot()
                 .transactions
                 .iter()
-                .filter(|transaction| transaction.portfolio_id == result.portfolio_id)
-                .cloned()
-                .collect::<Vec<_>>(),
+                .filter(|transaction| transaction.portfolio_id == result.portfolio_id),
         );
-        if basis == result.basis
-            && self
-                .store_snapshots(snapshots, result.portfolio_id, result.from)
-                .is_err()
-        {
-            // `store_snapshots` has told the error sheet. Without a pause the next frame
+        if basis == result.basis && self.store_history(rebuilt, now_ms).is_err() {
+            // `store_history` has told the error sheet. Without a pause the next frame
             // would rebuild the same days and fail the same way.
             self.history.defer(result.portfolio_id, now_ms);
         }
     }
 
-    /// Stores a rebuilt stretch of one portfolio's history. Only that stretch and the stale
-    /// marks are written; a background save does not dismiss an error the user has not seen.
-    pub fn store_snapshots(
+    /// Stores a rebuilt stretch of one portfolio's history. Only that stretch and the stale and
+    /// unpriced marks are written; a background save does not dismiss an error the user has not
+    /// seen.
+    pub fn store_history(
         &mut self,
-        snapshots: Vec<PortfolioSnapshot>,
-        portfolio_id: u64,
-        from: i64,
+        rebuilt: RebuiltHistory,
+        now_ms: i64,
     ) -> Result<(), PortfolioHostError> {
         self.ensure_loaded()?;
-        let mut invalidated = self.ledger.snapshot().invalidated_after.clone();
-        invalidated.remove(&portfolio_id);
-        if let Err(error) = self.save_setting(|store| {
-            store.replace_portfolio_history(portfolio_id, from, &snapshots, &invalidated)
-        }) {
+        let portfolio_id = rebuilt.portfolio_id;
+        let mut candidate = PortfolioLedger::new(self.ledger.snapshot().clone());
+        let from = candidate.store_history(rebuilt, now_ms, local_utc_offset_secs);
+        let stored = candidate.snapshot();
+        let stretch: Vec<PortfolioSnapshot> = stored
+            .historical_snapshots
+            .iter()
+            .filter(|point| point.portfolio_id == portfolio_id && point.timestamp >= from)
+            .cloned()
+            .collect();
+        let saved = self.save_setting(|store| {
+            store.replace_portfolio_history(
+                portfolio_id,
+                from,
+                &stretch,
+                &stored.invalidated_after,
+                &stored.unpriced_history,
+            )
+        });
+        if let Err(error) = saved {
             return self.fail(error);
         }
-        // Cannot fail: it only mirrors in memory what was just written.
-        let _ = self.ledger.store_snapshots(snapshots, portfolio_id, from);
+        self.replace_ledger(candidate);
         Ok(())
+    }
+
+    /// Makes due what is worth asking again outside its wait: a stretch that waits for an API key
+    /// once the key is saved, removed or replaced (`keys` says how the keys stand), and a stretch
+    /// that waits for a venue to recover, once in each run of the app, since the venue may have
+    /// recovered while the app was closed. The marks remember what they wait for and which run
+    /// asked last, so the app starting changes nothing for a key, and a key of another provider
+    /// nothing at all; a mark that could not be saved is found again, after a pause.
+    ///
+    /// Runs every frame, so it reads only what the key stores keep in atomics. A key whose state
+    /// is not known yet (the first sight after launch) is looked up by a worker, and ignored until
+    /// that has answered.
+    fn follow_marks(&mut self, notify: impl Into<Notify>, now_ms: i64, keys: Keys) {
+        self.sample_unknown_keys(notify, keys);
+        let known = |source| (keys.known)(source).and_then(state_of);
+        let run = (keys.run)();
+        if now_ms < self.keys_paused_until
+            || !(self.ledger.wakes_for_keys(now_ms, &known)
+                || self.ledger.wakes_for_run(now_ms, run))
+        {
+            return;
+        }
+        let mut candidate = PortfolioLedger::new(self.ledger.snapshot().clone());
+        candidate.retry_for_keys(now_ms, &known);
+        candidate.retry_for_run(now_ms, run);
+        let saved = self.save_setting(|store| {
+            store.set_unpriced_history(&candidate.snapshot().unpriced_history)
+        });
+        match saved {
+            Ok(()) => self.replace_ledger(candidate),
+            Err(error) => {
+                self.keys_paused_until = now_ms + SAVE_RETRY_MS;
+                self.report(Err(error));
+            }
+        }
+    }
+
+    /// Has a worker find out whether the keys some mark waits for are saved, for those a frame does
+    /// not know yet, one lookup at a time.
+    fn sample_unknown_keys(&mut self, notify: impl Into<Notify>, keys: Keys) {
+        if let Some(sampling) = &mut self.sampling {
+            if sampling.poll_or(|| ()).is_none() {
+                return;
+            }
+            self.sampling = None;
+        }
+        let mut unknown: Vec<DataSource> = Vec::new();
+        for source in self.ledger.keys_waited_for() {
+            let not_known = (keys.known)(source).is_some_and(|stamp| stamp.configured.is_none());
+            if not_known && !unknown.contains(&source) {
+                unknown.push(source);
+            }
+        }
+        if unknown.is_empty() {
+            return;
+        }
+        self.sampling = Some(work_queue::start(Some(notify.into()), move || {
+            for source in unknown {
+                (keys.sample)(source);
+            }
+        }));
+    }
+
+    /// Publishes `ledger` in place of the one in memory, which the fingerprints were read from.
+    fn replace_ledger(&mut self, ledger: PortfolioLedger) {
+        self.ledger = ledger;
+        self.bases.clear();
+        self.revision += 1;
     }
 
     fn ensure_loaded(&mut self) -> Result<(), PortfolioHostError> {
@@ -409,7 +603,7 @@ impl PortfolioHost {
             return self.fail(error);
         }
 
-        self.ledger = candidate;
+        self.replace_ledger(candidate);
         self.last_error = None;
         Ok(value)
     }

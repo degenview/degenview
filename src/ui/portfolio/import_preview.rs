@@ -10,9 +10,9 @@ use crate::model::portfolio::{PortfolioCurrency, PortfolioTransaction};
 use crate::ui::icons::Icon;
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::sheet;
+use crate::ui::kit::sheet_parts::{card_background, problem_card, status_dot};
 use crate::ui::portfolio::empty;
 use crate::ui::portfolio::grid::{self, Col, Navigation, RowContext, TableSpec};
-use crate::ui::portfolio::sheet_parts::{card_background, problem_card, status_dot};
 use crate::ui::portfolio::statistics::activity_caption;
 use crate::ui::portfolio::transactions::{
     asset_subtitle, kind_counts, paint_asset_cell, paint_date_cell, paint_type_capsule,
@@ -176,7 +176,7 @@ pub fn show(
 ) -> Option<ImportPreviewOutcome> {
     let mut outcome = None;
     let preview = input.preview;
-    sheet::show(ctx, Id::new("portfolio-import-preview"), SIZE.x, |ui| {
+    sheet::show(ctx, Id::unique("portfolio-import-preview"), SIZE.x, |ui| {
         ui.set_height(SIZE.y);
         let top = ui.cursor().top();
         ui.add_space(HEADER_PADDING);
@@ -503,8 +503,8 @@ fn status(ui: &mut Ui, importing: bool, preview: &CsvPreview) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::{PortfolioAsset, PortfolioSource, PortfolioTransactionType};
+    use degenview_market_core::DataSource;
     use std::collections::HashMap;
 
     fn transaction(id: u64, symbol: &str, timestamp: i64) -> PortfolioTransaction {

@@ -3,14 +3,15 @@
 
 use super::{Harness, call, error_code, rpc, tool_names};
 use crate::mcp::state::QuoteAccess;
-use crate::model::DataSource;
 use crate::model::mcp::Permission;
-use crate::model::watchlist::quote::SourceQuote;
 use crate::service::watchlist_quotes::{
-    Config, Outcome, QuoteFailure, QuoteProvider, QuoteRequest, WatchlistQuoteBook,
-    WatchlistQuoteCoordinator,
+    Config, QuoteProvider, Supply, WatchlistQuoteBook, WatchlistQuoteCoordinator,
 };
-use crate::service::{ProviderError, SearchResult};
+use degenview_market::error::ProviderError;
+use degenview_market::venue::quotes::{Outcome, QuoteRequest};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::quote::SourceQuote;
+use degenview_market_core::{DataSource, Listing};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -22,25 +23,30 @@ const LISTS: &[Permission] = &[Permission::WatchlistsRead];
 struct OneMarket;
 
 impl QuoteProvider for OneMarket {
+    fn supply(&self, _: degenview_market_core::Listing) -> Supply {
+        Supply::Polled
+    }
+
     fn quotes(
         &self,
-        _source: DataSource,
+        _listing: Listing,
         requests: &[QuoteRequest],
-    ) -> Result<Outcome, QuoteFailure> {
+    ) -> Result<Outcome, ProviderError> {
         let quotes: HashMap<String, SourceQuote> = requests
             .iter()
-            .filter(|request| request.symbol == "BTCUSDT")
+            .filter(|request| request.symbol.as_str() == "BTCUSDT")
             .map(|request| {
                 (
-                    request.symbol.clone(),
+                    request.symbol.as_str().to_owned(),
                     SourceQuote {
                         price: 64_250.5,
                         previous_day_price: Some(63_000.0),
                         volume_24h: Some(1.5e9),
                         volume_kind: Some(
-                            crate::model::watchlist::quote::VolumeKind::QuoteCurrency,
+                            degenview_market_core::market::quote::VolumeKind::QuoteCurrency,
                         ),
                         timestamp_ms: None,
+                        extended: None,
                     },
                 )
             })
@@ -48,7 +54,11 @@ impl QuoteProvider for OneMarket {
         Ok(Outcome::from_quotes(quotes))
     }
 
-    fn resolve_chain(&self, _address: &str) -> Option<String> {
+    fn batch_size(&self, _listing: Listing) -> usize {
+        usize::MAX
+    }
+
+    fn resolve_chain(&self, _source: DataSource, _address: &str) -> Option<String> {
         None
     }
 }
@@ -57,16 +67,24 @@ impl QuoteProvider for OneMarket {
 struct SlowProvider;
 
 impl QuoteProvider for SlowProvider {
+    fn supply(&self, _: degenview_market_core::Listing) -> Supply {
+        Supply::Polled
+    }
+
     fn quotes(
         &self,
-        _source: DataSource,
+        _listing: Listing,
         _requests: &[QuoteRequest],
-    ) -> Result<Outcome, QuoteFailure> {
+    ) -> Result<Outcome, ProviderError> {
         std::thread::sleep(std::time::Duration::from_millis(1500));
         Ok(Outcome::from_quotes(HashMap::new()))
     }
 
-    fn resolve_chain(&self, _address: &str) -> Option<String> {
+    fn batch_size(&self, _listing: Listing) -> usize {
+        usize::MAX
+    }
+
+    fn resolve_chain(&self, _source: DataSource, _address: &str) -> Option<String> {
         None
     }
 }
@@ -96,6 +114,7 @@ fn hit(source: DataSource, display: &str, full: &str) -> SearchResult {
         event: None,
         base: None,
         quote: None,
+        names: Default::default(),
     }
 }
 
@@ -144,6 +163,24 @@ fn the_new_tools_are_listed_only_for_the_permissions_that_unlock_them() {
 }
 
 #[test]
+fn a_refused_yahoo_search_reports_it_and_still_lists_the_indices() {
+    let harness = Harness::start(&[("c", "tok", SEARCH)]);
+    harness.shared.set_market_search(Arc::new(|source, _| {
+        Err(ProviderError::refused(source, "Too Many Requests"))
+    }));
+    let url = harness.url();
+    let result = call(
+        &url,
+        "tok",
+        "degenview_search_symbols",
+        json!({"query": "spx", "sources": ["yahoo"]}),
+    );
+    let found = structured(&result);
+    assert_eq!(found["results"][0]["symbol"], "^GSPC", "{found}");
+    assert_eq!(found["source_errors"][0]["source"], "yahoo");
+}
+
+#[test]
 fn search_returns_the_ids_other_tools_take_and_reports_a_failing_provider() {
     let harness = Harness::start(&[("c", "tok", SEARCH)]);
     harness.shared.set_market_search(Arc::new(|source, query| {
@@ -155,7 +192,10 @@ fn search_returns_the_ids_other_tools_take_and_reports_a_failing_provider() {
                 // Not this provider's: never reported under it.
                 hit(DataSource::Polymarket, "Will BTC...", "0xabc"),
             ]),
-            DataSource::Coinbase => Err(ProviderError::other("Coinbase is down")),
+            DataSource::Coinbase => Err(ProviderError::refused(
+                DataSource::Coinbase,
+                "System is busy",
+            )),
             _ => Ok(Vec::new()),
         }
     }));
@@ -176,7 +216,10 @@ fn search_returns_the_ids_other_tools_take_and_reports_a_failing_provider() {
     assert_eq!(results[0]["instrument"], "BINANCE:BTCUSDT");
     assert_eq!(found["truncated"], false);
     assert_eq!(found["source_errors"][0]["source"], "coinbase");
-    assert_eq!(found["source_errors"][0]["message"], "Coinbase is down");
+    assert_eq!(
+        found["source_errors"][0]["message"],
+        "Coinbase error: System is busy"
+    );
 
     // Fewer than the hits: say so.
     let result = call(
@@ -674,9 +717,9 @@ fn update_watchlist_does_not_claim_to_be_idempotent() {
     );
 }
 
-fn bar(day: i64, close: f64) -> crate::model::Kline {
+fn bar(day: i64, close: f64) -> degenview_market_core::Kline {
     let open_time = 1_760_918_400_000 + day * 86_400_000;
-    crate::model::Kline {
+    degenview_market_core::Kline {
         open_time,
         close_time: open_time + 86_399_999,
         open: close - 1.0,
@@ -751,7 +794,10 @@ fn a_provider_failure_and_an_empty_answer_are_reported_not_hidden() {
     let harness = Harness::start(&[("c", "tok", SEARCH)]);
     let url = harness.url();
     harness.shared.set_candle_fetch(Arc::new(|_, _, _, _| {
-        Err(ProviderError::other("Binance is down"))
+        Err(ProviderError::refused(
+            degenview_market_core::DataSource::Binance,
+            "Binance is down",
+        ))
     }));
     let args = json!({"source": "binance", "symbol": "BTCUSDT", "timeframe": "1H"});
     let failed = call(&url, "tok", "degenview_get_market_candles", args.clone());

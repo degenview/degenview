@@ -4,8 +4,7 @@ use super::window::WindowEnv;
 use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::{Placement, TabWindowHost};
-use crate::model::InstrumentId;
-use crate::model::Timeframe;
+use crate::host::tradingview::Start;
 use crate::model::tab::link::LinkHub;
 use crate::model::tab::windows::{LAST_WINDOW_QUITS, WindowId};
 use crate::model::watchlist::WatchlistInstrument;
@@ -15,6 +14,8 @@ use crate::ui::icons::Icon;
 use crate::ui::portfolio::tab::PortfolioTab;
 use crate::ui::window::tab_bar::TabView;
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
+use degenview_market_core::InstrumentId;
+use degenview_market_core::Timeframe;
 use eframe::egui;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -98,6 +99,7 @@ pub(super) fn show_tab(
             workspace.set_trading_hub(&env.trading_hub);
             workspace.set_snapshots(&env.snapshots);
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
+            workspace.set_fundamentals(env.fundamentals.as_ref());
             workspace.set_link_host(env.tabs.links());
             let actions = workspace.ui(ui, &env.paper_host);
             if workspace.has_link_signals() {
@@ -110,8 +112,12 @@ pub(super) fn show_tab(
                 pending.extend(actions.into_iter().map(|action| match action {
                     WorkspaceAction::OpenPortfolio => AppAction::OpenPortfolio,
                     WorkspaceAction::OpenPineScripts => AppAction::OpenPine,
+                    WorkspaceAction::ScriptsImported => AppAction::ScriptsImported,
                     WorkspaceAction::OpenPineSource(target) => AppAction::OpenPineSource(target),
                     WorkspaceAction::OpenAlerts => AppAction::OpenAlerts,
+                    WorkspaceAction::OpenFinancials(instrument, place) => {
+                        AppAction::OpenFinancials(instrument, place)
+                    }
                     WorkspaceAction::SavePriceAlert { alert, baseline } => {
                         AppAction::SavePriceAlert { alert, baseline }
                     }
@@ -120,6 +126,9 @@ pub(super) fn show_tab(
                         AppAction::OpenWatchlistInNewTab(item)
                     }
                     WorkspaceAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
+                    WorkspaceAction::OpenSecSettings => AppAction::OpenSecSettings,
+                    WorkspaceAction::OpenOandaSettings => AppAction::OpenOandaSettings,
+                    WorkspaceAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
                     WorkspaceAction::OpenBrokerSettings => AppAction::OpenBrokerSettings,
                     WorkspaceAction::OpenSnapshotSettings => AppAction::OpenSnapshotSettings,
                     WorkspaceAction::SetAlertState { id, state } => {
@@ -169,7 +178,7 @@ pub(super) fn show_tab(
                         source,
                     },
                     PineStudioAction::CreateAlert {
-                        chart_id,
+                        on,
                         instance_id,
                         script_id,
                         script_name,
@@ -180,7 +189,7 @@ pub(super) fn show_tab(
                         note,
                         webhook_endpoint_ids,
                     } => AppAction::CreatePineAlert {
-                        chart_id,
+                        on,
                         instance_id,
                         script_id,
                         script_name,
@@ -318,6 +327,8 @@ pub(super) struct TabState {
     broker_revision: u64,
     /// The interface language's revision they were last repainted for.
     language_revision: u64,
+    /// The chart time zone's revision they were last repainted for.
+    timezone_revision: u64,
 }
 
 impl TabState {
@@ -354,6 +365,7 @@ impl TabState {
             title_revision: 0,
             broker_revision: 0,
             language_revision: 0,
+            timezone_revision: 0,
         }
     }
 
@@ -533,15 +545,18 @@ impl TabState {
         let revision = quote_book.revision();
         let style_revision = self.shared.titles.revision();
         let language_revision = crate::i18n::revision();
+        let timezone_revision = crate::model::timezone::revision();
         if revision != self.quote_revision
             || style_revision != self.title_revision
             || broker_revision != self.broker_revision
             || language_revision != self.language_revision
+            || timezone_revision != self.timezone_revision
         {
             self.quote_revision = revision;
             self.title_revision = style_revision;
             self.broker_revision = broker_revision;
             self.language_revision = language_revision;
+            self.timezone_revision = timezone_revision;
             self.repaint_windows(ctx);
         }
     }
@@ -600,7 +615,8 @@ impl TabState {
 
 impl DegenViewApp {
     /// A tab with no chart: it opens on the empty page, as a new Swift tab does.
-    pub(super) fn add_tab(&mut self, window: Option<WindowId>) {
+    /// Adds an empty chart tab and returns its id.
+    pub(super) fn add_tab(&mut self, window: Option<WindowId>) -> u64 {
         let id = self.tabs.allocate_id();
         let slot = TabSlot::new(TabContent::Chart(Box::new(ChartWorkspace::empty(
             id,
@@ -611,6 +627,29 @@ impl DegenViewApp {
             self.store.clone(),
         ))));
         self.tabs.register(slot, window);
+        id
+    }
+
+    /// File ▸ Import from TradingView, and the offer made at launch: over the focused chart tab,
+    /// else over a new one.
+    pub(super) fn import_tradingview(&mut self, start: Start, ctx: &egui::Context) {
+        self.import_offer.withdraw();
+        let focused = self.tabs.focused_tab();
+        let is_chart = self
+            .tabs
+            .find(|content| matches!(content, TabContent::Chart(tab) if tab.id() == focused))
+            .is_some();
+        let target = if is_chart {
+            focused
+        } else {
+            let window = self.tabs.windows().focused_window();
+            self.add_tab(window)
+        };
+        self.tabs.each_chart(|workspace| {
+            if workspace.id() == target {
+                workspace.open_tradingview_import(start, ctx);
+            }
+        });
     }
 
     pub(super) fn add_watchlist_tab(&mut self, item: WatchlistInstrument, ctx: &egui::Context) {

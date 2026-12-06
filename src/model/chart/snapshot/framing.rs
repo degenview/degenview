@@ -15,9 +15,10 @@
 //! counts as a bound are decisions, written next to the constants.
 
 use crate::model::chart::viewport::{
-    ChartViewport, HorizontalViewport, PriceRange, VerticalViewport,
+    BarAxis, BarWidths, ChartViewport, HorizontalViewport, PriceRange, VerticalViewport,
 };
 use eframe::egui::Vec2;
+use std::sync::Arc;
 
 /// The least a dial may be set to: half the starting magnification.
 pub const MIN: f64 = 0.5;
@@ -36,7 +37,7 @@ pub const POSITION_LIMIT: f64 = 0.25;
 pub const RUBBER_REACH: f64 = 0.05;
 /// How much of a pull past a limit the view follows at first.
 const RESISTANCE: f64 = 0.5;
-/// A key press on the preview moves the view this many bars across.
+/// A key press on the preview moves the view this many ordinary slot widths across.
 pub const KEY_BARS: f64 = 1.0;
 /// A key press on the preview moves the view this share of the price range being shown up or down
 /// (a decision: about what an arrow press moves the chart's own view by).
@@ -45,7 +46,7 @@ pub const KEY_PRICE: f64 = 0.02;
 const GRID: f64 = 1_000.0;
 /// The fewest bars an image may show; the plot of a narrow, zoomed-in capture is allowed to hold
 /// fewer than the chart's own 20.
-const MIN_BARS: usize = 2;
+const MIN_SLOTS: usize = 2;
 
 /// Which dial.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -81,7 +82,8 @@ pub struct Framing {
     /// How much the image magnifies the price axis: `2.0` shows half the price range, `0.5` twice
     /// as much.
     pub height: f64,
-    /// Where the view is moved to, in bars; positive is toward newer bars.
+    /// Where the view is moved to, in ordinary slot widths (bars, where every slot is even);
+    /// positive is toward newer bars.
     pub dx: f64,
     /// Where the view is moved to, as a share of the starting price range (in the scale's own
     /// space, so logarithmic for a log chart); positive is toward higher prices.
@@ -131,14 +133,13 @@ fn rubber(value: f64, (low, high): (f64, f64), reach: f64) -> f64 {
 
 /// The view a capture started with, as the composer needs to rebuild it.
 ///
-/// Horizontal positions are slot coordinates: bar `i` fills `[i, i + 1)`, as in
-/// [`Slots`](crate::model::chart::viewport::zoom::Slots). A slot is a bar, or one of the free
-/// slots past the newest.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Horizontal positions and distances are units, ordinary slot widths from the first bar's left
+/// edge ([`BarAxis::units_at`]): bar `i` fills `[i, i + 1)` where every slot is even.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Base {
-    /// The slot coordinate at the capture's horizontal centre.
+    /// The unit at the capture's horizontal centre.
     pub start_bar_center: f64,
-    /// The slots across the capture's plot: the bars it shows plus the free slots past the newest.
+    /// The units across the capture's plot: the bars it shows plus the free slots past the newest.
     pub bars_in_view: f64,
     /// The price range the capture's plot shows.
     pub price: PriceRange,
@@ -149,6 +150,8 @@ pub struct Base {
     pub reserved: usize,
     /// The capture's plot, in points.
     pub plot: Vec2,
+    /// Uneven slots (Volume Candles): how wide each bar of the chart is.
+    pub widths: Option<Arc<BarWidths>>,
 }
 
 impl Base {
@@ -174,7 +177,13 @@ impl Base {
             total_bars,
             reserved,
             plot,
+            widths: None,
         }
+    }
+
+    /// The bars an image of the chart looks at: it reserves no slots past the newest.
+    fn bar_axis(&self) -> BarAxis<'_> {
+        BarAxis::new(self.total_bars, 0, self.widths.as_deref())
     }
 
     /// The share of the capture's plot width that `plot` is: how much more room across the
@@ -275,19 +284,40 @@ impl Framing {
         *self = Self::default();
     }
 
-    /// The bars the image shows: whole, as a [`HorizontalViewport`] counts them, and the free
-    /// slots on top. Rounding to whole bars moves a slot's width by at most half a slot over the
-    /// plot's width.
-    fn slots(&self, base: &Base, plot: Vec2) -> (usize, f64) {
+    /// The slots the image shows, bars and free ones alike, whole as a [`HorizontalViewport`]
+    /// counts them. Rounding moves a slot's width by at most half a slot over the plot's width.
+    fn slots(&self, base: &Base, plot: Vec2) -> usize {
         let across = base.room_across(plot);
         let wanted = base.bars_in_view * across / self.width.clamp(MIN, MAX);
-        let free = base.reserved as f64;
-        let visible = if (wanted - free).is_finite() {
-            ((wanted - free).round().max(MIN_BARS as f64)) as usize
+        if wanted.is_finite() {
+            wanted.round().max(MIN_SLOTS as f64) as usize
         } else {
-            MIN_BARS
+            MIN_SLOTS
+        }
+    }
+
+    /// The least and most the centre of a picture of `slots` slots may be for one of the chart's
+    /// bars to stay in view: the same limits its offset keeps
+    /// ([`HorizontalViewport::keeping_a_bar`]).
+    fn centres_with_a_bar(base: &Base, slots: usize) -> (f64, f64) {
+        let axis = base.bar_axis();
+        let centre_at = |right_offset: f64| {
+            let kept = HorizontalViewport {
+                visible: slots,
+                right_offset,
+            }
+            .keeping_a_bar(axis);
+            axis.right_edge(kept.right_offset) - slots as f64 / 2.0
         };
-        (visible, visible as f64 + free)
+        (centre_at(f64::MAX), centre_at(f64::MIN))
+    }
+
+    /// The centre before any move: the capture's, brought no further than needed to keep a bar
+    /// in view. Narrowed about its centre, a picture that is mostly free space could lose them
+    /// all.
+    fn resting_centre(base: &Base, slots: usize) -> f64 {
+        let (least, most) = Self::centres_with_a_bar(base, slots);
+        base.start_bar_center.max(least).min(most)
     }
 
     /// How far the view may go with these dials, for a composition whose plot is `plot` points.
@@ -295,24 +325,32 @@ impl Framing {
     /// Across: not more than a quarter of the starting view either way, the first slot shown not
     /// before the oldest loaded bar, the last not more than `reserved` slots past the newest. A
     /// start that already shows more (a short history, a chart scrolled into empty space) keeps
-    /// what it shows, so the centre is always inside the bounds. Down: a quarter of the starting
-    /// price range.
+    /// what it shows, so the centre is always inside the bounds. Never past the last bar leaving
+    /// the view. Down: a quarter of the starting price range.
     pub fn bounds(&self, base: &Base, plot: Vec2) -> Bounds {
-        let (_, slots) = self.slots(base, plot);
+        let slots = self.slots(base, plot);
+        let centre = Self::resting_centre(base, slots);
+        let (least, most) = Self::centres_with_a_bar(base, slots);
+        let slots = slots as f64;
         let reach = POSITION_LIMIT * base.bars_in_view;
         let started_left = base.start_bar_center - base.bars_in_view / 2.0;
         let started_right = base.start_bar_center + base.bars_in_view / 2.0;
         let oldest = started_left.min(0.0);
-        let newest = started_right.max((base.total_bars + base.reserved) as f64);
-        let low = (oldest - base.start_bar_center + slots / 2.0).clamp(-reach, 0.0);
-        let high = (newest - base.start_bar_center - slots / 2.0).clamp(0.0, reach);
+        let end = (base.total_bars + base.reserved) as f64;
+        let newest = started_right.max(base.bar_axis().units_at(end));
+        let low = (oldest - centre + slots / 2.0)
+            .max(least - centre)
+            .clamp(-reach, 0.0);
+        let high = (newest - centre - slots / 2.0)
+            .min(most - centre)
+            .clamp(0.0, reach);
         Bounds {
             dx: (low, high),
             dy: (-POSITION_LIMIT, POSITION_LIMIT),
         }
     }
 
-    /// The framing while the preview is dragged to `dx` bars and `dy` of the starting price range
+    /// The framing while the preview is dragged to `dx` units and `dy` of the starting price range
     /// from the starting view (the drag's origin plus the pointer's movement, so a drag is always
     /// measured from where it began). Past a limit the view follows only a little of the pull.
     /// A value that is not a number leaves that offset where it was.
@@ -344,7 +382,7 @@ impl Framing {
         .drag(base, plot, origin.dx - across, origin.dy + down)
     }
 
-    /// What a pointer travel of `delta` points is, in bars across and in shares of the starting
+    /// What a pointer travel of `delta` points is, in units across and in shares of the starting
     /// price range up, at the dials `origin` has.
     fn points_to_offsets(base: &Base, plot: Vec2, origin: &Self, delta: Vec2) -> (f64, f64) {
         let slot = f64::from(base.plot.x) / base.bars_in_view * origin.width.clamp(MIN, MAX);
@@ -375,8 +413,8 @@ impl Framing {
         }
     }
 
-    /// The view to draw the chart with in a composition whose plot is `plot` points across: the
-    /// capture's bar width, divided by the Width dial, and the capture's price range, divided by
+    /// The view to draw the chart with, reserving no slots past the newest bar, in a composition
+    /// whose plot is `plot` points across: the capture's bar width, divided by the Width dial, and the capture's price range, divided by
     /// the Height dial, centred on the capture's centre moved by the offsets. The price range
     /// fills the plot's height at any `plot`, so only its width matters here. The range is manual,
     /// so autoscale does not undo it.
@@ -391,12 +429,16 @@ impl Framing {
         let dy =
             finite_or(self.dy, 0.0).clamp(bounds.dy.0 - RUBBER_REACH, bounds.dy.1 + RUBBER_REACH);
 
-        let (visible, slots) = self.slots(base, plot);
-        let centre = base.start_bar_center + dx;
+        let slots = self.slots(base, plot);
+        let centre = Self::resting_centre(base, slots) + dx;
+        // The image's own slots, none reserved: see [`zoom::portion`]. The rubber band may pull
+        // past the limits, never past the last bar leaving the view.
+        let axis = base.bar_axis();
         let horizontal = HorizontalViewport {
-            visible,
-            right_offset: (base.total_bars + base.reserved) as f64 - centre - slots / 2.0,
-        };
+            visible: slots,
+            right_offset: axis.offset_at(centre + slots as f64 / 2.0),
+        }
+        .keeping_a_bar(axis);
 
         let log = base.logarithmic;
         let shown = base

@@ -6,8 +6,6 @@
 //! snapshot when every historical/current conversion is ready.
 
 use crate::i18n::tr;
-use crate::lock::lock;
-use crate::model::InstrumentId;
 use crate::model::portfolio::accounting::{holdings, unique_assets};
 use crate::model::portfolio::history::DAY_MS;
 use crate::model::portfolio::{
@@ -15,8 +13,10 @@ use crate::model::portfolio::{
     PortfolioTransaction,
 };
 use crate::model::watchlist::quote::Freshness;
-use crate::service::market::fx_rates::{Conversion, FxRateService};
+use crate::service::fx::{Conversion, FxRateService};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
+use degenview_market_core::InstrumentId;
+use degenview_market_core::lock::lock;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -323,13 +323,7 @@ fn refresh_due(last: Option<Instant>, now: Instant) -> bool {
 }
 
 pub fn instrument_for(asset: &PortfolioAsset) -> InstrumentId {
-    let market_symbol = asset
-        .key
-        .split_once(':')
-        .map(|(_, symbol)| symbol)
-        .filter(|symbol| !symbol.is_empty())
-        .unwrap_or(&asset.symbol);
-    InstrumentId::new(asset.source, market_symbol)
+    InstrumentId::new(asset.source, asset.market_symbol())
 }
 
 fn eligible_assets(
@@ -601,9 +595,9 @@ fn aggregate_history(points: &[PortfolioSnapshot]) -> Vec<PortfolioSnapshot> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::{Portfolio, PortfolioSource, PortfolioTransactionType};
     use crate::model::watchlist::quote::WatchlistQuote;
+    use degenview_market_core::DataSource;
 
     struct FakeFx;
 

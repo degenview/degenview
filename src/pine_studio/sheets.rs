@@ -2,6 +2,7 @@
 //! `ScriptNameSheet` and the `PineStudioView` dialogs.
 
 use super::{AlertSheet, PineStudio, PineStudioAction, Sheet, library::unsaved};
+use crate::i18n::tr;
 use crate::model::alert::pine::ArmingFacts;
 use crate::model::pine::script::ScriptId;
 use crate::ui::alert::pine_editor::{self, PineAlertEditorInput, PineAlertEditorOutcome};
@@ -46,16 +47,21 @@ impl PineStudio {
     fn error_alert(&mut self, ctx: &egui::Context) {
         let message = self.error.clone().unwrap_or_default();
         let mut dismiss = false;
-        sheet::show(ctx, egui::Id::new("pine-studio-alert"), SHEET_WIDTH, |ui| {
-            ui.add_space(24.0);
-            sheet::inset(ui, |ui| {
-                sheet::header(ui, Icon::TriangleFill, "Pine Studio", &message, kit::ORANGE);
-                ui.add_space(22.0);
-            });
-            sheet::footer(ui, |ui| {
-                dismiss = kit::sheet_button(ui, "OK", true, true).clicked();
-            });
-        });
+        sheet::show(
+            ctx,
+            egui::Id::unique("pine-studio-alert"),
+            SHEET_WIDTH,
+            |ui| {
+                ui.add_space(24.0);
+                sheet::inset(ui, |ui| {
+                    sheet::header(ui, Icon::TriangleFill, "Pine Studio", &message, kit::ORANGE);
+                    ui.add_space(22.0);
+                });
+                sheet::footer(ui, |ui| {
+                    dismiss = kit::sheet_button(ui, tr!("OK"), true, true).clicked();
+                });
+            },
+        );
         if dismiss || ctx.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Escape)) {
             self.error = None;
         }
@@ -71,19 +77,20 @@ impl PineStudio {
         // A failed create explains itself until the name is edited.
         let entered = name.clone();
         let problem = self.name_problem(&name, None).or_else(|| error.clone());
+        let note = self.name_note(&name, None);
         let can_create = name_is_usable(&name, problem.as_deref());
         let event = name_sheet(
             ctx,
             &NameSheet {
                 salt: "new",
                 icon: Icon::AngleBrackets,
-                title: "New Script",
-                subtitle: "Create a script file in your library.",
-                action: "Create",
+                title: tr!("New Script"),
+                subtitle: tr!("Create a script file in your library."),
+                action: tr!("Create"),
             },
             &mut name,
             &mut needs_focus,
-            problem.as_deref(),
+            NameLine::of(problem.as_deref(), note.as_deref()),
             can_create,
         );
         match event {
@@ -120,20 +127,24 @@ impl PineStudio {
         let problem = self
             .name_problem(&name, Some(&id))
             .or_else(|| error.clone());
+        let note = self.name_note(&name, Some(&id));
         let can_rename = name_is_usable(&name, problem.as_deref());
-        let subtitle = format!("Choose a new name for \u{201c}{current}\u{201d}.");
+        let subtitle = tr!(
+            "Choose a new name for \u{201c}{name}\u{201d}.",
+            name = current
+        );
         let event = name_sheet(
             ctx,
             &NameSheet {
                 salt: "rename",
                 icon: Icon::Pencil,
-                title: "Rename Script",
+                title: tr!("Rename Script"),
                 subtitle: &subtitle,
-                action: "Rename",
+                action: tr!("Rename"),
             },
             &mut name,
             &mut needs_focus,
-            problem.as_deref(),
+            NameLine::of(problem.as_deref(), note.as_deref()),
             can_rename,
         );
         match event {
@@ -181,7 +192,7 @@ impl PineStudio {
                 webhook_endpoint_ids,
             }) => {
                 self.actions.push(PineStudioAction::CreateAlert {
-                    chart_id: chart.chart_id,
+                    on: chart.on,
                     instance_id: sheet.instance.id,
                     script_id: sheet.instance.script_id.clone(),
                     script_name: sheet.name.clone(),
@@ -204,15 +215,15 @@ impl PineStudio {
     }
 
     fn delete_sheet(&mut self, ctx: &egui::Context, id: String, name: String) -> Option<Sheet> {
-        let title = format!("Delete \"{name}\"?");
+        let title = tr!("Delete \"{name}\"?", name = name);
         let result = kit::confirm(
             ctx,
-            egui::Id::new("pine-studio-delete"),
+            egui::Id::unique("pine-studio-delete"),
             &Confirm {
                 icon: Icon::Trash,
                 title: &title,
-                message: "The script file will be moved to the Trash.",
-                destructive: "Delete Script",
+                message: tr!("The script file will be moved to the Trash."),
+                destructive: tr!("Delete Script"),
             },
         );
         if result == Some(ConfirmOutcome::Confirmed) {
@@ -237,6 +248,25 @@ struct NameSheet<'a> {
     action: &'a str,
 }
 
+/// What the line under the name field says.
+enum NameLine<'a> {
+    Empty,
+    /// What is wrong with the name.
+    Problem(&'a str),
+    /// What the name will be saved as, when not as typed.
+    Note(&'a str),
+}
+
+impl<'a> NameLine<'a> {
+    fn of(problem: Option<&'a str>, note: Option<&'a str>) -> Self {
+        match (problem, note) {
+            (Some(problem), _) => Self::Problem(problem),
+            (None, Some(note)) => Self::Note(note),
+            (None, None) => Self::Empty,
+        }
+    }
+}
+
 enum NameEvent {
     Submit,
     Cancel,
@@ -247,25 +277,25 @@ enum NameEvent {
 fn name_is_usable(name: &str, problem: Option<&str>) -> bool {
     !name.trim().is_empty()
         && problem.is_none()
-        && crate::model::pine::script_name::validate(name).is_ok()
+        && crate::model::pine::script_name::portable(name).is_ok()
 }
 
-/// The name field sheet New Script and Rename share: the field, a line for what is wrong with the
-/// name, the action and Cancel. Enter takes the name when `can_submit`, Escape cancels.
+/// The name field sheet New Script and Rename share: the field, a line about the name, the action
+/// and Cancel. Enter takes the name when `can_submit`, Escape cancels.
 fn name_sheet(
     ctx: &egui::Context,
     spec: &NameSheet,
     name: &mut String,
     needs_focus: &mut bool,
-    problem: Option<&str>,
+    line: NameLine<'_>,
     can_submit: bool,
 ) -> NameEvent {
     let mut cancel = false;
     let mut submit = false;
-    let field_id = egui::Id::new(("pine-studio-name-field", spec.salt));
+    let field_id = egui::Id::unique(("pine-studio-name-field", spec.salt));
     sheet::show(
         ctx,
-        egui::Id::new(("pine-studio-name", spec.salt)),
+        egui::Id::unique(("pine-studio-name", spec.salt)),
         SHEET_WIDTH,
         |ui| {
             ui.add_space(24.0);
@@ -283,7 +313,7 @@ fn name_sheet(
                             ui,
                             field_id,
                             name,
-                            "Script name",
+                            tr!("Script name"),
                             kit::size::BODY,
                             kit::REGULAR,
                             width,
@@ -293,20 +323,27 @@ fn name_sheet(
                         }
                     });
                 });
-                // The problem line keeps its height with or without a message, so the buttons
+                // The line keeps its height with or without a message, so the buttons
                 // don't jump as the name becomes valid.
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.set_min_height(16.0);
-                    if let Some(problem) = problem {
-                        icons::inline(ui, Icon::TriangleFill, 11.0, kit::ORANGE);
-                        ui.label(kit::text(
-                            problem,
-                            kit::size::SUBHEADLINE,
-                            kit::REGULAR,
-                            theme::text_secondary(),
-                        ));
-                    }
+                    let text = match line {
+                        NameLine::Empty => return,
+                        NameLine::Problem(problem) => {
+                            icons::inline(ui, Icon::TriangleFill, 11.0, kit::ORANGE);
+                            problem
+                        }
+                        NameLine::Note(note) => note,
+                    };
+                    let label = egui::Label::new(kit::text(
+                        text,
+                        kit::size::SUBHEADLINE,
+                        kit::REGULAR,
+                        theme::text_secondary(),
+                    ));
+                    // A name can be longer than the sheet.
+                    ui.add(label.truncate());
                 });
                 ui.add_space(14.0);
             });
@@ -314,7 +351,7 @@ fn name_sheet(
                 if kit::sheet_button(ui, spec.action, true, can_submit).clicked() {
                     submit = true;
                 }
-                if kit::sheet_button(ui, "Cancel", false, true).clicked() {
+                if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
                     cancel = true;
                 }
             });

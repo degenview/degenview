@@ -1,13 +1,20 @@
-//! Read deadlines, heartbeat checks, and reconnect pacing for live market feeds.
+//! The WebSocket transport of the live feeds: the connection through the proxy in force, read
+//! deadlines, heartbeat checks and reconnect pacing. What a venue's socket is (where it connects,
+//! what it subscribes to, how it is probed) is the venue's [`Session`]; this runs it.
 
 use super::proxy;
+use degenview_market::venue::socket::{Frame, Keepalive, Session};
+use degenview_market_core::lock::lock;
 use std::io;
 use std::net::TcpStream;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tungstenite::{Message, WebSocket, stream::MaybeTlsStream};
 
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
+/// How often a socket with changeable subscriptions looks for a change.
+const CHANGE_POLL: Duration = Duration::from_millis(250);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const PING_AFTER: Duration = Duration::from_secs(15);
 const PONG_TIMEOUT: Duration = Duration::from_secs(10);
@@ -38,33 +45,26 @@ pub fn connect(
 }
 
 pub fn configure(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Result<()> {
-    let stream = match socket.get_mut() {
-        MaybeTlsStream::Plain(stream) => stream,
-        MaybeTlsStream::Rustls(stream) => &mut stream.sock,
-        _ => {
-            return Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "unsupported TLS stream",
-            ));
-        }
-    };
-    stream.set_read_timeout(Some(READ_TIMEOUT))?;
-    stream.set_write_timeout(Some(READ_TIMEOUT))
+    set_read_timeout(socket, READ_TIMEOUT)?;
+    tcp(socket)?.set_write_timeout(Some(READ_TIMEOUT))
 }
 
-/// How a quiet socket is probed.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Keepalive {
-    /// A WebSocket ping frame, answered by a pong frame.
-    Frame,
-    /// A text message answered by a text message, for servers that define their own heartbeat
-    /// (OKX: `"ping"` and `"pong"`; Bybit: `{"op":"ping"}` and a JSON answer that starts
-    /// `{"success":true,"ret_msg":"pong"`). An answer is a message that begins with `pong`, and is
-    /// not data.
-    Text {
-        ping: &'static str,
-        pong: &'static str,
-    },
+fn set_read_timeout(
+    socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
+    timeout: Duration,
+) -> io::Result<()> {
+    tcp(socket)?.set_read_timeout(Some(timeout))
+}
+
+fn tcp(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Result<&mut TcpStream> {
+    match socket.get_mut() {
+        MaybeTlsStream::Plain(stream) => Ok(stream),
+        MaybeTlsStream::Rustls(stream) => Ok(&mut stream.sock),
+        _ => Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "unsupported TLS stream",
+        )),
+    }
 }
 
 pub struct Health {
@@ -206,87 +206,150 @@ impl Backoff {
     }
 }
 
-/// One feed's connection: where it connects, what it subscribes to and how it is kept alive.
-pub struct Session {
-    pub url: String,
-    pub host: String,
-    pub port: u16,
-    /// Sent in order, one message each, after every (re)connect; empty for a feed that subscribes
-    /// through its URL.
-    pub subscribe: Vec<String>,
-    pub max_data_silence: Duration,
-    pub keepalive: Keepalive,
+/// Connects, subscribes and reads until `shutdown`, reconnecting with backoff whenever the
+/// socket fails. Every text message goes to `on_text`; it answers whether to keep reading
+/// (`false` when nobody is listening any more).
+pub fn run(session: &Session, shutdown: &AtomicBool, mut on_text: impl FnMut(&str) -> bool) {
+    run_frames(session, shutdown, |frame| match frame {
+        Frame::Text(text) => on_text(text),
+        Frame::Binary(_) => true,
+    });
 }
 
-/// One data message of a feed (a heartbeat answer or a close is not one).
-#[derive(Clone, Copy, Debug)]
-pub enum Frame<'a> {
-    Text(&'a str),
-    /// A binary message: Protocol Buffers for MEXC.
-    Binary(&'a [u8]),
+/// Like [`run`], for a feed that also sends binary messages.
+pub fn run_frames(
+    session: &Session,
+    shutdown: &AtomicBool,
+    on_frame: impl FnMut(Frame<'_>) -> bool,
+) {
+    run_linked(session, shutdown, |_| {}, on_frame);
 }
 
-impl Session {
-    /// Connects, subscribes and reads until `shutdown`, reconnecting with backoff whenever the
-    /// socket fails. Every text message goes to `on_text`; it answers whether to keep reading
-    /// (`false` when nobody is listening any more).
-    pub fn run(&self, shutdown: &AtomicBool, mut on_text: impl FnMut(&str) -> bool) {
-        self.run_frames(shutdown, |frame| match frame {
+/// Like [`run_frames`], and `on_link` hears when the socket is up (`true`, once
+/// connected and subscribed) and when it is down again (`false`, however it ended): for a feed
+/// that has to tell a quiet market from a socket that was not there.
+pub fn run_linked(
+    session: &Session,
+    shutdown: &AtomicBool,
+    on_link: impl FnMut(bool),
+    on_frame: impl FnMut(Frame<'_>) -> bool,
+) {
+    run_session(session, None, shutdown, on_link, on_frame);
+}
+
+/// Like [`run`], for a socket whose subscriptions change while it is open: what `changes` is
+/// handed goes out on the connection there is, and a reconnect asks for the latest set.
+pub fn run_changing(
+    session: &Session,
+    changes: &Changes,
+    shutdown: &AtomicBool,
+    mut on_text: impl FnMut(&str) -> bool,
+) {
+    run_session(
+        session,
+        Some(changes),
+        shutdown,
+        |_| {},
+        |frame| match frame {
             Frame::Text(text) => on_text(text),
             Frame::Binary(_) => true,
-        });
+        },
+    );
+}
+
+/// The subscriptions of an open socket, changed by its owner and sent by its thread.
+#[derive(Default)]
+pub struct Changes(Mutex<Wanted>);
+
+#[derive(Default)]
+struct Wanted {
+    /// What a connection asks for in place of its session's messages, once anything changed.
+    subscribe: Option<Vec<String>>,
+    /// What the open connection has yet to be told.
+    unsent: Vec<String>,
+}
+
+impl Changes {
+    /// `messages` tell the open connection about the change; `subscribe` asks a new one for
+    /// everything wanted now.
+    pub fn change(&self, subscribe: Vec<String>, messages: Vec<String>) {
+        let mut wanted = lock(&self.0);
+        wanted.subscribe = Some(subscribe);
+        wanted.unsent.extend(messages);
     }
 
-    /// Like [`Self::run`], for a feed that also sends binary messages.
-    pub fn run_frames(&self, shutdown: &AtomicBool, on_frame: impl FnMut(Frame<'_>) -> bool) {
-        self.run_linked(shutdown, |_| {}, on_frame);
+    /// What a new connection sends. It covers every change so far.
+    fn on_connect(&self, session: &Session) -> Vec<String> {
+        let mut wanted = lock(&self.0);
+        wanted.unsent.clear();
+        wanted
+            .subscribe
+            .clone()
+            .unwrap_or_else(|| session.subscribe.clone())
     }
 
-    /// Like [`Self::run_frames`], and `on_link` hears when the socket is up (`true`, once
-    /// connected and subscribed) and when it is down again (`false`, however it ended): for a feed
-    /// that has to tell a quiet market from a socket that was not there.
-    pub fn run_linked(
-        &self,
-        shutdown: &AtomicBool,
-        mut on_link: impl FnMut(bool),
-        mut on_frame: impl FnMut(Frame<'_>) -> bool,
-    ) {
-        let mut backoff = Backoff::new();
-        while !shutdown.load(Ordering::Acquire) {
-            if let Ok((mut socket, route)) = connect(&self.url, &self.host, self.port) {
-                let subscribed = self
-                    .subscribe
-                    .iter()
-                    .all(|message| socket.send(Message::Text(message.as_str().into())).is_ok());
-                if subscribed {
-                    let mut health = Health::new(self.max_data_silence, self.keepalive, route);
-                    on_link(true);
-                    let mut listening = true;
-                    while listening && !shutdown.load(Ordering::Acquire) {
-                        match health.read(&mut socket) {
-                            Ok(Some(Message::Text(text))) => {
-                                backoff.reset();
-                                listening = on_frame(Frame::Text(text.as_str()));
-                            }
-                            Ok(Some(Message::Binary(bytes))) => {
-                                backoff.reset();
-                                listening = on_frame(Frame::Binary(&bytes));
-                            }
-                            Ok(Some(Message::Close(_))) | Err(_) => break,
-                            Ok(_) => {}
-                        }
+    fn take_unsent(&self) -> Vec<String> {
+        std::mem::take(&mut lock(&self.0).unsent)
+    }
+}
+
+fn send_all(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>, messages: &[String]) -> bool {
+    messages
+        .iter()
+        .all(|message| socket.send(Message::Text(message.as_str().into())).is_ok())
+}
+
+fn run_session(
+    session: &Session,
+    changes: Option<&Changes>,
+    shutdown: &AtomicBool,
+    mut on_link: impl FnMut(bool),
+    mut on_frame: impl FnMut(Frame<'_>) -> bool,
+) {
+    let mut backoff = Backoff::new();
+    while !shutdown.load(Ordering::Acquire) {
+        if let Ok((mut socket, route)) = connect(&session.url, &session.host, session.port) {
+            let subscribed = match changes {
+                Some(changes) => {
+                    // A quiet socket must still send a change soon.
+                    set_read_timeout(&mut socket, CHANGE_POLL).is_ok()
+                        && send_all(&mut socket, &changes.on_connect(session))
+                }
+                None => send_all(&mut socket, &session.subscribe),
+            };
+            if subscribed {
+                let mut health = Health::new(session.max_data_silence, session.keepalive, route);
+                on_link(true);
+                let mut listening = true;
+                while listening && !shutdown.load(Ordering::Acquire) {
+                    if let Some(changes) = changes
+                        && !send_all(&mut socket, &changes.take_unsent())
+                    {
+                        break;
                     }
-                    on_link(false);
-                    if !listening {
-                        return;
+                    match health.read(&mut socket) {
+                        Ok(Some(Message::Text(text))) => {
+                            backoff.reset();
+                            listening = on_frame(Frame::Text(text.as_str()));
+                        }
+                        Ok(Some(Message::Binary(bytes))) => {
+                            backoff.reset();
+                            listening = on_frame(Frame::Binary(&bytes));
+                        }
+                        Ok(Some(Message::Close(_))) | Err(_) => break,
+                        Ok(_) => {}
                     }
                 }
+                on_link(false);
+                if !listening {
+                    return;
+                }
             }
-            if shutdown.load(Ordering::Acquire) {
-                return;
-            }
-            backoff.wait(shutdown);
         }
+        if shutdown.load(Ordering::Acquire) {
+            return;
+        }
+        backoff.wait(shutdown);
     }
 }
 
@@ -345,8 +408,47 @@ mod tests {
             max_data_silence: Duration::from_secs(60),
             keepalive: Keepalive::Frame,
         };
-        session.run(&AtomicBool::new(false), |_| false);
+        run(&session, &AtomicBool::new(false), |_| false);
         assert_eq!(server.join().unwrap(), ["one", "two", "three"]);
+    }
+
+    #[test]
+    fn a_change_goes_out_on_the_open_connection_and_a_new_one_asks_for_the_latest() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let read = |socket: &mut tungstenite::WebSocket<TcpStream>| {
+                socket.read().unwrap().into_text().unwrap().to_string()
+            };
+            let (stream, _) = listener.accept().unwrap();
+            let mut first = tungstenite::accept(stream).unwrap();
+            let opened = read(&mut first);
+            first.send(Message::Text("up".into())).unwrap();
+            let changed = read(&mut first);
+            drop(first);
+            let (stream, _) = listener.accept().unwrap();
+            let mut second = tungstenite::accept(stream).unwrap();
+            let reopened = read(&mut second);
+            second.send(Message::Text("again".into())).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            [opened, changed, reopened]
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["first".to_owned()],
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let changes = Changes::default();
+        run_changing(&session, &changes, &AtomicBool::new(false), |text| {
+            if text == "up" {
+                changes.change(vec!["latest".to_owned()], vec!["join".to_owned()]);
+            }
+            text != "again"
+        });
+        assert_eq!(server.join().unwrap(), ["first", "join", "latest"]);
     }
 
     #[test]
@@ -361,7 +463,7 @@ mod tests {
             keepalive: Keepalive::Frame,
         };
         let mut seen = Vec::new();
-        session.run(&AtomicBool::new(false), |text| {
+        run(&session, &AtomicBool::new(false), |text| {
             seen.push(text.to_owned());
             false
         });
@@ -395,7 +497,7 @@ mod tests {
             keepalive: Keepalive::Frame,
         };
         let mut seen = Vec::new();
-        session.run_frames(&AtomicBool::new(false), |frame| {
+        run_frames(&session, &AtomicBool::new(false), |frame| {
             if let Frame::Binary(bytes) = frame {
                 seen.push(bytes.to_vec());
             }
@@ -421,7 +523,7 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(250));
                 shutdown.store(true, Ordering::Release);
             });
-            session.run(&shutdown, |_| {
+            run(&session, &shutdown, |_| {
                 texts += 1;
                 true
             });
@@ -445,7 +547,7 @@ mod tests {
             },
         };
         let mut seen = Vec::new();
-        session.run(&AtomicBool::new(false), |text| {
+        run(&session, &AtomicBool::new(false), |text| {
             seen.push(text.to_owned());
             false
         });
@@ -472,7 +574,7 @@ mod tests {
             },
         };
         let mut seen = Vec::new();
-        session.run(&AtomicBool::new(false), |text| {
+        run(&session, &AtomicBool::new(false), |text| {
             seen.push(text.to_owned());
             false
         });

@@ -151,8 +151,7 @@ impl ChartWorkspace {
             self.say(tr!("There is no chart to take a picture of yet."), true);
             return;
         }
-        self.tools.disarm();
-        self.tools.disarm_zoom();
+        self.tools.put_down();
         self.snapshot.selecting = Some(Selecting::default());
     }
 
@@ -200,7 +199,7 @@ impl ChartWorkspace {
             self.snapshot.selecting = None;
             return false;
         }
-        let layer = portion_overlay::shield(ctx, Id::new(("snapshot-select", self.id)), grid);
+        let layer = portion_overlay::shield(ctx, Id::unique(("snapshot-select", self.id)), grid);
         let input = Input::read(ctx, layer.hovered());
         let bodies: Vec<Rect> = regions.iter().map(|region| region.body).collect();
         let area = union(regions.iter().map(|region| region.frame));
@@ -257,7 +256,8 @@ impl ChartWorkspace {
         portion: Option<Rect>,
     ) -> Result<ChartCapture, CaptureError> {
         let options = self.snapshot_prefs().options();
-        let mut parts = self.chart_parts(ctx, index, options.include_trading);
+        let mut parts =
+            self.chart_parts(ctx, index, options.include_trading, crate::clock::now_ms());
         parts.logo = cached_logo_image(ctx, &parts.symbol, parts.source);
         ChartCapture::new(
             &self.charts[index].chart,

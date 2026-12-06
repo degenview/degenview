@@ -47,7 +47,7 @@ fn watchlist(id: u64, entries: usize) -> RawDoc {
 
 fn alert(id: u64, tick: i64) -> RawDoc {
     RawDoc(
-        json!({"id": id, "asset": {"symbol": "BTC"}, "condition": {"Above": 100.0}, "currency": "USD",
+        json!({"id": id, "asset": {"symbol": "BTC"}, "condition": {"Above": 100.0}, "unit": "Quote",
         "frequency": "Once", "state": "Active", "note": "", "armed": tick % 2 == 0,
         "previous_value": tick as f64, "last_fingerprint": format!("f{tick}"),
         "created_at_ms": 1, "updated_at_ms": tick, "webhook_endpoint_ids": [], "webhook_message": null}),
@@ -195,7 +195,7 @@ fn what_portfolios_and_paper_accounts_cost() {
                 key: "binance:BTCUSDT".into(),
                 symbol: "BTC".into(),
                 name: "Bitcoin".into(),
-                source: crate::model::DataSource::Binance,
+                source: degenview_market_core::DataSource::Binance,
                 quote_currency: PortfolioCurrency::Usd,
                 metadata: Default::default(),
             },
@@ -236,7 +236,7 @@ fn what_portfolios_and_paper_accounts_cost() {
     let instrument = crate::model::paper::PaperInstrument::chart(
         "BTCUSDT",
         "BTCUSDT",
-        crate::model::DataSource::Binance,
+        degenview_market_core::DataSource::Binance,
     );
     for n in 0..2_000u64 {
         snapshot.fills.push(PaperFill {

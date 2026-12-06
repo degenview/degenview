@@ -5,7 +5,7 @@
 //! 8-digit RRGGBBAA hex string and `width` as an integer. A missing key means "as the script has
 //! it", and a key that matches no output is ignored.
 
-use super::{ColorOutput, DISPLAY_PANE, MarkerKind, PlotStyle};
+use super::{ColorOutput, DISPLAY_PANE, DISPLAY_STATUS_LINE, MarkerKind, PlotStyle};
 use crate::pine::compiler::program::VisualOutput;
 use std::collections::HashMap;
 
@@ -141,9 +141,9 @@ impl StyleOverrides {
             .collect()
     }
 
-    /// `output` with the user's style choices applied. A hidden plot, marker or candle stays in the
-    /// output with its pane display cleared, because a `fill()` may still reference a hidden plot;
-    /// the other kinds are dropped.
+    /// `output` with the user's style choices applied. A hidden plot, hline, marker or candle stays
+    /// in the output with its pane display cleared, because a `fill()` may still span a hidden plot
+    /// or hline; the other kinds are dropped.
     pub fn apply(&self, output: &VisualOutput) -> VisualOutput {
         if self.raw.is_empty() {
             return output.clone();
@@ -152,7 +152,8 @@ impl StyleOverrides {
 
         for plot in &mut result.plots {
             if self.is_hidden(StyleKind::Plot, plot.id) {
-                plot.display &= !DISPLAY_PANE;
+                // A plot switched off is gone from the legend too.
+                plot.display &= !(DISPLAY_PANE | DISPLAY_STATUS_LINE);
             }
             if let Some(override_color) = self.color(StyleKind::Plot, plot.id) {
                 plot.color = recolored(plot.color, override_color);
@@ -167,10 +168,10 @@ impl StyleOverrides {
             }
         }
 
-        result
-            .hlines
-            .retain(|line| !self.is_hidden(StyleKind::Hline, line.id));
         for line in &mut result.hlines {
+            if self.is_hidden(StyleKind::Hline, line.id) {
+                line.display &= !DISPLAY_PANE;
+            }
             if let Some(color) = self.color(StyleKind::Hline, line.id) {
                 line.color = color;
             }
@@ -205,7 +206,7 @@ impl StyleOverrides {
 
         for candle in &mut result.candles {
             if self.is_hidden(StyleKind::Candle, candle.id) {
-                candle.display &= !DISPLAY_PANE;
+                candle.display &= !(DISPLAY_PANE | DISPLAY_STATUS_LINE);
             }
             let body = self.color(StyleKind::Candle, candle.id);
             let wick = self.color(StyleKind::CandleWick, candle.id);
@@ -280,7 +281,11 @@ pub fn style_rows(output: &VisualOutput) -> Vec<StyleRow> {
             );
         }
     }
-    for line in &output.hlines {
+    for line in output
+        .hlines
+        .iter()
+        .filter(|l| l.display & DISPLAY_PANE != 0)
+    {
         push_row(
             &mut rows,
             &mut counts,
@@ -494,7 +499,7 @@ fn styled(outputs: Vec<ColorOutput>, kind: StyleKind, style: &StyleOverrides) ->
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::outputs::{DISPLAY_ALL, PlotOutput, PlotStyle};
+    use crate::pine::outputs::{DISPLAY_ALL, HorizontalLine, LineStyle, PlotOutput, PlotStyle};
     use std::collections::HashMap;
 
     fn plot(id: usize, color: u32) -> PlotOutput {
@@ -538,6 +543,28 @@ mod tests {
         assert_eq!(applied.plots[0].display & DISPLAY_PANE, 0);
         assert_eq!(applied.plots[1].color, 0x0000FFFF);
         assert_eq!(applied.plots[1].line_width, 6);
+    }
+
+    #[test]
+    fn a_hidden_hline_stays_for_the_fill_that_spans_it() {
+        let mut output = VisualOutput::default();
+        output.hlines.push(HorizontalLine {
+            id: 4,
+            value: 80.0,
+            color: 0xFF0000FF,
+            title: None,
+            style: LineStyle::Dashed,
+            width: 1,
+            display: DISPLAY_ALL,
+        });
+        let raw = HashMap::from([(
+            StyleOverrides::key(StyleKind::Hline, 4, StyleAttribute::Visible),
+            "false".to_owned(),
+        )]);
+        let applied = StyleOverrides::new(raw).apply(&output);
+
+        assert_eq!(applied.hlines.len(), 1);
+        assert_eq!(applied.hlines[0].display & DISPLAY_PANE, 0);
     }
 
     #[test]

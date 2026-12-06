@@ -3,7 +3,6 @@
 //! setting that means nothing for the type on screen is not offered.
 
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::model::chart::kind::{
     AreaSettings, BarSettings, BaselineSettings, CandleSettings, ChartGroup, ChartType,
     ColumnSettings, ConstructionSource, HlcAreaSettings, LineDash, LineSettings, PriceSource,
@@ -14,6 +13,7 @@ use crate::ui::chart::series::{HLC_FILL_ALPHA, color as paint_color, line_defaul
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Id, Ui, color_picker::Alpha, vec2};
 
 type Pair = (Rgba, Rgba);
@@ -41,7 +41,7 @@ pub fn show(
     let types: Vec<ChartType> = ChartGroup::ALL
         .into_iter()
         .flat_map(ChartType::in_group)
-        .filter(|kind| kind.supported_by(source))
+        .filter(|kind| kind.supported_by(source, card.has_volume(source)))
         .collect();
     let labels: Vec<String> = types.iter().map(|kind| kind.label().to_owned()).collect();
     let selected = types.iter().position(|kind| *kind == current).unwrap_or(0);
@@ -57,7 +57,7 @@ pub fn show(
         }
     };
     if let Some(index) = card::card(ui, Icon::BarChart, tr!("Style"), Some(hint), |ui| {
-        kit::menu_picker(ui, 170.0, &labels, selected, true)
+        kit::menu_picker_fitted(ui, 170.0, &labels, selected, true)
     }) {
         card.set_chart_type(types[index]);
     }
@@ -437,9 +437,10 @@ pub(in crate::ui) fn number_field_sized(
             .inner
         })
         .inner;
+    let cancelled = kit::focus::left_by_escape(&response);
     // Only text the user changed is a new value: the shown one is rounded, and leaving the
     // field must not round the value to it.
-    if response.lost_focus() && result.is_none() && text.trim() != shown.trim() {
+    if response.lost_focus() && !cancelled && result.is_none() && text.trim() != shown.trim() {
         result = text.trim().parse::<f64>().ok();
     }
     if response.has_focus() {
@@ -883,7 +884,7 @@ mod tests {
         for _ in 0..2 {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 let start = ui.cursor().top();
-                show(ui, card, source, Id::new("test-chart"), |_, _| {});
+                show(ui, card, source, Id::unique("test-chart"), |_, _| {});
                 height = ui.cursor().top() - start;
             });
             output.textures_delta.clear();
@@ -898,7 +899,7 @@ mod tests {
         for _ in 0..2 {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 ui.horizontal(|ui| {
-                    number_field(ui, Id::new("n"), 3.0, 1.0, 0.0..=9.0, 0);
+                    number_field(ui, Id::unique("n"), 3.0, 1.0, 0.0..=9.0, 0);
                     field = ui.min_rect().height();
                 });
                 ui.horizontal(|ui| {
@@ -919,6 +920,18 @@ mod tests {
             "field {field} picker {picker}"
         );
         assert_eq!(picker.round(), button.round());
+    }
+
+    #[test]
+    fn return_keeps_a_typed_number_and_escape_drops_it() {
+        let type_then_press = |key| {
+            let edit = Id::unique("n").with("edit");
+            kit::focus::testing::type_then_press(edit, Some("7"), key, |ui| {
+                number_field(ui, Id::unique("n"), 3.0, 1.0, 0.0..=9.0, 0)
+            })
+        };
+        assert_eq!(type_then_press(egui::Key::Enter), (vec![7.0], false));
+        assert_eq!(type_then_press(egui::Key::Escape), (Vec::new(), false));
     }
 
     #[test]

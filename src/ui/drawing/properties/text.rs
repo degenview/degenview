@@ -2,7 +2,7 @@
 
 use super::DrawingProperties;
 use super::rows::{Page, color_card, toggle_row};
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::drawings::style::{HorizontalAlign, TextOrientation, VerticalAlign};
 use crate::model::{Caps, Tool};
 use crate::ui::chart::settings::style::{number_field, picker_row};
@@ -44,10 +44,10 @@ impl DrawingProperties {
         if self.tool.caps().has(Caps::TEXT) {
             page.section(ui, tr!("Text"), None);
             let mut text = self.draft.text().to_owned();
-            let focused_id = Id::new("drawing-text");
+            let focused_id = Id::unique("drawing-text");
             let focused = ui.memory(|memory| memory.has_focus(focused_id));
             kit::field_frame(focused).show(ui, |ui| {
-                ui.add(
+                let response = ui.add(
                     egui::TextEdit::multiline(&mut text)
                         .id(focused_id)
                         .frame(egui::Frame::NONE)
@@ -56,6 +56,8 @@ impl DrawingProperties {
                         .desired_rows(3)
                         .desired_width(f32::INFINITY),
                 );
+                // What is typed is taken as typed: Esc only leaves the field, not the window.
+                kit::focus::left_by_escape(&response);
             });
             if text != self.draft.text() {
                 self.draft.set_text(&text);
@@ -72,17 +74,23 @@ impl DrawingProperties {
             None,
             &mut style.text.color,
         );
-        if let Some(size) = card::card(ui, Icon::TextFormat, tr!("Size"), None, |ui| {
-            number_field(
-                ui,
-                Id::new("drawing-text-size"),
-                f64::from(style.text.size),
-                1.0,
-                f64::from(crate::model::drawings::style::TEXT_SIZE_RANGE.0)
-                    ..=f64::from(crate::model::drawings::style::TEXT_SIZE_RANGE.1),
-                0,
-            )
-        }) {
+        if let Some(size) = card::card(
+            ui,
+            Icon::TextFormat,
+            tr_c!("text or image size", "Size"),
+            None,
+            |ui| {
+                number_field(
+                    ui,
+                    Id::unique("drawing-text-size"),
+                    f64::from(style.text.size),
+                    1.0,
+                    f64::from(crate::model::drawings::style::TEXT_SIZE_RANGE.0)
+                        ..=f64::from(crate::model::drawings::style::TEXT_SIZE_RANGE.1),
+                    0,
+                )
+            },
+        ) {
             style.text.size = size as f32;
         }
         toggle_row(ui, Icon::TextFormat, tr!("Bold"), "", &mut style.text.bold);
@@ -162,7 +170,7 @@ impl DrawingProperties {
                     card::card(ui, Icon::ArrowLeftRight, tr!("Width"), None, |ui| {
                         number_field(
                             ui,
-                            Id::new("drawing-box-width"),
+                            Id::unique("drawing-box-width"),
                             f64::from(style.wrapped_width()),
                             10.0,
                             f64::from(MIN_BOX_WIDTH)..=f64::from(MAX_BOX_WIDTH),

@@ -2,7 +2,6 @@
 //! update channel and a copyable build summary, the project links, and the copyright line.
 
 use crate::build_info::{BUILD_ID, VERSION};
-use crate::format::civil_from_days;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
 use crate::service::update::check::Channel;
@@ -10,6 +9,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::window::{update_indicator, update_sheet};
 use crate::ui::{kit, theme};
+use degenview_market_core::calendar::civil_from_days;
 use eframe::egui::{self, Color32, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -544,7 +544,7 @@ fn footer(
                                 let mut choice = host.channel();
                                 kit::segmented(
                                     ui,
-                                    egui::Id::new("about-update-channel"),
+                                    egui::Id::unique("about-update-channel"),
                                     &Channel::ALL.map(|channel| (channel, channel.label())),
                                     &mut choice,
                                 );
@@ -908,7 +908,7 @@ fn row(ui: &mut Ui, icon: Icon, tint: Color32, title: &str, trailing: impl FnOnc
 
 /// "Copy" the build summary for a bug report; it reads "Copied" for a moment after.
 fn copy_button(ui: &mut Ui, build: Option<i64>) {
-    let copied_at = egui::Id::new("about-copied-at");
+    let copied_at = egui::Id::unique("about-copied-at");
     let now = ui.input(|input| input.time);
     let copied = ui
         .data(|data| data.get_temp::<f64>(copied_at))
@@ -1103,8 +1103,7 @@ mod tests {
             url: "https://example.test/r".to_owned(),
             installable,
             note: (!installable).then(|| "Download it manually.".to_owned()),
-            notes: Arc::default(),
-            coverage: Default::default(),
+            notes: Some(Arc::default()),
         }
     }
 

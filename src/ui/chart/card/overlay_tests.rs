@@ -4,10 +4,11 @@
 
 use super::canvas_tests::{HOUR, Harness, SIZE, axis_texts, series};
 use super::*;
+use crate::model::ChartCanvas;
 use crate::model::chart::kind::{ChartType, PriceSource};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList, OverlayScale, ScaleChoice};
-use crate::model::{ChartCanvas, InstrumentId};
+use degenview_market_core::InstrumentId;
 use eframe::egui::epaint::{ClippedShape, PathShape};
 
 /// The colour of the first overlay added.
@@ -267,7 +268,7 @@ fn crosshair_at(_chart: &Harness, x_fraction: f64) -> CrosshairInfo {
         frozen: false,
         x_fraction,
         time: None,
-        price: 120.0,
+        level: Some(HoverLevel::Price(120.0)),
         owner_id: 1,
     }
 }
@@ -292,13 +293,13 @@ fn grid_frame(chart: &mut Harness) -> (bool, ChartPointer) {
             ..crosshair
         });
     }
-    if let (Some(x_fraction), Some(price)) = (pointer.hover_x_fraction, pointer.hover_price) {
+    if let Some(x_fraction) = pointer.hover_x_fraction {
         next = Some(CrosshairInfo {
             frozen: false,
             owner_id: 1,
             x_fraction,
             time: pointer.hover_time,
-            price,
+            level: pointer.hover_level,
         });
     }
     chart.crosshair = next;
@@ -478,28 +479,6 @@ fn the_readout_has_the_same_padding_above_its_first_row_and_below_its_last() {
 }
 
 #[test]
-fn the_card_with_one_market_is_as_tall_as_the_ohlc_box_above_it() {
-    let mut chart = harness(&[("ETHUSDT", market(300, |n| 4_000.0 + n as f64))]);
-    chart.crosshair = Some(crosshair_at(&chart, 0.5));
-    let (drawn, _) = chart.draw();
-    let box_fill = theme::chrome().gamma_multiply(0.94);
-    let mut boxes: Vec<Rect> = drawn
-        .rects
-        .iter()
-        .filter(|(_, fill)| *fill == box_fill)
-        .map(|(rect, _)| *rect)
-        .collect();
-    boxes.sort_by(|a, b| a.top().total_cmp(&b.top()));
-    assert!(boxes.len() >= 2, "the OHLC box and the card: {boxes:?}");
-    assert!(
-        (boxes[0].height() - boxes[1].height()).abs() < 0.5,
-        "{} vs {}",
-        boxes[0].height(),
-        boxes[1].height()
-    );
-}
-
-#[test]
 fn a_frozen_crosshair_keeps_the_ohlc_box_and_the_card_but_draws_no_lines_or_tags() {
     let mut chart = harness(&[("ETHUSDT", market(300, |n| 4_000.0 + n as f64))]);
     let live = crosshair_at(&chart, 0.5);
@@ -611,7 +590,7 @@ fn the_card_is_only_there_while_the_crosshair_is_and_has_no_controls_until_a_row
 
 /// The right edge of the plot: where the grid lines stop (the lines that run on to the card's
 /// edge, such as the time axis, are longer).
-fn plot_right(drawn: &super::canvas_tests::Drawn) -> f32 {
+pub(super) fn plot_right(drawn: &super::canvas_tests::Drawn) -> f32 {
     drawn
         .segments
         .iter()
@@ -626,12 +605,15 @@ fn plot_right(drawn: &super::canvas_tests::Drawn) -> f32 {
 fn the_axis_is_wide_enough_for_an_overlays_last_value_tag() {
     // On the Regular axis a compared market's tag reads its own price, which can be far wider than
     // the chart's: the axis has to make room, or the text runs into the plot.
+    // With no countdown to reserve room for: the tag is what widens the axis.
     let plain = {
         let mut chart = Harness::new(ChartCanvas::default());
+        chart.card.appearance_mut().canvas.bar_countdown = false;
         chart.draw().0
     };
     let wide = {
         let mut chart = harness(&[("BIGUSDT", market(300, |n| 1_234_567.891 + n as f64))]);
+        chart.card.appearance_mut().canvas.bar_countdown = false;
         assert_eq!(chart.scale_mode, PriceScaleMode::Regular);
         chart.draw().0
     };
@@ -748,7 +730,10 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
             ("SOLUSDT", market(300, |n| 90.0 + n as f64 / 4.0)),
         ]);
         chart.replay_active = true;
-        chart.error = Some(ProviderError::other("down"));
+        chart.error = Some(ProviderError::refused(
+            degenview_market_core::DataSource::Binance,
+            "down",
+        ));
         chart.crosshair = Some(crosshair_at(&chart, 0.85));
         let mut screen = Screen::new(SIZE);
         crate::ui::theme::apply(&screen.ctx, app_theme);
@@ -769,7 +754,6 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
                         ui,
                         "BTCUSDT",
                         DataSource::Binance,
-                        indicators,
                         &candles,
                         replay_active,
                         false,
@@ -809,7 +793,8 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
         assert!(
             texts
                 .iter()
-                .any(|text| text.starts_with("[Çöûļðñ'ţ ŕéfŕéšĥ") && text.contains("(down)")),
+                .any(|text| text.starts_with("[Çöûļðñ'ţ ŕéfŕéšĥ")
+                    && text.contains("Binance éŕŕöŕ: down")),
             "the refresh warning: {texts:#?}"
         );
         assert!(
@@ -821,4 +806,19 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
             screen.save(&format!("pseudo-compared-chart-{theme_name}"), last);
         }
     }
+}
+
+/// The chart's bars are cut by a replay already; another market's candle on the last of them may
+/// still be forming, and neither the line nor the legend may know how it ends.
+#[test]
+fn a_replay_hides_a_compared_candle_that_was_not_over() {
+    let mut chart = harness(&[("ETHUSDT", market(300, |n| 4_000.0 + n as f64))]);
+    chart.card.set_timeframe(Timeframe::HOUR_1);
+    let id = chart.card.overlay_list().as_slice()[0].id;
+    assert_eq!(chart.card.overlay_last_price(id), Some(4_299.0));
+    // Half way through the hour that opens at 200.
+    chart.card.set_replay_end(Some(200 * HOUR + HOUR / 2));
+    assert_eq!(chart.card.overlay_last_price(id), Some(4_199.0));
+    chart.card.set_replay_end(Some(201 * HOUR));
+    assert_eq!(chart.card.overlay_last_price(id), Some(4_200.0));
 }

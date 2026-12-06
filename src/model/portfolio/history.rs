@@ -5,13 +5,14 @@
 //! Everything here is a function of its arguments, so the host runs it on a worker thread and
 //! the tests need no clock, network or database.
 
-use crate::model::Kline;
 use crate::model::portfolio::accounting::{holdings_and_closed, net_contributions};
+use crate::model::portfolio::gaps::{HistoryGap, KeyState};
 use crate::model::portfolio::{
     PortfolioAsset, PortfolioLedgerSnapshot, PortfolioQuote, PortfolioSnapshot,
     PortfolioTransaction,
 };
-use std::collections::{BTreeMap, HashMap, HashSet};
+use degenview_market_core::{DataSource, Kline};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 pub const DAY_MS: i64 = 86_400_000;
 /// A candle older than this is no quote at all: the market was not traded then.
@@ -48,58 +49,196 @@ pub fn start_of_day(ms: i64, zone: impl ZoneOffset) -> i64 {
     midnight - zone.offset_secs(guess) * 1_000
 }
 
+/// The last moment a stored time may name, the end of the year 9999: what lies beyond is not a
+/// time but a corrupt number, and doing calendar sums with it overflows.
+const LAST_MOMENT_MS: i64 = 253_402_300_799_000;
+
+/// A time read from storage, kept within the years every calendar calculation can do sums on.
+pub fn within_the_calendar(ms: i64) -> i64 {
+    ms.clamp(-LAST_MOMENT_MS, LAST_MOMENT_MS)
+}
+
+/// FNV-1a over 64 bits. The fingerprint is stored in a mark, so its hash is fixed here instead of
+/// borrowed from the standard library, whose hashers may change between Rust releases.
+struct Fnv(u64);
+
+impl Fnv {
+    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+
+    fn new() -> Self {
+        Self(Self::OFFSET)
+    }
+
+    fn bytes(&mut self, bytes: &[u8]) {
+        for byte in bytes {
+            self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(Self::PRIME);
+        }
+    }
+
+    fn number(&mut self, value: u64) {
+        self.bytes(&value.to_le_bytes());
+    }
+
+    fn text(&mut self, text: &str) {
+        self.number(text.len() as u64);
+        self.bytes(text.as_bytes());
+    }
+}
+
 /// Identifies the transactions of one portfolio as a history was computed from them: an edit,
 /// an addition or a deletion changes it, the order they are listed in does not.
-pub fn transactions_fingerprint(transactions: &[PortfolioTransaction]) -> u64 {
-    use std::hash::{Hash, Hasher};
+///
+/// Each transaction is the FNV-1a hash of, in this order: its id, portfolio id, the asset key
+/// (its byte length, then its bytes), the kind (one byte, its place among the variants, `Buy`
+/// first), the quantity (the bits of the `f64`), the price (one byte, 1 when there is one, then
+/// the bits, 0 without), the fee (bits), the timestamp and the time it was last updated. Numbers
+/// are little-endian, 8 bytes. The transactions' hashes are added up, wrapping.
+pub fn transactions_fingerprint<'a>(
+    transactions: impl IntoIterator<Item = &'a PortfolioTransaction>,
+) -> u64 {
     transactions
-        .iter()
+        .into_iter()
         .map(|tx| {
-            let mut hasher = std::collections::hash_map::DefaultHasher::new();
-            tx.id.hash(&mut hasher);
-            tx.portfolio_id.hash(&mut hasher);
-            tx.asset.key.hash(&mut hasher);
-            std::mem::discriminant(&tx.kind).hash(&mut hasher);
-            tx.quantity.to_bits().hash(&mut hasher);
-            tx.price.map(f64::to_bits).hash(&mut hasher);
-            tx.fee.to_bits().hash(&mut hasher);
-            tx.timestamp.hash(&mut hasher);
-            tx.updated_at.hash(&mut hasher);
-            hasher.finish()
+            let mut hash = Fnv::new();
+            hash.number(tx.id);
+            hash.number(tx.portfolio_id);
+            hash.text(&tx.asset.key);
+            hash.bytes(&[tx.kind as u8]);
+            hash.number(tx.quantity.to_bits());
+            hash.bytes(&[u8::from(tx.price.is_some())]);
+            hash.number(tx.price.map_or(0, f64::to_bits));
+            hash.number(tx.fee.to_bits());
+            hash.number(tx.timestamp as u64);
+            hash.number(tx.updated_at as u64);
+            hash.0
         })
         .fold(0u64, u64::wrapping_add)
 }
 
-/// Where a portfolio's daily history must be (re)built from, or `None` when it is up to date.
-/// An edited ledger invalidates from the edit's day; otherwise only the days after the newest
-/// stored point are missing; with nothing stored the history starts at the first transaction.
+/// What `rebuild_start` needs to know of a portfolio's own transactions every frame, and a pass
+/// over them gives: the fingerprint, and the moment of the first.
+#[derive(Debug)]
+struct Own {
+    basis: u64,
+    first_transaction: Option<i64>,
+}
+
+/// What is known of the portfolios' own transactions, kept for as long as the ledger they were
+/// computed from stands: `rebuild_start` needs it every frame for a portfolio whose history is
+/// marked and missing days, and a fingerprint reads every transaction. Whoever replaces the ledger
+/// [`clear`](Self::clear)s it.
+#[derive(Debug, Default)]
+pub struct Bases(HashMap<u64, Own>);
+
+impl Bases {
+    fn of(&mut self, snapshot: &PortfolioLedgerSnapshot, portfolio_id: u64) -> &Own {
+        self.0.entry(portfolio_id).or_insert_with(|| Own {
+            basis: transactions_fingerprint(
+                snapshot
+                    .transactions
+                    .iter()
+                    .filter(|transaction| transaction.portfolio_id == portfolio_id),
+            ),
+            first_transaction: first_transaction(snapshot, portfolio_id),
+        })
+    }
+
+    pub fn clear(&mut self) {
+        self.0.clear();
+    }
+}
+
+/// The moment of the portfolio's first transaction: no stretch of its history begins before it.
+pub fn first_transaction(snapshot: &PortfolioLedgerSnapshot, portfolio_id: u64) -> Option<i64> {
+    snapshot
+        .transactions
+        .iter()
+        .filter(|transaction| transaction.portfolio_id == portfolio_id)
+        .map(|transaction| transaction.timestamp)
+        .min()
+}
+
+/// Where a portfolio's daily history must be (re)built from, or `None` when it is up to date:
+/// the earliest of the day an edit invalidated, the first day missing after the newest stored
+/// point (the first transaction's, with nothing stored), and a stretch that left out an asset
+/// once it is due to be tried again.
+///
+/// A day an edit invalidated or that is missing, but that the portfolio's mark says was rebuilt
+/// today from these very transactions, is not asked for again: what could not be priced waits for
+/// the mark's time (see [`UnpricedHistory::has_tried`]), however many frames come before it, and
+/// for the next day, which may be one it can be priced on.
 pub fn rebuild_start(
     portfolio_id: u64,
     snapshot: &PortfolioLedgerSnapshot,
     now_ms: i64,
     zone: impl ZoneOffset + Copy,
+    bases: &mut Bases,
 ) -> Option<i64> {
     let today = start_of_day(now_ms, zone);
-    if let Some(invalidated) = snapshot.invalidated_after.get(&portfolio_id) {
-        return Some(start_of_day(*invalidated, zone).min(today));
-    }
+    let mark = snapshot.unpriced_history.get(&portfolio_id);
+    let own = bases.of(snapshot, portfolio_id);
+    let (basis, first) = (own.basis, own.first_transaction);
+    // One definition of where a stretch may begin, for every reason to rebuild: not before the
+    // portfolio's first transaction, which `UnpricedHistory::settle` reads the same way, and not
+    // after today.
+    let stretch_start = |ms: i64| {
+        let ms = first.map_or(ms, |first| ms.max(first));
+        start_of_day(ms.min(now_ms), zone)
+    };
+    let invalidated = snapshot
+        .invalidated_after
+        .get(&portfolio_id)
+        .map(|invalidated| stretch_start(*invalidated));
+    let due = mark
+        .filter(|mark| mark.is_due(now_ms))
+        .map(|mark| stretch_start(mark.from));
     let latest = snapshot
         .historical_snapshots
         .iter()
         .filter(|point| point.portfolio_id == portfolio_id)
         .map(|point| point.timestamp)
         .max();
-    if let Some(latest) = latest {
+    let missing = match latest {
         // The next midnight, found from the calendar: a day is not always 24 hours.
-        let next = start_of_day(start_of_day(latest, zone) + DAY_MS + DAY_MS / 2, zone);
-        return (next <= today).then_some(next);
-    }
-    snapshot
-        .transactions
-        .iter()
-        .filter(|transaction| transaction.portfolio_id == portfolio_id)
-        .map(|transaction| start_of_day(transaction.timestamp, zone))
-        .min()
+        Some(latest) => Some(start_of_day(
+            start_of_day(latest, zone) + DAY_MS + DAY_MS / 2,
+            zone,
+        ))
+        .filter(|next| *next <= today)
+        .map(stretch_start),
+        None => first.map(stretch_start),
+    };
+    let untried = [invalidated, missing]
+        .into_iter()
+        .flatten()
+        .filter(|start| !mark.is_some_and(|mark| mark.has_tried(*start, basis, now_ms, zone)));
+    untried.chain(due).min()
+}
+
+/// A rebuilt stretch of one portfolio's daily history, ready to store.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RebuiltHistory {
+    pub portfolio_id: u64,
+    /// The first day rebuilt: the stored points from here on are replaced by `snapshots`.
+    pub from: i64,
+    /// The moment the rebuild priced up to.
+    pub through: i64,
+    /// The run of the app that made it ([`UnpricedHistory::run`]).
+    pub run: u64,
+    /// The stretch's points; none when no asset could be priced at all, so the stored points
+    /// before the edits that invalidated the rest stay as they are and only what could not be
+    /// priced is kept.
+    pub snapshots: Option<Vec<PortfolioSnapshot>>,
+    /// The assets held in the stretch whose candles could not be had, or begin late, by key.
+    pub gaps: BTreeMap<String, HistoryGap>,
+    /// For the assets that begin late, the day their candles begin.
+    pub priced_from: BTreeMap<String, i64>,
+    /// The assets held in the stretch whose candles were had.
+    pub priced: BTreeSet<String>,
+    /// The keys the gaps that wait for one wait for, as they were before the candles were asked
+    /// for.
+    pub keys: HashMap<DataSource, KeyState>,
 }
 
 /// The last daily bar that had finished by `ms`, in bars sorted by open time. A bar still
@@ -112,7 +251,9 @@ fn last_finished_bar_at(bars: &[Kline], ms: i64) -> Option<&Kline> {
 /// One snapshot per day from `start` through `end`, each at that day's local midnight: the
 /// holdings after every transaction before it, priced at the close of the last daily candle
 /// that had finished by then. `transactions` are the portfolio's own; `bars` are daily candles
-/// by asset key. A day with an unpriced holding is flagged incomplete.
+/// by asset key. A day with a holding that has no price, whatever the reason (the candles could
+/// not be had, or begin after the day), is a point all the same, flagged incomplete: its value
+/// leaves that holding out.
 pub fn build_snapshots(
     portfolio_id: u64,
     transactions: &[PortfolioTransaction],
@@ -163,6 +304,7 @@ pub fn build_snapshots(
     points
 }
 
+/// The portfolio at `at`, flagged incomplete when `quotes` leave a holding unpriced.
 fn snapshot_at(
     portfolio_id: u64,
     ids: &HashSet<u64>,
@@ -289,11 +431,23 @@ pub fn sum_intraday(series: &[Vec<PortfolioSnapshot>]) -> Vec<PortfolioSnapshot>
         .collect()
 }
 
+/// [`rebuild_start`] with nothing remembered, for a test that asks once.
+#[cfg(test)]
+pub(crate) fn rebuild_start_fresh(
+    portfolio_id: u64,
+    snapshot: &PortfolioLedgerSnapshot,
+    now_ms: i64,
+    zone: impl ZoneOffset + Copy,
+) -> Option<i64> {
+    rebuild_start(portfolio_id, snapshot, now_ms, zone, &mut Bases::default())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use crate::model::portfolio::gaps::UnpricedHistory;
     use crate::model::portfolio::{PortfolioCurrency, PortfolioSource, PortfolioTransactionType};
+    use degenview_market_core::DataSource;
 
     fn asset() -> PortfolioAsset {
         PortfolioAsset {
@@ -366,23 +520,266 @@ mod tests {
         let now = day(20) + 7 * 3_600_000;
 
         // Nothing stored yet: the first transaction's day.
-        assert_eq!(rebuild_start(1, &ledger, now, 0), Some(day(10)));
+        assert_eq!(rebuild_start_fresh(1, &ledger, now, 0), Some(day(10)));
         // Another portfolio has no transactions at all.
-        assert_eq!(rebuild_start(2, &ledger, now, 0), None);
+        assert_eq!(rebuild_start_fresh(2, &ledger, now, 0), None);
 
         // Stored through day 15: the day after.
         ledger.historical_snapshots.push(snapshot_point(day(15)));
-        assert_eq!(rebuild_start(1, &ledger, now, 0), Some(day(16)));
+        assert_eq!(rebuild_start_fresh(1, &ledger, now, 0), Some(day(16)));
 
         // Stored through today: nothing to do.
         ledger.historical_snapshots.push(snapshot_point(day(20)));
-        assert_eq!(rebuild_start(1, &ledger, now, 0), None);
+        assert_eq!(rebuild_start_fresh(1, &ledger, now, 0), None);
 
         // An edit invalidates from its day, never past today.
         ledger.invalidated_after.insert(1, day(12) + 9_999);
-        assert_eq!(rebuild_start(1, &ledger, now, 0), Some(day(12)));
+        assert_eq!(rebuild_start_fresh(1, &ledger, now, 0), Some(day(12)));
         ledger.invalidated_after.insert(1, day(40));
-        assert_eq!(rebuild_start(1, &ledger, now, 0), Some(day(20)));
+        assert_eq!(rebuild_start_fresh(1, &ledger, now, 0), Some(day(20)));
+    }
+
+    #[test]
+    fn points_that_end_before_the_first_transaction_do_not_start_a_stretch_before_it() {
+        let day = |n: i64| n * DAY_MS;
+        // The points are an earlier ledger's: what was bought on day 2 is gone, and the first
+        // transaction left is on day 10.
+        let mut ledger = PortfolioLedgerSnapshot::default();
+        ledger.transactions.push(buy(1, day(10) + 5_000, 1.0, 10.0));
+        ledger.historical_snapshots.push(snapshot_point(day(5)));
+        let now = day(20) + 7 * 3_600_000;
+        assert_eq!(
+            rebuild_start_fresh(1, &ledger, now, 0),
+            Some(day(10)),
+            "not the day after the points, which is before anything was held"
+        );
+    }
+
+    #[test]
+    fn a_stretch_that_left_out_an_asset_is_rebuilt_once_it_is_due() {
+        let day = |n: i64| n * DAY_MS;
+        let mut ledger = PortfolioLedgerSnapshot::default();
+        ledger.transactions.push(buy(1, day(10) + 5_000, 1.0, 10.0));
+        ledger.historical_snapshots.push(snapshot_point(day(20)));
+        let now = day(20) + 7 * 3_600_000;
+        ledger.unpriced_history.insert(
+            1,
+            UnpricedHistory {
+                from: day(12),
+                gaps: BTreeMap::from([("binance:BTCUSDT".to_owned(), HistoryGap::Unreachable)]),
+                retry_at: Some(now + 1),
+                attempts: 1,
+                ..Default::default()
+            },
+        );
+        // Up to date otherwise, and not due yet.
+        assert_eq!(rebuild_start_fresh(1, &ledger, now, 0), None);
+        // Due: from where the stretch began.
+        assert_eq!(rebuild_start_fresh(1, &ledger, now + 1, 0), Some(day(12)));
+        // An edit before it starts there; missing days after it do not.
+        ledger.invalidated_after.insert(1, day(11));
+        assert_eq!(rebuild_start_fresh(1, &ledger, now + 1, 0), Some(day(11)));
+        ledger.invalidated_after.clear();
+        ledger.historical_snapshots = vec![snapshot_point(day(15))];
+        assert_eq!(rebuild_start_fresh(1, &ledger, now + 1, 0), Some(day(12)));
+        assert_eq!(rebuild_start_fresh(1, &ledger, now, 0), Some(day(16)));
+    }
+
+    #[test]
+    fn a_mark_never_rebuilds_from_before_the_first_transaction_or_after_today() {
+        let day = |n: i64| n * DAY_MS;
+        let mut ledger = PortfolioLedgerSnapshot::default();
+        ledger.transactions.push(buy(1, day(10) + 5_000, 1.0, 10.0));
+        ledger.historical_snapshots.push(snapshot_point(day(20)));
+        let now = day(20) + 7 * 3_600_000;
+        for (from, start) in [
+            (0, Some(day(10))),
+            (i64::MIN, Some(day(10))),
+            (day(15), Some(day(15))),
+            (i64::MAX, Some(day(20))),
+        ] {
+            ledger
+                .unpriced_history
+                .insert(1, UnpricedHistory::to_rebuild_from(from));
+            assert_eq!(rebuild_start_fresh(1, &ledger, now, 0), start, "{from}");
+        }
+    }
+
+    /// A ledger of portfolio `id` with one purchase on day 10, nothing stored, and a mark of
+    /// what a rebuild at `now` could not price, built from those very transactions.
+    fn tried(id: u64, now: i64, retry_at: Option<i64>) -> PortfolioLedgerSnapshot {
+        let mut ledger = PortfolioLedgerSnapshot::default();
+        let mut bought = buy(1, 10 * DAY_MS + 5_000, 1.0, 10.0);
+        bought.portfolio_id = id;
+        ledger.transactions.push(bought);
+        let basis = transactions_fingerprint(&ledger.transactions);
+        ledger.unpriced_history.insert(
+            id,
+            UnpricedHistory {
+                from: 10 * DAY_MS,
+                gaps: BTreeMap::from([("binance:BTCUSDT".to_owned(), HistoryGap::Unreachable)]),
+                retry_at,
+                attempts: 1,
+                basis,
+                through: now,
+                ..Default::default()
+            },
+        );
+        ledger
+    }
+
+    #[test]
+    fn a_stretch_that_priced_nothing_is_not_asked_for_again_until_its_mark_is_due() {
+        let now = 20 * DAY_MS + 3_600_000;
+        let mut ledger = tried(1, now, Some(now + 600_000));
+        // Nothing stored, so every frame sees the missing days; the mark says they were tried.
+        for later in [now, now + 1_000, now + 599_999] {
+            assert_eq!(rebuild_start_fresh(1, &ledger, later, 0), None, "{later}");
+        }
+        assert_eq!(
+            rebuild_start_fresh(1, &ledger, now + 600_000, 0),
+            Some(10 * DAY_MS),
+            "due: the whole stretch"
+        );
+        // A mark waiting for a key or a change is never due by the clock, and the rest of the day
+        // is no reason either.
+        ledger.unpriced_history.get_mut(&1).unwrap().retry_at = None;
+        assert_eq!(rebuild_start_fresh(1, &ledger, 21 * DAY_MS - 1, 0), None);
+        // A day the stretch did not reach is not covered by it.
+        ledger
+            .historical_snapshots
+            .push(snapshot_point(20 * DAY_MS));
+        assert_eq!(
+            rebuild_start_fresh(1, &ledger, 22 * DAY_MS, 0),
+            Some(21 * DAY_MS),
+            "new days are rebuilt as they come"
+        );
+    }
+
+    #[test]
+    fn a_stretch_that_stored_nothing_is_tried_again_on_the_next_day_not_before() {
+        // Nothing stored, because what the portfolio holds could not be priced for the days so far:
+        // the market may be priced on tomorrow, so tomorrow asks again, once.
+        let now = 20 * DAY_MS + 3_600_000;
+        let mut ledger = tried(1, now, None);
+        ledger.unpriced_history.get_mut(&1).unwrap().gaps =
+            BTreeMap::from([("binance:BTCUSDT".to_owned(), HistoryGap::StartsLate)]);
+        assert_eq!(rebuild_start_fresh(1, &ledger, 21 * DAY_MS - 1, 0), None);
+        let tomorrow = 21 * DAY_MS + 60_000;
+        assert_eq!(
+            rebuild_start_fresh(1, &ledger, tomorrow, 0),
+            Some(10 * DAY_MS),
+            "the whole stretch, since nothing of it was stored"
+        );
+        // Rebuilt then, with nothing to store again: not asked again that day.
+        ledger.unpriced_history.get_mut(&1).unwrap().through = tomorrow;
+        assert_eq!(
+            rebuild_start_fresh(1, &ledger, tomorrow + 3_600_000, 0),
+            None
+        );
+        assert_eq!(
+            rebuild_start_fresh(1, &ledger, 22 * DAY_MS, 0),
+            Some(10 * DAY_MS)
+        );
+    }
+
+    #[test]
+    fn the_fingerprint_is_read_once_while_the_ledger_stands() {
+        let now = 20 * DAY_MS;
+        let mut ledger = tried(1, now, None);
+        let mut bases = Bases::default();
+        assert_eq!(rebuild_start(1, &ledger, now + 1, 0, &mut bases), None);
+        // A transaction slipped in behind the cache's back is not seen: the cache is the owner of
+        // the ledger's word until it is cleared.
+        let mut edited = buy(2, 12 * DAY_MS, 1.0, 10.0);
+        edited.portfolio_id = 1;
+        ledger.transactions.push(edited);
+        assert_eq!(rebuild_start(1, &ledger, now + 2, 0, &mut bases), None);
+        bases.clear();
+        assert_eq!(
+            rebuild_start(1, &ledger, now + 3, 0, &mut bases),
+            Some(10 * DAY_MS)
+        );
+    }
+
+    #[test]
+    fn a_change_to_the_transactions_asks_again_whatever_the_marks_time() {
+        let now = 20 * DAY_MS;
+        let mut ledger = tried(1, now, Some(now + 600_000));
+        assert_eq!(rebuild_start_fresh(1, &ledger, now + 1_000, 0), None);
+        let mut edited = buy(2, 12 * DAY_MS, 1.0, 10.0);
+        edited.portfolio_id = 1;
+        ledger.transactions.push(edited);
+        assert_eq!(
+            rebuild_start_fresh(1, &ledger, now + 1_000, 0),
+            Some(10 * DAY_MS),
+            "built from other transactions"
+        );
+    }
+
+    #[test]
+    fn an_edit_to_another_portfolio_does_not_ask_about_this_ones_unpriced_stretch() {
+        let now = 20 * DAY_MS;
+        let mut ledger = tried(1, now, Some(now + 600_000));
+        let mut other = buy(5, 12 * DAY_MS, 1.0, 10.0);
+        other.portfolio_id = 2;
+        ledger.transactions.push(other);
+        ledger.invalidated_after.insert(2, 12 * DAY_MS);
+        assert_eq!(rebuild_start_fresh(1, &ledger, now + 1_000, 0), None);
+        assert_eq!(
+            rebuild_start_fresh(2, &ledger, now + 1_000, 0),
+            Some(12 * DAY_MS)
+        );
+    }
+
+    #[test]
+    fn a_stretch_tried_before_a_restart_is_not_asked_for_after_it() {
+        // The marks are the ledger's, which is what a restart reads back.
+        let now = 20 * DAY_MS;
+        let ledger = tried(1, now, Some(now + 600_000));
+        let restarted: PortfolioLedgerSnapshot =
+            serde_json::from_str(&serde_json::to_string(&ledger).unwrap()).unwrap();
+        assert_eq!(rebuild_start_fresh(1, &restarted, now + 5, 0), None);
+        assert_eq!(
+            rebuild_start_fresh(1, &restarted, now + 600_000, 0),
+            Some(10 * DAY_MS)
+        );
+    }
+
+    #[test]
+    fn a_day_an_asset_with_no_candle_yet_is_held_on_is_a_point_flagged_incomplete() {
+        let day = |n: i64| n * DAY_MS;
+        let mut transactions = vec![buy(1, day(2) + 1_000, 1.0, 10.0)];
+        let mut late = buy(2, day(4) + 1_000, 1.0, 10.0);
+        late.asset.key = "late".into();
+        transactions.push(late.clone());
+        let bars = HashMap::from([
+            (
+                "binance:BTCUSDT".to_owned(),
+                (0..=9).map(|n| bar(day(n), 10.0)).collect(),
+            ),
+            (
+                "late".to_owned(),
+                (7..=9).map(|n| bar(day(n), 10.0)).collect(),
+            ),
+        ]);
+        let assets = [asset(), late.asset];
+        let points = build_snapshots(1, &transactions, &assets, &bars, day(1), day(9), 0);
+        // Every day is there, whether the other asset's candles are missing or the late asset's
+        // begin after it: the days it is held on before its first candle has finished are
+        // flagged, and the others are whole.
+        let days: Vec<i64> = points.iter().map(|p| p.timestamp / DAY_MS).collect();
+        assert_eq!(days, (1..=9).collect::<Vec<_>>());
+        let flagged: Vec<i64> = points
+            .iter()
+            .filter(|point| !point.is_complete)
+            .map(|point| point.timestamp / DAY_MS)
+            .collect();
+        assert_eq!(flagged, [5, 6, 7]);
+        assert_eq!(
+            points[4].value, 10.0,
+            "what is priced of it is still counted"
+        );
     }
 
     #[test]
@@ -494,8 +891,26 @@ mod tests {
         let before = start_of_day(day(10) + 12 * 3_600_000, spring_forward);
         ledger.historical_snapshots.push(snapshot_point(before));
         let now = day(14);
-        let next = rebuild_start(1, &ledger, now, spring_forward).unwrap();
+        let next = rebuild_start_fresh(1, &ledger, now, spring_forward).unwrap();
         assert_eq!(next - before, 23 * 3_600_000);
+    }
+
+    #[test]
+    fn the_fingerprint_is_the_same_in_every_build() {
+        // The hash is FNV-1a over the encoding the function documents, so a stored mark means the
+        // same in any release. Worked out apart: a change to this number is a change
+        // to every stored basis.
+        let a = buy(1, 100, 1.0, 10.0);
+        assert_eq!(
+            transactions_fingerprint(std::slice::from_ref(&a)),
+            0xc76d_70cb_55e4_f46d
+        );
+        let b = buy(2, 200, 2.0, 11.0);
+        assert_eq!(
+            transactions_fingerprint(std::slice::from_ref(&b)),
+            0xa758_1747_d61a_b879
+        );
+        assert_eq!(transactions_fingerprint(&[a, b]), 0x6ec5_8813_2bff_ace6);
     }
 
     #[test]

@@ -7,8 +7,12 @@ use crate::ui::icons::Icon;
 use crate::ui::kit::{MEDIUM, REGULAR};
 use crate::ui::portfolio::blocks::{panel, text_at};
 use crate::ui::portfolio::charts::{self, HistoryInput};
+use crate::ui::portfolio::history_notice;
 use crate::ui::theme;
-use eframe::egui::{self, Align2, CursorIcon, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align, Align2, CursorIcon, Pos2, Rect, Sense, Stroke, Vec2, pos2};
+
+/// The space between the badge and the range control.
+const BADGE_GAP: f32 = 10.0;
 
 pub(super) fn history_card(
     ui: &mut egui::Ui,
@@ -22,7 +26,17 @@ pub(super) fn history_card(
         Icon::ChartUptrend,
         tr!("Portfolio Value"),
         |header, ui| {
-            history_range_control(header, &mut state.range);
+            let range = history_range_control(header, &mut state.range);
+            let room = header.max_rect();
+            history_notice::badge(
+                header,
+                Rect::from_min_max(
+                    pos2(room.left(), range.top()),
+                    pos2(range.left() - BADGE_GAP, range.bottom()),
+                ),
+                Align::Max,
+                input.unpriced,
+            );
             let loading =
                 input.is_loading_initial || (input.is_loading_history && input.history.is_empty());
             charts::show_history(
@@ -41,6 +55,7 @@ pub(super) fn history_card(
                     },
                     now_ms: input.now_ms,
                     utc_offset_secs: input.utc_offset_secs,
+                    unpriced: input.unpriced,
                 },
                 height,
             );
@@ -48,7 +63,8 @@ pub(super) fn history_card(
     );
 }
 
-fn history_range_control(ui: &mut egui::Ui, selected: &mut PortfolioHistoryRange) {
+/// The range segments; returns where they are.
+fn history_range_control(ui: &mut egui::Ui, selected: &mut PortfolioHistoryRange) -> Rect {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(195.0, 27.0), Sense::hover());
     let painter = ui.painter().clone();
     painter.rect_filled(rect, 7.0, theme::quaternary(0.6));
@@ -66,7 +82,7 @@ fn history_range_control(ui: &mut egui::Ui, selected: &mut PortfolioHistoryRange
         let response = ui
             .interact(
                 segment,
-                egui::Id::new(("portfolio-history-range", range.title())),
+                egui::Id::unique(("portfolio-history-range", range.title())),
                 Sense::click(),
             )
             .on_hover_cursor(CursorIcon::PointingHand);
@@ -99,4 +115,5 @@ fn history_range_control(ui: &mut egui::Ui, selected: &mut PortfolioHistoryRange
             },
         );
     }
+    rect
 }

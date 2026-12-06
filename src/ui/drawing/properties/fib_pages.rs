@@ -117,13 +117,13 @@ impl DrawingProperties {
             toggle_row(
                 ui,
                 Icon::RectFill,
-                features.second_fill,
+                features.second_fill.text(),
                 tr!("A second background, behind the other set of levels."),
                 &mut fib.second_fill,
             );
         }
         if !features.grid.is_empty() {
-            card::card(ui, Icon::Hash, features.grid, None, |ui| {
+            card::card(ui, Icon::Hash, features.grid.text(), None, |ui| {
                 color_well(ui, tr!("Grid color"), &mut fib.grid.color);
                 card::switch(ui, &mut fib.grid.enabled);
             });
@@ -138,7 +138,7 @@ impl DrawingProperties {
                 |ui| {
                     number_field(
                         ui,
-                        Id::new("fib-scale"),
+                        Id::unique("fib-scale"),
                         f64::from(fib.scale),
                         0.1,
                         0.0..=max,
@@ -225,7 +225,7 @@ impl DrawingProperties {
             if let Some(size) = card::card(ui, Icon::TextFormat, tr!("Font size"), None, |ui| {
                 number_field(
                     ui,
-                    Id::new("fib-font-size"),
+                    Id::unique("fib-font-size"),
                     f64::from(style.text.size),
                     1.0,
                     FONT_SIZES,
@@ -250,15 +250,15 @@ impl DrawingProperties {
         let lists = features.lists;
         let captions = features.captions;
         if !lists[0].is_empty() {
-            let list = (lists[0], captions[0]);
+            let list = (lists[0].text(), captions[0]);
             edit_list(ui, &mut page, 0, list, &mut fib.levels, false);
         }
         if !lists[1].is_empty() {
-            let list = (lists[1], captions[1]);
+            let list = (lists[1].text(), captions[1]);
             edit_list(ui, &mut page, 1, list, &mut fib.second, false);
         }
         if !lists[2].is_empty() {
-            let list = (lists[2], captions[2]);
+            let list = (lists[2].text(), captions[2]);
             edit_list(ui, &mut page, 2, list, &mut fib.third, features.corners);
         }
         ui.add_space(4.0);
@@ -325,7 +325,7 @@ struct Row {
 /// One level on one row: shown or not, its ratio, its colour, its look and where it is in the list.
 fn level_row(ui: &mut Ui, row: Row, level: &mut FibLevel) -> Option<RowAction> {
     let mut action = None;
-    let id = Id::new(("fib-level", row.id.0, row.id.1));
+    let id = Id::unique(("fib-level", row.id.0, row.id.1));
     kit::card_frame(false)
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
@@ -406,57 +406,110 @@ fn look_chip(
     };
     let mut action = None;
     let chip = kit::value_chip(ui, &text, false);
-    egui::Popup::menu(&chip)
-        .frame(kit::menu_frame())
-        .show(|ui| {
-            kit::menu_scope(ui, 0.0);
-            kit::menu_fit_rows(
+    kit::show_popup(&chip, kit::menu_popup(&chip), |ui| {
+        kit::menu_scope(ui, 0.0);
+        kit::menu_fit_rows(
+            ui,
+            &[
+                (tr!("Thickness"), None),
+                (tr!("Line style"), None),
+                (tr!("Dashed"), None),
+                (tr!("Dotted"), None),
+                (tr!("Move down"), None),
+            ],
+        );
+        kit::menu_heading(ui, tr!("Thickness"));
+        ui.horizontal(|ui| {
+            ui.add_space(14.0);
+            let max = f64::from(crate::model::drawings::style::MAX_STROKE_WIDTH);
+            if let Some(width) = number_field(
                 ui,
-                &[
-                    (tr!("Thickness"), None),
-                    (tr!("Line style"), None),
-                    (tr!("Dashed"), None),
-                    (tr!("Dotted"), None),
-                    (tr!("Move down"), None),
-                ],
-            );
-            kit::menu_heading(ui, tr!("Thickness"));
-            ui.horizontal(|ui| {
-                ui.add_space(14.0);
-                let max = f64::from(crate::model::drawings::style::MAX_STROKE_WIDTH);
-                if let Some(width) = number_field(
-                    ui,
-                    id.with("width"),
-                    f64::from(level.width),
-                    1.0,
-                    1.0..=max,
-                    0,
-                ) {
-                    level.width = width as f32;
-                }
-            });
-            kit::menu_separator(ui);
-            kit::menu_heading(ui, tr!("Line style"));
-            for dash in LineDash::ALL {
-                if kit::menu_item_marked(ui, Icon::Check, dash.label(), level.dash == dash) {
-                    level.dash = dash;
-                }
-            }
-            kit::menu_separator(ui);
-            if kit::menu_item(ui, Icon::ChevronUp, tr!("Move up"), position > 0, false) {
-                action = Some(RowAction::Up);
-                ui.close();
-            }
-            if kit::menu_item(
-                ui,
-                Icon::ChevronDown,
-                tr!("Move down"),
-                position + 1 < count,
-                false,
+                id.with("width"),
+                f64::from(level.width),
+                1.0,
+                1.0..=max,
+                0,
             ) {
-                action = Some(RowAction::Down);
-                ui.close();
+                level.width = width as f32;
             }
         });
+        kit::menu_separator(ui);
+        kit::menu_heading(ui, tr!("Line style"));
+        for dash in LineDash::ALL {
+            if kit::menu_item_marked(ui, Icon::Check, dash.label(), level.dash == dash) {
+                level.dash = dash;
+            }
+        }
+        kit::menu_separator(ui);
+        if kit::menu_item(ui, Icon::ChevronUp, tr!("Move up"), position > 0, false) {
+            action = Some(RowAction::Up);
+            ui.close();
+        }
+        if kit::menu_item(
+            ui,
+            Icon::ChevronDown,
+            tr!("Move down"),
+            position + 1 < count,
+            false,
+        ) {
+            action = Some(RowAction::Down);
+            ui.close();
+        }
+    });
     action
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::kit::focus::testing::key;
+    use crate::ui::render_tests::Clicker;
+    use eframe::egui::{Event, Key, Modifiers, Ui, pos2, vec2};
+
+    /// Draws one level's chip that edits `level`.
+    fn chip(level: &mut FibLevel) -> impl FnMut(&mut Ui) + '_ {
+        |ui| {
+            look_chip(ui, Id::unique("level"), level, (0, 2));
+        }
+    }
+
+    #[test]
+    fn a_levels_look_menu_stays_open_while_it_is_used() {
+        let mut screen = Clicker::new(vec2(600.0, 600.0));
+        let mut level = FibLevel {
+            width: 7.0,
+            ..FibLevel::default()
+        };
+        screen.frame(Vec::new(), &mut chip(&mut level));
+        screen.click_at(pos2(20.0, 10.0), &mut chip(&mut level));
+        assert!(screen.popup_open(), "the chip opens its menu");
+
+        screen.click("7", &mut chip(&mut level));
+        assert!(screen.popup_open(), "the thickness field closed the menu");
+        let typed = vec![key(Key::A, Modifiers::COMMAND), Event::Text("3".into())];
+        screen.frame(typed, &mut chip(&mut level));
+        screen.click_text(LineDash::Dotted.label(), &mut chip(&mut level));
+        assert!(screen.popup_open(), "choosing a line style closed the menu");
+
+        screen.click_at(pos2(590.0, 590.0), &mut chip(&mut level));
+        assert!(!screen.popup_open(), "a click outside closes the menu");
+        assert_eq!((level.width, level.dash), (3.0, LineDash::Dotted));
+    }
+
+    #[test]
+    fn a_thickness_typed_is_kept_by_a_click_on_the_chip() {
+        let mut screen = Clicker::new(vec2(600.0, 600.0));
+        let mut level = FibLevel {
+            width: 7.0,
+            ..FibLevel::default()
+        };
+        screen.frame(Vec::new(), &mut chip(&mut level));
+        screen.click_at(pos2(20.0, 10.0), &mut chip(&mut level));
+        screen.click("7", &mut chip(&mut level));
+        let typed = vec![key(Key::A, Modifiers::COMMAND), Event::Text("3".into())];
+        screen.frame(typed, &mut chip(&mut level));
+        screen.click_at(pos2(20.0, 10.0), &mut chip(&mut level));
+        assert!(!screen.popup_open(), "the chip closes its menu");
+        assert_eq!(level.width, 3.0);
+    }
 }

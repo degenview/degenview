@@ -1,14 +1,15 @@
 use super::content::insertion_index;
+use super::detail::{CardFacts, detail_height, detail_panel};
 use super::header::list_selector;
 use super::menus::{MENU_WIDTH, SUBMENU_WIDTH};
 use super::modals::{PROMPT_WIDTH, prompt_window};
 use super::*;
-use crate::model::DataSource;
-use crate::model::InstrumentId;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::WatchlistQuote;
 use crate::model::watchlist::{EntryId, Watchlist, WatchlistInstrument};
 use crate::ui::kit;
+use degenview_market_core::market::trend::DayVolume;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{self, Id, Pos2, Rect};
 
 /// What each menu's rows need, measured with the real font: the constants above must not be
@@ -99,7 +100,7 @@ fn the_name_prompt_keeps_its_size_from_frame_to_frame() {
             output.textures_delta.clear();
             ctx.memory(|memory| {
                 memory
-                    .area_rect(Id::new("watchlist-prompt"))
+                    .area_rect(Id::unique("watchlist-prompt"))
                     .map_or(egui::Vec2::ZERO, |rect| rect.size())
             })
         })
@@ -243,6 +244,9 @@ impl SelectorRig {
         let flags = Flags::default();
         let quote = |_: &InstrumentId| None;
         let input = WatchlistSidebarInput {
+            volume: &|_| None,
+            fundamentals: &|_| None,
+            today: crate::model::chart::events::new_york(0).0,
             lists: &self.lists,
             flags: &flags,
             quote: &quote,
@@ -336,6 +340,9 @@ fn show_frame(
     let flags = Flags::default();
     let quote = |_: &InstrumentId| None;
     let input = WatchlistSidebarInput {
+        volume: &|_| None,
+        fundamentals: &|_| None,
+        today: crate::model::chart::events::new_york(0).0,
         lists,
         flags: &flags,
         quote: &quote,
@@ -477,6 +484,65 @@ fn keys_reach_a_selected_row_that_is_drawn() {
     );
 }
 
+/// One frame of the sidebar with a dialog over it.
+fn show_under_modal(
+    ctx: &egui::Context,
+    state: &mut WatchlistSidebarState,
+    lists: &[Watchlist],
+    events: Vec<egui::Event>,
+) -> Vec<WatchlistAction> {
+    let flags = Flags::default();
+    let quote = |_: &InstrumentId| None;
+    let input = WatchlistSidebarInput {
+        volume: &|_| None,
+        fundamentals: &|_| None,
+        today: crate::model::chart::events::new_york(0).0,
+        lists,
+        flags: &flags,
+        quote: &quote,
+        trends: &HashMap::new(),
+        focused_market: None,
+        load_failed: false,
+        error: None,
+        import_report: None,
+    };
+    let mut actions = Vec::new();
+    let mut output = ctx.run_ui(
+        egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(320.0, 600.0))),
+            events,
+            ..Default::default()
+        },
+        |ui| {
+            actions = show(ui, state, &input);
+            egui::Modal::new(egui::Id::unique("over-the-sidebar")).show(ui.ctx(), |ui| {
+                ui.label("A dialog");
+            });
+        },
+    );
+    output.textures_delta.clear();
+    actions
+}
+
+#[test]
+fn keys_never_reach_a_row_under_a_dialog() {
+    let (list, [btc, ..], _) = sample_list();
+    let lists = vec![list.clone()];
+    for under in [egui::Key::Delete, egui::Key::Backspace, egui::Key::Enter] {
+        let ctx = egui::Context::default();
+        let mut state = primed(&ctx, &lists, btc);
+        show_under_modal(&ctx, &mut state, &lists, Vec::new());
+        let actions = show_under_modal(&ctx, &mut state, &lists, key(under));
+        assert!(
+            !actions.iter().any(|action| matches!(
+                action,
+                WatchlistAction::Open(_) | WatchlistAction::RemoveEntry { .. }
+            )),
+            "{under:?} reached the list: {actions:?}"
+        );
+    }
+}
+
 #[test]
 fn keys_never_reach_a_row_inside_a_collapsed_section() {
     let (mut list, [_, _, sol], section) = sample_list();
@@ -510,20 +576,17 @@ fn the_detail_card_is_on_by_default() {
     assert!(WatchlistSidebarState::default().shows_detail);
 }
 
-/// Draws the detail card for a Binance market, with `quote`; returns the height it took.
-fn detail_card_height(quote: Option<WatchlistQuote>) -> f32 {
+/// Draws the detail card for a Binance market with `facts`; returns the height it took.
+fn detail_card_height(facts: &CardFacts) -> f32 {
     let mut list = Watchlist::new("L");
-    let btc = item("BTCUSDT");
-    let id = btc.id;
-    list.add(btc, None).unwrap();
+    list.add(item("BTCUSDT"), None).unwrap();
     let lists = vec![list];
-    let state = WatchlistSidebarState {
-        selected_entry: Some(id),
-        ..Default::default()
-    };
     let flags = Flags::default();
-    let lookup = |_: &InstrumentId| quote.clone();
+    let lookup = |_: &InstrumentId| facts.quote.clone();
     let input = WatchlistSidebarInput {
+        volume: &|_| None,
+        fundamentals: &|_| None,
+        today: crate::model::chart::events::new_york(0).0,
         lists: &lists,
         flags: &flags,
         quote: &lookup,
@@ -541,7 +604,8 @@ fn detail_card_height(quote: Option<WatchlistQuote>) -> f32 {
             ..Default::default()
         },
         |ui| {
-            detail_panel(ui, &state, &input, &lists[0]);
+            let row = lists[0].instruments().next().expect("a row");
+            detail_panel(ui, &input, &lists[0], row, facts);
             height = ui.min_rect().height();
         },
     );
@@ -550,11 +614,136 @@ fn detail_card_height(quote: Option<WatchlistQuote>) -> f32 {
 }
 
 #[test]
-fn the_detail_card_is_as_tall_as_it_says_whatever_the_quote_holds() {
-    let plain = detail_card_height(None);
-    assert_eq!(plain, detail_height(None));
-    let noted = WatchlistQuote::unsupported(Some("Delayed by the provider".to_owned()));
-    let with_note = detail_card_height(Some(noted.clone()));
-    assert_eq!(with_note, detail_height(Some(&noted)));
-    assert!(with_note > plain, "a note takes a band of its own");
+fn the_detail_card_is_as_tall_as_it_says_whatever_it_holds() {
+    let bare = CardFacts {
+        quote: None,
+        company: None,
+        industry: None,
+        volume: None,
+    };
+    let plain = detail_card_height(&bare);
+    assert_eq!(plain, detail_height(&bare));
+    let full = CardFacts {
+        quote: Some(WatchlistQuote::unsupported(Some(
+            "Delayed by the provider".to_owned(),
+        ))),
+        company: None,
+        industry: Some("Electronic Computers".to_owned()),
+        volume: Some(DayVolume {
+            latest: 22_680_000.0,
+            average: 47_480_000.0,
+        }),
+    };
+    let tall = detail_card_height(&full);
+    assert_eq!(tall, detail_height(&full));
+    assert!(tall > plain, "each fact takes a band of its own");
+}
+
+/// The words the sidebar paints with `symbol` of `source` highlighted and fundamentals on offer
+/// for stocks only.
+fn words_with_highlight(source: DataSource, symbol: &str) -> Vec<String> {
+    let mut list = Watchlist::new("L");
+    let mut row = item(symbol);
+    row.instrument = InstrumentId::new(source, symbol);
+    list.add(row, None).unwrap();
+    let lists = vec![list];
+    let flags = Flags::default();
+    let quote = |_: &InstrumentId| {
+        let mut quote = WatchlistQuote::unsupported(None);
+        quote.last = Some(358.54);
+        quote.timestamp_ms = Some(1_795_816_740_000);
+        Some(quote)
+    };
+    let volume = |_: &InstrumentId| {
+        Some(DayVolume {
+            latest: 22_680_000.0,
+            average: 47_480_000.0,
+        })
+    };
+    let fundamentals = |id: &InstrumentId| {
+        (id.source == DataSource::Alpaca).then(crate::ui::fundamentals::sample::snapshot)
+    };
+    let input = WatchlistSidebarInput {
+        volume: &volume,
+        fundamentals: &fundamentals,
+        today: "2026-02-02".parse().expect("a date"),
+        lists: &lists,
+        flags: &flags,
+        quote: &quote,
+        trends: &HashMap::new(),
+        focused_market: Some(&InstrumentId::new(source, symbol)),
+        load_failed: false,
+        error: None,
+        import_report: None,
+    };
+    let mut screen = crate::ui::render_tests::Screen::new(egui::vec2(300.0, 900.0));
+    let mut state = WatchlistSidebarState::default();
+    screen.run(Vec::new(), |ui| {
+        show(ui, &mut state, &input);
+    });
+    let output = screen.run(Vec::new(), |ui| {
+        show(ui, &mut state, &input);
+    });
+    let words = crate::ui::render_tests::Screen::words(&output);
+    if crate::ui::render_tests::gallery_dir().is_some() {
+        screen.save(&format!("watchlist-summary-{symbol}"), output);
+    }
+    words
+}
+
+#[test]
+fn only_a_stock_has_fundamentals_under_its_card() {
+    let says = |words: &[String], wanted: &str| words.iter().any(|word| word == wanted);
+    let stock = words_with_highlight(DataSource::Alpaca, "AAPL");
+    assert!(says(&stock, "Key stats"));
+    // The card: the industry under the name, volume against its average, no list chips.
+    for expected in [
+        "Electronic Computers",
+        "22.68 M",
+        "47.48 M",
+        "Avg. volume (30D)",
+    ] {
+        assert!(says(&stock, expected), "{expected}");
+    }
+    assert!(!says(&stock, "IN LISTS"));
+    let crypto = words_with_highlight(DataSource::Binance, "BTCUSDT");
+    assert!(!says(&crypto, "Key stats"));
+}
+
+#[test]
+fn escape_in_the_filter_closes_and_clears_it() {
+    use crate::ui::kit::focus::testing::{key, type_into};
+    let ctx = egui::Context::default();
+    let mut state = WatchlistSidebarState {
+        filter_visible: true,
+        ..Default::default()
+    };
+    // The field takes an id of its own from egui: read it off the focus it asks for.
+    let mut frame = |events: Vec<egui::Event>| {
+        let raw = egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        let mut left_over = false;
+        let mut output = ctx.run_ui(raw, |ui| {
+            if state.filter_visible {
+                super::header::filter_field(ui, &mut state);
+            }
+            left_over = ui.input(|input| input.key_pressed(egui::Key::Escape));
+        });
+        output.textures_delta.clear();
+        (state.filter_visible, state.filter.text.clone(), left_over)
+    };
+    let press = |pressed| vec![key(pressed, egui::Modifiers::NONE)];
+    frame(Vec::new());
+    frame(press(egui::Key::Tab));
+    frame(Vec::new());
+    let edit = ctx.memory(|memory| memory.focused()).expect("the filter");
+    type_into(&ctx, edit, Some("btc"), |events| {
+        frame(events);
+    });
+    assert_eq!(
+        frame(press(egui::Key::Escape)),
+        (false, String::new(), false)
+    );
 }

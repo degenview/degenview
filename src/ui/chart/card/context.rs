@@ -7,9 +7,9 @@
 
 use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
-use crate::model::Anchor;
 use crate::model::chart::context::Target;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::{Anchor, MagnetMode, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
 use crate::ui::drawing::layer::Projection;
@@ -60,11 +60,11 @@ pub(super) fn request(
     let finite = |price: f64| price.is_finite().then_some(price);
     let (time_ms, price, target) = match spot {
         Spot::Plot => {
-            let Anchor { time_ms, price } = projection.anchor(at);
+            let Anchor { time_ms, price } = projection.bar_anchor(at, MagnetMode::Off).0;
             (Some(time_ms), finite(price), Target::Background)
         }
         Spot::PriceAxis => (None, finite(scale.price(at.y)), Target::PriceAxis),
-        Spot::TimeAxis => (Some(projection.time(at.x)), None, Target::TimeAxis),
+        Spot::TimeAxis => (Some(projection.bar_time(at.x)), None, Target::TimeAxis),
         Spot::Pane(index) => match pane_ids.get(index) {
             Some(&instance) => (None, None, Target::Pane { instance }),
             None => (None, None, Target::Background),
@@ -79,8 +79,12 @@ pub(super) fn request(
 }
 
 impl ChartCard {
-    /// The request for this frame's right-click, if the chart's menu is to answer it. A drawing
-    /// answers its own clicks; a paper marker is reported by its pill (drawn last frame).
+    /// The request for this frame's right-click, if the chart's menu is to answer it. This is the
+    /// one place that decides what a right-click on the chart does, so exactly one thing answers
+    /// it. A drawing answers its own clicks; a paper marker or an alert tag is reported by its pill
+    /// (drawn last frame); an axis opens its menu whatever is armed. On the plot or a script pane
+    /// with a drawing tool or Zoom In in hand the click puts it down (finishing an open shape,
+    /// letting go of a half-placed one) and nothing opens: the menu is the next click's.
     pub(super) fn context_request(
         &mut self,
         response: &egui::Response,
@@ -90,7 +94,13 @@ impl ChartCard {
         scale: &PriceScale,
         drawing: &mut DrawingFrame,
     ) -> Option<ContextRequest> {
-        if let Some(marker) = self.paper.menu.take() {
+        // Every candidate is taken, so one that is not chosen cannot open on a later frame.
+        let marker = self.paper.menu.take();
+        let alert = self.alert_menu.take();
+        let indicator = self.indicator_menu.take();
+        // The layer reports a plot click it did not use (no drawing, no draft to finish).
+        let background = drawing.background_click.take();
+        if let Some(marker) = marker {
             return Some(ContextRequest {
                 at: marker.at,
                 time_ms: None,
@@ -98,7 +108,15 @@ impl ChartCard {
                 target: marker.target,
             });
         }
-        if let Some(menu) = self.alert_menu.take() {
+        if let Some((key, at)) = indicator {
+            return Some(ContextRequest {
+                at,
+                time_ms: None,
+                price: None,
+                target: key.map_or(Target::StatusLine, |key| Target::Indicator { key }),
+            });
+        }
+        if let Some(menu) = alert {
             return Some(ContextRequest {
                 at: menu.at,
                 time_ms: None,
@@ -106,15 +124,21 @@ impl ChartCard {
                 target: Target::Alert { id: menu.id },
             });
         }
-        // The layer reports a plot click it did not use (no drawing, no draft to finish).
-        if let Some(at) = drawing.background_click.take() {
+        if let Some(at) = background {
             return Some(request(at, Spot::Plot, projection, scale, &self.pane_ids));
         }
-        if !response.secondary_clicked() {
+        if !drawing.is_menu_click(response) {
             return None;
         }
         let at = response.interact_pointer_pos()?;
-        match spot(at, regions, panes)? {
+        let spot = spot(at, regions, panes)?;
+        let on_chart = matches!(spot, Spot::Plot | Spot::Pane(_));
+        if on_chart && (drawing.tool != Tool::Cursor || self.is_zoom_armed()) {
+            self.layer.release(drawing, projection);
+            drawing.put_down = true;
+            return None;
+        }
+        match spot {
             // A plot click is the layer's to classify.
             Spot::Plot => None,
             other => Some(request(at, other, projection, scale, &self.pane_ids)),

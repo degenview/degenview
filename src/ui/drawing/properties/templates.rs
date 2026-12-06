@@ -32,7 +32,7 @@ impl MenuText {
             none: tr!("No saved templates yet"),
             make_default: tr!(
                 "Make this the default {tool}",
-                tool = tool.label().to_lowercase()
+                tool = crate::i18n::in_sentence(tool.label())
             ),
             reset: tr!("Reset to the default style"),
             forget: tr!("Forget my default"),
@@ -79,10 +79,10 @@ impl DrawingProperties {
                     ui.spacing_mut().item_spacing.x = 10.0;
                     let button = kit::push_button(ui, Some(Icon::Layers), tr!("Template"), true);
                     let width = MenuText::new(self.tool).width(ui);
-                    egui::Popup::menu(&button)
+                    let popup = egui::Popup::menu(&button)
                         .frame(kit::menu_frame())
-                        .width(width)
-                        .show(|ui| self.template_menu(ui, templates));
+                        .width(width);
+                    kit::show_popup(&button, popup, |ui| self.template_menu(ui, templates));
                     if self.notice.is_none() && templates.load_error().is_some() {
                         ui.add(
                             egui::Label::new(kit::text(
@@ -119,9 +119,10 @@ impl DrawingProperties {
         let tool = self.tool;
         let text = MenuText::new(tool);
         if kit::menu_item(ui, Icon::Plus, text.save, true, false) {
-            let name = templates
-                .book()
-                .free_name(tool, &tr!("My {tool}", tool = tool.label().to_lowercase()));
+            let name = templates.book().free_name(
+                tool,
+                &tr!("My {tool}", tool = crate::i18n::in_sentence(tool.label())),
+            );
             self.prompt = Some(Prompt {
                 rename: None,
                 name,
@@ -175,7 +176,7 @@ impl DrawingProperties {
                 Ok(()) => self.say(
                     tr!(
                         "New {tool} drawings start with this style",
-                        tool = tool.label().to_lowercase()
+                        tool = crate::i18n::in_sentence(tool.label())
                     ),
                     false,
                 ),
@@ -191,7 +192,7 @@ impl DrawingProperties {
         }
         let has_default = templates.defaults().contains_key(&tool);
         if kit::menu_item(ui, Icon::Trash, text.forget, has_default, false) {
-            match templates.reset_default(tool) {
+            match self.forget_default(templates) {
                 Ok(()) => self.say(
                     tr!("New drawings start with the built-in style again"),
                     false,
@@ -202,6 +203,17 @@ impl DrawingProperties {
         }
     }
 
+    /// Forgets the tool's default. The look on show stays on the drawing, and OK must not
+    /// remember it again.
+    pub(super) fn forget_default(
+        &mut self,
+        templates: &mut DrawingTemplateStore,
+    ) -> Result<(), String> {
+        templates.reset_default(self.tool)?;
+        self.look_baseline = self.draft.style().copied();
+        Ok(())
+    }
+
     /// The name field of "Save as template" and "Rename".
     fn prompt_row(&mut self, ui: &mut Ui, templates: &mut DrawingTemplateStore) {
         let tool = self.tool;
@@ -209,7 +221,7 @@ impl DrawingProperties {
         let Some(prompt) = &mut self.prompt else {
             return;
         };
-        let id = Id::new("drawing-template-name");
+        let id = Id::unique("drawing-template-name");
         let mut done: Option<bool> = None;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;

@@ -7,9 +7,11 @@
 //! feed, the view draws it.
 
 use crate::format;
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
+use crate::model::PriceFormat;
 use crate::model::watchlist::quote::compact_number;
-use crate::model::{Kline, PriceFormat};
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::{Kline, Timeframe};
 
 /// How a column's numbers read.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -71,6 +73,11 @@ pub struct TableFeed {
     /// Whether the bars are shorter than a minute, so the Time column writes their seconds: two
     /// bars of one minute must not read as one time.
     pub seconds: bool,
+    /// The timeframe of the chart's bars, if known.
+    pub timeframe: Option<Timeframe>,
+    /// Where the market cuts its buckets: the date a bar of a day or longer is written as (a
+    /// currency pair's opens the evening before it).
+    pub grid: Grid,
     /// The bars the chart draws, oldest first.
     pub bars: Vec<Kline>,
     pub extras: Vec<Extra>,
@@ -102,10 +109,10 @@ impl TableFeed {
     pub fn title(&self, column: Column) -> String {
         match column {
             Column::Time => tr!("Time").to_owned(),
-            Column::Open => tr!("Open").to_owned(),
+            Column::Open => tr_c!("price", "Open").to_owned(),
             Column::High => tr!("High").to_owned(),
             Column::Low => tr!("Low").to_owned(),
-            Column::Close => tr!("Close").to_owned(),
+            Column::Close => tr_c!("price", "Close").to_owned(),
             Column::Volume => tr!("Volume").to_owned(),
             Column::Extra(index) => self
                 .extras
@@ -132,8 +139,20 @@ impl TableFeed {
             return String::new();
         };
         match column {
-            Column::Time if self.seconds => format::timestamp_seconds(kline.open_time),
-            Column::Time => format::timestamp(kline.open_time),
+            Column::Time => {
+                let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
+                if is_calendar {
+                    format::timestamp(self.grid.dated_ms(kline.open_time))
+                } else {
+                    let offset_secs =
+                        crate::model::timezone::effective_offset_secs(kline.open_time);
+                    if self.seconds {
+                        format::timestamp_seconds_with_offset(kline.open_time, offset_secs)
+                    } else {
+                        format::timestamp_with_offset(kline.open_time, offset_secs)
+                    }
+                }
+            }
             Column::Open => price.format(kline.open),
             Column::High => price.format(kline.high),
             Column::Low => price.format(kline.low),
@@ -147,7 +166,7 @@ impl TableFeed {
                     None => "—".to_owned(),
                     Some(value) => match extra.kind {
                         ValueKind::Price => price.format(value),
-                        ValueKind::Plain => format!("{value:.2}"),
+                        ValueKind::Plain => plain_reading(value),
                         ValueKind::Flip if value > 0.0 => tr!("Bullish").to_owned(),
                         ValueKind::Flip => tr!("Bearish").to_owned(),
                     },
@@ -155,6 +174,18 @@ impl TableFeed {
             }
         }
     }
+}
+
+/// A value that is not a price: two decimals, and for one too small to show in them, enough for
+/// three digits of it.
+fn plain_reading(value: f64) -> String {
+    let magnitude = value.abs();
+    let decimals = if magnitude == 0.0 || magnitude >= 0.1 {
+        2
+    } else {
+        (2.0 - magnitude.log10().floor()).min(12.0) as usize
+    };
+    format!("{value:.decimals$}")
 }
 
 /// A script's per-bar values, which end on the newest bar, laid onto `bars` bars (oldest
@@ -193,6 +224,8 @@ mod tests {
             ohlc: true,
             volume: true,
             seconds: false,
+            timeframe: None,
+            grid: Grid::Utc,
             bars: vec![
                 bar(0, 100.0, 101.0),
                 bar(60_000, 101.0, 99.5),
@@ -306,5 +339,50 @@ mod tests {
         let long = [Some(1.0), Some(2.0), Some(3.0)];
         assert_eq!(align_right(&long, 2), [Some(2.0), Some(3.0)]);
         assert_eq!(align_right(&[], 2), [None, None]);
+    }
+
+    #[test]
+    fn time_cell_preserves_session_date_on_calendar_bars() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        let mut feed = feed();
+        // 2026-07-01 00:00:00 UTC
+        feed.bars[0].open_time = 1_782_864_000_000;
+        let price = PriceFormat::default();
+
+        with_timezone(ChartTimezone::NewYork, || {
+            // Intraday: shifted to New York (UTC-4), displays June 30 at 20:00.
+            feed.timeframe = Some(Timeframe::MINUTE_5);
+            assert_eq!(feed.cell(0, Column::Time, price), "2026-06-30 20:00");
+
+            // Daily (calendar bar): preserves session date (July 1), formatted as UTC.
+            feed.timeframe = Some(Timeframe::DAY_1);
+            assert_eq!(feed.cell(0, Column::Time, price), "2026-07-01 00:00");
+        });
+    }
+
+    #[test]
+    fn a_currency_pairs_calendar_bar_is_written_as_the_date_it_trades_on() {
+        let mut feed = feed();
+        // Monday 30 Nov 2026's daily candle opens on Sunday 29 Nov at 22:00 UTC.
+        feed.bars[0].open_time = 1_795_989_600_000;
+        feed.timeframe = Some(Timeframe::DAY_1);
+        feed.grid = Grid::Forex;
+        assert_eq!(
+            feed.cell(0, Column::Time, PriceFormat::default()),
+            "2026-11-30 00:00"
+        );
+    }
+
+    #[test]
+    fn a_small_plain_reading_does_not_round_away() {
+        for (value, written) in [
+            (54.321, "54.32"),
+            (-0.5, "-0.50"),
+            (0.0, "0.00"),
+            (0.05, "0.0500"),
+            (-0.000_012_34, "-0.0000123"),
+        ] {
+            assert_eq!(plain_reading(value), written, "{value}");
+        }
     }
 }

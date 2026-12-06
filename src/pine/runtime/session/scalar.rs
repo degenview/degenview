@@ -4,12 +4,86 @@
 use std::collections::HashMap;
 
 use super::Session;
-use crate::pine::builtins::{number_format, ta};
+use crate::pine::builtins::array::Bound;
+use crate::pine::builtins::{number_format, strings, ta};
 use crate::pine::runtime::types::RuntimeContext;
-use crate::pine::runtime::value::RuntimeValue;
+use crate::pine::runtime::value::{RefKind, RuntimeValue};
+use crate::pine::syntax::ast::Argument;
+use crate::pine::time::timezone::{self, Zone};
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_market_core::market::bucket::Grid;
+
+/// The `timezone` argument of a call that gives one, at position `index` or by name: `""` for `na`.
+fn given_zone<'a>(arguments: &[Argument], bound: &'a Bound, index: usize) -> Option<&'a str> {
+    let given = arguments
+        .iter()
+        .any(|argument| argument.name.as_deref() == Some("timezone"))
+        || arguments
+            .iter()
+            .filter(|argument| argument.name.is_none())
+            .count()
+            > index;
+    given.then(|| {
+        bound
+            .get("timezone")
+            .and_then(RuntimeValue::text_value)
+            .unwrap_or("")
+    })
+}
+
+/// The zone `function` was given, stopping the script when `name` names none.
+fn resolve_zone(function: &str, name: &str, range: SourceRange) -> Result<Zone, Diagnostic> {
+    timezone::resolve(name).ok_or_else(|| unknown_zone(function, name, range))
+}
+
+/// The zone of `time()` and `time_close()`, where `""` and `na` mean the exchange's, as does a
+/// number (the argument of their `bars_back` overloads).
+fn session_zone(
+    function: &str,
+    bound: &Bound,
+    range: SourceRange,
+) -> Result<Option<Zone>, Diagnostic> {
+    match bound.get("timezone") {
+        Some(RuntimeValue::String(name)) if !name.is_empty() => {
+            resolve_zone(function, name, range).map(Some)
+        }
+        _ => Ok(None),
+    }
+}
+
+fn unknown_zone(function: &str, name: &str, range: SourceRange) -> Diagnostic {
+    Diagnostic::error(
+        "PINE4042",
+        DiagnosticCategory::Runtime,
+        crate::pine::time::unknown_zone_message(function, name),
+        range,
+    )
+}
 
 impl Session {
+    /// The market grid of the series now running: a request's, else the chart's.
+    fn running_grid(&self) -> Grid {
+        self.request_grid.unwrap_or(self.symbol.grid)
+    }
+
+    /// Names the period of `seconds` that holds the bar opening at `bar`, for comparing periods: the
+    /// start of its bucket on a 24/7 market. A market with closing hours has no bar at the start of
+    /// a day, week or month, so there it is the first bar the series has in the bucket: a day and
+    /// the week or session period that begin with it are one, after a holiday too.
+    fn period_of(&self, bar: i64, seconds: f64) -> i64 {
+        let grid = self.running_grid();
+        let start = crate::pine::time::bucket::start(grid, bar, seconds);
+        if grid == Grid::Utc {
+            return start;
+        }
+        let first = self
+            .series_bars
+            .partition_point(|logged| logged.bar.open_time < start);
+        self.series_bars
+            .get(first)
+            .map_or(bar, |logged| logged.bar.open_time.min(bar))
+    }
+
     pub(crate) fn scalar_call(
         &mut self,
         name: &str,
@@ -20,15 +94,15 @@ impl Session {
     ) -> Result<Option<RuntimeValue>, Diagnostic> {
         match name {
             "na" => Ok(Some(RuntimeValue::Bool(
-                self.arg_value(arguments, 0, None, context)? == RuntimeValue::Na,
+                self.arg_value(arguments, 0, None, context)?.is_na(),
             ))),
             "nz" => {
                 let v = self.arg_value(arguments, 0, None, context)?;
-                if v != RuntimeValue::Na {
+                if !v.is_na() {
                     return Ok(Some(v));
                 }
                 let replacement = self.arg_value(arguments, 1, None, context)?;
-                Ok(Some(if replacement == RuntimeValue::Na {
+                Ok(Some(if replacement.is_na() {
                     RuntimeValue::Float(0.0)
                 } else {
                     replacement
@@ -41,11 +115,11 @@ impl Session {
                     _ => RuntimeValue::Na,
                 },
             )),
+            // `float(x)` is a cast, not arithmetic: it hands an infinity on as it is.
             "float" => Ok(Some(
                 self.arg_value(arguments, 0, None, context)?
-                    .number()
-                    .map(RuntimeValue::Float)
-                    .unwrap_or(RuntimeValue::Na),
+                    .raw_number()
+                    .map_or(RuntimeValue::Na, RuntimeValue::ieee),
             )),
             "bool" => {
                 let v = self.arg_value(arguments, 0, None, context)?;
@@ -78,6 +152,10 @@ impl Session {
                     Some(RuntimeValue::String(text)) => Some(text.clone()),
                     _ => None,
                 };
+                // Checked whether or not there is a time to format.
+                if let Some(zone) = given_zone(arguments, &bound, 2) {
+                    resolve_zone(name, zone, range)?;
+                }
                 Ok(Some(
                     match bound.get("time").and_then(RuntimeValue::int_value) {
                         Some(ms) => RuntimeValue::String(crate::pine::time::formatted(
@@ -136,19 +214,23 @@ impl Session {
             "timeframe.change" => {
                 let timeframe = self.arg_value(arguments, 0, Some("timeframe"), context)?;
                 let seconds = match timeframe {
+                    // An empty timeframe is the running series' own.
+                    RuntimeValue::String(text) if text.is_empty() => {
+                        Some(self.bar_seconds).filter(|seconds| *seconds > 0.0)
+                    }
                     RuntimeValue::String(text) => crate::pine::time::seconds_of_timeframe(&text),
                     _ => None,
                 };
                 Ok(Some(match seconds {
                     Some(seconds) => {
+                        let bar = context.bar.open_time;
+                        let period = self.period_of(bar, seconds);
                         let key = self.site_key(site, context);
-                        let state = self.working.ta_states.entry(key).or_default();
-                        let open_time = context.bar.open_time;
-                        RuntimeValue::Bool(ta::previous_bar_time(open_time, state).is_some_and(
-                            |previous| {
-                                crate::pine::time::timeframe_changed(previous, open_time, seconds)
-                            },
-                        ))
+                        let state = self.ta_state(key);
+                        RuntimeValue::Bool(
+                            ta::previous_period(bar, period, state)
+                                .is_some_and(|previous| previous != period),
+                        )
                     }
                     None => RuntimeValue::Na,
                 }))
@@ -198,11 +280,12 @@ impl Session {
                 } else {
                     bound.get("time").and_then(RuntimeValue::int_value)
                 };
-                let zone = match bound.get("timezone") {
-                    Some(RuntimeValue::String(zone)) => Some(zone.as_str()),
-                    _ => None,
+                let offset = match given_zone(arguments, &bound, 1) {
+                    Some(zone) => {
+                        resolve_zone(name, zone, range)?.offset_at(stamp.unwrap_or_default())
+                    }
+                    None => 0,
                 };
-                let offset = crate::pine::time::zone_offset_secs(zone, stamp.unwrap_or_default());
                 Ok(Some(match stamp {
                     Some(stamp) => crate::pine::time::part(name, stamp, offset),
                     None => RuntimeValue::Na,
@@ -229,9 +312,10 @@ impl Session {
                     };
                     // The chart's own timeframe keeps the bar's real open.
                     if seconds != self.bar_seconds {
-                        start = crate::pine::time::bucket::start(start, seconds);
+                        start = crate::pine::time::bucket::start(self.symbol.grid, start, seconds);
                     }
                 }
+                let zone = session_zone(name, &bound, range)?;
                 if let Some(RuntimeValue::String(text)) = bound.get("session")
                     && !text.is_empty()
                 {
@@ -240,11 +324,7 @@ impl Session {
                     else {
                         return Ok(Some(RuntimeValue::Na));
                     };
-                    let zone = match bound.get("timezone") {
-                        Some(RuntimeValue::String(zone)) => Some(zone.as_str()),
-                        _ => None,
-                    };
-                    let offset = crate::pine::time::zone_offset_secs(zone, start);
+                    let offset = zone.map_or(0, |zone| zone.offset_at(start));
                     if !session.contains(&crate::pine::time::components(start, offset)) {
                         return Ok(Some(RuntimeValue::Na));
                     }
@@ -254,8 +334,10 @@ impl Session {
             // `time_close(timeframe)`: the close of the `timeframe` bar that contains the
             // current bar.
             "time_close" => {
-                let timeframe = self.arg_value(arguments, 0, Some("timeframe"), context)?;
-                let RuntimeValue::String(text) = timeframe else {
+                let bound =
+                    self.bind_named(arguments, &["timeframe", "session", "timezone"], context)?;
+                session_zone(name, &bound, range)?;
+                let Some(RuntimeValue::String(text)) = bound.get("timeframe") else {
                     return Ok(Some(
                         self.market("time_close", context)
                             .unwrap_or(RuntimeValue::Na),
@@ -267,7 +349,7 @@ impl Session {
                             .unwrap_or(RuntimeValue::Na),
                     ));
                 }
-                let Some(seconds) = crate::pine::time::seconds_of_timeframe(&text) else {
+                let Some(seconds) = crate::pine::time::seconds_of_timeframe(text) else {
                     return Err(Diagnostic::error(
                         "PINE4021",
                         DiagnosticCategory::Runtime,
@@ -275,9 +357,10 @@ impl Session {
                         range,
                     ));
                 };
-                let start = crate::pine::time::bucket::start(context.bar.open_time, seconds);
+                let grid = self.symbol.grid;
+                let start = crate::pine::time::bucket::start(grid, context.bar.open_time, seconds);
                 Ok(Some(RuntimeValue::Int(crate::pine::time::bucket::end(
-                    start, seconds,
+                    grid, start, seconds,
                 ))))
             }
             "timestamp" => {
@@ -291,11 +374,9 @@ impl Session {
                         positional.push(v);
                     }
                 }
-                Ok(Some(
-                    crate::pine::time::timestamp::evaluate(&positional, &named)
-                        .map(RuntimeValue::Int)
-                        .unwrap_or(RuntimeValue::Na),
-                ))
+                let value = crate::pine::time::timestamp::evaluate(&positional, &named)
+                    .map_err(|zone| unknown_zone(name, &zone, range))?;
+                Ok(Some(value.map_or(RuntimeValue::Na, RuntimeValue::Int)))
             }
             "str.tostring" => {
                 let v = self.arg_value(arguments, 0, None, context)?;
@@ -303,13 +384,61 @@ impl Session {
                     .arg_value(arguments, 1, Some("format"), context)?
                     .text_value()
                     .map(str::to_owned);
-                Ok(Some(RuntimeValue::String(number_format::format(
-                    &v,
-                    pattern.as_deref(),
-                    self.mintick,
-                ))))
+                let text = match &v {
+                    RuntimeValue::Ref(RefKind::Array, id) => number_format::format_items(
+                        self.working.arrays.items(*id).unwrap_or_default(),
+                        pattern.as_deref(),
+                        self.mintick,
+                    )
+                    .map_err(|message| strings::format_error(message, range))?,
+                    RuntimeValue::Ref(RefKind::Matrix, id) => {
+                        let text = self.working.matrices.get(id).map_or_else(
+                            || Ok(Some(String::new())),
+                            |m| {
+                                number_format::format_rows(
+                                    (0..m.rows()).map(|row| {
+                                        &m.all_elements()[row * m.columns()..][..m.columns()]
+                                    }),
+                                    pattern.as_deref(),
+                                    self.mintick,
+                                )
+                            },
+                        );
+                        let text = text.map_err(|message| strings::format_error(message, range))?;
+                        text.ok_or_else(|| {
+                            Diagnostic::error(
+                                "PINE4043",
+                                DiagnosticCategory::Runtime,
+                                format!(
+                                    "String is too long, max allowed length is {}.",
+                                    number_format::MAX_STRING_LENGTH
+                                ),
+                                range,
+                            )
+                        })?
+                    }
+                    _ => number_format::format(&v, pattern.as_deref(), self.mintick)
+                        .map_err(|message| strings::format_error(message, range))?,
+                };
+                Ok(Some(RuntimeValue::String(text)))
             }
             _ => Ok(None),
         }
+    }
+}
+
+impl Session {
+    /// Arguments of `str.format()` and `log.*()` with each array as the text TradingView writes
+    /// there (`[2.0, 0.3333333333333333]`, see [`number_format::message_items`]).
+    pub(crate) fn arrays_as_text(&self, values: Vec<RuntimeValue>) -> Vec<RuntimeValue> {
+        values
+            .into_iter()
+            .map(|value| match value {
+                RuntimeValue::Ref(RefKind::Array, id) => RuntimeValue::String(
+                    number_format::message_items(self.working.arrays.items(id).unwrap_or_default()),
+                ),
+                other => other,
+            })
+            .collect()
     }
 }

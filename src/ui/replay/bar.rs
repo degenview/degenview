@@ -2,11 +2,12 @@
 //! resolution, the timeline, the cursor's clock and the way back to live. Pure view:
 //! it reads the engine and returns `ReplayBarAction`s for the workspace to apply.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::{ReplayEngine, ReplayInterval, ReplaySpeed, ReplayStatus};
 use crate::service::system::timezone::local_utc_offset_secs;
 use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
+use crate::ui::kit::focus::keys_reach;
 use crate::ui::kit::time_text::{compact_text, date_text, time_text};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::theme;
@@ -226,7 +227,7 @@ pub fn show(ui: &mut egui::Ui, input: &ReplayBarInput) -> Vec<ReplayBarAction> {
 }
 
 fn shortcuts(ui: &egui::Ui, input: &ReplayBarInput, actions: &mut Vec<ReplayBarAction>) {
-    if !can_toggle(input.engine, input.is_preparing) || ui.ctx().egui_wants_keyboard_input() {
+    if !can_toggle(input.engine, input.is_preparing) || !keys_reach(ui) {
         return;
     }
     ui.input_mut(|state| {
@@ -752,7 +753,7 @@ fn pickers(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<ReplayBa
     if let Some(index) = picker_chip(
         ui,
         PickerChip {
-            caption: tr!("Bars"),
+            caption: tr_c!("number of bars", "Bars"),
             value: &interval_text(engine, input.resolved_interval),
             tip: tr!(
                 "Replay resolution. Auto picks the finest history that fits; 1 bar steps whole chart bars."
@@ -944,7 +945,7 @@ fn scrubber(
         );
         if let (true, Some(hover)) = (engaged && !response.dragged(), response.hover_pos()) {
             painter.vline(
-                hover.x.clamp(span.left(), span.right()),
+                crate::ui::kit::fit::keep_within(hover.x, span.left(), span.right()),
                 (rect.center().y - 5.0)..=(rect.center().y + 5.0),
                 Stroke::new(1.0, kit::primary(0.35)),
             );
@@ -1360,7 +1361,7 @@ fn start_group(ui: &mut egui::Ui, labels: bool, actions: &mut Vec<ReplayBarActio
         x += width;
         let response = ui.interact(
             segment,
-            ui.id().with(("replay-start", index)),
+            ui.scope_id().with(("replay-start", index)),
             Sense::click(),
         );
         let hovered = response.hovered();
@@ -1611,7 +1612,7 @@ mod tests {
                             resolved_interval: Some(ReplayInterval::FiveMinutes),
                             available_intervals: &available,
                         };
-                        egui::Panel::top(egui::Id::new(("bar", index)))
+                        egui::Panel::top(egui::Id::unique(("bar", index)))
                             .exact_size(preferred_height(engine.status, width, notice.is_some()))
                             .frame(egui::Frame::new().fill(theme::chrome()))
                             .show(ui, |ui| {

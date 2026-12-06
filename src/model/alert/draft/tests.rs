@@ -1,6 +1,8 @@
 use super::*;
+use crate::model::alert::AlertCurrency;
 use crate::model::alert::message::{DEFAULT_PRICE_ALERT_TEMPLATE, render};
-use crate::model::{DataSource, InstrumentId};
+use degenview_market_core::{DataSource, InstrumentId};
+use std::collections::HashMap;
 
 fn asset() -> AlertAsset {
     AlertAsset::new(
@@ -11,7 +13,7 @@ fn asset() -> AlertAsset {
 }
 
 fn state() -> PriceAlertDraft {
-    PriceAlertDraft::new(asset(), None, None)
+    PriceAlertDraft::new(asset(), None)
 }
 
 #[test]
@@ -91,12 +93,12 @@ fn percentage_alerts_need_a_reference_price() {
 #[test]
 fn a_saved_alert_reopens_exactly_as_it_was_made() {
     let mut saved = PriceAlert::new(asset(), AlertCondition::rises_by(5.0, 80.0), 7);
-    saved.currency = AlertCurrency::Eur;
+    saved.unit = PriceUnit::Converted(AlertCurrency::Eur);
     saved.frequency = AlertFrequency::EveryTime;
     saved.note = "swing".into();
     saved.webhook_endpoint_ids = vec![3, 4];
     saved.webhook_message = Some("{{ticker}} up".into());
-    let state = PriceAlertDraft::new(asset(), Some(saved.clone()), None);
+    let state = PriceAlertDraft::new(asset(), Some(saved.clone()));
     assert!(!state.is_new());
     assert_eq!(state.direction, Direction::Rises);
     assert_eq!(state.percent, "5");
@@ -105,7 +107,7 @@ fn a_saved_alert_reopens_exactly_as_it_was_made() {
         Some(80.0),
         "a saved percentage alert keeps its price"
     );
-    assert_eq!(state.currency(), AlertCurrency::Eur);
+    assert_eq!(state.unit(), PriceUnit::Converted(AlertCurrency::Eur));
     assert!(state.sends_to_webhooks);
     assert_eq!(state.webhook_ids, vec![3, 4]);
     let result = state.result(99).unwrap();
@@ -194,12 +196,12 @@ fn the_hint_warns_when_the_price_is_already_past_the_level() {
 }
 
 #[test]
-fn changing_currency_drops_the_old_price_and_reference() {
+fn changing_the_unit_drops_the_old_price_and_reference() {
     let mut state = state();
     state.set_current_price(Some(100.0));
-    state.set_currency(AlertCurrency::Usd);
-    assert_eq!(state.current_price(), Some(100.0), "same currency, kept");
-    state.set_currency(AlertCurrency::Eur);
+    state.set_unit(PriceUnit::Quote);
+    assert_eq!(state.current_price(), Some(100.0), "same unit, kept");
+    state.set_unit(PriceUnit::Converted(AlertCurrency::Eur));
     assert_eq!(state.current_price(), None);
     assert_eq!(state.reference(), None);
     state.set_current_price(Some(92.0));
@@ -215,19 +217,17 @@ fn live(last: f64) -> WatchlistQuote {
 }
 
 #[test]
-fn the_price_is_the_live_quote_in_the_chosen_currency() {
+fn the_price_is_the_live_quote_in_the_chosen_unit() {
     let rates = HashMap::from([(AlertCurrency::Eur, 0.9)]);
     let quote = live(100.0);
+    let price = |quote, unit| converted_price(quote, &asset(), unit, &rates);
+    assert_eq!(price(Some(&quote), PriceUnit::Quote), Some(100.0));
     assert_eq!(
-        converted_price(Some(&quote), AlertCurrency::Usd, &rates),
-        Some(100.0)
-    );
-    assert_eq!(
-        converted_price(Some(&quote), AlertCurrency::Eur, &rates),
+        price(Some(&quote), PriceUnit::Converted(AlertCurrency::Eur)),
         Some(90.0)
     );
     assert_eq!(
-        converted_price(Some(&quote), AlertCurrency::Gbp, &rates),
+        price(Some(&quote), PriceUnit::Converted(AlertCurrency::Gbp)),
         None,
         "no rate yet, no price"
     );
@@ -235,18 +235,31 @@ fn the_price_is_the_live_quote_in_the_chosen_currency() {
         freshness: Freshness::Stale,
         ..live(100.0)
     };
-    assert_eq!(
-        converted_price(Some(&stale), AlertCurrency::Usd, &rates),
-        None
-    );
-    assert_eq!(converted_price(None, AlertCurrency::Usd, &rates), None);
+    assert_eq!(price(Some(&stale), PriceUnit::Quote), None);
+    assert_eq!(price(None, PriceUnit::Quote), None);
 }
 
 #[test]
-fn the_default_currency_is_the_assets_own_when_alertable() {
-    let eur = PriceAlertDraft::new(asset(), None, Some(AlertCurrency::Eur));
-    assert_eq!(eur.currency(), AlertCurrency::Eur);
-    assert_eq!(state().currency(), AlertCurrency::Usd);
+fn a_euro_market_is_watched_and_written_in_euros() {
+    let asset = AlertAsset::new(
+        InstrumentId::new(DataSource::Coinbase, "BTC-EUR"),
+        "BTC",
+        "Bitcoin",
+    );
+    let mut state = PriceAlertDraft::new(asset, None);
+    assert_eq!(state.unit(), PriceUnit::Quote);
+    state.feed_quote(Some(&live(55_000.0)), &HashMap::new());
+    assert_eq!(
+        state.current_price(),
+        Some(55_000.0),
+        "its own quote needs no rate"
+    );
+    assert!(!state.needs_fx_rates());
+    state.target = "56000".into();
+    assert_eq!(
+        state.summary().as_deref(),
+        Some("BTC crosses above €56,000.00 · once")
+    );
 }
 
 #[test]

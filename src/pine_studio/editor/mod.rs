@@ -270,7 +270,7 @@ pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
     navigation::keys(ui.ctx(), state);
     navigation::call_list_keys(ui.ctx(), state);
     edited |= navigation::edit_menu(ui.ctx(), state);
-    edited |= carets::apply(ui.ctx(), state, text_area);
+    edited |= carets::apply(ui.ctx(), state, text_area, ui.layer_id());
     edited |= apply_assists(ui.ctx(), state);
     let rows = text_view(ui, state, text_area, &look, &font, &mut edited);
     let visible = text_area.intersect(ui.clip_rect());
@@ -386,10 +386,6 @@ struct GutterRows {
     rows: Vec<(f32, f32)>,
     /// The zero-based line the caret is on, while the caret is a point.
     caret_line: Option<usize>,
-}
-
-fn plural(count: usize, noun: &str) -> String {
-    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
 }
 
 /// Replaces the whole text with a script the assistant wrote, as one undo step: Cmd-Z brings back

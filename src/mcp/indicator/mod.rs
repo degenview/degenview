@@ -5,11 +5,11 @@
 pub mod tools;
 
 use crate::mcp::chart::data::{MAX_CANDLES, iso};
-use crate::model::Kline;
 use crate::model::{
     BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, RSI_PERIOD, SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
     bollinger, ema, rsi, supertrend_flips,
 };
+use degenview_market_core::Kline;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -84,7 +84,9 @@ pub struct ReadingMeta {
     /// Whether `candles` handed to [`indicator_values`] are bars built for that type.
     pub constructed: bool,
     pub replay_ms: Option<i64>,
-    pub now_ms: i64,
+    /// The market time the candles have reached
+    /// ([`DataSource::market_time_ms`](degenview_market_core::DataSource::market_time_ms)).
+    pub market_time_ms: i64,
 }
 
 fn aligned<T: Copy>(values: &[Option<T>], start: usize, end: usize) -> Vec<Option<T>> {
@@ -187,7 +189,9 @@ pub fn indicator_values(
         loaded_bars: candles.len(),
         has_older_loaded: start > 0,
         last_bar_forming: end == candles.len()
-            && page.last().is_some_and(|bar| bar.close_time > meta.now_ms),
+            && page
+                .last()
+                .is_some_and(|bar| bar.close_time > meta.market_time_ms),
         notes,
     }
 }
@@ -222,7 +226,7 @@ mod tests {
             chart_type: "candles".into(),
             constructed: false,
             replay_ms: None,
-            now_ms: 0,
+            market_time_ms: 0,
         }
     }
 

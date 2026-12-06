@@ -2,6 +2,7 @@
 //! "this chart is time-travelled" border and badge.
 
 use crate::i18n::tr;
+use crate::model::chart::viewport::zoom::Slots;
 use crate::ui::kit::time_text;
 use crate::ui::{replay::bar, theme};
 use eframe::egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Stroke, Vec2};
@@ -38,20 +39,13 @@ pub fn range_accent() -> Color32 {
 }
 
 /// Index of the candle whose slot contains `x`, or `None` over blank space.
-pub(in crate::ui) fn candle_at(
-    x: f32,
-    plot_left: f32,
-    slot_width: f32,
-    lead: f32,
-    start: usize,
-    count: usize,
-) -> Option<usize> {
-    if slot_width <= 0.0 {
+pub(in crate::ui) fn candle_at(x: f32, slots: &Slots, start: usize, count: usize) -> Option<usize> {
+    if slots.width <= 0.0 {
         return None;
     }
-    let slot = ((x - plot_left) / slot_width - lead).floor() as isize;
-    let index = usize::try_from(slot).ok()?.checked_add(start)?;
-    (index < count).then_some(index)
+    // Only a bar from `start` on: what lies left of it is blank space or not shown.
+    let index = usize::try_from(slots.at(x).floor() as isize).ok()?;
+    (index >= start && index < count).then_some(index)
 }
 
 /// Marker at `x`: a line, a "Start here" tag, and the hidden future dimmed.
@@ -85,7 +79,11 @@ pub(in crate::ui) fn paint_selection(
     let font = FontId::monospace(10.5);
     let galley = painter.layout_no_wrap(text.clone(), font.clone(), Color32::WHITE);
     let size = galley.size() + Vec2::new(16.0, 6.0);
-    let centre_x = x.clamp(plot.left() + size.x / 2.0, plot.right() - size.x / 2.0);
+    let centre_x = crate::ui::kit::fit::keep_within(
+        x,
+        plot.left() + size.x / 2.0,
+        plot.right() - size.x / 2.0,
+    );
     let tag = Rect::from_center_size(Pos2::new(centre_x, plot.top() + 12.0), size);
     painter.rect_filled(tag, 999.0, accent);
     painter.text(
@@ -118,13 +116,19 @@ mod tests {
     #[test]
     fn candle_under_the_pointer() {
         // 10 slots of 100px starting at x=0, candles 3..8 shown, no blanks.
-        assert_eq!(candle_at(50.0, 0.0, 100.0, 0.0, 3, 20), Some(3));
-        assert_eq!(candle_at(250.0, 0.0, 100.0, 0.0, 3, 20), Some(5));
+        let slots = |first| Slots {
+            first,
+            left: 0.0,
+            width: 100.0,
+            widths: None,
+        };
+        assert_eq!(candle_at(50.0, &slots(3.0), 3, 20), Some(3));
+        assert_eq!(candle_at(250.0, &slots(3.0), 3, 20), Some(5));
         // Blank slots on the left push candles right.
-        assert_eq!(candle_at(150.0, 0.0, 100.0, 2.0, 0, 5), None);
-        assert_eq!(candle_at(250.0, 0.0, 100.0, 2.0, 0, 5), Some(0));
+        assert_eq!(candle_at(150.0, &slots(-2.0), 0, 5), None);
+        assert_eq!(candle_at(250.0, &slots(-2.0), 0, 5), Some(0));
         // Past the last candle.
-        assert_eq!(candle_at(950.0, 0.0, 100.0, 0.0, 15, 20), None);
-        assert_eq!(candle_at(-5.0, 0.0, 100.0, 0.0, 0, 20), None);
+        assert_eq!(candle_at(950.0, &slots(15.0), 15, 20), None);
+        assert_eq!(candle_at(-5.0, &slots(0.0), 0, 20), None);
     }
 }

@@ -113,12 +113,13 @@ impl ChartWorkspace {
 mod tests {
     use super::*;
     use crate::model::chart::price_scale::PriceScaleMode;
-    use crate::model::{DataSource, Timeframe};
+    use degenview_market_core::{DataSource, Timeframe};
 
     fn snapshot(logarithmic: bool) -> LayoutSnapshot {
         LayoutSnapshot {
             timeframe: Timeframe::HOUR_1,
             configs: vec![crate::model::ChartConfig {
+                timeframe: None,
                 id: 1,
                 symbol: "BTCUSDT".into(),
                 source: DataSource::Binance,

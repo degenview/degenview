@@ -57,10 +57,10 @@ src/workspace/
 src/native_bridge.rs
 src/model/chart/layout.rs
 src/model/chart/persisted.rs
-src/model/market/instrument.rs
+src/crates/market-core/src/market/instrument.rs
 src/model/indicators/mod.rs
 src/ui/chart/card/mod.rs
-src/ui/chart/indicator_strip.rs
+src/ui/chart/legend/mod.rs
 src/ui/chart/settings/mod.rs
 src/ui/chart/symbol_picker/mod.rs
 ```
@@ -968,6 +968,8 @@ This operation should:
 - Create a new `PineInstance` through the existing chart pipeline.
 - Preserve instance identity.
 - Return the new instance ID.
+- Never ask on screen for `confirm = true` inputs; name the ones left at their defaults in
+  `confirm_inputs_at_default`.
 
 Use a separate permission:
 

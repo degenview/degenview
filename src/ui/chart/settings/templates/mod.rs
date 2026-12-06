@@ -7,7 +7,6 @@
 //! [`ChartTemplateStore`]); there is no database access in the paint path.
 
 use crate::i18n::tr;
-use crate::lock::lock;
 use crate::model::ChartAppearance;
 use crate::model::chart::template::{
     ApplyScope, MAX_DESCRIPTION_CHARS, MAX_NAME_CHARS, TemplateEntry, TemplateId, clean_name,
@@ -20,6 +19,7 @@ use crate::ui::kit::dialog;
 use crate::ui::kit::sheet;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_market_core::lock::lock;
 use eframe::egui::{self, Align, Id, Layout, Rect, Sense, Ui, vec2};
 use std::time::{Duration, Instant};
 
@@ -208,83 +208,83 @@ pub fn menu(ui: &mut Ui, state: &mut TemplateState, store: &SharedStore, card: &
     let mut next_dialog = None;
     let mut next_scope = None;
     let mut applied: Option<TemplateEntry> = None;
-    egui::Popup::menu(&response)
+    let popup = egui::Popup::menu(&response)
         .frame(kit::menu_frame())
-        .width(290.0)
-        .show(|ui| {
-            ui.set_min_width(280.0);
-            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            if kit::menu_item(
-                ui,
-                Icon::Plus,
-                tr!("Save current settings as template…"),
-                true,
-                false,
-            ) {
-                next_dialog = Some(Dialog::Save {
-                    name: String::new(),
-                    description: String::new(),
-                    focus: true,
-                    error: None,
-                });
+        .width(290.0);
+    kit::show_popup(&response, popup, |ui| {
+        ui.set_min_width(280.0);
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        if kit::menu_item(
+            ui,
+            Icon::Plus,
+            tr!("Save current settings as template…"),
+            true,
+            false,
+        ) {
+            next_dialog = Some(Dialog::Save {
+                name: String::new(),
+                description: String::new(),
+                focus: true,
+                error: None,
+            });
+            ui.close();
+        }
+        kit::menu_separator(ui);
+        heading(ui, tr!("When applying"));
+        for option in ApplyScope::ALL {
+            if kit::menu_item_marked(ui, Icon::Check, option.label(), option == scope) {
+                next_scope = Some(option);
+            }
+        }
+        kit::menu_separator(ui);
+        let saved: Vec<&TemplateEntry> = entries.iter().filter(|e| !e.built_in).collect();
+        heading(ui, tr!("My templates"));
+        if load_error.is_some() {
+            disabled(ui, tr!("Saved templates could not be read"));
+        } else if saved.is_empty() {
+            disabled(ui, tr!("None saved yet"));
+        }
+        for entry in saved {
+            if template_item(ui, entry) {
+                applied = Some(entry.clone());
                 ui.close();
             }
-            kit::menu_separator(ui);
-            heading(ui, tr!("When applying"));
-            for option in ApplyScope::ALL {
-                if kit::menu_item_marked(ui, Icon::Check, option.label(), option == scope) {
-                    next_scope = Some(option);
-                }
-            }
-            kit::menu_separator(ui);
-            let saved: Vec<&TemplateEntry> = entries.iter().filter(|e| !e.built_in).collect();
-            heading(ui, tr!("My templates"));
-            if load_error.is_some() {
-                disabled(ui, tr!("Saved templates could not be read"));
-            } else if saved.is_empty() {
-                disabled(ui, tr!("None saved yet"));
-            }
-            for entry in saved {
-                if template_item(ui, entry) {
-                    applied = Some(entry.clone());
-                    ui.close();
-                }
-            }
-            kit::menu_separator(ui);
-            heading(ui, tr!("Presets"));
-            for entry in entries.iter().filter(|e| e.built_in) {
-                if template_item(ui, entry) {
-                    applied = Some(entry.clone());
-                    ui.close();
-                }
-            }
-            kit::menu_separator(ui);
-            if kit::menu_item(ui, Icon::Sliders, tr!("Manage Templates…"), true, false) {
-                next_dialog = Some(Dialog::Manage(Manage::default()));
+        }
+        kit::menu_separator(ui);
+        heading(ui, tr!("Presets"));
+        for entry in entries.iter().filter(|e| e.built_in) {
+            if template_item(ui, entry) {
+                applied = Some(entry.clone());
                 ui.close();
             }
-            kit::menu_separator(ui);
-            if kit::menu_item(
-                ui,
-                Icon::CopyDoc,
-                tr!("Apply current settings to all charts…"),
-                true,
-                false,
-            ) {
-                next_dialog = Some(Dialog::ApplyToAll);
-                ui.close();
-            }
-            if kit::menu_item(
-                ui,
-                Icon::Undo,
-                tr!("Reset chart appearance to defaults…"),
-                true,
-                false,
-            ) {
-                next_dialog = Some(Dialog::ResetAppearance);
-                ui.close();
-            }
-        });
+        }
+        kit::menu_separator(ui);
+        if kit::menu_item(ui, Icon::Sliders, tr!("Manage Templates…"), true, false) {
+            next_dialog = Some(Dialog::Manage(Manage::default()));
+            ui.close();
+        }
+        kit::menu_separator(ui);
+        if kit::menu_item(
+            ui,
+            Icon::CopyDoc,
+            tr!("Apply current settings to all charts…"),
+            true,
+            false,
+        ) {
+            next_dialog = Some(Dialog::ApplyToAll);
+            ui.close();
+        }
+        if kit::menu_item(
+            ui,
+            Icon::Undo,
+            tr!("Reset chart appearance to defaults…"),
+            true,
+            false,
+        ) {
+            next_dialog = Some(Dialog::ResetAppearance);
+            ui.close();
+        }
+    });
     if let Some(next) = next_scope {
         state.scope = next;
     }
@@ -431,7 +431,7 @@ pub fn dialogs(
                 let title = tr!("Delete “{name}”?", name = name);
                 match kit::confirm(
                     ctx,
-                    Id::new("chart-template-delete"),
+                    Id::unique("chart-template-delete"),
                     &kit::Confirm {
                         icon: Icon::Trash,
                         title: &title,
@@ -521,7 +521,7 @@ fn confirm(
     action: &str,
 ) -> Option<Outcome> {
     let spec = dialog::Dialog::new(icon, theme::text_secondary(), title, message, action);
-    dialog::show(ctx, Id::new(id), &spec, |_| {}).map(|outcome| match outcome {
+    dialog::show(ctx, Id::unique(id), &spec, |_| {}).map(|outcome| match outcome {
         dialog::Outcome::Accepted => Outcome::Confirm,
         dialog::Outcome::Dismissed | dialog::Outcome::Leading => Outcome::Cancel,
     })
@@ -572,7 +572,7 @@ fn save_dialog(
 ) -> Option<Outcome> {
     let mut outcome = None;
     let valid = clean_name(name).is_ok();
-    sheet::show(ctx, Id::new("chart-template-save"), DIALOG_WIDTH, |ui| {
+    sheet::show(ctx, Id::unique("chart-template-save"), DIALOG_WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             sheet::header(
@@ -587,7 +587,7 @@ fn save_dialog(
             ui.add_space(20.0);
             text_field(
                 ui,
-                Id::new("chart-template-name"),
+                Id::unique("chart-template-name"),
                 Icon::Tag,
                 name,
                 tr!("Template name"),
@@ -598,7 +598,7 @@ fn save_dialog(
             let mut no_focus = false;
             text_field(
                 ui,
-                Id::new("chart-template-description"),
+                Id::unique("chart-template-description"),
                 Icon::DocText,
                 description,
                 tr!("Description (optional)"),
@@ -694,21 +694,25 @@ fn manage_dialog(
         rename_commit: None,
         outcome: ManageOutcome::Stay,
     };
-    sheet::show(ctx, Id::new("chart-template-manage"), MANAGE_WIDTH, |ui| {
-        ui.add_space(24.0);
-        sheet::inset(ui, |ui| {
-            sheet::header(
-                ui,
-                Icon::Sliders,
-                tr!("Manage Templates"),
-                tr!(
-                    "Saved looks for charts. Star one to start new charts with it. Presets are fixed; duplicate one to make it your own."
-                ),
-                theme::ACCENT,
-            );
-            ui.add_space(16.0);
-            if let Some(error) = load_error.as_deref() {
-                ui.label(kit::text(
+    sheet::show(
+        ctx,
+        Id::unique("chart-template-manage"),
+        MANAGE_WIDTH,
+        |ui| {
+            ui.add_space(24.0);
+            sheet::inset(ui, |ui| {
+                sheet::header(
+                    ui,
+                    Icon::Sliders,
+                    tr!("Manage Templates"),
+                    tr!(
+                        "Saved looks for charts. Star one to start new charts with it. Presets are fixed; duplicate one to make it your own."
+                    ),
+                    theme::ACCENT,
+                );
+                ui.add_space(16.0);
+                if let Some(error) = load_error.as_deref() {
+                    ui.label(kit::text(
                     tr!(
                         "Saved templates could not be read ({error}). They have been left as they are; presets still work.",
                         error = error
@@ -717,42 +721,43 @@ fn manage_dialog(
                     REGULAR,
                     kit::ORANGE,
                 ));
-                ui.add_space(8.0);
-            }
-            if let Some(error) = &manage.error {
-                ui.label(kit::text(error, size::SUBHEADLINE, REGULAR, kit::ORANGE));
-                ui.add_space(8.0);
-            }
-            egui::ScrollArea::vertical()
-                .max_height(340.0)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 6.0;
-                    for entry in &entries {
-                        template_row(
-                            ui,
-                            entry,
-                            new_charts == Some(entry.id),
-                            manage,
-                            &mut actions,
-                        );
-                    }
-                });
-            ui.add_space(14.0);
-            ui.label(kit::text(
-                format!("{} · {}", scope.label(), scope.hint()),
-                size::CAPTION + 0.5,
-                REGULAR,
-                theme::text_tertiary(),
-            ));
-            ui.add_space(14.0);
-        });
-        sheet::footer(ui, |ui| {
-            if kit::sheet_button(ui, tr!("Done"), true, true).clicked() {
-                actions.outcome = ManageOutcome::Close;
-            }
-        });
-    });
+                    ui.add_space(8.0);
+                }
+                if let Some(error) = &manage.error {
+                    ui.label(kit::text(error, size::SUBHEADLINE, REGULAR, kit::ORANGE));
+                    ui.add_space(8.0);
+                }
+                egui::ScrollArea::vertical()
+                    .max_height(340.0)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 6.0;
+                        for entry in &entries {
+                            template_row(
+                                ui,
+                                entry,
+                                new_charts == Some(entry.id),
+                                manage,
+                                &mut actions,
+                            );
+                        }
+                    });
+                ui.add_space(14.0);
+                ui.label(kit::text(
+                    format!("{} · {}", scope.label(), scope.hint()),
+                    size::CAPTION + 0.5,
+                    REGULAR,
+                    theme::text_tertiary(),
+                ));
+                ui.add_space(14.0);
+            });
+            sheet::footer(ui, |ui| {
+                if kit::sheet_button(ui, tr!("Done"), true, true).clicked() {
+                    actions.outcome = ManageOutcome::Close;
+                }
+            });
+        },
+    );
     if let Some(entry) = actions.apply.take() {
         card.apply_template(&entry.appearance, scope);
         state.say(tr!("Applied “{name}”.", name = entry.name));
@@ -810,7 +815,7 @@ fn template_row(
             if let Some(renaming) = renaming {
                 text_field(
                     ui,
-                    Id::new(("template-rename", entry.id)),
+                    Id::unique(("template-rename", entry.id)),
                     Icon::Tag,
                     &mut renaming.name,
                     tr!("Template name"),
@@ -821,7 +826,7 @@ fn template_row(
                 let mut no_focus = false;
                 text_field(
                     ui,
-                    Id::new(("template-rename-description", entry.id)),
+                    Id::unique(("template-rename-description", entry.id)),
                     Icon::DocText,
                     &mut renaming.description,
                     tr!("Description (optional)"),

@@ -2,6 +2,7 @@
 
 use crate::i18n::{Locale, Preference, tr};
 use crate::model::tab::title::TabTitleStyle;
+use crate::model::timezone::ChartTimezone;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme::{self, AppTheme};
@@ -107,7 +108,8 @@ pub fn tabs(ui: &mut egui::Ui, current: TabTitleStyle) -> Option<TabTitleStyle> 
 const LANGUAGE_PICKER_WIDTH: f32 = 220.0;
 
 /// The language card: "Same as the system" and each language by its own name. Draws nothing
-/// while there is only one language to pick. Returns the choice made this frame.
+/// while there is only one language to pick. `current` is the saved choice, which the next start
+/// uses. Returns the choice made this frame.
 pub fn language(ui: &mut egui::Ui, current: Preference) -> Option<Preference> {
     let languages = Locale::selectable();
     if languages.len() < 2 {
@@ -132,9 +134,7 @@ pub fn language(ui: &mut egui::Ui, current: Preference) -> Option<Preference> {
             ui,
             Icon::Globe,
             tr!("Interface language"),
-            Some(tr!(
-                "The language of menus, labels and messages. Market names, prices and Pine scripts stay as they are."
-            )),
+            None,
             LANGUAGE_PICKER_WIDTH,
             |ui| {
                 // A saved language this build does not offer (a copied database) is still named.
@@ -148,6 +148,41 @@ pub fn language(ui: &mut egui::Ui, current: Preference) -> Option<Preference> {
                     &hint,
                 ) {
                     picked = Some(choices[index]);
+                }
+            },
+        );
+    });
+    picked.filter(|choice| *choice != current)
+}
+
+/// Width of the chart time-zone pull-down: the longest zone label and its chevrons.
+const TIMEZONE_PICKER_WIDTH: f32 = 220.0;
+
+/// The chart time-zone card: "Same as system" and fixed UTC offsets. Returns the choice made this
+/// frame.
+pub fn timezone(ui: &mut egui::Ui, current: ChartTimezone) -> Option<ChartTimezone> {
+    ui.add_space(22.0);
+    let labels: Vec<String> = ChartTimezone::ALL
+        .iter()
+        .map(|tz| tz.label().to_owned())
+        .collect();
+    let selected = ChartTimezone::ALL
+        .iter()
+        .position(|tz| *tz == current)
+        .unwrap_or(0);
+    let mut picked = None;
+    super::window::section(ui, tr!("Time zone"), None, |ui| {
+        super::card::card_reserving(
+            ui,
+            Icon::Clock,
+            tr!("Chart time zone"),
+            Some(tr!("Time zone shown on chart scales and tooltips.")),
+            TIMEZONE_PICKER_WIDTH,
+            |ui| {
+                if let Some(index) =
+                    kit::menu_picker(ui, TIMEZONE_PICKER_WIDTH, &labels, selected, true)
+                {
+                    picked = Some(ChartTimezone::ALL[index]);
                 }
             },
         );
@@ -179,13 +214,13 @@ fn tab_tile(
     let response = ui
         .interact(
             rect,
-            egui::Id::new(("appearance-tab-title", std::mem::discriminant(&style))),
+            egui::Id::unique(("appearance-tab-title", std::mem::discriminant(&style))),
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::RadioButton,
+        egui::Role::RadioButton,
         tr!("{style} tab title", style = style.label()),
     );
     let painter = ui.painter();
@@ -386,13 +421,13 @@ fn tile(ui: &mut egui::Ui, rect: Rect, theme: AppTheme, label: &TileLabel, selec
     let response = ui
         .interact(
             rect,
-            egui::Id::new(("appearance-theme", std::mem::discriminant(&theme))),
+            egui::Id::unique(("appearance-theme", std::mem::discriminant(&theme))),
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::RadioButton,
+        egui::Role::RadioButton,
         tr!("{theme} theme", theme = theme.title()),
     );
     let painter = ui.painter();

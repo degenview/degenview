@@ -1,4 +1,4 @@
-//! Binds each builtin call to the family that evaluates it, when the session is built.
+//! Binds each call to what evaluates it, when the session is built.
 //!
 //! `Session::call` used to find a builtin by asking each family in turn, with string tests and table
 //! scans, on every execution of every call: about a hundred comparisons before `ta.sma` is reached,
@@ -6,16 +6,21 @@
 //! (no function, method, type or import alias of that name or head) always lands in the same family,
 //! so the answer is worked out once here and stored on the call (`Expression::Call::route`).
 //!
-//! A call this pass leaves alone, or whose family hands it back, takes the old chain: user
-//! functions and methods, variable receivers (`levels.push(x)`), the inline `ta.*` functions, input
-//! declarations, debugger watch expressions (parsed separately, so never bound). The chain keeps
-//! its "unknown function" error as the backstop.
+//! A dotted call no builtin answers is a method of the variable at its head (`levels.push(x)`, which
+//! the parser reads as one name), so it is routed to that variable (`Route::Receiver`).
+//!
+//! A call this pass leaves alone, or whose route hands it back, takes the old chain: user functions
+//! and constructors, library calls, the builtins `is_by_value` names, debugger watch expressions
+//! (parsed separately, so never bound). The chain keeps its "unknown function" error as the
+//! backstop.
 //!
 //! `route_of` mirrors the order of that chain, so it must be kept in step with it. The tests run
 //! every registered function both ways and compare.
 
+pub(crate) mod hoist;
 #[cfg(test)]
 pub(in crate::pine) mod tests;
+pub(crate) mod total;
 
 use std::collections::HashSet;
 
@@ -58,7 +63,7 @@ pub const SCALAR_NAMES: [&str; 19] = [
 const MORE_SCALAR_NAMES: [&str; 3] = ["time_close", "timestamp", "str.tostring"];
 
 /// What `Session::call` evaluates inline, between the families, rather than in one of them.
-pub(crate) const INLINE: [&str; 16] = [
+pub(crate) const INLINE: [&str; 18] = [
     "ta.sar",
     "ta.supertrend",
     "fixnan",
@@ -75,7 +80,70 @@ pub(crate) const INLINE: [&str; 16] = [
     "ta.pivotlow",
     "ta.linreg",
     "ta.macd",
+    "ta.stdev",
+    "ta.variance",
 ];
+
+/// The builtins `Session::call`'s chain evaluates by value or one-off, which have no `Route`:
+/// `request.*`, `log.*`, `ticker.*`, `str.split`, the footprint accessors and the few
+/// `strategy` converters. Listed once, here; the tests hold every registered function to being
+/// either routed or one of these.
+pub fn is_by_value(name: &str) -> bool {
+    name.starts_with("request.")
+        || name.starts_with("log.")
+        || name.starts_with("ticker.")
+        || name.starts_with("footprint.")
+        || name.starts_with("volume_row.")
+        || name.starts_with("chart.point")
+        || matches!(
+            name,
+            "str.split"
+                | "max_bars_back"
+                | "strategy.convert_to_account"
+                | "strategy.convert_to_symbol"
+        )
+}
+
+/// Whether the call written as `name` is a builtin: the chain finds it before it looks for a
+/// variable that has the member (`levels.push(x)`). A builtin keeps the name it is written with,
+/// whatever a local called like its namespace is renamed to (`syntax::rename`), and the debugger's
+/// expressions follow the same rule.
+pub fn is_builtin_call(name: &str) -> bool {
+    route_of(name).is_some() || is_by_value(name)
+}
+
+/// Whether the chain answers the call written as `name` in `program` without reading a variable: a
+/// builtin, a constructor of a type the program declares (`Zone.new`), or a function or constructor
+/// of a library it imports (`lib.f`, `lib.Zone.new`). Such a call keeps its written name where a
+/// local is called like its head; any other dotted call is a method of the variable at its head.
+pub(crate) fn is_declared_call(program: &CompiledProgram, name: &str) -> bool {
+    if is_builtin_call(name) || constructs(&program.statements, name) {
+        return true;
+    }
+    let Some((alias, member)) = name.split_once('.') else {
+        return false;
+    };
+    program
+        .imports
+        .iter()
+        .filter(|import| import.alias == alias)
+        .filter_map(|import| import.library.as_deref())
+        .any(|library| {
+            constructs(&library.statements, member)
+                || library.statements.iter().any(|statement| {
+                    matches!(statement, Statement::Function { name, .. } if name == member)
+                })
+        })
+}
+
+/// Whether `name` is `Type.new` for a type `statements` declare.
+fn constructs(statements: &[Statement], name: &str) -> bool {
+    name.strip_suffix(".new").is_some_and(|written| {
+        statements.iter().any(|statement| {
+            matches!(statement, Statement::TypeDeclaration { name, .. } if name == written)
+        })
+    })
+}
 
 /// The family that evaluates a call to `name`, as `Session::call`'s chain would reach it. `None` for
 /// what the chain handles by value or one-off: `request.*`, `log.*`, `ticker.*`, `str.split`, and
@@ -192,7 +260,7 @@ fn route_for(name: &str, captured: &HashSet<String>) -> Option<Route> {
     if captured.contains(name) || captured.contains(head) {
         return None;
     }
-    route_of(name)
+    route_of(name).or_else(|| (name.contains('.') && !is_by_value(name)).then_some(Route::Receiver))
 }
 
 fn bind_block(statements: &mut [Statement], captured: &HashSet<String>, targets: Option<&Targets>) {

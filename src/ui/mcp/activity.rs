@@ -5,7 +5,7 @@
 //! the store: the only thing it asks of the host is [`McpAction::ClearActivity`], and only after
 //! the sheet's own "Clear the log?" question has been answered.
 
-use crate::i18n::{tr, tr_n};
+use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::mcp::activity::{
     ACTIVITY_PAGE_SIZE, McpActivityClient, McpActivityFilter, McpActivityRange, McpActivityStatus,
     Paging, clients_in,
@@ -128,11 +128,11 @@ impl ActivityState {
 }
 
 fn from_id() -> Id {
-    Id::new("mcp-activity-from")
+    Id::unique("mcp-activity-from")
 }
 
 fn to_id() -> Id {
-    Id::new("mcp-activity-to")
+    Id::unique("mcp-activity-to")
 }
 
 /// What the sheet lists: the rows that match, and the page of them in view.
@@ -199,7 +199,7 @@ fn status_tone(status: McpActivityStatus) -> Tone {
 fn outcome_tag(entry: &McpAuditEntry) -> (&'static str, Tone) {
     match (entry.status(), entry.kind) {
         (Some(status), _) => (status.label(), status_tone(status)),
-        (None, McpAuditKind::Gap) => (tr!("Gap"), Tone::Warning),
+        (None, McpAuditKind::Gap) => (tr_c!("audit log row", "Gap"), Tone::Warning),
         (None, _) => (tr!("Cleared"), Tone::Neutral),
     }
 }
@@ -224,14 +224,13 @@ fn row_detail(entry: &McpAuditEntry) -> String {
                 parts.push(entry.client_name.clone());
             }
             if !entry.targets.is_empty() {
-                parts.push(
-                    entry
+                parts.push(crate::i18n::join_list(
+                    &entry
                         .targets
                         .iter()
                         .map(|target| target_text(&target.kind, &target.id))
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                );
+                        .collect::<Vec<_>>(),
+                ));
             }
             if !entry.code.is_empty() {
                 parts.push(entry.code.clone());
@@ -331,12 +330,13 @@ fn row_tooltip(entry: &McpAuditEntry, utc_offset_secs: i64) -> String {
     if !entry.targets.is_empty() {
         lines.push(tr!(
             "Named: {targets}",
-            targets = entry
-                .targets
-                .iter()
-                .map(|target| target_text(&target.kind, &target.id))
-                .collect::<Vec<_>>()
-                .join(", ")
+            targets = crate::i18n::join_list(
+                &entry
+                    .targets
+                    .iter()
+                    .map(|target| target_text(&target.kind, &target.id))
+                    .collect::<Vec<_>>()
+            )
         ));
     }
     if !entry.request_id.is_empty() {
@@ -476,9 +476,7 @@ pub fn preview(ui: &mut Ui, state: &mut ActivityState, input: &ActivityInput) {
     section(
         ui,
         tr!("Recent activity"),
-        Some(tr!(
-            "What connected clients asked DegenView to do, newest first. Kept on this Mac only, and holds ids and results, never what a request contained."
-        )),
+        Some(crate::platform::mcp_recent_activity_hint()),
         |ui| {
             if input.entries.is_empty() {
                 card(ui, |ui| {
@@ -549,16 +547,14 @@ pub fn sheet(
     let mut clear = false;
     let mut page_move: i32 = 0;
 
-    sheet::show(ctx, Id::new("mcp-activity"), width, |ui| {
+    sheet::show(ctx, Id::unique("mcp-activity"), width, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             sheet::header(
                 ui,
                 Icon::List,
                 tr!("Activity log"),
-                tr!(
-                    "What connected clients asked DegenView to do. Kept on this Mac only; it holds ids and results, never what a request contained."
-                ),
+                crate::platform::mcp_activity_log_hint(),
                 theme::text_secondary(),
             );
         });
@@ -693,7 +689,7 @@ fn controls(
     ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
     kit::search_field(
         ui,
-        Id::new("mcp-activity-search"),
+        Id::unique("mcp-activity-search"),
         &mut state.search,
         tr!("Search tool, id or error code"),
         ui.available_width(),
@@ -719,7 +715,8 @@ fn client_picker(ui: &mut Ui, state: &mut ActivityState, clients: &[McpActivityC
         .as_ref()
         .and_then(|id| clients.iter().position(|client| client.id == *id))
         .map_or(0, |index| index + 1);
-    if let Some(choice) = kit::menu_picker(ui, CLIENT_PICKER_WIDTH, &labels, selected, true) {
+    if let Some(choice) = kit::menu_picker_fitted(ui, CLIENT_PICKER_WIDTH, &labels, selected, true)
+    {
         state.client_id = choice
             .checked_sub(1)
             .and_then(|index| clients.get(index))
@@ -736,7 +733,8 @@ fn status_picker(ui: &mut Ui, state: &mut ActivityState) {
             .position(|candidate| *candidate == status)
             .map_or(0, |index| index + 1)
     });
-    if let Some(choice) = kit::menu_picker(ui, STATUS_PICKER_WIDTH, &labels, selected, true) {
+    if let Some(choice) = kit::menu_picker_fitted(ui, STATUS_PICKER_WIDTH, &labels, selected, true)
+    {
         state.status = choice
             .checked_sub(1)
             .and_then(|index| McpActivityStatus::ALL.get(index).copied());
@@ -765,7 +763,8 @@ fn range_picker(ui: &mut Ui, state: &mut ActivityState, input: &ActivityInput) {
             .unwrap_or(0),
         RangeChoice::Custom => custom_index,
     };
-    let Some(choice) = kit::menu_picker(ui, RANGE_PICKER_WIDTH, &labels, selected, true) else {
+    let Some(choice) = kit::menu_picker_fitted(ui, RANGE_PICKER_WIDTH, &labels, selected, true)
+    else {
         return;
     };
     if choice == custom_index {
@@ -1107,7 +1106,7 @@ mod tests {
         assert_eq!(row_title(&done), "Get pine report");
         assert_eq!(
             row_detail(&done),
-            "Client a · workspace 46, chart 3 · 312 ms"
+            "Client a · workspace 46 and chart 3 · 312 ms"
         );
         let failed = call(2, "a", McpAuditOutcome::Failed);
         assert_eq!(outcome_tag(&failed).0, "Failed");
@@ -1159,7 +1158,7 @@ mod tests {
             "Tool: degenview_get_pine_report",
             "Result: Failed (NOT_FOUND)",
             "Took 312 ms",
-            "Named: workspace 46, chart 3",
+            "Named: workspace 46 and chart 3",
             "Request id: req-9",
             "Entry id: 7",
         ] {

@@ -7,7 +7,7 @@ use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::DrawingStyle;
-use crate::model::{Caps, Drawing, DrawingCommand, Geometry, Tool};
+use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{chart::series, kit, shortcut, theme};
@@ -123,6 +123,16 @@ impl DrawingLayer {
     }
 
     /// Duplicates the selection (the keyboard shortcut's way in).
+    /// Duplicates `ids` the next time the chart is drawn.
+    pub(in crate::ui) fn request_clone(&mut self, ids: Vec<u64>) {
+        self.pending_clone = Some(ids);
+    }
+
+    /// Drops a request the chart cannot answer now, rather than copying out of the blue later.
+    pub(in crate::ui) fn forget_clone_request(&mut self) {
+        self.pending_clone = None;
+    }
+
     pub(super) fn duplicate_selection(&mut self, frame: &mut DrawingFrame, proj: &Projection) {
         let ids = frame.selected.clone();
         self.run(Action::Duplicate, &ids, None, frame, proj);
@@ -130,6 +140,11 @@ impl DrawingLayer {
 
     /// Draws what floats over the chart: the toolbar and the open menu.
     pub(in crate::ui) fn overlay(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
+        // Asked for from outside the chart (the Object tree's Duplicate): the copies are set
+        // beside their originals by this chart's scale, whatever the pointer holds.
+        if let Some(ids) = self.pending_clone.take() {
+            self.run(Action::Duplicate, &ids, None, frame, proj);
+        }
         self.start_pending_cell(frame, proj);
         self.show_text_editor(ui, proj, frame);
         self.toolbar(ui, proj, frame);
@@ -197,7 +212,7 @@ impl DrawingLayer {
         let mut action: Option<Action> = None;
         let mut restyled: Option<Drawing> = None;
 
-        egui::Area::new(Id::new("drawing-toolbar"))
+        egui::Area::new(Id::unique("drawing-toolbar"))
             .order(Order::Foreground)
             .pivot(pivot)
             .fixed_pos(anchor)
@@ -497,10 +512,10 @@ impl DrawingLayer {
         let mut chosen: Option<Action> = None;
         // The rows' widest, as the last frame drew them: a language with long words widens the
         // menu, which never starts narrower than `MENU_WIDTH`.
-        let widest_id = Id::new("drawing-menu-widest-row");
+        let widest_id = Id::unique("drawing-menu-widest-row");
         let remembered = ctx.data(|data| data.get_temp::<f32>(widest_id));
         let mut widest = 0.0;
-        let area = egui::Area::new(Id::new("drawing-menu"))
+        let area = egui::Area::new(Id::unique("drawing-menu"))
             .order(Order::Foreground)
             .fixed_pos(state.at + vec2(4.0, 4.0))
             .constrain(true)
@@ -873,7 +888,8 @@ impl DrawingLayer {
                 Icon::Trash,
                 tr!("Delete"),
                 Some("⌫".into()),
-                editable,
+                // Several can be removed even when all are locked: that is asked about.
+                editable || !single,
                 true,
                 Action::Delete,
             );
@@ -1008,21 +1024,11 @@ impl DrawingLayer {
                     Action::ToFront => TO_EXTREME,
                     _ => -TO_EXTREME,
                 };
-                // The order a group moves in keeps its members' stacking among themselves: the
-                // top one first when going forward by a step or to the back, the bottom one first
-                // otherwise.
-                let mut ordered: Vec<u64> = frame
-                    .drawings
-                    .iter()
-                    .map(Drawing::id)
-                    .filter(|id| ids.contains(id))
-                    .collect();
-                if matches!(action, Action::Forward | Action::ToBack) {
-                    ordered.reverse();
-                }
-                for id in ordered {
-                    frame.commands.push(DrawingCommand::Reorder { id, step });
-                }
+                // One command, so that what moves together keeps its order.
+                frame.commands.push(DrawingCommand::Reorder {
+                    ids: targets.iter().map(Drawing::id).collect(),
+                    step,
+                });
             }
             Action::AddVertex => {
                 if let ([drawing], Some((_, point))) = (&targets[..], at)
@@ -1035,8 +1041,11 @@ impl DrawingLayer {
                         .or_else(|| screen.outlines.first().map(|path| (path.clone(), true)));
                     if let Some((path, closed)) = path
                         && let Some(segment) = nearest_segment(&path, closed, point)
-                        && let Some(changed) =
-                            edit::with_inserted_vertex(drawing, segment, proj.anchor(point))
+                        && let Some(changed) = edit::with_inserted_vertex(
+                            drawing,
+                            segment,
+                            proj.bar_anchor(point, MagnetMode::Off).0,
+                        )
                     {
                         replace(frame, changed);
                     }
@@ -1050,14 +1059,8 @@ impl DrawingLayer {
                 }
             }
             Action::Delete => {
-                let mut any = false;
-                for drawing in targets.iter().filter(|d| !d.locked()) {
-                    frame.commands.push(DrawingCommand::Remove(drawing.id()));
-                    any = true;
-                }
-                if any {
-                    frame.select = Some(Vec::new());
-                }
+                let ids: Vec<u64> = targets.iter().map(Drawing::id).collect();
+                frame.remove(&ids);
             }
         }
     }
@@ -1118,7 +1121,7 @@ fn image_controls(ui: &mut Ui, drawing: &Drawing) -> Option<ImageOp> {
                 .total_cmp(&(b.1 - image.opacity).abs())
         })
         .map_or(0, |(index, _)| index);
-    if let Some(index) = kit::menu_picker(ui, 62.0, &labels, current, true) {
+    if let Some(index) = kit::menu_picker_fitted(ui, 62.0, &labels, current, true) {
         op = Some(ImageOp::Opacity(OPACITIES[index]));
     }
     if kit::value_chip(ui, tr!("Keep shape"), image.keep_aspect).clicked() {
@@ -1271,7 +1274,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
                     .total_cmp(&(b.1 - style.text.size).abs())
             })
             .map_or(0, |(index, _)| index);
-        if let Some(index) = kit::menu_picker(ui, 56.0, &labels, selected, true) {
+        if let Some(index) = kit::menu_picker_fitted(ui, 56.0, &labels, selected, true) {
             next.text.size = FONT_SIZES[index];
         }
         if kit::value_chip(ui, tr_c!("bold button", "B"), style.text.bold).clicked() {
@@ -1295,7 +1298,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
                     .total_cmp(&(b.1 - style.stroke.width).abs())
             })
             .map_or(0, |(index, _)| index);
-        if let Some(index) = kit::menu_picker(ui, 70.0, &labels, selected, true) {
+        if let Some(index) = kit::menu_picker_fitted(ui, 70.0, &labels, selected, true) {
             next.stroke.width = WIDTHS[index];
         }
     }
@@ -1308,7 +1311,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             .iter()
             .position(|dash| *dash == style.stroke.dash)
             .unwrap_or(0);
-        if let Some(index) = kit::menu_picker(ui, 78.0, &labels, selected, true) {
+        if let Some(index) = kit::menu_picker_fitted(ui, 78.0, &labels, selected, true) {
             next.stroke.dash = LineDash::ALL[index];
         }
     }
@@ -1322,7 +1325,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             .iter()
             .position(|degree| *degree == style.pattern.degree)
             .unwrap_or(0);
-        if let Some(index) = kit::menu_picker(ui, 176.0, &labels, selected, true) {
+        if let Some(index) = kit::menu_picker_fitted(ui, 176.0, &labels, selected, true) {
             next.pattern.degree = Degree::ALL[index];
         }
         if kit::value_chip(ui, tr!("Labels"), style.pattern.labels).clicked() {
@@ -1355,7 +1358,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             .iter()
             .position(|source| *source == style.vwap.source)
             .unwrap_or(0);
-        if let Some(index) = kit::menu_picker(ui, 84.0, &labels, selected, true) {
+        if let Some(index) = kit::menu_picker_fitted(ui, 84.0, &labels, selected, true) {
             next.vwap.source = PriceSource::ALL[index];
         }
     }
@@ -1369,7 +1372,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             .iter()
             .position(|volume| *volume == style.profile.volume)
             .unwrap_or(0);
-        if let Some(index) = kit::menu_picker(ui, 92.0, &labels, selected, true) {
+        if let Some(index) = kit::menu_picker_fitted(ui, 92.0, &labels, selected, true) {
             next.profile.volume = ProfileVolume::ALL[index];
         }
     }
@@ -1388,7 +1391,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             .iter()
             .position(|mode| *mode == current.mode)
             .unwrap_or(0);
-        if let Some(index) = kit::menu_picker(ui, 112.0, &labels, selected, true) {
+        if let Some(index) = kit::menu_picker_fitted(ui, 112.0, &labels, selected, true) {
             edited.mode = BarsMode::ALL[index];
         }
         if kit::value_chip(ui, tr!("Mirrored"), current.mirrored).clicked() {

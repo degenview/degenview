@@ -92,10 +92,12 @@ impl BrokerCardState {
         let mut actions = Vec::new();
         let esc = ui.input(|input| input.key_pressed(egui::Key::Escape));
         for line in &self.lines {
-            let id = egui::Id::new(("broker-order", line.id.as_str()));
+            let id = egui::Id::unique(("broker-order", line.id.as_str()));
             let dragging = ui.ctx().data(|data| data.get_temp::<f32>(id.with("y")));
             let dropped_flag = id.with("dropped-by-escape");
             if dragging.is_some() && esc {
+                // The press is spent on the drag: nothing else answers it.
+                crate::ui::kit::focus::take_escape(ui.ctx());
                 // Escape drops the proposal: the line goes back, nothing is asked.
                 ui.ctx().data_mut(|data| {
                     data.remove::<f32>(id.with("y"));
@@ -346,7 +348,7 @@ mod tests {
         assert_eq!(pill.text, "BUY 0.5 @ 100.00");
         assert!(pill.close_label.contains("live buy order"));
         let mut asked = line();
-        asked.note = Some("cancel requested");
+        asked.note = Some(tr!("cancel requested"));
         assert!(
             line_pill(&asked, "100.00")
                 .text
@@ -475,6 +477,30 @@ mod tests {
         frames.push(vec![button(Pos2::new(700.0, 130.0), false)]);
         frames.push(vec![]);
         assert_eq!(drive(&state(), frames), Vec::new(), "nothing is asked");
+    }
+
+    #[test]
+    fn the_escape_that_drops_a_drag_is_spent() {
+        let state = state();
+        let mut screen = Screen::new(Vec2::new(800.0, 400.0));
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 400.0));
+        let scale = PriceScale::linear(0.0, 200.0, 0.0, 400.0);
+        for events in [
+            vec![egui::Event::PointerMoved(BODY)],
+            vec![button(BODY, true)],
+            vec![egui::Event::PointerMoved(Pos2::new(700.0, 150.0))],
+            vec![egui::Event::PointerMoved(Pos2::new(700.0, 140.0))],
+            escape(),
+        ] {
+            let _ = screen.run(events, |ui| {
+                state.show_markers(ui, plot, &scale);
+            });
+        }
+        assert!(
+            !screen
+                .ctx
+                .input(|input| input.key_pressed(egui::Key::Escape))
+        );
     }
 
     #[test]

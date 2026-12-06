@@ -6,146 +6,457 @@
 
 pub mod batch;
 pub mod chart;
+pub mod declaration;
+mod security_cache;
 pub mod subscription;
 
 use crate::clock::now_ms;
-use crate::lock::lock;
 use crate::model::chart::synthetic::ticker;
-use crate::model::market::bucket::{self, FoldPlan};
-use crate::model::{DataSource, Kline, Timeframe};
 use crate::pine::compiler;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
 use crate::pine::runtime::session::{RunError, Session};
 use crate::pine::runtime::support::{
-    ChartSpan, MAX_INTRABAR_CANDLES, SecurityDataProvider, SecurityKey,
+    ChartSpan, MAX_SERIES_CANDLES, SecurityDataProvider, SecurityKey, SeriesDepth,
 };
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 use crate::pine::time::bucket::timeframe_of;
-use crate::service::ProviderError;
-use crate::service::market::retry::while_transient;
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market::retry::while_transient;
+use degenview_market_core::market::bucket::{FoldPlan, Grid};
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
+pub use security_cache::SeriesHold;
+use security_cache::{Reach, SeriesCache, is_finer};
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex};
+use std::sync::LazyLock;
 use std::time::Duration;
 
 /// Fetches `request.security` series through the REST kline service, so a script can read a symbol
-/// the chart does not carry. `candles` is blocking: one synchronous request per distinct key, which
-/// the session caches for the rest of the run.
-pub struct KlineSecurityDataProvider;
+/// the chart does not carry. `candles` is blocking: it asks the source synchronously for what
+/// [`SeriesCache`] does not hold, and the session keeps the answer. The series it reads stay in
+/// the cache as long as its [`SeriesHold`] lives.
+#[derive(Default)]
+pub struct KlineSecurityDataProvider {
+    hold: SeriesHold,
+}
 
-/// ~30 s TTL so repeated runs do not re-fetch a foreign symbol each bar.
-const SECURITY_CACHE_TTL_MS: i64 = 30_000;
 /// How long an intrabar fetch waits before asking again after a failure that may pass (a busy
 /// provider, a dropped connection); the script waits for it, so the wait is short.
 const INTRABAR_RETRY_DELAYS: [Duration; 2] =
     [Duration::from_millis(500), Duration::from_millis(1_500)];
-type SecurityCache = HashMap<(SecurityKey, Option<ChartSpan>), (Vec<Kline>, i64)>;
-static SECURITY_CACHE: LazyLock<Mutex<SecurityCache>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+static SECURITY_CACHE: LazyLock<SeriesCache> = LazyLock::new(SeriesCache::default);
 
 impl KlineSecurityDataProvider {
-    fn cached(key: &(SecurityKey, Option<ChartSpan>)) -> Option<Vec<Kline>> {
-        let cache = lock(&SECURITY_CACHE);
-        let (candles, fetched_at) = cache.get(key)?;
-        (now_ms() - fetched_at < SECURITY_CACHE_TTL_MS).then(|| candles.clone())
+    pub fn holding(hold: SeriesHold) -> Self {
+        Self { hold }
     }
 
-    fn remember(key: (SecurityKey, Option<ChartSpan>), candles: &[Kline]) {
-        lock(&SECURITY_CACHE).insert(key, (candles.to_vec(), now_ms()));
+    /// The series `key` asks for, as far as the chart reaches: held from the last ask and extended,
+    /// or fetched. A ticker construction is applied to the whole of it.
+    fn serve(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
+        let settle_ms = settle_ms_of(&key.symbol);
+        let reach = |held: &[Kline]| Self::reach(key, chart, held, fetch_older);
+        let candles = SECURITY_CACHE
+            .held_by(&self.hold)
+            .reaching(&reach)
+            .folded(folds(key))
+            .candles(
+                key,
+                chart,
+                settle_ms,
+                now_ms(),
+                || Self::fetch(key, chart, None),
+                |from| Self::fetch(key, chart, Some(from)),
+            )?;
+        Some(construct(&key.symbol, candles, now_ms()))
     }
 
-    /// The series of finer bars over the chart's whole span (or its `calc_bars_count` newest bars).
+    /// The source's candles for `key`: the whole series, or those from the one opening at `since`.
+    fn fetch(
+        key: &SecurityKey,
+        chart: Option<ChartSpan>,
+        since: Option<i64>,
+    ) -> Option<Vec<Kline>> {
+        match chart {
+            Some(span) if is_finer(key, span.spacing_ms) => {
+                intrabars_or_series(Self::intrabars(key, span, since), || {
+                    Self::series(key, chart, since)
+                })
+            }
+            _ => Self::series(key, chart, since),
+        }
+    }
+
+    /// The series of finer bars over the chart's whole span or its newest `calc_bars_count` candles,
+    /// or from the bucket opening at `since`.
     /// `Ok(None)` when there is nothing to build them from (the source has no candles that fold to
     /// the length, or none in the span); an error when the source has them and did not answer.
-    fn intrabars(key: &SecurityKey, chart: ChartSpan) -> Result<Option<Vec<Kline>>, ProviderError> {
+    fn intrabars(
+        key: &SecurityKey,
+        chart: ChartSpan,
+        since: Option<i64>,
+    ) -> Result<Option<Vec<Kline>>, ProviderError> {
         let Some(target) = timeframe_of(key.interval) else {
             return Ok(None);
         };
-        let (plain, modifier) = ticker::split(&key.symbol);
+        let (plain, _) = ticker::split(&key.symbol);
         let Some((source, symbol)) = resolve_symbol(plain) else {
             return Ok(None);
         };
         // The candles the source itself has that `target` folds from, so a length it serves only
         // by folding (30 s on Gate.io, from its 10 s) is asked for in a length it can answer.
-        let Some(plan) = source.plan(target) else {
+        let Some(plan) = VenueSymbol::new(source, symbol.as_str()).plan(target) else {
             return Ok(None);
         };
         let base_ms = plan.base().nominal_ms();
-        let mut start = chart
-            .start_ms
-            .max(chart.end_ms - base_ms * MAX_INTRABAR_CANDLES as i64);
-        if key.recent_bars > 0 {
-            start = start.max(chart.end_ms - chart.spacing_ms * key.recent_bars as i64);
-        }
-        let start = intrabar_start(target, start);
+        let (start, max) = match (since, key.depth) {
+            (Some(since), _) => {
+                let start = intrabar_start(plan.grid(), target, since);
+                let count = (chart.end_ms - start).max(0) / plan.base().shortest_ms().max(1) + 2;
+                let max = usize::try_from(count).unwrap_or(MAX_SERIES_CANDLES);
+                (start, max.min(MAX_SERIES_CANDLES))
+            }
+            (None, SeriesDepth::Chart) => (
+                chart_intrabar_start(&plan, target, chart),
+                MAX_SERIES_CANDLES,
+            ),
+            // The newest `count`, by count: one more bucket, whose fragment the fold drops.
+            (None, SeriesDepth::Newest(count)) => {
+                let per_target = usize::try_from(target.nominal_ms() / base_ms.max(1))
+                    .unwrap_or(1)
+                    .max(1);
+                let max = count.saturating_add(1).saturating_mul(per_target);
+                (0, max.min(MAX_SERIES_CANDLES))
+            }
+        };
+        let venue_symbol = degenview_market_core::VenueSymbol::new(source, &symbol);
         let candles = while_transient(&INTRABAR_RETRY_DELAYS, || {
-            crate::service::fetch_klines_range(
-                source,
-                &symbol,
-                plan.base(),
-                start,
-                chart.end_ms,
-                MAX_INTRABAR_CANDLES,
+            crate::service::fetch_candles(
+                &degenview_market::venue::candles::CandleRequest::between(
+                    &venue_symbol,
+                    plan.base(),
+                    start,
+                    chart.end_ms,
+                    max,
+                ),
             )
         })?;
         if candles.is_empty() {
             return Ok(None);
         }
-        Ok(Some(construct(modifier, fold_intrabars(plan, candles))))
+        Ok(Some(fold_intrabars(plan, candles)))
     }
 
-    fn series(key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
+    /// `held`, candles of `key`'s series as it was read for a chart that starts elsewhere, made into
+    /// what this one reads: cut where it begins, or with the older candles, which `older` fetches,
+    /// put before them. Only what a fetch of the whole series would give: never more than one
+    /// request of the venue reaches, and not intrabars by count.
+    fn reach(
+        key: &SecurityKey,
+        chart: Option<ChartSpan>,
+        held: &[Kline],
+        older: impl FnOnce(&Older) -> Result<Vec<Kline>, ProviderError>,
+    ) -> Reach {
+        let (Some(chart), Some(first)) = (chart, held.first()) else {
+            return Reach::Whole;
+        };
+        let before_end =
+            |candles: &[Kline]| candles.partition_point(|candle| candle.open_time < chart.end_ms);
+        let count = before_end(held);
+        let (plain, _) = ticker::split(&key.symbol);
+        let (Some((source, symbol)), Some(timeframe)) =
+            (resolve_symbol(plain), timeframe_of(key.interval))
+        else {
+            return Reach::Whole;
+        };
+        if count == 0 {
+            return Reach::Whole;
+        }
+        let fold = VenueSymbol::new(source, symbol.as_str()).plan(timeframe);
+        let per_candle = fold.as_ref().map_or(1, |plan| plan.per_target());
+        let limit = crate::service::request_reach(source);
+        // Whether one request reaches `candles` of the series, and the one a fold may drop.
+        let fits = |candles: usize| {
+            limit.is_none_or(|limit| candles.saturating_add(1).saturating_mul(per_candle) <= limit)
+        };
+        // Nothing held may be left: a chart with no finer candles in its span was given the
+        // market's own newest ones (`intrabars_or_series`), which can all be older than where this
+        // one begins. A fetch for it falls back the same way, so only a fetch answers it.
+        let cut = |from: usize| {
+            if from < count && fits(count - from) {
+                Reach::Series(held[from..].to_vec())
+            } else {
+                Reach::Whole
+            }
+        };
+        let intrabars = fold.filter(|_| is_finer(key, chart.spacing_ms));
+        // The first candle held was the first of its answer, which where the request began can
+        // shape (Yahoo gives that one less than its volume): the older request reaches over it,
+        // and its copy is the one kept. Not one the chart ends inside of: the older request would
+        // bring it whole, with what came after that end.
+        let reread = first.close_time < chart.end_ms;
+        let overlap = if reread {
+            first.close_time + 1
+        } else {
+            first.open_time
+        };
+        // `expected`: how many candles the series would have with the older ones.
+        let (wanted, plan, expected) = match intrabars {
+            // Intrabars of the chart's whole span go by time.
+            Some(plan) if key.depth == SeriesDepth::Chart => {
+                let start = chart_intrabar_start(&plan, timeframe, chart);
+                if first.open_time <= start {
+                    return cut(held.partition_point(|candle| candle.open_time < start));
+                }
+                let missing = (first.open_time - start) / timeframe.shortest_ms().max(1);
+                let expected = count.saturating_add(usize::try_from(missing).unwrap_or(usize::MAX));
+                let wanted = Older {
+                    source,
+                    symbol,
+                    timeframe: plan.base(),
+                    span: start..overlap,
+                    count: MAX_SERIES_CANDLES,
+                };
+                (wanted, Some(plan), expected)
+            }
+            // Intrabars by count are what the fold of so many base candles leaves, and a ticker
+            // construction is seeded by the first: only the same fetch gives them.
+            Some(_) => return Reach::Whole,
+            // The series' own length: the newest so many.
+            None => {
+                let asked = series_count(key.depth, timeframe, Some(chart));
+                if count >= asked {
+                    return cut(count - asked);
+                }
+                let wanted = Older {
+                    source,
+                    symbol,
+                    timeframe,
+                    span: 0..overlap,
+                    count: asked - count + usize::from(reread),
+                };
+                (wanted, None, asked)
+            }
+        };
+        // Where one request ends is not known, or short of what the two would make: a fetch of the
+        // whole series stops there by itself.
+        if limit.is_none() || !fits(expected) {
+            return Reach::Whole;
+        }
+        let mut candles = match older(&wanted) {
+            Ok(candles) => match plan {
+                Some(plan) => fold_intrabars(plan, candles),
+                None => candles,
+            },
+            // The market's history, or what the source keeps of it, starts where the held one does.
+            Err(error) if matches!(error.kind, ErrorKind::NoData | ErrorKind::NoOlderData) => {
+                Vec::new()
+            }
+            Err(error) if error.is_transient() => return Reach::Failed,
+            // The source does not serve older candles by themselves.
+            Err(_) => return Reach::Whole,
+        };
+        candles.retain(|candle| candle.open_time < overlap);
+        let read = candles.last().map(|candle| candle.open_time);
+        let rest = held
+            .iter()
+            .filter(|candle| read.is_none_or(|read| candle.open_time > read));
+        candles.extend(rest.cloned());
+        if !fits(before_end(&candles)) {
+            return Reach::Whole;
+        }
+        Reach::Series(candles)
+    }
+
+    /// The candles of the series' own length: by count, or from the one opening at `since`.
+    fn series(
+        key: &SecurityKey,
+        chart: Option<ChartSpan>,
+        since: Option<i64>,
+    ) -> Option<Vec<Kline>> {
         // A `ticker.renko()` and its kin carry the construction with the symbol: the real candles
         // are fetched and the chart's own builders make the bars.
-        let (plain, modifier) = ticker::split(&key.symbol);
+        let (plain, _) = ticker::split(&key.symbol);
         let (source, symbol) = resolve_symbol(plain)?;
         let timeframe = timeframe_of(key.interval)?;
-        // Enough candles for the chart's span plus the expression's own lookback, up to the
-        // service's page.
-        let limit = chart.map_or(500, |chart| {
-            let covering = (chart.end_ms - chart.start_ms) / (key.interval as i64 * 1_000).max(1);
-            (covering + 300).clamp(500, 1_000) as u32
-        });
-        let candles = crate::service::fetch_klines(source, &symbol, timeframe, limit).ok()?;
-        Some(construct(modifier, candles))
+        let end_ms = chart.map_or_else(|| now_ms() + 1, |chart| chart.end_ms);
+        let (start_ms, count) = match since {
+            Some(since) => (since, candles_between(timeframe, since, end_ms)),
+            None => (0, series_count(key.depth, timeframe, chart)),
+        };
+        newest_before(source, &symbol, timeframe, start_ms..end_ms, count)
+    }
+}
+
+/// An upper bound on the candles of `timeframe` from the one opening at `start_ms` to `end_ms`.
+fn candles_between(timeframe: Timeframe, start_ms: i64, end_ms: i64) -> usize {
+    let count = (end_ms - start_ms).max(0) / timeframe.shortest_ms().max(1) + 2;
+    usize::try_from(count)
+        .unwrap_or(MAX_SERIES_CANDLES)
+        .min(MAX_SERIES_CANDLES)
+}
+
+/// How many candles before the chart's first bar a series is asked for, so an expression has
+/// history to warm up on.
+const WARM_UP_CANDLES: usize = 300;
+/// The fewest candles a series is asked for, however short the chart, so that a long average of a
+/// higher timeframe has its history.
+const DEFAULT_SERIES_CANDLES: usize = 500;
+
+/// How many of the newest candles of `timeframe` to ask for: the `calc_bars_count` the script gave,
+/// or enough to reach back past the chart's first bar. Counted on the shortest candle the timeframe
+/// has, so a month, a weekend or a holiday never leaves the chart's older bars short.
+fn series_count(depth: SeriesDepth, timeframe: Timeframe, chart: Option<ChartSpan>) -> usize {
+    let count = match (depth, chart) {
+        (SeriesDepth::Newest(count), _) => count,
+        (SeriesDepth::Chart, Some(chart)) => {
+            let span = (chart.end_ms - chart.start_ms).max(0);
+            usize::try_from(span / timeframe.shortest_ms().max(1) + 1)
+                .unwrap_or(usize::MAX)
+                .saturating_add(WARM_UP_CANDLES)
+                .max(DEFAULT_SERIES_CANDLES)
+        }
+        (SeriesDepth::Chart, None) => DEFAULT_SERIES_CANDLES,
+    };
+    count.clamp(1, MAX_SERIES_CANDLES)
+}
+
+/// The newest `count` candles of `timeframe` that open in `span`: by count through the
+/// source's time range where it has one, else its newest candles. Fewer than `count` is the start
+/// of the market's history or a cap of the source, not a failure.
+fn newest_before(
+    source: DataSource,
+    symbol: &str,
+    timeframe: Timeframe,
+    span: std::ops::Range<i64>,
+    count: usize,
+) -> Option<Vec<Kline>> {
+    let venue_symbol = degenview_market_core::VenueSymbol::new(source, symbol);
+    ranged_or_newest(
+        || {
+            while_transient(&INTRABAR_RETRY_DELAYS, || {
+                crate::service::fetch_candles(
+                    &degenview_market::venue::candles::CandleRequest::between(
+                        &venue_symbol,
+                        timeframe,
+                        span.start,
+                        span.end,
+                        count,
+                    ),
+                )
+            })
+        },
+        || {
+            let limit = u32::try_from(count).unwrap_or(u32::MAX);
+            crate::service::fetch_klines(source, symbol, timeframe, limit)
+        },
+    )
+}
+
+/// The candles `ranged` gives, or what `newest` does for a source that has no time range or holds
+/// nothing in this one. A range that failed is not answered with the newest candles: they would
+/// leave the chart's older bars without a value and no word of why.
+fn ranged_or_newest(
+    ranged: impl FnOnce() -> Result<Vec<Kline>, ProviderError>,
+    newest: impl FnOnce() -> Result<Vec<Kline>, ProviderError>,
+) -> Option<Vec<Kline>> {
+    match ranged() {
+        Ok(candles) if !candles.is_empty() => Some(candles),
+        Ok(_) => newest().ok(),
+        Err(error)
+            if matches!(
+                error.kind,
+                ErrorKind::NoTimeRange | ErrorKind::NoData | ErrorKind::NoOlderData
+            ) =>
+        {
+            newest().ok()
+        }
+        Err(_) => None,
     }
 }
 
 impl SecurityDataProvider for KlineSecurityDataProvider {
+    fn grid(&self, symbol: &str) -> Grid {
+        let (plain, _) = ticker::split(symbol);
+        resolve_symbol(plain).map_or(Grid::Utc, |(source, symbol)| source.market_grid(&symbol))
+    }
+
+    fn data_delay_ms(&self, symbol: &str) -> i64 {
+        let (plain, _) = ticker::split(symbol);
+        resolve_symbol(plain)
+            .and_then(|(source, symbol)| source.data_delay(&symbol))
+            .map_or(0, |delay| delay.as_millis() as i64)
+    }
+
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
-        let cache_key = (key.clone(), None);
-        if let Some(candles) = Self::cached(&cache_key) {
-            return Some(candles);
-        }
-        let candles = Self::series(key, None)?;
-        Self::remember(cache_key, &candles);
-        Some(candles)
+        self.serve(key, None)
+    }
+
+    fn replay_started(&self) {
+        self.hold.retire();
+    }
+
+    fn replay_finished(&self) {
+        self.hold.settle();
     }
 
     fn candles_over(&self, key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
-        let cache_key = (key.clone(), Some(chart));
-        if let Some(candles) = Self::cached(&cache_key) {
-            return Some(candles);
-        }
-        let finer = (key.interval * 1_000.0) < chart.spacing_ms as f64;
-        let candles = if finer {
-            intrabars_or_series(Self::intrabars(key, chart), || {
-                Self::series(key, Some(chart))
-            })?
-        } else {
-            Self::series(key, Some(chart))?
-        };
-        Self::remember(cache_key, &candles);
-        Some(candles)
+        self.serve(key, Some(chart))
     }
 }
 
+/// Whether `key`'s candles are folded from finer ones of its venue.
+fn folds(key: &SecurityKey) -> bool {
+    let (plain, _) = ticker::split(&key.symbol);
+    let (Some((source, symbol)), Some(timeframe)) =
+        (resolve_symbol(plain), timeframe_of(key.interval))
+    else {
+        return false;
+    };
+    VenueSymbol::new(source, symbol.as_str())
+        .plan(timeframe)
+        .is_some_and(|plan| !plan.is_native())
+}
+
+/// Candles to be put before those held: the newest `count` that open in `span`.
+#[derive(Debug, PartialEq)]
+struct Older {
+    source: DataSource,
+    symbol: String,
+    timeframe: Timeframe,
+    span: std::ops::Range<i64>,
+    count: usize,
+}
+
+fn fetch_older(older: &Older) -> Result<Vec<Kline>, ProviderError> {
+    let venue_symbol = VenueSymbol::new(older.source, older.symbol.as_str());
+    while_transient(&INTRABAR_RETRY_DELAYS, || {
+        crate::service::fetch_candles(&degenview_market::venue::candles::CandleRequest::between(
+            &venue_symbol,
+            older.timeframe,
+            older.span.start,
+            older.span.end,
+            older.count,
+        ))
+    })
+}
+
+/// Where the intrabars of `target` for the whole of `chart` start: its first bar, or as far back as
+/// [`MAX_SERIES_CANDLES`] of the base candle reach.
+fn chart_intrabar_start(plan: &FoldPlan, target: Timeframe, chart: ChartSpan) -> i64 {
+    let base_ms = plan.base().nominal_ms();
+    let start = chart
+        .start_ms
+        .max(chart.end_ms - base_ms * MAX_SERIES_CANDLES as i64);
+    intrabar_start(plan.grid(), target, start)
+}
+
 /// Where the fetch of `target`'s intrabars starts: the opening of the bucket that holds `start_ms`.
-/// The chart's first bar and the window `MAX_INTRABAR_CANDLES` allows do not sit on the target's
+/// The chart's first bar and the window `MAX_SERIES_CANDLES` allows do not sit on the target's
 /// grid (a `59s` bucket opens 2 s before 02:00:00), so asking from them would make the first bucket
 /// a fragment whenever the history reaches further back.
-fn intrabar_start(target: Timeframe, start_ms: i64) -> i64 {
-    bucket::bucket_start_ms(target, start_ms)
+fn intrabar_start(grid: Grid, target: Timeframe, start_ms: i64) -> i64 {
+    grid.bucket_start_ms(target, start_ms)
 }
 
 /// The target candles of `plan` from `candles`, base candles that start where the request did and
@@ -171,12 +482,29 @@ fn intrabars_or_series(
     }
 }
 
-/// The bars `modifier` builds from the real `candles`, or the candles themselves for a plain ticker.
-fn construct(modifier: Option<ticker::TickerModifier>, candles: Vec<Kline>) -> Vec<Kline> {
-    match modifier {
-        Some(modifier) => ticker::apply(&modifier, &candles, now_ms()),
-        None => candles,
-    }
+/// How long after a candle of `symbol` closes by the clock it may still change: what its source
+/// takes to be done with a candle, on top of what a late market's data is behind by.
+fn settle_ms_of(symbol: &str) -> Option<i64> {
+    let (plain, _) = ticker::split(symbol);
+    let (source, symbol) = resolve_symbol(plain)?;
+    let late = source
+        .data_delay(&symbol)
+        .map_or(0, |delay| delay.as_millis() as i64);
+    Some(source.settle_delay_ms()? + late)
+}
+
+/// The bars the construction `symbol` carries builds from the real `candles`, or the candles
+/// themselves for a plain ticker. The last candle is forming until its own market's data is past
+/// it, which for a late market is after the clock is.
+fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
+    let (plain, modifier) = ticker::split(symbol);
+    let Some(modifier) = modifier else {
+        return candles;
+    };
+    let market_ms = resolve_symbol(plain).map_or(now_ms, |(source, symbol)| {
+        source.market_time_ms(&symbol, now_ms)
+    });
+    ticker::apply(&modifier, &candles, market_ms)
 }
 
 /// `SOURCE:SYMBOL` resolves to that source; a bare symbol defaults to Binance, the chart's default
@@ -195,11 +523,17 @@ fn source_for_slug(slug: &str) -> Option<DataSource> {
         "OKX" => Some(DataSource::Okx),
         "KRAKEN" => Some(DataSource::Kraken),
         "BYBIT" => Some(DataSource::Bybit),
+        "BITGET" => Some(DataSource::Bitget),
         "GATEIO" => Some(DataSource::Gate),
         "MEXC" => Some(DataSource::Mexc),
+        "BITVAVO" => Some(DataSource::Bitvavo),
+        "HYPERLIQUID" => Some(DataSource::Hyperliquid),
         "COINGECKO" => Some(DataSource::CoinGecko),
         "DEXSCREENER" => Some(DataSource::DexScreener),
         "ALPACA" => Some(DataSource::Alpaca),
+        "YAHOO" => Some(DataSource::Yahoo),
+        "OANDA" => Some(DataSource::Oanda),
+        "TIINGO" => Some(DataSource::Tiingo),
         "POLYMARKET" => Some(DataSource::Polymarket),
         "KALSHI" => Some(DataSource::Kalshi),
         "CMC" => Some(DataSource::CoinMarketCap),
@@ -212,24 +546,27 @@ fn source_for_slug(slug: &str) -> Option<DataSource> {
 /// runtime failure that stopped the run early, if any: the output is whatever the script had drawn
 /// up to that bar, and empty for a script with syntax/type errors. `import`s resolve against the
 /// Pine Studio's library scripts.
+#[cfg(test)]
 pub fn run_script_checked(
     source: &str,
     bars: &[Kline],
     symbol: &SymbolInfo,
     inputs: &HashMap<String, InputValue>,
 ) -> (VisualOutput, Option<Diagnostic>) {
-    run_script_checked_in_range(source, bars, symbol, inputs, None)
+    let hold = SeriesHold::default();
+    run_holding(source, bars, symbol, inputs, None, hold)
 }
 
-/// `run_script_checked` with the chart's first and last visible bar opening times. Scripts that
-/// read `chart.left_visible_bar_time` or `chart.right_visible_bar_time` are rerun when this range
-/// changes by the chart host.
-pub fn run_script_checked_in_range(
+/// The run itself, reading `request.*` series through `hold`. `visible_range` is the chart's first
+/// and last visible bar opening times; the chart host reruns a script that reads
+/// `chart.left_visible_bar_time` or `chart.right_visible_bar_time` when it changes.
+fn run_holding(
     source: &str,
     bars: &[Kline],
     symbol: &SymbolInfo,
     inputs: &HashMap<String, InputValue>,
     visible_range: Option<(i64, i64)>,
+    hold: SeriesHold,
 ) -> (VisualOutput, Option<Diagnostic>) {
     let program = compiler::compile(source, Limits::default(), &LibraryRegistry);
     if !program.is_valid() || program.statements.is_empty() {
@@ -253,12 +590,12 @@ pub fn run_script_checked_in_range(
         Limits::default(),
         None,
         symbol.clone(),
-        Some(Box::new(KlineSecurityDataProvider)),
+        Some(Box::new(KlineSecurityDataProvider::holding(hold))),
         visible_range,
     );
     // History loads the way the Swift controller does: the bar length and last bar index are
     // known from the first bar on, so `timeframe.*` and `barstate.islast` read correctly.
-    let failure = match session.load_history(bars, false, None) {
+    let failure = match session.load_history(bars, None, None) {
         Err(RunError::Script(diagnostic)) => Some(diagnostic),
         Ok(_) | Err(RunError::Rejection) => None,
     };
@@ -267,7 +604,60 @@ pub fn run_script_checked_in_range(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_script_can_ask_for_a_yahoo_stock_by_its_slug() {
+        assert_eq!(
+            resolve_symbol("yahoo:MSFT"),
+            Some((DataSource::Yahoo, "MSFT".to_owned()))
+        );
+        assert_eq!(
+            resolve_symbol("ALPACA:MSFT"),
+            Some((DataSource::Alpaca, "MSFT".to_owned()))
+        );
+    }
+
     use super::*;
+
+    #[test]
+    fn a_late_markets_requested_candle_settles_its_delay_later() {
+        let current = settle_ms_of("YAHOO:^GSPC").expect("settles");
+        assert_eq!(settle_ms_of("YAHOO:^VIX"), Some(current + 15 * 60_000));
+        assert_eq!(
+            settle_ms_of("YAHOO:^VIX@renko(traditional,1,false,close)"),
+            Some(current + 15 * 60_000)
+        );
+        assert_eq!(settle_ms_of("COINGECKO:bitcoin"), None);
+    }
+
+    /// A requested Renko of a late market builds no brick from the candle its data is still
+    /// inside of, as the market's own chart does not.
+    #[test]
+    fn a_late_markets_constructed_request_waits_for_its_data() {
+        const MINUTE: i64 = 60_000;
+        let candles: Vec<Kline> = [10.0, 13.0]
+            .into_iter()
+            .enumerate()
+            .map(|(index, close)| Kline {
+                close,
+                open: close,
+                high: close,
+                low: close,
+                ..bar(index as i64 * MINUTE)
+            })
+            .map(|kline| Kline {
+                close_time: kline.open_time + MINUTE - 1,
+                ..kline
+            })
+            .collect();
+        let renko = |symbol: &str| format!("{symbol}@renko(traditional,1,false,close)");
+        // Five minutes after the last candle closed by the clock.
+        let now = 7 * MINUTE;
+        let late = construct(&renko("YAHOO:^VIX"), candles.clone(), now);
+        let current = construct(&renko("YAHOO:^GSPC"), candles.clone(), now);
+        let forming = construct(&renko("YAHOO:^GSPC"), candles, MINUTE + 1);
+        assert_eq!(late, forming);
+        assert_ne!(late, current);
+    }
 
     fn bar(open_time: i64) -> Kline {
         Kline {
@@ -289,15 +679,15 @@ mod tests {
 
     #[test]
     fn the_fetch_starts_where_the_target_bucket_that_holds_the_window_opens() {
-        let fifty_nine = Timeframe::new(59, crate::model::TimeUnit::Second).unwrap();
+        let fifty_nine = Timeframe::new(59, degenview_market_core::TimeUnit::Second).unwrap();
         // 7,200 s is 2 s into a bucket that opened at 7,198 s.
-        assert_eq!(intrabar_start(fifty_nine, TWO_AM), 7_198_000);
-        assert_eq!(intrabar_start(fifty_nine, 7_198_000), 7_198_000);
+        assert_eq!(intrabar_start(Grid::Utc, fifty_nine, TWO_AM), 7_198_000);
+        assert_eq!(intrabar_start(Grid::Utc, fifty_nine, 7_198_000), 7_198_000);
     }
 
     #[test]
     fn a_history_that_starts_inside_a_bucket_loses_that_fragment_not_its_first_seconds() {
-        let fifty_nine = Timeframe::new(59, crate::model::TimeUnit::Second).unwrap();
+        let fifty_nine = Timeframe::new(59, degenview_market_core::TimeUnit::Second).unwrap();
         let plan = DataSource::Okx.plan(fifty_nine).unwrap();
         // OKX's 1 s history begins at 02:00:00, 2 s after the bucket that holds it opened.
         let folded = fold_intrabars(plan, seconds(TWO_AM, 200));
@@ -331,7 +721,10 @@ mod tests {
 
     #[test]
     fn a_source_that_did_not_answer_gives_nothing_not_its_newest_candles() {
-        let failed = ProviderError::from(crate::service::net::http::Error::Status(503));
+        let failed = ProviderError::http(
+            degenview_market_core::DataSource::Binance,
+            degenview_market::ports::http::Error::Status(503),
+        );
         let got = intrabars_or_series(Err(failed), || panic!("the series is not asked for"));
         assert_eq!(got, None);
     }
@@ -353,6 +746,362 @@ mod tests {
                 volume: 1_000.0,
             })
             .collect()
+    }
+
+    fn candle(open_time: i64) -> Kline {
+        Kline {
+            open_time,
+            close_time: open_time + 3_599_999,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+        }
+    }
+
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 24 * HOUR;
+
+    fn span(first: i64, last: i64) -> Option<ChartSpan> {
+        Some(ChartSpan {
+            start_ms: first,
+            end_ms: last,
+            spacing_ms: HOUR,
+        })
+    }
+
+    #[test]
+    fn a_series_reaches_back_past_the_charts_first_bar() {
+        let chart = span(1_000 * HOUR, 3_000 * HOUR);
+        // 2,000 hourly candles open in the span, one more for the one that holds its end, and the
+        // warm-up before the first bar.
+        assert_eq!(
+            series_count(SeriesDepth::Chart, Timeframe::HOUR_1, chart),
+            2_000 + 1 + WARM_UP_CANDLES
+        );
+        assert_eq!(
+            series_count(SeriesDepth::Chart, Timeframe::HOUR_1, None),
+            500
+        );
+        // A short chart still asks for enough history for a long average of the timeframe.
+        assert_eq!(
+            series_count(SeriesDepth::Chart, Timeframe::DAY_1, span(0, 20 * DAY)),
+            500
+        );
+    }
+
+    #[test]
+    fn a_count_never_comes_from_the_length_of_a_month() {
+        // A year of chart: months are 28 days at the shortest, so 14 of them are never too few
+        // (12 or 13 open in it), however the calendar falls.
+        let chart = span(0, 365 * DAY);
+        let months = series_count(SeriesDepth::Chart, Timeframe::MONTH_1, chart);
+        assert_eq!(months, DEFAULT_SERIES_CANDLES);
+        // Weekday-only days still number at most one per day.
+        let days = series_count(SeriesDepth::Chart, Timeframe::DAY_1, chart);
+        assert_eq!(days, 365 + 1 + WARM_UP_CANDLES);
+    }
+
+    #[test]
+    fn calc_bars_count_is_the_count_and_a_series_has_a_ceiling() {
+        let chart = span(1_000 * HOUR, 3_000 * HOUR);
+        assert_eq!(
+            series_count(SeriesDepth::Newest(50), Timeframe::HOUR_1, chart),
+            50
+        );
+        assert_eq!(
+            series_count(
+                SeriesDepth::Newest(MAX_SERIES_CANDLES),
+                Timeframe::MONTH_1,
+                chart
+            ),
+            MAX_SERIES_CANDLES
+        );
+        let long = span(0, 100_000 * HOUR);
+        assert_eq!(
+            series_count(SeriesDepth::Chart, Timeframe::MINUTE_1, long),
+            MAX_SERIES_CANDLES
+        );
+    }
+
+    fn refusal(kind: ErrorKind) -> ProviderError {
+        ProviderError::new(DataSource::Binance, kind)
+    }
+
+    #[test]
+    fn a_source_that_serves_the_range_is_asked_for_nothing_else() {
+        let served = ranged_or_newest(
+            || Ok(vec![candle(0)]),
+            || panic!("the newest candles are not needed"),
+        );
+        assert_eq!(served, Some(vec![candle(0)]));
+    }
+
+    #[test]
+    fn a_source_without_a_range_or_with_nothing_in_it_gives_its_newest_candles() {
+        let newest = || Ok(vec![candle(5 * HOUR)]);
+        let expected = Some(vec![candle(5 * HOUR)]);
+        for kind in [ErrorKind::NoTimeRange, ErrorKind::NoData] {
+            assert_eq!(ranged_or_newest(|| Err(refusal(kind)), newest), expected);
+        }
+        assert_eq!(ranged_or_newest(|| Ok(Vec::new()), newest), expected);
+    }
+
+    #[test]
+    fn a_range_that_failed_is_not_answered_with_the_newest_candles() {
+        for kind in [ErrorKind::RateLimited, ErrorKind::Interrupted] {
+            let answer = ranged_or_newest(
+                || Err(refusal(kind)),
+                || panic!("older bars would be left empty without a word"),
+            );
+            assert_eq!(answer, None);
+        }
+    }
+
+    fn series_key(seconds: f64, depth: SeriesDepth) -> SecurityKey {
+        SecurityKey {
+            symbol: "BINANCE:ETHUSDT".to_owned(),
+            interval: seconds,
+            depth,
+        }
+    }
+
+    /// `count` candles of `length` ms, the first opening at `start`.
+    fn held(start: i64, length: i64, count: i64) -> Vec<Kline> {
+        (0..count)
+            .map(|index| Kline {
+                close_time: start + (index + 1) * length - 1,
+                ..candle(start + index * length)
+            })
+            .collect()
+    }
+
+    /// A chart of minute bars from `start` to `end`.
+    fn minutes(start: i64, end: i64) -> Option<ChartSpan> {
+        Some(ChartSpan {
+            start_ms: start,
+            end_ms: end,
+            spacing_ms: 60_000,
+        })
+    }
+
+    fn no_older(_: &Older) -> Result<Vec<Kline>, ProviderError> {
+        panic!("older candles were fetched")
+    }
+
+    fn opens(reach: Reach) -> (i64, i64, usize) {
+        let Reach::Series(candles) = reach else {
+            panic!("no series: {reach:?}");
+        };
+        let first = candles.first().expect("candles").open_time;
+        let last = candles.last().expect("candles").open_time;
+        (first, last, candles.len())
+    }
+
+    /// A page of older minute bars does not change which 500 hourly candles the chart reads, so
+    /// nothing is asked of the source.
+    #[test]
+    fn a_chart_that_pages_in_older_bars_keeps_the_higher_series_it_holds() {
+        let hourly = held(0, HOUR, 600);
+        let key = series_key(3_600.0, SeriesDepth::Chart);
+        let end = 600 * HOUR;
+        for start in [end - HOUR * 10, end - HOUR * 100] {
+            let reach =
+                KlineSecurityDataProvider::reach(&key, minutes(start, end), &hourly, no_older);
+            assert_eq!(opens(reach), (100 * HOUR, 599 * HOUR, 500));
+        }
+    }
+
+    #[test]
+    fn a_series_that_reaches_too_little_gets_only_the_older_candles() {
+        let hourly = held(1_000 * HOUR, HOUR, 500);
+        let key = series_key(3_600.0, SeriesDepth::Chart);
+        let chart = minutes(800 * HOUR, 1_500 * HOUR);
+        // 700 hours of chart, the one that holds its end and the warm-up.
+        let wanted = 701 + WARM_UP_CANDLES;
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, |older| {
+            assert_eq!(older.span, 0..1_001 * HOUR);
+            assert_eq!(older.count, wanted - 500 + 1);
+            // The newest of them is the first the held series has.
+            let count = i64::try_from(older.count).unwrap();
+            Ok(held((1_001 - count) * HOUR, HOUR, count))
+        });
+        let first = (1_000 - (wanted as i64 - 500)) * HOUR;
+        assert_eq!(opens(reach), (first, 1_499 * HOUR, wanted));
+    }
+
+    /// A venue can shape the first candle of an answer by where its request began (Yahoo gives it
+    /// less than its volume), so the held one is not left in the middle of a longer series.
+    #[test]
+    fn the_first_candle_held_is_read_again_with_the_older_ones() {
+        let key = series_key(3_600.0, SeriesDepth::Chart);
+        let mut hourly = held(1_000 * HOUR, HOUR, 500);
+        hourly[0].volume = 0.0;
+        let chart = minutes(800 * HOUR, 1_500 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, |older| {
+            assert_eq!(older.span.end, 1_001 * HOUR);
+            Ok(held(500 * HOUR, HOUR, 501))
+        });
+        let Reach::Series(made) = reach else {
+            panic!("no series: {reach:?}");
+        };
+        let at = made
+            .iter()
+            .position(|c| c.open_time == 1_000 * HOUR)
+            .unwrap();
+        assert_eq!(made[at].volume, held(0, HOUR, 1)[0].volume);
+        assert!(
+            made.windows(2)
+                .all(|w| w[1].open_time - w[0].open_time == HOUR)
+        );
+        assert_eq!(made.last(), hourly.last());
+    }
+
+    /// A replay stopped inside the held series' first candle has it half formed: an older request
+    /// reaching over it would bring the whole one, with what came after the replay's end.
+    #[test]
+    fn a_first_candle_the_chart_ends_inside_is_not_read_again() {
+        let key = series_key(3_600.0, SeriesDepth::Chart);
+        let half = held(1_000 * HOUR, HOUR, 1);
+        let chart = minutes(800 * HOUR, 1_000 * HOUR + HOUR / 2);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &half, |older| {
+            assert_eq!(older.span.end, 1_000 * HOUR);
+            let count = i64::try_from(older.count).unwrap();
+            Ok(held((1_000 - count) * HOUR, HOUR, count))
+        });
+        let Reach::Series(made) = reach else {
+            panic!("no series: {reach:?}");
+        };
+        assert_eq!(made.last(), half.last());
+        // The one that holds the chart's end and the warm-up before it, as a fetch gives them.
+        assert_eq!(made.len(), 201 + WARM_UP_CANDLES);
+    }
+
+    #[test]
+    fn what_the_source_says_about_older_candles_decides_what_is_made() {
+        let hourly = held(1_000 * HOUR, HOUR, 100);
+        let key = series_key(3_600.0, SeriesDepth::Chart);
+        let chart = minutes(1_000 * HOUR, 1_100 * HOUR);
+        let answered = |kind: ErrorKind| {
+            KlineSecurityDataProvider::reach(&key, chart, &hourly, |_| Err(refusal(kind)))
+        };
+        // The market's history starts here.
+        assert_eq!(
+            answered(ErrorKind::NoOlderData),
+            Reach::Series(hourly.clone())
+        );
+        assert_eq!(answered(ErrorKind::NoData), Reach::Series(hourly.clone()));
+        // Newest candles are all it gives, so the whole series it is.
+        assert_eq!(answered(ErrorKind::NoTimeRange), Reach::Whole);
+        assert_eq!(answered(ErrorKind::RateLimited), Reach::Failed);
+    }
+
+    #[test]
+    fn intrabars_of_the_chart_follow_where_it_starts() {
+        const MINUTE: i64 = 60_000;
+        let key = series_key(60.0, SeriesDepth::Chart);
+        let minutely = held(10 * HOUR, MINUTE, 120);
+        let hours = |start| span(start, 12 * HOUR);
+        // Starting later: cut.
+        let reach = KlineSecurityDataProvider::reach(&key, hours(11 * HOUR), &minutely, no_older);
+        assert_eq!(opens(reach), (11 * HOUR, 12 * HOUR - MINUTE, 60));
+        // Starting earlier: only what lies before is fetched.
+        let reach = KlineSecurityDataProvider::reach(&key, hours(9 * HOUR), &minutely, |older| {
+            assert_eq!(older.span, 9 * HOUR..10 * HOUR + MINUTE);
+            assert_eq!(older.timeframe, Timeframe::MINUTE_1);
+            Ok(held(9 * HOUR, MINUTE, 60))
+        });
+        assert_eq!(opens(reach), (9 * HOUR, 12 * HOUR - MINUTE, 180));
+    }
+
+    /// A Heikin Ashi of two five-minute intrabars is seeded by the third the fetch brings.
+    /// A thinly traded market with nothing finer in a chart's span gives that chart its own newest
+    /// candles instead, all of them older. Cutting those where another chart begins left it none.
+    #[test]
+    fn held_candles_that_all_open_before_the_chart_are_not_cut_to_nothing() {
+        let key = series_key(60.0, SeriesDepth::Chart);
+        let older = held(0, 60_000, 25);
+        let chart = Some(ChartSpan {
+            start_ms: 1_000 * HOUR,
+            end_ms: 1_100 * HOUR,
+            spacing_ms: 900_000,
+        });
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &older, no_older);
+        assert_eq!(reach, Reach::Whole);
+    }
+
+    #[test]
+    fn intrabars_by_count_are_never_made_of_held_ones() {
+        const FIVE: i64 = 5 * 60_000;
+        let key = series_key(300.0, SeriesDepth::Newest(2));
+        let chart = span(0, 10 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &held(0, FIVE, 120), no_older);
+        assert_eq!(reach, Reach::Whole);
+    }
+
+    /// OKX reaches 36,000 candles back: a cache that put two requests together would give a
+    /// script bars it loses when the same chart is opened again.
+    #[test]
+    fn nothing_is_made_longer_than_one_request_of_the_venue_gives() {
+        const SECOND: i64 = 1_000;
+        let key = SecurityKey {
+            symbol: "OKX:ETH-USDT".to_owned(),
+            ..series_key(1.0, SeriesDepth::Chart)
+        };
+        let end = 100_000 * SECOND;
+        let newest = held(end - 35_000 * SECOND, SECOND, 35_000);
+        let longer = minutes(end - 60_000 * SECOND, end);
+        let reach = KlineSecurityDataProvider::reach(&key, longer, &newest, no_older);
+        assert_eq!(reach, Reach::Whole);
+        // Nor cut from one that grew past it.
+        let grown = held(end - 40_000 * SECOND, SECOND, 40_000);
+        let nearly = minutes(end - 39_000 * SECOND, end);
+        let reach = KlineSecurityDataProvider::reach(&key, nearly, &grown, no_older);
+        assert_eq!(reach, Reach::Whole);
+    }
+
+    /// Kraken serves its newest candles only, how many is not for the app to say. Yahoo answers an
+    /// intraday range that ends before a split with the prices from before it, so older candles
+    /// asked for by themselves need not fit the held ones.
+    #[test]
+    fn nothing_is_put_before_candles_of_a_venue_with_no_known_reach() {
+        for symbol in ["KRAKEN:ETH/USD", "YAHOO:AAPL"] {
+            let key = SecurityKey {
+                symbol: symbol.to_owned(),
+                ..series_key(3_600.0, SeriesDepth::Chart)
+            };
+            let hourly = held(1_000 * HOUR, HOUR, 600);
+            // Fewer than held: cut.
+            let chart = minutes(1_500 * HOUR, 1_600 * HOUR);
+            let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
+            assert_eq!(opens(reach), (1_100 * HOUR, 1_599 * HOUR, 500), "{symbol}");
+            // More: fetched whole.
+            let chart = minutes(800 * HOUR, 1_600 * HOUR);
+            let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, no_older);
+            assert_eq!(reach, Reach::Whole, "{symbol}");
+        }
+    }
+
+    /// Alpaca follows its page tokens and Bitvavo pages past a short answer, so a request of
+    /// either reaches as far as it counts and older candles can be put before held ones.
+    #[test]
+    fn venues_that_page_to_the_count_get_only_the_older_candles() {
+        for symbol in ["ALPACA:AAPL", "BITVAVO:ETH-EUR"] {
+            let key = SecurityKey {
+                symbol: symbol.to_owned(),
+                ..series_key(3_600.0, SeriesDepth::Chart)
+            };
+            let hourly = held(1_000 * HOUR, HOUR, 500);
+            let chart = minutes(800 * HOUR, 1_500 * HOUR);
+            let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, |older| {
+                assert_eq!(older.span, 0..1_001 * HOUR, "{symbol}");
+                let count = i64::try_from(older.count).unwrap();
+                Ok(held((1_001 - count) * HOUR, HOUR, count))
+            });
+            let wanted = 701 + WARM_UP_CANDLES;
+            assert_eq!(opens(reach).2, wanted, "{symbol}");
+        }
     }
 
     #[test]
@@ -379,12 +1128,13 @@ mod tests {
 
     #[test]
     fn checked_run_exposes_the_chart_visible_range() {
-        let (output, failure) = run_script_checked_in_range(
+        let (output, failure) = run_holding(
             "//@version=6\nindicator(\"Visible\")\nplot(chart.left_visible_bar_time)\nplot(chart.right_visible_bar_time)",
             &bars(),
             &SymbolInfo::default(),
             &HashMap::new(),
             Some((3_600_000, 10_800_000)),
+            SeriesHold::default(),
         );
 
         assert!(failure.is_none());
@@ -474,6 +1224,33 @@ mod tests {
             Some((DataSource::Coinbase, "BTC-USD".to_owned()))
         );
         assert_eq!(resolve_symbol("NOPE:ETHUSDT"), None);
+    }
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+
+    #[test]
+    fn the_providers_replays_are_its_holds() {
+        let cache = SeriesCache::default();
+        let hold = SeriesHold::default();
+        let provider = KlineSecurityDataProvider::holding(hold.clone());
+        cache.seed(&hold, "OKX:ETH-USDT");
+        provider.replay_started();
+        assert_eq!(cache.live(), 1);
+        provider.replay_finished();
+        assert_eq!(cache.live(), 0);
+    }
+
+    #[test]
+    fn the_provider_says_which_grid_a_symbols_market_cuts() {
+        let provider = KlineSecurityDataProvider::default();
+        assert_eq!(provider.grid("ALPACA:AAPL"), Grid::UsEquities);
+        assert_eq!(provider.grid("BINANCE:BTCUSDT"), Grid::Utc);
+        assert_eq!(provider.grid("COINBASE:ETH-USD"), Grid::Utc);
+        // A symbol that names no market the host knows is not a stock.
+        assert_eq!(provider.grid("NOWHERE:XYZ"), Grid::Utc);
     }
 }
 

@@ -14,14 +14,16 @@ use crate::mcp::market::{
 };
 use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{
-    Caller, DegenViewMcp, McpSource, alpaca_configured, failure, invalid, parse_id, unexpected,
+    Caller, DegenViewMcp, McpSource, alpaca_configured, failure, invalid, oanda_configured,
+    parse_id, unexpected,
 };
 use crate::model::mcp::Permission;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::model::watchlist::text::market_item;
-use crate::model::{DataSource, InstrumentId};
+use crate::service::provider_message;
 use crate::store::watchlist::{ListChanges, Place};
+use degenview_market_core::{DataSource, InstrumentId};
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};
@@ -53,17 +55,22 @@ const QUOTE_POLL: Duration = Duration::from_millis(100);
 const DEFAULT_ENTRY_PAGE: usize = 100;
 
 /// Providers searched when the caller names none: every one a market can be charted from.
-const ALL_SOURCES: [McpSource; 10] = [
+const ALL_SOURCES: [McpSource; 15] = [
     McpSource::Binance,
     McpSource::Coinbase,
     McpSource::Okx,
     McpSource::Kraken,
     McpSource::Bybit,
+    McpSource::Bitget,
     McpSource::Gateio,
     McpSource::Mexc,
+    McpSource::Bitvavo,
+    McpSource::Hyperliquid,
     McpSource::Coingecko,
     McpSource::Dexscreener,
     McpSource::Alpaca,
+    McpSource::Yahoo,
+    McpSource::Oanda,
 ];
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -71,8 +78,9 @@ const ALL_SOURCES: [McpSource; 10] = [
 pub struct MarketRef {
     /// The market data provider.
     pub source: McpSource,
-    /// The provider's own symbol, as `degenview_search_symbols` returns it: `BTCUSDT` (binance),
-    /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
+    /// The provider's own symbol, as `degenview_search_symbols` returns it: `BTCUSDT` (binance;
+    /// `BTCUSDT.P` is its USDⓈ-M perpetual, which has no 1s candles),
+    /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit; `BTCUSDT.P` is its linear perpetual), `BTCUSDT` (bitget; `BTCUSDT.P` is its USDT perpetual), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `BTC-EUR` (bitvavo), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
     /// (alpaca).
     #[schemars(length(min = 1, max = 128))]
     pub symbol: String,
@@ -440,7 +448,11 @@ fn search_all(
     sources: &[McpSource],
     query: &str,
     alpaca_ready: bool,
-) -> Vec<(McpSource, Result<Vec<crate::service::SearchResult>, String>)> {
+    oanda_ready: bool,
+) -> Vec<(
+    McpSource,
+    Result<Vec<degenview_market::venue::search::SearchResult>, String>,
+)> {
     std::thread::scope(|scope| {
         let handles: Vec<_> = sources
             .iter()
@@ -455,8 +467,18 @@ fn search_all(
                                 .to_owned()),
                         );
                     }
+                    if data == DataSource::Oanda && !oanda_ready {
+                        return (
+                            source,
+                            Err("Oanda needs API credentials: add them in DegenView Settings > Oanda"
+                                .to_owned()),
+                        );
+                    }
                     // MCP reports each source's failure as text, next to its own.
-                    (source, search(data, query).map_err(|error| error.to_string()))
+                    (
+                        source,
+                        search(data, query).map_err(|error| provider_message::message(&error)),
+                    )
                 })
             })
             .collect();
@@ -476,7 +498,7 @@ fn search_all(
 impl DegenViewMcp {
     #[tool(
         name = "degenview_search_symbols",
-        description = "Search the market data providers for symbols by ticker or name. Returns, per hit, the `source` and `symbol` to pass to degenview_add_chart, degenview_get_quotes, degenview_create_price_alert and the watchlist tools, plus how the app labels it. Searches Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, CoinGecko, DEXScreener and (with API keys) Alpaca stocks side by side; a provider that fails is reported in `source_errors` while the others still answer. Hits only prove the provider lists the market; ask degenview_get_quotes for a price.",
+        description = "Search the market data providers for symbols by ticker or name. Returns, per hit, the `source` and `symbol` to pass to degenview_add_chart, degenview_get_quotes, degenview_create_price_alert and the watchlist tools, plus how the app labels it. Searches Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Hyperliquid, CoinGecko, DEXScreener, Yahoo Finance stocks and (with API keys) Alpaca stocks and Oanda forex side by side. Binance, Bybit and Bitget hits ending in `.P` (`BTCUSDT.P`) are linear perpetual futures (USDⓈ-M on Binance, USDT-margined on Bitget), priced apart from the spot pair. Hyperliquid names are case-sensitive, as it lists them: perpetuals `BTC`, `kPEPE` and, on dexes others deploy, `xyz:SP500` (S&P 500); spot pairs `PURR/USDC` or numbered like `@107`; a provider that fails is reported in `source_errors` while the others still answer. Hits only prove the provider lists the market; ask degenview_get_quotes for a price.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -516,12 +538,13 @@ impl DegenViewMcp {
             )));
         };
         let alpaca_ready = !sources.contains(&McpSource::Alpaca) || alpaca_configured().await;
+        let oanda_ready = !sources.contains(&McpSource::Oanda) || oanda_configured().await;
         let search = self.shared.market_search();
         let worker = {
             let (query, sources) = (query.clone(), sources.clone());
             tokio::task::spawn_blocking(move || {
                 let _permit = permit;
-                search_all(&search, &sources, &query, alpaca_ready)
+                search_all(&search, &sources, &query, alpaca_ready, oanda_ready)
             })
         };
         let outcomes = match tokio::time::timeout(SEARCH_DEADLINE, worker).await {
@@ -541,22 +564,22 @@ impl DegenViewMcp {
 
         let (mut results, mut source_errors, mut truncated) = (Vec::new(), Vec::new(), false);
         for (source, outcome) in outcomes {
-            match outcome {
-                Ok(hits) => {
-                    let wanted = source.data_source();
-                    let mut hits: Vec<_> = hits
-                        .into_iter()
-                        .filter(|hit| hit.source == wanted && !hit.source.is_prediction_market())
-                        .collect();
-                    truncated |= hits.len() > limit;
-                    hits.truncate(limit);
-                    results.extend(hits.iter().map(symbol_hit));
-                }
-                Err(message) => source_errors.push(SearchSourceError {
-                    source: source_id(source.data_source()).to_owned(),
+            let wanted = source.data_source();
+            // A failed search is reported, beside what the source knows without asking.
+            let hits = outcome.unwrap_or_else(|message| {
+                source_errors.push(SearchSourceError {
+                    source: source_id(wanted).to_owned(),
                     message: message.chars().take(300).collect(),
-                }),
-            }
+                });
+                crate::service::known_matches(wanted, &query)
+            });
+            let mut hits: Vec<_> = hits
+                .into_iter()
+                .filter(|hit| hit.source == wanted && !hit.source.is_prediction_market())
+                .collect();
+            truncated |= hits.len() > limit;
+            hits.truncate(limit);
+            results.extend(hits.iter().map(symbol_hit));
         }
         Ok(Json(SymbolSearchResult {
             query,
@@ -627,6 +650,11 @@ impl DegenViewMcp {
                 "Alpaca needs API credentials: add them in DegenView Settings > API Keys".into(),
             )));
         }
+        if source == DataSource::Oanda && !oanda_configured().await {
+            return Err(failure(&McpError::Unsupported(
+                "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
+            )));
+        }
         let Some(permit) = self.shared.try_candle_job() else {
             return Err(failure(&McpError::ResourceLimit(
                 "Too many candle requests are running; try again shortly".into(),
@@ -647,7 +675,10 @@ impl DegenViewMcp {
             Ok(Ok(Ok(candles))) => candles,
             Ok(Ok(Err(error))) => {
                 return Err(failure(&McpError::AppUnavailable(
-                    error.to_string().chars().take(300).collect::<String>(),
+                    provider_message::message(&error)
+                        .chars()
+                        .take(300)
+                        .collect::<String>(),
                 )));
             }
             Ok(Err(_)) => {
@@ -951,7 +982,7 @@ impl DegenViewMcp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::watchlist::quote::SourceQuote;
+    use degenview_market_core::market::quote::SourceQuote;
 
     fn market(source: McpSource, symbol: &str) -> MarketRef {
         MarketRef {
@@ -992,7 +1023,7 @@ mod tests {
             price: 1.0,
             ..SourceQuote::default()
         };
-        let live = WatchlistQuote::from_source(DataSource::Binance, &source, 0);
+        let live = WatchlistQuote::from_source(("X", DataSource::Binance), &source, 0);
         // `from_source` stamps freshness against its own receive time, so it reads live.
         assert!(is_settled(Some(&live)));
         assert!(is_settled(Some(

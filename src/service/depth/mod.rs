@@ -3,24 +3,25 @@
 //! One thread (`service::stream`) on the lease the viewer renews each frame it draws. It asks the
 //! exchange for the market's tick size, opens the socket, and gives everything the socket says to
 //! the record, which knows what it means. What differs between exchanges is behind
-//! [`DepthVenue`]; nothing here knows which one it is.
+//! [`DepthVenue`], which the exchange's venue gives (`degenview_market::venue::depth`); nothing
+//! here knows which one it is.
 
-mod binance;
-mod bybit;
-mod error;
-mod levels;
 #[cfg(test)]
 mod tests;
-mod venue;
 
-pub use crate::service::stream::{Lease, Repaint};
-pub use error::DepthError;
-pub use venue::DepthVenue;
+use crate::service::notify::Notify;
+pub use crate::service::stream::Lease;
 
 use crate::clock::now_ms;
-use crate::lock::lock;
-use crate::model::depth::{BookEvent, DepthMarket, DepthRecord, Event, Price, SyncOutcome};
+use crate::service::for_exchange;
 use crate::service::stream::{Stream, Worker};
+use degenview_market::venue::depth::{DepthError, DepthVenue};
+use degenview_market::venue::socket::Session;
+use degenview_market_core::depth::{
+    BookEvent, DepthMarket, DepthRecord, Event, Price, SyncOutcome,
+};
+use degenview_market_core::exchange::ExchangeMarket;
+use degenview_market_core::lock::lock;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -29,9 +30,14 @@ const RETRY_AFTER: Duration = Duration::from_secs(10);
 /// How long a book snapshot that failed waits: the book is empty until it comes.
 const SNAPSHOT_RETRY_AFTER: Duration = Duration::from_secs(2);
 
+/// The venue of one exchange's market.
+fn for_venue(venue: ExchangeMarket) -> Box<dyn DepthVenue> {
+    for_exchange(venue.exchange).depth().book(venue.market)
+}
+
 /// An empty record of `market`, judging its exchange's book updates by that exchange's rules.
 pub fn new_record(market: &DepthMarket) -> DepthRecord {
-    DepthRecord::new(venue::for_exchange(market.venue.exchange).book_sync())
+    DepthRecord::new(for_venue(market.venue).book_sync())
 }
 
 /// The running socket of one market; dropping it closes it.
@@ -46,10 +52,23 @@ impl DepthFeed {
         market: DepthMarket,
         record: Arc<Mutex<DepthRecord>>,
         lease: Lease,
-        repaint: Repaint,
+        repaint: Notify,
     ) -> Self {
-        let venue = venue::for_exchange(market.venue.exchange);
+        let venue = for_venue(market.venue);
         let stream = Stream::new(lease, repaint);
+        if let Some(trades) = venue.sessions(&market.symbol).trades {
+            let venue = for_venue(market.venue);
+            let (symbol, record) = (market.symbol.clone(), Arc::clone(&record));
+            stream.spawn(move |worker| {
+                Follower {
+                    worker,
+                    venue: venue.as_ref(),
+                    symbol: &symbol,
+                    record: &record,
+                }
+                .follow_trades(&trades);
+            });
+        }
         stream.spawn(move |worker| {
             Follower {
                 worker,
@@ -84,7 +103,7 @@ impl Follower<'_> {
         };
         lock(self.record).set_tick(tick);
         self.worker.wake();
-        let session = self.venue.session(self.symbol);
+        let session = self.venue.sessions(self.symbol).book;
         self.worker.run_linked(
             &session,
             |up| {
@@ -101,6 +120,16 @@ impl Follower<'_> {
                 true
             },
         );
+    }
+
+    /// Follows a socket that carries only trades: whether it is up says nothing of the book.
+    fn follow_trades(&self, session: &Session) {
+        self.worker.run(session, |text| {
+            if self.take(text) {
+                self.worker.wake();
+            }
+            true
+        });
     }
 
     /// The market's tick size, or `None` to try again; a market the exchange does not list says

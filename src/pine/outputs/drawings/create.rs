@@ -9,7 +9,6 @@ use super::{
     Arg, CHART_POINT_TYPE, DEFAULT_COLOR, DrawingLimits, OPAQUE_BLACK, allocate, bind,
     bind_overload, cap, force_overlay, handle, parameters, parse, text, width_or,
 };
-use crate::model::Kline;
 use crate::pine::outputs::{
     BoxOutput, FontFamily, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle,
     LinefillOutput, MISSING_INDEX, PolylineOutput, PolylinePoint, Size, TextAlign, YLocation,
@@ -20,6 +19,7 @@ use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::pine::syntax::token::Diagnostic;
+use degenview_market_core::Kline;
 
 pub(super) fn new_line(
     args: &[Arg],
@@ -327,7 +327,7 @@ pub(super) fn new_polyline(
     let Some(RuntimeValue::Ref(RefKind::Array, array_id)) = b.get("points") else {
         return Ok(RuntimeValue::Na);
     };
-    let Some(items) = state.arrays.get(array_id).cloned() else {
+    let Some(items) = state.arrays.items(*array_id).map(<[_]>::to_vec) else {
         return Ok(RuntimeValue::Na);
     };
     let timed = b.get("xloc").and_then(RuntimeValue::text_value) == Some("xloc.bar_time");
@@ -493,6 +493,8 @@ pub(super) fn copy_chart_point(
         return Ok(RuntimeValue::Na);
     }
     let fresh = allocate(state);
-    clone_into(&mut state.instances, *id, fresh, |_, _| {});
+    if let Some(point) = state.instances.get(id).cloned() {
+        state.instances.insert(fresh, point);
+    }
     Ok(RuntimeValue::Ref(RefKind::Object, fresh))
 }

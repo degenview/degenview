@@ -1,6 +1,15 @@
+mod cjk;
+#[cfg(test)]
+mod coverage;
 #[cfg(test)]
 mod fonts_tests;
+#[cfg(test)]
+mod scroll_tests;
+mod text_fields;
+#[cfg(test)]
+pub(crate) use coverage::covers;
 
+use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Color32};
 use serde::{Deserialize, Serialize};
 
@@ -41,6 +50,9 @@ pub const THEME_KEY: &str = "appTheme";
 struct Palette {
     background: Color32,
     chrome: Color32,
+    /// Behind the window's tabs, set apart from `chrome` so the showing tab reads as one with
+    /// the bar under it.
+    tab_strip: Color32,
     surface: Color32,
     surface_selected: Color32,
     border: Color32,
@@ -57,6 +69,7 @@ struct Palette {
 const DARK: Palette = Palette {
     background: Color32::from_rgb(18, 22, 25),
     chrome: Color32::from_rgb(24, 29, 32),
+    tab_strip: Color32::from_rgb(21, 25, 28),
     surface: Color32::from_rgb(20, 26, 28),
     surface_selected: Color32::from_rgb(34, 41, 44),
     border: Color32::from_rgb(44, 53, 57),
@@ -74,6 +87,7 @@ const DARK: Palette = Palette {
 const LIGHT: Palette = Palette {
     background: Color32::from_rgb(246, 246, 247),
     chrome: Color32::from_rgb(236, 236, 238),
+    tab_strip: Color32::from_rgb(219, 220, 224),
     surface: Color32::from_rgb(255, 255, 255),
     surface_selected: Color32::from_rgb(226, 228, 232),
     border: Color32::from_rgb(208, 209, 213),
@@ -185,8 +199,16 @@ pub fn background() -> Color32 {
 pub fn chrome() -> Color32 {
     palette().chrome
 }
+pub fn tab_strip() -> Color32 {
+    palette().tab_strip
+}
 pub fn surface() -> Color32 {
     palette().surface
+}
+/// A chart's background when its canvas sets none: `#1A1A1A` on dark and
+/// white on light. The rest of the app keeps [`surface`].
+pub fn chart_surface() -> Color32 {
+    pick(Color32::from_rgb(26, 26, 26), Color32::WHITE)
 }
 pub fn surface_selected() -> Color32 {
     palette().surface_selected
@@ -337,6 +359,27 @@ fn pick_alpha(dark: f32, light: f32) -> f32 {
     if is_light() { light } else { dark }
 }
 
+/// Corporate events on a chart, in TradingView's colours: results (grey, as TradingView draws a
+/// release with no surprise to colour it), a dividend and a split. Data colours, not accents.
+pub fn event_earnings() -> Color32 {
+    pick(
+        Color32::from_rgb(165, 170, 180),
+        Color32::from_rgb(98, 104, 114),
+    )
+}
+pub fn event_dividend() -> Color32 {
+    pick(
+        Color32::from_rgb(74, 144, 255),
+        Color32::from_rgb(33, 98, 214),
+    )
+}
+pub fn event_split() -> Color32 {
+    pick(
+        Color32::from_rgb(179, 157, 219),
+        Color32::from_rgb(116, 82, 178),
+    )
+}
+
 pub const UP: Color32 = Color32::from_rgb(23, 201, 114);
 pub const DOWN: Color32 = Color32::from_rgb(245, 72, 76);
 pub const ACCENT: Color32 = Color32::from_rgb(191, 82, 203);
@@ -363,6 +406,7 @@ pub fn install_offscreen(ctx: &egui::Context) {
 
 fn install_styles(ctx: &egui::Context) {
     install_fonts(ctx);
+    text_fields::install(ctx);
     for (egui_theme, palette) in [(egui::Theme::Dark, &DARK), (egui::Theme::Light, &LIGHT)] {
         ctx.set_visuals_of(egui_theme, visuals(egui_theme, palette));
         ctx.style_mut_of(egui_theme, |style| {
@@ -372,6 +416,12 @@ fn install_styles(ctx: &egui::Context) {
             style.visuals.widgets.inactive.corner_radius = 6.0.into();
             style.visuals.widgets.hovered.corner_radius = 6.0.into();
             style.visuals.widgets.active.corner_radius = 6.0.into();
+            // egui 0.37 raised these two defaults (from 2); frames and open menus keep their shape.
+            style.visuals.widgets.noninteractive.corner_radius = 2.0.into();
+            style.visuals.widgets.open.corner_radius = 2.0.into();
+            // New in egui 0.37 and on by default: with it a scroll position set from code past the
+            // end is shown there and springs back, so a jump to the last row bounces.
+            style.spacing.scroll.kinetic.rubber_band = false;
         });
     }
 }
@@ -434,6 +484,17 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
 
 pub const YELLOW: Color32 = Color32::from_rgb(255, 214, 10);
 pub const ORANGE: Color32 = Color32::from_rgb(255, 159, 10);
+/// The pre market (TradingView's orange) and the post market (TradingView's blue: data colour, the one place blue is used).
+pub const PRE_MARKET: Color32 = ORANGE;
+pub const POST_MARKET: Color32 = Color32::from_rgb(41, 98, 255);
+
+/// The colour of a price traded outside the regular session.
+pub fn extended_session(session: ExtendedSession) -> Color32 {
+    match session {
+        ExtendedSession::Pre => PRE_MARKET,
+        ExtendedSession::Post => POST_MARKET,
+    }
+}
 pub const WIN: Color32 = Color32::from_rgb(0x26, 0xA6, 0x9A);
 pub const LOSS: Color32 = Color32::from_rgb(0xEF, 0x53, 0x50);
 
@@ -523,7 +584,8 @@ pub const SYSTEM_ACCENT: Color32 = Color32::from_rgb(10, 132, 255);
 /// system monospace font (SF Mono) first in the monospace one. The fonts egui ships stay as glyph
 /// fallbacks, and a machine without SF Mono simply keeps them. STIX Two Math and Apple Symbols go last
 /// in both families so characters the others lack — "𝓑𝓾𝔂" and other math alphanumerics, arrows,
-/// geometric shapes — draw instead of showing tofu squares.
+/// geometric shapes — draw instead of showing tofu squares. A language written in Han characters adds
+/// the system's font for them, and the languages' own names have a bundled one (`cjk`).
 fn base_fonts() -> egui::FontDefinitions {
     let mut fonts = egui::FontDefinitions::default();
     fonts
@@ -566,9 +628,24 @@ fn base_fonts() -> egui::FontDefinitions {
             }
         }
     }
+    if let Some(data) = cjk::system_font(crate::i18n::current(), INTER) {
+        fonts
+            .font_data
+            .insert("han".to_owned(), std::sync::Arc::new(data));
+        for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+            fonts
+                .families
+                .entry(family)
+                .or_default()
+                .push("han".to_owned());
+        }
+    }
+    add_language_names_fallback(&mut fonts);
     add_symbol_fallback(&mut fonts);
     fonts
 }
+
+const INTER: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
 
 /// Inter Regular (`assets/fonts`, SIL OFL 1.1; the licence and where the file comes from are in
 /// `assets/fonts/README.md`): the font of the app's text on every platform.
@@ -578,7 +655,6 @@ fn base_fonts() -> egui::FontDefinitions {
 /// compared with a 2x screen. Unhinted keeps the font's own proportions at any scale.
 pub fn bundled_ui_font() -> std::sync::Arc<egui::FontData> {
     static FONT: std::sync::OnceLock<std::sync::Arc<egui::FontData>> = std::sync::OnceLock::new();
-    const INTER: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
     FONT.get_or_init(|| {
         std::sync::Arc::new(egui::FontData::from_static(INTER).tweak(egui::FontTweak {
             hinting: Some(false),
@@ -665,6 +741,22 @@ pub fn install_editor_font(ctx: &egui::Context, font: &EditorFontSource) {
     ctx.set_fonts(font_definitions(font));
 }
 
+/// The characters of the languages' own names that no other font is sure to have, in both families:
+/// the language picker lists them whatever language is in use.
+fn add_language_names_fallback(fonts: &mut egui::FontDefinitions) {
+    fonts.font_data.insert(
+        "language-names".to_owned(),
+        std::sync::Arc::new(cjk::language_names_font(INTER)),
+    );
+    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .push("language-names".to_owned());
+    }
+}
+
 /// A subset of Noto Sans Symbols 2 (`assets/fonts`), the last fallback in both families. Neither
 /// egui's bundled fonts nor a Linux or Windows install can be counted on to have "▲", "✔" or "★",
 /// which a Pine `plotchar`, a label or a text drawing may use.
@@ -736,8 +828,8 @@ mod tests {
         }
     }
 
-    /// A tiny price's zero count (`0.0₅278`) is drawn with these, in the monospace price font
-    /// (SF Mono has none, so a fallback must) and in the proportional one.
+    /// A tiny price's zero count (`0.0₅278`) is drawn with these, in the proportional font of
+    /// the price axis and in the monospace one (SF Mono has none, so a fallback must).
     #[test]
     fn the_zero_count_subscripts_have_a_glyph_in_both_families() {
         if !std::path::Path::new("/System/Library/Fonts/SFNSMono.ttf").exists() {

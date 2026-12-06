@@ -64,7 +64,7 @@ fn profile_on(tag: &str) -> Rig {
 
 /// The Executions row of a line's tooltip.
 fn executions(rig: &Rig, line: usize) -> String {
-    let marks = &rig.manager.profiler.profile().unwrap().marks;
+    let marks = rig.manager.profiler.profile().unwrap().marks();
     marks
         .mark(line)
         .unwrap()
@@ -115,7 +115,7 @@ fn turning_it_on_profiles_the_open_script_and_marks_its_lines() {
     assert!(profile.label.contains('\u{b7}'), "{}", profile.label);
     // The loop (line 6), its body (7), the function (3) and its body (4) all ran.
     for line in [3, 4, 5, 6, 7, 8] {
-        assert!(profile.marks.mark(line).is_some(), "line {line}");
+        assert!(profile.marks().mark(line).is_some(), "line {line}");
     }
     assert_eq!(executions(&rig, 7), "800");
     match column(&rig) {
@@ -296,7 +296,7 @@ fn cancelling_keeps_what_was_measured_and_says_it_is_partial() {
     assert!(profile.report.summary.bars < 40);
     assert!(
         profile
-            .marks
+            .marks()
             .caveat
             .as_deref()
             .unwrap()
@@ -361,7 +361,7 @@ fn two_windows_profile_independently() {
 // MARK: What a profile is of
 
 /// A rig with a ready profile of `SOURCE` over `bars`.
-fn ready_on(tag: &str, bars: Vec<crate::model::Kline>) -> Rig {
+fn ready_on(tag: &str, bars: Vec<degenview_market_core::Kline>) -> Rig {
     let mut rig = Rig::new(tag);
     rig.set_source(SOURCE);
     rig.manager.preview.set_candles_for_test(bars);
@@ -424,7 +424,7 @@ fn the_theme_the_chart_is_drawn_on_is_part_of_what_a_profile_is_of() {
 
 #[test]
 fn the_same_ticker_on_another_source_is_another_profile() {
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
     let mut rig = ready_on(
         "profiler-source",
         crate::pine_studio::debug::studio_tests::bars(45),

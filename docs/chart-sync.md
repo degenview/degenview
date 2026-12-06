@@ -1,6 +1,7 @@
 # Linked charts
 
-How panning and zooming one chart of a workspace carries over to the others. The brief this
+What the charts of a workspace share: the timeframe, and how panning and zooming one carries over
+to the others. The brief this
 implements is the "Linked Chart Zoom and Horizontal Position" document; this file records what was
 built, what is verified, and what is not.
 
@@ -28,6 +29,53 @@ DegenView-specific:
 - Position and zoom are **two** switches, not one "date range" switch (the brief's request).
 - Different timeframes and different widths are first-class (see below).
 - Charts with price-based types opt out, and the popover says which.
+
+## Timeframes
+
+`ChartSyncSettings::timeframe`, on by default, keeps every chart of a layout on one timeframe.
+Code: `workspace/timeframe/`.
+
+The tab has one shared timeframe (`ChartWorkspace::shared_timeframe`); a chart may hold its own
+(`Chart::own_timeframe`, `PersistedChart::timeframe`), only while the switch is off. Everything that
+needs a chart's candles asks `Chart::timeframe_in`; what speaks for the tab (toolbar, title, Tab
+Linking) asks `ChartWorkspace::timeframe`, the focused market chart's.
+
+- **Turning it off** moves nothing. The toolbar then changes the focused chart alone, and a new
+  chart starts on the focused chart's timeframe. With a portfolio card in focus no chart is
+  selected, so the timeframe buttons are greyed and every chart keeps its own.
+- **Turning it on** puts every chart on the focused chart's timeframe at once. Charts already on it
+  keep their candles.
+- Live streams are opened per listing **and candle length**; compared markets are fetched per
+  market **and timeframe**.
+- A Tab Linking interval change reaches the focused chart only. The MCP `set_timeframe` tool stays
+  workspace-wide: it moves every chart.
+- A market or timeframe change on the replayed chart reloads it and re-enters at the moment reached;
+  the wait for older candles lasts as long as requests for them fail (Stop ends it).
+- **Replay** steps the bars of the chart it started on (`ReplaySource`), whatever is focused
+  later; only a change of that chart's timeframe, or removing it (another takes over), moves it
+  onto new bars. The new bars are entered at the moment reached, on the last that was over by
+  then, once the reloaded history reaches that far. Every other chart shows the bars that are over
+  by the end of the replayed one (`ReplayState::cut_for`), also on the same timeframe, because
+  providers stamp the same day differently: a daily chart never shows a day an hourly
+  replay is still inside, a stock replay never shows a crypto day still forming, and a bar cut
+  short at midnight ends at midnight. Compared markets are cut by the same moment, each on its own
+  grid (`ReplayState::end_ms`, the card's `shown_candles`). The partly formed bar is not built.
+- A short timeframe's loaded history covers less time, so a replay may start before it. Such a chart
+  fetches older candles until it shows enough (`Chart::replay_wants_older`), and with none to show
+  says whether they are coming or the history does not reach that far (`ReplayGap`).
+- MCP answers about a chart name that chart's timeframe (`ChartSummary`, `ChartData`); replay
+  answers name the replayed one; workspace answers name the focused chart's.
+- Older builds ignore a chart's own timeframe and the switch, and drop both from every `tab` and
+  `saved_view` row they write. Each write of those tables also records them in the local setting
+  `chart.keptTimeframes` (`store::chart::kept_timeframes`), which a read puts back on a row that no
+  longer says whether its timeframes are linked, unless the layout's shared timeframe was changed
+  there, the tab shows another layout or the chart another market. The app's own writes replace the
+  records; rows iCloud Sync passes on keep them. Sync itself works on the stored rows (it keeps a
+  hash of each), so only what the app reads is restored. A linked row carries
+  no `timeframe` key (older builds' rows byte for byte); one linked again carries
+  `timeframe_relinked`. The record is this machine's own and is not synced, so a
+  machine that never wrote a layout cannot restore it.
+- A TradingView import keeps each chart's interval ([TradingView import](tradingview-import.md)).
 
 ## The model
 
@@ -82,7 +130,7 @@ bars are covered by tests; nothing was checked against a live prediction-market 
 and windows are never touched (the boundary is the layout, not the native tab group).
 
 1. Before a chart draws, `ChartCard::follow_sync` asks the hub for anything new and edits the
-   chart's own viewport, so even its header's visible-change figure reads the new window.
+   chart's own viewport and draws the new window.
 2. The chart draws. `body` remembers the viewport after live bars were accounted for and, once
    the frame's input is processed, diffs it: drag, wheel, swipe, axis drag, axis double-click, zoom
    and reset buttons and Escape all edit that one viewport, so they all produce the same
@@ -93,6 +141,9 @@ The chart under the user's hand is the leader for that frame; any chart may lead
 follower's viewport change is made *before* the frame's baseline is taken, so it is never a change
 of its own, and the hub never delivers an event to its origin or twice to one chart. There is no
 float comparison anywhere in the loop guard. A chart being dragged is never moved by the hub.
+A move the user made outside the chart's draw (the menu's or Alt+R's reset, a zoom undone, Scroll to
+bar) is newer than an event still queued for that chart, which is therefore dropped for it
+(`SyncHub::supersede`).
 
 Only the newest event is kept: a position is a time and a zoom is measured from its burst's start,
 so skipping one loses nothing. Charts drawn **after** the leader in the grid (left to right, top to
@@ -109,15 +160,46 @@ unrevealed bars cannot be shown and nothing here steps replay.
 
 ## The crosshair
 
-The crosshair stays shared by every chart of the tab, but by **time**, not by position on the plot:
-the chart under the pointer reports the time at its slot position (`TimeAxis::time_at`), and every
-other chart draws its column where `TimeAxis::x_at` puts that time on its own bars, so charts of
-different zoom, margin, interval or session gaps point at the same instant. A chart whose time is
-off its screen draws no column. Price-based types (Renko, Kagi, ...) have no time: they neither
-report one nor draw another chart's column, but still draw their own crosshair under the pointer.
-`CrosshairInfo.x_fraction` stays for that, read only by the chart that owns the crosshair. No
-setting was added; the crosshair is shared as before, just aligned. The readout's bar pick is made
-from the resulting x, as it was.
+The crosshair stays shared by every chart of the tab, but by **time**, not by position on the plot,
+and by the bar, as TradingView's: every column stands in the **middle of a slot**, the pointer's own
+chart's too (`Slots::middle_under`: it jumps from bar to bar, through empty space as well, and a
+slot cut by the plot's edge past its middle gives way to its neighbour; only the horizontal line
+follows the pointer freely). The chart under the pointer reports the **period** of the bar
+under it (`TimeAxis::bar_period`), and every other chart marks, in the middle of its slot, its own
+bar for that period (`TimeAxis::slot_of`).
+
+- A bar of a day or longer covers the calendar **day, week, month or year** its first trading date
+  is in, midnight to midnight UTC, whatever hour its provider stamps it at (UTC midnight, New York
+  midnight, the evening before); a shorter bar covers its timeframe's length from its open, or to
+  where its session or trading day ends if sooner (a stock's 15:30 hour ends at 16:00). A line's
+  points (prediction markets) reach to the next point, no longer than the spacing asked for, and
+  an overlap under a twentieth (a stamp a few seconds late) counts as none.
+- A chart of much longer bars (twice the period or more) marks the one holding the period's start:
+  a week running from January into February is January's.
+- Otherwise the other chart marks its bar that shares the **most** of that period, the first of
+  equals; where none does (a stock chart under a crypto Saturday or a holiday) its first bar after
+  it, which is Monday's. A currency pair's dates begin the evening before, so for hours its
+  Thursday evening is Friday; dates are matched with dates.
+- A chart of hours shown a bar of days or longer marks the bar holding the moment it **opens**: a
+  stock's session open, a currency day's 22:00 or 21:00 UTC the evening before, midnight for a
+  market that never closes; where none holds it, the next.
+- So over a stock's Friday a crypto chart shows Friday, an hourly stock chart that session's first
+  bar, and a month that begins on a Sunday starts with Monday's. A prediction market's point stamped
+  seconds after the hour is that hour's.
+
+These are TradingView's answers too, measured by handing its own `setExternalPosition` the time
+one chart shares (`points().roughTime`) and reading the bar the other marks (AAPL and BTCUSDT,
+days, hours and weeks around Thanksgiving, 2026-12-04; the test
+`linked_charts_mark_the_bars_tradingview_marks`).
+A chart whose bar is off its screen draws no column. Price-based types (Renko, Kagi, ...) have no
+time: they neither report one nor draw another chart's column, but still draw their own crosshair
+under the pointer. `CrosshairInfo.x_fraction` stays for that, read only by the chart that owns the
+crosshair, which turns it into a slot as it draws, so a pan or a new candle cannot leave the column
+between two bars. No setting was added. The readout's bar pick is made from the resulting x, as it was.
+
+A script pane shares the time axis, so a pointer in one reports a column like the plot does
+(`body::report_hover`). It has no place on the price scale: `CrosshairInfo.price` is `None` there,
+and no horizontal line, price tag or hover anchor comes of it.
 
 ## Vertical independence
 
@@ -134,7 +216,13 @@ publishes nothing.
 - With both switches on, the same applies to zoom: a follower that cannot show the leader's whole
   range yet (it has fewer bars than the range holds) shows as many as it can, and applies the
   range again when older candles load.
-- Space past the newest bar is followed in time, within the limit every chart has.
+- Space past the newest bar is followed in time, within the limit every chart has. On a series
+  with a bar calendar that time is the calendar's (`TimeAxis::counted_by`, `ChartCard::sync_axis`):
+  each empty slot is the bar still to come there, as the time axis names it, so a stock's third slot
+  past Thursday begins on Tuesday for every chart. Closed time between the newest bar's end and the first
+  bar to come is squeezed into the first hundredth of that bar's slot, so a chart led into it stands
+  just past its newest bar without counting as at it. A series without a calendar continues at its
+  last bar's length.
 - A chart with no bars is left alone, and the event it could not apply waits: it is delivered
   once bars arrive, unless a newer one has replaced it, so a pan made while a chart loads is not
   lost.
@@ -149,7 +237,8 @@ cards have no time axis and are ignored (the control is disabled with fewer than
 
 ## Settings and persistence
 
-`ChartSyncSettings { horizontal_position, horizontal_zoom }`, both **on** by default, lives in
+`ChartSyncSettings { timeframe, horizontal_position, horizontal_zoom }`, all **on** by default,
+lives in
 `PersistedWorkspace.sync`, `SavedView.sync` and `LayoutSnapshot.sync` (all `#[serde(default)]`, so
 rows saved before linking open linked and nothing is migrated; a saved choice, including
 `ChartSyncSettings::UNLINKED`, is kept). The brief asked for both off so that existing layouts keep
@@ -164,9 +253,9 @@ every chart where it is. Changing a switch resets the hub, so a stale event is n
 ## UI
 
 A tile on the left tool strip, under the hide-all-drawings eye behind its own separator: a chain on a
-grey wash (never the blue accent) while linked, a broken chain while not, and not drawn at all while
+grey wash (never the blue accent) while anything is linked, a broken chain while nothing is, and not drawn at all while
 the layout holds a single chart (or on a window too short for the options). It opens a popover to
-the right of the strip with two switches, each a full-width row with its description. Rows take the keyboard (Tab, Space or
+the right of the strip with three switches, each a full-width row with its description. Rows take the keyboard (Tab, Space or
 Enter) and show a focus ring, carry checkbox accessibility info, and use the app's theme colors.
 
 ## Measurements
@@ -194,12 +283,13 @@ and CPU in the running app, hundreds of drawings or several Pine overlays togeth
   spacing in light and dark, and the keyboard focus ring by eye.
 - Trackpad pinch does not zoom a chart in this app (only the wheel and a vertical swipe do), so
   there is nothing to link; it would work once added, as it would edit the same viewport.
-- No keyboard shortcut navigates a chart today; a future one would link for the same reason.
+- The one keyboard shortcut that navigates a chart is Reset chart view (Alt+R / ⌥R). It links as
+  the Reset button does.
 - Position-only linking of charts with different timeframes aligns the **right edge**. With
   different zoom the left edges differ by design.
 - Combined mode matches the time range at a **zoom**; a later pan moves the right edge and keeps
-  each chart's bar count, so across gaps (weekends) the left edges can drift a few bars until the
-  next zoom.
+  each chart's bar count, so across gaps (weekends) and over Volume Candles, whose uneven slots
+  hold more or fewer bars as they pan, the left edges can drift until the next zoom.
 - TradingView aligns charts when the option is switched on; here the first navigation does. This
   was chosen over jumping the charts under the user (the brief prefers it) and is unverified.
 - A chart drawn before the leader trails it by one frame (see above).

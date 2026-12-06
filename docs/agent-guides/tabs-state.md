@@ -4,7 +4,9 @@
 
 - Each tab owns one `ChartWorkspace`, never app-global. The app's `TabState` owns `TabSlot`s holding
   a workspace, portfolio tab, or Pine Studio; window callbacks reach them through `SharedTabs`.
-- Live feeds/refreshes follow the workspace window's visibility/occlusion; hidden tabs suspend.
+- Live feeds/refreshes follow the workspace window's visibility/occlusion; hidden tabs suspend,
+  except a tab with an armed script alert, which the app keeps current from its own loop
+  (`ChartWorkspace::update_market_data`). Fetching never belongs in `ui` alone.
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
   per tab/window.
 - Layout dirty state is a `LayoutSnapshot` fingerprint, not a flag: timeframe, chart configs,
@@ -33,11 +35,11 @@
   `/ layout name` (from `Detail::LAYOUT_WIDTH`, 260) is cut at the tab's end with a fade into its
   fill, no ellipsis; the price block keeps its widest width (egui temp memory). At `MIN_TAB_WIDTH`
   a tab is its logo.
-- Overflow at the narrowest scrolls the row (`tab_bar::max_scroll`): wheel/trackpad over the strip;
-  the active tab eases into view when it or the count changes; dragging near either end scrolls;
-  `+` stays pinned at the end. The offset (egui temp memory) is published per frame with the
-  geometry (`TabBarOutput::scroll`, `publish_geometry`); host reorder/drop math reads slots at
-  `pointer.x - strip.left() + scroll`, the strip draws the dragged tab at `left - scroll`.
+- At minimum width, overflow scrolls the strip (`tab_bar::max_scroll`), including wheel and
+  edge drag. Ease the active tab into view when it or the count changes and keep `+` pinned.
+  Publish the temporary offset with `TabBarOutput::scroll` / `publish_geometry`. Reorder/drop
+  uses `pointer.x - strip.left() + scroll`; paint the dragged tab at `left - scroll`.
+
 - Custom title (`PersistedWorkspace::custom_title`, context menu Rename Tab…) replaces symbol and
   price; symbol/layout changes never touch it. App-wide style (symbol+price+layout, symbol only,
   layout name only): `tab.title_style` (`host::tab::title`, Settings ▸ Appearance ▸ Tabs). Both
@@ -60,7 +62,11 @@
   (eframe plus a Wayland fix, see its README) never presents it: it never maps, so its passes (which create and remove every other window) never
   wait on a frame callback the compositor may withhold while it is minimized or on another desktop.
 - macOS: transparent full-size content, traffic-light `leading_inset` (zero fullscreen).
-  Windows/Linux: undecorated, `trailing_inset` for controls; Linux draws resize edges.
+  Windows/Linux: undecorated, `trailing_inset` for controls; the app draws the resize borders on
+  both (`handle_resize_edges`, called last in the frame). A press on a border is taken out
+  of the raw input by an egui plugin: egui routes a press by the pointer's last place in the frame
+  and the previous frame's widgets, so no widget over the content can own it. winit leaves
+  an undecorated Windows window no native border but one row at the top.
   `TabBarOutput::strip` excludes both. Empty strip drags; double-click maximizes. Strip height
   `tab_bar::HEIGHT` (40); recenter macOS traffic lights in it each frame. Settings/Alerts keep
   native title bars.
@@ -95,22 +101,41 @@
 - macOS menus emit `NativeCommand`s. Windows/Linux: `ui::shortcut` for tab create/close; next/previous
   tab everywhere. No menu bar there, so Settings is Ctrl+, or the strip's settings button (left of
   the window buttons), both `TabRequest::OpenSettings`. macOS: Settings… in its menu, no button.
+- macOS full screen is View ▸ Enter Full Screen (⌃⌘F): AppKit's `toggleFullScreen:` with no target,
+  so every window that can fill the screen gets it. Not an app shortcut; none on Windows/Linux.
 - GitHub/Buy Me a Coffee (`tab_bar::GITHUB_URL`/`COFFEE_URL`): gray icons at the strip's far right,
   left of the window buttons, every platform; also in macOS's Help menu. User guide
   (`tab_bar::DOCS_URL`): first Help item on macOS, Documentation row in Settings ▸ About everywhere.
-- First window: 80% width, 90% height of the main screen's usable area (`NSScreen.visibleFrame`,
+- First window: the last one the user worked in, as it was left (`model::tab::saved_window`, setting
+  `window.frame`, device-local): ordinary frame, display layout and mode (normal, maximized,
+  fullscreen). `TabWindowHost::restore_frames` notes the focused window every root tick
+  (minimized changes nothing; maximized/fullscreen keep the last ordinary frame to leave to);
+  `unsaved_frame` offers it once it held still 1 s, and quit flushes it. The position is used only
+  when `native_bridge::screen_layout` equals the one saved; otherwise size and mode are kept,
+  clamped to the work area and centered. Without a layout (Windows/Linux) only size and mode return.
+  Where the platform hides the position (Wayland) it is saved as `null` and only size and mode
+  return (`publish_view` reports the window without it). A window that opens maximized or
+  fullscreen is created ordinary at its saved place (fullscreen from creation opens on the main
+  display on macOS, whatever the position), then switched into the mode after its first frame
+  (`Opening`), and sent back to the stored frame when the user leaves it: the OS would leave it
+  at screen size. Each window keeps its own last ordinary frame; Quit samples the windows again
+  (`note_views`). Restore keeps the size on unchanged displays and leaves the tab's minimum to
+  the window's `min_inner_size`. Verified live on macOS, Fedora (Wayland) and
+  Windows 11; GNOME auto-maximizes windows near a small screen's size. Only one window is
+  remembered because grouping is not persisted. No saved frame, or an unusable
+  one: below.
+- Default first window: 80% width, 90% height of the main screen's usable area (`NSScreen.visibleFrame`,
   `native_bridge::main_work_area`), min 960x620, max 2000x1300, never bigger than the area,
   centered (`Placement::for_work_area`). Windows/Linux lack screen lookup: fixed
   `Placement::DEFAULT_SIZE`. Torn-off windows keep the source's size. Share and limits are taste,
-  not measured. Frames are not saved across restarts.
-- Sleep/display changes: macOS moves/clamps windows when displays drop out and does not restore
-  them all. `model::tab::window_frames::FrameMemory` saves each window's frame per display
-  arrangement (`native_bridge::screen_layout`, macOS only; empty elsewhere = off), only once the
-  arrangement is steady, so OS-forced frames are never saved. When a saved arrangement returns, or a
-  gap in the 250 ms root tick shows the Mac slept, `TabWindowHost::restore_frames` (from
-  `DegenViewApp::logic`) sends `OuterPosition`/`InnerSize` to windows off by more than 1 pt, for up
-  to 6 s; skips minimized/maximized/fullscreen windows and ticks during a tab drag. Settle times
-  inferred, not measured; never run on real multi-display sleep.
+  not measured.
+- macOS `FrameMemory` (in memory only) saves frames per stable `native_bridge::screen_layout`, excluding
+  OS-forced placement during a change (empty layout disables this elsewhere). On restoring a
+  layout or detecting sleep via the 250 ms root tick, `TabWindowHost::restore_frames` sends
+  `OuterPosition`/ `InnerSize` for differences over 1 pt, up to 6 s. Skip during drag and for
+  minimized, maximized and fullscreen windows. Timing is inferred and multi-display sleep
+  remains unverified.
+
 - Window grouping is not persisted: restore puts all tabs in one window, sorted by old window and
   strip position. `PersistedTab` is untagged so old chart rows stay compatible; special tabs need
   `kind`. A row with a numeric `id` that this version cannot read (a kind a newer build added, e.g.

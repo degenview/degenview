@@ -3,13 +3,13 @@
 use super::select::{Input, Selecting, Step};
 use super::*;
 use crate::host::paper::PaperHost;
-use crate::model::Kline;
 use crate::model::Tool;
 use crate::model::chart::snapshot::studio::{Area, Style};
 use crate::ui::ChartCard;
 use crate::ui::snapshot_studio::capture::{Capture, ChartCapture, LayoutCapture};
 use crate::workspace::test_support::empty_workspace;
 use crate::workspace::test_support::rectangle;
+use degenview_market_core::Kline;
 use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, Vec2, pos2, vec2};
 
 pub(super) const HOUR: i64 = 3_600_000;
@@ -30,22 +30,6 @@ pub(super) fn series(count: usize) -> Vec<Kline> {
             }
         })
         .collect()
-}
-
-/// How long a test waits for a snapshot job before it calls it hung. A picture takes seconds in a
-/// debug build with the machine to itself, and these tests share one work queue with every other
-/// test running, so the wait is a time, not a number of frames: a loaded machine runs frames
-/// quickly while the job it waits for is still queued.
-pub(super) const JOB_DEADLINE: std::time::Duration = std::time::Duration::from_secs(180);
-
-/// Calls `step` until it says it is done, pausing a moment between calls, and fails the test with
-/// `what` if the job is still not done after [`JOB_DEADLINE`].
-pub(super) fn wait_until(what: &str, mut step: impl FnMut() -> bool) {
-    let started = std::time::Instant::now();
-    while !step() {
-        assert!(started.elapsed() < JOB_DEADLINE, "{what}");
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
 }
 
 /// A workspace drawn on a window that takes pointer events, one chart per symbol.
@@ -148,7 +132,7 @@ impl Rig {
             workspace.handle_keyboard(ui);
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().inner_margin(egui::Margin::same(10)))
+            .frame(egui::Frame::new())
             .show(ui, |ui| {
                 let window = ui.max_rect();
                 workspace.render_grid(ui, paper, window)
@@ -281,7 +265,8 @@ fn the_charts_are_laid_out_side_by_side_with_room_for_a_selection() {
     let (a, b) = (rig.frame_of(0), rig.frame_of(1));
     assert!(a.width() > 200.0 && a.height() > 200.0, "{a:?}");
     assert!(b.width() > 200.0 && b.height() > 200.0, "{b:?}");
-    assert!(!a.intersects(b));
+    // Side by side: the two share an edge and nothing more.
+    assert!(a.right() <= b.left(), "{a:?} {b:?}");
 }
 
 fn layout(rig: &Rig) -> &LayoutCapture {
@@ -490,7 +475,7 @@ fn picking_select_portion_takes_the_pointer_from_the_tools_and_zoom() {
     assert_eq!(rig.workspace.tools.active_tool(), Tool::Cursor);
 
     let mut rig = Rig::new(&["BTCUSDT"]);
-    rig.workspace.toggle_zoom_in();
+    rig.workspace.arm_zoom_in();
     rig.workspace.begin_portion_selection();
     assert!(rig.selecting());
     assert!(!rig.workspace.tools.is_zoom_armed());
@@ -509,7 +494,7 @@ fn arming_a_tool_or_zoom_in_puts_the_selection_down() {
 
     let mut rig = Rig::new(&["BTCUSDT"]);
     rig.begin();
-    rig.workspace.toggle_zoom_in();
+    rig.workspace.arm_zoom_in();
     rig.frame(Vec::new());
     assert!(!rig.selecting(), "Zoom In");
     assert!(
@@ -561,7 +546,8 @@ fn the_portion_shows_the_bars_and_prices_under_the_selection() {
     let frame = rig.frame_of(0);
     let whole = {
         let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
-        let parts = rig.workspace.chart_parts(&rig.ctx, index, false);
+        let now = crate::clock::now_ms();
+        let parts = rig.workspace.chart_parts(&rig.ctx, index, false, now);
         ChartCapture::new(rig.card(0), parts, 2.0, None).expect("the whole chart")
     };
     rig.begin();
@@ -600,7 +586,7 @@ fn every_drag_direction_captures_the_same_portion() {
         rig.drag(start, end);
         let capture = single(&rig);
         sizes.push(capture.size());
-        bases.push(*capture.base());
+        bases.push(capture.base().clone());
     }
     assert!(sizes.iter().all(|size| *size == sizes[0]), "{sizes:?}");
     assert!(bases.iter().all(|base| *base == bases[0]));
@@ -649,7 +635,7 @@ fn the_replays_cut_candles_are_what_the_capture_shows() {
     let timeline: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
     rig.workspace
         .replay
-        .start(candles[149].open_time, "BTCUSDT", timeline);
+        .start(candles[149].open_time, "BTCUSDT", timeline, None);
     rig.settle();
     rig.begin();
     rig.drag(rig.at(0, (0.2, 0.2)), rig.at(0, (0.8, 0.8)));
@@ -846,6 +832,7 @@ fn the_charts_stand_back_while_it_runs() {
         delta: vec2(0.0, -5.0),
         phase: egui::TouchPhase::Move,
         modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
     }]);
     assert_eq!(rig.view_of(0), view, "the wheel does not zoom");
     rig.release(rig.at(0, (0.8, 0.8)));
@@ -971,5 +958,37 @@ fn gallery_of_the_portion_selection() {
         screen.run(vec![button(from, true)], |ui| rig.paint(ui));
         shoot(&mut rig, &mut screen, "3-across-two", vec![move_to(to)]);
         screen.run(vec![button(to, false)], |ui| rig.paint(ui));
+    }
+}
+
+#[test]
+fn a_snapshot_holds_the_measurement_on_screen_with_the_drawings_hidden_too() {
+    for hidden in [false, true] {
+        let mut rig = Rig::new(&["BTCUSDT"]);
+        if hidden {
+            rig.workspace.tools.toggle_hide_all();
+        }
+        for (at, modifiers) in [(0.3, Modifiers::SHIFT), (0.6, Modifiers::NONE)] {
+            let at = rig.at(0, (at, at));
+            rig.frame(vec![
+                Event::ModifiersChanged(modifiers),
+                Event::PointerMoved(at),
+            ]);
+            for pressed in [true, false] {
+                rig.frame(vec![Event::PointerButton {
+                    pos: at,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers,
+                }]);
+            }
+        }
+        rig.settle();
+        let measured = rig.card(0).measure_drawing().expect("a measurement");
+        let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
+        let parts = rig
+            .workspace
+            .chart_parts(&rig.ctx, index, false, crate::clock::now_ms());
+        assert_eq!(parts.drawings, vec![measured], "hidden: {hidden}");
     }
 }

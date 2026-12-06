@@ -2,6 +2,7 @@
 //! preview chart's bars, the gutter, the toolbar's commands and the shortcuts, persistence, and the
 //! session's end with the script, the tab and the window.
 
+use crate::service::work_queue::wait_until;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -10,11 +11,11 @@ use eframe::egui;
 
 use super::marks::{GutterEvent, MarkKind};
 use super::{PanelAction, StartMode};
-use crate::model::Kline;
 use crate::pine::debug::{DebugCommand, DebugState, Outcome};
 use crate::pine_studio::library::prefs;
 use crate::pine_studio::*;
 use crate::store::Store;
+use degenview_market_core::Kline;
 
 /// Line 3 is `calculate`; the body is lines 4-6, `value = …` is 9, `plot` is 11.
 const SOURCE: &str = "//@version=6
@@ -579,11 +580,9 @@ fn closing_the_window_ends_the_session_thread() {
     assert!(alive.strong_count() > 0);
     let Rig { manager, .. } = &mut rig;
     manager.debug.end_session();
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while alive.strong_count() > 0 && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert_eq!(alive.strong_count(), 0, "the thread outlived its session");
+    wait_until("the thread outlived its session", || {
+        alive.strong_count() == 0
+    });
 }
 
 #[test]
@@ -631,7 +630,7 @@ fn the_arrow_keys_walk_the_variables_and_open_and_close_rows() {
     rig.run(DebugCommand::Continue);
     rig.paused();
     rig.frame();
-    let list = egui::Id::new("script-debug-variables-list");
+    let list = egui::Id::unique("script-debug-variables-list");
     let cursor = |rig: &Rig| rig.manager.debug.ui.cursor.clone();
     // Picking a row gives the list the keyboard.
     rig.manager

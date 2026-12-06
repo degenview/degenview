@@ -9,8 +9,8 @@
 //! of that type uses.
 
 use super::{Construction, build_with};
-use crate::model::Kline;
 use crate::model::chart::kind::{ConstructionSource, SizeMethod, SizeRule};
+use degenview_market_core::Kline;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum TickerModifier {

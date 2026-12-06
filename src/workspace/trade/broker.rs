@@ -268,23 +268,23 @@ impl ChartWorkspace {
 
 #[cfg(test)]
 mod tests {
+    use crate::service::work_queue::wait_until;
     use std::sync::{Mutex, OnceLock};
-    use std::time::{Duration, Instant};
 
     use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
     use degenview_brokers::{
-        BrokerId, Env, MemorySecretStore, OrderDraft, OrderKind, ProductId, Status, TimeInForce,
+        BrokerId, MemorySecretStore, OrderDraft, OrderKind, ProductId, Status, TimeInForce,
     };
     use eframe::egui;
 
     use super::*;
-    use crate::host::broker::{BrokerHost, store_journal};
+    use crate::host::broker::{BrokerHost, store_journal, test_support};
     use crate::host::paper::PaperHost;
     use crate::host::trading::TradingHub;
-    use crate::lock::lock;
     use crate::model::broker::venue::TradingVenue;
-    use crate::model::{DataSource, InstrumentId};
     use crate::workspace::test_support::empty_workspace;
+    use degenview_market_core::lock::lock;
+    use degenview_market_core::{DataSource, InstrumentId};
 
     const ID: BrokerId = BrokerId::new("coinbase");
 
@@ -300,17 +300,13 @@ mod tests {
         let pair = HOST.get_or_init(|| {
             let exchange = CoinbaseExchange::start();
             let store = Arc::new(Mutex::new(crate::store::Store::open_in_memory().unwrap()));
-            let env = Env::default()
-                .with_loopback_base_url(exchange.rest.url())
-                .with_loopback_ws_url(exchange.stream.url.clone())
-                .with_stream_timing(degenview_brokers::StreamTiming::fast())
-                .with_request_gap(Duration::from_millis(2));
+            let env = test_support::env(&exchange);
             let host = BrokerHost::new(
                 Arc::new(MemorySecretStore::new()),
                 Arc::new(store_journal(store.clone())),
                 Some(store.clone()),
                 env,
-                |config| config.fast(),
+                test_support::runtime,
             );
             host.adopt(ID, credentials(&generate_key_pem()))
                 .wait()
@@ -327,15 +323,9 @@ mod tests {
         (pair, turn)
     }
 
-    fn wait(what: &str, mut ready: impl FnMut() -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(8);
-        while Instant::now() < deadline {
-            if ready() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        panic!("timed out waiting for {what}");
+    #[track_caller]
+    fn wait(what: &str, ready: impl FnMut() -> bool) {
+        wait_until(&format!("timed out waiting for {what}"), ready);
     }
 
     fn limit(side: Side, price: &str) -> OrderDraft {
@@ -433,7 +423,7 @@ mod tests {
         assert_eq!(workspace.trade.sheet.draft.side, Side::Buy);
         assert_eq!(workspace.trade.sheet.draft.class, OrderClass::Market);
 
-        workspace.replay.start(1, "BTC-USD", vec![1, 2, 3]);
+        workspace.replay.start(1, "BTC-USD", vec![1, 2, 3], None);
         assert!(workspace.replay.is_active());
         workspace.configure_broker_cards();
         assert_eq!(

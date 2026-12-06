@@ -11,6 +11,8 @@ pub enum NativeCommand {
     OpenPineStudio,
     /// View ▸ Portfolio.
     OpenPortfolio,
+    /// File ▸ Import from TradingView….
+    ImportTradingView,
     /// Help ▸ DegenView Documentation.
     OpenDocs,
     /// Help ▸ DegenView on GitHub.
@@ -138,6 +140,7 @@ mod menu_titles {
             // File.
             "newWindowForTab:" => tr!("New Tab").to_string(),
             "newScript:" => tr!("New Script").to_string(),
+            "importTradingView:" => tr!("Import from TradingView…").to_string(),
             "closeTab:" => tr!("Close Tab").to_string(),
             "saveCurrentLayout:" => tr!("Save").to_string(),
             // Edit.
@@ -149,8 +152,9 @@ mod menu_titles {
             // View.
             "openPineStudio:" => tr!("Pine Studio").to_string(),
             "openPortfolio:" => tr!("Portfolio").to_string(),
+            "toggleFullScreen:" => full_screen(false),
             // Window.
-            "performMiniaturize:" => tr!("Minimize").to_string(),
+            "performMiniaturize:" => tr_c!("menu bar", "Minimize").to_string(),
             "moveTabToNewWindow:" => tr!("Move Tab to New Window").to_string(),
             "mergeAllWindows:" => tr!("Merge All Windows").to_string(),
             "selectNextTab:" => tr!("Show Next Tab").to_string(),
@@ -163,6 +167,15 @@ mod menu_titles {
         })
     }
 
+    /// The title of View's full-screen item, which says what choosing it would do.
+    pub fn full_screen(is_full_screen: bool) -> String {
+        if is_full_screen {
+            tr!("Exit Full Screen").to_string()
+        } else {
+            tr!("Enter Full Screen").to_string()
+        }
+    }
+
     /// The title of the Services submenu of the application menu, which has no action.
     pub fn services() -> &'static str {
         tr!("Services")
@@ -172,16 +185,19 @@ mod menu_titles {
 #[cfg(target_os = "macos")]
 mod platform {
     use super::{NativeCommand, menu_titles};
+    use block2::RcBlock;
     use eframe::egui;
     use objc2::ffi;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, AnyObject, Bool, ProtocolObject, Sel};
     use objc2::sel;
     use objc2_app_kit::{
-        NSAccessibility, NSApplication, NSApplicationDelegate, NSEventModifierFlags, NSMenu,
-        NSMenuItem, NSWindow,
+        NSAccessibility, NSApplication, NSApplicationDelegate, NSEvent, NSEventMask,
+        NSEventModifierFlags, NSMenu, NSMenuItem, NSWindow, NSWindowStyleMask,
     };
     use objc2_foundation::{MainThreadMarker, NSString, ns_string};
+    use std::cell::RefCell;
+    use std::ptr::NonNull;
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::{Mutex, OnceLock};
 
@@ -225,6 +241,52 @@ mod platform {
         TERMINATE_CANCEL
     }
 
+    thread_local! {
+        /// The latest press of the primary button, which a window drag starts from. Main thread
+        /// only, where AppKit delivers events.
+        static LAST_PRESS: RefCell<Option<Retained<NSEvent>>> = const { RefCell::new(None) };
+    }
+
+    fn remember_presses() {
+        let remember = RcBlock::new(|event: NonNull<NSEvent>| {
+            // SAFETY: AppKit hands the monitor a live event; retaining it keeps it so.
+            let press = unsafe { Retained::retain(event.as_ptr()) };
+            LAST_PRESS.with(|last| *last.borrow_mut() = press);
+            // Passed on untouched.
+            event.as_ptr()
+        });
+        // SAFETY: the block returns the event it was given, which is valid to dispatch.
+        let monitor = unsafe {
+            NSEvent::addLocalMonitorForEventsMatchingMask_handler(
+                NSEventMask::LeftMouseDown,
+                &remember,
+            )
+        };
+        // Watches for as long as the app runs.
+        std::mem::forget(monitor);
+    }
+
+    /// Hands AppKit the drag of the window that was pressed, from the press itself. winit's own
+    /// `drag_window` passes whatever event came last, and AppKit reads the pointer's place in the
+    /// window from it: after an app activation that place is its left edge, and the window jumps
+    /// sideways by as far as the pointer was from there. `false` if no press was seen.
+    pub fn drag_window() -> bool {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return false;
+        };
+        let Some(press) = LAST_PRESS.with(|last| last.borrow().clone()) else {
+            return false;
+        };
+        let Some(window) = press.window(mtm) else {
+            return false;
+        };
+        // Let go before the drag was recognised: there is nothing left to move.
+        if NSEvent::pressedMouseButtons() & 1 != 0 {
+            window.performWindowDragWithEvent(&press);
+        }
+        true
+    }
+
     pub fn intercept_quit(on: bool) {
         INTERCEPT_QUIT.store(on, Ordering::Release);
     }
@@ -252,6 +314,10 @@ mod platform {
 
     extern "C-unwind" fn open_portfolio(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
         push(NativeCommand::OpenPortfolio);
+    }
+
+    extern "C-unwind" fn import_tradingview(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
+        push(NativeCommand::ImportTradingView);
     }
 
     extern "C-unwind" fn open_docs(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
@@ -364,6 +430,29 @@ mod platform {
         Bool::new(enabled)
     }
 
+    /// `menuNeedsUpdate:` of the View menu: names the full-screen item for the window in front.
+    /// AppKit leaves a translated title alone, so it would keep saying "Enter" in full screen.
+    extern "C-unwind" fn name_full_screen_item(
+        _delegate: &AnyObject,
+        _selector: Sel,
+        menu: Option<&AnyObject>,
+    ) {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let Some(item) = menu
+            .and_then(|menu| menu.downcast_ref::<NSMenu>())
+            .and_then(|menu| item_sending(menu, sel!(toggleFullScreen:)))
+        else {
+            return;
+        };
+        let is_full_screen = NSApplication::sharedApplication(mtm)
+            .keyWindow()
+            .is_some_and(|window| window.styleMask().contains(NSWindowStyleMask::FullScreen));
+        let title = menu_titles::full_screen(is_full_screen);
+        set_title(&item, &NSString::from_str(&title));
+    }
+
     fn push(command: NativeCommand) {
         if let Ok(mut commands) = COMMANDS.lock() {
             commands.push(command);
@@ -419,7 +508,7 @@ mod platform {
     /// every frame and writes only what differs. Windows without full-size content (Settings,
     /// Alerts) keep their native title bars untouched.
     pub fn center_traffic_lights(height: f64) {
-        use objc2_app_kit::{NSWindowButton, NSWindowStyleMask};
+        use objc2_app_kit::NSWindowButton;
         use objc2_foundation::{NSPoint, NSRect, NSSize};
 
         let Some(mtm) = MainThreadMarker::new() else {
@@ -483,6 +572,7 @@ mod platform {
             install_menus(&app, mtm, delegate_object);
             // Tabs are drawn by the app (`ui::window::tab_bar`); keep AppKit from adding its own.
             NSWindow::setAllowsAutomaticWindowTabbing(false, mtm);
+            remember_presses();
         });
     }
 
@@ -511,8 +601,15 @@ mod platform {
         install_action(delegate_class, sel!(openPineStudio:), open_pine_studio);
         install_action(delegate_class, sel!(openPortfolio:), open_portfolio);
         install_action(delegate_class, sel!(openDocs:), open_docs);
+        install_action(delegate_class, sel!(importTradingView:), import_tradingview);
         install_action(delegate_class, sel!(openGitHub:), open_github);
         install_action(delegate_class, sel!(openCoffee:), open_coffee);
+        // The View menu's `NSMenuDelegate` method.
+        install_action(
+            delegate_class,
+            sel!(menuNeedsUpdate:),
+            name_full_screen_item,
+        );
         install_action(
             delegate_class,
             sel!(saveCurrentLayout:),
@@ -619,6 +716,7 @@ mod platform {
         for (selector, key) in [
             (sel!(newWindowForTab:), ns_string!("t")),
             (sel!(newScript:), ns_string!("n")),
+            (sel!(importTradingView:), ns_string!("")),
             (sel!(closeTab:), ns_string!("w")),
             (sel!(saveCurrentLayout:), ns_string!("s")),
         ] {
@@ -656,13 +754,26 @@ mod platform {
         }
         menubar.addItem(&top_level(mtm, menu_titles::EDIT, &edit_menu));
 
-        // View: the two tabs that are one per app. Each opens its tab, or shows the one that is
-        // open, as the chart toolbar's buttons do.
+        // View: the two tabs that are one per app (each opens its tab, or shows the one that is
+        // open, as the chart toolbar's buttons do), and full screen.
         let view_menu = submenu(mtm, menu_titles::VIEW);
         for selector in [sel!(openPineStudio:), sel!(openPortfolio:)] {
             let item = menu_item(mtm, selector, ns_string!(""));
             unsafe { item.setTarget(Some(delegate)) };
             view_menu.addItem(&item);
+        }
+        view_menu.addItem(&NSMenuItem::separatorItem(mtm));
+        // macOS gets ⌃⌘F from this item; winit's menu bar has none. It has no target, so it goes
+        // to whichever window is in front.
+        let full_screen = menu_item(mtm, sel!(toggleFullScreen:), ns_string!("f"));
+        full_screen.setKeyEquivalentModifierMask(
+            NSEventModifierFlags::Control | NSEventModifierFlags::Command,
+        );
+        view_menu.addItem(&full_screen);
+        // SAFETY: the app delegate answers `menuNeedsUpdate:` (see `install_delegate_actions`)
+        // and lives as long as the app.
+        unsafe {
+            let _: () = objc2::msg_send![&*view_menu, setDelegate: delegate];
         }
         menubar.addItem(&top_level(mtm, menu_titles::VIEW, &view_menu));
 
@@ -823,6 +934,10 @@ mod platform {
 
     pub fn intercept_quit(_on: bool) {}
 
+    pub fn drag_window() -> bool {
+        false
+    }
+
     pub fn center_traffic_lights(_height: f64) {}
 
     pub fn main_work_area() -> Option<[f32; 4]> {
@@ -863,6 +978,13 @@ fn top_left_frame(frame: [f64; 4], primary_height: f64) -> [f32; 4] {
 /// `platform::center_traffic_lights`); nothing to do elsewhere.
 pub fn center_traffic_lights(height: f32) {
     platform::center_traffic_lights(f64::from(height));
+}
+
+/// Moves the pressed window with the pointer, where the platform needs more than
+/// `ViewportCommand::StartDrag` to do it right (see `platform::drag_window`). `false` leaves the
+/// drag to the caller.
+pub fn drag_window() -> bool {
+    platform::drag_window()
 }
 
 pub fn install(ctx: &egui::Context) {
@@ -1211,7 +1333,7 @@ mod menu_title_tests {
     use crate::i18n::{Locale, with_locale};
 
     /// Every action the menus send, as `install_menus` builds them.
-    const ACTIONS: [&str; 24] = [
+    const ACTIONS: [&str; 26] = [
         "openSettings:",
         "hide:",
         "hideOtherApplications:",
@@ -1228,6 +1350,8 @@ mod menu_title_tests {
         "renameSymbol:",
         "openPineStudio:",
         "openPortfolio:",
+        "toggleFullScreen:",
+        "importTradingView:",
         "performMiniaturize:",
         "moveTabToNewWindow:",
         "mergeAllWindows:",
@@ -1256,6 +1380,8 @@ mod menu_title_tests {
             let title = menu_titles::item(action).unwrap_or_default();
             assert!(!title.is_empty(), "{action} has no title");
         }
+        assert_eq!(menu_titles::full_screen(false), "Enter Full Screen");
+        assert_eq!(menu_titles::full_screen(true), "Exit Full Screen");
         assert_eq!(menu_titles::item("noSuchAction:"), None);
         for tag in [
             menu_titles::FILE,
@@ -1284,6 +1410,7 @@ mod menu_title_tests {
                     .starts_with('[')
             );
             assert!(menu_titles::services().starts_with('['));
+            assert!(menu_titles::full_screen(true).starts_with('['));
         });
     }
 

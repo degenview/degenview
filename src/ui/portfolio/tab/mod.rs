@@ -4,6 +4,7 @@
 
 mod bar;
 mod import;
+mod unpriced_memo;
 
 use crate::clock::now_ms;
 use crate::host::portfolio::import_flow::{self, PortfolioImportFlow};
@@ -12,6 +13,7 @@ use crate::i18n::{tr, tr_n};
 use crate::model::portfolio;
 use crate::model::portfolio::accounting::{holdings_and_closed, net_contributions};
 use crate::model::portfolio::format::{PORTFOLIO_CURRENCIES, PortfolioValueFormatter};
+use crate::model::portfolio::gaps::unpriced_assets;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::model::portfolio::{
     PortfolioAsset, PortfolioCurrency, PortfolioHoldingsSort, PortfolioLedgerSnapshot,
@@ -115,6 +117,7 @@ pub struct PortfolioTab {
     loaded_selection: Option<Option<u64>>,
     overview: OverviewState,
     intraday: IntradayFeed,
+    unpriced: unpriced_memo::UnpricedMemo,
     holdings: HoldingsState,
     transactions: TransactionsState,
     create: Option<CreateState>,
@@ -148,6 +151,7 @@ impl PortfolioTab {
             loaded_selection: None,
             overview: OverviewState::default(),
             intraday: IntradayFeed::default(),
+            unpriced: unpriced_memo::UnpricedMemo::default(),
             holdings: HoldingsState::default(),
             transactions: TransactionsState::default(),
             create: None,
@@ -196,7 +200,7 @@ impl PortfolioTab {
         // to act on: the page is one call to action. (Everything archived keeps the header, its
         // picker is the way back to an archived portfolio.)
         if shows_header(&snapshot) {
-            egui::Panel::top(egui::Id::new(("portfolio-header", self.id)))
+            egui::Panel::top(egui::Id::unique(("portfolio-header", self.id)))
                 .exact_size(kit::bar::HEIGHT)
                 .frame(egui::Frame::new().fill(theme::chrome()))
                 .show(ui, |ui| self.show_bar(ui, host, &snapshot));
@@ -204,7 +208,7 @@ impl PortfolioTab {
 
         // With nothing in scope there is nothing to section: the page is one call to action.
         if has_portfolio_scope(&snapshot) {
-            egui::Panel::top(egui::Id::new(("portfolio-sections", self.id)))
+            egui::Panel::top(egui::Id::unique(("portfolio-sections", self.id)))
                 .exact_size(64.0)
                 .frame(
                     egui::Frame::new()
@@ -253,7 +257,7 @@ impl PortfolioTab {
                             let ctx = ui.ctx().clone();
                             header_controls::menu_button(
                                 ui,
-                                egui::Id::new(("portfolio-empty-import", self.id)),
+                                egui::Id::unique(("portfolio-empty-import", self.id)),
                                 Icon::Download,
                                 tr!("Import Transactions"),
                                 &import_sources(),
@@ -373,6 +377,9 @@ impl PortfolioTab {
             &intraday
         };
         let history = &daily_history;
+        let unpriced = self.unpriced.assets(host.revision(), &portfolio_ids, || {
+            unpriced_assets(snapshot, &portfolio_ids, &holding_values)
+        });
         if let Some(export) = self.pending_export.take() {
             let (text, name) = match export {
                 PendingExport::Holdings => (
@@ -435,6 +442,7 @@ impl PortfolioTab {
                                 .map(|portfolio| portfolio.name.as_str()),
                             holdings: &holding_values,
                             history: overview_history,
+                            unpriced: if intraday.is_empty() { unpriced } else { &[] },
                             total_value,
                             net_contributions,
                             formatter,
@@ -543,6 +551,7 @@ impl PortfolioTab {
                         holdings: &holding_values,
                         closed: &closed_positions,
                         history,
+                        unpriced,
                         transactions: &transactions,
                         formatter,
                         now_ms,
@@ -815,7 +824,7 @@ impl PortfolioTab {
         if let Some(id) = self.pending_delete_transaction {
             let result = kit::confirm(
                 ctx,
-                egui::Id::new(("portfolio-delete-transaction", self.id)),
+                egui::Id::unique(("portfolio-delete-transaction", self.id)),
                 &Confirm {
                     icon: Icon::Trash,
                     title: tr!("Delete transaction?"),
@@ -845,7 +854,7 @@ impl PortfolioTab {
         let Some(message) = message else { return };
         sheet::show(
             ctx,
-            egui::Id::new(("portfolio-error", self.id)),
+            egui::Id::unique(("portfolio-error", self.id)),
             350.0,
             |ui| {
                 ui.add_space(20.0);
@@ -945,6 +954,7 @@ fn remap_picker(ticker: &str) -> AssetPickerState {
         tr!("Move this asset's transactions to a different market."),
         tr!("Use Asset"),
     )
+    .for_holdings()
 }
 
 fn add_transaction_picker() -> AssetPickerState {
@@ -953,6 +963,7 @@ fn add_transaction_picker() -> AssetPickerState {
         tr!("Choose the asset this transaction is for."),
         tr!("Continue"),
     )
+    .for_holdings()
 }
 
 fn market_value_caption(
@@ -1056,7 +1067,7 @@ fn portfolio_sections(ui: &mut egui::Ui, selected: &mut PortfolioSection, id: u6
     });
     kit::tab_bar_regular(
         ui,
-        egui::Id::new(("portfolio-sections", id)),
+        egui::Id::unique(("portfolio-sections", id)),
         &items,
         selected,
     );

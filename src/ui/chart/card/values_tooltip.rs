@@ -126,7 +126,7 @@ impl ChartCard {
         previous_close: Option<f64>,
         show_volume: bool,
     ) -> (Vec<(String, String)>, usize) {
-        let price_format = self.appearance.price_format();
+        let price_format = self.price_format();
         let mut rows = self.readout_rows(info, index, candle, show_volume);
         if let Some(previous) = previous_close.filter(|previous| *previous != 0.0) {
             let change = candle.close - previous;
@@ -212,7 +212,7 @@ impl ChartCard {
         let (rows, bar_rows) = self.values_rows(info, index, candle, previous_close, show_volume);
         let font = FontId::monospace(11.0);
         let header = painter.layout_no_wrap(
-            self.time_text(candle.open_time),
+            self.time_text(candle.open_time, info.grid),
             font.clone(),
             theme::text_secondary(),
         );
@@ -233,7 +233,7 @@ impl ChartCard {
             job.wrap.break_anywhere = true;
             painter.layout_job(job)
         };
-        let bar_color = self.bar_color(candle, previous_close);
+        let bar_color = self.bar_colors(info.chart_type).of(candle, previous_close);
         // Rows in order while they fit, keeping room for the counter when some are left out.
         let mut shown: Vec<(&str, std::sync::Arc<egui::Galley>, f32)> = Vec::new();
         let mut used = 0.0;

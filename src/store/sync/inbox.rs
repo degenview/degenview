@@ -80,6 +80,23 @@ impl Store {
         Ok(total)
     }
 
+    /// Drops the kept records waiting for one of `reasons` that iCloud has moved on from: since
+    /// they arrived, this Mac and the cloud have agreed on that entity (a later copy applied, or
+    /// an upload accepted over it). Applying one would bring back what was replaced. Revisions
+    /// cannot say this: a local edit raises them before anything is sent.
+    pub fn remove_superseded_inbox(&self, reasons: &[&str]) -> rusqlite::Result<()> {
+        for reason in reasons {
+            self.connection.execute(
+                "DELETE FROM sync_inbox WHERE reason = ?1 AND EXISTS (
+                    SELECT 1 FROM sync_entity AS entity
+                    WHERE sync_inbox.record_name = entity.entity_type || '.' || entity.sync_id
+                      AND entity.cloud_modified_ms > sync_inbox.received_ms)",
+                [reason],
+            )?;
+        }
+        Ok(())
+    }
+
     pub fn remove_inbox(&self, record_name: &str) -> rusqlite::Result<()> {
         self.connection.execute(
             "DELETE FROM sync_inbox WHERE record_name = ?1",

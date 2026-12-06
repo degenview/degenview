@@ -52,6 +52,27 @@ pub const LADDER: &[Rung] = &[
     },
 ];
 
+/// `LADDER` with the rung for `preferred` moved to the front, so Settings ▸ Graphics names the
+/// first try and the rest stay the fallbacks. No preference, or one no rung offers, is the ladder as
+/// it is. Leaked once per launch: it is chosen once, and the session wants a `'static` slice.
+pub fn preferring(preferred: Option<Backends>) -> &'static [Rung] {
+    let Some(first) =
+        preferred.and_then(|backends| LADDER.iter().position(|rung| rung.backends == backends))
+    else {
+        return LADDER;
+    };
+    let mut order: Vec<Rung> = LADDER
+        .iter()
+        .map(|rung| Rung {
+            name: rung.name,
+            backends: rung.backends,
+        })
+        .collect();
+    let chosen = order.remove(first);
+    order.insert(0, chosen);
+    Box::leak(order.into_boxed_slice())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,5 +84,31 @@ mod tests {
             assert!(!rung.backends.is_empty(), "{} probes nothing", rung.name);
             assert!(LADDER[..at].iter().all(|other| other.name != rung.name));
         }
+    }
+
+    #[test]
+    fn a_preferred_backend_goes_first_and_the_others_stay_in_order() {
+        for rung in LADDER {
+            let order = preferring(Some(rung.backends));
+            assert_eq!(order.len(), LADDER.len());
+            assert_eq!(order[0].name, rung.name);
+            let rest: Vec<_> = order[1..].iter().map(|other| other.name).collect();
+            let expected: Vec<_> = LADDER
+                .iter()
+                .filter(|other| other.name != rung.name)
+                .map(|other| other.name)
+                .collect();
+            assert_eq!(rest, expected);
+        }
+    }
+
+    #[test]
+    fn no_preference_or_an_unknown_one_keeps_the_ladder() {
+        assert_eq!(preferring(None).len(), LADDER.len());
+        assert_eq!(preferring(None)[0].name, LADDER[0].name);
+        assert_eq!(
+            preferring(Some(Backends::BROWSER_WEBGPU))[0].name,
+            LADDER[0].name
+        );
     }
 }

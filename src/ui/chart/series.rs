@@ -11,16 +11,19 @@
 //! `pine_chart_render` as their own layer and are unaffected by the chart type.
 
 use super::card::PriceScale;
+use crate::model::PriceFormat;
 use crate::model::chart;
 use crate::model::chart::kind::{
-    ChartStyle, ChartType, LineDash, LineSettings, PriceSource, RangeLook, Rgba,
+    BarSettings, CandleSettings, ChartStyle, ChartType, ColumnSettings, LineDash, LineSettings,
+    PriceSource, RangeLook, Rgba,
 };
 use crate::model::chart::look::{
-    CandleLook, Fill, Palette, drawn_extremes, split_at_level, step_points, volume_width_fraction,
+    CandleLook, Fill, Palette, drawn_extremes, split_at_level, step_points,
 };
 use crate::model::chart::synthetic::{BarShape, SyntheticBar};
-use crate::model::{Kline, PriceFormat};
+use crate::ui::chart::canvas;
 use crate::ui::theme;
+use degenview_market_core::Kline;
 use eframe::egui::{
     Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
     epaint::{Mesh, Vertex, WHITE_UV},
@@ -40,7 +43,10 @@ pub struct SeriesFrame<'a> {
     pub box_size: Option<f64>,
     /// The close of the bar before `bars[0]`, for colouring by the previous close.
     pub previous_close: Option<f64>,
+    /// The width of an ordinary slot.
     pub slot_width: f32,
+    /// The width of the slot of the bar at an index: wider or narrower on Volume Candles only.
+    pub width_for: &'a dyn Fn(usize) -> f32,
     pub x_for: &'a dyn Fn(usize) -> f32,
     pub scale: &'a PriceScale,
     pub palette: Palette,
@@ -160,13 +166,138 @@ impl SeriesFrame<'_> {
     fn y(&self, price: f64) -> f32 {
         self.scale.y(price)
     }
+
+    fn candle_look_of(&self, settings: &CandleSettings, index: usize) -> CandleLook {
+        let (bar, previous) = (&self.bars[index], self.previous_close_of(index));
+        let recolor = self.recolor_of(index);
+        if self.chart_type == ChartType::HollowCandles {
+            chart::look::hollow_look(settings, self.palette, bar, previous, recolor)
+        } else {
+            chart::look::candle_look(settings, self.palette, bar, previous, recolor)
+        }
+    }
+
+    fn ohlc_ink(&self, settings: &BarSettings, index: usize) -> Color32 {
+        color(chart::look::bar_color(
+            settings,
+            self.palette,
+            &self.bars[index],
+            self.previous_close_of(index),
+            self.recolor_of(index),
+        ))
+    }
+
+    fn column_ink(&self, settings: &ColumnSettings, index: usize) -> Color32 {
+        let bar = &self.bars[index];
+        // The first bar in view is compared with the bar before it when that is its close.
+        let previous = match index.checked_sub(1) {
+            Some(before) => Some(settings.source.value(&self.bars[before])),
+            None => self
+                .previous_close
+                .filter(|_| settings.source == PriceSource::Close),
+        };
+        let rising = if settings.color_by_previous_close {
+            previous.is_none_or(|previous| settings.source.value(bar) >= previous)
+        } else {
+            bar.close >= bar.open
+        };
+        match self.recolor_of(index) {
+            Some(recolor) => color(recolor),
+            None => self.side_ink(settings.up, settings.down, rising),
+        }
+    }
+
+    /// A type's own up or down colour, else the chart's.
+    fn side_ink(&self, up: Option<Rgba>, down: Option<Rgba>, rising: bool) -> Color32 {
+        color(if rising {
+            up.unwrap_or(self.palette.up)
+        } else {
+            down.unwrap_or(self.palette.down)
+        })
+    }
+
+    /// The colour the bar at `index` is painted in, by the same rules its painter uses: what a
+    /// label naming that bar takes. A candle gives its body's, or its outline's where it has no
+    /// solid body. `None` for a line or area of one colour, which says nothing of the bar.
+    pub fn tint(&self, index: usize) -> Option<Color32> {
+        let style = self.style;
+        let bar = &self.bars[index];
+        let shape = self
+            .synthetic
+            .and_then(|bars| bars.get(index))
+            .map(|bar| bar.shape);
+        let candle = || {
+            let settings = style.candle_settings().copied().unwrap_or_default();
+            let look = self.candle_look_of(&settings, index);
+            let drawn = match look.body {
+                Fill::Solid(body) => Some(body),
+                Fill::Hollow => look.border,
+                Fill::None => look.wick.or(look.border),
+            };
+            drawn.map_or_else(|| self.side_ink(None, None, bar.close >= bar.open), color)
+        };
+        let ohlc = || {
+            let settings = style.bar_settings().copied().unwrap_or_default();
+            self.ohlc_ink(&settings, index)
+        };
+        Some(match self.chart_type {
+            ChartType::Line
+            | ChartType::LineWithMarkers
+            | ChartType::StepLine
+            | ChartType::Area
+            | ChartType::HlcArea => return None,
+            ChartType::Candles
+            | ChartType::HollowCandles
+            | ChartType::VolumeCandles
+            | ChartType::HeikinAshi
+            | ChartType::Renko
+            | ChartType::LineBreak => candle(),
+            ChartType::Range if style.range.look == RangeLook::Candles => candle(),
+            ChartType::Range | ChartType::Bars | ChartType::HighLowBars => ohlc(),
+            ChartType::Baseline => {
+                let settings = style.baseline;
+                let level_y =
+                    self.plot.bottom() - settings.level_fraction() as f32 * self.plot.height();
+                let above = self.y(settings.source.value(bar)) <= level_y;
+                self.side_ink(settings.top_line, settings.bottom_line, above)
+            }
+            ChartType::Columns => self.column_ink(&style.columns, index),
+            ChartType::Kagi => {
+                let thick = matches!(shape, Some(BarShape::Kagi { thick: true, .. }));
+                self.side_ink(style.kagi.up, style.kagi.down, thick)
+            }
+            ChartType::PointAndFigure => {
+                let rising = matches!(shape, Some(BarShape::Column { rising: true, .. }));
+                self.side_ink(style.point_figure.up, style.point_figure.down, rising)
+            }
+        })
+    }
 }
 
 // MARK: Candles
 
 /// Half the width of a plain candle's body for a slot.
+///
+/// TradingView's proportions at every zoom (`docs/chart-types.md`, Bar widths): a narrow slot is
+/// filled but for the gap [`snap_candle`] keeps, and a wide one tends to four fifths. There is no
+/// widest candle, or bars would drift apart as the chart zooms in.
 pub fn candle_half_width(slot_width: f32) -> f32 {
-    (slot_width * 0.34).clamp(1.0, 8.0)
+    let past_narrow = (slot_width - 4.0).max(0.0);
+    let share = 1.0 - 0.2 * past_narrow.atan() / std::f32::consts::FRAC_PI_2;
+    slot_width * share / 2.0
+}
+
+/// The left and right edges (points) of a column centred on `x` that fills its slot: volume and
+/// column plots. Laid on the physical pixel grid, neighbours are one point apart at any phase;
+/// a slot too narrow for that leaves one pixel.
+pub fn snap_column(x: f32, slot_width: f32, pixels_per_point: f32) -> (f32, f32) {
+    let ppp = sane_pixels_per_point(pixels_per_point);
+    let gap = ppp.round().max(1.0);
+    let lead = (gap / 2.0).floor();
+    let boundary = |at: f32| (at * ppp).round();
+    let left = boundary(x - slot_width / 2.0) + lead;
+    let right = (boundary(x + slot_width / 2.0) - (gap - lead)).max(left + 1.0);
+    (left / ppp, right / ppp)
 }
 
 /// How wide a candle's wick is, in points.
@@ -201,7 +332,7 @@ fn wick_column(x: f32, wick_px: f32, ppp: f32) -> f32 {
 ///
 /// A fractional centre and half width otherwise land each candle on a different sub-pixel phase:
 /// the same body shows 5 px wide in one slot and 6 in the next, and the wick is off-centre. The
-/// body gets the width nearest to `2 * half_width` that has the wick's parity (an odd body for a
+/// body gets the widest width within `2 * half_width` that has the wick's parity (an odd body for a
 /// one-pixel wick), which is what lets the wick be exactly centred.
 ///
 /// A body is never wider than the slot less one pixel, so neighbours keep a gap: centres are
@@ -216,23 +347,12 @@ pub fn snap_candle(
 ) -> SnappedCandle {
     let ppp = sane_pixels_per_point(pixels_per_point);
     let wick_px = wick_pixels(wick_width, ppp);
-    let ideal = 2.0 * half_width * ppp;
-    let mut body_px = ideal.round().max(wick_px);
-    if (body_px - wick_px) % 2.0 != 0.0 {
-        let down = body_px - 1.0;
-        let up = body_px + 1.0;
-        body_px = if down >= wick_px && (ideal - down).abs() < (up - ideal).abs() {
-            down
-        } else {
-            up
-        };
-    }
+    // The nudge keeps a whole number of pixels whole through float error.
+    let ideal = (2.0 * half_width * ppp + 1e-3).floor();
     let room = (slot_width * ppp).floor() - 1.0;
-    if body_px > room {
-        body_px = room.max(wick_px);
-        if (body_px - wick_px) % 2.0 != 0.0 {
-            body_px -= 1.0;
-        }
+    let mut body_px = ideal.min(room).max(wick_px);
+    if (body_px - wick_px) % 2.0 != 0.0 {
+        body_px -= 1.0;
     }
     let wick_left = wick_column(x, wick_px, ppp);
     let body_left = wick_left - (body_px - wick_px) / 2.0;
@@ -274,9 +394,9 @@ pub fn snap_rows(
     }
 }
 
-/// Bricks and lines fill more of their slot than a candle does.
+/// The share of its slot a brick takes: 0.92 at every zoom.
 fn brick_half_width(slot_width: f32) -> f32 {
-    (slot_width * 0.46).clamp(1.0, 24.0)
+    (slot_width * 0.46).max(1.0)
 }
 
 /// A candle ready to paint: where it sits, how wide it is and how it looks.
@@ -310,27 +430,13 @@ fn candles(frame: &SeriesFrame) {
     let brick = matches!(frame.chart_type, ChartType::Renko | ChartType::LineBreak);
     let ppp = sane_pixels_per_point(frame.painter.ctx().pixels_per_point());
     let wick_px = wick_pixels(WICK_WIDTH, ppp);
-    let max_volume = frame
-        .bars
-        .iter()
-        .map(|bar| bar.volume)
-        .fold(0.0_f64, f64::max);
     let mut open: Option<(f32, Candle)> = None;
     for (index, bar) in frame.bars.iter().enumerate() {
-        let previous = frame.previous_close_of(index);
-        let recolor = frame.recolor_of(index);
-        let look = if frame.chart_type == ChartType::HollowCandles {
-            chart::look::hollow_look(&settings, frame.palette, bar, previous, recolor)
+        let look = frame.candle_look_of(&settings, index);
+        let half = if brick {
+            brick_half_width(frame.slot_width)
         } else {
-            chart::look::candle_look(&settings, frame.palette, bar, previous, recolor)
-        };
-        let half = match frame.chart_type {
-            ChartType::VolumeCandles => {
-                let full = (frame.slot_width * 0.46).clamp(1.0, 24.0);
-                (full * volume_width_fraction(bar.volume, max_volume) as f32).max(1.0)
-            }
-            _ if brick => brick_half_width(frame.slot_width),
-            _ => candle_half_width(frame.slot_width),
+            candle_half_width((frame.width_for)(index))
         };
         let (high, low) = if brick {
             (bar.high, bar.low)
@@ -379,7 +485,7 @@ pub(crate) fn paint_candle(
         frame.y(low),
         ppp,
     );
-    let snapped = snap_candle(x, half_width, WICK_WIDTH, frame.slot_width, ppp);
+    let snapped = snap_candle(x, half_width, WICK_WIDTH, (frame.width_for)(index), ppp);
     if let Some(wick) = look.wick {
         let tint = frame.fade(index, color(wick));
         let (left, right) = snapped.wick;
@@ -422,15 +528,7 @@ fn ohlc_bars(frame: &SeriesFrame, high_low_only: bool) {
         (frame.slot_width * 0.12).clamp(1.0, 2.5)
     };
     for (index, bar) in frame.bars.iter().enumerate() {
-        let previous = frame.previous_close_of(index);
-        let tint = color(chart::look::bar_color(
-            &settings,
-            frame.palette,
-            bar,
-            previous,
-            frame.recolor_of(index),
-        ));
-        let tint = frame.fade(index, tint);
+        let tint = frame.fade(index, frame.ohlc_ink(&settings, index));
         let stroke = Stroke::new(width, tint);
         let x = (frame.x_for)(index);
         let (high, low) = drawn_extremes(bar.open, bar.high, bar.low, bar.close);
@@ -530,10 +628,10 @@ pub(crate) fn stroke_line(painter: &Painter, points: &[Pos2], stroke: Stroke, da
             painter.add(Shape::line(points.to_vec(), stroke));
         }
         LineDash::Dashed => {
-            painter.extend(Shape::dashed_line(points, stroke, 7.0, 4.0));
+            painter.extend(canvas::dashed(points, stroke, 7.0, 4.0));
         }
         LineDash::Dotted => {
-            painter.extend(Shape::dashed_line(points, stroke, stroke.width, 3.0));
+            painter.extend(canvas::dashed(points, stroke, stroke.width, 3.0));
         }
     }
 }
@@ -718,36 +816,18 @@ fn baseline(frame: &SeriesFrame) {
 
 fn columns(frame: &SeriesFrame) {
     let settings = frame.style.columns;
-    let up = color(settings.up.unwrap_or(frame.palette.up));
-    let down = color(settings.down.unwrap_or(frame.palette.down));
-    let half = (frame.slot_width * 0.4).clamp(0.75, 20.0);
+    let ppp = frame.painter.ctx().pixels_per_point();
     let foot = frame.plot.bottom();
     for (index, bar) in frame.bars.iter().enumerate() {
         let value = settings.source.value(bar);
         if !value.is_finite() {
             continue;
         }
-        // The first bar in view is compared with the bar before it when that is its close.
-        let previous = match index.checked_sub(1) {
-            Some(before) => Some(settings.source.value(&frame.bars[before])),
-            None => frame
-                .previous_close
-                .filter(|_| settings.source == PriceSource::Close),
-        };
-        let rising = if settings.color_by_previous_close {
-            previous.is_none_or(|previous| value >= previous)
-        } else {
-            bar.close >= bar.open
-        };
-        let tint = match frame.recolor_of(index) {
-            Some(recolor) => color(recolor),
-            None if rising => up,
-            None => down,
-        };
-        let x = (frame.x_for)(index);
+        let tint = frame.column_ink(&settings, index);
+        let (left, right) = snap_column((frame.x_for)(index), frame.slot_width, ppp);
         let top = frame.y(value).min(foot - 1.0);
         frame.painter.rect_filled(
-            Rect::from_min_max(Pos2::new(x - half, top), Pos2::new(x + half, foot)),
+            Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, foot)),
             0.0,
             tint,
         );
@@ -951,6 +1031,7 @@ mod tests {
                 box_size: series.as_ref().and_then(|series| series.size),
                 previous_close: None,
                 slot_width: slot,
+                width_for: &|_| slot,
                 x_for: &x_for,
                 scale: &scale,
                 palette: Palette::new([0, 200, 0], [200, 0, 0]),
@@ -1051,6 +1132,7 @@ mod tests {
                 box_size: None,
                 previous_close: None,
                 slot_width: slot,
+                width_for: &|_| slot,
                 x_for: &x_for,
                 scale: &scale,
                 palette: Palette::new([0, 200, 0], [200, 0, 0]),
@@ -1211,6 +1293,55 @@ mod tests {
                     upper.rect.min.x + upper.rect.max.x,
                     body.rect.min.x + body.rect.max.x
                 );
+            }
+        }
+    }
+
+    /// Pixel widths read off TradingView's canvas on a 2x display: slot, candle body, column.
+    const TRADINGVIEW_WIDTHS: [(f32, f32, f32); 7] = [
+        (7.0, 6.0, 5.0),
+        (8.0, 6.0, 6.0),
+        (13.0, 10.0, 11.0),
+        (25.0, 20.0, 23.0),
+        (47.0, 36.0, 45.0),
+        (83.0, 66.0, 81.0),
+        (120.0, 96.0, 118.0),
+    ];
+
+    #[test]
+    fn candles_and_columns_are_as_wide_as_tradingviews() {
+        for (slot_px, body_px, column_px) in TRADINGVIEW_WIDTHS {
+            let slot = slot_px / 2.0;
+            let candle = snap_candle(100.0, candle_half_width(slot), WICK_WIDTH, slot, 2.0);
+            let column = snap_column(100.0, slot, 2.0);
+            assert_eq!(
+                (candle.body.1 - candle.body.0) * 2.0,
+                body_px,
+                "slot {slot_px}"
+            );
+            assert_eq!((column.1 - column.0) * 2.0, column_px, "slot {slot_px}");
+        }
+    }
+
+    #[test]
+    fn neighbouring_columns_stay_one_point_apart_at_every_phase() {
+        for ppp in [1.0_f32, 2.0, 3.0] {
+            for step in 0..200 {
+                let slot = 4.0 + step as f32 * 0.37;
+                let x = 100.0 + step as f32 * 0.173;
+                let here = snap_column(x, slot, ppp);
+                let next = snap_column(x + slot, slot, ppp);
+                for edge in [here.0, here.1, next.0, next.1] {
+                    assert!(on_grid(edge, ppp), "ppp {ppp} slot {slot}: {edge}");
+                }
+                // Two boundaries rounded apart by float error may give or take a pixel.
+                let gap = (next.0 - here.1) * ppp;
+                assert!(
+                    (gap - ppp).abs() <= 1.0 + 1e-3,
+                    "ppp {ppp} slot {slot}: {gap}"
+                );
+                assert!(gap >= 1.0 - 1e-3, "ppp {ppp} slot {slot}: touching");
+                assert!(((here.0 + here.1) / 2.0 - x).abs() * ppp <= 1.0 + 1e-3);
             }
         }
     }

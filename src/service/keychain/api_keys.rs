@@ -1,22 +1,29 @@
-//! API keys for the data providers that need one: Alpaca (key id + secret) and CoinMarketCap
-//! (one key). Ports of `AlpacaCredentialsStore` and `CoinMarketCapCredentialStore`, on the same
-//! Security-framework layer as the webhook secrets.
+//! API keys for the data providers that need one: Alpaca (key id + secret), Oanda (account id +
+//! access token), and CoinMarketCap and Tiingo (one key each, [`ApiKeyStore`]). Ports of `AlpacaCredentialsStore` and
+//! `CoinMarketCapCredentialStore`, on the same Security-framework layer as the webhook secrets.
 //!
 //! Reading a key can raise a Keychain prompt, so `is_configured` asks only for the item's
 //! attributes and the secret is read lazily on the first request that needs it. Under
 //! `keychain::webhook_secrets::is_disabled` (tests, `DEGENVIEW_NO_KEYCHAIN=1`) nothing touches
 //! the Keychain: keys live in memory for the session.
 
-use crate::lock::lock;
+use crate::service::keychain::key_standing::{KeyStamp, KeyStanding};
 use crate::service::keychain::webhook_secrets::{Scope, is_disabled, platform};
 use crate::service::webhook::delivery::SecretStoreError;
+use degenview_market_core::DataSource;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, OnceLock};
 
 const ALPACA_SERVICE: &str = "es.nico.degenview.alpaca";
 const ALPACA_ACCOUNT: &str = "credentials-v1";
+const OANDA_SERVICE: &str = "es.nico.degenview.oanda";
+const OANDA_ACCOUNT: &str = "credentials-v1";
 const CMC_SERVICE: &str = "es.nico.degenview.coinmarketcap";
-const CMC_ACCOUNT: &str = "api-key-v1";
+const TIINGO_SERVICE: &str = "es.nico.degenview.tiingo";
+/// The account every single-key item is saved under.
+const API_KEY_ACCOUNT: &str = "api-key-v1";
 
 // MARK: Backend
 
@@ -97,7 +104,9 @@ pub(crate) fn default_backend() -> Box<dyn KeyBackend> {
 
 // MARK: Alpaca
 
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+/// The Alpaca key id and secret. The stored item is this struct as JSON (`keyID`, `secretKey`),
+/// the shape the Swift app wrote; its `Debug` leaves the secret out.
+#[derive(Clone, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct AlpacaCredentials {
     #[serde(rename = "keyID")]
     pub key_id: String,
@@ -105,9 +114,28 @@ pub struct AlpacaCredentials {
     pub secret_key: String,
 }
 
-impl AlpacaCredentials {
-    pub fn is_configured(&self) -> bool {
-        !self.key_id.trim().is_empty() && !self.secret_key.trim().is_empty()
+impl std::fmt::Debug for AlpacaCredentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AlpacaCredentials")
+            .field("key_id", &self.key_id)
+            .field("secret_key", &"<redacted>")
+            .finish()
+    }
+}
+
+impl CredentialPair for AlpacaCredentials {
+    type Record = Self;
+
+    fn record(&self) -> Self {
+        self.clone()
+    }
+
+    fn from_record(record: Self) -> Self {
+        record
+    }
+
+    fn fields(&self) -> (&str, &str) {
+        (&self.key_id, &self.secret_key)
     }
 
     fn trimmed(&self) -> Self {
@@ -127,59 +155,173 @@ const ALPACA_OWN: Scope = Scope {
     shared_group: false,
 };
 
-#[derive(Default)]
-struct AlpacaCache {
-    credentials: Option<AlpacaCredentials>,
-    exists: Option<bool>,
-}
-
-pub struct AlpacaCredentialsStore {
-    backend: Box<dyn KeyBackend>,
-    cache: Mutex<AlpacaCache>,
-}
+pub type AlpacaCredentialsStore = CredentialsStore<AlpacaCredentials>;
 
 impl AlpacaCredentialsStore {
     pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
-        Self {
-            backend,
-            cache: Mutex::new(AlpacaCache::default()),
-        }
+        Self::new(backend, ALPACA_SHARED, ALPACA_ACCOUNT, Some(ALPACA_OWN))
     }
 
-    /// The app-wide store.
     pub fn shared() -> &'static Self {
-        static STORE: OnceLock<AlpacaCredentialsStore> = OnceLock::new();
         STORE.get_or_init(|| Self::with_backend(default_backend()))
     }
 
-    /// The saved credentials, or empty ones. The first read may prompt for Keychain access.
-    /// A key found only outside the shared group is copied into it, as the Swift app did.
-    pub fn credentials(&self) -> AlpacaCredentials {
+    /// The shared store if something has already made it: never makes it, never waits for one
+    /// being made (making it opens the Keychain, which a frame must not wait on).
+    pub fn shared_if_made() -> Option<&'static Self> {
+        STORE.get()
+    }
+}
+
+static STORE: OnceLock<AlpacaCredentialsStore> = OnceLock::new();
+
+// MARK: Oanda
+
+/// The Oanda item as the Keychain holds it: the shape older versions saved, which a login
+/// decodes from and encodes to without the model knowing it.
+#[derive(Deserialize, Serialize)]
+pub struct OandaRecord {
+    #[serde(rename = "accountId")]
+    account_id: String,
+    #[serde(rename = "accessToken")]
+    access_token: String,
+    /// Items saved before the choice existed were all sent to the live API.
+    #[serde(default)]
+    environment: OandaEnvironment,
+}
+
+impl CredentialPair for OandaCredentials {
+    type Record = OandaRecord;
+
+    fn record(&self) -> OandaRecord {
+        OandaRecord {
+            account_id: self.account_id.clone(),
+            access_token: self.access_token.clone(),
+            environment: self.environment,
+        }
+    }
+
+    fn from_record(record: OandaRecord) -> Self {
+        Self {
+            account_id: record.account_id,
+            access_token: record.access_token,
+            environment: record.environment,
+        }
+    }
+
+    fn fields(&self) -> (&str, &str) {
+        (&self.account_id, &self.access_token)
+    }
+
+    fn trimmed(&self) -> Self {
+        OandaCredentials::trimmed(self)
+    }
+}
+
+const OANDA_SHARED: Scope = Scope {
+    service: OANDA_SERVICE,
+    shared_group: true,
+};
+
+pub type OandaCredentialsStore = CredentialsStore<OandaCredentials>;
+
+impl OandaCredentialsStore {
+    pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
+        Self::new(backend, OANDA_SHARED, OANDA_ACCOUNT, None)
+    }
+
+    pub fn shared() -> &'static Self {
+        static STORE: OnceLock<OandaCredentialsStore> = OnceLock::new();
+        STORE.get_or_init(|| Self::with_backend(default_backend()))
+    }
+}
+
+/// Two fields saved together as one Keychain item.
+pub trait CredentialPair: Clone + Default + PartialEq {
+    /// The item as stored, JSON in the Keychain: its shape belongs to the keychain, not to the
+    /// type the rest of the app holds.
+    type Record: Serialize + serde::de::DeserializeOwned;
+
+    fn record(&self) -> Self::Record;
+    fn from_record(record: Self::Record) -> Self;
+    fn fields(&self) -> (&str, &str);
+    fn trimmed(&self) -> Self;
+
+    fn is_configured(&self) -> bool {
+        let (first, second) = self.fields();
+        !first.trim().is_empty() && !second.trim().is_empty()
+    }
+}
+
+#[derive(Default)]
+struct CredentialsCache<C> {
+    credentials: Option<C>,
+    exists: Option<bool>,
+}
+
+pub struct CredentialsStore<C> {
+    backend: Box<dyn KeyBackend>,
+    scope: Scope,
+    account: &'static str,
+    legacy: Option<Scope>,
+    cache: Mutex<CredentialsCache<C>>,
+    /// Whether a key is saved and how often it changed, for a frame to read without the lock.
+    standing: KeyStanding,
+}
+
+impl<C: CredentialPair> CredentialsStore<C> {
+    fn new(
+        backend: Box<dyn KeyBackend>,
+        scope: Scope,
+        account: &'static str,
+        legacy: Option<Scope>,
+    ) -> Self {
+        Self {
+            backend,
+            scope,
+            account,
+            legacy,
+            cache: Mutex::default(),
+            standing: KeyStanding::default(),
+        }
+    }
+
+    /// Whether credentials are saved, if known, and how many times they changed in this run.
+    /// Takes no lock and calls no backend, so a frame may ask; [`Self::is_configured`] is what
+    /// finds out.
+    pub fn stamp(&self) -> KeyStamp {
+        self.standing.stamp()
+    }
+
+    /// Reads the saved credentials once. The first read may prompt for Keychain access.
+    pub fn credentials(&self) -> C {
         let mut cache = lock(&self.cache);
         if let Some(credentials) = &cache.credentials {
             return credentials.clone();
         }
-        let stored = self
+        let credentials = self
             .backend
-            .read(ALPACA_SHARED, ALPACA_ACCOUNT)
-            .or_else(|| self.backend.read(ALPACA_OWN, ALPACA_ACCOUNT))
-            .and_then(|text| {
-                serde_json::from_str::<AlpacaCredentials>(&text)
+            .read(self.scope, self.account)
+            .map(|text| {
+                serde_json::from_str::<C::Record>(&text)
                     .ok()
-                    .map(|credentials| (text, credentials))
-            });
-        let credentials = match stored {
-            Some((text, credentials)) => {
-                let _ = self.backend.write(ALPACA_SHARED, ALPACA_ACCOUNT, &text);
-                credentials
-            }
-            None => AlpacaCredentials::default(),
-        };
+                    .map(C::from_record)
+            })
+            .unwrap_or_else(|| self.read_legacy())
+            .unwrap_or_default();
+        self.standing.observed(credentials.is_configured());
         cache.credentials = Some(credentials.clone());
         credentials
     }
 
-    /// Whether credentials are saved. Reads attributes only, so it never prompts.
+    fn read_legacy(&self) -> Option<C> {
+        let text = self.backend.read(self.legacy?, self.account)?;
+        let credentials = C::from_record(serde_json::from_str(&text).ok()?);
+        let _ = self.backend.write(self.scope, self.account, &text);
+        Some(credentials)
+    }
+
+    /// Checks the item's attributes without prompting for Keychain access.
     pub fn is_configured(&self) -> bool {
         let mut cache = lock(&self.cache);
         if let Some(credentials) = &cache.credentials {
@@ -188,63 +330,105 @@ impl AlpacaCredentialsStore {
         if let Some(exists) = cache.exists {
             return exists;
         }
-        let found = self.backend.exists(ALPACA_SHARED, ALPACA_ACCOUNT)
-            || self.backend.exists(ALPACA_OWN, ALPACA_ACCOUNT);
-        cache.exists = Some(found);
-        found
+        let exists = self.backend.exists(self.scope, self.account)
+            || self
+                .legacy
+                .is_some_and(|scope| self.backend.exists(scope, self.account));
+        cache.exists = Some(exists);
+        self.standing.observed(exists);
+        exists
     }
 
-    /// Saves trimmed credentials; incomplete ones remove the saved item.
-    pub fn save(&self, credentials: &AlpacaCredentials) -> Result<(), SecretStoreError> {
+    /// Saves trimmed credentials. Incomplete credentials remove the saved item. Saving what is
+    /// saved already is not a change to the key.
+    pub fn save(&self, credentials: &C) -> Result<(), SecretStoreError> {
         let normalized = credentials.trimmed();
-        if normalized.is_configured() {
-            let text = serde_json::to_string(&normalized)
-                .map_err(|error| SecretStoreError(error.to_string()))?;
-            self.backend.write(ALPACA_SHARED, ALPACA_ACCOUNT, &text)?;
-        } else {
-            // Both are tried; the cache below is changed only if both are gone.
-            let shared = self.backend.delete(ALPACA_SHARED, ALPACA_ACCOUNT);
-            let own = self.backend.delete(ALPACA_OWN, ALPACA_ACCOUNT);
-            shared.and(own)?;
-        }
         let mut cache = lock(&self.cache);
+        let saved = normalized.is_configured().then_some(&normalized);
+        let before = match (&cache.credentials, cache.exists) {
+            (Some(known), _) => Some(known.is_configured().then_some(known)),
+            (None, Some(false)) => Some(None),
+            (None, Some(true) | None) => None,
+        };
+        let changed = before != Some(saved);
+        if normalized.is_configured() {
+            let text = serde_json::to_string(&normalized.record())
+                .map_err(|error| SecretStoreError(error.to_string()))?;
+            self.backend.write(self.scope, self.account, &text)?;
+        } else {
+            let current = self.backend.delete(self.scope, self.account);
+            let legacy = self
+                .legacy
+                .map_or(Ok(()), |scope| self.backend.delete(scope, self.account));
+            current.and(legacy)?;
+        }
+        self.standing.written(normalized.is_configured(), changed);
         cache.credentials = Some(normalized);
         cache.exists = None;
-        drop(cache);
         Ok(())
     }
 }
 
-// MARK: CoinMarketCap
+// MARK: Single keys
 
-const CMC: Scope = Scope {
+/// The Keychain item a provider's one key is saved in.
+#[derive(Clone, Copy, Debug)]
+pub struct ApiKeyItem(Scope);
+
+/// CoinMarketCap's API key.
+pub const CMC_KEY: ApiKeyItem = ApiKeyItem(Scope {
     service: CMC_SERVICE,
     shared_group: false,
-};
+});
+
+/// Tiingo's API token.
+pub const TIINGO_KEY: ApiKeyItem = ApiKeyItem(Scope {
+    service: TIINGO_SERVICE,
+    shared_group: false,
+});
 
 #[derive(Default)]
-struct CmcCache {
+struct KeyCache {
     loaded: bool,
     key: Option<String>,
     exists: Option<bool>,
 }
 
-pub struct CoinMarketCapKeyStore {
+/// A provider's one API key (CoinMarketCap, Tiingo).
+pub struct ApiKeyStore {
+    item: ApiKeyItem,
     backend: Box<dyn KeyBackend>,
-    cache: Mutex<CmcCache>,
+    cache: Mutex<KeyCache>,
+    /// Whether a key is saved and how often it changed, like [`CredentialsStore::stamp`].
+    standing: KeyStanding,
 }
 
-impl CoinMarketCapKeyStore {
-    pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
+impl ApiKeyStore {
+    pub fn with_backend(item: ApiKeyItem, backend: Box<dyn KeyBackend>) -> Self {
         Self {
+            item,
             backend,
-            cache: Mutex::new(CmcCache::default()),
+            cache: Mutex::new(KeyCache::default()),
+            standing: KeyStanding::default(),
         }
     }
 
-    pub fn shared() -> &'static Self {
-        static STORE: OnceLock<CoinMarketCapKeyStore> = OnceLock::new();
-        STORE.get_or_init(|| Self::with_backend(default_backend()))
+    /// Whether the key is saved, if known, and how many times it changed in this run. Takes no
+    /// lock and calls no backend, so a frame may ask; [`Self::is_configured`] is what finds out.
+    pub fn stamp(&self) -> KeyStamp {
+        self.standing.stamp()
+    }
+
+    /// CoinMarketCap's key, as the app saves it.
+    pub fn cmc() -> &'static Self {
+        static STORE: OnceLock<ApiKeyStore> = OnceLock::new();
+        STORE.get_or_init(|| Self::with_backend(CMC_KEY, default_backend()))
+    }
+
+    /// Tiingo's token, as the app saves it.
+    pub fn tiingo() -> &'static Self {
+        static STORE: OnceLock<ApiKeyStore> = OnceLock::new();
+        STORE.get_or_init(|| Self::with_backend(TIINGO_KEY, default_backend()))
     }
 
     /// The saved key. The first read may prompt for Keychain access.
@@ -254,8 +438,9 @@ impl CoinMarketCapKeyStore {
             cache.loaded = true;
             cache.key = self
                 .backend
-                .read(CMC, CMC_ACCOUNT)
+                .read(self.item.0, API_KEY_ACCOUNT)
                 .filter(|key| !key.is_empty());
+            self.standing.observed(cache.key.is_some());
         }
         cache.key.clone()
     }
@@ -269,37 +454,42 @@ impl CoinMarketCapKeyStore {
         if let Some(exists) = cache.exists {
             return exists;
         }
-        let found = self.backend.exists(CMC, CMC_ACCOUNT);
+        let found = self.backend.exists(self.item.0, API_KEY_ACCOUNT);
         cache.exists = Some(found);
+        self.standing.observed(found);
         found
     }
 
     /// Saves the trimmed key; an empty one removes it.
     pub fn save(&self, key: &str) -> Result<(), SecretStoreError> {
         let value = key.trim();
-        if value.is_empty() {
-            return self.remove();
-        }
-        self.backend.write(CMC, CMC_ACCOUNT, value)?;
-        let mut cache = lock(&self.cache);
-        *cache = CmcCache {
-            loaded: true,
-            key: Some(value.to_owned()),
-            exists: None,
-        };
-        drop(cache);
-        Ok(())
+        self.replace((!value.is_empty()).then_some(value))
     }
 
     pub fn remove(&self) -> Result<(), SecretStoreError> {
-        self.backend.delete(CMC, CMC_ACCOUNT)?;
+        self.replace(None)
+    }
+
+    /// Makes `key` the saved one (none removes it). Saving what is saved already is not a change
+    /// to the key.
+    fn replace(&self, key: Option<&str>) -> Result<(), SecretStoreError> {
         let mut cache = lock(&self.cache);
-        *cache = CmcCache {
+        let before = match (cache.loaded, cache.exists) {
+            (true, _) => Some(cache.key.as_deref()),
+            (false, Some(false)) => Some(None),
+            (false, Some(true) | None) => None,
+        };
+        let changed = before != Some(key);
+        match key {
+            Some(key) => self.backend.write(self.item.0, API_KEY_ACCOUNT, key)?,
+            None => self.backend.delete(self.item.0, API_KEY_ACCOUNT)?,
+        }
+        *cache = KeyCache {
             loaded: true,
-            key: None,
+            key: key.map(str::to_owned),
             exists: None,
         };
-        drop(cache);
+        self.standing.written(key.is_some(), changed);
         Ok(())
     }
 }
@@ -309,7 +499,12 @@ impl CoinMarketCapKeyStore {
 /// Environment names, kept as a developer convenience when nothing is saved in the app.
 pub const ALPACA_KEY_ID_ENV: &str = "DEGENVIEW_ALPACA_KEY_ID";
 pub const ALPACA_SECRET_KEY_ENV: &str = "DEGENVIEW_ALPACA_SECRET_KEY";
+pub const OANDA_ACCOUNT_ID_ENV: &str = "DEGENVIEW_OANDA_ACCOUNT_ID";
+pub const OANDA_ACCESS_TOKEN_ENV: &str = "DEGENVIEW_OANDA_ACCESS_TOKEN";
+/// `live` (the default) or `practice`.
+pub const OANDA_ENVIRONMENT_ENV: &str = "DEGENVIEW_OANDA_ENVIRONMENT";
 pub const CMC_API_KEY_ENV: &str = "DEGENVIEW_CMC_API_KEY";
+pub const TIINGO_API_KEY_ENV: &str = "DEGENVIEW_TIINGO_API_KEY";
 
 fn non_empty(value: Option<String>) -> Option<String> {
     value
@@ -317,9 +512,78 @@ fn non_empty(value: Option<String>) -> Option<String> {
         .filter(|text| !text.is_empty())
 }
 
+/// A store of the key a source needs, as the portfolio's history asks after it.
+trait KeyHolder {
+    /// What is known without asking anyone: see [`CredentialsStore::stamp`].
+    fn stamp(&self) -> KeyStamp;
+    /// Finds out whether a key is saved (the item's attributes, never the secret, so no prompt)
+    /// and says how it stands. May block on the Keychain.
+    fn sample(&self) -> KeyStamp;
+}
+
+impl<C: CredentialPair> KeyHolder for CredentialsStore<C> {
+    fn stamp(&self) -> KeyStamp {
+        CredentialsStore::stamp(self)
+    }
+
+    fn sample(&self) -> KeyStamp {
+        self.is_configured();
+        CredentialsStore::stamp(self)
+    }
+}
+
+impl KeyHolder for ApiKeyStore {
+    fn stamp(&self) -> KeyStamp {
+        ApiKeyStore::stamp(self)
+    }
+
+    fn sample(&self) -> KeyStamp {
+        self.is_configured();
+        ApiKeyStore::stamp(self)
+    }
+}
+
+/// The store of the key `source` needs, or `None` for a source that needs none.
+fn holder(source: DataSource) -> Option<&'static dyn KeyHolder> {
+    match source {
+        DataSource::Alpaca => Some(AlpacaCredentialsStore::shared()),
+        DataSource::Oanda => Some(OandaCredentialsStore::shared()),
+        DataSource::CoinMarketCap => Some(ApiKeyStore::cmc()),
+        DataSource::Tiingo => Some(ApiKeyStore::tiingo()),
+        _ => None,
+    }
+}
+
+/// How the key `source` needs stands as far as the app knows, or `None` for a source that needs
+/// none. Reads atomics only: no lock, no Keychain, so a frame may call it. `configured` is unknown
+/// until a worker has [`sample_key`]d it or the key was used or saved.
+pub fn key_stamp(source: DataSource) -> Option<KeyStamp> {
+    Some(holder(source)?.stamp())
+}
+
+/// Like [`key_stamp`], but finds out whether the key is saved first. Reads the item's attributes,
+/// never the secret, so it never prompts; it can block on the Keychain, so never from a frame.
+pub fn sample_key(source: DataSource) -> Option<KeyStamp> {
+    Some(holder(source)?.sample())
+}
+
 /// Whether Alpaca credentials are saved, for anything that only needs to know (a chart picker,
 /// the MCP server). The first answer reads the Keychain item's attributes, never its secret, so
 /// it never prompts; the store keeps it, so asking again costs nothing.
+/// The source a stock shortcut (a popular row, a starter tile) opens on: Alpaca once its keys are
+/// known to be saved, else Yahoo, which needs none. Atomics only and never makes the store, so a
+/// frame may ask; a key the app has not looked at yet counts as not saved.
+pub fn stock_source() -> DataSource {
+    // The store is not made here: a first frame that made it would wait on the Keychain.
+    if AlpacaCredentialsStore::shared_if_made()
+        .is_some_and(|store| store.stamp().configured == Some(true))
+    {
+        DataSource::Alpaca
+    } else {
+        DataSource::Yahoo
+    }
+}
+
 pub fn alpaca_configured() -> bool {
     AlpacaCredentialsStore::shared().is_configured()
 }
@@ -348,28 +612,78 @@ pub fn alpaca_credentials() -> Option<(String, String)> {
     })
 }
 
+/// Whether Oanda credentials are saved, for anything that only needs to know (a chart picker,
+/// the MCP server). Like [`alpaca_configured`]: attributes only, never a prompt.
+pub fn oanda_configured() -> bool {
+    OandaCredentialsStore::shared().is_configured()
+}
+
+/// The Oanda login to send: what the user saved in Settings, else the environment.
+pub fn oanda_credentials_with(
+    store: &OandaCredentialsStore,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<OandaCredentials> {
+    if store.is_configured() {
+        let saved = store.credentials();
+        if saved.is_configured() {
+            return Some(saved);
+        }
+    }
+    Some(OandaCredentials {
+        account_id: non_empty(env(OANDA_ACCOUNT_ID_ENV))?,
+        access_token: non_empty(env(OANDA_ACCESS_TOKEN_ENV))?,
+        environment: match non_empty(env(OANDA_ENVIRONMENT_ENV)) {
+            Some(name) => OandaEnvironment::parse(&name)?,
+            None => OandaEnvironment::default(),
+        },
+    })
+}
+
+pub fn oanda_credentials() -> Option<OandaCredentials> {
+    oanda_credentials_with(OandaCredentialsStore::shared(), &|name| {
+        std::env::var(name).ok()
+    })
+}
+
 /// The CoinMarketCap key to send: the saved one, else the environment.
 pub fn cmc_api_key_with(
-    store: &CoinMarketCapKeyStore,
+    store: &ApiKeyStore,
     env: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    saved_or_env(store, env, CMC_API_KEY_ENV)
+}
+
+/// The Tiingo token to send: the saved one, else the environment.
+pub fn tiingo_api_key_with(
+    store: &ApiKeyStore,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    saved_or_env(store, env, TIINGO_API_KEY_ENV)
+}
+
+pub fn tiingo_api_key() -> Option<String> {
+    tiingo_api_key_with(ApiKeyStore::tiingo(), &|name| std::env::var(name).ok())
+}
+
+/// The key `store` holds, else the one the environment variable `name` holds.
+fn saved_or_env(
+    store: &ApiKeyStore,
+    env: &dyn Fn(&str) -> Option<String>,
+    name: &str,
 ) -> Option<String> {
     if store.is_configured()
         && let Some(key) = non_empty(store.api_key())
     {
         return Some(key);
     }
-    non_empty(env(CMC_API_KEY_ENV))
-}
-
-pub fn cmc_api_key() -> Option<String> {
-    cmc_api_key_with(CoinMarketCapKeyStore::shared(), &|name| {
-        std::env::var(name).ok()
-    })
+    non_empty(env(name))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::keychain::key_standing;
+    use crate::service::keychain::shared_stores::SharedStores;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -482,45 +796,174 @@ mod tests {
     #[test]
     fn the_coinmarketcap_key_saves_trims_and_removes() {
         let memory = Arc::new(MemoryBackend::default());
-        let store = CoinMarketCapKeyStore::with_backend(Box::new(Shared(
-            memory.clone(),
-            Arc::new(AtomicU64::new(0)),
-        )));
+        let store = ApiKeyStore::with_backend(
+            CMC_KEY,
+            Box::new(Shared(memory.clone(), Arc::new(AtomicU64::new(0)))),
+        );
         assert!(!store.is_configured());
         assert_eq!(store.api_key(), None);
         store.save("  abc-123 \n").unwrap();
         assert_eq!(store.api_key().as_deref(), Some("abc-123"));
         assert!(store.is_configured());
-        assert_eq!(memory.read(CMC, CMC_ACCOUNT).as_deref(), Some("abc-123"));
+        assert_eq!(
+            memory.read(CMC_KEY.0, API_KEY_ACCOUNT).as_deref(),
+            Some("abc-123")
+        );
         store.save("   ").unwrap();
         assert_eq!(store.api_key(), None, "an empty key removes it");
         assert!(!store.is_configured());
-        assert!(!memory.exists(CMC, CMC_ACCOUNT));
+        assert!(!memory.exists(CMC_KEY.0, API_KEY_ACCOUNT));
     }
 
     #[test]
     fn a_new_coinmarketcap_store_answers_without_reading_the_key() {
         let memory = Arc::new(MemoryBackend::default());
-        memory.write(CMC, CMC_ACCOUNT, "stored").unwrap();
+        memory.write(CMC_KEY.0, API_KEY_ACCOUNT, "stored").unwrap();
         let reads = Arc::new(AtomicU64::new(0));
-        let store = CoinMarketCapKeyStore::with_backend(Box::new(Shared(memory, reads.clone())));
+        let store = ApiKeyStore::with_backend(CMC_KEY, Box::new(Shared(memory, reads.clone())));
         assert!(store.is_configured());
         assert_eq!(reads.load(Ordering::SeqCst), 0);
         assert_eq!(store.api_key().as_deref(), Some("stored"));
         assert_eq!(reads.load(Ordering::SeqCst), 1);
     }
 
+    fn oanda() -> (OandaCredentialsStore, Arc<MemoryBackend>) {
+        let memory = Arc::new(MemoryBackend::default());
+        let store = OandaCredentialsStore::with_backend(Box::new(Shared(
+            memory.clone(),
+            Arc::new(AtomicU64::new(0)),
+        )));
+        (store, memory)
+    }
+
+    fn oanda_credentials(id: &str, token: &str) -> OandaCredentials {
+        OandaCredentials {
+            account_id: id.into(),
+            access_token: token.into(),
+            environment: OandaEnvironment::Live,
+        }
+    }
+
+    #[test]
+    fn oanda_needs_both_halves_and_saves_them_trimmed() {
+        let (store, memory) = oanda();
+        assert!(!oanda_credentials("", "").is_configured());
+        assert!(!oanda_credentials("001-001", "  ").is_configured());
+        assert!(oanda_credentials(" 001-001 ", "tok").is_configured());
+        assert!(!store.is_configured());
+        store
+            .save(&oanda_credentials(" 001-001 ", " tok\n"))
+            .unwrap();
+        assert_eq!(
+            store.credentials(),
+            oanda_credentials("001-001", "tok"),
+            "saved trimmed"
+        );
+        assert!(store.is_configured());
+        assert_eq!(
+            memory.read(OANDA_SHARED, OANDA_ACCOUNT).as_deref(),
+            Some(r#"{"accountId":"001-001","accessToken":"tok","environment":"live"}"#)
+        );
+        store.save(&oanda_credentials("001-001", "")).unwrap();
+        assert!(
+            !store.is_configured(),
+            "incomplete credentials delete the item"
+        );
+        assert!(!memory.exists(OANDA_SHARED, OANDA_ACCOUNT));
+    }
+
+    #[test]
+    fn oanda_prefers_the_saved_credentials_and_falls_back_to_the_environment() {
+        let (store, _) = oanda();
+        let env = |name: &str| match name {
+            OANDA_ACCOUNT_ID_ENV => Some(" env-account ".to_owned()),
+            OANDA_ACCESS_TOKEN_ENV => Some("env-token".to_owned()),
+            _ => None,
+        };
+        assert_eq!(
+            oanda_credentials_with(&store, &env),
+            Some(oanda_credentials("env-account", "env-token")),
+            "nothing saved: the environment, live unless it says otherwise"
+        );
+        store
+            .save(&oanda_credentials("saved-account", "saved-token"))
+            .unwrap();
+        assert_eq!(
+            oanda_credentials_with(&store, &env),
+            Some(oanda_credentials("saved-account", "saved-token"))
+        );
+        assert_eq!(oanda_credentials_with(&oanda().0, &|_| None), None);
+        let half = |name: &str| (name == OANDA_ACCOUNT_ID_ENV).then(|| "only-id".to_owned());
+        assert_eq!(oanda_credentials_with(&oanda().0, &half), None);
+        let named = |value: &'static str| {
+            move |name: &str| match name {
+                OANDA_ENVIRONMENT_ENV => Some(value.to_owned()),
+                _ => env(name),
+            }
+        };
+        assert_eq!(
+            oanda_credentials_with(&oanda().0, &named("practice")).map(|login| login.environment),
+            Some(OandaEnvironment::Practice)
+        );
+        assert_eq!(
+            oanda_credentials_with(&oanda().0, &named("demo")),
+            None,
+            "a misspelt environment is not sent to the live host"
+        );
+    }
+
+    #[test]
+    fn a_login_printed_for_debugging_does_not_hold_its_secret() {
+        let printed = format!(
+            "{:?} {:#?}",
+            credentials("PK123", "alpaca-s3cr3t"),
+            credentials("PK123", "alpaca-s3cr3t")
+        );
+        assert!(!printed.contains("alpaca-s3cr3t"), "{printed}");
+        assert!(printed.contains("PK123"), "the key id is no secret");
+    }
+
+    #[test]
+    fn oanda_keeps_its_environment_and_reads_older_items_as_live() {
+        let (store, memory) = oanda();
+        memory
+            .write(
+                OANDA_SHARED,
+                OANDA_ACCOUNT,
+                r#"{"accountId":"001-001","accessToken":"tok"}"#,
+            )
+            .unwrap();
+        assert_eq!(store.credentials(), oanda_credentials("001-001", "tok"));
+
+        let practice = OandaCredentials {
+            environment: OandaEnvironment::Practice,
+            ..oanda_credentials("101-001", "tok")
+        };
+        store.save(&practice).unwrap();
+        let stored = memory.read(OANDA_SHARED, OANDA_ACCOUNT).unwrap();
+        assert_eq!(
+            OandaCredentials::from_record(serde_json::from_str(&stored).unwrap()),
+            practice
+        );
+    }
+
     #[test]
     fn under_test_the_shared_stores_never_touch_the_keychain() {
+        let shared = SharedStores::take();
         assert!(is_disabled());
-        let store = CoinMarketCapKeyStore::shared();
+        let store = shared.coinmarketcap();
         store.save("session-only").unwrap();
         assert_eq!(store.api_key().as_deref(), Some("session-only"));
         store.remove().unwrap();
-        let alpaca = AlpacaCredentialsStore::shared();
+        let alpaca = shared.alpaca();
         alpaca.save(&credentials("PK", "S")).unwrap();
         assert!(alpaca.is_configured());
         alpaca.save(&AlpacaCredentials::default()).unwrap();
+        let oanda = shared.oanda();
+        oanda.save(&oanda_credentials("A", "T")).unwrap();
+        assert!(oanda.is_configured());
+        oanda.save(&OandaCredentials::default()).unwrap();
+        assert!(!oanda.is_configured());
     }
 
     #[test]
@@ -552,12 +995,282 @@ mod tests {
             "both halves are needed"
         );
 
-        let cmc = CoinMarketCapKeyStore::with_backend(Box::new(MemoryBackend::default()));
+        let cmc = ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default()));
         assert_eq!(cmc_api_key_with(&cmc, &env).as_deref(), Some("env-cmc"));
         cmc.save("saved-cmc").unwrap();
         assert_eq!(cmc_api_key_with(&cmc, &env).as_deref(), Some("saved-cmc"));
         cmc.remove().unwrap();
         assert_eq!(cmc_api_key_with(&cmc, &|_| None), None);
         assert_eq!(cmc_api_key_with(&cmc, &|_| Some("  ".to_owned())), None);
+    }
+
+    #[test]
+    fn a_credentials_store_counts_the_saves_that_change_the_key() {
+        let (alpaca, _, _) = alpaca();
+        let revision = |store: &AlpacaCredentialsStore| store.stamp().revision;
+        assert_eq!(revision(&alpaca), 0);
+        alpaca.save(&credentials("PK", "S")).unwrap();
+        assert_eq!(revision(&alpaca), 1, "saved");
+        // Settings autosaves what the form holds, whether or not it was edited.
+        alpaca.save(&credentials("PK", "S")).unwrap();
+        alpaca.save(&credentials(" PK ", "S\n")).unwrap();
+        assert_eq!(revision(&alpaca), 1, "the same key, however it is typed");
+        alpaca.save(&credentials("PK2", "S2")).unwrap();
+        assert_eq!(revision(&alpaca), 2, "replaced");
+        alpaca.save(&credentials("PK", "")).unwrap();
+        assert_eq!(
+            revision(&alpaca),
+            3,
+            "incomplete credentials remove the item"
+        );
+        alpaca.save(&AlpacaCredentials::default()).unwrap();
+        assert_eq!(revision(&alpaca), 3, "nothing to remove changes nothing");
+        // Looking at it changes nothing.
+        let _ = (alpaca.is_configured(), alpaca.credentials());
+        assert_eq!(revision(&alpaca), 3);
+
+        let (oanda, _) = oanda();
+        oanda.save(&oanda_credentials("001-001", "tok")).unwrap();
+        oanda.save(&oanda_credentials("", "")).unwrap();
+        assert_eq!(oanda.stamp().revision, 2);
+        let practice = OandaCredentials {
+            environment: OandaEnvironment::Practice,
+            ..oanda_credentials("001-001", "tok")
+        };
+        oanda.save(&oanda_credentials("001-001", "tok")).unwrap();
+        oanda.save(&practice).unwrap();
+        assert_eq!(oanda.stamp().revision, 4, "the environment is part of it");
+    }
+
+    #[test]
+    fn a_save_that_cannot_be_compared_with_what_was_saved_counts() {
+        let (alpaca, memory, _) = alpaca();
+        memory
+            .write(
+                ALPACA_SHARED,
+                ALPACA_ACCOUNT,
+                r#"{"keyID":"PK","secretKey":"S"}"#,
+            )
+            .unwrap();
+        // Nothing was read, so nothing says this is the key that is saved: it may be another.
+        alpaca.save(&credentials("PK", "S")).unwrap();
+        assert_eq!(alpaca.stamp().revision, 1);
+        // Found absent, and removed: nothing changed.
+        let (empty, _, _) = self::alpaca();
+        assert!(!empty.is_configured());
+        empty.save(&AlpacaCredentials::default()).unwrap();
+        assert_eq!(empty.stamp().revision, 0);
+    }
+
+    #[test]
+    fn the_coinmarketcap_store_counts_the_saves_that_change_the_key() {
+        let store = ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default()));
+        assert_eq!(store.stamp().revision, 0);
+        store.save("abc").unwrap();
+        assert_eq!(store.stamp().revision, 1, "saved");
+        store.save(" abc\n").unwrap();
+        assert_eq!(store.stamp().revision, 1, "the same key");
+        store.save("def").unwrap();
+        assert_eq!(store.stamp().revision, 2, "replaced");
+        store.save("   ").unwrap();
+        assert_eq!(store.stamp().revision, 3, "an empty key removes it");
+        store.remove().unwrap();
+        assert_eq!(store.stamp().revision, 3, "nothing to remove");
+        let _ = (store.is_configured(), store.api_key());
+        assert_eq!(store.stamp().revision, 3, "looking changes nothing");
+    }
+
+    #[test]
+    fn a_failed_save_is_not_counted() {
+        struct Refusing;
+        impl KeyBackend for Refusing {
+            fn read(&self, _: Scope, _: &str) -> Option<String> {
+                None
+            }
+            fn exists(&self, _: Scope, _: &str) -> bool {
+                false
+            }
+            fn write(&self, _: Scope, _: &str, _: &str) -> Result<(), SecretStoreError> {
+                Err(SecretStoreError("locked".into()))
+            }
+            fn delete(&self, _: Scope, _: &str) -> Result<(), SecretStoreError> {
+                Err(SecretStoreError("locked".into()))
+            }
+        }
+        let store = ApiKeyStore::with_backend(CMC_KEY, Box::new(Refusing));
+        assert!(store.save("abc").is_err());
+        assert!(store.remove().is_err());
+        assert_eq!(store.stamp().revision, 0);
+        let alpaca = AlpacaCredentialsStore::with_backend(Box::new(Refusing));
+        assert!(alpaca.save(&credentials("PK", "S")).is_err());
+        assert_eq!(alpaca.stamp().revision, 0);
+    }
+
+    /// Counts every call, whatever it is.
+    struct Counting(Arc<AtomicU64>);
+
+    impl KeyBackend for Counting {
+        fn read(&self, _: Scope, _: &str) -> Option<String> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            None
+        }
+        fn exists(&self, _: Scope, _: &str) -> bool {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            true
+        }
+        fn write(&self, _: Scope, _: &str, _: &str) -> Result<(), SecretStoreError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+        fn delete(&self, _: Scope, _: &str) -> Result<(), SecretStoreError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    /// What `stamp` answers while the store's lock is held, as a save or a prompting read holds it,
+    /// from a thread of its own: it must answer, and without a call to the backend.
+    fn stamp_while_locked<S: Sync>(
+        store: &S,
+        cache: &Mutex<impl Send>,
+        stamp: impl Fn(&S) -> KeyStamp + Sync,
+    ) -> Option<KeyStamp> {
+        std::thread::scope(|scope| {
+            let held = lock(cache);
+            let (sender, receiver) = std::sync::mpsc::channel();
+            let stamp = &stamp;
+            scope.spawn(move || {
+                let _ = sender.send(stamp(store));
+            });
+            let answer = receiver
+                .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
+                .ok();
+            drop(held);
+            answer
+        })
+    }
+
+    #[test]
+    fn a_frame_reads_a_key_stamp_without_the_lock_or_the_keychain() {
+        let calls = Arc::new(AtomicU64::new(0));
+        let unknown = KeyStamp {
+            configured: None,
+            run: key_standing::run(),
+            revision: 0,
+        };
+        let alpaca = AlpacaCredentialsStore::with_backend(Box::new(Counting(calls.clone())));
+        assert_eq!(
+            stamp_while_locked(&alpaca, &alpaca.cache, |store| store.stamp()),
+            Some(unknown),
+            "the credentials store waits for no one"
+        );
+        let cmc = ApiKeyStore::with_backend(CMC_KEY, Box::new(Counting(calls.clone())));
+        assert_eq!(
+            stamp_while_locked(&cmc, &cmc.cache, |store| store.stamp()),
+            Some(unknown),
+            "nor does the CoinMarketCap one"
+        );
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            0,
+            "and neither asks the backend"
+        );
+        // Not even once the store has found out: the stamp is the same read.
+        alpaca.is_configured();
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            stamp_while_locked(&alpaca, &alpaca.cache, |store| store.stamp()),
+            Some(KeyStamp {
+                configured: Some(true),
+                run: key_standing::run(),
+                revision: 0
+            })
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_key_is_unknown_until_a_worker_looks_and_saving_it_makes_it_known() {
+        let (store, memory, _) = alpaca();
+        memory
+            .write(
+                ALPACA_SHARED,
+                ALPACA_ACCOUNT,
+                r#"{"keyID":"PK","secretKey":"S"}"#,
+            )
+            .unwrap();
+        assert_eq!(store.stamp().configured, None);
+        assert_eq!(
+            KeyHolder::sample(&store),
+            KeyStamp {
+                configured: Some(true),
+                run: key_standing::run(),
+                revision: 0
+            },
+            "found saved, which is no change"
+        );
+        let (fresh, _, _) = self::alpaca();
+        fresh.save(&credentials("PK", "S")).unwrap();
+        assert_eq!(fresh.stamp().configured, Some(true), "no look needed");
+        let cmc = ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default()));
+        assert_eq!(cmc.stamp().configured, None);
+        assert_eq!(KeyHolder::sample(&cmc).configured, Some(false));
+        assert_eq!(cmc.stamp().configured, Some(false));
+    }
+
+    #[test]
+    fn a_credentials_item_that_cannot_be_read_is_not_configured() {
+        let (store, memory, _) = alpaca();
+        memory
+            .write(ALPACA_SHARED, ALPACA_ACCOUNT, "not json")
+            .unwrap();
+        assert_eq!(KeyHolder::sample(&store).configured, Some(true));
+        // Reading it finds out it is not a login, and the stamp says so too.
+        let _ = store.credentials();
+        assert_eq!(store.stamp().configured, Some(false));
+        assert_eq!(store.stamp().revision, 0);
+    }
+
+    #[test]
+    fn the_tiingo_token_is_the_saved_one_else_the_environment_and_apart_from_cmcs() {
+        let memory = Arc::new(MemoryBackend::default());
+        let reads = Arc::new(AtomicU64::new(0));
+        let tiingo =
+            ApiKeyStore::with_backend(TIINGO_KEY, Box::new(Shared(memory.clone(), reads.clone())));
+        let cmc = ApiKeyStore::with_backend(CMC_KEY, Box::new(Shared(memory, reads)));
+        let env = |name: &str| (name == TIINGO_API_KEY_ENV).then(|| " from-env ".to_owned());
+        assert_eq!(
+            tiingo_api_key_with(&tiingo, &env).as_deref(),
+            Some("from-env")
+        );
+        tiingo.save(" saved ").unwrap();
+        assert_eq!(tiingo_api_key_with(&tiingo, &env).as_deref(), Some("saved"));
+        assert_eq!(cmc.api_key(), None, "a key of its own item");
+    }
+
+    #[test]
+    fn only_the_providers_that_need_a_key_have_one_to_wait_for() {
+        for source in [
+            DataSource::Alpaca,
+            DataSource::Oanda,
+            DataSource::CoinMarketCap,
+            DataSource::Tiingo,
+        ] {
+            assert!(key_stamp(source).is_some(), "{source:?}");
+            assert!(
+                sample_key(source).is_some_and(|stamp| stamp.configured.is_some()),
+                "{source:?}: sampling says whether it is saved"
+            );
+        }
+        for source in DataSource::ALL {
+            let needs = matches!(
+                source,
+                DataSource::Alpaca
+                    | DataSource::Oanda
+                    | DataSource::CoinMarketCap
+                    | DataSource::Tiingo
+            );
+            assert_eq!(key_stamp(source).is_some(), needs, "{source:?}");
+        }
     }
 }

@@ -8,16 +8,17 @@
 mod preview;
 mod sections;
 
-use super::indicator_strip::Action;
-use crate::i18n::tr;
+use super::indicator_action::Action;
+use crate::i18n::{tr, tr_n};
+use crate::model::IndicatorConfig;
 use crate::model::indicators::catalog::{self, CatalogEntry, EntryKey, Family, Origin};
 use crate::model::pine::bundled;
-use crate::model::{DataSource, IndicatorConfig};
 use crate::store::SharedStore;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, SEMIBOLD, size};
 use crate::ui::pine::script_catalog;
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use eframe::egui::{
     self, Color32, Id, Key, Modifiers, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
 };
@@ -174,6 +175,10 @@ impl IndicatorPicker {
         self.open
     }
 
+    pub fn close(&mut self) {
+        self.open = false;
+    }
+
     pub fn open(&mut self) {
         self.open = true;
         self.query.clear();
@@ -223,7 +228,7 @@ impl IndicatorPicker {
             sections::blocks(self.section, &all, &favorites, self.shuffle)
         };
 
-        let search_id = Id::new("indicator_picker_search");
+        let search_id = Id::unique("indicator_picker_search");
         let search_focused = ctx.memory(|memory| memory.has_focus(search_id));
         let keys = read_keys(ctx, search_focused, self.query.is_empty());
 
@@ -239,7 +244,7 @@ impl IndicatorPicker {
         let mut section_to = None;
         let mut query_changed = false;
 
-        let response = egui::Modal::new(Id::new("indicator_picker"))
+        let response = egui::Modal::new(Id::unique("indicator_picker"))
             .backdrop_color(Color32::from_black_alpha(110))
             .frame(
                 egui::Frame::new()
@@ -780,7 +785,7 @@ impl IndicatorPicker {
             done = kit::sheet_button(ui, tr!("Done"), true, true).clicked();
             ui.add_space(8.0);
             ui.label(kit::text(
-                tr!("{count} shown", count = shown),
+                tr_n!(shown, "{count} shown", "{count} shown"),
                 size::SUBHEADLINE,
                 kit::REGULAR,
                 theme::text_tertiary(),
@@ -861,7 +866,7 @@ fn card_ui(
     look: &CardLook,
     preview: Option<&preview::Preview>,
 ) -> CardOutcome {
-    let id = Id::new(("indicator_card", entry.key.stored()));
+    let id = Id::unique(("indicator_card", entry.key.stored()));
     let response = ui.interact(rect, id, Sense::click());
     let star_rect = Rect::from_min_size(
         pos2(rect.right() - 34.0, rect.top() + 8.0),
@@ -1100,7 +1105,11 @@ fn block_heading(ui: &mut Ui, text: &str) -> HeadingRow {
     let mut shuffle = false;
     if text == tr!("More to explore") {
         let button = Rect::from_min_max(pos2(rect.right() - 84.0, rect.top()), rect.max);
-        let response = ui.interact(button, Id::new("indicator_picker_shuffle"), Sense::click());
+        let response = ui.interact(
+            button,
+            Id::unique("indicator_picker_shuffle"),
+            Sense::click(),
+        );
         let color = if response.hovered() {
             theme::text_primary()
         } else {

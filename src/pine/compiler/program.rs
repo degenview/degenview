@@ -3,15 +3,16 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::model::Kline;
 use crate::pine::outputs::{
-    ArrowOutput, BoxOutput, CandleOutput, ColorOutput, DISPLAY_PANE, FillOutput, HorizontalLine,
-    LabelOutput, LineOutput, LinefillOutput, MarkerOutput, PlotOutput, PolylineOutput, TableOutput,
+    ArrowOutput, BoxOutput, CandleOutput, ColorOutput, DISPLAY_PANE, FillAnchors, FillOutput,
+    HorizontalLine, LabelOutput, LineOutput, LinefillOutput, MarkerOutput, PlotOutput,
+    PolylineOutput, TableOutput,
 };
 use crate::pine::runtime::state::AlertEvent;
 use crate::pine::strategy::{StrategyReport, StrategySettings};
 use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::{Diagnostic, ValueType};
+use degenview_market_core::Kline;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ScriptType {
@@ -31,6 +32,17 @@ pub enum InputValue {
     String(String),
     Color(u32),
     Source(String),
+}
+
+impl InputValue {
+    /// The value as an input of type `kind` holds it: a whole number written for a float input
+    /// (`input.price(100)`) is a float.
+    pub fn typed(self, kind: ValueType) -> Self {
+        match (self, kind) {
+            (Self::Int(value), ValueType::Float) => Self::Float(value as f64),
+            (value, _) => value,
+        }
+    }
 }
 
 /// What an input is edited with, beyond what its value says: the string inputs of `input.symbol`,
@@ -64,9 +76,21 @@ pub struct InputDefinition {
     pub options: Option<Vec<InputValue>>,
     /// What to show for each of `options`, when it differs from the value.
     pub option_titles: Option<Vec<String>>,
+    /// `display`: where the value is listed, a `display.*` mask. Unset, it is everywhere, except
+    /// a bool and a colour, which are nowhere.
+    pub display: u32,
     /// `active`: the condition, on other inputs, under which the user can change this input. None
     /// when it can always be changed.
     pub active: Option<Expression>,
+}
+
+impl InputDefinition {
+    /// What the settings call the input: its title, or the variable it is declared as.
+    pub fn label(&self) -> &str {
+        self.title
+            .as_deref()
+            .unwrap_or_else(|| crate::pine::syntax::rename::display_name(&self.id))
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -75,6 +99,24 @@ pub struct InputSchema {
 }
 
 impl InputSchema {
+    /// Gives every value the type its input declares. Values for no input of the schema are kept
+    /// as they are.
+    pub fn type_values(&self, values: &mut HashMap<String, InputValue>) {
+        for input in &self.inputs {
+            if let Some(value) = values.get_mut(&input.id) {
+                *value = value.clone().typed(input.kind);
+            }
+        }
+    }
+
+    /// What input `id` holds while the inputs hold `values`: the override, else the declared
+    /// default, in the type the input declares (a stored override may predate that type).
+    pub fn held(&self, id: &str, values: &HashMap<String, InputValue>) -> Option<InputValue> {
+        let input = self.inputs.iter().find(|input| input.id == id)?;
+        let value = values.get(id).unwrap_or(&input.default_value);
+        Some(value.clone().typed(input.kind))
+    }
+
     /// Whether the user can change `input` while the inputs hold `values` (an input with no entry
     /// holds its default). A greyed-out input still holds its value, and the script reads it.
     pub fn is_active(&self, input: &InputDefinition, values: &HashMap<String, InputValue>) -> bool {
@@ -100,6 +142,9 @@ pub struct DeclarationMetadata {
     pub max_polylines_count: Option<i64>,
     /// `behind_chart`: an overlay script's plots and drawings sit behind the candles.
     pub behind_chart: Option<bool>,
+    /// `scale = scale.none`: the script's values are fitted to a hidden scale of their own and
+    /// leave the price axis alone. Only an overlay has a price axis to leave alone.
+    pub scale_none: bool,
     /// Present for `strategy()` scripts.
     pub strategy: Option<StrategySettings>,
 }
@@ -120,6 +165,7 @@ impl Default for DeclarationMetadata {
             max_boxes_count: None,
             max_polylines_count: None,
             behind_chart: None,
+            scale_none: false,
             strategy: None,
         }
     }
@@ -161,6 +207,20 @@ pub struct SymbolInfo {
     /// How the chart the script runs on is drawn: `chart.is_*` reads this, and a script on a
     /// price-based chart is fed that chart's constructed bars.
     pub chart: crate::model::ChartKind,
+    /// Where the market cuts its buckets: a stock's intraday candles follow its session, so a
+    /// higher timeframe of it closes where the session does.
+    pub grid: degenview_market_core::market::bucket::Grid,
+    /// How late the market's prices are published, 0 where they are current: the newest bar is
+    /// still filling this long after the clock passed its close.
+    pub data_delay_ms: i64,
+}
+
+impl SymbolInfo {
+    /// The market time the data arriving at `now_ms` has reached: what "has this bar closed?" is
+    /// asked of. `timenow` and log times stay the clock's.
+    pub fn market_time_ms(&self, now_ms: i64) -> i64 {
+        now_ms.saturating_sub(self.data_delay_ms)
+    }
 }
 
 impl Default for SymbolInfo {
@@ -172,6 +232,8 @@ impl Default for SymbolInfo {
             kind: "crypto".to_owned(),
             base_currency: None,
             chart: crate::model::ChartKind::Standard,
+            grid: degenview_market_core::market::bucket::Grid::Utc,
+            data_delay_ms: 0,
         }
     }
 }
@@ -224,11 +286,38 @@ pub struct VisualOutput {
     pub strategy: Option<StrategyReport>,
     /// `behind_chart` of an overlay script.
     pub behind_chart: bool,
+    /// `scale = scale.none` of an overlay script: its values have a hidden scale of their own and
+    /// are no part of the price axis.
+    pub scale_none: bool,
+    /// `format` and `precision` of the declaration: how the script's pane and legend write its
+    /// numbers.
+    pub format: Option<String>,
+    pub precision: Option<i64>,
 }
 
 impl VisualOutput {
-    /// Whether a script with its own pane asked (`force_overlay`) for some of its plots, markers,
-    /// candles or drawings to be drawn on the main chart.
+    /// Where the script draws (its own pane or the main chart, behind the candles or over them)
+    /// and nothing it drew: what stands in for its output while a run over other bars is going.
+    pub fn placement(&self) -> Self {
+        Self {
+            overlay: self.overlay,
+            behind_chart: self.behind_chart,
+            scale_none: self.scale_none,
+            format: self.format.clone(),
+            precision: self.precision,
+            ..Self::default()
+        }
+    }
+
+    /// Whether the script's values are prices on the chart's own scale: an overlay, and not one
+    /// on a hidden scale (`scale.none`). `force_overlay` sends values there from anywhere else.
+    pub fn on_price_scale(&self) -> bool {
+        self.overlay && !self.scale_none
+    }
+
+    /// Whether a script with a scale of its own (its pane, or `scale.none`) asked
+    /// (`force_overlay`) for some of its plots, markers, candles or drawings to be drawn on the
+    /// main chart's price scale.
     pub fn has_forced_overlay(&self) -> bool {
         self.plots.iter().any(|plot| plot.force_overlay)
             || self.markers.iter().any(|marker| marker.force_overlay)
@@ -242,7 +331,7 @@ impl VisualOutput {
     }
 
     /// Splits a pane script's output in two: what stays in its pane, and what it forced onto the
-    /// main chart. A forced plot stays in the pane output with its pane display cleared, so a
+    /// main chart. A forced plot stays in the pane output with its display cleared, so a
     /// `fill()` between a forced plot and a pane plot still finds it; a `fill()` between two
     /// forced plots goes to the main chart with them, where their prices are on scale. Forced
     /// lines, labels, boxes, tables and polylines move to the main chart and leave the pane (a
@@ -255,13 +344,14 @@ impl VisualOutput {
         let mut forced = Self {
             overlay: true,
             bar_count: self.bar_count,
-            behind_chart: false,
+            behind_chart: self.behind_chart,
             ..Self::default()
         };
         for plot in &mut pane.plots {
             if plot.force_overlay {
                 forced.plots.push(plot.clone());
-                plot.display &= !DISPLAY_PANE;
+                // Left only as a `fill()` anchor: shown nowhere, the data window included.
+                plot.display = 0;
             }
         }
         for marker in &mut pane.markers {
@@ -283,10 +373,11 @@ impl VisualOutput {
             }
         }
         let is_forced = |id: usize| forced.plots.iter().any(|plot| plot.id == id);
-        let (on_chart, in_pane) = pane
-            .fills
-            .into_iter()
-            .partition(|fill| is_forced(fill.plot_a) && is_forced(fill.plot_b));
+        let (on_chart, in_pane) = pane.fills.into_iter().partition(|fill| match fill.anchors {
+            FillAnchors::Plots(a, b) => is_forced(a) && is_forced(b),
+            // `hline` has no `force_overlay`: its fill stays with it.
+            FillAnchors::Hlines(..) => false,
+        });
         pane.fills = in_pane;
         forced.fills = on_chart;
         (forced.lines, pane.lines) = pane.lines.into_iter().partition(|line| line.force_overlay);
@@ -336,12 +427,19 @@ pub struct CompiledProgram {
     pub statements: Vec<Statement>,
     pub declaration: DeclarationMetadata,
     pub input_schema: InputSchema,
+    /// The `input.*` calls of the schema: call-site number to the id of the input each declares.
+    pub input_sites: HashMap<usize, String>,
     pub diagnostics: Vec<Diagnostic>,
     /// Names declared with `method`, which `value.name(…)` resolves ahead of builtins.
     pub method_names: HashSet<String>,
     /// The function or method each call site was resolved to at compile time: call-site number to
     /// position among the top-level functions. A call the checker could not settle is absent.
     pub resolutions: HashMap<usize, usize>,
+    /// The `fill()` call sites whose colours are all `const`.
+    pub constant_fills: HashSet<usize>,
+    /// What each `request.security` call of the script gives before its expression has a value, by
+    /// call-site number (see [`Blank`](crate::pine::syntax::ast::Blank)).
+    pub request_blanks: HashMap<usize, crate::pine::syntax::ast::Blank>,
     /// Names a library declares with `export`.
     pub exported_names: HashSet<String>,
     /// The libraries this script imports, with the compiled program of each that was found.
@@ -378,7 +476,9 @@ mod tests {
 
     #[test]
     fn forced_overlay_visuals_split_off_a_pane_script() {
-        use crate::pine::outputs::{CandleOutput, DISPLAY_ALL, FillOutput, PlotOutput, PlotStyle};
+        use crate::pine::outputs::{
+            CandleOutput, DISPLAY_ALL, FillAnchors, FillOutput, PlotOutput, PlotStyle,
+        };
         let plot = |id: usize, force_overlay: bool| PlotOutput {
             id,
             title: None,
@@ -394,8 +494,8 @@ mod tests {
         };
         let fill = |id: usize, plot_a: usize, plot_b: usize| FillOutput {
             id,
-            plot_a,
-            plot_b,
+            anchors: FillAnchors::Plots(plot_a, plot_b),
+            constant: true,
             colors: vec![Some(0)],
             title: None,
             gradients: Vec::new(),

@@ -13,12 +13,13 @@
 //! whole.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::ChartAppearance;
 use crate::model::chart::canvas::{
     BackgroundAppearance, BackgroundMode, ChartCanvas, ChartMargins, LineAppearance,
     ScaleAppearance, ScaleTextSize, WatermarkAppearance, WatermarkMode,
 };
 use crate::model::chart::kind::LineDash;
-use crate::model::{ChartAppearance, DataSource};
+use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
 
 pub type TemplateId = u64;
@@ -618,25 +619,30 @@ impl ApplyPlan {
 
 /// Whether a chart on `market` can take the chart type of `look`: a market drawn as a line has
 /// no chart types, and some markets cannot draw every type.
-fn takes_chart_type(look: &ChartAppearance, market: DataSource) -> bool {
-    !market.is_line_chart() && look.style.chart_type.supported_by(market)
+fn takes_chart_type(look: &ChartAppearance, market: DataSource, has_volume: bool) -> bool {
+    !market.is_line_chart() && look.style.chart_type.supported_by(market, has_volume)
 }
 
 /// What a new chart on `market` takes from `look`, the template new charts start from: all of it
 /// when the market can draw its chart type, otherwise the colors and canvas.
-pub fn scope_for_new_chart(look: &ChartAppearance, market: DataSource) -> ApplyScope {
-    if takes_chart_type(look, market) {
+pub fn scope_for_new_chart(
+    look: &ChartAppearance,
+    market: DataSource,
+    has_volume: bool,
+) -> ApplyScope {
+    if takes_chart_type(look, market, has_volume) {
         ApplyScope::AppearanceAndCanvas
     } else {
         ApplyScope::ColorsAndCanvas
     }
 }
 
-/// Plans giving `look` to every chart in `charts` (id and market) except `source`. A chart whose
+/// Plans giving `look` to every chart in `charts` (id, market and whether it has volume) except
+/// `source`. A chart whose
 /// market cannot draw the look's chart type, or is drawn as a line and has no types at all, takes
 /// the colors and canvas only; the first kind is counted so it can be reported.
 pub fn plan_apply_to_all(
-    charts: &[(u64, DataSource)],
+    charts: &[(u64, DataSource, bool)],
     look: &ChartAppearance,
     scope: ApplyScope,
     source: u64,
@@ -644,10 +650,10 @@ pub fn plan_apply_to_all(
     let mut kept_type = 0;
     let steps = charts
         .iter()
-        .filter(|(id, _)| *id != source)
-        .map(|(id, market)| {
-            let takes_type =
-                scope == ApplyScope::AppearanceAndCanvas && takes_chart_type(look, *market);
+        .filter(|(id, ..)| *id != source)
+        .map(|(id, market, has_volume)| {
+            let takes_type = scope == ApplyScope::AppearanceAndCanvas
+                && takes_chart_type(look, *market, *has_volume);
             if scope == ApplyScope::AppearanceAndCanvas && !takes_type && !market.is_line_chart() {
                 kept_type += 1;
             }

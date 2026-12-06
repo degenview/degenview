@@ -2,11 +2,15 @@
 //! and symbol values, operators and `[]` history.
 
 use super::{INTERNAL_PREFIX, Session, VARIABLE_NAMESPACES};
+use crate::pine::compiler::registry;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
-use crate::pine::runtime::types::RuntimeContext;
+use crate::pine::runtime::types::{Flow, RuntimeContext};
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
-use crate::pine::syntax::ast::{BinaryOperator, Expression, Literal, UnaryOperator};
+use crate::pine::syntax::ast::{
+    BinaryOperator, Blank, Expression, Literal, Statement, UnaryOperator, history_bars,
+};
+use crate::pine::syntax::rename;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::{builtins::array, builtins::market_values, strategy::builtins};
 
@@ -103,22 +107,29 @@ impl Session {
                 let value = self.eval(base, context)?;
                 self.read_field(name, value, *range)
             }
-            Expression::Statement(statement, _) => {
-                let (_, value) = self.run(std::slice::from_ref(statement.as_ref()), context)?;
-                Ok(if value == RuntimeValue::Void {
-                    RuntimeValue::Na
-                } else {
-                    value
-                })
+            Expression::Statement(statement, range) => {
+                let (flow, value) = self.run(std::slice::from_ref(statement.as_ref()), context)?;
+                if flow != Flow::Normal {
+                    return Err(self.leave_value(flow, *range));
+                }
+                let blocks = std::slice::from_ref(statement.as_ref());
+                Ok(self.finish_empty(value, statement.blank(), blocks))
             }
             Expression::Call {
                 name,
                 arguments,
+                type_arguments,
                 site,
                 range,
                 route,
                 target,
             } => {
+                if let Some([key, value]) = type_arguments.as_deref() {
+                    return Ok(crate::pine::builtins::map::construct(
+                        &mut self.working,
+                        [key.kind, value.kind],
+                    ));
+                }
                 #[cfg(any(test, feature = "corpus"))]
                 let target = if self.ignore_routes { &None } else { target };
                 if let Some(id) = target {
@@ -138,42 +149,50 @@ impl Session {
         if let Some(value) = self.working.variables.get(name) {
             return Ok(value.clone());
         }
+        // A variable, or a field of one, is found by the name the interpreter holds it under.
+        if name.contains('.')
+            && let Some(value) = self.field_path(name, range)?
+        {
+            return Ok(value);
+        }
+        // What is not one is a builtin, looked up by the name the script wrote: a variable that
+        // hides a namespace (`color = 2` in a function) is held as `color#…`, and `color.red` still
+        // means the constant when the variable has no such field.
+        let written = rename::display_text(name);
+        let written = written.as_ref();
         // The names below are all dotted; a plain `close` skips straight to the market values.
         if name.contains('.') {
-            if let Some(value) = self.field_path(name, range)? {
+            if let Some(value) = self.cumulative_variable(written, context) {
                 return Ok(value);
             }
-            if let Some(value) = self.cumulative_variable(name, context) {
-                return Ok(value);
-            }
-            if let Some(value) = self.all_drawings(name) {
+            if let Some(value) = self.all_drawings(written) {
                 return Ok(value);
             }
         }
         if let Some(value) = self.security_globals.as_ref().and_then(|g| g.get(name)) {
             return Ok(value.clone());
         }
-        if let Some(value) = self.market(name, context) {
+        if let Some(value) = self.market(written, context) {
             return Ok(value);
         }
-        if let Some(flag) = context.flags.value(name) {
+        if let Some(flag) = context.flags.value(written) {
             return Ok(RuntimeValue::Bool(flag));
         }
-        if let Some(color) = crate::pine::builtins::color(name) {
+        if let Some(color) = crate::pine::builtins::color(written) {
             return Ok(RuntimeValue::Color(color));
         }
-        if let Some(constant) = crate::pine::builtins::constant(name) {
+        if let Some(constant) = crate::pine::builtins::constant(written) {
             return Ok(constant);
         }
         // A library constant or enum member (via an import alias).
-        if let Some(value) = self.library_identifier(name, range, context)? {
+        if let Some(value) = self.library_identifier(written, range, context)? {
             return Ok(value);
         }
         // A dotted name that matches nothing is a named constant (`size.small`) and stands for itself.
-        if name.contains('.') && crate::pine::compiler::is_named_constant(name) {
-            return Ok(RuntimeValue::String(name.to_owned()));
+        if written.contains('.') && crate::pine::compiler::is_named_constant(written) {
+            return Ok(RuntimeValue::String(written.to_owned()));
         }
-        if let Some((enum_name, member)) = name.split_once('.')
+        if let Some((enum_name, member)) = written.split_once('.')
             && let Some(members) = self.enums.get(enum_name)
         {
             if !members.iter().any(|m| m.name == member) {
@@ -184,20 +203,20 @@ impl Session {
                     range,
                 ));
             }
-            return Ok(RuntimeValue::String(name.to_owned()));
+            return Ok(RuntimeValue::String(written.to_owned()));
         }
         // A dotted name no table knows is a named constant (`label.style_label_up`) unless its
         // namespace holds variables: there an unknown member is a feature this engine lacks, and
         // handing the script a string would hide that.
-        if let Some((namespace, _)) = name.split_once('.')
+        if let Some((namespace, _)) = written.split_once('.')
             && !VARIABLE_NAMESPACES.contains(&namespace)
         {
-            return Ok(RuntimeValue::String(name.to_owned()));
+            return Ok(RuntimeValue::String(written.to_owned()));
         }
         Err(Diagnostic::error(
             "PINE4008",
             DiagnosticCategory::Runtime,
-            format!("Undefined variable '{name}'."),
+            format!("Undefined variable '{written}'."),
             range,
         ))
     }
@@ -254,6 +273,53 @@ impl Session {
             value = self.read_field(field, value, range)?;
         }
         Ok(Some(value))
+    }
+
+    /// What a structure or a function gives: `value`, or where that is nothing, what `blank` says.
+    /// For a last line the checker could not type, the names that end `blocks` say: a bool among
+    /// them, as it is now, makes it a bool.
+    pub(crate) fn finish_empty(
+        &self,
+        value: RuntimeValue,
+        blank: Blank,
+        blocks: &[Statement],
+    ) -> RuntimeValue {
+        if matches!(blank, Blank::Dynamic { .. })
+            && matches!(value, RuntimeValue::Void | RuntimeValue::Na)
+            && self.names_hold_bool(blocks)
+        {
+            return RuntimeValue::Bool(false);
+        }
+        value.or_blank(blank)
+    }
+
+    /// Whether a name that ends `statements`, or a block of a structure that does, holds a bool.
+    fn names_hold_bool(&self, statements: &[Statement]) -> bool {
+        let named = |name: &String| {
+            matches!(
+                self.working.variables.get(name),
+                Some(RuntimeValue::Bool(_))
+            )
+        };
+        match statements.last() {
+            Some(Statement::Expression(Expression::Identifier(name, _)))
+            | Some(Statement::Declaration { name, .. })
+            | Some(Statement::Assignment { name, .. }) => named(name),
+            Some(Statement::Conditional {
+                when_true,
+                when_false,
+                ..
+            }) => self.names_hold_bool(when_true) || self.names_hold_bool(when_false),
+            Some(Statement::Switch { arms, .. }) => {
+                arms.iter().any(|arm| self.names_hold_bool(&arm.body))
+            }
+            Some(
+                Statement::ForRange { body, .. }
+                | Statement::ForIn { body, .. }
+                | Statement::WhileLoop { body, .. },
+            ) => self.names_hold_bool(body),
+            _ => false,
+        }
     }
 
     pub(crate) fn market(&self, name: &str, context: &RuntimeContext) -> Option<RuntimeValue> {
@@ -432,17 +498,7 @@ impl Session {
         else {
             return Ok(RuntimeValue::Na);
         };
-        let Some(i) = RuntimeValue::integral(n).int_value() else {
-            if n < 0.0 {
-                return Err(Diagnostic::error(
-                    "PINE4006",
-                    DiagnosticCategory::Runtime,
-                    "History offset cannot be negative.",
-                    range,
-                ));
-            }
-            return Ok(RuntimeValue::Na);
-        };
+        let i = history_bars(n);
         if i < 0 {
             return Err(Diagnostic::error(
                 "PINE4006",
@@ -472,13 +528,38 @@ impl Session {
                     self.site_key(range.start.offset, context)
                 );
                 let value = self.eval(base, context)?;
+                self.reclaim.name_expression(&key, range.start.offset);
                 self.working.expression_values.insert(key.clone(), value);
                 key
             }
         };
         let i = i as usize;
-        Ok(match self.working.histories.get(&key) {
+        let past = match self.working.histories.get(&key) {
             Some(history) if i <= history.len() => history[history.len() - i].clone(),
+            _ => RuntimeValue::Na,
+        };
+        if past != RuntimeValue::Na {
+            return Ok(past);
+        }
+        // Where a bool has no history it reads `false`: v6 has no `na` bool. What it holds now
+        // says whether it is one.
+        let now = match base {
+            // Looked at, never worked out: a name not declared yet, or a field of an `na`
+            // object, would fail where a history does not.
+            Expression::Identifier(name, _) => match self.working.variables.get(name) {
+                Some(value) => value.clone(),
+                None if registry::is_value(name) => self.eval(base, context)?,
+                None => RuntimeValue::Na,
+            },
+            _ => self
+                .working
+                .expression_values
+                .get(&key)
+                .cloned()
+                .unwrap_or(RuntimeValue::Na),
+        };
+        Ok(match now {
+            RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
             _ => RuntimeValue::Na,
         })
     }

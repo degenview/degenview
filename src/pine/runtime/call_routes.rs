@@ -1,6 +1,6 @@
-//! The families of builtins that evaluate a call, as methods the interpreter reaches two ways: the
-//! long chain in `Session::call` asks each family in turn, and a call that `call_binding` gave a
-//! `Route` goes straight to its family. Both run the same code, so a routed call can only be faster,
+//! What evaluates a call (the families of builtins, and the variable a method is called on), as
+//! methods the interpreter reaches two ways: the long chain in `Session::call` asks each in turn, and
+//! a call that `call_binding` gave a `Route` goes straight there. Both run the same code, so a routed call can only be faster,
 //! never different.
 
 use super::session::Session;
@@ -9,9 +9,15 @@ use super::value::RuntimeValue;
 use crate::pine::syntax::ast::{Argument, Route};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::{
-    builtins::alert, builtins::math, builtins::strings, builtins::ta, outputs::drawings,
-    outputs::visuals, strategy::builtins,
+    builtins::alert, builtins::market_values, builtins::math, builtins::strings, builtins::ta,
+    outputs::drawings, outputs::visuals, strategy::builtins,
 };
+
+/// Whether the call passed parameter `name`, the `position`th, by name or by position.
+fn is_passed(arguments: &[Argument], name: &str, position: usize) -> bool {
+    arguments.iter().any(|a| a.name.as_deref() == Some(name))
+        || arguments.iter().filter(|a| a.name.is_none()).count() > position
+}
 
 impl Session {
     /// Evaluates a call that was routed to `route`. `None` means the family does not take it after
@@ -27,11 +33,12 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<Option<RuntimeValue>, Diagnostic> {
         debug_assert_eq!(
-            super::call_binding::route_of(name),
-            Some(route),
+            super::call_binding::route_of(name).unwrap_or(Route::Receiver),
+            route,
             "{name} is routed to a family that does not own it"
         );
         match route {
+            Route::Receiver => self.receiver_call(name, arguments, site, range, context),
             Route::Scalar => self.scalar_call(name, arguments, site, range, context),
             Route::Collection => self.collection_call(name, arguments, range, context),
             Route::Math => self.math_call(name, arguments, context).map(Some),
@@ -77,8 +84,11 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let values = self.eval_all(arguments, context)?;
-        strings::call(name, &values, range, self.mintick)
+        let mut values = self.eval_all(arguments, context)?;
+        if name == "str.format" {
+            values = self.arrays_as_text(values);
+        }
+        strings::call(name, &values, range)
     }
 
     /// The `ta.*` functions `ta::evaluate` computes from one source and a length.
@@ -113,7 +123,7 @@ impl Session {
         };
         let length = second.int_value().unwrap_or(0);
         let key = self.site_key(site, context);
-        let state = self.working.ta_states.entry(key).or_default();
+        let state = self.ta_state(key);
         Ok(ta::evaluate(name, &source, &second, length, state))
     }
 
@@ -228,7 +238,10 @@ impl Session {
             Diagnostic::error(
                 "PINE4007",
                 DiagnosticCategory::Runtime,
-                format!("Unknown or unsupported function '{name}'."),
+                format!(
+                    "Unknown or unsupported function '{}'.",
+                    crate::pine::syntax::rename::display_text(name)
+                ),
                 range,
             )
         })
@@ -263,24 +276,65 @@ impl Session {
                 length("siglen", signal),
             );
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
+            let state = self.ta_state(key);
             return Ok(ta::evaluate_macd(&source, fast, slow, signal, state));
         }
-        if matches!(name, "ta.sar" | "ta.supertrend") {
-            let values = self.eval_all(arguments, context)?;
+        if matches!(name, "ta.stdev" | "ta.variance") {
+            let bound = self.bind_named(arguments, &["source", "length", "biased"], context)?;
+            let source = bound.get("source").cloned().unwrap_or(RuntimeValue::Na);
+            let length = bound
+                .get("length")
+                .and_then(RuntimeValue::int_value)
+                .unwrap_or(0);
+            let biased = bound
+                .get("biased")
+                .and_then(RuntimeValue::bool)
+                .unwrap_or(true);
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
-            return Ok(ta::evaluate_price(name, &values, &context.bar, state));
+            let state = self.ta_state(key);
+            return Ok(ta::evaluate_dispersion(
+                name, &source, length, biased, state,
+            ));
+        }
+        if matches!(name, "ta.sar" | "ta.supertrend") {
+            let parameters: &[&'static str] = if name == "ta.sar" {
+                &["start", "inc", "max"]
+            } else {
+                &["factor", "atrPeriod"]
+            };
+            let bound = self.bind_named(arguments, parameters, context)?;
+            let values: Vec<RuntimeValue> = parameters
+                .iter()
+                .map(|parameter| bound.get(parameter).cloned().unwrap_or(RuntimeValue::Na))
+                .collect();
+            let previous_close = market_values::previous_close(&self.working);
+            let key = self.site_key(site, context);
+            let state = self.ta_state(key);
+            return Ok(ta::evaluate_price(
+                name,
+                &values,
+                &context.bar,
+                previous_close,
+                state,
+            ));
         }
         if name == "fixnan" {
             let source = self.arg_value(arguments, 0, Some("source"), context)?;
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
+            let state = self.ta_state(key);
             return Ok(ta::evaluate_fixnan(&source, state));
         }
         if name == "ta.tr" {
-            // `ta.tr(handle_na)` reads like the `ta.tr` variable.
-            return Ok(self.market("ta.tr", context).unwrap_or(RuntimeValue::Na));
+            let handle_na = self
+                .arg_value(arguments, 0, Some("handle_na"), context)?
+                .bool()
+                .unwrap_or(false);
+            let range = ta::true_range_checked(
+                &context.bar,
+                market_values::previous_close(&self.working),
+                handle_na,
+            );
+            return Ok(range.map_or(RuntimeValue::Na, RuntimeValue::Float));
         }
         if name == "runtime.error" {
             let message = self.arg_value(arguments, 0, Some("message"), context)?;
@@ -298,19 +352,24 @@ impl Session {
         if name == "ta.barssince" {
             let condition = self.arg_value(arguments, 0, Some("condition"), context)?;
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
+            let state = self.ta_state(key);
             return Ok(ta::evaluate_barssince(&condition, state));
         }
         if name == "ta.vwap" {
-            let bound = self.bind_named(arguments, &["source", "anchor", "stdev_mult"], context)?;
-            let price = bound
-                .get("source")
-                .and_then(RuntimeValue::number)
-                .unwrap_or(context.bar.close);
-            let anchor = bound.get("anchor").and_then(RuntimeValue::bool);
+            let parameters = ["source", "anchor", "stdev_mult"];
+            let bound = self.bind_named(arguments, &parameters, context)?;
+            // An argument left out binds as `na`, which is not the same as passing one: `source`
+            // then is the close and `anchor` the new day.
+            let passed = |position| is_passed(arguments, parameters[position], position);
+            let price = match bound.get("source").filter(|_| passed(0)) {
+                Some(source) => source.number().unwrap_or(f64::NAN),
+                None => context.bar.close,
+            };
+            let anchor =
+                passed(1).then(|| bound.get("anchor").and_then(RuntimeValue::bool) == Some(true));
             let multiplier = bound.get("stdev_mult").and_then(RuntimeValue::number);
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
+            let state = self.ta_state(key);
             return Ok(ta::evaluate_vwap(
                 price,
                 &context.bar,
@@ -322,11 +381,13 @@ impl Session {
         if name == "ta.dmi" {
             let di = self.arg_value(arguments, 0, Some("diLength"), context)?;
             let smoothing = self.arg_value(arguments, 1, Some("adxSmoothing"), context)?;
+            let previous_close = market_values::previous_close(&self.working);
             let key = self.site_key(site, context);
+            let state = self.ta_state(key);
             return Ok(ta::evaluate_dmi(
-                &mut self.working.ta_states,
-                key,
+                state,
                 &context.bar,
+                previous_close,
                 di.int_value().unwrap_or(0),
                 smoothing.int_value().unwrap_or(0),
             ));
@@ -334,7 +395,7 @@ impl Session {
         if name == "ta.cum" {
             let source = self.arg_value(arguments, 0, Some("source"), context)?;
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
+            let state = self.ta_state(key);
             return Ok(ta::evaluate_cum(&source, state));
         }
         if name == "ta.correlation" {
@@ -342,7 +403,7 @@ impl Session {
             let second = self.arg_value(arguments, 1, Some("source2"), context)?;
             let length = self.arg_value(arguments, 2, Some("length"), context)?;
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
+            let state = self.ta_state(key);
             return Ok(ta::evaluate_correlation(
                 &first,
                 &second,
@@ -352,11 +413,13 @@ impl Session {
         }
         if name == "ta.atr" {
             let length = self.arg_value(arguments, 0, Some("length"), context)?;
+            let previous_close = market_values::previous_close(&self.working);
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
+            let state = self.ta_state(key);
             return Ok(ta::evaluate_atr(
                 state,
                 &context.bar,
+                previous_close,
                 length.int_value().unwrap_or(14),
             ));
         }
@@ -365,7 +428,7 @@ impl Session {
             let length = self.arg_value(arguments, 1, Some("length"), context)?;
             let multiplier = self.arg_value(arguments, 2, Some("mult"), context)?;
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
+            let state = self.ta_state(key);
             return Ok(ta::evaluate_bb(
                 &source,
                 length.int_value().unwrap_or(0),
@@ -401,7 +464,7 @@ impl Session {
                 )
             };
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
+            let state = self.ta_state(key);
             return Ok(ta::evaluate_pivot(
                 &source,
                 left.int_value().unwrap_or(0),
@@ -419,13 +482,16 @@ impl Session {
                 .unwrap_or(0);
             let offset = bound.get("offset").cloned().unwrap_or(RuntimeValue::Na);
             let key = self.site_key(site, context);
-            let state = self.working.ta_states.entry(key).or_default();
+            let state = self.ta_state(key);
             return Ok(ta::evaluate(name, &source, &offset, length, state));
         }
         Err(Diagnostic::error(
             "PINE4007",
             DiagnosticCategory::Runtime,
-            format!("Unknown or unsupported function '{name}'."),
+            format!(
+                "Unknown or unsupported function '{}'.",
+                crate::pine::syntax::rename::display_text(name)
+            ),
             range,
         ))
     }

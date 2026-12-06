@@ -30,9 +30,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::model::Timeframe;
 use crate::model::chart::sync::{ChartSyncSettings, HorizontalChange};
 use crate::model::watchlist::WatchlistInstrument;
+use degenview_market_core::Timeframe;
 
 /// Tabs are named by the same id the tab strip uses.
 pub type TabId = u64;
@@ -167,6 +167,9 @@ impl LinkToggles {
     /// already has: Time is the position, Date range is the zoom.
     pub const fn viewport(self) -> ChartSyncSettings {
         ChartSyncSettings {
+            // The group's interval is its own switch, applied to the tab, not to a hub.
+            timeframe: false,
+            relinked: false,
             horizontal_position: self.time,
             horizontal_zoom: self.date_range,
         }

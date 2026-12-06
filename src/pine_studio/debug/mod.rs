@@ -20,7 +20,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::model::Kline;
+use crate::i18n::tr;
 use crate::pine::Diagnostic;
 use crate::pine::compiler::program::{ChartTheme, InputValue, SymbolInfo};
 use crate::pine::debug::{
@@ -30,6 +30,7 @@ use crate::pine::debug::{
 };
 use crate::pine::logs::LogHistory;
 use crate::store::SharedStore;
+use degenview_market_core::Kline;
 
 use marks::{BreakpointMark, DebugMarks, GutterEvent, MarkKind, StopMark};
 use state::{DebugStates, KEY, ScriptDebugState, StoredBreakpoint};
@@ -156,10 +157,10 @@ impl HitKind {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Always => "Every time",
-            Self::Equals => "On the hit number",
-            Self::EveryNth => "Every nth hit",
-            Self::GreaterThan => "After the nth hit",
+            Self::Always => tr!("Every time"),
+            Self::Equals => tr!("On the hit number"),
+            Self::EveryNth => tr!("Every nth hit"),
+            Self::GreaterThan => tr!("After the nth hit"),
         }
     }
 
@@ -595,7 +596,9 @@ impl DebugPanel {
         config.theme = Some(feed.theme);
         config.timeframe_seconds = feed.timeframe_seconds;
         config.libraries = libraries;
-        config.security_data = Some(Box::new(crate::host::pine::KlineSecurityDataProvider));
+        config.security_data = Some(Box::new(
+            crate::host::pine::KlineSecurityDataProvider::default(),
+        ));
         config.breakpoints = self.state.specs();
         config.watches = self.state.watches.clone();
         config.stop_on_entry = mode == StartMode::Entry;
@@ -811,7 +814,11 @@ impl DebugPanel {
                 map.resolve_line(line)
         {
             self.notice = Some(Notice {
-                text: format!("Line {line}: {}", reason.describe()),
+                text: tr!(
+                    "Line {line}: {reason}",
+                    line = line,
+                    reason = reason.describe()
+                ),
                 error: false,
             });
             return false;
@@ -954,7 +961,7 @@ impl DebugPanel {
                     }
                     None => {
                         self.notice = Some(Notice {
-                            text: "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
+                            text: tr!("Enter a bar index, or a time like 2026-10-24 12:00 (UTC).")
                                 .to_owned(),
                             error: true,
                         });
@@ -1064,7 +1071,7 @@ impl DebugPanel {
             }
             None => {
                 self.console[index].result = Some(Watched::Error(
-                    "Stop the script at a breakpoint to evaluate expressions.".to_owned(),
+                    tr!("Stop the script at a breakpoint to evaluate expressions.").to_owned(),
                 ));
             }
         }

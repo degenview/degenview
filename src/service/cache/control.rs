@@ -4,8 +4,7 @@ use super::disk::{self, CacheStats, ClearOutcome, Limits};
 use super::lookup;
 use crate::service::{
     image::{icon, loader},
-    market::{alpaca, binance, bybit, coinbase, gateio, kraken, mexc, okx},
-    work_queue,
+    wiring, work_queue,
 };
 use eframe::egui;
 use std::time::{Duration, SystemTime};
@@ -36,7 +35,16 @@ pub fn stats() -> CacheStats {
 /// network. Blocking; user data is not touched. Logos on screen show monograms until they load
 /// again.
 pub fn clear(ctx: &egui::Context) -> ClearOutcome {
-    let outcome = disk::global().clear();
+    // A running fundamentals service holds its database open and reopens it as soon as a chart
+    // asks again, so it alone deletes it and the sweep leaves its folder.
+    let before = disk::global().bytes(disk::Kind::Fundamentals);
+    let service = crate::service::fundamentals::clear();
+    let mut outcome = disk::global().clear(service.map(|_| disk::Kind::Fundamentals));
+    if let Some(failed) = service {
+        outcome.freed_bytes +=
+            before.saturating_sub(disk::global().bytes(disk::Kind::Fundamentals));
+        outcome.failures += u64::from(failed);
+    }
     clear_memory();
     // egui's own copies: decoded textures and the bytes behind them.
     ctx.forget_all_images();
@@ -49,14 +57,7 @@ fn clear_memory() {
     super::clear();
     icon::clear_memory();
     lookup::shared().clear_memory();
-    binance::clear_catalog();
-    coinbase::clear_catalog();
-    okx::clear_catalog();
-    kraken::clear_catalog();
-    bybit::clear_catalog();
-    gateio::clear_catalog();
-    mexc::clear_catalog();
-    alpaca::clear_catalog();
+    wiring::catalogs().clear_memory();
     loader::clear_memory();
 }
 

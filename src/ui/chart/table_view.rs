@@ -8,7 +8,7 @@
 //! writes them.
 
 use crate::format::group_thousands;
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_n};
 use crate::model::PriceFormat;
 use crate::model::chart::table::{Column as Field, Order, TableFeed, ValueKind};
 use crate::ui::icons::{self, Icon};
@@ -189,9 +189,11 @@ fn toolbar(
                     chip(ui, &feed.bars_label);
                     chip(
                         ui,
-                        &tr!(
-                            "{count} bars",
-                            count = group_thousands(&feed.len().to_string())
+                        &tr_n!(
+                            feed.len(),
+                            "{amount} bar",
+                            "{amount} bars",
+                            amount = group_thousands(&feed.len().to_string())
                         ),
                     );
                 }
@@ -259,7 +261,7 @@ fn header(
         let title = feed.title(*column);
         let response = ui.interact(
             cell,
-            ui.id().with(("table-header", title.as_str())),
+            ui.scope_id().with(("table-header", title.as_str())),
             if sortable {
                 Sense::click()
             } else {
@@ -414,7 +416,7 @@ fn paint_row(
         }
     }
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::WidgetType::Label, true, summary.join(", "))
+        egui::WidgetInfo::labeled(egui::Role::Label, true, crate::i18n::join_list(&summary))
     });
 }
 
@@ -449,8 +451,8 @@ fn value_color(feed: &TableFeed, bar: usize, column: Field) -> Color32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Kline;
     use crate::model::chart::table::Extra;
+    use degenview_market_core::Kline;
 
     fn feed(extras: usize) -> TableFeed {
         TableFeed {
@@ -458,6 +460,8 @@ mod tests {
             ohlc: true,
             volume: true,
             seconds: false,
+            timeframe: None,
+            grid: degenview_market_core::market::bucket::Grid::Utc,
             bars: vec![Kline {
                 open_time: 0,
                 close_time: 1,

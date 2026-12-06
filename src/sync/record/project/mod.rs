@@ -46,7 +46,7 @@ const ALERT_DEFINITION_FIELDS: [&str; 9] = [
     "id",
     "asset",
     "condition",
-    "currency",
+    "unit",
     "frequency",
     "note",
     "created_at_ms",

@@ -490,8 +490,8 @@ pub struct PaperChangeResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::paper::PaperInstrument;
+    use degenview_market_core::DataSource;
 
     fn instrument() -> PaperInstrument {
         PaperInstrument {
@@ -500,7 +500,6 @@ mod tests {
             display_name: "BTC/USDT".into(),
             source: DataSource::Binance,
             asset_class: Default::default(),
-            quote_currency: PaperCurrency::Usdt,
             tick_size: 0.01,
             minimum_quantity: 0.0,
             quantity_increment: 0.0,

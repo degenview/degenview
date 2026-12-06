@@ -1,10 +1,10 @@
 //! Where a higher-timeframe bar opens and closes, for a bar length in seconds (as Pine states
-//! timeframes, a month being 30 days). The cutting is `model::market::bucket`'s: a length that is
-//! a whole timeframe (`30S`, `5` minutes, `1D`, `2W`, `3M`, `12M`) gets its buckets, quarters and
-//! years included. Any other length (90.5 seconds) floors onto the epoch.
+//! timeframes, a month being 30 days). The cutting is `degenview_market_core::market::bucket`'s, on the market's
+//! [`Grid`]: a length that is a whole timeframe (`30S`, `5` minutes, `1D`, `2W`, `3M`, `12M`) gets
+//! its buckets, quarters and years included. Any other length (90.5 seconds) floors onto the epoch.
 
-use crate::model::market::bucket;
-use crate::model::{TimeUnit, Timeframe};
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::{TimeUnit, Timeframe};
 
 const MINUTE: i64 = 60;
 const DAY: i64 = 86_400;
@@ -52,10 +52,32 @@ fn epoch_grid_ms(seconds: f64) -> i64 {
     ((seconds * 1_000.0).round() as i64).max(1)
 }
 
+/// Pine's length of a calendar bar (`timeframe.in_seconds()`: a month is 30 days) for a bar of
+/// `seconds` that opens at `open_time`, as measured between bars: a 31-day month is 2,678,400
+/// seconds, but a monthly chart (or a quarterly or yearly one) is `2,592,000`, so a `"M"` request
+/// is the chart's own timeframe and not a finer one. Any other length is returned as it is.
+pub fn nominal_length(open_time: i64, seconds: f64) -> f64 {
+    let months = (seconds / (30 * DAY) as f64).round();
+    if months < 1.0 || seconds < (28 * DAY) as f64 {
+        return seconds;
+    }
+    let nominal = months * (30 * DAY) as f64;
+    if timeframe_of(nominal).is_none() {
+        return seconds;
+    }
+    let bucket_start = start(Grid::Utc, open_time, nominal);
+    let measured = (end(Grid::Utc, bucket_start, nominal) - bucket_start) as f64 / 1_000.0;
+    if bucket_start == open_time && (measured - seconds).abs() < 1.0 {
+        nominal
+    } else {
+        seconds
+    }
+}
+
 /// The start of the bucket that contains `open_time`, for a bar length in seconds.
-pub fn start(open_time: i64, seconds: f64) -> i64 {
+pub fn start(grid: Grid, open_time: i64, seconds: f64) -> i64 {
     match timeframe_of(seconds) {
-        Some(timeframe) => bucket::bucket_start_ms(timeframe, open_time),
+        Some(timeframe) => grid.bucket_start_ms(timeframe, open_time),
         None => {
             let grid = epoch_grid_ms(seconds);
             open_time.div_euclid(grid) * grid
@@ -63,11 +85,67 @@ pub fn start(open_time: i64, seconds: f64) -> i64 {
     }
 }
 
-/// End of the bucket that opens at `start`: where the next one opens.
-pub fn end(start: i64, seconds: f64) -> i64 {
+/// End of the bucket that opens at `start`: where the next one opens, or where trading in it stops
+/// on a market whose day, week or month ends at its close (`Grid::session_end_ms`).
+pub fn end(grid: Grid, start: i64, seconds: f64) -> i64 {
     match timeframe_of(seconds) {
-        Some(timeframe) => bucket::next_bucket_start_ms(timeframe, start),
+        Some(timeframe) => grid.session_end_ms(timeframe, start),
         None => start + epoch_grid_ms(seconds),
+    }
+}
+
+/// End of the bar after the one that opens at `start`: on a market with closing hours the next bar
+/// does not open where this one ends (`Grid::following_end_ms`).
+pub fn following_end(grid: Grid, start: i64, seconds: f64) -> i64 {
+    match timeframe_of(seconds) {
+        Some(timeframe) => grid.following_end_ms(timeframe, start),
+        None => start + 2 * epoch_grid_ms(seconds),
+    }
+}
+
+/// Where the bar that opens at `open_time` closes (exclusive), for a bar length in seconds: the end of
+/// its bucket. A month, quarter or year is the calendar's, not `seconds` (Pine's nominal 30 days)
+/// long, and a length that does not divide the day is cut at midnight.
+pub fn bar_end(grid: Grid, open_time: i64, seconds: f64) -> i64 {
+    end(grid, start(grid, open_time, seconds), seconds)
+}
+
+/// `time_close` of the bar that opens at `open_time`, for a bar length in seconds. A month, quarter
+/// or year closes where the calendar's does (TradingView, BTCUSDT 1M: October's bar is 31 days and
+/// February's 28, and the next bar opens at the close), and so do several weeks, whose last period
+/// of a year the next year's count cuts short (TradingView, `"3W"`: the one that opens on 29
+/// December 2025 closes on 5 January). Any other bar closes `seconds` after it opens, as a stock's
+/// :30 hourly bar does off the UTC grid its bucket is cut on.
+pub fn close_time(grid: Grid, open_time: i64, seconds: f64) -> i64 {
+    let month = (30 * DAY) as f64;
+    let whole_months = seconds >= month && (seconds / month).fract() == 0.0;
+    let several_weeks = grid == Grid::Utc
+        && timeframe_of(seconds).is_some_and(|tf| tf.unit() == TimeUnit::Week && tf.count() > 1);
+    if whole_months || several_weeks {
+        bar_end(grid, open_time, seconds)
+    } else {
+        open_time + (seconds * 1_000.0) as i64
+    }
+}
+
+/// Whether every bucket of `coarser` seconds opens where a bucket of `finer` seconds does, so bars
+/// of the finer length never straddle a boundary of the coarser one and fold into it whole. A 45
+/// minute bucket does not nest in 30 minute bars (the bar at 00:30 spans 00:45); a daily one nests
+/// in any intraday bars, as every bar is cut at midnight.
+pub fn nests(coarser: f64, finer: f64) -> bool {
+    use TimeUnit::{Day, Hour, Minute, Month, Week};
+    let (Some(coarse), Some(fine)) = (timeframe_of(coarser), timeframe_of(finer)) else {
+        let (coarse, fine) = (epoch_grid_ms(coarser), epoch_grid_ms(finer));
+        return coarse % fine == 0;
+    };
+    let count_nests = || coarse.count() % fine.count() == 0;
+    match (coarse.unit(), fine.unit()) {
+        (Minute | Hour, Minute | Hour) => coarse.nominal_ms() % fine.nominal_ms() == 0,
+        (Day | Week | Month, Minute | Hour) => true,
+        (Day, Day) | (Week, Week) | (Month, Month) => count_nests(),
+        // Weeks start on Monday and months on the 1st: only single days begin both.
+        (Week | Month, Day) => fine.count() == 1,
+        _ => false,
     }
 }
 
@@ -75,6 +153,19 @@ pub fn end(start: i64, seconds: f64) -> i64 {
 mod tests {
     use super::*;
     use crate::pine::time::calendar;
+
+    // The UTC grid, which most of these cases are about.
+    fn start(open_time: i64, seconds: f64) -> i64 {
+        super::start(Grid::Utc, open_time, seconds)
+    }
+
+    fn end(start: i64, seconds: f64) -> i64 {
+        super::end(Grid::Utc, start, seconds)
+    }
+
+    fn close_time(open_time: i64, seconds: f64) -> i64 {
+        super::close_time(Grid::Utc, open_time, seconds)
+    }
 
     fn ms(year: i64, month: i64, day: i64, hour: i64) -> i64 {
         calendar::make(year, month, day, hour, 0, 0, 0).unwrap()
@@ -141,6 +232,49 @@ mod tests {
     }
 
     #[test]
+    fn a_calendar_bar_closes_where_the_calendar_does() {
+        let day = 86_400_000;
+        let month = 2_592_000.0;
+        // TradingView (BTCUSDT 1M): October 31 days, February 28 (2026), the next bar opens at the close.
+        assert_eq!(close_time(ms(2026, 10, 1, 0), month), ms(2026, 11, 1, 0));
+        assert_eq!(
+            close_time(ms(2026, 2, 1, 0), month),
+            ms(2026, 2, 1, 0) + 28 * day
+        );
+        assert_eq!(
+            close_time(ms(2026, 1, 1, 0), 3.0 * month),
+            ms(2026, 4, 1, 0)
+        );
+        // Any other bar: its length after it opens, also off the UTC grid.
+        assert_eq!(
+            close_time(ms(2026, 10, 1, 20), 5.0 * 3600.0),
+            ms(2026, 10, 2, 1)
+        );
+        assert_eq!(
+            close_time(ms(2026, 10, 1, 0) + 1_800_000, 3600.0),
+            ms(2026, 10, 1, 1) + 1_800_000
+        );
+        assert_eq!(
+            close_time(ms(2026, 10, 5, 0), 604_800.0),
+            ms(2026, 10, 12, 0)
+        );
+    }
+
+    #[test]
+    fn a_calendar_bars_length_is_pines_nominal_one() {
+        let day = 86_400.0;
+        // January (31 days), February (28) and a quarter and a year of 2024 (leap).
+        assert_eq!(nominal_length(ms(2024, 1, 1, 0), 31.0 * day), 30.0 * day);
+        assert_eq!(nominal_length(ms(2024, 2, 1, 0), 29.0 * day), 30.0 * day);
+        assert_eq!(nominal_length(ms(2024, 1, 1, 0), 91.0 * day), 90.0 * day);
+        assert_eq!(nominal_length(ms(2024, 1, 1, 0), 366.0 * day), 360.0 * day);
+        // A length that is not a calendar bucket stays: four weeks, a month that opens mid-month.
+        assert_eq!(nominal_length(ms(2024, 1, 1, 0), 28.0 * day), 28.0 * day);
+        assert_eq!(nominal_length(ms(2024, 1, 10, 0), 31.0 * day), 31.0 * day);
+        assert_eq!(nominal_length(ms(2024, 1, 8, 0), 7.0 * day), 7.0 * day);
+    }
+
+    #[test]
     fn week_and_month_buckets_use_the_calendar() {
         // A Thursday: 2024-01-11 12:00:00 UTC.
         let thursday = ms(2024, 1, 11, 12);
@@ -160,6 +294,31 @@ mod tests {
         assert_eq!(end(ms(2024, 4, 1, 0), 7_776_000.0), ms(2024, 7, 1, 0));
         assert_eq!(start(may, 31_104_000.0), ms(2024, 1, 1, 0));
         assert_eq!(end(ms(2024, 1, 1, 0), 31_104_000.0), ms(2025, 1, 1, 0));
+    }
+
+    #[test]
+    fn a_bucket_nests_in_bars_when_every_boundary_is_a_bar_boundary() {
+        let nests = |coarser: f64, finer: f64| super::nests(coarser, finer);
+        assert!(nests(14_400.0, 3_600.0), "4h in 1h");
+        assert!(nests(14_400.0, 900.0), "4h in 15m");
+        assert!(!nests(2_700.0, 1_800.0), "45m in 30m");
+        assert!(!nests(10_800.0, 18_000.0 / 2.0), "3h in 2.5h");
+        assert!(
+            nests(86_400.0, 18_000.0),
+            "a day in 5h bars cut at midnight"
+        );
+        assert!(nests(36_000.0, 18_000.0), "10h in 5h");
+        assert!(!nests(10_800.0, 18_000.0), "3h in 5h");
+        assert!(nests(604_800.0, 86_400.0), "a week in days");
+        assert!(!nests(604_800.0, 172_800.0), "a week in 2D bars");
+        assert!(nests(172_800.0, 172_800.0), "2D in 2D");
+        assert!(!nests(172_800.0, 259_200.0), "2D in 3D");
+        assert!(!nests(2_592_000.0, 604_800.0), "a month in weeks");
+        assert!(nests(2_592_000.0, 86_400.0), "a month in days");
+        assert!(nests(7_776_000.0, 2_592_000.0), "3M in 1M");
+        assert!(!nests(2_592_000.0, 7_776_000.0), "1M in 3M");
+        assert!(nests(90.0, 30.0), "90s in 30s");
+        assert!(!nests(90.0, 60.0), "90s in 60s");
     }
 
     #[test]

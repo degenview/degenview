@@ -72,7 +72,7 @@ impl StudioSession {
         };
         let composition = composition::layout(self.capture.size(), &self.config);
         let plot = composition::plot_in(&composition, chart.base(), chart.size());
-        Some((*chart.base(), plot))
+        Some((chart.base().clone(), plot))
     }
 
     /// Puts the framing back inside the limits of the composition it has now: the limits move
@@ -166,7 +166,7 @@ impl ChartWorkspace {
         });
         let output = window::show(
             ctx,
-            Id::new(("snapshot-studio", self.id)),
+            Id::unique(("snapshot-studio", self.id)),
             &Input {
                 config: &session.config,
                 areas,
@@ -247,7 +247,9 @@ impl ChartWorkspace {
                     composition: composition::layout(capture.size(), &key.config).size,
                 })
             },
-            |scene| work_queue::SNAPSHOTS.start(Some(ctx), move || raster::rasterize(&scene)),
+            |scene| {
+                work_queue::SNAPSHOTS.start(Some(ctx.into()), move || raster::rasterize(&scene))
+            },
         );
     }
 

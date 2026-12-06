@@ -4,9 +4,10 @@ use super::EmptyStateAction;
 use super::EmptyStateInput;
 use super::tiles::{self, Frame, Market};
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::well_known;
 use eframe::egui::{Id, Ui};
 
 /// Most columns of tiles; five fill the page's width the way the markets are named.
@@ -21,33 +22,6 @@ const CLEAR_ROOM: f32 = 70.0;
 /// Rows the recent list leaves out of the room under it, and the fewest it shows.
 const SPARE_ROWS: f32 = 4.0;
 const MIN_ROWS: f32 = 3.0;
-
-/// Starter crypto markets: ticker and name.
-const CRYPTO: [(&str, &str); 10] = [
-    ("BTC", "Bitcoin"),
-    ("ETH", "Ethereum"),
-    ("SOL", "Solana"),
-    ("BNB", "BNB"),
-    ("XRP", "XRP"),
-    ("ADA", "Cardano"),
-    ("DOGE", "Dogecoin"),
-    ("AVAX", "Avalanche"),
-    ("DOT", "Polkadot"),
-    ("LINK", "Chainlink"),
-];
-/// Starter stocks and ETFs: ticker and name.
-const STOCKS: [(&str, &str); 10] = [
-    ("AAPL", "Apple"),
-    ("MSFT", "Microsoft"),
-    ("NVDA", "NVIDIA"),
-    ("AMZN", "Amazon"),
-    ("GOOGL", "Alphabet"),
-    ("META", "Meta"),
-    ("TSLA", "Tesla"),
-    ("SPY", "S&P 500"),
-    ("QQQ", "Nasdaq 100"),
-    ("AMD", "AMD"),
-];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Tab {
@@ -125,10 +99,10 @@ fn recent(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
             let response = tiles::market_row(
                 ui,
                 rect,
-                Id::new(("empty-recent", index)),
+                Id::unique(("empty-recent", index)),
                 Market {
                     icon_symbol: &market.symbol,
-                    api_symbol: &market.full_symbol,
+                    canonical_symbol: &market.full_symbol,
                     source: market.source,
                     title: &market.symbol,
                     subtitle: Some(market.source.display_name()),
@@ -179,13 +153,13 @@ fn favorites(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
             if tiles::market_tile(
                 ui,
                 rect,
-                Id::new(("empty-favorite", item.id)),
+                Id::unique(("empty-favorite", item.id)),
                 Market {
                     icon_symbol: &item.label,
-                    api_symbol: &item.instrument.api_symbol(),
+                    canonical_symbol: &item.instrument.canonical_symbol(),
                     source: item.instrument.source,
                     title: &item.label,
-                    subtitle: Some(&item.name),
+                    subtitle: Some(item.shown_name()),
                     badged: true,
                 },
                 frame,
@@ -199,9 +173,17 @@ fn favorites(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
 }
 
 fn suggestions(ui: &mut Ui, frame: &mut Frame) {
-    starters(ui, &CRYPTO, DataSource::Binance, "empty-crypto", frame);
+    let coins = well_known::COINS.map(|coin| (coin.ticker, coin.name));
+    starters(ui, &coins, DataSource::Binance, "empty-crypto", frame);
     tiles::separator(ui);
-    starters(ui, &STOCKS, DataSource::Alpaca, "empty-stock", frame);
+    let stocks = well_known::STOCKS.map(|stock| (stock.ticker, stock.name));
+    starters(
+        ui,
+        &stocks,
+        crate::service::keychain::api_keys::stock_source(),
+        "empty-stock",
+        frame,
+    );
 }
 
 /// A grid of starter markets from one provider: crypto is quoted in USDT, stocks by ticker.
@@ -233,10 +215,10 @@ fn starters(
             if tiles::market_tile(
                 ui,
                 rect,
-                Id::new((id, ticker)),
+                Id::unique((id, ticker)),
                 Market {
                     icon_symbol: ticker,
-                    api_symbol: &symbol,
+                    canonical_symbol: &symbol,
                     source,
                     title: ticker,
                     subtitle: Some(name),
@@ -283,9 +265,9 @@ fn layouts(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
 mod tests {
     use super::*;
     use crate::model::watchlist::WatchlistInstrument;
-    use crate::model::{InstrumentId, Timeframe};
     use crate::ui::chart::picker_kit::recents::RecentMarket;
     use crate::ui::workspace::empty_state::LayoutSummary;
+    use degenview_market_core::{InstrumentId, Timeframe};
     use std::collections::HashMap;
 
     fn favorite() -> WatchlistInstrument {
@@ -297,6 +279,7 @@ mod tests {
             display_name: None,
             image_url: None,
             card: None,
+            resolved_name: None,
         }
     }
 
@@ -305,6 +288,9 @@ mod tests {
             symbol: "ETHUSDT".into(),
             full_symbol: "ETHUSDT".into(),
             source: DataSource::Binance,
+            base: None,
+            quote: None,
+            names: Default::default(),
         }
     }
 
@@ -313,7 +299,7 @@ mod tests {
             id: 1,
             name: "Majors".into(),
             chart_count: 2,
-            timeframe: Timeframe::DAY_1,
+            timeframe: Timeframe::DAY_1.label(),
             previews: Vec::new(),
         }
     }
@@ -334,6 +320,7 @@ mod tests {
             recents: &recents,
             layouts: &layouts,
             trends: &HashMap::new(),
+            animation_paused: false,
         })
     }
 

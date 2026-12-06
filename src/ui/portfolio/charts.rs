@@ -2,10 +2,10 @@
 //! (with its legend) and the portfolio-value line. The geometry and data preparation are
 //! pure functions with tests; the `show_*` functions only paint them.
 
-use crate::format::civil_from_days;
 use crate::i18n::datetime;
 use crate::i18n::tr;
 use crate::model::portfolio::format::PortfolioValueFormatter;
+use crate::model::portfolio::gaps::UnpricedAsset;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::model::portfolio::{PortfolioCurrency, PortfolioHolding, PortfolioSnapshot};
 use crate::ui::accessibility;
@@ -16,7 +16,9 @@ use crate::ui::kit::{
     time_text::{clock_time, date_time_text},
 };
 use crate::ui::portfolio::empty;
+use crate::ui::portfolio::history_notice;
 use crate::ui::theme;
+use degenview_market_core::calendar::civil_from_days;
 use eframe::egui::{self, Align2, Color32, FontId, Mesh, Pos2, Rect, Sense, Shape, Stroke, Vec2};
 use std::f32::consts::{PI, TAU};
 
@@ -155,7 +157,11 @@ pub fn show_allocation(
         }
         start = end;
     }
-    let donut_response = ui.interact(donut, ui.id().with("allocation-donut"), Sense::hover());
+    let donut_response = ui.interact(
+        donut,
+        ui.scope_id().with("allocation-donut"),
+        Sense::hover(),
+    );
     if let Some(pointer) = donut_response.hover_pos() {
         next_hover = slice_at(&slices, pointer - donut.center(), radius, 18.0);
     }
@@ -299,7 +305,7 @@ pub fn show_allocation(
                 );
                 accessibility::label_as(
                     response,
-                    egui::WidgetType::Label,
+                    egui::Role::Label,
                     tr!(
                         "{name}, {share} of portfolio",
                         name = slice.label,
@@ -509,6 +515,9 @@ pub struct HistoryInput<'a> {
     pub loading_message: &'a str,
     pub now_ms: i64,
     pub utc_offset_secs: i64,
+    /// What the history leaves out and why: when it is empty, this says so instead of calling the
+    /// portfolio new.
+    pub unpriced: &'a [UnpricedAsset],
 }
 
 pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
@@ -544,13 +553,22 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
         return;
     }
     let Some((minimum, maximum)) = value_bounds(&points) else {
-        empty::compact(
-            ui,
-            rect,
-            empty::Scene::History,
-            tr!("No History Yet"),
-            tr!("History builds from transaction dates and available market candles."),
-        );
+        match history_notice::why_empty(input.unpriced) {
+            Some(reason) => empty::compact(
+                ui,
+                rect,
+                empty::Scene::History,
+                tr!("History Unavailable"),
+                &reason,
+            ),
+            None => empty::compact(
+                ui,
+                rect,
+                empty::Scene::History,
+                tr!("No History Yet"),
+                tr!("History builds from transaction dates and available market candles."),
+            ),
+        }
         return;
     };
 
@@ -693,9 +711,11 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
             value_galley.size().x.max(when_galley.size().x) + 20.0,
             value_galley.size().y + when_galley.size().y + 14.0,
         );
-        let x = spot
-            .x
-            .clamp(plot.left() + size.x / 2.0, plot.right() - size.x / 2.0);
+        let x = crate::ui::kit::fit::keep_within(
+            spot.x,
+            plot.left() + size.x / 2.0,
+            plot.right() - size.x / 2.0,
+        );
         let above = spot.y - size.y - 12.0;
         let y = if above >= plot.top() - 4.0 {
             above
@@ -732,8 +752,8 @@ pub fn show_history(ui: &mut egui::Ui, input: &HistoryInput, height: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::PortfolioAsset;
+    use degenview_market_core::DataSource;
     use std::collections::HashMap;
 
     fn holding(ticker: &str, allocation: f64, value: Option<f64>) -> PortfolioHolding {

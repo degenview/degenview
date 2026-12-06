@@ -14,6 +14,7 @@ fn styled() -> ChartAppearance {
     appearance.canvas.background.top = Some([9, 9, 9, 255]);
     appearance.canvas.horizontal_grid.visible = false;
     appearance.canvas.margins.right = 33;
+    appearance.canvas.bar_countdown = false;
     appearance.style.chart_type = ChartType::Renko;
     appearance.style.renko.size.method = SizeMethod::Traditional;
     appearance.style.renko.size.amount = 25.0;
@@ -360,6 +361,17 @@ fn appearance_and_canvas_takes_the_template_whole_but_the_axis_decimals() {
 }
 
 #[test]
+fn a_template_decides_the_countdown_whichever_way_it_is_set() {
+    let mut off = ChartAppearance::default();
+    off.canvas.bar_countdown = false;
+    let on = ChartAppearance::default();
+    for scope in [ApplyScope::AppearanceAndCanvas, ApplyScope::ColorsAndCanvas] {
+        assert!(!scope.merge(&on, &off).canvas.bar_countdown, "{scope:?}");
+        assert!(scope.merge(&off, &on).canvas.bar_countdown, "{scope:?}");
+    }
+}
+
+#[test]
 fn colors_and_canvas_keeps_the_target_type_and_what_its_bars_are_built_from() {
     let mut target = ChartAppearance::default();
     target.style.chart_type = ChartType::Kagi;
@@ -408,16 +420,16 @@ fn scopes_have_labels_and_hints() {
 
 // MARK: Apply to all
 
-use crate::model::DataSource;
+use degenview_market_core::DataSource;
 
 #[test]
 fn applying_to_all_skips_the_source_and_gives_each_chart_what_its_market_allows() {
     let charts = [
-        (1, DataSource::Binance),
-        (2, DataSource::Binance),
-        (3, DataSource::Coinbase),
-        (4, DataSource::Polymarket),
-        (5, DataSource::CoinGecko),
+        (1, DataSource::Binance, true),
+        (2, DataSource::Binance, true),
+        (3, DataSource::Coinbase, true),
+        (4, DataSource::Polymarket, true),
+        (5, DataSource::CoinGecko, true),
     ];
     let look = styled();
     let plan = plan_apply_to_all(&charts, &look, ApplyScope::AppearanceAndCanvas, 1);
@@ -434,8 +446,8 @@ fn applying_to_all_skips_the_source_and_gives_each_chart_what_its_market_allows(
     // A prediction market is a line: it never takes a chart type, and is not reported for it.
     assert_eq!(scope_of(4), ApplyScope::ColorsAndCanvas);
     // Any market that cannot draw the look's type keeps its own and is counted.
-    for (id, market) in charts.iter().skip(1) {
-        let takes = ChartType::Renko.supported_by(*market) && !market.is_line_chart();
+    for (id, market, _) in charts.iter().skip(1) {
+        let takes = ChartType::Renko.supported_by(*market, true) && !market.is_line_chart();
         assert_eq!(
             scope_of(*id) == ApplyScope::AppearanceAndCanvas,
             takes,
@@ -447,14 +459,19 @@ fn applying_to_all_skips_the_source_and_gives_each_chart_what_its_market_allows(
         charts
             .iter()
             .skip(1)
-            .filter(|(_, market)| !market.is_line_chart() && !ChartType::Renko.supported_by(*market))
+            .filter(|(_, market, _)| {
+                !market.is_line_chart() && !ChartType::Renko.supported_by(*market, true)
+            })
             .count()
     );
 }
 
 #[test]
 fn applying_colors_only_to_all_never_reports_a_kept_type() {
-    let charts = [(1, DataSource::Binance), (2, DataSource::Coinbase)];
+    let charts = [
+        (1, DataSource::Binance, true),
+        (2, DataSource::Coinbase, true),
+    ];
     let plan = plan_apply_to_all(&charts, &styled(), ApplyScope::ColorsAndCanvas, 1);
     assert_eq!(plan.steps, vec![(2, ApplyScope::ColorsAndCanvas)]);
     assert_eq!(plan.kept_type, 0);
@@ -463,7 +480,7 @@ fn applying_colors_only_to_all_never_reports_a_kept_type() {
 #[test]
 fn the_apply_to_all_message_counts_and_explains() {
     let none = plan_apply_to_all(
-        &[(1, DataSource::Binance)],
+        &[(1, DataSource::Binance, true)],
         &styled(),
         ApplyScope::AppearanceAndCanvas,
         1,
@@ -501,7 +518,7 @@ fn a_new_chart_takes_the_chart_type_only_where_its_market_draws_it() {
     let look = styled();
     // A market drawn as a line has no chart types.
     assert_eq!(
-        scope_for_new_chart(&look, DataSource::Polymarket),
+        scope_for_new_chart(&look, DataSource::Polymarket, true),
         ApplyScope::ColorsAndCanvas
     );
     for market in [
@@ -509,16 +526,16 @@ fn a_new_chart_takes_the_chart_type_only_where_its_market_draws_it() {
         DataSource::Coinbase,
         DataSource::CoinGecko,
     ] {
-        let draws = ChartType::Renko.supported_by(market) && !market.is_line_chart();
+        let draws = ChartType::Renko.supported_by(market, true) && !market.is_line_chart();
         assert_eq!(
-            scope_for_new_chart(&look, market) == ApplyScope::AppearanceAndCanvas,
+            scope_for_new_chart(&look, market, true) == ApplyScope::AppearanceAndCanvas,
             draws,
             "{market:?}"
         );
     }
     // The app's own look is candles, which every market that has types draws.
     assert_eq!(
-        scope_for_new_chart(&ChartAppearance::default(), DataSource::Binance),
+        scope_for_new_chart(&ChartAppearance::default(), DataSource::Binance, true),
         ApplyScope::AppearanceAndCanvas
     );
 }

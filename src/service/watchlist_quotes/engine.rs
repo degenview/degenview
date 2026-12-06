@@ -9,15 +9,20 @@
 //! by splitting the batch and then left out for ten minutes.
 
 use super::book::WatchlistQuoteBook;
-use super::provider::{QuoteFailure, QuoteProvider, QuoteRequest, chunk_size};
-use super::quote_stream::StreamTick;
+use super::provider::{QuoteProvider, Supply};
 use crate::i18n::tr;
-use crate::lock::lock;
 use crate::model::alert::AlertProviderHealth;
 use crate::model::watchlist::quote::{
-    Freshness, SourceQuote, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
+    Freshness, WatchlistQuote, confirmed_ms, evaluate_freshness, refresh_interval_secs,
 };
-use crate::model::{DataSource, InstrumentId};
+use crate::service::provider_message::quote_message;
+use degenview_market::error::{ErrorKind, ProviderError, Scope};
+use degenview_market::venue::quotes::{Outcome, QuoteRequest};
+use degenview_market::venue::streams::StreamTick;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::quote::SourceQuote;
+use degenview_market_core::{DataSource, InstrumentId, Listing, VenueSymbol};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 
@@ -97,59 +102,12 @@ impl Default for SourceState {
     }
 }
 
-/// What a fetch round decided to ask one source.
+/// What a fetch round decided to ask one of a source's markets.
 #[derive(Clone, Debug)]
 pub struct Planned {
-    pub source: DataSource,
+    pub listing: Listing,
     /// `(instrument key, request)`.
     pub requests: Vec<(String, QuoteRequest)>,
-}
-
-/// What a fetch brought back: prices, the symbols the provider refused by name, and the
-/// requests that failed for a reason that is not a symbol's fault (with the symbols they
-/// carried). A batch can hold all three, so one bad page never costs the good ones.
-#[derive(Debug, Default)]
-pub struct Outcome {
-    pub quotes: HashMap<String, SourceQuote>,
-    pub rejected: HashSet<String>,
-    pub failed: Vec<(Vec<String>, QuoteFailure)>,
-}
-
-impl Outcome {
-    pub fn from_quotes(quotes: HashMap<String, SourceQuote>) -> Self {
-        Self {
-            quotes,
-            ..Self::default()
-        }
-    }
-
-    pub fn failing(symbols: Vec<String>, failure: QuoteFailure) -> Self {
-        Self {
-            failed: vec![(symbols, failure)],
-            ..Self::default()
-        }
-    }
-
-    fn absorb(&mut self, part: Outcome) {
-        for (symbol, quote) in part.quotes {
-            self.quotes.entry(symbol).or_insert(quote);
-        }
-        self.rejected.extend(part.rejected);
-        self.failed.extend(part.failed);
-    }
-
-    /// The failure that decides the source's backoff: a rate limit outranks a plain failure,
-    /// which outranks a missing key.
-    fn worst_failure(&self) -> Option<&QuoteFailure> {
-        self.failed
-            .iter()
-            .map(|(_, failure)| failure)
-            .max_by_key(|failure| match failure {
-                QuoteFailure::RateLimited => 3,
-                QuoteFailure::Failed(_) | QuoteFailure::Rejected(_) => 2,
-                QuoteFailure::CredentialsMissing => 1,
-            })
-    }
 }
 
 pub struct Engine {
@@ -159,12 +117,14 @@ pub struct Engine {
     known: HashMap<String, WatchlistQuote>,
     /// When each price was last confirmed by its provider; what freshness is judged by.
     received: HashMap<String, i64>,
-    sources: HashMap<DataSource, SourceState>,
+    /// Per listing: a source's markets are separate APIs, which fail and back off on their own.
+    sources: HashMap<Listing, SourceState>,
     rejected: HashMap<String, i64>,
     chains: HashMap<String, String>,
     unresolved_chains: HashSet<String>,
-    /// Per streamed source: upper-case product id -> instrument key.
-    stream_products: HashMap<DataSource, HashMap<String, String>>,
+    /// Per streamed source: the markets its shared socket carries, each with the instrument key
+    /// whose price it is.
+    stream_products: HashMap<DataSource, HashMap<VenueSymbol, String>>,
     /// When each streamed market was first asked for, by instrument key.
     stream_subscribed_at: HashMap<String, i64>,
     /// The price a day ago the last tick of each streamed market gave, and when: instrument key ->
@@ -173,10 +133,12 @@ pub struct Engine {
     /// When each remembered market stopped being asked for (see `Config::idle_grace_ms`).
     idle_since: HashMap<String, i64>,
     last_prune_ms: i64,
+    /// How the provider the engine runs on gets each source's prices.
+    supplies: HashMap<Listing, Supply>,
 }
 
 impl Engine {
-    pub fn new(book: WatchlistQuoteBook, config: Config) -> Self {
+    pub fn new(book: WatchlistQuoteBook, config: Config, provider: &dyn QuoteProvider) -> Self {
         Self {
             book,
             config,
@@ -192,7 +154,18 @@ impl Engine {
             stream_references: HashMap::new(),
             idle_since: HashMap::new(),
             last_prune_ms: i64::MIN / 2,
+            supplies: DataSource::ALL
+                .into_iter()
+                .flat_map(|source| {
+                    [Market::Spot, Market::Perpetual].map(|market| Listing::new(source, market))
+                })
+                .map(|listing| (listing, provider.supply(listing)))
+                .collect(),
         }
+    }
+
+    fn supply(&self, listing: Listing) -> Supply {
+        self.supplies[&listing]
     }
 
     pub fn poll_interval_ms(&self) -> i64 {
@@ -321,22 +294,23 @@ impl Engine {
 
     pub fn provider_health(&self) -> Vec<AlertProviderHealth> {
         let wanted = self.wanted();
-        let mut sources: Vec<DataSource> = wanted.values().map(|value| value.source).collect();
-        sources.sort_by_key(|source| source_order(*source));
-        sources.dedup();
-        sources
+        let mut listings: Vec<Listing> = wanted.values().map(InstrumentId::listing).collect();
+        listings.sort_by_key(|listing| listing_order(*listing));
+        listings.dedup();
+        listings
             .into_iter()
-            .map(|source| {
-                let state = self.sources.get(&source).cloned().unwrap_or_default();
+            .map(|listing| {
+                let state = self.sources.get(&listing).cloned().unwrap_or_default();
                 let has_data_gap = wanted.iter().any(|(key, instrument)| {
-                    instrument.source == source
+                    instrument.listing() == listing
                         && self
                             .known
                             .get(key)
                             .is_none_or(|quote| !quote.freshness.is_current())
                 });
                 AlertProviderHealth {
-                    source,
+                    source: listing.source,
+                    market: listing.market,
                     last_successful_quote_ms: state.last_successful_quote_ms,
                     last_error: state.last_error,
                     retry_at_ms: (state.next_allowed_ms > 0).then_some(state.next_allowed_ms),
@@ -347,13 +321,13 @@ impl Engine {
     }
 
     /// The products the shared socket of `source` should carry, sorted.
-    pub fn stream_products(&self, source: DataSource) -> Vec<String> {
-        let mut products: Vec<String> = self
+    pub fn stream_products(&self, source: DataSource) -> Vec<VenueSymbol> {
+        let mut products: Vec<VenueSymbol> = self
             .stream_products
             .get(&source)
             .map(|products| products.keys().cloned().collect())
             .unwrap_or_default();
-        products.sort();
+        products.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         products
     }
 
@@ -365,7 +339,7 @@ impl Engine {
             return;
         }
         for (key, instrument) in &wanted {
-            if instrument.source == DataSource::CoinMarketCap && !self.known.contains_key(key) {
+            if self.supply(instrument.listing()) == Supply::None && !self.known.contains_key(key) {
                 self.publish(
                     key,
                     WatchlistQuote::unsupported(Some(
@@ -444,13 +418,13 @@ impl Engine {
     }
 
     fn sync_streams(&mut self, wanted: &BTreeMap<String, InstrumentId>, now: i64) {
-        let mut streams: HashMap<DataSource, HashMap<String, String>> = HashMap::new();
+        let mut streams: HashMap<DataSource, HashMap<VenueSymbol, String>> = HashMap::new();
         for (key, instrument) in wanted {
-            if instrument.source.streams_quotes() {
+            if self.supply(instrument.listing()) == Supply::Streamed {
                 streams
                     .entry(instrument.source)
                     .or_default()
-                    .insert(instrument.api_symbol().to_uppercase(), key.clone());
+                    .insert(instrument.venue_symbol(), key.clone());
                 self.stream_subscribed_at.entry(key.clone()).or_insert(now);
             }
         }
@@ -464,7 +438,7 @@ impl Engine {
         self.wanted()
             .into_iter()
             .filter(|(key, instrument)| {
-                instrument.source == DataSource::DexScreener
+                self.supply(instrument.listing()) == Supply::Pools
                     && !self.chains.contains_key(key)
                     && !self.unresolved_chains.contains(key)
             })
@@ -494,68 +468,73 @@ impl Engine {
         }
     }
 
-    /// The source to poll `instrument` through, or `None` when it should not be polled now.
-    fn polled(&self, key: &str, instrument: &InstrumentId, now: i64) -> Option<DataSource> {
+    /// Whether to poll `instrument` now.
+    fn is_polled(&self, key: &str, instrument: &InstrumentId, now: i64) -> bool {
         if self.rejected.get(key).is_some_and(|until| *until > now) {
-            return None;
+            return false;
         }
-        match instrument.source {
-            DataSource::CoinMarketCap => None,
-            source if source.streams_quotes() => {
+        match self.supply(instrument.listing()) {
+            Supply::None => false,
+            // Reading what is kept costs the provider nothing, and the read is what has the venue
+            // download what it lacks: ticks don't stand in for it.
+            Supply::Streamed if instrument.source.answers_from_kept_prices() => true,
+            Supply::Streamed => {
                 // The socket supplies prices; REST fills a product it has not answered, and
                 // refreshes one it has gone quiet on, so a thin market's price never ages.
                 if let Some(last) = self.received.get(key) {
-                    return (now - last >= self.config.stream_refresh_ms).then_some(source);
+                    return now - last >= self.config.stream_refresh_ms;
                 }
-                let since = self.stream_subscribed_at.get(key)?;
-                (now - since >= self.config.stream_fallback_delay_ms).then_some(source)
+                self.stream_subscribed_at
+                    .get(key)
+                    .is_some_and(|since| now - since >= self.config.stream_fallback_delay_ms)
             }
-            DataSource::DexScreener => self
-                .chains
-                .contains_key(key)
-                .then_some(DataSource::DexScreener),
-            source => Some(source),
+            Supply::Pools => self.chains.contains_key(key),
+            Supply::Polled => true,
         }
     }
 
-    fn is_due(&self, source: DataSource, now: i64) -> bool {
-        let state = self.sources.get(&source).cloned().unwrap_or_default();
+    fn is_due(&self, listing: Listing, now: i64) -> bool {
+        let state = self.sources.get(&listing).cloned().unwrap_or_default();
         if now < state.next_allowed_ms {
             return false;
         }
         // A second of slack: rounds drift a little late.
-        now - state.last_poll_ms >= refresh_interval_secs(source) as i64 * 1_000 - 1_000
+        now - state.last_poll_ms >= refresh_interval_secs(listing.source) as i64 * 1_000 - 1_000
     }
 
-    /// One round: every due source gets one batched request.
+    /// One round: every due listing gets one batched request.
     pub fn plan(&mut self, now: i64) -> Vec<Planned> {
         let wanted = self.wanted();
         self.prune(&wanted, now);
         self.age_quotes(now);
-        let mut by_source: BTreeMap<u8, Planned> = BTreeMap::new();
+        let mut by_listing: BTreeMap<(u8, bool), Planned> = BTreeMap::new();
         for (key, instrument) in &wanted {
-            let Some(source) = self.polled(key, instrument, now) else {
+            if !self.is_polled(key, instrument, now) {
                 continue;
-            };
+            }
+            let listing = instrument.listing();
             let request = QuoteRequest {
-                symbol: instrument.api_symbol(),
+                symbol: instrument.venue_symbol(),
                 chain: self.chains.get(key).cloned(),
             };
-            by_source
-                .entry(source_order(source))
+            by_listing
+                .entry(listing_order(listing))
                 .or_insert_with(|| Planned {
-                    source,
+                    listing,
                     requests: Vec::new(),
                 })
                 .requests
                 .push((key.clone(), request));
         }
-        let plan: Vec<Planned> = by_source
+        let plan: Vec<Planned> = by_listing
             .into_values()
-            .filter(|planned| self.is_due(planned.source, now))
+            .filter(|planned| self.is_due(planned.listing, now))
             .collect();
         for planned in &plan {
-            self.sources.entry(planned.source).or_default().last_poll_ms = now;
+            self.sources
+                .entry(planned.listing)
+                .or_default()
+                .last_poll_ms = now;
         }
         plan
     }
@@ -563,32 +542,36 @@ impl Engine {
     // MARK: Applying results
 
     pub fn apply(&mut self, planned: &Planned, outcome: &Outcome, now: i64) {
-        let source = planned.source;
-        let mut state = self.sources.get(&source).cloned().unwrap_or_default();
+        let source = planned.listing.source;
+        let mut state = self
+            .sources
+            .get(&planned.listing)
+            .cloned()
+            .unwrap_or_default();
         let mut updates: HashMap<String, WatchlistQuote> = HashMap::new();
 
         // Why each failed symbol failed; the first reason wins.
-        let mut failed: HashMap<&str, &QuoteFailure> = HashMap::new();
+        let mut failed: HashMap<&str, &ProviderError> = HashMap::new();
         for (symbols, failure) in &outcome.failed {
             for symbol in symbols {
                 failed.entry(symbol.as_str()).or_insert(failure);
             }
         }
-        let source_answered = !outcome.quotes.is_empty();
+        let source_answered = !outcome.quotes.is_empty() || outcome.complete;
         match outcome.worst_failure() {
-            Some(QuoteFailure::CredentialsMissing) => {
+            Some(failure) if failure.kind == ErrorKind::MissingKey => {
                 state.next_allowed_ms = now + 60_000;
-                state.last_error = Some(QuoteFailure::CredentialsMissing.message());
+                state.last_error = Some(quote_message(failure));
             }
             Some(failure) => {
-                let (low, high) = if matches!(failure, QuoteFailure::RateLimited) {
+                let (low, high) = if failure.is_rate_limited() {
                     self.config.rate_limit_backoff
                 } else {
                     self.config.failure_backoff
                 };
                 state.backoff_secs = (state.backoff_secs * 2.0).max(low).min(high);
                 state.next_allowed_ms = now + (state.backoff_secs * 1_000.0) as i64;
-                state.last_error = Some(failure.message());
+                state.last_error = Some(quote_message(failure));
             }
             None => {
                 state.backoff_secs = 0.0;
@@ -599,30 +582,30 @@ impl Engine {
                     (!source_answered).then(|| tr!("The provider returned no quote").to_owned());
             }
         }
-        if source_answered {
+        if !outcome.quotes.is_empty() {
             state.last_successful_quote_ms = Some(now);
         }
 
         for (key, request) in &planned.requests {
-            if let Some(quote) = outcome.quotes.get(&request.symbol) {
-                let quote = self.with_stream_reference(source, key, *quote, now);
+            if let Some(quote) = outcome.quotes.get(request.symbol.as_str()) {
+                let quote = self.with_stream_reference(planned.listing, key, *quote, now);
                 updates.insert(
                     key.clone(),
-                    WatchlistQuote::from_source(source, &quote, now),
+                    WatchlistQuote::from_source((request.symbol.as_str(), source), &quote, now),
                 );
                 self.received.insert(key.clone(), now);
                 self.rejected.remove(key);
             } else if let Some(failure) = failed.get(request.symbol.as_str()) {
                 updates.insert(
                     key.clone(),
-                    match failure {
-                        QuoteFailure::CredentialsMissing => {
-                            WatchlistQuote::unsupported(Some(failure.message()))
+                    match failure.kind {
+                        ErrorKind::MissingKey => {
+                            WatchlistQuote::unsupported(Some(quote_message(failure)))
                         }
-                        _ => self.fallback(key, Some(failure.message())),
+                        _ => self.fallback(key, Some(quote_message(failure))),
                     },
                 );
-            } else if source_answered && outcome.rejected.contains(&request.symbol) {
+            } else if source_answered && outcome.rejected.contains(request.symbol.as_str()) {
                 self.rejected
                     .insert(key.clone(), now + self.config.rejected_retry_ms);
                 updates.insert(
@@ -640,7 +623,7 @@ impl Engine {
                 );
             }
         }
-        self.sources.insert(source, state);
+        self.sources.insert(planned.listing, state);
         for (key, quote) in &updates {
             self.known.insert(key.clone(), quote.clone());
         }
@@ -651,12 +634,12 @@ impl Engine {
     /// none and that tick is recent enough to still say what a day ago was.
     fn with_stream_reference(
         &self,
-        source: DataSource,
+        listing: Listing,
         key: &str,
         quote: SourceQuote,
         now: i64,
     ) -> SourceQuote {
-        if quote.previous_day_price.is_some() || !source.streams_quotes() {
+        if quote.previous_day_price.is_some() || self.supply(listing) != Supply::Streamed {
             return quote;
         }
         let reference = self
@@ -698,7 +681,9 @@ impl Engine {
             else {
                 continue;
             };
-            if evaluate_freshness(source, *confirmed, now) == Freshness::Stale {
+            let confirmed = confirmed_ms(source, quote.timestamp_ms, *confirmed);
+            let symbol = key.split_once(':').map_or("", |(_, symbol)| symbol);
+            if evaluate_freshness((symbol, source), confirmed, now) == Freshness::Stale {
                 updates.insert(key.clone(), quote.with_freshness(Freshness::Stale));
             }
         }
@@ -714,7 +699,7 @@ impl Engine {
     /// The source behind an instrument key (`SLUG:SYMBOL`).
     fn source_of(&self, key: &str) -> Option<DataSource> {
         let slug = key.split(':').next()?;
-        ALL_SOURCES
+        DataSource::ALL
             .into_iter()
             .find(|source| source.watchlist_slug() == slug)
     }
@@ -727,11 +712,9 @@ impl Engine {
         let mut latest: HashMap<String, WatchlistQuote> = HashMap::new();
         let mut heard: HashSet<DataSource> = HashSet::new();
         for tick in ticks {
-            let Some(key) = self
-                .stream_products
-                .get(&tick.source)
-                .and_then(|products| products.get(&tick.product_id.to_uppercase()))
-            else {
+            let Some(key) = self.stream_products.get(&tick.source).and_then(|products| {
+                products.get(&VenueSymbol::new(tick.source, &tick.product_id))
+            }) else {
                 continue;
             };
             if let Some(reference) = tick.quote.previous_day_price {
@@ -739,7 +722,7 @@ impl Engine {
             }
             latest.insert(
                 key.clone(),
-                WatchlistQuote::from_source(tick.source, &tick.quote, now),
+                WatchlistQuote::from_source((&tick.product_id, tick.source), &tick.quote, now),
             );
             heard.insert(tick.source);
         }
@@ -751,7 +734,7 @@ impl Engine {
             self.known.insert(key.clone(), quote.clone());
         }
         for source in heard {
-            let state = self.sources.entry(source).or_default();
+            let state = self.sources.entry(source.into()).or_default();
             state.last_successful_quote_ms = Some(now);
             state.last_error = None;
             state.next_allowed_ms = i64::MIN;
@@ -760,25 +743,17 @@ impl Engine {
     }
 }
 
-const ALL_SOURCES: [DataSource; 13] = [
-    DataSource::Binance,
-    DataSource::Coinbase,
-    DataSource::Okx,
-    DataSource::Kraken,
-    DataSource::Bybit,
-    DataSource::Gate,
-    DataSource::Mexc,
-    DataSource::CoinGecko,
-    DataSource::DexScreener,
-    DataSource::Alpaca,
-    DataSource::Polymarket,
-    DataSource::Kalshi,
-    DataSource::CoinMarketCap,
-];
+/// A stable order for listings: by source, a spot market before its perpetuals.
+fn listing_order(listing: Listing) -> (u8, bool) {
+    (
+        source_order(listing.source),
+        listing.market == Market::Perpetual,
+    )
+}
 
 /// A stable order for sources, so rounds are deterministic.
 fn source_order(source: DataSource) -> u8 {
-    ALL_SOURCES
+    DataSource::ALL
         .iter()
         .position(|candidate| *candidate == source)
         .unwrap_or(usize::MAX) as u8
@@ -794,35 +769,22 @@ const ISOLATION_BUDGET: usize = 64;
 /// Fetches a batch in provider-sized pages. When the provider rejects a page outright,
 /// halves it until the bad symbols are found, so one delisted market does not blank the
 /// list. A rate limit stops the round's remaining requests at once.
-pub fn fetch(
-    provider: &dyn QuoteProvider,
-    source: DataSource,
-    requests: &[QuoteRequest],
-) -> Outcome {
-    fetch_chunked(provider, source, requests, chunk_size(source))
-}
-
-fn fetch_chunked(
-    provider: &dyn QuoteProvider,
-    source: DataSource,
-    requests: &[QuoteRequest],
-    size: usize,
-) -> Outcome {
+pub fn fetch(provider: &dyn QuoteProvider, listing: Listing, requests: &[QuoteRequest]) -> Outcome {
     let mut budget = ISOLATION_BUDGET;
     let mut merged = Outcome::default();
-    let mut limited: Option<QuoteFailure> = None;
-    for page in requests.chunks(size.max(1)) {
+    let mut limited: Option<ProviderError> = None;
+    for page in requests.chunks(provider.batch_size(listing).max(1)) {
         if let Some(failure) = &limited {
             merged.absorb(Outcome::failing(symbols(page), failure.clone()));
             continue;
         }
-        let part = fetch_page(provider, source, page, &mut budget);
+        let part = fetch_page(provider, listing, page, &mut budget);
         if part
             .failed
             .iter()
-            .any(|(_, failure)| matches!(failure, QuoteFailure::RateLimited))
+            .any(|(_, failure)| failure.is_rate_limited())
         {
-            limited = Some(QuoteFailure::RateLimited);
+            limited = Some(ProviderError::new(listing, ErrorKind::RateLimited));
         }
         merged.absorb(part);
     }
@@ -832,50 +794,50 @@ fn fetch_chunked(
 fn symbols(requests: &[QuoteRequest]) -> Vec<String> {
     requests
         .iter()
-        .map(|request| request.symbol.clone())
+        .map(|request| request.symbol.as_str().to_owned())
         .collect()
 }
 
 /// One page: asks the provider; on a rejection, isolates the refused symbols.
 fn fetch_page(
     provider: &dyn QuoteProvider,
-    source: DataSource,
+    listing: Listing,
     requests: &[QuoteRequest],
     budget: &mut usize,
 ) -> Outcome {
-    let mut rejection = String::new();
-    let outcome = bisect(provider, source, requests, budget, &mut rejection);
+    let outcome = bisect(provider, listing, requests, budget);
     // Every symbol of a page refused one by one is the page's fault, not theirs: a request
     // the provider will not take (a revoked key, a region, a changed endpoint) must back
-    // the source off, not mark a whole library as unknown markets.
+    // the source off, not mark a whole library as unknown markets. Refusals that are the
+    // provider's own word (`Outcome::complete`) stand.
     if requests.len() > 1
+        && !outcome.complete
         && outcome.quotes.is_empty()
         && outcome.failed.is_empty()
         && outcome.rejected.len() == requests.len()
     {
-        return Outcome::failing(symbols(requests), QuoteFailure::Failed(rejection));
+        return Outcome::failing(
+            symbols(requests),
+            ProviderError::new(listing, ErrorKind::Unisolated),
+        );
     }
     outcome
 }
 
 fn bisect(
     provider: &dyn QuoteProvider,
-    source: DataSource,
+    listing: Listing,
     requests: &[QuoteRequest],
     budget: &mut usize,
-    rejection: &mut String,
 ) -> Outcome {
-    match provider.quotes(source, requests) {
+    match provider.quotes(listing, requests) {
         Ok(outcome) => outcome,
-        Err(QuoteFailure::Rejected(message)) => {
-            if rejection.is_empty() {
-                *rejection = message.clone();
-            }
+        Err(failure) if failure.kind.scope() == Scope::Symbol => {
             if requests.len() <= 1 {
                 return Outcome {
                     rejected: requests
                         .iter()
-                        .map(|request| request.symbol.clone())
+                        .map(|request| request.symbol.as_str().to_owned())
                         .collect(),
                     ..Outcome::default()
                 };
@@ -883,21 +845,24 @@ fn bisect(
             if *budget < 2 {
                 return Outcome::failing(
                     symbols(requests),
-                    QuoteFailure::Failed(format!("{message} (too many markets to isolate)")),
+                    ProviderError::new(listing, ErrorKind::Unisolated),
                 );
             }
             *budget -= 2;
             let (first, second) = requests.split_at(requests.len() / 2);
-            let mut merged = bisect(provider, source, first, budget, rejection);
+            let mut merged = bisect(provider, listing, first, budget);
             // A rate limit in one half means the other half would meet it too.
             if merged
                 .failed
                 .iter()
-                .any(|(_, failure)| matches!(failure, QuoteFailure::RateLimited))
+                .any(|(_, failure)| failure.is_rate_limited())
             {
-                merged.absorb(Outcome::failing(symbols(second), QuoteFailure::RateLimited));
+                merged.absorb(Outcome::failing(
+                    symbols(second),
+                    ProviderError::new(listing, ErrorKind::RateLimited),
+                ));
             } else {
-                merged.absorb(bisect(provider, source, second, budget, rejection));
+                merged.absorb(bisect(provider, listing, second, budget));
             }
             merged
         }
@@ -910,7 +875,7 @@ fn bisect(
 pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn() -> i64) {
     let missing = lock(engine).missing_chains();
     for instrument in missing {
-        let chain = provider.resolve_chain(&instrument.symbol);
+        let chain = provider.resolve_chain(instrument.source, &instrument.symbol);
         lock(engine).set_chain(&instrument, chain);
     }
 
@@ -927,7 +892,7 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
                     .iter()
                     .map(|(_, request)| request.clone())
                     .collect();
-                scope.spawn(move || fetch(provider, planned.source, &requests))
+                scope.spawn(move || fetch(provider, planned.listing, &requests))
             })
             .collect();
         handles
@@ -939,9 +904,9 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
                         planned
                             .requests
                             .iter()
-                            .map(|(_, request)| request.symbol.clone())
+                            .map(|(_, request)| request.symbol.as_str().to_owned())
                             .collect(),
-                        QuoteFailure::Failed("Quote worker crashed".to_owned()),
+                        ProviderError::interrupted(planned.listing),
                     )
                 })
             })
@@ -957,16 +922,21 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
 
 #[cfg(test)]
 mod tests {
+    use super::super::provider::LiveProvider;
     use super::*;
     use crate::model::watchlist::quote::Freshness;
+    use degenview_market::ports::fakes::Rig;
+    use degenview_market::ports::http;
+    use degenview_market::venues::Venues;
     use std::sync::Arc;
 
-    /// Answers from a table and records every call.
-    #[derive(Default)]
+    /// Answers from a table and records every call. What a source can do, and how many markets
+    /// its calls carry, are those of the real venues built on fake ports.
     struct FakeProvider {
+        venues: Venues,
         prices: Mutex<HashMap<String, f64>>,
         reject: Mutex<HashSet<String>>,
-        failure: Mutex<Option<QuoteFailure>>,
+        failure: Mutex<Option<ProviderError>>,
         /// A request holding any of these symbols fails as a page, not as a symbol.
         page_fails: Mutex<HashSet<String>>,
         /// Every request is refused as if it named an unknown symbol.
@@ -977,9 +947,27 @@ mod tests {
         chains: Mutex<HashMap<String, String>>,
         /// Answers carry no price a day ago, as Kraken's REST ticker does not.
         without_reference: Mutex<bool>,
+        /// How many markets one call carries; the real venue's own when not set.
+        batch: Mutex<Option<usize>>,
     }
 
     impl FakeProvider {
+        fn new() -> Self {
+            Self {
+                venues: Venues::new(&Rig::new().context()),
+                prices: Mutex::default(),
+                reject: Mutex::default(),
+                failure: Mutex::default(),
+                page_fails: Mutex::default(),
+                reject_all: Mutex::default(),
+                limit_after: Mutex::default(),
+                calls: Mutex::default(),
+                chains: Mutex::default(),
+                without_reference: Mutex::default(),
+                batch: Mutex::default(),
+            }
+        }
+
         fn price(&self, symbol: &str, price: f64) {
             self.prices.lock().unwrap().insert(symbol.to_owned(), price);
         }
@@ -989,16 +977,23 @@ mod tests {
     }
 
     impl QuoteProvider for FakeProvider {
+        fn supply(&self, listing: Listing) -> Supply {
+            Supply::of(self.venues.venue(listing.source), listing.market)
+        }
+
         fn quotes(
             &self,
-            source: DataSource,
+            listing: Listing,
             requests: &[QuoteRequest],
-        ) -> Result<Outcome, QuoteFailure> {
-            let mut symbols: Vec<String> = requests.iter().map(|r| r.symbol.clone()).collect();
+        ) -> Result<Outcome, ProviderError> {
+            let mut symbols: Vec<String> = requests
+                .iter()
+                .map(|r| r.symbol.as_str().to_owned())
+                .collect();
             symbols.sort();
             let made = {
                 let mut calls = self.calls.lock().unwrap();
-                calls.push((source, symbols));
+                calls.push((listing.source, symbols));
                 calls.len()
             };
             if let Some(failure) = self.failure.lock().unwrap().clone() {
@@ -1010,32 +1005,32 @@ mod tests {
                 .unwrap()
                 .is_some_and(|after| made > after)
             {
-                return Err(QuoteFailure::RateLimited);
+                return Err(ProviderError::new(listing, ErrorKind::RateLimited));
             }
             if self
                 .page_fails
                 .lock()
                 .unwrap()
                 .iter()
-                .any(|symbol| requests.iter().any(|r| &r.symbol == symbol))
+                .any(|symbol| requests.iter().any(|r| r.symbol.as_str() == symbol))
             {
-                return Err(QuoteFailure::Failed("page failed".to_owned()));
+                return Err(ProviderError::refused(listing, "page failed"));
             }
             if *self.reject_all.lock().unwrap() {
-                return Err(QuoteFailure::Rejected("HTTP 400".to_owned()));
+                return Err(ProviderError::new(listing, ErrorKind::UnknownSymbol));
             }
             let rejects = self.reject.lock().unwrap();
-            if requests.iter().any(|r| rejects.contains(&r.symbol)) {
-                return Err(QuoteFailure::Rejected("unknown symbol".to_owned()));
+            if requests.iter().any(|r| rejects.contains(r.symbol.as_str())) {
+                return Err(ProviderError::new(listing, ErrorKind::UnknownSymbol));
             }
             let prices = self.prices.lock().unwrap();
             Ok(Outcome::from_quotes(
                 requests
                     .iter()
                     .filter_map(|r| {
-                        prices.get(&r.symbol).map(|price| {
+                        prices.get(r.symbol.as_str()).map(|price| {
                             (
-                                r.symbol.clone(),
+                                r.symbol.as_str().to_owned(),
                                 SourceQuote {
                                     price: *price,
                                     previous_day_price: (!*self.without_reference.lock().unwrap())
@@ -1049,7 +1044,16 @@ mod tests {
             ))
         }
 
-        fn resolve_chain(&self, address: &str) -> Option<String> {
+        fn batch_size(&self, listing: Listing) -> usize {
+            self.batch.lock().unwrap().unwrap_or_else(|| {
+                self.venues
+                    .venue(listing.source)
+                    .quotes()
+                    .map_or(0, |venue| venue.batch_size(listing.market))
+            })
+        }
+
+        fn resolve_chain(&self, _: DataSource, address: &str) -> Option<String> {
             self.chains.lock().unwrap().get(address).cloned()
         }
     }
@@ -1072,8 +1076,13 @@ mod tests {
 
     fn setup() -> (Arc<Mutex<Engine>>, WatchlistQuoteBook, Arc<FakeProvider>) {
         let book = WatchlistQuoteBook::default();
-        let engine = Arc::new(Mutex::new(Engine::new(book.clone(), Config::default())));
-        (engine, book, Arc::new(FakeProvider::default()))
+        let provider = Arc::new(FakeProvider::new());
+        let engine = Arc::new(Mutex::new(Engine::new(
+            book.clone(),
+            Config::default(),
+            provider.as_ref(),
+        )));
+        (engine, book, provider)
     }
 
     fn round(engine: &Mutex<Engine>, provider: &FakeProvider, now: i64) {
@@ -1127,6 +1136,159 @@ mod tests {
             Some(100.0),
             "price/previous-1 with previous = price/2"
         );
+    }
+
+    /// The real venues on the fake ports, asked as the engine's provider.
+    struct Venue(Rig);
+
+    impl Venue {
+        fn answering(fragment: &str, body: &str) -> Self {
+            let rig = Rig::new();
+            rig.http.on(fragment, body);
+            Self(rig)
+        }
+
+        fn failing(fragment: &str, error: http::Error) -> Self {
+            let rig = Rig::new();
+            rig.http.fail(fragment, error);
+            Self(rig)
+        }
+
+        /// One round of the engine against the venues.
+        fn round(&self, engine: &Mutex<Engine>, now: i64) {
+            let venues = Venues::new(&self.0.context());
+            poll(engine, &LiveProvider::over(&venues, |_, _| {}), &|| now);
+        }
+    }
+
+    const FUTURES_LIST: &str = "/ticker/24hr";
+
+    #[test]
+    fn a_delisted_perpetual_asked_by_name_is_unknown_and_does_not_back_its_market_off() {
+        let (engine, book, _) = setup();
+        let gone = id(DataSource::Binance, "OMGUSDT.P");
+        lock(&engine).update(1, vec![gone.clone()], true, T0);
+        // What the futures API answers, with HTTP 200, for a contract that has settled.
+        Venue::answering(FUTURES_LIST, "{}").round(&engine, T0);
+        assert_eq!(book.get(&gone).unwrap().freshness, Freshness::Unavailable);
+        assert_eq!(lock(&engine).provider_health()[0].last_error, None);
+    }
+
+    #[test]
+    fn perpetuals_the_whole_list_lacks_are_unknown_even_when_none_asked_is_listed() {
+        let (engine, book, _) = setup();
+        let gone = [
+            id(DataSource::Binance, "OMGUSDT.P"),
+            id(DataSource::Binance, "WAVESUSDT.P"),
+        ];
+        lock(&engine).update(1, gone.to_vec(), true, T0);
+
+        Venue::answering(FUTURES_LIST, r#"[{"symbol":"BTCUSDT","lastPrice":"1"}]"#)
+            .round(&engine, T0);
+
+        for instrument in &gone {
+            let quote = book.get(instrument).unwrap();
+            assert_eq!(quote.freshness, Freshness::Unavailable);
+            assert_eq!(
+                quote.note.as_deref(),
+                Some("The provider doesn't know this market")
+            );
+        }
+        assert_eq!(lock(&engine).provider_health()[0].last_error, None);
+    }
+
+    #[test]
+    fn an_empty_futures_list_is_a_failure_and_names_no_market_unknown() {
+        let (engine, book, _) = setup();
+        let held = [
+            id(DataSource::Binance, "BTCUSDT.P"),
+            id(DataSource::Binance, "ETHUSDT.P"),
+        ];
+        lock(&engine).update(1, held.to_vec(), true, T0);
+
+        Venue::answering(FUTURES_LIST, "[]").round(&engine, T0);
+
+        assert_eq!(
+            lock(&engine).provider_health()[0].last_error.as_deref(),
+            Some("Binance perp sent an answer DegenView could not read")
+        );
+        assert_ne!(
+            book.get(&held[0]).and_then(|quote| quote.note).as_deref(),
+            Some("The provider doesn't know this market")
+        );
+    }
+
+    #[test]
+    fn a_perpetual_refused_by_name_is_unknown_and_does_not_back_its_market_off() {
+        let (engine, book, _) = setup();
+        let gone = id(DataSource::Binance, "GONEUSDT.P");
+        lock(&engine).update(1, vec![gone.clone()], true, T0);
+        Venue::failing(FUTURES_LIST, http::Error::Status(400)).round(&engine, T0);
+        assert_eq!(book.get(&gone).unwrap().freshness, Freshness::Unavailable);
+        assert_eq!(lock(&engine).provider_health()[0].last_error, None);
+    }
+
+    #[test]
+    fn a_perpetual_missing_from_the_complete_list_is_unknown_even_when_asked_alone() {
+        let (engine, book, _) = setup();
+        let gone = id(DataSource::Binance, "GONEUSDT.P");
+        lock(&engine).update(1, vec![gone.clone()], true, T0);
+        Venue::answering(FUTURES_LIST, r#"[{"symbol":"BTCUSDT","lastPrice":"1"}]"#)
+            .round(&engine, T0);
+        assert_eq!(book.get(&gone).unwrap().freshness, Freshness::Unavailable);
+        assert_eq!(lock(&engine).provider_health()[0].last_error, None);
+    }
+
+    #[test]
+    fn a_perpetual_is_asked_for_apart_from_spot_and_fails_alone() {
+        let book = WatchlistQuoteBook::default();
+        let config = Config {
+            failure_backoff: (600.0, 600.0),
+            ..Config::default()
+        };
+        let provider = Arc::new(FakeProvider::new());
+        let engine = Arc::new(Mutex::new(Engine::new(
+            book.clone(),
+            config,
+            provider.as_ref(),
+        )));
+        provider.price("BTCUSDT", 100.0);
+        provider.price("BTCUSDT.P", 101.0);
+        provider
+            .page_fails
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT.P".to_owned());
+        let spot = id(DataSource::Binance, "BTCUSDT");
+        let perp = id(DataSource::Binance, "BTCUSDT.P");
+        lock(&engine).update(1, vec![spot.clone(), perp.clone()], true, T0);
+
+        round(&engine, &provider, T0);
+        let mut calls = provider.calls();
+        calls.sort_by_key(|(_, symbols)| symbols.clone());
+        assert_eq!(
+            calls,
+            [
+                (DataSource::Binance, vec!["BTCUSDT".into()]),
+                (DataSource::Binance, vec!["BTCUSDT.P".into()]),
+            ]
+        );
+        assert_eq!(last(&book, &spot), Some(100.0));
+        assert_eq!(last(&book, &perp), None);
+
+        // Health is per listing, so the failing API is named and spot reads as healthy.
+        let health: Vec<(Market, bool)> = lock(&engine)
+            .provider_health()
+            .into_iter()
+            .map(|health| (health.market, health.last_error.is_some()))
+            .collect();
+        assert_eq!(health, [(Market::Spot, false), (Market::Perpetual, true)]);
+
+        // Only the perpetual's API backs off: spot is asked again at its own interval.
+        let again = T0 + refresh_interval_secs(DataSource::Binance) as i64 * 1_000;
+        let planned = lock(&engine).plan(again);
+        let listings: Vec<Listing> = planned.iter().map(|planned| planned.listing).collect();
+        assert_eq!(listings, [Listing::from(DataSource::Binance)]);
     }
 
     #[test]
@@ -1260,6 +1422,39 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_as_big_as_the_provider_says_a_call_carries() {
+        let (engine, book, provider) = setup();
+        *provider.batch.lock().unwrap() = Some(3);
+        let markets = many_binance(&engine, &provider, 7);
+        round(&engine, &provider, T0);
+        let mut pages: Vec<usize> = provider
+            .calls()
+            .into_iter()
+            .map(|(_, symbols)| symbols.len())
+            .collect();
+        pages.sort_unstable();
+        assert_eq!(pages, [1, 3, 3]);
+        assert!(
+            markets
+                .iter()
+                .all(|market| last(&book, market) == Some(10.0))
+        );
+    }
+
+    #[test]
+    fn only_a_source_whose_markets_are_pools_has_networks_to_look_up() {
+        let (engine, _, _) = setup();
+        let pool = id(DataSource::DexScreener, "0xabc");
+        let pairs = [
+            id(DataSource::Binance, "BTCUSDT"),
+            id(DataSource::Kraken, "XBT/USD"),
+            pool.clone(),
+        ];
+        lock(&engine).update(1, pairs.to_vec(), true, T0);
+        assert_eq!(lock(&engine).missing_chains(), [pool]);
+    }
+
+    #[test]
     fn a_failed_page_keeps_the_prices_of_the_pages_that_answered() {
         let (engine, book, provider) = setup();
         let markets = many_binance(&engine, &provider, 250);
@@ -1275,13 +1470,16 @@ mod tests {
         assert_eq!(book.get(&markets[249]).unwrap().freshness, Freshness::Live);
         let failed = book.get(&markets[150]).unwrap();
         assert_eq!(failed.freshness, Freshness::Unavailable);
-        assert_eq!(failed.note.as_deref(), Some("page failed"));
+        assert_eq!(failed.note.as_deref(), Some("Binance error: page failed"));
         let health = lock(&engine).provider_health();
         let binance = health
             .iter()
             .find(|health| health.source == DataSource::Binance)
             .unwrap();
-        assert_eq!(binance.last_error.as_deref(), Some("page failed"));
+        assert_eq!(
+            binance.last_error.as_deref(),
+            Some("Binance error: page failed")
+        );
         assert_eq!(
             binance.last_successful_quote_ms,
             Some(T0),
@@ -1326,7 +1524,10 @@ mod tests {
             .iter()
             .find(|health| health.source == DataSource::Binance)
             .unwrap();
-        assert!(binance.last_error.is_some());
+        assert_eq!(
+            binance.last_error.as_deref(),
+            Some("Binance refused the request, and the markets at fault could not be singled out")
+        );
         assert!(
             binance.retry_at_ms.is_some(),
             "backed off, not retried at once"
@@ -1338,6 +1539,84 @@ mod tests {
         let before = provider.calls().len();
         round(&engine, &provider, T0 + 1_000);
         assert_eq!(provider.calls().len(), before, "the backoff holds");
+    }
+
+    #[test]
+    fn only_an_unknown_symbol_is_searched_for_every_other_failure_backs_the_source_off() {
+        use degenview_market::ports::http;
+        for kind in [
+            ErrorKind::Unauthorized,
+            ErrorKind::Blocked,
+            ErrorKind::Transport(http::Error::Status(500)),
+            ErrorKind::Malformed("expected a ticker list".to_owned()),
+            ErrorKind::Refused(Some("System is busy".to_owned())),
+        ] {
+            let (engine, book, provider) = setup();
+            let failure = ProviderError::new(DataSource::Binance, kind.clone());
+            *provider.failure.lock().unwrap() = Some(failure.clone());
+            let markets = many_binance(&engine, &provider, 16);
+            round(&engine, &provider, T0);
+            assert_eq!(provider.calls().len(), 1, "{kind:?}: no halving");
+            let health = lock(&engine).provider_health();
+            let binance = health
+                .iter()
+                .find(|health| health.source == DataSource::Binance)
+                .unwrap();
+            assert_eq!(
+                binance.last_error,
+                Some(quote_message(&failure)),
+                "{kind:?}"
+            );
+            assert!(binance.retry_at_ms.is_some(), "{kind:?}: backed off");
+            assert_eq!(book.get(&markets[0]).unwrap().last, None);
+        }
+    }
+
+    fn thirty_three_mexc_markets(engine: &Mutex<Engine>) -> Vec<InstrumentId> {
+        let markets: Vec<InstrumentId> = (0..33)
+            .map(|index| id(DataSource::Mexc, &format!("S{index:02}USDT")))
+            .collect();
+        lock(engine).update(1, markets.clone(), true, T0);
+        markets
+    }
+
+    #[test]
+    fn a_400_to_a_request_for_the_whole_list_is_one_request_and_a_backoff() {
+        // MEXC's `/ticker/24hr` (like Gate.io's `/tickers`: see the venues' tests) names no
+        // market, so its 400 names none either: halving the rows would ask for the same list
+        // over and over. (Gate.io is quoted from its socket first, so it makes no request here.)
+        let (engine, book, _) = setup();
+        let venue = Venue::failing(FUTURES_LIST, http::Error::Status(400));
+        let markets = thirty_three_mexc_markets(&engine);
+        venue.round(&engine, T0);
+        assert_eq!(venue.0.http.urls().len(), 1, "no halving");
+        let failure = ProviderError::new(
+            DataSource::Mexc,
+            ErrorKind::Transport(http::Error::Status(400)),
+        );
+        let health = lock(&engine).provider_health();
+        let state = health
+            .iter()
+            .find(|health| health.source == DataSource::Mexc)
+            .unwrap();
+        assert_eq!(state.last_error, Some(quote_message(&failure)));
+        assert!(state.retry_at_ms.is_some(), "backed off");
+        assert_eq!(book.get(&markets[0]).unwrap().last, None);
+        venue.round(&engine, T0 + 1_000);
+        assert_eq!(venue.0.http.urls().len(), 1, "the backoff holds");
+    }
+
+    #[test]
+    fn an_unknown_symbol_code_in_the_answer_to_the_whole_list_is_one_request_and_a_backoff() {
+        // MEXC's whole ticker names no symbol, so "invalid symbol" there is not about any of the
+        // rows: the engine must not halve them looking for it.
+        let (engine, book, _) = setup();
+        let venue = Venue::answering(FUTURES_LIST, r#"{"code":-1121,"msg":"Invalid symbol."}"#);
+        let markets = thirty_three_mexc_markets(&engine);
+        venue.round(&engine, T0);
+        assert_eq!(venue.0.http.urls().len(), 1, "no halving");
+        assert!(lock(&engine).provider_health()[0].retry_at_ms.is_some());
+        assert_eq!(book.get(&markets[0]).unwrap().last, None);
     }
 
     #[test]
@@ -1444,7 +1723,8 @@ mod tests {
         lock(&engine).update(1, vec![btc.clone(), gecko.clone()], true, T0);
         round(&engine, &provider, T0);
 
-        *provider.failure.lock().unwrap() = Some(QuoteFailure::Failed("boom".into()));
+        *provider.failure.lock().unwrap() =
+            Some(ProviderError::refused(DataSource::Binance, "boom"));
         round(&engine, &provider, T0 + 5_000);
         let quote = book.get(&btc).unwrap();
         assert_eq!(quote.last, Some(100.0), "last price kept");
@@ -1454,7 +1734,7 @@ mod tests {
             .iter()
             .find(|health| health.source == DataSource::Binance)
             .unwrap();
-        assert_eq!(binance.last_error.as_deref(), Some("boom"));
+        assert_eq!(binance.last_error.as_deref(), Some("Binance error: boom"));
         assert_eq!(binance.last_successful_quote_ms, Some(T0));
         assert!(binance.retry_at_ms.is_some());
         assert!(binance.has_data_gap);
@@ -1489,7 +1769,10 @@ mod tests {
     #[test]
     fn a_failure_with_no_history_says_why_instead_of_a_bare_dash() {
         let (engine, book, provider) = setup();
-        *provider.failure.lock().unwrap() = Some(QuoteFailure::RateLimited);
+        *provider.failure.lock().unwrap() = Some(ProviderError::new(
+            DataSource::Binance,
+            ErrorKind::RateLimited,
+        ));
         let btc = id(DataSource::Binance, "BTCUSDT");
         lock(&engine).update(1, vec![btc.clone()], true, T0);
         round(&engine, &provider, T0);
@@ -1502,7 +1785,10 @@ mod tests {
     #[test]
     fn a_rate_limit_backs_off_further_than_a_plain_failure() {
         let (engine, _book, provider) = setup();
-        *provider.failure.lock().unwrap() = Some(QuoteFailure::RateLimited);
+        *provider.failure.lock().unwrap() = Some(ProviderError::new(
+            DataSource::Binance,
+            ErrorKind::RateLimited,
+        ));
         lock(&engine).update(1, vec![id(DataSource::Binance, "BTCUSDT")], true, T0);
         round(&engine, &provider, T0);
         round(&engine, &provider, T0 + 14_000);
@@ -1574,13 +1860,24 @@ mod tests {
     #[test]
     fn missing_credentials_mark_stocks_unsupported_and_retry_after_a_minute() {
         let (engine, book, provider) = setup();
-        *provider.failure.lock().unwrap() = Some(QuoteFailure::CredentialsMissing);
+        *provider.failure.lock().unwrap() = Some(ProviderError::new(
+            DataSource::Alpaca,
+            ErrorKind::MissingKey,
+        ));
         let aapl = id(DataSource::Alpaca, "AAPL");
         lock(&engine).update(1, vec![aapl.clone()], true, T0);
         round(&engine, &provider, T0);
         let quote = book.get(&aapl).unwrap();
         assert_eq!(quote.freshness, Freshness::Unsupported);
-        assert!(quote.note.unwrap().contains("Alpaca"));
+        assert_eq!(
+            quote.note.as_deref(),
+            Some("Add your Alpaca API key in Settings to see stock quotes"),
+            "a row says what the key is for, not what a chart needs"
+        );
+        assert_eq!(
+            lock(&engine).provider_health()[0].last_error.as_deref(),
+            Some("Add your Alpaca API key in Settings to see stock quotes")
+        );
         round(&engine, &provider, T0 + 30_000);
         assert_eq!(provider.calls().len(), 1);
         round(&engine, &provider, T0 + 61_000);
@@ -1614,7 +1911,7 @@ mod tests {
         lock(&engine).update(1, vec![btc.clone()], true, T0);
         assert_eq!(
             lock(&engine).stream_products(DataSource::Coinbase),
-            vec!["BTC-USD".to_owned()]
+            vec![VenueSymbol::new(DataSource::Coinbase, "BTC-USD")]
         );
 
         // The socket has not answered yet: REST waits out the fallback delay.
@@ -1640,6 +1937,21 @@ mod tests {
     }
 
     #[test]
+    fn a_source_that_answers_from_kept_prices_is_asked_however_often_its_socket_ticks() {
+        let (engine, _book, _provider) = setup();
+        let eurusd = id(DataSource::Tiingo, "eurusd");
+        lock(&engine).update(1, vec![eurusd], true, T0);
+        for second in [5, 10, 15] {
+            let now = T0 + second * 1_000;
+            let mut ticked = tick("eurusd", 1.1, None);
+            ticked.source = DataSource::Tiingo;
+            lock(&engine).receive_ticks(vec![ticked], now);
+            let plan = lock(&engine).plan(now);
+            assert_eq!(plan.len(), 1, "at {second} s");
+        }
+    }
+
+    #[test]
     fn ticks_for_unwatched_products_are_ignored_and_hiding_closes_the_socket_set() {
         let (engine, book, _provider) = setup();
         let btc = id(DataSource::Coinbase, "BTC-USD");
@@ -1655,6 +1967,15 @@ mod tests {
                 .stream_products(DataSource::Coinbase)
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_tick_is_matched_to_its_market_through_the_venues_grammar() {
+        let (engine, book, _provider) = setup();
+        let btc = id(DataSource::Coinbase, "BTC-USD");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        lock(&engine).receive_ticks(vec![tick("btc-usd", 42.0, None)], T0);
+        assert_eq!(last(&book, &btc), Some(42.0));
     }
 
     #[test]
@@ -1718,11 +2039,11 @@ mod tests {
         lock(&engine).update(1, vec![okx.clone(), coinbase.clone()], true, T0);
         assert_eq!(
             lock(&engine).stream_products(DataSource::Okx),
-            vec!["BTC-USDT".to_owned()]
+            vec![VenueSymbol::new(DataSource::Okx, "BTC-USDT")]
         );
         assert_eq!(
             lock(&engine).stream_products(DataSource::Coinbase),
-            vec!["BTC-USD".to_owned()]
+            vec![VenueSymbol::new(DataSource::Coinbase, "BTC-USD")]
         );
 
         // A Coinbase tick under an OKX product's name does not reach the OKX market.
@@ -1759,8 +2080,29 @@ mod tests {
         lock(&engine).update(1, vec![id(DataSource::Coinbase, "eth")], true, T0);
         assert_eq!(
             lock(&engine).stream_products(DataSource::Coinbase),
-            vec!["ETH-USD".to_owned()]
+            vec![VenueSymbol::new(DataSource::Coinbase, "ETH-USD")]
         );
+    }
+
+    #[test]
+    fn a_market_is_asked_for_by_its_id_whatever_it_was_typed_as() {
+        let (engine, _book, provider) = setup();
+        for (source, typed, named) in [
+            (DataSource::Alpaca, "aapl", "AAPL"),
+            (DataSource::Oanda, "eur_usd", "EUR_USD"),
+            (DataSource::CoinGecko, "Bitcoin", "bitcoin"),
+            (DataSource::Binance, "btc/usdt", "BTCUSDT"),
+        ] {
+            lock(&engine).update(1, vec![id(source, typed)], true, T0);
+            round(&engine, &provider, T0);
+            let asked: Vec<_> = provider
+                .calls()
+                .into_iter()
+                .filter(|(asked, _)| *asked == source)
+                .flat_map(|(_, symbols)| symbols)
+                .collect();
+            assert_eq!(asked, [named.to_owned()], "{source:?} {typed}");
+        }
     }
 
     #[test]
@@ -1811,7 +2153,7 @@ mod tests {
             .map(|index| id(DataSource::Coinbase, &format!("A{index}-USD")))
             .collect();
         for instrument in &instruments {
-            provider.price(&instrument.api_symbol(), 1.0);
+            provider.price(&instrument.canonical_symbol(), 1.0);
         }
         lock(&engine).update(1, instruments, true, T0);
         round(&engine, &provider, T0 + 10_000);

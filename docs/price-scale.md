@@ -55,15 +55,18 @@ series' reference.
 
 `PriceScale::axis_ticks` is the one list the grid lines and the labels come from (the grid and the
 axis-width pass used to build it twice). In a relative mode the ticks are picked **in the value the
-axis shows**, with the same nice steps as a price axis (1, 2, 2.5, 5 x 10^n), then mapped back to
-prices: `-10%`, `0%`, `+10%` are round, `0%` / `100` lie exactly on the reference, and a grid line
-never sits away from its label. Logarithmic uses the existing decade ticks.
+axis shows**, with the same steps as a price axis (`degenview_chart_core::axis::price`, TradingView's;
+a change is read to two decimals), then mapped back to prices: `-10%`, `0%`, `+10%` are round, `0%` /
+`100` lie exactly on the reference, and a grid line never sits away from its label. The round labels
+are bold, as on any price axis. Logarithmic works its step out again after every label, as
+TradingView does, so labels crowd toward the low prices.
 
 Labels: Percent carries its sign and never reads `-0%` (zero is `0%`); places follow the tick step
 (`+2.5%`) and a tag writes two (`+12.35%`); Indexed is a plain number; thousands are grouped. The
 axis is as wide as the widest of the tick and tag labels, measured in the mode's own text.
 
-On the axis column the **tags** read as the axis does: the last-price tag, the constructed-bar tag,
+On the axis column the **tags** read as the axis does: the last-price tag (its countdown row is a
+time, never a price, and is not touched by the mode), the constructed-bar tag,
 the crosshair pill and a drawing's price tag. **Everything else keeps real prices**: the header and
 the OHLC legend, alert tags and paper order/position pills (trading semantics), Fibonacci and Gann labels, ruler,
 arrow and price-label text, high/low markers, "Copy price", the order and alert entries, indicator
@@ -71,8 +74,8 @@ panes (they have a scale of their own that the mode never touches) and Pine labe
 
 ## Logarithmic
 
-Logarithmic keeps its existing behaviour (margins in log space, drag and zoom by ratio, decade
-ticks, regression in logs; a retracement's and an extension's levels by the ratio of the prices when
+Logarithmic keeps its existing behaviour (margins in log space, drag and zoom by ratio, regression
+in logs; a retracement's and an extension's levels by the ratio of the prices when
 their "levels based on log scale" switch is on). What is new is the rule for a price a logarithm cannot
 take. If the visible range holds a price at or below zero (an oscillator crossing zero, a negative
 series) the frame is **drawn linear**, consistently: the range, the ticks and the map all agree, no

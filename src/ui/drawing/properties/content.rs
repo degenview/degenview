@@ -3,7 +3,7 @@
 
 use super::DrawingProperties;
 use super::rows::{Page, toggle_row};
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::Geometry;
 use crate::ui::chart::settings::style::number_field;
 use crate::ui::icons::Icon;
@@ -34,10 +34,10 @@ impl DrawingProperties {
 
         page.section(ui, tr!("Name"), None);
         let mut name = image.name.clone();
-        let focused_id = Id::new("drawing-image-name");
+        let focused_id = Id::unique("drawing-image-name");
         let focused = ui.memory(|memory| memory.has_focus(focused_id));
         kit::field_frame(focused).show(ui, |ui| {
-            ui.add(
+            let response = ui.add(
                 egui::TextEdit::singleline(&mut name)
                     .id(focused_id)
                     .frame(egui::Frame::NONE)
@@ -45,6 +45,7 @@ impl DrawingProperties {
                     .char_limit(crate::model::annotation::image_content::MAX_NAME_CHARS)
                     .desired_width(f32::INFINITY),
             );
+            kit::focus::left_by_escape(&response);
         });
 
         page.section(ui, tr!("Appearance"), None);
@@ -54,7 +55,7 @@ impl DrawingProperties {
         if let Some(percent) = card::card(ui, Icon::Sliders, tr!("Opacity (%)"), None, |ui| {
             number_field(
                 ui,
-                Id::new("drawing-image-opacity"),
+                Id::unique("drawing-image-opacity"),
                 f64::from(image.clamped_opacity() * 100.0),
                 5.0,
                 f64::from(low * 100.0)..=f64::from(high * 100.0),
@@ -132,7 +133,7 @@ impl DrawingProperties {
             theme::text_secondary(),
         ));
 
-        page.section(ui, tr!("Size"), None);
+        page.section(ui, tr_c!("text or image size", "Size"), None);
         let (low, high) = crate::model::annotation::link_card::CARD_SIZE_RANGE;
         let mut size = card.size;
         for (axis, title, id) in [
@@ -142,7 +143,7 @@ impl DrawingProperties {
             if let Some(value) = card::card(ui, Icon::Sliders, title, None, |ui| {
                 number_field(
                     ui,
-                    Id::new(id),
+                    Id::unique(id),
                     f64::from(card.size[axis]),
                     10.0,
                     f64::from(low[axis])..=f64::from(high[axis]),

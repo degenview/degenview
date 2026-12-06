@@ -17,6 +17,7 @@ pub(crate) mod support;
 #[cfg(test)]
 mod tests;
 
+pub use clock::Clock;
 #[cfg(test)]
 pub use clock::MonotonicClock;
 pub use recorder::{BarOutcome, ProfileRuntime};

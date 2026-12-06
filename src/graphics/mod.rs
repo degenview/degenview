@@ -54,14 +54,6 @@ impl Selection {
         }
     }
 
-    fn from_prefs(backends: Backends) -> Self {
-        Self {
-            backends,
-            note: format!("graphics backends: {backends:?} (Settings)"),
-            attempt: None,
-        }
-    }
-
     fn from_choice(choice: Choice<'_>) -> Self {
         Self {
             backends: choice.rung.backends,
@@ -102,8 +94,6 @@ pub enum Outcome<T, E> {
 enum Source {
     /// `WGPU_BACKEND` chose them: nothing is remembered, nothing is retried.
     Environment(Backends),
-    /// Settings ▸ Graphics chose them: same one-shot behaviour as the env override.
-    Prefs(Backends),
     /// The ladder, and what earlier starts taught it.
     Remembered(Box<Session>),
 }
@@ -113,12 +103,9 @@ impl Source {
         if let Some(backends) = Backends::from_env() {
             return Self::Environment(backends);
         }
-        if let Some(backends) = preferred {
-            return Self::Prefs(backends);
-        }
         Self::Remembered(Box::new(Session::open(
             crate::paths::data_dir(),
-            ladder::LADDER,
+            ladder::preferring(preferred),
             crate::build_info::BUILD_ID,
             session::new_launch_id(),
         )))
@@ -127,7 +114,6 @@ impl Source {
     fn select(&self) -> Selection {
         match self {
             Self::Environment(backends) => Selection::from_env(*backends),
-            Self::Prefs(backends) => Selection::from_prefs(*backends),
             Self::Remembered(session) => Selection::from_choice(session.select()),
         }
     }
@@ -156,7 +142,9 @@ static SOURCE: OnceLock<Source> = OnceLock::new();
 
 /// Runs `run` with the backends for this start, and again with the next rung while it fails before
 /// the renderer is ready. `prefs` sets the surface for every try, and a non-automatic backend
-/// choice forces that backend (unless `WGPU_BACKEND` is set, which still wins).
+/// choice is tried first (unless `WGPU_BACKEND` is set, which still wins). It heals like any rung:
+/// one that did not start on this build is skipped, so a choice the GPU cannot honour never keeps
+/// the app from opening.
 pub fn start<T, E>(
     prefs: GraphicsPrefs,
     run: impl FnMut(&Selection) -> Outcome<T, E>,

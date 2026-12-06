@@ -8,8 +8,9 @@ use crate::mcp::tools::{
     Caller, DegenViewMcp, failure, invalid, parse_chart_id, parse_workspace_id, unexpected,
 };
 use crate::mcp::types::ChartInfo;
+use crate::model::ChartType;
 use crate::model::mcp::Permission;
-use crate::model::{ChartType, Timeframe};
+use degenview_market_core::Timeframe;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};
@@ -36,7 +37,7 @@ pub fn parse_timeframe(text: &str) -> Result<Timeframe, CallToolResult> {
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct TimeframeResult {
     pub workspace_id: String,
-    /// The workspace's timeframe now.
+    /// The timeframe the focused chart is on now.
     pub timeframe: String,
     pub previous_timeframe: String,
     /// `changed`, or `unchanged` when the workspace already used it (nothing reloads).
@@ -106,7 +107,7 @@ pub fn chart_type_named(slug: &str) -> Option<ChartType> {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_set_timeframe",
-        description = "Move a workspace to another timeframe (a count and unit: s seconds, m minutes, h hours, D days, W weeks, M months, or 1Y; e.g. 30s, 15m, 4h, 1D, 2W, 3M). A source that has no such candle builds it from finer ones, or refuses the chart with its reason. The timeframe belongs to the workspace, so every chart in it reloads its candles for the new bar length and goes back to the newest bars; replay re-bases. Candles and indicators read right after may still be loading: check the charts' `status` in degenview_list_charts. Answers `unchanged` when the workspace already uses it.",
+        description = "Move a workspace to another timeframe (a count and unit: s seconds, m minutes, h hours, D days, W weeks, M months, or 1Y; e.g. 30s, 15m, 4h, 1D, 2W, 3M). A source that has no such candle builds it from finer ones, or refuses the chart with its reason. Every chart in the workspace goes to this timeframe, replacing any timeframes the charts had of their own (the person's setting for unlinked timeframes stays as it was); those that change reload their candles and go back to the newest bars; replay re-bases. Candles and indicators read right after may still be loading: check the charts' `status` in degenview_list_charts. Answers `unchanged` when every chart is already on it.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

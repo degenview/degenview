@@ -352,7 +352,10 @@ fn a_picked_time_reads_back_as_the_same_utc_minute() {
     use crate::model::portfolio::editor::date_text;
     // The picker writes `date_text(.., 0)`; the dialog reads it with `parse_timestamp`.
     let picked = 1_800_000_060_000;
-    assert_eq!(format::parse_timestamp(&date_text(picked, 0)), Some(picked));
+    assert_eq!(
+        degenview_market_core::calendar::parse_timestamp(&date_text(picked, 0)),
+        Some(picked)
+    );
 }
 
 #[test]
@@ -441,7 +444,7 @@ fn every_tool_s_sheet_is_as_wide_as_its_tab_bar_and_its_window() {
             }
             let window = screen
                 .ctx
-                .memory(|memory| memory.area_rect(Id::new(("drawing-properties", 1_u64))))
+                .memory(|memory| memory.area_rect(Id::unique(("drawing-properties", 1_u64))))
                 .expect("the dialog is shown");
             assert!(
                 // The frame's hairline is one point either side.
@@ -635,4 +638,101 @@ fn the_dialog_draws_in_the_pseudo_locale() {
             }
         }
     });
+}
+
+#[test]
+fn escape_in_the_text_box_leaves_the_box_before_the_dialog() {
+    use crate::ui::kit::focus::testing::type_into;
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Text;
+
+    type_into(&ctx, Id::unique("drawing-text"), Some("note"), |events| {
+        frame(&ctx, &mut dialog, &mut store, events);
+    });
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(frame(&ctx, &mut dialog, &mut store, escape), Outcome::Open);
+    assert_eq!(dialog.draft.text(), "note");
+}
+
+#[test]
+fn escape_in_a_number_field_leaves_the_field_before_the_dialog() {
+    use crate::ui::kit::focus::testing::type_into;
+    let ctx = egui::Context::default();
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Coordinates;
+    let before = dialog.draft.anchors()[0].price;
+    let edit = Id::unique(("drawing-price", dialog.draft.id(), 0_usize)).with("edit");
+
+    type_into(&ctx, edit, Some("5"), |events| {
+        frame(&ctx, &mut dialog, &mut store, events);
+    });
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(frame(&ctx, &mut dialog, &mut store, escape), Outcome::Open);
+    assert_eq!(
+        frame(&ctx, &mut dialog, &mut store, Vec::new()),
+        Outcome::Open
+    );
+    assert_eq!(dialog.draft.anchors()[0].price, before);
+    let escape = vec![key(Key::Escape)];
+    assert_eq!(
+        frame(&ctx, &mut dialog, &mut store, escape),
+        Outcome::Cancel
+    );
+}
+
+#[test]
+fn escape_closes_an_open_popup_before_the_dialog() {
+    use crate::ui::render_tests::Clicker;
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.tab = Tab::Style;
+    let mut screen = Clicker::new(eframe::egui::vec2(1200.0, 900.0));
+    let mut outcomes = Vec::new();
+    let mut body = |ui: &mut eframe::egui::Ui| match dialog.show(ui.ctx(), &mut store) {
+        Outcome::Open => {}
+        ended => outcomes.push(ended),
+    };
+    screen.frame(Vec::new(), &mut body);
+    screen.frame(Vec::new(), &mut body);
+    screen.click(tr!("Fill color"), &mut body);
+    assert!(screen.popup_open());
+
+    screen.frame(vec![key(Key::Escape)], &mut body);
+    screen.frame(Vec::new(), &mut body);
+    assert!(!screen.popup_open(), "Esc closes the picker");
+    screen.frame(vec![key(Key::Escape)], &mut body);
+    assert_eq!(outcomes, [Outcome::Cancel], "only the second Esc cancels");
+}
+
+#[test]
+fn only_a_look_chosen_in_the_dialog_is_new() {
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.draft.set_text("edited");
+    assert!(!dialog.has_new_look(), "text is no look");
+    let mut style = dialog.style();
+    style.stroke.width = 4.0;
+    dialog.set_style(style);
+    assert!(dialog.has_new_look());
+}
+
+#[test]
+fn forgetting_the_default_is_not_undone_by_ok() {
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut style = dialog.style();
+    style.stroke.width = 4.0;
+    dialog.set_style(style);
+    store.set_default(Tool::Rectangle, &style).expect("set");
+
+    dialog.forget_default(&mut store).expect("forget");
+    assert!(store.defaults().is_empty());
+    assert!(!dialog.has_new_look(), "OK must not bring it back");
+
+    // A look chosen after forgetting is a new choice.
+    style.stroke.width = 3.0;
+    dialog.set_style(style);
+    assert!(dialog.has_new_look());
 }

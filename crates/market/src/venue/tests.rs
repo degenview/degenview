@@ -1,0 +1,304 @@
+//! What each venue can do, written out: a venue that gains or loses a capability changes one of
+//! these lists, and that is a change to look at. Everything the app lists about its venues (the
+//! ones that stream, the lane of a request, how long candles are held) is read from the venues, so
+//! these are the lists the readers see.
+
+use super::Venue;
+use super::candles::CandleRequest;
+use super::info::Caching;
+use crate::error::ErrorKind;
+use crate::ports::fakes::Rig;
+use crate::ports::http::Pace;
+use crate::venues::Venues;
+use DataSource::{
+    Alpaca, Binance, Bitget, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate,
+    Hyperliquid, Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo, Yahoo,
+};
+use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
+use degenview_market_core::{DataSource, Listing, Timeframe};
+use std::time::Duration;
+
+fn venues() -> Venues {
+    Venues::new(&Rig::new().context())
+}
+
+/// The sources whose venue has the capability, in the order the pickers list them.
+fn having(capability: impl Fn(&dyn Venue) -> bool) -> Vec<DataSource> {
+    venues()
+        .all()
+        .filter(|venue| capability(*venue))
+        .map(|venue| venue.info().id)
+        .collect()
+}
+
+#[test]
+fn every_source_has_the_venue_that_names_it() {
+    let venues = venues();
+    for source in DataSource::ALL {
+        assert_eq!(venues.venue(source).info().id, source);
+    }
+    assert_eq!(venues.all().count(), DataSource::ALL.len());
+}
+
+#[test]
+fn a_time_range_of_candles_is_asked_of_fourteen_venues() {
+    assert_eq!(
+        having(|venue| venue.candles().serves_ranges()),
+        [
+            Binance,
+            Coinbase,
+            Okx,
+            Kraken,
+            Bybit,
+            Bitget,
+            Gate,
+            Mexc,
+            Bitvavo,
+            Hyperliquid,
+            DexScreener,
+            Alpaca,
+            Yahoo,
+            Oanda,
+            Tiingo
+        ]
+    );
+}
+
+#[test]
+fn a_venue_without_a_time_range_refuses_one_asked_of_it_directly_and_makes_no_request() {
+    let rig = Rig::new();
+    let venues = Venues::new(&rig.context());
+    for venue in venues.all() {
+        let source = venue.info().id;
+        let symbol = degenview_market_core::VenueSymbol::new(source, "x");
+        let request = CandleRequest::between(&symbol, Timeframe::HOUR_1, 0, 1, 1);
+        let asked_before = rig.http.urls().len();
+        let refused = venue
+            .candles()
+            .fetch(&request)
+            .is_err_and(|error| error.kind == ErrorKind::NoTimeRange);
+        assert_eq!(refused, !venue.candles().serves_ranges(), "{source:?}");
+        if refused {
+            assert_eq!(rig.http.urls().len(), asked_before, "{source:?}");
+        }
+    }
+}
+
+#[test]
+fn a_chart_takes_its_forming_candle_from_a_socket_on_nine_venues_and_twelve_listings() {
+    assert_eq!(
+        having(|venue| venue.candle_stream().is_some()),
+        [
+            Binance,
+            Okx,
+            Kraken,
+            Bybit,
+            Bitget,
+            Gate,
+            Mexc,
+            Bitvavo,
+            Hyperliquid,
+            Tiingo
+        ]
+    );
+    let listings: Vec<Listing> = venues()
+        .all()
+        .filter_map(Venue::candle_stream)
+        .flat_map(|stream| stream.listings().iter().copied())
+        .collect();
+    assert_eq!(
+        listings,
+        [
+            Listing::spot(Binance),
+            Listing::BINANCE_PERPETUAL,
+            Listing::spot(Okx),
+            Listing::spot(Kraken),
+            Listing::spot(Bybit),
+            Listing::BYBIT_PERPETUAL,
+            Listing::spot(Bitget),
+            Listing::BITGET_PERPETUAL,
+            Listing::spot(Gate),
+            Listing::spot(Mexc),
+            Listing::spot(Bitvavo),
+            Listing::spot(Hyperliquid),
+            Listing::new(Hyperliquid, Market::Perpetual),
+            Listing::spot(Tiingo),
+        ]
+    );
+}
+
+#[test]
+fn watchlist_prices_come_from_a_ticker_socket_on_eight_venues() {
+    assert_eq!(
+        having(|venue| venue.quote_stream().is_some()),
+        [
+            Coinbase,
+            Okx,
+            Kraken,
+            Bybit,
+            Bitget,
+            Gate,
+            Bitvavo,
+            Hyperliquid,
+            Tiingo
+        ]
+    );
+}
+
+#[test]
+fn only_tiingo_answers_a_glance_from_what_it_keeps() {
+    assert_eq!(having(|venue| venue.kept().is_some()), [Tiingo]);
+}
+
+#[test]
+fn only_dexscreener_finds_the_network_of_a_pool() {
+    assert_eq!(having(|venue| venue.pool_chains().is_some()), [DexScreener]);
+}
+
+#[test]
+fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
+    let venues = venues();
+    let batch = |source: DataSource, market: Market| {
+        venues
+            .venue(source)
+            .quotes()
+            .map(|quotes| quotes.batch_size(market))
+    };
+    let expected = [
+        (Binance, Some(100)),
+        (Coinbase, Some(20)),
+        (Okx, Some(2_000)),
+        (Kraken, Some(100)),
+        (Bybit, Some(2_000)),
+        (Bitget, Some(5_000)),
+        (Gate, Some(2_500)),
+        (Mexc, Some(2_500)),
+        (Bitvavo, Some(2_500)),
+        (Hyperliquid, Some(2_000)),
+        (CoinGecko, Some(250)),
+        (DexScreener, Some(30)),
+        (Alpaca, Some(200)),
+        (Yahoo, Some(50)),
+        (Oanda, Some(100)),
+        (Tiingo, Some(100)),
+        (Polymarket, Some(100)),
+        (Kalshi, Some(100)),
+        (CoinMarketCap, None),
+    ];
+    assert_eq!(expected.map(|(source, _)| source), DataSource::ALL);
+    for (source, size) in expected {
+        assert_eq!(batch(source, Market::Spot), size, "{source:?}");
+    }
+    // The futures API ignores a list: one call answers every market.
+    assert_eq!(batch(Binance, Market::Perpetual), Some(usize::MAX));
+}
+
+#[test]
+fn every_venue_has_prices_for_a_watchlist_but_coinmarketcap() {
+    assert_eq!(having(|venue| venue.quotes().is_none()), [CoinMarketCap]);
+}
+
+#[test]
+fn only_polymarket_ranks_its_busiest_markets() {
+    assert_eq!(having(|venue| venue.trending().is_some()), [Polymarket]);
+}
+
+#[test]
+fn only_coingecko_ranks_coins_by_market_cap() {
+    assert_eq!(having(|venue| venue.coins().is_some()), [CoinGecko]);
+}
+
+#[test]
+fn gate_mexc_and_bitvavo_name_the_assets_they_list() {
+    assert_eq!(
+        having(|venue| venue.asset_names().is_some()),
+        [Gate, Mexc, Bitvavo]
+    );
+}
+
+#[test]
+fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
+    let paced: Vec<_> = venues()
+        .all()
+        .filter_map(|venue| Some((venue.info().id, venue.info().pace?)))
+        .collect();
+    assert_eq!(
+        paced,
+        [
+            (Kraken, Pace::Kraken),
+            (CoinGecko, Pace::CoinGecko),
+            (DexScreener, Pace::GeckoTerminal),
+            (Alpaca, Pace::Alpaca { waits: true }),
+            (Tiingo, Pace::Tiingo),
+        ]
+    );
+}
+
+#[test]
+fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
+    let held = |source: DataSource| venues().venue(source).info().caching;
+    let always = |seconds| Caching::Always(Duration::from_secs(seconds));
+    assert_eq!(held(CoinGecko), always(120));
+    assert_eq!(held(DexScreener), always(30));
+    for source in [Coinbase, Okx, Hyperliquid, Alpaca, Yahoo] {
+        assert_eq!(held(source), always(0), "{source:?}");
+    }
+    assert_eq!(held(Tiingo), always(1), "drawn from the archive");
+    for source in [Binance, Bybit, Gate, Mexc, Bitvavo] {
+        assert_eq!(held(source), Caching::WhenFolded, "{source:?}");
+    }
+    for source in [Kraken, Oanda, Polymarket, Kalshi, CoinMarketCap] {
+        assert_eq!(held(source), Caching::Never, "{source:?}");
+    }
+}
+
+#[test]
+fn an_exchange_is_a_venue_that_says_so_and_the_model_names_the_same_ones() {
+    let venues = venues();
+    assert_eq!(
+        having(|venue| venue.exchange().is_some()),
+        [Binance, Bybit, Bitvavo]
+    );
+    for source in DataSource::ALL {
+        let venue = venues.venue(source).exchange();
+        let Some(exchange) = Exchange::of(source) else {
+            assert!(venue.is_none(), "{source:?}");
+            continue;
+        };
+        let venue = venue.unwrap_or_else(|| panic!("{source:?} is an exchange"));
+        assert!(
+            std::ptr::addr_eq(venue, venues.exchange(exchange)),
+            "{exchange:?} is found the same way by its source and by itself"
+        );
+    }
+}
+
+#[test]
+fn the_taker_flow_follows_the_markets_the_model_lists_and_only_derivative_exchanges_liquidate() {
+    let venues = venues();
+    for exchange in [Exchange::Binance, Exchange::Bybit, Exchange::Bitvavo] {
+        let listed = ExchangeMarket::TAKER_FLOW
+            .iter()
+            .any(|market| market.exchange == exchange);
+        let venue = venues.exchange(exchange);
+        assert_eq!(venue.taker_flow().is_some(), listed, "{exchange:?}");
+        assert!(listed, "{exchange:?} is in the taker flow");
+        assert_eq!(
+            venue.liquidations().is_some(),
+            exchange != Exchange::Bitvavo,
+            "{exchange:?}"
+        );
+    }
+}
+
+#[test]
+fn binance_serves_a_book_for_spot_and_for_its_perpetual() {
+    let venues = venues();
+    let depth = venues.exchange(Exchange::Binance).depth();
+    let spot = depth.book(Market::Spot);
+    let perpetual = depth.book(Market::Perpetual);
+    assert_ne!(
+        spot.sessions("BTCUSDT").book.url,
+        perpetual.sessions("BTCUSDT").book.url
+    );
+}

@@ -3,19 +3,11 @@
 use super::artwork::ticker_icon;
 use super::widgets::{caption_label, card};
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{MEDIUM, galley_words, size};
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
-
-pub(crate) const CRYPTO_SUGGESTIONS: [&str; 10] = [
-    "BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "DOGE", "AVAX", "DOT", "LINK",
-];
-
-pub(crate) const STOCK_SUGGESTIONS: [&str; 10] = [
-    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "SPY", "QQQ", "AMD",
-];
 
 /// Starting points for the Predictions section; each searches the selected provider for its query,
 /// which stays as written (it is what the providers are asked), while the title is the person's

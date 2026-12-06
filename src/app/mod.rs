@@ -1,6 +1,10 @@
+/// How long the window must hold still before its frame is written: a drag changes it every tick.
+const WINDOW_FRAME_SETTLE_MS: u64 = 1_000;
+
 mod alert;
 mod background;
 mod commands;
+mod financials;
 mod mcp;
 mod pine;
 mod session;
@@ -30,21 +34,24 @@ use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::Placement;
+use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::UpdateHost;
-use crate::lock::lock;
-use crate::model::Timeframe;
 use crate::model::alert::AlertState;
+use crate::model::alert::pine::ChartKey;
+use crate::model::tab::saved_window::{self, SavedWindow};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::native_bridge;
 use crate::pine_studio::PineStudio;
 use crate::service::alert::macos_notifications::{self, Notifier};
-use crate::service::market::fx_rates::FxRateService;
+use crate::service::fx::FxRateService;
 use crate::service::portfolio::quotes::PortfolioQuoteFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::watchlist::WatchlistStore;
 use crate::ui::portfolio::tab::PortfolioTab;
 use crate::workspace::ChartWorkspace;
+use degenview_market_core::Timeframe;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -57,8 +64,12 @@ fn open_system_settings(pane: &str) {
 
 #[derive(Clone, Debug, PartialEq)]
 enum AppAction {
+    /// An import added Pine scripts to the library.
+    ScriptsImported,
     /// Quit, after asking about unsaved scripts.
     Quit,
+    /// Quit, after asking about unsaved scripts, and open the app again.
+    Restart,
     /// A Pine Studio answered the "save changes?" question a quit raised.
     QuitDecided {
         proceed: bool,
@@ -67,8 +78,16 @@ enum AppAction {
     OpenPine,
     /// Open the Pine Studio on the source of a Pine logs message.
     OpenPineSource(crate::model::pine::logs_view::SourceTarget),
+    /// The TradingView import was asked for from outside a chart tab (the offer at launch).
+    /// The offer to import from TradingView was taken.
+    AcceptImportOffer,
     /// Open Settings on the Alpaca page.
     OpenAlpacaSettings,
+    OpenSecSettings,
+    /// Open Settings on the Oanda page.
+    OpenOandaSettings,
+    /// Open Settings on the Tiingo page.
+    OpenTiingoSettings,
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,
@@ -79,6 +98,11 @@ enum AppAction {
     /// Open Settings on the Pine Studio page, where the editor's themes are.
     OpenEditorThemeSettings,
     OpenAlerts,
+    /// Show a stock's financials.
+    OpenFinancials(
+        degenview_market_core::InstrumentId,
+        Option<crate::ui::fundamentals::financials::Place>,
+    ),
     /// The price-alert sheet in a chart window saved an alert.
     SavePriceAlert {
         alert: Box<crate::model::alert::PriceAlert>,
@@ -107,7 +131,7 @@ enum AppAction {
     },
     /// Create a Pine alert subscription on the focused chart (the Pine Studio's "Create Alert").
     CreatePineAlert {
-        chart_id: u64,
+        on: ChartKey,
         instance_id: u64,
         script_id: Option<String>,
         script_name: String,
@@ -141,6 +165,10 @@ pub struct DegenViewApp {
     snapshots: SnapshotHost,
     /// The forced-liquidation feed every window's panel reads.
     liquidations: crate::host::liquidation::LiquidationHost,
+    /// The Financials window.
+    financials: financials::FinancialsWindow,
+    /// Corporate events for every window's stock charts; absent without a cache folder.
+    fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
     /// The taker-flow feed every window's panel reads.
     taker_flow: crate::host::taker_flow::TakerFlowHost,
     /// The order-book feeds, one per market a panel is looking at.
@@ -155,6 +183,11 @@ pub struct DegenViewApp {
     pine_host: Arc<Mutex<PineSubscriptionHost>>,
     /// Looks for a newer release on a schedule; the tab bar and Settings ▸ About draw it.
     updates: UpdateHost,
+    /// The one-time offer to import from TradingView.
+    import_offer: ImportOffer,
+    /// Set by Settings' Restart: open the app again when it exits, so a choice that applies at
+    /// startup takes effect. Cleared when the quit is called off.
+    reopen_on_exit: bool,
     /// iCloud Sync: applies other Macs' changes and carries out the Settings page's requests.
     sync: crate::host::sync::SyncHost,
     /// The Pine Studio's library as last seen by sync, to notice a save.
@@ -190,6 +223,14 @@ impl DegenViewApp {
             crate::service::annotation::asset_host::AssetHost::new(store.clone()),
         );
         crate::service::cache::control::launch(&creation.egui_ctx);
+        crate::service::archive::set_enabled(
+            store
+                .lock()
+                .ok()
+                .and_then(|store| store.setting(crate::service::archive::SETTING_KEY))
+                .unwrap_or(false),
+        );
+        crate::service::archive::launch();
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()
             && let Some(render_state) = creation.wgpu_render_state.as_ref()
@@ -254,8 +295,9 @@ impl DegenViewApp {
         let graphics_prefs = store
             .lock()
             .ok()
-            .map(|store| crate::graphics::prefs::GraphicsPrefs::load(&store))
+            .map(|store| crate::host::settings::graphics::load(&store))
             .unwrap_or_default();
+        let import_offer = ImportOffer::new(store.clone(), &creation.egui_ctx);
         let settings_host = Arc::new(Mutex::new(SettingsHost::new(
             snapshots.clone(),
             editor_themes.clone(),
@@ -270,7 +312,7 @@ impl DegenViewApp {
             };
             let backend = format!("{:?}", info.backend);
             if let Ok(mut host) = settings_host.lock() {
-                host.set_graphics_info(adapter, backend);
+                host.set_graphics_info(adapter, backend, graphics_prefs.backend);
             }
         }
         let mcp = {
@@ -312,7 +354,8 @@ impl DegenViewApp {
         };
         let actions = Arc::new(Mutex::new(Vec::new()));
         let notifier = macos_notifications::default_notifier();
-        let alerts = AlertCoordinator::new(alert_host, Arc::clone(&notifier), fx_rates);
+        let alerts =
+            AlertCoordinator::new(alert_host, Arc::clone(&notifier), Arc::clone(&fx_rates));
 
         let (saved_tabs, saved_next_id) = {
             let store = lock(&store);
@@ -389,12 +432,26 @@ impl DegenViewApp {
             (tabs, next_id)
         };
 
-        let first_window = Placement::for_work_area(native_bridge::main_work_area().map(
-            |[x, y, width, height]| {
-                egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, height))
-            },
-        ));
+        let work_area = native_bridge::main_work_area().map(|[x, y, width, height]| {
+            egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(width, height))
+        });
+        // Where the user left the window, if that still fits these displays.
+        let saved_window = lock(&store).setting::<SavedWindow>(saved_window::KEY);
+        let first_window = saved_window
+            .as_ref()
+            .and_then(|saved| {
+                Placement::from_saved(saved, &native_bridge::screen_layout(), work_area)
+            })
+            .unwrap_or_else(|| Placement::for_work_area(work_area));
         let tabs = TabState::restore(slots, next_id, first_window, tab_title_host, tab_link_host);
+        if let Some(saved) = saved_window {
+            tabs.windows().seed_saved(saved);
+        }
+        let sec_contact = lock(&store)
+            .setting::<String>(crate::service::fundamentals::CONTACT_KEY)
+            .unwrap_or_default();
+        let fundamentals =
+            crate::host::fundamentals::FundamentalsHost::start(&creation.egui_ctx, &sec_contact);
         Self {
             tabs,
             store,
@@ -410,13 +467,19 @@ impl DegenViewApp {
             settings_host,
             snapshots,
             liquidations: crate::host::liquidation::LiquidationHost::default(),
-            taker_flow: crate::host::taker_flow::TakerFlowHost::default(),
+            fundamentals,
+            financials: Default::default(),
+            taker_flow: crate::host::taker_flow::TakerFlowHost::new(
+                crate::service::taker_flow::euro_rate(fx_rates),
+            ),
             depth: crate::host::depth::DepthHost::default(),
             editor_themes,
             mcp,
             alerts,
             pine_host,
             updates,
+            import_offer,
+            reopen_on_exit: false,
             sync,
             script_signature: 0,
             notifier,
@@ -445,11 +508,24 @@ impl eframe::App for DegenViewApp {
         self.sync_viewports(ctx);
         self.sync_settings_viewport(ctx);
         self.sync_alerts_viewport(ctx);
+        self.financials.sync_viewport(
+            ctx,
+            self.fundamentals
+                .clone()
+                .map(|fundamentals| financials::Sources {
+                    fundamentals,
+                    quotes: self.quote_book.clone(),
+                    coordinator: self.quote_coordinator.clone(),
+                }),
+        );
         self.tick_alerts();
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
-        self.tick_pine();
+        self.tick_pine(ctx);
         self.tick_mcp(ctx);
         self.updates.tick(ctx);
+        if self.import_offer.poll() {
+            self.tabs.repaint_windows(ctx);
+        }
         self.tick_sync(ctx);
         self.tick_editor_themes();
         self.tabs.tick_quotes(
@@ -467,14 +543,12 @@ impl eframe::App for DegenViewApp {
             native_bridge::screen_layout(),
             now_ms().max(0) as u64,
         );
+        self.save_window_frame(WINDOW_FRAME_SETTLE_MS);
         if self.session.is_due() {
             self.save_session();
         }
         self.alerts.show_banner(ctx, now_ms());
-        // Do not heartbeat the hidden root every 250 ms: on Windows that still ran a present on
-        // the shared device and serialized behind mouse-driven frames. Quotes, MCP, alerts and
-        // updates already request their own repaints when they need one.
-        ctx.request_repaint_after(Duration::from_secs(2));
+        ctx.request_repaint_after(Duration::from_millis(250));
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -500,6 +574,11 @@ impl eframe::App for DegenViewApp {
         if let Err(error) = self.updates.relaunch_if_armed() {
             eprintln!("{error}");
         }
+        if self.reopen_on_exit
+            && let Err(error) = crate::service::update::install::relaunch_running_app()
+        {
+            eprintln!("{error}");
+        }
     }
 
     fn save(&mut self, _storage: &mut dyn eframe::Storage) {
@@ -510,7 +589,29 @@ impl eframe::App for DegenViewApp {
         self.tabs.each_chart(|workspace| {
             workspace.flush_autosave();
         });
+        self.save_window_frame(0);
         self.save_session();
+    }
+}
+
+impl DegenViewApp {
+    /// Writes the window's frame for the next launch once it has held still for `settle_ms`; a
+    /// failed write is offered again on the next tick.
+    fn save_window_frame(&self, settle_ms: u64) {
+        let now = now_ms().max(0) as u64;
+        // The windows draw between ticks: read them again, so a change just before Quit is kept.
+        self.tabs
+            .windows()
+            .note_views(&native_bridge::screen_layout(), now);
+        let Some(saved) = self.tabs.windows().unsaved_frame(now, settle_ms) else {
+            return;
+        };
+        if lock(&self.store)
+            .set_setting(saved_window::KEY, &saved)
+            .is_ok()
+        {
+            self.tabs.windows().mark_saved(saved);
+        }
     }
 }
 

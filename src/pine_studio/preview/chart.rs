@@ -2,14 +2,18 @@
 //! error banners over it.
 
 use super::{PreviewState, REFRESH_INTERVAL};
+use crate::i18n::tr;
+use crate::model::IndicatorConfig;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::script::ScriptType;
-use crate::model::{DataSource, IndicatorConfig};
 use crate::pine_studio::commands::Cmd;
 use crate::pine_studio::workspace::PreviewInput;
 use crate::service::keychain::api_keys::alpaca_configured;
+use crate::service::provider_message;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{DrawingFrame, ReplayChartFrame, theme};
+use degenview_market_core::DataSource;
+use degenview_market_core::market::feed::SETTLED_POLL;
 use eframe::egui::{
     self, Align, Color32, CursorIcon, FontId, Id, Layout, Rect, RichText, Sense, Stroke, Ui, Vec2,
     pos2, vec2,
@@ -26,17 +30,14 @@ pub fn chart(
     ui.painter().rect_filled(area, 0.0, theme::background());
     preview.source_changed(input);
     preview.maybe_apply(input);
-    if std::mem::take(&mut preview.pending_settings) {
-        cmds.borrow_mut().push(Cmd::OpenAlpacaSettings);
-    }
 
     if input.script_type == ScriptType::Library {
         message(
             ui,
             area,
             Icon::Books,
-            "Nothing to chart",
-            "Libraries export functions — they don't draw on a chart.",
+            tr!("Nothing to chart"),
+            tr!("Libraries export functions — they don't draw on a chart."),
             None,
             cmds,
         );
@@ -47,9 +48,9 @@ pub fn chart(
             ui,
             area,
             Icon::Key,
-            "Alpaca isn't set up",
-            "Stock candles come from Alpaca. Add your keys in Settings to test on stocks.",
-            Some(("Open Settings", Cmd::OpenAlpacaSettings)),
+            tr!("Alpaca isn't set up"),
+            tr!("Stock candles come from Alpaca. Add your keys in Settings to test on stocks."),
+            Some((tr!("Open Settings"), Cmd::OpenAlpacaSettings)),
             cmds,
         );
         return;
@@ -59,9 +60,25 @@ pub fn chart(
     if preview.want_fetch() {
         preview.fetch(&ctx);
     } else if preview.inbox.is_none()
-        && preview
-            .last_fetch
-            .is_some_and(|at| at.elapsed() >= REFRESH_INTERVAL)
+        && preview.last_fetch.is_some_and(|at| {
+            // A failed fetch is retried as soon as in an open market.
+            let settled = preview.error.is_none()
+                && preview
+                    .market
+                    .source
+                    .bars_are_settled(preview.market.ticker.as_str(), crate::clock::now_ms());
+            at.elapsed()
+                >= if settled {
+                    SETTLED_POLL
+                } else {
+                    // The preview has no socket.
+                    preview
+                        .market
+                        .source
+                        .metered_poll(None)
+                        .unwrap_or(REFRESH_INTERVAL)
+                }
+        })
     {
         // Quiet refresh: the candles stay up while the new ones load.
         preview.fetched_for = None;
@@ -85,8 +102,8 @@ pub fn chart(
     let symbol = preview.market.ticker.clone();
     let source = preview.market.source;
     let loading = preview.loading && candles.is_empty();
-    let error = preview.error.clone();
     preview.card.set_timeframe(preview.timeframe);
+    let error = preview.error.clone();
     preview.card.body(
         &mut chart_ui,
         &symbol,
@@ -105,6 +122,7 @@ pub fn chart(
         &mut frame,
         &mut replay,
     );
+    preview.card.run_script_commands();
     preview.candles = candles;
     if preview.picking_bar {
         if let Some(picked) = replay.picked_ms {
@@ -128,7 +146,7 @@ pub fn chart(
     // The stale banner, over the top of the chart.
     if preview.stale {
         let rect = stale_banner(ui, area);
-        let response = ui.interact(rect, Id::new("preview-stale"), Sense::click());
+        let response = ui.interact(rect, Id::unique("preview-stale"), Sense::click());
         if response.clicked() {
             cmds.borrow_mut().push(Cmd::SetDrawerTab(
                 crate::pine_studio::library::prefs::DrawerTab::Problems,
@@ -136,11 +154,11 @@ pub fn chart(
         }
         response
             .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text("Show problems");
+            .on_hover_text(tr!("Show problems"));
     }
     // Refresh failures with candles on screen: a retry banner at the bottom.
     if let Some(error) = error.filter(|_| !preview.candles.is_empty())
-        && error_banner(ui, area, &error.to_string())
+        && error_banner(ui, area, &provider_message::message(&error))
     {
         preview.fetched_for = None;
     }
@@ -179,7 +197,7 @@ pub(super) fn message(
 }
 
 fn stale_banner(ui: &mut Ui, area: Rect) -> Rect {
-    let text = "Fix the errors to update the chart — showing the last working version";
+    let text = tr!("Fix the errors to update the chart — showing the last working version");
     let font = FontId::proportional(10.0);
     let galley = ui
         .painter()
@@ -216,7 +234,7 @@ fn error_banner(ui: &mut Ui, area: Rect, message: &str) -> bool {
             .layout_no_wrap(message.to_owned(), font.clone(), theme::text_secondary());
     let retry = ui
         .painter()
-        .layout_no_wrap("Retry".to_owned(), font, theme::SYSTEM_ACCENT);
+        .layout_no_wrap(tr!("Retry").to_owned(), font, theme::SYSTEM_ACCENT);
     let width =
         (galley.size().x + retry.size().x + 8.0 + 8.0 + 16.0 + 14.0).min(area.width() - 16.0);
     let rect = Rect::from_min_size(
@@ -245,7 +263,7 @@ fn error_banner(ui: &mut Ui, area: Rect, message: &str) -> bool {
         retry,
         theme::SYSTEM_ACCENT,
     );
-    ui.interact(retry_rect, Id::new("preview-retry"), Sense::click())
+    ui.interact(retry_rect, Id::unique("preview-retry"), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand)
         .clicked()
 }

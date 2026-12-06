@@ -38,8 +38,10 @@ Kagi, P&F: up/down; Baseline: its two lines; HLC Area: its high and low lines). 
 palette is no longer edited anywhere for these charts: it is only what an unset colour follows, so
 charts saved with custom colours look the same and the wells show them. What the chart draws beside
 its bars (volume bars, the last-price tag, trend-flip markers) follows the up/down colours of the
-type on screen (`ChartStyle::up_down`), falling back to the saved palette. The last-price tag and
-the crosshair readout pick the side the way the candle itself does (`ChartCard::bar_color`: the
+type being painted (`ChartStyle::up_down`), falling back to the saved palette. That type is the
+frame's, passed to `ChartCard::bar_colors`, never one kept from a frame on screen: a snapshot may be
+of a chart that was never shown. The last-price tag and
+the crosshair readout pick the side the way the candle itself does (`BarColors::of`: the
 close against the previous close or the open, per `ChartStyle::colors_by_previous_close`); volume
 bars stay green when the close is at or above the open, TradingView's volume default. A market drawn as a line
 (prediction markets, CoinMarketCap) has no chart types and keeps its two "Line up / Line down" wells.
@@ -54,7 +56,7 @@ sample prices (a price-based type's box/reversal/range size is replaced by one t
 | Hollow Candles | Standard | standard OHLC | real OHLC | colours, body/border/wick |
 | Bars | Standard | standard OHLC | real OHLC | thin, tick on/off, colours, colour by previous close |
 | High-Low Bars | Standard | standard OHLC | real OHLC | colours, labels |
-| Volume Candles | Standard | standard OHLC | real OHLC | candle settings; width follows volume |
+| Volume Candles | Standard | standard OHLC | real OHLC | candle settings; slot width follows volume ([below](#volume-candles-widths)) |
 | Line / Line with Markers / Step Line | Lines & Areas | standard line | real OHLC | source, colour, width, dash, marker size |
 | Area | Lines & Areas | standard line | real OHLC | source, line, fill at the line and at the foot |
 | HLC Area | Lines & Areas | standard line | real OHLC | high, low, close line colours, fill above and below the close line |
@@ -79,9 +81,50 @@ from a price-based type rebuilds them against the other series. A source that dr
 is unavailable on a source that reports no volume, with the reason in the menu. A saved type the
 source cannot show falls back to candles on screen and is kept for when it can.
 
+## Bar widths
+
+Measured on TradingView's canvas (BTCUSDT, 1h and 1D, 2x display). A bar's width depends only on
+its slot, never on the timeframe, and has no upper limit.
+
+* **Candles** (`series::candle_half_width`): the body takes `1 - 0.2 * atan(slot - 4) / (pi / 2)`
+  of the slot (slot in points, 4 at least), so nearly all of a narrow slot and about four fifths of
+  a wide one, rounded down to whole pixels.
+* **Columns** (`series::snap_column`): volume bars, the Columns chart type and a script's
+  `plot.style_columns` fill the slot, one point apart.
+* Bricks keep their own share of the slot (0.92 at most), also without a limit.
+  They, OHLC and HLC bars and `plot.style_histogram` were not compared with TradingView; neither was
+  a 1x display.
+
+## Volume Candles widths
+
+Volume Candles stretch the time axis, as TradingView's do: slots touch, a busy bar takes a wide one
+and a quiet bar a narrow one. Measured on TradingView's own chart (BINANCE:BTCUSDT 15m, 1h and 1D),
+the slot of a bar is
+
+    ordinary slot × log2(max(1.8, 2 × volume / M))
+
+where `M` is the mean volume of the newest 300 bars (loading older history leaves it alone) and the
+ordinary slot is what every bar takes on other chart types. Space before the first bar and past the
+newest keeps the ordinary width. The candle in a slot follows the Candles rule above, and everything
+else on the chart (volume bars, indicators, scripts, drawings, crosshair, time axis) stands on the
+same slots. Bars without volume fall back to even slots.
+
+`viewport::BarWidths` holds the widths and `viewport::zoom::Slots` is the one mapping between bars
+and pixels; nothing else works out a bar's x. The viewport holds two measures: `visible` counts
+ordinary slot widths ("units") across the plot and `right_offset` counts bars, so a plot shows more
+or fewer bars than `visible`. `viewport::BarAxis` is the one place they are turned into each other;
+pan and zoom limits, Scroll to bar, the Screenshot Studio's framing and linked charts' time ranges
+all go through it. Never add or subtract `visible` and a bar count directly. The chart card builds
+the width table once per series and shares it (`card/width_cache.rs`).
+
+Not verified, or not done:
+
+* the time labels are spaced for the narrowest slot, so they can be sparser than TradingView's;
+* older history is asked for by the bar count the plot would hold in even slots.
+
 ## Candle geometry
 
-One width rule, `series::candle_half_width`, serves the chart's candles, a script's `plotcandle()`
+The width rule above serves the chart's candles, a script's `plotcandle()`
 and the drawing tools' ghost and bars-pattern candles. `series::snap_candle` (columns) and
 `series::snap_rows` (rows) lay every one of them on whole physical pixels, so all three painters agree:
 
@@ -150,8 +193,6 @@ claims identity:
 * the ATR box size: this app fixes it from the newest candle, so a new candle can re-size the whole
   series (it is rebuilt, it never mixes sizes);
 * where a Line Break reversal line opens;
-* how Volume Candles scale width (linear against the visible maximum, floor at 12 %; full width
-  without volume);
 * Step Line: the value holds until the next bar, then jumps;
 * Hollow Candles: equal to the open counts as "above" (hollow), equal to the previous close as
   "above" (green);

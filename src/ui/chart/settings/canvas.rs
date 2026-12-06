@@ -108,7 +108,6 @@ pub fn show(
         swatch(defaults.crosshair.stroke.color),
     );
     watermark_row(ui, canvas, swatch(defaults.watermark));
-    readout_row(ui, &mut canvas.ohlc_readout);
 
     ui.add_space(16.0);
     section_title(ui, tr!("Scales"), Some(tr!("The price and time axes.")));
@@ -210,7 +209,7 @@ fn background_row(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle)
                 .iter()
                 .position(|mode| *mode == background.mode)
                 .unwrap_or(0);
-            if let Some(index) = kit::menu_picker(ui, 96.0, &modes, selected, true) {
+            if let Some(index) = kit::menu_picker_fitted(ui, 96.0, &modes, selected, true) {
                 background.mode = BackgroundMode::ALL[index];
             }
             fill_preview(ui, preview);
@@ -223,7 +222,7 @@ fn fill_preview(ui: &mut Ui, fill: Fill) {
     let (rect, response) = ui.allocate_exact_size(vec2(SWITCH_COLUMN, 24.0), Sense::hover());
     crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::Image,
+        egui::Role::Image,
         match fill {
             Fill::Solid(_) => tr!("Background preview, one color"),
             Fill::Gradient { .. } => tr!("Background preview, a gradient"),
@@ -265,7 +264,7 @@ fn dash_labels() -> Vec<String> {
 
 fn dash_picker(ui: &mut Ui, dash: &mut LineDash) {
     let selected = LineDash::ALL.iter().position(|d| d == dash).unwrap_or(0);
-    if let Some(index) = kit::menu_picker(ui, 92.0, &dash_labels(), selected, true) {
+    if let Some(index) = kit::menu_picker_fitted(ui, 92.0, &dash_labels(), selected, true) {
         *dash = LineDash::ALL[index];
     }
 }
@@ -384,23 +383,9 @@ fn watermark_row(ui: &mut Ui, canvas: &mut ChartCanvas, default: Rgba) {
         if watermark.mode != WatermarkMode::Hidden {
             color_control(ui, tr!("Watermark"), &mut watermark.color, default);
         }
-        if let Some(index) = kit::menu_picker(ui, 120.0, &labels, selected, true) {
+        if let Some(index) = kit::menu_picker_fitted(ui, 120.0, &labels, selected, true) {
             watermark.mode = options[index].0;
         }
-    });
-}
-
-// MARK: Readout
-
-/// The box of values under the crosshair, on or off. The crosshair lines and tags stay either way.
-fn readout_row(ui: &mut Ui, on: &mut bool) {
-    let hint = if *on {
-        tr!("Open, high, low and close under the crosshair, with volume where the market has it.")
-    } else {
-        tr!("The values box under the crosshair is hidden. The crosshair itself stays.")
-    };
-    card::card(ui, Icon::Eye, tr!("OHLC values"), Some(hint), |ui| {
-        card::switch(ui, on);
     });
 }
 
@@ -426,7 +411,7 @@ fn scales_rows(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle) {
                 &mut scales.text_color,
                 swatch(defaults.text_color),
             );
-            if let Some(index) = kit::menu_picker(ui, 88.0, &sizes, selected, true) {
+            if let Some(index) = kit::menu_picker_fitted(ui, 88.0, &sizes, selected, true) {
                 scales.text_size = ScaleTextSize::ALL[index];
             }
         },
@@ -443,6 +428,28 @@ fn scales_rows(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle) {
                 &mut scales.line_color,
                 swatch(defaults.scale_line),
             );
+        },
+    );
+    countdown_row(ui, &mut canvas.bar_countdown);
+}
+
+/// The time the forming bar has left, under the last price's tag on the axis. Set per chart, and
+/// kept when the chart changes to a type or market that has no such bar.
+fn countdown_row(ui: &mut Ui, on: &mut bool) {
+    let hint = if *on {
+        tr!(
+            "The time left in the forming bar, under the last price. Not shown on Renko, Kagi, Line Break, Point & Figure and Range charts, in a replay, or for markets without clock-cut bars."
+        )
+    } else {
+        tr!("The last price's tag shows the price alone.")
+    };
+    card::card(
+        ui,
+        Icon::Clock,
+        tr!("Countdown to bar close"),
+        Some(hint),
+        |ui| {
+            card::switch(ui, on);
         },
     );
 }
@@ -480,7 +487,7 @@ fn visibility_row(ui: &mut Ui, icon: Icon, title: &str, hint: &str, value: &mut 
         .position(|(option, _)| option == value)
         .unwrap_or(0);
     if let Some(index) = card::card_reserving(ui, icon, title, Some(hint), 190.0, |ui| {
-        kit::menu_picker(ui, 170.0, &labels, selected, true)
+        kit::menu_picker_fitted(ui, 170.0, &labels, selected, true)
     }) {
         *value = options[index].0;
     }
@@ -550,7 +557,7 @@ mod tests {
         for _ in 0..2 {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 let start = ui.cursor().top();
-                show(ui, card, Id::new("test-canvas"), |_, _| {});
+                show(ui, card, Id::unique("test-canvas"), |_, _| {});
                 height = ui.cursor().top() - start;
             });
             output.textures_delta.clear();
@@ -570,11 +577,12 @@ mod tests {
             canvas.horizontal_grid.dash = LineDash::Dotted;
             canvas.watermark.mode = WatermarkMode::Symbol;
             canvas.ohlc_readout = false;
+            canvas.bar_countdown = false;
         }
         assert!(draw(&mut card) > 600.0);
         assert!(
-            !card.appearance().canvas.ohlc_readout,
-            "drawing keeps it off"
+            !card.appearance().canvas.ohlc_readout && !card.appearance().canvas.bar_countdown,
+            "drawing keeps them off"
         );
     }
 
@@ -617,7 +625,7 @@ mod tests {
         // Drawing never changes a valid pair.
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            margin_rows(ui, Id::new("m"), &mut margins);
+            margin_rows(ui, Id::unique("m"), &mut margins);
         });
         output.textures_delta.clear();
         assert_eq!((margins.top, margins.bottom), (45, 35));

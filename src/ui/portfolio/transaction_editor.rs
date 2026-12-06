@@ -3,15 +3,15 @@
 //! `model::portfolio::editor`) that returns an outcome; the host saves it to the ledger and
 //! reports a rejection back through `TransactionEditorState::failed`.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::portfolio::editor::{Category, EditorField, Summary, TransactionDraft};
 use crate::model::portfolio::{PortfolioCurrency, PortfolioTransaction};
 use crate::ui::chart::picker_kit::{art, widgets};
 use crate::ui::icons::Icon;
 use crate::ui::kit::date_picker;
 use crate::ui::kit::sheet;
+use crate::ui::kit::sheet_parts::card_background;
 use crate::ui::kit::{self, TabItem};
-use crate::ui::portfolio::sheet_parts::card_background;
 use crate::ui::portfolio::transactions::{asset_subtitle, type_name, type_tint};
 use crate::ui::theme;
 use eframe::egui::{self, Color32, Id, Rect, RichText, Stroke, Vec2};
@@ -19,7 +19,7 @@ use eframe::egui::{self, Color32, Id, Rect, RichText, Stroke, Vec2};
 pub const WIDTH: f32 = 500.0;
 
 fn date_id() -> Id {
-    Id::new("portfolio-transaction-date")
+    Id::unique("portfolio-transaction-date")
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -156,21 +156,26 @@ pub fn show(
         date_picker::close(ctx, date_id());
     }
     let picker_was_open = date_picker::is_open(ctx, date_id());
-    sheet::show(ctx, Id::new("portfolio-transaction-editor"), WIDTH, |ui| {
-        egui::ScrollArea::vertical()
-            .max_height((ctx.content_rect().height() - 120.0).clamp(240.0, 650.0))
-            .show(ui, |ui| {
-                ui.add_space(24.0);
-                sheet::inset(ui, |ui| form(ui, state));
-                ui.add_space(20.0);
+    sheet::show(
+        ctx,
+        Id::unique("portfolio-transaction-editor"),
+        WIDTH,
+        |ui| {
+            egui::ScrollArea::vertical()
+                .max_height((ctx.content_rect().height() - 120.0).clamp(240.0, 650.0))
+                .show(ui, |ui| {
+                    ui.add_space(24.0);
+                    sheet::inset(ui, |ui| form(ui, state));
+                    ui.add_space(20.0);
+                });
+            ui.separator();
+            sheet::inset(ui, |ui| {
+                ui.add_space(12.0);
+                footer(ui, state, &mut outcome);
+                ui.add_space(8.0);
             });
-        ui.separator();
-        sheet::inset(ui, |ui| {
-            ui.add_space(12.0);
-            footer(ui, state, &mut outcome);
-            ui.add_space(8.0);
-        });
-    });
+        },
+    );
     if state.draft != previous_draft {
         state.error = None;
     }
@@ -241,8 +246,11 @@ fn field(
                 };
                 let suffix_width = measure(suffix, kit::size::BODY, kit::REGULAR);
                 let market_width = if accessory {
-                    measure(tr!("Market"), kit::size::CAPTION, kit::SEMIBOLD)
-                        + 2.0 * ui.spacing().button_padding.x
+                    measure(
+                        tr_c!("fill with the market price", "Market"),
+                        kit::size::CAPTION,
+                        kit::SEMIBOLD,
+                    ) + 2.0 * ui.spacing().button_padding.x
                         + 7.0
                 } else {
                     0.0
@@ -260,7 +268,7 @@ fn field(
                     && ui
                         .add(
                             egui::Button::new(kit::text(
-                                tr!("Market"),
+                                tr_c!("fill with the market price", "Market"),
                                 kit::size::CAPTION,
                                 kit::SEMIBOLD,
                                 theme::text_primary(),
@@ -386,17 +394,17 @@ fn form(ui: &mut egui::Ui, state: &mut TransactionEditorState) {
     let mut category = state.draft.category();
     kit::tab_bar(
         ui,
-        Id::new("portfolio-transaction-category"),
+        Id::unique("portfolio-transaction-category"),
         &[
             TabItem {
                 value: Category::Buy,
-                title: tr!("Buy"),
+                title: tr_c!("side", "Buy"),
                 icon: Icon::Plus,
                 count: 0,
             },
             TabItem {
                 value: Category::Sell,
-                title: tr!("Sell"),
+                title: tr_c!("side", "Sell"),
                 icon: Icon::ArrowDown,
                 count: 0,
             },
@@ -717,9 +725,9 @@ fn footer(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::PortfolioTransactionType;
     use crate::model::portfolio::{PortfolioAsset, PortfolioSource};
+    use degenview_market_core::DataSource;
     use std::collections::HashMap;
 
     fn transaction(price: Option<f64>) -> PortfolioTransaction {

@@ -1,8 +1,8 @@
 //! Market artwork: a coin, company or prediction-market picture in a circle.
 
-use crate::model::DataSource;
-use crate::service::SearchResult;
 use crate::ui::kit::{self, BOLD};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Color32, CornerRadius, Rect, Ui};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
@@ -29,11 +29,15 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
             | DataSource::Okx
             | DataSource::Kraken
             | DataSource::Bybit
+            | DataSource::Bitget
             | DataSource::Gate
             | DataSource::Mexc
+            | DataSource::Bitvavo
+            | DataSource::Hyperliquid
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Alpaca
+            | DataSource::Yahoo
     )
 }
 
@@ -78,10 +82,19 @@ pub(crate) fn result_icon(ui: &Ui, rect: Rect, result: &SearchResult) {
         | DataSource::Okx
         | DataSource::Kraken
         | DataSource::Bybit
+        | DataSource::Bitget
         | DataSource::Gate
         | DataSource::Mexc
-        | DataSource::CoinGecko => {
-            ticker_icon(ui, rect, &base, DataSource::Binance, &format!("{base}USDT"));
+        | DataSource::Bitvavo
+        | DataSource::Hyperliquid
+        | DataSource::CoinGecko
+            if !result.source.is_builder_market(&result.full_symbol) =>
+        {
+            let coin = result
+                .source
+                .multiple_of(&result.full_symbol)
+                .unwrap_or_else(|| base.clone());
+            ticker_icon(ui, rect, &base, DataSource::Binance, &format!("{coin}USDT"));
         }
         source => ticker_icon(ui, rect, &base, source, &result.full_symbol),
     }

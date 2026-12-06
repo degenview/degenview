@@ -1,7 +1,7 @@
 use super::*;
-use crate::model::DataSource;
 use crate::model::watchlist::WatchlistEntry;
 use crate::store::Store;
+use degenview_market_core::DataSource;
 
 fn item(symbol: &str) -> WatchlistInstrument {
     WatchlistInstrument::from_market(DataSource::Binance, symbol, symbol)
@@ -150,6 +150,39 @@ fn rows_and_flags_saved_under_two_spellings_of_one_market_load_as_one() {
 }
 
 #[test]
+fn a_flag_an_older_build_respelled_stays_on_its_perpetual_without_being_written_back() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut watchlists = WatchlistStore::new(shared.clone());
+    // What iCloud Sync brings back from a build that reads `.P` as part of a spot asset's name.
+    let respelled = Flags::from([("BYBIT:BTCUSDT.PUSDT".to_owned(), WatchlistFlag::Blue)]);
+    shared
+        .lock()
+        .unwrap()
+        .set_setting("watchlist.flags", &respelled)
+        .expect("sync");
+    watchlists.reload();
+    let current = Flags::from([("BYBIT:BTCUSDT.P".to_owned(), WatchlistFlag::Blue)]);
+    assert_eq!(watchlists.flags(), &current);
+    let stored = |shared: &SharedStore| {
+        shared
+            .lock()
+            .unwrap()
+            .setting_strict::<Flags>("watchlist.flags")
+            .expect("read")
+    };
+    assert_eq!(
+        stored(&shared),
+        Some(respelled),
+        "no echo to the older build"
+    );
+    // The next start saves it under today's key.
+    assert_eq!(WatchlistStore::new(shared.clone()).flags(), &current);
+    assert_eq!(stored(&shared), Some(current));
+}
+
+#[test]
 fn unreadable_watchlist_is_reported_and_preserved() {
     let shared = SharedStore::new(std::sync::Mutex::new(
         Store::open_in_memory().expect("store"),
@@ -176,6 +209,61 @@ fn unreadable_watchlist_is_reported_and_preserved() {
         )
         .expect("count");
     assert_eq!(count, 1);
+}
+
+/// What a build without a venue does after a rollback to it on the same profile: it can read none
+/// of the lists, and must leave every row for the build that wrote them.
+#[test]
+fn a_row_of_a_venue_this_build_lacks_leaves_every_list_as_it_was_stored() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut newer = WatchlistStore::new(shared.clone());
+    let favorites = newer.favorites();
+    newer.add_to_list(favorites, item("BTCUSDT")).unwrap();
+    let mut lists: Vec<Watchlist> = shared
+        .lock()
+        .unwrap()
+        .documents_strict("watchlist")
+        .unwrap();
+    let mut other = Watchlist::new("Newer venue");
+    other.entries.push(WatchlistEntry::Instrument(
+        WatchlistInstrument::from_market(DataSource::Bitget, "BTCUSDT", "BTCUSDT"),
+    ));
+    lists.push(other);
+    shared
+        .lock()
+        .unwrap()
+        .replace_documents("watchlist", &lists)
+        .unwrap();
+    let stored = || -> Vec<String> {
+        let store = shared.lock().unwrap();
+        let mut rows = store
+            .connection
+            .prepare("SELECT payload FROM watchlist ORDER BY position")
+            .expect("query");
+        rows.query_map([], |row| row.get(0))
+            .expect("rows")
+            .collect::<Result<_, _>>()
+            .expect("payloads")
+    };
+    shared
+        .lock()
+        .unwrap()
+        .connection
+        .execute(
+            r#"UPDATE watchlist SET payload = replace(payload, '"bitget"', '"venue_to_come"')"#,
+            [],
+        )
+        .expect("rename the venue");
+    let before = stored();
+    assert!(before.iter().any(|row| row.contains("venue_to_come")));
+
+    let mut older = WatchlistStore::new(shared.clone());
+    assert!(older.load_failed());
+    let favorites = older.favorites();
+    let _ = older.add_to_list(favorites, item("ETHUSDT"));
+    assert_eq!(stored(), before);
 }
 
 #[test]
@@ -416,6 +504,29 @@ fn the_list_count_is_bounded() {
         store.duplicate_list(first, "copy"),
         Err(WatchlistError::TooManyLists)
     );
+}
+
+#[test]
+fn lists_added_together_keep_what_may_be_a_list_and_fits() {
+    let (mut store, _, shared) = seeded();
+    while store.lists().len() < MAX_LISTS - 2 {
+        store.create_list("L", None).unwrap();
+    }
+    let answers = store.add_lists(
+        ["  One\n here ", "  ", "Two", "No room"]
+            .map(Watchlist::new)
+            .into(),
+    );
+    assert!(answers[0].is_ok() && answers[2].is_ok(), "{answers:?}");
+    assert_eq!(answers[1], Err(WatchlistError::EmptyName));
+    assert_eq!(answers[3], Err(WatchlistError::TooManyLists));
+    let names: Vec<_> = WatchlistStore::new(shared)
+        .lists()
+        .iter()
+        .map(|list| list.name.clone())
+        .filter(|name| name != "L" && name != "Favorites")
+        .collect();
+    assert_eq!(names, ["One here", "Two"]);
 }
 
 #[test]
@@ -664,4 +775,40 @@ fn an_unknown_or_ambiguous_section_refuses_the_whole_change() {
             },
         )
         .unwrap();
+}
+
+#[test]
+fn a_resolved_company_is_neither_saved_nor_an_edit_of_the_list() {
+    let shared = SharedStore::new(std::sync::Mutex::new(
+        Store::open_in_memory().expect("store"),
+    ));
+    let mut store = WatchlistStore::new(shared.clone());
+    let favorites = store.favorites();
+    let ant = WatchlistInstrument::from_market(DataSource::Alpaca, "ANT", "ANT");
+    store.add_to_list(favorites, ant).unwrap();
+    let stored = |shared: &SharedStore| -> Vec<Watchlist> {
+        shared
+            .lock()
+            .unwrap()
+            .documents_strict("watchlist")
+            .unwrap()
+    };
+    let before = stored(&shared);
+    let edited_at = store.lists()[0].updated_at_ms;
+
+    store.resolve_companies(&|_| Some("Anthropic, PBC Class A".to_owned()));
+    let row = store.lists()[0].instruments().next().unwrap();
+    assert_eq!(row.shown_name(), "Anthropic, PBC Class A");
+    // Another Mac removing the row must not lose to an edit that never happened: nothing was
+    // written and the list's edit time is as it was.
+    assert_eq!(stored(&shared), before);
+    assert_eq!(store.lists()[0].updated_at_ms, edited_at);
+    // A change made afterwards still saves, and the company is not part of it.
+    store.add_to_list(favorites, item("BTCUSDT")).unwrap();
+    let saved = stored(&shared);
+    assert!(
+        saved[0]
+            .instruments()
+            .all(|row| row.name != "Anthropic, PBC Class A")
+    );
 }

@@ -9,14 +9,14 @@ files are misses.
 | --- | --- | --- |
 | `images/<prefix>/<url-hash>` | Logo bytes | `image::loader` |
 | `lookups/<namespace>.json` | Icon URLs, CoinGecko index, provider catalogs | `cache::lookup` |
-| `fx/*.json` | Fiat and BTC history | `fx_rates` |
+| `fx/*.json` | Fiat and BTC history | `service::fx` |
 
 - `CachedImageLoader` serves memory → disk → dedicated network workers. After 30 days it shows stale
   data while refreshing; downloaded bodies must identify as images; failures retry after three
   minutes.
 - `icon` caches resolved artwork for 30 days, clean misses for one day, and never caches failures.
   CoinGecko's top 250 and names last one day.
-- Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, and Alpaca catalogs refresh daily, search locally, and serve stale on error.
+- Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Hyperliquid, Alpaca and Oanda catalogs refresh daily, search locally, and serve stale on error. A `Catalog` is built from the `MarketContext` of its venue: it reads and writes the lookup cache through the context's `CacheStore` port (a venue's tests give it an in-memory one) and adds its memory to the context's `catalog::registry::Registry` as it is built, so clearing the cache (`wiring::catalogs().clear_memory()`) empties every list held in memory without any list of venues to keep.
 - Ten seconds after launch, `cache::disk::prune` removes images older than 90 days, then oldest files
   until below 75% of 128 MB. Lookup entries expire after 90 days.
 - Settings ▸ Storage clears only these cache areas, increments the write generation, drops all

@@ -10,8 +10,6 @@ use degenview_brokers::{Decimal, MarketRef, Side};
 
 use crate::host::paper::PaperHost;
 use crate::i18n::{tr, tr_c};
-use crate::lock::lock;
-use crate::model::DataSource;
 use crate::model::broker::ticket::display;
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::ticket::{TicketDraft as PaperTicket, TicketField};
@@ -30,6 +28,8 @@ use crate::trading::model::{
     UnavailableKind, VenueInfo, VenueKind,
 };
 use crate::trading::task::Task;
+use degenview_market_core::DataSource;
+use degenview_market_core::lock::lock;
 
 pub struct PaperBackend {
     host: Arc<Mutex<PaperHost>>,
@@ -107,6 +107,7 @@ pub(crate) fn order_row(order: &PaperOrder) -> OrderRow {
         market: order.instrument.symbol.clone(),
         side: side(order.side),
         kind: kind_label(order.kind).to_owned(),
+        market_order: order.kind == PaperOrderType::Market,
         price: order.limit_price.or(order.stop_price).map(dec),
         trigger: order.limit_price.and(order.stop_price).map(dec),
         filled: dec(order.filled_quantity),
@@ -308,15 +309,25 @@ impl TradingBackend for PaperBackend {
                 text: no_account().to_owned(),
             });
         }
+        let refused = {
+            let host = self.host();
+            let snapshot = host.snapshot();
+            snapshot
+                .selected_account_id
+                .and_then(|id| snapshot.accounts.iter().find(|a| a.id == id))
+                .or_else(|| snapshot.accounts.first())
+                .and_then(|account| account.check_currency(&instrument).err())
+        };
+        if let Some(error) = refused {
+            return MarketAccess::Unavailable(Unavailable {
+                kind: UnavailableKind::NotThisVenue,
+                text: error.text(),
+            });
+        }
         MarketAccess::Ready(Box::new(MarketRules {
             name: instrument.display_name.clone(),
             base_asset: crate::model::paper::ticket::base_symbol(&instrument),
-            // What the chart's pair says, so a euro market reads in euros; the engine itself
-            // still settles every chart in the account's currency.
-            quote_asset: instrument
-                .source
-                .quote_asset(&instrument.symbol)
-                .unwrap_or_else(|| code(instrument.quote_currency).to_owned()),
+            quote_asset: instrument.quote_currency(),
             price_increment: dec(instrument.tick_size),
             size_increment: dec(instrument.quantity_increment),
             min_size: dec(instrument.minimum_quantity),

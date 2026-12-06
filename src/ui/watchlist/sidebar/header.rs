@@ -4,7 +4,7 @@
 use super::menus::{MENU_FRAME, menu_width, menu_width_now, submenu_width_now};
 use super::{PromptKind, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState};
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::{
     Watchlist, WatchlistColumn, WatchlistFlag, WatchlistSort, WatchlistSortKey,
 };
@@ -42,7 +42,7 @@ pub(super) fn header(
     let add = kit::hover_button(
         ui,
         add_rect,
-        Id::new("watchlist-add"),
+        Id::unique("watchlist-add"),
         Icon::Plus,
         tr!("Add Symbol"),
         true,
@@ -56,7 +56,7 @@ pub(super) fn header(
     let filtering = state.filter_visible || state.filter.is_active();
     let filter = ui.interact(
         filter_rect,
-        Id::new("watchlist-filter-toggle"),
+        Id::unique("watchlist-filter-toggle"),
         Sense::click(),
     );
     let filter = crate::ui::accessibility::label(filter, tr!("Filter this watchlist"))
@@ -117,7 +117,7 @@ pub(super) fn list_selector(
     );
     let response = ui.interact(
         plate,
-        Id::new("watchlist-selector"),
+        Id::unique("watchlist-selector"),
         if input.load_failed {
             Sense::hover()
         } else {
@@ -271,7 +271,7 @@ fn options_menu(
     let response = kit::hover_button(
         ui,
         rect,
-        Id::new("watchlist-options"),
+        Id::unique("watchlist-options"),
         Icon::Ellipsis,
         tr!("Watchlist options"),
         true,
@@ -347,54 +347,59 @@ fn options_menu(
             },
         );
 
-        kit::menu_submenu(ui, row(Icon::SplitColumns, tr!("Columns")), submenu, |ui| {
-            for column in WatchlistColumn::ALL {
-                let visible = list.display.columns.contains(&column);
-                let toggle = kit::menu_row(
+        kit::menu_submenu(
+            ui,
+            row(Icon::SplitColumns, tr_c!("watchlist columns", "Columns")),
+            submenu,
+            |ui| {
+                for column in WatchlistColumn::ALL {
+                    let visible = list.display.columns.contains(&column);
+                    let toggle = kit::menu_row(
+                        ui,
+                        kit::MenuRow {
+                            checked: visible,
+                            ..kit::MenuRow::new(column.accessibility_title())
+                        },
+                    );
+                    if toggle.clicked() {
+                        actions.push(WatchlistAction::SetColumn {
+                            list: list.id,
+                            column,
+                            visible: !visible,
+                        });
+                    }
+                }
+                kit::menu_separator(ui);
+                let shows = list.display.shows_description;
+                let subtitle = kit::menu_row(
                     ui,
                     kit::MenuRow {
-                        checked: visible,
-                        ..kit::MenuRow::new(column.accessibility_title())
+                        checked: shows,
+                        ..kit::MenuRow::new(tr!("Show Symbol Subtitle"))
                     },
                 );
-                if toggle.clicked() {
-                    actions.push(WatchlistAction::SetColumn {
+                if subtitle.clicked() {
+                    actions.push(WatchlistAction::SetShowsDescription {
                         list: list.id,
-                        column,
-                        visible: !visible,
+                        shows: !shows,
                     });
                 }
-            }
-            kit::menu_separator(ui);
-            let shows = list.display.shows_description;
-            let subtitle = kit::menu_row(
-                ui,
-                kit::MenuRow {
-                    checked: shows,
-                    ..kit::MenuRow::new(tr!("Show Symbol Subtitle"))
-                },
-            );
-            if subtitle.clicked() {
-                actions.push(WatchlistAction::SetShowsDescription {
-                    list: list.id,
-                    shows: !shows,
-                });
-            }
-            let shows = list.display.shows_chart;
-            let chart = kit::menu_row(
-                ui,
-                kit::MenuRow {
-                    checked: shows,
-                    ..kit::MenuRow::new(tr!("Show 1M Chart"))
-                },
-            );
-            if chart.clicked() {
-                actions.push(WatchlistAction::SetShowsChart {
-                    list: list.id,
-                    shows: !shows,
-                });
-            }
-        });
+                let shows = list.display.shows_chart;
+                let chart = kit::menu_row(
+                    ui,
+                    kit::MenuRow {
+                        checked: shows,
+                        ..kit::MenuRow::new(tr!("Show 1M Chart"))
+                    },
+                );
+                if chart.clicked() {
+                    actions.push(WatchlistAction::SetShowsChart {
+                        list: list.id,
+                        shows: !shows,
+                    });
+                }
+            },
+        );
 
         kit::menu_submenu(ui, row(Icon::Tag, tr!("Filter by Flag")), submenu, |ui| {
             for flag in WatchlistFlag::ALL {
@@ -484,7 +489,7 @@ pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState)
     if std::mem::take(&mut state.focus_filter) {
         response.request_focus();
     }
-    if response.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+    if kit::focus::left_by_escape(&response) {
         state.filter_visible = false;
         state.clear_filter();
     }
@@ -504,7 +509,7 @@ pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState)
         if kit::hover_button(
             ui,
             clear_rect,
-            Id::new("watchlist-filter-clear"),
+            Id::unique("watchlist-filter-clear"),
             Icon::XmarkCircleFill,
             tr!("Clear filter"),
             true,

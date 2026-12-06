@@ -1,12 +1,13 @@
 //! Two Macs, one cloud, the real core and the real apply layer: what the user would see.
 
 use super::core::{Mac, Raw, mac, raw};
+use crate::model::ChartAppearance;
 use crate::model::chart::template::ChartAppearanceTemplate;
 use crate::model::watchlist::{Watchlist, WatchlistEntry, WatchlistInstrument};
-use crate::model::{ChartAppearance, DataSource, InstrumentId};
 use crate::sync::engine::core::Phase;
 use crate::sync::record::policy::EntityKind;
 use crate::sync::transport::mock::MockCloud;
+use degenview_market_core::{DataSource, InstrumentId};
 use serde_json::{Value, json};
 
 pub(in crate::sync) fn watchlist(
@@ -29,6 +30,7 @@ pub(in crate::sync) fn watchlist(
                     display_name: None,
                     image_url: None,
                     card: None,
+                    resolved_name: None,
                 })
             })
             .collect(),
@@ -1022,7 +1024,7 @@ fn drawings_of_two_markets_travel_as_one_record_each_and_arrive_filed_by_market(
             .next()
             .unwrap();
         body["market"] = json!(market);
-        body["since"] = json!(crate::model::drawings::DRAWING_FORMAT);
+        body["since"] = json!(crate::model::drawings::MARKET_FORMAT);
     }
     put_layouts(&a, &[row]);
     settle(&mut a, &mut b);
@@ -1998,7 +2000,7 @@ fn quote(price: f64, at: i64, fingerprint: &str) -> MarketQuote {
     MarketQuote {
         asset: btc(),
         price,
-        currency: crate::model::alert::AlertCurrency::default(),
+        unit: crate::model::alert::PriceUnit::Quote,
         source_timestamp_ms: at,
         received_at_ms: at,
         maximum_age_secs: 60.0,
@@ -2877,4 +2879,77 @@ fn the_studios_look_follows_the_later_edit_and_an_older_mac_does_not_erase_it() 
         assert_eq!(prefs["include_trading"], true);
         assert_eq!(prefs["studio"], look, "and the look stays");
     }
+}
+
+/// What a build from before per-chart timeframes saves: the rows it read, without them.
+fn save_as_an_older_build(mac: &Mac, edit: impl Fn(&mut Value)) {
+    let stripped: Vec<Raw> = rows(mac, "saved_view")
+        .into_iter()
+        .map(|mut row| {
+            for chart in row["charts"].as_array_mut().unwrap() {
+                chart.as_object_mut().unwrap().remove("timeframe");
+            }
+            if let Some(sync) = row["sync"].as_object_mut() {
+                sync.remove("timeframe");
+            }
+            edit(&mut row);
+            Raw(row)
+        })
+        .collect();
+    put_layouts(mac, &stripped);
+}
+
+fn read_by_the_app(mac: &Mac) -> Vec<crate::model::SavedView> {
+    mac.store.lock().unwrap().saved_views()
+}
+
+/// Mac A has unlinked timeframes; Mac B runs a build that does not know them. Its saves must
+/// neither take A's timeframes away nor look to the sync like edits made on A.
+#[test]
+fn an_older_mac_costs_an_unlinked_layout_nothing_and_makes_no_conflicts() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let Raw(mut unlinked) = layout(10, "Main", &[(1, "BTC", &[]), (2, "ETH", &[])]);
+    unlinked["charts"][1]["timeframe"] = json!("Hour");
+    unlinked["sync"] = json!({"timeframe": false});
+    put_layouts(&a, &[Raw(unlinked)]);
+    settle(&mut a, &mut b);
+    let own = |mac: &Mac| {
+        let view = read_by_the_app(mac).remove(0);
+        (view.sync.timeframe, view.charts[1].timeframe)
+    };
+    let hour = Some(degenview_market_core::Timeframe::HOUR_1);
+    assert_eq!(own(&a), (false, hour));
+
+    for name in ["Renamed", "Renamed again"] {
+        save_as_an_older_build(&b, |row| row["name"] = json!(name));
+        settle(&mut a, &mut b);
+        let on_a = rows(&a, "saved_view");
+        assert_eq!(on_a.len(), 1, "a conflict copy appeared");
+        assert_eq!(on_a[0]["name"], name);
+        assert_eq!(own(&a), (false, hour), "{name}");
+        assert_eq!(outbox_len(&a) + outbox_len(&b), 0, "{name}");
+    }
+
+    // A saves what it shows: the timeframes go back into the row, and nothing conflicts.
+    let views = read_by_the_app(&a);
+    a.store.lock().unwrap().replace_saved_views(&views).unwrap();
+    settle(&mut a, &mut b);
+    assert_eq!(rows(&a, "saved_view").len(), 1);
+    assert_eq!(rows(&b, "saved_view").len(), 1);
+    assert_eq!(rows(&b, "saved_view")[0]["charts"][1]["timeframe"], "Hour");
+    assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
+
+    // Deleted on the older Mac, it stays deleted.
+    save_as_an_older_build(&b, |_| {});
+    settle(&mut a, &mut b);
+    put_layouts(&b, &[]);
+    settle(&mut a, &mut b);
+    assert!(rows(&a, "saved_view").is_empty(), "it came back");
+    assert!(
+        !cloud.names().iter().any(|name| name.starts_with("layout.")),
+        "{:?}",
+        cloud.names()
+    );
 }

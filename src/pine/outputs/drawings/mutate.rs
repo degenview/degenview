@@ -4,7 +4,6 @@ use super::coordinates::{known_index, known_price, point_coordinates, x_coordina
 use super::names::size_of;
 use super::table::set_cell_setter;
 use super::{Arg, FromName, bind_slots, parameters, parse, runtime_error, unknown_function};
-use crate::model::Kline;
 use crate::pine::outputs::{
     BoxOutput, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle, LinefillOutput,
     TableOutput,
@@ -12,8 +11,10 @@ use crate::pine::outputs::{
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue, color_value};
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
+use degenview_market_core::Kline;
 
-/// `line.set_*`, `label.set_*`, `box.set_*`, `table.set_*`, `linefill.*` getters and `*.delete`.
+/// `line.set_*`, `label.set_*`, `box.set_*`, `table.set_*`, `linefill.*` getters and `*.delete`;
+/// `table.delete` and `table.set_position` are in `table`.
 pub(super) fn mutate_drawing(
     name: &str,
     args: &[Arg],
@@ -28,12 +29,6 @@ pub(super) fn mutate_drawing(
         return set_cell_setter(name, args, state, range);
     }
     let [target, a, b] = bind_slots(args, parameters(name));
-    if name == "table.delete" {
-        if let RuntimeValue::Ref(RefKind::Table, id) = target {
-            state.tables.remove(&id);
-        }
-        return Ok(RuntimeValue::Void);
-    }
     match namespace {
         "line" => with_line(target, member, a, b, state, bar, bar_seconds, range),
         "label" => with_label(target, member, a, b, state, bar, bar_seconds, range),
@@ -193,10 +188,6 @@ fn with_table(
     let Some(mut table) = state.tables.get(&id).cloned() else {
         return Ok(na_or_void(member));
     };
-    if member == "delete" {
-        state.tables.remove(&id);
-        return Ok(RuntimeValue::Void);
-    }
     let result = mutate_table(&mut table, member, &a, range)?;
     state.tables.insert(id, table);
     Ok(result)
@@ -388,9 +379,6 @@ fn mutate_table(
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     match member {
-        "set_position" => {
-            table.position = parse(a.text_value(), table.position, table.position);
-        }
         "set_bgcolor" => table.background_color = color_value(Some(a), None),
         "set_border_color" => table.border_color = color_value(Some(a), None),
         "set_frame_color" => table.frame_color = color_value(Some(a), None),

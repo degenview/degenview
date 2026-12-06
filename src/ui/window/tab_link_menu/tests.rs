@@ -45,11 +45,11 @@ fn click(color: Option<LinkColor>, toggles: LinkToggles, target: Id) -> Option<T
 }
 
 fn swatch_id(color: LinkColor) -> Id {
-    Id::new(("tab-link-swatch", color.key()))
+    Id::unique(("tab-link-swatch", color.key()))
 }
 
 fn option_id(row: Row) -> Id {
-    Id::new(("tab-link-option", row.key()))
+    Id::unique(("tab-link-option", row.key()))
 }
 
 #[test]
@@ -139,7 +139,10 @@ fn what_to_sync_only_shows_while_a_colour_is_chosen() {
 
 #[test]
 fn there_are_no_buttons_under_the_cards() {
-    assert!(!is_drawn(Some(LinkColor::Blue), Id::new("tab-link-unlink")));
+    assert!(!is_drawn(
+        Some(LinkColor::Blue),
+        Id::unique("tab-link-unlink")
+    ));
 }
 
 #[test]
@@ -206,4 +209,20 @@ fn gallery_of_the_tab_linking() {
             );
         }
     }
+}
+
+#[test]
+fn a_long_link_colour_label_widens_the_menu_instead_of_running_under_the_swatches() {
+    let german = crate::i18n::Locale::from_tag("de").expect("German is offered");
+    crate::i18n::with_locale(german, || {
+        let mut screen = Screen::new(SCREEN);
+        let mut measured = (0.0, 0.0);
+        screen.run(Vec::new(), |ui| {
+            measured = (width(ui), color_label(ui, f32::INFINITY).size().x);
+        });
+        let (section, label) = measured;
+        assert!(section > WIDTH, "{section}");
+        let room = section - 2.0 * PAD - 3.0 * CARD_PAD - SWATCH_RUN;
+        assert!(room >= label, "{room} < {label}");
+    });
 }

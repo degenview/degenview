@@ -250,7 +250,11 @@ pub(super) fn paint(
             let badge = Rect::from_min_size(
                 Pos2::new(
                     plot.right() + 3.0,
-                    (positions[last].y - 8.0).clamp(plot.top() - 6.0, plot.bottom() - 10.0),
+                    crate::ui::kit::fit::keep_within(
+                        positions[last].y - 8.0,
+                        plot.top() - 6.0,
+                        plot.bottom() - 10.0,
+                    ),
                 ),
                 Vec2::new(galley.size().x + 8.0, 16.0),
             );

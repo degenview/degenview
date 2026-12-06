@@ -1,10 +1,17 @@
 use super::ladder::{lines, rows_in, stack_figure};
 use super::*;
-use crate::model::DataSource;
-use crate::model::depth::{DepthMarket, Price, Row, View, market_of};
 use crate::ui::market_flow::tests::{feed, first_view, live_depth, waiting_depth};
 use crate::ui::theme;
+use degenview_market_core::DataSource;
+use degenview_market_core::depth::{DepthMarket, Price, Row, View, market_of};
 use eframe::egui;
+
+#[test]
+fn a_price_is_written_with_its_places_and_grouped() {
+    let price = |text: &str| Price::parse(text).unwrap();
+    assert_eq!(price_text(price("58884.1"), 2), "58,884.10");
+    assert_eq!(price_text(price("0.00001234"), 8), "0.00001234");
+}
 
 #[test]
 fn sizes_are_short_and_keep_their_magnitude() {
@@ -16,6 +23,9 @@ fn sizes_are_short_and_keep_their_magnitude() {
     assert_eq!(size_text(340.4), "340");
     assert_eq!(size_text(1_234.0), "1.2K");
     assert_eq!(size_text(34_600.0), "35K");
+    assert_eq!(size_text(893_914_000.0), "894M");
+    assert_eq!(size_text(46_140_000.0), "46.1M");
+    assert_eq!(size_text(6_735_238_000.0), "6.7B");
     assert_eq!(size_text(-3.0), "3.00");
 }
 
@@ -24,6 +34,12 @@ fn the_big_trade_choices_rise() {
     let thresholds: Vec<f64> = BigTrade::ALL.iter().map(|big| big.threshold()).collect();
     assert_eq!(thresholds, [10_000.0, 100_000.0, 1_000_000.0]);
     assert_eq!(BigTrade::default(), BigTrade::HundredThousand);
+    let labels = |quote| BigTrade::ALL.map(|big| big.label(quote));
+    assert_eq!(labels(Some("USDT")), ["≥ $10K", "≥ $100K", "≥ $1M"]);
+    assert_eq!(labels(Some("EUR")), ["≥ €10K", "≥ €100K", "≥ €1M"]);
+    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+        assert!(labels(None).iter().all(|label| label.starts_with('[')));
+    });
 }
 
 fn market(symbol: &str) -> Option<DepthMarket> {
@@ -33,8 +49,8 @@ fn market(symbol: &str) -> Option<DepthMarket> {
 #[test]
 fn a_new_market_forgets_the_old_ones_row_size_and_scroll_but_not_the_big_trade_choice() {
     let mut state = BookViewState::default();
-    state.group = Some(Price::from_units(1_000_000_000));
-    state.centre = Some(Price::from_units(5_000_000_000_000));
+    state.group = Some(Price::from_units(10_000_000_000_000));
+    state.centre = Some(Price::from_units(50_000_000_000_000_000));
     state.big = BigTrade::Million;
     state.rows = 30;
     state.scrolled = 7.0;
@@ -54,13 +70,13 @@ fn the_book_starts_over_on_another_market_and_keeps_its_place_on_the_same_one() 
     let mut state = BookViewState::default();
     let (btc, eth) = (market("BTCUSDT"), market("ETHUSDT"));
     state.follow(btc.as_ref());
-    state.group = Some(Price::from_units(1_000_000_000));
+    state.group = Some(Price::from_units(10_000_000_000_000));
     state.follow(btc.as_ref());
     assert!(state.group.is_some(), "the same market");
     state.follow(eth.as_ref());
     assert_eq!(state.group, None, "another market");
     // A chart with no book in between is another market too.
-    state.group = Some(Price::from_units(1_000_000_000));
+    state.group = Some(Price::from_units(10_000_000_000_000));
     state.follow(None);
     state.follow(eth.as_ref());
     assert_eq!(state.group, None);
@@ -71,11 +87,11 @@ fn the_ladder_is_asked_for_the_rows_the_panel_last_had_room_for() {
     let mut state = BookViewState::default();
     assert_eq!(state.view().rows, state.rows);
     state.rows = 31;
-    state.group = Some(Price::from_units(5_000_000));
+    state.group = Some(Price::from_units(50_000_000_000));
     assert_eq!(
         state.view(),
         View {
-            group: Some(Price::from_units(5_000_000)),
+            group: Some(Price::from_units(50_000_000_000)),
             centre: None,
             rows: 31
         }
@@ -176,7 +192,9 @@ fn the_mode_says_what_is_missing_instead_of_an_empty_ladder() {
     for body in [
         BookBody { feed: None },
         BookBody {
-            feed: Some(feed(&waiting_depth(crate::model::depth::Link::Connecting))),
+            feed: Some(feed(&waiting_depth(
+                degenview_market_core::depth::Link::Connecting,
+            ))),
         },
     ] {
         egui::__run_test_ui(|ui| show(ui, &mut state, &body));
@@ -192,9 +210,9 @@ fn the_mode_says_what_is_missing_instead_of_an_empty_ladder() {
 fn the_footnote_says_where_the_book_is_from_and_since_when_it_traded() {
     let depth = live_depth(first_view());
     let note = footnote_text(feed(&depth));
-    assert!(note.starts_with("BTCUSDT spot, Binance."), "{note}");
+    assert!(note.starts_with("BTCUSDT, Binance spot."), "{note}");
     assert!(note.contains("Traded since "), "{note}");
-    let quiet = waiting_depth(crate::model::depth::Link::Live);
+    let quiet = waiting_depth(degenview_market_core::depth::Link::Live);
     assert!(footnote_text(feed(&quiet)).contains("No trades yet."));
 }
 
@@ -217,6 +235,7 @@ fn scrolled_by(wheel: f32, pointer: egui::Pos2) -> BookViewState {
             delta: egui::vec2(0.0, wheel),
             phase: egui::TouchPhase::Move,
             modifiers: egui::Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         },
     ];
     screen.run(events, |ui| show(ui, &mut state, &body));
@@ -278,4 +297,11 @@ fn a_ladder_asks_for_a_row_for_each_line_and_never_for_none() {
     assert_eq!(rows_in(20), 20);
     assert_eq!(rows_in(1), 1);
     assert_eq!(rows_in(0), 1);
+}
+
+#[test]
+fn a_price_is_written_with_the_places_asked_for() {
+    let price = |text: &str| Price::parse(text).expect("a price");
+    assert_eq!(price_text(price("58884.1"), 2), "58,884.10");
+    assert_eq!(price_text(price("0.00001234"), 8), "0.00001234");
 }

@@ -79,7 +79,7 @@ impl Store {
             return Ok(self.replace_raw_transactions(rows)?);
         }
         let docs: Vec<RawDoc> = rows.iter().cloned().map(RawDoc).collect();
-        Ok(self.replace_documents(table, &docs)?)
+        Ok(self.replace_written_by(table, &docs, crate::store::Writer::Elsewhere)?)
     }
 
     pub fn raw_setting(&self, key: &str) -> Result<Option<Value>, RawDataError> {
@@ -102,7 +102,7 @@ impl Store {
     /// rows were deleted. Alerts and scripts are never cleared; they merge instead.
     pub fn clear_replaceable_collections(&self) -> rusqlite::Result<()> {
         // All five or none: a failure part way must not leave a mixture of cleared and kept.
-        self.in_savepoint("clear_replaceable", || {
+        self.in_transaction(|| {
             for table in [
                 "watchlist",
                 "saved_view",

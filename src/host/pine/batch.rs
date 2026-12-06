@@ -2,9 +2,9 @@
 //! indicator picker draws its previews from. Each result is handed over as it finishes, so a frame
 //! never waits for a script.
 
-use crate::model::Kline;
 use crate::pine::compiler::program::{SymbolInfo, VisualOutput};
 use crate::pine::syntax::token::Diagnostic;
+use degenview_market_core::Kline;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -33,9 +33,17 @@ impl<K: Send + 'static> BatchRun<K> {
     ) -> Self {
         let (sender, results) = channel();
         crate::service::work_queue::submit(move || {
+            // Held for the whole batch, so scripts that read the same series fetch it once.
+            let hold = super::SeriesHold::default();
             for (key, source) in scripts {
-                let (output, failure) =
-                    super::run_script_checked(&source, &bars, &symbol, &HashMap::new());
+                let (output, failure) = super::run_holding(
+                    &source,
+                    &bars,
+                    &symbol,
+                    &HashMap::new(),
+                    None,
+                    hold.clone(),
+                );
                 if sender
                     .send(Finished {
                         key,

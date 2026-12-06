@@ -11,6 +11,7 @@
 
 pub mod demo;
 
+use crate::i18n::tr;
 use serde::{Deserialize, Serialize};
 
 /// How the operating system's pointer is drawn over the plot.
@@ -35,7 +36,7 @@ pub struct CursorCaps {
     pub pointer: PointerShape,
     /// A drag that starts on the plot moves the chart. Off when the mode uses the drag itself.
     pub pans: bool,
-    /// A click picks, moves and edits drawings.
+    /// A click picks, moves and edits drawings, and a drag moves a script's points.
     pub edits_drawings: bool,
     /// A press removes the drawings it passes over.
     pub erases: bool,
@@ -68,11 +69,11 @@ impl CursorMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Cross => "Cross",
-            Self::Dot => "Dot",
-            Self::Arrow => "Arrow",
-            Self::Demonstration => "Demonstration",
-            Self::Eraser => "Eraser",
+            Self::Cross => tr!("Cross"),
+            Self::Dot => tr!("Dot"),
+            Self::Arrow => tr!("Arrow"),
+            Self::Demonstration => tr!("Demonstration"),
+            Self::Eraser => tr!("Eraser"),
         }
     }
 

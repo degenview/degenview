@@ -3,12 +3,12 @@
 
 use super::{EmptyStateAction, LayoutSummary};
 use crate::i18n::{tr, tr_n};
-use crate::model::market::trend::Trend;
-use crate::model::{DataSource, InstrumentId};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::sparkline::{self, ChangeText};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_market_core::market::trend::Trend;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{self, Id, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 use std::collections::HashMap;
 
@@ -50,7 +50,7 @@ impl<'a> Frame<'a> {
 
     /// Notes that `market` is on screen and returns what is known of its week.
     fn trend(&mut self, market: &Market) -> Option<&'a Trend> {
-        let instrument = InstrumentId::new(market.source, market.api_symbol);
+        let instrument = InstrumentId::new(market.source, market.canonical_symbol);
         let trends = self.trends;
         let trend = trends.get(&instrument.key());
         self.wanted.push(instrument);
@@ -63,7 +63,7 @@ pub struct Market<'a> {
     /// The ticker the artwork is looked up by.
     pub icon_symbol: &'a str,
     /// The id the provider takes, to read its week by.
-    pub api_symbol: &'a str,
+    pub canonical_symbol: &'a str,
     pub source: DataSource,
     pub title: &'a str,
     pub subtitle: Option<&'a str>,
@@ -388,7 +388,7 @@ pub fn more_tile(ui: &mut Ui, rect: Rect, hidden: usize) -> Response {
     let response = tile(
         ui,
         rect,
-        Id::new("empty-favorites-more"),
+        Id::unique("empty-favorites-more"),
         tr!("Show every favorite in the watchlist"),
     );
     let response = crate::ui::accessibility::label(
@@ -439,14 +439,14 @@ pub fn layout_card(ui: &mut Ui, rect: Rect, layout: &LayoutSummary) -> Response 
     let response = tile(
         ui,
         rect,
-        Id::new(("empty-layout", layout.id)),
+        Id::unique(("empty-layout", layout.id)),
         &tr!("Open {layout}", layout = layout.name),
     );
     let subtitle = tr_n!(
         layout.chart_count,
         "{count} chart · {timeframe}",
         "{count} charts · {timeframe}",
-        timeframe = layout.timeframe
+        timeframe = &layout.timeframe
     );
     let response = crate::ui::accessibility::label(
         response,

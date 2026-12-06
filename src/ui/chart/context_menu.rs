@@ -146,6 +146,7 @@ pub fn step_focus(entries: &[Entry], from: Option<usize>, step: i32) -> Option<u
 fn hint_label(hint: Hint) -> String {
     match hint {
         Hint::Paste => shortcut::PASTE.label(),
+        Hint::ResetView => shortcut::RESET_VIEW.label(),
     }
 }
 
@@ -171,6 +172,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::ToggleTable => Icon::List,
         Command::ToggleObjectTree => Icon::Layers,
         Command::ToggleSessionStats => Icon::ChartUptrend,
+        Command::OpenFinancials => Icon::BarChart,
         Command::ApplyTemplate(_) => Icon::Palette,
         Command::SaveTemplate => Icon::Plus,
         Command::ManageTemplates => Icon::Sliders,
@@ -178,10 +180,14 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::RemoveDrawings
         | Command::RemoveIndicators
         | Command::PaneRemove(_)
+        | Command::RemoveIndicator(_)
         | Command::DeleteAlert(_) => Icon::Trash,
         Command::OpenSettings | Command::PaneSettings(_) => Icon::Sliders,
         Command::EditAlert(_) => Icon::Pencil,
         Command::PineLogs(_) => Icon::DocText,
+        Command::ToggleIndicator(_) => Icon::Eye,
+        Command::IndicatorSettings(_) | Command::OpenStatusSettings => Icon::Sliders,
+        Command::IndicatorSource(_) => Icon::Braces,
         Command::CancelOrder(_) | Command::ClosePosition(_) => Icon::Xmark,
         _ => return None,
     })
@@ -840,5 +846,21 @@ mod tests {
         // A heading is never a focus stop.
         assert_eq!(step_focus(&entries, None, 1), Some(1));
         assert_eq!(step_focus(&entries, Some(1), 1), Some(1));
+    }
+
+    #[test]
+    fn the_financials_row_has_an_icon_like_the_utilities_around_it() {
+        let row = Item {
+            command: Some(Command::OpenFinancials),
+            label: "Financials…".to_owned(),
+            hint: None,
+            disabled: None,
+            checked: false,
+            current: false,
+            glyph: None,
+            destructive: false,
+            children: Vec::new(),
+        };
+        assert!(icon_for(&row).is_some());
     }
 }

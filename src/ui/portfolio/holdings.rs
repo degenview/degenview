@@ -256,7 +256,7 @@ pub fn show(
     state.adopt(input.saved_sort);
 
     // The summary band, then the toolbar: the search field, padded like the table beneath it.
-    let search_id = egui::Id::new("portfolio-holdings-search");
+    let search_id = egui::Id::unique("portfolio-holdings-search");
     ui.add_space(12.0);
     if !input.holdings.is_empty() {
         summary_band(ui, input);
@@ -803,7 +803,7 @@ fn holding_row(
     grid::row_menu_button(
         ui,
         cells[7],
-        egui::Id::new(("portfolio-holding-menu", item.key())),
+        egui::Id::unique(("portfolio-holding-menu", item.key())),
         &tr!("Actions for {ticker}", ticker = ticker_text),
         |ui| row_menu(ui, item.key(), actions),
     );
@@ -819,7 +819,7 @@ fn holding_row(
         name = item.subtitle,
         value = holding.current_value.map_or_else(dash, |v| f.money(v)),
     );
-    accessibility::label_as(row.response.clone(), egui::WidgetType::Button, spoken);
+    accessibility::label_as(row.response.clone(), egui::Role::Button, spoken);
 }
 
 fn row_menu(ui: &mut egui::Ui, key: &str, actions: &mut Vec<HoldingsAction>) {
@@ -844,8 +844,8 @@ fn row_menu(ui: &mut egui::Ui, key: &str, actions: &mut Vec<HoldingsAction>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::PortfolioCurrency;
+    use degenview_market_core::DataSource;
     use std::collections::HashMap;
 
     fn holding(

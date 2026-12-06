@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use crate::model::Kline;
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::session::Session;
 use crate::pine::syntax::token::Limits;
 use crate::pine::tests::bench::{self, bars, run_script};
+use degenview_market_core::Kline;
 
-use super::clock::SteppingClock;
+use super::clock::{Clock, MonotonicClock, SteppingClock};
 use super::session::StartError;
 use super::wait::WaitMeter;
 use super::*;
@@ -79,7 +79,19 @@ fn assert_consistent(report: &ProfileReport) {
             stats.inclusive_ns
         );
         assert!(stats.inclusive_ns <= summary.total_ns);
-        assert!(stats.slowest_ns <= stats.inclusive_ns.max(stats.slowest_ns));
+        assert!(
+            stats.slowest_ns <= stats.inclusive_ns,
+            "region {index}: slowest {} over inclusive {}",
+            stats.slowest_ns,
+            stats.inclusive_ns
+        );
+        assert!(
+            stats.slowest_ns * stats.executions >= stats.inclusive_ns || stats.executions == 0,
+            "region {index}: slowest {} under the average of {} over {}",
+            stats.slowest_ns,
+            stats.inclusive_ns,
+            stats.executions
+        );
         let region = report.table.get(index as u32).unwrap();
         if let Some(parent) = region.parent {
             assert!(parent < index as u32, "a parent comes first");
@@ -183,6 +195,22 @@ fn while_loops_and_break_and_continue_count_what_ran() {
 }
 
 #[test]
+fn a_statement_cut_by_a_break_in_its_value_is_closed_like_any_other() {
+    let data = bars(8, 60_000);
+    let report = profile(
+        &script(
+            "n = 0\nfor i = 0 to 5\n    v = if true\n        if i == 3\n            break\n        i\n    n += v\nplot(n)\n",
+        ),
+        &data,
+    );
+    // `v = …` is entered on i = 0..3, and the line after it only when `v` was assigned.
+    assert_eq!(line(&report, FIRST_LINE + 2).executions, 32);
+    assert_eq!(line(&report, FIRST_LINE + 6).executions, 24);
+    assert_eq!(line(&report, FIRST_LINE + 7).executions, 8, "the plot");
+    assert_consistent(&report);
+}
+
+#[test]
 fn a_branch_counts_only_when_it_runs() {
     let data = bars(60, 60_000);
     let report = profile(
@@ -198,6 +226,94 @@ fn a_branch_counts_only_when_it_runs() {
         report.branch_executions(branch.region),
         vec![Some(up), Some(60 - up)]
     );
+    assert_consistent(&report);
+}
+
+#[test]
+fn a_call_the_session_runs_ahead_of_its_statement_is_not_a_region_of_its_own() {
+    // `ta.sma(close, 3)[1]` is the first thing its arm runs, and the session runs the call ahead
+    // of the whole statement: the line still counts what the script's text says.
+    let data = bars(40, 60_000);
+    let body = "up = close > open\nx = if up\n    ta.sma(close, 3)[1]\nelse\n    na\nplot(x)\n";
+    let report = profile(&script(body), &data);
+    let plain = profile(&script(&body.replace("[1]", "")), &data);
+    let counts = |report: &ProfileReport| {
+        report
+            .lines()
+            .into_iter()
+            .map(|line| (line.line, line.executions))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(counts(&report), counts(&plain));
+    assert_consistent(&report);
+}
+
+#[test]
+fn what_the_session_runs_ahead_of_a_statement_is_time_of_that_statement() {
+    // The call runs before the statement, on every bar, but it is the statement's cost: the line
+    // spends one more clock tick than without the `[1]`, and still counts one execution per bar.
+    let data = bars(20, 60_000);
+    let body = "up = close > open\nx = up ? ta.sma(close, 3)[1] : na\nplot(x)\n";
+    let ahead = profile(&script(body), &data);
+    let plain = profile(&script(&body.replace("[1]", "")), &data);
+    let statement = FIRST_LINE + 1;
+    assert_eq!(line(&ahead, statement).executions, 20);
+    assert_eq!(
+        line(&ahead, statement).line_time_ns,
+        line(&plain, statement).line_time_ns + 20 * STEP,
+        "the moved call is charged to its statement"
+    );
+    // The longest execution takes the moved call with it, as the total does: it cannot be shorter
+    // than the average.
+    let stats = ahead.stats_of(line(&ahead, statement).region);
+    assert!(
+        stats.slowest_ns * stats.executions >= stats.inclusive_ns,
+        "{stats:?}"
+    );
+    assert_consistent(&ahead);
+}
+
+#[test]
+fn a_function_whose_first_statement_has_a_call_run_ahead_is_still_in_the_profile() {
+    // The session puts the moved call ahead of the function's only statement. The function is named
+    // by its declaration, so that does not hide it: its header and its call are measured.
+    let data = bars(20, 60_000);
+    let report = profile(
+        &script("f(up) =>\n    up ? ta.sma(close, 3)[1] : na\nx = f(close > open)\nplot(x)\n"),
+        &data,
+    );
+    let function = line(&report, FIRST_LINE);
+    assert_eq!(function.kind, RegionKind::Function);
+    assert_eq!(function.executions, 20);
+    assert_eq!(line(&report, FIRST_LINE + 1).executions, 20);
+    assert_eq!(report.call_sites_of(function.region).len(), 1);
+    assert_consistent(&report);
+}
+
+#[test]
+fn run_ahead_time_whose_statement_never_started_is_an_execution_of_its_own() {
+    // The bar is cut after the call ran ahead and before its statement began: the time is in the
+    // statement's total, so the statement has an execution to divide it by, and its slowest covers it.
+    let source = script("up = close > open\nx = up ? ta.sma(close, 3) : na\n");
+    let call = source.find("ta.sma").unwrap();
+    let table = Arc::new(RegionTable::build(&compiler::compile(
+        &source,
+        Limits::default(),
+        &NoLibraries,
+    )));
+    let mut runtime = ProfileRuntime::with_clock(table, Box::new(SteppingClock::new(STEP)));
+    runtime.begin_bar();
+    assert!(runtime.enter_run_ahead(call));
+    runtime.exit();
+    runtime.end_bar(BarOutcome::Cut, false);
+    let report = runtime.finish(Completeness::Complete);
+    let stats = report
+        .stats
+        .iter()
+        .find(|stats| stats.inclusive_ns > 0)
+        .unwrap();
+    assert_eq!(stats.executions, 1);
+    assert_eq!(stats.slowest_ns, stats.inclusive_ns);
     assert_consistent(&report);
 }
 
@@ -504,7 +620,7 @@ fn shares_are_of_the_script_total_and_an_empty_profile_has_none() {
 #[test]
 fn calibration_reports_what_measuring_costs_and_never_subtracts_it() {
     let table = Arc::new(RegionTable::single());
-    let mut runtime = ProfileRuntime::new(Arc::clone(&table));
+    let mut runtime = ProfileRuntime::new(Arc::clone(&table), Box::new(MonotonicClock::new()));
     runtime.begin_bar();
     for _ in 0..1000 {
         runtime.enter_statement(0);
@@ -836,19 +952,47 @@ fn identities_are_offsets_so_unicode_and_comments_do_not_move_them() {
 }
 
 #[test]
-fn functions_are_found_by_their_first_body_statement() {
+fn functions_are_found_by_their_declaration() {
     let table = table("f(x) =>\n    x + 1\ng(x) =>\n    x + 2\nplot(f(close) + g(close))\n");
     let f = table
         .regions()
         .iter()
         .position(|r| r.name.as_deref() == Some("f"))
         .unwrap();
+    assert_eq!(table.function_at(table.regions()[f].offset), Some(f as u32));
+    // Not by what is in its body, and not a statement that is not a function.
     let first = table.regions()[f].blocks[0].unwrap();
     assert_eq!(
-        table.function_with_body(table.regions()[first as usize].offset),
-        Some(f as u32)
+        table.function_at(table.regions()[first as usize].offset),
+        None
     );
-    assert_eq!(table.function_with_body(0), None);
+    assert_eq!(table.function_at(0), None);
+}
+
+#[test]
+fn a_call_run_ahead_belongs_to_the_statement_written_in_the_open_region() {
+    let source = "up = close > open\nx = if up\n    ta.sma(close, 3)[1]\nelse\n    na\n\
+                  f(c) =>\n    c ? ta.ema(close, 3)[1] : na\nplot(f(up))\n";
+    let table = table(source);
+    let call = |text: &str| script(source).find(text).unwrap();
+    let region_of = |text: &str| table.at_offset(call(text)).unwrap();
+    // Written inside an arm of `x = if …`, run ahead of the whole of it.
+    assert_eq!(
+        table.statement_around(call("ta.sma"), None),
+        Some(region_of("x = if"))
+    );
+    // Inside a function: the statement of its body, with the function open around it.
+    let f = region_of("f(c) =>");
+    assert_eq!(
+        table.statement_around(call("ta.ema"), Some(f)),
+        Some(region_of("c ? ta.ema"))
+    );
+    // Nothing written directly in a region that does not contain it.
+    assert_eq!(table.statement_around(call("ta.ema"), None), Some(f));
+    assert_eq!(
+        table.statement_around(call("ta.ema"), Some(region_of("up = "))),
+        None
+    );
 }
 
 // MARK: Library code and untimed frames
@@ -951,46 +1095,86 @@ fn time_spent_waiting_for_data_is_in_no_region_and_not_in_the_total() {
     );
 }
 
+/// A clock that moves only when told to: time passes for whoever reads it exactly when a test
+/// says something took time.
+#[derive(Clone, Default)]
+struct ManualClock(Arc<std::sync::atomic::AtomicU64>);
+
+impl ManualClock {
+    fn advance(&self, ns: u64) {
+        self.0.fetch_add(ns, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+impl Clock for ManualClock {
+    fn now_ns(&mut self) -> u64 {
+        self.0.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+/// How long [`SlowFetch`] takes on its clock.
+const FETCH_NS: u64 = 60_000_000;
+
+/// A provider whose every fetch takes [`FETCH_NS`] and counts itself.
+struct SlowFetch {
+    clock: ManualClock,
+    fetches: Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl crate::pine::runtime::support::SecurityDataProvider for SlowFetch {
+    fn candles(&self, key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+        self.clock.advance(FETCH_NS);
+        self.fetches
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Some(bars(40, (key.interval * 1000.0) as i64))
+    }
+
+    fn grid(&self, _symbol: &str) -> degenview_market_core::market::bucket::Grid {
+        degenview_market_core::market::bucket::Grid::UsEquities
+    }
+}
+
 #[test]
 fn the_meter_forwards_every_request_and_counts_the_time() {
-    use crate::pine::runtime::support::{ChartSpan, SecurityDataProvider, SecurityKey};
+    use crate::pine::runtime::support::{
+        ChartSpan, SecurityDataProvider, SecurityKey, SeriesDepth,
+    };
 
-    struct Slow;
-    impl SecurityDataProvider for Slow {
-        fn candles(&self, _: &SecurityKey) -> Option<Vec<Kline>> {
-            std::thread::sleep(std::time::Duration::from_millis(15));
-            Some(bars(3, 60_000))
-        }
-    }
+    let clock = ManualClock::default();
+    let slow = SlowFetch {
+        clock: clock.clone(),
+        fetches: Default::default(),
+    };
     let waited = Arc::new(std::sync::atomic::AtomicU64::new(0));
-    let meter = WaitMeter::new(Box::new(Slow), Arc::clone(&waited));
+    let meter = WaitMeter::new(Box::new(slow), Arc::clone(&waited), Box::new(clock));
     let key = SecurityKey {
         symbol: "X".into(),
         interval: 60.0,
-        recent_bars: 0,
+        depth: SeriesDepth::Chart,
     };
-    assert_eq!(meter.candles(&key).map(|c| c.len()), Some(3));
+    assert_eq!(meter.candles(&key).map(|c| c.len()), Some(40));
     // `candles_over` falls back to `candles` for a provider that does not care about the span.
     let span = ChartSpan {
         start_ms: 0,
         end_ms: 1,
         spacing_ms: 1,
     };
-    assert_eq!(meter.candles_over(&key, span).map(|c| c.len()), Some(3));
-    assert!(waited.load(std::sync::atomic::Ordering::Relaxed) >= 30_000_000);
+    assert_eq!(meter.candles_over(&key, span).map(|c| c.len()), Some(40));
+    assert_eq!(
+        waited.load(std::sync::atomic::Ordering::Relaxed),
+        2 * FETCH_NS
+    );
+    // A profiled run cuts a market's buckets where the provider says, as any other run does.
+    assert_eq!(
+        meter.grid("X"),
+        degenview_market_core::market::bucket::Grid::UsEquities
+    );
 }
 
 #[test]
 fn a_slow_fetch_is_not_charged_to_the_line_that_asked_for_it() {
-    use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
-
-    struct Slow;
-    impl SecurityDataProvider for Slow {
-        fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
-            std::thread::sleep(std::time::Duration::from_millis(60));
-            Some(bars(40, (key.interval * 1000.0) as i64))
-        }
-    }
+    let clock = ManualClock::default();
+    let fetches = Arc::new(std::sync::atomic::AtomicU64::new(0));
     let data = bars(20, 60_000);
     let now = data.last().unwrap().close_time + 1;
     let mut config = config(
@@ -998,21 +1182,19 @@ fn a_slow_fetch_is_not_charged_to_the_line_that_asked_for_it() {
         data,
     );
     config.now_ms = now;
-    config.security_data = Some(Box::new(Slow));
+    config.security_data = Some(Box::new(SlowFetch {
+        clock: clock.clone(),
+        fetches: Arc::clone(&fetches),
+    }));
+    config.clock = Arc::new(move || Box::new(clock.clone()));
     let mut session = ProfileSession::start(config, Arc::new(|| {})).unwrap();
     let report = wait(&mut session).result.expect("a profile");
-    assert!(
-        report.summary.waited_ns >= 60_000_000,
-        "the fetch was timed"
-    );
-    let request = line(&report, FIRST_LINE);
-    assert!(
-        request.time_ns < report.summary.waited_ns / 4,
-        "the line took {} ns of a {} ns wait",
-        request.time_ns,
-        report.summary.waited_ns
-    );
-    assert!(report.summary.total_ns < report.summary.waited_ns);
+    let fetches = fetches.load(std::sync::atomic::Ordering::Relaxed);
+    assert!(fetches > 0, "the line fetched");
+    assert_eq!(report.summary.waited_ns, fetches * FETCH_NS);
+    // Only fetches move this clock, so any time at all in a line or the total is a wait charged.
+    assert_eq!(line(&report, FIRST_LINE).time_ns, 0);
+    assert_eq!(report.summary.total_ns, 0);
     assert_consistent(&report);
 }
 
@@ -1044,7 +1226,11 @@ fn controller_run(
         Some(Arc::clone(cancel)),
     )
     .expect("compiles")
-    .with_profiler(Arc::clone(&progress), waited);
+    .with_profiler(
+        Arc::clone(&progress),
+        waited,
+        Box::new(MonotonicClock::new()),
+    );
     let now = data.last().unwrap().close_time + 1;
     let mut last = controller.update(&data[..0], None, now);
     for &count in steps {
@@ -1201,7 +1387,10 @@ fn a_panic_inside_a_security_fetch_leaves_a_consistent_failed_report() {
 
 #[test]
 fn statements_and_calls_are_calibrated_and_charged_separately() {
-    let mut runtime = ProfileRuntime::new(Arc::new(RegionTable::single_function()));
+    let mut runtime = ProfileRuntime::new(
+        Arc::new(RegionTable::single_function()),
+        Box::new(MonotonicClock::new()),
+    );
     runtime.begin_bar();
     for _ in 0..300 {
         runtime.enter_function(0, 1);

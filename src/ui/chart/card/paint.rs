@@ -1,7 +1,11 @@
 //! The live chart's layers under the crosshair: the grid, the series, volume, the built-in
 //! indicators, trend-flip markers, the last price and the time axis.
 
+use super::overlays::{SessionTag, on_color};
 use super::*;
+use crate::i18n::tr_c;
+use crate::ui::chart::series::snap_column;
+use degenview_market_core::market::bucket::Grid;
 
 impl ChartCard {
     /// The price labels and the grid lines behind the series. One tick list serves both, so a
@@ -16,10 +20,9 @@ impl ChartCard {
         style: &CanvasStyle,
         tick_xs: &[f32],
     ) {
-        let budget = chart::canvas::tick_budget(plot.height(), style.price_tick_spacing());
-        let AxisTicks { prices, step } = scale.axis_ticks(budget);
+        let AxisTicks { prices, bold, step } = scale.axis_ticks(style.price_label_gap());
         let half = style.tag_half_height();
-        for price in prices {
+        for (price, bold) in prices.into_iter().zip(bold) {
             let y = scale.y(price);
             if !y.is_finite() || y < plot.top() || y > plot.bottom() {
                 continue;
@@ -29,13 +32,14 @@ impl ChartCard {
             }
             // A label that would hang over the plot's edge waits for the scale to move.
             if y - half >= plot.top() - half && y + half <= plot.bottom() + half {
-                price_text::paint(
+                price_text::paint_weighted(
                     painter,
                     Pos2::new(rect.right() - 7.0, y),
                     Align2::RIGHT_CENTER,
-                    &scale.tick_label(self.appearance.price_format(), price, step),
+                    &scale.tick_label(self.price_format(), price, step),
                     style.price_font(),
                     style.text_color,
+                    bold,
                 );
             }
         }
@@ -54,14 +58,11 @@ impl ChartCard {
         candles: &[Kline],
         x_for: &dyn Fn(usize) -> f32,
         scale: &PriceScale,
+        colors: BarColors,
     ) {
         if candles.len() < 2 {
             if let Some(candle) = candles.first() {
-                painter.circle_filled(
-                    Pos2::new(x_for(0), scale.y(candle.close)),
-                    2.0,
-                    self.bullish_color(),
-                );
+                painter.circle_filled(Pos2::new(x_for(0), scale.y(candle.close)), 2.0, colors.up);
             }
             return;
         }
@@ -70,12 +71,8 @@ impl ChartCard {
             .enumerate()
             .map(|(index, candle)| Pos2::new(x_for(index), scale.y(candle.close)))
             .collect();
-        for pair in points.windows(2) {
-            let color = if pair[1].y <= pair[0].y {
-                self.bullish_color()
-            } else {
-                self.bearish_color()
-            };
+        for (index, pair) in points.windows(2).enumerate() {
+            let color = colors.segment(candles[index].close, candles[index + 1].close);
             painter.line_segment([pair[0], pair[1]], Stroke::new(1.5, color));
         }
     }
@@ -116,9 +113,11 @@ impl ChartCard {
         ends.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut top = f32::MIN;
         for (y, line) in ends {
-            let y = y
-                .max(top + SERIES_LABEL_GAP)
-                .clamp(plot.top() + 6.0, plot.bottom() - 6.0);
+            let y = crate::ui::kit::fit::keep_within(
+                y.max(top + SERIES_LABEL_GAP),
+                plot.top() + 6.0,
+                plot.bottom() - 6.0,
+            );
             top = y;
             let label = painter.layout_no_wrap(
                 truncated(&line.label, SERIES_LABEL_CHARS),
@@ -148,8 +147,9 @@ impl ChartCard {
         painter: &egui::Painter,
         plot: Rect,
         x_for: &dyn Fn(usize) -> f32,
-        slot_width: f32,
+        width_for: &dyn Fn(usize) -> f32,
         candles: &[Kline],
+        colors: BarColors,
     ) {
         let peak = candles
             .iter()
@@ -160,23 +160,39 @@ impl ChartCard {
         }
         let pane_height = plot.height() * 0.22;
         let pane_bottom = plot.bottom();
-        let bar_width = (slot_width * 0.6).clamp(1.0, 8.0);
+        let ppp = painter.ctx().pixels_per_point();
+        // Zoomed out far enough, several bars share a pixel column. Translucent bars painted over
+        // each other would darken it, so a column shows its tallest bar once.
+        let mut column: Option<(Rect, Color32)> = None;
+        let paint = |(bar, color): (Rect, Color32)| {
+            painter.rect_filled(bar, 0.0, theme::with_alpha_byte(color, 89));
+        };
         for (index, candle) in candles.iter().enumerate() {
             if candle.volume <= 0.0 {
                 continue;
             }
             let height = (pane_height * (candle.volume / peak) as f32).max(1.0);
-            let x = x_for(index);
-            let color = if candle.is_up() {
-                self.bullish_color()
-            } else {
-                self.bearish_color()
-            };
+            let (left, right) = snap_column(x_for(index), width_for(index), ppp);
+            let color = colors.side(candle.is_up());
             let bar = Rect::from_min_max(
-                Pos2::new(x - bar_width / 2.0, pane_bottom - height),
-                Pos2::new(x + bar_width / 2.0, pane_bottom),
+                Pos2::new(left, pane_bottom - height),
+                Pos2::new(right, pane_bottom),
             );
-            painter.rect_filled(bar, 0.0, theme::with_alpha_byte(color, 89));
+            match column.as_mut() {
+                Some(shared) if shared.0.left() == left => {
+                    if bar.height() > shared.0.height() {
+                        *shared = (bar, color);
+                    }
+                }
+                _ => {
+                    if let Some(done) = column.replace((bar, color)) {
+                        paint(done);
+                    }
+                }
+            }
+        }
+        if let Some(last) = column {
+            paint(last);
         }
     }
 
@@ -262,6 +278,7 @@ impl ChartCard {
     /// Labelled up/down triangles at confirmed Supertrend regime changes. Each marker (triangle
     /// plus "Bullish"/"Bearish" pill) is clamped inside the plot so a flip at a price extreme
     /// stays readable.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_trend_flips(
         &self,
         painter: &egui::Painter,
@@ -270,6 +287,7 @@ impl ChartCard {
         scale: &PriceScale,
         candles: &[Kline],
         flips: &[Option<bool>],
+        colors: BarColors,
     ) {
         let half = TREND_FLIP_MARKER_SIZE / 2.0;
         for (index, flip) in flips.iter().enumerate() {
@@ -278,11 +296,7 @@ impl ChartCard {
                 continue;
             };
             let x = x_for(index);
-            let color = if bullish {
-                self.bullish_color()
-            } else {
-                self.bearish_color()
-            };
+            let color = colors.side(bullish);
             let galley = painter.layout_no_wrap(
                 if bullish {
                     tr!("Bullish")
@@ -332,6 +346,9 @@ impl ChartCard {
         }
     }
 
+    /// The last price: a dotted line across the plot and a tag on the axis, which carries the
+    /// time the forming bar has left on a second row when there is a `countdown`. Returns where
+    /// the tag stands, so what else sits on the axis keeps clear of it.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_last_price(
         &self,
@@ -341,8 +358,10 @@ impl ChartCard {
         scale: &PriceScale,
         candles: &[Kline],
         constructed_last: Option<&Kline>,
+        countdown: Option<Countdown>,
         style: &CanvasStyle,
-    ) {
+        colors: BarColors,
+    ) -> Option<TagBand> {
         let half = style.tag_half_height();
         // A price-based chart's own last close is not what the market last traded at: it gets its
         // own dashed line and an outlined tag, and the solid tag stays the market's.
@@ -365,24 +384,22 @@ impl ChartCard {
                     painter,
                     tag.center(),
                     Align2::CENTER_CENTER,
-                    &scale.tag_label(self.appearance.price_format(), bar.close),
+                    &scale.tag_label(self.price_format(), bar.close),
                     style.price_font(),
                     tint,
                 );
             }
         }
-        let Some(last) = candles.last() else {
-            return;
-        };
+        let last = candles.last()?;
         let y = scale.y(last.close);
         if !plot.y_range().contains(y) {
-            return;
+            return None;
         }
         let previous_close = candles
             .len()
             .checked_sub(2)
             .map(|before| candles[before].close);
-        let color = self.bar_color(last, previous_close);
+        let color = colors.of(last, previous_close);
         // Dotted, so the line that follows the price reads apart from the grid and the drawings.
         canvas::horizontal(
             painter,
@@ -393,27 +410,118 @@ impl ChartCard {
                 dash: crate::model::chart::kind::LineDash::Dotted,
             },
         );
+        // The price stays on the line it is the price of; the countdown hangs under it, or over
+        // it where the plot ends too soon for a second row. Both rows start at the same left edge,
+        // the widest of the two centred in the tag.
+        let pitch = countdown.map_or(0.0, |_| style.countdown_pitch());
+        let below = y + half + pitch <= plot.bottom();
+        let (top, bottom) = if below {
+            (y - half, y + half + pitch)
+        } else {
+            (y - half - pitch, y + half)
+        };
         let tag = Rect::from_min_max(
-            Pos2::new(plot.right() + 3.0, y - half),
-            Pos2::new(rect.right() - 3.0, y + half),
+            Pos2::new(plot.right() + 3.0, top),
+            Pos2::new(rect.right() - 3.0, bottom),
         );
         painter.rect_filled(tag, 3.0, color);
-        price_text::paint(
-            painter,
-            tag.center(),
-            Align2::CENTER_CENTER,
-            &scale.tag_label(self.appearance.price_format(), last.close),
-            style.price_font(),
-            Color32::WHITE,
-        );
+        let ink = on_color(color);
+        let rows = [
+            Some((scale.tag_label(self.price_format(), last.close), y)),
+            countdown
+                .map(|countdown| (countdown.text(), if below { y + pitch } else { y - pitch })),
+        ];
+        let laid_out: Vec<_> = rows
+            .into_iter()
+            .flatten()
+            .map(|(text, row_y)| {
+                (
+                    price_text::PriceText::new(painter, &text, style.price_font(), ink),
+                    row_y,
+                )
+            })
+            .collect();
+        let width = laid_out
+            .iter()
+            .fold(0.0f32, |widest, (text, _)| widest.max(text.size().x));
+        let left = tag.center().x - width / 2.0;
+        for (text, row_y) in &laid_out {
+            text.paint(painter, Align2::LEFT_CENTER, Pos2::new(left, *row_y));
+        }
+        Some(TagBand { top, bottom })
     }
 
-    /// A bar's time as the chart writes it: to the second on a candle shorter than a minute.
-    pub(super) fn time_text(&self, epoch_ms: i64) -> String {
-        if self.shows_seconds() {
-            format::timestamp_seconds(epoch_ms)
+    /// The "D" beside the last price's tag, on the line at `y`: the price is published late.
+    pub(super) fn paint_delay_chip(
+        painter: &egui::Painter,
+        plot: Rect,
+        y: f32,
+        style: &CanvasStyle,
+    ) {
+        let half = style.tag_half_height();
+        let ink = on_color(theme::ORANGE);
+        let letter = painter.layout_no_wrap(
+            crate::model::labels::delay_badge().to_owned(),
+            style.price_font(),
+            ink,
+        );
+        let chip = Rect::from_min_max(
+            Pos2::new(plot.right() - letter.size().x - 7.0, y - half),
+            Pos2::new(plot.right() + 1.0, y + half),
+        );
+        painter.rect_filled(chip, 3.0, theme::ORANGE);
+        painter.galley(chip.center() - letter.size() / 2.0, letter, ink);
+    }
+
+    /// The dotted line of a pre or post market price, in the session's colour. Returns the tag
+    /// it wants on the axis, which is placed with the others ([`Self::paint_overlay_tags`]).
+    pub(super) fn draw_extended_line(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        extended: Option<ExtendedQuote>,
+    ) -> Option<SessionTag> {
+        let extended = extended?;
+        let y = scale.y(extended.price);
+        if !plot.y_range().contains(y) {
+            return None;
+        }
+        let color = theme::extended_session(extended.session);
+        canvas::horizontal(
+            painter,
+            (plot.left(), plot.right()),
+            y,
+            canvas::LineStyle {
+                stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
+                dash: crate::model::chart::kind::LineDash::Dotted,
+            },
+        );
+        Some(SessionTag {
+            y,
+            color,
+            price: scale.tag_label(self.price_format(), extended.price),
+            name: match extended.session {
+                ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
+                ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
+            },
+        })
+    }
+
+    /// A bar's time as the chart writes it: to the second on a candle shorter than a minute, and a
+    /// bar of a day or longer as the date it trades on, on the market's `grid` (a currency pair's
+    /// opens the evening before it).
+    pub(super) fn time_text(&self, epoch_ms: i64, grid: Grid) -> String {
+        let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
+        if is_calendar {
+            format::timestamp(grid.dated_ms(epoch_ms))
         } else {
-            format::timestamp(epoch_ms)
+            let offset_secs = crate::model::timezone::effective_offset_secs(epoch_ms);
+            if self.shows_seconds() {
+                format::timestamp_seconds_with_offset(epoch_ms, offset_secs)
+            } else {
+                format::timestamp_with_offset(epoch_ms, offset_secs)
+            }
         }
     }
 
@@ -422,42 +530,34 @@ impl ChartCard {
         self.timeframe.is_some_and(Timeframe::is_subminute)
     }
 
-    /// How wide the crosshair's time tag is: 16 characters of the axis font, 19 with seconds.
-    pub(super) fn time_tag_width(&self, style: &CanvasStyle) -> f32 {
-        let characters = if self.shows_seconds() { 19.0 } else { 16.0 };
-        116.0 * style.time_size / 9.0 * characters / 16.0
-    }
-
-    /// The time labels, on the bars the vertical grid stands on.
-    #[allow(clippy::too_many_arguments)]
+    /// The time labels, on the bars the vertical grid stands on: the heaviest on screen bold.
     pub(super) fn draw_time_axis(
         &self,
         painter: &egui::Painter,
         rect: Rect,
-        candles: &[Kline],
-        ticks: &[usize],
+        labels: &[TimeLabel],
         x_for: &dyn Fn(usize) -> f32,
         plot_right: f32,
         style: &CanvasStyle,
     ) {
         let y = rect.bottom() - style.time_axis_height() / 2.0;
-        for index in ticks {
-            let Some(candle) = candles.get(*index) else {
-                continue;
-            };
-            let label = self.time_text(candle.open_time);
-            let x = x_for(*index);
+        for label in labels {
+            let x = x_for(label.index);
             // A label that would hang over the plot's right edge waits for the chart to move, as a
             // price label does at the plot's top and bottom: it would run into the price axis and
             // the scale button in the corner. So does one cut by the left edge.
-            let galley =
-                painter.layout_no_wrap(label[5..].to_owned(), style.time_font(), style.text_color);
-            let half = galley.size().x / 2.0;
+            let text = price_text::PriceText::weighted(
+                painter,
+                &label.text,
+                style.time_font(),
+                style.text_color,
+                label.bold,
+            );
+            let half = text.size().x / 2.0;
             if x + half > plot_right || x - half < rect.left() {
                 continue;
             }
-            let at = Pos2::new(x, y) - galley.size() / 2.0;
-            painter.galley(at, galley, style.text_color);
+            text.paint(painter, Align2::CENTER_CENTER, Pos2::new(x, y));
         }
     }
 }

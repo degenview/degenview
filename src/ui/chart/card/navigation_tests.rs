@@ -2,8 +2,9 @@
 //! chart answers its own gesture, and that moving the view never edits a drawing or the data.
 
 use super::*;
-use crate::model::chart::viewport::{DEFAULT_VISIBLE, MIN_VISIBLE};
+use crate::model::chart::viewport::{DEFAULT_VISIBLE, MIN_BARS_AHEAD, MIN_VISIBLE};
 use crate::model::{Anchor, Drawing, IndicatorConfig, Tool};
+use crate::service::work_queue::wait_until;
 use crate::ui::replay::overlay::{PickKind, ReplayChartFrame};
 use eframe::egui::Modifiers;
 
@@ -55,6 +56,12 @@ struct Rig {
     /// The keys held down, as the window reports them.
     modifiers: Modifiers,
     sent_modifiers: Modifiers,
+    /// Whether a drawing tool stays armed after a drawing is placed.
+    keep_drawing: bool,
+    /// How many times the card asked for the held tool to be put down.
+    put_downs: usize,
+    /// The chart menu the last frame asked for.
+    menu: Option<ContextRequest>,
 }
 
 impl Rig {
@@ -81,6 +88,9 @@ impl Rig {
             focused: true,
             modifiers: Modifiers::NONE,
             sent_modifiers: Modifiers::NONE,
+            keep_drawing: true,
+            put_downs: 0,
+            menu: None,
         };
         rig.frames(&[]);
         rig
@@ -107,14 +117,17 @@ impl Rig {
         );
         let (tool, selected) = (self.tool, self.selected.clone());
         let (selecting, cursor_mode) = (self.selecting, self.cursor_mode);
+        let keep_drawing = self.keep_drawing;
         let (mut rect, mut commands) = (Rect::NOTHING, 0);
+        let (mut put_down, mut menu) = (false, None);
         let mut picked = None;
         let mut consumed = false;
         let mut long_press = false;
         let mut output = self.ctx.run_ui(input, |ui| {
             let mut frame = DrawingFrame::new(drawings, tool, None, 100)
                 .with_selection(selected.clone())
-                .with_cursor(cursor_mode);
+                .with_cursor(cursor_mode)
+                .with_behavior(crate::model::MagnetMode::default(), keep_drawing);
             let mut replay = ReplayChartFrame {
                 selecting,
                 active: false,
@@ -136,6 +149,8 @@ impl Rig {
                 &mut replay,
             );
             rect = pointer.rect.unwrap_or(Rect::NOTHING);
+            menu = pointer.context;
+            put_down = frame.put_down;
             commands = frame.commands.len();
             picked = replay.picked_range;
             consumed = frame.escape_consumed;
@@ -146,6 +161,13 @@ impl Rig {
         self.rect = rect;
         self.commands += commands;
         self.long_press_values = long_press;
+        self.menu = menu;
+        if put_down {
+            // What the workspace does with the card's request.
+            self.put_downs += 1;
+            self.tool = Tool::Cursor;
+            self.card.set_zoom_armed(false);
+        }
         self.escape_consumed |= consumed;
         if picked.is_some() {
             self.picked_range = picked;
@@ -164,7 +186,7 @@ impl Rig {
             pos,
             button: egui::PointerButton::Primary,
             pressed,
-            modifiers: Modifiers::NONE,
+            modifiers: self.modifiers,
         }
     }
 
@@ -271,6 +293,170 @@ fn dragging_left_moves_toward_newer_bars_and_then_into_empty_space() {
 }
 
 #[test]
+fn shift_and_a_drag_measures_instead_of_panning() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.drag(from, Vec2::new(100.0, 40.0));
+    rig.modifiers = Modifiers::NONE;
+    rig.frames(&[]);
+    assert_eq!(rig.offset(), 0.0, "the chart stayed");
+    assert!(rig.card.viewport.vertical.is_auto());
+    assert!(rig.card.measure_drawing().is_some());
+    assert_eq!(rig.commands, 0, "no drawing was added");
+    // A plain drag pans again and takes the measurement with it.
+    rig.drag(from, Vec2::new(100.0, 0.0));
+    assert!(rig.offset() > 0.0);
+    assert!(rig.card.measure_drawing().is_none());
+}
+
+#[test]
+fn escape_takes_a_measurement_off_even_under_a_pointer_the_drawing_layer_does_not_have() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.drag(from, Vec2::new(100.0, 40.0));
+    rig.modifiers = Modifiers::NONE;
+    // Zoom In takes the pointer from the layer; the key is still the measurement's.
+    rig.card.set_zoom_armed(true);
+    rig.escape_consumed = false;
+    rig.frame(vec![egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }]);
+    assert!(rig.card.measure_drawing().is_none());
+    assert!(rig.escape_consumed);
+}
+
+#[test]
+fn a_half_placed_measurement_gives_way_to_picking_bars() {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.press(from);
+    rig.release(from);
+    rig.modifiers = Modifiers::NONE;
+    assert!(rig.card.measure_drawing().is_some());
+    rig.selecting = true;
+    rig.frames(&[]);
+    assert!(rig.card.measure_drawing().is_none());
+}
+
+/// A chart with a measurement whose second point is still to be set.
+fn half_measured() -> Rig {
+    let mut rig = Rig::new();
+    let from = rig.in_plot();
+    rig.modifiers = Modifiers::SHIFT;
+    rig.press(from);
+    rig.release(from);
+    rig.modifiers = Modifiers::NONE;
+    rig.frames(&[]);
+    assert!(rig.card.measure_drawing().is_some());
+    rig
+}
+
+#[test]
+fn a_half_placed_measurement_leaves_the_axes_to_be_dragged() {
+    let mut rig = half_measured();
+    let before = rig.range();
+    rig.drag(rig.on_price_axis(), Vec2::new(0.0, 80.0));
+    assert_ne!(rig.range(), before, "the prices stretched");
+    let width = rig.slot_width();
+    rig.drag(rig.on_time_axis(), Vec2::new(80.0, 0.0));
+    assert_ne!(rig.slot_width(), width, "the bars stretched");
+    assert!(rig.card.measure_drawing().is_some(), "still being placed");
+}
+
+#[test]
+fn a_drag_of_the_plot_places_the_second_point_and_does_not_pan() {
+    let mut rig = half_measured();
+    rig.drag(rig.in_plot(), Vec2::new(90.0, 30.0));
+    assert_eq!(rig.offset(), 0.0);
+    assert!(rig.card.measure_drawing().is_some());
+}
+
+#[test]
+fn a_long_press_between_the_two_clicks_shows_no_values_tooltip() {
+    for measuring in [false, true] {
+        let mut rig = if measuring {
+            half_measured()
+        } else {
+            Rig::new()
+        };
+        rig.card.set_values_tooltip(true);
+        rig.press(rig.in_plot());
+        for _ in 0..60 {
+            rig.frame(Vec::new());
+        }
+        assert_eq!(rig.card.shows_values_tooltip(), !measuring);
+    }
+}
+
+/// A chart with a Trend Line waiting for its second click.
+fn half_drawn() -> Rig {
+    let mut rig = Rig::new();
+    rig.tool = crate::model::Tool::TrendLine;
+    let from = rig.in_plot();
+    rig.press(from);
+    rig.release(from);
+    rig.frames(&[]);
+    rig
+}
+
+/// The click that gives a half drawn Trend Line its second point.
+fn finish_the_line(rig: &mut Rig) {
+    let at = rig.in_plot() + Vec2::new(120.0, 40.0);
+    assert_eq!(rig.commands, 0, "not placed yet");
+    rig.press(at);
+    rig.release(at);
+    assert_eq!(rig.commands, 1, "the line was still waiting");
+}
+
+#[test]
+fn a_half_placed_drawing_leaves_the_axes_to_be_dragged() {
+    let mut rig = half_drawn();
+    let before = rig.range();
+    rig.drag(rig.on_price_axis(), Vec2::new(0.0, 80.0));
+    assert_ne!(rig.range(), before, "the prices stretched");
+    let width = rig.slot_width();
+    rig.drag(rig.on_time_axis(), Vec2::new(80.0, 0.0));
+    assert_ne!(rig.slot_width(), width, "the bars stretched");
+    finish_the_line(&mut rig);
+}
+
+#[test]
+fn a_drag_begun_on_an_axis_places_no_point_though_it_ends_on_the_plot() {
+    let mut rig = half_drawn();
+    let from = rig.on_price_axis();
+    rig.drag(from, rig.in_plot() - from);
+    finish_the_line(&mut rig);
+}
+
+#[test]
+fn a_drag_of_the_plot_places_the_next_point_and_does_not_pan() {
+    let mut rig = half_drawn();
+    rig.drag(rig.in_plot(), Vec2::new(90.0, 30.0));
+    assert_eq!(rig.offset(), 0.0);
+    assert!(rig.card.viewport.vertical.is_auto());
+    assert_eq!(rig.commands, 1);
+}
+
+#[test]
+fn the_axes_show_their_resize_pointers_while_a_drawing_is_half_placed() {
+    let mut rig = half_drawn();
+    for (at, icon) in [
+        (rig.on_price_axis(), egui::CursorIcon::ResizeVertical),
+        (rig.on_time_axis(), egui::CursorIcon::ResizeHorizontal),
+    ] {
+        rig.frames(&[egui::Event::PointerMoved(at)]);
+        assert_eq!(rig.cursor, icon);
+    }
+}
+
+#[test]
 fn whitespace_past_the_newest_bar_is_bounded() {
     let mut rig = Rig::new();
     let from = Pos2::new(rig.rect.left() + 500.0, rig.rect.top() + 180.0);
@@ -279,7 +465,7 @@ fn whitespace_past_the_newest_bar_is_bounded() {
     }
     assert!(close(
         rig.offset(),
-        -((DEFAULT_VISIBLE - MIN_VISIBLE) as f64)
+        -((DEFAULT_VISIBLE - MIN_BARS_AHEAD) as f64)
     ));
 }
 
@@ -448,6 +634,7 @@ fn the_wheel_zooms_and_a_sideways_swipe_scrolls() {
         delta: Vec2::new(0.0, 40.0),
         phase: egui::TouchPhase::Move,
         modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
     }]);
     rig.frames(&[]);
     assert_ne!(rig.card.viewport.horizontal.visible, DEFAULT_VISIBLE);
@@ -457,6 +644,7 @@ fn the_wheel_zooms_and_a_sideways_swipe_scrolls() {
         delta: Vec2::new(60.0, 3.0),
         phase: egui::TouchPhase::Move,
         modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
     }]);
     rig.frames(&[]);
     assert!(rig.offset() > 0.0, "swiping right shows older bars");
@@ -477,6 +665,7 @@ impl Rig {
             delta,
             phase: egui::TouchPhase::Move,
             modifiers,
+            source: egui::MouseWheelSource::Unknown,
         }]);
         self.frames(&[]);
     }
@@ -623,20 +812,32 @@ fn a_pinch_spreading_the_fingers_shows_fewer_bars() {
 }
 
 #[test]
+fn a_wheel_notch_changes_the_bar_spacing_by_at_most_a_tenth() {
+    for (delta, visible) in [(100.0, 109), (600.0, 109), (-100.0, 133)] {
+        let mut rig = Rig::new();
+        let at = rig.in_plot();
+        rig.frames(&[egui::Event::PointerMoved(at)]);
+        rig.wheel(Vec2::new(0.0, delta), Modifiers::NONE);
+        assert_eq!(rig.card.viewport.horizontal.visible, visible, "{delta}");
+    }
+}
+
+#[test]
 fn a_slow_scroll_adds_up_instead_of_rounding_away() {
     let mut rig = Rig::new();
     let at = rig.in_plot();
     rig.frames(&[egui::Event::PointerMoved(at)]);
-    // Two points a frame is under one bar of 120: only the sum of many frames shows.
+    // Two points a frame is under a quarter of a bar of 120: only the sum of many frames shows.
     for _ in 0..40 {
         rig.frame(vec![egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,
             delta: Vec2::new(0.0, 2.0),
             phase: egui::TouchPhase::Move,
             modifiers: Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         }]);
     }
-    assert!(rig.card.viewport.horizontal.visible < DEFAULT_VISIBLE - 10);
+    assert!(rig.card.viewport.horizontal.visible < DEFAULT_VISIBLE - 7);
 }
 
 #[test]
@@ -917,14 +1118,10 @@ const RANGE_SCRIPT: &str =
     "//@version=6\nindicator(\"Range\", overlay = true)\nplot(chart.left_visible_bar_time)\n";
 
 fn wait_for_script(rig: &mut Rig, id: u64) {
-    for _ in 0..200 {
+    wait_until(&format!("Pine script {id} did not finish"), || {
         rig.frame(Vec::new());
-        if rig.card.pine_status(id).is_some() {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
-    panic!("Pine script {id} did not finish");
+        rig.card.pine_status(id).is_some()
+    });
 }
 
 fn generation(rig: &Rig, id: u64) -> u64 {
@@ -1051,6 +1248,7 @@ fn the_eraser_holds_the_drag_so_the_chart_never_pans_but_the_axes_and_wheel_stil
             delta: Vec2::new(0.0, 60.0),
             modifiers: Modifiers::NONE,
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
         },
     ]);
     rig.frames(&[]);
@@ -1410,8 +1608,11 @@ fn level(count: usize, base: f64) -> Vec<Kline> {
         .collect()
 }
 
+/// The axis of a chart of `candles`, with no countdown to reserve room for: what is measured is
+/// the price labels alone (the countdown's room is in `countdown_tests`).
 fn axis_width_of(candles: Vec<Kline>) -> f32 {
     let mut rig = Rig::new();
+    rig.card.appearance_mut().canvas.bar_countdown = false;
     rig.candles = candles;
     rig.frames(&[]);
     rig.rect.right() - rig.probe().plot.right()
@@ -1714,6 +1915,7 @@ mod select_portion {
                 delta,
                 phase: egui::TouchPhase::Move,
                 modifiers: Modifiers::NONE,
+                source: egui::MouseWheelSource::Unknown,
             }]);
             rig.frames(&[]);
         }
@@ -2412,4 +2614,187 @@ fn gallery_of_zoom_in() {
         }
         screen.save(&format!("zoom-in-done-{name}"), last.expect("a frame"));
     }
+}
+
+/// A right-click with a tool in hand puts it down; the menu is the next click's.
+mod right_click {
+    use super::*;
+    use crate::model::chart::context::Target;
+
+    /// The target of the menu a right-click at `at` asked for, over the frames it took, if any.
+    fn answer(rig: &mut Rig, at: Pos2) -> Option<Target> {
+        rig.menu = None;
+        rig.frame(vec![egui::Event::PointerMoved(at)]);
+        let mut menu = None;
+        for pressed in [true, false] {
+            rig.frame(vec![egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+            menu = menu.or(rig.menu.take());
+        }
+        rig.frame(Vec::new());
+        menu = menu.or(rig.menu.take());
+        menu.map(|request| request.target)
+    }
+
+    #[test]
+    fn the_cursor_opens_the_menu_on_the_first_right_click() {
+        let mut rig = Rig::new();
+        let at = rig.in_plot();
+        assert_eq!(answer(&mut rig, at), Some(Target::Background));
+        assert_eq!(rig.put_downs, 0);
+    }
+
+    #[test]
+    fn a_drawing_tool_is_put_down_by_the_first_right_click_and_the_second_opens_the_menu() {
+        for keep_drawing in [true, false] {
+            let mut rig = Rig::new();
+            rig.keep_drawing = keep_drawing;
+            rig.tool = Tool::Rectangle;
+            let at = rig.in_plot();
+            assert_eq!(answer(&mut rig, at), None, "keep drawing {keep_drawing}");
+            assert_eq!(rig.put_downs, 1);
+            assert_eq!(rig.tool, Tool::Cursor);
+            assert_eq!(answer(&mut rig, at), Some(Target::Background));
+            assert_eq!(rig.put_downs, 1, "the second click puts nothing down");
+        }
+    }
+
+    #[test]
+    fn zoom_in_is_put_down_the_same_way() {
+        let mut rig = Rig::new();
+        rig.card.set_zoom_armed(true);
+        let at = rig.in_plot();
+        assert_eq!(answer(&mut rig, at), None);
+        assert_eq!(rig.put_downs, 1);
+        assert!(!rig.card.is_zoom_armed());
+        assert_eq!(answer(&mut rig, at), Some(Target::Background));
+    }
+
+    #[test]
+    fn the_axes_open_their_menu_at_once_and_keep_the_tool() {
+        let mut rig = Rig::new();
+        rig.tool = Tool::TrendLine;
+        let axis = rig.on_price_axis();
+        assert_eq!(answer(&mut rig, axis), Some(Target::PriceAxis));
+        let time = rig.on_time_axis();
+        assert_eq!(answer(&mut rig, time), Some(Target::TimeAxis));
+        assert_eq!(rig.put_downs, 0);
+        assert_eq!(rig.tool, Tool::TrendLine);
+    }
+
+    #[test]
+    fn a_half_placed_drawing_is_abandoned_and_the_tool_put_down_by_one_click() {
+        let mut rig = Rig::new();
+        rig.tool = Tool::ThreeDrivesPattern;
+        let plot = rig.in_plot();
+        for step in 0..3 {
+            let at = plot + Vec2::new(30.0 * step as f32, 20.0 * step as f32);
+            rig.frame(vec![egui::Event::PointerMoved(at)]);
+            rig.frame(vec![rig.button(at, true)]);
+            rig.frame(vec![rig.button(at, false)]);
+        }
+        assert_eq!(answer(&mut rig, plot), None);
+        assert_eq!(rig.tool, Tool::Cursor);
+        assert_eq!(rig.commands, 0, "nothing was drawn");
+        assert_eq!(answer(&mut rig, plot), Some(Target::Background));
+    }
+
+    const PANE_SCRIPT: &str = "//@version=6\nindicator(\"Pane\")\nplot(close)\n";
+
+    /// A chart with one script pane, and a point inside that pane.
+    fn with_pane() -> (Rig, Pos2) {
+        let mut rig = Rig::new();
+        let id = rig.card.add_pine_instance(None, "Pane", PANE_SCRIPT);
+        wait_for_script(&mut rig, id);
+        rig.frames(&[]);
+        assert_eq!(rig.card.pane_count(), 1, "the script has a pane of its own");
+        // The panes sit below the time axis.
+        let pane = Pos2::new(rig.rect.center().x, rig.rect.bottom() - 20.0);
+        (rig, pane)
+    }
+
+    fn click_plot(rig: &mut Rig, at: Pos2) {
+        rig.frame(vec![egui::Event::PointerMoved(at)]);
+        rig.frame(vec![rig.button(at, true)]);
+        rig.frame(vec![rig.button(at, false)]);
+    }
+
+    #[test]
+    fn an_open_shape_is_finished_by_the_right_click_that_puts_its_tool_down_on_the_plot_or_a_pane()
+    {
+        for tool in [Tool::Polyline, Tool::Path] {
+            for keep_drawing in [true, false] {
+                for in_pane in [false, true] {
+                    let (mut rig, pane) = with_pane();
+                    rig.keep_drawing = keep_drawing;
+                    rig.tool = tool;
+                    let plot = rig.in_plot();
+                    click_plot(&mut rig, plot);
+                    click_plot(&mut rig, plot + Vec2::new(80.0, 30.0));
+                    assert_eq!(rig.commands, 0, "still being drawn");
+                    let at = if in_pane { pane } else { plot };
+                    let case = format!("{tool:?}, keep drawing {keep_drawing}, pane {in_pane}");
+                    assert_eq!(answer(&mut rig, at), None, "{case}");
+                    assert_eq!(rig.put_downs, 1, "{case}");
+                    assert_eq!(rig.tool, Tool::Cursor, "{case}");
+                    assert_eq!(rig.commands, 1, "the shape was committed: {case}");
+                    let next = answer(&mut rig, at);
+                    if in_pane {
+                        assert!(matches!(next, Some(Target::Pane { .. })), "{case}");
+                    } else {
+                        assert_eq!(next, Some(Target::Background), "{case}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_pane_right_click_abandons_a_half_placed_drawing_as_the_plot_does() {
+        let (mut rig, pane) = with_pane();
+        rig.tool = Tool::ThreeDrivesPattern;
+        let plot = rig.in_plot();
+        for step in 0..3 {
+            click_plot(
+                &mut rig,
+                plot + Vec2::new(30.0 * step as f32, 20.0 * step as f32),
+            );
+        }
+        assert_eq!(answer(&mut rig, pane), None);
+        assert_eq!(rig.tool, Tool::Cursor);
+        assert_eq!(rig.commands, 0, "nothing was drawn");
+    }
+}
+
+// MARK: Uneven slots (Volume Candles)
+
+#[test]
+fn a_real_drag_over_volume_sized_slots_reaches_the_oldest_bar_and_comes_back() {
+    let mut rig = Rig::new();
+    // The oldest 200 trade a hundred times what the newest 200 do: far wider slots.
+    for (index, bar) in rig.candles.iter_mut().enumerate() {
+        bar.volume = if index < 200 { 1000.0 } else { 10.0 };
+    }
+    rig.card.set_chart_type(ChartType::VolumeCandles);
+    rig.card.set_market_volume(true);
+    rig.frames(&[]);
+
+    let from = rig.in_plot();
+    for _ in 0..40 {
+        rig.drag(from - Vec2::new(250.0, 0.0), Vec2::new(500.0, 0.0));
+    }
+    rig.frames(&[]);
+    let oldest = rig.offset();
+    assert_eq!(rig.probe().start, 0, "the first bar is on screen");
+    assert!(oldest > 300.0, "{oldest}");
+
+    for _ in 0..80 {
+        rig.drag(from + Vec2::new(250.0, 0.0), Vec2::new(-500.0, 0.0));
+    }
+    rig.frames(&[]);
+    assert!(rig.offset() < 0.0, "on into empty space: {}", rig.offset());
 }

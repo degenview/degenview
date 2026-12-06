@@ -12,6 +12,7 @@ pub mod linalg;
 use super::array::{self, Bound, new_array};
 use crate::pine::runtime::containers::Matrix;
 use crate::pine::runtime::operators;
+use crate::pine::runtime::rewind::Lent;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::ast::BinaryOperator;
@@ -195,7 +196,7 @@ fn index(
 fn values_of(state: &RuntimeState, array: Option<&RuntimeValue>) -> Vec<RuntimeValue> {
     match array {
         Some(RuntimeValue::Ref(RefKind::Array, id)) => {
-            state.arrays.get(id).cloned().unwrap_or_default()
+            state.arrays.items(*id).unwrap_or_default().to_vec()
         }
         _ => Vec::new(),
     }
@@ -268,7 +269,7 @@ pub fn call(
                     .ok_or_else(not_a_matrix)?,
             ),
             Some(RuntimeValue::Ref(RefKind::Array, other)) => {
-                Operand::Vector(state.arrays.get(other).cloned().unwrap_or_default())
+                Operand::Vector(state.arrays.items(*other).unwrap_or_default().to_vec())
             }
             other => Operand::Scalar(other.cloned().unwrap_or(RuntimeValue::Na)),
         })
@@ -277,7 +278,7 @@ pub fn call(
     };
     // The matrix leaves the table while one operation runs on it, so `m.get(r, c)` in a loop does not
     // copy the whole matrix.
-    let mut matrix = state.matrices.remove(&id).ok_or_else(not_a_matrix)?;
+    let mut matrix = state.matrices.lend(&id).ok_or_else(not_a_matrix)?;
     let call = Call {
         member,
         name,
@@ -288,13 +289,13 @@ pub fn call(
         operand,
     };
     let outcome = apply(&call, &mut matrix, state);
-    state.matrices.insert(id, matrix);
+    state.matrices.give_back(id, matrix);
     outcome
 }
 
 fn apply(
     call: &Call,
-    matrix: &mut Matrix,
+    matrix: &mut Lent<Matrix>,
     state: &mut RuntimeState,
 ) -> Result<RuntimeValue, Diagnostic> {
     let Call {
@@ -375,8 +376,7 @@ fn apply(
                 name,
                 range,
             )?;
-            matrix.remove_row(at);
-            RuntimeValue::Void
+            new_array(state, matrix.remove_row(at))
         }
         "remove_col" => {
             if matrix.columns() == 0 {
@@ -391,8 +391,7 @@ fn apply(
                 name,
                 range,
             )?;
-            matrix.remove_column(at);
-            RuntimeValue::Void
+            new_array(state, matrix.remove_column(at))
         }
         "fill" => {
             let rows = span(call, matrix.rows(), "from_row", "to_row", "row")?;
@@ -401,7 +400,7 @@ fn apply(
             matrix.fill_range(rows, columns, &value);
             RuntimeValue::Void
         }
-        "copy" => return Ok(new_matrix(state, matrix.clone())),
+        "copy" => return Ok(new_matrix(state, Matrix::clone(matrix))),
         "transpose" => {
             let transposed = matrix.transposed();
             return Ok(new_matrix(state, transposed));
@@ -493,7 +492,7 @@ fn apply(
                         .filter_map(RuntimeValue::int_value)
                         .map(|row| row as usize)
                         .collect();
-                *matrix = matrix.with_rows_ordered(&order);
+                **matrix = matrix.with_rows_ordered(&order);
             }
             RuntimeValue::Void
         }
@@ -786,7 +785,7 @@ fn has_shape(member: &str, matrix: &Matrix) -> bool {
 /// operands are ints, like the `+`, `-` and `*` operators it reuses.
 fn binary(
     call: &Call,
-    matrix: &mut Matrix,
+    matrix: &mut Lent<Matrix>,
     state: &mut RuntimeState,
 ) -> Result<RuntimeValue, Diagnostic> {
     let Some(operand) = &call.operand else {
@@ -885,7 +884,7 @@ fn binary(
         ("kron", Operand::Matrix(other)) => matrix_of(&dense(matrix).kronecker(&dense(other))),
         ("concat", Operand::Matrix(other)) => {
             if matrix.is_empty() {
-                *matrix = other.clone();
+                **matrix = other.clone();
             } else if matrix.columns() == other.columns() {
                 matrix.append_rows(other);
             } else {
@@ -939,6 +938,7 @@ fn dot<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pine::runtime::arrays::Array;
     use RuntimeValue::{Float, Int, Na};
 
     fn run(
@@ -960,7 +960,9 @@ mod tests {
 
     fn items(state: &RuntimeState, array: &RuntimeValue) -> Vec<RuntimeValue> {
         match array {
-            RuntimeValue::Ref(RefKind::Array, id) => state.arrays[id].clone(),
+            RuntimeValue::Ref(RefKind::Array, id) => {
+                state.arrays.items(*id).expect("array").to_vec()
+            }
             other => panic!("not an array: {other:?}"),
         }
     }
@@ -1070,7 +1072,9 @@ mod tests {
         let m = sample(&mut state);
         state.next_reference += 1;
         let array_id = state.next_reference;
-        state.arrays.insert(array_id, vec![Int(7), Int(8), Int(9)]);
+        state
+            .arrays
+            .insert(array_id, Array::Own(vec![Int(7), Int(8), Int(9)]));
         let array = RuntimeValue::Ref(RefKind::Array, array_id);
         ok(
             &mut state,

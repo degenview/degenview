@@ -261,7 +261,7 @@ pub(in crate::ui) fn show(
     for entry in input.positions {
         let pill = position_pill(entry.position, entry.unrealized_pnl, input.currency);
         let y = scale.y(entry.position.average_entry_price);
-        let id = egui::Id::new((
+        let id = egui::Id::unique((
             "paper-position",
             entry.position.account_id,
             &entry.position.instrument.key,
@@ -286,7 +286,7 @@ pub(in crate::ui) fn show(
         let Some(price) = marker_price(order) else {
             continue;
         };
-        let id = egui::Id::new(("paper-order", order.id));
+        let id = egui::Id::unique(("paper-order", order.id));
         let base_y = scale.y(price);
         // While dragging, the pill follows the pointer and shows the price it would land on.
         let dragging_y = ui.ctx().data(|data| data.get_temp::<f32>(id.with("y")));
@@ -550,7 +550,8 @@ pub(in crate::ui) fn paint_markers(
 }
 
 fn clamped_marker_y(plot: Rect, y: f32) -> f32 {
-    y.clamp(
+    crate::ui::kit::fit::keep_within(
+        y,
         plot.top() + PILL_HEIGHT / 2.0,
         plot.bottom() - PILL_HEIGHT / 2.0,
     )
@@ -637,8 +638,8 @@ impl PaperCardState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::paper::PaperInstrument;
+    use degenview_market_core::DataSource;
 
     fn instrument() -> PaperInstrument {
         let mut instrument = PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance);

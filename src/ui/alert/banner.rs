@@ -36,7 +36,7 @@ pub fn price_banner_text(event: &AlertTriggerEvent) -> String {
     tr!(
         "{symbol} reached {price}",
         symbol = event.asset.symbol,
-        price = event.currency.format_price(event.target)
+        price = event.format_price(event.target)
     )
 }
 
@@ -98,7 +98,7 @@ pub fn show(ctx: &egui::Context, state: &mut AlertBannerState, now_ms: i64) {
         return;
     }
     let mut dismiss_price = false;
-    egui::Area::new(Id::new("alert-banners"))
+    egui::Area::new(Id::unique("alert-banners"))
         .order(egui::Order::Foreground)
         .anchor(Align2::CENTER_TOP, Vec2::new(0.0, 8.0))
         .show(ctx, |ui| {
@@ -160,8 +160,8 @@ fn capsule(ui: &mut egui::Ui, banner: &Banner) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::alert::{AlertAsset, AlertCurrency, AlertDeliveryRecord, AlertEventOrigin};
-    use crate::model::{DataSource, InstrumentId};
+    use crate::model::alert::{AlertAsset, AlertDeliveryRecord, AlertEventOrigin, PriceUnit};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn event(id: u64) -> AlertTriggerEvent {
         AlertTriggerEvent {
@@ -174,7 +174,7 @@ mod tests {
             ),
             observed_value: 70_050.0,
             target: 70_000.0,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             timestamp_ms: 0,
             quote_fingerprint: "f".into(),
             origin: AlertEventOrigin::Live,

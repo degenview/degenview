@@ -1,9 +1,10 @@
 use super::session::PersistedSession;
 use super::window::set_window_title;
 use super::*;
-use crate::model::{ChartColumn, DataSource};
+use crate::model::ChartColumn;
 use crate::workspace::PersistedChart;
 use crate::workspace::PersistedWorkspace;
+use degenview_market_core::DataSource;
 
 fn title_commands(ctx: &egui::Context, title: &str) -> usize {
     let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -42,6 +43,7 @@ fn persisted_session_round_trips() {
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: true,
             charts: vec![PersistedChart {
+                timeframe: None,
                 id: 1,
                 symbol: "ETHUSDT".into(),
                 source: DataSource::Binance,
@@ -59,6 +61,7 @@ fn persisted_session_round_trips() {
                 image_url: None,
                 card: None,
                 overlays: Default::default(),
+                legend_collapsed: false,
             }],
             columns: vec![ChartColumn::new(10, vec![1])],
             focused: Some(1),

@@ -9,6 +9,7 @@
 //! has happened.
 
 use crate::host::snapshot::{Hosting, SnapshotHost, turn_on_a_host};
+use crate::i18n::tr;
 use crate::model::chart::snapshot::{self, SnapshotAction, SnapshotDimensions, SnapshotRequest};
 use crate::service::snapshot::job::{self, Outcome, Retry, SystemBackend};
 use crate::service::snapshot::providers::Destination;
@@ -208,22 +209,33 @@ impl ChartWorkspace {
     /// What chart `index` is made of, read from the workspace as the chart on screen shows it:
     /// the candles cut at the replay's time, its indicators, the notes that are open and the
     /// pictures that are loaded. Drawings are left out while the workspace hides them all, so a
-    /// picture shows what the chart does and a capture knows it has none to offer. The market's
-    /// logo is not looked up: only a Studio capture shows one.
-    fn chart_parts(&self, ctx: &Context, index: usize, include_trading: bool) -> ChartParts {
+    /// picture shows what the chart does and a capture knows it has none to offer; a Shift
+    /// measurement on screen is in it either way. The market's
+    /// logo is not looked up: only a Studio capture shows one. The countdown is the one at
+    /// `now_ms`, the instant of the capture, and stays that in the picture.
+    fn chart_parts(
+        &self,
+        ctx: &Context,
+        index: usize,
+        include_trading: bool,
+        now_ms: i64,
+    ) -> ChartParts {
         let chart = &self.charts[index];
-        let replay_ms = self.replay.cut_ms();
+        let timeframe = chart.timeframe_in(self.shared_timeframe);
+        let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
         let hidden = self.tools.hides_all();
-        let drawings = if hidden {
+        let mut drawings = if hidden {
             Vec::new()
         } else {
             chart.drawings.clone()
         };
+        // No drawing, so hiding those leaves it on the chart.
+        drawings.extend(chart.chart.measure_drawing());
         ChartParts {
             chart_id: chart.id,
             symbol: chart.symbol.clone(),
             source: chart.source,
-            timeframe: self.timeframe,
+            timeframe,
             title: chart.display_title(),
             candles: displayed_candles(&chart.candles, replay_ms).to_vec(),
             images: snapshot_images(ctx, &drawings),
@@ -235,6 +247,12 @@ impl ChartWorkspace {
             drawings,
             indicators: chart.indicators,
             replay_active: replay_ms.is_some(),
+            countdown: chart.bar_countdown(timeframe, replay_ms.is_some(), now_ms),
+            extended: chart
+                .chart
+                .shown_extended_quote()
+                // A tab nobody drew since the open still holds the price from before it.
+                .filter(|extended| replay_ms.is_none() && extended.holds_at(now_ms)),
             include_trading,
             scale_mode: chart.scale_mode,
             logo: None,
@@ -255,13 +273,13 @@ impl ChartWorkspace {
         let size = chart.chart.snapshot_size();
         let dimensions = SnapshotDimensions::fit(size.x, size.y, options.scale)
             .ok_or(CaptureError::NotLaidOut)?;
-        let parts = self.chart_parts(ctx, index, options.include_trading);
+        let parts = self.chart_parts(ctx, index, options.include_trading, now_ms());
         chart
             .chart
             .snapshot_scene(
                 &parts.input(SnapshotFrame::default()),
                 dimensions,
-                ui::theme::surface(),
+                ui::theme::chart_surface(),
             )
             .map(|scene| (scene, dimensions))
             .map_err(CaptureError::Scene)
@@ -326,7 +344,7 @@ impl ChartWorkspace {
             return;
         };
         let chart = &self.charts[index];
-        let timeframe = self.timeframe.label().to_owned();
+        let timeframe = chart.timeframe_in(self.shared_timeframe).label().to_owned();
         let title = chart.display_title();
         let now = now_ms();
         let name = snapshot::file_name(
@@ -519,32 +537,31 @@ impl ChartWorkspace {
             // the progress sits over it instead of under it.
             ui::chart::notice::show_progress(
                 ctx,
-                Id::new(("snapshot-progress", self.id)),
+                Id::unique(("snapshot-progress", self.id)),
                 &text,
                 self.context.notice.is_some(),
             );
         }
         if let Some(waiting) = &self.snapshot.consent {
-            let note = waiting
-                .destination
-                .note()
-                .map_or_else(String::new, |note| format!(" {note}"));
-            let message = format!(
-                "To share this chart, DegenView uploads its image to {}. {}{note} Saving or \
-                 copying an image never uploads anything.",
-                waiting.destination.label(),
-                waiting.destination.notice()
-            );
+            let message = crate::i18n::join_sentences(&[
+                tr!(
+                    "To share this chart, DegenView uploads its image to {destination}.",
+                    destination = waiting.destination.label()
+                ),
+                waiting.destination.notice().to_owned(),
+                waiting.destination.note().unwrap_or_default().to_owned(),
+                tr!("Saving or copying an image never uploads anything.").to_owned(),
+            ]);
             let outcome = kit::alert(
                 ctx,
-                Id::new(("snapshot-consent", self.id)),
+                Id::unique(("snapshot-consent", self.id)),
                 &kit::Alert {
                     icon: Icon::ShareUp,
                     tint: kit::ORANGE,
-                    title: "Upload this chart image?",
+                    title: tr!("Upload this chart image?"),
                     message: &message,
-                    accept: "Upload",
-                    dismiss: "Cancel",
+                    accept: tr!("Upload"),
+                    dismiss: tr!("Cancel"),
                     cautious: true,
                 },
             );
@@ -557,14 +574,14 @@ impl ChartWorkspace {
         if let Some(waiting) = &self.snapshot.retry {
             let outcome = kit::alert(
                 ctx,
-                Id::new(("snapshot-retry", self.id)),
+                Id::unique(("snapshot-retry", self.id)),
                 &kit::Alert {
                     icon: Icon::TriangleFill,
                     tint: kit::ORANGE,
-                    title: "Could not upload the snapshot",
+                    title: tr!("Could not upload the snapshot"),
                     message: &waiting.message,
-                    accept: "Try again",
-                    dismiss: "Cancel",
+                    accept: tr!("Try again"),
+                    dismiss: tr!("Cancel"),
                     cautious: false,
                 },
             );
@@ -590,13 +607,13 @@ fn system_backend(destination: Option<Destination>) -> Arc<dyn job::Backend> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Kline;
     use crate::model::chart::snapshot::SELF_HOSTED;
     use crate::model::chart::snapshot::{SharedSnapshot, UploadError};
     use crate::service::keychain::api_keys::MemoryBackend;
     use crate::service::keychain::snapshot_secrets::SnapshotSecrets;
     use crate::service::snapshot::export::ExportError;
     use crate::store::SharedStore;
+    use degenview_market_core::Kline;
     use std::path::{Path, PathBuf};
 
     #[derive(Default)]
@@ -718,10 +735,10 @@ mod tests {
         /// Runs frames until the snapshot finishes, and returns what the window was asked to do.
         /// A snapshot takes about two seconds alone and the tests share one work queue, so a
         /// loaded machine running them all at once needs far longer than that: see
-        /// [`select_tests::wait_until`](super::select_tests::wait_until).
+        /// [`wait_until`](crate::service::work_queue::wait_until).
         fn finish(&mut self) -> Vec<egui::OutputCommand> {
             let mut commands = Vec::new();
-            super::select_tests::wait_until("the snapshot did not finish", || {
+            crate::service::work_queue::wait_until("the snapshot did not finish", || {
                 let mut out = self.ctx.run_ui(egui::RawInput::default(), |_| {
                     self.workspace.poll_snapshot(&self.ctx);
                 });
@@ -1298,6 +1315,86 @@ mod tests {
             .expect("an image to copy")
     }
 
+    /// The instant the countdown tests capture at, 90 seconds into a 1-hour bar.
+    const NOW: i64 = 1_800_000_090_000;
+
+    /// The chart of the rig made live as of `NOW`: its newest candle is the 1-hour bar of that
+    /// instant, which just arrived, so it has a countdown.
+    fn make_live(rig: &mut Rig) {
+        let index = rig.workspace.chart_index(rig.chart_id).unwrap();
+        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::HOUR_1, NOW);
+        let chart = &mut rig.workspace.charts[index];
+        chart.candles = vec![Kline {
+            open_time: open,
+            close_time: open + 3_600_000 - 1,
+            open: 100.0,
+            high: 101.0,
+            low: 99.0,
+            close: 100.0,
+            volume: 1.0,
+        }];
+        chart.note_arrival(Timeframe::HOUR_1, NOW);
+    }
+
+    #[test]
+    fn a_snapshot_is_taken_with_the_countdown_the_chart_has_now() {
+        let mut rig = rig();
+        let index = rig.workspace.chart_index(rig.chart_id).unwrap();
+        let parts = |rig: &Rig| rig.workspace.chart_parts(&rig.ctx, index, false, NOW);
+        assert_eq!(parts(&rig).countdown, None, "the fixture's bars are old");
+
+        make_live(&mut rig);
+        let held = parts(&rig);
+        let taken = held.countdown.expect("a live chart counts down");
+        assert_eq!(taken.remaining_ms, 3_510_000, "an hour less the 90 seconds");
+
+        // The capture owns it: the chart's own data going stale afterwards changes nothing.
+        rig.workspace.charts[index].last_data_ms = Some(0);
+        assert_eq!(held.countdown, Some(taken));
+        assert_eq!(
+            parts(&rig).countdown,
+            None,
+            "and a new capture sees the stale chart"
+        );
+    }
+
+    #[test]
+    fn a_snapshot_of_a_replay_or_of_a_chart_with_the_setting_off_has_no_countdown() {
+        let mut rig = rig();
+        make_live(&mut rig);
+        let index = rig.workspace.chart_index(rig.chart_id).unwrap();
+        rig.workspace.charts[index]
+            .chart
+            .appearance_mut()
+            .canvas
+            .bar_countdown = false;
+        assert_eq!(
+            rig.workspace
+                .chart_parts(&rig.ctx, index, false, NOW)
+                .countdown,
+            None
+        );
+
+        rig.workspace.charts[index]
+            .chart
+            .appearance_mut()
+            .canvas
+            .bar_countdown = true;
+        let times: Vec<i64> = rig.workspace.charts[index]
+            .candles
+            .iter()
+            .map(|bar| bar.open_time)
+            .collect();
+        rig.workspace.replay.start(times[0], "BTCUSDT", times, None);
+        assert!(rig.workspace.replay.is_active());
+        assert_eq!(
+            rig.workspace
+                .chart_parts(&rig.ctx, index, false, NOW)
+                .countdown,
+            None
+        );
+    }
+
     #[test]
     fn a_replay_snapshot_holds_only_the_revealed_candles_and_leaves_the_replay_alone() {
         let timeline = |rig: &Rig| -> Vec<i64> {
@@ -1315,7 +1412,7 @@ mod tests {
         replaying
             .workspace
             .replay
-            .start(cut, "BTCUSDT", times.clone());
+            .start(cut, "BTCUSDT", times.clone(), None);
         assert!(replaying.workspace.replay.is_active());
         let before = replaying.workspace.replay.cut_ms();
         replaying.workspace.begin_snapshot(
@@ -1379,7 +1476,7 @@ mod tests {
                 .snapshot_png_for_mcp(&rig.ctx, rig.chart_id, scale)
                 .expect("the chart can be pictured");
             let png = receiver
-                .recv_timeout(super::select_tests::JOB_DEADLINE)
+                .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
                 .expect("the worker answers")
                 .expect("a picture");
             (png, dimensions)

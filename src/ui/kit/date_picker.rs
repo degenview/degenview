@@ -6,20 +6,32 @@
 //! exact instant it opened with. The calendar arithmetic is pure and
 //! tested; only `show` paints.
 
-use crate::format::{civil_from_days, days_from_civil};
 use crate::i18n::tr;
 use crate::model::portfolio::editor::{date_text, parse_date_text};
 use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, time_text::date_time_text};
 use crate::ui::theme;
+use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use eframe::egui::{
-    self, Align2, Color32, CursorIcon, Id, PopupCloseBehavior, Pos2, Rect, Sense, Stroke,
+    self, Color32, CursorIcon, Galley, Id, PopupCloseBehavior, Pos2, Rect, Sense, Stroke,
     StrokeKind, Ui, Vec2, pos2, vec2,
 };
+use std::sync::Arc;
 
 const CELL: Vec2 = Vec2::new(34.0, 28.0);
 const POPOVER_WIDTH: f32 = 7.0 * CELL.x;
+/// The time row: each stepper's width and the colon's space, where the hour stepper sits when the
+/// words around it leave room, and the least space between a word and a stepper.
+const STEPPER_WIDTH: f32 = 62.0;
+const COLON_WIDTH: f32 = 14.0;
+const STEPPER_LEFT: f32 = 69.0;
+const TIME_GAP: f32 = 8.0;
+/// A stepper's space before its digits and the space its arrows take after them.
+const STEPPER_LEAD: f32 = 11.0;
+const STEPPER_ARROWS: f32 = 22.0;
+/// The narrowest a stepper gets: any narrower and the two digits break onto two lines.
+const STEPPER_MIN: f32 = STEPPER_LEAD + 19.0 + STEPPER_ARROWS;
 
 // MARK: Calendar arithmetic
 
@@ -390,31 +402,15 @@ fn popover(
     ui.add_space(10.0);
 
     // Time: hour and minute steppers, and "Now".
-    let (time_row, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 30.0), Sense::hover());
-    let label = kit::galley(
-        ui,
-        tr!("Time"),
-        kit::size::BODY,
-        REGULAR,
-        theme::text_secondary(),
-        60.0,
-    );
+    let (row, _) = ui.allocate_exact_size(vec2(POPOVER_WIDTH, 30.0), Sense::hover());
+    let time = time_row(ui, row);
+    let middle = row.center().y;
     ui.painter().galley(
-        pos2(
-            time_row.left() + 6.0,
-            time_row.center().y - label.size().y / 2.0,
-        ),
-        label,
+        pos2(time.label_left, middle - time.label.size().y / 2.0),
+        time.label,
         Color32::PLACEHOLDER,
     );
-    let hour_rect = Rect::from_center_size(
-        pos2(time_row.left() + 100.0, time_row.center().y),
-        vec2(62.0, 30.0),
-    );
-    let minute_rect = Rect::from_center_size(
-        pos2(time_row.left() + 100.0 + 62.0 + 14.0, time_row.center().y),
-        vec2(62.0, 30.0),
-    );
+    let (hour_rect, minute_rect) = (time.hour, time.minute);
     let colon = kit::galley(
         ui,
         ":",
@@ -426,7 +422,7 @@ fn popover(
     ui.painter().galley(
         pos2(
             (hour_rect.right() + minute_rect.left()) / 2.0 - colon.size().x / 2.0,
-            time_row.center().y - colon.size().y / 2.0,
+            middle - colon.size().y / 2.0,
         ),
         colon,
         Color32::PLACEHOLDER,
@@ -438,29 +434,12 @@ fn popover(
         let day = picked.map_or(selected, |moment| fields(moment, utc_offset_secs).0);
         picked = Some(instant(day, new_hour, new_minute, utc_offset_secs));
     }
-    let now_button = Rect::from_min_max(
-        pos2(time_row.right() - 44.0, time_row.top()),
-        pos2(time_row.right(), time_row.bottom()),
-    );
     let now_response = ui
-        .interact(now_button, month_key.with("now"), Sense::click())
+        .interact(time.now_button, month_key.with("now"), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand);
-    let now_label = kit::galley(
-        ui,
-        tr!("Now"),
-        kit::size::BODY,
-        MEDIUM,
-        theme::SYSTEM_ACCENT,
-        40.0,
-    );
     ui.painter().galley(
-        Align2::RIGHT_CENTER
-            .anchor_size(
-                pos2(now_button.right() - 2.0, now_button.center().y),
-                now_label.size(),
-            )
-            .min,
-        now_label,
+        pos2(time.now_left, middle - time.now.size().y / 2.0),
+        time.now,
         Color32::PLACEHOLDER,
     );
     if now_response.clicked() {
@@ -472,6 +451,55 @@ fn popover(
 
     ui.data_mut(|data| data.insert_temp(month_key, (year, month)));
     picked
+}
+
+/// The parts of the time row: the two words and where they start, the steppers between them, and
+/// what a click on "Now" lands on.
+struct TimeRow {
+    label: Arc<Galley>,
+    label_left: f32,
+    hour: Rect,
+    minute: Rect,
+    now: Arc<Galley>,
+    now_left: f32,
+    now_button: Rect,
+}
+
+/// Lays the time row out in `row` from how wide its words are in the app's language: the steppers
+/// keep their usual place and size while they clear both words, and move or narrow when not. Only
+/// words too long for the narrowest steppers (the pseudo-locale's) cost the label its end.
+fn time_row(ui: &Ui, row: Rect) -> TimeRow {
+    let word = |text: &str, weight, color, most| {
+        kit::galley(ui, text, kit::size::BODY, weight, color, most)
+    };
+    let label_left = row.left() + 6.0;
+    // What the two words have between them with both steppers at their narrowest.
+    let spare = row.width() - 6.0 - 2.0 - 2.0 * TIME_GAP - COLON_WIDTH - 2.0 * STEPPER_MIN;
+    let now = word(tr!("Now"), MEDIUM, theme::SYSTEM_ACCENT, STEPPER_WIDTH);
+    let label = word(
+        tr!("Time"),
+        REGULAR,
+        theme::text_secondary(),
+        spare - now.size().x,
+    );
+    let now_left = row.right() - 2.0 - now.size().x;
+    let start = label_left + label.size().x + TIME_GAP;
+    let end = now_left - TIME_GAP;
+    let width = ((end - start - COLON_WIDTH) / 2.0).min(STEPPER_WIDTH);
+    let block = 2.0 * width + COLON_WIDTH;
+    let left = (row.left() + STEPPER_LEFT).min(end - block).max(start);
+    let stepper = |x: f32| Rect::from_min_size(pos2(x, row.top()), vec2(width, row.height()));
+    let (hour, minute) = (stepper(left), stepper(left + width + COLON_WIDTH));
+    let now_button = Rect::from_min_max(pos2(now_left - 4.0, row.top()), row.max);
+    TimeRow {
+        label,
+        label_left,
+        hour,
+        minute,
+        now,
+        now_left,
+        now_button,
+    }
 }
 
 /// A two-digit number you can type, with up and down arrows at its right edge, like a macOS
@@ -500,8 +528,8 @@ fn stepper(ui: &mut Ui, id: Id, rect: Rect, value: i64, modulus: i64) -> i64 {
         shown.clone()
     };
     let field = Rect::from_min_max(
-        pos2(rect.left() + 11.0, rect.top()),
-        pos2(rect.right() - 22.0, rect.bottom()),
+        pos2(rect.left() + STEPPER_LEAD, rect.top()),
+        pos2(rect.right() - STEPPER_ARROWS, rect.bottom()),
     );
     let response = ui
         .scope_builder(
@@ -534,8 +562,10 @@ fn stepper(ui: &mut Ui, id: Id, rect: Rect, value: i64, modulus: i64) -> i64 {
             )));
         edit.store(ui.ctx(), edit_id);
     }
+    // Esc drops what was typed and is spent here, so the calendar around the field stays.
+    let cancelled = crate::ui::kit::focus::left_by_escape(&response);
     let mut typed = None;
-    if response.lost_focus() && text != shown {
+    if !cancelled && response.lost_focus() && text != shown {
         typed = text
             .parse::<i64>()
             .ok()
@@ -641,6 +671,64 @@ mod tests {
             26,
             2 * 3_600,
         )
+    }
+
+    #[test]
+    fn escape_out_of_a_typed_hour_drops_it_and_goes_no_further() {
+        let id = Id::unique("hour");
+        let (values, left_over) = crate::ui::kit::focus::testing::type_then_press(
+            id.with("edit"),
+            Some("09"),
+            egui::Key::Escape,
+            |ui| {
+                let rect = Rect::from_min_size(ui.max_rect().min, vec2(60.0, 28.0));
+                Some(stepper(ui, id, rect, 13, 24))
+            },
+        );
+        assert!(values.iter().all(|value| *value == 13), "{values:?}");
+        assert!(!left_over);
+    }
+
+    /// The words of the time row differ in width by language: the steppers must clear both, and a
+    /// press on the minute's arrows must not be one on "Now".
+    #[test]
+    fn the_time_rows_words_and_steppers_never_overlap_in_any_language() {
+        let ctx = egui::Context::default();
+        crate::ui::theme::install_offscreen(&ctx);
+        for locale in crate::i18n::Locale::all() {
+            crate::i18n::with_locale(locale, || {
+                let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    let row = Rect::from_min_size(pos2(10.0, 10.0), vec2(POPOVER_WIDTH, 30.0));
+                    let time = time_row(ui, row);
+                    let tag = tr!("Now");
+                    // Every language people read shows both words whole.
+                    if locale != crate::i18n::Locale::PSEUDO {
+                        assert!(
+                            !time.now.elided && !time.label.elided,
+                            "{tag}: a word is cut"
+                        );
+                    }
+                    assert!(
+                        time.label_left + time.label.size().x < time.hour.left(),
+                        "{tag}: the label reaches the hour"
+                    );
+                    assert!(time.hour.right() < time.minute.left(), "{tag}");
+                    assert!(
+                        time.minute.right() <= time.now_button.left(),
+                        "{tag}: Now covers the minute's arrows"
+                    );
+                    assert!(time.minute.right() < time.now_left, "{tag}");
+                    let digits =
+                        kit::galley(ui, "88", kit::size::BODY, REGULAR, Color32::WHITE, 100.0);
+                    let field = time.hour.width() - STEPPER_LEAD - STEPPER_ARROWS;
+                    assert!(
+                        field > digits.size().x + 1.0,
+                        "{tag}: no room for two digits"
+                    );
+                });
+                output.textures_delta.clear();
+            });
+        }
     }
 
     #[test]

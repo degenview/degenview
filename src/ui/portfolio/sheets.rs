@@ -10,9 +10,9 @@ use crate::model::portfolio::{
 use crate::ui::chart::picker_kit::{art, widgets};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::sheet;
+use crate::ui::kit::sheet_parts::{card_background, pill};
 use crate::ui::kit::{self, Confirm, ConfirmOutcome};
 use crate::ui::portfolio::empty;
-use crate::ui::portfolio::sheet_parts::{card_background, pill};
 use crate::ui::theme;
 use eframe::egui::{self, Align2, Color32, Id, Sense, Stroke, Vec2};
 
@@ -97,7 +97,7 @@ pub fn show_create(
     existing_names: &[String],
 ) -> Option<CreateOutcome> {
     let mut outcome = None;
-    sheet::show(ctx, Id::new("portfolio-create"), 480.0, |ui| {
+    sheet::show(ctx, Id::unique("portfolio-create"), 480.0, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             widgets::header(
@@ -108,7 +108,7 @@ pub fn show_create(
             );
             ui.add_space(24.0);
             section_label(ui, tr!("Name"));
-            let id = Id::new("portfolio-create-name");
+            let id = Id::unique("portfolio-create-name");
             let focused = ui.memory(|memory| memory.has_focus(id));
             let response = kit::field_frame(focused)
                 .show(ui, |ui| {
@@ -408,7 +408,7 @@ pub fn show_manage(
     input: &ManageInput,
 ) -> Vec<ManageAction> {
     let mut actions = Vec::new();
-    sheet::show(ctx, Id::new("portfolio-manage"), MANAGE_SIZE.x, |ui| {
+    sheet::show(ctx, Id::unique("portfolio-manage"), MANAGE_SIZE.x, |ui| {
         ui.set_height(MANAGE_SIZE.y);
         let top = ui.cursor().top();
         ui.add_space(24.0);
@@ -541,10 +541,10 @@ pub fn show_manage(
         }
     });
     delete_dialog(ctx, state, input, &mut actions);
+    // A name being edited has spent its own Esc by now.
     if actions.is_empty()
         && state.pending_delete.is_none()
         && ctx.input(|input| input.key_pressed(egui::Key::Escape))
-        && ctx.memory(|memory| memory.focused().is_none())
     {
         actions.push(ManageAction::Done);
     }
@@ -609,7 +609,7 @@ fn manage_row(
     let grip_response = ui
         .interact(
             grip,
-            Id::new(("portfolio-manage-grip", portfolio.id)),
+            Id::unique(("portfolio-manage-grip", portfolio.id)),
             Sense::drag(),
         )
         .on_hover_cursor(egui::CursorIcon::Grab)
@@ -707,7 +707,7 @@ fn manage_row(
         egui::pos2(text_left - 8.0, middle - 25.0),
         egui::pos2((right - 4.0).max(text_left + 80.0), middle + 1.0),
     );
-    let name_id = Id::new(("portfolio-manage-name", portfolio.id));
+    let name_id = Id::unique(("portfolio-manage-name", portfolio.id));
     let focused = ui.memory(|memory| memory.has_focus(name_id));
     let draft = state
         .drafts
@@ -749,10 +749,8 @@ fn manage_row(
     if draft.chars().count() > MAX_NAME_LENGTH {
         *draft = draft.chars().take(MAX_NAME_LENGTH).collect();
     }
-    let escaped = response.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Escape));
-    if escaped {
+    if kit::focus::left_by_escape(&response) {
         *draft = portfolio.name.clone();
-        ui.memory_mut(|memory| memory.surrender_focus(name_id));
     } else if response.lost_focus() {
         match rename_commit(draft, &portfolio.name) {
             Some(_) if rename_clashes(draft, portfolio.id, input.rows) => {
@@ -819,7 +817,7 @@ fn delete_dialog(
     let message = delete_message(row.transactions);
     let result = kit::confirm(
         ctx,
-        Id::new("portfolio-delete"),
+        Id::unique("portfolio-delete"),
         &Confirm {
             icon: Icon::Trash,
             title: &title,
@@ -862,7 +860,7 @@ mod tests {
             );
             output.textures_delta.clear();
             height = ctx
-                .memory(|memory| memory.area_rect(Id::new("portfolio-create")))
+                .memory(|memory| memory.area_rect(Id::unique("portfolio-create")))
                 .map_or(0.0, |rect| rect.height());
         }
         height
@@ -988,5 +986,65 @@ mod tests {
         assert!(state.outcome_unless(false).is_some());
         assert_eq!(state.outcome_unless(true), None);
         assert!(state.is_duplicate(&["main".to_owned()]));
+    }
+
+    #[test]
+    fn escape_in_a_name_drops_the_rename_before_the_sheet_closes() {
+        use crate::ui::kit::focus::testing::{key, type_into};
+        use egui::{Event, Key, Modifiers};
+        let portfolio = Portfolio::new(1, "Main".to_owned(), 0);
+        let rows = [ManageRow {
+            portfolio: &portfolio,
+            transactions: 0,
+            assets: 0,
+        }];
+        let input = ManageInput {
+            rows: &rows,
+            current: Some(1),
+        };
+        let ctx = egui::Context::default();
+        let mut state = ManageState::default();
+        let mut frame = |events: Vec<Event>| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(900.0, 780.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            let mut actions = Vec::new();
+            let mut output = ctx.run_ui(raw, |ui| {
+                actions = show_manage(ui.ctx(), &mut state, &input)
+            });
+            output.textures_delta.clear();
+            actions
+        };
+        let edit = Id::unique(("portfolio-manage-name", 1_u64));
+        let press = |pressed| vec![key(pressed, Modifiers::NONE)];
+
+        type_into(&ctx, edit, Some("Other"), |events| {
+            frame(events);
+        });
+        assert!(
+            frame(press(Key::Escape)).is_empty(),
+            "no rename, and the sheet stays"
+        );
+        assert!(
+            frame(Vec::new()).is_empty(),
+            "nothing on the second frame either"
+        );
+        assert!(matches!(
+            frame(press(Key::Escape)).as_slice(),
+            [ManageAction::Done]
+        ));
+
+        type_into(&ctx, edit, Some("Other"), |events| {
+            frame(events);
+        });
+        let kept = frame(press(Key::Enter));
+        assert!(
+            matches!(kept.as_slice(), [ManageAction::Rename { id: 1, name }] if name == "Other")
+        );
     }
 }

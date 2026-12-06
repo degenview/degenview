@@ -10,11 +10,8 @@ use crate::host::alert::AlertHost;
 use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::settings::SettingsHost;
 use crate::i18n::tr;
-use crate::lock::lock;
-use crate::model::alert::pine::PineAlertState;
-use crate::model::alert::{
-    AlertCurrency, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState,
-};
+use crate::model::alert::pine::{ChartKey, PineAlertState};
+use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState, PriceUnit};
 use crate::model::watchlist::quote::Freshness;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
@@ -24,6 +21,7 @@ use crate::ui::alert::center::{
 use crate::ui::alert::editor::{self, PriceAlertEditorOutcome, PriceAlertEditorState};
 use crate::ui::alert::pine_editor::{self, PineAlertWebhooksOutcome, PineAlertWebhooksState};
 use crate::ui::alert::script_list::ScriptAlertRow;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -43,9 +41,9 @@ struct AlertsWindowState {
     editor: Option<PriceAlertEditorState>,
     /// The Webhooks… sheet open on a script alert, by subscription id.
     script_webhooks: Option<(u64, PineAlertWebhooksState)>,
-    /// `chart_id → (symbol_key, timeframe)` of every open chart, refreshed each frame for the
+    /// `chart → (symbol_key, timeframe)` of every open chart, refreshed each frame for the
     /// script alerts' status.
-    chart_datasets: HashMap<u64, (String, String)>,
+    chart_datasets: HashMap<ChartKey, (String, String)>,
 }
 
 /// Whether the Alerts window is open, and what it keeps across frames. Cheap to clone; its
@@ -80,7 +78,7 @@ impl AlertsWindow {
     }
 
     /// What each open chart shows, for the script alerts' status.
-    pub(super) fn set_chart_datasets(&self, datasets: HashMap<u64, (String, String)>) {
+    pub(super) fn set_chart_datasets(&self, datasets: HashMap<ChartKey, (String, String)>) {
         if let Ok(mut state) = self.state.lock() {
             state.chart_datasets = datasets;
         }
@@ -135,17 +133,25 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
     }
     let mut window = lock(&env.window.state);
     let window = &mut *window;
-    let script_alerts: Vec<ScriptAlertRow> = store
-        .pine_subscriptions_cached()
-        .iter()
-        .map(|subscription| {
-            let dataset = window
-                .chart_datasets
-                .get(&subscription.chart_id)
-                .map(|(key, timeframe)| (key.as_str(), timeframe.as_str()));
-            ScriptAlertRow::from_subscription(subscription, dataset)
-        })
-        .collect();
+    let script_alerts: Vec<ScriptAlertRow> = {
+        let pine = lock(&env.pine_host);
+        store
+            .pine_subscriptions_cached()
+            .iter()
+            .map(|subscription| {
+                let dataset = subscription
+                    .chart()
+                    .and_then(|chart| window.chart_datasets.get(&chart))
+                    .map(|(key, timeframe)| (key.as_str(), timeframe.as_str()));
+                ScriptAlertRow::from_subscription(
+                    subscription,
+                    dataset,
+                    pine.failure(subscription.id).as_ref(),
+                    pine.rearm_block(subscription.id),
+                )
+            })
+            .collect()
+    };
     let muted = store.muted_alerts_cached();
     let sync_enabled = store.sync_enabled();
     let actions = if let Ok(host) = env.alert_host.lock() {
@@ -159,7 +165,7 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                 let quote = env.quote_book.get_by_key(key)?;
                 Some(QuoteSummary {
                     price: quote.last?,
-                    currency: AlertCurrency::Usd,
+                    unit: PriceUnit::Quote,
                     fresh: quote.freshness == Freshness::Live,
                 })
             },
@@ -220,23 +226,18 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                     }
                 }
             }
-            AlertCenterAction::PauseScript(id)
-            | AlertCenterAction::RearmScript(id)
-            | AlertCenterAction::DeleteScript(id) => {
+            AlertCenterAction::RearmScript(id) => {
+                if let Ok(mut host) = env.pine_host.lock() {
+                    host.rearm(id, &store);
+                }
+            }
+            AlertCenterAction::PauseScript(id) | AlertCenterAction::DeleteScript(id) => {
                 let mut subscriptions = store.pine_subscriptions();
-                match action {
-                    AlertCenterAction::DeleteScript(_) => {
-                        subscriptions.retain(|s| s.id != id);
-                    }
-                    AlertCenterAction::PauseScript(_) => {
-                        for s in subscriptions.iter_mut().filter(|s| s.id == id) {
-                            s.state = PineAlertState::Paused;
-                        }
-                    }
-                    _ => {
-                        for s in subscriptions.iter_mut().filter(|s| s.id == id) {
-                            s.state = PineAlertState::Active;
-                        }
+                if matches!(action, AlertCenterAction::DeleteScript(_)) {
+                    subscriptions.retain(|s| s.id != id);
+                } else {
+                    for s in subscriptions.iter_mut().filter(|s| s.id == id) {
+                        s.state = PineAlertState::Paused;
                     }
                 }
                 let _ = store.replace_pine_subscriptions(&subscriptions);
@@ -270,11 +271,8 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                 if let Ok(host) = env.alert_host.lock()
                     && let Some(alert) = host.snapshot().alerts.iter().find(|alert| alert.id == id)
                 {
-                    let editor = PriceAlertEditorState::new(
-                        alert.asset.clone(),
-                        Some(alert.clone()),
-                        Some(alert.currency),
-                    );
+                    let editor =
+                        PriceAlertEditorState::new(alert.asset.clone(), Some(alert.clone()));
                     window.editor = Some(editor);
                 }
             }
@@ -294,15 +292,21 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                         original.condition.clone(),
                         now,
                     );
-                    copy.currency = original.currency;
+                    copy.unit = original.unit;
                     copy.frequency = original.frequency;
                     copy.note = original.note.clone();
                     copy.webhook_endpoint_ids = original.webhook_endpoint_ids.clone();
                     copy.webhook_message = original.webhook_message.clone();
+                    let rate = env
+                        .fx
+                        .with(|rates| original.unit.rate(&original.asset, rates))
+                        .flatten();
                     let baseline = env
                         .quote_book
                         .get_by_key(&original.asset.key())
-                        .and_then(|quote| quote.last);
+                        .and_then(|quote| quote.last)
+                        .zip(rate)
+                        .map(|(last, rate)| last * rate);
                     let _ = store.enqueue_alert_command(&AlertRuntimeCommand::new(
                         AlertRuntimeCommandPayload::Save {
                             alert: Box::new(copy),

@@ -2,7 +2,7 @@
 
 use crate::model::alert::AlertCurrency;
 use crate::model::portfolio::PortfolioCurrency;
-use crate::service::market::fx_rates::FxRateService;
+use crate::service::fx::FxRateService;
 use std::collections::HashMap;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};

@@ -263,6 +263,7 @@ pub fn setting_policy(key: &str) -> SettingPolicy {
         | "editor.prefs"
         | "indicatorPicker.favorites"
         | "timeframePicker.pinned"
+        | "timeframePicker.favorites"
         | "chart.defaultTemplate" => SettingPolicy::Portable(Merge::LastWriterWins),
         "watchlist.flags" => SettingPolicy::Portable(Merge::ThreeWay),
         _ => SettingPolicy::Local,
@@ -339,6 +340,10 @@ mod tests {
             "alert.rejectedCommands",
             "alerts.lastSeenAt",
             "session.next_id",
+            // About the TradingView data on this computer.
+            "tradingview.offered",
+            // What the animation costs depends on this computer's graphics.
+            "newTab.animationPaused",
             "pineStudio.layout",
             "pineLogs.prefs",
             "scriptDebug.state",
@@ -346,6 +351,8 @@ mod tests {
             "ai.prefs",
             // The proxy of this Mac's own network (its password is in the Keychain).
             "net.proxy",
+            // Whether this computer downloads Tiingo's history, which it keeps itself.
+            "tiingo.backgroundFill",
             // Their prompts about their own scripts, and the model's replies.
             "ai.history",
             "scriptPreview.market",
@@ -363,6 +370,8 @@ mod tests {
             "trading.enabled",
             "trading.venue",
             "portfolio.privacyMode",
+            // Which days of this Mac's value history (itself local) could not be priced here.
+            "portfolio.unpricedHistory",
             // A channel is chosen per Mac: syncing it would move every other Mac onto it.
             "update.channel",
             // Open tabs are device-local, and so is how they name themselves.
@@ -377,6 +386,8 @@ mod tests {
             "drawing.favoritesBar",
             // Present mode and GPU backend are this machine's GPU and display, not another Mac's.
             "graphics.prefs",
+            // The last window's frame names this Mac's displays.
+            "window.frame",
         ] {
             assert_eq!(setting_policy(key), SettingPolicy::Local, "{key}");
         }
@@ -414,7 +425,11 @@ mod tests {
             SettingPolicy::Portable(Merge::LastWriterWins)
         );
         assert_eq!(
-            setting_policy(crate::store::pinned_timeframes::KEY),
+            setting_policy(crate::store::timeframe_picker::PINNED_KEY),
+            SettingPolicy::Portable(Merge::LastWriterWins)
+        );
+        assert_eq!(
+            setting_policy(crate::store::timeframe_picker::FAVORITES_KEY),
             SettingPolicy::Portable(Merge::LastWriterWins)
         );
     }

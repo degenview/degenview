@@ -4,18 +4,16 @@
 //! reach outside the settings it owns (notifications, login items, alert reference bookkeeping) are
 //! handed back to the caller.
 
-mod paint;
+pub mod graphics;
 
-pub use paint::SettingsPaintData;
-
-use crate::graphics::prefs::GraphicsPrefs;
-use crate::host::alert::AlertHost;
-use crate::host::mcp::McpHost;
+use crate::graphics::prefs::{BackendChoice, GraphicsPrefs};
 use crate::i18n::tr;
 use crate::model::alert::{AlertNotificationSettings, AlertRuntimeHealth};
 use crate::model::webhook::{EndpointId, WebhookDeliveryResult, WebhookEndpoint};
+use crate::service::archive;
 use crate::service::cache::control;
 use crate::service::cache::disk::{CacheStats, ClearOutcome};
+use crate::service::fundamentals;
 use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
 use crate::service::llm::prefs::AiPrefs;
 use crate::service::net::proxy::ProxyConfig;
@@ -29,13 +27,13 @@ use crate::ui::settings::graphics::GraphicsAction;
 use crate::ui::settings::network::NetworkAction;
 use crate::ui::settings::snapshots::SnapshotsAction;
 use crate::ui::settings::storage::StorageAction;
-use crate::ui::settings::window::{SettingsAction, SettingsInput, SettingsSection, SettingsState};
+use crate::ui::settings::tiingo::{History, TiingoAction};
+use crate::ui::settings::window::{SettingsAction, SettingsInput, SettingsState};
 use crate::ui::webhook::settings::{WebhookSettingsAction, WebhookSettingsInput};
 use eframe::egui;
-use paint::McpPaintData;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Something the Settings window asked for that only the caller can do.
 pub enum SettingsHostAction {
@@ -49,7 +47,9 @@ pub enum SettingsHostAction {
     Mcp(crate::model::mcp::McpAction),
     /// The About page installed an update; quit so the helper can reopen the app.
     QuitForUpdate,
-    /// Graphics prefs were saved; the app should apply the surface config on the next frame.
+    /// Quit and open the app again, for a choice that only applies at startup (the language).
+    Restart,
+    /// Graphics prefs were saved; the app applies the surface on its next frame.
     ApplyGraphics(GraphicsPrefs),
 }
 
@@ -57,6 +57,19 @@ pub enum SettingsHostAction {
 enum StorageEvent {
     Stats(CacheStats),
     Cleared(ClearOutcome),
+}
+
+/// How deleting Tiingo's history ended, for the UI thread's next frame.
+struct TiingoDeletion {
+    sender: mpsc::Sender<Result<(), archive::DeleteError>>,
+    receiver: Receiver<Result<(), archive::DeleteError>>,
+}
+
+impl Default for TiingoDeletion {
+    fn default() -> Self {
+        let (sender, receiver) = mpsc::channel();
+        Self { sender, receiver }
+    }
 }
 
 struct StorageEvents {
@@ -79,28 +92,33 @@ pub struct SettingsHost {
     editor_themes: crate::host::editor_theme::EditorThemeHost,
     /// How chart tabs name themselves, which the Appearance page edits.
     tab_titles: crate::host::tab::title::TabTitleHost,
+    /// The language chosen in this run, which the next start puts in use. `None` until one is
+    /// chosen: the saved choice is then the one in use.
+    language: Option<crate::i18n::Preference>,
     /// The saved assistant settings, read from the store when Settings first needs them.
     ai_prefs: Option<AiPrefs>,
     ai_prefs_read_at: Option<std::time::Instant>,
     /// The `net.proxy` setting the Network page shows, read again only after a write.
     network_config: ChangeCached<ProxyConfig>,
-    /// The `graphics.prefs` setting the Graphics page shows.
+    /// The saved SEC contact address, read again only after a write.
+    sec_contact: ChangeCached<String>,
+    /// The `graphics.prefs` setting the Graphics page shows, read again only after a write.
     graphics_prefs: ChangeCached<GraphicsPrefs>,
-    /// Adapter / backend lines for the Graphics page (filled by the app at start).
+    /// The GPU and API this launch runs on, and the API choice it started with (set by the app).
     graphics_adapter: String,
     graphics_active_backend: String,
+    graphics_started_with: BackendChoice,
     /// When the snapshot choices were last read again, for what iCloud Sync applied meanwhile.
     snapshots_read_at: Option<std::time::Instant>,
     state: SettingsState,
     storage_events: StorageEvents,
+    tiingo_deletion: TiingoDeletion,
     /// Shared with the jobs that run Test, so a slow endpoint never blocks the UI.
     secrets: Arc<KeychainWebhookSecretStore>,
     transport: Arc<UreqTransport>,
     /// Tests still in flight, by endpoint; each sends its one result when it finishes.
     tests: Vec<(EndpointId, Pending<WebhookDeliveryResult>)>,
     open: bool,
-    /// Host snapshots reused across pointer-move frames (see `paint`).
-    paint: Option<SettingsPaintData>,
 }
 
 impl SettingsHost {
@@ -117,6 +135,19 @@ impl SettingsHost {
         }
     }
 
+    /// Fills the Graphics page's "This computer" lines from the adapter chosen at start, and
+    /// records which API choice this launch started with (the page says when a change needs a restart).
+    pub fn set_graphics_info(
+        &mut self,
+        adapter: impl Into<String>,
+        active_backend: impl Into<String>,
+        started_with: BackendChoice,
+    ) {
+        self.graphics_adapter = adapter.into();
+        self.graphics_active_backend = active_backend.into();
+        self.graphics_started_with = started_with;
+    }
+
     pub fn is_open(&self) -> bool {
         self.open
     }
@@ -128,6 +159,24 @@ impl SettingsHost {
     /// Opens Settings on the Alpaca page (the Pine Studio's "Open Settings").
     pub fn open_alpaca(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Alpaca;
+        self.open = true;
+    }
+
+    /// Opens Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
+    pub fn open_sec_edgar(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::SecEdgar;
+        self.open = true;
+    }
+
+    /// Opens Settings on the Oanda page (the symbol picker's "Set up Oanda" notice).
+    pub fn open_oanda(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::Oanda;
+        self.open = true;
+    }
+
+    /// Opens Settings on the Tiingo page (the symbol picker's "Set up Tiingo" notice).
+    pub fn open_tiingo(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::Tiingo;
         self.open = true;
     }
 
@@ -162,102 +211,6 @@ impl SettingsHost {
         self.open = true;
     }
 
-    /// Fills the Graphics page's "This computer" lines from the adapter chosen at start.
-    pub fn set_graphics_info(
-        &mut self,
-        adapter: impl Into<String>,
-        active_backend: impl Into<String>,
-    ) {
-        self.graphics_adapter = adapter.into();
-        self.graphics_active_backend = active_backend.into();
-    }
-
-    /// The page currently showing (for section-gated host snapshots).
-    pub fn section(&self) -> SettingsSection {
-        self.state.section
-    }
-
-    /// Refreshes the paint snapshot when the section changed or the cache went stale. Heavy MCP
-    /// and webhook clones only run for those pages.
-    pub fn prepare_paint(&mut self, store: &Store, alerts: &AlertHost, mcp: &McpHost) {
-        let section = self.state.section;
-        if self
-            .paint
-            .as_ref()
-            .is_some_and(|paint| paint.serves(section))
-        {
-            return;
-        }
-
-        let need_notes = SettingsPaintData::needs_notifications(section);
-        let need_hooks = SettingsPaintData::needs_webhook_refs(section);
-        let need_mcp = SettingsPaintData::needs_mcp(section);
-
-        let (notifications, health, alert_list) = if need_notes || need_hooks {
-            (
-                alerts.settings().clone(),
-                alerts.health().clone(),
-                if need_hooks {
-                    alerts.snapshot().alerts.clone()
-                } else {
-                    Vec::new()
-                },
-            )
-        } else {
-            (
-                AlertNotificationSettings::default(),
-                AlertRuntimeHealth::default(),
-                Vec::new(),
-            )
-        };
-
-        let subscriptions = if need_hooks {
-            Arc::from(store.pine_subscriptions_cached().as_slice())
-        } else {
-            Arc::from([])
-        };
-
-        let mcp = if need_mcp {
-            McpPaintData {
-                status: mcp.status(),
-                settings: mcp.settings().clone(),
-                clients: Arc::from(mcp.clients()),
-                global: mcp.global_permissions(),
-                fresh_token: mcp
-                    .fresh_token()
-                    .map(|fresh| (fresh.client_name.clone(), fresh.token.clone())),
-                load_error: mcp.load_error().map(str::to_owned),
-                notice: mcp.notice().map(str::to_owned),
-                can_reset: mcp.can_reset(),
-                activity: Arc::from(mcp.activity().as_slice()),
-                activity_unreadable: mcp.activity_unreadable(),
-                tls_fingerprint: mcp.tls_fingerprint().map(str::to_owned),
-            }
-        } else {
-            McpPaintData::default()
-        };
-
-        self.paint = Some(SettingsPaintData {
-            at: Instant::now(),
-            section,
-            notifications,
-            health,
-            alerts: Arc::from(alert_list),
-            subscriptions,
-            mcp,
-        });
-    }
-
-    /// Latest paint snapshot; call [`prepare_paint`] first.
-    pub fn paint_data(&self) -> Option<&SettingsPaintData> {
-        self.paint.as_ref()
-    }
-
-    /// Drop the paint cache so the next frame reloads (after a write that other pages must see).
-    pub fn invalidate_paint(&mut self) {
-        self.paint = None;
-    }
-
     /// Runs one frame of the Settings window: builds its input, hands it with the window state to
     /// `view` (which draws the page and returns what the user did), and applies those actions in
     /// place. `reference_count` answers "how many alerts use this endpoint" for the delete
@@ -280,76 +233,45 @@ impl SettingsHost {
         if !self.open {
             return Vec::new();
         }
-        let section = self.state.section;
-        // Only the open page's background work runs; other pages stay idle so pointer moves stay cheap.
-        if matches!(section, SettingsSection::Webhooks) || !self.tests.is_empty() {
-            self.collect_test_results(ctx);
-        }
-        if matches!(section, SettingsSection::Storage) {
-            self.collect_storage_events();
-        }
-        if matches!(section, SettingsSection::Network) {
-            self.collect_network();
-        }
+        self.collect_test_results(ctx);
+        self.collect_storage_events();
+        self.collect_tiingo_deletion(store);
         let mut out = Vec::new();
         // The page fills the native Settings window itself: no egui window inside it, which
         // drew a second title bar and let the page be dragged around within its own window.
-        let endpoints = if matches!(section, SettingsSection::Webhooks) {
-            store.webhook_endpoints_cached()
-        } else {
-            Arc::new(Vec::new())
-        };
+        let endpoints = store.webhook_endpoints_cached();
         // Read again every second, like the assistant's: a change another Mac made reaches the page.
-        let snapshot_prefs = if matches!(section, SettingsSection::Snapshots) {
-            if self
-                .snapshots_read_at
-                .is_none_or(|at| at.elapsed() > Duration::from_secs(1))
-            {
-                self.snapshots.refresh(Some(store));
-                self.snapshots_read_at = Some(std::time::Instant::now());
-            }
-            self.snapshots.prefs()
-        } else {
-            crate::model::chart::snapshot::SnapshotPrefs::default()
-        };
+        if self
+            .snapshots_read_at
+            .is_none_or(|at| at.elapsed() > Duration::from_secs(1))
+        {
+            self.snapshots.refresh(Some(store));
+            self.snapshots_read_at = Some(std::time::Instant::now());
+        }
+        let snapshot_prefs = self.snapshots.prefs();
         // Read again every second: the assistant panel changes these too, in another window.
-        let ai_fallback = AiPrefs::default();
-        if matches!(section, SettingsSection::Ai)
-            && (self.ai_prefs.is_none()
-                || self
-                    .ai_prefs_read_at
-                    .is_none_or(|at| at.elapsed() > Duration::from_secs(1)))
+        if self.ai_prefs.is_none()
+            || self
+                .ai_prefs_read_at
+                .is_none_or(|at| at.elapsed() > Duration::from_secs(1))
         {
             self.ai_prefs = Some(AiPrefs::load(store));
             self.ai_prefs_read_at = Some(std::time::Instant::now());
         }
-        let ai_prefs = if matches!(section, SettingsSection::Ai) {
-            self.ai_prefs.as_ref().unwrap_or(&ai_fallback)
-        } else {
-            &ai_fallback
-        };
-        let network_config = if matches!(section, SettingsSection::Network) {
-            self.network_config
-                .get(store.change_stamp(), || ProxyConfig::load(store))
-        } else {
-            Arc::new(ProxyConfig::default())
-        };
-        let graphics_prefs = if matches!(section, SettingsSection::Graphics) {
-            *self
-                .graphics_prefs
-                .get(store.change_stamp(), || GraphicsPrefs::load(store))
-        } else {
-            GraphicsPrefs::default()
-        };
-        let proxy_status = if matches!(section, SettingsSection::Network) {
-            proxy::status()
-        } else {
-            proxy::Status {
-                mode: network_config.mode,
-                active: None,
-                problem: None,
-            }
-        };
+        let ai_prefs = self.ai_prefs.clone().unwrap_or_default();
+        let network_config = self
+            .network_config
+            .get(store.change_stamp(), || ProxyConfig::load(store));
+        let sec_contact = self.sec_contact.get(store.change_stamp(), || {
+            store
+                .setting::<String>(fundamentals::CONTACT_KEY)
+                .unwrap_or_default()
+        });
+        let graphics_prefs = *self
+            .graphics_prefs
+            .get(store.change_stamp(), || graphics::load(store));
+        let proxy_status = proxy::status();
+        self.collect_network();
         let input = SettingsInput {
             notifications,
             health,
@@ -365,25 +287,24 @@ impl SettingsHost {
                 prefs: &snapshot_prefs,
                 secrets: self.snapshots.secrets(),
             },
-            ai: crate::ui::settings::ai::AiSettingsInput { prefs: ai_prefs },
+            ai: crate::ui::settings::ai::AiSettingsInput { prefs: &ai_prefs },
             network: crate::ui::settings::network::NetworkInput {
-                config: network_config.as_ref(),
+                config: &network_config,
                 status: &proxy_status,
             },
             graphics: crate::ui::settings::graphics::GraphicsInput {
                 prefs: graphics_prefs,
                 adapter: &self.graphics_adapter,
                 active_backend: &self.graphics_active_backend,
+                started_with: self.graphics_started_with,
             },
+            sec_contact: &sec_contact,
             updates,
             sync,
             trading_hub,
             editor_themes: &self.editor_themes,
-            tab_title_style: if matches!(section, SettingsSection::Appearance) {
-                self.tab_titles.style()
-            } else {
-                Default::default()
-            },
+            tab_title_style: self.tab_titles.style(),
+            language: self.language.unwrap_or_else(crate::i18n::preference),
             now_ms,
         };
         for action in view(&mut self.state, &input) {
@@ -392,9 +313,23 @@ impl SettingsHost {
                     self.apply_webhook(action, store, &endpoints, now_ms, &mut out);
                 }
                 SettingsAction::Storage(action) => self.apply_storage(action, ctx),
+                SettingsAction::Tiingo(action) => self.apply_tiingo(action, store, ctx),
                 SettingsAction::Snapshots(action) => self.apply_snapshots(action, store),
                 SettingsAction::Network(action) => self.apply_network(action, store, ctx),
                 SettingsAction::Graphics(action) => self.apply_graphics(action, store, &mut out),
+                SettingsAction::SetSecContact(contact) => {
+                    self.state.sec_edgar.status =
+                        match store.set_setting(fundamentals::CONTACT_KEY, &contact) {
+                            Ok(()) => {
+                                fundamentals::set_contact(&contact);
+                                None
+                            }
+                            Err(error) => Some(StatusMessage::error(tr!(
+                                "Could not save the settings: {error}",
+                                error = error
+                            ))),
+                        };
+                }
                 SettingsAction::Ai(crate::ui::settings::ai::AiAction::SavePrefs(prefs)) => {
                     if let Err(error) = prefs.save(store) {
                         self.state.ai.status = Some(StatusMessage::error(tr!(
@@ -426,9 +361,17 @@ impl SettingsHost {
                     let _ = self.tab_titles.set(Some(store), style);
                 }
                 SettingsAction::SetLanguage(preference) => {
-                    // Applied in memory even when the save fails, like the theme.
-                    let _ = crate::host::language::choose(store, preference);
+                    // Taken as the choice even when the save fails, so the card offers the restart
+                    // for what was picked.
+                    self.language = Some(preference);
+                    let _ = crate::host::language::save(store, preference);
                 }
+                SettingsAction::SetChartTimezone(tz) => {
+                    // Applied in memory even when the save fails, like the theme and language.
+                    crate::model::timezone::set_active_timezone(tz);
+                    let _ = store.set_chart_timezone(tz);
+                }
+                SettingsAction::Restart => out.push(SettingsHostAction::Restart),
                 SettingsAction::UpdateNotifications(settings) => {
                     out.push(SettingsHostAction::UpdateNotifications(settings));
                 }
@@ -455,7 +398,7 @@ impl SettingsHost {
         out
     }
 
-    /// Saves graphics prefs and asks the app to apply the surface on the next frame.
+    /// Saves graphics prefs and asks the app to apply the surface on its next frame.
     fn apply_graphics(
         &mut self,
         action: GraphicsAction,
@@ -463,7 +406,7 @@ impl SettingsHost {
         out: &mut Vec<SettingsHostAction>,
     ) {
         let GraphicsAction::Save(prefs) = action;
-        if let Err(error) = prefs.save(store) {
+        if let Err(error) = graphics::save(store, prefs) {
             self.state.graphics.status = Some(StatusMessage::error(tr!(
                 "Could not save the settings: {error}",
                 error = error
@@ -571,7 +514,7 @@ impl SettingsHost {
                         Some(provider),
                         result.map(|()| {
                             Some(if secrets.is_empty() {
-                                StatusMessage::ok("Saved")
+                                StatusMessage::saved()
                             } else {
                                 StatusMessage::saved_securely()
                             })
@@ -582,7 +525,7 @@ impl SettingsHost {
                     Some(provider),
                     self.snapshots
                         .remove_secret(provider, field)
-                        .map(|()| Some(StatusMessage::ok("Removed"))),
+                        .map(|()| Some(StatusMessage::removed())),
                 ),
                 SnapshotsAction::IncludeTrading(include) => (
                     None,
@@ -626,6 +569,56 @@ impl SettingsHost {
                 repaint.request_repaint();
             }),
         }
+    }
+
+    fn collect_tiingo_deletion(&mut self, store: &Store) {
+        while let Ok(result) = self.tiingo_deletion.receiver.try_recv() {
+            self.state.tiingo.deleting = false;
+            self.state.tiingo.error = result.err().map(|error| match error {
+                archive::DeleteError::Delete(error) => {
+                    tr!("The history could not be deleted: {error}", error = error)
+                }
+                archive::DeleteError::Compact(error) => tr!(
+                    "The history was deleted, but its file could not be made smaller: {error}",
+                    error = error
+                ),
+            });
+            self.read_tiingo_history(store);
+        }
+    }
+
+    fn apply_tiingo(&mut self, action: TiingoAction, store: &Store, ctx: &egui::Context) {
+        match action {
+            TiingoAction::Refresh => {}
+            TiingoAction::SetBackground(on) => {
+                // The switch shows what is read back, so a write that failed puts it back.
+                if let Err(error) = store.set_setting(archive::SETTING_KEY, &on) {
+                    eprintln!("DegenView: could not save the Tiingo download switch: {error}");
+                } else {
+                    archive::set_enabled(on);
+                }
+            }
+            TiingoAction::Delete => {
+                // Rewriting a large file takes a while: off the UI thread.
+                let sender = self.tiingo_deletion.sender.clone();
+                let repaint = ctx.clone();
+                archive::delete_history_in_background(move |result| {
+                    let _ = sender.send(result);
+                    repaint.request_repaint();
+                });
+            }
+        }
+        self.read_tiingo_history(store);
+    }
+
+    fn read_tiingo_history(&mut self, store: &Store) {
+        self.state.tiingo.history = Some(History {
+            background: store.setting(archive::SETTING_KEY).unwrap_or(false),
+            location: crate::service::candle_archive_path()
+                .map(|path| path.display().to_string())
+                .unwrap_or_default(),
+            bytes: archive::bytes_on_disk(),
+        });
     }
 
     fn apply_webhook(
@@ -727,7 +720,12 @@ impl SettingsHost {
             self.secrets.set_secret(target_id, &result.secret)
         };
         match secret_written {
-            Ok(()) => self.state.webhooks.save_succeeded(),
+            Ok(()) => {
+                // A test, in flight or finished, was of the endpoint as it was.
+                self.tests.retain(|(id, _)| *id != target_id);
+                self.state.webhooks.forget(target_id);
+                self.state.webhooks.save_succeeded();
+            }
             Err(error) => {
                 let _ = store.replace_webhook_endpoints(&original);
                 self.state.webhooks.save_failed(error.0);

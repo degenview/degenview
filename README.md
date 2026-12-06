@@ -2,7 +2,7 @@
 
 # DegenView: the free, open source TradingView alternative
 
-Charts for crypto, stocks and prediction markets, with Pine Script v6 that runs on your own machine.
+Charts for crypto, stocks, forex and prediction markets, with Pine Script v6 that runs on your own machine.
 No account. No subscription.
 
 [![Latest release](https://img.shields.io/github/v/release/degenview/degenview?include_prereleases&label=release)](https://github.com/degenview/degenview/releases)
@@ -30,8 +30,10 @@ No account. No subscription.
 
 ### Markets
 
-- **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, CoinGecko and on-chain DEX pairs, searchable side by side.
-- **US stocks and ETFs** through Alpaca. A free key is all you need.
+- **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Hyperliquid, CoinGecko and on-chain DEX pairs, searchable side by side.
+- **Binance, Bybit and Bitget perpetual futures** (USDⓈ-M, linear and USDT-margined) next to spot, written `BTCUSDT.P`, with their own history and live candles, and on Binance and Bybit their order book.
+- **US stocks and ETFs** through Yahoo Finance with no key, or through Alpaca with a free key for its feed and longer intraday history.
+- **Forex, metals and index CFDs** through Oanda, in charts, symbol search and watchlists. Needs your Oanda account ID and access token, of a live or a practice account.
 - **Prediction markets** from Polymarket and Kalshi, charted as probabilities.
 - **Market-wide gauges** such as Crypto Fear and Greed and Altcoin Season.
 - **Live prices** streamed in real time, with watchlists and a quick symbol search on `⌘K` or `Ctrl+K`.
@@ -95,7 +97,7 @@ Get the latest build from the [releases page](https://github.com/degenview/degen
 
 | Platform | Install |
 | --- | --- |
-| **macOS** (Apple Silicon and Intel) | Open the `.dmg` and drag DegenView to Applications, or use Homebrew |
+| **macOS** (Apple Silicon) | Open the `.dmg` and drag DegenView to Applications, or use Homebrew |
 | **Windows** (x64 and ARM64) | Run the `-setup.exe`, or unzip the portable `.zip` |
 | **Linux** (x64 and arm64) | Use the `.tar.gz` or the Flatpak bundle |
 
@@ -165,4 +167,4 @@ DegenView is an independent project and is not affiliated with TradingView.
 ## License
 
 DegenView is licensed under the [GNU General Public License v3.0 only](LICENSE.md) (`GPL-3.0-only`).
-The two fonts built into the app keep their own licences, see [Licensing](docs/licensing.md).
+The fonts built into the app keep their own licences, see [Licensing](docs/licensing.md).

@@ -10,9 +10,13 @@ pub mod line;
 pub mod message;
 pub mod notification;
 pub mod pine;
+pub mod unit;
+
+pub use unit::{FxRates, PriceUnit};
 
 use crate::model::watchlist::new_id;
-use crate::model::{DataSource, InstrumentId};
+use degenview_market_core::exchange::Market;
+use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub type AlertId = u64;
@@ -173,7 +177,7 @@ impl<'de> Deserialize<'de> for AlertCondition {
     }
 }
 
-/// The fiat currencies an alert can state its price in.
+/// The fiat currencies an alert can convert a market's price to.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
 pub enum AlertCurrency {
     #[default]
@@ -329,6 +333,11 @@ impl AlertAsset {
     pub fn source(&self) -> DataSource {
         self.instrument.source
     }
+
+    /// How late the market's prices are published; `None` where they are current.
+    pub fn data_delay(&self) -> Option<std::time::Duration> {
+        self.instrument.source.data_delay(&self.instrument.symbol)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -336,8 +345,9 @@ pub struct PriceAlert {
     pub id: AlertId,
     pub asset: AlertAsset,
     pub condition: AlertCondition,
+    /// What the condition's prices are in.
     #[serde(default)]
-    pub currency: AlertCurrency,
+    pub unit: PriceUnit,
     #[serde(default)]
     pub frequency: AlertFrequency,
     #[serde(default)]
@@ -374,7 +384,7 @@ impl PriceAlert {
             id: new_id(),
             asset,
             condition,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             frequency: AlertFrequency::Once,
             state: AlertState::Active,
             note: String::new(),
@@ -388,6 +398,11 @@ impl PriceAlert {
         }
     }
 
+    /// `value` as this alert states a price.
+    pub fn format_price(&self, value: f64) -> String {
+        self.unit.format_price(&self.asset, value)
+    }
+
     /// Whether `other` is this alert as far as a planned edit is concerned: the same market,
     /// condition, currency, frequency, state, note and webhook settings. What the runtime keeps
     /// moving on its own (armed flag, last price, fingerprint, timestamps) is not compared, so
@@ -396,7 +411,7 @@ impl PriceAlert {
         self.id == other.id
             && self.asset.key() == other.asset.key()
             && self.condition == other.condition
-            && self.currency == other.currency
+            && self.unit == other.unit
             && self.frequency == other.frequency
             && self.state == other.state
             && self.note == other.note
@@ -457,7 +472,8 @@ pub struct AlertTriggerEvent {
     pub asset: AlertAsset,
     pub observed_value: f64,
     pub target: f64,
-    pub currency: AlertCurrency,
+    #[serde(default)]
+    pub unit: PriceUnit,
     pub timestamp_ms: i64,
     pub quote_fingerprint: String,
     #[serde(default)]
@@ -469,12 +485,19 @@ pub struct AlertTriggerEvent {
     pub candle: Option<AlertCandleSnapshot>,
 }
 
+impl AlertTriggerEvent {
+    /// `value` as the alert that fired stated a price.
+    pub fn format_price(&self, value: f64) -> String {
+        self.unit.format_price(&self.asset, value)
+    }
+}
+
 /// A fresh price for one market, as the quote layer hands it to the engine.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MarketQuote {
     pub asset: AlertAsset,
     pub price: f64,
-    pub currency: AlertCurrency,
+    pub unit: PriceUnit,
     pub source_timestamp_ms: i64,
     pub received_at_ms: i64,
     pub maximum_age_secs: f64,
@@ -565,6 +588,9 @@ pub enum AlertNotificationPermission {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct AlertProviderHealth {
     pub source: DataSource,
+    /// Which of the source's markets this is about: they are separate APIs, which fail apart.
+    #[serde(default)]
+    pub market: Market,
     #[serde(default)]
     pub last_successful_quote_ms: Option<i64>,
     #[serde(default)]
@@ -772,7 +798,7 @@ mod tests {
         assert!(alert.armed, "a missing flag arms the alert");
         assert_eq!(alert.state, AlertState::Active);
         assert_eq!(alert.frequency, AlertFrequency::Once);
-        assert_eq!(alert.currency, AlertCurrency::Usd);
+        assert_eq!(alert.unit, PriceUnit::Quote);
         assert!(alert.webhook_endpoint_ids.is_empty());
         assert_eq!(alert.webhook_message, None);
     }
@@ -801,7 +827,7 @@ mod tests {
         let quote = |received: i64| MarketQuote {
             asset: asset(),
             price: 1.0,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             source_timestamp_ms: 1_000_000,
             received_at_ms: received,
             maximum_age_secs: 30.0,

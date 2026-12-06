@@ -5,7 +5,7 @@
 //! Rows are as wide as their longest label (`width`), the picked one is a light plate with dark
 //! text (the menu's own fill, so it reads in both themes), never an accent colour.
 
-use super::tool_sidebar::{STAR_TARGET, paint_star, star_button};
+use super::tool_sidebar::{ROW_STAR, STAR_TARGET, row_star_target};
 use crate::i18n::tr;
 use crate::model::CursorMode;
 use crate::model::drawings::favorites::Favorite;
@@ -85,7 +85,7 @@ pub fn show(
 ) -> Vec<CursorMenuAction> {
     ui.spacing_mut().item_spacing = Vec2::ZERO;
     let mut actions = Vec::new();
-    let landed_id = Id::new("cursor-menu-focused");
+    let landed_id = Id::unique("cursor-menu-focused");
     for mode in CursorMode::ALL {
         let selected = mode == cursor;
         let favorite = favorites.contains(&Favorite::Cursor(mode));
@@ -126,16 +126,12 @@ fn row(
 ) -> (egui::Response, egui::Response) {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
-    let response = accessibility::selected_as(
-        response,
-        egui::WidgetType::RadioButton,
-        mode.label(),
-        selected,
-    );
-    let star = star_button(
+    let response =
+        accessibility::selected_as(response, egui::Role::RadioButton, mode.label(), selected);
+    let star = kit::star_button(
         ui,
-        rect,
-        Id::new(("cursor-menu-star", mode.label())),
+        row_star_target(rect),
+        Id::unique(("cursor-menu-star", mode.label())),
         mode.label(),
         favorite,
     );
@@ -176,15 +172,21 @@ fn row(
         ink,
     );
     let highlighted = response.hovered() || star.hovered() || response.has_focus();
-    paint_star(ui, &star, favorite, highlighted, selected.then_some(ink));
+    kit::paint_star(
+        ui,
+        &star,
+        favorite,
+        highlighted,
+        selected.then_some(ink),
+        ROW_STAR,
+    );
     (response, star)
 }
 
 fn toggle_row(ui: &mut Ui, on: bool) -> egui::Response {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
-    let response =
-        accessibility::selected_as(response, egui::WidgetType::Checkbox, toggle_label(), on);
+    let response = accessibility::selected_as(response, egui::Role::CheckBox, toggle_label(), on);
     if response.hovered() || response.has_focus() {
         ui.painter()
             .rect_filled(rect, 6.0, theme::selected_tint(true));
@@ -205,7 +207,7 @@ fn toggle_row(ui: &mut Ui, on: bool) -> egui::Response {
         galley,
         theme::text_primary(),
     );
-    let progress = ui.ctx().animate_bool(Id::new("cursor-menu-switch"), on);
+    let progress = ui.ctx().animate_bool(Id::unique("cursor-menu-switch"), on);
     let switch = egui::Rect::from_center_size(
         pos2(
             rect.right() - END_PAD / 2.0 - SWITCH.x / 2.0,

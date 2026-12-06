@@ -21,7 +21,6 @@ use super::fields::{self, Hero};
 use super::figures;
 use super::venue_pill::{self, PillAction};
 use crate::i18n::tr;
-use crate::model::DataSource;
 use crate::model::broker::venue::TradingVenue;
 use crate::trading::backend::TradingBackend;
 use crate::trading::model::{
@@ -29,6 +28,7 @@ use crate::trading::model::{
 };
 use crate::ui::icons::{self, Icon};
 use crate::ui::{broker::badge, kit, theme};
+use degenview_market_core::DataSource;
 use form::FormContext;
 pub use state::SheetState;
 

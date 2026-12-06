@@ -319,6 +319,8 @@ pub struct OrderRow {
     pub market: String,
     pub side: Side,
     pub kind: String,
+    /// Whether it takes the market's price, so an unfilled one has no `price` of its own.
+    pub market_order: bool,
     /// The limit price, or the stop's when that is all the order has.
     pub price: Option<Decimal>,
     /// The price that sets a stop order off, when the order has both a trigger and a limit.
@@ -338,7 +340,7 @@ pub struct OrderRow {
     /// Why a working order cannot be edited, for the tooltip of the disabled pencil.
     pub edit_hint: Option<String>,
     /// The market's data source, for its logo; none when the venue does not say.
-    pub source: Option<crate::model::DataSource>,
+    pub source: Option<degenview_market_core::DataSource>,
     /// A small chip beside the type: the role of a protective order ("TP", "SL").
     pub tag: Option<RowStatus>,
     /// Sent, and the answer was lost: it may or may not be live. `id` is then the key to look it up.

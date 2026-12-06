@@ -3,14 +3,16 @@
 //! the arguments named by `parameters(name)` and calls `call`.
 
 use super::array::{Bound, new_array};
-use crate::pine::runtime::containers::{Map, MapKey};
+use crate::pine::runtime::containers::{Map, MapKey, Rejected};
+use crate::pine::runtime::rewind::Lent;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
-use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
+use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange, ValueType};
 
 /// Parameter names per operation (by member name, after `map.`), in positional order.
 pub fn parameters(name: &str) -> &'static [&'static str] {
     match name.strip_prefix("map.").unwrap_or(name) {
+        "new" => &[],
         "put" => &["id", "key", "value"],
         "get" | "contains" | "remove" => &["id", "key"],
         "put_all" => &["id", "id2"],
@@ -64,18 +66,46 @@ fn new_map(state: &mut RuntimeState, map: Map) -> RuntimeValue {
     RuntimeValue::Ref(RefKind::Map, id)
 }
 
+pub(crate) fn construct(state: &mut RuntimeState, types: [ValueType; 2]) -> RuntimeValue {
+    new_map(state, Map::typed(types))
+}
+
 fn key_of(
+    map: &Map,
     value: Option<&RuntimeValue>,
     name: &str,
     range: SourceRange,
 ) -> Result<MapKey, Diagnostic> {
-    value.and_then(MapKey::from_value).ok_or_else(|| {
-        runtime_error(
+    value
+        .and_then(|value| map.lookup_key(value))
+        .ok_or_else(|| {
+            runtime_error(
+                "PINE4027",
+                format!("{name} needs a number, bool, string or color as its key."),
+                range,
+            )
+        })
+}
+
+/// The error for a write a map's declared types refuse.
+fn refused(name: &str, rejected: Rejected, range: SourceRange) -> Diagnostic {
+    match rejected {
+        Rejected::Key(None) => runtime_error(
             "PINE4027",
             format!("{name} needs a number, bool, string or color as its key."),
             range,
-        )
-    })
+        ),
+        Rejected::Key(Some(kind)) => runtime_error(
+            "PINE4040",
+            format!("{name}: the key must be {}.", kind.name()),
+            range,
+        ),
+        Rejected::Value(kind) => runtime_error(
+            "PINE4040",
+            format!("{name}: the value must be {}.", kind.name()),
+            range,
+        ),
+    }
 }
 
 pub fn call(
@@ -104,12 +134,19 @@ pub fn call_positional(
     state: &mut RuntimeState,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
+    // Each operand sits where `parameters(name)` puts it, as `call` binds it by name: `put_all` has no
+    // key, so its second map is the second argument.
+    let parameters = parameters(name);
+    let operand = |names: &[&str]| {
+        let position = parameters.iter().position(|p| names.contains(p))?;
+        arguments.get(position)
+    };
     run(
         name,
         Operands {
-            id: arguments.first(),
-            key: arguments.get(1),
-            third: arguments.get(2),
+            id: operand(&["id"]),
+            key: operand(&["key"]),
+            third: operand(&["value", "id2"]),
         },
         state,
         range,
@@ -142,7 +179,7 @@ fn run(
     };
     let id = *id;
     // The map leaves the table while one operation runs on it, so `map.get` in a loop does not copy it.
-    let Some(mut map) = state.maps.remove(&id) else {
+    let Some(mut map) = state.maps.lend(&id) else {
         return Err(runtime_error(
             "PINE4026",
             format!("{name} requires a map; got na."),
@@ -150,7 +187,7 @@ fn run(
         ));
     };
     let outcome = apply(member, name, operands, &mut map, id, state, range);
-    state.maps.insert(id, map);
+    state.maps.give_back(id, map);
     outcome
 }
 
@@ -158,25 +195,31 @@ fn apply(
     member: &str,
     name: &str,
     operands: Operands,
-    map: &mut Map,
+    map: &mut Lent<Map>,
     id: usize,
     state: &mut RuntimeState,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     Ok(match member {
         "put" => {
-            let key = key_of(operands.key, name, range)?;
-            map.put(operands.third.cloned().unwrap_or(RuntimeValue::Na), key);
-            RuntimeValue::Void
+            let key = operands.key.unwrap_or(&RuntimeValue::Na);
+            let value = operands.third.cloned().unwrap_or(RuntimeValue::Na);
+            // The value the key had before, or what an absent key reads as.
+            let absent = map.absent();
+            map.insert(key, value)
+                .map_err(|rejected| refused(name, rejected, range))?
+                .unwrap_or(absent)
         }
         "get" => map
-            .value(&key_of(operands.key, name, range)?)
+            .value(&key_of(map, operands.key, name, range)?)
             .cloned()
-            .unwrap_or(RuntimeValue::Na),
-        "contains" => RuntimeValue::Bool(map.contains(&key_of(operands.key, name, range)?)),
-        "remove" => map
-            .remove(&key_of(operands.key, name, range)?)
-            .unwrap_or(RuntimeValue::Na),
+            .unwrap_or_else(|| map.absent()),
+        "contains" => RuntimeValue::Bool(map.contains(&key_of(map, operands.key, name, range)?)),
+        "remove" => {
+            let key = key_of(map, operands.key, name, range)?;
+            let absent = map.absent();
+            map.remove(&key).unwrap_or(absent)
+        }
         "size" => RuntimeValue::Int(map.count() as i64),
         "clear" => {
             map.clear();
@@ -184,7 +227,7 @@ fn apply(
         }
         "keys" => new_array(state, map.keys()),
         "values" => new_array(state, map.values()),
-        "copy" => new_map(state, map.clone()),
+        "copy" => new_map(state, Map::clone(map)),
         "put_all" => {
             let Some(RuntimeValue::Ref(RefKind::Map, other_id)) = operands.third else {
                 return Err(runtime_error(
@@ -195,7 +238,7 @@ fn apply(
             };
             // `m.put_all(m)` reads the map that is out of the table right now.
             let other = if *other_id == id {
-                Some(map.clone())
+                Some(Map::clone(map))
             } else {
                 state.maps.get(other_id).cloned()
             }
@@ -206,11 +249,8 @@ fn apply(
                     range,
                 )
             })?;
-            for (key, value) in other.pairs() {
-                if let Some(key) = MapKey::from_value(&key) {
-                    map.put(value, key);
-                }
-            }
+            map.put_all(&other)
+                .map_err(|rejected| refused(name, rejected, range))?;
             RuntimeValue::Void
         }
         _ => {
@@ -251,7 +291,9 @@ mod tests {
 
     fn items(state: &RuntimeState, array: &RuntimeValue) -> Vec<RuntimeValue> {
         match array {
-            RuntimeValue::Ref(RefKind::Array, id) => state.arrays[id].clone(),
+            RuntimeValue::Ref(RefKind::Array, id) => {
+                state.arrays.items(*id).expect("array").to_vec()
+            }
             other => panic!("not an array: {other:?}"),
         }
     }
@@ -262,7 +304,7 @@ mod tests {
         let map = ok(&mut state, "map.new", &[]);
         assert_eq!(
             ok(&mut state, "map.put", &[map.clone(), s("a"), Int(1)]),
-            RuntimeValue::Void
+            RuntimeValue::Na
         );
         ok(&mut state, "map.put", &[map.clone(), s("b"), Float(2.5)]);
         assert_eq!(ok(&mut state, "map.get", &[map.clone(), s("a")]), Int(1));

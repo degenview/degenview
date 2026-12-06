@@ -13,12 +13,11 @@ use crate::mcp::types::{
     IndicatorsInfo, PineInstanceInfo, WorkspaceInfo,
 };
 use crate::model::pine::bundled;
-use crate::model::{
-    ChartType, DataSource, Drawing, DrawingCommand, IndicatorConfig, InstrumentId, Timeframe,
-};
+use crate::model::{ChartType, Drawing, DrawingCommand, IndicatorConfig};
 use crate::workspace::{
     ChartSummary, ChartTypeError, ChartWorkspace, IndicatorError, IndicatorOutcome, RemoveOutcome,
 };
+use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui;
 
 /// Runs a chart command on the app thread, on the workspace it names.
@@ -168,11 +167,17 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Okx => "okx",
         DataSource::Kraken => "kraken",
         DataSource::Bybit => "bybit",
+        DataSource::Bitget => "bitget",
         DataSource::Gate => "gateio",
         DataSource::Mexc => "mexc",
+        DataSource::Bitvavo => "bitvavo",
+        DataSource::Hyperliquid => "hyperliquid",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
         DataSource::Alpaca => "alpaca",
+        DataSource::Yahoo => "yahoo",
+        DataSource::Oanda => "oanda",
+        DataSource::Tiingo => "tiingo",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
         DataSource::CoinMarketCap => "coinmarketcap",
@@ -189,7 +194,7 @@ pub fn workspace_info(workspace: &ChartWorkspace, active: bool) -> WorkspaceInfo
     }
 }
 
-fn chart_info(workspace: &ChartWorkspace, chart: ChartSummary) -> ChartInfo {
+fn chart_info(chart: ChartSummary) -> ChartInfo {
     let indicators = chart.indicators;
     let status = if chart.error.is_some() {
         ChartStatus::Error
@@ -204,7 +209,7 @@ fn chart_info(workspace: &ChartWorkspace, chart: ChartSummary) -> ChartInfo {
         source: source_slug(chart.instrument.source).to_owned(),
         symbol: chart.instrument.symbol.clone(),
         display_symbol: chart.display_symbol,
-        timeframe: workspace.timeframe().label(),
+        timeframe: chart.timeframe.label(),
         chart_type: if chart.is_line_chart {
             "line"
         } else {
@@ -308,7 +313,7 @@ pub fn charts_result(workspace: &ChartWorkspace) -> ChartsResult {
         charts: workspace
             .chart_summaries()
             .into_iter()
-            .map(|chart| chart_info(workspace, chart))
+            .map(chart_info)
             .collect(),
     }
 }
@@ -329,6 +334,10 @@ pub fn add_chart(
         chart_id: outcome.chart_id.to_string(),
         instrument: instrument.key(),
         source: source_slug(instrument.source).to_owned(),
+        timeframe: chart
+            .as_ref()
+            .map_or_else(|| workspace.timeframe(), |chart| chart.timeframe)
+            .label(),
         symbol: chart.as_ref().map_or_else(
             || instrument.symbol.clone(),
             |chart| chart.instrument.symbol.clone(),
@@ -337,7 +346,6 @@ pub fn add_chart(
             || instrument.source.display_symbol(&instrument.symbol),
             |chart| chart.display_symbol,
         ),
-        timeframe: workspace.timeframe().label(),
         status: if outcome.created {
             AddChartStatus::Created
         } else {
@@ -366,12 +374,9 @@ pub fn chart_candles(
     let meta = data::CandleMeta {
         workspace_id: workspace.id(),
         chart_id,
-        older_supported: data
-            .instrument
-            .source
-            .supports_older_history(workspace.timeframe()),
+        older_supported: crate::service::pages_back(data.instrument.source, data.timeframe),
         instrument: data.instrument,
-        timeframe: workspace.timeframe().label(),
+        timeframe: data.timeframe.label(),
         chart_type: data.chart_type,
         replay_ms: data.replay_ms,
         now_ms: now_ms(),
@@ -524,11 +529,14 @@ pub fn indicator_readings(
         workspace_id: workspace.id(),
         chart_id,
         instrument: data.instrument.key(),
-        timeframe: workspace.timeframe().label(),
+        timeframe: data.timeframe.label(),
         chart_type: data.chart_type.slug().to_owned(),
         constructed: constructed.is_some(),
         replay_ms: data.replay_ms,
-        now_ms: now_ms(),
+        market_time_ms: data
+            .instrument
+            .source
+            .market_time_ms(&data.instrument.symbol, now_ms()),
     };
     let bars = constructed.as_deref().unwrap_or(data.candles);
     Ok(indicator_values(&meta, bars, request))
@@ -548,8 +556,8 @@ pub fn session_statistics(
         workspace_id: workspace.id(),
         chart_id,
         instrument: data.instrument.key(),
-        timeframe: workspace.timeframe().label(),
-        bar_ms: workspace.timeframe().nominal_ms(),
+        timeframe: data.timeframe.label(),
+        bar_ms: data.timeframe.nominal_ms(),
         hours: crate::model::session_stats::MarketHours::for_source(data.instrument.source),
     };
     crate::mcp::session_stats::session_stats(&meta, data.candles, query)
@@ -577,7 +585,7 @@ fn chart_now(workspace: &ChartWorkspace, chart_id: u64) -> Option<ChartInfo> {
         .chart_summaries()
         .into_iter()
         .find(|chart| chart.id == chart_id)?;
-    Some(chart_info(workspace, summary))
+    Some(chart_info(summary))
 }
 
 /// Switches a market chart's type through the chart's own method.

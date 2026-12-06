@@ -104,7 +104,7 @@ fn a_first_bar_with_no_price_leaves_the_axis_reading_prices() {
     let scale = view(&card, &candles, PriceScaleMode::Percent).scale;
     assert_eq!(scale.reference, None);
     let format = card.appearance.price_format();
-    let AxisTicks { prices, step } = scale.axis_ticks(8);
+    let AxisTicks { prices, step, .. } = scale.axis_ticks(30.0);
     assert!(!prices.is_empty());
     for price in &prices {
         let label = scale.tick_label(format, *price, step);
@@ -148,7 +148,7 @@ fn percent_ticks_are_round_in_percent_and_zero_sits_on_the_reference() {
     let scale = view(&card, &candles, PriceScaleMode::Percent).scale;
     let reference = scale.reference.expect("a reference");
     let format = card.appearance.price_format();
-    let AxisTicks { prices, step } = scale.axis_ticks(10);
+    let AxisTicks { prices, step, .. } = scale.axis_ticks(30.0);
     assert!(prices.len() >= 3 && step > 0.0);
 
     let labels: Vec<String> = prices
@@ -192,7 +192,7 @@ fn indexed_ticks_read_a_hundred_at_the_reference() {
     let scale = view(&card, &candles, PriceScaleMode::IndexedTo100).scale;
     let reference = scale.reference.expect("a reference");
     let format = card.appearance.price_format();
-    let AxisTicks { prices, step } = scale.axis_ticks(10);
+    let AxisTicks { prices, step, .. } = scale.axis_ticks(30.0);
     let labels: Vec<String> = prices
         .iter()
         .map(|price| scale.tick_label(format, *price, step))
@@ -297,7 +297,7 @@ fn time_label_extents(harness: &mut Harness) -> (Vec<(f32, f32)>, f32) {
         match shape {
             egui::Shape::Text(text)
                 if text.pos.y >= below
-                    && text.galley.text().chars().filter(|c| *c == ':').count() == 1 =>
+                    && super::canvas_tests::is_time_label(text.galley.text()) =>
             {
                 into.push((text.pos.x, text.pos.x + text.galley.size().x));
             }
@@ -660,7 +660,8 @@ fn a_click_on_the_axis_or_the_plot_hands_a_menu_the_real_price_in_every_mode() {
     let ctx = egui::Context::default();
     for mode in PriceScaleMode::ALL {
         let view = view(&card, &candles, mode);
-        let projection = view.projection(plot(), &candles, card.appearance.price_format(), &ctx);
+        let format = card.appearance.price_format();
+        let projection = view.projection(plot(), &candles, format, None, &ctx);
         // 123.4 sits at some height; a click there is a price, never "+x%" or an index.
         let at = Pos2::new(plot().right() + 20.0, view.scale.y(123.4));
         let axis = request(at, Spot::PriceAxis, &projection, &view.scale, &[]);

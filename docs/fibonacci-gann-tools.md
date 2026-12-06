@@ -68,8 +68,8 @@ Levels are 2 px, background fill 20 % (transparency 80), labels 12 pt.
 ## Placement and the tile
 
 The **Fibonacci and Gann** tile is third on the strip, where the Fib tile was. It shows the last tool
-used from its menu and opens FIBONACCI / GANN from its corner, a right-click or the Right arrow
-(`Menu::Fib`, remembered in `DrawingPrefs.fib_tool`). Alt+F arms the retracement (**inferred**: the
+used from its menu and opens FIBONACCI / GANN from its arrow, like every tile with a menu (see
+[Tool strip tiles](drawing-tools.md#tool-strip-tiles); `Menu::Fib`, remembered in `DrawingPrefs.fib_tool`). Alt+F arms the retracement (**inferred**: the
 TradingView default). Click-click or press-drag places the first two anchors, a click each the rest
 (`Placement::Points(n)`); Esc, a tool switch or a right-click abandons a drawing and nothing is saved
 or synced until the last anchor is placed. The preview is the same projection as the finished drawing.
@@ -113,7 +113,7 @@ angles) it is built there, from the anchors' screen positions.
 | Retracement | level 0 on the end, 1 on the start (**inferred**: the older Fib had 0 on the start). Price = end + (start − end) × ratio. On a log chart with "levels based on log scale" the ratio divides the move of the logarithm (0.5 is the geometric mean); without it, the difference, even on a log chart (**doc**: the switch is only for log charts). Lines span the anchors, or run to the plot's edges when extended. |
 | Extension | price = P3 + (P2 − P1) × ratio, in the logarithm likewise; reverse projects the move the other way. Lines span all three anchors. |
 | Channel | the base line P1-P2; the offset is P3's vertical distance from it on screen (as the parallel channel), so every level is parallel and spaced by the third anchor, on any scale. Level 1 passes through P3. |
-| Time zone | lines at bar P1 + multiple × (P2 − P1), the multiples 0, 1, 2, 3, 5, 8 … 89, counted in the chart's own bar index (**doc**: anchors are bar numbers). A weekend with no bars is no distance; the future past the last bar extrapolates at the average interval; no interval draws no lines. At most one line per level. |
+| Time zone | lines at bar P1 + multiple × (P2 − P1), the multiples 0, 1, 2, 3, 5, 8 … 89, counted in the chart's own bar index (**doc**: anchors are bar numbers). A weekend with no bars is no distance; the bars past the last one are those the series' calendar has there (a price-based chart extrapolates at its average interval); no interval draws no lines. At most one line per level. |
 | Speed fan | rays from P1 through each ratio of the box P1-P2 on its far vertical side (price levels) and far horizontal side (time levels), plus a grid of the same ratios. Reverse opens the fan from P2. |
 | Trend-based time | lines at bar P3 + ratio × (P2 − P1) (**inferred**: the help page does not say how P3 is used). |
 | Circles | centre the middle of P1-P2; the ratio 1 ellipse has radii (\|dx\|, \|dy\|) × √2 / 2 and so passes through both anchors (**inferred**); under Shift they are circles. |

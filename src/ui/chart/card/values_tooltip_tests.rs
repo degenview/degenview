@@ -16,7 +16,7 @@ fn hovering() -> Harness {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: 230.0,
+        level: Some(HoverLevel::Price(230.0)),
     });
     harness.pointer = Some(plot_point());
     harness.draw();
@@ -374,7 +374,7 @@ fn long_values_wrap_inside_a_narrow_chart_and_stay_inside_the_box() {
         owner_id: 1,
         x_fraction: 0.5,
         time: None,
-        price: 230.0,
+        level: Some(HoverLevel::Price(230.0)),
     });
     let at = Pos2::new(harness.size.x * 0.5, harness.size.y * 0.4);
     harness.pointer = Some(at);
@@ -434,5 +434,34 @@ fn collect_text(shape: &Shape, out: &mut Vec<(Rect, String)>) {
             out.push((shape.visual_bounding_rect(), text.galley.text().to_owned()))
         }
         _ => {}
+    }
+}
+
+/// The corner readout and the tooltip write the bar's values in the colour of the type drawn. No
+/// picture carries a crosshair, so only a live frame can show it.
+#[test]
+fn the_readout_and_the_tooltip_take_the_drawn_types_colours() {
+    const UP: [u8; 4] = [10, 20, 30, 255];
+    let up = Color32::from_rgb(10, 20, 30);
+    for chart_type in [ChartType::Bars, ChartType::Kagi] {
+        let mut harness = hovering();
+        harness.card.set_chart_type(chart_type);
+        let style = harness.card.chart_style_mut();
+        (style.bars.up, style.kagi.up) = (Some(UP), Some(UP));
+        (style.bars.down, style.kagi.down) = (Some(UP), Some(UP));
+        harness.draw();
+        // A readout item is one text of a label and a value; a tooltip's value stands alone.
+        let inked = |harness: &mut Harness, sections: usize| {
+            harness.frame().0.iter().any(|clipped| {
+                matches!(&clipped.shape, Shape::Text(text)
+                    if text.galley.job.sections.len() == sections
+                        && text.galley.job.sections[sections - 1].format.color == up)
+            })
+        };
+        assert!(inked(&mut harness, 2), "{chart_type:?}: the readout");
+        assert!(!inked(&mut harness, 1), "{chart_type:?}: no tooltip yet");
+        press(&mut harness);
+        wait(&mut harness, LONG);
+        assert!(inked(&mut harness, 1), "{chart_type:?}: the tooltip");
     }
 }

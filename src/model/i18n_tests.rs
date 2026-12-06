@@ -4,6 +4,7 @@
 //! `tr!`.
 
 use crate::i18n::{Locale, with_locale};
+use crate::model::ChartType;
 use crate::model::alert::AlertCurrency;
 use crate::model::alert::draft::Direction;
 use crate::model::alert::pine::{ArmingFacts, blocker, frequency_name};
@@ -16,7 +17,7 @@ use crate::model::chart::template::{ApplyPlan, ApplyScope, TemplateError};
 use crate::model::drawings::tool::Tool;
 use crate::model::editor_theme::SyntaxRole;
 use crate::model::indicators::BuiltIn;
-use crate::model::market::timeframe::Timeframe;
+use crate::model::labels;
 use crate::model::mcp::activity::{McpActivityRange, McpActivityStatus};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::portfolio::card::CardKind;
@@ -25,8 +26,9 @@ use crate::model::tab::link::LinkColor;
 use crate::model::watchlist::WatchlistError;
 use crate::model::webhook::WebhookDeliveryError;
 use crate::model::webhook::policy::url_message;
-use crate::model::{ChartType, DataSource};
 use degenview_brokers::OrderStatus;
+use degenview_market_core::DataSource;
+use degenview_market_core::Timeframe;
 
 fn pseudo<R>(body: impl FnOnce() -> R) -> R {
     with_locale(Locale::PSEUDO, body)
@@ -106,7 +108,7 @@ fn chart_wording_follows_the_language() {
     follows_the_language(|| UploadError::Timeout.message("ImgBB"));
     follows_the_language(|| {
         ChartType::VolumeCandles
-            .unsupported_reason_text(DataSource::CoinGecko)
+            .unsupported_reason_text(DataSource::CoinGecko, true)
             .unwrap_or_default()
             .to_owned()
     });
@@ -117,7 +119,7 @@ fn the_names_a_chart_type_goes_by_to_tools_stay_english() {
     stays_english(|| ChartType::HollowCandles.slug().to_owned());
     stays_english(|| {
         ChartType::VolumeCandles
-            .unsupported_reason(DataSource::CoinGecko)
+            .unsupported_reason(DataSource::CoinGecko, true)
             .unwrap_or_default()
             .to_owned()
     });
@@ -167,8 +169,8 @@ fn session_statistics_split_what_is_shown_from_what_tools_are_told() {
 #[test]
 fn timeframes_are_described_in_words_but_named_by_their_code() {
     let timeframe = Timeframe::parse("22m").unwrap();
-    follows_the_language(|| timeframe.description());
-    follows_the_language(|| Timeframe::DAY_1.description());
+    follows_the_language(|| labels::timeframe_description(timeframe));
+    follows_the_language(|| labels::timeframe_description(Timeframe::DAY_1));
     stays_english(|| timeframe.label());
     stays_english(|| timeframe.interval());
 }

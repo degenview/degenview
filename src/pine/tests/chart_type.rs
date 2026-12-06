@@ -2,16 +2,17 @@
 //! constructed bars on a price-based one. `chart.is_*`, series history, `request.security()` and
 //! the `ticker.*` builders are checked end to end through the real compiler and session.
 
+use crate::model::ChartKind;
 use crate::model::chart::kind::{ConstructionSource, SizeMethod, SizeRule};
 use crate::model::chart::synthetic::ticker::{self, TickerModifier};
 use crate::model::chart::synthetic::{Construction, build_with};
-use crate::model::{ChartKind, Kline};
 use crate::pine::compiler::program::{SymbolInfo, VisualOutput};
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::pine::syntax::token::Limits;
+use degenview_market_core::Kline;
 use std::collections::HashMap;
 
 const HOUR: i64 = 3_600_000;
@@ -99,7 +100,7 @@ fn run(
     );
     session.fixed_bar_seconds = Some(3_600.0);
     session
-        .load_history(bars, false, None)
+        .load_history(bars, None, None)
         .expect("history runs");
     session.output()
 }

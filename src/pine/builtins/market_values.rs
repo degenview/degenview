@@ -5,12 +5,13 @@
 
 use super::ta;
 use crate::clock::now_ms;
-use crate::model::{ChartKind, Kline};
+use crate::model::ChartKind;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::time;
 use crate::pine::time::trading_session::MarketSessions;
+use degenview_market_core::Kline;
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 
@@ -36,24 +37,28 @@ pub struct MarketContext<'a> {
 pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
     match name {
         "time_tradingday" => Some(RuntimeValue::Int(
-            context.bar.open_time.div_euclid(MILLIS_PER_DAY) * MILLIS_PER_DAY,
+            context
+                .symbol
+                .grid
+                .dated_ms(context.bar.open_time)
+                .div_euclid(MILLIS_PER_DAY)
+                * MILLIS_PER_DAY,
         )),
         "timenow" => Some(RuntimeValue::Int(now_ms())),
-        "ta.tr" => Some(RuntimeValue::Float(ta::true_range(
-            context.bar,
-            previous_close(context.state),
-        ))),
+        "ta.tr" => Some(
+            ta::true_range_checked(context.bar, previous_close(context.state), false)
+                .map_or(RuntimeValue::Na, RuntimeValue::Float),
+        ),
         "syminfo.prefix" => Some(
             exchange_prefix(context.symbol)
                 .map(RuntimeValue::String)
                 .unwrap_or(RuntimeValue::Na),
         ),
         "syminfo.timezone" => Some(RuntimeValue::String(
-            MarketSessions::for_kind(&context.symbol.kind)
-                .zone()
-                .to_owned(),
+            MarketSessions::of(context.symbol).zone().to_owned(),
         )),
-        "syminfo.session" => Some(RuntimeValue::String("session.regular".to_owned())),
+        // The app's charts show the regular session.
+        "syminfo.session" => crate::pine::builtins::constant("session.regular"),
         "syminfo.main_tickerid" => Some(RuntimeValue::String(context.symbol.ticker_id.clone())),
         // Neither crypto pairs nor stocks are futures contracts.
         "syminfo.current_contract" | "syminfo.expiration_date" => Some(RuntimeValue::Na),
@@ -113,7 +118,7 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
 /// `session.isfirstbar` and `islastbar` mean the same as their `_regular` forms. A bar of a day or
 /// more is a whole session of its own.
 fn session_flag(name: &str, context: &MarketContext) -> bool {
-    let sessions = MarketSessions::for_kind(&context.symbol.kind);
+    let sessions = MarketSessions::of(context.symbol);
     let open = context.bar.open_time;
     let length = (context.bar_seconds * 1_000.0).round() as i64;
     let intraday = context.bar_seconds > 0.0 && context.bar_seconds < 86_400.0;
@@ -138,7 +143,8 @@ fn chart_is(context: &MarketContext, kind: ChartKind) -> RuntimeValue {
     RuntimeValue::Bool(context.symbol.chart == kind)
 }
 
-fn previous_close(state: &RuntimeState) -> Option<f64> {
+/// The chart's `close[1]`: the close of the bar before the one running, whichever calls ran on it.
+pub(crate) fn previous_close(state: &RuntimeState) -> Option<f64> {
     state
         .histories
         .get("close")?
@@ -227,14 +233,32 @@ mod tests {
     }
 
     #[test]
+    fn a_currency_pairs_trading_day_is_the_date_its_sunday_evening_bars_trade_on() {
+        // Sunday 29 Nov 2026, 22:30 UTC is 17:30 in New York: Monday 30 Nov's trading day, as
+        // TradingView documents `time_tradingday` for EURUSD.
+        let mut fixture = Fixture::new(1_795_991_400_000, 1_800.0);
+        fixture.symbol.grid = degenview_market_core::market::bucket::Grid::Forex;
+        assert_eq!(
+            fixture.read("time_tradingday"),
+            Some(RuntimeValue::Int(1_795_996_800_000))
+        );
+    }
+
+    #[test]
     fn true_range_uses_the_previous_close() {
         let mut fixture = Fixture::new(1_000, 60.0);
         fixture
             .state
             .histories
-            .insert("close".to_owned(), vec![RuntimeValue::Float(9.0)]);
+            .insert("close".to_owned(), vec![RuntimeValue::Float(9.0)].into());
         // max(high, prev_close) - min(low, prev_close) = 15 - 8 = 7.
         assert_eq!(fixture.read("ta.tr"), Some(RuntimeValue::Float(7.0)));
+    }
+
+    #[test]
+    fn true_range_is_na_without_a_previous_close() {
+        let fixture = Fixture::new(1_000, 60.0);
+        assert_eq!(fixture.read("ta.tr"), Some(RuntimeValue::Na));
     }
 
     #[test]

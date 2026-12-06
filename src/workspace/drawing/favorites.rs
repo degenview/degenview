@@ -4,11 +4,11 @@
 //! state they share. The list and the bar's place live in the store (`store::drawing_favorites`),
 //! the same for every tab and window.
 
-use crate::lock::lock;
 use crate::model::drawings::favorites::Favorite;
 use crate::model::{CursorMode, Tool};
 use crate::ui::workspace::favorites_bar::{self, FavoritesBarAction, FavoritesBarInput};
 use crate::workspace::ChartWorkspace;
+use degenview_market_core::lock::lock;
 use eframe::egui::{Context, Id, Rect};
 use std::sync::Arc;
 
@@ -42,11 +42,12 @@ impl ChartWorkspace {
     }
 
     fn favorites_bar_id(&self) -> Id {
-        Id::new(("favorites-bar", self.id))
+        Id::unique(("favorites-bar", self.id))
     }
 
     /// An open menu of the bar takes Escape before the charts do: the key must close it and
-    /// nothing behind it (a draft, the armed tool, the selection). Call before the charts are drawn.
+    /// nothing behind it (a draft, the armed tool, the selection). Call it before anything that
+    /// can show a popup is drawn (`ChartWorkspace::ui` does, first).
     pub(in crate::workspace) fn reserve_escape_for_favorites_menu(&self, ctx: &Context) {
         favorites_bar::close_menu_on_escape(ctx, self.favorites_bar_id());
     }
@@ -160,7 +161,7 @@ mod tests {
         workspace.press_favorite(Favorite::Cursor(CursorMode::Dot));
         assert_eq!(workspace.tools.active_tool(), Tool::Cursor);
         assert_eq!(workspace.tools.cursor(), CursorMode::Dot);
-        workspace.toggle_zoom_in();
+        workspace.arm_zoom_in();
         workspace.press_favorite(Favorite::Cursor(CursorMode::Dot));
         assert!(
             !workspace.tools.is_zoom_armed(),

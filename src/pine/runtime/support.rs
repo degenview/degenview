@@ -5,9 +5,11 @@ use std::collections::HashSet;
 
 use super::fast_hash::FastMap;
 use super::types::RuntimeFunction;
-use crate::model::Kline;
 use crate::pine::compiler::program::{CompiledProgram, Import};
+use crate::pine::syntax::ast::Blank;
 use crate::pine::syntax::ast::{EnumMember, Expression, Parameter, Statement, TypeField};
+use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 /// What `Session::evaluate` returns: the output and every bar's flags.
 #[cfg(test)]
@@ -21,15 +23,36 @@ pub struct RuntimeResult {
 pub struct SecurityKey {
     pub symbol: String,
     pub interval: f64,
-    /// `calc_bars_count` of a `request.security_lower_tf` call. 0 is every bar.
-    pub recent_bars: usize,
+    /// How many candles of `interval` the request reads.
+    pub depth: SeriesDepth,
+}
+
+/// How much of a series a request reads: counted in candles of the series' own timeframe, never in
+/// elapsed time (a month, a weekend or a holiday makes time a poor measure of candles).
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum SeriesDepth {
+    /// Every candle the chart spans, and a warm-up before it.
+    Chart,
+    /// The newest `n` candles, ending where the chart ends (`calc_bars_count`).
+    Newest(usize),
+}
+
+impl SeriesDepth {
+    /// `Newest(count)`, or the whole chart for a count of 0, which is no limit. The count is clamped
+    /// to [`MAX_SERIES_CANDLES`].
+    pub fn of(count: usize) -> Self {
+        match count {
+            0 => Self::Chart,
+            count => Self::Newest(count.min(MAX_SERIES_CANDLES)),
+        }
+    }
 }
 
 impl PartialEq for SecurityKey {
     fn eq(&self, other: &Self) -> bool {
         self.symbol == other.symbol
             && self.interval.to_bits() == other.interval.to_bits()
-            && self.recent_bars == other.recent_bars
+            && self.depth == other.depth
     }
 }
 
@@ -39,7 +62,7 @@ impl std::hash::Hash for SecurityKey {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.symbol.hash(state);
         self.interval.to_bits().hash(state);
-        self.recent_bars.hash(state);
+        self.depth.hash(state);
     }
 }
 
@@ -49,6 +72,13 @@ pub trait SecurityDataProvider: Send {
     /// Closed candles of `key`, oldest first, or None when the provider has nothing for it.
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>>;
 
+    /// The run goes back to before its first bar and drops every series it was given.
+    fn replay_started(&self) {}
+
+    /// The replay is through: a series not asked for since it started is one the run no longer
+    /// reads.
+    fn replay_finished(&self) {}
+
     /// The same, for a chart that spans `chart`: a series of finer bars (the intrabars of
     /// `request.security_lower_tf`) must reach back to the chart's first bar to be of any use. A
     /// provider that does not care about the span answers as `candles` does.
@@ -56,12 +86,28 @@ pub trait SecurityDataProvider: Send {
         let _ = chart;
         self.candles(key)
     }
+
+    /// How late the prices of `symbol` are published, as [`SymbolInfo::data_delay_ms`] says of the
+    /// chart's own. On time unless said.
+    ///
+    /// [`SymbolInfo::data_delay_ms`]: crate::pine::compiler::program::SymbolInfo::data_delay_ms
+    fn data_delay_ms(&self, symbol: &str) -> i64 {
+        let _ = symbol;
+        0
+    }
+
+    /// Where `symbol`'s market cuts its buckets, so a higher timeframe of it closes where its
+    /// candles do (a stock's day at the close, not at midnight). The UTC grid unless said.
+    fn grid(&self, symbol: &str) -> Grid {
+        let _ = symbol;
+        Grid::Utc
+    }
 }
 
-/// The most base candles a provider fetches for one intrabar series; the newest are kept, so a long
-/// chart gets intrabars for its recent part. Whoever asks for a series (`request.footprint`) picks a
-/// candle size that keeps the chart's span within it.
-pub const MAX_INTRABAR_CANDLES: usize = 60_000;
+/// The most candles a provider fetches for one series; the newest are kept, so a long chart gets the
+/// recent part of an intrabar series. Whoever asks for a series (`request.footprint`) picks a candle
+/// size that keeps the chart's span within it, and `calc_bars_count` is clamped to it where it is read.
+pub const MAX_SERIES_CANDLES: usize = 60_000;
 
 /// The time the chart's bars cover, in milliseconds: from the first bar's open to the end of the last.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -75,6 +121,8 @@ pub struct ChartSpan {
 /// What the imported libraries contribute to a run, flattened out of the compiled import graph.
 #[derive(Clone, Debug, Default)]
 pub struct LibraryLinkage {
+    /// Each library's `request_blanks`, by its path: call-site numbers are per source.
+    pub request_blanks: FastMap<String, std::collections::HashMap<usize, Blank>>,
     /// Scope (a library path, or `""` for the script) -> import alias -> library path.
     pub aliases: FastMap<String, FastMap<String, String>>,
     /// Library path -> the names it exports.
@@ -132,6 +180,8 @@ impl LibraryLinkage {
     }
 
     fn register(&mut self, library: &CompiledProgram, key: &str) {
+        self.request_blanks
+            .insert(key.to_owned(), library.request_blanks.clone());
         self.exports
             .insert(key.to_owned(), library.exported_names.clone());
         let declared_types: HashSet<&str> = library
@@ -174,7 +224,9 @@ impl LibraryLinkage {
                             .map(|p| self.canonical(p, key, &declared_types))
                             .collect(),
                         body.clone(),
+                        statement.range().start.offset,
                     );
+                    function.blank = statement.blank();
                     function.scope = Some(key.to_owned());
                     function.is_exported = library.exported_names.contains(name);
                     let registry_key = format!("{key}::{name}");

@@ -4,10 +4,12 @@
 mod appearance;
 pub(in crate::ui) mod canvas;
 pub(in crate::ui) mod compare;
+mod events;
 mod indicators;
 pub(in crate::ui) mod overlay;
 pub mod overlay_popover;
 mod scripts;
+mod status_line;
 pub(in crate::ui) mod style;
 pub(in crate::ui) mod style_preview;
 pub mod templates;
@@ -16,14 +18,16 @@ use super::card::ChartCard;
 use super::settings::compare::CompareInput;
 use super::settings::templates::{TemplateAction, TemplateState};
 use crate::i18n::tr;
+use crate::model::IndicatorConfig;
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::{DataSource, IndicatorConfig};
+use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::store::SharedStore;
 use crate::ui::icons::Icon;
 use crate::ui::kit::sheet;
 use crate::ui::kit::{self, TabItem};
 use crate::ui::theme;
 use appearance::appearance_page;
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Align, Id, Layout, Margin, Rect, Sense, Ui, Vec2, vec2};
 use indicators::indicators_page;
 use scripts::scripts_page;
@@ -50,24 +54,48 @@ pub enum Tab {
     Canvas,
     /// The markets compared on the chart.
     Overlays,
+    /// The corporate events marked on a stock's chart.
+    Events,
+    /// What the status line and the indicator legend write.
+    StatusLine,
 }
 
 impl Tab {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 7] = [
         Self::Indicators,
         Self::Scripts,
+        Self::StatusLine,
         Self::Overlays,
         Self::Appearance,
         Self::Canvas,
+        Self::Events,
     ];
 
-    /// The pages a chart from `source` offers: CoinMarketCap's indices take no indicators or
-    /// scripts.
-    fn for_source(source: DataSource) -> &'static [Self] {
+    /// The pages a chart of `symbol` from `source` offers: CoinMarketCap's indices take no
+    /// indicators or compared markets, a line chart takes no scripts, and only a stock has
+    /// corporate events.
+    fn for_market(source: DataSource, symbol: &str) -> &'static [Self] {
         if source == DataSource::CoinMarketCap {
             &[Self::Appearance, Self::Canvas]
-        } else {
+        } else if !source.takes_indicators() {
+            &[
+                Self::Indicators,
+                Self::StatusLine,
+                Self::Overlays,
+                Self::Appearance,
+                Self::Canvas,
+            ]
+        } else if source.is_stock(symbol) {
             &Self::ALL
+        } else {
+            &[
+                Self::Indicators,
+                Self::Scripts,
+                Self::StatusLine,
+                Self::Overlays,
+                Self::Appearance,
+                Self::Canvas,
+            ]
         }
     }
 
@@ -78,6 +106,8 @@ impl Tab {
             Self::Appearance => tr!("Appearance"),
             Self::Canvas => tr!("Canvas"),
             Self::Overlays => tr!("Compare"),
+            Self::Events => tr!("Events"),
+            Self::StatusLine => tr!("Status line"),
         }
     }
 
@@ -88,6 +118,8 @@ impl Tab {
             Self::Appearance => Icon::Palette,
             Self::Canvas => Icon::MacWindow,
             Self::Overlays => Icon::Compare,
+            Self::Events => Icon::Calendar,
+            Self::StatusLine => Icon::List,
         }
     }
 }
@@ -120,16 +152,22 @@ pub struct ChartSettingsContext<'a> {
     pub scale_mode: PriceScaleMode,
     /// Where chart templates are kept.
     pub store: &'a SharedStore,
+    /// Why some of the stock's corporate events could not be loaded.
+    pub events_errors: &'a [degenview_fundamentals::Error],
 }
 
 /// What the sheet asks the workspace to do.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ChartSettingsAction {
     Done,
     RemoveChart,
     OpenPineStudio,
     /// Open (or put away) the Inputs and Style popover of an applied script, pointing at `Rect`.
     ConfigureScript(u64, Rect),
+    /// Put a script on the chart.
+    AddScript(NewScript),
+    /// Change a script on the chart.
+    Script(ScriptCommand),
     /// Give every chart of the workspace this look.
     ApplyToAll(crate::model::chart::template::ApplyScope),
     /// Read the price axis in this mode.
@@ -148,12 +186,12 @@ pub fn show(
     let mut action = None;
     let was_templating = state.templates.has_dialog();
     let page_height = page_height(ctx.content_rect().height());
-    let tabs = Tab::for_source(c.source);
+    let tabs = Tab::for_market(c.source, c.symbol);
     if !tabs.contains(&state.tab) {
         state.tab = tabs[0];
     }
     let ((), clicked_outside) =
-        sheet::show_dismissable(ctx, Id::new("chart-settings"), WIDTH, |ui| {
+        sheet::show_dismissable(ctx, Id::unique("chart-settings"), WIDTH, |ui| {
             ui.add_space(24.0);
             sheet::inset(ui, |ui| header(ui, &c));
             ui.add_space(16.0);
@@ -174,6 +212,8 @@ pub fn show(
                             ui.set_width(WIDTH - 2.0 * f32::from(sheet::INSET));
                             match state.tab {
                                 Tab::Indicators => indicators_page(ui, &mut c),
+                                Tab::Events => events::events_page(ui, &mut c),
+                                Tab::StatusLine => status_line::page(ui, c.card),
                                 Tab::Scripts => {
                                     if let Some(next) = scripts_page(ui, state, &mut c) {
                                         action = Some(next);
@@ -207,7 +247,7 @@ pub fn show(
                                     super::settings::canvas::show(
                                         ui,
                                         c.card,
-                                        Id::new(("chart-canvas", c.symbol)),
+                                        Id::unique(("chart-canvas", c.symbol)),
                                         |ui, card| templates::menu(ui, templates, store, card),
                                     );
                                 }
@@ -270,7 +310,12 @@ fn tab_bar(ui: &mut Ui, state: &mut ChartSettingsState, tabs: &[Tab]) {
         })
         .collect();
     ui.vertical_centered(|ui| {
-        kit::tab_bar_regular(ui, Id::new("chart-settings-tabs"), &items, &mut state.tab);
+        kit::tab_bar_regular(
+            ui,
+            Id::unique("chart-settings-tabs"),
+            &items,
+            &mut state.tab,
+        );
     });
 }
 

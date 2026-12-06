@@ -1,6 +1,7 @@
 //! The broker host against the crate's mock exchange, and the rules that keep live trading apart
 //! from everything that could reach it by accident.
 
+use crate::service::work_queue::{JOB_DEADLINE, wait_until};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -8,11 +9,11 @@ use std::time::{Duration, Instant};
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::model::pending::{PendingJournal, PendingSubmission, SubmissionOutcome};
 use degenview_brokers::{
-    AccountId, BrokerId, ClientOrderId, Credentials, Env, MemorySecretStore, OrderDraft, OrderKind,
+    AccountId, BrokerId, ClientOrderId, Credentials, MemorySecretStore, OrderDraft, OrderKind,
     ProductId, SecretStore, Side, Status, TimeInForce,
 };
 
-use super::{BrokerHost, Connection, PENDING_KEY, PROFILE, store_journal};
+use super::{BrokerHost, Connection, PENDING_KEY, PROFILE, store_journal, test_support};
 use crate::store::{SharedStore, Store};
 
 const ID: BrokerId = BrokerId::new("coinbase");
@@ -36,29 +37,19 @@ fn host_over(
     store: &SharedStore,
     secrets: Arc<dyn SecretStore>,
 ) -> Arc<BrokerHost> {
-    let env = Env::default()
-        .with_loopback_base_url(exchange.rest.url())
-        .with_loopback_ws_url(exchange.stream.url.clone())
-        .with_stream_timing(degenview_brokers::StreamTiming::fast())
-        .with_request_gap(Duration::from_millis(2));
+    let env = test_support::env(exchange);
     BrokerHost::new(
         secrets,
         Arc::new(store_journal(store.clone())),
         Some(store.clone()),
         env,
-        |config| config.fast(),
+        test_support::runtime,
     )
 }
 
-fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(8);
-    while Instant::now() < deadline {
-        if ready() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("timed out waiting for {what}");
+#[track_caller]
+fn wait_for(what: &str, ready: impl FnMut() -> bool) {
+    wait_until(&format!("timed out waiting for {what}"), ready);
 }
 
 fn draft() -> OrderDraft {
@@ -76,6 +67,29 @@ fn draft() -> OrderDraft {
 
 fn is_live(host: &BrokerHost) -> bool {
     host.snapshot(ID).is_some_and(|s| s.status == Status::Live)
+}
+
+/// A stalled machine must not look like a lost connection to the other tests, which then fail on
+/// "Not connected to the broker". The mock goes quiet for longer than the crate's test timing
+/// takes to give a stream up.
+#[test]
+fn the_test_connection_outlasts_a_quiet_exchange() {
+    let exchange = CoinbaseExchange::start();
+    let store = store();
+    let (host, _) = host(&exchange, &store);
+    host.adopt(ID, credentials(&generate_key_pem()))
+        .wait()
+        .expect("connected");
+    wait_for("live", || {
+        host.snapshot(ID).is_some_and(|s| s.status == Status::Live)
+    });
+    exchange.stream.go_silent(true);
+    let until = Instant::now() + 2 * degenview_brokers::StreamTiming::fast().max_silence;
+    while Instant::now() < until {
+        let status = host.snapshot(ID).map(|s| s.status.clone());
+        assert_eq!(status, Some(Status::Live));
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 #[test]
@@ -127,7 +141,7 @@ fn connecting_while_the_caller_holds_the_store_does_not_wait_for_it() {
         let _ = sender.send(saved);
     });
     receiver
-        .recv_timeout(Duration::from_secs(3))
+        .recv_timeout(JOB_DEADLINE)
         .expect("adopt returned while the store was locked")
         .expect("saved");
     drop(held);
@@ -150,7 +164,7 @@ fn changing_choices_while_the_caller_holds_the_store_does_not_wait_for_it() {
         let _ = sender.send(());
     });
     receiver
-        .recv_timeout(Duration::from_secs(3))
+        .recv_timeout(JOB_DEADLINE)
         .expect("set_prefs returned while the store was locked");
     assert!(!host.prefs(ID).notify, "applied at once");
     drop(held);
@@ -864,7 +878,7 @@ fn returns_promptly<T: Send + 'static>(what: &str, work: impl FnOnce() -> T + Se
         let _ = sender.send(work());
     });
     receiver
-        .recv_timeout(Duration::from_secs(3))
+        .recv_timeout(JOB_DEADLINE)
         .unwrap_or_else(|_| panic!("{what} waited on the secret store"))
 }
 

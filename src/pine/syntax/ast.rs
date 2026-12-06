@@ -34,6 +34,8 @@ pub enum Route {
     Alert,
     /// `indicator()`, `strategy()`, `library()` and the `input` functions.
     Input,
+    /// A method of the variable at the call's head (`levels.push(x)`), which no builtin answers.
+    Receiver,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -66,6 +68,9 @@ pub enum Expression {
     Call {
         name: String,
         arguments: Vec<Argument>,
+        /// What a constructor was given in `<…>`: the key and value of `map.new<K, V>()`, the
+        /// element of `matrix.new<T>()`.
+        type_arguments: Option<Box<[TypeRef]>>,
         site: usize,
         range: SourceRange,
         route: Option<Route>,
@@ -115,9 +120,71 @@ impl Expression {
     }
 }
 
-/// Identifies a name a block's declaration may hide, among the program's: an index into the names
-/// the session keeps.
-pub type ShadowId = u32;
+/// What a structure or a function gives where its last line gives nothing. Pine v6 has no `na`
+/// bool, so a bool one gives `false`; the type checker says which these are. Kept small: every
+/// block statement carries one.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Blank {
+    /// `na`.
+    #[default]
+    Na,
+    /// A bool: `false`.
+    False,
+    /// A tuple of `len` elements; bit `i` of `bools` says element `i` is a bool.
+    Tuple { bools: u32, len: u8 },
+    /// The last line is a name the checker cannot type (an untyped parameter, or what is made of
+    /// one): where nothing is given, the name's value at run time says whether it is a bool. Bit
+    /// `i` of `params` says the name is parameter `i` of the function.
+    Dynamic { params: u32 },
+}
+
+impl Blank {
+    /// Of a tuple whose elements are bools where `bools` says; `na` when none is. Elements past
+    /// the 32nd are not marked.
+    pub fn tuple(bools: impl Iterator<Item = bool>) -> Self {
+        let (mut mask, mut len) = (0u32, 0u8);
+        for bool in bools {
+            if bool && len < 32 {
+                mask |= 1 << len;
+            }
+            len = len.saturating_add(1);
+        }
+        if mask == 0 {
+            Self::Na
+        } else {
+            Self::Tuple { bools: mask, len }
+        }
+    }
+
+    /// Whether element `index` of a tuple is a bool.
+    pub fn is_bool_at(self, index: usize) -> bool {
+        matches!(self, Self::Tuple { bools, .. } if index < 32 && bools & (1 << index) != 0)
+    }
+
+    /// What holds of a structure when one of its blocks gives `self` and another `other`: a bool
+    /// from either makes it a bool.
+    pub fn join(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Na, other) => other,
+            (Self::Dynamic { params }, Self::Dynamic { params: more }) => Self::Dynamic {
+                params: params | more,
+            },
+            (Self::Dynamic { .. }, Self::Na) => self,
+            (Self::Dynamic { .. }, other) => other,
+            (
+                Self::Tuple { bools, len },
+                Self::Tuple {
+                    bools: more,
+                    len: longer,
+                },
+            ) => Self::Tuple {
+                bools: bools | more,
+                len: len.max(longer),
+            },
+            (kept, _) => kept,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Statement {
@@ -130,11 +197,6 @@ pub enum Statement {
         mode: DeclarationMode,
         value: Expression,
         range: SourceRange,
-        /// Set when the session is built (`scopes::resolve_with`): the id of this name among the
-        /// ones a block's declaration hides from an outer variable, for an ordinary declaration in
-        /// a block whose name is already visible there. Only such a declaration saves and puts back
-        /// the outer value (`Session::run_block`).
-        shadows: Option<ShadowId>,
     },
     Assignment {
         name: String,
@@ -142,8 +204,9 @@ pub enum Statement {
         value: Expression,
         range: SourceRange,
     },
-    /// `zone.top := value`, `a.get(i).count += 1`: assignment to a field of a user-defined type.
+    /// `zone.top := value`, `box.zone.count += 1`: assignment to a field of a user-defined type.
     FieldAssignment {
+        /// The whole path as one dotted `Identifier`: names and fields only.
         target: Expression,
         op: AssignmentOperator,
         value: Expression,
@@ -154,7 +217,10 @@ pub enum Statement {
         condition: Expression,
         when_true: Vec<Statement>,
         when_false: Vec<Statement>,
+        /// `when_false` is the chained `else if`, not an `else` block that holds an `if`.
+        else_if: bool,
         range: SourceRange,
+        blank: Blank,
     },
     /// `for i = from to end [by step]`
     ForRange {
@@ -164,25 +230,22 @@ pub enum Statement {
         step: Option<Expression>,
         body: Vec<Statement>,
         range: SourceRange,
-        /// Like `Declaration::shadows`, for the counter: set when it hides a name visible at the
-        /// loop. The loop saves the outer value once its bounds are evaluated and puts it back
-        /// when it ends (`Session::run_for_range`).
-        shadows: Option<ShadowId>,
+        blank: Blank,
     },
-    /// `for value in array` / `for [index, value] in array`
+    /// `for value in array`, `for [index, value] in array` or `for [key, value] in map`.
     ForIn {
         index: Option<String>,
         value: String,
         collection: Expression,
         body: Vec<Statement>,
         range: SourceRange,
-        /// Like `ForRange::shadows`, for the index and the value, in that order.
-        shadows: [Option<ShadowId>; 2],
+        blank: Blank,
     },
     WhileLoop {
         condition: Expression,
         body: Vec<Statement>,
         range: SourceRange,
+        blank: Blank,
     },
     /// `once [condition]`: runs its block the first time the condition holds on a closed bar and
     /// never again; without a condition it runs on the first bar.
@@ -197,14 +260,13 @@ pub enum Statement {
         subject: Option<Expression>,
         arms: Vec<SwitchArm>,
         range: SourceRange,
+        blank: Blank,
     },
     /// `[a, b] = expression`
     TupleDeclaration {
         names: Vec<String>,
         value: Expression,
         range: SourceRange,
-        /// Like `Declaration::shadows`, per name; empty when none of them shadows anything.
-        shadows: Vec<Option<ShadowId>>,
     },
     LoopControl(LoopControl, SourceRange),
     /// `type Name` and its indented field lines.
@@ -226,10 +288,55 @@ pub enum Statement {
         parameters: Vec<Parameter>,
         body: Vec<Statement>,
         range: SourceRange,
+        blank: Blank,
     },
 }
 
+/// Starts the name of a declaration the session adds to its own copy of the program
+/// (`call_binding::hoist`). No script can write it, and nothing that shows names, stops at
+/// statements or times them (the debugger, the profiler) includes such a declaration.
+pub const SYNTHETIC: char = '\u{1}';
+
 impl Statement {
+    /// Whether the session added this statement: it is not in the script's text.
+    pub fn is_synthetic(&self) -> bool {
+        matches!(self, Self::Declaration { name, .. } if name.starts_with(SYNTHETIC))
+    }
+
+    /// Where the checker's [`Blank`] goes; None for a statement that is never used for a value.
+    pub fn blank_mut(&mut self) -> Option<&mut Blank> {
+        match self {
+            Self::Conditional { blank, .. }
+            | Self::ForRange { blank, .. }
+            | Self::ForIn { blank, .. }
+            | Self::WhileLoop { blank, .. }
+            | Self::Switch { blank, .. }
+            | Self::Function { blank, .. } => Some(blank),
+            _ => None,
+        }
+    }
+
+    /// Whether this is a `for`, `for … in` or `while` loop.
+    pub fn is_loop(&self) -> bool {
+        matches!(
+            self,
+            Self::ForRange { .. } | Self::ForIn { .. } | Self::WhileLoop { .. }
+        )
+    }
+
+    /// See [`Blank`].
+    pub fn blank(&self) -> Blank {
+        match self {
+            Self::Conditional { blank, .. }
+            | Self::ForRange { blank, .. }
+            | Self::ForIn { blank, .. }
+            | Self::WhileLoop { blank, .. }
+            | Self::Switch { blank, .. }
+            | Self::Function { blank, .. } => *blank,
+            _ => Blank::Na,
+        }
+    }
+
     /// Where the statement starts, as the parser ranged it. Ranges are start-anchored: a
     /// declaration is ranged at its name, a block statement at its keyword, an expression
     /// statement at its first token.
@@ -369,6 +476,24 @@ pub struct Argument {
     pub name_range: Option<SourceRange>,
 }
 
+/// How many bars back a history offset reaches. TradingView drops the fraction, toward zero:
+/// `close[1.9]` is `close[1]`, `close[-0.5]` is `close`. The cast saturates, and an offset that far
+/// back reaches no bar. The one rule for the runtime and for what reads offsets before a run.
+pub fn history_bars(offset: f64) -> i64 {
+    offset.trunc() as i64
+}
+
+impl Literal {
+    /// The [`history_bars`] of a number written as an offset.
+    pub fn history_bars(&self) -> Option<i64> {
+        match self {
+            Self::Int(n) => Some(*n),
+            Self::Float(n) if n.is_finite() => Some(history_bars(*n)),
+            _ => None,
+        }
+    }
+}
+
 /// What a `Statement::Function` was declared with: `name(…) =>` or `method name(…) =>`. A method is
 /// the same callable with its first parameter as the receiver of `receiver.name(…)`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -390,7 +515,11 @@ pub struct TypeRef {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Parameter {
+    /// The name the call labels the argument with (`f(length = 3)`) and the editor shows.
     pub name: String,
+    /// The variable the parameter is in the function's body. `name` until the session renames the
+    /// declarations that share a name (`syntax::rename`).
+    pub slot: String,
     /// None when the parameter has no type keyword (`double(x) => …`).
     pub type_ref: Option<TypeRef>,
     /// `const`, `input`, `simple` or `series` as written; None when the parameter has no qualifier.
@@ -439,6 +568,8 @@ pub struct TypeField {
     /// Declared `varip`: the field keeps its value across the ticks of a realtime bar, where the
     /// object's other fields roll back.
     pub persistent: bool,
+    /// The field's name in the source.
+    pub range: SourceRange,
 }
 
 impl TypeField {}
@@ -448,6 +579,8 @@ impl TypeField {}
 pub struct EnumMember {
     pub name: String,
     pub title: String,
+    /// The member's name in the source.
+    pub range: SourceRange,
 }
 
 #[cfg(test)]

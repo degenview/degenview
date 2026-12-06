@@ -3,6 +3,9 @@
 //! always open. A port of `Builtins/PineSession.swift`.
 
 use super::calendar::Components;
+use crate::pine::compiler::program::SymbolInfo;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::session;
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -61,11 +64,16 @@ impl TradingSession {
 
     /// Whether the moment described by `components` falls inside the session.
     pub fn contains(&self, components: &Components) -> bool {
+        self.window_at(components).is_some()
+    }
+
+    /// Which of the session's windows the moment falls in.
+    fn window_at(&self, components: &Components) -> Option<usize> {
         let minute = (components.hour * 60 + components.minute) as u32;
         let weekday = components.weekday as u32;
         self.windows
             .iter()
-            .any(|window| window.contains(minute, weekday))
+            .position(|window| window.contains(minute, weekday))
     }
 }
 
@@ -96,28 +104,72 @@ fn minute_of_day(text: &str) -> Option<u32> {
     (minute < 60 && hour <= 24 && (hour < 24 || minute == 0)).then_some(hour * 60 + minute)
 }
 
+/// The hours of a US half day that differ from a full one's.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct HalfDay {
+    regular: TradingSession,
+    postmarket: Option<TradingSession>,
+}
+
 /// When a market trades, which is what `session.*` reads: the regular session, the extended hours
-/// around it and the zone they are kept in. Known for the two kinds of symbol the app lists:
-/// crypto trades round the clock on UTC, and US stocks keep New York's hours.
+/// around it and the zone they are kept in. Known for the kinds of symbol the app lists: crypto
+/// trades round the clock on UTC, US stocks keep New York's hours, shorter on the exchanges' half
+/// days, and US indices keep the regular ones alone.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MarketSessions {
     zone: &'static str,
     regular: TradingSession,
     premarket: Option<TradingSession>,
     postmarket: Option<TradingSession>,
+    half_day: Option<HalfDay>,
 }
 
 impl MarketSessions {
-    /// The sessions of a `syminfo.type`: `"stock"` is a US stock, anything else is taken to trade
-    /// all day on UTC like the crypto the app mostly lists.
+    /// The sessions of a market: its grid's where that has hours of its own, else those of its
+    /// `syminfo.type`.
+    pub fn of(symbol: &SymbolInfo) -> Self {
+        if symbol.grid == Grid::CboeFull {
+            Self::cboe_full()
+        } else {
+            Self::for_kind(&symbol.kind)
+        }
+    }
+
+    /// `^VIX`'s day on Chicago's clock, TradingView's zone for `CBOE:VIX`: two windows, each with
+    /// a first and a last bar (measured 2026-12-04). TradingView ends the second at 15:16, a
+    /// minute after the day's closing value, which it draws as a candle of its own below 30
+    /// minutes. Here the value closes the last candle (see the provider), so the window ends where
+    /// the candles do: a window a minute longer would leave a 15 minute day without a last bar.
+    fn cboe_full() -> Self {
+        let parse = |text: &str| TradingSession::parse(text).expect("a constant session parses");
+        Self {
+            zone: "America/Chicago",
+            regular: parse("0215-0826:23456,0830-1515:23456"),
+            premarket: None,
+            postmarket: None,
+            half_day: Some(HalfDay {
+                regular: parse("0215-0826:23456,0830-1215:23456"),
+                postmarket: None,
+            }),
+        }
+    }
+
+    /// The sessions of a `syminfo.type`: `"stock"` is a US stock and `"index"` a US index, which
+    /// has no extended hours; anything else is taken to trade all day on UTC like the crypto the
+    /// app mostly lists.
     pub fn for_kind(kind: &str) -> Self {
         let parse = |text: &str| TradingSession::parse(text).expect("a constant session parses");
-        if kind == "stock" {
+        if matches!(kind, "stock" | "index") {
+            let extended = kind == "stock";
             Self {
                 zone: "America/New_York",
                 regular: parse("0930-1600:23456"),
-                premarket: Some(parse("0400-0930:23456")),
-                postmarket: Some(parse("1600-2000:23456")),
+                premarket: extended.then(|| parse("0400-0930:23456")),
+                postmarket: extended.then(|| parse("1600-2000:23456")),
+                half_day: Some(HalfDay {
+                    regular: parse("0930-1300:23456"),
+                    postmarket: extended.then(|| parse("1300-1700:23456")),
+                }),
             }
         } else {
             Self {
@@ -125,6 +177,7 @@ impl MarketSessions {
                 regular: parse("24x7"),
                 premarket: None,
                 postmarket: None,
+                half_day: None,
             }
         }
     }
@@ -138,9 +191,18 @@ impl MarketSessions {
         super::components(millis, super::zone_offset_secs(Some(self.zone), millis))
     }
 
+    /// The half day's hours, when `millis` falls on one.
+    fn half_day(&self, millis: i64) -> Option<&HalfDay> {
+        self.half_day
+            .as_ref()
+            .filter(|_| session::is_early_close(session::local_day(millis)))
+    }
+
     /// Whether the bar that opens at `millis` is part of the regular session.
     pub fn is_regular(&self, millis: i64) -> bool {
-        self.regular.contains(&self.local(millis))
+        self.half_day(millis)
+            .map_or(&self.regular, |half| &half.regular)
+            .contains(&self.local(millis))
     }
 
     pub fn is_premarket(&self, millis: i64) -> bool {
@@ -150,35 +212,41 @@ impl MarketSessions {
     }
 
     pub fn is_postmarket(&self, millis: i64) -> bool {
-        self.postmarket
-            .as_ref()
+        self.half_day(millis)
+            .map_or(self.postmarket.as_ref(), |half| half.postmarket.as_ref())
             .is_some_and(|session| session.contains(&self.local(millis)))
     }
 
-    fn same_day(&self, first: i64, second: i64) -> bool {
-        let (a, b) = (self.local(first), self.local(second));
-        (a.year, a.month, a.day) == (b.year, b.month, b.day)
+    /// Which run of a regular session the bar opening at `millis` is in: its local day and the
+    /// window of that day's hours.
+    fn regular_run(&self, millis: i64) -> Option<((i64, i64, i64), usize)> {
+        let local = self.local(millis);
+        let hours = self
+            .half_day(millis)
+            .map_or(&self.regular, |half| &half.regular);
+        let window = hours.window_at(&local)?;
+        Some(((local.year, local.month, local.day), window))
     }
 
     /// Whether the bar opening at `millis` starts a regular session: it is in one and the bar
-    /// before it (`previous`, when there is one) was not in the same day's.
+    /// before it (`previous`, when there is one) was not in the same window of the same day.
     pub fn starts_regular_session(&self, millis: i64, previous: Option<i64>) -> bool {
-        self.is_regular(millis)
-            && !previous
-                .is_some_and(|before| self.is_regular(before) && self.same_day(before, millis))
+        let run = self.regular_run(millis);
+        run.is_some() && previous.and_then(|before| self.regular_run(before)) != run
     }
 
     /// Whether the bar opening at `millis` and lasting `length` ends a regular session: it is in
-    /// one and the bar after it is not in the same day's.
+    /// one and the bar after it is not in the same window of the same day.
     pub fn ends_regular_session(&self, millis: i64, length: i64) -> bool {
-        let next = millis + length;
-        self.is_regular(millis) && !(self.is_regular(next) && self.same_day(millis, next))
+        let run = self.regular_run(millis);
+        run.is_some() && self.regular_run(millis + length) != run
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::{TimeUnit, Timeframe};
 
     fn at(hour: i64, minute: i64, weekday: i64) -> Components {
         Components {
@@ -338,6 +406,95 @@ mod tests {
             !stock.ends_regular_session(new_york(17, 0), HOUR),
             "after hours is not regular"
         );
+    }
+
+    #[test]
+    fn a_us_index_keeps_the_regular_session_and_no_extended_hours() {
+        let index = MarketSessions::for_kind("index");
+        let stock = MarketSessions::for_kind("stock");
+        assert_eq!(index.zone(), stock.zone());
+        assert_eq!(index.regular, stock.regular);
+        assert!(index.premarket.is_none() && index.postmarket.is_none());
+    }
+
+    #[test]
+    fn vix_trades_from_03_15_to_16_15_new_york_on_chicagos_clock() {
+        let sessions = MarketSessions::of(&SymbolInfo {
+            kind: "index".to_owned(),
+            grid: Grid::CboeFull,
+            ..SymbolInfo::default()
+        });
+        assert_eq!(sessions.zone(), "America/Chicago");
+        // 2 December 2026, UTC: New York is five hours behind.
+        let at = |hour, minute| {
+            crate::pine::time::calendar::make(2026, 12, 2, hour, minute, 0, 0).expect("a time")
+        };
+        assert!(!sessions.is_regular(at(8, 14)));
+        assert!(sessions.is_regular(at(8, 15)));
+        assert!(sessions.is_regular(at(14, 30)));
+        assert!(sessions.is_regular(at(21, 14)));
+        assert!(!sessions.is_regular(at(21, 15)));
+    }
+
+    /// TradingView's flags on `CBOE:VIX` (2026-12-04, 2 December and the half day of 27
+    /// November): the run before 09:30 New York and the run from it each have a first and a last
+    /// bar, at every length.
+    #[test]
+    fn each_of_vix_days_two_runs_has_a_first_and_a_last_bar() {
+        let sessions = MarketSessions::of(&SymbolInfo {
+            kind: "index".to_owned(),
+            grid: Grid::CboeFull,
+            ..SymbolInfo::default()
+        });
+        // New York is five hours behind UTC; 27 November 2026 is a half day.
+        let at = |month: i64, date: i64, hour: i64, minute: i64| {
+            crate::pine::time::calendar::make(2026, month, date, hour + 5, minute, 0, 0)
+                .expect("a time")
+        };
+        for (month, date, close) in [(12, 2, (16, 15)), (11, 27, (13, 15))] {
+            let (open, second) = (at(month, date, 3, 15), at(month, date, 9, 30));
+            let close = at(month, date, close.0, close.1);
+            // The last minute the first run has prices for, and the day's close.
+            let runs = [(open, at(month, date, 9, 26)), (second, close)];
+            for minutes in [1, 3, 5, 15, 30, 45, 60, 120, 240] {
+                let timeframe = Timeframe::new(minutes, TimeUnit::Minute).expect("a length");
+                let length = i64::from(minutes) * 60_000;
+                let bucket = |t| Grid::CboeFull.bucket_start_ms(timeframe, t);
+                for (start, end) in runs {
+                    let last = bucket(end - 1);
+                    let what = format!("{date}: {minutes}m, the run to {end}");
+                    assert!(sessions.ends_regular_session(last, length), "{what}");
+                    if last > start {
+                        let before = bucket(last - 1);
+                        assert!(!sessions.ends_regular_session(before, length), "{what}");
+                    }
+                    let previous = (start == second).then(|| bucket(second - 5 * 60_000));
+                    assert!(sessions.starts_regular_session(start, previous), "{what}");
+                    let next = Grid::CboeFull.next_bucket_start_ms(timeframe, start);
+                    if next < end {
+                        assert!(
+                            !sessions.starts_regular_session(next, Some(start)),
+                            "{what}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_us_half_day_ends_its_session_at_one() {
+        let stock = MarketSessions::for_kind("stock");
+        // 2024-11-29, the day after Thanksgiving, UTC-5.
+        let at = |hour: i64, minute: i64| {
+            crate::pine::time::calendar::make(2024, 11, 29, hour + 5, minute, 0, 0).unwrap()
+        };
+        assert!(stock.is_regular(at(12, 59)) && !stock.is_regular(at(13, 0)));
+        assert!(stock.is_postmarket(at(13, 0)) && stock.is_postmarket(at(16, 59)));
+        assert!(!stock.is_postmarket(at(17, 0)));
+        assert!(stock.ends_regular_session(at(12, 45), 15 * MINUTE));
+        assert!(!stock.ends_regular_session(at(12, 30), 15 * MINUTE));
+        assert!(stock.is_premarket(at(4, 0)));
     }
 
     #[test]

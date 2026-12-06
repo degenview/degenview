@@ -3,10 +3,9 @@
 //! without blocking or recomputing it when nothing changed.
 
 use crate::clock::now_ms;
-use crate::host::repaint_of;
-use crate::lock::lock;
-use crate::model::liquidation::{MinSize, Snapshot, Tape};
 use crate::service::liquidation::{Lease, LiquidationFeed};
+use degenview_market_core::liquidation::{MinSize, Snapshot, Tape};
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -59,11 +58,8 @@ impl LiquidationHost {
         inner.lease.renew(LEASE);
         if inner.feed.as_ref().is_none_or(|feed| !feed.is_running()) {
             lock(&inner.tape).clear();
-            let feed = LiquidationFeed::start(
-                Arc::clone(&inner.tape),
-                inner.lease.clone(),
-                repaint_of(ctx),
-            );
+            let feed =
+                LiquidationFeed::start(Arc::clone(&inner.tape), inner.lease.clone(), ctx.into());
             inner.feed = Some(feed);
         }
         ctx.request_repaint_after(REFRESH);
@@ -96,8 +92,8 @@ fn snapshot(inner: &mut Inner, now_ms: i64, minimum: MinSize) -> Arc<Snapshot> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::exchange::Exchange;
-    use crate::model::liquidation::{Liquidation, Side};
+    use degenview_market_core::exchange::Exchange;
+    use degenview_market_core::liquidation::{Liquidation, Side};
 
     const NOW: i64 = 5_000_000_000;
 

@@ -2,13 +2,13 @@
 //! market priced while it is open, and what a pick does to the charts.
 
 use crate::host::portfolio::card::PortfolioCardEnv;
-use crate::lock::lock;
-use crate::model::InstrumentId;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::service::SearchResult;
 use crate::ui::chart::symbol_picker::{self, Env, Output};
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::InstrumentId;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -119,6 +119,8 @@ impl ChartWorkspace {
                 ));
             }
             Some(Output::OpenAlpacaSettings) => actions.push(WorkspaceAction::OpenAlpacaSettings),
+            Some(Output::OpenOandaSettings) => actions.push(WorkspaceAction::OpenOandaSettings),
+            Some(Output::OpenTiingoSettings) => actions.push(WorkspaceAction::OpenTiingoSettings),
             None => {}
         }
         if !self.symbol_picker.is_open() {
@@ -172,9 +174,11 @@ impl ChartWorkspace {
             return;
         };
         let instrument = InstrumentId::new(result.source, &result.full_symbol);
-        // A DEX pair is named by its pair, not the address it is fetched by.
-        let title =
-            (result.source == crate::model::DataSource::DexScreener).then(|| result.symbol.clone());
+        // A pair is named by its pair, not the address or number it is fetched by.
+        let title = result
+            .source
+            .is_opaque(&result.full_symbol)
+            .then(|| result.symbol.clone());
         self.add_overlay(chart_id, instrument, title);
     }
 
@@ -215,12 +219,12 @@ impl ChartWorkspace {
 
 #[cfg(test)]
 mod tests {
-    use crate::model::DataSource;
     use crate::model::portfolio::card::PortfolioCard;
     use crate::model::watchlist::WatchlistInstrument;
-    use crate::service::SearchResult;
     use crate::workspace::ChartWorkspace;
     use crate::workspace::test_support::{chart_with_drawings, empty_workspace};
+    use degenview_market::venue::search::SearchResult;
+    use degenview_market_core::DataSource;
     use eframe::egui;
 
     fn pair(source: DataSource, symbol: &str, base: &str, quote: &str) -> SearchResult {
@@ -294,10 +298,10 @@ mod tests {
     fn choice(event: &str, label: &str, chance: f64) -> SearchResult {
         SearchResult {
             price: Some(chance),
-            event: Some(crate::service::EventInfo {
+            event: Some(degenview_market::venue::search::EventInfo {
                 title: event.into(),
                 image_url: Some("https://example.com/fed.png".into()),
-                ..crate::service::EventInfo::default()
+                ..degenview_market::venue::search::EventInfo::default()
             }),
             ..SearchResult::new(DataSource::Polymarket, label, format!("{event}/{label}"))
         }
@@ -332,11 +336,11 @@ mod tests {
         workspace.focused = Some(id);
         let mut pick = choice("Fed decision", "Hold", 0.7);
         pick.event.as_mut().unwrap().series = vec![
-            crate::model::PmSeries {
+            degenview_market_core::PmSeries {
                 token_id: "Fed decision/Hold".into(),
                 label: "Hold".into(),
             },
-            crate::model::PmSeries {
+            degenview_market_core::PmSeries {
                 token_id: "Fed decision/Cut".into(),
                 label: "Cut".into(),
             },

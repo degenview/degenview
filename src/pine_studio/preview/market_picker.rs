@@ -2,10 +2,10 @@
 //! markets, and the rows they are listed in.
 
 use super::{PreviewMarket, PreviewState};
-use crate::model::DataSource;
+use crate::i18n::tr;
 use crate::service::keychain::api_keys::alpaca_configured;
 use crate::service::work_queue::{self, PendingAll};
-use crate::service::{self, SearchResult};
+use crate::service::{self};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::{
@@ -13,6 +13,8 @@ use crate::ui::{
     kit::{self, source_logo},
     theme,
 };
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui::{
     self, Align, Color32, CursorIcon, Id, Layout, Margin, Rect, Response, RichText, Sense, Stroke,
     Ui, Vec2, pos2, vec2,
@@ -22,14 +24,17 @@ use std::time::{Duration, Instant};
 const SEARCH_DELAY: Duration = Duration::from_millis(300);
 
 /// The crypto sources the picker searches, in order.
-const CRYPTO_SOURCES: [DataSource; 9] = [
+const CRYPTO_SOURCES: [DataSource; 12] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
     DataSource::Kraken,
     DataSource::Bybit,
+    DataSource::Bitget,
     DataSource::Gate,
     DataSource::Mexc,
+    DataSource::Bitvavo,
+    DataSource::Hyperliquid,
     DataSource::CoinGecko,
     DataSource::DexScreener,
 ];
@@ -56,7 +61,7 @@ pub(super) struct Picker {
 impl Picker {
     fn new(current: &PreviewMarket) -> Self {
         Self {
-            asset: if current.source == DataSource::Alpaca {
+            asset: if current.source.trades_us_session() {
                 AssetType::Stock
             } else {
                 AssetType::Crypto
@@ -90,13 +95,13 @@ pub(in crate::pine_studio) fn market_picker(
     let toggled_closed = response.clicked() && preview.picker.is_some();
     if toggled_closed {
         preview.picker = None;
-        egui::Popup::close_id(ui.ctx(), Id::new("script-preview-picker"));
+        egui::Popup::close_id(ui.ctx(), Id::unique("script-preview-picker"));
     } else if response.clicked() {
         preview.picker = Some(Picker::new(&preview.market));
     }
     if preview.picker.is_some() {
         let popup = egui::Popup::from_response(response)
-            .id(Id::new("script-preview-picker"))
+            .id(Id::unique("script-preview-picker"))
             .open_memory(Some(egui::SetOpenCommand::Bool(true)))
             .anchor(egui::PopupAnchor::ParentRect(response.rect))
             .align(egui::RectAlign::BOTTOM_START)
@@ -133,7 +138,7 @@ pub(in crate::pine_studio) fn market_picker(
         }
         if close {
             preview.picker = None;
-            egui::Popup::close_id(ui.ctx(), Id::new("script-preview-picker"));
+            egui::Popup::close_id(ui.ctx(), Id::unique("script-preview-picker"));
         }
     }
 }
@@ -149,13 +154,13 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     let tabs = [
         kit::TabItem {
             value: AssetType::Crypto,
-            title: "Crypto",
+            title: tr!("Crypto"),
             icon: Icon::BitcoinCircle,
             count: 0,
         },
         kit::TabItem {
             value: AssetType::Stock,
-            title: "Stocks",
+            title: tr!("Stocks"),
             icon: Icon::BuildingColumns,
             count: 0,
         },
@@ -163,7 +168,7 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     let before = picker.asset;
     kit::tab_bar(
         ui,
-        Id::new("script-preview-asset"),
+        Id::unique("script-preview-asset"),
         &tabs,
         &mut picker.asset,
     );
@@ -177,7 +182,9 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     let recents: Vec<PreviewMarket> = preview
         .recents
         .iter()
-        .filter(|m| (m.source == DataSource::Alpaca) == (picker.asset == AssetType::Stock))
+        .filter(|m| m.source.trades_us_session() == (picker.asset == AssetType::Stock))
+        // An Alpaca market needs its keys; a Yahoo one does not.
+        .filter(|m| m.source != DataSource::Alpaca || alpaca_configured())
         .cloned()
         .collect();
     let query_empty = picker.text().trim().is_empty();
@@ -207,10 +214,10 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     picker.cursor = picker.cursor.min(rows.saturating_sub(1));
 
     let placeholder = match picker.asset {
-        AssetType::Crypto => "Search coins and tokens, e.g. BTC, ETH, PEPE",
-        AssetType::Stock => "Search US stocks and ETFs, e.g. AAPL, Tesla",
+        AssetType::Crypto => tr!("Search coins and tokens, e.g. BTC, ETH, PEPE"),
+        AssetType::Stock => tr!("Search US stocks and ETFs, e.g. AAPL, Tesla"),
     };
-    let field_id = Id::new("script-preview-search");
+    let field_id = Id::unique("script-preview-search");
     let searching = picker.search.is_some();
     let mut submitted = false;
     let mut text_changed = false;
@@ -248,7 +255,7 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
                         Icon::XmarkCircleFill,
                         18.0,
                         theme::text_secondary(),
-                        "Clear search",
+                        tr!("Clear search"),
                     )
                     .clicked()
                 {
@@ -272,29 +279,16 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
         |ui| {
             ui.set_min_height(BODY_HEIGHT);
             ui.spacing_mut().item_spacing.y = 0.0;
-            if picker.asset == AssetType::Stock && !alpaca_configured() {
-                if kit::notice_card(
-                    ui,
-                    Icon::TriangleFill,
-                    theme::YELLOW,
-                    "Stocks need Alpaca market data",
-                    Some("Add your Alpaca API keys in Settings."),
-                    Some("Open Settings"),
-                ) {
-                    preview.pending_settings = true;
-                }
-                return;
-            }
             let rows_width = ui.available_width();
             if query_empty && recents.is_empty() {
                 body_message(
                     ui,
                     Icon::Magnifier,
-                    "Search markets",
-                    "Find a symbol to run this script on.",
+                    tr!("Search markets"),
+                    tr!("Find a symbol to run this script on."),
                 );
             } else if query_empty {
-                section_header(ui, "Recent", None);
+                section_header(ui, tr!("Recent"), None);
                 for (index, market) in recents.iter().enumerate() {
                     let response = recent_row(ui, market, &preview.market, index == picker.cursor);
                     if index == picker.cursor && moved {
@@ -356,8 +350,8 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
                 body_message(
                     ui,
                     Icon::Magnifier,
-                    "No markets found",
-                    "Try another symbol or name.",
+                    tr!("No markets found"),
+                    tr!("Try another symbol or name."),
                 );
             }
         },
@@ -365,7 +359,7 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
 
     if rows > 0 {
         ui.label(
-            RichText::new("↑↓ Navigate    ↩ Select    esc Close")
+            RichText::new(tr!("↑↓ Navigate    ↩ Select    esc Close"))
                 .size(10.0)
                 .color(theme::text_tertiary()),
         );
@@ -509,14 +503,14 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
     }
     let sources: Vec<DataSource> = match picker.asset {
         AssetType::Crypto => CRYPTO_SOURCES.to_vec(),
-        AssetType::Stock => vec![DataSource::Alpaca],
+        AssetType::Stock if alpaca_configured() => vec![DataSource::Alpaca, DataSource::Yahoo],
+        AssetType::Stock => vec![DataSource::Yahoo],
     };
     let searches = sources.into_iter().map(|source| {
         let query = query.clone();
-        work_queue::start_search(source, Some(ctx), move || {
-            service::for_source(source)
-                .search_tickers(&query)
-                .unwrap_or_default()
+        work_queue::start_search(source, Some(ctx.into()), move || {
+            service::search(source, &query)
+                .unwrap_or_else(|_| service::known_matches(source, &query))
         })
     });
     picker.search = Some(PendingAll::new(searches));

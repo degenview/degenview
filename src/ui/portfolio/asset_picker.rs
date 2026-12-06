@@ -4,35 +4,39 @@
 //! chosen `SearchResult`; the host turns it into a `PortfolioAsset`.
 
 use crate::i18n::tr;
-use crate::model::DataSource;
+use crate::service::provider_message;
 use crate::service::work_queue::{self, PendingAll};
-use crate::service::{ProviderError, SearchResult};
 use crate::store::SharedStore;
 use crate::ui::chart::picker_kit::recents::{self, RecentMarket};
-use crate::ui::chart::picker_kit::suggestions::{
-    self, CRYPTO_SUGGESTIONS, Chip, STOCK_SUGGESTIONS, prediction_topics,
-};
+use crate::ui::chart::picker_kit::suggestions::{self, Chip, prediction_topics};
 use crate::ui::chart::picker_kit::{self, art, results, widgets};
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::theme;
+use degenview_market::error::ProviderError;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::well_known;
 use eframe::egui::{self, Color32, Id, Rect, Stroke, Ui, pos2, vec2};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
-pub const CRYPTO_SOURCES: [DataSource; 9] = [
+pub const CRYPTO_SOURCES: [DataSource; 12] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
     DataSource::Kraken,
     DataSource::Bybit,
+    DataSource::Bitget,
     DataSource::Gate,
     DataSource::Mexc,
+    DataSource::Bitvavo,
+    DataSource::Hyperliquid,
     DataSource::CoinGecko,
     DataSource::DexScreener,
 ];
-pub const STOCK_SOURCES: [DataSource; 1] = [DataSource::Alpaca];
+pub const STOCK_SOURCES: [DataSource; 2] = [DataSource::Alpaca, DataSource::Yahoo];
 
 /// A provider's ticker search: results, or why there are none.
 pub type SearchFn =
@@ -89,6 +93,8 @@ pub struct AssetPickerState {
     pub subtitle: String,
     pub action_label: String,
     pub tab: PickerTab,
+    /// The sections offered.
+    tabs: &'static [PickerTab],
     /// The prediction-market provider the Predictions section searches.
     pub provider: DataSource,
     pub query: String,
@@ -106,6 +112,8 @@ pub struct AssetPickerState {
     recents_loaded: bool,
     /// The list changed in the sheet and still has to be saved.
     recents_dirty: bool,
+    /// Which markets the caller can take.
+    offers: fn(&SearchResult) -> bool,
 }
 
 #[derive(Clone, Debug)]
@@ -130,6 +138,7 @@ impl AssetPickerState {
             subtitle: subtitle.to_owned(),
             action_label: action_label.to_owned(),
             tab: PickerTab::Crypto,
+            tabs: &PickerTab::ALL,
             provider: DataSource::Polymarket,
             query: String::new(),
             selected: None,
@@ -143,7 +152,27 @@ impl AssetPickerState {
             recents: Vec::new(),
             recents_loaded: false,
             recents_dirty: false,
+            offers: |_| true,
         }
+    }
+
+    /// Offers only what a portfolio can hold.
+    pub fn for_holdings(mut self) -> Self {
+        self.offers = holdable;
+        self
+    }
+
+    /// Offers only `tabs`, for a caller that cannot use what the others find.
+    pub fn with_tabs(mut self, tabs: &'static [PickerTab]) -> Self {
+        self.tabs = tabs;
+        self
+    }
+
+    /// Opens on a search already typed, for a caller that knows what is being looked for.
+    pub fn with_query(mut self, query: &str) -> Self {
+        self.query = query.to_owned();
+        self.touch();
+        self
     }
 
     /// The providers the current section asks.
@@ -195,7 +224,7 @@ impl AssetPickerState {
 
     /// Selects a recent market on the section that owns its source, switching to it.
     fn pick_recent(&mut self, result: SearchResult) {
-        self.select_tab(if result.source == DataSource::Alpaca {
+        self.select_tab(if result.source.trades_us_session() {
             PickerTab::Stocks
         } else {
             PickerTab::Crypto
@@ -237,7 +266,9 @@ impl AssetPickerState {
         let searches = self.sources().into_iter().map(|source| {
             let search = Arc::clone(&self.search);
             let query = query.clone();
-            work_queue::start_search(source, Some(ctx), move || (source, search(source, &query)))
+            work_queue::start_search(source, Some(ctx.into()), move || {
+                (source, search(source, &query))
+            })
         });
         self.inbox = Some(PendingAll::new(searches));
     }
@@ -262,16 +293,25 @@ impl AssetPickerState {
         };
         batch.sort_by_key(|(source, _)| order(*source));
         let query = self.searched_query.clone();
+        let offers = self.offers;
         self.results = batch
             .into_iter()
             .map(|(source, result)| {
                 (
                     source,
-                    result.map(|hits| crate::service::rank_results(hits, &query)),
+                    result.map(|mut hits| {
+                        hits.retain(offers);
+                        crate::service::discovery::rank::rank_results(hits, &query)
+                    }),
                 )
             })
             .collect();
     }
+}
+
+/// Whether a portfolio can hold `result`.
+fn holdable(result: &SearchResult) -> bool {
+    crate::model::portfolio::holdable(result.source, &result.full_symbol)
 }
 
 // MARK: View
@@ -306,11 +346,11 @@ pub fn show(
         picker_kit::SHEET_SIZE.x.min(screen.x - 32.0).max(560.0),
         picker_kit::SHEET_SIZE.y.min(screen.y - 32.0).max(440.0),
     );
-    let search_id = Id::new(SEARCH_ID);
+    let search_id = Id::unique(SEARCH_ID);
     let field_focused = ctx.memory(|memory| memory.has_focus(search_id));
     let mut outcome = None;
 
-    egui::Modal::new(Id::new("portfolio-asset-picker"))
+    egui::Modal::new(Id::unique("portfolio-asset-picker"))
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
@@ -383,7 +423,11 @@ fn show_body(
 ) {
     widgets::header(ui, state.tab.scene(), &state.title, &state.subtitle);
     ui.add_space(16.0);
-    let items = PickerTab::ALL.map(|tab| (tab, tab.title(), tab.icon()));
+    let items: Vec<_> = state
+        .tabs
+        .iter()
+        .map(|&tab| (tab, tab.title(), tab.icon()))
+        .collect();
     if let Some(tab) = kit::icon_tabs::icon_tabs(ui, &items, state.tab) {
         state.select_tab(tab);
         state.focus = true;
@@ -473,22 +517,22 @@ fn idle(ui: &mut Ui, state: &mut AssetPickerState, outcome: &mut Option<AssetPic
             match state.tab {
                 PickerTab::Crypto => {
                     let items =
-                        CRYPTO_SUGGESTIONS.map(|ticker| Chip::Logo(ticker, DataSource::Binance));
+                        well_known::COINS.map(|coin| Chip::Logo(coin.ticker, DataSource::Binance));
                     if let Some(index) =
                         suggestions::suggestion_grid(ui, tr!("Suggestions"), &items)
                     {
-                        search = Some(CRYPTO_SUGGESTIONS[index]);
+                        search = Some(well_known::COINS[index].ticker);
                     }
                 }
                 PickerTab::Stocks => {
-                    let items =
-                        STOCK_SUGGESTIONS.map(|ticker| Chip::Logo(ticker, DataSource::Alpaca));
+                    let items = well_known::STOCKS
+                        .map(|stock| Chip::Logo(stock.ticker, DataSource::Alpaca));
                     if let Some(index) = suggestions::suggestion_grid(
                         ui,
                         tr!("Popular US stocks and ETFs · free IEX feed"),
                         &items,
                     ) {
-                        search = Some(STOCK_SUGGESTIONS[index]);
+                        search = Some(well_known::STOCKS[index].ticker);
                     }
                 }
                 PickerTab::Predictions => {
@@ -501,10 +545,12 @@ fn idle(ui: &mut Ui, state: &mut AssetPickerState, outcome: &mut Option<AssetPic
                     }
                 }
             }
-            if state.tab != PickerTab::Predictions && !state.recents.is_empty() {
+            let offers = state.offers;
+            let has_recent = state.recents.iter().any(|recent| offers(&recent.result()));
+            if state.tab != PickerTab::Predictions && has_recent {
                 ui.add_space(16.0);
                 let recents =
-                    widgets::recents_card(ui, &mut state.recents, state.selected.as_ref());
+                    widgets::recents_card(ui, &mut state.recents, state.selected.as_ref(), offers);
                 if let Some(result) = recents.commit {
                     *outcome = Some(AssetPickerOutcome::Choose(Box::new(result)));
                 } else if let Some(result) = recents.pick {
@@ -575,13 +621,15 @@ impl AssetPickerState {
     fn first_error(&self) -> Option<String> {
         self.results
             .iter()
-            .find_map(|(_, result)| result.as_ref().err().map(ToString::to_string))
+            .find_map(|(_, result)| result.as_ref().err().map(provider_message::message))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::work_queue::wait_until;
+    use degenview_market::error::ErrorKind;
     use eframe::egui::Rect;
     use std::sync::Mutex;
 
@@ -594,6 +642,7 @@ mod tests {
             event: None,
             base: None,
             quote: None,
+            names: Default::default(),
         }
     }
 
@@ -612,9 +661,15 @@ mod tests {
                 | DataSource::Okx
                 | DataSource::Kraken
                 | DataSource::Bybit
+                | DataSource::Bitget
                 | DataSource::Gate
-                | DataSource::Mexc => Ok(vec![]),
-                DataSource::CoinGecko => Err(ProviderError::other("rate limited")),
+                | DataSource::Mexc
+                | DataSource::Bitvavo
+                | DataSource::Hyperliquid => Ok(vec![]),
+                DataSource::CoinGecko => Err(ProviderError::new(
+                    DataSource::CoinGecko,
+                    ErrorKind::RateLimited,
+                )),
                 _ => Ok(vec![hit(source, "BTC/WETH", "0xabc")]),
             }
         });
@@ -622,11 +677,18 @@ mod tests {
     }
 
     fn wait(state: &mut AssetPickerState) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while state.is_loading() && Instant::now() < deadline {
+        wait_until("the search never ended", || {
             state.receive();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            !state.is_loading()
+        });
+    }
+
+    #[test]
+    fn a_picker_opened_on_a_query_searches_for_it() {
+        let picker = AssetPickerState::new("Match", "", "Use").with_query("BTC");
+        assert!(picker.is_due(Instant::now() + DEBOUNCE));
+        let empty = AssetPickerState::new("Match", "", "Use");
+        assert!(!empty.is_due(Instant::now() + DEBOUNCE));
     }
 
     #[test]
@@ -648,7 +710,7 @@ mod tests {
         wait(&mut state);
         assert_eq!(
             calls.lock().unwrap().len(),
-            9,
+            CRYPTO_SOURCES.len(),
             "one request per crypto source"
         );
         assert!(
@@ -680,15 +742,15 @@ mod tests {
             binance[0].full_symbol, "BTCUSDT",
             "the exact base ranks first"
         );
-        assert!(state.results()[1].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[2].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[3].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[4].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[5].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[6].1.as_ref().is_ok_and(Vec::is_empty));
+        for (_, result) in &state.results()[1..10] {
+            assert!(result.as_ref().is_ok_and(Vec::is_empty));
+        }
         assert_eq!(
-            state.results()[7].1.as_ref().err(),
-            Some(&ProviderError::other("rate limited"))
+            state.results()[10].1.as_ref().err(),
+            Some(&ProviderError::new(
+                DataSource::CoinGecko,
+                ErrorKind::RateLimited
+            ))
         );
     }
 
@@ -703,13 +765,18 @@ mod tests {
         assert!(state.is_due(Instant::now() + Duration::from_secs(1)));
         state.start(&egui::Context::default());
         wait(&mut state);
+        let mut asked = calls.lock().unwrap().clone();
+        asked.sort_by_key(|(source, _)| format!("{source:?}"));
         assert_eq!(
-            *calls.lock().unwrap(),
-            vec![(DataSource::Alpaca, "aapl".to_owned())]
+            asked,
+            vec![
+                (DataSource::Alpaca, "aapl".to_owned()),
+                (DataSource::Yahoo, "aapl".to_owned())
+            ]
         );
         state.select_tab(PickerTab::Stocks);
         assert!(
-            state.results().len() == 1,
+            state.results().len() == 2,
             "re-selecting the same tab changes nothing"
         );
         assert_eq!(state.sources(), STOCK_SOURCES);
@@ -820,6 +887,62 @@ mod tests {
         draw_with(&mut next, &store);
         assert_eq!(next.recents.len(), 1);
         assert_eq!(next.recents[0].full_symbol, "BTCUSDT");
+    }
+
+    #[test]
+    fn a_recent_perpetual_is_not_offered_as_an_asset_and_stays_in_the_shared_list() {
+        let store = memory_store();
+        let mut recents = Vec::new();
+        for symbol in ["BTCUSDT", "BTCUSDT.P"] {
+            let picked = hit(DataSource::Binance, symbol, symbol);
+            assert!(recents::record_recent(&mut recents, &picked));
+        }
+        recents::store_recents(&store.lock().unwrap(), &recents);
+
+        let mut state = AssetPickerState::new("Add Asset", "", "Continue").for_holdings();
+        let mut screen = crate::ui::render_tests::Screen::new(vec2(1000.0, 800.0));
+        let mut output = None;
+        for _ in 0..2 {
+            output = Some(screen.run(Vec::new(), |ui| {
+                show(ui.ctx(), &mut state, &store);
+            }));
+        }
+        let words = crate::ui::render_tests::Screen::words(&output.expect("a frame"));
+
+        assert!(words.iter().any(|word| word == "BTCUSDT"), "{words:?}");
+        assert!(!words.iter().any(|word| word == "BTCUSDT.P"), "{words:?}");
+        assert_eq!(recents::load_recents(&store.lock().unwrap()).len(), 2);
+    }
+
+    #[test]
+    fn a_picker_that_is_not_for_holdings_offers_a_recent_perpetual() {
+        let store = memory_store();
+        let mut recents = Vec::new();
+        let picked = hit(DataSource::Binance, "BTCUSDT.P", "BTCUSDT.P");
+        assert!(recents::record_recent(&mut recents, &picked));
+        recents::store_recents(&store.lock().unwrap(), &recents);
+
+        let mut state = AssetPickerState::new("Match", "", "Use Market");
+        let mut screen = crate::ui::render_tests::Screen::new(vec2(1000.0, 800.0));
+        let mut output = None;
+        for _ in 0..2 {
+            output = Some(screen.run(Vec::new(), |ui| {
+                show(ui.ctx(), &mut state, &store);
+            }));
+        }
+        let words = crate::ui::render_tests::Screen::words(&output.expect("a frame"));
+
+        assert!(words.iter().any(|word| word == "BTCUSDT.P"), "{words:?}");
+    }
+
+    #[test]
+    fn an_index_cannot_be_held() {
+        assert!(holdable(&hit(DataSource::Yahoo, "AAPL", "AAPL")));
+        assert!(!holdable(&hit(
+            DataSource::Yahoo,
+            "^GSPC — S&P 500",
+            "^GSPC"
+        )));
     }
 
     #[test]

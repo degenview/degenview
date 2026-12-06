@@ -1,6 +1,9 @@
 //! Runtime values, ported from `PineRuntimeValue.swift` + `PineRefKind.swift`. These are the
 //! leaf types every other runtime module builds on.
 
+use crate::pine::syntax::ast::Blank;
+use crate::pine::syntax::token::ValueType;
+
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum RefKind {
     Array,
@@ -9,6 +12,8 @@ pub enum RefKind {
     Box,
     Table,
     Plot,
+    /// What `hline()` returns; only `fill()` takes it.
+    Hline,
     Object,
     Linefill,
     Map,
@@ -35,7 +40,43 @@ pub enum RuntimeValue {
 }
 
 impl RuntimeValue {
+    /// Whether this value is of exactly the declared type `kind`, without widening: an `int` is not a
+    /// `float`. An `int` and a `time` are the same value, and a handle is of the kind it refers to.
+    pub fn is_kind(&self, kind: ValueType) -> bool {
+        match (kind, self) {
+            (ValueType::Int | ValueType::Time, Self::Int(_))
+            | (ValueType::Float, Self::Float(_))
+            | (ValueType::Bool, Self::Bool(_))
+            | (ValueType::String, Self::String(_))
+            | (ValueType::Color, Self::Color(_)) => true,
+            (kind, Self::Ref(handle, _)) => matches!(
+                (kind, handle),
+                (ValueType::Line, RefKind::Line)
+                    | (ValueType::Label, RefKind::Label)
+                    | (ValueType::Box, RefKind::Box)
+                    | (ValueType::Table, RefKind::Table)
+                    | (ValueType::Linefill, RefKind::Linefill)
+                    | (ValueType::Polyline, RefKind::Polyline)
+                    | (ValueType::Array, RefKind::Array)
+                    | (ValueType::Map, RefKind::Map)
+                    | (ValueType::Matrix, RefKind::Matrix)
+                    | (ValueType::Object, RefKind::Object)
+            ),
+            _ => false,
+        }
+    }
+
+    /// The value as a finite number, or None: `na`, a non-numeric value, and any float that is
+    /// infinite or NaN, which are na to every builtin, plot, drawing, order and `ta.*` input.
+    /// The one place that rule lives; `raw_number` is for the few readers that need the IEEE value.
     pub fn number(&self) -> Option<f64> {
+        self.raw_number().filter(|number| number.is_finite())
+    }
+
+    /// The value as an `f64` whatever it is, an infinity included. Only arithmetic, the ordering
+    /// operators and `math.max`/`math.min` read this: TradingView carries a zero-divisor quotient as
+    /// an IEEE infinity through them while `na()`, `nz()`, `bool()` and `==` see na.
+    pub fn raw_number(&self) -> Option<f64> {
         match self {
             Self::Int(value) => Some(*value as f64),
             Self::Float(value) => Some(*value),
@@ -43,10 +84,37 @@ impl RuntimeValue {
         }
     }
 
+    /// Whether `na()` is true: `na`, or a float that is not finite.
+    pub fn is_na(&self) -> bool {
+        match self {
+            Self::Na => true,
+            Self::Float(value) => !value.is_finite(),
+            _ => false,
+        }
+    }
+
+    /// A float result of arithmetic: an infinity stays one, NaN is `na`.
+    pub fn ieee(value: f64) -> Self {
+        if value.is_nan() {
+            Self::Na
+        } else {
+            Self::Float(value)
+        }
+    }
+
     pub fn bool(&self) -> Option<bool> {
         match self {
             Self::Bool(value) => Some(*value),
             _ => None,
+        }
+    }
+
+    /// Whether this is, or in a tuple holds, a handle.
+    pub(crate) fn holds_reference(&self) -> bool {
+        match self {
+            Self::Ref(..) => true,
+            Self::Tuple(items) => items.iter().any(Self::holds_reference),
+            _ => false,
         }
     }
 
@@ -68,6 +136,29 @@ impl RuntimeValue {
         match self {
             Self::String(text) => Some(text),
             _ => None,
+        }
+    }
+
+    /// What a block or a call gives where a value is expected: when its last line has none, `na`,
+    /// or `false` for what `blank` says is a bool.
+    pub fn or_blank(self, blank: Blank) -> Self {
+        let empty = |value: &Self| matches!(value, Self::Void | Self::Na);
+        match blank {
+            Blank::Na | Blank::Dynamic { .. } if self == Self::Void => Self::Na,
+            Blank::False if empty(&self) => Self::Bool(false),
+            Blank::Na | Blank::False | Blank::Dynamic { .. } => self,
+            Blank::Tuple { len, .. } => {
+                let mut items = match self {
+                    Self::Tuple(items) => items,
+                    _ => vec![Self::Na; usize::from(len)],
+                };
+                for (index, item) in items.iter_mut().enumerate() {
+                    if blank.is_bool_at(index) && empty(item) {
+                        *item = Self::Bool(false);
+                    }
+                }
+                Self::Tuple(items)
+            }
         }
     }
 
@@ -101,6 +192,36 @@ mod tests {
         assert_eq!(RuntimeValue::String("x".into()).number(), None);
         assert_eq!(RuntimeValue::Float(2.5).int_value(), None);
         assert_eq!(RuntimeValue::Float(3.0).int_value(), Some(3));
+    }
+
+    #[test]
+    fn number_is_finite_and_raw_number_is_ieee() {
+        for non_finite in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+            assert_eq!(RuntimeValue::Float(non_finite).number(), None);
+            assert_eq!(RuntimeValue::Float(non_finite).int_value(), None);
+            assert!(RuntimeValue::Float(non_finite).is_na());
+        }
+        assert_eq!(
+            RuntimeValue::Float(f64::INFINITY).raw_number(),
+            Some(f64::INFINITY)
+        );
+        assert_eq!(RuntimeValue::Float(2.5).raw_number(), Some(2.5));
+        assert_eq!(RuntimeValue::Int(3).raw_number(), Some(3.0));
+        assert_eq!(RuntimeValue::Na.raw_number(), None);
+        assert_eq!(RuntimeValue::String("x".into()).raw_number(), None);
+        assert!(RuntimeValue::Na.is_na());
+        assert!(!RuntimeValue::Float(0.0).is_na());
+        assert!(!RuntimeValue::Bool(false).is_na());
+    }
+
+    #[test]
+    fn ieee_turns_nan_into_na_and_keeps_infinities() {
+        assert_eq!(RuntimeValue::ieee(f64::NAN), RuntimeValue::Na);
+        assert_eq!(
+            RuntimeValue::ieee(f64::INFINITY),
+            RuntimeValue::Float(f64::INFINITY)
+        );
+        assert_eq!(RuntimeValue::ieee(1.5), RuntimeValue::Float(1.5));
     }
 
     #[test]

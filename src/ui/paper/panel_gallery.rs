@@ -1,7 +1,6 @@
 //! The Paper Trading panel as pictures, composed the way `PaperPanel::ui` composes it. Run by
 //! hand: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib paper_panel_gallery -- --ignored`.
 
-use crate::model::DataSource;
 use crate::model::paper::{
     PaperAccountMetrics, PaperCurrency, PaperInstrument, PaperOrder, PaperOrderRole,
     PaperOrderSide, PaperOrderStatus, PaperOrderType, PaperPosition,
@@ -14,6 +13,7 @@ use crate::ui::paper::tables::{
 };
 use crate::ui::render_tests::Screen;
 use crate::ui::{kit, theme};
+use degenview_market_core::DataSource;
 use eframe::egui::{self, Vec2};
 
 fn instrument(symbol: &str, name: &str, source: DataSource, tick: f64) -> PaperInstrument {
@@ -170,7 +170,7 @@ fn gallery_of_the_panel() {
                         currency: PaperCurrency::Usd,
                         utc_offset_secs: 0,
                     };
-                    egui::Panel::bottom(egui::Id::new("gallery-panel"))
+                    egui::Panel::bottom(egui::Id::unique("gallery-panel"))
                         .exact_size(height)
                         .frame(egui::Frame::new().fill(crate::ui::kit::window()))
                         .show(ui, |ui| {

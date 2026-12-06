@@ -10,7 +10,6 @@ mod host;
 mod i18n;
 #[cfg(test)]
 mod layout_tests;
-mod lock;
 mod mcp;
 mod model;
 mod native_bridge;
@@ -49,9 +48,14 @@ pub fn run_gui_with(
     let store = store::open_default()?;
     crash_report::note("database open");
     // Before the first request: every agent and live feed follows this proxy setting.
-    service::net::proxy::init(&crate::lock::lock(&store));
+    service::net::proxy::init(&degenview_market_core::lock::lock(&store));
     // Before the first window draws: every label is looked up in this language.
-    host::language::init(&crate::lock::lock(&store));
+    host::language::init(&degenview_market_core::lock::lock(&store));
+    // Register the system time-zone offset provider and load the saved chart time zone.
+    model::timezone::set_system_offset_provider(service::system::timezone::local_utc_offset_secs);
+    model::timezone::set_active_timezone(
+        degenview_market_core::lock::lock(&store).chart_timezone(),
+    );
     // A database copied from another Mac becomes this Mac's own before anything reads its ids.
     host::sync::adopt_this_mac(&store);
     // A finished update leaves the previous app in a hidden folder until the new one has started.
@@ -65,7 +69,7 @@ pub fn run_gui_with(
     ))?);
     #[cfg(not(target_os = "macos"))]
     let icon = ui::window::chrome::app_icon();
-    let graphics_prefs = graphics::prefs::GraphicsPrefs::load(&crate::lock::lock(&store));
+    let graphics_prefs = host::settings::graphics::load(&degenview_market_core::lock::lock(&store));
     graphics::start(graphics_prefs, |graphics| {
         // The window is built afresh for each try: `run_native` takes its options and the app's
         // constructor by value, and a try that fails before the renderer exists never calls it.

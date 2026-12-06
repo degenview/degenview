@@ -22,12 +22,22 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
   changes (never per pointer frame). A value this build does not know falls back to Cross and keeps
   the other options. Only a resting cursor (`CursorMode::persists`: Cross, Dot, Arrow) is stored:
   Demonstration and the Eraser are modes of the moment, so a restart (or another Mac) never opens in
-  a mode that marks the chart or deletes. Esc (after Zoom In and an armed tool) puts them down, back
-  to the resting cursor.
+  a mode that marks the chart or deletes. Esc puts them down, back to the resting cursor, after letting go of Zoom In or an armed tool
+  (`DrawingTools::put_down`, which a right-click on the chart also uses).
 - **One crosshair.** `ChartCard::draw_crosshair` is still the only crosshair; it asks the caps which
-  of its parts to draw (lines, price and time tags, the box naming the bar). Hover reporting is
+  of its parts to draw (lines, price and time tags). The values line above the chart follows the
+  crosshair only for a cursor with `readout`; under the others it stays on the last bar. Hover reporting is
   unchanged, so linked charts, replay and compared markets behave as before. Other charts' shared
   column follows the same caps, since the mode is the tab's.
+- **Level.** The horizontal line and its tag are read on the scale of the part under the pointer
+  (`HoverLevel`): the price on the price chart, a script's value in its pane. A pane's tag does
+  not use the chart's price format: it is written in the script's declared `format`, and without one
+  its places come from the pane's range (`pane_tag_label`), so every tag of a pane reads alike and
+  the axis, measured for the range's ends, holds them all. A folded pane, or one with nothing to
+  scale (a script waiting for its inputs), has no level, only the column.
+  While a script's point is picked ([Interactive inputs](interactive-inputs.md)) the chart that
+  answers shows the Cross, narrowed to what the click sets (the vertical line for a time, the
+  horizontal one for a price), and names a time past the last bar too.
 - **Pointer.** `ChartCard::set_cursor` (`navigation.rs`) maps the caps' `PointerShape` to the system
   pointer over the plot, only when nothing else chose one (a drawing's Move or Grab, an alert tag):
   Cross the system crosshair, Arrow the platform arrow, Dot hides the system pointer
@@ -35,16 +45,20 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
 - **Dot.** egui has no custom cursor image, so the Dot is painted (`card/cursor.rs`): a 3 pt filled
   circle with a 1 pt ring in the background colour, at the live pointer position (not the crosshair's
   position, which is a frame behind). Only when the dot hid the pointer on the last frame, only the
-  chart the pointer is over, only on the plot (a script pane has no crosshair to mark, so it keeps
-  the system pointer). Live only; snapshots never contain it.
-- **Tile and menu.** `tool_sidebar::cursor_tile` works like the rail's other menu tiles
-  (`menu_tile`). One click picks the chosen cursor the tile shows (`SetCursor(chosen_cursor())`,
-  which also puts an armed tool and Zoom In down, as Esc does), and opens nothing. The menu
-  (`ui/workspace/cursor_menu.rs`) opens from the tile's corner (the small triangle), a right-click,
-  or Right arrow while the tile has focus. Width is measured from the labels (`cursor_menu::width`), never guessed; the picked row is a light
+  chart the pointer is over, on the plot and the script panes. Live only; snapshots never contain
+  it.
+- **Tile and menu.** `tool_sidebar::cursor_tile` is a `flyout_tile` like the rail's other menu
+  tiles ([Tool strip tiles](drawing-tools.md#tool-strip-tiles)). With a drawing tool or Zoom In in hand a click
+  picks the chosen cursor the tile shows (`SetCursor(chosen_cursor())`, which also puts them down,
+  as Esc does) and opens nothing; with the cursor already in hand (the tile is lit) the same click
+  opens the menu (`ui/workspace/cursor_menu.rs`), and shuts it again. The tile's arrow and Right arrow
+  while the tile has focus open it without picking; a right-click does nothing. Width is measured from the labels (`cursor_menu::width`), never guessed; the picked row is a light
   plate with dark text so it reads in both themes.
 
 ## The Eraser
+
+A script's points ([Interactive inputs](interactive-inputs.md)) are edited by dragging, so they
+follow `edits_drawings` too: under the Eraser and Demonstration a press on one belongs to the mode.
 
 `ui/drawing/layer/erase.rs`. The mode (`DrawingFrame::erase`, from `caps.erases`) takes the drawing
 layer's pointer in place of selecting, editing and drawing:

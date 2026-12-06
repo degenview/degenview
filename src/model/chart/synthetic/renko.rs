@@ -15,8 +15,8 @@
 //! the highest high and lowest low of the candles since the previous brick.
 
 use super::{BarShape, Pending, SyntheticBar, price_path, tolerance};
-use crate::model::Kline;
 use crate::model::chart::kind::ConstructionSource;
+use degenview_market_core::Kline;
 
 #[derive(Clone, Copy)]
 struct Brick {

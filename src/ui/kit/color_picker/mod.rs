@@ -225,7 +225,7 @@ impl Recents {
 }
 
 fn recents_id() -> Id {
-    Id::new("degenview-recent-colors")
+    Id::unique("degenview-recent-colors")
 }
 
 fn remember(ctx: &egui::Context, color: Color32) {
@@ -481,7 +481,7 @@ fn slider(
     scale: f64,
 ) -> (bool, bool) {
     let response = ui.interact(rect, id, Sense::click_and_drag());
-    let response = accessibility::label_as(response, egui::WidgetType::Slider, name);
+    let response = accessibility::label_as(response, egui::Role::Slider, name);
     let current = f64::from(*value) * scale;
     response.widget_info(|| egui::WidgetInfo::slider(true, current, name));
     let before = *value;
@@ -531,7 +531,8 @@ fn slider(
     (*value != before, finished)
 }
 
-/// A text field that keeps what is typed until Return or leaving it, then hands the text back.
+/// A text field that keeps what is typed until Return or leaving it, then hands the changed text
+/// back. Esc drops it.
 fn text_field(ui: &mut Ui, id: Id, shown: &str, width: f32, name: &str) -> Option<String> {
     let text_id = id.with("text");
     let mut text = ui
@@ -551,8 +552,13 @@ fn text_field(ui: &mut Ui, id: Id, shown: &str, width: f32, name: &str) -> Optio
             .inner
         })
         .inner;
-    accessibility::label_as(response.clone(), egui::WidgetType::TextEdit, name);
-    let committed = (response.lost_focus() && !text.trim().is_empty()).then(|| text.clone());
+    accessibility::label_as(response.clone(), egui::Role::TextInput, name);
+    let cancelled = kit::focus::left_by_escape(&response);
+    // Only text the user changed is handed back: the shown one is rounded, and leaving the field
+    // must not round the colour to it.
+    let committed =
+        (response.lost_focus() && !cancelled && text != shown && !text.trim().is_empty())
+            .then(|| text.clone());
     if response.has_focus() {
         ui.data_mut(|data| data.insert_temp(text_id, text));
     } else {
@@ -593,7 +599,7 @@ fn hue_stops() -> Vec<Color32> {
 /// without it the colour stays opaque.
 pub fn show(ui: &mut Ui, color: &mut Color32, alpha: Alpha) -> bool {
     let with_alpha = alpha != Alpha::Opaque;
-    let id = ui.id().with("degenview-color-picker");
+    let id = ui.scope_id().with("degenview-color-picker");
     let layout = Layout::new(ui.cursor().min, with_alpha);
     ui.allocate_space(layout.total);
 
@@ -612,7 +618,7 @@ pub fn show(ui: &mut Ui, color: &mut Color32, alpha: Alpha) -> bool {
     let square_response = ui.interact(layout.square, id.with("square"), Sense::click_and_drag());
     let square_response = accessibility::label_as(
         square_response,
-        egui::WidgetType::Slider,
+        egui::Role::Slider,
         tr!("Saturation and brightness"),
     );
     square_response.widget_info(|| {

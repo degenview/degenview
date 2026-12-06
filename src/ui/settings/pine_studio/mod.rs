@@ -294,10 +294,10 @@ fn theme_tiles(ui: &mut Ui, state: &mut PineStudioState, host: &EditorThemeHost,
     let tile_width = tile_width(width, tiles.len());
     let content = tiles.len() as f32 * tile_width + tiles.len().saturating_sub(1) as f32 * TILE_GAP;
     let reach = (content - width).max(0.0);
-    let row_id = Id::new("editor-theme-row");
+    let row_id = Id::unique("editor-theme-row");
     let ids: Vec<Id> = tiles
         .iter()
-        .map(|tile| Id::new(("editor-theme-tile", tile.selection.as_text())))
+        .map(|tile| Id::unique(("editor-theme-tile", tile.selection.as_text())))
         .collect();
     let mut action = None;
 
@@ -340,7 +340,7 @@ fn theme_tiles(ui: &mut Ui, state: &mut PineStudioState, host: &EditorThemeHost,
             })
         })
         .inner;
-    let offset = output.state.offset.x;
+    let offset = output.state.clamped_offset().x;
     let viewport = output.inner_rect;
     let step = (tile_width + TILE_GAP) * 2.0;
     let mut go = None;
@@ -549,7 +549,7 @@ fn draw_tile(ui: &mut Ui, rect: Rect, tile: &Tile, selected: bool, id: Id) -> Op
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::RadioButton,
+        egui::Role::RadioButton,
         tr!("{name} editor theme", name = tile.name),
     );
     let focused = response.has_focus();
@@ -841,10 +841,7 @@ pub(in crate::ui) fn typography_controls(
     let mut change = TypographyChange::default();
     ui.spacing_mut().item_spacing.y = 8.0;
     let hint = match shown.status {
-        FontStatus::Missing(name) => tr!(
-            "“{name}” is not installed on this Mac, so the default is used until it is.",
-            name = name
-        ),
+        FontStatus::Missing(name) => crate::platform::font_not_installed(name),
         FontStatus::Failed(name, why) => {
             tr!(
                 "“{name}” could not be loaded: {why}",
@@ -853,8 +850,7 @@ pub(in crate::ui) fn typography_controls(
             )
         }
         FontStatus::Loading(name) => tr!("Loading “{name}”…", name = name),
-        _ => tr!("Built in: JetBrains Mono. Or any monospaced font installed on this Mac.")
-            .to_owned(),
+        _ => crate::platform::font_choice_hint().to_owned(),
     };
     // A control and, beside it while a theme sets the value, its reset: room for both.
     card::card_reserving(
@@ -923,7 +919,8 @@ pub(in crate::ui) fn typography_controls(
                 .iter()
                 .position(|height| *height == shown.line_height)
                 .unwrap_or(1);
-            if let Some(picked) = kit::menu_picker(ui, LINE_HEIGHT_WIDTH, &labels, current, true)
+            if let Some(picked) =
+                kit::menu_picker_fitted(ui, LINE_HEIGHT_WIDTH, &labels, current, true)
                 && LineHeight::ALL[picked] != shown.line_height
             {
                 change.line_height = Some(LineHeight::ALL[picked]);
@@ -941,9 +938,10 @@ fn reset_button(ui: &mut Ui, shown: bool, tooltip: &str, clicked: &mut bool) {
 }
 
 /// The size: a number to type and a stepper. Returns the size when it changes. A number that is
-/// out of range is clamped, one that is not a number is dropped and the field shows the size again.
+/// out of range is clamped, one that is not a number is dropped and the field shows the size again,
+/// as it does when Esc leaves the field.
 fn size_field(ui: &mut Ui, controls: &mut Controls, salt: &str, size: f32) -> Option<f32> {
-    let id = Id::new(("editor-font-size", salt));
+    let id = Id::unique(("editor-font-size", salt));
     let mut result = None;
     let stepped = kit::stepper(
         ui,
@@ -972,7 +970,9 @@ fn size_field(ui: &mut Ui, controls: &mut Controls, salt: &str, size: f32) -> Op
         controls.size_text = Some(text.clone());
     }
     let enter = focused && ui.input(|input| input.key_pressed(Key::Enter));
-    if response.lost_focus() || enter {
+    if kit::focus::left_by_escape(&response) {
+        controls.size_text = None;
+    } else if response.lost_focus() || enter {
         if let Some(typed) = controls.size_text.take()
             && let Some(parsed) = parse_size(&typed)
             && (parsed - size).abs() > f32::EPSILON
@@ -1264,7 +1264,7 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
             };
             match kit::confirm(
                 ctx,
-                Id::new("editor-theme-delete"),
+                Id::unique("editor-theme-delete"),
                 &kit::Confirm {
                     icon: Icon::Trash,
                     title: tr!("Delete this theme?"),
@@ -1288,7 +1288,7 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
             );
             match kit::confirm(
                 ctx,
-                Id::new("editor-theme-reset"),
+                Id::unique("editor-theme-reset"),
                 &kit::Confirm {
                     icon: Icon::Undo,
                     title: tr!("Reset this theme?"),
@@ -1420,7 +1420,7 @@ fn name_dialog(
 ) -> Outcome {
     let valid = !name.trim().is_empty() && problem.is_none();
     let mut outcome = Outcome::Stay;
-    sheet::show(ctx, Id::new(id), DIALOG_WIDTH, |ui| {
+    sheet::show(ctx, Id::unique(id), DIALOG_WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             sheet::header(ui, Icon::Palette, title, subtitle, theme::ACCENT);
@@ -1428,7 +1428,7 @@ fn name_dialog(
             caption(ui, tr!("Name"));
             crate::ui::chart::settings::templates::text_field(
                 ui,
-                Id::new((id, "name")),
+                Id::unique((id, "name")),
                 Icon::Tag,
                 name,
                 tr!("Theme name"),
@@ -1450,7 +1450,7 @@ fn name_dialog(
                 let labels: Vec<&str> = sources.iter().map(|(label, _)| label.as_str()).collect();
                 if let Some(picked) = field_select(
                     ui,
-                    Id::new((id, "based-on")),
+                    Id::unique((id, "based-on")),
                     Icon::Palette,
                     &labels,
                     *selected,

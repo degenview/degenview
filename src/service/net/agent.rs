@@ -9,7 +9,7 @@
 //! picks the agent again for each hop.
 
 use super::proxy;
-use crate::lock::lock;
+use degenview_market_core::lock::lock;
 use std::sync::Mutex;
 use ureq::config::ConfigBuilder;
 use ureq::http::{Response, Uri};

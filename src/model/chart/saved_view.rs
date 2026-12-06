@@ -4,7 +4,8 @@
 //! Mirrors the Swift `SavedView`, with `Decimal`→`f64`/`UUID`→`u64`/`Date`→epoch-ms. Swift's
 //! `tickers` + `tickerConfigs` collapse into one `charts` list (each chart carries its symbol).
 
-use crate::model::{ChartColumn, PersistedChart, Timeframe};
+use crate::model::{ChartColumn, PersistedChart};
+use degenview_market_core::Timeframe;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -35,7 +36,8 @@ pub struct SavedView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DataSource, IndicatorConfig};
+    use crate::model::IndicatorConfig;
+    use degenview_market_core::DataSource;
 
     fn view() -> SavedView {
         SavedView {
@@ -44,6 +46,7 @@ mod tests {
             timeframe: Timeframe::HOUR_1,
             created_at_ms: 1_000,
             charts: vec![PersistedChart {
+                timeframe: None,
                 id: 1,
                 symbol: "BTCUSDT".into(),
                 source: DataSource::Binance,
@@ -61,12 +64,15 @@ mod tests {
                 image_url: None,
                 card: None,
                 overlays: Default::default(),
+                legend_collapsed: false,
             }],
             columns: Some(vec![ChartColumn::new(1, vec![1])]),
             candle_count: 200,
             last_opened_at_ms: Some(2_000),
             autosave: Some(true),
             sync: crate::model::ChartSyncSettings {
+                timeframe: true,
+                relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: false,
             },

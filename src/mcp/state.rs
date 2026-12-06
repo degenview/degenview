@@ -5,16 +5,18 @@
 //! effect on the very next request. Nothing here knows about HTTP or egui.
 
 use crate::clock::now_ms;
-use crate::lock::{lock, read, write};
+use crate::i18n::tr;
 use crate::mcp::audit::AuditQueue;
 use crate::mcp::transport::cancel::CallRegistry;
 use crate::mcp::transport::limits::{RateLimiter, RateLimits};
-use crate::model::DataSource;
-use crate::model::InstrumentId;
 use crate::model::mcp::{McpClient, Peer, Permission, PermissionSet};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
-use crate::service::{ProviderError, SearchResult};
 use crate::store::scripts::ScriptStore;
+use degenview_market::error::ProviderError;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::InstrumentId;
+use degenview_market_core::lock::{lock, read, write};
 #[cfg(test)]
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -34,9 +36,9 @@ pub type CandleFetch = Arc<
     dyn Fn(
             DataSource,
             &str,
-            crate::model::Timeframe,
+            degenview_market_core::Timeframe,
             u32,
-        ) -> Result<Vec<crate::model::Kline>, ProviderError>
+        ) -> Result<Vec<degenview_market_core::Kline>, ProviderError>
         + Send
         + Sync,
 >;
@@ -104,11 +106,11 @@ pub enum McpStatus {
 impl McpStatus {
     pub fn label(&self) -> &'static str {
         match self {
-            Self::Disabled => "Disabled",
-            Self::Starting => "Starting",
-            Self::Running { .. } => "Running",
-            Self::Stopping => "Stopping",
-            Self::Failed(_) => "Failed",
+            Self::Disabled => tr!("Disabled"),
+            Self::Starting => tr!("Starting"),
+            Self::Running { .. } => tr!("Running"),
+            Self::Stopping => tr!("Stopping"),
+            Self::Failed(_) => tr!("Failed"),
         }
     }
 }

@@ -27,8 +27,8 @@ found says. Nothing was compared pixel for pixel against TradingView (no access)
 
 ## Tools
 
-The Forecast tile shows the last tool used from its menu; its corner, a right-click or the Right arrow
-open the menu. Tools of fixed points are placed like every other: click-click or press-drag for the
+The Forecast tile shows the last tool used from its menu and behaves as every tile with a menu (see
+[Tool strip tiles](drawing-tools.md#tool-strip-tiles)). Tools of fixed points are placed like every other: click-click or press-drag for the
 first two, a click for each more; Backspace takes the last back, Esc or a right-click abandons it.
 
 | Tool | Placement | What is drawn | Default (lib unless noted) |
@@ -150,6 +150,11 @@ library names three multipliers (1, 2, 3) and a mode, Standard Deviation. It run
 traded has no VWAP; a market with no volume has none at all, and the drawing says so (`No volume data`) instead
 of drawing a line it made up. A bar that is not a number is skipped.
 
+A profile's or a VWAP's note (`No volume data`, `From the loaded bars only`) is always whole in the plot
+below the chart's header and values line (`LabelPlace::Within`), for as long as the drawing (an extended point of control
+included) reaches across the plot, even with every handle off it: between the two points of a fixed range with no volume, above the anchor of
+the anchored tools, above the histogram for a range that starts before the loaded bars.
+
 ## Volume profiles
 
 `model/forecast/volume_profile.rs`, and one engine for both tools: they differ only in which bars they cover (two
@@ -257,7 +262,7 @@ renderer; it is not a comparison with TradingView.
 | Bands on and off, the fill, a source change; a chart with no volume | Anchored VWAP |
 | Rows, up/down/delta, left and right, the point of control extended; a range before the loaded bars; scrolling back | profiles |
 | Labels' readability over dense candles in both themes | measurers |
-| The Forecast menu: width, section headings, scrolling in a short window, keyboard | the tile's corner |
+| The Forecast menu: width, section headings, scrolling in a short window, keyboard | the tile's arrow |
 
 ## Sources
 

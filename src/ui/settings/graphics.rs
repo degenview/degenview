@@ -21,6 +21,8 @@ pub struct GraphicsInput<'a> {
     pub adapter: &'a str,
     /// Backend actually in use this launch (may differ from the saved choice until restart).
     pub active_backend: &'a str,
+    /// The API choice this launch started with: the page asks for a restart while the saved one differs.
+    pub started_with: BackendChoice,
 }
 
 #[derive(Default)]
@@ -30,8 +32,6 @@ pub struct GraphicsState {
     draft: GraphicsPrefs,
     /// The saved prefs the draft was last aligned with.
     seen: GraphicsPrefs,
-    /// Backend changed: needs a restart to take effect.
-    pub backend_dirty: bool,
     /// Advanced section is open.
     advanced_open: bool,
     pub status: Option<StatusMessage>,
@@ -43,7 +43,6 @@ impl GraphicsState {
             self.loaded = true;
             self.seen = saved;
             self.draft = saved;
-            self.backend_dirty = false;
         }
     }
 
@@ -65,7 +64,7 @@ pub fn body(
         ui,
         tr!("Mouse and display"),
         Some(tr!(
-            "If the cursor feels sticky inside DegenView but fine outside it, leave VSync off."
+            "If the cursor feels sticky inside DegenView but fine outside it, try turning VSync off."
         )),
         |ui| {
             let mut vsync = state.draft.display_sync.vsync_on();
@@ -74,12 +73,11 @@ pub fn body(
                 Icon::GaugeHigh,
                 tr!("VSync"),
                 Some(tr!(
-                    "On locks drawing to the screen refresh: less tearing, but the mouse can feel slow. Off is recommended."
+                    "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
                 )),
                 |ui| {
                     if card::switch(ui, &mut vsync) {
-                        state.draft.display_sync =
-                            DisplaySync::from_switches(vsync, state.draft.display_sync.uncapped());
+                        state.draft.display_sync = DisplaySync::from_vsync(vsync);
                         state.save(actions);
                     }
                 },
@@ -137,17 +135,17 @@ fn advanced(
         )),
         |ui| {
             let options: [(FrameQueue, &str); 2] =
-                FrameQueue::ALL.map(|queue| (queue, queue.title()));
+                FrameQueue::ALL.map(|queue| (queue, queue_title(queue)));
             let mut queue = state.draft.frame_queue;
             card::card(
                 ui,
                 Icon::Layers,
                 tr!("Buffering"),
-                Some(queue.hint()),
+                Some(queue_hint(queue)),
                 |ui| {
                     kit::segmented(
                         ui,
-                        egui::Id::new("graphics-buffering"),
+                        egui::Id::unique("graphics-buffering"),
                         &options,
                         &mut queue,
                     );
@@ -157,73 +155,58 @@ fn advanced(
                     }
                 },
             );
+        },
+    );
 
-            let vsync_on = state.draft.display_sync.vsync_on();
-            if !vsync_on {
-                ui.add_space(8.0);
-                let mut uncapped = state.draft.display_sync.uncapped();
+    let choices = BackendChoice::selectable();
+    // macOS has one renderer: nothing to choose.
+    if choices.len() > 1 {
+        ui.add_space(22.0);
+        section(
+            ui,
+            tr!("Graphics API"),
+            Some(tr!(
+                "Which API starts the app first. A change needs a restart; if it cannot start, the app falls back to another."
+            )),
+            |ui| {
+                let labels: Vec<String> = choices
+                    .iter()
+                    .map(|choice| backend_title(*choice).to_owned())
+                    .collect();
+                let selected = choices
+                    .iter()
+                    .position(|choice| *choice == state.draft.backend)
+                    .unwrap_or(0);
                 card::card(
                     ui,
-                    Icon::Bolt,
-                    tr!("Ignore refresh rate"),
+                    Icon::Sliders,
+                    tr!("API"),
                     Some(tr!(
-                        "Never wait for the display. Lowest mouse lag; tearing is more likely."
+                        "Only change this if the app fails to start or still feels wrong."
                     )),
                     |ui| {
-                        if card::switch(ui, &mut uncapped) {
-                            state.draft.display_sync = DisplaySync::from_switches(false, uncapped);
-                            state.save(actions);
+                        if let Some(index) =
+                            kit::menu_picker_fitted(ui, 120.0, &labels, selected, true)
+                        {
+                            let next = choices[index];
+                            if next != state.draft.backend {
+                                state.draft.backend = next;
+                                state.save(actions);
+                            }
                         }
                     },
                 );
-            }
-        },
-    );
-
-    ui.add_space(22.0);
-    section(
-        ui,
-        tr!("Graphics API"),
-        Some(tr!(
-            "Which API starts the app. A change needs a restart. Automatic is usually right."
-        )),
-        |ui| {
-            let choices = BackendChoice::selectable();
-            let labels: Vec<String> = choices
-                .iter()
-                .map(|choice| choice.title().to_owned())
-                .collect();
-            let selected = choices
-                .iter()
-                .position(|choice| *choice == state.draft.backend)
-                .unwrap_or(0);
-            let backend_hint = if cfg!(windows) {
-                tr!("Only change this if the app fails to start or still feels wrong.")
-            } else if cfg!(target_os = "macos") {
-                tr!("Metal on this Mac. Automatic is the only useful choice.")
-            } else {
-                tr!("Only change this if the app fails to start or still feels wrong.")
-            };
-            card::card(ui, Icon::Sliders, tr!("API"), Some(backend_hint), |ui| {
-                if let Some(index) = kit::menu_picker(ui, 160.0, &labels, selected, true) {
-                    let next = choices[index];
-                    if next != state.draft.backend {
-                        state.draft.backend = next;
-                        state.backend_dirty = next != input.prefs.backend;
-                        state.save(actions);
-                    }
+                if state.draft.backend != input.started_with {
+                    ui.add_space(8.0);
+                    ui.label(
+                        egui::RichText::new(tr!("Restart DegenView to use the new graphics API."))
+                            .size(kit::size::CAPTION)
+                            .color(theme::text_secondary()),
+                    );
                 }
-            });
-            if state.backend_dirty {
-                ui.add_space(8.0);
-                ui.label(
-                    egui::RichText::new(tr!("Restart DegenView to use the new graphics API."))
-                        .size(kit::size::CAPTION)
-                        .color(theme::text_secondary()),
-                );
-            }
-        },
-    );
+            },
+        );
+    }
 
     if !input.adapter.is_empty() || !input.active_backend.is_empty() {
         ui.add_space(22.0);
@@ -248,5 +231,32 @@ fn advanced(
                 );
             }
         });
+    }
+}
+
+fn queue_title(queue: FrameQueue) -> &'static str {
+    match queue {
+        FrameQueue::One => tr!("Snappy"),
+        FrameQueue::Two => tr!("Smoother"),
+    }
+}
+
+fn queue_hint(queue: FrameQueue) -> &'static str {
+    match queue {
+        FrameQueue::One => tr!("Keeps the mouse feeling immediate."),
+        FrameQueue::Two => {
+            tr!("Can look smoother when the GPU is busy, but the mouse may feel heavier.")
+        }
+    }
+}
+
+/// API names are the vendors' own and stay as written; only "Automatic" is ours.
+fn backend_title(choice: BackendChoice) -> &'static str {
+    match choice {
+        BackendChoice::Automatic => tr!("Automatic"),
+        BackendChoice::Dx12 => "DirectX 12",
+        BackendChoice::OpenGl => "OpenGL",
+        BackendChoice::Vulkan => "Vulkan",
+        BackendChoice::Metal => "Metal",
     }
 }

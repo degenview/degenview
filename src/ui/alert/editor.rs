@@ -6,14 +6,13 @@
 
 use crate::i18n::tr;
 use crate::model::alert::draft::{Direction, HintTone, PriceAlertDraft};
-use crate::model::alert::{AlertAsset, AlertCurrency, AlertFrequency, PriceAlert};
+use crate::model::alert::{AlertAsset, AlertFrequency, FxRates, PriceAlert, PriceUnit};
 use crate::model::webhook::WebhookEndpoint;
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, SEMIBOLD, size};
 use crate::ui::{theme, webhook::picker};
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Stroke, Vec2};
-use std::collections::HashMap;
 
 pub const PERCENT_OPTIONS: [u32; 5] = [1, 2, 5, 10, 20];
 
@@ -27,25 +26,16 @@ pub struct PriceAlertEditorState {
 }
 
 impl PriceAlertEditorState {
-    /// `default_currency` is the asset's own quote currency when it is one an alert can use.
-    pub fn new(
-        asset: AlertAsset,
-        existing: Option<PriceAlert>,
-        default_currency: Option<AlertCurrency>,
-    ) -> Self {
+    pub fn new(asset: AlertAsset, existing: Option<PriceAlert>) -> Self {
         Self {
-            draft: PriceAlertDraft::new(asset, existing, default_currency),
+            draft: PriceAlertDraft::new(asset, existing),
             identical: false,
             focus_value: true,
         }
     }
 
     /// Reads the market from the shared quote book.
-    pub fn feed_from_book(
-        &mut self,
-        book: &WatchlistQuoteBook,
-        rates: &HashMap<AlertCurrency, f64>,
-    ) {
+    pub fn feed_from_book(&mut self, book: &WatchlistQuoteBook, rates: &FxRates) {
         let quote = book.get_by_key(&self.draft.asset().key());
         self.draft.feed_quote(quote.as_ref(), rates);
     }
@@ -90,7 +80,7 @@ pub fn show(
     now_ms: i64,
 ) -> Option<PriceAlertEditorOutcome> {
     let mut outcome = None;
-    let shown = egui::Modal::new(Id::new("price-alert-editor"))
+    let shown = egui::Modal::new(Id::unique("price-alert-editor"))
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
@@ -148,7 +138,11 @@ pub fn show(
         )
     });
     let typing_message = ctx.memory(|memory| {
-        memory.has_focus(Id::new("price-alert-webhooks").with("message").with("text"))
+        memory.has_focus(
+            Id::unique("price-alert-webhooks")
+                .with("message")
+                .with("text"),
+        )
     });
     if escape {
         outcome = Some(PriceAlertEditorOutcome::Cancel);
@@ -200,7 +194,7 @@ fn form(
     let before = state.draft.direction;
     kit::tab_bar(
         ui,
-        Id::new("price-alert-direction"),
+        Id::unique("price-alert-direction"),
         &items,
         &mut state.draft.direction,
     );
@@ -225,7 +219,7 @@ fn form(
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             kit::segmented(
                 ui,
-                Id::new("price-alert-frequency"),
+                Id::unique("price-alert-frequency"),
                 &[
                     (AlertFrequency::Once, tr!("Once")),
                     (AlertFrequency::EveryTime, tr!("Every time")),
@@ -242,7 +236,7 @@ fn form(
     });
     ui.add_space(18.0);
 
-    let note_id = Id::new("price-alert-note");
+    let note_id = Id::unique("price-alert-note");
     let focused = ui.memory(|memory| memory.has_focus(note_id));
     kit::field_frame(focused).show(ui, |ui| {
         ui.horizontal(|ui| {
@@ -266,7 +260,7 @@ fn form(
     let mut message = std::mem::take(&mut state.draft.webhook_message);
     let open_settings = picker::send_section(
         ui,
-        Id::new("price-alert-webhooks"),
+        Id::unique("price-alert-webhooks"),
         &mut state.draft.sends_to_webhooks,
         &mut state.draft.webhook_ids,
         endpoints,
@@ -355,10 +349,10 @@ fn price_card(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
     );
     let value = kit::digits(
         ui,
-        &state.draft.current_price().map_or_else(
-            || "—".to_owned(),
-            |price| state.draft.currency().format_price(price),
-        ),
+        &state
+            .draft
+            .current_price()
+            .map_or_else(|| "—".to_owned(), |price| state.draft.format_price(price)),
         size::TITLE2 + 1.0,
         SEMIBOLD,
         theme::text_primary(),
@@ -376,12 +370,20 @@ fn price_card(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
         value,
         theme::text_primary(),
     );
-    let (label, tone) = if state.draft.current_price().is_some() {
-        (tr!("Live"), kit::Tone::Good)
-    } else {
-        (tr!("No price yet"), kit::Tone::Warning)
-    };
-    kit::paint_status_badge(ui, rect.right() - 14.0, rect.center().y, label, tone);
+    let (label, tone) = price_badge(
+        state.draft.current_price().is_some(),
+        state.draft.asset().data_delay(),
+    );
+    kit::paint_status_badge(ui, rect.right() - 14.0, rect.center().y, &label, tone);
+}
+
+/// What the current price card says of its price: "Live" only for a market published as it trades.
+fn price_badge(has_price: bool, delay: Option<std::time::Duration>) -> (String, kit::Tone) {
+    match (has_price, delay) {
+        (false, _) => (tr!("No price yet").to_owned(), kit::Tone::Warning),
+        (true, Some(delay)) => (crate::model::labels::data_delay(delay), kit::Tone::Warning),
+        (true, None) => (tr!("Live").to_owned(), kit::Tone::Good),
+    }
 }
 
 /// The value input with its label in front of it, like a row in a settings form.
@@ -425,7 +427,7 @@ fn value_field(ui: &mut egui::Ui, id: Id, label: &str, content: impl FnOnce(&mut
 fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
     let focus = std::mem::take(&mut state.focus_value);
     if state.draft.direction.is_percent() {
-        let id = Id::new("price-alert-percent");
+        let id = Id::unique("price-alert-percent");
         value_field(ui, id, "By", |ui, _| {
             let width = ui.available_width() - 24.0;
             let response =
@@ -461,21 +463,19 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
             ui.add_space(8.0);
             hint(
                 ui,
-                &tr!(
-                    "Fires at {price}",
-                    price = state.draft.currency().format_price(level)
-                ),
+                &tr!("Fires at {price}", price = state.draft.format_price(level)),
                 theme::text_secondary(),
             );
         }
         return;
     }
 
-    let id = Id::new("price-alert-target");
-    let mut currency = state.draft.currency();
+    let id = Id::unique("price-alert-target");
+    let mut unit = state.draft.unit();
+    let asset = state.draft.asset().clone();
     value_field(ui, id, tr!("Target price"), |ui, _| {
         ui.label(kit::text(
-            currency.glyph(),
+            unit.glyph(&asset),
             15.0,
             kit::REGULAR,
             theme::text_secondary(),
@@ -494,10 +494,10 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
             response.request_focus();
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            currency_menu(ui, &mut currency);
+            currency_menu(ui, &asset, &mut unit);
         });
     });
-    state.draft.set_currency(currency);
+    state.draft.set_unit(unit);
     let offsets = state.draft.offset_options();
     if !offsets.is_empty() {
         ui.add_space(8.0);
@@ -530,10 +530,10 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
 }
 
 /// The currency the alert is checked in, as a borderless menu at the end of the price field.
-fn currency_menu(ui: &mut egui::Ui, currency: &mut AlertCurrency) {
+fn currency_menu(ui: &mut egui::Ui, asset: &AlertAsset, unit: &mut PriceUnit) {
     let label = kit::galley(
         ui,
-        currency.code(),
+        &unit.short_label(asset),
         size::BODY - 0.5,
         SEMIBOLD,
         theme::text_primary(),
@@ -561,20 +561,21 @@ fn currency_menu(ui: &mut egui::Ui, currency: &mut AlertCurrency) {
         Icon::ChevronUpDown,
         theme::text_secondary(),
     );
-    let labels: Vec<String> = AlertCurrency::ALL
-        .into_iter()
-        .map(|option| format!("{} \u{2014} {}", option.code(), option.display_name()))
+    let choices = PriceUnit::choices(asset);
+    let labels: Vec<String> = choices
+        .iter()
+        .map(|choice| choice.menu_label(asset))
         .collect();
     kit::fitted_menu(ui, &response, egui::RectAlign::BOTTOM_END, &labels, |ui| {
-        for (option, label) in AlertCurrency::ALL.into_iter().zip(&labels) {
-            let icon = if option == *currency {
+        for (option, label) in choices.iter().copied().zip(&labels) {
+            let icon = if option == *unit {
                 Icon::Check
             } else {
                 Icon::Circle
             };
             // Only the chosen one carries a mark.
-            if kit::menu_item_marked(ui, icon, label, option == *currency) {
-                *currency = option;
+            if kit::menu_item_marked(ui, icon, label, option == *unit) {
+                *unit = option;
                 ui.close();
             }
         }
@@ -629,4 +630,17 @@ fn footer(
         });
     });
     outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_late_price_is_not_called_live() {
+        let late = Some(std::time::Duration::from_secs(900));
+        assert_eq!(price_badge(true, late).0, "15 min delayed");
+        assert_eq!(price_badge(true, None).0, "Live");
+        assert_eq!(price_badge(false, late).0, "No price yet");
+    }
 }

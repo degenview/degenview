@@ -7,7 +7,6 @@ use super::tab_link_menu;
 use super::update_indicator;
 use crate::host::update::UpdateView;
 use crate::i18n::tr;
-use crate::model::InstrumentId;
 use crate::model::tab;
 use crate::model::tab::title::{Detail, TabChart, TabTitleStyle};
 use crate::model::tab::windows::{TabId, WindowId};
@@ -16,10 +15,11 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::shortcut;
 use crate::ui::theme;
+use degenview_market_core::InstrumentId;
 use eframe::egui::{self, Id, Rect, Sense, Ui, Vec2, pos2, vec2};
 use geometry::close_rect;
 use menu::menu_rows;
-use paint::fade_edge;
+use paint::{fade_edge, paint_feet, paint_outline};
 
 mod geometry;
 mod menu;
@@ -54,6 +54,9 @@ pub const COFFEE_URL: &str = "https://degenview.app/support/";
 const SEPARATOR_HEIGHT: f32 = 16.0;
 const TAB_GAP: f32 = 2.0;
 const SIDE_PADDING: f32 = 6.0;
+/// The radius of the curves that run the showing tab out into the bar under it. No more than
+/// [`SIDE_PADDING`], so the end tabs have room for theirs.
+const FOOT: f32 = SIDE_PADDING;
 const CLOSE_SIZE: f32 = 18.0;
 const ICON_SIZE: f32 = 13.0;
 /// An instrument's logo, in a circle.
@@ -63,6 +66,15 @@ const UNDERLINE: f32 = 2.5;
 const TEXT_SIZE: f32 = 12.5;
 /// How long tabs take to slide to a new slot.
 const SLIDE_SECONDS: f32 = 0.1;
+
+/// The panel a window puts its strip in. No separator line of egui's, which would cross the
+/// showing tab: the strip draws its own around it.
+pub fn panel() -> egui::Panel {
+    egui::Panel::top("window_tabs")
+        .exact_size(HEIGHT)
+        .frame(egui::Frame::new())
+        .show_separator_line(false)
+}
 
 /// What a tab shows.
 #[derive(Clone, Debug)]
@@ -206,7 +218,7 @@ impl TabBar<'_> {
         let full = ui.max_rect();
         let ctx = ui.ctx().clone();
         let painter = ui.painter().clone();
-        painter.rect_filled(full, 0.0, theme::chrome());
+        painter.rect_filled(full, 0.0, theme::tab_strip());
         let (maximized, fullscreen) = ui.input(|input| {
             let viewport = input.viewport();
             (
@@ -231,15 +243,8 @@ impl TabBar<'_> {
             ),
         );
 
-        // Empty strip space is the window's title bar. Added first so the tabs, drawn over it,
-        // take the pointer where they are.
-        let background = ui.interact(full, self.id("title-bar"), Sense::click_and_drag());
-        if background.drag_started_by(egui::PointerButton::Primary) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-        }
-        if background.double_clicked() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
-        }
+        // Empty strip space is the window's title bar.
+        chrome::title_bar(ui, full, self.id("title-bar"));
 
         // A tab on its way in takes a slot, so the others narrow and open a gap for it.
         let gap = self.drag.incoming.as_ref().map(|incoming| incoming.slot);
@@ -298,6 +303,14 @@ impl TabBar<'_> {
             }
         }
         self.paint_separators(ui, &rects, gap);
+        // The showing tab while it stands on the bar: a dragged one is lifted off it. Its feet
+        // go after every tab, so a neighbour's hover fill does not cover them.
+        let standing = active_index
+            .filter(|_| self.drag.dragging.is_none_or(|(tab, _)| tab != self.active))
+            .map(|index| rects[index]);
+        if let Some(tab) = standing {
+            paint_feet(ui.painter(), tab);
+        }
         // Drawn last so it passes over its neighbours.
         if let Some((rect, index, tab)) = lifted {
             self.show_tab(ui, rect, (index, tab), true, &mut events);
@@ -318,11 +331,12 @@ impl TabBar<'_> {
         if scroll < max_scroll(slots, strip.width()) - 0.5 {
             fade_edge(&painter, tabs_clip, false);
         }
+        paint_outline(&painter, full, tabs_clip, standing);
         let new_rect = Rect::from_min_size(
             pos2(strip.left() + plus_left, strip.top() + 5.0),
             vec2(NEW_BUTTON_WIDTH - 4.0, strip.height() - 8.0),
         );
-        let new_tab = ui.interact(new_rect, self.id("new"), Sense::click());
+        let new_tab = ui.interact(new_rect, self.id("new"), chrome::title_bar_button());
         let new_tab =
             crate::ui::accessibility::label(new_tab, tr!("New tab")).on_hover_text(tr!("New tab"));
         if new_tab.hovered() {
@@ -364,7 +378,7 @@ impl TabBar<'_> {
                 vec2(SETTINGS_BUTTON_WIDTH - 4.0, full.height() - 8.0),
             );
             let label = shortcut::OPEN_SETTINGS.hint(tr!("Settings"));
-            let button = ui.interact(rect, self.id("settings"), Sense::click());
+            let button = ui.interact(rect, self.id("settings"), chrome::title_bar_button());
             let button = crate::ui::accessibility::label(button, &label).on_hover_text(&label);
             if button.hovered() {
                 painter.rect_filled(rect, 6.0, theme::ink(18));
@@ -405,7 +419,7 @@ impl TabBar<'_> {
                 ),
                 vec2(LINK_BUTTON_WIDTH - 2.0, full.height() - 8.0),
             );
-            let button = ui.interact(rect, self.id(name), Sense::click());
+            let button = ui.interact(rect, self.id(name), chrome::title_bar_button());
             let button = crate::ui::accessibility::label(button, name)
                 .on_hover_text(name)
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -448,7 +462,7 @@ impl TabBar<'_> {
     }
 
     fn id(&self, name: &str) -> Id {
-        Id::new(("window-tab-bar", self.window, name))
+        Id::unique(("window-tab-bar", self.window, name))
     }
 
     /// How far this strip's tabs are scrolled. The wheel or a trackpad over the strip moves them;
@@ -526,11 +540,8 @@ impl TabBar<'_> {
         let close_rect = close_rect(rect);
         let response = ui.interact(rect, self.id("tab").with(tab.id), Sense::click_and_drag());
         let close = ui.interact(close_rect, self.id("close").with(tab.id), Sense::click());
-        let response = crate::ui::accessibility::label_as(
-            response,
-            egui::WidgetType::SelectableLabel,
-            tab.title.clone(),
-        );
+        let response =
+            crate::ui::accessibility::label_as(response, egui::Role::Button, tab.title.clone());
         let close = crate::ui::accessibility::label(close, tr!("Close {title}", title = tab.title));
 
         let look = Look {
@@ -583,7 +594,7 @@ impl TabBar<'_> {
         let rows = menu_rows().map(|label| (label, None));
         // The Tab Linking section at the bottom has a width of its own.
         let section = if tab.linkable {
-            tab_link_menu::WIDTH
+            tab_link_menu::width(ui)
         } else {
             0.0
         };

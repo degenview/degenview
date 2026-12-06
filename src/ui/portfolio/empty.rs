@@ -285,7 +285,7 @@ impl Art<'_> {
     }
 }
 
-/// A picture, a title and one line of explanation in the middle of `area`: what a panel says
+/// A picture, a title and a few words of explanation in the middle of `area`: what a panel says
 /// while it waits for data.
 pub fn compact(ui: &Ui, area: Rect, scene: Scene, title: &str, detail: &str) {
     let heading = kit::galley(
@@ -296,7 +296,8 @@ pub fn compact(ui: &Ui, area: Rect, scene: Scene, title: &str, detail: &str) {
         theme::text_primary(),
         area.width() - 24.0,
     );
-    let body = kit::galley(
+    // Wrapped and centred: what a panel says can be a sentence, in a language longer than English.
+    let body = kit::centered_paragraph(
         ui,
         detail,
         kit::size::SUBHEADLINE,
@@ -313,14 +314,14 @@ pub fn compact(ui: &Ui, area: Rect, scene: Scene, title: &str, detail: &str) {
         scene,
     );
     let mut y = top + picture.y + 8.0;
-    for galley in [heading, body] {
-        ui.painter().galley(
-            pos2(area.center().x - galley.size().x / 2.0, y),
-            galley.clone(),
-            Color32::PLACEHOLDER,
-        );
-        y += galley.size().y + 4.0;
-    }
+    ui.painter().galley(
+        pos2(area.center().x - heading.size().x / 2.0, y),
+        heading.clone(),
+        Color32::PLACEHOLDER,
+    );
+    y += heading.size().y + 4.0;
+    ui.painter()
+        .galley(pos2(area.center().x, y), body, Color32::PLACEHOLDER);
 }
 
 /// How a sample row starts.

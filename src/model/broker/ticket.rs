@@ -3,7 +3,7 @@
 //! means, what is wrong with it, what it would cost) are the crate's `model::ticket`, and each
 //! reason it reports is a value; this module says them. Exact: nothing is rounded to read better.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use degenview_brokers::model::edit::{EditBlock, edit_block};
 use degenview_brokers::model::reducer::{Notice, NoticeKind};
 use degenview_brokers::model::ticket::{TicketField, TicketIssue, TicketProblem};
@@ -98,8 +98,8 @@ pub struct NoticeText {
 pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) -> NoticeText {
     let order: &LiveOrder = &notice.order;
     let side = match order.side {
-        Side::Buy => tr!("Buy"),
-        Side::Sell => tr!("Sell"),
+        Side::Buy => tr_c!("side", "Buy"),
+        Side::Sell => tr_c!("side", "Sell"),
     };
     let base = spec.map_or("", |s| s.base.as_str());
     let size = match order.size {
@@ -141,7 +141,9 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
         NoticeKind::Expired => (tr!("Order expired"), false),
     };
     let body = match (&order.reason, notice.kind) {
-        (Some(reason), NoticeKind::Rejected | NoticeKind::Cancelled) => format!("{what}. {reason}"),
+        (Some(reason), NoticeKind::Rejected | NoticeKind::Cancelled) => {
+            tr!("{what}. {reason}", what = what, reason = reason)
+        }
         (_, NoticeKind::PartiallyFilled) => {
             tr!(
                 "{what}: {filled} filled.",
@@ -172,7 +174,7 @@ pub fn notice_text(notice: &Notice, broker: &str, spec: Option<&ProductSpec>) ->
 pub fn status_label(status: OrderStatus) -> (&'static str, StatusTone) {
     match status {
         OrderStatus::Pending => (tr!("Pending"), StatusTone::Neutral),
-        OrderStatus::Open => (tr!("Open"), StatusTone::Good),
+        OrderStatus::Open => (tr_c!("order status", "Open"), StatusTone::Good),
         OrderStatus::CancelQueued => (tr!("Cancelling"), StatusTone::Warning),
         OrderStatus::EditQueued => (tr!("Updating"), StatusTone::Warning),
         OrderStatus::Filled => (tr!("Filled"), StatusTone::Good),
@@ -222,7 +224,7 @@ pub fn size_text(order: &LiveOrder) -> String {
 /// The type column.
 pub fn type_label(order: &LiveOrder) -> String {
     match order.order_type {
-        OrderType::Market => tr!("Market"),
+        OrderType::Market => tr_c!("order type", "Market"),
         OrderType::Limit if order.post_only => tr!("Limit, post-only"),
         OrderType::Limit => tr!("Limit"),
         OrderType::StopLimit => tr!("Stop-limit"),

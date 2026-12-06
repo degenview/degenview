@@ -4,13 +4,15 @@
 use crate::service::keychain::api_keys::{KeyBackend, MemoryBackend};
 use crate::service::keychain::webhook_secrets::Scope;
 use crate::service::webhook::delivery::SecretStoreError;
+use crate::service::work_queue::JOB_DEADLINE;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// A held call is let go after this, so a test that forgets to release it ends instead of hanging.
-const HOLD: Duration = Duration::from_secs(5);
+/// Longer than any wait on what must not be blocked by it, or letting go would pass that wait.
+const HOLD: Duration = Duration::from_secs(2 * JOB_DEADLINE.as_secs());
 
 pub(crate) struct GatedBackend {
     inner: MemoryBackend,
@@ -55,7 +57,7 @@ impl Gate {
     /// Waits until a call is held inside the backend.
     pub(crate) fn wait_until_held(&self) {
         self.entered
-            .recv_timeout(HOLD)
+            .recv_timeout(JOB_DEADLINE)
             .expect("a call should be held inside the storage");
     }
 
@@ -67,8 +69,8 @@ impl Gate {
 
 impl GatedBackend {
     fn hold(&self) {
-        let _ = crate::lock::lock(&self.entered).send(());
-        let _ = crate::lock::lock(&self.release).recv_timeout(HOLD);
+        let _ = degenview_market_core::lock::lock(&self.entered).send(());
+        let _ = degenview_market_core::lock::lock(&self.release).recv_timeout(HOLD);
     }
 }
 

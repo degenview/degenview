@@ -339,7 +339,7 @@ fn a_us_stock_session_is_the_regular_hours_in_new_york() {
         bars.push(bar(ms(2024, 1, 2, hour, 0), HOUR, 10.0, 11.0, 9.0, 10.5));
     }
     bars.push(bar(ms(2024, 1, 2, 21, 0), HOUR, 1.0, 60.0, 0.1, 1.0));
-    let days = sessions(&bars, HOUR, MarketHours::UsStock, true);
+    let days = sessions(&bars, MarketHours::UsStock, true);
     assert_eq!(days.len(), 1);
     let day = days[0];
     assert_eq!(day.date, (2024, 1, 2));
@@ -358,13 +358,25 @@ fn a_us_stock_session_follows_daylight_saving() {
         bar(ms(2024, 7, 2, 12, 0), HOUR, 1.0, 2.0, 0.5, 1.0),
         bar(ms(2024, 7, 2, 13, 0), HOUR, 10.0, 11.0, 9.0, 10.5),
     ];
-    let days = sessions(&bars, HOUR, MarketHours::UsStock, true);
+    let days = sessions(&bars, MarketHours::UsStock, true);
     assert_eq!(days.len(), 1);
     assert_eq!(days[0].start, 1);
 }
 
+/// `^VIX`'s 09:15 hourly bar is cut at the stock open: it holds nothing of the session, though a
+/// whole hour from its open would reach into it.
 #[test]
-fn a_us_stock_has_no_weekend_sessions_and_notes_the_boundary_open() {
+fn a_bar_cut_short_at_the_open_is_no_part_of_the_session() {
+    // 2 January 2024, New York five hours behind UTC: 09:15 and 09:30.
+    let before = bar(ms(2024, 1, 2, 14, 15), HOUR / 4, 1.0, 50.0, 0.5, 1.0);
+    let open = bar(ms(2024, 1, 2, 14, 30), HOUR, 10.0, 11.0, 9.0, 10.5);
+    let days = sessions(&[before, open], MarketHours::UsStock, true);
+    assert_eq!(days.len(), 1);
+    assert_eq!((days[0].start, days[0].open, days[0].high), (1, 10.0, 11.0));
+}
+
+#[test]
+fn a_us_stock_has_no_weekend_sessions() {
     let saturday = bar(ms(2024, 1, 6, 15, 0), HOUR, 10.0, 11.0, 9.0, 10.5);
     let stats = compute(
         &[saturday],
@@ -374,16 +386,37 @@ fn a_us_stock_has_no_weekend_sessions_and_notes_the_boundary_open() {
         &Filter::default(),
     );
     assert_eq!(stats, Err(Unavailable::NoBars));
-    let tuesday = bar(ms(2024, 1, 2, 15, 0), HOUR, 10.0, 11.0, 9.0, 10.5);
-    let stats = compute(
-        &[tuesday],
-        HOUR,
-        MarketHours::UsStock,
-        Outcome::DayUp,
-        &Filter::default(),
-    )
-    .unwrap();
-    assert!(stats.notes.contains(&Note::BoundaryOpen));
+}
+
+#[test]
+fn hourly_bars_on_the_clock_hour_blur_a_stocks_open_and_bars_cut_on_the_session_do_not() {
+    let compute_for = |open_utc_minutes: i64| {
+        // Tuesday 2 Jan 2024, standard time: the session opens at 14:30 UTC.
+        let first = bar(
+            ms(2024, 1, 2, 0, 0) + open_utc_minutes * 60_000,
+            HOUR,
+            10.0,
+            11.0,
+            9.0,
+            10.5,
+        );
+        compute(
+            &[first],
+            HOUR,
+            MarketHours::UsStock,
+            Outcome::DayUp,
+            &Filter::default(),
+        )
+        .unwrap()
+    };
+    // 14:00 UTC is 09:00 New York: the bar holds the pre-market half hour.
+    assert!(compute_for(14 * 60).notes.contains(&Note::BoundaryOpen));
+    // 14:30 UTC is the open itself.
+    assert!(
+        !compute_for(14 * 60 + 30)
+            .notes
+            .contains(&Note::BoundaryOpen)
+    );
 }
 
 #[test]
@@ -488,7 +521,7 @@ fn names_slugs_and_descriptions_round_trip() {
 
 #[test]
 fn alpaca_is_a_us_stock_and_crypto_is_continuous() {
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
     assert_eq!(
         MarketHours::for_source(DataSource::Alpaca),
         MarketHours::UsStock

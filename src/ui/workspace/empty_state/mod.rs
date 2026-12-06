@@ -10,13 +10,13 @@ mod tiles;
 pub use tabs::Tab;
 
 use crate::i18n::tr;
-use crate::model::market::trend::Trend;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{DataSource, InstrumentId, Timeframe};
 use crate::ui::chart::picker_kit::recents::RecentMarket;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_market_core::market::trend::Trend;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{self, Color32, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 use std::collections::HashMap;
 
@@ -25,6 +25,11 @@ const CONTENT_WIDTH: f32 = 1000.0;
 /// Widest the title and search box grow.
 const HEADER_WIDTH: f32 = 760.0;
 const LAUNCHER_HEIGHT: f32 = 50.0;
+/// The pause button of the trend line: its click target, how far it sits in from the page's top
+/// right corner, and its icon.
+const PAUSE_TARGET: f32 = 28.0;
+const PAUSE_INSET: f32 = 10.0;
+const PAUSE_ICON: f32 = 13.0;
 /// How far the title, everything under it and the trend line sit below the top of the page.
 const PAGE_TOP: f32 = 48.0;
 /// Chips shown per tab; the rest stays reachable from the sidebar or the search.
@@ -35,7 +40,8 @@ pub struct LayoutSummary {
     pub id: u64,
     pub name: String,
     pub chart_count: usize,
-    pub timeframe: Timeframe,
+    /// The timeframes of its charts, as one text (`1D`, or `1h/4h`).
+    pub timeframe: String,
     /// The first few markets, as `(source, symbol)`.
     pub previews: Vec<(DataSource, String)>,
 }
@@ -51,6 +57,8 @@ pub struct EmptyStateInput<'a> {
     /// The last week of markets that have been read, by `InstrumentId::key()`. A market that is
     /// not in it is still loading.
     pub trends: &'a HashMap<String, Trend>,
+    /// The trend line stands still.
+    pub animation_paused: bool,
 }
 
 /// What the page remembers between frames.
@@ -71,6 +79,8 @@ pub enum EmptyStateAction {
     RemoveRecent(usize),
     ClearRecents,
     ShowFavorites,
+    ImportTradingView,
+    SetAnimationPaused(bool),
 }
 
 pub struct EmptyStateOutput {
@@ -84,6 +94,7 @@ pub fn show(ui: &mut Ui, input: &EmptyStateInput, state: &mut EmptyStateState) -
     backdrop::show(
         ui,
         Rect::from_min_max(pos2(area.left(), area.top() + PAGE_TOP), area.max),
+        input.animation_paused,
     );
     let mut frame = tiles::Frame::new(input.trends, area.bottom());
     let mut tab = state.tab.unwrap_or_else(|| tabs::default_tab(input));
@@ -105,6 +116,10 @@ pub fn show(ui: &mut Ui, input: &EmptyStateInput, state: &mut EmptyStateState) -
                     if launcher(ui).clicked() {
                         frame.actions.push(EmptyStateAction::AddChart);
                     }
+                    ui.add_space(12.0);
+                    if import_link(ui).clicked() {
+                        frame.actions.push(EmptyStateAction::ImportTradingView);
+                    }
                 });
                 ui.add_space(24.0);
                 let items = Tab::ALL.map(|tab| (tab, tab.title(), tab.icon()));
@@ -117,10 +132,51 @@ pub fn show(ui: &mut Ui, input: &EmptyStateInput, state: &mut EmptyStateState) -
             });
             ui.add_space(36.0);
         });
+    // After the page, so it stays on top of whatever scrolls under it.
+    if pause_button(ui, pause_rect(area), input.animation_paused).clicked() {
+        frame.actions.push(EmptyStateAction::SetAnimationPaused(
+            !input.animation_paused,
+        ));
+    }
     EmptyStateOutput {
         actions: frame.actions,
         wanted: frame.wanted,
     }
+}
+
+fn pause_rect(area: Rect) -> Rect {
+    Rect::from_min_size(
+        pos2(
+            area.right() - PAUSE_INSET - PAUSE_TARGET,
+            area.top() + PAUSE_INSET,
+        ),
+        Vec2::splat(PAUSE_TARGET),
+    )
+}
+
+/// The bare icon that stops the trend line, or sets it going again.
+fn pause_button(ui: &mut Ui, rect: Rect, paused: bool) -> egui::Response {
+    let (icon, label) = if paused {
+        (Icon::PlayFill, tr!("Play animation"))
+    } else {
+        (Icon::PauseFill, tr!("Pause animation"))
+    };
+    let response = ui
+        .interact(rect, ui.scope_id().with("pause-animation"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let response = crate::ui::accessibility::label(response, label).on_hover_text(label);
+    let color = if response.hovered() || response.has_focus() {
+        theme::text_primary()
+    } else {
+        theme::text_secondary()
+    };
+    icons::paint(
+        ui.painter(),
+        Rect::from_center_size(rect.center(), Vec2::splat(PAUSE_ICON)),
+        icon,
+        color,
+    );
+    response
 }
 
 /// Runs `add` in a column `width` wide (less when there is no room) in the middle of `ui`.
@@ -165,6 +221,43 @@ fn centred_line(ui: &mut Ui, text: &str, font: f32, weight: f32, color: Color32)
         galley,
         color,
     );
+}
+
+/// The way in for someone who already has charts elsewhere: a quiet, centred link.
+fn import_link(ui: &mut Ui) -> egui::Response {
+    let text = tr!("Import from TradingView\u{2026}");
+    let galley = kit::galley(
+        ui,
+        text,
+        size::SUBHEADLINE + 1.0,
+        REGULAR,
+        theme::text_secondary(),
+        ui.available_width(),
+    );
+    let (row, _) =
+        ui.allocate_exact_size(vec2(ui.available_width(), galley.size().y), Sense::hover());
+    let rect = Rect::from_center_size(row.center(), galley.size());
+    let response = ui
+        .interact(
+            rect,
+            ui.scope_id().with("import-tradingview"),
+            Sense::click(),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let response = crate::ui::accessibility::label(response, text);
+    let color = if response.hovered() {
+        theme::text_primary()
+    } else {
+        theme::text_secondary()
+    };
+    ui.painter()
+        .galley_with_override_text_color(rect.min, galley, color);
+    ui.painter().hline(
+        rect.x_range(),
+        rect.bottom(),
+        egui::Stroke::new(1.0, color.gamma_multiply(0.5)),
+    );
+    response
 }
 
 /// A search box that is really a button: it opens the symbol picker, where the typing happens.
@@ -222,6 +315,7 @@ fn launcher(ui: &mut Ui) -> egui::Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::Timeframe;
 
     fn favorite(symbol: &str) -> WatchlistInstrument {
         WatchlistInstrument {
@@ -232,6 +326,7 @@ mod tests {
             display_name: None,
             image_url: None,
             card: None,
+            resolved_name: None,
         }
     }
 
@@ -240,6 +335,9 @@ mod tests {
             symbol: symbol.into(),
             full_symbol: symbol.into(),
             source: DataSource::Binance,
+            base: None,
+            quote: None,
+            names: Default::default(),
         }
     }
 
@@ -248,7 +346,7 @@ mod tests {
             id: 3,
             name: "Majors".into(),
             chart_count: 2,
-            timeframe: Timeframe::DAY_1,
+            timeframe: Timeframe::DAY_1.label(),
             previews: vec![(DataSource::Binance, "BTCUSDT".into())],
         }
     }
@@ -276,6 +374,7 @@ mod tests {
                     recents: if returning { &recents } else { &[] },
                     layouts: if returning { &layouts } else { &[] },
                     trends: &trends,
+                    animation_paused: false,
                 };
                 let mut state = EmptyStateState { tab: Some(tab) };
                 let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -313,8 +412,12 @@ mod tests {
         count
     }
 
-    #[test]
-    fn suggestions_always_include_stocks() {
+    /// One frame of a 1000 x 700 page with `events`: its actions and how soon it wants another.
+    fn frame(
+        ctx: &egui::Context,
+        paused: bool,
+        events: Vec<egui::Event>,
+    ) -> (Vec<EmptyStateAction>, std::time::Duration) {
         let trends = HashMap::new();
         let input = EmptyStateInput {
             favorites: &[],
@@ -322,8 +425,78 @@ mod tests {
             recents: &[],
             layouts: &[],
             trends: &trends,
+            animation_paused: paused,
         };
-        assert_eq!(wanted(&input, Tab::Suggestions), 20);
+        let mut state = EmptyStateState::default();
+        let mut actions = Vec::new();
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(1000.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(raw, |ui| {
+            actions = show(ui, &input, &mut state).actions;
+        });
+        output.textures_delta.clear();
+        let delay = output.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
+        (actions, delay)
+    }
+
+    #[test]
+    fn the_corner_button_pauses_and_plays_the_animation() {
+        for paused in [false, true] {
+            let ctx = egui::Context::default();
+            frame(&ctx, paused, Vec::new());
+            // The central panel's own margin is around the page.
+            let at = pos2(
+                1000.0 - 8.0 - PAUSE_INSET - PAUSE_TARGET / 2.0,
+                8.0 + PAUSE_INSET + PAUSE_TARGET / 2.0,
+            );
+            let press = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            frame(
+                &ctx,
+                paused,
+                vec![egui::Event::PointerMoved(at), press(true)],
+            );
+            let (actions, _) = frame(&ctx, paused, vec![press(false)]);
+            assert_eq!(actions, vec![EmptyStateAction::SetAnimationPaused(!paused)]);
+        }
+    }
+
+    #[test]
+    fn a_paused_page_asks_for_no_frames() {
+        // Enough frames for the scroll bar's own fade to finish.
+        let settled = |paused| {
+            let ctx = egui::Context::default();
+            for _ in 0..20 {
+                frame(&ctx, paused, Vec::new());
+            }
+            frame(&ctx, paused, Vec::new()).1
+        };
+        assert!(settled(false) < std::time::Duration::from_millis(100));
+        assert!(settled(true) > std::time::Duration::from_secs(1));
+    }
+
+    #[test]
+    fn suggestions_always_include_stocks() {
+        use degenview_market_core::market::well_known;
+        let trends = HashMap::new();
+        let input = EmptyStateInput {
+            favorites: &[],
+            hidden_favorites: 0,
+            recents: &[],
+            layouts: &[],
+            trends: &trends,
+            animation_paused: false,
+        };
+        // Every starter coin and stock asks for its week.
+        let starters = well_known::COINS.len() + well_known::STOCKS.len();
+        assert_eq!(wanted(&input, Tab::Suggestions), starters);
     }
 
     #[test]
@@ -336,6 +509,7 @@ mod tests {
             recents: &recents,
             layouts: &[],
             trends: &trends,
+            animation_paused: false,
         };
         let drawn = wanted(&input, Tab::Recent);
         assert!((3..24).contains(&drawn), "{drawn} rows drawn of 24");
@@ -351,6 +525,7 @@ mod tests {
             recents: &[],
             layouts: &[],
             trends: &trends,
+            animation_paused: false,
         };
         // The "more" tile is not a market, so it asks for no week.
         assert_eq!(wanted(&input(3), Tab::Favorites), 2);
@@ -364,6 +539,7 @@ mod tests {
     fn gallery_of_the_page() {
         use crate::ui::render_tests::{Screen, gallery_dir};
         use crate::ui::theme::AppTheme;
+        use degenview_market_core::market::well_known;
         if gallery_dir().is_none() {
             return;
         }
@@ -385,16 +561,13 @@ mod tests {
                 id: 2,
                 name: "Tech stocks".into(),
                 chart_count: 1,
-                timeframe: Timeframe::HOUR_4,
+                timeframe: Timeframe::HOUR_4.label(),
                 previews: vec![(DataSource::Alpaca, "NVDA".into())],
             },
         ];
         // A week for every market on the page: some climbing, some falling.
         let mut trends = HashMap::new();
-        let symbols = [
-            "BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "DOGE", "AVAX", "DOT", "LINK",
-        ];
-        for (index, base) in symbols.iter().enumerate() {
+        for (index, base) in well_known::COINS.map(|coin| coin.ticker).iter().enumerate() {
             let slope = if index % 4 == 1 { -0.6 } else { 1.0 };
             let week: Vec<f32> = (0..7)
                 .map(|day| 10.0 + slope * day as f32 + ((day * 5 + index * 3) % 4) as f32 * 0.7)
@@ -406,11 +579,10 @@ mod tests {
                 );
             }
         }
-        for (index, ticker) in [
-            "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "SPY", "QQQ", "AMD",
-        ]
-        .into_iter()
-        .enumerate()
+        for (index, ticker) in well_known::STOCKS
+            .map(|stock| stock.ticker)
+            .into_iter()
+            .enumerate()
         {
             let slope = if index % 3 == 1 { -0.5 } else { 0.8 };
             let week: Vec<f32> = (0..7)
@@ -438,6 +610,7 @@ mod tests {
                         recents: if returning { &recents } else { &[] },
                         layouts: if returning { &layouts } else { &[] },
                         trends: &trends,
+                        animation_paused: false,
                     };
                     let mut state = EmptyStateState { tab: Some(tab) };
                     let mut last = None;

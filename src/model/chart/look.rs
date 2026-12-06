@@ -4,8 +4,8 @@
 //! (hollow candles' four states, colouring by the previous close, the width a volume candle gets,
 //! where a step turns, where a baseline line crosses) are testable without a window.
 
-use crate::model::Kline;
 use crate::model::chart::kind::{BarSettings, CandleSettings, Rgba};
+use degenview_market_core::Kline;
 
 /// The chart's up and down colours (`ChartAppearance::bullish`/`bearish`, opaque).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -166,22 +166,6 @@ pub fn bar_color(
         .or(if up { settings.up } else { settings.down })
         .unwrap_or_else(|| palette.pick(up))
 }
-
-/// The width of a volume candle's body as a fraction of its slot's candle width: the volume
-/// against the largest in view, never thinner than `MIN_VOLUME_WIDTH` so a quiet bar can still be
-/// seen. Without volume (a missing or all-zero window) every candle is full width, so nothing is
-/// invented from data the source does not have.
-///
-/// TradingView does not document its scaling, so the linear scale against the visible maximum is
-/// this app's own choice.
-pub fn volume_width_fraction(volume: f64, window_max: f64) -> f64 {
-    if !(window_max.is_finite() && window_max > 0.0) || !volume.is_finite() {
-        return 1.0;
-    }
-    (volume / window_max).clamp(MIN_VOLUME_WIDTH, 1.0)
-}
-
-pub const MIN_VOLUME_WIDTH: f64 = 0.12;
 
 /// The high and low a candle is drawn to: the wicks cannot stop short of the body, so values a
 /// script gives that contradict each other are widened to include the open and close.
@@ -404,18 +388,6 @@ mod tests {
             bar_color(&settings, PALETTE, &bar(11.0, 10.0), None, Some(RED)),
             RED
         );
-    }
-
-    #[test]
-    fn volume_widths_scale_against_the_window_and_never_vanish() {
-        assert_eq!(volume_width_fraction(50.0, 100.0), 0.5);
-        assert_eq!(volume_width_fraction(100.0, 100.0), 1.0);
-        assert_eq!(volume_width_fraction(0.0, 100.0), MIN_VOLUME_WIDTH);
-        assert_eq!(volume_width_fraction(500.0, 100.0), 1.0);
-        // No volume anywhere, or not a number: full width rather than invented thinness.
-        assert_eq!(volume_width_fraction(0.0, 0.0), 1.0);
-        assert_eq!(volume_width_fraction(f64::NAN, 100.0), 1.0);
-        assert_eq!(volume_width_fraction(5.0, f64::NAN), 1.0);
     }
 
     #[test]

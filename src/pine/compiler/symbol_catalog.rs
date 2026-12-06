@@ -127,6 +127,7 @@ pub const VARIABLES: &[&str] = &[
     "ta.pvt",
     "ta.wad",
     "ta.wvad",
+    "ta.vwap",
     // Pine variables DegenView cannot supply (reading one gives `na`, with a warning).
     "syminfo.mincontract",
     "syminfo.description",
@@ -180,8 +181,6 @@ pub const OBJECT_TYPES: &[&str] = &[
 /// Pine named constants DegenView's tables do not own. Each evaluates to its own name, so a name
 /// outside this catalog (a typo) is an error rather than a string.
 pub const RESERVED_CONSTANTS: &[&str] = &[
-    "session.regular",
-    "session.extended",
     "runtime.calculation.mode.chart",
     "runtime.calculation.mode.alert",
     "dividends.gross",

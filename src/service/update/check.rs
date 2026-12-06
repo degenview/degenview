@@ -3,10 +3,12 @@
 //! Read-only: it never downloads or installs anything, it only reports where the release page is.
 
 use crate::i18n::{tr, tr_c};
-use crate::model::changelog::{self, Coverage, ListedRelease, ReleaseNotes, Stability, Version};
+use crate::model::changelog::{MAX_NOTES_BYTES, ReleaseNotes, Stability, Version};
 use crate::service::net::http::{self, Retry};
+use crate::service::update::download;
 use serde::Deserialize;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// The recent releases, prereleases included (`/releases/latest` never returns one, and is "the
 /// most recently created stable release", not the highest version).
@@ -15,6 +17,8 @@ const RELEASE_LIST_URL: &str = "https://api.github.com/repos/degenview/degenview
 /// by creation, so a run of release candidates can push the newest stable release past page one.
 const PAGE_SIZE: usize = 30;
 const MAX_PAGES: usize = 3;
+/// How long the notes file may take: a small file, and the update does not wait for it to be seen.
+const NOTES_TIMEOUT: Duration = Duration::from_secs(20);
 /// Where "view release" falls back to when the API reply carries no page URL.
 pub const RELEASES_URL: &str = "https://github.com/degenview/degenview/releases";
 
@@ -86,10 +90,18 @@ pub struct Release {
     pub asset: Option<ReleaseAsset>,
     /// Why the release is only offered for manual download, when it is not installable.
     pub manual_only: Option<&'static str>,
-    /// What changed between the running build (exclusive) and this release (inclusive).
-    pub notes: Arc<ReleaseNotes>,
-    /// What those notes could not read: releases in the range they say nothing about.
-    pub coverage: Coverage,
+    /// The notes file this release carries, when the release workflow published it.
+    pub notes_asset: Option<Box<ReleaseAsset>>,
+    /// What changed between the running build (exclusive) and this release (inclusive), read from
+    /// `notes_asset`. None when the release has no such file or it could not be read.
+    pub notes: Option<Arc<ReleaseNotes>>,
+}
+
+impl Release {
+    /// The release has notes this check could not get, so a later check should try again.
+    pub fn notes_missing(&self) -> bool {
+        self.notes_asset.is_some() && self.notes.is_none()
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -126,8 +138,6 @@ struct ReleaseDto {
     author: Option<AuthorDto>,
     #[serde(default)]
     assets: Vec<AssetDto>,
-    /// The notes the release workflow wrote (`tools/changelog.sh notes`).
-    body: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -135,7 +145,7 @@ struct AuthorDto {
     login: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct AssetDto {
     name: String,
     browser_download_url: String,
@@ -147,8 +157,6 @@ struct AssetDto {
 fn platform_suffix() -> Option<&'static str> {
     if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         Some("-macos-arm64.zip")
-    } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
-        Some("-macos-x64.zip")
     } else if cfg!(all(windows, target_arch = "x86_64")) {
         // The zip `release.yml` builds for Windows: `degenview.exe` at its root.
         Some("-windows-x64.zip")
@@ -170,13 +178,23 @@ fn platform_suffix() -> Option<&'static str> {
 /// The platform's download for the release tagged `tag`: exactly `DegenView-<tag><suffix>`, as
 /// `release.yml` names it. A stale or misnamed file that merely ends in the suffix is not offered.
 fn select_asset(assets: Vec<AssetDto>, tag: &str, suffix: Option<&str>) -> Option<ReleaseAsset> {
+    select_sized(assets, tag, suffix, MAX_ASSET_BYTES)
+}
+
+/// `select_asset` for a file of at most `max_bytes`.
+fn select_sized(
+    assets: Vec<AssetDto>,
+    tag: &str,
+    suffix: Option<&str>,
+    max_bytes: u64,
+) -> Option<ReleaseAsset> {
     let expected = format!("DegenView-{tag}{}", suffix?);
     let asset = assets.into_iter().find(|asset| asset.name == expected)?;
     let sha256 = asset.digest?.strip_prefix("sha256:")?.to_ascii_lowercase();
     let valid = sha256.len() == 64 && sha256.bytes().all(|byte| byte.is_ascii_hexdigit());
     (valid
         && asset.browser_download_url.starts_with(DOWNLOAD_PREFIX)
-        && (1..=MAX_ASSET_BYTES).contains(&asset.size))
+        && (1..=max_bytes).contains(&asset.size))
     .then_some(ReleaseAsset {
         name: asset.name,
         url: asset.browser_download_url,
@@ -197,12 +215,60 @@ pub fn github_headers() -> [(&'static str, &'static str); 3] {
     ]
 }
 
-/// Blocking: up to `MAX_PAGES` GETs. Call it from a worker thread.
-pub fn check(current: &str, channel: Channel) -> UpdateOutcome {
-    check_pages(current, channel, |page| {
+/// Blocking: up to `MAX_PAGES` GETs, and the notes file of an update on offer. Call it from a worker
+/// thread. `previous` is what the last check found: its notes are kept when the release still
+/// carries the same file.
+pub fn check(current: &str, channel: Channel, previous: Option<&Release>) -> UpdateOutcome {
+    let outcome = check_pages(current, channel, |page| {
         let url = format!("{RELEASE_LIST_URL}?per_page={PAGE_SIZE}&page={page}");
         http::get_text(&url, &github_headers(), Retry::Transient)
-    })
+    });
+    with_notes(outcome, current, previous, download_notes)
+}
+
+/// `outcome` with the notes of an update on offer: the previous check's when the file is the same,
+/// else the file's, as `fetch` returns it. A notes file that cannot be had never hides the update.
+fn with_notes(
+    outcome: UpdateOutcome,
+    current: &str,
+    previous: Option<&Release>,
+    fetch: impl Fn(&ReleaseAsset) -> Option<Vec<u8>>,
+) -> UpdateOutcome {
+    let UpdateOutcome::Available(mut release) = outcome else {
+        return outcome;
+    };
+    let Some(asset) = &release.notes_asset else {
+        return UpdateOutcome::Available(release);
+    };
+    release.notes = match previous {
+        Some(known) if known.notes_asset.as_ref() == Some(asset) && known.notes.is_some() => {
+            known.notes.clone()
+        }
+        _ => read_notes(&release, asset, current, fetch),
+    };
+    UpdateOutcome::Available(release)
+}
+
+fn read_notes(
+    release: &Release,
+    asset: &ReleaseAsset,
+    current: &str,
+    fetch: impl Fn(&ReleaseAsset) -> Option<Vec<u8>>,
+) -> Option<Arc<ReleaseNotes>> {
+    let bytes = fetch(asset)?;
+    // The file is the one GitHub digested at upload, and an immutable release cannot change it.
+    if bytes.len() as u64 != asset.size
+        || crate::model::encoding::sha256_hex(&bytes) != asset.sha256
+    {
+        return None;
+    }
+    let running = Version::parse(current)?;
+    let offered = Version::parse(&release.version)?;
+    ReleaseNotes::read(&bytes, &running, &offered).map(Arc::new)
+}
+
+fn download_notes(asset: &ReleaseAsset) -> Option<Vec<u8>> {
+    download::get_within(&asset.url, asset.size, NOTES_TIMEOUT, &|_| {}).ok()
 }
 
 /// `check` over a page source, so the paging is tested without a network.
@@ -218,18 +284,12 @@ fn check_pages(
         ));
     };
     let mut releases = Vec::new();
-    // Whether the list was read to where this build's own history starts or to its end. Running out
-    // of pages first leaves releases unread that the offered version's notes may depend on.
-    let mut reached_end = false;
     for page in 1..=MAX_PAGES {
         let body = match fetch(page) {
             Ok(body) => body,
             // No published release yet (or repository not public): nothing newer exists. Past the
             // first page it only means the list ended.
-            Err(http::Error::Status(404)) => {
-                reached_end = true;
-                break;
-            }
+            Err(http::Error::Status(404)) => break,
             Err(http::Error::Status(403 | 429)) => {
                 return UpdateOutcome::Failed(
                     tr!("GitHub is rate limiting requests. Try again later.").to_owned(),
@@ -250,11 +310,10 @@ fn check_pages(
             .any(|release| is_release_of(release, &running));
         releases.extend(listed);
         if last || reached_history {
-            reached_end = true;
             break;
         }
     }
-    pick(releases, &running, channel, !reached_end)
+    pick(releases, &running, channel)
 }
 
 fn parse_page(body: &str) -> Option<Vec<ReleaseDto>> {
@@ -284,12 +343,7 @@ fn offered_version(release: &ReleaseDto, channel: Channel) -> Option<Version> {
     (consistent && channel.accepts(&version)).then_some(version)
 }
 
-fn pick(
-    mut releases: Vec<ReleaseDto>,
-    running: &Version,
-    channel: Channel,
-    history_incomplete: bool,
-) -> UpdateOutcome {
+fn pick(mut releases: Vec<ReleaseDto>, running: &Version, channel: Channel) -> UpdateOutcome {
     // A tag this version cannot read, or that no channel offers, is skipped rather than failing
     // the whole check: one stray tag must not stop updates.
     let newest = releases
@@ -299,15 +353,7 @@ fn pick(
         .max_by(|(a, _), (b, _)| a.cmp(b));
     match newest {
         Some((latest, at)) if latest > *running => {
-            let listed = releases.iter().map(|release| ListedRelease {
-                tag: &release.tag_name,
-                draft: release.draft,
-                trusted: by_release_workflow(release),
-                body: release.body.as_deref().unwrap_or_default(),
-            });
-            let (notes, coverage) =
-                changelog::notes_for_range(listed, running, &latest, history_incomplete);
-            UpdateOutcome::Available(offer(releases.swap_remove(at), notes, coverage))
+            UpdateOutcome::Available(offer(releases.swap_remove(at)))
         }
         _ => UpdateOutcome::UpToDate,
     }
@@ -323,7 +369,7 @@ fn by_release_workflow(release: &ReleaseDto) -> bool {
     })
 }
 
-fn offer(release: ReleaseDto, notes: ReleaseNotes, coverage: Coverage) -> Release {
+fn offer(release: ReleaseDto) -> Release {
     // Only install what cannot be swapped after publishing and that the release workflow published;
     // anything else is left to a manual download.
     let manual_only = if !release.immutable {
@@ -342,6 +388,13 @@ fn offer(release: ReleaseDto, notes: ReleaseNotes, coverage: Coverage) -> Releas
     } else {
         Vec::new()
     };
+    let notes_asset = select_sized(
+        assets.clone(),
+        &release.tag_name,
+        Some("-notes.json"),
+        MAX_NOTES_BYTES,
+    )
+    .map(Box::new);
     Release {
         version: release
             .tag_name
@@ -354,8 +407,8 @@ fn offer(release: ReleaseDto, notes: ReleaseNotes, coverage: Coverage) -> Releas
             .unwrap_or_else(|| RELEASES_URL.to_owned()),
         asset: select_asset(assets, &release.tag_name, platform_suffix()),
         manual_only,
-        notes: Arc::new(notes),
-        coverage,
+        notes_asset,
+        notes: None,
         tag: release.tag_name,
     }
 }
@@ -373,11 +426,11 @@ mod tests {
         let digest = format!("sha256:{}", "ab".repeat(32));
         let assets: Vec<String> = [
             "macos-arm64.zip",
-            "macos-x64.zip",
             "windows-x64.zip",
             "windows-arm64.zip",
             "linux-x64.tar.gz",
             "linux-arm64.tar.gz",
+            "notes.json",
         ]
         .iter()
         .map(|platform| {
@@ -610,11 +663,10 @@ mod tests {
         let found = available(outcome);
         assert_eq!(found.version, "0.6.0-rc.40");
         assert_eq!(reads.get(), 2, "the hotfix is not this build's release");
-        assert!(!found.coverage.history_incomplete);
     }
 
     #[test]
-    fn a_running_build_that_is_not_listed_reads_every_page_and_says_the_history_is_cut_short() {
+    fn a_running_build_that_is_not_listed_reads_every_page() {
         // A local or unpublished build: no release carries its version, so nothing says where
         // its history starts and the older releases on the list prove nothing.
         let mut all = vec![reply("v0.5.2")];
@@ -622,7 +674,7 @@ mod tests {
         let reads = std::cell::Cell::new(0);
         let outcome = check_pages("0.5.1-dev", Channel::Stable, paged(all, &reads));
         assert_eq!(reads.get(), MAX_PAGES);
-        assert!(available(outcome).coverage.history_incomplete);
+        assert_eq!(available(outcome).version, "0.5.2");
     }
 
     #[test]
@@ -631,45 +683,6 @@ mod tests {
         let outcome = check_pages("0.5.1", Channel::Stable, paged(candidates(200), &reads));
         assert_eq!(outcome, UpdateOutcome::UpToDate);
         assert_eq!(reads.get(), MAX_PAGES);
-    }
-
-    /// Whether the offered update's notes say the list of releases they came from was cut short.
-    fn history_incomplete(all: Vec<String>) -> bool {
-        let reads = std::cell::Cell::new(0);
-        let outcome = check_pages("0.5.1", Channel::Stable, paged(all, &reads));
-        available(outcome).coverage.history_incomplete
-    }
-
-    #[test]
-    fn running_out_of_pages_before_the_running_version_marks_the_history_incomplete() {
-        let mut all = vec![reply("v0.5.2")];
-        all.extend(candidates(MAX_PAGES * PAGE_SIZE - 1));
-        assert_eq!(all.len(), MAX_PAGES * PAGE_SIZE);
-        assert!(history_incomplete(all));
-    }
-
-    #[test]
-    fn a_list_that_ends_or_reaches_the_running_version_is_complete() {
-        // A short last page: the list is all there is.
-        let mut short = vec![reply("v0.5.2")];
-        short.extend(candidates(PAGE_SIZE + 9));
-        assert!(!history_incomplete(short));
-        // The running version on the last page read: what is left is older than it.
-        let mut reached = vec![reply("v0.5.2")];
-        reached.extend(candidates(MAX_PAGES * PAGE_SIZE - 3));
-        reached.push(reply("v0.5.1"));
-        reached.push(reply("v0.5.0"));
-        assert_eq!(reached.len(), MAX_PAGES * PAGE_SIZE);
-        assert!(!history_incomplete(reached));
-        // A page past the first that does not exist: the list ended on a page boundary.
-        let mut first = vec![reply("v0.5.2")];
-        first.extend(candidates(PAGE_SIZE - 1));
-        let first = list(&first);
-        let ended = check_pages("0.5.1", Channel::Stable, |page| match page {
-            1 => Ok(first.clone()),
-            _ => Err(http::Error::Status(404)),
-        });
-        assert!(!available(ended).coverage.history_incomplete);
     }
 
     #[test]
@@ -697,7 +710,6 @@ mod tests {
         let workflow = include_str!("../../../.github/workflows/release.yml");
         for suffix in [
             "macos-arm64.zip",
-            "macos-x64.zip",
             "windows-x64.zip",
             "windows-arm64.zip",
             "linux-x64.tar.gz",
@@ -746,7 +758,7 @@ mod tests {
         let digest = format!("sha256:{}", "AB".repeat(32));
         let assets = vec![
             asset(
-                "DegenView-v1.0.0-macos-x64.zip",
+                "DegenView-v1.0.0-windows-x64.zip",
                 "v1.0.0/x64",
                 10,
                 Some(&digest),
@@ -890,126 +902,158 @@ mod tests {
         assert!(select_asset(vec![asset(name, "x", 5, Some(&digest))], "v1.0.0", None).is_none());
     }
 
-    /// `reply` with the notes `body` set, as the workflow writes them.
-    fn noted(reply: String, body: &str) -> String {
+    /// A notes file for `tag`'s update, as the workflow would publish it.
+    fn notes_file(tag: &str) -> Vec<u8> {
+        serde_json::json!({"versions": [
+            {"version": tag.trim_start_matches('v'), "date": "2026-11-20", "changes": [
+                {"kind": "new", "rank": 5, "text": {"en": "Something new."}}
+            ]},
+            {"version": "0.5.1", "date": "2026-11-01", "changes": []},
+        ]})
+        .to_string()
+        .into_bytes()
+    }
+
+    /// `reply` with the notes asset describing `bytes`.
+    fn with_notes_file(reply: String, bytes: &[u8]) -> String {
         let mut release: serde_json::Value = serde_json::from_str(&reply).unwrap();
-        release["body"] = body.into();
+        for asset in release["assets"].as_array_mut().unwrap() {
+            if asset["name"].as_str().unwrap().ends_with("-notes.json") {
+                asset["size"] = bytes.len().into();
+                asset["digest"] =
+                    format!("sha256:{}", crate::model::encoding::sha256_hex(bytes)).into();
+            }
+        }
         release.to_string()
     }
 
-    fn changes(version: &str, new: &[&str], fixed: &[&str]) -> String {
-        let mut text = format!("## {version} (2026-11-20)\n");
-        for (title, lines) in [("New", new), ("Fixed", fixed)] {
-            if !lines.is_empty() {
-                text.push_str(&format!("\n### {title}\n\n"));
-                for line in lines {
-                    text.push_str(&format!("- {line}\n"));
-                }
-            }
-        }
-        text
-    }
-
-    fn release_noted(tag: &str, body: &str) -> String {
-        noted(reply(tag), body)
+    fn offered(tag: &str, bytes: &[u8]) -> UpdateOutcome {
+        eval(
+            &[with_notes_file(reply(tag), bytes)],
+            "0.5.1",
+            Channel::Stable,
+        )
     }
 
     #[test]
-    fn an_update_carries_the_changes_after_the_running_version_up_to_the_offered_one() {
-        let releases = [
-            release_noted(
-                "v0.6.0-rc.3",
-                &changes("0.6.0-rc.3", &["Three."], &["Fix three."]),
-            ),
-            release_noted("v0.6.0-rc.2", &changes("0.6.0-rc.2", &["Two."], &[])),
-            release_noted("v0.6.0-rc.1", &changes("0.6.0-rc.1", &["One."], &[])),
-            release_noted("v0.5.1", &changes("0.5.1", &["Already installed."], &[])),
-        ];
-        let release = available(eval(&releases, "0.5.1", Channel::ReleaseCandidate));
-        assert_eq!(release.notes.new, ["Three.", "Two.", "One."]);
-        assert_eq!(release.notes.fixed, ["Fix three."]);
-        // Only what the running build lacks.
-        let release = available(eval(&releases, "0.6.0-rc.1", Channel::ReleaseCandidate));
-        assert_eq!(release.notes.new, ["Three.", "Two."]);
+    fn an_update_carries_the_notes_file_of_its_release() {
+        let bytes = notes_file("v0.6.0");
+        let asked = std::cell::RefCell::new(Vec::new());
+        let outcome = with_notes(offered("v0.6.0", &bytes), "0.5.1", None, |asset| {
+            asked.borrow_mut().push(asset.name.clone());
+            Some(bytes.clone())
+        });
+        let release = available(outcome);
+        assert_eq!(*asked.borrow(), ["DegenView-v0.6.0-notes.json"]);
+        let notes = release.notes.clone().expect("notes");
+        assert_eq!(notes.groups.len(), 1);
+        assert_eq!(notes.groups[0].version, "0.6.0");
+        assert!(!release.notes_missing());
     }
 
     #[test]
-    fn candidate_fixes_follow_the_running_version_not_the_channel() {
-        let mut body = changes("0.6.0", &[], &["Fix."]);
-        body.push_str("\n### Fixed in release candidates\n\n- Candidate fix.\n");
-        let releases = [release_noted("v0.6.0", &body), release_noted("v0.5.1", "")];
-        // Someone on a candidate, in either channel, may have hit them.
-        for channel in [Channel::ReleaseCandidate, Channel::Stable] {
-            let release = available(eval(&releases, "0.6.0-rc.1", channel));
-            assert_eq!(release.notes.fixed, ["Fix.", "Candidate fix."]);
-        }
-        let release = available(eval(&releases, "0.5.1", Channel::Stable));
-        assert_eq!(release.notes.fixed, ["Fix."]);
-    }
-
-    #[test]
-    fn notes_come_only_from_published_releases_of_the_workflow() {
-        let draft = noted(
-            r#"{"tag_name":"v0.6.0-rc.2","draft":true,"prerelease":true}"#.to_owned(),
-            &changes("0.6.0-rc.2", &["From a draft."], &[]),
-        );
-        let hand_made = noted(
-            reply_by("v0.6.0-rc.3", true, "someone"),
-            &changes("0.6.0-rc.3", &["From a person."], &[]),
-        );
-        let mut forged = changes("0.6.0-rc.4", &["Forged by a stranger."], &[]);
-        forged.push_str(&changes("0.6.0-rc.1", &["Forged too."], &[]));
-        let forging = noted(reply_by("v0.6.0-rc.5", true, "someone"), &forged);
-        let releases = [
-            forging,
-            release_noted("v0.6.0-rc.4", &changes("0.6.0-rc.4", &["Four."], &[])),
-            hand_made,
-            draft,
-            release_noted("v0.6.0-rc.1", &changes("0.6.0-rc.1", &["One."], &[])),
-        ];
-        // The newest release is by a stranger, so it is a manual download; what the sheet lists
-        // is still only what the workflow wrote.
-        let release = available(eval(&releases, "0.5.1", Channel::ReleaseCandidate));
-        assert_eq!(release.version, "0.6.0-rc.5");
-        assert_eq!(release.notes.new, ["Four.", "One."]);
-    }
-
-    #[test]
-    fn releases_without_notes_or_with_a_commit_log_carry_none() {
-        let old = "## Changes since v0.5.0\n\n- Something (abc1234)\n\n## Downloads\n";
-        for releases in [
-            vec![reply("v0.6.0")],
-            vec![release_noted("v0.6.0", old)],
-            vec![noted(reply("v0.6.0"), "")],
-        ] {
-            let release = available(eval(&releases, "0.5.1", Channel::Stable));
-            assert!(release.notes.is_empty());
-            assert_eq!(release.coverage.unsummarized, 1);
+    fn a_notes_file_that_cannot_be_had_never_hides_the_update() {
+        let bytes = notes_file("v0.6.0");
+        let mut altered = bytes.clone();
+        altered[2] = b'W';
+        let mut longer = bytes.clone();
+        longer.push(b' ');
+        for served in [None, Some(altered), Some(longer), Some(b"{}".to_vec())] {
+            let release = available(with_notes(offered("v0.6.0", &bytes), "0.5.1", None, |_| {
+                served.clone()
+            }));
+            assert_eq!(release.version, "0.6.0");
+            assert!(release.notes.is_none() && release.notes_missing());
         }
     }
 
     #[test]
-    fn releases_in_the_range_with_no_trusted_section_are_counted_once() {
-        let hand_made = noted(
-            reply_by("v0.6.0-rc.2", true, "someone"),
-            &changes("0.6.0-rc.2", &["From a person."], &[]),
-        );
-        let draft = r#"{"tag_name":"v0.6.0-rc.5","draft":true,"prerelease":true}"#.to_owned();
-        let releases = [
-            draft,
-            release_noted("v0.6.0-rc.4", &changes("0.6.0-rc.4", &["Four."], &[])),
-            reply("v0.6.0-rc.3"),
-            hand_made,
-            release_noted("v0.6.0-rc.1", &changes("0.6.0-rc.1", &["One."], &[])),
-            reply("v0.6.0-rc.1"),
-            reply("v0.5.1"),
-            reply("v0.5.0"),
-        ];
-        // rc.3 has no notes and rc.2's are not the workflow's; a draft, the duplicate rc.1 and the
-        // releases up to the running one are not gaps.
-        let release = available(eval(&releases, "0.5.1", Channel::ReleaseCandidate));
-        assert_eq!(release.notes.new, ["Four.", "One."]);
-        assert_eq!(release.coverage.unsummarized, 2);
+    fn a_file_without_the_offered_version_is_no_notes() {
+        let bytes = notes_file("v0.5.9");
+        let release = available(with_notes(offered("v0.6.0", &bytes), "0.5.1", None, |_| {
+            Some(bytes.clone())
+        }));
+        assert!(release.notes.is_none());
+    }
+
+    #[test]
+    fn only_an_immutable_release_of_the_workflow_has_its_notes_fetched() {
+        let bytes = notes_file("v0.6.0");
+        let fetched = std::cell::Cell::new(0);
+        for (immutable, author) in [(false, "github-actions[bot]"), (true, "someone")] {
+            let reply = with_notes_file(reply_by("v0.6.0", immutable, author), &bytes);
+            let outcome = eval(&[reply], "0.5.1", Channel::Stable);
+            let release = available(with_notes(outcome, "0.5.1", None, |_| {
+                fetched.set(fetched.get() + 1);
+                Some(bytes.clone())
+            }));
+            assert!(release.notes_asset.is_none() && release.notes.is_none());
+            assert!(
+                !release.notes_missing(),
+                "a manual download has none to miss"
+            );
+        }
+        assert_eq!(fetched.get(), 0);
+    }
+
+    #[test]
+    fn a_release_without_a_notes_file_is_offered_without_notes() {
+        let mut release: serde_json::Value = serde_json::from_str(&reply("v0.6.0")).unwrap();
+        release["assets"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|asset| !asset["name"].as_str().unwrap().ends_with("-notes.json"));
+        let outcome = eval(&[release.to_string()], "0.5.1", Channel::Stable);
+        let release = available(with_notes(outcome, "0.5.1", None, |_| {
+            panic!("nothing to fetch")
+        }));
+        assert!(release.notes.is_none() && !release.notes_missing());
+    }
+
+    #[test]
+    fn the_same_file_is_not_downloaded_again_but_a_new_one_is() {
+        let bytes = notes_file("v0.6.0");
+        let known = available(with_notes(offered("v0.6.0", &bytes), "0.5.1", None, |_| {
+            Some(bytes.clone())
+        }));
+        let again = available(with_notes(
+            offered("v0.6.0", &bytes),
+            "0.5.1",
+            Some(&known),
+            |_| panic!("the file is already read"),
+        ));
+        assert_eq!(again.notes, known.notes);
+
+        // The same version with a different file (a new run of the workflow) is read afresh.
+        let other = serde_json::json!({"versions": [
+            {"version": "0.6.0", "date": "2026-11-21", "changes": []}
+        ]})
+        .to_string()
+        .into_bytes();
+        let fetched = std::cell::Cell::new(0);
+        let fresh = available(with_notes(
+            offered("v0.6.0", &other),
+            "0.5.1",
+            Some(&known),
+            |_| {
+                fetched.set(fetched.get() + 1);
+                Some(other.clone())
+            },
+        ));
+        assert_eq!(fetched.get(), 1);
+        assert_ne!(fresh.notes, known.notes);
+
+        // A previous check that found no notes is tried again.
+        let failed = available(with_notes(offered("v0.6.0", &bytes), "0.5.1", None, |_| {
+            None
+        }));
+        let retried = available(with_notes(
+            offered("v0.6.0", &bytes),
+            "0.5.1",
+            Some(&failed),
+            |_| Some(bytes.clone()),
+        ));
+        assert!(retried.notes.is_some());
     }
 
     #[test]

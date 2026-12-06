@@ -1,5 +1,3 @@
-use super::crosshair::flow_readout;
-use super::header::change_text;
 use super::*;
 
 #[test]
@@ -14,15 +12,15 @@ fn contained_center_keeps_an_item_inside_the_bounds() {
 #[test]
 fn the_refresh_warning_names_rate_limits() {
     use super::{DataSource, ProviderError, refresh_warning_text};
-    use crate::service::net::http;
+    use degenview_market::ports::http;
     let source = DataSource::CoinMarketCap;
-    let limited = ProviderError::CoinMarketCap(http::Error::Status(429));
+    let limited = ProviderError::http(source, http::Error::Status(429));
     assert_eq!(
         refresh_warning_text(&limited, source, true),
         "CoinMarketCap rate limit reached · showing the last result"
     );
-    let timeout = ProviderError::other("timeout");
-    assert!(refresh_warning_text(&timeout, source, true).ends_with("(timeout)"));
+    let timeout = ProviderError::http(source, http::Error::Network("timeout".to_owned()));
+    assert!(refresh_warning_text(&timeout, source, true).ends_with("(Network error: timeout)"));
     assert!(!refresh_warning_text(&timeout, source, false).contains("timeout"));
 }
 
@@ -38,31 +36,6 @@ fn preview_inputs_set_before_the_source_still_apply() {
     card.set_pine_source(None);
     card.set_pine_source(Some("indicator(\"x\")".into()));
     assert_eq!(card.instances[0].input_values(), inputs);
-}
-
-#[test]
-fn readout_flows_onto_rows_without_exceeding_the_width() {
-    let widths = [40.0, 40.0, 40.0, 40.0, 50.0];
-    // One row when it all fits.
-    assert!(
-        flow_readout(&widths, 10.0, 1000.0)
-            .iter()
-            .all(|(row, _)| *row == 0)
-    );
-    // Narrow: breaks between items, every row within the limit.
-    let placed = flow_readout(&widths, 10.0, 100.0);
-    assert_eq!(placed[0], (0, 0.0));
-    assert_eq!(placed[1], (0, 50.0));
-    assert_eq!(placed[2], (1, 0.0));
-    for ((row, x), width) in placed.iter().zip(widths) {
-        assert!(*row <= 2 && x + width <= 100.0);
-    }
-    // An item wider than the limit gets its own row rather than looping.
-    assert_eq!(
-        flow_readout(&[200.0, 20.0], 10.0, 100.0),
-        [(0, 0.0), (1, 0.0)]
-    );
-    assert!(flow_readout(&[], 10.0, 100.0).is_empty());
 }
 
 fn candle(open: f64, close: f64) -> Kline {
@@ -143,6 +116,7 @@ fn slots_an_overlay_script_reserves_past_the_last_bar_narrow_every_slot_and_exte
     card.script_extent = OverlayExtent {
         future_bars: 10,
         values: vec![9.0],
+        ..OverlayExtent::default()
     };
     let with_script = card
         .view(
@@ -158,6 +132,125 @@ fn slots_an_overlay_script_reserves_past_the_last_bar_narrow_every_slot_and_exte
         with_script.scale.maximum > 9.0,
         "a drawn price fits the scale"
     );
+}
+
+#[test]
+fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
+    let mut card = ChartCard::default();
+    let candles: Vec<Kline> = (0..50).map(|i| point(i, 1.0 + i as f64 * 0.01)).collect();
+    let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 400.0));
+    let view = |card: &ChartCard| {
+        card.view(
+            card.framing(),
+            &candles,
+            (plot, 0.0),
+            PriceScaleMode::Regular,
+            ChartType::Candles,
+        )
+        .expect("view")
+    };
+    let bare = view(&card);
+    let highest = 1.49;
+    let before = bare.scale.y(highest);
+    // A huge square over its bar: 75 points to its centre, half its 51, and 3 past it.
+    let huge = crate::ui::pine::geometry::ShownMarker {
+        location: crate::pine::outputs::MarkerLocation::AboveBar,
+        shape: crate::pine::outputs::MarkerShape::Square,
+        size: crate::pine::outputs::Size::Huge,
+        character: false,
+        lines: 0,
+    };
+    card.script_extent.markers = vec![huge];
+    let roomy = view(&card);
+    let after = roomy.scale.y(highest);
+    // The margins are shares of the plot, so the price lands that much lower exactly.
+    assert!(
+        (after - before - 103.5).abs() < 0.5,
+        "{before} then {after}"
+    );
+    // The bottom margin stays where it was.
+    let low = |view: &super::view::View| view.scale.y(1.0);
+    assert!((low(&roomy) - low(&bare)).abs() < 0.5);
+    // A `label.new` bubble asks too, and beside a marker the larger of the two counts.
+    let bubble = crate::ui::pine::geometry::ShownLabel {
+        style: crate::pine::outputs::LabelStyle::LabelDown,
+        size: crate::pine::outputs::Size::Huge,
+        yloc: crate::pine::outputs::YLocation::Price,
+    };
+    card.script_extent.labels = vec![bubble];
+    assert_eq!(
+        view(&card).scale.y(highest),
+        after,
+        "the marker asks for more"
+    );
+    card.script_extent.markers = Vec::new();
+    let labelled = view(&card).scale.y(highest);
+    assert!(
+        (labelled - before - 25.0).abs() < 0.5,
+        "{before} then {labelled}"
+    );
+    card.script_extent.labels = Vec::new();
+    // However much the markers ask for, the candles keep what TradingView leaves them.
+    card.script_extent.markers = vec![crate::ui::pine::geometry::ShownMarker {
+        lines: 1_000,
+        ..huge
+    }];
+    let crowded = view(&card);
+    let share = (crowded.scale.y(1.0) - crowded.scale.y(highest)) / plot.height();
+    let margins = card.appearance.canvas.margins;
+    let left = 1.0 - f64::from(margins.top + margins.bottom) / 100.0;
+    let kept = (1.0 - crate::model::chart::canvas::MARKER_ROOM_SHARE) * left;
+    assert!((f64::from(share) - kept).abs() < 0.01, "{share} {kept}");
+}
+
+#[test]
+fn a_script_panes_scale_makes_room_for_its_markers() {
+    use crate::pine::compiler::program::VisualOutput;
+    use crate::pine::outputs::{
+        DISPLAY_PANE, MarkerKind, MarkerLocation, MarkerOutput, MarkerShape, Size,
+    };
+    use crate::ui::pine::geometry::VisibleBars;
+    let marker = |location| MarkerOutput {
+        id: 0,
+        kind: MarkerKind::Shape,
+        title: None,
+        values: vec![true, true],
+        character: None,
+        color: 0xFF00_00FF,
+        location,
+        style: MarkerShape::Square,
+        prices: vec![Some(10.0), Some(20.0)],
+        colors: Vec::new(),
+        size: Size::Huge,
+        texts: Vec::new(),
+        text_colors: Vec::new(),
+        offset: 0,
+        show_last: None,
+        display: DISPLAY_PANE,
+        force_overlay: false,
+    };
+    let visible = VisibleBars {
+        count: 2,
+        tail: 0,
+        future: 0,
+    };
+    let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 200.0));
+    // How far under the pane's top the value 20 is drawn.
+    let under_top = |location| {
+        let pine = VisualOutput {
+            bar_count: 2,
+            markers: vec![marker(MarkerLocation::Absolute), marker(location)],
+            ..VisualOutput::default()
+        };
+        super::scripts::pane_scale(&pine, visible, &[], plot, 6.0).y(20.0)
+    };
+    // Half of a huge square and 3 points, past the usual padding on each side.
+    let roomy = under_top(MarkerLocation::Absolute);
+    assert!(roomy > 28.5 + 10.0, "{roomy}");
+    // A marker on the margin line grows inwards and asks for nothing more.
+    assert_eq!(under_top(MarkerLocation::Top), roomy);
+    // One hanging off a bar asks for its room, as on the chart.
+    assert!(under_top(MarkerLocation::AboveBar) > roomy);
 }
 
 #[test]
@@ -195,7 +288,10 @@ fn the_price_scale_starts_below_the_header_while_the_plot_reaches_the_top() {
     let mut card = ChartCard::default();
     card.set_top_inset(HEADER_HEIGHT);
     card.set_snapshot_size_for_tests(Vec2::new(500.0, 345.0));
-    assert_eq!(card.snapshot_size(), Vec2::new(500.0, 300.0));
+    assert_eq!(
+        card.snapshot_size(),
+        Vec2::new(500.0, 345.0 - HEADER_HEIGHT)
+    );
     assert_eq!(card.below_header(plot).top(), plot.top() + HEADER_HEIGHT);
 }
 
@@ -230,13 +326,19 @@ fn the_price_range_covers_every_line_not_only_the_candles() {
     assert!(with_lines > 0.9 && with_lines > alone);
 }
 
+/// The leading choice's name and newest value.
+fn leader(card: &ChartCard) -> Option<(&str, f64)> {
+    card.leading_line()
+        .map(|(line, last)| (line.label.as_str(), last.close))
+}
+
 #[test]
 fn replay_cuts_lines_at_the_cutoff_and_the_leader_follows() {
     let mut card = ChartCard::default();
     card.set_series(two_lines());
-    assert_eq!(card.leading_choice(), Some(("Hold", 0.9)));
+    assert_eq!(leader(&card), Some(("Hold", 0.9)));
     card.set_series_cutoff(Some(0));
-    assert_eq!(card.leading_choice(), Some(("Hold", 0.5)));
+    assert_eq!(leader(&card), Some(("Hold", 0.5)));
     assert_eq!(card.series_points(&card.series[0]).count(), 1);
 }
 
@@ -258,35 +360,20 @@ fn a_title_replaces_the_market_id_in_the_header() {
 }
 
 #[test]
-fn header_change_uses_visible_closes_after_pan_and_zoom() {
+fn the_visible_change_uses_visible_closes_after_pan_and_zoom() {
     let candles = [
         candle(80.0, 100.0),
         candle(105.0, 110.0),
         candle(95.0, 90.0),
         candle(115.0, 120.0),
     ];
-    let percent =
-        |count, offset| visible_price_move(&candles, count, offset, 0).map(|(_, percent)| percent);
+    let percent = |count, offset| {
+        visible_price_move(&candles, count, offset, 0, None).map(|(_, percent)| percent)
+    };
     assert_eq!(percent(2, 0.0), Some(30.0 / 90.0 * 100.0));
     assert_eq!(percent(2, 1.0), Some(-20.0 / 110.0 * 100.0));
     assert_eq!(percent(1, 0.0), None);
-    assert_eq!(visible_price_move(&[], 2, 0.0, 0), None);
-}
-
-#[test]
-fn the_header_change_reads_in_price_and_percent() {
-    let candles = [
-        candle(80.0, 100.0),
-        candle(105.0, 110.0),
-        candle(95.0, 90.0),
-    ];
-    assert_eq!(
-        visible_price_move(&candles, 2, 0.0, 0),
-        Some((-20.0, -20.0 / 110.0 * 100.0))
-    );
-    assert_eq!(change_text(Some(67.125), 0.1), "+$67.125 (+0.10%)");
-    assert_eq!(change_text(Some(-20.0), -18.18), "-$20.00 (-18.18%)");
-    assert_eq!(change_text(None, 0.0), "+0.00%");
+    assert_eq!(visible_price_move(&[], 2, 0.0, 0, None), None);
 }
 
 fn hourly(closes: &[f64]) -> Vec<Kline> {
@@ -317,29 +404,37 @@ fn renko_card(amount: f64) -> ChartCard {
     card
 }
 
+const MARKET: (&str, DataSource) = ("BTCUSDT", DataSource::Binance);
+
 #[test]
 fn constructed_bars_are_kept_until_the_candles_or_the_construction_change() {
     let candles = hourly(&[10.0, 12.5, 11.0, 9.0]);
     let mut card = renko_card(1.0);
     let first = card
-        .constructed_series(&candles, ChartType::Renko)
+        .constructed_series(&candles, ChartType::Renko, MARKET)
         .expect("renko builds bars");
     // Source candles and bricks are different series.
     assert_eq!(first.klines.len(), 4);
-    let again = card.constructed_series(&candles, ChartType::Renko).unwrap();
+    let again = card
+        .constructed_series(&candles, ChartType::Renko, MARKET)
+        .unwrap();
     assert!(Arc::ptr_eq(&first, &again), "a repaint does not rebuild");
 
     // Colours and visibility are the chart's looks: the bars stay.
     card.chart_style_mut().renko.candle.up_body = Some([1, 2, 3, 255]);
     card.chart_style_mut().renko.candle.wick = false;
-    let restyled = card.constructed_series(&candles, ChartType::Renko).unwrap();
+    let restyled = card
+        .constructed_series(&candles, ChartType::Renko, MARKET)
+        .unwrap();
     assert!(
         Arc::ptr_eq(&first, &restyled),
         "appearance-only changes keep the bars"
     );
 
     card.chart_style_mut().renko.size.amount = 2.0;
-    let resized = card.constructed_series(&candles, ChartType::Renko).unwrap();
+    let resized = card
+        .constructed_series(&candles, ChartType::Renko, MARKET)
+        .unwrap();
     assert!(!Arc::ptr_eq(&first, &resized));
     assert_ne!(resized.klines.len(), first.klines.len());
 
@@ -349,11 +444,16 @@ fn constructed_bars_are_kept_until_the_candles_or_the_construction_change() {
         bar.close_time = 5 * 3_600_000 - 1;
         bar
     }));
-    let grown = card.constructed_series(&more, ChartType::Renko).unwrap();
+    let grown = card
+        .constructed_series(&more, ChartType::Renko, MARKET)
+        .unwrap();
     assert!(!Arc::ptr_eq(&resized, &grown), "new candles rebuild");
 
     // Standard types draw the candles as they are and drop the constructed bars.
-    assert!(card.constructed_series(&candles, ChartType::Line).is_none());
+    assert!(
+        card.constructed_series(&candles, ChartType::Line, MARKET)
+            .is_none()
+    );
     assert!(card.constructed.is_none());
 }
 
@@ -361,9 +461,11 @@ fn constructed_bars_are_kept_until_the_candles_or_the_construction_change() {
 fn a_replay_prefix_builds_the_prefix_of_the_bars_without_the_future() {
     let candles = hourly(&[10.0, 12.5, 11.0, 9.0, 14.0, 6.0]);
     let mut card = renko_card(1.0);
-    let full = card.constructed_series(&candles, ChartType::Renko).unwrap();
+    let full = card
+        .constructed_series(&candles, ChartType::Renko, MARKET)
+        .unwrap();
     let replayed = card
-        .constructed_series(&candles[..4], ChartType::Renko)
+        .constructed_series(&candles[..4], ChartType::Renko, MARKET)
         .unwrap();
     assert!(replayed.klines.len() < full.klines.len());
     assert_eq!(full.klines[..replayed.klines.len()], replayed.klines[..]);
@@ -405,27 +507,27 @@ fn a_source_that_cannot_show_a_type_falls_back_to_candles() {
 }
 
 #[test]
-fn shared_colours_follow_the_drawn_types_colours_or_the_saved_palette() {
+fn shared_colours_follow_the_painted_types_colours_or_the_saved_palette() {
     let mut card = ChartCard::default();
-    let saved = (card.bullish_color(), card.bearish_color());
-    assert_eq!(saved.0, Color32::from_rgb(48, 209, 88));
-    card.set_chart_type(ChartType::Kagi);
+    let saved = card.bar_colors(ChartType::Candles);
+    assert_eq!(saved.up, Color32::from_rgb(8, 153, 129));
     card.chart_style_mut().kagi.up = Some([10, 20, 30, 255]);
-    // Not drawn as Kagi yet: the colours follow what was last drawn.
-    assert_eq!(card.bullish_color(), saved.0);
-    card.drawn_type = ChartType::Kagi;
-    assert_eq!(card.bullish_color(), Color32::from_rgb(10, 20, 30));
+    assert_eq!(card.bar_colors(ChartType::Candles).up, saved.up);
+    let kagi = card.bar_colors(ChartType::Kagi);
+    assert_eq!(kagi.up, Color32::from_rgb(10, 20, 30));
     assert_eq!(
-        card.bearish_color(),
-        saved.1,
+        kagi.down, saved.down,
         "an unset side keeps the saved palette"
     );
     card.appearance_mut().bearish = [1, 2, 3];
-    assert_eq!(card.bearish_color(), Color32::from_rgb(1, 2, 3));
+    assert_eq!(
+        card.bar_colors(ChartType::Kagi).down,
+        Color32::from_rgb(1, 2, 3)
+    );
 }
 
 #[test]
-fn a_bars_colour_follows_the_reference_the_drawn_type_colours_from() {
+fn a_bars_colour_follows_the_reference_the_painted_type_colours_from() {
     let bar = |open, close| Kline {
         open_time: 0,
         close_time: 1,
@@ -436,14 +538,15 @@ fn a_bars_colour_follows_the_reference_the_drawn_type_colours_from() {
         volume: 1.0,
     };
     let mut card = ChartCard::default();
-    let (up, down) = (card.bullish_color(), card.bearish_color());
+    let colors = |card: &ChartCard| card.bar_colors(ChartType::Candles);
+    let (up, down) = (colors(&card).up, colors(&card).down);
     // Closes above its open, below the previous close.
     let (rising_bar, previous) = (bar(95.0, 98.0), Some(100.0));
-    assert_eq!(card.bar_color(&rising_bar, previous), up);
+    assert_eq!(colors(&card).of(&rising_bar, previous), up);
     card.chart_style_mut().candles.color_by_previous_close = true;
-    assert_eq!(card.bar_color(&rising_bar, previous), down);
+    assert_eq!(colors(&card).of(&rising_bar, previous), down);
     assert_eq!(
-        card.bar_color(&rising_bar, None),
+        colors(&card).of(&rising_bar, None),
         up,
         "no previous bar: against its own open"
     );
@@ -452,10 +555,8 @@ fn a_bars_colour_follows_the_reference_the_drawn_type_colours_from() {
 /// The x positions along a header's middle where a press lands on a SELL or BUY pill (paper or
 /// live), as `(leftmost, rightmost)`.
 fn pill_span(card: &ChartCard, width: f32) -> (f32, f32) {
-    use crate::model::IndicatorConfig;
     use crate::ui::render_tests::Screen;
     let _restore = theme::RestoreDefaultTheme;
-    let indicators = IndicatorConfig::default();
     let candles = [candle(64_000.0, 64_348.0)];
     let mut screen = Screen::new(Vec2::new(width, 60.0));
     // A press lands within a few points of a widget by default: only its own rect counts here.
@@ -465,7 +566,7 @@ fn pill_span(card: &ChartCard, width: f32) -> (f32, f32) {
     let mut pressed = Vec::new();
     let mut x = 2.0;
     while x < width {
-        let at = egui::pos2(x, 22.0);
+        let at = egui::pos2(x, 10.0);
         let mut action = ChartCardAction::default();
         for (pressed_now, last) in [(true, false), (false, true)] {
             let mut events = vec![egui::Event::PointerMoved(at)];
@@ -485,7 +586,6 @@ fn pill_span(card: &ChartCard, width: f32) -> (f32, f32) {
                             ui,
                             "BTC-USD",
                             DataSource::Coinbase,
-                            &indicators,
                             &candles,
                             false,
                             false,
@@ -542,5 +642,421 @@ fn the_trade_pills_stay_left_of_the_price_axis() {
             left > 108.0,
             "the pills stay clear of the handle and the title: {left}"
         );
+    }
+}
+
+#[test]
+fn a_card_with_no_workspace_does_what_its_pane_buttons_ask() {
+    use crate::ui::chart::buttons::PaneAction;
+    let mut card = ChartCard::default();
+    card.add_pine_instance(
+        None,
+        "Preview",
+        "//@version=6\nindicator(\"x\")\nplot(close)",
+    );
+    let id = card.pine_instances()[0].id;
+    card.apply_pane_action(id, PaneAction::Remove);
+    card.run_script_commands();
+    assert!(card.pine_instances().is_empty());
+}
+
+#[test]
+fn a_stock_header_reads_company_timeframe_and_exchange() {
+    use degenview_market::venue::search::StockListing;
+    let mut card = ChartCard::default();
+    card.set_timeframe(Timeframe::DAY_1);
+    // Until the listing is known the header is the ticker and the timeframe.
+    assert_eq!(card.header_name("AAPL", DataSource::Alpaca), "AAPL");
+    assert_eq!(card.header_contexts(DataSource::Alpaca), ["1D"]);
+    card.set_listing(Some(StockListing {
+        company: "Apple Inc.".to_owned(),
+        exchange: Some("NASDAQ".to_owned()),
+    }));
+    assert_eq!(card.header_name("AAPL", DataSource::Alpaca), "Apple Inc.");
+    assert_eq!(
+        card.header_contexts(DataSource::Alpaca),
+        ["1D · NASDAQ", "1D"],
+        "the exchange goes first when room is short"
+    );
+    // A listing without an exchange, or an explicit title, changes only what it names.
+    card.set_listing(Some(StockListing {
+        company: "Old Corp".to_owned(),
+        exchange: None,
+    }));
+    assert_eq!(card.header_contexts(DataSource::Alpaca), ["1D"]);
+    card.set_title(Some("My title".to_owned()));
+    assert_eq!(card.header_name("OLD", DataSource::Alpaca), "My title");
+}
+
+#[test]
+fn only_a_price_series_has_a_timeframe_after_its_name() {
+    let mut card = ChartCard::default();
+    card.set_timeframe(Timeframe::HOUR_1);
+    assert_eq!(card.header_contexts(DataSource::Binance), ["1h"]);
+    assert!(card.header_contexts(DataSource::Polymarket).is_empty());
+    assert!(card.header_contexts(DataSource::CoinMarketCap).is_empty());
+    // A stock's listing never names another venue's market.
+    card.set_listing(Some(degenview_market::venue::search::StockListing {
+        company: "Apple Inc.".to_owned(),
+        exchange: Some("NASDAQ".to_owned()),
+    }));
+    assert_eq!(card.header_name("BTCUSDT", DataSource::Binance), "BTCUSDT");
+    assert_eq!(card.header_contexts(DataSource::Binance), ["1h"]);
+}
+
+/// Pictures of a stock's header from wide to tight, to look at by hand: `DEGENVIEW_GALLERY_DIR`
+/// names the folder.
+#[test]
+#[ignore = "writes pictures"]
+fn gallery_of_the_stock_header() {
+    for width in [900, 450, 400, 360, 320, 260] {
+        let (screen, output) = stock_header_frame(width as f32, "MSFT", "Microsoft Corporation");
+        let mut screen = screen;
+        screen.save(&format!("stock-header-{width}"), output);
+    }
+}
+
+/// The words the header paints for a stock whose company is known, in a card `width` wide, and
+/// whether the company's name was cut short. Only the name: egui's own placeholder for an image
+/// that did not load (these screens install no loaders) is elided in the small source badge.
+fn stock_header_words(width: f32) -> (Vec<String>, bool) {
+    use crate::ui::render_tests::Screen;
+    let company = "Microsoft Corporation";
+    let (_, output) = stock_header_frame(width, "MSFT", company);
+    let cut = Screen::truncated_text(&output)
+        .iter()
+        .any(|text| text == company);
+    (Screen::words(&output), cut)
+}
+
+fn stock_header_frame(
+    width: f32,
+    ticker: &str,
+    company: &str,
+) -> (crate::ui::render_tests::Screen, egui::FullOutput) {
+    use crate::ui::render_tests::Screen;
+    use degenview_market::venue::search::StockListing;
+    let mut card = ChartCard::default();
+    card.set_timeframe(Timeframe::DAY_1);
+    card.set_listing(Some(StockListing {
+        company: company.to_owned(),
+        exchange: Some("NASDAQ".to_owned()),
+    }));
+    let bar = candle(258.50, 266.10);
+    let candles = [bar.clone()];
+    card.bar_change = BarChange::new(&bar, Some(258.50), theme::UP);
+    let mut screen = Screen::new(egui::vec2(width, 60.0));
+    let mut output = None;
+    for _ in 0..3 {
+        output = Some(screen.run(Vec::new(), |ui| {
+            card.header(
+                ui,
+                ticker,
+                DataSource::Alpaca,
+                &candles,
+                false,
+                false,
+                &[],
+                &mut ChartCardAction::default(),
+                1,
+            );
+        }));
+    }
+    (screen, output.expect("ran"))
+}
+
+#[test]
+fn a_stock_headers_suffix_gives_way_before_its_name_is_cut() {
+    // Narrowing the card: the full suffix, then the timeframe alone, then nothing, and the name is
+    // cut only once nothing follows it.
+    let mut stage = 0;
+    let mut seen = [false; 4];
+    for width in (200..=900).rev().step_by(10) {
+        let (words, cut) = stock_header_words(width as f32);
+        let has = |text: &str| words.iter().any(|word| word == text);
+        let now = if has("1D · NASDAQ") {
+            0
+        } else if has("1D") {
+            1
+        } else {
+            2
+        };
+        assert!(now >= stage, "the suffix came back at {width}: {words:?}");
+        stage = now;
+        seen[now] = true;
+        if now < 2 {
+            assert!(!cut, "the name was cut beside its suffix at {width}");
+        }
+        if cut {
+            seen[3] = true;
+        }
+    }
+    assert_eq!(seen, [true; 4], "every stage shows at some width: {seen:?}");
+}
+
+#[test]
+fn the_headers_change_follows_the_title_and_wraps_under_it_on_a_narrow_card() {
+    use crate::ui::render_tests::Screen;
+    // How far down the header the change stands.
+    let change_at = |width: f32| {
+        let (_, output) = stock_header_frame(width, "MSFT", "Microsoft Corporation");
+        assert!(
+            !Screen::words(&output)
+                .iter()
+                .any(|word| word.contains("266.10") && !word.contains('%')),
+            "no price under the title at {width}"
+        );
+        Screen::position_of(&output, "+7.60 (+2.94%)")
+            .unwrap_or_else(|| panic!("the change is lost at {width}"))
+            .y
+    };
+    assert!(
+        change_at(360.0) - change_at(900.0) > 8.0,
+        "beside the title where it fits, else on a row under it"
+    );
+}
+
+#[test]
+fn a_forex_pairs_change_is_written_to_the_places_it_is_quoted_in() {
+    use crate::ui::render_tests::Screen;
+    let mut card = ChartCard::default();
+    let bar = candle(1.14000, 1.14123);
+    let candles = [bar.clone()];
+    card.bar_change = BarChange::new(&bar, Some(1.14000), theme::UP);
+    let mut screen = Screen::new(egui::vec2(700.0, 60.0));
+    let output = screen.run(Vec::new(), |ui| {
+        card.header(
+            ui,
+            "eurusd",
+            DataSource::Tiingo,
+            &candles,
+            false,
+            false,
+            &[],
+            &mut ChartCardAction::default(),
+            1,
+        );
+    });
+    let words = Screen::words(&output);
+    assert!(
+        words.iter().any(|word| word == "+0.00123 (+0.11%)"),
+        "{words:?}"
+    );
+}
+
+/// A market with no volume at the chart's timeframe draws candles, and keeps the choice for the
+/// timeframes that have it.
+#[test]
+fn volume_candles_wait_for_a_market_that_has_volume() {
+    let mut card = ChartCard::default();
+    card.set_chart_type(ChartType::VolumeCandles);
+    card.set_market_volume(false);
+    assert_eq!(
+        card.effective_chart_type(DataSource::Yahoo),
+        ChartType::Candles
+    );
+    card.set_market_volume(true);
+    assert_eq!(
+        card.effective_chart_type(DataSource::Yahoo),
+        ChartType::VolumeCandles
+    );
+}
+
+/// The room after a name, with contexts of 90 and 30 and marks of 80 and 20.
+fn fit_late(room: f32) -> super::header::TitleFit {
+    super::header::fit_title(
+        room,
+        &[90.0, 30.0],
+        Some(super::header::DelayWidths {
+            words: 80.0,
+            badge: 20.0,
+        }),
+    )
+}
+
+#[test]
+fn a_late_markets_title_shortens_its_context_before_its_words() {
+    use super::header::{DelayMark, TitleFit};
+    let fit = |context, mark| TitleFit {
+        context,
+        delay: Some(mark),
+    };
+    assert_eq!(fit_late(170.0), fit(Some(0), DelayMark::Words));
+    assert_eq!(fit_late(169.0), fit(Some(1), DelayMark::Words));
+    assert_eq!(fit_late(110.0), fit(Some(1), DelayMark::Words));
+    assert_eq!(fit_late(109.0), fit(Some(1), DelayMark::Badge));
+    assert_eq!(fit_late(50.0), fit(Some(1), DelayMark::Badge));
+    assert_eq!(fit_late(49.0), fit(None, DelayMark::Badge));
+    assert_eq!(fit_late(-30.0), fit(None, DelayMark::Badge));
+}
+
+#[test]
+fn a_late_markets_header_always_says_so() {
+    use crate::ui::render_tests::Screen;
+    let words = |width: f32, symbol: &str| {
+        let mut card = ChartCard::default();
+        card.set_timeframe(Timeframe::DAY_1);
+        let candles = [candle(18.0, 19.0)];
+        let mut screen = Screen::new(egui::vec2(width, 60.0));
+        let mut output = None;
+        for _ in 0..3 {
+            output = Some(screen.run(Vec::new(), |ui| {
+                card.header(
+                    ui,
+                    symbol,
+                    DataSource::Yahoo,
+                    &candles,
+                    false,
+                    false,
+                    &[],
+                    &mut ChartCardAction::default(),
+                    1,
+                );
+            }));
+        }
+        Screen::words(&output.expect("ran"))
+    };
+    let has = |words: &[String], text: &str| words.iter().any(|word| word == text);
+    assert!(has(&words(900.0, "^VIX"), "15 min delayed"));
+    for width in (200..=900).step_by(10) {
+        let said = words(width as f32, "^VIX");
+        assert!(
+            has(&said, "15 min delayed") != has(&said, "D"),
+            "one mark at {width}: {said:?}"
+        );
+    }
+    let on_time = words(900.0, "^GSPC");
+    assert!(!has(&on_time, "D") && !has(&on_time, "15 min delayed"));
+}
+
+/// Hovering the words of a late chart's header says what they mean.
+#[test]
+fn a_late_markets_header_words_explain_themselves() {
+    use crate::ui::render_tests::Screen;
+    let mut card = ChartCard::default();
+    card.set_timeframe(Timeframe::DAY_1);
+    let candles = [candle(18.0, 19.0)];
+    let mut screen = Screen::new(egui::vec2(900.0, 200.0));
+    let mut frame = |events: Vec<egui::Event>| {
+        screen.run(events, |ui| {
+            card.header(
+                ui,
+                "^VIX",
+                DataSource::Yahoo,
+                &candles,
+                false,
+                false,
+                &[],
+                &mut ChartCardAction::default(),
+                1,
+            );
+        })
+    };
+    let drawn = (0..3).map(|_| frame(Vec::new())).last().expect("drawn");
+    let at = Screen::position_of(&drawn, "15 min delayed").expect("the words");
+    let over = at + egui::vec2(10.0, 6.0);
+    frame(vec![egui::Event::PointerMoved(over)]);
+    let said = (0..12)
+        .map(|_| Screen::words(&frame(Vec::new())))
+        .any(|words| words.iter().any(|word| word == "Data is delayed"));
+    assert!(said);
+}
+
+#[test]
+fn a_removed_script_releases_what_was_compiled_for_it() {
+    const SOURCE: &str = "//@version=6\nindicator(\"T\")\nplot(close)";
+    let compiled = |card: &ChartCard, id: u64| {
+        let instance = card.pine_instances().iter().find(|i| i.id == id);
+        Arc::downgrade(&card.declaration(instance.expect("on the chart")))
+    };
+    let mut card = ChartCard::default();
+    let removed = card.add_pine_instance(None, "A", SOURCE);
+    let kept = card.add_pine_instance(None, "B", SOURCE);
+
+    let first = compiled(&card, removed);
+    let second = compiled(&card, kept);
+    card.remove_pine_instance(removed);
+    assert!(first.upgrade().is_none());
+    assert!(second.upgrade().is_some());
+
+    card.set_pine_instances(Vec::new());
+    assert!(second.upgrade().is_none());
+
+    card.set_pine_source(Some(SOURCE.to_owned()));
+    let preview = compiled(&card, PREVIEW_INSTANCE);
+    card.set_pine_source(None);
+    assert!(preview.upgrade().is_none());
+}
+
+/// A "Latest" gauge card writes its reading itself, so only the index charts that draw a series,
+/// which have no price axis tag, write the value under their title.
+#[test]
+fn only_a_cmc_series_writes_its_value_under_the_title() {
+    use crate::ui::render_tests::Screen;
+    use degenview_market_core::market::cmc;
+    let candles = [point(0, 56.0)];
+    for (symbol, _) in cmc::CHART_TYPES {
+        let card = ChartCard::default();
+        let mut screen = Screen::new(egui::vec2(700.0, 60.0));
+        let output = screen.run(Vec::new(), |ui| {
+            card.header(
+                ui,
+                symbol,
+                DataSource::CoinMarketCap,
+                &candles,
+                false,
+                false,
+                &[],
+                &mut ChartCardAction::default(),
+                1,
+            );
+        });
+        let series = !cmc::is_latest(symbol);
+        let words = Screen::words(&output);
+        assert_eq!(
+            words.iter().any(|word| word == "56 / 100"),
+            series,
+            "{symbol}: {words:?}"
+        );
+        assert_eq!(card.header_height() > HEADER_HEIGHT, series, "{symbol}");
+    }
+}
+
+/// The header is drawn over the top of the plot, so a gauge keeps every word it writes below it.
+#[test]
+fn a_cmc_gauge_stays_clear_of_the_header() {
+    use crate::ui::render_tests::Screen;
+    use degenview_market_core::market::cmc::{self, Classification, LatestReading};
+    let reading = LatestReading {
+        value: 56.0,
+        classification: Classification::Greed,
+        yearly_high: Some((68.0, "2026-12-03".to_owned())),
+        yearly_low: Some((14.0, "2025-12-19".to_owned())),
+        altcoin_market_cap: Some(7.5e11),
+        history: (0..90)
+            .map(|day| (day * 86_400_000, (day % 100) as f64))
+            .collect(),
+    };
+    let mut card = ChartCard::default();
+    card.set_top_inset(HEADER_HEIGHT);
+    for symbol in [cmc::FEAR_GREED_LATEST, cmc::ALTCOIN_LATEST] {
+        for size in [
+            egui::vec2(360.0, 180.0),
+            egui::vec2(520.0, 260.0),
+            egui::vec2(900.0, 600.0),
+        ] {
+            let plot = Rect::from_min_size(egui::pos2(0.0, 0.0), size);
+            let mut screen = Screen::new(size);
+            let output = screen.run(Vec::new(), |ui| {
+                card.paint_gauge(ui, ui.painter(), plot, symbol, &reading);
+            });
+            for word in Screen::words(&output) {
+                let at = Screen::position_of(&output, &word).expect("drawn");
+                assert!(
+                    at.y >= HEADER_HEIGHT,
+                    "{symbol} at {size:?}: {word:?} at {at:?} is under the header"
+                );
+            }
+        }
     }
 }

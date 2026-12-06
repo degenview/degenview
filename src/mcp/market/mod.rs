@@ -5,14 +5,16 @@
 
 pub mod tools;
 
+use crate::i18n::tr;
 use crate::mcp::chart::data::iso;
-use crate::mcp::confirm::{Confirm, Gate};
+use crate::mcp::confirm::{Confirm, Gate, Operation};
 use crate::mcp::market::tools::{CREATE_WATCHLIST, DELETE_WATCHLIST, UPDATE_WATCHLIST};
-use crate::model::watchlist::quote::{ChangeBasis, Freshness, VolumeKind, WatchlistQuote};
+use crate::model::watchlist::quote::{ChangeBasis, Freshness, WatchlistQuote};
 use crate::model::watchlist::{Watchlist, WatchlistEntry, WatchlistInstrument};
-use crate::model::{DataSource, InstrumentId};
-use crate::service::SearchResult;
 use crate::store::watchlist::ListChanges;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::quote::VolumeKind;
+use degenview_market_core::{DataSource, InstrumentId};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -57,12 +59,12 @@ impl Confirm for WatchlistCommand {
         }
     }
 
-    fn plain_summary(&self) -> Option<(String, String)> {
+    fn plain_summary(&self) -> Option<(Operation, String)> {
         Some(match self {
-            Self::Create { name, .. } => ("Create a watchlist".to_owned(), name.clone()),
+            Self::Create { name, .. } => (Operation::CreateWatchlist, name.clone()),
             Self::Update { watchlist_id, .. } => (
-                "Change a watchlist".to_owned(),
-                format!("watchlist {watchlist_id}"),
+                Operation::ChangeWatchlist,
+                tr!("watchlist {id}", id = watchlist_id),
             ),
             _ => return None,
         })
@@ -84,11 +86,17 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Okx => "okx",
         DataSource::Kraken => "kraken",
         DataSource::Bybit => "bybit",
+        DataSource::Bitget => "bitget",
         DataSource::Gate => "gateio",
         DataSource::Mexc => "mexc",
+        DataSource::Bitvavo => "bitvavo",
+        DataSource::Hyperliquid => "hyperliquid",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
         DataSource::Alpaca => "alpaca",
+        DataSource::Yahoo => "yahoo",
+        DataSource::Oanda => "oanda",
+        DataSource::Tiingo => "tiingo",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
         DataSource::CoinMarketCap => "coinmarketcap",
@@ -184,6 +192,10 @@ pub struct QuoteInfo {
     /// `live`, `stale`, `market_closed` (the last price is the close), `unavailable` (no answer
     /// yet or the provider refused the symbol) or `unsupported`.
     pub status: String,
+    /// How many minutes behind the market the provider publishes this price. Absent for a market
+    /// published as it trades. `status` stays `live` while such a price arrives.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delay_minutes: Option<u64>,
     /// Why there is no price, when the provider said.
     pub note: Option<String>,
 }
@@ -233,6 +245,10 @@ pub fn quote_info(instrument: &InstrumentId, quote: Option<&WatchlistQuote>) -> 
         volume_unit: quote.volume_kind.map(|kind| volume_unit(kind).to_owned()),
         as_of: quote.timestamp_ms.map(iso),
         status: status(quote.freshness).to_owned(),
+        delay_minutes: instrument
+            .source
+            .data_delay(&instrument.symbol)
+            .map(|delay| delay.as_secs().div_ceil(60)),
         note: quote.note.clone(),
     }
 }
@@ -319,7 +335,7 @@ fn market_entry(
         title: item
             .display_name
             .clone()
-            .unwrap_or_else(|| item.name.clone()),
+            .unwrap_or_else(|| item.shown_name().to_owned()),
         label: (!item.label.is_empty()).then(|| item.label.clone()),
         source: Some(source_id(instrument.source).to_owned()),
         symbol: Some(instrument.symbol.clone()),
@@ -448,6 +464,7 @@ mod tests {
             event: None,
             base: None,
             quote: None,
+            names: Default::default(),
         }
     }
 
@@ -482,12 +499,21 @@ mod tests {
             timestamp_ms: Some(1_760_918_400_000),
             freshness: Freshness::MarketClosed,
             note: None,
+            extended: None,
         };
         let info = quote_info(&id, Some(&quote));
         assert_eq!(info.status, "market_closed");
         assert_eq!(info.change_basis.as_deref(), Some("previous_close"));
         assert_eq!(info.volume_unit.as_deref(), Some("shares"));
         assert_eq!(info.as_of.as_deref(), Some("2025-10-20T00:00:00Z"));
+    }
+
+    #[test]
+    fn a_late_markets_quote_says_how_late() {
+        let late = quote_info(&InstrumentId::new(DataSource::Yahoo, "^VIX"), None);
+        assert_eq!(late.delay_minutes, Some(15));
+        let on_time = quote_info(&InstrumentId::new(DataSource::Yahoo, "^GSPC"), None);
+        assert_eq!(on_time.delay_minutes, None);
     }
 
     fn list() -> Watchlist {

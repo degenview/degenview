@@ -19,6 +19,37 @@ architecture index; use the topic documents for detail.
 | `mcp/`, `host/mcp/` | Local MCP transport and app-thread bridge |
 | `bin/` | The login-item alert agent (`degenview-alert-agent`) |
 
+## The market crates
+
+The market code is two workspace crates under `crates/`, beside the app package (`degenview`), and a third holds the chart's axes:
+
+| Crate | Is | Depends on |
+| --- | --- | --- |
+| `degenview-market-core` (`crates/market-core`) | The pure types of a market: `market` (sources, timeframes, candles and their buckets, symbols, quotes), `exchange`, `depth` (the order book), `liquidation`, `taker_flow`, and the leaves `calendar` (the calendar and ISO-8601 arithmetic) and `lock` (locks that survive a poisoning panic). The names a caller uses most (`DataSource`, `Timeframe`, `Kline`, `Listing`, `InstrumentId`, `PmSeries`, `VenueSymbol`, `TimeUnit`) are re-exported at its root | `serde` and `thiserror` (`serde_json` in its tests) |
+| `degenview-market` (`crates/market`) | The venues, their ports (`Http`, `Clock`, `Credentials`, `CacheStore`), paging, catalogs, the descriptions of a venue's sockets and the capabilities the app's feeds run them through | the core, `serde`, `serde_json` and `thiserror` |
+| `degenview-chart-core` (`crates/chart-core`) | The chart's axes as pure arithmetic: which times and prices are labelled and which labels are bold (`axis::time`, `axis::price`, TradingView's rules; the crate is for chart logic that draws nothing). Text widths, month names and the time zone come in as arguments, so it builds for any target | the market core, for its calendar |
+| `degenview` (the app) | Everything else: search ranking (`service::discovery`), the names directory, the trend loader, FX, `service::wiring` (the real network, clock, Keychain and cache behind the ports), the transport that runs a venue's sockets (`service::net::ws`, through the proxy) and the words (`model::labels`, `service::provider_message`) | both, by path dependencies |
+
+Neither crate draws, writes a sentence for a person, opens a socket or reads a file, and the
+compiler says so: they depend on no egui, `ureq`, `tungstenite`, `i18n` or async runtime, and name
+nothing of the app. `layout_tests.rs` keeps that so: `the_market_crates_depend_on_no_io_crate` lists
+what a market crate's `Cargo.toml` may name, and `the_market_crates_reach_the_world_only_through_ports`
+fails for `std::fs`, `std::net`, `std::process` or `SystemTime` in either (they are `std`, which no
+dependency list keeps out). The layers below the service (`model`, `pine`, `store`, `graphics`,
+`crash_report`) may not name `degenview_market`, as they may not name `service`; the views name of it only
+the types it defines for what they show (`views_name_only_the_types_the_market_defines_for_them`).
+
+The app asks the venues through their capabilities (`service::for_source`) and answers them through
+their ports; a venue calls nothing above it. Tests follow the code: a venue's test builds it from
+`ports::fakes::Rig` and runs in the market crate, and a test that needs the app (its ranking, its
+wiring, the live network) is the app's (`service::discovery::tests`, `service::tests`,
+`service::wiring::live_tests`). The fakes are behind the market crate's `test-support` feature,
+which only the app's `[dev-dependencies]` turn on: a release build has none.
+
+`cargo test` at the root covers all three packages (`default-members`); `-p degenview-market` runs
+one on its own, and builds without the app. The crates are `publish = false` path dependencies: nothing is
+fetched for them and `Cargo.lock` lists them without a source.
+
 ## Topic map
 
 | Work | Read |

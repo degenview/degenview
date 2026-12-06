@@ -2,29 +2,41 @@
 
 use super::*;
 use crate::i18n::{tr, tr_c};
-use crate::model::chart::sync::TimeAxis;
 use crate::model::chart::viewport::zoom::Slots;
+use crate::ui::chart::time_tag;
+use degenview_market_core::market::bucket::{Calendar, Grid};
+
+/// A part of the chart the crosshair's lines run through.
+#[derive(Clone, Copy, PartialEq)]
+enum Area {
+    Plot,
+    /// The script pane at this place under the plot.
+    Pane(usize),
+}
 
 impl ChartCard {
-    /// Where the crosshair's column lies on this chart's plot. The owner's is under its pointer.
-    /// Any other chart's is at the same instant, wherever that falls on its own bars; a chart
+    /// Where the crosshair's column lies on this chart's plot: always the middle of a slot. The
+    /// owner's is the slot under its pointer, as TradingView's, which jumps from bar to bar.
+    /// Any other chart's is on its own bar that holds the time of the bar under that pointer; a chart
     /// without a time scale, or one that does not reach the instant on screen, has none.
     pub(super) fn crosshair_column(
         &self,
         crosshair: &CrosshairInfo,
         chart_id: u64,
-        source: DataSource,
+        market: (&str, DataSource),
         plot: Rect,
         slots: Slots,
         bars: &[Kline],
     ) -> Option<f32> {
         if crosshair.owner_id == chart_id {
-            return Some(plot.left() + plot.width() * crosshair.x_fraction as f32);
+            let pointer = plot.left() + plot.width() * crosshair.x_fraction as f32;
+            return Some(slots.middle_under(pointer, (plot.left(), plot.right())));
         }
-        if !self.takes_part_in_sync(source) {
+        if !self.takes_part_in_sync(market.1) {
             return None;
         }
-        let x = slots.x(TimeAxis::new(bars).x_at(crosshair.time?)?);
+        let slot = self.sync_axis(market, bars).slot_of(crosshair.time?)?;
+        let x = slots.centre(slot);
         plot.x_range().contains(x).then_some(x)
     }
 
@@ -35,123 +47,128 @@ impl ChartCard {
         plot: Rect,
         rect: Rect,
         pane_rects: &[Rect],
+        pane_outputs: &[(u64, &Arc<VisualOutput>)],
+        visible: VisibleBars,
         crosshair: &CrosshairInfo,
         chart_id: u64,
         x: f32,
         scale: &PriceScale,
         candles: &[Kline],
         slot_width: f32,
-        lead: f32,
-        show_volume: bool,
+        slots: &Slots,
+        start: usize,
         style: &CanvasStyle,
         main_visible: bool,
         info: &CrosshairBars,
-    ) {
+    ) -> Option<usize> {
         let line = style.crosshair;
         let caps = self.cursor.caps();
+        let asked = self
+            .setup
+            .pick
+            .as_ref()
+            .filter(|_| crosshair.owner_id == chart_id);
+        // While the chart asks for a script's point, the area a click answers shows only the lines
+        // of what the click sets, for as long as the pointer is on it. Everywhere else the
+        // crosshair is the ordinary one.
+        let answering = asked.and_then(|pick| {
+            let (area, bounds) = match pick.pane {
+                Some(id) => {
+                    let index = self.pane_ids.iter().position(|pane| *pane == id)?;
+                    (Area::Pane(index), *pane_rects.get(index)?)
+                }
+                None => (Area::Plot, plot),
+            };
+            let pointer = painter.ctx().input(|input| input.pointer.hover_pos())?;
+            bounds.contains(pointer).then_some((area, &pick.axes))
+        });
+        let vertical_in = |area: Area| !matches!(answering, Some((on, axes)) if on == area && axes.time().is_none());
 
         // Vertical line — every chart draws it at the shared column, through the price chart and
         // on through each script pane under it.
-        if caps.lines && main_visible && !crosshair.frozen {
+        if caps.lines && vertical_in(Area::Plot) && main_visible && !crosshair.frozen {
             canvas::vertical(painter, x, (plot.top(), plot.bottom()), line);
         }
-        for pane in pane_rects
-            .iter()
-            .filter(|_| caps.lines && !crosshair.frozen)
-        {
-            if pane.height() > crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT {
+        for (index, pane) in pane_rects.iter().enumerate() {
+            if caps.lines
+                && !crosshair.frozen
+                && vertical_in(Area::Pane(index))
+                && pane.height() > crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT
+            {
                 canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
             }
         }
 
-        // Horizontal line + price pill — only the chart the pointer is over.
-        if main_visible && crosshair.owner_id == chart_id && !crosshair.frozen {
-            let y = scale.y(crosshair.price);
-            if plot.y_range().contains(y) {
-                if caps.lines {
-                    canvas::horizontal(painter, (plot.left(), plot.right()), y, line);
+        // Horizontal line + value tag: only the chart the pointer is over, in the part of it the
+        // pointer is on, read on that part's scale.
+        let level = crosshair
+            .level
+            .filter(|_| crosshair.owner_id == chart_id && !crosshair.frozen)
+            .and_then(|level| match level {
+                HoverLevel::Price(price) => {
+                    let y = scale.y(price);
+                    (main_visible && plot.y_range().contains(y)).then(|| {
+                        let label = scale.tag_label(self.price_format(), price);
+                        (Area::Plot, y, label)
+                    })
                 }
-                if caps.axis_tags {
-                    let half = style.tag_half_height();
-                    let price_tag = Rect::from_min_max(
-                        Pos2::new(plot.right() + 3.0, y - half),
-                        Pos2::new(rect.right() - 3.0, y + half),
-                    );
-                    painter.rect_filled(price_tag, 3.0, Color32::from_gray(79));
-                    price_text::paint(
-                        painter,
-                        price_tag.center(),
-                        Align2::CENTER_CENTER,
-                        &scale.tag_label(self.appearance.price_format(), crosshair.price),
-                        style.price_font(),
-                        Color32::WHITE,
-                    );
+                HoverLevel::Pane { id, value } => {
+                    let index = pane_outputs.iter().position(|(pane, _)| *pane == id)?;
+                    let pane = *pane_rects.get(index)?;
+                    let scale = readable_pane_scale(
+                        pane_outputs[index].1,
+                        visible,
+                        candles,
+                        plot,
+                        pane,
+                        slot_width,
+                    )?;
+                    let y = scale.y(value);
+                    pane.y_range()
+                        .contains(y)
+                        .then(|| {
+                            let label = pane_tag_label(pane_outputs[index].1, &scale, value);
+                            (Area::Pane(index), y, label)
+                        })
                 }
+            })
+            .filter(|(area, ..)| {
+                !matches!(answering, Some((on, axes)) if on == *area && axes.price().is_none())
+            });
+        if let Some((_, y, label)) = level {
+            if caps.lines {
+                canvas::horizontal(painter, (plot.left(), plot.right()), y, line);
+            }
+            if caps.axis_tags {
+                paint_value_tag(painter, (plot.right(), rect.right()), y, &label, style);
             }
         }
 
-        let raw_index = ((x - plot.left()) / slot_width - lead).floor() as isize;
-        let Some((index, candle)) = usize::try_from(raw_index)
+        // An index among the bars shown, as `candles` are.
+        let raw_index = slots.at(x).floor() as isize - start as isize;
+        let bar = usize::try_from(raw_index)
             .ok()
-            .and_then(|index| candles.get(index).map(|candle| (index, candle)))
-        else {
-            return;
-        };
-
-        if caps.axis_tags && !crosshair.frozen {
-            let date = self.time_text(candle.open_time);
-            let time_tag_width = self.time_tag_width(style);
-            let time_tag = Rect::from_center_size(
-                Pos2::new(x, rect.bottom() - style.time_axis_height() / 2.0),
-                Vec2::new(time_tag_width, style.time_axis_height() - 6.0),
-            )
-            .intersect(Rect::from_min_max(
-                Pos2::new(plot.left(), plot.bottom()),
-                Pos2::new(plot.right(), rect.bottom()),
-            ));
-            painter.rect_filled(time_tag, 3.0, Color32::from_gray(79));
-            painter.text(
-                time_tag.center(),
-                Align2::CENTER_CENTER,
-                date,
-                style.time_font(),
-                Color32::WHITE,
-            );
+            .and_then(|index| candles.get(index).map(|candle| (index, candle)));
+        // Past the newest bar the axis goes on, so the time is named there too; and a point can
+        // be picked where there is no bar at all.
+        let ahead = info.calendar.is_some() && raw_index >= candles.len() as isize;
+        let time = bar.map(|(_, candle)| candle.open_time).or_else(|| {
+            (ahead || asked.is_some())
+                .then(|| TimeIndex::new(candles, info.calendar).time_at(raw_index as f64))
+        });
+        if let Some(time_ms) = time
+            && caps.axis_tags
+            // A price pick sets no time, so it names none.
+            && asked.is_none_or(|pick| pick.axes.time().is_some())
+            && !crosshair.frozen
+        {
+            self.paint_time_tag(painter, plot, rect, x, time_ms, style, info.grid);
         }
+        let (index, candle) = bar?;
 
-        // The header covers the plot's top, so the readouts start under it.
         let below_header = self.below_header(plot);
-        let readout_bottom = if style.ohlc_readout && caps.readout {
-            let previous_close = match index.checked_sub(1) {
-                Some(before) => Some(candles[before].close),
-                None => info.previous_close,
-            };
-            self.draw_readout(
-                painter,
-                below_header,
-                info,
-                (index, candle, previous_close),
-                show_volume,
-            )
-        } else {
-            below_header.top() - 4.0
-        };
         let (overlay_frame, overlay_view) = info.overlays;
         self.paint_overlay_rings(painter, below_header, overlay_frame, overlay_view, index, x);
-        overlay_card::remember(painter.ctx(), chart_id, index, readout_bottom);
-        if self.shows_values_tooltip() && crosshair.owner_id == chart_id && !crosshair.frozen {
-            let previous_close = match index.checked_sub(1) {
-                Some(before) => Some(candles[before].close),
-                None => info.previous_close,
-            };
-            self.draw_values_tooltip(
-                painter,
-                plot,
-                info,
-                (index, candle, previous_close),
-                show_volume,
-            );
-        }
 
         // Line, area and baseline charts follow one value: ring it on the bar under the pointer.
         if info.chart_type.data_class() == DataClass::StandardLine
@@ -162,10 +179,7 @@ impl ChartCard {
             } else {
                 self.appearance.style.value_source().value(candle)
             };
-            let centre = Pos2::new(
-                plot.left() + slot_width * (index as f32 + 0.5) + slot_width * lead,
-                scale.y(value),
-            );
+            let centre = Pos2::new(slots.centre((start + index) as f64), scale.y(value));
             if plot.contains(centre) {
                 painter.circle(
                     centre,
@@ -175,24 +189,33 @@ impl ChartCard {
                 );
             }
         }
+        Some(index)
     }
 
-    /// The box of values for the bar under the crosshair, in the plot's top-left corner.
-    fn draw_readout(
+    /// The time `time_ms` on the time axis, at `x`. `rect` is the chart above its script panes.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn paint_time_tag(
         &self,
         painter: &egui::Painter,
         plot: Rect,
-        info: &CrosshairBars,
-        bar: (usize, &Kline, Option<f64>),
-        show_volume: bool,
-    ) -> f32 {
-        let color = self.bar_color(bar.1, bar.2);
-        let items = self.readout_rows(info, bar.0, bar.1, show_volume);
-        paint_ohlc_readout(painter, plot, &items, color)
+        rect: Rect,
+        x: f32,
+        time_ms: i64,
+        style: &CanvasStyle,
+        grid: Grid,
+    ) {
+        time_tag::paint(
+            painter,
+            plot,
+            rect,
+            x,
+            time_tag::text(time_ms, self.timeframe, grid),
+            Color32::from_gray(79),
+            style,
+        );
     }
 
-    /// The `(label, value)` pairs naming the bar at `index`: what the box in the corner shows, and
-    /// the first rows of the values tooltip.
+    /// The `(label, value)` pairs naming the bar at `index`: the first rows of the values tooltip.
     pub(super) fn readout_rows(
         &self,
         info: &CrosshairBars,
@@ -200,11 +223,48 @@ impl ChartCard {
         candle: &Kline,
         show_volume: bool,
     ) -> Vec<(String, String)> {
+        let (mut rows, made_from) = self.bar_items(info, index, candle);
+        rows.extend(made_from);
+        rows.extend(self.carried_items(info, index, candle, show_volume));
+        rows.extend(self.script_bar_items(info, index));
+        rows
+    }
+
+    /// The values line's pairs, in the order it keeps them while it narrows: the candles that
+    /// made a constructed bar go first.
+    pub(super) fn line_items(
+        &self,
+        info: &CrosshairBars,
+        index: usize,
+        candle: &Kline,
+        show_volume: bool,
+    ) -> Vec<(String, String)> {
+        let (mut items, made_from) = self.bar_items(info, index, candle);
+        items.extend(self.carried_items(info, index, candle, show_volume));
+        items.extend(made_from);
+        items
+    }
+
+    /// The bar's own values and, for a constructed bar, which candles made it and whether it can
+    /// still change.
+    fn bar_items(&self, info: &CrosshairBars, index: usize, candle: &Kline) -> (Pairs, Pairs) {
         let constructed = info.synthetic.and_then(|bars| bars.get(index));
-        let price_format = self.appearance.price_format();
-        let mut items = readout_items(info, constructed, candle, price_format, &|time| {
-            self.time_text(time)
-        });
+        readout_items(info, constructed, candle, self.price_format(), &|time| {
+            self.time_text(time, info.grid)
+        })
+    }
+
+    /// What goes with the bar: its volume, and the market's price beside a constructed bar.
+    fn carried_items(
+        &self,
+        info: &CrosshairBars,
+        index: usize,
+        candle: &Kline,
+        show_volume: bool,
+    ) -> Vec<(String, String)> {
+        let constructed = info.synthetic.and_then(|bars| bars.get(index));
+        let price_format = self.price_format();
+        let mut items = Vec::new();
         if show_volume {
             items.push((
                 tr_c!("readout label", "Vol").to_owned(),
@@ -220,6 +280,14 @@ impl ChartCard {
                 price_format.format(last.close),
             ));
         }
+        items
+    }
+
+    /// The scripts' own candles and bars under the pointer, apart from the chart's. The values
+    /// line leaves them to the legend's rows.
+    fn script_bar_items(&self, info: &CrosshairBars, index: usize) -> Vec<(String, String)> {
+        let price_format = self.price_format();
+        let mut items = Vec::new();
         // The script's own candles and bars under the pointer, apart from the chart's.
         let hovered_from_end = info.shown_len + info.tail;
         for pine in &info.pine {
@@ -264,9 +332,15 @@ impl ChartCard {
     }
 }
 
+/// `(label, value)` pairs naming a bar.
+pub(super) type Pairs = Vec<(String, String)>;
+
 /// What the crosshair needs to name the bar under it: how the chart is drawn and, for a
 /// price-based type, the bars it constructed with the candles they came from.
+#[derive(Clone)]
 pub(super) struct CrosshairBars<'a> {
+    /// The frame's bar calendar, for a time where there is no bar.
+    pub(super) calendar: Option<Calendar>,
     pub(super) chart_type: ChartType,
     pub(super) synthetic: Option<&'a [SyntheticBar]>,
     /// The close of the bar before the first one in view, for colouring by the previous close.
@@ -280,6 +354,8 @@ pub(super) struct CrosshairBars<'a> {
     pub(super) tail: usize,
     /// The comparison lines, and the view they were resolved for.
     pub(super) overlays: (&'a overlays::OverlayFrame<'a>, &'a View),
+    /// Where the market cuts its buckets: the date a bar of a day or longer is written as.
+    pub(super) grid: Grid,
     /// The built-in indicators over the bars in view, already computed for the frame, and the
     /// settings they were computed with.
     pub(super) indicators: &'a IndicatorSeries,
@@ -298,7 +374,7 @@ fn readout_items(
     bar: &Kline,
     price_format: PriceFormat,
     time_text: &dyn Fn(i64) -> String,
-) -> Vec<(String, String)> {
+) -> (Pairs, Pairs) {
     let ohlc = || {
         vec![
             (
@@ -320,7 +396,7 @@ fn readout_items(
         ]
     };
     let Some(made) = constructed else {
-        return ohlc();
+        return (ohlc(), Vec::new());
     };
     let mut items = vec![(
         match info.chart_type {
@@ -362,101 +438,50 @@ fn readout_items(
             items.push((if rising { "X" } else { "O" }.to_owned(), boxes.to_string()));
         }
     }
+    let mut made_from = Vec::new();
     if let (Some(first), Some(last)) = (
         info.source_candles.get(made.first_source),
         info.source_candles.get(made.last_source),
     ) {
         let (first, last) = (time_text(first.open_time), time_text(last.open_time));
-        items.push((tr!("From candle").to_owned(), first[5..].to_owned()));
+        made_from.push((tr!("From candle").to_owned(), first[5..].to_owned()));
         if made.last_source != made.first_source {
-            items.push((
+            made_from.push((
                 tr_c!("readout label", "to").to_owned(),
                 last[5..].to_owned(),
             ));
         }
     }
     if !made.confirmed {
-        items.push((tr!("Live").to_owned(), String::new()));
+        made_from.push((tr!("Live").to_owned(), String::new()));
     }
-    items
+    (items, made_from)
 }
 
 pub(super) const READOUT_MARGIN: f32 = 8.0;
 pub(super) const READOUT_PAD: Vec2 = Vec2::new(8.0, 5.0);
-const READOUT_GAP: f32 = 12.0;
 pub(super) const READOUT_ROW_GAP: f32 = 2.0;
 
-/// Flows items of the given widths left to right, starting a new row whenever the next one would
-/// pass `max_width`. Returns each item's `(row, x offset)` within its row. An item wider than a
-/// whole row sits alone on its own row.
-pub(super) fn flow_readout(widths: &[f32], gap: f32, max_width: f32) -> Vec<(usize, f32)> {
-    let mut placed = Vec::with_capacity(widths.len());
-    let (mut row, mut x) = (0, 0.0_f32);
-    for &width in widths {
-        if x > 0.0 && x + width > max_width {
-            row += 1;
-            x = 0.0;
-        }
-        placed.push((row, x));
-        x += width + gap;
-    }
-    placed
-}
-
-/// The crosshair's O/H/L/C(/Vol) box in the plot's top-left corner. Each item is a `(label,
-/// value)` pair: the label in the theme's ink (white on dark, black on light), the value in
-/// `color`. The box is measured from the text, so it hugs it at any price magnitude, and the
-/// items wrap onto more rows when the plot is too narrow for one line — it never spills past
-/// the plot.
-fn paint_ohlc_readout(
+/// A value on the price axis, which runs from `axis.0` to `axis.1`, at height `y`.
+pub(super) fn paint_value_tag(
     painter: &egui::Painter,
-    plot: Rect,
-    items: &[(String, String)],
-    color: Color32,
-) -> f32 {
-    let font = FontId::monospace(10.0);
-    let label_color = theme::pick(Color32::WHITE, Color32::BLACK);
-    let galleys: Vec<_> = items
-        .iter()
-        .map(|(label, value)| {
-            let mut job = egui::text::LayoutJob::default();
-            job.append(
-                &format!("{label} "),
-                0.0,
-                egui::TextFormat::simple(font.clone(), label_color),
-            );
-            job.append(value, 0.0, egui::TextFormat::simple(font.clone(), color));
-            painter.layout_job(job)
-        })
-        .collect();
-    let widths: Vec<f32> = galleys.iter().map(|galley| galley.size().x).collect();
-    let max_width = (plot.width() - 2.0 * (READOUT_MARGIN + READOUT_PAD.x)).max(0.0);
-    let placed = flow_readout(&widths, READOUT_GAP, max_width);
-
-    let rows = placed.last().map_or(0, |(row, _)| row + 1);
-    let row_height = galleys.iter().map(|g| g.size().y).fold(0.0, f32::max);
-    let content_width = placed
-        .iter()
-        .zip(&widths)
-        .map(|((_, x), width)| x + width)
-        .fold(0.0, f32::max);
-    let content = Vec2::new(
-        content_width,
-        rows as f32 * row_height + rows.saturating_sub(1) as f32 * READOUT_ROW_GAP,
+    axis: (f32, f32),
+    y: f32,
+    label: &str,
+    style: &CanvasStyle,
+) {
+    let half = style.tag_half_height();
+    let tag = Rect::from_min_max(
+        Pos2::new(axis.0 + 3.0, y - half),
+        Pos2::new(axis.1 - 3.0, y + half),
     );
-
-    let origin = plot.min + Vec2::splat(READOUT_MARGIN) - Vec2::new(0.0, 1.0);
-    let boxed = Rect::from_min_size(origin, content + READOUT_PAD * 2.0);
-    painter.rect(
-        boxed,
-        4.0,
-        theme::chrome().gamma_multiply(0.94),
-        Stroke::new(1.0, theme::border()),
-        StrokeKind::Inside,
+    painter.rect_filled(tag, 3.0, Color32::from_gray(79));
+    price_text::paint(
+        painter,
+        tag.center(),
+        Align2::CENTER_CENTER,
+        label,
+        style.price_font(),
+        Color32::WHITE,
     );
-    for (galley, (row, x)) in galleys.into_iter().zip(placed) {
-        let at = origin + READOUT_PAD + Vec2::new(x, row as f32 * (row_height + READOUT_ROW_GAP));
-        painter.galley(at, galley, color);
-    }
-    boxed.bottom()
 }

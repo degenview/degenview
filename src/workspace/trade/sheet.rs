@@ -220,7 +220,7 @@ mod tests {
     use degenview_brokers::{Env, MemorySecretStore};
     use eframe::egui;
 
-    use crate::host::broker::{BrokerHost, store_journal};
+    use crate::host::broker::{BrokerHost, store_journal, test_support};
     use crate::host::paper::PaperHost;
     use crate::host::trading::TradingHub;
     use crate::model::broker::venue::TradingVenue;
@@ -239,7 +239,7 @@ mod tests {
             Arc::new(store_journal(store.clone())),
             Some(store.clone()),
             Env::default(),
-            |config| config.fast(),
+            test_support::runtime,
         );
         let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
         let hub = TradingHub::new(brokers, paper.clone(), Some(store.clone()));

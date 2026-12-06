@@ -540,7 +540,7 @@ fn a_time_zone_counts_bars_not_calendar_time() {
     // A weekend between the fourth bar and the fifth: bar 1 to the bar after the gap is three
     // bars, however many hours that is.
     let times = [0, 1, 2, 3, 1000, 1001, 1002, 1003, 1004, 1005];
-    let data: Vec<crate::model::Kline> = bars(&[100.0; 10])
+    let data: Vec<degenview_market_core::Kline> = bars(&[100.0; 10])
         .into_iter()
         .zip(times)
         .map(|(mut bar, minute)| {
@@ -849,11 +849,11 @@ fn circles_are_round_when_the_trend_line_is_at_45_degrees() {
     assert!(ring.is_some(), "the 0.5 circle is round");
     // And Shift holds the second anchor on that diagonal while the first is placed.
     let first = pos2(100.0, 100.0);
-    let held = constrained(Tool::FibCircles, Some(first), pos2(300.0, 160.0), true);
-    assert_eq!(held, pos2(300.0, 300.0));
+    let corner = held(Tool::FibCircles, Some(first), pos2(300.0, 160.0), true);
+    assert_eq!(corner, Some(pos2(300.0, 300.0)));
     assert_eq!(
-        constrained(Tool::FibCircles, Some(first), pos2(300.0, 160.0), false),
-        pos2(300.0, 160.0)
+        held(Tool::FibCircles, Some(first), pos2(300.0, 160.0), false),
+        None
     );
 }
 

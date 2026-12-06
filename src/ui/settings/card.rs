@@ -125,9 +125,8 @@ pub fn card_reserving<R>(
             },
         );
     }
-    // Keep a stable frame: swapping fill after the content is built forces egui through another
-    // layout pass on every mouse move, which makes Settings feel sticky while charts stay fine.
-    prepared.frame = crate::ui::kit::card_frame(false);
+    let hovered = ui.rect_contains_pointer(prepared.content_ui.min_rect().expand(12.0));
+    prepared.frame = crate::ui::kit::card_frame(hovered);
     prepared.end(ui);
     result.expect("the control ran")
 }
@@ -352,6 +351,20 @@ impl StatusMessage {
     pub(crate) fn saved_securely() -> Self {
         Self::ok(Words::Written(Arc::new(|| {
             crate::platform::saved_securely().to_owned()
+        })))
+    }
+
+    /// "Saved", in the language in use when it is drawn.
+    pub(crate) fn saved() -> Self {
+        Self::ok(Words::Written(Arc::new(|| {
+            crate::i18n::tr!("Saved").to_owned()
+        })))
+    }
+
+    /// "Removed", in the language in use when it is drawn.
+    pub(crate) fn removed() -> Self {
+        Self::ok(Words::Written(Arc::new(|| {
+            crate::i18n::tr!("Removed").to_owned()
         })))
     }
 

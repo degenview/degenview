@@ -114,8 +114,11 @@ impl PortfolioCard {
     /// The identity a card has as a watchlist row. A card is not a market, so it takes the
     /// provider the watchlist already treats as having no quote (CoinMarketCap's indices) with
     /// the card's key as the symbol; the row's `card` field, not the provider, says what it is.
-    pub fn instrument_id(&self) -> crate::model::InstrumentId {
-        crate::model::InstrumentId::new(crate::model::DataSource::CoinMarketCap, self.key())
+    pub fn instrument_id(&self) -> degenview_market_core::InstrumentId {
+        degenview_market_core::InstrumentId::new(
+            degenview_market_core::DataSource::CoinMarketCap,
+            self.key(),
+        )
     }
 
     pub fn same_card(&self, other: &Self) -> bool {
@@ -237,8 +240,8 @@ pub fn performance(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::portfolio::{PortfolioAsset, PortfolioCurrency};
+    use degenview_market_core::DataSource;
 
     fn holding(symbol: &str, quantity: f64, price: Option<f64>) -> PortfolioHolding {
         PortfolioHolding {

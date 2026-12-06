@@ -95,7 +95,7 @@ pub fn header(
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            ui.dnd_drag_source(egui::Id::new(("chart-drag", drag_id)), drag_id, |ui| {
+            ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
                 let (rect, _) = ui.allocate_exact_size(Vec2::new(10.0, 20.0), Sense::hover());
                 let color = theme::text_secondary().gamma_multiply(0.7);
                 for x in [-2.0, 2.0] {
@@ -181,7 +181,7 @@ pub fn header(
 /// portfolio access (a test, or before the app wires it). Returns whether the card was clicked.
 pub fn body(ui: &mut Ui, card: &mut PortfolioCard, data: Option<&CardData>, chart_id: u64) -> bool {
     let size = ui.available_size().max(Vec2::splat(1.0));
-    let id = ui.id().with(("portfolio-card", chart_id));
+    let id = ui.scope_id().with(("portfolio-card", chart_id));
     // Allocated first so the controls drawn after it win the pointer where they overlap.
     let (area, response) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter_at(area);
@@ -246,11 +246,7 @@ pub fn body(ui: &mut Ui, card: &mut PortfolioCard, data: Option<&CardData>, char
     if card.kind.has_range() {
         paint_controls(ui, controls, id, card, data);
     }
-    accessibility::label_as(
-        response.clone(),
-        egui::WidgetType::Panel,
-        describe(card, data),
-    );
+    accessibility::label_as(response.clone(), egui::Role::Pane, describe(card, data));
     drop(painter);
     response.clicked()
 }
@@ -336,7 +332,7 @@ fn describe(card: &PortfolioCard, data: &CardData) -> String {
                 "{title}, {scope}: {parts}",
                 title = title,
                 scope = scope,
-                parts = parts.join(", ")
+                parts = crate::i18n::join_list(&parts)
             )
         }
         CardKind::TopPerformers => {
@@ -358,7 +354,7 @@ fn describe(card: &PortfolioCard, data: &CardData) -> String {
                 title = title,
                 scope = scope,
                 range = card.range.title(),
-                parts = parts.join(", ")
+                parts = crate::i18n::join_list(&parts)
             )
         }
     }
@@ -586,10 +582,10 @@ mod tests {
     #[test]
     fn the_reveal_eases_from_nothing_to_everything() {
         let ctx = egui::Context::default();
-        let id = Id::new("reveal-test");
+        let id = Id::unique("reveal-test");
         let first = reveal(&ctx, id, 10.0);
         assert!(first < 0.05, "an entrance starts at rest, got {first}");
         // A different id starts its own entrance.
-        assert!(reveal(&ctx, Id::new("other"), 10.0) < 0.05);
+        assert!(reveal(&ctx, Id::unique("other"), 10.0) < 0.05);
     }
 }

@@ -10,15 +10,16 @@ use crate::mcp::chart::drawings::{
 };
 use crate::mcp::tools::{
     Caller, DegenViewMcp, McpIndicator, McpSource, alpaca_configured, failure, invalid,
-    parse_chart_id, parse_workspace_id, unexpected,
+    oanda_configured, parse_chart_id, parse_workspace_id, unexpected,
 };
 use crate::mcp::types::{
     AddChartResult, AddIndicatorResult, CandlesResult, ChartsResult, DrawingsChangeResult,
     DrawingsResult, IndicatorsResult, WorkspacesResult, indicator_catalog,
 };
+use crate::model::EMA_PERIODS;
 use crate::model::mcp::Permission;
 use crate::model::watchlist::text::validate_market;
-use crate::model::{DataSource, EMA_PERIODS};
+use degenview_market_core::DataSource;
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};
@@ -159,7 +160,7 @@ pub struct DeleteDrawingsParams {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_list_workspaces",
-        description = "List DegenView chart workspaces (one per tab). Returns each workspace's stable id, title, chart count and timeframe, and which one is active. Use a workspace_id with the other chart tools.",
+        description = "List DegenView chart workspaces (one per tab). Returns each workspace's stable id, title, chart count and focused chart's timeframe (charts may each have their own: see degenview_list_charts), and which one is active. Use a workspace_id with the other chart tools.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -293,7 +294,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_add_chart",
-        description = "Add a chart for a market to an existing chart workspace. The chart uses the workspace's timeframe and is placed by the normal layout rules. If the workspace already charts that market, that chart is returned instead of adding a duplicate.",
+        description = "Add a chart for a market to an existing chart workspace. The chart uses the focused chart's timeframe and is placed by the normal layout rules. If the workspace already charts that market, that chart is returned instead of adding a duplicate.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -312,6 +313,11 @@ impl DegenViewMcp {
         if source == DataSource::Alpaca && !alpaca_configured().await {
             return Err(failure(&McpError::Unsupported(
                 "Alpaca needs API credentials: add them in DegenView Settings > API Keys".into(),
+            )));
+        }
+        if source == DataSource::Oanda && !oanda_configured().await {
+            return Err(failure(&McpError::Unsupported(
+                "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
             )));
         }
         match self

@@ -2,10 +2,10 @@
 //! scale, drawn from the cached reading instead of a price series.
 
 use crate::i18n::tr;
-use crate::model::market::cmc;
-use crate::service::market::cmc::LatestReading;
 use crate::ui::kit::{self, BOLD, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::theme;
+use degenview_market_core::market::cmc;
+use degenview_market_core::market::cmc::{Classification, LatestReading};
 use eframe::egui::{
     self, Align2, Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, Ui, Vec2, pos2,
     text::LayoutJob, vec2,
@@ -33,14 +33,14 @@ pub fn paint(
         tr!(
             "CMC Altcoin Season Index, {value} out of 100, {classification}.",
             value = reading.value as i64,
-            classification = reading.classification
+            classification = classification_name(&reading.classification)
         )
     } else {
         fear_greed(ui, painter, rect, reading);
         tr!(
             "CMC Crypto Fear and Greed Index, {value} out of 100, {classification}.",
             value = reading.value as i64,
-            classification = reading.classification
+            classification = classification_name(&reading.classification)
         )
     }
 }
@@ -102,12 +102,26 @@ fn zone_index(value: f64) -> usize {
 
 /// The name of the zone `value` falls in.
 fn zone_name(value: f64) -> &'static str {
-    match zone_index(value) {
-        0 => tr!("Extreme Fear"),
-        1 => tr!("Fear"),
-        2 => tr!("Neutral"),
-        3 => tr!("Greed"),
-        _ => tr!("Extreme Greed"),
+    const NAMED: [Classification; 5] = [
+        Classification::ExtremeFear,
+        Classification::Fear,
+        Classification::Neutral,
+        Classification::Greed,
+        Classification::ExtremeGreed,
+    ];
+    classification_name(&NAMED[zone_index(value)])
+}
+
+fn classification_name(classification: &Classification) -> &str {
+    match classification {
+        Classification::ExtremeFear => tr!("Extreme Fear"),
+        Classification::Fear => tr!("Fear"),
+        Classification::Neutral => tr!("Neutral"),
+        Classification::Greed => tr!("Greed"),
+        Classification::ExtremeGreed => tr!("Extreme Greed"),
+        Classification::BitcoinSeason => tr!("Bitcoin Season"),
+        Classification::AltcoinSeason => tr!("Altcoin Season"),
+        Classification::Unlisted(word) => word,
     }
 }
 
@@ -178,7 +192,7 @@ fn hero(ui: &Ui, painter: &Painter, rect: Rect, reading: &LatestReading) {
     );
     let label = kit::galley(
         ui,
-        &reading.classification,
+        classification_name(&reading.classification),
         if compact { 14.0 } else { 17.0 },
         SEMIBOLD,
         accent,
@@ -240,14 +254,25 @@ fn hero(ui: &Ui, painter: &Painter, rect: Rect, reading: &LatestReading) {
     sentiment_gauge(ui, painter, gauge, reading.value);
 }
 
+/// The gauge arc's thickness, as a share of its radius and at least.
+const THICKNESS: f32 = 0.13;
+const MIN_THICKNESS: f32 = 8.0;
+/// How far outside the arc a tick label is centred, and how far its top reaches from there.
+const TICK_LABEL_OFFSET: f32 = 14.0;
+const TICK_LABEL_REACH: f32 = TICK_LABEL_OFFSET + 6.0;
+
 /// Five zone arcs with the current one lit, tick labels at the zone edges, and a needle at
 /// `value`.
 fn sentiment_gauge(ui: &Ui, painter: &Painter, rect: Rect, value: f64) {
     let center = pos2(rect.center().x, rect.min.y + rect.height() * 0.88);
+    // The tick labels reach past the arc: half the thickest stroke the radius allows, then their
+    // offset and half their own height.
+    let rise = center.y - rect.min.y - TICK_LABEL_REACH;
     let radius = (rect.width() / 2.0 - 18.0)
         .min(rect.height() * 0.78)
+        .min((rise / (1.0 + THICKNESS / 2.0)).min(rise - MIN_THICKNESS / 2.0))
         .max(10.0);
-    let thickness = (radius * 0.13).max(8.0);
+    let thickness = (radius * THICKNESS).max(MIN_THICKNESS);
     let active = zone_index(value);
     let mut lower = 0.0;
     for (index, (upper, color)) in ZONES.iter().enumerate() {
@@ -272,7 +297,7 @@ fn sentiment_gauge(ui: &Ui, painter: &Painter, rect: Rect, value: f64) {
         let to = center + Vec2::angled(angle) * (radius + thickness / 2.0 + 6.0);
         painter.line_segment([from, to], Stroke::new(1.0, theme::text_tertiary()));
         painter.text(
-            center + Vec2::angled(angle) * (radius + thickness / 2.0 + 14.0),
+            center + Vec2::angled(angle) * (radius + thickness / 2.0 + TICK_LABEL_OFFSET),
             Align2::CENTER_CENTER,
             format!("{edge:.0}"),
             egui::FontId::proportional(9.0),
@@ -482,7 +507,8 @@ fn sparkline(ui: &Ui, painter: &Painter, rect: Rect, history: &[(i64, f64)]) {
 
 /// Epoch milliseconds → "Sep 27".
 fn date_label(epoch_ms: i64) -> String {
-    let (year, month, day) = crate::format::civil_from_days(epoch_ms.div_euclid(86_400_000));
+    let (year, month, day) =
+        degenview_market_core::calendar::civil_from_days(epoch_ms.div_euclid(86_400_000));
     crate::i18n::datetime::month_day(year, month, day)
 }
 
@@ -522,7 +548,7 @@ fn altcoin(ui: &Ui, painter: &Painter, rect: Rect, reading: &LatestReading) {
 
     let label = kit::galley(
         ui,
-        &reading.classification,
+        classification_name(&reading.classification),
         if very_compact {
             12.0
         } else if compact {
@@ -747,7 +773,7 @@ mod tests {
     fn reading(history: usize) -> LatestReading {
         LatestReading {
             value: 56.0,
-            classification: "Greed".to_owned(),
+            classification: Classification::Greed,
             yearly_high: None,
             yearly_low: None,
             altcoin_market_cap: None,
@@ -792,6 +818,15 @@ mod tests {
         assert_eq!(zone_name(50.0), "Neutral");
         assert_eq!(zone_name(60.0), "Greed");
         assert_eq!(zone_name(100.0), "Extreme Greed");
+    }
+
+    #[test]
+    fn a_reading_is_named_in_the_interface_language() {
+        crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+            for classification in [Classification::ExtremeFear, Classification::AltcoinSeason] {
+                assert!(classification_name(&classification).starts_with('['));
+            }
+        });
     }
 
     #[test]

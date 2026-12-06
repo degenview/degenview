@@ -6,12 +6,13 @@
 use crate::host::pine::batch::{BatchRun, Finished};
 use crate::model::indicators::catalog::{CatalogEntry, EntryKey};
 use crate::model::pine::bundled;
-use crate::model::{BuiltIn, Kline, bollinger, ema, supertrend_flips};
+use crate::model::{BuiltIn, bollinger, ema, supertrend_flips};
 use crate::pine::compiler::program::{SymbolInfo, VisualOutput};
-use crate::pine::outputs::{MarkerLocation, PlotStyle};
+use crate::pine::outputs::{DISPLAY_PANE, MarkerLocation, PlotStyle};
 use crate::pine::syntax::token::Diagnostic;
 use crate::ui::pine::geometry::rgba;
 use crate::ui::theme;
+use degenview_market_core::Kline;
 use eframe::egui::{self, Color32, Painter, Pos2, Rect, Shape, Stroke, pos2};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -150,7 +151,12 @@ fn pine(output: &VisualOutput, failure: Option<&Diagnostic>) -> Option<Preview> 
     }
     let mut preview = Preview {
         overlay: output.overlay,
-        levels: output.hlines.iter().map(|level| level.value).collect(),
+        levels: output
+            .hlines
+            .iter()
+            .filter(|level| level.display & DISPLAY_PANE != 0)
+            .map(|level| level.value)
+            .collect(),
         ..Preview::default()
     };
     for plot in &output.plots {
@@ -398,6 +404,7 @@ fn draw_lines(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::work_queue::wait_until;
 
     #[test]
     fn the_shared_bars_are_valid_candles() {
@@ -431,8 +438,13 @@ mod tests {
                 &HashMap::new(),
             );
             let preview = pine(&output, failure.as_ref())
-                .unwrap_or_else(|| panic!("{} has no preview", indicator.name));
-            assert_eq!(preview.overlay, indicator.overlay, "{}", indicator.name);
+                .unwrap_or_else(|| panic!("{} has no preview", indicator.name.msgid()));
+            assert_eq!(
+                preview.overlay,
+                indicator.overlay,
+                "{}",
+                indicator.name.msgid()
+            );
             if indicator.id == "williams-fractals" {
                 assert!(!preview.marks.is_empty(), "fractals are marks");
             } else {
@@ -442,7 +454,7 @@ mod tests {
                         .iter()
                         .any(|line| line.values.iter().flatten().count() > 10),
                     "{} drew a line with almost no values",
-                    indicator.name
+                    indicator.name.msgid()
                 );
             }
         }
@@ -462,12 +474,9 @@ mod tests {
             .iter()
             .find(|entry| entry.key == EntryKey::Bundled("macd"))
             .unwrap();
-        let mut waited = 0;
-        while previews.get(&ctx, macd).is_none() && waited < 500 {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            waited += 1;
-        }
-        assert!(previews.get(&ctx, macd).is_some(), "the worker delivered");
+        wait_until("the worker never delivered", || {
+            previews.get(&ctx, macd).is_some()
+        });
         assert!(!previews.is_missing(macd));
     }
 }

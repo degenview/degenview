@@ -4,7 +4,7 @@
 use super::header::flag_row;
 use super::{PromptKind, WatchlistAction, WatchlistSidebarInput, WatchlistSidebarState};
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::{
     EntryId, Watchlist, WatchlistColumn, WatchlistFlag, WatchlistInstrument, WatchlistSortKey,
 };
@@ -29,7 +29,7 @@ pub(super) fn menu_width_now(ui: &egui::Ui) -> f32 {
     let labels = [
         tr!("Add Section…"),
         tr!("Sort By"),
-        tr!("Columns"),
+        tr_c!("watchlist columns", "Columns"),
         tr!("Filter by Flag"),
         tr!("Show Details"),
         tr!("Import Symbols…"),
@@ -257,7 +257,7 @@ pub(super) fn instrument_menu(
     });
 
     if !item.instrument.source.is_prediction_market()
-        && item.instrument.source != crate::model::DataSource::CoinMarketCap
+        && item.instrument.source != degenview_market_core::DataSource::CoinMarketCap
         && kit::menu_item(ui, Icon::Bell, tr!("Create Price Alert…"), true, false)
     {
         actions.push(WatchlistAction::CreateAlert(item.clone()));

@@ -22,8 +22,9 @@
 //!
 //! Reads and writes are found scope-aware, on the names `syntax::scopes` resolved once for the whole
 //! script: a block's own `level` is not the global of that name, and a function's parameter is not
-//! the global it shares a name with. An alias of a collection (`alias = samples`, in a block or a
-//! helper too, and one an inner block reassigns) is the collection, a collection argument is found
+//! the global it shares a name with. An alias of a collection (`alias = samples` or a slice of it,
+//! `samples.slice(0, 2)`, in a block or a helper too, and one an inner block reassigns) is the
+//! collection, a collection argument is found
 //! by its label (`id`) or its position, and a function that changes a global collection (not only
 //! one it is handed) writes it where it is called. Aliases are per variable (two blocks' `alias`
 //! are different locals), a copy of one global into another (`a := b`) reaches the changes that come
@@ -58,6 +59,9 @@ use self::effects::{
     Aliases, Effect, Functions, Origin, Walker, persistent_names, reference_names,
 };
 use self::locate::{Location, locate};
+pub(crate) use self::members::{
+    COLLECTION_NAMESPACES, MUTATING_METHODS, collection_argument, request_expression,
+};
 use self::members::{expression_argument, is_sliced_request, makes_request};
 use self::reads::Reads;
 use crate::pine::syntax::ast::{Expression, Statement};

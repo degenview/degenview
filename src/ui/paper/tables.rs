@@ -9,8 +9,8 @@ use crate::model::paper::{
     PaperOrderSide, PaperPosition, PaperPositionSide,
 };
 use crate::ui::icons::{self, Icon};
+use crate::ui::kit::table::{self as grid, Col, col};
 use crate::ui::kit::{self, Confirm, ConfirmOutcome};
-use crate::ui::paper::grid::{self as grid, Col, col};
 use crate::ui::theme;
 use eframe::egui::{self, Color32};
 
@@ -270,7 +270,7 @@ fn symbol_cell(ui: &mut egui::Ui, instrument: &PaperInstrument) {
     kit::chart_icon(ui, rect, &instrument.symbol, instrument.source, false);
     ui.add(
         egui::Label::new(kit::text(
-            &instrument.symbol,
+            instrument.written(),
             12.5,
             kit::SEMIBOLD,
             theme::text_primary(),
@@ -389,7 +389,7 @@ pub fn positions_table(
                 _ => {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     let key = (position.account_id, &position.instrument.key);
-                    let more = egui::Id::new(("paper-position-more", key));
+                    let more = egui::Id::unique(("paper-position-more", key));
                     let (rect, _) =
                         ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::hover());
                     let response = kit::hover_button(
@@ -450,12 +450,12 @@ fn reverse_dialog(
     };
     let title = tr!(
         "Reverse {symbol} position?",
-        symbol = position.instrument.symbol
+        symbol = position.instrument.written()
     );
     let message = reverse_message(position.side());
     let result = kit::confirm(
         ctx,
-        egui::Id::new("paper-reverse"),
+        egui::Id::unique("paper-reverse"),
         &Confirm {
             icon: Icon::ArrowLeftRight,
             title: &title,
@@ -531,9 +531,10 @@ pub fn history_table(ui: &mut egui::Ui, events: &[PaperOrderEvent], ctx: Context
                     kit::status_badge(ui, event.kind.label(), tone_of(event.kind.tone()));
                 }
                 _ => {
+                    let text = event.text();
                     ui.add(
                         egui::Label::new(kit::text(
-                            &event.message,
+                            &text,
                             12.0,
                             kit::REGULAR,
                             theme::text_primary(),
@@ -542,7 +543,7 @@ pub fn history_table(ui: &mut egui::Ui, events: &[PaperOrderEvent], ctx: Context
                     )
                     .on_hover_text(tr!(
                         "{message}\nOrder {id}",
-                        message = event.message,
+                        message = text,
                         id = event.order_id
                     ));
                 }
@@ -689,16 +690,12 @@ pub fn journal_table(ui: &mut egui::Ui, entries: &[PaperJournalEntry], ctx: Cont
                     theme::text_secondary(),
                 );
             } else {
+                let text = entry.text();
                 ui.add(
-                    egui::Label::new(kit::text(
-                        &entry.message,
-                        12.0,
-                        kit::REGULAR,
-                        theme::text_primary(),
-                    ))
-                    .truncate(),
+                    egui::Label::new(kit::text(&text, 12.0, kit::REGULAR, theme::text_primary()))
+                        .truncate(),
                 )
-                .on_hover_text(&entry.message);
+                .on_hover_text(&text);
             }
         },
     );
@@ -725,9 +722,10 @@ pub fn footer_note(tab: PaperTab, facts: &FooterFacts) -> String {
             if facts.positions.is_empty() {
                 tr!("No open positions").to_owned()
             } else {
-                tr!(
+                tr_n!(
+                    facts.positions.len(),
                     "{count} open · Unrealized {pnl}",
-                    count = facts.positions.len(),
+                    "{count} open · Unrealized {pnl}",
                     pnl = fmt::signed_money(facts.unrealized_total, currency)
                 )
             }
@@ -736,7 +734,7 @@ pub fn footer_note(tab: PaperTab, facts: &FooterFacts) -> String {
             if facts.working_orders == 0 {
                 tr!("No working orders").to_owned()
             } else {
-                tr!("{count} working", count = facts.working_orders)
+                tr_n!(facts.working_orders, "{count} working", "{count} working")
             }
         }
         PaperTab::History => {
@@ -769,8 +767,8 @@ pub fn footer_note(tab: PaperTab, facts: &FooterFacts) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::paper::{PaperOrder, PaperOrderEventKind, PaperOrderRole, PaperOrderStatus};
+    use degenview_market_core::DataSource;
 
     #[test]
     fn the_side_column_holds_its_tags_in_every_language() {
@@ -872,6 +870,7 @@ mod tests {
                 kind: PaperOrderEventKind::Placed,
                 timestamp,
                 message: String::new(),
+                note: None,
                 order: order(0.0, 1.0),
             })
             .collect();
@@ -899,6 +898,7 @@ mod tests {
                 account_id: 1,
                 timestamp,
                 message: String::new(),
+                note: None,
             })
             .collect();
         let at: Vec<i64> = newest_first_journal(&journal)

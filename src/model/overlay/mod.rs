@@ -9,9 +9,9 @@ pub mod align;
 pub mod feed;
 pub mod scale;
 
-use crate::model::InstrumentId;
 use crate::model::chart::kind::{LineDash, PriceSource};
 use crate::model::editor_theme::Rgba;
+use degenview_market_core::InstrumentId;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// Identity of one overlay inside its chart. Assigned once and never changed; it is not an index.
@@ -141,6 +141,8 @@ pub enum Move {
     Backward,
     ToFront,
     ToBack,
+    /// To this place in the order (0 is the back), or the front when it is past the end.
+    To(usize),
 }
 
 /// What an overlay's scale is being set to.
@@ -324,6 +326,7 @@ impl OverlayList {
             Move::Backward => from.saturating_sub(1),
             Move::ToFront => last,
             Move::ToBack => 0,
+            Move::To(index) => index.min(last),
         };
         if target == from {
             return false;
@@ -394,7 +397,7 @@ impl<'a> IntoIterator for &'a OverlayList {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
+    use degenview_market_core::DataSource;
 
     fn market(symbol: &str) -> InstrumentId {
         InstrumentId::new(DataSource::Binance, symbol)
@@ -492,6 +495,14 @@ mod tests {
         assert!(!list.reorder(OverlayId(1), Move::ToFront));
         assert!(list.reorder(OverlayId(3), Move::ToFront));
         assert_eq!(order(&list), [2, 1, 3]);
+        assert!(list.reorder(OverlayId(3), Move::To(0)));
+        assert_eq!(order(&list), [3, 2, 1]);
+        assert!(
+            list.reorder(OverlayId(3), Move::To(99)),
+            "past the end is the front"
+        );
+        assert_eq!(order(&list), [2, 1, 3]);
+        assert!(!list.reorder(OverlayId(3), Move::To(2)));
         assert!(!list.reorder(OverlayId(99), Move::Forward));
     }
 

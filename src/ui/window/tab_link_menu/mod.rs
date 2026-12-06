@@ -16,11 +16,11 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
 use eframe::egui::{
-    self, Color32, CornerRadius, Id, Rect, Sense, Stroke, StrokeKind, Ui, WidgetInfo, WidgetType,
-    pos2, vec2,
+    self, Color32, CornerRadius, Id, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2,
+    vec2,
 };
 
-/// The room the section needs inside the menu; the menu is made at least this wide.
+/// The section's usual width inside the menu; [`width`] is what it needs in the language in use.
 pub const WIDTH: f32 = 332.0;
 /// Space between the section's edge and its cards.
 const PAD: f32 = 12.0;
@@ -32,6 +32,10 @@ const GAP: f32 = 8.0;
 /// Distance between the centres of two swatches, and their drawn size.
 const PITCH: f32 = 21.0;
 const SWATCH: f32 = 14.0;
+/// The nine swatches in a row, edge to edge.
+const SWATCH_RUN: f32 = PITCH * 8.0 + SWATCH;
+/// Space inside the Link Color card, and the least between its label and the swatches.
+const CARD_PAD: f32 = 12.0;
 const SWITCH: egui::Vec2 = vec2(32.0, 18.0);
 const PICTURE: f32 = 78.0;
 
@@ -135,6 +139,24 @@ impl Row {
     }
 }
 
+/// How wide the section is: its usual width, or what the Link Color card needs for its label to
+/// stand clear of the swatches. The menu is made at least this wide.
+pub fn width(ui: &Ui) -> f32 {
+    let label = color_label(ui, f32::INFINITY).size().x;
+    WIDTH.max(2.0 * PAD + 3.0 * CARD_PAD + label + SWATCH_RUN)
+}
+
+fn color_label(ui: &Ui, max_width: f32) -> std::sync::Arc<egui::Galley> {
+    kit::galley(
+        ui,
+        tr!("Link Color"),
+        size::BODY,
+        REGULAR,
+        theme::text_primary(),
+        max_width,
+    )
+}
+
 /// Draws the section for a tab tagged `color`, whose group has `toggles`. Returns the change when
 /// the user made one. Done closes the menu it is in.
 pub fn show(ui: &mut Ui, color: Option<LinkColor>, toggles: LinkToggles) -> Option<TabLinkEdit> {
@@ -180,7 +202,7 @@ pub fn show(ui: &mut Ui, color: Option<LinkColor>, toggles: LinkToggles) -> Opti
 /// The title and what the section is for.
 fn header(ui: &mut Ui, width: f32) {
     let (rect, response) = ui.allocate_exact_size(vec2(width, HEADER), Sense::hover());
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, tr!("Link Tabs")));
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, tr!("Link Tabs")));
     let left = rect.left() + PAD + 2.0;
     let room = rect.right() - PAD - left;
     let title = kit::galley(
@@ -238,7 +260,7 @@ fn caption(ui: &mut Ui, text: &str) {
         label,
         color,
     );
-    response.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, text));
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
 }
 
 /// "Link Color" and nine swatches. `Some(Some(c))` picks a colour, `Some(None)` unlinks.
@@ -251,29 +273,24 @@ fn color_card(ui: &mut Ui, width: f32, current: Option<LinkColor>) -> Option<Opt
         theme::card_fill(false),
         Stroke::new(1.0, theme::card_border(false)),
     );
-    let label = kit::galley(
-        ui,
-        tr!("Link Color"),
-        size::BODY,
-        REGULAR,
-        theme::text_primary(),
-        card.width() / 2.0,
-    );
+    let label = color_label(ui, card.width() - SWATCH_RUN - 3.0 * CARD_PAD);
     ui.painter().galley(
-        pos2(card.left() + 12.0, card.center().y - label.size().y / 2.0),
+        pos2(
+            card.left() + CARD_PAD,
+            card.center().y - label.size().y / 2.0,
+        ),
         label,
         theme::text_primary(),
     );
     let mut picked = None;
-    let run = PITCH * 8.0 + SWATCH;
-    let first = card.right() - 12.0 - run + SWATCH / 2.0;
+    let first = card.right() - CARD_PAD - SWATCH_RUN + SWATCH / 2.0;
     for (index, color) in LinkColor::ALL.into_iter().enumerate() {
         let center = pos2(first + index as f32 * PITCH, card.center().y);
         let hit = Rect::from_center_size(center, vec2(PITCH - 1.0, PITCH - 1.0));
         let selected = current == Some(color);
         let response = ui.interact(
             hit,
-            Id::new(("tab-link-swatch", color.key())),
+            Id::unique(("tab-link-swatch", color.key())),
             Sense::click(),
         );
         let name = if selected {
@@ -285,7 +302,7 @@ fn color_card(ui: &mut Ui, width: f32, current: Option<LinkColor>) -> Option<Opt
             color.title().to_owned()
         };
         response.widget_info(move || {
-            WidgetInfo::selected(WidgetType::RadioButton, true, selected, name.clone())
+            WidgetInfo::selected(Role::RadioButton, true, selected, name.clone())
         });
         let response = response.on_hover_text(if selected {
             tr!("{color} (click to unlink)", color = color.title())
@@ -332,13 +349,12 @@ fn color_card(ui: &mut Ui, width: f32, current: Option<LinkColor>) -> Option<Opt
 fn option_card(ui: &mut Ui, rect: Rect, row: Row, on: &mut bool) -> bool {
     let response = ui.interact(
         rect,
-        Id::new(("tab-link-option", row.key())),
+        Id::unique(("tab-link-option", row.key())),
         Sense::click(),
     );
     let tip = explanation(row);
     let (name, state) = (row.title().to_owned(), *on);
-    response
-        .widget_info(move || WidgetInfo::selected(WidgetType::Checkbox, true, state, name.clone()));
+    response.widget_info(move || WidgetInfo::selected(Role::CheckBox, true, state, name.clone()));
     let response = response.on_hover_text(tip);
     let mut changed = false;
     if response.clicked() {
@@ -395,7 +411,7 @@ fn option_card(ui: &mut Ui, rect: Rect, row: Row, on: &mut bool) -> bool {
     );
     let progress = ui
         .ctx()
-        .animate_bool(Id::new(("tab-link-switch", row.key())), *on);
+        .animate_bool(Id::unique(("tab-link-switch", row.key())), *on);
     let switch = Rect::from_center_size(
         pos2(rect.right() - 10.0 - SWITCH.x / 2.0, rect.center().y),
         SWITCH,
@@ -522,7 +538,7 @@ pub fn describe(toggles: LinkToggles) -> String {
     if parts.is_empty() {
         tr!("nothing synced").to_owned()
     } else {
-        parts.join(", ")
+        crate::i18n::join_list(&parts)
     }
 }
 

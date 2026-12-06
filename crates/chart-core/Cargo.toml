@@ -1,0 +1,16 @@
+[package]
+name = "degenview-chart-core"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "The axes of a chart as pure arithmetic: which times and prices are labelled, and which labels are bold"
+license.workspace = true
+publish = false
+
+# No I/O, no drawing, no words for a person and no clock: text widths, month names and the time zone
+# come in from the caller, so the crate builds for any target, a browser's included.
+[dependencies]
+degenview-market-core.workspace = true
+
+[lib]
+doctest = false

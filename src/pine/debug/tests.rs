@@ -4,11 +4,11 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-use crate::model::Kline;
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::session::Session;
 use crate::pine::syntax::token::Limits;
 use crate::pine::tests::bench::{self, run_script};
+use degenview_market_core::Kline;
 
 use super::*;
 
@@ -295,6 +295,22 @@ fn no_statement_is_stopped_at_twice_when_stepping_into() {
 }
 
 #[test]
+fn a_call_the_session_runs_ahead_of_its_statement_adds_no_stop() {
+    // The call that `[1]` reads is the first thing the `if` arm runs, so it starts where that
+    // statement does; the session runs it ahead of the whole `x = if`, and the debugger steps
+    // through the same statements as without the `[1]`.
+    let stops = |history: &str| {
+        let body = format!(
+            "cond = bar_index % 2 == 0\nx = if cond\n    ta.sma(close, 3){history}\nelse\n    na\nplot(x)\n"
+        );
+        lines(&debug(&body, 2, &[], true, &[Resume::Into; 20]))
+    };
+    let with = stops("[1]");
+    assert_eq!(with, stops(""));
+    assert!(!with.is_empty());
+}
+
+#[test]
 fn loops_stop_once_per_iteration_in_the_body_and_once_for_the_header() {
     let body = "total = 0.0
 for i = 0 to 2
@@ -512,4 +528,54 @@ fn stepping_through_every_statement_changes_nothing() {
         assert_eq!(plain, debugged, "{name}");
         assert!(!seen.lock().unwrap().is_empty(), "{name} never stopped");
     }
+}
+
+#[test]
+fn a_statement_cut_by_a_break_in_its_value_is_stepped_through_and_left() {
+    let body = "n = 0
+for i = 0 to 3
+    v = if true
+        if i == 2
+            break
+        i
+    n += v
+plot(n)
+";
+    // Line 5 stops twice, as any `x = if …` does: for the declaration and for the `if` it holds.
+    let passes = [5, 5, 6, 8, 9];
+    let expected: Vec<usize> = [3, 4]
+        .into_iter()
+        .chain(passes)
+        .chain(passes)
+        // The third pass: the `break` leaves for the line after the loop.
+        .chain([5, 5, 6, 7, 10])
+        .collect();
+    let seen = debug(body, 1, &[], true, &[Resume::Into; 20]);
+    assert_eq!(lines(&seen), expected);
+    assert!(depths(&seen).iter().all(|depth| *depth == 1));
+    // Stepping over, from the `break` and from the statement it cuts short.
+    let from_break = debug(body, 1, &[7], false, &[Resume::Over]);
+    assert_eq!(lines(&from_break), vec![7, 10]);
+    let from_value = debug(body, 1, &[5], false, &[Resume::Over; 20]);
+    assert_eq!(
+        lines(&from_value),
+        [&passes[..], &passes, &[5, 5, 6, 7, 10]].concat()
+    );
+    // The line after the cut one runs only for the passes that assigned `v`, on every bar.
+    let hits = debug(body, 3, &[9], false, &[Resume::Continue; 12]);
+    assert_eq!(hits.len(), 6);
+}
+
+#[test]
+fn a_var_loop_is_stepped_into_only_until_it_has_filled_its_variable() {
+    let body = "var x = for i = 0 to 2
+    i + 1
+plot(x)
+";
+    let seen = debug(body, 2, &[], true, &[Resume::Into; 12]);
+    let places: Vec<(i64, usize)> = seen.iter().map(|stop| (stop.bar, stop.line)).collect();
+    let first = places.iter().filter(|place| place.0 == 0).count();
+    // The first bar runs the loop's one pass; the second only passes the declaration.
+    assert!(places[..first].contains(&(0, 4)), "{places:?}");
+    assert_eq!(&places[first..], &[(1, 3), (1, 5)], "{places:?}");
 }

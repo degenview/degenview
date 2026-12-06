@@ -17,13 +17,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError};
 use std::time::{Duration, Instant};
 
-use crate::model::Kline;
 use crate::pine::compiler::program::{ChartTheme, InputValue, SymbolInfo};
 use crate::pine::compiler::{self, LibraryResolver};
 use crate::pine::logs::LogBatch;
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::support::SecurityDataProvider;
 use crate::pine::{Diagnostic, Limits};
+use degenview_market_core::Kline;
 
 use super::breakpoints::BreakpointSpec;
 use super::commands::{DebugCommand, Resume};

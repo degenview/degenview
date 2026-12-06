@@ -32,7 +32,7 @@ pub(super) fn appearance_page(
             ui,
             c.card,
             c.source,
-            Id::new(("chart-style", c.symbol)),
+            Id::unique(("chart-style", c.symbol)),
             |ui, card| templates::menu(ui, templates, store, card),
         );
     }
@@ -106,7 +106,7 @@ pub(super) fn price_axis(
                 .iter()
                 .position(|candidate| *candidate == mode)
                 .unwrap_or_default();
-            if let Some(index) = kit::menu_picker(ui, 150.0, &labels, selected, true) {
+            if let Some(index) = kit::menu_picker_fitted(ui, 150.0, &labels, selected, true) {
                 picked = Some(PriceScaleMode::ALL[index]);
             }
         },
@@ -121,7 +121,7 @@ pub(super) fn price_axis(
                 .chain((0..=MAX_DECIMALS).map(|places| places.to_string()))
                 .collect();
             let selected = decimals.map_or(0, |places| usize::from(places) + 1);
-            if let Some(index) = kit::menu_picker(ui, 90.0, &labels, selected, true) {
+            if let Some(index) = kit::menu_picker_fitted(ui, 90.0, &labels, selected, true) {
                 card.appearance_mut().axis_decimals = index
                     .checked_sub(1)
                     .and_then(|places| u8::try_from(places).ok());
@@ -143,12 +143,12 @@ pub(super) fn price_axis(
                 .iter()
                 .position(|style| *style == small)
                 .unwrap_or_default();
-            if let Some(index) = kit::menu_picker(ui, 200.0, &labels, selected, true) {
+            if let Some(index) = kit::menu_picker_fitted(ui, 200.0, &labels, selected, true) {
                 card.appearance_mut().axis_small_prices = SmallPrices::ALL[index];
             }
         },
     );
-    price_preview(ui, card.appearance().price_format());
+    price_preview(ui, card.price_format());
     picked
 }
 
@@ -179,7 +179,7 @@ pub(super) fn small_prices_hint(style: SmallPrices) -> String {
 }
 
 /// A card showing the sample prices as the chart will write them now: one tile each, the price
-/// in the chart's own monospace face under what it stands for.
+/// in the font of the chart's price axis under what it stands for.
 fn price_preview(ui: &mut Ui, format: PriceFormat) {
     const TILE_HEIGHT: f32 = 58.0;
     const TILE_GAP: f32 = 10.0;
@@ -231,7 +231,7 @@ fn price_preview(ui: &mut Ui, format: PriceFormat) {
                     tile.left_bottom() + vec2(14.0, -11.0),
                     Align2::LEFT_BOTTOM,
                     format.format(sample),
-                    FontId::monospace(15.0),
+                    FontId::proportional(15.0),
                     theme::text_primary(),
                 );
             }
