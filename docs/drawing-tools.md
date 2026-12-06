@@ -131,14 +131,15 @@ same text.
 ### Storage and sync
 
 - **Drawings belong to a market.** A chart keeps a separate set for every market it has shown
-  (`Chart::drawings` is the set of the market on screen, `Chart::parked_drawings` the others, by
-  `InstrumentId::key()`; `workspace/chart/drawing_sets.rs`). Changing the chart's symbol swaps the
+  (`Chart::drawings`, a `ChartDrawings`, reads as the set of the market on screen and holds the
+  others by `InstrumentId::key()`; `workspace/chart/drawing_sets.rs`, which has every method that
+  writes them). Changing the chart's symbol swaps the
   set and changing back restores it; two charts of one market keep their own. A ruler is not kept:
   it measures the market it was drawn on. Saved, a chart's drawings are still one flat array
   (`model::drawings::market::MarketDrawings`): each drawing's body names its `market` and carries
   `"since": 2` (`DRAWING_FORMAT`), so the layout's drawing records, their keys and ids are as before.
   A drawing that names no market (saved by a build before this one) is dropped when read. Ids stay
-  unique per chart across markets, and `next_drawing_id` is one counter; when another Mac's layout is
+  unique per chart across markets, and one counter (`ChartDrawings::next_id`) serves them all; when another Mac's layout is
   merged into an open tab, a drawing made here that takes an id of another market is renumbered.
   Changing the symbol also drops what is in progress on the old market (`DrawingLayer::abandon`: a
   gesture, an inline text draft, a table cell, the open menu).

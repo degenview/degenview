@@ -152,7 +152,7 @@ impl ChartWorkspace {
             .iter_mut()
             .find(|chart| chart.id == chart_id && chart.is_market())
         {
-            chart.next_drawing_id = chart.next_drawing_id.max(next_free_id);
+            chart.drawings.reserve_ids(next_free_id);
         }
         self.apply_drawing_commands(chart_id, commands);
     }
@@ -239,7 +239,7 @@ impl ChartWorkspace {
         self.charts
             .iter()
             .filter(|chart| chart.id == chart_id)
-            .flat_map(|chart| &chart.drawings)
+            .flat_map(|chart| chart.drawings.iter())
             .filter(|drawing| drawing.locked() && drawings.contains(&drawing.id()))
             .map(Drawing::id)
             .collect()
@@ -916,7 +916,10 @@ mod tests {
     fn escape_takes_the_measurement_before_the_selection() {
         let mut grid = Grid::new();
         let chart = grid.workspace.charts[0].id;
-        grid.workspace.charts[0].drawings.push(rectangle(1, 0));
+        grid.workspace.charts[0]
+            .drawings
+            .shown_mut()
+            .push(rectangle(1, 0));
         grid.measure_on(0);
         grid.workspace.select_drawings(chart, vec![1]);
         grid.frame(vec![egui::Event::Key {
