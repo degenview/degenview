@@ -45,11 +45,11 @@ fn click(color: Option<LinkColor>, toggles: LinkToggles, target: Id) -> Option<T
 }
 
 fn swatch_id(color: LinkColor) -> Id {
-    Id::new(("tab-link-swatch", color.key()))
+    Id::unique(("tab-link-swatch", color.key()))
 }
 
 fn option_id(row: Row) -> Id {
-    Id::new(("tab-link-option", row.key()))
+    Id::unique(("tab-link-option", row.key()))
 }
 
 #[test]
@@ -139,7 +139,10 @@ fn what_to_sync_only_shows_while_a_colour_is_chosen() {
 
 #[test]
 fn there_are_no_buttons_under_the_cards() {
-    assert!(!is_drawn(Some(LinkColor::Blue), Id::new("tab-link-unlink")));
+    assert!(!is_drawn(
+        Some(LinkColor::Blue),
+        Id::unique("tab-link-unlink")
+    ));
 }
 
 #[test]

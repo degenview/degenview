@@ -164,6 +164,36 @@ mod tests {
         }
     }
 
+    /// Run with `cargo test --lib quote_stream::tests::live_biquote -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_biquote_adds_a_market_on_the_open_hub_connection() {
+        use std::time::{Duration, Instant};
+        // Coins tick at the weekend too.
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let mut socket = connect(DataSource::Biquote, &["BTCUSD", "EURUSD"], sender);
+        let hear = |wanted: &str| {
+            let deadline = Instant::now() + Duration::from_secs(30);
+            while Instant::now() < deadline {
+                if let Ok(tick) = receiver.recv_timeout(Duration::from_secs(1))
+                    && tick.product_id == wanted
+                {
+                    println!("{tick:?}");
+                    return;
+                }
+            }
+            panic!("no tick of {wanted} in 30 s");
+        };
+        hear("EURUSD");
+        hear("BTCUSD");
+        let stream = crate::service::for_source(DataSource::Biquote)
+            .quote_stream()
+            .expect("a hub");
+        let products = ["BTCUSD", "ETHUSD"].map(|id| VenueSymbol::new(DataSource::Biquote, id));
+        assert!(socket.retarget(stream, &products));
+        hear("ETHUSD");
+    }
+
     /// Run with `cargo test --lib quote_stream::tests::live_hyperliquid -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the network"]

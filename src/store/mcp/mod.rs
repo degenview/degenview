@@ -64,8 +64,7 @@ impl Store {
         clients: &[McpClient],
         seal: Option<&str>,
     ) -> rusqlite::Result<()> {
-        self.connection.execute_batch("SAVEPOINT save_mcp_state")?;
-        let result = (|| {
+        self.in_transaction(|| {
             self.set_mcp_settings(settings)?;
             self.set_mcp_global_permissions(global)?;
             self.replace_mcp_clients(clients)?;
@@ -73,33 +72,20 @@ impl Store {
                 Some(seal) => self.set_setting(SEAL_KEY, &seal),
                 None => self.remove_setting(SEAL_KEY),
             }
-        })();
-        if result.is_err() {
-            self.connection
-                .execute_batch("ROLLBACK TO save_mcp_state")?;
-        }
-        self.connection.execute_batch("RELEASE save_mcp_state")?;
-        result
+        })
     }
 
     /// Forgets every MCP setting, credential and the seal, undecodable rows included. For the
     /// user's explicit "reset MCP access" when the saved state cannot be trusted. These tables
     /// are device-local (`sync::record::policy`), so nothing needs queuing for upload.
     pub fn clear_mcp_state(&self) -> rusqlite::Result<()> {
-        self.connection.execute_batch("SAVEPOINT clear_mcp_state")?;
-        let result = (|| {
+        self.in_transaction(|| {
             self.connection.execute("DELETE FROM mcp_client", [])?;
             for key in [SETTINGS_KEY, GLOBAL_PERMISSIONS_KEY, SEAL_KEY] {
                 self.remove_setting(key)?;
             }
             Ok(())
-        })();
-        if result.is_err() {
-            self.connection
-                .execute_batch("ROLLBACK TO clear_mcp_state")?;
-        }
-        self.connection.execute_batch("RELEASE clear_mcp_state")?;
-        result
+        })
     }
 
     /// Writes a row bypassing decoding, to simulate data this version cannot read.

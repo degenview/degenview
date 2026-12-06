@@ -13,6 +13,7 @@
 
 use super::*;
 use crate::i18n::{self, Locale};
+use crate::model::chart::viewport::BarWidths;
 use crate::model::timezone;
 use degenview_chart_core::axis::time::{Cadence, Selection, TimeAxis};
 use degenview_market_core::TimeUnit;
@@ -112,11 +113,17 @@ impl ChartCard {
         calendar: Option<Calendar>,
         grid: Grid,
     ) -> Vec<TimeLabel> {
-        let (start, end, slot_width) = (view.start, view.end, view.slot_width);
+        // Uneven slots space the labels by the narrowest a bar can be, so none overlap.
+        let slot_width = match view.widths {
+            None => view.slot_width,
+            Some(_) => view.slot_width * BarWidths::narrowest() as f32,
+        };
+        let (start, end) = (view.start, view.end);
         if bars.is_empty() || start >= end || end > bars.len() || slot_width <= 0.0 {
             return Vec::new();
         }
         let slots = plot.width().max(0.0) / slot_width;
+        // Over uneven slots more bars may fit than that; the list below only has to reach the plot.
         if !slots.is_finite() {
             return Vec::new();
         }

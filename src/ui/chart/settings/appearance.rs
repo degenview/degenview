@@ -32,7 +32,7 @@ pub(super) fn appearance_page(
             ui,
             c.card,
             c.source,
-            Id::new(("chart-style", c.symbol)),
+            Id::unique(("chart-style", c.symbol)),
             |ui, card| templates::menu(ui, templates, store, card),
         );
     }

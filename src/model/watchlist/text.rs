@@ -332,6 +332,18 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
+        DataSource::Biquote => {
+            let symbol = source.display_symbol(&rest);
+            if !symbol
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            {
+                return Err(
+                    tr!("biquote markets are written like EURUSD, US500 or AAPL").to_owned(),
+                );
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Kraken => {
             let valid = rest.split_once('/').is_some_and(|(base, quote)| {
                 [base, quote]

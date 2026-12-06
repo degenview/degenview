@@ -19,7 +19,7 @@ fn targets(source: DataSource, lookup: &Lookup, scope: Scope, listing: &Listing)
 }
 
 /// Whether every venue of `scope` failed for a missing key, so the tab found nothing at all: its
-/// first venue's card (Tiingo's on the Forex tab) says what to set up.
+/// first venue's card says what to set up.
 fn nothing_searched(scope: Scope, listing: &Listing) -> bool {
     scope.venues().iter().all(|venue| {
         listing
@@ -234,14 +234,17 @@ mod tests {
     }
 
     #[test]
-    fn a_tab_none_of_whose_venues_has_its_key_asks_for_the_first_ones() {
+    fn a_missing_key_is_asked_for_where_nothing_else_serves_the_search() {
         let lookup = Lookup::of("eur", Scope::Forex, None);
         let nothing = Listing {
             results: Vec::new(),
             searching: false,
             errors: vec![missing(DataSource::Tiingo), missing(DataSource::Oanda)],
         };
-        let notice = notice_for(&nothing, &lookup, Scope::Forex, None).expect("a card");
+        // biquote needs no key and answered, so the tab did search somewhere.
+        assert!(notice_for(&nothing, &lookup, Scope::Forex, None).is_none());
+        let asked_for = Lookup::of("eur", Scope::Forex, Some(DataSource::Tiingo));
+        let notice = notice_for(&nothing, &asked_for, Scope::Forex, None).expect("a card");
         assert_eq!(notice.settings, Some(SettingsPage::Tiingo));
         let tiingo_answers = Listing {
             errors: vec![missing(DataSource::Oanda)],

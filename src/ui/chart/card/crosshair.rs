@@ -36,7 +36,7 @@ impl ChartCard {
             return None;
         }
         let slot = self.sync_axis(market, bars).slot_of(crosshair.time?)?;
-        let x = slots.x(slot + 0.5);
+        let x = slots.centre(slot);
         plot.x_range().contains(x).then_some(x)
     }
 
@@ -55,7 +55,8 @@ impl ChartCard {
         scale: &PriceScale,
         candles: &[Kline],
         slot_width: f32,
-        lead: f32,
+        slots: &Slots,
+        start: usize,
         style: &CanvasStyle,
         main_visible: bool,
         info: &CrosshairBars,
@@ -143,7 +144,8 @@ impl ChartCard {
             }
         }
 
-        let raw_index = ((x - plot.left()) / slot_width - lead).floor() as isize;
+        // An index among the bars shown, as `candles` are.
+        let raw_index = slots.at(x).floor() as isize - start as isize;
         let bar = usize::try_from(raw_index)
             .ok()
             .and_then(|index| candles.get(index).map(|candle| (index, candle)));
@@ -177,10 +179,7 @@ impl ChartCard {
             } else {
                 self.appearance.style.value_source().value(candle)
             };
-            let centre = Pos2::new(
-                plot.left() + slot_width * (index as f32 + 0.5) + slot_width * lead,
-                scale.y(value),
-            );
+            let centre = Pos2::new(slots.centre((start + index) as f64), scale.y(value));
             if plot.contains(centre) {
                 painter.circle(
                     centre,

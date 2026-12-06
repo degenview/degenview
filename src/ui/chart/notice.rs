@@ -8,8 +8,8 @@ use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::{self, REGULAR, size};
 use crate::ui::theme;
 use eframe::egui::{
-    self, Align, Align2, Context, Id, Margin, Order, Sense, Ui, WidgetType,
-    epaint::text::LayoutJob, pos2, vec2,
+    self, Align, Align2, Context, Id, Margin, Order, Role, Sense, Ui, epaint::text::LayoutJob,
+    pos2, vec2,
 };
 
 /// What leads the message.
@@ -77,7 +77,7 @@ fn result(ui: &mut Ui, text: &str, icon: Icon, color: egui::Color32) {
     ui.horizontal(|ui| {
         icons::inline(ui, icon, 12.0, color);
         let response = ui.label(kit::text(text, size::BODY, REGULAR, theme::text_primary()));
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
     });
 }
 
@@ -108,7 +108,7 @@ fn progress(ui: &mut Ui, text: &str) {
         galley,
         theme::text_primary(),
     );
-    accessibility::label_as(response, WidgetType::Label, text);
+    accessibility::label_as(response, Role::Label, text);
 }
 
 #[cfg(test)]
@@ -130,7 +130,7 @@ mod tests {
     }
 
     fn id() -> Id {
-        Id::new("notice-test")
+        Id::unique("notice-test")
     }
 
     /// How soon a notice asks for the next frame once it has settled (a new area is laid out
@@ -208,23 +208,23 @@ mod tests {
         type Notice = fn(&Context);
         let cases: [(&str, Notice); 4] = [
             ("notice-progress", |ctx| {
-                show_progress(ctx, Id::new("n"), "Uploading to ImgBB…", false);
+                show_progress(ctx, Id::unique("n"), "Uploading to ImgBB…", false);
             }),
             ("notice-progress-slow", |ctx| {
                 show_progress(
                     ctx,
-                    Id::new("n"),
+                    Id::unique("n"),
                     "Still uploading to ImgBB… a slow connection can take a while",
                     false,
                 );
             }),
             ("notice-result", |ctx| {
-                show(ctx, Id::new("n"), "Link copied", false);
+                show(ctx, Id::unique("n"), "Link copied", false);
             }),
             ("notice-error", |ctx| {
                 show(
                     ctx,
-                    Id::new("n"),
+                    Id::unique("n"),
                     "Could not reach ImgBB. Check your connection.",
                     true,
                 );

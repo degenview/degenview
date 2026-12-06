@@ -267,7 +267,7 @@ pub fn show(
     state: &mut PaperAccountSheetState,
 ) -> Option<AccountSheetOutcome> {
     let mut outcome = None;
-    sheet::show(ctx, Id::new("paper-account-sheet"), WIDTH, |ui| {
+    sheet::show(ctx, Id::unique("paper-account-sheet"), WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| form(ui, state));
         if let Some(error) = &state.submit_error {
@@ -328,7 +328,9 @@ fn form(ui: &mut egui::Ui, state: &mut PaperAccountSheetState) {
 
     field_label(ui, tr!("Account name"));
     if std::mem::take(&mut state.focus_pending) {
-        ui.memory_mut(|memory| memory.request_focus(Id::new(("paper-text-field", "account-name"))));
+        ui.memory_mut(|memory| {
+            memory.request_focus(Id::unique(("paper-text-field", "account-name")))
+        });
     }
     ui.add_enabled_ui(!state.is_reset, |ui| {
         text_field(
@@ -518,7 +520,7 @@ fn commission_field(ui: &mut egui::Ui, state: &mut PaperAccountSheetState) {
     let width = ui.available_width();
     kit::segmented_filling(
         ui,
-        Id::new("paper-account-commission-kind"),
+        Id::unique("paper-account-commission-kind"),
         &CommissionKind::ALL.map(|kind| (kind, kind.title())),
         &mut state.commission_kind,
         width,
