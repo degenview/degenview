@@ -438,6 +438,71 @@ mod tests {
     }
 
     #[test]
+    fn a_biquote_order_fills_from_the_quote_only_while_the_market_is_open() {
+        use crate::model::paper::{
+            PaperAccountSettings, PaperOrderRequest, PaperOrderSide, PaperOrderStatus,
+            PaperOrderType, PaperTimeInForce,
+        };
+
+        for (freshness, filled) in [(Freshness::Live, true), (Freshness::MarketClosed, false)] {
+            let mut workspace = empty_workspace(7);
+            workspace.shared_timeframe = Timeframe::MINUTE_1;
+            let market = InstrumentId::new(DataSource::Biquote, "BTCUSD");
+            workspace.add_chart_for(&market, &egui::Context::default());
+            let chart = workspace.charts.last_mut().expect("chart");
+            // The chart's own close is not the price an order takes.
+            chart.candles = vec![candle(1_000, 100.0)];
+            chart.last_data_ms = Some(crate::clock::now_ms());
+            let instrument = ChartWorkspace::paper_instrument(chart);
+
+            let mut host = PaperHost::load(workspace.store.clone());
+            workspace.trade.panel_visible = true;
+            let account_id = host
+                .create_account(
+                    "Main",
+                    PaperCurrency::Usd,
+                    100_000.0,
+                    PaperAccountSettings::default(),
+                )
+                .expect("account");
+            let quote = WatchlistQuote {
+                timestamp_ms: Some(crate::clock::now_ms()),
+                ..snapshot(Some(120.0), freshness)
+            };
+            workspace
+                .quote_book
+                .apply(HashMap::from([(market.key(), quote)]));
+            workspace.sync_paper_quotes(&mut host);
+            host.submit(PaperOrderRequest {
+                account_id,
+                instrument,
+                side: PaperOrderSide::Buy,
+                kind: PaperOrderType::Market,
+                quantity: 0.5,
+                limit_price: None,
+                stop_price: None,
+                time_in_force: PaperTimeInForce::GoodTilCanceled,
+                take_profit: None,
+                stop_loss: None,
+            })
+            .expect("order taken");
+
+            let book = host.snapshot();
+            assert_eq!(book.positions.len(), usize::from(filled), "{freshness:?}");
+            assert_eq!(
+                book.fills.first().map(|fill| fill.price.round()),
+                filled.then_some(120.0),
+                "{freshness:?}"
+            );
+            assert_eq!(
+                book.orders[0].status == PaperOrderStatus::Filled,
+                filled,
+                "{freshness:?}"
+            );
+        }
+    }
+
+    #[test]
     fn paper_ticket_reference_follows_the_replay_slice() {
         let candles = vec![
             candle(1_000, 10.0),
