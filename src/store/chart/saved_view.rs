@@ -48,7 +48,7 @@ impl Store {
     /// Replaces the saved layouts. What is shared within a layout that is not among them any more
     /// goes with it.
     pub fn replace_saved_views(&self, views: &[SavedView]) -> rusqlite::Result<()> {
-        self.in_savepoint("replace_saved_views", || {
+        self.in_transaction(|| {
             let mut statement = self.connection.prepare("SELECT id FROM saved_view")?;
             let mut gone = statement
                 .query_map([], |row| row.get::<_, String>(0))?
