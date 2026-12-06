@@ -101,7 +101,7 @@ impl ContextState {
 
 /// Where the copied drawings wait: shared by every tab and window of the app.
 fn clip_id() -> Id {
-    Id::new("degenview-drawing-clip")
+    Id::unique("degenview-drawing-clip")
 }
 
 /// How far above its place a paste lands where it is placed by the screen, in points, so it does
@@ -217,7 +217,7 @@ impl ChartWorkspace {
         ctx.request_repaint_after(Duration::from_millis(500));
         ui::chart::notice::show(
             ctx,
-            Id::new(("chart-notice", self.id)),
+            Id::unique(("chart-notice", self.id)),
             &notice.text,
             notice.error,
         );
@@ -398,7 +398,7 @@ impl ChartWorkspace {
                 None => {}
                 Some(facts) => {
                     let entries = chart::context::menu(&open.context, &facts);
-                    let id = Id::new(("chart-context-menu", self.id, open.serial));
+                    let id = Id::unique(("chart-context-menu", self.id, open.serial));
                     let outcome = context_menu::show(
                         ctx,
                         id,
@@ -460,7 +460,7 @@ impl ChartWorkspace {
                         has_source: false,
                     });
                 };
-                let overlay = chart.chart.declaration(&instance.source).overlay;
+                let overlay = chart.chart.declaration(instance).overlay;
                 Some(IndicatorFacts {
                     visible: instance.visible,
                     pending: false,
@@ -1485,7 +1485,7 @@ impl ChartWorkspace {
         };
         let result = ui::kit::confirm(
             ctx,
-            Id::new(("remove-indicators", self.id)),
+            Id::unique(("remove-indicators", self.id)),
             &ui::kit::Confirm {
                 icon: ui::icons::Icon::Trash,
                 title: tr!("Remove all indicators?"),

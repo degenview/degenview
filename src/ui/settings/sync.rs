@@ -319,7 +319,7 @@ fn delete_section(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView) {
     if offer == DeleteOffer::Hidden && !view.deleting {
         return;
     }
-    let dialog_id = egui::Id::new("icloud-delete-dialog");
+    let dialog_id = egui::Id::unique("icloud-delete-dialog");
     let mut open: bool = ui.data(|data| data.get_temp(dialog_id)).unwrap_or(false);
     ui.add_space(22.0);
     section(ui, tr!("Delete iCloud data"), None, |ui| {
@@ -427,7 +427,7 @@ enum DialogOutcome {
 /// The confirmation: what goes, what stays, and the word to type, on the shared dialog. Escape, the
 /// close button or a click outside cancels; Return confirms only once the word is typed.
 fn delete_dialog(ctx: &egui::Context) -> Option<DialogOutcome> {
-    let id = egui::Id::new("icloud-delete-dialog-text");
+    let id = egui::Id::unique("icloud-delete-dialog-text");
     let mut typed: String = ctx.data(|data| data.get_temp(id)).unwrap_or_default();
     let mut submitted = false;
     let mut spec = Dialog::new(
@@ -442,7 +442,7 @@ fn delete_dialog(ctx: &egui::Context) -> Option<DialogOutcome> {
     // previous frame, which a keystroke repaints).
     spec.focus_body = true;
     spec.accept_enabled = delete_confirmed(&typed);
-    let shown = dialog::show(ctx, egui::Id::new("icloud-delete-modal"), &spec, |ui| {
+    let shown = dialog::show(ctx, egui::Id::unique("icloud-delete-modal"), &spec, |ui| {
         ui.add_space(16.0);
         egui::Frame::new()
             .fill(kit::primary(0.05))
@@ -481,7 +481,7 @@ fn delete_dialog(ctx: &egui::Context) -> Option<DialogOutcome> {
             theme::text_secondary(),
         ));
         ui.add_space(6.0);
-        let field_id = egui::Id::new("icloud-delete-field");
+        let field_id = egui::Id::unique("icloud-delete-field");
         let focused = ui.memory(|memory| memory.has_focus(field_id));
         let field = kit::field_frame(focused)
             .show(ui, |ui| {

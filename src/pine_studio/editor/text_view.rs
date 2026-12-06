@@ -14,9 +14,10 @@ use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::theme;
 use eframe::egui::{
-    self, Align, Align2, Margin, Rect, Shape, Stroke, TextBuffer, Ui, UiBuilder, Vec2,
+    self, Align, Align2, Margin, Rect, Shape, Stroke, SurrenderFocusOn, TextBuffer, Ui, UiBuilder,
+    Vec2,
     text::{CCursor, CCursorRange},
-    text_edit::TextEditState,
+    text_edit::{TextEditOutput, TextEditState},
 };
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -34,6 +35,27 @@ struct Classified {
     spans: Arc<Vec<Span>>,
     table: Arc<SymbolTable>,
     colors: Arc<ColorMap>,
+}
+
+/// Shows the editor's field so that a click elsewhere takes its keyboard only once it has been
+/// drawn. egui 0.37 drops the focus before the field reads it and collapses the selection in the
+/// same pass; a menu row (Cut, Copy) or the menu strip, which hands the keyboard back, then found
+/// nothing selected.
+fn show_then_surrender(ui: &mut Ui, id: egui::Id, field: egui::TextEdit<'_>) -> TextEditOutput {
+    let ctx = ui.ctx().clone();
+    let surrender_on = ctx.options(|options| options.input_options.surrender_focus_on);
+    ctx.options_mut(|options| options.input_options.surrender_focus_on = SurrenderFocusOn::Never);
+    let output = field.show(ui);
+    ctx.options_mut(|options| options.input_options.surrender_focus_on = surrender_on);
+    let elsewhere = match surrender_on {
+        SurrenderFocusOn::Presses => ui.input(|input| input.pointer.any_pressed()),
+        SurrenderFocusOn::Clicks => ui.input(|input| input.pointer.any_click()),
+        SurrenderFocusOn::Never => false,
+    };
+    if elsewhere && !output.response.response.hovered() {
+        ui.memory_mut(|memory| memory.surrender_focus(id));
+    }
+    output
 }
 
 pub(super) fn text_view(
@@ -143,7 +165,7 @@ pub(super) fn text_view(
             // Decorations that sit behind the text are painted into a slot reserved first.
             let behind = ui.painter().add(Shape::Noop);
             let visible_width = viewport.width().max(ui.available_width());
-            let text_edit = egui::TextEdit::multiline(&mut state.source)
+            let field = egui::TextEdit::multiline(&mut state.source)
                 .id(id)
                 .font(font.clone())
                 .frame(egui::Frame::NONE)
@@ -156,8 +178,8 @@ pub(super) fn text_view(
                 .desired_width(f32::INFINITY)
                 .min_size(Vec2::new(visible_width, viewport.height()))
                 .lock_focus(true)
-                .layouter(&mut layouter)
-                .show(ui);
+                .layouter(&mut layouter);
+            let text_edit = show_then_surrender(ui, id, field);
             if text_edit.response.response.changed() {
                 *edited = true;
             }
@@ -496,7 +518,7 @@ pub(super) fn text_view(
     }
     #[cfg(test)]
     {
-        state.scroll_y = scroll.state.offset.y;
+        state.scroll_y = scroll.state.clamped_offset().y;
     }
     #[cfg(not(test))]
     let _ = scroll;

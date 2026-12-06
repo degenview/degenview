@@ -225,7 +225,7 @@ pub fn show(
     if let Some(key) = state.dragging {
         let rows_area = RowsArea {
             rect: area.inner_rect,
-            scrolled: area.state.offset.y,
+            scrolled: area.state.unclamped_offset().y,
         };
         let going = if key.item().is_some() {
             carry_drawings(
@@ -338,7 +338,7 @@ fn search(ui: &mut Ui, state: &mut TreeState) {
         pos2(rect.left() + FIELD_MARGIN, rect.top()),
         vec2(rect.width() - FIELD_MARGIN * 2.0, FIELD_HEIGHT),
     );
-    let id = ui.id().with("object-tree-filter");
+    let id = ui.scope_id().with("object-tree-filter");
     let focused = ui.memory(|memory| memory.has_focus(id));
     ui.painter().rect_filled(well, 8.0, theme::ink(10));
     ui.painter().rect_stroke(
@@ -367,7 +367,7 @@ fn search(ui: &mut Ui, state: &mut TreeState) {
         .hint_text(tr!("Filter objects"))
         .font(egui::FontId::proportional(kit::size::BODY))
         .margin(egui::Margin::ZERO)
-        .vertical_align(Align::Center)
+        .align(egui::Align2::LEFT_CENTER)
         .desired_width(field.width());
     let response = ui.put(field, edit);
     accessibility::label(response, tr!("Filter objects"));
@@ -918,7 +918,11 @@ fn row_ui(
     // The row's id is what it shows, not its place among the widgets: a row's menu stays that
     // row's while a name field above it comes and goes.
     let (rect, _) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), Sense::hover());
-    let response = ui.interact(rect, ui.id().with(("object-tree-row", row.key)), sense);
+    let response = ui.interact(
+        rect,
+        ui.scope_id().with(("object-tree-row", row.key)),
+        sense,
+    );
     #[cfg(test)]
     probe::record(row.key, rect);
     #[cfg(test)]
@@ -1151,7 +1155,7 @@ fn name_field(
         pos2(left - 4.0, row.top() + 4.0),
         pos2(row.right() - INSET - 6.0, row.bottom() - 4.0),
     );
-    let id = ui.id().with("object-tree-name");
+    let id = ui.scope_id().with("object-tree-name");
     ui.painter().rect_stroke(
         field,
         5.0,
@@ -1180,7 +1184,7 @@ fn name_field(
             .char_limit(crate::model::drawings::filing::MAX_NAME_CHARS)
             .font(egui::FontId::proportional(kit::size::BODY))
             .margin(egui::Margin::ZERO)
-            .vertical_align(Align::Center)
+            .align(egui::Align2::LEFT_CENTER)
             .desired_width(field.width() - 8.0),
     );
     let response = accessibility::label(response, tr!("Name"));

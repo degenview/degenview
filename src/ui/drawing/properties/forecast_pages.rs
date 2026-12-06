@@ -30,7 +30,7 @@ fn number_card(
     decimals: usize,
 ) -> Option<f64> {
     card::card(ui, icon, title, hint, |ui| {
-        number_field(ui, Id::new(id), value, step, range, decimals)
+        number_field(ui, Id::unique(id), value, step, range, decimals)
     })
 }
 

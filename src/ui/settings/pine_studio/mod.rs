@@ -294,10 +294,10 @@ fn theme_tiles(ui: &mut Ui, state: &mut PineStudioState, host: &EditorThemeHost,
     let tile_width = tile_width(width, tiles.len());
     let content = tiles.len() as f32 * tile_width + tiles.len().saturating_sub(1) as f32 * TILE_GAP;
     let reach = (content - width).max(0.0);
-    let row_id = Id::new("editor-theme-row");
+    let row_id = Id::unique("editor-theme-row");
     let ids: Vec<Id> = tiles
         .iter()
-        .map(|tile| Id::new(("editor-theme-tile", tile.selection.as_text())))
+        .map(|tile| Id::unique(("editor-theme-tile", tile.selection.as_text())))
         .collect();
     let mut action = None;
 
@@ -340,7 +340,7 @@ fn theme_tiles(ui: &mut Ui, state: &mut PineStudioState, host: &EditorThemeHost,
             })
         })
         .inner;
-    let offset = output.state.offset.x;
+    let offset = output.state.clamped_offset().x;
     let viewport = output.inner_rect;
     let step = (tile_width + TILE_GAP) * 2.0;
     let mut go = None;
@@ -549,7 +549,7 @@ fn draw_tile(ui: &mut Ui, rect: Rect, tile: &Tile, selected: bool, id: Id) -> Op
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::RadioButton,
+        egui::Role::RadioButton,
         tr!("{name} editor theme", name = tile.name),
     );
     let focused = response.has_focus();
@@ -941,7 +941,7 @@ fn reset_button(ui: &mut Ui, shown: bool, tooltip: &str, clicked: &mut bool) {
 /// out of range is clamped, one that is not a number is dropped and the field shows the size again,
 /// as it does when Esc leaves the field.
 fn size_field(ui: &mut Ui, controls: &mut Controls, salt: &str, size: f32) -> Option<f32> {
-    let id = Id::new(("editor-font-size", salt));
+    let id = Id::unique(("editor-font-size", salt));
     let mut result = None;
     let stepped = kit::stepper(
         ui,
@@ -1264,7 +1264,7 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
             };
             match kit::confirm(
                 ctx,
-                Id::new("editor-theme-delete"),
+                Id::unique("editor-theme-delete"),
                 &kit::Confirm {
                     icon: Icon::Trash,
                     title: tr!("Delete this theme?"),
@@ -1288,7 +1288,7 @@ fn dialogs(ctx: &egui::Context, state: &mut PineStudioState, host: &EditorThemeH
             );
             match kit::confirm(
                 ctx,
-                Id::new("editor-theme-reset"),
+                Id::unique("editor-theme-reset"),
                 &kit::Confirm {
                     icon: Icon::Undo,
                     title: tr!("Reset this theme?"),
@@ -1420,7 +1420,7 @@ fn name_dialog(
 ) -> Outcome {
     let valid = !name.trim().is_empty() && problem.is_none();
     let mut outcome = Outcome::Stay;
-    sheet::show(ctx, Id::new(id), DIALOG_WIDTH, |ui| {
+    sheet::show(ctx, Id::unique(id), DIALOG_WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             sheet::header(ui, Icon::Palette, title, subtitle, theme::ACCENT);
@@ -1428,7 +1428,7 @@ fn name_dialog(
             caption(ui, tr!("Name"));
             crate::ui::chart::settings::templates::text_field(
                 ui,
-                Id::new((id, "name")),
+                Id::unique((id, "name")),
                 Icon::Tag,
                 name,
                 tr!("Theme name"),
@@ -1450,7 +1450,7 @@ fn name_dialog(
                 let labels: Vec<&str> = sources.iter().map(|(label, _)| label.as_str()).collect();
                 if let Some(picked) = field_select(
                     ui,
-                    Id::new((id, "based-on")),
+                    Id::unique((id, "based-on")),
                     Icon::Palette,
                     &labels,
                     *selected,

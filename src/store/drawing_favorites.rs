@@ -25,21 +25,23 @@ impl Store {
     /// arrived from another Mac or window is not undone, and one this build cannot read is never
     /// written over. Starring a tool also shows the bar again when it was hidden.
     pub fn toggle_favorite(&self, item: impl Into<Favorite>) -> rusqlite::Result<()> {
-        let mut favorites = self
-            .setting_strict::<FavoriteTools>(KEY)?
-            .unwrap_or_default();
-        let starred = favorites.toggle(item);
-        self.set_setting(KEY, &favorites)?;
-        if starred {
-            let bar = self.favorites_bar();
-            if bar.hidden {
-                self.set_favorites_bar(BarPrefs {
-                    hidden: false,
-                    ..bar
-                })?;
+        self.in_transaction(|| {
+            let mut favorites = self
+                .setting_strict::<FavoriteTools>(KEY)?
+                .unwrap_or_default();
+            let starred = favorites.toggle(item);
+            self.set_setting(KEY, &favorites)?;
+            if starred {
+                let bar = self.favorites_bar();
+                if bar.hidden {
+                    self.set_favorites_bar(BarPrefs {
+                        hidden: false,
+                        ..bar
+                    })?;
+                }
             }
-        }
-        Ok(())
+            Ok(())
+        })
     }
 
     /// Where the bar sits and whether it is hidden; the defaults when nothing is saved.
@@ -188,5 +190,18 @@ mod tests {
             .unwrap();
         assert!(store.favorites_bar_cached().hidden);
         assert!(!bar.hidden);
+    }
+
+    #[test]
+    fn a_list_made_unreadable_while_a_star_waited_is_not_written_over() {
+        use crate::store::other_writer::{database, while_another_writes};
+        let path = database("late-star");
+        let store = Store::open(&path).expect("open");
+        let late = format!("INSERT INTO setting (key, value) VALUES ('{KEY}', '7')");
+
+        let saved = while_another_writes(&path, &late, || store.toggle_favorite(Tool::Arc));
+
+        assert!(saved.is_err());
+        assert_eq!(store.setting::<u32>(KEY), Some(7));
     }
 }

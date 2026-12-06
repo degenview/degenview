@@ -102,7 +102,7 @@ pub(super) fn scripts_page(
         ui.add_space(2.0);
         kit::search_field(
             ui,
-            Id::new("chart-settings-script-search"),
+            Id::unique("chart-settings-script-search"),
             &mut state.script_query,
             tr!("Search scripts"),
             ui.available_width(),

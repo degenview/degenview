@@ -24,7 +24,7 @@ pub fn star_button(
         });
     crate::ui::accessibility::selected_as(
         star,
-        egui::WidgetType::Checkbox,
+        egui::Role::CheckBox,
         tr!("Favorite {name}", name = name),
         favorite,
     )

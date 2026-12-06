@@ -24,10 +24,7 @@ impl Store {
                     .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))
             })
             .collect::<rusqlite::Result<_>>()?;
-        // SAVEPOINT also works when another writer already owns a transaction.
-        self.connection
-            .execute_batch("SAVEPOINT append_mcp_audit")?;
-        let result = (|| {
+        self.in_transaction(|| {
             let mut insert = self
                 .connection
                 .prepare("INSERT INTO mcp_audit (at_ms, payload) VALUES (?1, ?2)")?;
@@ -39,13 +36,7 @@ impl Store {
                 rusqlite::params![AUDIT_LOG_LIMIT as i64],
             )?;
             Ok(())
-        })();
-        if result.is_err() {
-            self.connection
-                .execute_batch("ROLLBACK TO append_mcp_audit")?;
-        }
-        self.connection.execute_batch("RELEASE append_mcp_audit")?;
-        result
+        })
     }
 
     /// The newest `limit` rows, newest first. Rows that no longer decode are skipped.
