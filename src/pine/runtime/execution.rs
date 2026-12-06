@@ -118,8 +118,19 @@ impl ExecutionController {
     /// [`DataSource::settle_delay_ms`](degenview_market_core::DataSource::settle_delay_ms). Without it a bar
     /// closes by the clock, on the values it has then.
     pub fn with_settle_delay(mut self, delay_ms: Option<i64>) -> Self {
-        self.settle_delay_ms = delay_ms;
+        self.set_settle_delay(delay_ms);
         self
+    }
+
+    /// [`with_settle_delay`](Self::with_settle_delay) for a run whose bars start or stop coming
+    /// from a live feed, as on a chart entering or leaving bar replay.
+    pub fn set_settle_delay(&mut self, delay_ms: Option<i64>) {
+        if self.settle_delay_ms != delay_ms {
+            self.settle_delay_ms = delay_ms;
+            // Whether the newest bar is live depends on it, even over the same bars: forgetting
+            // them has the next update run them again.
+            self.bars.clear();
+        }
     }
 
     /// Makes the run a debugging session: the script stops where the debugger says. Nothing else
