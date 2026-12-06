@@ -37,7 +37,7 @@ pub fn show(
     values: &InputValues,
 ) -> Outcome {
     let mut outcome = Outcome::default();
-    let id = Id::new(("confirm-inputs", chart_id));
+    let id = Id::unique(("confirm-inputs", chart_id));
     let ((), escaped) = sheet::show_escapable(ctx, id, WIDTH, |ui| {
         sheet::inset(ui, |ui| {
             ui.add_space(20.0);

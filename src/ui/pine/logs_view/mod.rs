@@ -133,7 +133,7 @@ pub fn show(
 ) -> Vec<LogsAction> {
     let mut actions = Vec::new();
     ui.set_min_height(ui.available_height());
-    state.base = Some(ui.id());
+    state.base = Some(ui.scope_id());
     // The header's rows touch: each is as tall as it needs to be, its content centred in it, so the
     // space above and below the toolbar is the same whatever is above it.
     let spacing = ui.spacing().item_spacing.y;
@@ -301,7 +301,7 @@ fn levels_menu(button: &egui::Response, state: &mut LogsState) {
 fn search_field_id(state: &LogsState) -> egui::Id {
     state
         .base
-        .unwrap_or_else(|| egui::Id::new("pine-logs"))
+        .unwrap_or_else(|| egui::Id::unique("pine-logs"))
         .with("search")
 }
 
@@ -420,7 +420,7 @@ fn search_field(ui: &mut Ui, state: &mut LogsState, width: f32) {
         .hint_text(tr!("Search"))
         .font(egui::FontId::proportional(kit::size::BODY))
         .margin(egui::Margin::ZERO)
-        .vertical_align(Align::Center)
+        .align(egui::Align2::LEFT_CENTER)
         .desired_width(field.width());
     // In a child of its own: `put` would move the toolbar's cursor to the field's end.
     let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(field));
@@ -488,7 +488,7 @@ fn range_pill(
 ) {
     let id = state
         .base
-        .unwrap_or_else(|| egui::Id::new("pine-logs"))
+        .unwrap_or_else(|| egui::Id::unique("pine-logs"))
         .with("bar-range");
     let picking = state.picking;
     let set = state.filter.range.is_some() && !picking;
@@ -679,7 +679,7 @@ fn list(
             );
             let galley = row_galley(ui, event, search, text_width);
             let height = galley.size().y + ROW_PAD_Y * 2.0;
-            let id = ui.id().with(("log-row", event.sequence));
+            let id = ui.scope_id().with(("log-row", event.sequence));
             let response = ui.interact(rect, id, Sense::click());
             if response.hovered() {
                 ui.painter().rect_filled(rect, 0.0, theme::ink(8));
@@ -710,7 +710,7 @@ fn list(
         ui.ctx().request_repaint();
     }
     let at_bottom =
-        output.state.offset.y + output.inner_rect.height() >= output.content_size.y - 2.0;
+        output.state.clamped_offset().y + output.inner_rect.height() >= output.content_size.y - 2.0;
     if !at_bottom {
         let pill = Rect::from_center_size(
             pos2(
@@ -719,7 +719,7 @@ fn list(
             ),
             vec2(92.0, 26.0),
         );
-        let response = ui.interact(pill, ui.id().with("jump-to-latest"), Sense::click());
+        let response = ui.interact(pill, ui.scope_id().with("jump-to-latest"), Sense::click());
         // Opaque, since it floats over the messages: the raised neutral plate, not the accent.
         let fill = if response.hovered() {
             theme::selected_plate().gamma_multiply(1.12)
@@ -842,7 +842,7 @@ fn row_buttons(ui: &mut Ui, row: Rect, sequence: u64, actions: &mut Vec<LogsActi
         );
         let response = ui.interact(
             rect,
-            ui.id().with(("log-action", sequence, slot)),
+            ui.scope_id().with(("log-action", sequence, slot)),
             Sense::click(),
         );
         let response = accessibility::label(response, tip).on_hover_text(tip);
@@ -1139,7 +1139,7 @@ fn detail(ui: &mut Ui, text: &str) {
 /// laid out and used the next frame, as the first frame cannot know it. When it is taller than the
 /// pane it starts at the top and scrolls, rather than being cut off.
 pub(crate) fn centered(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
-    let id = ui.id().with("centered-height");
+    let id = ui.scope_id().with("centered-height");
     let known = ui.data(|data| data.get_temp::<f32>(id)).unwrap_or(0.0);
     let room = ui.available_height();
     egui::ScrollArea::vertical()

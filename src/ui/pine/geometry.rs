@@ -1154,13 +1154,7 @@ impl VisibleBars {
     /// on screen: scrolled back, the plot's right edge lies on a bar.
     pub fn from_window(window: Window, bars: usize) -> Self {
         let tail = bars.saturating_sub(window.end);
-        let future = if tail == 0 {
-            let newest_edge = f64::from(window.lead) + (bars - window.start) as f64;
-            // A sliver of a slot (float noise from the offset) is not a slot.
-            (window.slots as f64 - newest_edge - 1e-3).ceil().max(0.0) as usize
-        } else {
-            0
-        };
+        let future = if tail == 0 { window.ahead } else { 0 };
         Self {
             count: window.count(),
             tail,
@@ -2319,6 +2313,21 @@ mod tests {
             },
             "no bars, so the margin is all empty"
         );
+    }
+
+    #[test]
+    fn empty_slots_are_counted_the_same_over_uneven_slots() {
+        use crate::model::chart::canvas::visible_window_of;
+        use crate::model::chart::viewport::BarWidths;
+        // Half the bars are wide: far fewer than the 100 even slots would hold are on screen.
+        let volumes = (0..500).map(|index| if index % 2 == 0 { 100.0 } else { 1.0 });
+        let widths = BarWidths::by_volume(volumes).expect("volume");
+        for (offset, future) in [(0.0, 10), (4.5, 6)] {
+            let window = visible_window_of(500, 100, offset, 10, Some(&widths));
+            let shown = VisibleBars::from_window(window, 500);
+            assert!(shown.count < 100, "{shown:?}");
+            assert_eq!((shown.tail, shown.future), (0, future), "{offset}");
+        }
     }
 
     #[test]

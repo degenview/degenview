@@ -5,7 +5,7 @@
 use crate::i18n::tr;
 use crate::model::session_stats::Estimate;
 use crate::ui::{accessibility, kit, theme};
-use eframe::egui::{self, Align, Color32, Layout, Rect, Sense, Stroke, Ui, WidgetType, pos2, vec2};
+use eframe::egui::{self, Align, Color32, Layout, Rect, Role, Sense, Stroke, Ui, pos2, vec2};
 
 pub const ROW_HEIGHT: f32 = 22.0;
 const BAR_HEIGHT: f32 = 6.0;
@@ -100,7 +100,7 @@ pub fn key_value(ui: &mut Ui, key: &str, value: &str) {
     let (rect, response) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), Sense::hover());
     accessibility::label_as(
         response,
-        WidgetType::Label,
+        Role::Label,
         tr!("{label}: {value}", label = key, value = value),
     );
     let value_galley = kit::digits(
@@ -208,7 +208,7 @@ pub fn share_row(
     let (rect, response) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), Sense::hover());
     accessibility::label_as(
         response,
-        WidgetType::Label,
+        Role::Label,
         tr!("{label}: {value}", label = label, value = text),
     );
     let value = kit::digits(
@@ -262,7 +262,7 @@ pub fn interval_bar(ui: &mut Ui, estimate: &Estimate) {
     };
     accessibility::label_as(
         response,
-        WidgetType::Label,
+        Role::Label,
         tr!(
             "{share}% of days, 95% interval {low}% to {high}%",
             share = format!("{:.1}", share * 100.0),

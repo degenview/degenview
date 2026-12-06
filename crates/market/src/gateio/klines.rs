@@ -6,7 +6,7 @@ use super::wire::MARKET_STATUSES;
 use super::{BASE_URL, Gate};
 use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
-use crate::paging::Paging;
+use crate::paging::{HistoryStart, Paging};
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::bucket::next_bucket_start_ms;
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -32,6 +32,7 @@ const PAGING: Paging = Paging {
     page: 1_000,
     max_candles: 8_900,
     pause: Duration::ZERO,
+    history_start: HistoryStart::ShortPage,
 };
 
 /// How many more candles of `base` a request ending just before `after_ms` may hold and stay
@@ -97,6 +98,10 @@ pub(crate) fn interval(timeframe: Timeframe) -> Option<&'static str> {
 }
 
 impl CandleSource for Gate {
+    fn request_reach(&self) -> Option<usize> {
+        Some(PAGING.max_candles)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let klines = self.klines();
         kline_endpoint::candles(&klines, klines.now_ms, request)

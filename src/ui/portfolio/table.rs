@@ -6,6 +6,7 @@ use crate::model::portfolio::PortfolioAsset;
 use crate::model::portfolio::format::Tone;
 use crate::ui::{kit, theme};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::emblem;
 use eframe::egui::{self, Color32, RichText, Sense, Vec2};
 
 pub fn tone_color(tone: Tone) -> Color32 {
@@ -43,12 +44,15 @@ pub fn paint_asset_icon(ui: &egui::Ui, rect: egui::Rect, asset: &PortfolioAsset)
             Some(&ticker),
             Color32::WHITE,
         ) {
-            // A hairline keeps a dark logo (XRP) visible against a dark card.
-            ui.painter().circle_stroke(
-                rect.center(),
-                rect.width() / 2.0 - 0.5,
-                egui::Stroke::new(1.0, theme::ink(34)),
-            );
+            // A hairline keeps a dark logo (XRP) visible against a dark card. An emblem is
+            // not one disc, so it takes none.
+            if emblem::of(asset.source, market).is_none() {
+                ui.painter().circle_stroke(
+                    rect.center(),
+                    rect.width() / 2.0 - 0.5,
+                    egui::Stroke::new(1.0, theme::ink(34)),
+                );
+            }
             return;
         }
     }

@@ -19,6 +19,7 @@
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::events::EventMarkers;
 use crate::model::chart::kind::{LineDash, Rgba};
+use crate::model::chart::viewport::BarWidths;
 use crate::model::pine::instance::PaneLayout;
 use serde::{Deserialize, Serialize};
 
@@ -574,6 +575,8 @@ pub struct Window {
     pub lead: f32,
     /// All the slots of the plot.
     pub slots: usize,
+    /// Empty slots past the newest bar that reach into the plot, a partly shown one included.
+    pub ahead: usize,
 }
 
 impl Window {
@@ -588,7 +591,22 @@ fn snapped(value: f64) -> f64 {
     (value * 1e6).round() / 1e6
 }
 
+/// [`visible_window_of`] over even slots.
+#[cfg(test)]
 pub fn visible_window(len: usize, visible: usize, right_offset: f64, reserved: usize) -> Window {
+    visible_window_of(len, visible, right_offset, reserved, None)
+}
+
+/// The bars a plot of `visible + reserved` slots shows, scrolled `right_offset` back. Over slots
+/// that may be uneven the plot holds that many units, however many bars that is. `lead` stays in
+/// slot coordinates, so `start - lead` is the coordinate on the plot's left edge either way.
+pub fn visible_window_of(
+    len: usize,
+    visible: usize,
+    right_offset: f64,
+    reserved: usize,
+    widths: Option<&BarWidths>,
+) -> Window {
     let slots = visible.saturating_add(reserved).max(1);
     let offset = if right_offset.is_finite() {
         right_offset
@@ -597,7 +615,10 @@ pub fn visible_window(len: usize, visible: usize, right_offset: f64, reserved: u
     };
     // The slot edge the plot's right side lies on, in bars from the first.
     let edge = snapped((len as f64) + reserved as f64 - offset).max(0.0);
-    let first = snapped(edge - slots as f64);
+    let first = match widths {
+        None => snapped(edge - slots as f64),
+        Some(widths) => snapped(widths.slot_at(widths.units_at(edge) - slots as f64)),
+    };
     let start = (first.floor().max(0.0) as usize).min(len);
     let end = (edge.ceil() as usize).min(len).max(start);
     Window {
@@ -605,6 +626,8 @@ pub fn visible_window(len: usize, visible: usize, right_offset: f64, reserved: u
         end,
         lead: (start as f64 - first) as f32,
         slots,
+        // A sliver of a slot (float noise from the offset) is not a slot.
+        ahead: (edge - len as f64 - 1e-3).ceil().max(0.0) as usize,
     }
 }
 

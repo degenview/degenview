@@ -395,7 +395,7 @@ impl SymbolPicker {
         if !self.open {
             return None;
         }
-        let search_id = Id::new("symbol_picker_search");
+        let search_id = Id::unique("symbol_picker_search");
         self.claim_keys(ctx, search_id);
         self.caches.names.poll(ctx, self.backend);
         let keys = Keys::read(ctx);
@@ -429,7 +429,7 @@ impl SymbolPicker {
             .cloned()
             .and_then(|result| self.search.related(ctx, &result));
         let mut picked: Option<(Pick, PickKind)> = None;
-        let modal = egui::Modal::new(Id::new("symbol_picker"))
+        let modal = egui::Modal::new(Id::unique("symbol_picker"))
             .backdrop_color(Color32::from_black_alpha(110))
             .frame(
                 egui::Frame::new()

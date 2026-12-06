@@ -114,6 +114,8 @@ pub(crate) struct FrameCaches {
     favorites_bar: ChangeCached<BarPrefs>,
     /// The template new charts start from, which every added chart and the template manager read.
     default_chart_template: ChangeCached<DefaultTemplate>,
+    /// Whether the blank tab's animation is paused, which that page reads every frame.
+    new_tab_animation_paused: ChangeCached<bool>,
 }
 
 impl Store {
@@ -185,6 +187,13 @@ impl Store {
         self.frame_caches
             .default_chart_template
             .get(self.change_stamp(), || self.default_chart_template())
+    }
+
+    /// The saved half of `new_tab_animation_paused`, read again only after a write.
+    pub(super) fn cached_new_tab_animation_paused(&self, read: impl FnOnce() -> bool) -> Arc<bool> {
+        self.frame_caches
+            .new_tab_animation_paused
+            .get(self.change_stamp(), read)
     }
 
     /// How many of `event_id`'s webhook deliveries arrived, of how many were attempted; `None`

@@ -97,7 +97,7 @@ pub fn show_create(
     existing_names: &[String],
 ) -> Option<CreateOutcome> {
     let mut outcome = None;
-    sheet::show(ctx, Id::new("portfolio-create"), 480.0, |ui| {
+    sheet::show(ctx, Id::unique("portfolio-create"), 480.0, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             widgets::header(
@@ -108,7 +108,7 @@ pub fn show_create(
             );
             ui.add_space(24.0);
             section_label(ui, tr!("Name"));
-            let id = Id::new("portfolio-create-name");
+            let id = Id::unique("portfolio-create-name");
             let focused = ui.memory(|memory| memory.has_focus(id));
             let response = kit::field_frame(focused)
                 .show(ui, |ui| {
@@ -408,7 +408,7 @@ pub fn show_manage(
     input: &ManageInput,
 ) -> Vec<ManageAction> {
     let mut actions = Vec::new();
-    sheet::show(ctx, Id::new("portfolio-manage"), MANAGE_SIZE.x, |ui| {
+    sheet::show(ctx, Id::unique("portfolio-manage"), MANAGE_SIZE.x, |ui| {
         ui.set_height(MANAGE_SIZE.y);
         let top = ui.cursor().top();
         ui.add_space(24.0);
@@ -609,7 +609,7 @@ fn manage_row(
     let grip_response = ui
         .interact(
             grip,
-            Id::new(("portfolio-manage-grip", portfolio.id)),
+            Id::unique(("portfolio-manage-grip", portfolio.id)),
             Sense::drag(),
         )
         .on_hover_cursor(egui::CursorIcon::Grab)
@@ -707,7 +707,7 @@ fn manage_row(
         egui::pos2(text_left - 8.0, middle - 25.0),
         egui::pos2((right - 4.0).max(text_left + 80.0), middle + 1.0),
     );
-    let name_id = Id::new(("portfolio-manage-name", portfolio.id));
+    let name_id = Id::unique(("portfolio-manage-name", portfolio.id));
     let focused = ui.memory(|memory| memory.has_focus(name_id));
     let draft = state
         .drafts
@@ -817,7 +817,7 @@ fn delete_dialog(
     let message = delete_message(row.transactions);
     let result = kit::confirm(
         ctx,
-        Id::new("portfolio-delete"),
+        Id::unique("portfolio-delete"),
         &Confirm {
             icon: Icon::Trash,
             title: &title,
@@ -860,7 +860,7 @@ mod tests {
             );
             output.textures_delta.clear();
             height = ctx
-                .memory(|memory| memory.area_rect(Id::new("portfolio-create")))
+                .memory(|memory| memory.area_rect(Id::unique("portfolio-create")))
                 .map_or(0.0, |rect| rect.height());
         }
         height
@@ -1020,7 +1020,7 @@ mod tests {
             output.textures_delta.clear();
             actions
         };
-        let edit = Id::new(("portfolio-manage-name", 1_u64));
+        let edit = Id::unique(("portfolio-manage-name", 1_u64));
         let press = |pressed| vec![key(pressed, Modifiers::NONE)];
 
         type_into(&ctx, edit, Some("Other"), |events| {

@@ -42,7 +42,7 @@ pub(super) fn header(
     let add = kit::hover_button(
         ui,
         add_rect,
-        Id::new("watchlist-add"),
+        Id::unique("watchlist-add"),
         Icon::Plus,
         tr!("Add Symbol"),
         true,
@@ -56,7 +56,7 @@ pub(super) fn header(
     let filtering = state.filter_visible || state.filter.is_active();
     let filter = ui.interact(
         filter_rect,
-        Id::new("watchlist-filter-toggle"),
+        Id::unique("watchlist-filter-toggle"),
         Sense::click(),
     );
     let filter = crate::ui::accessibility::label(filter, tr!("Filter this watchlist"))
@@ -117,7 +117,7 @@ pub(super) fn list_selector(
     );
     let response = ui.interact(
         plate,
-        Id::new("watchlist-selector"),
+        Id::unique("watchlist-selector"),
         if input.load_failed {
             Sense::hover()
         } else {
@@ -271,7 +271,7 @@ fn options_menu(
     let response = kit::hover_button(
         ui,
         rect,
-        Id::new("watchlist-options"),
+        Id::unique("watchlist-options"),
         Icon::Ellipsis,
         tr!("Watchlist options"),
         true,
@@ -509,7 +509,7 @@ pub(super) fn filter_field(ui: &mut egui::Ui, state: &mut WatchlistSidebarState)
         if kit::hover_button(
             ui,
             clear_rect,
-            Id::new("watchlist-filter-clear"),
+            Id::unique("watchlist-filter-clear"),
             Icon::XmarkCircleFill,
             tr!("Clear filter"),
             true,
