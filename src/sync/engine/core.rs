@@ -11,8 +11,8 @@
 
 use super::outbox::{Disposition, classify, is_transient};
 use crate::model::encoding::sha256_hex;
-use crate::store::SharedStore;
 use crate::store::sync::{InboxRecord, Load, OutboxOp, OutboxRow, OutboxState, SyncState};
+use crate::store::{SharedStore, Store};
 use crate::sync::record::policy::{EntityKind, Merge, merge_of};
 use crate::sync::record::validate::{Verdict, validate};
 use crate::sync::record::{RecordName, SCHEMA_VERSION, SyncRecord, to_wire};
@@ -156,9 +156,9 @@ pub struct SyncCore<T: SyncTransport> {
     network_up: bool,
     inflight: HashMap<i64, Inflight>,
     fetch_in_flight: bool,
-    /// An engine was asked to start and has not said it is ready. A checkpoint reported until
-    /// then is the previous engine's.
-    engine_starting: bool,
+    /// Engines asked for and not yet ready. While any is, what arrives is from a replaced one;
+    /// each answers once, so two replacements in a row take two answers.
+    engines_starting: u32,
     /// The id the next fetch is asked under, and the oldest one whose answer still counts.
     next_fetch: u64,
     first_counted_fetch: u64,
@@ -194,7 +194,8 @@ pub struct SyncCore<T: SyncTransport> {
     fetch_error: Option<(ErrorKind, String)>,
     fetch_failures: u32,
     pause: Option<PauseReason>,
-    unapplied: HashSet<u64>,
+    /// Batches handed to the host and not yet applied, each with the records it removes.
+    unapplied: HashMap<u64, Vec<RecordName>>,
     pending_state: Option<Vec<u8>>,
     next_batch: u64,
     reconcile_needed: bool,
@@ -229,7 +230,7 @@ impl<T: SyncTransport> SyncCore<T> {
             network_up: true,
             inflight: HashMap::new(),
             fetch_in_flight: false,
-            engine_starting: false,
+            engines_starting: 0,
             next_fetch: 1,
             first_counted_fetch: 1,
             fetch_started_ms: 0,
@@ -248,7 +249,7 @@ impl<T: SyncTransport> SyncCore<T> {
             fetch_error: None,
             fetch_failures: 0,
             pause: None,
-            unapplied: HashSet::new(),
+            unapplied: HashMap::new(),
             pending_state: None,
             next_batch: 1,
             reconcile_needed: false,
@@ -306,7 +307,7 @@ impl<T: SyncTransport> SyncCore<T> {
         if state.initial_sync_done && waiting {
             let id = self.next_batch;
             self.next_batch += 1;
-            self.unapplied.insert(id);
+            self.unapplied.insert(id, Vec::new());
             self.effects.push(Effect::RemoteChanges(RemoteBatch {
                 id,
                 records: Vec::new(),
@@ -333,7 +334,7 @@ impl<T: SyncTransport> SyncCore<T> {
             }
             _ => None,
         };
-        self.engine_starting = true;
+        self.engines_starting += 1;
         self.transport.send(TransportCommand::Start {
             zone: state.zone_name,
             engine_state,
@@ -451,7 +452,7 @@ impl<T: SyncTransport> SyncCore<T> {
     /// batch id that is never acknowledged keeps `flush_state` closed until the session restarts
     /// and iCloud sends it again.
     fn hold_checkpoint(&mut self, error: &impl std::fmt::Display) {
-        self.unapplied.insert(CHECKPOINT_HELD);
+        self.unapplied.insert(CHECKPOINT_HELD, Vec::new());
         self.note_store_error(KEEP_FETCHED, error);
     }
 
@@ -714,7 +715,9 @@ impl<T: SyncTransport> SyncCore<T> {
 
     pub fn handle(&mut self, event: TransportEvent) -> Vec<Effect> {
         match event {
-            TransportEvent::Ready => self.engine_starting = false,
+            TransportEvent::Ready => {
+                self.engines_starting = self.engines_starting.saturating_sub(1)
+            }
             TransportEvent::Account(status) => self.on_account(status),
             TransportEvent::AccountChange(change) => self.on_account_change(change),
             TransportEvent::Fetched { records, deletions } => self.on_fetched(records, deletions),
@@ -894,7 +897,7 @@ impl<T: SyncTransport> SyncCore<T> {
         // Whatever is owed, this covers it.
         self.refetch_serving = lock(&self.store).refetch_owed();
         if let Some(state) = self.state() {
-            self.engine_starting = true;
+            self.engines_starting += 1;
             self.transport.send(TransportCommand::Start {
                 zone: state.zone_name,
                 engine_state: None,
@@ -913,8 +916,13 @@ impl<T: SyncTransport> SyncCore<T> {
         self.stale_seen = Some(HashSet::new());
     }
 
-    /// iCloud holds this record, so a catch-up in progress must not take it for deleted.
+    /// iCloud holds this record, so a catch-up in progress must not take it for deleted. Not
+    /// said by an engine being replaced: the new one's fetch from the start is asked after
+    /// whatever the old one did, and may rightly no longer list it.
     fn note_in_cloud(&mut self, name: &str) {
+        if self.engines_starting > 0 {
+            return;
+        }
         if let Some(seen) = self.stale_seen.as_mut() {
             seen.insert(name.to_string());
         }
@@ -994,7 +1002,7 @@ impl<T: SyncTransport> SyncCore<T> {
         }
         let id = self.next_batch;
         self.next_batch += 1;
-        self.unapplied.insert(id);
+        self.unapplied.insert(id, deletions.clone());
         self.effects.push(Effect::RemoteChanges(RemoteBatch {
             id,
             records,
@@ -1088,8 +1096,6 @@ impl<T: SyncTransport> SyncCore<T> {
             self.fetched_through = mark;
             self.fetch_mark = None;
         }
-        // Before the flush: what it removes has to be applied before the catch-up counts as done.
-        self.remove_unlisted();
         self.flush_state();
         self.refetch_if_asked();
     }
@@ -1120,7 +1126,7 @@ impl<T: SyncTransport> SyncCore<T> {
         }
         let id = self.next_batch;
         self.next_batch += 1;
-        self.unapplied.insert(id);
+        self.unapplied.insert(id, missing.clone());
         self.effects.push(Effect::RemoteChanges(RemoteBatch {
             id,
             records: Vec::new(),
@@ -1130,7 +1136,7 @@ impl<T: SyncTransport> SyncCore<T> {
 
     fn on_state(&mut self, bytes: Vec<u8>) {
         // The replaced engine's checkpoint would undo starting from scratch.
-        if self.engine_starting {
+        if self.engines_starting > 0 {
             return;
         }
         self.pending_state = Some(bytes);
@@ -1153,6 +1159,14 @@ impl<T: SyncTransport> SyncCore<T> {
     fn flush_state(&mut self) {
         if !self.unapplied.is_empty() {
             return;
+        }
+        // A catch-up compares what iCloud holds with what this Mac holds, so not before all that
+        // was fetched is applied. What it removes has to be applied before it counts as done.
+        if self.fetch_completed {
+            self.remove_unlisted();
+            if !self.unapplied.is_empty() {
+                return;
+            }
         }
         // Caught up: a fetch finished and everything it brought has been applied, whether or not
         // the engine had a new checkpoint to report.
@@ -1238,6 +1252,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 }
             }
             failed.extend(store.set_last_send(now).err());
+            failed.extend(self.outlives_removal(&store, &name).err());
             drop(store);
             self.finish_upload_bookkeeping(failed);
         }
@@ -1263,6 +1278,20 @@ impl<T: SyncTransport> SyncCore<T> {
             }
             self.on_failure(failure, now);
         }
+    }
+
+    /// iCloud has just accepted a record that a batch still waiting to apply removes: the upload
+    /// is the newer word. Applying takes an item with nothing agreed on for an edited one, which
+    /// stays and is uploaded again.
+    fn outlives_removal(&self, store: &Store, name: &RecordName) -> rusqlite::Result<()> {
+        if !self
+            .unapplied
+            .values()
+            .any(|removed| removed.contains(name))
+        {
+            return Ok(());
+        }
+        store.forget_synced(name.kind, &name.id)
     }
 
     /// An accepted upload clears the old error, unless saving the result failed.
@@ -1350,6 +1379,9 @@ impl<T: SyncTransport> SyncCore<T> {
             let store = lock(&self.store);
             let _ = store.ack_saved(row.seq, row.kind, &row.sync_id, &hash, &fields, now);
             let _ = store.adopt_revision(row.kind, &row.sync_id, record.revision);
+            if let Some(name) = RecordName::new(row.kind, row.sync_id.clone()) {
+                let _ = self.outlives_removal(&store, &name);
+            }
             return;
         }
         let meta = lock(&self.store)
@@ -1411,7 +1443,7 @@ impl<T: SyncTransport> SyncCore<T> {
         if let Verdict::Accept(value) = validate(&record) {
             let id = self.next_batch;
             self.next_batch += 1;
-            self.unapplied.insert(id);
+            self.unapplied.insert(id, Vec::new());
             self.effects.push(Effect::RemoteChanges(RemoteBatch {
                 id,
                 records: vec![RemoteRecord {

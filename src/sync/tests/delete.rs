@@ -551,3 +551,132 @@ fn quitting_during_a_catch_up_does_not_forget_what_was_deleted() {
         assert_eq!(names(&b, "watchlist"), ["Kept"], "answered: {answered}");
     }
 }
+
+#[test]
+fn an_upload_confirmed_while_its_removal_waits_to_apply_is_kept() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(
+        &a,
+        &[
+            watchlist(10, "Kept", &[(1, "AAA")], false),
+            watchlist(11, "Two", &[(2, "BBB")], false),
+        ],
+    );
+    settle(&mut a, &mut b);
+    cloud.delete_from_elsewhere("watchlist.11", "Mac C");
+    cloud.compact_deletions();
+    put(
+        &b,
+        &[
+            watchlist(10, "Kept", &[(1, "AAA")], false),
+            watchlist(11, "Edited", &[(2, "BBB")], false),
+        ],
+    );
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    // The catch-up works out what to remove, and the edit is uploaded before that is applied.
+    b.hold_applies = true;
+    for _ in 0..3 {
+        b.advance(60_000);
+        b.run();
+    }
+    assert_eq!(cloud.names(), ["watchlist.10", "watchlist.11"]);
+    b.apply_waiting();
+    settle(&mut a, &mut b);
+    assert_eq!(names(&b, "watchlist"), ["Kept", "Edited"]);
+    assert_eq!(names(&a, "watchlist"), ["Kept", "Edited"]);
+}
+
+#[test]
+fn a_replaced_engine_stays_unheard_until_the_newest_one_is_ready() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    let saved = |mac: &Mac| {
+        let store = mac.store.lock().unwrap();
+        store.sync_state().unwrap().unwrap().engine_state
+    };
+    let expired = || TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    };
+    // Expired twice before either new engine has answered.
+    b.deliver(expired());
+    b.deliver(expired());
+    b.deliver(TransportEvent::Ready);
+    // From the first replacement, itself replaced by now.
+    b.deliver(TransportEvent::State(vec![0; 8]));
+    assert_eq!(saved(&b), None);
+}
+
+#[test]
+fn a_catch_up_also_covers_what_was_still_waiting_to_apply() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Kept", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    put(
+        &a,
+        &[
+            watchlist(10, "Kept", &[(1, "AAA")], false),
+            watchlist(11, "Gone", &[(2, "BBB")], false),
+        ],
+    );
+    a.run();
+    b.hold_applies = true;
+    b.core.request_sync();
+    b.run();
+    cloud.delete_from_elsewhere("watchlist.11", "Mac C");
+    cloud.compact_deletions();
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    b.run();
+    b.apply_waiting();
+    assert_eq!(names(&b, "watchlist"), ["Kept"]);
+}
+
+#[test]
+fn what_a_replaced_engine_listed_does_not_count_for_the_catch_up() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(
+        &a,
+        &[
+            watchlist(10, "Kept", &[(1, "AAA")], false),
+            watchlist(11, "Two", &[(2, "BBB")], false),
+        ],
+    );
+    settle(&mut a, &mut b);
+    put(
+        &a,
+        &[
+            watchlist(10, "Kept", &[(1, "AAA")], false),
+            watchlist(11, "Gone", &[(2, "BBB")], false),
+        ],
+    );
+    a.run();
+    b.core.request_sync();
+    let old = b.core.transport_mut().take_events();
+    cloud.delete_from_elsewhere("watchlist.11", "Mac C");
+    cloud.compact_deletions();
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    // What the old engine had fetched arrives before the new one is ready.
+    for event in old {
+        b.deliver(event);
+    }
+    b.run();
+    assert_eq!(names(&b, "watchlist"), ["Kept"]);
+}

@@ -350,6 +350,9 @@ A catch-up keeps everything this Mac knows iCloud holds: what a fetch listed, wh
 upload put there, and what a refused upload returned. An upload made during a catch-up is not
 necessarily listed by any fetch. The catch-up is owed (`sync.refetch`, as above) until its removals
 are applied, so after a quit it starts over, and no delete is sent meanwhile.
+What to remove is worked out only once everything fetched before it is applied, and an upload
+confirmed while a removal waits to be applied keeps the item. Nothing from an engine being replaced
+counts as listed.
 
 ### Alerts
 

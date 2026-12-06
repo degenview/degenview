@@ -267,6 +267,12 @@ impl Mac {
 
     pub(in crate::sync) fn deliver(&mut self, event: TransportEvent) {
         let effects = self.core.handle(event);
+        self.carry_out(effects);
+        self.check_invariant();
+    }
+
+    /// Does what the core asks, and as the host does, whatever acknowledging that asks in turn.
+    fn carry_out(&mut self, effects: Vec<Effect>) {
         for effect in effects {
             if let Effect::RemoteChanges(batch) = &effect {
                 self.batches.push(batch.clone());
@@ -282,7 +288,10 @@ impl Mac {
             }
             self.effects.push(effect);
         }
-        self.check_invariant();
+        let more = self.core.take_effects();
+        if !more.is_empty() {
+            self.carry_out(more);
+        }
     }
 
     /// Delivers events until the transport is quiet, ticking first.
@@ -322,10 +331,23 @@ impl Mac {
             .unwrap();
     }
 
+    /// The host gets round to the batches it has been holding.
+    pub(in crate::sync) fn apply_waiting(&mut self) {
+        self.hold_applies = false;
+        for batch in self.batches.clone() {
+            if self.unapplied.contains(&batch.id) {
+                self.apply_to_store(&batch);
+            }
+        }
+        self.apply_held();
+    }
+
     pub(in crate::sync) fn apply_held(&mut self) {
         for id in std::mem::take(&mut self.unapplied) {
             self.core.remote_applied(id);
         }
+        let more = self.core.take_effects();
+        self.carry_out(more);
         self.run();
     }
 
