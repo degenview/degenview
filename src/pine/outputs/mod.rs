@@ -14,8 +14,8 @@ pub const DISPLAY_STATUS_LINE: u32 = 8;
 pub const DISPLAY_ALL: u32 =
     DISPLAY_PANE | DISPLAY_DATA_WINDOW | DISPLAY_PRICE_SCALE | DISPLAY_STATUS_LINE;
 
-/// Drawings can be made with `na` coordinates and given real ones later. A missing bar index is
-/// `MISSING_INDEX`, a missing price NaN.
+/// Drawings can be made with `na` coordinates and given real ones later. A missing x (bar index or
+/// time) is `MISSING_INDEX`, a missing price NaN.
 pub const MISSING_INDEX: i64 = i64::MIN;
 
 pub fn index_is_known(index: i64) -> bool {
@@ -385,6 +385,8 @@ pub struct PlotOutput {
     pub force_overlay: bool,
 }
 
+/// A line, label, box or polyline with `time_anchored` has its x in Unix milliseconds while the
+/// runtime holds it, and in bar indexes, like any other, in a run's output.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineOutput {
     pub id: usize,
@@ -790,6 +792,7 @@ pub struct PolylineOutput {
     pub style: LineStyle,
     pub width: usize,
     pub curved: bool,
+    pub time_anchored: bool,
     /// `force_overlay`: draw on the main chart even when the script has its own pane.
     pub force_overlay: bool,
 }

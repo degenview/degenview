@@ -3841,13 +3841,257 @@ fn set_xloc_changes_how_the_coordinates_are_read() {
          back = l.get_x1()\nend = l.get_x2()",
         6,
     );
-    assert_eq!(value(&session, "l_from"), RuntimeValue::Int(2));
-    assert_eq!(value(&session, "l_to"), RuntimeValue::Int(4));
-    assert_eq!(value(&session, "b_left"), RuntimeValue::Int(1));
-    assert_eq!(value(&session, "b_right"), RuntimeValue::Int(3));
-    assert_eq!(value(&session, "t_at"), RuntimeValue::Int(5));
+    assert_eq!(value(&session, "l_from"), RuntimeValue::Int(120_000));
+    assert_eq!(value(&session, "l_to"), RuntimeValue::Int(240_000));
+    assert_eq!(value(&session, "b_left"), RuntimeValue::Int(60_000));
+    assert_eq!(value(&session, "b_right"), RuntimeValue::Int(180_000));
+    assert_eq!(value(&session, "t_at"), RuntimeValue::Int(300_000));
     assert_eq!(value(&session, "back"), RuntimeValue::Int(1));
     assert_eq!(value(&session, "end"), RuntimeValue::Int(4));
+    let output = session.output();
+    assert_eq!((output.boxes[0].left, output.boxes[0].right), (1, 3));
+    assert_eq!(output.labels[0].x, 5);
+    assert_eq!((output.lines[0].x1, output.lines[0].x2), (1, 4));
+}
+
+/// TradingView's getters return the time a drawing was given, to the millisecond, also for one
+/// between two bars or past the last. The run's output has the bar it is drawn at.
+#[test]
+fn the_getters_of_a_drawing_placed_by_time_return_its_times() {
+    let session = run(
+        "var line l = na\nvar box b = na\nvar label t = na\nvar line c = na\n\
+         var line p = na\n\
+         if bar_index == 2\n\
+         \x20   l := line.new(time - 59999, 1.0, time + 600001, 2.0, xloc = xloc.bar_time)\n\
+         \x20   b := box.new(time, 9.0, time + 60000, 2.0, xloc = xloc.bar_time)\n\
+         \x20   t := label.new(time + 1, 5.0, \"x\", xloc.bar_time)\n\
+         \x20   c := line.copy(l)\n\
+         \x20   p := line.new(chart.point.from_time(60000, 1.0), \
+         chart.point.now(2.0), xloc.bar_time)\n\
+         l_from = l.get_x1()\nl_to = l.get_x2()\n\
+         b_left = b.get_left()\nb_right = b.get_right()\n\
+         t_at = t.get_x()\nc_from = c.get_x1()\n\
+         p_from = p.get_x1()\np_to = p.get_x2()",
+        6,
+    );
+    for (name, time) in [
+        ("l_from", 60_001),
+        ("l_to", 720_001),
+        ("b_left", 120_000),
+        ("b_right", 180_000),
+        ("t_at", 120_001),
+        ("c_from", 60_001),
+        ("p_from", 60_000),
+        ("p_to", 120_000),
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Int(time), "{name}");
+    }
+    let output = session.output();
+    let lines: Vec<_> = output.lines.iter().map(|l| (l.x1, l.x2)).collect();
+    // The bar holding 60 001 ms is bar 1; 720 001 ms is 7 bar lengths past the last, bar 5.
+    assert_eq!(lines, [(1, 12), (1, 12), (1, 2)]);
+    assert_eq!((output.boxes[0].left, output.boxes[0].right), (2, 3));
+    assert_eq!(output.labels[0].x, 2);
+}
+
+/// A time ahead of the script is only an estimate until its bar is there: on a market with gaps the
+/// drawing goes on the bar of its time, not that many bar lengths after the one it was drawn on.
+#[test]
+fn a_time_ahead_of_the_script_lands_on_its_bar_once_it_is_there() {
+    let source = "//@version=6\nindicator(\"T\")\n\
+         if bar_index == 0\n\
+         \x20   line.new(0, 1.0, 600000, 2.0, xloc = xloc.bar_time)\n\
+         \x20   polyline.new(array.from(chart.point.from_time(0, 1.0), \
+         chart.point.from_time(600000, 2.0)), xloc = xloc.bar_time)";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    // Eight minute bars are missing between the second and the third.
+    let mut data = bars(3);
+    data[2].open_time = 600_000;
+    data[2].close_time = 660_000;
+    session.evaluate(&data).expect("runs");
+    let output = session.output();
+    assert_eq!((output.lines[0].x1, output.lines[0].x2), (0, 2));
+    let points: Vec<_> = output.polylines[0].points.iter().map(|p| p.index).collect();
+    assert_eq!(points, [0, 2]);
+}
+
+/// The bar that has not closed is in no history yet, and after a gap it does not open a bar length
+/// after the one before it.
+#[test]
+fn a_time_on_the_forming_bar_after_a_gap_is_on_that_bar() {
+    let source = "//@version=6\nindicator(\"T\")\n\
+         if barstate.islast\n\
+         \x20   line.new(time, 1.0, time + 59999, 2.0, xloc = xloc.bar_time)\n\
+         \x20   label.new(time + 60000, 1.0, \"next\", xloc.bar_time)\n\
+         \x20   label.new(time[1], 1.0, \"previous\", xloc.bar_time)";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    let mut data = bars(3);
+    data[2].open_time = 600_000;
+    // A provider's close time is the bar's last millisecond.
+    data[2].close_time = 659_999;
+    // The chart's timeframe, as the app passes it (`with_timeframe_seconds`).
+    session.configured_bar_seconds = Some(60.0);
+    session
+        .load_history(&data[..2], Some(&data[2]), Some(60.0))
+        .expect("history");
+    session
+        .execute(
+            crate::pine::compiler::program::BarEvent {
+                candle: data[2].clone(),
+                phase: crate::pine::compiler::program::BarPhase::RealtimeTick { is_new: true },
+            },
+            true,
+            None,
+        )
+        .expect("tick");
+    let output = session.output();
+    // Anywhere inside the forming bar is that bar, a bar length later the next.
+    assert_eq!((output.lines[0].x1, output.lines[0].x2), (2, 2));
+    let labels: Vec<_> = output.labels.iter().map(|label| label.x).collect();
+    assert_eq!(labels, [3, 1]);
+}
+
+/// The last `59s` bar of a day lasts 24 seconds. Its `time_close` is the next bar while it forms,
+/// as it is once the bar has closed: a drawing anchored there must not move on the close.
+#[test]
+fn a_drawing_at_a_short_bars_time_close_stays_put_when_the_bar_closes() {
+    use crate::pine::compiler::program::{BarEvent, BarPhase};
+
+    let source = "//@version=6\nindicator(\"T\")\n\
+         if barstate.islast\n\
+         \x20   label.new(time_close, 1.0, \"end\", xloc.bar_time)";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    // The last two bars of a UTC day: 59 seconds, then what is left until midnight.
+    let mut data = bars(2);
+    data[0].open_time = 86_317_000;
+    data[0].close_time = 86_375_999;
+    data[1].open_time = 86_376_000;
+    data[1].close_time = 86_399_999;
+    session.configured_bar_seconds = Some(59.0);
+    session
+        .load_history(&data[..1], Some(&data[1]), Some(59.0))
+        .expect("history");
+    let mut label_after = |phase| {
+        let event = BarEvent {
+            candle: data[1].clone(),
+            phase,
+        };
+        session.execute(event, true, None).expect("bar");
+        session.output().labels.last().expect("a label").x
+    };
+    let forming = label_after(BarPhase::RealtimeTick { is_new: true });
+    let closed = label_after(BarPhase::RealtimeClose { is_new: false });
+    assert_eq!((forming, closed), (2, 2));
+}
+
+/// Measured on TradingView: it takes `bar_index - 5 / 2` and draws 3 bars back.
+#[test]
+fn a_fraction_for_an_x_is_rounded_down() {
+    let session = run(
+        "var line l = na\nvar line m = na\n\
+         if barstate.islast\n\
+         \x20   l := line.new(0, 1.0, 1, 2.0)\n\
+         \x20   l.set_x2(bar_index - 5 / 2)\n\
+         \x20   m := line.new(bar_index - 7 / 2, 1.0, bar_index - 5 / 2, 2.0)\n\
+         set = l.get_x2()\nfrom = m.get_x1()\nto = m.get_x2()",
+        10,
+    );
+    assert_eq!(value(&session, "set"), RuntimeValue::Int(6));
+    assert_eq!(value(&session, "from"), RuntimeValue::Int(5));
+    assert_eq!(value(&session, "to"), RuntimeValue::Int(6));
+}
+
+/// Measured on TradingView: a setter given `na` stores it, for an x (bar index or time) as for a
+/// price, and so does `*.set_xloc`.
+#[test]
+fn a_coordinate_setter_given_na_leaves_the_drawing_without_it() {
+    let session = run(
+        "var line l = na\nvar line m = na\nvar box b = na\nvar box c = na\nvar label t = na\n\
+         var label u = na\n\
+         if barstate.islast\n\
+         \x20   l := line.new(0, 1.0, 1, 2.0)\n\
+         \x20   l.set_x1(na)\n\
+         \x20   l.set_y1(na)\n\
+         \x20   l.set_xy2(na, na)\n\
+         \x20   m := line.new(time, 1.0, time, 2.0, xloc = xloc.bar_time)\n\
+         \x20   m.set_xloc(na, na, xloc.bar_time)\n\
+         \x20   b := box.new(0, 9.0, 1, 2.0)\n\
+         \x20   b.set_left(na)\n\
+         \x20   b.set_top(na)\n\
+         \x20   b.set_rightbottom(na, na)\n\
+         \x20   c := box.new(time, 9.0, time, 2.0, xloc = xloc.bar_time)\n\
+         \x20   c.set_right(na)\n\
+         \x20   c.set_lefttop(na, 3.0)\n\
+         \x20   t := label.new(time, 5.0, \"t\", xloc.bar_time)\n\
+         \x20   t.set_x(na)\n\
+         \x20   u := label.new(0, 5.0, \"u\")\n\
+         \x20   u.set_xy(1, na)\n\
+         l_x1 = l.get_x1()\nl_y1 = l.get_y1()\nl_x2 = l.get_x2()\nl_y2 = l.get_y2()\n\
+         m_x1 = m.get_x1()\nm_x2 = m.get_x2()\n\
+         b_left = b.get_left()\nb_top = b.get_top()\nb_right = b.get_right()\n\
+         b_bottom = b.get_bottom()\nc_left = c.get_left()\nc_right = c.get_right()\n\
+         t_x = t.get_x()\nu_y = u.get_y()",
+        3,
+    );
+    for name in [
+        "l_x1", "l_y1", "l_x2", "l_y2", "m_x1", "m_x2", "b_left", "b_top", "b_right", "b_bottom",
+        "c_left", "c_right", "t_x", "u_y",
+    ] {
+        assert_eq!(value(&session, name), RuntimeValue::Na, "{name}");
+    }
+    let output = session.output();
+    assert!(output.lines.iter().all(|line| !line.is_complete()));
+    assert!(output.boxes.iter().all(|boxed| !boxed.is_complete()));
+    assert!(output.labels.iter().all(|label| !label.is_complete()));
+}
+
+/// Measured on TradingView: `chart.point.from_time` has no `index` and `from_index` no `time`, and
+/// a drawing does not make one out of the other.
+#[test]
+fn a_drawing_takes_only_the_half_of_a_chart_point_its_xloc_reads() {
+    let session = run(
+        "by_time = chart.point.from_time(60000, 1.0)\n\
+         by_index = chart.point.from_index(1, 2.0)\n\
+         no_index = na(by_time.index)\nno_time = na(by_index.time)\n\
+         l = line.new(by_time, by_time)\n\
+         m = line.new(by_index, by_index, xloc.bar_time)\n\
+         l_x = l.get_x1()\nm_x = m.get_x1()",
+        3,
+    );
+    assert_eq!(value(&session, "no_index"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "no_time"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "l_x"), RuntimeValue::Na);
+    assert_eq!(value(&session, "m_x"), RuntimeValue::Na);
 }
 
 #[test]
