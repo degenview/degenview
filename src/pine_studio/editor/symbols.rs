@@ -492,6 +492,16 @@ pub fn check_name(name: &str) -> Result<(), RenameError> {
     Ok(())
 }
 
+/// `tokens` without the keywords of types, which in a type position spell the type, not a use of
+/// a variable or function that is named like it.
+fn without_type_keywords(tokens: &[Tok]) -> Vec<Tok> {
+    tokens
+        .iter()
+        .filter(|token| !token.is_type_word())
+        .cloned()
+        .collect()
+}
+
 /// A lexed token with its range in characters.
 #[derive(Clone)]
 struct Tok {
@@ -500,11 +510,15 @@ struct Tok {
 }
 
 impl Tok {
+    /// The name this token spells: an identifier or a type keyword (`int = 1`, `int(x) => …`),
+    /// the parser's rule (`TokenKind::declared_name`).
     fn name(&self) -> Option<&str> {
-        match &self.kind {
-            TokenKind::Identifier(name) => Some(name),
-            _ => None,
-        }
+        self.kind.declared_name()
+    }
+
+    /// Whether this token is the type word of a declaration, in front of the name it declares.
+    fn is_type_word(&self) -> bool {
+        matches!(self.kind, TokenKind::TypeKeyword(_))
     }
 
     fn is_word(&self, word: &str) -> bool {
@@ -1030,12 +1044,14 @@ impl Builder<'_> {
             let written = self.written_type(&tokens[..index]);
             self.table.types[owner].fields.push((field, written));
         }
-        let rest: Vec<Tok> = tokens
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| Some(*i) != name)
-            .map(|(_, t)| t.clone())
-            .collect();
+        let rest = match name {
+            Some(at) => {
+                let mut rest = without_type_keywords(&tokens[..at]);
+                rest.extend_from_slice(&tokens[at + 1..]);
+                rest
+            }
+            None => without_type_keywords(tokens),
+        };
         self.uses(&rest, scope);
     }
 
@@ -1118,12 +1134,8 @@ impl Builder<'_> {
             .checked_sub(1)
             .and_then(|i| tokens[i].name().map(|n| (i, n)))?;
         // The type words and the default value read in the enclosing scope.
-        let outside: Vec<Tok> = tokens
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i != name.0)
-            .map(|(_, t)| t.clone())
-            .collect();
+        let mut outside = without_type_keywords(&tokens[..name.0]);
+        outside.extend_from_slice(&tokens[name.0 + 1..]);
         self.uses(&outside, outer);
         let range = tokens[name.0].range.clone();
         let type_name = self.written_type(&tokens[..name.0]);
@@ -1168,8 +1180,16 @@ impl Builder<'_> {
         };
         // The names before `=` / `in`: one identifier, or a tuple of them.
         let names: Vec<usize> = if tokens[split - 1].kind == TokenKind::RightBracket {
+            // A name is followed by `,` or `]`; one followed by a name is a type (`[int i, x]`).
             (1..split)
-                .filter(|i| tokens[*i].name().is_some() && tokens[*i - 1].kind != TokenKind::Dot)
+                .filter(|i| {
+                    tokens[*i].name().is_some()
+                        && tokens[*i - 1].kind != TokenKind::Dot
+                        && matches!(
+                            tokens[*i + 1].kind,
+                            TokenKind::Comma | TokenKind::RightBracket
+                        )
+                })
                 .collect()
         } else {
             tokens[split - 1]
@@ -1255,9 +1275,10 @@ impl Builder<'_> {
         });
         match target {
             Some(position) => {
-                // Type words before the name are uses; the name is the declaration.
+                // Type words before the name are uses (`Zone`); a type's keyword is no use of a
+                // variable of its name. The name is the declaration.
                 let before: Vec<Tok> = left[..position].to_vec();
-                self.uses(&before, scope);
+                self.uses(&without_type_keywords(&before), scope);
                 let token = &left[position];
                 if let Some(name) = token.name() {
                     let written = self
@@ -1697,6 +1718,69 @@ mod tests {
             renamed(&source, "fixnan", 0, "custom"),
             Err(RenameError::Conflict)
         ));
+    }
+
+    #[test]
+    fn a_type_keyword_names_a_counter_a_tuple_element_and_a_function() {
+        let source = script(
+            "f() => [1, 2]\n[int, b] = f()\nfor float = 0 to 2\n    plot(float + int)\n\
+             for string in array.from(1)\n    plot(string)\nbool(x) => x\nplot(bool(1))\n",
+        );
+        let kinds = declared(&analyze(&source));
+        assert_eq!(kinds["int"], Kind::Variable);
+        assert_eq!(kinds["float"], Kind::LoopVariable);
+        assert_eq!(kinds["string"], Kind::LoopVariable);
+        assert_eq!(kinds["bool"], Kind::Function);
+        assert_eq!(
+            definition(&source, "int)", 0),
+            Some(at(&source, "int", 0)),
+            "the tuple element"
+        );
+        assert_eq!(
+            definition(&source, "float +", 0),
+            Some(at(&source, "float", 0)),
+            "the counter"
+        );
+        assert_eq!(
+            definition(&source, "string)", 0),
+            Some(at(&source, "string", 0)),
+            "the element"
+        );
+        assert_eq!(
+            definition(&source, "bool(1", 0),
+            Some(at(&source, "bool", 0)),
+            "the call of the function"
+        );
+        let renamed = renamed(&source, "int", 0, "left").unwrap();
+        assert!(renamed.contains("[left, b] = f()"), "{renamed}");
+        assert!(renamed.contains("float + left"), "{renamed}");
+    }
+
+    #[test]
+    fn a_type_written_before_a_name_is_no_use_of_a_variable_named_like_it() {
+        let source = script(
+            "float = 1.0\nfloat x = 2.0\nf(float p) => p\ntype T\n    float y = float\n\
+             plot(float + x + f(1.0))\n",
+        );
+        let table = analyze(&source);
+        let variable = table.symbol_at(at(&source, "float", 0)).unwrap();
+        // The declaration and the two reads: the default of the field, and the plot.
+        assert_eq!(table.occurrences(variable).len(), 3);
+        for annotation in ["float x", "float p", "float y"] {
+            assert!(
+                table.definition_of(at(&source, annotation, 0)).is_none(),
+                "{annotation}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_typed_name_in_a_tuple_loop_is_the_type() {
+        let source = script("for [int i, float x] in array.from(1)\n    plot(i + x)\n");
+        let kinds = declared(&analyze(&source));
+        assert!(!kinds.contains_key("int") && !kinds.contains_key("float"));
+        assert_eq!(kinds["i"], Kind::LoopVariable);
+        assert_eq!(kinds["x"], Kind::LoopVariable);
     }
 
     #[test]

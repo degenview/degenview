@@ -463,6 +463,15 @@ fn a_builtin_functions_name_is_free_for_a_declaration() {
         "s = 0\nfor fill = 0 to 2\n    s += fill",
         "s = 0\nfor nz in array.from(1, 2)\n    s += nz",
         "f() => [1, 2]\n[fill, nz] = f()\nx = fill + nz",
+        // TradingView compiles each of these too (2026-12-04): a type's keyword names a counter,
+        // an element and a tuple element like any other word.
+        "s = 0\nfor int = 0 to 2\n    s += int",
+        "s = 0.0\nfor float in array.from(1, 2)\n    s += float",
+        "f() => [1, 2]\n[int, b] = f()\nx = int + b",
+        "f() => [1, 2]\n[a, string] = f()\nx = a + string",
+        "s = 0\nfor int int = 0 to 2\n    s += int",
+        "s = 0\nfor [int, color] in array.from(1, 2)\n    s += int + color",
+        "int = 1\nfor int i = 0 to 2\n    int += i",
         "f(fill) => fill\nx = f(1)",
         "f(float plot) => plot\nx = f(1.0)",
         "type fill\n    float x\na = fill.new(1.0)\nx = a.x",
@@ -483,6 +492,26 @@ fn a_builtin_functions_name_is_free_for_a_declaration() {
     }
     let variable = diagnostic_codes("f(float close) =>\n    close\nplot(f(1.0))");
     assert_eq!(variable, ["PINE7006"]);
+}
+
+#[test]
+fn a_type_keyword_names_a_loop_counter_and_a_tuple_element() {
+    let session = run(
+        "f() => [10, 20]\n\
+         int total = 0\n\
+         for int = 0 to 2\n    total += int\n\
+         float sum = 0.0\n\
+         for float in array.from(1.5, 2.5)\n    sum += float\n\
+         [int, string] = f()\n\
+         pair = int * 100 + string\n\
+         int typed = 0\n\
+         for int k = 1 to 3\n    typed += k",
+        3,
+    );
+    assert_eq!(value(&session, "total").number(), Some(3.0));
+    assert_eq!(value(&session, "sum").number(), Some(4.0));
+    assert_eq!(value(&session, "pair").number(), Some(1020.0));
+    assert_eq!(value(&session, "typed").number(), Some(6.0));
 }
 
 #[test]
