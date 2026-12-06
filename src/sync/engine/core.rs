@@ -60,7 +60,9 @@ const STAGE_BATCH: usize = 100;
 /// how a Mac that comes back later, and was told nothing of the deletion, can tell. It looks like
 /// a setting to the apps that know no better, and is kept apart from the ones that do.
 const DATASET_RECORD: &str = "setting.sync.dataset";
-/// Stands for this upload where an outbox entry's number would: not a row, never a real number.
+/// Where this upload's numbers start, in place of an outbox entry's: not a row, never a real
+/// number. Each attempt takes the next one, so a late answer for an earlier attempt (from an
+/// engine being replaced) is not taken for the answer to this one.
 const DATASET_SEQ: i64 = 1 << 52;
 /// How long a marker upload that failed for a reason of its own waits.
 const DATASET_RETRY_MS: i64 = 30_000;
@@ -222,6 +224,8 @@ pub struct SyncCore<T: SyncTransport> {
     /// The id this Mac wants to put in iCloud, while it has not been accepted.
     dataset_candidate: Option<String>,
     dataset_inflight: bool,
+    /// The number the attempt in flight, or the last one, went out under.
+    dataset_seq: i64,
     dataset_retry_ms: i64,
     /// Why the last requested deletion failed.
     cloud_delete_error: Option<String>,
@@ -276,6 +280,7 @@ impl<T: SyncTransport> SyncCore<T> {
             zone_check: None,
             dataset_candidate: None,
             dataset_inflight: false,
+            dataset_seq: DATASET_SEQ,
             dataset_retry_ms: 0,
             cloud_delete_error: None,
         }
@@ -596,8 +601,9 @@ impl<T: SyncTransport> SyncCore<T> {
         let payload = serde_json::to_vec(&serde_json::json!({ "id": id })).ok()?;
         let name = RecordName::new(EntityKind::Setting, "sync.dataset")?;
         self.dataset_inflight = true;
+        self.dataset_seq += 1;
         Some(StagedChange {
-            outbox_seq: DATASET_SEQ,
+            outbox_seq: self.dataset_seq,
             name: name.clone(),
             op: StagedOp::Save {
                 record: SyncRecord {
@@ -909,7 +915,11 @@ impl<T: SyncTransport> SyncCore<T> {
                 Some(id) => self.on_dataset(id),
                 None => self.dataset_retry_ms = now + DATASET_RETRY_MS,
             },
-            Disposition::EnsureZone => self.on_zone_missing_for_send(),
+            Disposition::EnsureZone => {
+                // Not again before the fetch asked for has been heard.
+                self.dataset_retry_ms = now + DATASET_RETRY_MS;
+                self.on_zone_missing_for_send();
+            }
             Disposition::StaleToken => self.restart_from_scratch(),
             Disposition::WaitForAccount => self.account = Account::Unavailable,
             // Failed only because another record of the batch did.
@@ -1128,8 +1138,8 @@ impl<T: SyncTransport> SyncCore<T> {
             }
         }
         // Not another data's items: this Mac is to be asked first, and a fetch from the start
-        // follows its answer.
-        if self.pause == Some(PauseReason::RemoteDataDeleted) && !markers.is_empty() {
+        // follows its answer. What the rest of that fetch brings is dropped with this batch.
+        if self.pause == Some(PauseReason::RemoteDataDeleted) {
             return;
         }
         for record in &raw {
@@ -1413,8 +1423,10 @@ impl<T: SyncTransport> SyncCore<T> {
             self.zone_check = None;
         }
         for done in saved {
-            if done.outbox_seq == DATASET_SEQ {
-                self.on_dataset_saved();
+            if done.outbox_seq >= DATASET_SEQ {
+                if self.dataset_inflight && done.outbox_seq == self.dataset_seq {
+                    self.on_dataset_saved();
+                }
                 continue;
             }
             self.note_in_cloud(&done.name);
@@ -1515,8 +1527,10 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 
     fn on_failure(&mut self, failure: SendFailure, now: i64) {
-        if failure.outbox_seq == DATASET_SEQ {
-            self.on_dataset_refused(failure, now);
+        if failure.outbox_seq >= DATASET_SEQ {
+            if self.dataset_inflight && failure.outbox_seq == self.dataset_seq {
+                self.on_dataset_refused(failure, now);
+            }
             return;
         }
         let entry = self.inflight.remove(&failure.outbox_seq);
@@ -1798,7 +1812,7 @@ fn new_dataset_id() -> String {
 }
 
 /// The id a marker record carries; `None` when it is not one this version reads.
-fn dataset_id_of(record: &RawRecord) -> Option<String> {
+pub(in crate::sync) fn dataset_id_of(record: &RawRecord) -> Option<String> {
     let payload = crate::sync::record::from_wire(record.payload.clone())?;
     let value: Value = serde_json::from_slice(&payload).ok()?;
     let id = value.get("id")?.as_str()?;

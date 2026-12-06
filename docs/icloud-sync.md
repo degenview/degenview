@@ -426,8 +426,8 @@ payload is `{"id": ...}`. A Mac that is joined and has no `sync_state.dataset_id
 fetch has completed (`dataset_change`, staged under the reserved `DATASET_SEQ`, create-only, so two
 Macs that make one at once end with the first: the other gets a conflict and adopts that id). A Mac
 that finds a marker adopts its id when it has none; when it knew another id it pauses with the
-"iCloud data was deleted" question (`pause_for_deleted_data`) and removes nothing, and the rest of that
-fetch batch is dropped. Answering "upload again" clears the id (`reset_sync_data`), so the Mac takes up
+"iCloud data was deleted" question (`pause_for_deleted_data`) and removes nothing, and what the rest of that
+fetch brings is dropped (every batch that arrives while the question is open). Answering "upload again" clears the id (`reset_sync_data`), so the Mac takes up
 whatever is there and makes a marker if there is none; "Use iCloud's data" does the same. A reset of
 encrypted data also clears the id: what is uploaded after it is new data.
 
@@ -435,7 +435,9 @@ The marker is not an item: it is taken out of a fetch before the items are appli
 ignored, and an older version keeps it as one unreadable inbox row that is not counted as needing
 attention. It needs no CloudKit schema change. No marker is no evidence, since data uploaded by a
 version without markers has none: such a re-upload, onto a Mac that has an id, is not noticed (test
-`data_uploaded_again_by_a_version_without_ids_is_not_noticed`). A database with no id yet does not
+`data_uploaded_again_by_a_version_without_ids_is_not_noticed`), and when a Mac of a newer version later
+makes a marker for that data, the Mac that knew an older id is asked then. Records of that data
+that arrive in a batch before the marker's are applied as ordinary changes. A database with no id yet does not
 pause on a missing marker either; it makes one.
 
 ## Privacy

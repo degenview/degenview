@@ -4,7 +4,8 @@
 use super::apply::{pair, put, rows, settle, watchlist};
 use super::core::{Mac, mac};
 use crate::sync::engine::account::resolve_remote_deletion;
-use crate::sync::engine::core::{PauseReason, Phase};
+use crate::sync::engine::core::{PauseReason, Phase, dataset_id_of};
+use crate::sync::transport::TransportEvent;
 use crate::sync::transport::mock::MockCloud;
 use serde_json::Value;
 
@@ -23,6 +24,11 @@ fn dataset(mac: &Mac) -> Option<String> {
 
 fn forget_dataset(mac: &Mac) {
     mac.store.lock().unwrap().set_dataset_id(None).unwrap();
+}
+
+/// The id the marker in iCloud carries.
+fn cloud_dataset(cloud: &MockCloud) -> Option<String> {
+    cloud.record(MARKER).as_ref().and_then(dataset_id_of)
 }
 
 fn lists(mac: &Mac) -> Vec<String> {
@@ -129,6 +135,8 @@ fn answering_to_upload_again_takes_up_the_new_data() {
     assert_ne!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
     assert_eq!(lists(&b), ["One", "Two"]);
     assert!(dataset(&c).is_some());
+    assert_eq!(dataset(&b), dataset(&c));
+    assert_eq!(dataset(&b), cloud_dataset(&cloud));
 }
 
 #[test]
@@ -172,6 +180,7 @@ fn an_upload_whose_answer_was_lost_is_recognised_as_this_macs_own() {
         a.advance(60_000);
     }
     assert!(dataset(&a).is_some());
+    assert_eq!(dataset(&a), cloud_dataset(&cloud));
     assert_eq!(a.phase(), Phase::UpToDate);
 }
 
@@ -181,19 +190,22 @@ fn a_reset_of_encrypted_data_leads_to_a_new_id_and_a_mac_not_told_of_it_asks() {
     let before = dataset(&a);
     cloud.reset_encrypted_data();
     put(&a, &[watchlist(12, "Three", &[(3, "CCC")], false)]);
+    // Only this Mac looks, so the other is not told of the reset before the new data is there.
     for _ in 0..4 {
         a.advance(60_000);
-        b.advance(60_000);
-        settle(&mut a, &mut b);
+        a.core.request_sync();
+        a.run();
     }
+    b.advance(60_000);
+    b.core.request_sync();
+    b.run();
     // The Mac that heard of the reset uploads everything again under a new id.
     assert!(dataset(&a).is_some());
     assert_ne!(dataset(&a), before);
     assert_eq!(a.phase(), Phase::UpToDate);
     assert!(cloud.record(MARKER).is_some());
     // One that was not told sees other data, and asks; nothing of its own is removed.
-    let paused = b.phase() == Phase::Paused(PauseReason::RemoteDataDeleted);
-    assert!(paused || dataset(&a) == dataset(&b));
+    assert_eq!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
     assert_eq!(lists(&b)[..2], ["One", "Two"]);
 }
 
@@ -215,4 +227,80 @@ fn data_uploaded_again_by_a_version_without_ids_is_not_noticed() {
     b.core.request_sync();
     b.run();
     assert_ne!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+}
+
+#[test]
+fn what_the_rest_of_a_fetch_brings_is_not_applied_once_the_marker_asked() {
+    let (cloud, a, mut b) = old_pair();
+    drop(a);
+    let mut c = uploaded_again(&cloud);
+    // The same list, other content: taken as a remote edit, it would replace B's.
+    put(&c, &[watchlist(10, "Changed", &[(1, "AAA")], false)]);
+    c.run();
+    b.core.request_sync();
+    b.core.tick();
+    let events = b.core.transport_mut().take_events();
+    // The marker comes in a batch of its own, the items in the next.
+    let mut split = Vec::new();
+    for event in events {
+        match event {
+            TransportEvent::Fetched { records, deletions } => {
+                let (marker, items): (Vec<_>, Vec<_>) =
+                    records.into_iter().partition(|r| r.name == MARKER);
+                assert!(!marker.is_empty() && !items.is_empty());
+                split.push(TransportEvent::Fetched {
+                    records: marker,
+                    deletions: Vec::new(),
+                });
+                split.push(TransportEvent::Fetched {
+                    records: items,
+                    deletions,
+                });
+            }
+            other => split.push(other),
+        }
+    }
+    for event in split {
+        b.deliver(event);
+    }
+    b.run();
+    assert_eq!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+    assert_eq!(lists(&b), ["One", "Two"]);
+}
+
+#[test]
+fn a_late_answer_for_an_earlier_marker_is_not_taken_for_the_next() {
+    let (cloud, mut a, _b) = pair();
+    forget_dataset(&a);
+    a.core.start();
+    // Events are delivered until the marker has gone out; the answer is held back.
+    a.core.tick();
+    for _ in 0..50 {
+        if cloud.record(MARKER).is_some() {
+            break;
+        }
+        for event in a.core.transport_mut().take_events() {
+            a.deliver(event);
+        }
+    }
+    let late = a.core.transport_mut().take_events();
+    assert!(cloud.record(MARKER).is_some() && !late.is_empty());
+    // iCloud resets its encrypted data meanwhile: this Mac makes a new id and sends it.
+    cloud.reset_encrypted_data();
+    a.core.request_sync();
+    a.core.tick();
+    for event in a.core.transport_mut().take_events() {
+        a.deliver(event);
+    }
+    // The answer to the first marker comes now, with the new one still unanswered.
+    for event in late {
+        a.deliver(event);
+    }
+    assert_eq!(dataset(&a), None);
+    for _ in 0..4 {
+        a.run();
+        a.advance(60_000);
+    }
+    assert!(dataset(&a).is_some());
+    assert_eq!(dataset(&a), cloud_dataset(&cloud));
 }
