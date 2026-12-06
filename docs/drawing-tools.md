@@ -456,6 +456,11 @@ step; a batch that changes nothing, or only the transient ruler, is none. Restyl
 a burst (dragging a colour picker) merge into one step (800 ms, same drawing). The properties
 dialog edits a copy shown live and commits once.
 
+The drawing layer paints the queued commands' resulting state in the same frame that input
+produces them, using the same command application as the workspace. A drag includes the pointer's
+release position, so its final preview and committed geometry meet without an intermediate frame
+of the old drawing. Persistence and undo remain the workspace's responsibility.
+
 A drawing edit does not mark a saved layout as unsaved, but an Autosave layout writes it
 (`ChartWorkspace::drawings_dirty`); the session saves drawings every 10 s.
 
