@@ -31,7 +31,7 @@ use crate::sync::record::project::Projected;
 pub use conflicts::{ConflictRecord, ConflictSummary};
 pub use entity::{EntityLink, EntityMeta};
 pub use inbox::InboxRecord;
-pub use outbox::{Load, OUTBOX_MERGING, OutboxOp, OutboxRow, OutboxState};
+pub use outbox::{Load, OUTBOX_MERGING, OutboxOp, OutboxRow, OutboxState, REFETCH_SETTING};
 pub use paper::Elsewhere;
 pub use raw::{RawDataError, row_decodes};
 pub use reconcile::Reconciled;

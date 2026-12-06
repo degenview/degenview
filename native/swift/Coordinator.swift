@@ -28,6 +28,9 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
 
     private let lock = NSLock()
     private var staged: [CKRecord.ID: Staged] = [:]
+    /// The fetch under way: the core's number for it, and whether the zone could not be read.
+    private var fetchID: UInt64 = 0
+    private var fetchFailed = false
     private var container: CKContainer?
     private var engine: CKSyncEngine?
     private var zoneID = CKRecordZone.ID(zoneName: "DegenViewZone", ownerName: CKCurrentUserDefaultName)
@@ -93,7 +96,7 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         case "ensure_zone": ensureZone()
         case "stage": await stage(command)
         case "send": await send()
-        case "fetch": await fetch()
+        case "fetch": await fetch((command["id"] as? NSNumber)?.uint64Value ?? 0)
         case "delete_zone": await deleteZone()
         case "stop": stop()
         default: fail("unknown", "unknown command \(name)")
@@ -227,8 +230,11 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         }
     }
 
-    private func fetch() async {
+    private func fetch(_ id: UInt64) async {
         guard let engine = lockedEngine() else { return }
+        // Commands run one at a time, so what the engine reports from here on is this fetch's.
+        fetchID = id
+        fetchFailed = false
         // A user-initiated group: the engine's own scheduling treats a background app's fetches as
         // discretionary and can skip the network for minutes.
         let group = CKOperationGroup()
@@ -305,8 +311,18 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
             if !records.isEmpty || !deletions.isEmpty {
                 emitter.emit(["event": "fetched", "records": records, "deletions": deletions])
             }
+        case .didFetchRecordZoneChanges(let done):
+            // A zone that is not there has nothing to fetch. The error itself is reported when
+            // `fetchChanges` throws.
+            if done.zoneID == zoneID, let error = done.error,
+                error.code != .zoneNotFound, error.code != .userDeletedZone {
+                fetchFailed = true
+            }
         case .didFetchChanges:
-            emitter.emit(["event": "fetch_complete"])
+            // The core takes this as having seen what iCloud holds, and sends deletes on it.
+            if !fetchFailed {
+                emitter.emit(["event": "fetch_complete", "id": fetchID])
+            }
         case .sentRecordZoneChanges(let sent):
             sentRecordZoneChanges(sent, engine: syncEngine)
         case .sentDatabaseChanges(let sent):

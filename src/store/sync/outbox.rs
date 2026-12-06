@@ -51,6 +51,10 @@ pub enum Load {
     NotStored,
 }
 
+/// Above zero while everything has to be fetched from iCloud again, and until that has been done
+/// and applied; each new reason raises it. Local to this Mac.
+pub const REFETCH_SETTING: &str = "sync.refetch";
+
 impl Store {
     /// Everything waiting to upload, oldest first.
     pub fn outbox(&self) -> rusqlite::Result<Vec<OutboxRow>> {
@@ -58,6 +62,83 @@ impl Store {
     }
 
     /// Pending entries whose retry time has come, oldest first.
+    /// The sequence number of the newest entry ever queued: everything queued later gets a
+    /// higher one.
+    pub fn outbox_end(&self) -> rusqlite::Result<i64> {
+        self.connection
+            .query_row("SELECT COALESCE(MAX(seq), 0) FROM sync_outbox", [], |row| {
+                row.get(0)
+            })
+    }
+
+    /// Whether a delete of this entity is waiting, held or not.
+    pub fn delete_queued(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<bool> {
+        self.connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM sync_outbox
+                 WHERE entity_type = ?1 AND sync_id = ?2 AND op = 'delete')",
+            params![kind.prefix(), sync_id],
+            |row| row.get(0),
+        )
+    }
+
+    /// An edit beats a delete: calls off the delete waiting here of what another Mac changed,
+    /// `value` being its version when this build can read it. A layout and its drawings, and a
+    /// portfolio and its transactions, stand or fall together. When a whole one is kept after
+    /// all, some of it is already gone here and iCloud will not send it again, so
+    /// [`REFETCH_SETTING`] is raised, with the queue entries, for the core to act on.
+    pub fn call_off_delete(
+        &self,
+        kind: EntityKind,
+        sync_id: &str,
+        value: Option<&serde_json::Value>,
+    ) -> rusqlite::Result<()> {
+        let owner = match kind {
+            EntityKind::Layout | EntityKind::Portfolio => Some((kind, sync_id.to_owned())),
+            EntityKind::LayoutDrawing => sync_id
+                .split('.')
+                .next()
+                .map(|layout| (EntityKind::Layout, layout.to_owned())),
+            EntityKind::PortfolioTransaction => value
+                .and_then(|value| value.get("portfolio_id"))
+                .and_then(serde_json::Value::as_u64)
+                .map(|portfolio| (EntityKind::Portfolio, portfolio.to_string())),
+            _ => None,
+        };
+        // Asked of the single entry: this runs for every record fetched.
+        let owner = match owner {
+            Some((kind, id)) if self.delete_queued(kind, &id)? => Some((kind, id)),
+            _ => None,
+        };
+        let Some((owner, id)) = owner else {
+            if self.delete_queued(kind, sync_id)? {
+                self.cancel_outbox(kind, sync_id)?;
+            }
+            return Ok(());
+        };
+        let drawings = format!("{id}.");
+        let mut pending = self.outbox()?;
+        pending.retain(|row| row.op == OutboxOp::Delete);
+        self.in_savepoint("call_off_delete", || {
+            for row in &pending {
+                let part = match row.kind {
+                    EntityKind::LayoutDrawing => {
+                        owner == EntityKind::Layout && row.sync_id.starts_with(&drawings)
+                    }
+                    // A deleted transaction no longer says whose it was: all of them come back
+                    // rather than risk the portfolio's.
+                    EntityKind::PortfolioTransaction => owner == EntityKind::Portfolio,
+                    other => other == owner && row.sync_id == id,
+                };
+                if part {
+                    // Unknown again, so the cloud's copy is taken as new.
+                    self.untrack(row.kind, &row.sync_id)?;
+                }
+            }
+            let asked = self.setting::<u64>(REFETCH_SETTING).unwrap_or(0);
+            self.set_setting(REFETCH_SETTING, &(asked + 1))
+        })
+    }
+
     pub fn outbox_due(&self, now_ms: i64) -> rusqlite::Result<Vec<OutboxRow>> {
         self.outbox_where(
             "state = 'pending' AND (next_attempt_ms IS NULL OR next_attempt_ms <= ?1)",
@@ -228,6 +309,17 @@ impl Store {
             )?;
             self.connection
                 .execute("DELETE FROM sync_outbox WHERE seq = ?1", [seq])?;
+            // Deleted here while this was on its way, with no delete left to follow it: the cloud
+            // has the item again, so it is deleted anew (after the fetch every delete waits for).
+            let deleted: bool = self.connection.query_row(
+                "SELECT EXISTS (SELECT 1 FROM sync_entity
+                     WHERE entity_type = ?1 AND sync_id = ?2 AND deleted = 1)",
+                params![kind.prefix(), sync_id],
+                |row| row.get(0),
+            )?;
+            if deleted && !self.delete_queued(kind, sync_id)? {
+                self.enqueue(kind, sync_id, OutboxOp::Delete, OutboxState::Pending)?;
+            }
             Ok(())
         })
     }
@@ -242,6 +334,22 @@ impl Store {
             )?;
             self.connection
                 .execute("DELETE FROM sync_outbox WHERE seq = ?1", [seq])?;
+            // Brought back here while its delete was on the way (an edit made elsewhere
+            // arrived): the cloud has dropped it, so it goes up again, or this Mac would keep
+            // what every other loses.
+            let restored: Option<String> = self
+                .connection
+                .query_row(
+                    "SELECT local_id FROM sync_entity
+                     WHERE entity_type = ?1 AND sync_id = ?2 AND deleted = 0",
+                    params![kind.prefix(), sync_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if let Some(local_id) = restored {
+                self.forget_synced(kind, sync_id)?;
+                self.queue_entity_upsert(kind, sync_id, &local_id)?;
+            }
             Ok(())
         })
     }

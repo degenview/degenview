@@ -926,7 +926,7 @@ fn trend(id: u64, price: f64) -> Value {
 /// A chart in a test layout: its id, symbol, and drawings as `(id, price)`.
 type TestChart<'a> = (u64, &'a str, &'a [(u64, f64)]);
 
-fn layout(id: u64, name: &str, charts: &[TestChart]) -> Raw {
+pub(super) fn layout(id: u64, name: &str, charts: &[TestChart]) -> Raw {
     let indicators = serde_json::to_value(crate::model::IndicatorConfig::default()).unwrap();
     let source = serde_json::to_value(DataSource::Binance).unwrap();
     let charts: Vec<Value> = charts
@@ -2398,7 +2398,7 @@ fn categories_default_to_on_and_round_trip() {
 
 // MARK: Catching up after being away
 
-use crate::sync::transport::{ErrorKind, TransportEvent};
+use crate::sync::transport::{ErrorKind, TransportCommand, TransportEvent};
 
 fn names_on(mac: &Mac) -> Vec<String> {
     let mut names: Vec<String> = rows(mac, "watchlist")
@@ -2881,6 +2881,355 @@ fn the_studios_look_follows_the_later_edit_and_an_older_mac_does_not_erase_it() 
     }
 }
 
+/// How the deleting Mac gets to send: straight away, or after having been offline.
+#[derive(Clone, Copy, Debug)]
+enum Deleter {
+    Online,
+    Offline,
+}
+
+/// A edits and uploads; B, which has not looked, deletes the same thing. B's delete must not
+/// reach the cloud before B has seen the edit: the edit wins.
+fn deleting_unseen(start: impl Fn(&Mac), edit: impl Fn(&Mac), delete: impl Fn(&Mac)) {
+    for how in [Deleter::Online, Deleter::Offline] {
+        let (cloud, mut a, mut b) = pair();
+        a.core.start();
+        b.core.start();
+        start(&a);
+        settle(&mut a, &mut b);
+        let held = cloud.names();
+        if matches!(how, Deleter::Offline) {
+            b.deliver(TransportEvent::Network { available: false });
+            delete(&b);
+            b.run();
+        }
+        edit(&a);
+        a.core.request_sync();
+        a.run();
+        match how {
+            Deleter::Online => delete(&b),
+            Deleter::Offline => b.deliver(TransportEvent::Network { available: true }),
+        }
+        // No `request_sync`: only what the app does on its own each second.
+        b.run();
+        assert_eq!(
+            cloud.names(),
+            held,
+            "{how:?}: the delete went out unchecked"
+        );
+        settle(&mut a, &mut b);
+        assert_eq!(cloud.names(), held, "{how:?}");
+        // The Mac that deleted has it all again.
+        for table in ["watchlist", "chart_template"] {
+            assert_eq!(rows(&a, table), rows(&b, table), "{how:?} {table}");
+        }
+        // A layout's stacking order and a few of its fields are each Mac's own.
+        let layouts = |mac: &Mac| -> Vec<(Value, Vec<(u64, f64)>)> {
+            rows(mac, "saved_view")
+                .iter()
+                .map(|row| {
+                    let mut drawings = drawings_of(row, 1);
+                    drawings.sort_by_key(|drawing| drawing.0);
+                    (row["name"].clone(), drawings)
+                })
+                .collect()
+        };
+        assert_eq!(layouts(&a), layouts(&b), "{how:?}");
+        assert_eq!(outbox_len(&a) + outbox_len(&b), 0, "{how:?}");
+    }
+}
+
+#[test]
+fn a_delete_does_not_destroy_an_edit_its_mac_has_not_seen() {
+    deleting_unseen(
+        |mac| put(mac, &[watchlist(10, "Tech", &[(1, "AAA")], false)]),
+        |mac| {
+            put(
+                mac,
+                &[watchlist(10, "Tech", &[(1, "AAA"), (2, "BBB")], false)],
+            )
+        },
+        |mac| put(mac, &[]),
+    );
+}
+
+#[test]
+fn a_deleted_drawing_edited_elsewhere_comes_back() {
+    let of = |drawings: &'static [(u64, f64)]| {
+        move |mac: &Mac| put_layouts(mac, &[layout(10, "Main", &[(1, "BTC", drawings)])])
+    };
+    deleting_unseen(
+        of(&[(1, 1.0), (2, 2.0)]),
+        of(&[(1, 9.0), (2, 2.0)]),
+        of(&[(2, 2.0)]),
+    );
+}
+
+#[test]
+fn a_deleted_layout_edited_elsewhere_comes_back() {
+    deleting_unseen(
+        |mac| put_layouts(mac, &[layout(10, "Main", &[(1, "BTC", &[(1, 1.0)])])]),
+        |mac| put_layouts(mac, &[layout(10, "Renamed", &[(1, "BTC", &[(1, 1.0)])])]),
+        |mac| put_layouts(mac, &[]),
+    );
+}
+
+#[test]
+fn a_deleted_template_edited_elsewhere_comes_back() {
+    let put_template = |rows: &'static [&'static str]| {
+        move |mac: &Mac| {
+            let rows: Vec<Raw> = rows.iter().map(|name| template(1500, name)).collect();
+            mac.store
+                .lock()
+                .unwrap()
+                .replace_documents("chart_template", &rows)
+                .unwrap();
+        }
+    };
+    deleting_unseen(
+        put_template(&["Mine"]),
+        put_template(&["Changed"]),
+        put_template(&[]),
+    );
+}
+
+/// The cloud may hand a Mac its own upload back. That is not another Mac's edit: the delete made
+/// since stands.
+#[test]
+fn a_mac_s_own_upload_coming_back_does_not_undo_its_delete() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.transport_mut().echo_own = true;
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    // Uploaded and not fetched yet, then deleted.
+    a.run();
+    put(&a, &[]);
+    settle(&mut a, &mut b);
+    assert!(cloud.names().is_empty(), "{:?}", cloud.names());
+    assert!(rows(&a, "watchlist").is_empty());
+    assert!(rows(&b, "watchlist").is_empty());
+    assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
+}
+
+/// An edit by a newer version cannot be applied here, and is still not deleted unread.
+#[test]
+fn a_delete_leaves_an_edit_this_version_cannot_read() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    let newer = serde_json::to_value(watchlist(10, "Newer", &[], false)).unwrap();
+    let mut record = raw("watchlist.10", &newer, 9, 9, "Z");
+    record.schema_version = crate::sync::record::SCHEMA_VERSION + 1;
+    cloud.put_from_elsewhere(record, "Z");
+    put(&b, &[]);
+    b.run();
+    settle(&mut a, &mut b);
+    assert!(cloud.names().contains(&"watchlist.10".to_string()));
+    assert_eq!(outbox_len(&b), 0);
+}
+
+/// Only a drawing of the deleted layout changed: the layout stays, with all its drawings.
+#[test]
+fn a_layout_deleted_while_its_drawing_is_edited_elsewhere_comes_back_whole() {
+    let of = |drawings: &'static [(u64, f64)]| {
+        move |mac: &Mac| put_layouts(mac, &[layout(10, "Main", &[(1, "BTC", drawings)])])
+    };
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    of(&[(1, 1.0), (2, 2.0)])(&a);
+    settle(&mut a, &mut b);
+    let held = cloud.names();
+    of(&[(1, 9.0), (2, 2.0)])(&a);
+    a.run();
+    put_layouts(&b, &[]);
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.names(), held);
+    for mac in [&a, &b] {
+        let layouts = rows(mac, "saved_view");
+        assert_eq!(layouts.len(), 1);
+        let mut drawings = drawings_of(&layouts[0], 1);
+        drawings.sort_by_key(|drawing| drawing.0);
+        assert_eq!(drawings, [(1, 9.0), (2, 2.0)]);
+    }
+    assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
+}
+
+/// More deletes than one batch holds, all behind one fetch: none is left waiting.
+#[test]
+fn many_deletes_go_out_in_batches_without_waiting() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let drawings: Vec<(u64, f64)> = (1..=450).map(|id| (id, id as f64)).collect();
+    put_layouts(&a, &[layout(10, "Main", &[(1, "BTC", &drawings)])]);
+    settle(&mut a, &mut b);
+    put_layouts(&a, &[layout(10, "Main", &[(1, "BTC", &[])])]);
+    // The mock's clock stands still, so nothing here waits out a retry.
+    a.run();
+    a.run();
+    assert_eq!(outbox_len(&a), 0);
+    assert_eq!(cloud.names(), ["layout.10"]);
+}
+
+/// A completion that is not of a fetch asked since the delete clears nothing: fetches queue up
+/// behind one another.
+#[test]
+fn another_fetch_s_completion_does_not_clear_a_delete() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    put(&b, &[]);
+    b.core.request_sync();
+    // The fetch just asked for is still out; one from before it reports.
+    b.deliver(TransportEvent::FetchComplete { id: 0 });
+    b.core.pump();
+    assert_eq!(outbox_len(&b), 1);
+    assert_eq!(cloud.delete_attempts(), 0);
+}
+
+/// Fetched, and deleted before the app got round to applying it: the delete is called off when it
+/// is applied. What was brought back whole is also noted on disk, so a quit does not lose it.
+#[test]
+fn a_delete_made_while_an_edit_waits_to_be_applied_is_called_off() {
+    let of = |drawings: &'static [(u64, f64)]| {
+        move |mac: &Mac| put_layouts(mac, &[layout(10, "Main", &[(1, "BTC", drawings)])])
+    };
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    of(&[(1, 1.0)])(&a);
+    settle(&mut a, &mut b);
+    let held = cloud.names();
+    put_layouts(&a, &[layout(10, "Renamed", &[(1, "BTC", &[(1, 1.0)])])]);
+    a.run();
+
+    b.hold_applies = true;
+    b.core.request_sync();
+    b.run();
+    put_layouts(&b, &[]);
+    let batch = b.batches.last().unwrap().clone();
+    b.apply_to_store(&batch);
+    let asked = b
+        .store
+        .lock()
+        .unwrap()
+        .setting::<u64>(crate::store::sync::REFETCH_SETTING);
+    assert_eq!(asked, Some(1));
+    b.core.remote_applied(batch.id);
+    b.unapplied.clear();
+    b.hold_applies = false;
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.names(), held);
+    for mac in [&a, &b] {
+        assert_eq!(rows(mac, "saved_view")[0]["name"], "Renamed");
+        assert_eq!(drawings_of(&rows(mac, "saved_view")[0], 1), [(1, 1.0)]);
+    }
+}
+
+/// A fetch asked for before everything was to be fetched again has listed nothing: its
+/// completion must not be taken for the end of that catch-up, which removes what iCloud no
+/// longer lists.
+#[test]
+fn an_earlier_fetch_reporting_late_does_not_remove_everything() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    // Nothing the new fetch asks for is carried out yet.
+    b.core.transport_mut().manual = true;
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    b.deliver(TransportEvent::FetchComplete { id: 1 });
+    assert_eq!(rows(&b, "watchlist").len(), 1);
+}
+
+/// An edit that arrives while the delete is already on its way: the cloud drops the item, this
+/// Mac has it back, and so it goes up again.
+#[test]
+fn an_item_restored_while_its_delete_is_on_the_way_is_uploaded_again() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    b.core.transport_mut().manual = true;
+    put(&b, &[]);
+    b.core.request_sync();
+    assert!(b.core.transport_mut().run_command());
+    // The checkpoint of that fetch: another is asked for before its completion arrives.
+    let state = b.core.transport_mut().take_event().unwrap();
+    b.deliver(state);
+    b.core.poll();
+    let complete = b.core.transport_mut().take_event().unwrap();
+    b.deliver(complete);
+    // Waiting now: that second fetch, then the delete. The edit lands in between.
+    put(&a, &[watchlist(10, "Changed", &[(1, "AAA")], false)]);
+    a.run();
+    while b.core.transport_mut().run_command() {}
+    assert!(!cloud.names().contains(&"watchlist.10".to_string()));
+    b.core.transport_mut().manual = false;
+    b.run();
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.names(), ["watchlist.10"]);
+    assert_eq!(rows(&a, "watchlist"), rows(&b, "watchlist"));
+    assert_eq!(rows(&b, "watchlist")[0]["name"], "Changed");
+    assert_eq!(outbox_len(&a) + outbox_len(&b), 0);
+}
+
+/// A fetch from before everything was asked for again reports its checkpoint late. It is not
+/// saved: after a quit it would resume past what iCloud will never send again.
+#[test]
+fn a_quit_during_a_fetch_of_everything_starts_it_over() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    b.core.transport_mut().manual = true;
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: String::new(),
+    });
+    b.deliver(TransportEvent::State(7u64.to_le_bytes().to_vec()));
+    let state = b.store.lock().unwrap().sync_state().unwrap().unwrap();
+    assert_eq!(state.engine_state, None);
+
+    // Quit and launch again before the fetch of everything ran.
+    b.core.stop();
+    b.core.transport_mut().manual = false;
+    let from = b.core.transport_mut().commands.len();
+    b.core.start();
+    assert!(
+        b.core.transport_mut().commands[from..]
+            .iter()
+            .any(|command| matches!(
+                command,
+                TransportCommand::Start {
+                    engine_state: None,
+                    ..
+                }
+            ))
+    );
+    settle(&mut a, &mut b);
+    let asked = b
+        .store
+        .lock()
+        .unwrap()
+        .setting::<u64>(crate::store::sync::REFETCH_SETTING);
+    assert_eq!(asked, Some(0), "done, and noted as done");
+    let state = b.store.lock().unwrap().sync_state().unwrap().unwrap();
+    assert!(state.engine_state.is_some(), "checkpoints are saved again");
+}
+
 /// What a build from before per-chart timeframes saves: the rows it read, without them.
 fn save_as_an_older_build(mac: &Mac, edit: impl Fn(&mut Value)) {
     let stripped: Vec<Raw> = rows(mac, "saved_view")
@@ -2952,4 +3301,119 @@ fn an_older_mac_costs_an_unlinked_layout_nothing_and_makes_no_conflicts() {
         "{:?}",
         cloud.names()
     );
+}
+
+/// A delete called off leaves this Mac counting past the cloud: later changes are still taken.
+#[test]
+fn changes_arrive_after_a_delete_was_called_off() {
+    let named = |name: &str| vec![watchlist(10, name, &[(1, "AAA")], false)];
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &named("Tech"));
+    settle(&mut a, &mut b);
+    for name in ["One", "Two", "Three"] {
+        put(&b, &named(name));
+    }
+    put(&b, &[]);
+    put(&a, &named("Kept"));
+    a.run();
+    settle(&mut a, &mut b);
+    assert_eq!(rows(&b, "watchlist")[0]["name"], "Kept");
+    put(&a, &named("Later"));
+    settle(&mut a, &mut b);
+    assert_eq!(rows(&b, "watchlist")[0]["name"], "Later");
+}
+
+/// Both Macs delete the same thing: the second does not send a delete after hearing of the first,
+/// which would take anything put back meanwhile.
+#[test]
+fn a_delete_already_done_elsewhere_is_not_sent_again() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "Tech", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    put(&b, &[]);
+    put(&a, &[]);
+    a.core.request_sync();
+    a.run();
+    settle(&mut a, &mut b);
+    assert_eq!(cloud.delete_attempts(), 1);
+    assert_eq!(outbox_len(&b), 0);
+}
+
+/// An upload is confirmed for something deleted here with no delete left to follow it (another
+/// Mac's delete had taken that one off the queue): the cloud has it again, so it is deleted anew.
+#[test]
+fn an_upload_confirmed_after_its_item_was_deleted_queues_the_delete_again() {
+    let cloud = MockCloud::new();
+    let a = mac(&cloud, "A", "acct", Some("acct"));
+    let list = || vec![watchlist(10, "Tech", &[(1, "AAA")], false)];
+    put(&a, &list());
+    let upload = a.store.lock().unwrap().outbox().unwrap()[0].clone();
+    put(&a, &[]);
+    let store = a.store.lock().unwrap();
+    store.cancel_outbox(upload.kind, &upload.sync_id).unwrap();
+    store
+        .ack_saved(upload.seq, upload.kind, &upload.sync_id, "sent", &[1], 1)
+        .unwrap();
+    let queued = store.outbox().unwrap();
+    assert_eq!(queued.len(), 1, "{queued:?}");
+    assert_eq!(queued[0].op, crate::store::sync::OutboxOp::Delete);
+}
+
+/// A layout goes by another Mac's delete while the cloud keeps a drawing of it that Mac never
+/// had. If the layout returns, so does the drawing, which iCloud does not send again.
+#[test]
+fn a_drawing_the_cloud_keeps_returns_with_its_layout() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put_layouts(
+        &a,
+        &[layout(10, "Main", &[(1, "BTC", &[(1, 1.0), (2, 2.0)])])],
+    );
+    settle(&mut a, &mut b);
+    let kept = cloud.record("layout.10").unwrap();
+    cloud.delete_from_elsewhere("layout.10", "Z");
+    cloud.delete_from_elsewhere("layoutdrawing.10.1.1", "Z");
+    settle(&mut a, &mut b);
+    assert!(rows(&b, "saved_view").is_empty());
+    cloud.put_from_elsewhere(kept, "Z");
+    settle(&mut a, &mut b);
+    assert_eq!(drawings_of(&rows(&b, "saved_view")[0], 1), [(2, 2.0)]);
+}
+
+/// A deletion not yet applied, then the same version put back: the second delivery looks like
+/// what this Mac still holds, and is what must be left once the deletion is applied.
+#[test]
+fn a_record_put_back_while_its_deletion_waits_is_not_taken_for_an_echo() {
+    let list = || vec![watchlist(10, "Tech", &[(1, "AAA")], false)];
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &list());
+    settle(&mut a, &mut b);
+    b.hold_applies = true;
+    put(&a, &[]);
+    a.core.request_sync();
+    a.run();
+    b.core.request_sync();
+    b.run();
+    put(&a, &list());
+    a.core.request_sync();
+    a.run();
+    b.core.request_sync();
+    b.run();
+    for id in std::mem::take(&mut b.unapplied) {
+        let batch = b.batches.iter().find(|batch| batch.id == id).unwrap();
+        let batch = batch.clone();
+        b.apply_to_store(&batch);
+        b.core.remote_applied(id);
+    }
+    b.hold_applies = false;
+    settle(&mut a, &mut b);
+    assert_eq!(rows(&b, "watchlist").len(), 1);
+    assert_eq!(rows(&a, "watchlist"), rows(&b, "watchlist"));
 }

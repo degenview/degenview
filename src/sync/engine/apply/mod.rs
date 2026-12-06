@@ -362,6 +362,18 @@ impl<'a> Work<'a> {
         // turn if it cannot be applied either. A stale one left behind would be applied by a
         // later update over what came after it.
         self.store.remove_inbox(&record.record.name.render())?;
+        // A delete may be waiting here, queued even since this was fetched. The version it was
+        // made from changes nothing; any other calls it off, here where the local state is
+        // current.
+        let (kind, id) = (record.record.name.kind, record.record.name.id.as_str());
+        let deleted_here = self.store.delete_queued(kind, id)?
+            && self.store.entity_meta(kind, id)?.is_some_and(|meta| {
+                meta.synced_hash.as_deref() == Some(sha256_hex(&record.record.payload).as_str())
+            });
+        if deleted_here {
+            return Ok(());
+        }
+        self.store.call_off_delete(kind, id, Some(&record.value))?;
         // A category the user switched off waits in the inbox, to be applied if it is switched on.
         let name = &record.record.name;
         if self.disabled.contains(&category_of(name.kind, &name.id)) {
@@ -452,6 +464,11 @@ impl<'a> Work<'a> {
         let (kind, id) = (name.kind, name.id.as_str());
         // A copy set aside is for a record that still exists: it must not come back later.
         self.store.remove_inbox(&name.render())?;
+        // Nor is a delete waiting here still wanted: the item is gone already, and one sent later
+        // would take whatever had been put back in the meantime.
+        if self.store.delete_queued(kind, id)? {
+            self.store.cancel_outbox(kind, id)?;
+        }
         if kind == EntityKind::Setting && !setting_is_portable(id) {
             // A setting this version keeps on the Mac is not deleted, or tracked, from iCloud.
             return Ok(());
