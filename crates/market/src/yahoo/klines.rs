@@ -18,6 +18,17 @@
 //! bar whole. Where Yahoo's reach leaves no room, the answer's first bar is dropped. `period2` cuts the bar it falls in too, so where a fetch is split into
 //! windows they are cut between bars. Days are answered whole.
 //!
+//! A range that ends before a share's next trade can end in a flat bar with no volume that a longer
+//! range does not hold (measured 2026-12-05 on `NEN`, `SEB` and `CKX`, 1 and 5 minute bars).
+//! Nothing in the answer tells it from a quiet bar that is real, so such a bar is asked about again
+//! with a later `period2` and dropped only if that answer holds a later trade and not the bar
+//! (`Yahoo::confirm_end`).
+//!
+//! An intraday range that ends before a split is answered with the prices from before it, one that
+//! ends after it with adjusted ones (measured 2026-12-05 on `SENEB`, 5:1 on 11-17; days are
+//! adjusted whatever the range). So the source states no `CandleSource::request_reach`: the answers
+//! of two requests are not put together.
+//!
 //! A `period1` is never in a weekend: Yahoo answers `^VIX`'s days with a 500 ("Server caught an
 //! exception") for one on the Sunday US daylight saving time begins.
 
@@ -145,7 +156,7 @@ impl CandleSource for Yahoo {
             Span::Latest(_) => {
                 let since = lookback_start_ms(base, requested as i64, now).max(earliest);
                 let fetched =
-                    self.fetch_bars(symbol.as_str(), plan, since..now, i64::MAX, requested)?;
+                    self.fetch_bars(symbol.as_str(), plan, since..now, i64::MAX, requested, now)?;
                 // A market with no bar in the newest window has nothing to chart.
                 if fetched.bars.is_empty() {
                     return Err(ProviderError::new(DataSource::Yahoo, ErrorKind::NoData));
@@ -162,7 +173,7 @@ impl CandleSource for Yahoo {
                     return Ok(Vec::new());
                 }
                 let fetched =
-                    self.fetch_bars(symbol.as_str(), plan, start..end_ms, end_ms, requested)?;
+                    self.fetch_bars(symbol.as_str(), plan, start..end_ms, end_ms, requested, now)?;
                 Ok(plan.shape_since(fetched.bars, requested, fetched.whole_from, max))
             }
         }
@@ -181,6 +192,7 @@ impl Yahoo {
         asked: Range<i64>,
         until: i64,
         limit: usize,
+        now: i64,
     ) -> Result<Bars, ProviderError> {
         if !is_symbol(symbol) {
             return Err(ProviderError::new(
@@ -191,7 +203,7 @@ impl Yahoo {
         let bar = plan.base();
         let window = window_ms(bar);
         let lead = lead_ms(bar);
-        let earliest = earliest_start_ms(bar, self.clock.now_ms());
+        let earliest = earliest_start_ms(bar, now);
         let mut bars: Vec<Kline> = Vec::new();
         let mut dropped_to = None;
         let mut hi = asked.end;
@@ -207,7 +219,7 @@ impl Yahoo {
             }
             // An older window ends where the newer one starts.
             let before = if hi == asked.end { until } else { hi };
-            let (page, dropped) = self.fetch_window(symbol, bar, lo..hi, before)?;
+            let (page, dropped) = self.fetch_window(symbol, bar, lo..hi, before, now)?;
             bars.extend(plan.grid().retain_traded(page, bar));
             dropped_to = dropped_to.max(dropped);
             hi = lo;
@@ -230,6 +242,7 @@ impl Yahoo {
         bar: Timeframe,
         asked: Range<i64>,
         before: i64,
+        now: i64,
     ) -> Result<(Vec<Kline>, Option<i64>), ProviderError> {
         let Range {
             start: start_ms,
@@ -255,32 +268,77 @@ impl Yahoo {
                 dropped_to = Some(dropped.open_time + bar.nominal_ms());
             } else if let Some(first) = bars.first_mut().filter(|bar| bar.open_time >= start_ms) {
                 // No bar traded in the lead, so a wanted one came first.
-                self.ask_again(symbol, bar, first)?;
+                self.ask_again(symbol, bar, first);
             }
             bars.retain(|candle| candle.open_time >= start_ms);
         }
         // Yahoo ends an answer with the price now, past `period2` too.
         bars.retain(|candle| candle.open_time < before);
+        if lead > 0 {
+            self.confirm_end(symbol, bar, &mut bars, end_ms, now);
+        }
         Ok((bars, dropped_to))
+    }
+
+    /// Drops the bars Yahoo made up at the end of an answer to a request up to `asked_to`: flat,
+    /// with no volume, and missing from a longer answer that holds a later trade. A real one is in
+    /// both. `now` is when the fetch began: a range that reaches it has nothing later to ask for.
+    /// Without a longer answer to judge by, a refused or failed request included, they stay.
+    fn confirm_end(
+        &self,
+        symbol: &str,
+        bar: Timeframe,
+        bars: &mut Vec<Kline>,
+        asked_to: i64,
+        now: i64,
+    ) {
+        let quiet = bars.iter().rev().take_while(|bar| is_quiet(bar)).count();
+        let Some(newest) = bars.last().filter(|_| quiet > 0).map(|bar| bar.open_time) else {
+            return;
+        };
+        // One request reaches `long_lead_ms`, of which `lead_ms` is kept for what follows the
+        // newest of them. A quiet bar further back than the rest of it stays.
+        let oldest = newest - (long_lead_ms(bar) - lead_ms(bar));
+        let sure = bars.len() - quiet;
+        let first = sure + bars[sure..].partition_point(|bar| bar.open_time < oldest);
+        let open = bars[first].open_time;
+        let to = (open + long_lead_ms(bar)).min(now);
+        // Less than a bar further holds nothing the first answer did not.
+        if to < asked_to + bar.nominal_ms() {
+            return;
+        }
+        let from = (open - bar.nominal_ms()).max(earliest_start_ms(bar, now));
+        let Ok(longer) = self.ask(symbol, bar, from..to, to) else {
+            return;
+        };
+        // Only a trade shows what Yahoo made up: the price it appends is quiet too.
+        let Some(traded) = longer.iter().rfind(|bar| !is_quiet(bar)) else {
+            return;
+        };
+        let mut at = 0;
+        bars.retain(|bar| {
+            at += 1;
+            at <= first
+                || traded.open_time < bar.open_time
+                || longer
+                    .binary_search_by_key(&bar.open_time, |held| held.open_time)
+                    .is_ok()
+        });
     }
 
     /// Replaces `first` by the same bar from a request that starts long before it, if that answer
     /// holds a bar before it. With none (a market that did not trade, or was not yet listed) the
-    /// bar stays as it came.
-    fn ask_again(
-        &self,
-        symbol: &str,
-        bar: Timeframe,
-        first: &mut Kline,
-    ) -> Result<(), ProviderError> {
+    /// bar stays as it came, and so it does when the request is refused or fails.
+    fn ask_again(&self, symbol: &str, bar: Timeframe, first: &mut Kline) {
         let open = first.open_time;
         let from = (open - long_lead_ms(bar)).max(earliest_start_ms(bar, self.clock.now_ms()));
-        let answer = self.ask(symbol, bar, from..open + bar.nominal_ms(), open)?;
+        let Ok(answer) = self.ask(symbol, bar, from..open + bar.nominal_ms(), open) else {
+            return;
+        };
         let at = answer.iter().position(|candle| candle.open_time == open);
         if let Some(at) = at.filter(|&at| at > 0) {
             *first = answer[at].clone();
         }
-        Ok(())
     }
 
     /// One request: Yahoo's bars from `asked.start` (a weekend's moved to its Monday) to
@@ -313,6 +371,11 @@ impl Yahoo {
         }
         parse_bars(&answer.body, bar, until)
     }
+}
+
+/// Whether nothing traded in `bar` and its price did not move: a quiet minute, or one Yahoo made up.
+fn is_quiet(bar: &Kline) -> bool {
+    bar.volume == 0.0 && bar.open == bar.high && bar.high == bar.low && bar.low == bar.close
 }
 
 /// Bars Yahoo answered, oldest first.
@@ -828,6 +891,8 @@ mod tests {
         // last candle.
         for end in [at + FIVE, close + 3_600_000] {
             let rig = Rig::new();
+            // Once for the range, once to see that the flat bar it ends in is real.
+            rig.http.on("/v8/finance/chart/%5EVIX?", &body);
             rig.http.on("/v8/finance/chart/%5EVIX?", &body);
             let bars = venue(&rig)
                 .fetch_candles(&CandleRequest::between(
@@ -974,6 +1039,30 @@ mod tests {
         }
     }
 
+    /// The request from further back only corrects the first bar: refused, it costs no bars.
+    #[test]
+    fn a_range_is_kept_when_the_request_from_further_back_is_refused() {
+        let start = IN_SESSION;
+        let rig = Rig::new();
+        rig.clock.advance(std::time::Duration::from_secs(4 * 3_600));
+        rig.http
+            .on("/v8/finance/chart/AAPL?", &five_minutes(start, &[0, 833]));
+        rig.http
+            .on_raw("/v8/finance/chart/AAPL?", 429, "Too Many Requests", &[]);
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("AAPL"),
+                Timeframe::MINUTE_5,
+                start,
+                start + 3_600_000,
+                500,
+            ))
+            .expect("bars");
+        let read: Vec<(i64, f64)> = bars.iter().map(|c| (c.open_time, c.volume)).collect();
+        assert_eq!(read, [(start, 0.0), (start + FIVE, 833.0)]);
+        assert_eq!(rig.http.sent().len(), 2);
+    }
+
     /// A thinly traded share may have no bar in the lead (Thanksgiving and a half day), which
     /// leaves a wanted bar first in the answer: it is asked for again from further back.
     #[test]
@@ -1010,6 +1099,144 @@ mod tests {
             );
             assert!(urls[1].contains(&asked), "{asked}: {urls:?}");
         }
+    }
+
+    /// `NEN` on 3 December 2026: a range that ended before the next trade held a flat 09:46 bar
+    /// with no volume that a longer range did not.
+    #[test]
+    fn a_quiet_bar_that_a_longer_range_does_not_hold_is_dropped() {
+        let minute = Timeframe::MINUTE_1.nominal_ms();
+        let (start, made_up, end) = (
+            IN_SESSION,
+            IN_SESSION + 16 * minute,
+            IN_SESSION + 60 * minute,
+        );
+        let next = IN_SESSION + 65 * minute;
+        let short = shares(&[(start - minute, 5), (start, 129), (made_up, 0)]);
+        // What the longer request holds, and the bars then shown.
+        for (longer, shown) in [
+            (shares(&[(start, 129), (next, 702)]), &[(start, 129.0)][..]),
+            // A quiet minute that is real is in both.
+            (
+                shares(&[(start, 129), (made_up, 0), (next, 702)]),
+                &[(start, 129.0), (made_up, 0.0)][..],
+            ),
+            // Nothing later there either, so nothing to judge by.
+            (
+                shares(&[(start, 129)]),
+                &[(start, 129.0), (made_up, 0.0)][..],
+            ),
+            // The price Yahoo appends is no trade, within the longer range or past it.
+            (
+                shares(&[(start, 129), (next, 0), (Rig::NOON + 30 * DAY_MS, 0)]),
+                &[(start, 129.0), (made_up, 0.0)][..],
+            ),
+        ] {
+            let rig = Rig::new();
+            rig.clock.advance(std::time::Duration::from_secs(8 * 3_600));
+            rig.http.on("/v8/finance/chart/AAPL?", &short);
+            rig.http.on("/v8/finance/chart/AAPL?", &longer);
+            let bars = venue(&rig)
+                .fetch_candles(&CandleRequest::between(
+                    &symbol("AAPL"),
+                    Timeframe::MINUTE_1,
+                    start,
+                    end,
+                    500,
+                ))
+                .expect("bars");
+            let read: Vec<(i64, f64)> = bars.iter().map(|c| (c.open_time, c.volume)).collect();
+            assert_eq!(read, shown);
+            let urls = rig.http.urls();
+            let asked = format!(
+                "period1={}&period2={}&",
+                (made_up - minute) / 1000,
+                (Rig::NOON + 8 * 3_600_000) / 1000
+            );
+            assert!(urls[1].contains(&asked), "{asked}: {urls:?}");
+        }
+    }
+
+    #[test]
+    fn a_range_is_kept_when_the_request_to_confirm_it_is_refused() {
+        let minute = Timeframe::MINUTE_1.nominal_ms();
+        let start = IN_SESSION;
+        let rig = Rig::new();
+        rig.clock.advance(std::time::Duration::from_secs(8 * 3_600));
+        rig.http.on(
+            "/v8/finance/chart/AAPL?",
+            &shares(&[(start - minute, 5), (start, 129), (start + minute, 0)]),
+        );
+        rig.http
+            .on_raw("/v8/finance/chart/AAPL?", 429, "Too Many Requests", &[]);
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("AAPL"),
+                Timeframe::MINUTE_1,
+                start,
+                start + 60 * minute,
+                500,
+            ))
+            .expect("bars");
+        assert_eq!(bars.len(), 2);
+        assert_eq!(rig.http.sent().len(), 2);
+    }
+
+    /// An older quiet bar is out of one request's reach of a newer one, which is still asked about.
+    #[test]
+    fn a_long_quiet_stretch_leaves_the_newest_bar_to_be_confirmed() {
+        let (old, recent) = (IN_SESSION - 35 * DAY_MS, IN_SESSION);
+        let rig = Rig::new();
+        rig.clock
+            .advance(std::time::Duration::from_secs(48 * 3_600));
+        rig.http.on(
+            "/v8/finance/chart/AAPL?",
+            &shares(&[(old - FIVE, 5), (old, 0), (recent, 0)]),
+        );
+        rig.http.on(
+            "/v8/finance/chart/AAPL?",
+            &shares(&[(recent + 20 * FIVE, 9)]),
+        );
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("AAPL"),
+                Timeframe::MINUTE_5,
+                old,
+                recent + FIVE,
+                500,
+            ))
+            .expect("bars");
+        let read: Vec<i64> = bars.iter().map(|c| c.open_time).collect();
+        assert_eq!(read, [old]);
+        let urls = rig.http.urls();
+        let asked = format!("period1={}&", (recent - FIVE) / 1000);
+        assert!(urls[1].contains(&asked), "{asked}: {urls:?}");
+    }
+
+    /// The bar forming now has no later range to be judged by, and may have no trade yet.
+    #[test]
+    fn a_quiet_bar_at_the_end_of_a_range_that_ends_now_is_kept_without_asking_again() {
+        let start = IN_SESSION;
+        let end = start + 2 * FIVE;
+        let now = end + 5;
+        let rig = Rig::new();
+        rig.clock
+            .advance(std::time::Duration::from_millis((now - Rig::NOON) as u64));
+        rig.http.on(
+            "/v8/finance/chart/AAPL?",
+            &shares(&[(start - FIVE, 5), (start, 129), (start + FIVE, 0)]),
+        );
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("AAPL"),
+                Timeframe::MINUTE_5,
+                start,
+                end,
+                500,
+            ))
+            .expect("bars");
+        assert_eq!(bars.len(), 2);
+        assert_eq!(rig.http.sent().len(), 1);
     }
 
     #[test]

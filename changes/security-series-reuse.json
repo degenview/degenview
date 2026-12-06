@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Pine scripts that read another timeframe or market no longer download the same candles again when older history loads or the chart's timeframe changes.",
+      "de": "Pine-Skripte, die einen anderen Zeitrahmen oder Markt lesen, laden dieselben Kerzen nicht mehr erneut herunter, wenn ältere Historie nachgeladen wird oder sich der Zeitrahmen des Charts ändert.",
+      "es": "Los scripts de Pine que leen otra temporalidad u otro mercado ya no vuelven a descargar las mismas velas cuando se carga historial más antiguo o cambia la temporalidad del gráfico.",
+      "ru": "Скрипты Pine, читающие другой таймфрейм или рынок, больше не загружают повторно те же свечи, когда подгружается более ранняя история или меняется таймфрейм графика.",
+      "zh": "读取其他时间周期或市场的 Pine 脚本，在加载更早的历史数据或切换图表时间周期时，不再重复下载相同的 K 线。"
+    }
+  }
+]

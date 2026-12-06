@@ -434,3 +434,36 @@ fn a_selected_drawing_floats_its_toolbar_and_a_hidden_chart_area_does_not() {
             .is_some()
     );
 }
+
+#[test]
+fn a_drawing_note_stays_below_the_values_line() {
+    let mut chart = Chart::new();
+    // Anchored before the first bar and above every price shown: the note is moved to the plot's
+    // top left corner, where the values line stands.
+    let anchors = [anchor(-5, 10_000.0)];
+    let vwap = Drawing::build(
+        Tool::AnchoredVwap,
+        1,
+        &anchors,
+        Tool::AnchoredVwap.default_style(),
+    )
+    .expect("builds");
+    let shapes = chart.draw(&[vwap]);
+    let plot = chart.card.probe.expect("the chart was drawn").plot;
+    let note = shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            eframe::egui::Shape::Text(text)
+                if text.galley.job.text == "From the loaded bars only" =>
+            {
+                Some(Rect::from_min_size(text.pos, text.galley.size()))
+            }
+            _ => None,
+        })
+        .expect("the note is painted");
+    // This card has no header, so the values line starts at the plot's top.
+    assert!(
+        note.top() >= plot.top() + super::values_line::LINE_HEIGHT,
+        "{note:?} in {plot:?}"
+    );
+}

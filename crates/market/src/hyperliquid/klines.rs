@@ -75,6 +75,10 @@ impl ThinMarkets {
 }
 
 impl CandleSource for Hyperliquid {
+    fn request_reach(&self) -> Option<usize> {
+        Some(PAGING.max_candles)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let CandleRequest {
             symbol,

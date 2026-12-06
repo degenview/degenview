@@ -87,6 +87,10 @@ impl KlineEndpoint for Klines<'_> {
 }
 
 impl CandleSource for Oanda {
+    fn request_reach(&self) -> Option<usize> {
+        Some(PAGING.max_candles)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         self.api
             .candles(&self.login()?, self.clock.now_ms(), request)

@@ -56,7 +56,7 @@ sample prices (a price-based type's box/reversal/range size is replaced by one t
 | Hollow Candles | Standard | standard OHLC | real OHLC | colours, body/border/wick |
 | Bars | Standard | standard OHLC | real OHLC | thin, tick on/off, colours, colour by previous close |
 | High-Low Bars | Standard | standard OHLC | real OHLC | colours, labels |
-| Volume Candles | Standard | standard OHLC | real OHLC | candle settings; width follows volume |
+| Volume Candles | Standard | standard OHLC | real OHLC | candle settings; slot width follows volume ([below](#volume-candles-widths)) |
 | Line / Line with Markers / Step Line | Lines & Areas | standard line | real OHLC | source, colour, width, dash, marker size |
 | Area | Lines & Areas | standard line | real OHLC | source, line, fill at the line and at the foot |
 | HLC Area | Lines & Areas | standard line | real OHLC | high, low, close line colours, fill above and below the close line |
@@ -91,9 +91,36 @@ its slot, never on the timeframe, and has no upper limit.
   a wide one, rounded down to whole pixels.
 * **Columns** (`series::snap_column`): volume bars, the Columns chart type and a script's
   `plot.style_columns` fill the slot, one point apart.
-* Bricks and Volume Candles keep their own share of the slot (0.92 at most), also without a limit.
+* Bricks keep their own share of the slot (0.92 at most), also without a limit.
   They, OHLC and HLC bars and `plot.style_histogram` were not compared with TradingView; neither was
   a 1x display.
+
+## Volume Candles widths
+
+Volume Candles stretch the time axis, as TradingView's do: slots touch, a busy bar takes a wide one
+and a quiet bar a narrow one. Measured on TradingView's own chart (BINANCE:BTCUSDT 15m, 1h and 1D),
+the slot of a bar is
+
+    ordinary slot × log2(max(1.8, 2 × volume / M))
+
+where `M` is the mean volume of the newest 300 bars (loading older history leaves it alone) and the
+ordinary slot is what every bar takes on other chart types. Space before the first bar and past the
+newest keeps the ordinary width. The candle in a slot follows the Candles rule above, and everything
+else on the chart (volume bars, indicators, scripts, drawings, crosshair, time axis) stands on the
+same slots. Bars without volume fall back to even slots.
+
+`viewport::BarWidths` holds the widths and `viewport::zoom::Slots` is the one mapping between bars
+and pixels; nothing else works out a bar's x. The viewport holds two measures: `visible` counts
+ordinary slot widths ("units") across the plot and `right_offset` counts bars, so a plot shows more
+or fewer bars than `visible`. `viewport::BarAxis` is the one place they are turned into each other;
+pan and zoom limits, Scroll to bar, the Screenshot Studio's framing and linked charts' time ranges
+all go through it. Never add or subtract `visible` and a bar count directly. The chart card builds
+the width table once per series and shares it (`card/width_cache.rs`).
+
+Not verified, or not done:
+
+* the time labels are spaced for the narrowest slot, so they can be sparser than TradingView's;
+* older history is asked for by the bar count the plot would hold in even slots.
 
 ## Candle geometry
 
@@ -166,8 +193,6 @@ claims identity:
 * the ATR box size: this app fixes it from the newest candle, so a new candle can re-size the whole
   series (it is rebuilt, it never mixes sizes);
 * where a Line Break reversal line opens;
-* how Volume Candles scale width (linear against the visible maximum, floor at 12 %; full width
-  without volume);
 * Step Line: the value holds until the next bar, then jumps;
 * Hollow Candles: equal to the open counts as "above" (hollow), equal to the previous close as
   "above" (green);

@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "A thinly traded share on Yahoo no longer shows, in some past stretches of a chart, a flat candle for a trade that did not happen.",
+      "de": "Eine wenig gehandelte Aktie von Yahoo zeigt in manchen früheren Abschnitten eines Charts keine flache Kerze mehr für einen Handel, den es nicht gab.",
+      "es": "Una acción de Yahoo con pocas operaciones ya no muestra, en algunos tramos pasados de un gráfico, una vela plana de una operación que no existió.",
+      "ru": "Малоторгуемая акция из Yahoo больше не показывает на некоторых прошлых участках графика плоскую свечу сделки, которой не было.",
+      "zh": "在图表的某些历史区间中，Yahoo 上交易清淡的股票不再显示实际并未发生交易的平盘 K 线。"
+    }
+  }
+]

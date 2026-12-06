@@ -86,6 +86,12 @@ impl KlineEndpoint for Bitvavo {
 }
 
 impl CandleSource for Bitvavo {
+    // As far as its paging goes: a short page is not taken for the start of the history
+    // (`HistoryStart::EmptyPage`), so where a request stops does not depend on where it began.
+    fn request_reach(&self) -> Option<usize> {
+        Some(PAGING.max_candles)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         kline_endpoint::candles(self, self.clock.now_ms(), request)
     }

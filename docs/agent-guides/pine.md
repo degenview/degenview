@@ -843,8 +843,10 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
     `Session::reset` calls `SecurityDataProvider::replay_started` and `ExecutionController` calls
     `replay_finished` once a replay gets through: what it did not ask for again is released. A
     wrapping provider forwards both. A chart run that replaces another gets
-    `SeriesHold::succeeding`, so an input edit refetches nothing and a market or timeframe switch
-    releases the old series after the new run's first replay. An alert keeps a controller only
+    `SeriesHold::succeeding`, so an input edit refetches nothing, a chart that came to start
+    elsewhere (older history, another timeframe) makes its series from the held ones
+    ([Market data](market-data.md)), and a market switch releases the old series after the new
+    run's first replay. An alert keeps a controller only
     while an open chart feeds it (`PineSubscriptionHost::reconcile`). No size cap: evicting a
     series a live script reads would refetch it every 30 s. The Studio's profiler and debugger
     find the preview chart's series; they keep nothing between their own runs.

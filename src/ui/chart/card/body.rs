@@ -158,7 +158,7 @@ impl ChartCard {
         viewport: &ChartViewport,
         outputs: &[frame::Placed],
         line: bool,
-        bars: usize,
+        (bars, chart_type): (&[Kline], ChartType),
         reserved: Option<usize>,
     ) -> OverlayExtent {
         if line {
@@ -173,15 +173,16 @@ impl ChartCard {
         let horizontal = &viewport.horizontal;
         let margin = usize::from(self.appearance.canvas.margins.sanitized().right);
         let future_bars = overlay_future_bars(overlays());
-        let window = chart::canvas::visible_window(
-            bars,
+        let window = chart::canvas::visible_window_of(
+            bars.len(),
             horizontal.visible,
             horizontal.right_offset,
             reserved.unwrap_or(margin.max(future_bars)),
+            self.weigh(bars, chart_type).as_deref(),
         );
         overlay_extent(
             overlays(),
-            VisibleBars::from_window(window, bars),
+            VisibleBars::from_window(window, bars.len()),
             future_bars,
         )
     }
@@ -190,7 +191,7 @@ impl ChartCard {
         &mut self,
         outputs: &[frame::Placed],
         line: bool,
-        bars: usize,
+        bars: (&[Kline], ChartType),
     ) {
         self.script_extent = self.extent_of(&self.viewport, outputs, line, bars, None);
     }
@@ -341,6 +342,7 @@ impl ChartCard {
                 .map(|view| PriceRange::new(view.scale.minimum, view.scale.maximum)),
             total: bars.len(),
             slot_width: self.slot_width(self.framing(), plot),
+            widths: self.weigh(bars, data.chart_type),
             reserved: self.framing().reserved,
             scale_height: view
                 .as_ref()
@@ -365,7 +367,7 @@ impl ChartCard {
     }
 
     /// What the overlays asked for while painting.
-    pub(super) fn apply_overlay_results(&mut self, results: OverlayResults, bars: usize) {
+    pub(super) fn apply_overlay_results(&mut self, results: OverlayResults, bars: BarAxis) {
         let OverlayResults {
             pane_actions,
             alert_menu,
@@ -578,7 +580,7 @@ impl ChartCard {
             indicators,
             &outputs,
         );
-        self.refresh_script_extent(&outputs, line, bars.len());
+        self.refresh_script_extent(&outputs, line, (bars, chart_type));
         let data = frame::FrameData {
             symbol,
             source,
@@ -710,6 +712,8 @@ impl ChartCard {
             let now = ui.input(|input| input.time);
             self.paint_demonstration(&painter, plot, &projection, now);
         }
+        let widths = self.weigh(bars, data.chart_type);
+        let axis = self.bar_axis(bars.len(), widths.as_deref());
         self.apply_overlay_results(
             OverlayResults {
                 pane_actions,
@@ -723,7 +727,7 @@ impl ChartCard {
                 scale_mode,
                 events,
             },
-            bars.len(),
+            axis,
         );
         let taken = replay.selecting
             || self.pointer_is_held(layout.main_visible, replay.selecting)
@@ -769,20 +773,12 @@ impl ChartCard {
         let Some(position) = response.hover_pos().filter(|point| plot.contains(*point)) else {
             return;
         };
-        let Some(index) = overlay::candle_at(
-            position.x,
-            plot.left(),
-            view.slot_width,
-            view.lead,
-            view.start,
-            view.end,
-        ) else {
+        let slots = view.slots(plot);
+        let Some(index) = overlay::candle_at(position.x, &slots, view.start, view.end) else {
             return;
         };
         let open_time = time_of(index);
-        let x = plot.left()
-            + view.slot_width * ((index - view.start) as f32 + 0.5)
-            + view.slot_width * view.lead;
+        let x = slots.centre(index as f64);
         overlay::paint_selection(
             painter,
             self.below_header(plot),

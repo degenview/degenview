@@ -42,12 +42,14 @@ fn scale(logarithmic: bool) -> PriceScale {
 fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projection<'a> {
     Projection {
         plot: PLOT,
+        header_bottom: scale.top,
         pixels_per_point: 2.0,
         format: PriceFormat::AUTO,
         scale,
         times: TimeIndex::new(data, None),
         start: 0,
         slot_width: 100.0,
+        widths: None,
         lead: 0.0,
         measure: super::TextMeasure::for_tests(),
     }
@@ -2570,5 +2572,30 @@ fn gallery_of_the_selection_and_the_editor() {
         rig.tool = Tool::Cursor;
         rig.selected = vec![rig.last().id()];
         shoot(&mut rig, name, Vec::new());
+    }
+}
+
+#[test]
+fn a_shape_held_square_on_a_wide_slot_keeps_a_bar_of_width() {
+    // The fourth bar trades far more than the rest: its slot is several steps of an ordinary
+    // one, which used to swallow the step to the next bar and drop the point back on the first.
+    let mut data = candles();
+    data[3].volume = 1000.0;
+    let widths =
+        crate::model::chart::viewport::BarWidths::by_volume(data.iter().map(|bar| bar.volume))
+            .expect("volume");
+    let scale = scale(false);
+    let proj = Projection {
+        widths: Some(std::sync::Arc::new(widths)),
+        ..projection(&data, &scale)
+    };
+    let from = pos2(proj.x_at_index(3.0), 200.0);
+    assert!(proj.width_at(3.0) > 2.0 * proj.slot_width, "a wide slot");
+    for (toward, index) in [(1.0, 4.0), (-1.0, 2.0)] {
+        let held = proj.on_column(from, pos2(from.x + 30.0 * toward, 230.0));
+        assert!(
+            (held.x - proj.x_at_index(index)).abs() < 0.01,
+            "{toward}: {held:?}"
+        );
     }
 }
