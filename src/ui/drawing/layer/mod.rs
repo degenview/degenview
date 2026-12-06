@@ -315,6 +315,9 @@ impl<'a> DrawingFrame<'a> {
 /// Anchor <-> screen mapping for the current frame.
 pub(in crate::ui) struct Projection<'a> {
     pub plot: Rect,
+    /// Where what the chart paints over the plot's top ends (the header and the values line
+    /// under it): a note that has to be read stays below.
+    pub header_bottom: f32,
     /// Physical pixels per point, for the shapes that are painted as images.
     pub pixels_per_point: f32,
     /// How the chart writes a price: the fib labels, the ruler's readout and the arrow's
@@ -1806,8 +1809,7 @@ impl DrawingLayer {
                     self.screen(drawing, proj)
                 };
                 // Nothing showing means nothing to click: forget where the text was.
-                let Some(screen) = screen.filter(|screen| screen.bounds.intersects(proj.plot))
-                else {
+                let Some(screen) = screen.filter(|screen| screen.shows_on(proj.plot)) else {
                     if !draft {
                         self.text_boxes.remove(&drawing.id());
                     }

@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "A volume profile or anchored VWAP on a market with no volume now says so where you drew it, instead of looking like nothing happened.",
+      "de": "Ein Volumenprofil oder verankerter VWAP auf einem Markt ohne Volumen sagt das jetzt dort, wo Sie es gezeichnet haben, statt so auszusehen, als wäre nichts passiert.",
+      "es": "Un perfil de volumen o un VWAP anclado en un mercado sin volumen ahora lo indica donde lo dibujaste, en lugar de parecer que no ha pasado nada.",
+      "ru": "Профиль объёма или привязанный VWAP на рынке без объёма теперь сообщает об этом там, где вы его нарисовали, а не выглядит так, будто ничего не произошло.",
+      "zh": "在没有成交量的市场上，成交量分布图或锚定 VWAP 现在会在您绘制的位置给出说明，而不是看起来毫无反应。"
+    }
+  }
+]
