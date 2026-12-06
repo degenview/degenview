@@ -256,14 +256,16 @@ impl DataSource {
     }
 
     /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
-    /// reports a volume, and it is not an index with none of its own in bars of that length, nor
-    /// a currency pair.
+    /// reports a volume, and it is not an index with none of its own in bars of that length, nor a
+    /// currency pair, nor a grain in bars of days or longer.
     pub fn provides_volume(self, symbol: &str, timeframe: Timeframe) -> bool {
         self.reports_volume()
             && self
                 .index(symbol)
                 .is_none_or(|index| index.has_volume(timeframe.is_intraday()))
-            && self.contract(symbol).is_none_or(Contract::has_volume)
+            && self
+                .contract(symbol)
+                .is_none_or(|contract| contract.has_volume(timeframe.is_intraday()))
     }
 
     /// Whether this source reports a volume per candle at all: turnover, or for Oanda and most of

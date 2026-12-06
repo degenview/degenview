@@ -485,3 +485,39 @@ fn nothing_counts_down_while_the_market_is_shut() {
     assert_eq!(yahoo_remaining("GC=F", Timeframe::HOUR_1, break_ms), None);
     assert!(yahoo_remaining("EURUSD=X", Timeframe::HOUR_1, break_ms).is_some());
 }
+
+#[test]
+fn a_grains_bar_stops_where_its_market_shuts() {
+    // Wednesday 14 January 2026, 19:02 UTC: 14:02 in New York. Corn shuts for the afternoon at 14:20,
+    // so the hour that began at 14:00 has 18 minutes left, not 58.
+    let now = utc(2026, 1, 14, 19, 2, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, now),
+        Some(utc(2026, 1, 14, 19, 20, 0) - now)
+    );
+    // Gold trades on to the hour's end.
+    assert_eq!(
+        yahoo_remaining("GC=F", Timeframe::HOUR_1, now),
+        Some(utc(2026, 1, 14, 20, 0, 0) - now)
+    );
+    // The day's last trade is at 14:20, the week's on Friday at 14:20.
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::DAY_1, now),
+        Some(utc(2026, 1, 14, 19, 20, 0) - now)
+    );
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::WEEK_1, now),
+        Some(utc(2026, 1, 16, 19, 20, 0) - now)
+    );
+    // 09:40 in New York: the hour from 09:00 had no trading before 09:30 and runs to 10:00.
+    let morning = utc(2026, 1, 14, 14, 40, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, morning),
+        Some(utc(2026, 1, 14, 15, 0, 0) - morning)
+    );
+    // Between its sessions there is nothing to count: 15:00 in New York.
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, utc(2026, 1, 14, 20, 0, 0)),
+        None
+    );
+}

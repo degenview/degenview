@@ -453,13 +453,16 @@ fn price_line(
     height
 }
 
-/// Whether the market trades now: crypto around the clock, a share or a biquote market when its
-/// quote says so. `None` while it has not said.
+/// Whether the market trades now: crypto around the clock, a share, a future or a biquote market
+/// when its quote says so. `None` while it has not said.
 fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'static str, bool)> {
     let hours = MarketHours::for_market(result.source, &result.full_symbol);
     if hours == MarketHours::UsStock
         // biquote publishes no hours and shuts some of its tokens too: only its quote says.
         || result.source == DataSource::Biquote
+        // A future or currency pair is shut at the weekend, and a future in the hours its exchange
+        // keeps between sessions, which the quote's age says: whether it is trading is not a label.
+        || result.source.contract(&result.full_symbol).is_some()
     {
         return match quote.map(|quote| quote.freshness) {
             Some(Freshness::Live) => Some((tr!("Market open"), true)),
@@ -467,14 +470,12 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
             _ => None,
         };
     }
-    // Forex and the CFDs on it, and Yahoo's futures and currency pairs, rest over the weekend.
-    Some(
-        if result.source.is_forex() || hours == MarketHours::TradingDay {
-            (tr!("Open 24/5"), true)
-        } else {
-            (tr!("Open 24/7"), true)
-        },
-    )
+    // Forex and the CFDs on it rest over the weekend.
+    Some(if result.source.is_forex() {
+        (tr!("Open 24/5"), true)
+    } else {
+        (tr!("Open 24/7"), true)
+    })
 }
 
 /// Where the market is listed and, after it, whether it trades now, on one line across `line`. A
@@ -636,6 +637,23 @@ mod tests {
         let trading = status(&token, Some(&quoted(Freshness::Live)));
         assert_eq!(trading.map(|(_, open)| open), Some(true));
         assert_eq!(status(&token, None), None);
+    }
+
+    #[test]
+    fn a_yahoo_future_or_pair_is_open_or_shut_as_its_quote_says() {
+        let quoted = |freshness| WatchlistQuote {
+            freshness,
+            ..WatchlistQuote::default()
+        };
+        // Corn rests all afternoon, and a pair all weekend: neither is a market that is always open.
+        for symbol in ["ZC=F", "GC=F", "EURUSD=X"] {
+            let market = SearchResult::new(DataSource::Yahoo, symbol, symbol);
+            let shut = status(&market, Some(&quoted(Freshness::MarketClosed)));
+            assert_eq!(shut.map(|(_, open)| open), Some(false), "{symbol}");
+            let trading = status(&market, Some(&quoted(Freshness::Live)));
+            assert_eq!(trading.map(|(_, open)| open), Some(true), "{symbol}");
+            assert_eq!(status(&market, None), None, "{symbol}");
+        }
     }
 
     #[test]

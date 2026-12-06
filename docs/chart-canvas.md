@@ -315,9 +315,12 @@ hovered label or cell after the tables are drawn (see the Pine guide), and a sna
   up. While the newest candle is the forming bar its own `close_time` must be where the grid puts it
   (within a second), else the countdown is hidden: provider and grid disagree. It is a function of the
   clock alone (a missed frame, sleep, or a clock set back change nothing but the instant asked).
-  The grid is the market's (`DataSource::market_grid`), so a Yahoo future or currency pair counts
-  to the close of its forex trading day (17:00 New York), and a week or month to the close of its
-  last trading day (Friday 17:00), `Grid::session_end_ms`. Not measured against TradingView.
+  The grid is the market's (`DataSource::market_grid`), so a Yahoo future or currency pair is cut on
+  its forex trading day (17:00 New York). A bar stops trading where its market last shuts within it
+  (`DataSource::bar_end_ms`, from the contract's `Hours`), which is the bucket's end only for a
+  market that trades up to it: a week or month ends with its last trading day (Friday 17:00; a
+  grain's, 14:20), a day with the market's last session, and a grain's hour that begins at 14:00 at
+  14:20. Not measured against TradingView.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
   its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
@@ -328,7 +331,8 @@ hovered label or cell after the tables are drawn (see the Pine guide), and a sna
   `workspace::chart::market_state` asks those charts' quotes, and only one that reads `Live`
   counts, so a closed or unanswered market has no countdown, from the poll after it shuts); the
   market is shut (`DataSource::trades_at`: a pair from Friday 17:00 to Sunday 17:00 New York, a
-  future that and its daily hour from 17:00 to 18:00, no holidays); a replay cuts the chart
+  future that and its daily hour from 17:00 to 18:00, a grain that and from 08:45 to 09:30 and from
+  14:20 to 20:00; no holidays); a replay cuts the chart
   (`cut_ms`);
   nothing is loaded for the timeframe (`Chart::data_timeframe`); or data has not arrived for three
   refresh intervals of the source (arrival of a refresh or the live feed, not of a trade, so a

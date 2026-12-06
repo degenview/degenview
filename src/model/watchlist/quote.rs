@@ -5,7 +5,6 @@ use crate::format::in_currency;
 use crate::i18n::{tr, tr_c};
 use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
-use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::forex;
 
@@ -311,9 +310,13 @@ pub fn evaluate_freshness(
     // the last close for the delay after the open, and moves for as long after the close.
     let grid = source.market_grid(symbol);
     let market_ms = source.market_time_ms(symbol, now_ms);
-    // A currency market, and a future on the same days, rests over the weekend.
-    let weekend = (kept || grid == Grid::Forex) && !forex::is_open(now_ms);
-    if (grid.is_us_session() && !grid.is_open(market_ms)) || weekend {
+    // A currency market rests over the weekend, and a future also in the hours its exchange keeps
+    // between sessions.
+    let shut = match source.contract(symbol) {
+        Some(_) => !source.trades_at(symbol, now_ms),
+        None => kept && !forex::is_open(now_ms),
+    };
+    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -747,6 +750,34 @@ mod tests {
                 evaluate_freshness((symbol, DataSource::Yahoo), at, at),
                 freshness,
                 "{symbol} at {at}"
+            );
+        }
+    }
+
+    /// A future is shut in the hours its exchange keeps between sessions, a currency pair is not,
+    /// and the grains keep long ones.
+    #[test]
+    fn a_future_is_shut_between_its_sessions() {
+        use degenview_market_core::calendar::parse_iso8601;
+        // Wednesday 2 December 2026: New York is five hours behind UTC.
+        let at = |text: &str| parse_iso8601(&format!("2026-12-02T{text}:00Z")).unwrap();
+        for (time, symbol, freshness) in [
+            // 17:30: the break of CME Globex.
+            ("22:30", "GC=F", Freshness::MarketClosed),
+            ("22:30", "ES=F", Freshness::MarketClosed),
+            ("22:30", "EURUSD=X", Freshness::Live),
+            ("23:30", "ES=F", Freshness::Live),
+            // 15:05: corn has shut for the day; 10:00 it trades; 08:50 it is between sessions.
+            ("20:05", "ZC=F", Freshness::MarketClosed),
+            ("20:05", "ES=F", Freshness::Live),
+            ("15:00", "ZC=F", Freshness::Live),
+            ("13:50", "ZC=F", Freshness::MarketClosed),
+        ] {
+            let now = at(time);
+            assert_eq!(
+                evaluate_freshness((symbol, DataSource::Yahoo), now, now),
+                freshness,
+                "{symbol} at {time} UTC"
             );
         }
     }
