@@ -127,6 +127,93 @@ pub fn apply(builder: ViewportBuilder) -> ViewportBuilder {
     }
 }
 
+/// Shows a deferred viewport, its window created hidden.
+///
+/// The desktop must not see a window before its first frame: the OS paints an unpainted window
+/// white, which is the flash a launch (or any window opening) shows. eframe applies `Visible`
+/// only after the frame that sent it is painted, so the window appears already drawn.
+pub fn show_viewport(
+    ctx: &egui::Context,
+    id: egui::ViewportId,
+    builder: ViewportBuilder,
+    ui: impl Fn(&mut Ui, egui::ViewportClass) + Send + Sync + 'static,
+) {
+    // The mark is shared by every window, so it is kept per viewport (`shown`); and a window that
+    // was closed and opened again keeps its id, so a mark left by its last life is dropped when
+    // nothing lives under that id any more.
+    if !ctx.input(|input| input.raw.viewports.contains_key(&id)) {
+        ctx.data_mut(|data| data.remove::<()>(shown(id)));
+    }
+    ctx.show_viewport_deferred(id, builder.with_visible(false), move |content, class| {
+        reveal(content.ctx());
+        ui(content, class);
+    });
+}
+
+/// Asks for the window to be shown if this is its first pass.
+fn reveal(ctx: &egui::Context) {
+    let mark = shown(ctx.viewport_id());
+    if ctx.data(|data| data.get_temp::<()>(mark)).is_none() {
+        ctx.data_mut(|data| data.insert_temp(mark, ()));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+    }
+}
+
+/// The mark saying a window has shown itself.
+fn shown(viewport: egui::ViewportId) -> Id {
+    Id::unique(("window_revealed", viewport))
+}
+
+/// Moves the root out of sight before eframe shows it for the first time.
+///
+/// eframe shows the root once, after its first painted frame, and `App::ui` hides it on the pass
+/// after that. On Windows that one pass is enough to see: the window is made at (0, 0), 78×102 —
+/// the builder's 1×1 at (-10000, -10000) is not what it comes up with — so the screen's corner
+/// flashes. The `Visible` command arrives after the show; moving the window does not.
+pub fn park_root_at_creation() {
+    #[cfg(windows)]
+    platform::park_root();
+}
+
+#[cfg(windows)]
+mod platform {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, TRUE};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowThreadProcessId, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOZORDER,
+        SetWindowPos,
+    };
+    use windows_sys::core::BOOL;
+
+    /// Parks every top-level window this process has at the moment: at this point in the start that
+    /// is only the root and winit's event target, which has no screen presence. Off every monitor
+    /// (Windows keeps it at -8000) and hidden, so the show eframe makes lands where nothing shows.
+    pub fn park_root() {
+        unsafe extern "system" fn park(window: HWND, _: LPARAM) -> BOOL {
+            let mut process = 0;
+            // SAFETY: the call only writes the id through the pointer it is given.
+            unsafe { GetWindowThreadProcessId(window, &mut process) };
+            if process == std::process::id() {
+                // SAFETY: a window this process owns, moved off the desktop and hidden.
+                unsafe {
+                    SetWindowPos(
+                        window,
+                        std::ptr::null_mut(),
+                        -10_000,
+                        -10_000,
+                        1,
+                        1,
+                        SWP_NOACTIVATE | SWP_NOZORDER | SWP_HIDEWINDOW,
+                    );
+                }
+            }
+            TRUE
+        }
+
+        // SAFETY: the callback lives for the call and reaches nothing but the window it is given.
+        unsafe { EnumWindows(Some(park), 0) };
+    }
+}
+
 /// Strip room kept free on the left. Fullscreen windows have no traffic lights.
 pub const fn leading_inset(fullscreen: bool) -> f32 {
     if cfg!(target_os = "macos") && !fullscreen {
@@ -778,5 +865,65 @@ mod tests {
     #[test]
     fn only_macos_keeps_a_native_frame() {
         assert_eq!(resizes_itself(), !cfg!(target_os = "macos"));
+    }
+
+    /// One pass of `viewport`, revealing it if it is its first; says whether it asked to be shown.
+    fn reveal_pass(ctx: &egui::Context, viewport: egui::ViewportId) -> bool {
+        let mut input = egui::RawInput {
+            viewport_id: viewport,
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, WINDOW)),
+            ..Default::default()
+        };
+        input.viewports.entry(viewport).or_default();
+        let mut output = ctx.run_ui(input, |ui| reveal(ui.ctx()));
+        output.textures_delta.clear();
+        output.viewport_output[&viewport]
+            .commands
+            .iter()
+            .any(|command| matches!(command, egui::ViewportCommand::Visible(true)))
+    }
+
+    /// One pass of the root asking for `viewport`, which is a live window or one long gone.
+    fn ask_for(ctx: &egui::Context, viewport: egui::ViewportId, live: bool) {
+        let mut input = egui::RawInput::default();
+        if live {
+            input.viewports.entry(viewport).or_default();
+        }
+        let mut output = ctx.run_ui(input, |_| {
+            show_viewport(ctx, viewport, ViewportBuilder::default(), |_, _| {});
+        });
+        output.textures_delta.clear();
+    }
+
+    #[test]
+    fn each_window_shows_itself_once_after_its_first_pass() {
+        let ctx = egui::Context::default();
+        let settings = egui::ViewportId::from_hash_of("settings");
+        let alerts = egui::ViewportId::from_hash_of("alerts");
+
+        assert!(
+            reveal_pass(&ctx, settings),
+            "the first pass shows the window"
+        );
+        assert!(!reveal_pass(&ctx, settings), "and no pass after it");
+        assert!(
+            reveal_pass(&ctx, alerts),
+            "another window is not held back by the first one"
+        );
+    }
+
+    #[test]
+    fn a_window_opened_again_is_shown_again() {
+        let ctx = egui::Context::default();
+        let settings = egui::ViewportId::from_hash_of("settings");
+        ask_for(&ctx, settings, false);
+        assert!(reveal_pass(&ctx, settings));
+
+        ask_for(&ctx, settings, true);
+        assert!(!reveal_pass(&ctx, settings), "a live window stays shown");
+
+        // Closed: nothing lives under that id any more, so the next opening shows itself again.
+        ask_for(&ctx, settings, false);
+        assert!(reveal_pass(&ctx, settings), "a reopened window appears");
     }
 }

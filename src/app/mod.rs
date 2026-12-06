@@ -212,6 +212,7 @@ impl DegenViewApp {
             .ok()
             .and_then(|store| store.setting(crate::ui::theme::THEME_KEY))
             .unwrap_or_default();
+        crate::ui::window::chrome::park_root_at_creation();
         crate::ui::theme::install(&creation.egui_ctx, app_theme);
         egui_extras::install_image_loaders(&creation.egui_ctx);
         crate::service::annotation::asset_host::install(

@@ -90,7 +90,7 @@ impl FinancialsWindow {
                 .with_min_inner_size([financials::MIN_WIDTH, 480.0]),
         );
         let window = self.clone();
-        ctx.show_viewport_deferred(viewport_id(), builder, move |ui, _class| {
+        crate::ui::window::chrome::show_viewport(ctx, viewport_id(), builder, move |ui, _class| {
             window.show(ui, &sources);
         });
     }

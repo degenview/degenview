@@ -30,6 +30,7 @@ use crate::ui::settings::mcp::McpSettingsInput;
 use crate::ui::settings::window;
 use crate::ui::shortcut;
 use crate::ui::theme;
+use crate::ui::window::chrome;
 use crate::ui::window::tab_bar::{self, TabBar, TabView, WindowChoice};
 use crate::ui::window::update_sheet;
 use degenview_market_core::lock::lock;
@@ -397,7 +398,7 @@ impl DegenViewApp {
             } else {
                 [960.0, 620.0]
             };
-            let mut builder = crate::ui::window::chrome::apply(
+            let mut builder = chrome::apply(
                 egui::ViewportBuilder::default()
                     .with_title(title)
                     .with_inner_size(placement.size)
@@ -409,13 +410,14 @@ impl DegenViewApp {
             let env = env.clone();
             let chart_info = chart_info.clone();
             let window_id = window.id;
-            ctx.show_viewport_deferred(
+            chrome::show_viewport(
+                ctx,
                 TabWindowHost::viewport_id(window_id),
                 builder,
                 move |ui, _class| {
                     show_window(ui, &env, window_id, chart_info.clone());
                     // Over everything the window drew.
-                    crate::ui::window::chrome::handle_resize_edges(ui.ctx());
+                    chrome::handle_resize_edges(ui.ctx());
                 },
             );
         }
@@ -447,13 +449,13 @@ impl DegenViewApp {
         let sync = self.sync.clone();
         let mcp_questions = self.mcp.questions().clone();
         let trading_hub = Arc::clone(&self.trading_hub);
-        let builder = crate::ui::window::chrome::branded(
+        let builder = chrome::branded(
             egui::ViewportBuilder::default()
                 .with_title(tr!("Settings"))
                 .with_inner_size(window::WINDOW_SIZE)
                 .with_min_inner_size(window::MIN_SIZE),
         );
-        ctx.show_viewport_deferred(settings_viewport_id(), builder, move |ui, _class| {
+        chrome::show_viewport(ctx, settings_viewport_id(), builder, move |ui, _class| {
             if ui.input(|input| input.viewport().close_requested()) {
                 if let Ok(mut host) = host.lock() {
                     host.set_open(false);

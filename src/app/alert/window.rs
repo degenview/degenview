@@ -107,9 +107,14 @@ pub(super) fn sync_viewport(ctx: &egui::Context, env: AlertsWindowEnv) {
             .with_inner_size([880.0, 600.0])
             .with_min_inner_size([760.0, 480.0]),
     );
-    ctx.show_viewport_deferred(alerts_viewport_id(), builder, move |ui, _class| {
-        show(ui, &env);
-    });
+    crate::ui::window::chrome::show_viewport(
+        ctx,
+        alerts_viewport_id(),
+        builder,
+        move |ui, _class| {
+            show(ui, &env);
+        },
+    );
 }
 
 /// One frame of the Alerts window.
