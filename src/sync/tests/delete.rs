@@ -4,10 +4,11 @@
 use super::apply::{layout_of, outbox_len, pair, put, put_layouts, rows, settle, watchlist};
 use super::core::Mac;
 use crate::model::{Anchor, Drawing, DrawingStyle, Tool};
-use crate::sync::engine::core::Phase;
+use crate::sync::engine::account::resolve_remote_deletion;
+use crate::sync::engine::core::{PauseReason, Phase};
 use crate::sync::transport::mock::{Fault, MockCloud};
 use crate::sync::transport::{
-    AccountChange, ErrorKind, SentDeleted, TransportCommand, TransportEvent,
+    AccountChange, ErrorKind, SentDeleted, SentSaved, TransportCommand, TransportEvent,
 };
 use serde_json::Value;
 
@@ -679,4 +680,225 @@ fn what_a_replaced_engine_listed_does_not_count_for_the_catch_up() {
     }
     b.run();
     assert_eq!(names(&b, "watchlist"), ["Kept"]);
+}
+
+/// Two Macs holding two lists, after which a third deletes all data in iCloud.
+fn wiped() -> (MockCloud, Mac) {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(
+        &a,
+        &[
+            watchlist(10, "One", &[(1, "AAA")], false),
+            watchlist(11, "Two", &[(2, "BBB")], false),
+        ],
+    );
+    settle(&mut a, &mut b);
+    cloud.delete_zone();
+    (cloud, b)
+}
+
+fn assert_kept_and_paused(b: &Mac, when: &str) {
+    assert_eq!(names(b, "watchlist"), ["One", "Two"], "{when}");
+    assert_eq!(
+        b.phase(),
+        Phase::Paused(PauseReason::RemoteDataDeleted),
+        "{when}"
+    );
+}
+
+#[test]
+fn a_catch_up_that_finds_the_data_deleted_removes_nothing() {
+    let (cloud, mut b) = wiped();
+    // Away so long that it starts from scratch.
+    b.advance(61 * 24 * 60 * 60 * 1_000);
+    b.relaunch(&cloud, "Mac B");
+    b.start();
+    assert_kept_and_paused(&b, "at launch");
+}
+
+#[test]
+fn deleted_cloud_data_is_still_asked_about_after_a_quit() {
+    let (cloud, mut b) = wiped();
+    b.core.request_sync();
+    b.run();
+    assert_kept_and_paused(&b, "when found");
+    // The checkpoint has moved past the news; the question has not been answered.
+    for launch in ["the next launch", "a launch after a long break"] {
+        b.relaunch(&cloud, "Mac B");
+        b.start();
+        assert_kept_and_paused(&b, launch);
+        assert!(cloud.names().is_empty(), "{launch}");
+        b.advance(61 * 24 * 60 * 60 * 1_000);
+    }
+    resolve_remote_deletion(&b.store.lock().unwrap(), true).unwrap();
+    b.relaunch(&cloud, "Mac B");
+    b.start();
+    assert_ne!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+}
+
+#[test]
+fn an_upload_does_not_quietly_bring_deleted_data_back() {
+    for relaunched in [false, true] {
+        let (cloud, mut b) = wiped();
+        if relaunched {
+            b.relaunch(&cloud, "Mac B");
+            b.core.start();
+        }
+        // Edited before anything has been fetched since the data was deleted.
+        put(
+            &b,
+            &[
+                watchlist(10, "One", &[(1, "AAA")], false),
+                watchlist(11, "Two", &[(2, "BBB")], false),
+                watchlist(12, "Later", &[(3, "CCC")], false),
+            ],
+        );
+        for _ in 0..3 {
+            b.run();
+            b.advance(60_000);
+        }
+        assert!(cloud.names().is_empty(), "relaunched: {relaunched}");
+        assert_eq!(
+            b.phase(),
+            Phase::Paused(PauseReason::RemoteDataDeleted),
+            "relaunched: {relaunched}"
+        );
+    }
+}
+
+#[test]
+fn a_zone_that_was_never_made_is_made_for_the_first_upload() {
+    let (cloud, mut a, _b) = pair();
+    a.core.start();
+    a.run();
+    // Joined with nothing to send, so nothing ever created it.
+    cloud.delete_zone_contents();
+    put(&a, &[watchlist(10, "First", &[(1, "AAA")], false)]);
+    for _ in 0..3 {
+        a.run();
+        a.advance(60_000);
+    }
+    assert_eq!(cloud.names(), ["watchlist.10"]);
+    assert_eq!(a.phase(), Phase::UpToDate);
+}
+
+#[test]
+fn a_missing_zone_that_once_held_this_macs_items_was_deleted() {
+    let (cloud, mut b) = wiped();
+    b.core.request_sync();
+    b.run();
+    // As the previous version left it: the news fetched past, and the question not kept.
+    b.store
+        .lock()
+        .unwrap()
+        .remove_setting("sync.cloud_data_deleted")
+        .unwrap();
+    b.relaunch(&cloud, "Mac B");
+    b.start();
+    put(&b, &[watchlist(10, "Edited", &[(1, "AAA")], false)]);
+    b.run();
+    assert!(cloud.names().is_empty(), "{:?}", cloud.names());
+    assert_eq!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+}
+
+#[test]
+fn an_answered_question_does_not_come_back_when_sync_is_turned_on_again() {
+    let (_cloud, mut b) = wiped();
+    b.core.request_sync();
+    b.run();
+    assert_kept_and_paused(&b, "when found");
+    resolve_remote_deletion(&b.store.lock().unwrap(), false).unwrap();
+    b.core.stop();
+    // Turned on again without quitting.
+    b.store
+        .lock()
+        .unwrap()
+        .execute_raw("UPDATE sync_state SET enabled = 1")
+        .unwrap();
+    b.core.start();
+    assert_ne!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+}
+
+#[test]
+fn a_fetch_or_an_error_reporting_the_zone_missing_does_not_remake_it() {
+    let missing = || "Zone does not exist".to_string();
+    let events = [
+        TransportEvent::Error {
+            kind: ErrorKind::ZoneNotFound,
+            message: missing(),
+        },
+        TransportEvent::FetchFailed {
+            id: u64::MAX,
+            kind: ErrorKind::ZoneNotFound,
+            message: missing(),
+        },
+    ];
+    for event in events {
+        let (cloud, mut b) = wiped();
+        b.deliver(event);
+        b.run();
+        assert!(cloud.names().is_empty(), "{:?}", cloud.names());
+        assert_eq!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+    }
+}
+
+#[test]
+fn a_mac_with_nothing_of_its_own_in_icloud_does_not_remake_deleted_data() {
+    let (cloud, mut a, _b) = pair();
+    a.core.start();
+    a.run();
+    cloud.delete_zone();
+    put(&a, &[watchlist(10, "New", &[(1, "AAA")], false)]);
+    for _ in 0..3 {
+        a.run();
+        a.advance(60_000);
+    }
+    assert!(cloud.names().is_empty(), "{:?}", cloud.names());
+    assert_eq!(a.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+}
+
+#[test]
+fn an_encrypted_data_reset_met_first_by_an_upload_uploads_again() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let mut lists = vec![watchlist(10, "Kept", &[(1, "AAA")], false)];
+    put(&a, &lists);
+    settle(&mut a, &mut b);
+    cloud.reset_encrypted_data();
+    lists.push(watchlist(11, "Later", &[(2, "BBB")], false));
+    put(&a, &lists);
+    for _ in 0..4 {
+        a.run();
+        a.advance(60_000);
+    }
+    assert_eq!(a.phase(), Phase::UpToDate);
+    assert_eq!(cloud.names(), ["watchlist.10", "watchlist.11"]);
+}
+
+#[test]
+fn an_upload_that_goes_through_settles_that_the_zone_is_there() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    put(&a, &[watchlist(10, "One", &[(1, "AAA")], false)]);
+    settle(&mut a, &mut b);
+    // A refusal from before the zone was made, answered only after a later upload went through.
+    let _ = a.core.handle(TransportEvent::SendFailed {
+        kind: ErrorKind::ZoneNotFound,
+        message: "Zone does not exist".into(),
+    });
+    a.deliver(TransportEvent::Sent {
+        saved: vec![SentSaved {
+            outbox_seq: -1,
+            name: "watchlist.10".into(),
+            system_fields: Vec::new(),
+        }],
+        deleted: Vec::new(),
+        failed: Vec::new(),
+    });
+    a.run();
+    assert_eq!(a.phase(), Phase::UpToDate);
 }

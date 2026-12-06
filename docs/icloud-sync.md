@@ -408,7 +408,21 @@ layouts and watchlists that point at them) are rewritten to the form the old tag
 was running now names another Mac, so it waits for the user to take it over. Not verified on two real
 Macs; open tabs' portfolio cards may fall back to All Portfolios after the move. *Delete my iCloud data* is a separate, typed-confirmation action that only
 targets the bound account and forgets the binding only after iCloud confirms; other Macs pause and
-offer to upload again.
+offer to upload again. The question is kept (`sync.cloud_data_deleted`) until answered, because
+iCloud reports a deleted zone only once per checkpoint, and a catch-up from scratch in progress is
+dropped: an empty zone is not every item deleted one by one. A joined Mac whose upload finds no zone
+fetches first, which may bring a deletion or an encrypted-data reset it had not heard. Then, if it
+still counts items as confirmed in iCloud, the data was deleted and it pauses with the same question
+(this covers a Mac that already fetched past the news); otherwise the zone is made. A fetch or an
+error reporting the zone missing is judged the same way at once. Zone changes are sent as soon as
+they are asked for, dropped whatever comes of it, and one found in the engine's saved state at start
+is dropped too: carried out later, it would remake deleted data, or delete it.
+
+Not covered: data deleted and then uploaded again before a Mac looks. On CloudKit such a Mac is told
+nothing of the deletion and is only listed the new records, so it sees ordinary changes; if it then
+catches up from scratch (60 days away, or an expired checkpoint), what the new data lacks is removed
+under the usual catch-up rules. Telling the two apart needs an identity for the data in iCloud, which
+no record carries yet (`sync_state.dataset_id` is unused).
 
 ## Privacy
 

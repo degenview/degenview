@@ -36,6 +36,8 @@ enum Change {
     Deleted(String, String),
     /// A deletion iCloud has since forgotten; keeps every checkpoint's position valid.
     Forgotten,
+    ZoneDeleted,
+    EncryptedDataReset,
 }
 
 #[derive(Default)]
@@ -77,11 +79,30 @@ impl MockCloud {
             let gone = match change {
                 Change::Saved(name, _) => !records.contains_key(name),
                 Change::Deleted(..) => true,
-                Change::Forgotten => false,
+                Change::Forgotten | Change::ZoneDeleted | Change::EncryptedDataReset => false,
             };
             if gone {
                 *change = Change::Forgotten;
             }
+        }
+    }
+
+    /// Another Mac deletes all data in iCloud. A fetch says so once per checkpoint, and again to
+    /// a device that starts without one, until something is saved there again.
+    pub fn delete_zone(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.records.clear();
+        inner.log.fill(Change::Forgotten);
+        inner.log.push(Change::ZoneDeleted);
+        inner.zone_exists = false;
+    }
+
+    /// The user reset their encrypted iCloud data: the zone is gone, and a fetch says why.
+    pub fn reset_encrypted_data(&self) {
+        self.delete_zone();
+        let mut inner = self.inner.lock().unwrap();
+        if let Some(last) = inner.log.last_mut() {
+            *last = Change::EncryptedDataReset;
         }
     }
 
@@ -353,7 +374,7 @@ impl MockTransport {
             let (name, writer, _deleted) = match change {
                 Change::Saved(name, writer) => (name, writer, false),
                 Change::Deleted(name, writer) => (name, writer, true),
-                Change::Forgotten => continue,
+                Change::Forgotten | Change::ZoneDeleted | Change::EncryptedDataReset => continue,
             };
             // A catch-up from no checkpoint lists everything, this Mac's own writes included.
             if writer == &self.device && !self.echo_own && self.token > 0 {
@@ -370,6 +391,22 @@ impl MockTransport {
                 Some(record) => records.push(record.raw.clone()),
                 None => deletions.push(name),
             }
+        }
+        let unseen = &inner.log[self.token.min(inner.log.len())..];
+        let gone = unseen
+            .iter()
+            .rposition(|change| matches!(change, Change::ZoneDeleted | Change::EncryptedDataReset))
+            .filter(|&at| {
+                !unseen[at..]
+                    .iter()
+                    .any(|change| matches!(change, Change::Saved(..)))
+            });
+        if let Some(at) = gone {
+            let event = match unseen[at] {
+                Change::EncryptedDataReset => ZoneEvent::EncryptedDataReset,
+                _ => ZoneEvent::Deleted,
+            };
+            self.events.push_back(TransportEvent::Zone(event));
         }
         let new_token = inner.log.len();
         drop(inner);
@@ -435,7 +472,7 @@ impl SyncTransport for MockTransport {
                         message: String::new(),
                     });
                 } else {
-                    self.cloud.delete_zone_contents();
+                    self.cloud.delete_zone();
                     self.events.push_back(TransportEvent::ZoneDeleted);
                 }
             }
