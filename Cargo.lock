@@ -1225,9 +1225,9 @@ dependencies = [
 
 [[package]]
 name = "degenview-eframe"
-version = "0.37.0"
+version = "0.37.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "719906638984cf0773514add31993f0927042a35db3c0a7ca05a125536816470"
+checksum = "a0e8fb09350edd4dc7432eee2ef32a47c9173bd2994ea44d3847655b3fd626bd"
 dependencies = [
  "ahash",
  "bytemuck",
