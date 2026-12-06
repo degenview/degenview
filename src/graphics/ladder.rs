@@ -56,12 +56,16 @@ pub const LADDER: &[Rung] = &[
 /// first try and the rest stay the fallbacks. No preference, or one no rung offers, is the ladder as
 /// it is. Leaked once per launch: it is chosen once, and the session wants a `'static` slice.
 pub fn preferring(preferred: Option<Backends>) -> &'static [Rung] {
-    let Some(first) =
-        preferred.and_then(|backends| LADDER.iter().position(|rung| rung.backends == backends))
-    else {
-        return LADDER;
-    };
-    let mut order: Vec<Rung> = LADDER
+    match preferred.and_then(|backends| moved_first(LADDER, backends)) {
+        Some(order) => Box::leak(order.into_boxed_slice()),
+        None => LADDER,
+    }
+}
+
+/// `ladder` with the rung that probes `backends` moved to the front; `None` when no rung does.
+fn moved_first(ladder: &[Rung], backends: Backends) -> Option<Vec<Rung>> {
+    let first = ladder.iter().position(|rung| rung.backends == backends)?;
+    let mut order: Vec<Rung> = ladder
         .iter()
         .map(|rung| Rung {
             name: rung.name,
@@ -70,7 +74,7 @@ pub fn preferring(preferred: Option<Backends>) -> &'static [Rung] {
         .collect();
     let chosen = order.remove(first);
     order.insert(0, chosen);
-    Box::leak(order.into_boxed_slice())
+    Some(order)
 }
 
 #[cfg(test)]
@@ -110,5 +114,38 @@ mod tests {
             preferring(Some(Backends::BROWSER_WEBGPU))[0].name,
             LADDER[0].name
         );
+    }
+
+    /// The point of making Settings' choice a rung: when it does not start, the next start (and
+    /// this one) takes the platform's own order, and the choice is not tried again on this build.
+    #[test]
+    fn a_preferred_backend_that_does_not_start_is_skipped_like_any_rung() {
+        use super::super::record::Record;
+        let ladder = [
+            Rung {
+                name: "dx12",
+                backends: Backends::DX12,
+            },
+            Rung {
+                name: "gl",
+                backends: Backends::GL,
+            },
+            Rung {
+                name: "vulkan",
+                backends: Backends::VULKAN,
+            },
+        ];
+        let order = moved_first(&ladder, Backends::VULKAN).expect("a rung probes Vulkan");
+        let mut record = Record::default();
+        let first = record.select(&order, "launch-1");
+        assert_eq!(first.rung.name, "vulkan", "the choice goes first");
+        let attempt = first.attempt.clone();
+        record.fail(&attempt);
+        let second = record.select(&order, "launch-1");
+        assert_eq!(second.rung.name, "dx12", "then the platform's own order");
+        // A launch that died in the driver leaves its mark: the next one skips it as well.
+        let mut next = Record::open(record.clone(), "");
+        let third = next.select(&order, "launch-2");
+        assert_ne!(third.rung.name, "vulkan");
     }
 }

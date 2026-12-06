@@ -115,6 +115,7 @@ fn advanced_toggle(ui: &mut egui::Ui, open: &mut bool) -> bool {
                 .underline()
                 .color(theme::text_secondary()),
         )
+        .selectable(false)
         .sense(Sense::click()),
     );
     if response
@@ -419,5 +420,151 @@ mod tests {
         let texts = painted(&last.expect("a frame"));
         assert!(!texts.iter().any(|text| text == "Graphics API"));
         assert!(texts.iter().any(|text| text == "Buffering"));
+    }
+
+    /// One frame of the page with `events`, as a real mouse delivers them: a frame each.
+    fn frame(
+        screen: &mut Screen,
+        state: &mut GraphicsState,
+        input: &GraphicsInput<'_>,
+        events: Vec<egui::Event>,
+        actions: &mut Vec<GraphicsAction>,
+    ) -> eframe::egui::FullOutput {
+        screen.run(events, |ui| body_with(ui, state, input, CHOICES, actions))
+    }
+
+    /// One left click at `at`: the pointer arrives, the button goes down, the button comes up.
+    fn click(
+        screen: &mut Screen,
+        state: &mut GraphicsState,
+        input: &GraphicsInput<'_>,
+        at: egui::Pos2,
+        actions: &mut Vec<GraphicsAction>,
+    ) {
+        let button = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [
+            vec![egui::Event::PointerMoved(at)],
+            vec![egui::Event::PointerMoved(at), button(true), button(false)],
+            Vec::new(),
+        ] {
+            frame(screen, state, input, events, actions);
+        }
+    }
+
+    /// Frames until the layout stops moving: the first frames size the wrapped text.
+    fn settle(
+        screen: &mut Screen,
+        state: &mut GraphicsState,
+        input: &GraphicsInput<'_>,
+        actions: &mut Vec<GraphicsAction>,
+    ) -> eframe::egui::FullOutput {
+        let mut last = frame(screen, state, input, Vec::new(), actions);
+        for _ in 0..3 {
+            last = frame(screen, state, input, Vec::new(), actions);
+        }
+        last
+    }
+
+    /// The VSync switch: the one 36 × 20 rounded rectangle the page paints.
+    fn switch_centre(output: &eframe::egui::FullOutput) -> egui::Pos2 {
+        fn find(shape: &egui::Shape) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Rect(rect)
+                    if (rect.rect.width() - 36.0).abs() < 0.5
+                        && (rect.rect.height() - 20.0).abs() < 0.5 =>
+                {
+                    Some(rect.rect.center())
+                }
+                egui::Shape::Vec(shapes) => shapes.iter().find_map(find),
+                _ => None,
+            }
+        }
+        output
+            .shapes
+            .iter()
+            .find_map(|clipped| find(&clipped.shape))
+            .expect("the page paints the switch")
+    }
+
+    fn centre_of(output: &eframe::egui::FullOutput, text: &str) -> egui::Pos2 {
+        painted_boxes(output)
+            .into_iter()
+            .find(|(painted, _)| painted == text)
+            .unwrap_or_else(|| panic!("{text:?} is not on the page"))
+            .1
+            .center()
+    }
+
+    /// A click on "Advanced" opens it once and the next closes it: one click is one toggle.
+    #[test]
+    fn one_click_on_advanced_is_one_toggle() {
+        let mut screen = Screen::new(egui::vec2(WIDTH, 1_400.0));
+        let mut state = GraphicsState::default();
+        let given = input(GraphicsPrefs::default(), BackendChoice::Automatic);
+        let mut actions = Vec::new();
+        let output = settle(&mut screen, &mut state, &given, &mut actions);
+        let at = centre_of(&output, "Advanced");
+        assert!(!state.advanced_open);
+        click(&mut screen, &mut state, &given, at, &mut actions);
+        assert!(state.advanced_open, "the click opened it");
+        let output = settle(&mut screen, &mut state, &given, &mut actions);
+        let at = centre_of(&output, "Hide Advanced");
+        click(&mut screen, &mut state, &given, at, &mut actions);
+        assert!(!state.advanced_open, "the next click closed it");
+        assert!(actions.is_empty(), "opening Advanced saves nothing");
+    }
+
+    /// A click on the VSync switch saves once, with VSync off; the same click again saves it on.
+    #[test]
+    fn one_click_on_the_vsync_switch_is_one_save() {
+        let mut screen = Screen::new(egui::vec2(WIDTH, 1_400.0));
+        let mut state = GraphicsState::default();
+        let mut given = input(GraphicsPrefs::default(), BackendChoice::Automatic);
+        let mut actions = Vec::new();
+        let output = settle(&mut screen, &mut state, &given, &mut actions);
+        let at = switch_centre(&output);
+
+        click(&mut screen, &mut state, &given, at, &mut actions);
+        let off = GraphicsPrefs {
+            display_sync: DisplaySync::Off,
+            ..GraphicsPrefs::default()
+        };
+        assert_eq!(actions, [GraphicsAction::Save(off)]);
+
+        // The host saved it: the page now shows what was saved, and the same click undoes it.
+        given.prefs = off;
+        actions.clear();
+        click(&mut screen, &mut state, &given, at, &mut actions);
+        assert_eq!(actions, [GraphicsAction::Save(GraphicsPrefs::default())]);
+    }
+
+    /// One click on "Snappy" saves one frame in flight, and nothing else changes.
+    #[test]
+    fn one_click_on_snappy_is_one_save() {
+        let mut screen = Screen::new(egui::vec2(WIDTH, 1_400.0));
+        let mut state = GraphicsState {
+            advanced_open: true,
+            ..GraphicsState::default()
+        };
+        let given = input(GraphicsPrefs::default(), BackendChoice::Automatic);
+        let mut actions = Vec::new();
+        let output = settle(&mut screen, &mut state, &given, &mut actions);
+        click(
+            &mut screen,
+            &mut state,
+            &given,
+            centre_of(&output, "Snappy"),
+            &mut actions,
+        );
+        let snappy = GraphicsPrefs {
+            frame_queue: FrameQueue::One,
+            ..GraphicsPrefs::default()
+        };
+        assert_eq!(actions, [GraphicsAction::Save(snappy)]);
     }
 }
