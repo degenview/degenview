@@ -23,7 +23,7 @@ use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
     Anchor, BollingerSeries, BrokerMarks, ChartAppearance, IndicatorCache, IndicatorConfig,
-    IndicatorSeries, PriceFormat,
+    IndicatorSeries, PriceFormat, StatementMark,
 };
 use crate::pine::compiler::program::ChartTheme;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
@@ -454,8 +454,12 @@ pub struct ChartCard {
     /// right-clicked since the last request was read.
     alert_lines: Vec<crate::model::alert::line::AlertLine>,
     /// What a share of this market cost the IBKR account, from the last statement read (the
-    /// workspace fills it each frame): the level the cost-basis line is drawn at.
+    /// workspace fills it each frame): the level the cost-basis line is drawn at. The statement's
+    /// neutral marks carry the same level; this field stays until every kind is a mark.
     cost_basis: Option<f64>,
+    /// The marks the statement puts on this chart, in the chart's price terms (the workspace fills
+    /// them each frame). A kind this build cannot paint is not put here.
+    statement_marks: Arc<[StatementMark]>,
     /// The statement's fills of this market (the workspace fills it each frame): the arrows drawn
     /// where the account traded.
     ibkr_trades: Arc<[Trade]>,
@@ -584,6 +588,7 @@ impl Default for ChartCard {
             table_stamp: 0,
             alert_lines: Vec::new(),
             cost_basis: None,
+            statement_marks: Arc::default(),
             ibkr_trades: Arc::from(Vec::new()),
             sold_options: Arc::from(Vec::new()),
             broker_marks: BrokerMarks::default(),
@@ -1007,6 +1012,7 @@ mod scripts;
 mod snapshot;
 mod snapshot_select;
 mod sold_options;
+mod statement_marks;
 mod sync;
 mod table;
 mod values_line;

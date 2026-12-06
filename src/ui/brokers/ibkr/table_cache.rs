@@ -4,7 +4,7 @@
 
 use crate::host::ibkr::IbkrSnapshot;
 use crate::model::broker_views::ViewId;
-use crate::model::statement_columns::{EffectiveColumns, SectionColumns};
+use crate::model::statement::columns::{EffectiveColumns, SectionColumns};
 use crate::ui::kit::table;
 use degenview_broker_core::{Cell, Section};
 use eframe::egui::Ui;

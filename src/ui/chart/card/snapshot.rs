@@ -158,15 +158,13 @@ impl Overlays for SnapshotOverlays<'_> {
         if !bands.is_empty() {
             sold_options::paint(&self.painter, layout.plot, &bands);
         }
-        if let Some(price) = self.card.cost_basis_line() {
-            cost_basis::paint(
-                &painter,
-                layout.plot,
-                &view.scale,
-                price,
-                self.card.appearance.price_format(),
-            );
-        }
+        statement_marks::paint(
+            &painter,
+            layout.plot,
+            &view.scale,
+            self.card.visible_statement_marks(),
+            self.card.appearance.price_format(),
+        );
         let arrows = self.card.trade_arrows(data, view, layout.plot);
         if !arrows.is_empty() {
             ibkr_trades::paint(

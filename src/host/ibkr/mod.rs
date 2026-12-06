@@ -19,7 +19,7 @@ use crate::clock::now_ms;
 use crate::i18n::tr;
 use crate::model::broker_views::BrokerViews;
 use crate::model::portfolio::PortfolioCurrency;
-use crate::model::statement_columns::{DataColumns, SectionColumns};
+use crate::model::statement::columns::{DataColumns, SectionColumns};
 use crate::service::ibkr::{self, FlexError};
 use crate::service::keychain::flex_token::FlexTokenStore;
 use crate::service::notify::Notify;
@@ -712,7 +712,7 @@ mod tests {
     /// kept beside them.
     #[test]
     fn saved_column_choices_survive_a_restart_and_keep_each_section_apart() {
-        use crate::model::statement_columns::ColumnChoice;
+        use crate::model::statement::columns::ColumnChoice;
 
         let store = store();
         let mut host = IbkrHost::new(store.clone(), saved_tokens(), crate::host::ibkr::no_rates());

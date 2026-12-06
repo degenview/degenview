@@ -4,7 +4,7 @@
 //!
 //! Pure: no words for a person and no drawing. The app supplies the titles and formats the values.
 
-use crate::model::statement_columns::column_key;
+use crate::model::statement::columns::column_key;
 use degenview_broker_core::ibkr::flex;
 use degenview_broker_core::{Cell, Section, TradeSide};
 

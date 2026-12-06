@@ -172,15 +172,13 @@ impl Overlays for LiveOverlays<'_> {
         }
         // The account's marks, under the alerts: a line and small arrows to read, never targets to
         // point at.
-        if let Some(price) = self.card.cost_basis_line() {
-            cost_basis::paint(
-                &self.ui.painter().with_clip_rect(plot),
-                plot,
-                scale,
-                price,
-                self.card.appearance.price_format(),
-            );
-        }
+        statement_marks::paint(
+            &self.ui.painter().with_clip_rect(plot),
+            plot,
+            scale,
+            self.card.visible_statement_marks(),
+            self.card.appearance.price_format(),
+        );
         let arrows = self.card.trade_arrows(data, view, plot);
         if !arrows.is_empty() {
             ibkr_trades::paint(

@@ -1,6 +1,13 @@
-//! The words for the rows a statement could not turn into a line: what the Broker tab lists under
-//! its tables. The types are `degenview-broker-core`'s, which says nothing to a person, so the
-//! sentence a reason is shown as is the app's, in the language in use.
+//! The statement as the app models it: the per-section column choices for the raw table
+//! (`columns`), the views over a report section (`view`), the neutral marks a statement puts on a
+//! chart (`mark`), and the words for the rows a statement could not turn into a line.
+//!
+//! The types are `degenview-broker-core`'s, which says nothing to a person, so the sentence a
+//! reason is shown as is the app's, in the language in use.
+
+pub mod columns;
+pub mod mark;
+pub mod view;
 
 use crate::i18n::tr;
 use degenview_broker_core::SkipReason;

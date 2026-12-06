@@ -9,6 +9,7 @@
 
 use super::ChartWorkspace;
 use crate::host::ibkr::IbkrHost;
+use crate::model::StatementMark;
 use degenview_broker_core::{
     ParsedPositions, SoldOption, Trade, cost_basis_for, market_key, sold_by_market,
     trades_by_market,
@@ -49,6 +50,9 @@ impl ChartWorkspace {
                     .then(|| cost_basis_for(&report.positions, &chart.symbol))
                     .flatten()
             });
+            let statement_marks: Arc<[StatementMark]> = basis
+                .map(|price| Arc::from([StatementMark::Level { price }]))
+                .unwrap_or_default();
             let fills = market
                 .then(|| marks.fills.get(&key).cloned())
                 .flatten()
@@ -58,6 +62,7 @@ impl ChartWorkspace {
                 .flatten()
                 .unwrap_or_default();
             chart.chart.set_cost_basis(basis);
+            chart.chart.set_statement_marks(statement_marks);
             chart.chart.set_ibkr_trades(fills);
             chart.chart.set_sold_options(options);
         }
@@ -209,6 +214,7 @@ mod tests {
         workspace.set_ibkr(&positions);
         workspace.sync_ibkr();
         assert_eq!(basis(&workspace, apple), Some(187.4));
+        assert_eq!(levels(&workspace, apple), vec![187.4]);
     }
 
     #[test]
@@ -220,6 +226,7 @@ mod tests {
         workspace.set_ibkr(&positions);
         workspace.sync_ibkr();
         assert_eq!(basis(&workspace, bitcoin), None);
+        assert!(levels(&workspace, bitcoin).is_empty());
     }
 
     #[test]
@@ -231,6 +238,7 @@ mod tests {
         workspace.set_ibkr(&positions);
         workspace.sync_ibkr();
         assert_eq!(basis(&workspace, berkshire), Some(402.5));
+        assert_eq!(levels(&workspace, berkshire), vec![402.5]);
     }
 
     #[test]
@@ -240,6 +248,23 @@ mod tests {
         let apple = chart(&mut workspace, DataSource::Alpaca, "AAPL");
         workspace.sync_ibkr();
         assert_eq!(basis(&workspace, apple), None);
+        assert!(levels(&workspace, apple).is_empty());
+    }
+
+    /// The level marks each chart was told the statement puts on it.
+    fn levels(workspace: &ChartWorkspace, id: u64) -> Vec<f64> {
+        workspace
+            .charts
+            .iter()
+            .find(|chart| chart.id == id)
+            .expect("chart")
+            .chart
+            .statement_marks()
+            .iter()
+            .map(|mark| match mark {
+                StatementMark::Level { price } => *price,
+            })
+            .collect()
     }
 
     fn fills(workspace: &ChartWorkspace, id: u64) -> Vec<f64> {

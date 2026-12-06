@@ -8,7 +8,7 @@ use super::data_table;
 use super::table_cache::TableCache;
 use crate::host::ibkr::IbkrSnapshot;
 use crate::i18n::{tr, tr_n};
-use crate::model::statement_columns::{SectionColumns, column_key};
+use crate::model::statement::columns::{SectionColumns, column_key};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, sheet, size};
 use crate::ui::theme;

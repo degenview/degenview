@@ -9,7 +9,7 @@ use crate::clock::now_ms;
 use crate::host::ibkr::IbkrSnapshot;
 use crate::i18n::tr;
 use crate::model::broker_views::ViewId;
-use crate::model::statement_view::{
+use crate::model::statement::view::{
     COST_BASIS_PRICE, CURRENCY, CellSpec, ColumnRef, MARK_PRICE, QUANTITY, RowFilter, SYMBOL, Sort,
     StatementView, TRADE_PRICE, ValueExpr, ViewColumn,
 };

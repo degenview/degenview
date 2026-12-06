@@ -8,7 +8,7 @@
 use super::table_cache::TableCache;
 use crate::host::ibkr::IbkrSnapshot;
 use crate::i18n::tr;
-use crate::model::statement_columns::SectionColumns;
+use crate::model::statement::columns::SectionColumns;
 use crate::ui::kit::table;
 use crate::ui::theme;
 use degenview_broker_core::{Cell, Section};
@@ -164,7 +164,7 @@ mod tests {
     /// gained is appended shown.
     #[test]
     fn the_table_follows_the_chosen_columns() {
-        use crate::model::statement_columns::{ColumnChoice, SectionColumns};
+        use crate::model::statement::columns::{ColumnChoice, SectionColumns};
 
         let choices = SectionColumns {
             columns: vec![
@@ -211,7 +211,7 @@ mod tests {
     /// hidden says so instead of drawing an empty box.
     #[test]
     fn a_missing_and_a_fully_hidden_table_say_so() {
-        use crate::model::statement_columns::{ColumnChoice, SectionColumns};
+        use crate::model::statement::columns::{ColumnChoice, SectionColumns};
 
         let choices = SectionColumns {
             columns: vec![
