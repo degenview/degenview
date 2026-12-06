@@ -186,7 +186,7 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   viewport is never presented, issues #622 and #733, and every other window shown only after its first
   painted frame): it is our own crate `degenview-eframe` (repository
   `degenview/eframe`, eframe 0.37 plus that diff), published to crates.io and pinned exactly in `Cargo.toml` as
-  `eframe = { package = "degenview-eframe", version = "=0.37.2" }`, so `cargo deny` and the checksum in
+  `eframe = { package = "degenview-eframe", version = "=0.37.3" }`, so `cargo deny` and the checksum in
   `Cargo.lock` cover it like any other crate. Remove it once egui ships the fix. Its default features are listed in
   `Cargo.toml` without `system_fonts` (the app picks its own fonts), and a direct `winit` line turns on
   winit's defaults, which that list cannot name; compare both with the new eframe on every upgrade.

@@ -65,7 +65,7 @@ dev-mock-broker = ["degenview-brokers/testing"]
 # The library is still called `eframe`, so `use eframe::...` is unchanged.
 # Its default features are listed, all but `system_fonts` (on-demand system font fallback, new in 0.37):
 # the app picks its own fonts (`ui::theme`).
-eframe = { package = "degenview-eframe", version = "=0.37.2", default-features = false, features = [
+eframe = { package = "degenview-eframe", version = "=0.37.3", default-features = false, features = [
     "accesskit",
     "clipboard",
     "default_fonts",
