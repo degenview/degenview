@@ -288,8 +288,8 @@ and CPU in the running app, hundreds of drawings or several Pine overlays togeth
 - Position-only linking of charts with different timeframes aligns the **right edge**. With
   different zoom the left edges differ by design.
 - Combined mode matches the time range at a **zoom**; a later pan moves the right edge and keeps
-  each chart's bar count, so across gaps (weekends) the left edges can drift a few bars until the
-  next zoom.
+  each chart's bar count, so across gaps (weekends) and over Volume Candles, whose uneven slots
+  hold more or fewer bars as they pan, the left edges can drift until the next zoom.
 - TradingView aligns charts when the option is switched on; here the first navigation does. This
   was chosen over jumping the charts under the user (the brief prefers it) and is unverified.
 - A chart drawn before the leader trails it by one frame (see above).

@@ -186,7 +186,7 @@ fn draw(ui: &mut Ui, group: Group, input: &Input<'_>, output: &mut Output) {
     let config = input.config;
     match group {
         Group::Area => {
-            let id = Id::new("studio-area");
+            let id = Id::unique("studio-area");
             if let Some(area) = kit::segments(ui, id, &area_options(input), config.area, true)
                 && (area != config.area || area == Area::Portion)
             {
@@ -194,7 +194,7 @@ fn draw(ui: &mut Ui, group: Group, input: &Input<'_>, output: &mut Output) {
             }
         }
         Group::Style => {
-            let id = Id::new("studio-style");
+            let id = Id::unique("studio-style");
             if let Some(style) = kit::segments(ui, id, &style_options(), config.style, true)
                 && style != config.style
             {
@@ -204,7 +204,7 @@ fn draw(ui: &mut Ui, group: Group, input: &Input<'_>, output: &mut Output) {
         Group::Size => {
             let enabled = config.size_enabled();
             let options = size_options(enabled);
-            let id = Id::new("studio-size");
+            let id = Id::unique("studio-size");
             if let Some(size) = kit::segments(ui, id, &options, size_shown(input), enabled)
                 && size != config.size
             {
@@ -274,7 +274,7 @@ fn include(ui: &mut Ui, input: &Input<'_>, output: &mut Output) {
         let usable = toggle.unavailable.is_none();
         let response = ui.interact(
             cell,
-            Id::new(("studio-include", index)),
+            Id::unique(("studio-include", index)),
             if usable {
                 Sense::click()
             } else {

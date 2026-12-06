@@ -105,6 +105,7 @@ pub(super) fn context_quote(context: &Value) -> Option<SourceQuote> {
         volume_kind: volume.map(|_| VolumeKind::QuoteCurrency),
         timestamp_ms: None,
         extended: None,
+        market_closed: false,
     })
 }
 

@@ -112,7 +112,7 @@ pub(super) fn show(
     let card = detail_height(&facts);
     state.detail_demand = Some(item.instrument.clone());
     let stock = snapshot.is_some();
-    let panel = egui::Panel::bottom(Id::new(("watchlist-detail", list.id, stock))).frame(
+    let panel = egui::Panel::bottom(Id::unique(("watchlist-detail", list.id, stock))).frame(
         egui::Frame::new()
             .fill(theme::chrome())
             .inner_margin(egui::Margin::ZERO),
@@ -433,7 +433,7 @@ pub(super) fn detail_panel(
         let badge = kit::paint_delay_badge(ui, ui.painter(), x, baseline - 10.0);
         ui.interact(
             badge,
-            Id::new(("watchlist-detail-delay", list.id)),
+            Id::unique(("watchlist-detail-delay", list.id)),
             Sense::hover(),
         )
         .on_hover_text(crate::model::labels::data_delay(delay));
@@ -475,7 +475,7 @@ pub(super) fn detail_panel(
     if let Some(basis) = shown.and_then(|shown| shown.change_basis) {
         ui.interact(
             at,
-            Id::new(("watchlist-detail-change", list.id)),
+            Id::unique(("watchlist-detail-change", list.id)),
             Sense::hover(),
         )
         .on_hover_text(basis.label());
@@ -557,7 +557,7 @@ pub(super) fn detail_panel(
         );
         ui.interact(
             rect,
-            Id::new(("watchlist-detail-note", list.id)),
+            Id::unique(("watchlist-detail-note", list.id)),
             Sense::hover(),
         )
         .on_hover_text(note);

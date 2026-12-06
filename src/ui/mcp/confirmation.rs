@@ -60,7 +60,7 @@ pub fn show(ctx: &egui::Context, pending: &[PendingView]) -> Option<Answer> {
     ctx.request_repaint_after(Duration::from_secs(1));
     let outcome = kit::alert(
         ctx,
-        Id::new("mcp-confirmation"),
+        Id::unique("mcp-confirmation"),
         &kit::Alert {
             icon: Icon::LockFill,
             tint: kit::ORANGE,

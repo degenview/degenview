@@ -340,7 +340,7 @@ impl ChartWorkspace {
         let title = tr!("Remove {chart}?", chart = chart.display_title());
         let result = crate::ui::kit::confirm(
             ctx,
-            egui::Id::new("remove-chart"),
+            egui::Id::unique("remove-chart"),
             &crate::ui::kit::Confirm {
                 icon: crate::ui::icons::Icon::Trash,
                 title: &title,
@@ -837,13 +837,13 @@ mod tests {
         };
 
         // Tab reaches the plot: focused, and no text is being typed.
-        ctx.memory_mut(|memory| memory.request_focus(egui::Id::new("plot")));
+        ctx.memory_mut(|memory| memory.request_focus(egui::Id::unique("plot")));
         place(&mut workspace);
         press_option(&mut workspace, &ctx, egui::Key::R);
         assert!(autoscaled(&workspace));
 
         let mut text = String::new();
-        let field = egui::Id::new("field");
+        let field = egui::Id::unique("field");
         ctx.memory_mut(|memory| memory.request_focus(field));
         let mut output = ctx.run_ui(Default::default(), |ui| {
             ui.add(egui::TextEdit::singleline(&mut text).id(field));
@@ -857,7 +857,7 @@ mod tests {
         // The modal counts from the frame after it is first drawn.
         for _ in 0..2 {
             let mut output = ctx.run_ui(Default::default(), |ui| {
-                egui::Modal::new(egui::Id::new("dialog")).show(ui.ctx(), |ui| {
+                egui::Modal::new(egui::Id::unique("dialog")).show(ui.ctx(), |ui| {
                     ui.label("dialog");
                 });
             });

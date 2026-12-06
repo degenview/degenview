@@ -96,6 +96,7 @@ fn parse(
                 extended: (listed.is_none() && !session::is_trading(now_ms))
                     .then(|| extended_quote(symbol, entry, price))
                     .flatten(),
+                market_closed: false,
             },
         );
     }

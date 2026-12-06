@@ -216,7 +216,7 @@ impl DrawingLayer {
         let mut action: Option<Action> = None;
         let mut restyled: Option<Drawing> = None;
 
-        egui::Area::new(Id::new("drawing-toolbar"))
+        egui::Area::new(Id::unique("drawing-toolbar"))
             .order(Order::Foreground)
             .pivot(pivot)
             .fixed_pos(anchor)
@@ -516,10 +516,10 @@ impl DrawingLayer {
         let mut chosen: Option<Action> = None;
         // The rows' widest, as the last frame drew them: a language with long words widens the
         // menu, which never starts narrower than `MENU_WIDTH`.
-        let widest_id = Id::new("drawing-menu-widest-row");
+        let widest_id = Id::unique("drawing-menu-widest-row");
         let remembered = ctx.data(|data| data.get_temp::<f32>(widest_id));
         let mut widest = 0.0;
-        let area = egui::Area::new(Id::new("drawing-menu"))
+        let area = egui::Area::new(Id::unique("drawing-menu"))
             .order(Order::Foreground)
             .fixed_pos(state.at + vec2(4.0, 4.0))
             .constrain(true)

@@ -160,7 +160,7 @@ pub fn glyph_response(
 fn toggle_button(ui: &mut egui::Ui, icon: Icon, label: &str, on: bool) -> egui::Response {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(CONTROL_HEIGHT), Sense::hover());
     let response = ui
-        .interact(rect, Id::new(("trade-toggle", label)), Sense::click())
+        .interact(rect, Id::unique(("trade-toggle", label)), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = accessibility::label(response, label);
     let wash = if response.is_pointer_button_down_on() {
@@ -241,7 +241,7 @@ fn primary_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> egui::Respon
 pub fn icon_button(ui: &mut egui::Ui, icon: Icon, label: &str, active: bool) -> egui::Response {
     glyph_response(
         ui,
-        Id::new(("trade-icon", icon as u32)),
+        Id::unique(("trade-icon", icon as u32)),
         icon,
         active,
         label,
@@ -420,7 +420,7 @@ fn chip(ui: &mut egui::Ui, chip: &Chip) -> Option<ChipPick> {
 }
 
 fn tabs<T: Copy + PartialEq>(ui: &mut egui::Ui, header: &Header<T>, tab: &mut T) {
-    kit::tab_bar_slim(ui, Id::new("trade-tab-bar"), header.tabs, tab);
+    kit::tab_bar_slim(ui, Id::unique("trade-tab-bar"), header.tabs, tab);
 }
 
 fn buttons<T>(ui: &mut egui::Ui, header: &Header<T>, events: &mut Vec<HeaderEvent>) {
@@ -435,7 +435,7 @@ fn buttons<T>(ui: &mut egui::Ui, header: &Header<T>, events: &mut Vec<HeaderEven
     if !header.more.is_empty() {
         let more = glyph_response(
             ui,
-            Id::new("trade-more"),
+            Id::unique("trade-more"),
             Icon::Ellipsis,
             false,
             tr!("More"),

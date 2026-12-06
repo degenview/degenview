@@ -10,7 +10,7 @@ mod related;
 
 use super::dashboards::{Tile, TilePick};
 use super::describe;
-use super::search::{market_kind, trading_kind};
+use super::search::{hit_kind, trading_kind};
 use super::{Item, PickKind, predictions};
 use crate::format;
 use crate::i18n::{tr, tr_n};
@@ -451,10 +451,13 @@ fn price_line(
     height
 }
 
-/// Whether the market trades now: crypto around the clock, a share when its market is open.
-/// `None` while a share's market has not said.
+/// Whether the market trades now: crypto around the clock, a share or a biquote market when its
+/// quote says so. `None` while it has not said.
 fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'static str, bool)> {
-    if MarketHours::for_source(result.source) == MarketHours::UsStock {
+    if MarketHours::for_source(result.source) == MarketHours::UsStock
+        // biquote publishes no hours and shuts some of its tokens too: only its quote says.
+        || result.source == DataSource::Biquote
+    {
         return match quote.map(|quote| quote.freshness) {
             Some(Freshness::Live) => Some((tr!("Market open"), true)),
             Some(Freshness::MarketClosed) => Some((tr!("Market closed"), false)),
@@ -507,7 +510,8 @@ fn listing_line(ui: &Ui, line: Rect, result: &SearchResult, quote: Option<&Watch
 /// `Binance · Spot`.
 fn venue_text(result: &SearchResult) -> String {
     let kind = match trading_kind(result) {
-        "" => market_kind(result.source),
+        // The kind of this market, which one source's markets need not share.
+        "" => hit_kind(result),
         kind => kind,
     };
     tr!(
@@ -603,6 +607,29 @@ fn signed_percent(percent: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_biquote_token_is_open_or_shut_as_its_quote_says() {
+        let token = SearchResult::new(DataSource::Biquote, "KOUSDT", "KOUSDT");
+        let quoted = |freshness| WatchlistQuote {
+            freshness,
+            ..WatchlistQuote::default()
+        };
+        let shut = status(&token, Some(&quoted(Freshness::MarketClosed)));
+        assert_eq!(shut.map(|(_, open)| open), Some(false));
+        let trading = status(&token, Some(&quoted(Freshness::Live)));
+        assert_eq!(trading.map(|(_, open)| open), Some(true));
+        assert_eq!(status(&token, None), None);
+    }
+
+    #[test]
+    fn a_biquote_market_is_named_for_its_own_kind() {
+        let named = |symbol| venue_text(&SearchResult::new(DataSource::Biquote, symbol, symbol));
+        assert_eq!(named("EURUSD"), "biquote · Forex");
+        assert_eq!(named("KOUSDT"), "biquote · Crypto");
+        assert_eq!(named("US500"), "biquote · Index");
+        assert_eq!(named("AAPL"), "biquote · Stock");
+    }
 
     #[test]
     fn changes_carry_their_sign() {

@@ -168,11 +168,11 @@ impl ChartWorkspace {
         // Cues sit above the cards, on the grid's own layer.
         let painter_ui = egui::Ui::new(
             ctx.clone(),
-            egui::Id::new("grid-drop-cues"),
+            egui::Id::unique("grid-drop-cues"),
             egui::UiBuilder::new()
                 .layer_id(egui::LayerId::new(
                     egui::Order::Foreground,
-                    egui::Id::new("grid-drop-cues-layer"),
+                    egui::Id::unique("grid-drop-cues-layer"),
                 ))
                 .max_rect(grid_rect),
         );
@@ -1086,7 +1086,7 @@ impl ChartWorkspace {
 
     /// Where the workspace notes whether a field is being typed into.
     pub(in crate::workspace) fn typing_id(&self) -> egui::Id {
-        egui::Id::new(("typing-over-charts", self.id))
+        egui::Id::unique(("typing-over-charts", self.id))
     }
 
     /// One press of Esc that no drawing or menu took lets go of one thing, the one taken up last:
