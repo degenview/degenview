@@ -1884,10 +1884,7 @@ mod tests {
             assert_eq!(names, expected, "{source:?}");
         }
         // Not a name: a keyword that is not a type's, or a literal.
-        for source in [
-            "for if = 0 to 2\n    x = 1\n",
-            "[1, b] = f()\n",
-        ] {
+        for source in ["for if = 0 to 2\n    x = 1\n", "[1, b] = f()\n"] {
             let (_, diagnostics) = parse(source);
             assert!(!diagnostics.is_empty(), "{source:?}");
         }
