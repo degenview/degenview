@@ -228,7 +228,9 @@ impl TrendLoader {
                 volume: trend::day_volume(&bars),
             }),
             Span::LastDay => fetch(DAY_CANDLE, DAY_CANDLES).map(|bars| {
-                let closes = if MarketHours::for_source(instrument.source) == MarketHours::UsStock {
+                let closes = if MarketHours::for_market(instrument.source, &symbol)
+                    == MarketHours::UsStock
+                {
                     trend::last_session_closes(&bars)
                 } else {
                     trend::last_day_closes(&bars)

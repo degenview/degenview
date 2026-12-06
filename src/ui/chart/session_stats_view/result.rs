@@ -312,6 +312,9 @@ fn footer(ui: &mut Ui, stats: &Stats, setting: &Setting) {
         MarketHours::Continuous => {
             tr!("A day is a UTC date: this market trades round the clock.").to_owned()
         }
+        MarketHours::TradingDay => {
+            tr!("A day is the trading day, from 17:00 to 17:00 in New York.").to_owned()
+        }
     });
     if setting.replay {
         lines
