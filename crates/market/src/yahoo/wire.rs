@@ -3,7 +3,7 @@
 
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use degenview_market_core::DataSource;
-use degenview_market_core::market::index;
+use degenview_market_core::market::{contract, index};
 use serde_json::Value;
 
 pub(super) const CHART_URL: &str = "https://query1.finance.yahoo.com/v8/finance/chart";
@@ -15,7 +15,9 @@ pub(super) const QUOTE_URL: &str = "https://query1.finance.yahoo.com/v7/finance/
 const US_EXCHANGES: [&str; 7] = ["NMS", "NGM", "NCM", "NYQ", "ASE", "PCX", "BTS"];
 
 /// Whether the market Yahoo describes as `symbol`'s is one this venue charts: one of the indices
-/// of [`index`], which must say it is an index in dollars, else a US stock or ETF.
+/// of [`index`], which must say it is an index in dollars, one of the futures and currency pairs of
+/// [`contract`], which must say it is that kind of market in its own currency, else a US stock or
+/// ETF.
 pub(super) fn is_charted(
     symbol: &str,
     exchange: Option<&str>,
@@ -24,6 +26,8 @@ pub(super) fn is_charted(
 ) -> bool {
     if index::find(symbol).is_some() {
         kind == Some("INDEX") && currency == Some("USD")
+    } else if let Some(contract) = contract::find(symbol) {
+        contract.is_described_by(kind, currency)
     } else {
         is_us_stock(exchange, kind, currency)
     }

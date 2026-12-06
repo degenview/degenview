@@ -22355,3 +22355,107 @@ msgid "{count} drawing isn’t shown on its chart’s interval, as in TradingVie
 msgid_plural "{count} drawings aren’t shown on their chart’s interval, as in TradingView"
 msgstr[0] "{count} Zeichnung wird wie in TradingView im Intervall ihres Charts nicht angezeigt"
 msgstr[1] "{count} Zeichnungen werden wie in TradingView im Intervall ihres Charts nicht angezeigt"
+
+#: src/graphics/prefs.rs
+msgid "Snappy"
+msgstr "Direkt"
+
+#: src/graphics/prefs.rs
+msgid "Smoother"
+msgstr "Flüssiger"
+
+#: src/graphics/prefs.rs
+msgid "Keeps the mouse feeling immediate."
+msgstr "Die Maus reagiert ohne Verzögerung."
+
+#: src/graphics/prefs.rs
+msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
+msgstr "Kann bei ausgelasteter GPU flüssiger aussehen, aber die Maus fühlt sich träger an."
+
+#: src/ui/settings/graphics.rs
+msgid "Mouse and display"
+msgstr "Maus und Anzeige"
+
+#: src/ui/settings/graphics.rs
+msgid "VSync"
+msgstr "VSync"
+
+#: src/ui/settings/graphics.rs
+msgid "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+msgstr "An koppelt das Zeichnen an die Bildwiederholrate. Aus kann sich auf manchen Computern direkter anfühlen, kann aber Bildrisse verursachen und bei Animationen mehr Strom verbrauchen."
+
+#: src/ui/settings/graphics.rs
+msgid "Feel"
+msgstr "Gefühl"
+
+#: src/ui/settings/graphics.rs
+msgid "Fine-tune how frames are queued. Most people can leave these alone."
+msgstr "Passe an, wie Bilder in die Warteschlange gestellt werden. Die meisten müssen hier nichts ändern."
+
+#: src/ui/settings/graphics.rs
+msgid "Buffering"
+msgstr "Pufferung"
+
+#: src/ui/settings/graphics.rs
+msgid "Graphics API"
+msgstr "Grafik-API"
+
+#: src/ui/settings/graphics.rs
+msgid "Which API starts the app first. A change needs a restart; if it cannot start, the app falls back to another."
+msgstr "Welche API die App zuerst startet. Eine Änderung braucht einen Neustart; lässt sie sich nicht starten, weicht die App auf eine andere aus."
+
+#: src/ui/settings/graphics.rs
+msgid "API"
+msgstr "API"
+
+#: src/ui/settings/graphics.rs
+msgid "Only change this if the app fails to start or still feels wrong."
+msgstr "Ändere das nur, wenn die App nicht startet oder sich weiterhin falsch anfühlt."
+
+#: src/ui/settings/graphics.rs
+msgid "Restart DegenView to use the new graphics API."
+msgstr "Starte DegenView neu, um die neue Grafik-API zu verwenden."
+
+#: src/ui/settings/graphics.rs
+msgid "This computer"
+msgstr "Dieser Computer"
+
+#: src/ui/settings/graphics.rs
+msgid "GPU"
+msgstr "GPU"
+
+#: src/ui/settings/graphics.rs
+msgid "In use"
+msgstr "In Verwendung"
+
+#: src/ui/settings/window.rs
+msgid "Graphics"
+msgstr "Grafik"
+
+#: src/ui/settings/window.rs
+msgid "If the mouse feels sticky inside DegenView, try turning VSync off."
+msgstr "Wenn sich die Maus in DegenView zäh anfühlt, schalte VSync aus."
+
+#: src/graphics/prefs.rs
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Futures"
+msgstr "Futures"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Currency pairs"
+msgstr "Währungspaare"
+
+#: src/model/watchlist/text.rs
+msgid "Not a future or currency pair DegenView charts"
+msgstr "Kein Future und kein Währungspaar, das DegenView darstellt"
+
+#: src/model/session_stats/mod.rs
+msgid "Trading days"
+msgstr "Handelstage"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the trading day, from 17:00 to 17:00 in New York."
+msgstr "Ein Tag ist der Handelstag, von 17:00 bis 17:00 Uhr in New York."

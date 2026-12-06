@@ -520,6 +520,55 @@ fn names_slugs_and_descriptions_round_trip() {
 }
 
 #[test]
+fn a_yahoo_future_or_currency_pair_keeps_trading_days_where_its_stocks_keep_the_session() {
+    use degenview_market_core::DataSource;
+    for (symbol, hours) in [
+        ("AAPL", MarketHours::UsStock),
+        ("^GSPC", MarketHours::UsStock),
+        ("GC=F", MarketHours::TradingDay),
+        ("EURUSD=X", MarketHours::TradingDay),
+    ] {
+        assert_eq!(
+            MarketHours::for_market(DataSource::Yahoo, symbol),
+            hours,
+            "{symbol}"
+        );
+    }
+    assert_eq!(
+        MarketHours::for_market(DataSource::Binance, "GC=F"),
+        MarketHours::Continuous
+    );
+}
+
+/// New York is on EST: the trading day opens Sunday 29 November at 22:00 UTC and is Monday's.
+#[test]
+fn bars_before_and_after_the_rollover_belong_to_the_trading_days_they_are_cut_by() {
+    let half_hour = HOUR / 2;
+    let monday_open = ms(2026, 11, 29, 22, 0);
+    let bars: Vec<Kline> = [
+        monday_open,
+        monday_open + half_hour,
+        // Monday 21:30 UTC, the last half hour before the rollover, then the rollover itself.
+        monday_open + 47 * half_hour,
+        monday_open + 48 * half_hour,
+    ]
+    .iter()
+    .map(|open| bar(*open, half_hour, 100.0, 101.0, 99.0, 100.5))
+    .collect();
+    let days = sessions(&bars, MarketHours::TradingDay, true);
+    assert_eq!(
+        days.iter()
+            .map(|day| (day.date, day.end - day.start))
+            .collect::<Vec<_>>(),
+        [((2026, 11, 30), 3), ((2026, 12, 1), 1)]
+    );
+    // Cut on the UTC date instead, the same bars split at midnight.
+    let utc = sessions(&bars, MarketHours::Continuous, true);
+    assert_eq!(utc.len(), 2);
+    assert_eq!(utc[0].end - utc[0].start, 2);
+}
+
+#[test]
 fn alpaca_is_a_us_stock_and_crypto_is_continuous() {
     use degenview_market_core::DataSource;
     assert_eq!(
