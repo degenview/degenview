@@ -1,9 +1,10 @@
 //! Symbol search: `v1/finance/search?q=` answers `{"quotes":[{"symbol","shortname","longname",
-//! "quoteType","exchange"}]}`. Only US stocks and ETFs are kept from it (a `.L` or `.DE` listing, a
-//! currency, a future and a crypto asset are others' to chart, and sit on other time grids). The
-//! indices are not asked for: they are the venue's own list
-//! ([`degenview_market_core::market::index`]), which knows the tickers Yahoo's search does not
-//! (`SPX` is `^GSPC`). Adapted from yfinance-rs (MIT), see `NOTICE.md`.
+//! "quoteType","exchange"}]}`. Only US stocks and ETFs are kept from it (a `.L` or `.DE` listing and
+//! a crypto asset are others' to chart, and sit on other time grids). The indices, futures and
+//! currency pairs are not asked for: they are the venue's own lists
+//! ([`degenview_market_core::market::index`], [`degenview_market_core::market::contract`]), which
+//! know the tickers Yahoo's search does not (`SPX` is `^GSPC`, `GOLD` is `GC=F`). Adapted from
+//! yfinance-rs (MIT), see `NOTICE.md`.
 
 use super::Yahoo;
 use super::auth::Auth;
@@ -12,6 +13,7 @@ use crate::error::ProviderError;
 use crate::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, StockListing, SymbolSearch};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::company_name;
+use degenview_market_core::market::contract::{self, Contract};
 use degenview_market_core::market::index::{self, StockIndex};
 use serde_json::Value;
 
@@ -29,14 +31,17 @@ impl SymbolSearch for Yahoo {
         Ok(found)
     }
 
-    /// The indices: their list is this venue's own, and their candles do not come through the
-    /// search, so a search Yahoo refuses (a rate limit) need not hide them.
+    /// The indices, futures and currency pairs: their lists are this venue's own, and their candles
+    /// do not come through the search, so a search Yahoo refuses (a rate limit) need not hide them.
     fn known_tickers(&self, query: &str) -> Found {
         let query = query.trim();
         if query.is_empty() {
             return Found::none();
         }
-        let hits = index::matching(query).map(index_hit).collect();
+        let hits = index::matching(query)
+            .map(index_hit)
+            .chain(contract::matching(query).map(contract_hit))
+            .collect();
         Found::ranked(hits, query.to_uppercase(), Cut::First(HITS))
     }
 }
@@ -59,10 +64,13 @@ impl Yahoo {
         if !is_symbol(ticker) {
             return Ok(None);
         }
-        // An index is named by the list, and listed on no exchange.
-        if let Some(index) = index::find(ticker) {
+        // An index, a future or a currency pair is named by its list, and listed on no exchange.
+        let named = index::find(ticker)
+            .map(|index| index.name)
+            .or_else(|| contract::find(ticker).map(|contract| contract.name));
+        if let Some(name) = named {
             return Ok(Some(StockListing {
-                company: index.name.to_owned(),
+                company: name.to_owned(),
                 exchange: None,
             }));
         }
@@ -81,6 +89,15 @@ fn index_hit(index: &StockIndex) -> SearchResult {
         DataSource::Yahoo,
         format!("{}{NAME_SEPARATOR}{}", index.symbol, index.name),
         index.symbol,
+    )
+}
+
+/// A listed future or currency pair as a hit: `GC=F — Gold`.
+fn contract_hit(contract: &Contract) -> SearchResult {
+    SearchResult::new(
+        DataSource::Yahoo,
+        format!("{}{NAME_SEPARATOR}{}", contract.symbol, contract.name),
+        contract.symbol,
     )
 }
 

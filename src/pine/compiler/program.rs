@@ -421,6 +421,16 @@ pub struct StatementEnd {
     pub end: crate::pine::SourcePosition,
 }
 
+/// What a call of a builtin function's name that is not (only) the builtin's may run.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Overload {
+    /// The declarations the type checker found the call can mean, each by the source offset where
+    /// it starts: the ones above the call, in the program that holds it.
+    pub declarations: Vec<usize>,
+    /// Whether the builtin takes the call when the values fit none of them.
+    pub or_builtin: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct CompiledProgram {
     pub source: String,
@@ -435,6 +445,9 @@ pub struct CompiledProgram {
     /// The function or method each call site was resolved to at compile time: call-site number to
     /// position among the top-level functions. A call the checker could not settle is absent.
     pub resolutions: HashMap<usize, usize>,
+    /// The calls that functions of a builtin's name take (`check::builtin_overloads`), by
+    /// call-site number. Shared, so that a run can hold one while it changes the session.
+    pub overload_calls: HashMap<usize, std::sync::Arc<Overload>>,
     /// The `fill()` call sites whose colours are all `const`.
     pub constant_fills: HashSet<usize>,
     /// What each `request.security` call of the script gives before its expression has a value, by

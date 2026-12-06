@@ -20,8 +20,8 @@ use crate::model::watchlist::{
     WatchlistSection,
 };
 use degenview_market_core::market::grammar::perpetual::split_market;
-use degenview_market_core::market::index;
 use degenview_market_core::market::venue::{self, VenueQuery};
+use degenview_market_core::market::{contract, index};
 use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -367,6 +367,7 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             Ok(item(source, &rest, &rest, &rest))
         }
         DataSource::Yahoo if rest.starts_with('^') => stock_index(&rest),
+        DataSource::Yahoo if rest.contains('=') => yahoo_contract(&rest),
         DataSource::Alpaca | DataSource::Yahoo => stock(source, &rest),
         DataSource::CoinGecko => {
             let id = rest.to_lowercase();
@@ -460,6 +461,18 @@ fn stock_index(symbol: &str) -> Result<WatchlistInstrument, String> {
         index.symbol,
         index.name,
         index.symbol,
+    ))
+}
+
+/// `GC=F`, `EURUSD=X`: one of the futures and currency pairs Yahoo charts here.
+fn yahoo_contract(symbol: &str) -> Result<WatchlistInstrument, String> {
+    let contract = contract::find(symbol)
+        .ok_or_else(|| tr!("Not a future or currency pair DegenView charts").to_owned())?;
+    Ok(item(
+        DataSource::Yahoo,
+        contract.symbol,
+        contract.name,
+        contract.symbol,
     ))
 }
 
@@ -578,6 +591,22 @@ mod tests {
         };
         assert_eq!(index.name, "S&P 500");
         assert_eq!(line_for(index), "YAHOO:^GSPC");
+    }
+
+    #[test]
+    fn a_yahoo_future_or_currency_pair_imports_under_its_name_and_exports_as_it_came() {
+        let parsed = parse("YAHOO:gc=f\nYAHOO:EURUSD=X\nYAHOO:ES=F\nALPACA:GC=F");
+        assert_eq!(
+            instruments(&parsed),
+            [("YAHOO", "GC=F"), ("YAHOO", "EURUSD=X")]
+                .map(|(source, symbol)| (source.to_owned(), symbol.to_owned()))
+        );
+        assert_eq!(parsed.skipped.len(), 2, "{:?}", parsed.skipped);
+        let Row::Instrument(gold) = &parsed.rows[0] else {
+            panic!("expected the future's row");
+        };
+        assert_eq!(gold.name, "Gold");
+        assert_eq!(line_for(gold), "YAHOO:GC=F");
     }
 
     #[test]
