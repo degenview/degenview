@@ -8,6 +8,8 @@
 
 mod book;
 mod engine;
+#[cfg(test)]
+mod live_tests;
 pub(in crate::service) mod provider;
 mod quote_stream;
 

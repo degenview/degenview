@@ -8,9 +8,12 @@
 
 mod wheel;
 
+use std::sync::Arc;
+
 use super::ChartCard;
 use crate::model::chart::viewport::{
-    ChartViewport, MIN_VISIBLE, PanGesture, PriceRange, VerticalViewport,
+    BarAxis, BarWidths, ChartViewport, HorizontalViewport, MIN_VISIBLE, PanGesture, PriceRange,
+    VerticalViewport,
 };
 use crate::ui::chart::buttons::NavAction;
 use degenview_market_core::Kline;
@@ -99,6 +102,8 @@ pub(super) struct Navigation<'a> {
     pub shown: Option<PriceRange>,
     pub total: usize,
     pub slot_width: f32,
+    /// Uneven slots (Volume Candles).
+    pub widths: Option<Arc<BarWidths>>,
     /// The free slots past the newest bar that share the plot with the bars shown.
     pub reserved: usize,
     /// The height the price scale spans: the plot's, less the part the header covers.
@@ -119,6 +124,13 @@ fn plot_pointer(shape: crate::model::PointerShape) -> Option<CursorIcon> {
         PointerShape::Crosshair => Some(CursorIcon::Crosshair),
         PointerShape::Arrow => None,
         PointerShape::Hidden => Some(CursorIcon::None),
+    }
+}
+
+impl Navigation<'_> {
+    /// What a horizontal limit or move is measured over.
+    fn bar_axis(&self) -> BarAxis<'_> {
+        BarAxis::new(self.total, self.reserved, self.widths.as_deref())
     }
 }
 
@@ -166,8 +178,7 @@ impl ChartCard {
             self.gesture = None;
         }
 
-        let total = nav.total;
-        self.viewport.horizontal.clamp(total);
+        self.viewport.horizontal.clamp(nav.bar_axis());
         self.set_cursor(ui, nav);
         escaped
     }
@@ -224,8 +235,13 @@ impl ChartCard {
             && pointer.is_some_and(|point| nav.regions.of(point) == Region::PriceAxis);
         if scroll.x.abs() > scroll.y.abs() {
             // Swiping right moves the chart right, as dragging does.
-            let bars = f64::from(scroll.x) / f64::from(nav.slot_width.max(1.0));
-            self.viewport.horizontal.scroll_by(bars, nav.total);
+            let horizontal = &mut self.viewport.horizontal;
+            horizontal.pan(
+                horizontal.right_offset,
+                scroll.x,
+                nav.slot_width.max(1.0),
+                nav.bar_axis(),
+            );
         }
         // Each wheel event is a step of its own, applied at once: egui's smoothed delta would
         // spread a notch over several frames and lose where one ends and the next begins.
@@ -279,7 +295,7 @@ impl ChartCard {
             horizontal.visible as f64
         };
         let wanted = from * factor;
-        horizontal.zoom_at(wanted.round() as usize, anchor, nav.reserved, nav.total);
+        horizontal.zoom_at(wanted.round() as usize, anchor, nav.bar_axis());
         self.zoom_exact = if wanted.round() as usize == horizontal.visible {
             wanted
         } else {
@@ -332,7 +348,7 @@ impl ChartCard {
                     (dx, dy),
                     nav.slot_width,
                     nav.scale_height,
-                    nav.total,
+                    nav.bar_axis(),
                     nav.logarithmic,
                 );
             }
@@ -348,7 +364,7 @@ impl ChartCard {
                 let factor = 2_f64.powf(-f64::from(dx) / f64::from(TIME_POINTS_PER_DOUBLING));
                 self.viewport
                     .horizontal
-                    .stretch(*origin_visible, factor, nav.total);
+                    .stretch(*origin_visible, factor, nav.bar_axis());
             }
         }
     }
@@ -420,45 +436,42 @@ impl ChartCard {
     }
 
     /// Applies a navigation button to the one viewport the wheel and the drag also drive.
-    pub(super) fn apply_navigation(&mut self, action: NavAction, total_candles: usize) {
+    pub(super) fn apply_navigation<'a>(&mut self, action: NavAction, axis: impl Into<BarAxis<'a>>) {
+        let axis = axis.into();
         let visible = self.viewport.horizontal.visible;
         let offset = self.viewport.horizontal.right_offset;
         let step = (visible / 5).max(1) as f64;
-        let maximum = total_candles.saturating_sub(MIN_VISIBLE) as f64;
+        let maximum = self.viewport.horizontal.offset_limits(axis).1;
         match action {
             NavAction::ZoomIn => self.set_zoom(
                 (visible as f32 * 0.8).round() as usize,
                 visible.saturating_sub(1),
-                total_candles,
+                axis,
             ),
-            NavAction::ZoomOut => self.set_zoom(
-                (visible as f32 * 1.25).round() as usize,
-                visible + 1,
-                total_candles,
-            ),
+            NavAction::ZoomOut => {
+                self.set_zoom((visible as f32 * 1.25).round() as usize, visible + 1, axis)
+            }
             // The chart's right edge moves back in time: older bars come into view.
             NavAction::ScrollLeft => {
-                self.viewport.horizontal.right_offset = (offset + step).min(maximum);
+                self.viewport.horizontal.right_offset = axis.moved(offset, step).min(maximum);
             }
             // The buttons stop at the newest bar; only a drag goes on into empty space.
             NavAction::ScrollRight => {
                 if offset > 0.0 {
-                    self.viewport.horizontal.right_offset = (offset - step).max(0.0);
+                    self.viewport.horizontal.right_offset = axis.moved(offset, -step).max(0.0);
                 }
             }
             NavAction::Reset => self.reset_view(),
         }
-        self.viewport.horizontal.clamp(total_candles);
+        self.viewport.horizontal.clamp(axis);
     }
 
     /// Sets how many candles are in view, at least one away from the current count when `forced`
     /// says where a rounded factor would stand still.
-    fn set_zoom(&mut self, wanted: usize, forced: usize, total_candles: usize) {
+    fn set_zoom(&mut self, wanted: usize, forced: usize, axis: BarAxis) {
         let visible = self.viewport.horizontal.visible;
         let next = if wanted == visible { forced } else { wanted };
-        self.viewport.horizontal.visible = next.clamp(
-            MIN_VISIBLE,
-            crate::model::chart::viewport::HorizontalViewport::max_visible(total_candles),
-        );
+        self.viewport.horizontal.visible =
+            next.clamp(MIN_VISIBLE, HorizontalViewport::max_visible(axis));
     }
 }

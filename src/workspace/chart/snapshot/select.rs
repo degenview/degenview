@@ -199,7 +199,7 @@ impl ChartWorkspace {
             self.snapshot.selecting = None;
             return false;
         }
-        let layer = portion_overlay::shield(ctx, Id::new(("snapshot-select", self.id)), grid);
+        let layer = portion_overlay::shield(ctx, Id::unique(("snapshot-select", self.id)), grid);
         let input = Input::read(ctx, layer.hovered());
         let bodies: Vec<Rect> = regions.iter().map(|region| region.body).collect();
         let area = union(regions.iter().map(|region| region.frame));

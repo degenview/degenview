@@ -3,7 +3,7 @@
 //! neutral plates behind labels and the handle faces.
 
 use super::Projection;
-use super::shape::{HandleSpot, LabelLook, LabelPlace, Screen, Tag, TextPlace};
+use super::shape::{HandleSpot, LabelLook, LabelPlace, PivotLabel, Screen, Tag, TextPlace};
 use crate::i18n::tr;
 use crate::model::Drawing;
 use crate::model::chart::kind::LineDash;
@@ -19,7 +19,7 @@ use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{ArrowReadout, HANDLE_RADIUS};
 use crate::ui::{chart::series, theme};
 use eframe::egui::{
-    self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind,
+    self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
     epaint::TextShape, pos2, vec2,
 };
 use std::f32::consts::FRAC_PI_2;
@@ -824,7 +824,11 @@ pub(super) fn paint(
             accent,
         );
     }
-    draw_labels(painter, screen, style, emphasis.selected);
+    // The plot reaches under the chart's header, which is painted over it: a note has the room
+    // below.
+    let mut room = painter.clip_rect();
+    room.min.y = room.min.y.max(proj.header_bottom);
+    draw_labels(painter, screen, style, emphasis.selected, room);
     if screen.arrow.is_some() {
         draw_arrow_extras(painter, screen, drawing, style, proj, emphasis.selected);
     }
@@ -922,6 +926,29 @@ fn paint_candle(painter: &Painter, candle: &super::shape::Candle) {
 
 /// Space (px) between a pivot and the name beside it.
 const LABEL_GAP: f32 = 7.0;
+
+/// Where a label whose plate is `outer` big goes, `along` px further along its push than at
+/// first. `room` is where a [`LabelPlace::Within`] label has to stay.
+pub(super) fn label_rect(label: &PivotLabel, outer: Vec2, along: f32, room: Rect) -> Rect {
+    let distance = match label.place {
+        LabelPlace::On | LabelPlace::Within => along,
+        LabelPlace::Beside => LABEL_GAP + outer.y / 2.0 + along,
+    };
+    let center = label.at + label.push * distance - label.edge * outer / 2.0;
+    let rect = Rect::from_center_size(center, outer);
+    if label.place != LabelPlace::Within {
+        return rect;
+    }
+    // The left and top edges win where the plate is bigger than the room.
+    rect.translate(vec2(
+        (room.right() - rect.right())
+            .min(0.0)
+            .max(room.left() - rect.left()),
+        (room.bottom() - rect.bottom())
+            .min(0.0)
+            .max(room.top() - rect.top()),
+    ))
+}
 /// Space (px) kept between two labels that would meet.
 const LABEL_CLEARANCE: f32 = 2.0;
 /// How many times a label gives way to the ones already placed before it stays where it is.
@@ -931,7 +958,13 @@ const LABEL_TRIES: usize = 5;
 /// text colour; a wave's are the text alone with a halo. Each is laid out here, where text can be
 /// sized, and gives way along its push to the labels already placed, so a ratio never sits on a
 /// neighbour's.
-fn draw_labels(painter: &Painter, screen: &Screen, style: &DrawingStyle, selected: bool) {
+fn draw_labels(
+    painter: &Painter,
+    screen: &Screen,
+    style: &DrawingStyle,
+    selected: bool,
+    room: Rect,
+) {
     if screen.labels.is_empty() {
         return;
     }
@@ -956,10 +989,7 @@ fn draw_labels(painter: &Painter, screen: &Screen, style: &DrawingStyle, selecte
         let step = outer.y + LABEL_CLEARANCE;
         let rect_at = |tries: usize| {
             let along = tries as f32 * step;
-            let center = match label.place {
-                LabelPlace::On => label.at + label.push * along,
-                LabelPlace::Beside => label.at + label.push * (LABEL_GAP + outer.y / 2.0 + along),
-            } - label.edge * outer / 2.0;
+            let center = label_rect(label, outer, along, room).center();
             Rect::from_center_size(pos2(snap(center.x), snap(center.y)), outer)
         };
         let mut rect = rect_at(0);

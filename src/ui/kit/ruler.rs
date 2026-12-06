@@ -225,7 +225,7 @@ pub fn ruler(ui: &mut Ui, spec: &Ruler<'_>) -> RulerOutput {
             });
         }
     }
-    let response = accessibility::label_as(response, egui::WidgetType::Slider, spec.name);
+    let response = accessibility::label_as(response, egui::Role::Slider, spec.name);
     response.widget_info(|| WidgetInfo::slider(spec.enabled, shown, spec.name));
     let response = if spec.enabled {
         response
@@ -357,7 +357,7 @@ mod tests {
                 got = Some(ruler(
                     ui,
                     &Ruler {
-                        id: Id::new("ruler"),
+                        id: Id::unique("ruler"),
                         label: "Width",
                         name: "Width",
                         value,
@@ -570,7 +570,7 @@ mod tests {
                 ruler(
                     ui,
                     &Ruler {
-                        id: Id::new("ruler"),
+                        id: Id::unique("ruler"),
                         label: "Width",
                         name: "Width",
                         value: 1.28,

@@ -267,14 +267,15 @@ impl PaperInstrument {
         display_name: impl Into<String>,
         source: DataSource,
     ) -> Self {
-        let asset_class = if source.trades_us_session() {
+        let symbol = symbol.into();
+        let whole_units = source.trades_whole_units(&symbol);
+        let asset_class = if whole_units {
             PaperAssetClass::Stock
         } else if source.is_prediction_market() {
             PaperAssetClass::Prediction
         } else {
             PaperAssetClass::Crypto
         };
-        let symbol = symbol.into();
         // A market whose quoted places are known is counted in them; any other has no tick of its
         // own here, and is counted finely enough for any price.
         let tick_size = match source {
@@ -284,7 +285,7 @@ impl PaperInstrument {
                 .quoted_decimals(&symbol)
                 .map_or(0.000_000_01, |places| 1.0 / 10f64.powi(i32::from(places))),
         };
-        let (minimum_quantity, quantity_increment) = if source.trades_us_session() {
+        let (minimum_quantity, quantity_increment) = if whole_units {
             (1.0, 1.0)
         } else {
             (0.000_000_01, 0.000_000_01)
@@ -771,6 +772,19 @@ mod tests {
         let prediction = instrument(DataSource::Polymarket);
         assert_eq!(prediction.asset_class, PaperAssetClass::Prediction);
         assert_eq!(prediction.tick_size, 0.001);
+    }
+
+    #[test]
+    fn a_biquote_share_trades_in_whole_shares_and_its_other_markets_do_not() {
+        let rules = |symbol| {
+            let market = PaperInstrument::chart(symbol, symbol, DataSource::Biquote);
+            (market.asset_class, market.quantity_increment)
+        };
+        assert_eq!(rules("AAPL"), (PaperAssetClass::Stock, 1.0));
+        for symbol in ["EURUSD", "BTCUSD", "AAPLUSDT", "US500"] {
+            assert_eq!(rules(symbol).0, PaperAssetClass::Crypto, "{symbol}");
+            assert!(rules(symbol).1 < 1.0, "{symbol}");
+        }
     }
 
     #[test]

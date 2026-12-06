@@ -34,6 +34,7 @@ No account. No subscription.
 - **Binance, Bybit and Bitget perpetual futures** (USDⓈ-M, linear and USDT-margined) next to spot, written `BTCUSDT.P`, with their own history and live candles, and on Binance and Bybit their order book.
 - **US stocks and ETFs** through Yahoo Finance with no key, or through Alpaca with a free key for its feed and longer intraday history.
 - **Forex, metals and index CFDs** through Oanda, in charts, symbol search and watchlists. Needs your Oanda account ID and access token, of a live or a practice account.
+- **Forex, metals, oil, indices, US shares, crypto and Turkish bazaar gold** from [biquote](https://biquote.io), with no key and nothing to set up. Prices are indicative and the chart history is short.
 - **Prediction markets** from Polymarket and Kalshi, charted as probabilities.
 - **Market-wide gauges** such as Crypto Fear and Greed and Altcoin Season.
 - **Live prices** streamed in real time, with watchlists and a quick symbol search on `⌘K` or `Ctrl+K`.

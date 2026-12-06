@@ -102,7 +102,7 @@ fn controls(ui: &mut Ui, context: &mut Context<'_>, bars: usize, armed_bar: Opti
     let typed = context.state.bar_input.trim();
     if bars > 0
         && typed.parse::<usize>().is_ok_and(|index| index >= bars)
-        && ui.memory(|memory| memory.has_focus(ui.id().with("bar-index")))
+        && ui.memory(|memory| memory.has_focus(ui.scope_id().with("bar-index")))
     {
         ui.label(kit::text(
             tr!("The bars are numbered 0 to {last}.", last = bars - 1),
@@ -115,7 +115,7 @@ fn controls(ui: &mut Ui, context: &mut Context<'_>, bars: usize, armed_bar: Opti
 
 /// The bar's index, typed or taken from a click on the chart.
 fn index_field(ui: &mut Ui, context: &mut Context<'_>, bars: usize, armed_bar: Option<usize>) {
-    let id = ui.id().with("bar-index");
+    let id = ui.scope_id().with("bar-index");
     let editing = ui.memory(|memory| memory.has_focus(id));
     if !editing {
         // Not being typed in, the field shows the bar the stop is on.

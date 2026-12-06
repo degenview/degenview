@@ -754,7 +754,7 @@ impl Strip {
             ctx,
             time: 0.0,
             state: MenuBarState {
-                editor_id: Id::new("test-editor"),
+                editor_id: Id::unique("test-editor"),
                 file: file_state(),
                 view: view_state(),
                 themes: EditorThemeHost::default(),
@@ -975,7 +975,7 @@ fn the_editor_keeps_the_keyboard_while_a_menu_is_up_if_it_had_it() {
 #[test]
 fn a_menu_opened_while_something_else_has_the_keyboard_leaves_it_there() {
     let mut strip = Strip::new();
-    let other = Id::new("the assistant's input");
+    let other = Id::unique("the assistant's input");
     strip.ctx.memory_mut(|memory| memory.request_focus(other));
     strip.frame(Vec::new());
     let edit = strip.at(Menu::Edit);

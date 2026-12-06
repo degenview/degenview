@@ -8,7 +8,7 @@ use crate::format;
 use crate::host::pine::chart::{
     ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
 };
-use crate::host::pine::declaration::Declarations;
+use crate::host::pine::declaration::{Declarations, ScriptDeclaration};
 use crate::i18n::tr;
 use crate::model::IndicatorKey;
 use crate::model::chart;
@@ -19,7 +19,7 @@ use crate::model::chart::look::Palette;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
-use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
+use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
@@ -83,9 +83,15 @@ fn visible_price_move(
     visible_count: usize,
     right_offset: f64,
     reserved: usize,
+    widths: Option<&BarWidths>,
 ) -> Option<(f64, f64)> {
-    let window =
-        chart::canvas::visible_window(candles.len(), visible_count, right_offset, reserved);
+    let window = chart::canvas::visible_window_of(
+        candles.len(),
+        visible_count,
+        right_offset,
+        reserved,
+        widths,
+    );
     let visible = candles.get(window.start..window.end)?;
     let (Some(first), Some(last)) = (visible.first(), visible.last()) else {
         return None;
@@ -396,6 +402,9 @@ pub struct ChartCard {
     market_volume: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
+    /// The width table of the bars measured last (Volume Candles), shared by every pass that
+    /// measures them.
+    width_cache: width_cache::WidthCache,
     /// The built-in indicators of the bars last painted. Behind a lock for painting, which only
     /// reads the card.
     indicator_cache: std::sync::Mutex<IndicatorCache>,
@@ -554,6 +563,7 @@ impl Default for ChartCard {
             timeframe: None,
             market_volume: true,
             time_axis: Default::default(),
+            width_cache: Default::default(),
             indicator_cache: Default::default(),
             countdown: None,
             extended: None,
@@ -746,7 +756,13 @@ impl ChartCard {
             self.viewport.horizontal.visible,
             self.viewport.horizontal.right_offset,
             self.reserved_slots(),
+            self.bar_widths(candles).as_deref(),
         )
+    }
+
+    /// What a horizontal limit or move of this chart over `bars` is measured against.
+    fn bar_axis<'a>(&self, bars: usize, widths: Option<&'a BarWidths>) -> BarAxis<'a> {
+        BarAxis::new(bars, self.reserved_slots(), widths)
     }
 
     /// The slots past the newest bar the plot keeps free: the right margin, or more where an
@@ -981,7 +997,7 @@ pub fn supports_alerts(source: DataSource) -> bool {
 /// is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves them alone.
 pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
     ctx.data_mut(|data| {
-        data.remove_temp::<bool>(egui::Id::new(crate::ui::drawing::layer::TABLE_CELL_FLAG))
+        data.remove_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
             .unwrap_or(false)
     })
 }
@@ -1040,6 +1056,7 @@ mod table;
 mod values_line;
 mod values_tooltip;
 mod view;
+mod width_cache;
 mod zoom_rect;
 pub use bar_marker::Scrolled;
 pub use zoom_rect::{ViewMove, ViewStep};

@@ -93,7 +93,7 @@ impl ChartCard {
             Vec2::new(ui.available_width(), self.header_height()),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
-                ui.dnd_drag_source(egui::Id::new(("chart-drag", drag_id)), drag_id, |ui| {
+                ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
                     let (rect, _) = ui.allocate_exact_size(Vec2::new(10.0, 20.0), Sense::hover());
                     let color = theme::text_secondary().gamma_multiply(0.7);
                     for x in [-2.0, 2.0] {

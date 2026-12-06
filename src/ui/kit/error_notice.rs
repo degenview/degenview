@@ -36,7 +36,7 @@ impl<'a> ErrorNotice<'a> {
             detail_lines: 3,
             retry: None,
             dismiss: false,
-            id: Id::new(("error-notice", id)),
+            id: Id::unique(("error-notice", id)),
         }
     }
 

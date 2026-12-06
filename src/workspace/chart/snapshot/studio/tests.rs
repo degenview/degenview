@@ -522,7 +522,7 @@ trait RectAt {
 impl RectAt for Rig {
     fn rect_at(&self, id: &str, index: usize) -> Pos2 {
         self.ctx
-            .read_response(Id::new(id).with(index))
+            .read_response(Id::unique(id).with(index))
             .expect("a widget")
             .rect
             .center()
