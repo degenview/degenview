@@ -55,6 +55,23 @@ impl Placement {
         }
     }
 
+    /// `builder` opened where and how big this placement says. A window to open maximized is
+    /// created maximized, so its first frame is drawn at the size it is shown at; it is still at
+    /// its saved place, so the OS puts it on the display it was left on. Fullscreen is not asked
+    /// for here: a window made fullscreen from the start opens on the main display, so it is
+    /// switched into it after it has drawn (see [`Opening`]). Where the OS ignores the maximized
+    /// window, the same switch maximizes it.
+    pub fn apply(self, builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
+        let mut builder = builder.with_inner_size(self.size);
+        if let Some(position) = self.position {
+            builder = builder.with_position(position);
+        }
+        if self.mode == WindowMode::Maximized {
+            builder = builder.with_maximized(true);
+        }
+        builder
+    }
+
     /// The first window as the user last left it, where that can be used on these displays.
     pub fn from_saved(saved: &SavedWindow, screens: &Layout, area: Option<Rect>) -> Option<Self> {
         let area = area.map(|area| [area.min.x, area.min.y, area.width(), area.height()]);
@@ -1533,6 +1550,23 @@ mod tests {
         assert_eq!(leave.size, vec2(1300.0, 800.0));
         assert_eq!(leave.position, Some(pos2(120.0, 80.0)));
         assert!(host.lock().leaving().is_none(), "only once");
+    }
+
+    #[test]
+    fn only_a_maximized_placement_builds_a_maximized_window() {
+        let at = |mode| Placement {
+            position: Some(pos2(120.0, 80.0)),
+            size: vec2(1300.0, 800.0),
+            mode,
+        };
+        let build = |mode| at(mode).apply(egui::ViewportBuilder::default());
+        let maximized = build(WindowMode::Maximized);
+        assert_eq!(maximized.maximized, Some(true));
+        assert_eq!(maximized.position, Some(pos2(120.0, 80.0)));
+        assert_eq!(maximized.inner_size, Some(vec2(1300.0, 800.0)));
+        assert_eq!(build(WindowMode::Normal).maximized, None);
+        assert_eq!(build(WindowMode::Fullscreen).maximized, None);
+        assert_eq!(build(WindowMode::Fullscreen).fullscreen, None);
     }
 
     #[test]
