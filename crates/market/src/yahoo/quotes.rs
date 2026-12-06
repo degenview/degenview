@@ -10,12 +10,12 @@ use super::wire::{LIST_STATUSES, QUOTE_URL, is_charted, is_symbol, json};
 use crate::error::ProviderError;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::number as raw_number;
-use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::{
     ExtendedQuote, ExtendedSession, SourceQuote, VolumeKind,
 };
-use degenview_market_core::market::{index, session};
+use degenview_market_core::market::session;
+use degenview_market_core::{DataSource, Timeframe};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
@@ -48,8 +48,9 @@ impl QuoteSource for Yahoo {
 
 /// `{"quoteResponse":{"result":[{"symbol","regularMarketPrice","regularMarketPreviousClose",…}]}}`,
 /// keyed by the symbol as Yahoo writes it, in capitals.
-/// A symbol that is neither a listed index nor a US stock or ETF priced in dollars (`VOD.L` is a London share priced in
-/// pence) is left out of the prices and named among the ones refused.
+/// A symbol that is neither a listed index, future or currency pair nor a US stock or ETF priced in
+/// dollars (`VOD.L` is a London share priced in pence) is left out of the prices and named among the
+/// ones refused.
 fn parse(
     body: &str,
     now_ms: i64,
@@ -80,10 +81,9 @@ fn parse(
         else {
             continue;
         };
-        let listed = index::find(symbol);
         let volume = raw_number(entry.get("regularMarketVolume"))
             // A day's figure, as a daily bar's.
-            .filter(|_| listed.is_none_or(|index| index.has_volume(false)));
+            .filter(|_| DataSource::Yahoo.provides_volume(symbol, Timeframe::DAY_1));
         quotes.insert(
             symbol.to_uppercase(),
             SourceQuote {
@@ -93,7 +93,8 @@ fn parse(
                 volume_24h: volume,
                 volume_kind: volume.map(|_| VolumeKind::Shares),
                 timestamp_ms: seconds(entry.get("regularMarketTime")),
-                extended: (listed.is_none() && !session::is_trading(now_ms))
+                // Only a stock has a pre and post market.
+                extended: (DataSource::Yahoo.is_stock(symbol) && !session::is_trading(now_ms))
                     .then(|| extended_quote(symbol, entry, price))
                     .flatten(),
             },

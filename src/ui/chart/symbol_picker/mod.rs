@@ -645,7 +645,17 @@ impl SymbolPicker {
             .map(RecentMarket::result)
             .filter(in_scope)
             .collect();
-        if recent.is_empty() {
+        if recent.is_empty() && self.scope == Scope::Forex {
+            // The popular markets are crypto and stocks: the forex tab offers the markets Yahoo
+            // lists, which are few and all known.
+            Rows::of(
+                search::yahoo_contracts()
+                    .into_iter()
+                    .filter(in_scope)
+                    .collect(),
+                Some(tr!("Futures and currency pairs")),
+            )
+        } else if recent.is_empty() {
             Rows::of(
                 search::popular().into_iter().filter(in_scope).collect(),
                 Some(tr!("Popular")),

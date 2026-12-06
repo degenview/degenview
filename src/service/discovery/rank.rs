@@ -170,12 +170,17 @@ fn quote_order(result: &SearchResult) -> usize {
     }
 }
 
-/// Whether `needle` is one of the tickers people know the index `result` by.
+/// Whether `needle` is one of the tickers people know the index, future or currency pair `result`
+/// is by.
 fn is_index_ticker(result: &SearchResult, needle: &str) -> bool {
     result
         .source
         .index(&result.full_symbol)
         .is_some_and(|index| index.is_ticker(needle))
+        || result
+            .source
+            .contract(&result.full_symbol)
+            .is_some_and(|contract| contract.is_ticker(needle))
 }
 
 fn tier(result: &SearchResult, needle: &str) -> u8 {
