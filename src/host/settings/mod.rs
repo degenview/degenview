@@ -4,6 +4,9 @@
 //! reach outside the settings it owns (notifications, login items, alert reference bookkeeping) are
 //! handed back to the caller.
 
+pub mod graphics;
+
+use crate::graphics::prefs::{BackendChoice, GraphicsPrefs};
 use crate::i18n::tr;
 use crate::model::alert::{AlertNotificationSettings, AlertRuntimeHealth};
 use crate::model::webhook::{EndpointId, WebhookDeliveryResult, WebhookEndpoint};
@@ -20,6 +23,7 @@ use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
 use crate::store::frame_cache::ChangeCached;
 use crate::ui::settings::card::StatusMessage;
+use crate::ui::settings::graphics::GraphicsAction;
 use crate::ui::settings::network::NetworkAction;
 use crate::ui::settings::snapshots::SnapshotsAction;
 use crate::ui::settings::storage::StorageAction;
@@ -45,6 +49,8 @@ pub enum SettingsHostAction {
     QuitForUpdate,
     /// Quit and open the app again, for a choice that only applies at startup (the language).
     Restart,
+    /// Graphics prefs were saved; the app applies the surface on its next frame.
+    ApplyGraphics(GraphicsPrefs),
 }
 
 /// What the Storage page's background work reports back, on the UI thread's next frame.
@@ -96,6 +102,12 @@ pub struct SettingsHost {
     network_config: ChangeCached<ProxyConfig>,
     /// The saved SEC contact address, read again only after a write.
     sec_contact: ChangeCached<String>,
+    /// The `graphics.prefs` setting the Graphics page shows, read again only after a write.
+    graphics_prefs: ChangeCached<GraphicsPrefs>,
+    /// The GPU and API this launch runs on, and the API choice it started with (set by the app).
+    graphics_adapter: String,
+    graphics_active_backend: String,
+    graphics_started_with: BackendChoice,
     /// When the snapshot choices were last read again, for what iCloud Sync applied meanwhile.
     snapshots_read_at: Option<std::time::Instant>,
     state: SettingsState,
@@ -121,6 +133,19 @@ impl SettingsHost {
             tab_titles,
             ..Self::default()
         }
+    }
+
+    /// Fills the Graphics page's "This computer" lines from the adapter chosen at start, and
+    /// records which API choice this launch started with (the page says when a change needs a restart).
+    pub fn set_graphics_info(
+        &mut self,
+        adapter: impl Into<String>,
+        active_backend: impl Into<String>,
+        started_with: BackendChoice,
+    ) {
+        self.graphics_adapter = adapter.into();
+        self.graphics_active_backend = active_backend.into();
+        self.graphics_started_with = started_with;
     }
 
     pub fn is_open(&self) -> bool {
@@ -242,6 +267,9 @@ impl SettingsHost {
                 .setting::<String>(fundamentals::CONTACT_KEY)
                 .unwrap_or_default()
         });
+        let graphics_prefs = *self
+            .graphics_prefs
+            .get(store.change_stamp(), || graphics::load(store));
         let proxy_status = proxy::status();
         self.collect_network();
         let input = SettingsInput {
@@ -264,6 +292,12 @@ impl SettingsHost {
                 config: &network_config,
                 status: &proxy_status,
             },
+            graphics: crate::ui::settings::graphics::GraphicsInput {
+                prefs: graphics_prefs,
+                adapter: &self.graphics_adapter,
+                active_backend: &self.graphics_active_backend,
+                started_with: self.graphics_started_with,
+            },
             sec_contact: &sec_contact,
             updates,
             sync,
@@ -282,6 +316,7 @@ impl SettingsHost {
                 SettingsAction::Tiingo(action) => self.apply_tiingo(action, store, ctx),
                 SettingsAction::Snapshots(action) => self.apply_snapshots(action, store),
                 SettingsAction::Network(action) => self.apply_network(action, store, ctx),
+                SettingsAction::Graphics(action) => self.apply_graphics(action, store, &mut out),
                 SettingsAction::SetSecContact(contact) => {
                     self.state.sec_edgar.status =
                         match store.set_setting(fundamentals::CONTACT_KEY, &contact) {
@@ -361,6 +396,26 @@ impl SettingsHost {
             }
         }
         out
+    }
+
+    /// Saves graphics prefs and asks the app to apply the surface on its next frame.
+    fn apply_graphics(
+        &mut self,
+        action: GraphicsAction,
+        store: &Store,
+        out: &mut Vec<SettingsHostAction>,
+    ) {
+        let GraphicsAction::Save(prefs) = action;
+        if let Err(error) = graphics::save(store, prefs) {
+            self.state.graphics.status = Some(StatusMessage::error(tr!(
+                "Could not save the settings: {error}",
+                error = error
+            )));
+            return;
+        }
+        self.state.graphics.status = None;
+        self.graphics_prefs = ChangeCached::default();
+        out.push(SettingsHostAction::ApplyGraphics(prefs));
     }
 
     /// Saves the proxy setting and hands it to the proxy worker, which applies it whether or not

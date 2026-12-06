@@ -62,18 +62,26 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   - **The footer names the market** Return adds, resolved from the highlighted row: "Add Binance ·
     BTCUSDT to Favorites" (the venue as `lookup::short_name` says it, so "Alpaca (IEX)" is "Alpaca",
     then the row's name; an event's title for a prediction market).
-- **Tabs** All, Stocks, Indices, Crypto, Forex, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
+- **Tabs** All, Stocks, Indices, Crypto, Forex, Futures, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
   and a filter pull-down at their right: the exchange ("All venues"), the prediction provider, or on
   Dashboards the portfolio ("All Portfolios"). With venues of several categories the venue list is headed
   "Crypto exchanges", "DEX & aggregators" and "Stocks & forex" (`search::venue_group`). All is every
   spot and index market together; prediction markets and CoinMarketCap's gauges never appear in All
-  or Watchlists. Futures, commodities and ETF tabs are not offered because no provider here lists
-  them.
+  or Watchlists. There is no ETF tab; Yahoo's few futures have their own, and its currency pairs are
+  under Forex.
   - **Indices** lists stock market indices (`DataSource::is_index`): Yahoo's (`^GSPC`, found as
     `SPX` too; see [Market data](agent-guides/market-data.md)) and Oanda's and Tiingo's CFDs on
     them. They say "Index" and are in All too; Yahoo's are not under Stocks, and the CFDs stay
     under Forex. With the box empty the tab lists all of Yahoo's, not the recent picks.
     `Scope::includes` says which venues a tab asks, `Scope::shows` which of their hits it lists.
+  - **Forex** lists Oanda's and Tiingo's currency pairs, metals and index CFDs and Yahoo's own list of
+    currency pairs (`EURUSD=X`), from `market::contract` (found by `EURUSD` too). Yahoo's rows say
+    "Forex". With the box empty, and nothing recent, the tab lists Yahoo's pairs
+    (`search::yahoo_contracts`).
+  - **Futures** lists Yahoo's own list of futures (`GC=F` gold, `CL=F` WTI, `BZ=F` Brent, found by
+    `GOLD`, `BRENT` too) and nothing else: the venue pull-down offers only Yahoo, and Oanda's and
+    Tiingo's metal and oil CFDs stay under Forex. Rows say "Futures". With the box empty, and
+    nothing recent, all of them are listed. Neither tab's Yahoo rows are under Stocks.
   - **Watchlists** lists the markets of the user's watchlists, one captioned group per list in the
     list's own order (`watchlists.rs`); nothing is searched, the box filters by ticker, asset or
     company, and the venue filter applies. Lists holding only prediction markets, indices or portfolio

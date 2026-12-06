@@ -343,9 +343,12 @@ impl DataSource {
     }
 
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
-    /// provider, so this is what everything outside this crate asks. Only `^VIX` has hours other
-    /// than its source's.
+    /// provider, so this is what everything outside this crate asks. Yahoo's futures and currency
+    /// pairs keep the forex trading day, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
+        if self.contract(symbol).is_some() {
+            return Grid::Forex;
+        }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
@@ -430,6 +433,21 @@ impl DataSource {
     /// holidays that nothing here knows, so a countdown would run through a closed market.
     pub fn counts_down_bars(self) -> bool {
         !self.natives().is_empty() && self.grid() == Grid::Utc
+    }
+
+    /// Whether the bars of the market `symbol` names close on a clock a countdown can follow: the
+    /// source's ([`Self::counts_down_bars`]), or a Yahoo future or currency pair, whose day is the
+    /// forex trading day and whose hours are known ([`Self::trades_at`]), so the count stops where
+    /// the market shuts.
+    pub fn counts_down_bars_of(self, symbol: &str) -> bool {
+        self.counts_down_bars() || self.contract(symbol).is_some()
+    }
+
+    /// Whether the market `symbol` names trades at `t_ms`, where its hours are known: a Yahoo
+    /// future or currency pair's. Any other market is taken to, as a source's candles say.
+    pub fn trades_at(self, symbol: &str, t_ms: i64) -> bool {
+        self.contract(symbol)
+            .is_none_or(|contract| contract.trades_at(t_ms))
     }
 
     /// Whether a countdown needs the provider to answer that the market is trading: biquote

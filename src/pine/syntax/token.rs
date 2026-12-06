@@ -227,6 +227,20 @@ pub enum TokenKind {
     Arrow,
 }
 
+impl TokenKind {
+    /// The name this token gives a variable, loop counter, tuple element, function or method: an
+    /// identifier, or the keyword of a type, which TradingView lets name any of them (`int = 1`,
+    /// `for int = 0 to 2`, `[int, b] = f()`, `int(x) => …`). Everything that decides which token
+    /// names a declaration asks this, the parser and the editor's symbol table alike.
+    pub fn declared_name(&self) -> Option<&str> {
+        match self {
+            Self::Identifier(name) => Some(name),
+            Self::TypeKeyword(kind) => Some(kind.name()),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Token {
     pub kind: TokenKind,

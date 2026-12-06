@@ -568,6 +568,14 @@ impl DegenViewApp {
                             }
                             ui.ctx().request_repaint();
                         }
+                        SettingsHostAction::ApplyGraphics(prefs) => {
+                            if let Ok(mut pending) = app_actions.lock() {
+                                pending.push(AppAction::ApplyGraphics(prefs));
+                            }
+                            // The surface is applied in the root's `logic`, which Settings'
+                            // own repaint does not run.
+                            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+                        }
                         SettingsHostAction::OpenLoginItems => {
                             BackgroundAlertService::open_login_items();
                         }
