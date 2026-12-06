@@ -418,11 +418,27 @@ error reporting the zone missing is judged the same way at once. Zone changes ar
 they are asked for, dropped whatever comes of it, and one found in the engine's saved state at start
 is dropped too: carried out later, it would remake deleted data, or delete it.
 
-Not covered: data deleted and then uploaded again before a Mac looks. On CloudKit such a Mac is told
-nothing of the deletion and is only listed the new records, so it sees ordinary changes; if it then
-catches up from scratch (60 days away, or an expired checkpoint), what the new data lacks is removed
-under the usual catch-up rules. Telling the two apart needs an identity for the data in iCloud, which
-no record carries yet (`sync_state.dataset_id` is unused).
+Data deleted and then uploaded again before a Mac looks. On CloudKit such a Mac is told nothing of
+the deletion and is only listed the new records, so on its own it would see ordinary changes, and a
+catch-up from scratch (60 days away, or an expired checkpoint) would remove what the new data lacks.
+The data therefore carries an identity: one record, `setting.sync.dataset` (`DATASET_RECORD`), whose
+payload is `{"id": ...}`. A Mac that is joined and has no `sync_state.dataset_id` uploads one after a
+fetch has completed (`dataset_change`, staged under the reserved `DATASET_SEQ`, create-only, so two
+Macs that make one at once end with the first: the other gets a conflict and adopts that id). A Mac
+that finds a marker adopts its id when it has none; when it knew another id it pauses with the
+"iCloud data was deleted" question (`pause_for_deleted_data`) and removes nothing, and what the rest of that
+fetch brings is dropped (every batch that arrives while the question is open). Answering "upload again" clears the id (`reset_sync_data`), so the Mac takes up
+whatever is there and makes a marker if there is none; "Use iCloud's data" does the same. A reset of
+encrypted data also clears the id: what is uploaded after it is new data.
+
+The marker is not an item: it is taken out of a fetch before the items are applied, its deletion is
+ignored, and an older version keeps it as one unreadable inbox row that is not counted as needing
+attention. It needs no CloudKit schema change. No marker is no evidence, since data uploaded by a
+version without markers has none: such a re-upload, onto a Mac that has an id, is not noticed (test
+`data_uploaded_again_by_a_version_without_ids_is_not_noticed`), and when a Mac of a newer version later
+makes a marker for that data, the Mac that knew an older id is asked then. Records of that data
+that arrive in a batch before the marker's are applied as ordinary changes. A database with no id yet does not
+pause on a missing marker either; it makes one.
 
 ## Privacy
 
