@@ -22301,14 +22301,6 @@ msgid "On locks drawing to the screen refresh. Off can feel snappier on some com
 msgstr "An koppelt das Zeichnen an die Bildwiederholrate. Aus kann sich auf manchen Computern direkter anfühlen, kann aber Bildrisse verursachen und bei Animationen mehr Strom verbrauchen."
 
 #: src/ui/settings/graphics.rs
-msgid "Hide Advanced"
-msgstr "Erweitert ausblenden"
-
-#: src/ui/settings/graphics.rs
-msgid "Advanced"
-msgstr "Erweitert"
-
-#: src/ui/settings/graphics.rs
 msgid "Feel"
 msgstr "Gefühl"
 
@@ -22357,8 +22349,8 @@ msgid "Graphics"
 msgstr "Grafik"
 
 #: src/ui/settings/window.rs
-msgid "If the mouse feels sticky inside DegenView, try turning VSync off. Open Advanced only if you still need to tune it."
-msgstr "Wenn sich die Maus in DegenView zäh anfühlt, schalte VSync aus. Öffne „Erweitert“ nur, wenn du noch weiter anpassen musst."
+msgid "If the mouse feels sticky inside DegenView, try turning VSync off."
+msgstr "Wenn sich die Maus in DegenView zäh anfühlt, schalte VSync aus."
 
 #: src/graphics/prefs.rs
 msgid "Automatic"

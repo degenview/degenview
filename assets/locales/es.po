@@ -22240,14 +22240,6 @@ msgid "On locks drawing to the screen refresh. Off can feel snappier on some com
 msgstr "Activado sincroniza el dibujo con la frecuencia de la pantalla. Desactivado puede sentirse más ágil en algunos ordenadores, pero puede producir desgarros y consumir más energía mientras algo se anima."
 
 #: src/ui/settings/graphics.rs
-msgid "Hide Advanced"
-msgstr "Ocultar avanzado"
-
-#: src/ui/settings/graphics.rs
-msgid "Advanced"
-msgstr "Avanzado"
-
-#: src/ui/settings/graphics.rs
 msgid "Feel"
 msgstr "Sensación"
 
@@ -22296,8 +22288,8 @@ msgid "Graphics"
 msgstr "Gráficos"
 
 #: src/ui/settings/window.rs
-msgid "If the mouse feels sticky inside DegenView, try turning VSync off. Open Advanced only if you still need to tune it."
-msgstr "Si el ratón se siente pegajoso dentro de DegenView, prueba a desactivar VSync. Abre Avanzado solo si aún necesitas ajustarlo."
+msgid "If the mouse feels sticky inside DegenView, try turning VSync off."
+msgstr "Si el ratón se siente pegajoso dentro de DegenView, prueba a desactivar VSync."
 
 #: src/graphics/prefs.rs
 msgid "Automatic"

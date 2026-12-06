@@ -1,4 +1,4 @@
-//! Settings ▸ Graphics: VSync and related display options, with Advanced for power users.
+//! Settings ▸ Graphics: VSync, how frames are queued, the graphics API, and the GPU in use.
 
 use crate::graphics::prefs::{BackendChoice, DisplaySync, FrameQueue, GraphicsPrefs};
 use crate::i18n::tr;
@@ -7,7 +7,7 @@ use crate::ui::kit;
 use crate::ui::settings::card::{self, StatusMessage};
 use crate::ui::settings::window::{section, status_message};
 use crate::ui::theme;
-use eframe::egui::{self, Sense};
+use eframe::egui;
 
 /// What the page asks the host to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,8 +32,6 @@ pub struct GraphicsState {
     draft: GraphicsPrefs,
     /// The saved prefs the draft was last aligned with.
     seen: GraphicsPrefs,
-    /// Advanced section is open.
-    advanced_open: bool,
     pub status: Option<StatusMessage>,
 }
 
@@ -90,11 +88,8 @@ fn body_with(
         );
     });
 
-    ui.add_space(16.0);
-    if advanced_toggle(ui, &mut state.advanced_open) {
-        ui.add_space(12.0);
-        advanced(ui, state, input, choices, actions);
-    }
+    ui.add_space(22.0);
+    tuning(ui, state, input, choices, actions);
 
     if let Some(status) = &state.status {
         ui.add_space(12.0);
@@ -102,32 +97,7 @@ fn body_with(
     }
 }
 
-fn advanced_toggle(ui: &mut egui::Ui, open: &mut bool) -> bool {
-    let label = if *open {
-        tr!("Hide Advanced")
-    } else {
-        tr!("Advanced")
-    };
-    let response = ui.add(
-        egui::Label::new(
-            egui::RichText::new(label)
-                .size(kit::size::SUBHEADLINE + 1.0)
-                .underline()
-                .color(theme::text_secondary()),
-        )
-        .selectable(false)
-        .sense(Sense::click()),
-    );
-    if response
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .clicked()
-    {
-        *open = !*open;
-    }
-    *open
-}
-
-fn advanced(
+fn tuning(
     ui: &mut egui::Ui,
     state: &mut GraphicsState,
     input: &GraphicsInput<'_>,
@@ -315,7 +285,6 @@ mod tests {
     fn the_page_is_translated_and_fits_in_the_pseudo_locale() {
         with_locale(Locale::PSEUDO, || {
             let mut state = GraphicsState {
-                advanced_open: true,
                 ..GraphicsState::default()
             };
             let (output, _) = draw(
@@ -345,7 +314,6 @@ mod tests {
     fn the_restart_note_shows_while_the_saved_api_differs_from_the_running_one() {
         let note = "Restart DegenView to use the new graphics API.";
         let mut state = GraphicsState {
-            advanced_open: true,
             ..GraphicsState::default()
         };
         let chosen = GraphicsPrefs {
@@ -361,7 +329,6 @@ mod tests {
 
         // After a restart the running API is the choice.
         let mut state = GraphicsState {
-            advanced_open: true,
             ..GraphicsState::default()
         };
         let (output, _) = draw(&mut state, &input(chosen, BackendChoice::Vulkan));
@@ -371,7 +338,6 @@ mod tests {
     #[test]
     fn the_page_saves_nothing_until_a_control_changes() {
         let mut state = GraphicsState {
-            advanced_open: true,
             ..GraphicsState::default()
         };
         let (_, actions) = draw(
@@ -399,7 +365,6 @@ mod tests {
     #[test]
     fn a_platform_with_one_renderer_has_no_api_card() {
         let mut state = GraphicsState {
-            advanced_open: true,
             ..GraphicsState::default()
         };
         let mut screen = Screen::new(egui::vec2(WIDTH, 1_400.0));
@@ -500,25 +465,6 @@ mod tests {
             .center()
     }
 
-    /// A click on "Advanced" opens it once and the next closes it: one click is one toggle.
-    #[test]
-    fn one_click_on_advanced_is_one_toggle() {
-        let mut screen = Screen::new(egui::vec2(WIDTH, 1_400.0));
-        let mut state = GraphicsState::default();
-        let given = input(GraphicsPrefs::default(), BackendChoice::Automatic);
-        let mut actions = Vec::new();
-        let output = settle(&mut screen, &mut state, &given, &mut actions);
-        let at = centre_of(&output, "Advanced");
-        assert!(!state.advanced_open);
-        click(&mut screen, &mut state, &given, at, &mut actions);
-        assert!(state.advanced_open, "the click opened it");
-        let output = settle(&mut screen, &mut state, &given, &mut actions);
-        let at = centre_of(&output, "Hide Advanced");
-        click(&mut screen, &mut state, &given, at, &mut actions);
-        assert!(!state.advanced_open, "the next click closed it");
-        assert!(actions.is_empty(), "opening Advanced saves nothing");
-    }
-
     /// A click on the VSync switch saves once, with VSync off; the same click again saves it on.
     #[test]
     fn one_click_on_the_vsync_switch_is_one_save() {
@@ -548,7 +494,6 @@ mod tests {
     fn one_click_on_snappy_is_one_save() {
         let mut screen = Screen::new(egui::vec2(WIDTH, 1_400.0));
         let mut state = GraphicsState {
-            advanced_open: true,
             ..GraphicsState::default()
         };
         let given = input(GraphicsPrefs::default(), BackendChoice::Automatic);

@@ -22038,14 +22038,6 @@ msgid "On locks drawing to the screen refresh. Off can feel snappier on some com
 msgstr "开启时绘制与屏幕刷新同步。关闭后在某些电脑上响应更灵敏，但可能出现画面撕裂，并且在有动画时更耗电。"
 
 #: src/ui/settings/graphics.rs
-msgid "Hide Advanced"
-msgstr "隐藏高级选项"
-
-#: src/ui/settings/graphics.rs
-msgid "Advanced"
-msgstr "高级"
-
-#: src/ui/settings/graphics.rs
 msgid "Feel"
 msgstr "手感"
 
@@ -22094,8 +22086,8 @@ msgid "Graphics"
 msgstr "图形"
 
 #: src/ui/settings/window.rs
-msgid "If the mouse feels sticky inside DegenView, try turning VSync off. Open Advanced only if you still need to tune it."
-msgstr "如果鼠标在 DegenView 内发卡，请尝试关闭垂直同步。仅在仍需调整时才打开“高级”。"
+msgid "If the mouse feels sticky inside DegenView, try turning VSync off."
+msgstr "如果鼠标在 DegenView 内发卡，请尝试关闭垂直同步。"
 
 #: src/graphics/prefs.rs
 msgid "Automatic"

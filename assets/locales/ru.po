@@ -23970,14 +23970,6 @@ msgid "On locks drawing to the screen refresh. Off can feel snappier on some com
 msgstr "Включено: отрисовка привязана к частоте обновления экрана. Выключено: на некоторых компьютерах отклик лучше, но возможны разрывы изображения и повышенный расход энергии во время анимации."
 
 #: src/ui/settings/graphics.rs
-msgid "Hide Advanced"
-msgstr "Скрыть дополнительные"
-
-#: src/ui/settings/graphics.rs
-msgid "Advanced"
-msgstr "Дополнительно"
-
-#: src/ui/settings/graphics.rs
 msgid "Feel"
 msgstr "Отклик"
 
@@ -24026,8 +24018,8 @@ msgid "Graphics"
 msgstr "Графика"
 
 #: src/ui/settings/window.rs
-msgid "If the mouse feels sticky inside DegenView, try turning VSync off. Open Advanced only if you still need to tune it."
-msgstr "Если мышь в DegenView двигается рывками, попробуйте выключить VSync. Откройте «Дополнительно», только если этого недостаточно."
+msgid "If the mouse feels sticky inside DegenView, try turning VSync off."
+msgstr "Если мышь в DegenView двигается рывками, попробуйте выключить VSync."
 
 #: src/graphics/prefs.rs
 msgid "Automatic"

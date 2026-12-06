@@ -46,34 +46,31 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
 }
 
 impl Art<'_> {
-    /// A display with a frame gauge — Graphics: present timing and the GPU.
+    /// Frame-time bars under a budget line, with a gauge chip over the corner.
     fn graphics(&self) {
         let card = self.scene();
-        self.painter.rect_filled(card, 8.0, theme::chrome());
-        let screen = card.shrink2(vec2(10.0, 12.0));
-        self.painter.rect_filled(screen, 4.0, theme::well_fill());
-        let beam = Rect::from_min_max(
-            pos2(screen.left() + 6.0, screen.center().y - 2.0),
-            pos2(screen.right() - 6.0, screen.center().y + 2.0),
-        );
-        self.painter
-            .rect_filled(beam, 2.0, self.tint.gamma_multiply(0.85));
-        for index in 0..5 {
-            let t = index as f32 / 4.0;
-            let x = screen.left() + 8.0 + t * (screen.width() - 16.0);
-            let h = 4.0 + (index as f32 * 2.2);
+        let base = card.bottom() - 9.0;
+        let budget = card.top() + 12.0;
+        self.painter.extend(Shape::dashed_line(
+            &[pos2(card.left() + 7.0, budget), pos2(card.right() - 7.0, budget)],
+            Stroke::new(1.0, self.tint.gamma_multiply(0.7)),
+            3.0,
+            2.5,
+        ));
+        // Frame times in px above the baseline; the one over budget is the tinted spike.
+        let frames = [14.0, 17.0, 13.0, 30.0, 15.0, 18.0, 14.0];
+        for (index, height) in frames.into_iter().enumerate() {
+            let x = card.left() + 11.0 + index as f32 * 8.0;
+            let color = if index == 3 { self.tint } else { ghost() };
             self.painter.rect_filled(
-                Rect::from_center_size(pos2(x, screen.center().y - 10.0), vec2(3.0, h)),
+                Rect::from_min_max(pos2(x - 2.0, base - height), pos2(x + 2.0, base)),
                 1.0,
-                self.tint.gamma_multiply(0.55 + t * 0.4),
+                color,
             );
         }
-        self.glyph(
-            Icon::GaugeHigh,
-            screen.center_bottom() + vec2(0.0, -8.0),
-            14.0,
-            Color32::WHITE.gamma_multiply(0.9),
-        );
+        let chip = Rect::from_center_size(card.right_bottom() + vec2(-3.0, -1.0), vec2(24.0, 15.0));
+        self.chip(chip);
+        self.glyph(Icon::GraphicsCard, chip.center(), 9.0, Color32::WHITE);
     }
 
     /// Light and dark halves of one card, a chart across both, and a row of colour choices.

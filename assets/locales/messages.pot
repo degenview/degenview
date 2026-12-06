@@ -1089,10 +1089,6 @@ msgstr ""
 msgid "Adjustment"
 msgstr ""
 
-#: src/ui/settings/graphics.rs
-msgid "Advanced"
-msgstr ""
-
 #: src/pine_studio/editor/gutter/changes.rs
 msgid "After line {line}: {count} line deleted since last save"
 msgid_plural "After line {line}: {count} lines deleted since last save"
@@ -7761,10 +7757,6 @@ msgstr ""
 msgid "Hide"
 msgstr ""
 
-#: src/ui/settings/graphics.rs
-msgid "Hide Advanced"
-msgstr ""
-
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Drawer"
 msgstr ""
@@ -8220,9 +8212,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/window.rs
-msgid ""
-"If the mouse feels sticky inside DegenView, try turning VSync off. Open "
-"Advanced only if you still need to tune it."
+msgid "If the mouse feels sticky inside DegenView, try turning VSync off."
 msgstr ""
 
 #: src/model/drawings/tool.rs
