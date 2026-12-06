@@ -476,6 +476,31 @@ fn keys_never_reach_a_row_that_only_follows_the_chart() {
     }
 }
 
+/// A picked row gives the keys back when the pointer moves outside the sidebar (hover, no press).
+#[test]
+fn a_picked_row_disarms_on_pointer_leave() {
+    let (list, [btc, ..], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    assert!(state.keys_armed);
+    assert_eq!(state.selected_entry, Some(btc));
+
+    // Pointer moves to x=500 (chart area, outside 320-wide sidebar) without pressing.
+    let hover_outside = vec![egui::Event::PointerMoved(Pos2::new(500.0, 300.0))];
+    show_frame(&ctx, &mut state, &lists, hover_outside);
+    assert!(!state.keys_armed, "keys disarmed when pointer leaves sidebar");
+
+    // Backspace now does nothing.
+    let actions = show_frame(&ctx, &mut state, &lists, key(egui::Key::Backspace));
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, WatchlistAction::RemoveEntry { .. })),
+        "Backspace does not remove row after pointer left"
+    );
+}
+
 /// A row the person picked loses the keys once the chart takes another market, or a press lands
 /// outside the sidebar.
 #[test]

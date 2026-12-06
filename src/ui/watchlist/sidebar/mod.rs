@@ -314,9 +314,19 @@ impl WatchlistSidebarState {
         self.keys_armed = true;
     }
 
-    /// Takes the keys back from the rows when a press lands outside `panel`: the person is
-    /// working somewhere else, and Delete there is not for a symbol.
+    /// Takes the keys back from the rows when the pointer leaves `panel` or a press lands
+    /// outside it: the person is working somewhere else, and Delete there is not for a symbol.
     fn disarm_keys_outside(&mut self, ui: &egui::Ui, panel: Rect) {
+        let pointer_outside = ui.input(|input| {
+            input
+                .pointer
+                .hover_pos()
+                .is_some_and(|pos| !panel.contains(pos))
+                || input
+                    .pointer
+                    .interact_pos()
+                    .is_some_and(|pos| !panel.contains(pos))
+        });
         let pressed_elsewhere = ui.input(|input| {
             input.pointer.any_pressed()
                 && input
@@ -324,7 +334,7 @@ impl WatchlistSidebarState {
                     .interact_pos()
                     .is_some_and(|pos| !panel.contains(pos))
         });
-        if pressed_elsewhere {
+        if pointer_outside || pressed_elsewhere {
             self.keys_armed = false;
         }
     }
