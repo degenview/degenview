@@ -4,6 +4,33 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.45 (2026-12-06)
+
+### New
+
+- Oanda finds the markets it quotes without trading them, gold (XAU_USD) among them, beside the account's own pairs: they chart like a currency pair.
+- The animation on a new tab can be paused with the button in its top right corner. This uses much less CPU on computers without graphics acceleration.
+
+### Fixed
+
+- Intraday charts of Alpaca stocks open with a full set of candles instead of only a few weeks of them.
+- With Keep drawing on, a text or comment being typed is no longer lost when you click the chart to place the next one.
+- Volume candles now look like TradingView's: a busy candle no longer thins the others to lines, they sit side by side, and a candle takes more room on the time axis the more it traded.
+- The Fear & Greed Index and Altcoin Season Index cards show their score once, with the gauge clear of the card's title.
+- DegenView uses less CPU while open charts sit idle.
+- Saving paper trades or portfolio changes no longer fails with “database is locked” when another part of the app, such as background price alerts, is saving at the same moment.
+- A volume profile or anchored VWAP on a market with no volume now says so where you drew it, instead of looking like nothing happened.
+- Intraday charts from Yahoo Finance no longer show some candles with too little or no volume.
+- In the date and time picker, “Now” no longer covers the minute arrows, so clicking them changes the minute instead of jumping to the current time.
+- Pine scripts that read another timeframe or market no longer download the same candles again when older history loads or the chart's timeframe changes.
+- A thinly traded share on Yahoo no longer shows, in some past stretches of a chart, a flat candle for a trade that did not happen.
+- VIX charts load the full number of candles, no longer fewer when a market holiday falls in the history.
+
+### Fixed in release candidates
+
+- The VIX daily chart no longer fails with "HTTP 500" on some days.
+- Bitvavo charts no longer end their history early where the exchange returns fewer candles than asked.
+
 ## 0.6.0-rc.44 (2026-12-05)
 
 ### New
