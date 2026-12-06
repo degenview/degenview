@@ -1477,7 +1477,7 @@ impl Parser {
     }
 
     fn enum_member(&mut self) -> Option<EnumMember> {
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        let Some(name) = declared_name(self.current()) else {
             self.error(
                 "PINE2015",
                 "Expected an enum member name.",
@@ -1485,7 +1485,6 @@ impl Parser {
             );
             return None;
         };
-        let name = name.clone();
         let range = self.current().range;
         self.advance();
         if !self.take(TokenKind::Assign) {
@@ -1569,11 +1568,10 @@ impl Parser {
         let persistent = self.take(TokenKind::Varip);
         self.skip_qualifier();
         let type_ref = self.annotated_type_ref();
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        let Some(name) = declared_name(self.current()) else {
             self.error("PINE2015", "Expected a field name.", self.current().range);
             return None;
         };
-        let name = name.clone();
         let range = self.current().range;
         self.advance();
         let mut default_value = None;

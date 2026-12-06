@@ -669,7 +669,8 @@
   editor drops type keywords from the type words of a declaration before it resolves them
   (`without_type_keywords`): `float x` is no read of a variable called `float`. Measured on
   TradingView 2026-12-06 (compiler, positive and negative controls): all type keywords name
-  counters, elements, tuple elements, parameters and locals; `na` does too (`for na = 0 to 2`,
+  counters, elements, tuple elements, parameters, locals, `type` fields and `enum` members (a
+  type or enum itself cannot be named so, CE10284/CE10278); `na` does too (`for na = 0 to 2`,
   `[na, b] = f()`, `na = 1`), which is **not done** here (`na` is a literal in an expression).
   TradingView refuses a type before a `for ... in` element or tuple name (`for int i in`,
   `for [int i, x] in`: CE10159, CE10013), where this parser still reads one.
