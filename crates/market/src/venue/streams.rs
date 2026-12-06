@@ -6,8 +6,9 @@ use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use std::sync::Arc;
 
-/// Turns one message of a venue's candle stream into `(symbol, kline)`.
-pub type CandleParser = Arc<dyn Fn(Frame<'_>) -> Option<(String, Kline)> + Send + Sync>;
+/// Turns one message of a venue's candle stream into the `(symbol, kline)` updates it carries:
+/// none for a message that is not a candle, several where a venue puts many in one.
+pub type CandleParser = Arc<dyn Fn(Frame<'_>) -> Vec<(String, Kline)> + Send + Sync>;
 
 /// What a candle feed runs: the connections to open and how to read their messages.
 pub struct CandleSockets {
@@ -24,8 +25,8 @@ impl CandleSockets {
         Self {
             sessions,
             parse: Arc::new(move |frame| match frame {
-                Frame::Text(text) => parse(text),
-                Frame::Binary(_) => None,
+                Frame::Text(text) => parse(text).into_iter().collect(),
+                Frame::Binary(_) => Vec::new(),
             }),
         }
     }
@@ -36,6 +37,12 @@ impl CandleSockets {
 pub trait CandleStream: Send + Sync {
     /// The listings whose candles the socket follows.
     fn listings(&self) -> &'static [Listing];
+
+    /// Whether the klines hold only what the socket saw of a bar (a feed of prices): they
+    /// extend the candle held (`market::live::extend_live`) instead of replacing it.
+    fn partial(&self) -> bool {
+        false
+    }
 
     /// The sockets of `base` candles for `symbols` of `listing`; `None` when the venue's socket
     /// cannot carry that candle length.

@@ -36,7 +36,7 @@ impl ChangeBasis {
             | DataSource::DexScreener
             | DataSource::Oanda
             | DataSource::Tiingo => Self::Rolling24h,
-            DataSource::Alpaca | DataSource::Yahoo => Self::PreviousClose,
+            DataSource::Alpaca | DataSource::Yahoo | DataSource::Biquote => Self::PreviousClose,
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
         }
     }
@@ -194,11 +194,14 @@ impl WatchlistQuote {
             volume: quote.volume_24h,
             volume_kind: quote.volume_kind,
             timestamp_ms: quote.timestamp_ms.or(Some(received_at_ms)),
-            freshness: evaluate_freshness(
+            freshness: match evaluate_freshness(
                 (symbol, source),
                 confirmed_ms(source, quote.timestamp_ms, received_at_ms),
                 received_at_ms,
-            ),
+            ) {
+                Freshness::Live if quote.market_closed => Freshness::MarketClosed,
+                freshness => freshness,
+            },
             note: None,
             extended: quote.extended,
         }
@@ -221,7 +224,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
-        | DataSource::Tiingo => 5,
+        | DataSource::Tiingo
+        | DataSource::Biquote => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
         DataSource::Bitvavo | DataSource::DexScreener | DataSource::Hyperliquid => 10,
@@ -256,7 +260,8 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
-        | DataSource::Tiingo => 45,
+        | DataSource::Tiingo
+        | DataSource::Biquote => 45,
         DataSource::DexScreener | DataSource::Hyperliquid => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,
@@ -576,6 +581,7 @@ mod tests {
                 volume_kind: None,
                 timestamp_ms: Some(priced_at),
                 extended: None,
+                market_closed: false,
             };
             WatchlistQuote::from_source(("X", source), &quote, wednesday).freshness
         };
@@ -708,6 +714,7 @@ mod tests {
                 previous_close: Some(358.54),
                 regular_close_ms: 0,
             }),
+            market_closed: false,
             ..SourceQuote::default()
         };
         let quote = WatchlistQuote::from_source(("X", DataSource::Alpaca), &source, 0);

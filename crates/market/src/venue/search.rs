@@ -230,7 +230,8 @@ impl Order {
 pub enum Cut {
     /// All of them.
     All,
-    /// The first `n`.
+    /// The first `n` of each kind of market (a venue whose markets are all of one kind keeps
+    /// `n`).
     First(usize),
     /// The first `n` of the spot markets and the first `n` of the perpetuals, together.
     OfEachMarket(usize),

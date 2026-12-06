@@ -97,6 +97,7 @@ fn parse(
                 extended: (DataSource::Yahoo.is_stock(symbol) && !session::is_trading(now_ms))
                     .then(|| extended_quote(symbol, entry, price))
                     .flatten(),
+                market_closed: false,
             },
         );
     }

@@ -35,6 +35,7 @@ fn input<'a>(timeframe: Timeframe, newest: Option<&'a Kline>, now_ms: i64) -> Co
         data_age_ms: Some(1_000),
         refresh_ms: 5_000,
         replay: false,
+        said_open: false,
     }
 }
 
@@ -315,7 +316,33 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Hyperliquid,
             DataSource::DexScreener,
             DataSource::Oanda,
+            DataSource::Biquote,
         ]
+    );
+}
+
+#[test]
+fn biquote_publishes_no_hours_so_it_counts_down_only_while_said_open() {
+    let four_hours = Timeframe::new(4, TimeUnit::Hour).unwrap();
+    let now = utc(2026, 11, 27, 22, 30, 0);
+    // Its market shut inside this bar, so the newest candle is still the one of now.
+    let forming = candle(four_hours, now);
+    let counts = |source, said_open| {
+        Countdown::resolve(&CountdownInput {
+            source,
+            said_open,
+            ..input(four_hours, Some(&forming), now)
+        })
+        .is_some()
+    };
+    assert!(counts(DataSource::Biquote, true));
+    assert!(
+        !counts(DataSource::Biquote, false),
+        "the market may be shut"
+    );
+    assert!(
+        counts(DataSource::Binance, false),
+        "a market that never shuts is not asked"
     );
 }
 

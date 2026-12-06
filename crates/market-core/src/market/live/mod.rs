@@ -26,6 +26,33 @@ pub fn apply_live(candles: &mut Vec<Kline>, kline: Kline) -> bool {
     }
 }
 
+/// Folds what a price socket saw of a bar into `candles`, the series of `target` cut on `grid`.
+/// Such a socket sends prices, not candles: `seen` holds only the ones that arrived since it
+/// connected. It extends the newest candle, whose open and volume stay as REST gave them, so the
+/// next refresh replaces it freely. It never starts a candle: that would close the one before
+/// with figures the socket does not have (alerts act on a closed bar), so a new bar waits for
+/// the refresh that brings both. Returns the open time of the candle that changed, or `None`
+/// when nothing did.
+pub fn extend_live(
+    grid: Grid,
+    target: Timeframe,
+    candles: &mut Vec<Kline>,
+    seen: &Kline,
+) -> Option<i64> {
+    let open_time = grid.bucket_start_ms(target, seen.open_time);
+    let last = candles.last()?;
+    if last.open_time != open_time {
+        return None;
+    }
+    let candle = Kline {
+        high: last.high.max(seen.high),
+        low: last.low.min(seen.low),
+        close: seen.close,
+        ..last.clone()
+    };
+    apply_live(candles, candle).then_some(open_time)
+}
+
 /// Folds the live klines of a source's own (base) candle length into the series of a coarser
 /// timeframe, the way the source's candles of that length fold, on the source's grid: a `22m`
 /// chart takes the one-minute stream, a currency pair's daily candle rolls over at 17:00 New York.

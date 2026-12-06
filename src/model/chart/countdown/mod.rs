@@ -34,7 +34,9 @@ const CLOSE_TOLERANCE_MS: i64 = SECOND_MS;
 /// (Renko, Kagi, Line Break, Point & Figure, Range) closes a bar when the price has moved, which
 /// no countdown can promise. Heikin Ashi has one bar per source candle and counts down with it.
 /// A source whose candles are not cut on the UTC grid, or are not real-time bars, has no
-/// countdown either (see [`DataSource::counts_down_bars_of`]).
+/// countdown either (see [`DataSource::counts_down_bars_of`]). A source that publishes no hours
+/// counts down only while it answers that the market is trading
+/// ([`DataSource::counts_down_only_while_said_open`]).
 pub fn eligible(chart_type: ChartType, source: DataSource, symbol: &str) -> bool {
     chart_type.is_time_based() && source.counts_down_bars_of(symbol)
 }
@@ -57,6 +59,9 @@ pub struct CountdownInput<'a> {
     pub refresh_ms: i64,
     /// A replay cuts the chart at a past bar: the wall clock says nothing about it.
     pub replay: bool,
+    /// Whether a recent answer of the provider said the market is trading. Read only for a
+    /// source that [`DataSource::counts_down_only_while_said_open`].
+    pub said_open: bool,
 }
 
 /// The close of the forming bar and how far off it is.
@@ -69,9 +74,12 @@ pub struct Countdown {
 impl Countdown {
     /// The countdown to show, or `None` when it would mislead: a chart type or source without
     /// clock-cut bars, a replay, nothing loaded, data that stopped arriving, a provider whose
-    /// candles are not on the grid.
+    /// candles are not on the grid, a market that may be shut.
     pub fn resolve(input: &CountdownInput) -> Option<Self> {
         if !eligible(input.chart_type, input.source, input.symbol) || input.replay {
+            return None;
+        }
+        if input.source.counts_down_only_while_said_open() && !input.said_open {
             return None;
         }
         // A market that is shut has no bar forming, whatever its last answer says.
