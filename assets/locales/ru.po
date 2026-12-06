@@ -23942,8 +23942,8 @@ msgid "Futures"
 msgstr "Фьючерсы"
 
 #: src/ui/chart/symbol_picker/mod.rs
-msgid "Futures and currency pairs"
-msgstr "Фьючерсы и валютные пары"
+msgid "Currency pairs"
+msgstr "Валютные пары"
 
 #: src/model/watchlist/text.rs
 msgid "Not a future or currency pair DegenView charts"

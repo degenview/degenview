@@ -22010,8 +22010,8 @@ msgid "Futures"
 msgstr "期货"
 
 #: src/ui/chart/symbol_picker/mod.rs
-msgid "Futures and currency pairs"
-msgstr "期货和货币对"
+msgid "Currency pairs"
+msgstr "货币对"
 
 #: src/model/watchlist/text.rs
 msgid "Not a future or currency pair DegenView charts"

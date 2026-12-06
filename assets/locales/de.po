@@ -22273,8 +22273,8 @@ msgid "Futures"
 msgstr "Futures"
 
 #: src/ui/chart/symbol_picker/mod.rs
-msgid "Futures and currency pairs"
-msgstr "Futures und Währungspaare"
+msgid "Currency pairs"
+msgstr "Währungspaare"
 
 #: src/model/watchlist/text.rs
 msgid "Not a future or currency pair DegenView charts"

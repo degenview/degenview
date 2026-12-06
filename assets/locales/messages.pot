@@ -23754,7 +23754,7 @@ msgid "Futures"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
-msgid "Futures and currency pairs"
+msgid "Currency pairs"
 msgstr ""
 
 #: src/model/watchlist/text.rs
