@@ -10,7 +10,7 @@ mod related;
 
 use super::dashboards::{Tile, TilePick};
 use super::describe;
-use super::search::{market_kind, trading_kind};
+use super::search::{hit_kind, trading_kind};
 use super::{Item, PickKind, predictions};
 use crate::format;
 use crate::i18n::{tr, tr_n};
@@ -510,7 +510,8 @@ fn listing_line(ui: &Ui, line: Rect, result: &SearchResult, quote: Option<&Watch
 /// `Binance · Spot`.
 fn venue_text(result: &SearchResult) -> String {
     let kind = match trading_kind(result) {
-        "" => market_kind(result.source),
+        // The kind of this market, which one source's markets need not share.
+        "" => hit_kind(result),
         kind => kind,
     };
     tr!(
@@ -619,6 +620,15 @@ mod tests {
         let trading = status(&token, Some(&quoted(Freshness::Live)));
         assert_eq!(trading.map(|(_, open)| open), Some(true));
         assert_eq!(status(&token, None), None);
+    }
+
+    #[test]
+    fn a_biquote_market_is_named_for_its_own_kind() {
+        let named = |symbol| venue_text(&SearchResult::new(DataSource::Biquote, symbol, symbol));
+        assert_eq!(named("EURUSD"), "biquote · Forex");
+        assert_eq!(named("KOUSDT"), "biquote · Crypto");
+        assert_eq!(named("US500"), "biquote · Index");
+        assert_eq!(named("AAPL"), "biquote · Stock");
     }
 
     #[test]
