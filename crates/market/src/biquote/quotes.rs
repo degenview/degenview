@@ -129,6 +129,7 @@ impl QuoteSource for Biquote {
 }
 
 /// `{"EURUSD":{"symbol":"EURUSD","mid":1.08,"timestamp":ISO,"marketState":"open"|"closed",…}}`.
+/// A market is open only when it says so.
 fn parse(
     body: &str,
     requests: &[QuoteRequest],
@@ -151,8 +152,8 @@ fn parse(
                         .get("timestamp")
                         .and_then(Value::as_str)
                         .and_then(parse_iso8601),
-                    market_closed: quote.get("marketState").and_then(Value::as_str)
-                        == Some("closed"),
+                    // A state that is not "open" (the hub also has "unknown") promises nothing.
+                    market_closed: quote.get("marketState").and_then(Value::as_str) != Some("open"),
                     ..SourceQuote::default()
                 },
             ))

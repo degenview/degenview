@@ -391,8 +391,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - A quote's `marketState` becomes `SourceQuote::market_closed`, the only thing that says a shut
     market is shut, so paper orders price from the quote book (`bars_are_real_time` is false).
     Tokens close too (`UNHUSDT`, class crypto), so the picker asks the quote of every market.
-    With no hours published, a chart counts down only while its candles keep up with the clock
-    (`counts_down_only_a_forming_bar`).
+    Only `"open"` is open. With no hours published, a chart counts down only while its quote
+    reads `Live` (`counts_down_only_while_said_open`, `workspace::chart::market_state`).
   - A tick may be minutes old while the market is `open` (Turkish dealers), so paper trading ages
     the quote from its tick (`prices_age_from_their_tick`); the watchlist does not.
   - Search keeps its best hits of each kind (`Cut::First`), so a tab is not emptied by the rest.

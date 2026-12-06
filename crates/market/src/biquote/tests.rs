@@ -127,6 +127,30 @@ fn quotes_say_what_is_shut_and_what_is_unknown() {
 }
 
 #[test]
+fn only_a_market_said_to_be_open_is_not_shut() {
+    for (state, shut) in [
+        (r#","marketState":"open""#, false),
+        (r#","marketState":"closed""#, true),
+        (r#","marketState":"unknown""#, true),
+        ("", true),
+    ] {
+        let rig = Rig::new();
+        rig.http.on(
+            "/latest?symbols=EURUSD",
+            &format!(r#"{{"EURUSD":{{"mid":1.08{state}}}}}"#),
+        );
+        let asked = [QuoteRequest::plain(DataSource::Biquote, "EURUSD")];
+        let answered = venue(&rig)
+            .fetch_quotes(Market::Spot, &asked)
+            .expect("quotes");
+        assert_eq!(
+            answered.outcome.quotes["EURUSD"].market_closed, shut,
+            "{state}"
+        );
+    }
+}
+
+#[test]
 fn the_previous_close_is_the_day_before_a_weekend_included() {
     let bar = |day: &str, close: f64| {
         let open_time = parse_iso8601(&format!("{day}T00:00:00Z")).unwrap();

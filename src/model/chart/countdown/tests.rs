@@ -33,6 +33,7 @@ fn input<'a>(timeframe: Timeframe, newest: Option<&'a Kline>, now_ms: i64) -> Co
         data_age_ms: Some(1_000),
         refresh_ms: 5_000,
         replay: false,
+        said_open: false,
     }
 }
 
@@ -319,28 +320,27 @@ fn only_sources_with_utc_candles_count_down() {
 }
 
 #[test]
-fn biquote_publishes_no_hours_so_only_a_forming_bar_counts_down() {
-    let minute = Timeframe::MINUTE_1;
-    let now = utc(2026, 11, 25, 13, 7, 9);
-    let forming = candle(minute, now);
-    let just_ended = candle(minute, now - 60_000);
-    let old = candle(minute, now - 10 * 60_000);
-    let counts = |source, newest| {
+fn biquote_publishes_no_hours_so_it_counts_down_only_while_said_open() {
+    let four_hours = Timeframe::new(4, TimeUnit::Hour).unwrap();
+    let now = utc(2026, 11, 27, 22, 30, 0);
+    // Its market shut inside this bar, so the newest candle is still the one of now.
+    let forming = candle(four_hours, now);
+    let counts = |source, said_open| {
         Countdown::resolve(&CountdownInput {
             source,
-            ..input(minute, Some(newest), now)
+            said_open,
+            ..input(four_hours, Some(&forming), now)
         })
         .is_some()
     };
-    assert!(counts(DataSource::Biquote, &forming));
+    assert!(counts(DataSource::Biquote, true));
     assert!(
-        counts(DataSource::Biquote, &just_ended),
-        "the next candle is a refresh away"
+        !counts(DataSource::Biquote, false),
+        "the market may be shut"
     );
-    assert!(!counts(DataSource::Biquote, &old), "the market may be shut");
     assert!(
-        counts(DataSource::Binance, &old),
-        "the next candle is coming"
+        counts(DataSource::Binance, false),
+        "a market that never shuts is not asked"
     );
 }
 

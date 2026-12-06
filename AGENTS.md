@@ -102,7 +102,7 @@ first.
   every page.
 - **Countdown** to the candle's close shows under the price on its charts
   (`DataSource::counts_down_bars`; where the provider publishes no market hours,
-  `counts_down_only_a_forming_bar`), and not over a shut market.
+  `counts_down_only_while_said_open`), and not over a shut market.
 - **Compare with TradingView** once it works: check its candles against the live chart there.
 - **Picker tabs**: its results appear under the right one (Crypto, Stocks, Indices, Forex and so
   on); see [Symbol picker](docs/symbol-picker.md).

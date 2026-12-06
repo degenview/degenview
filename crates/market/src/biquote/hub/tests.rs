@@ -3,6 +3,7 @@ use crate::ports::fakes::Rig;
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::socket::Frame;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::live::extend_live;
 
 /// A record as the hub sends it (captured 2026-12-06, shortened).
 fn tick(symbol: &str, mid: f64, timestamp: &str) -> String {
@@ -148,6 +149,32 @@ fn a_sunday_evening_is_part_of_mondays_candle_where_the_history_joins_them() {
     assert_eq!(day("US500"), at("2026-12-07T00:00:00Z"));
     assert_eq!(day("BTCUSD"), at("2026-12-06T00:00:00Z"));
     assert_eq!(day("USDTRY_HKN"), at("2026-12-06T00:00:00Z"));
+}
+
+#[test]
+fn a_sunday_tick_extends_the_monday_candle_the_history_holds() {
+    let sunday = Tick {
+        symbol: "EURUSD".to_owned(),
+        price: 1.2,
+        at_ms: at("2026-12-06T22:30:00Z"),
+    };
+    let (_, seen) = see(&mut HashMap::new(), Timeframe::DAY_1, sunday).expect("a bar");
+    let monday = at("2026-12-07T00:00:00Z");
+    let mut candles = vec![Kline {
+        open_time: monday,
+        close_time: monday + DAY_MS - 1,
+        open: 1.1,
+        high: 1.1,
+        low: 1.1,
+        close: 1.1,
+        volume: 5.0,
+    }];
+    let grid = DataSource::Biquote.market_grid("EURUSD");
+    assert_eq!(
+        extend_live(grid, Timeframe::DAY_1, &mut candles, &seen),
+        Some(monday)
+    );
+    assert_eq!((candles[0].high, candles[0].close), (1.2, 1.2));
 }
 
 #[test]

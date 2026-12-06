@@ -432,10 +432,10 @@ impl DataSource {
         !self.natives().is_empty() && self.grid() == Grid::Utc
     }
 
-    /// Whether only a candle of the current period says the market is open, so a countdown waits
-    /// for one: biquote publishes no hours, and shuts its currencies, indices, shares and some
-    /// of its tokens, whose bars then end with the last price.
-    pub fn counts_down_only_a_forming_bar(self) -> bool {
+    /// Whether a countdown needs the provider to answer that the market is trading: biquote
+    /// publishes no hours, and shuts its currencies, indices, shares and some of its tokens at
+    /// times neither the clock nor its candles tell (a bar's bucket outlasts the shut).
+    pub fn counts_down_only_while_said_open(self) -> bool {
         self == Self::Biquote
     }
 

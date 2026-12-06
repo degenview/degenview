@@ -594,6 +594,8 @@ impl Engine {
         }
 
         for (key, request) in &planned.requests {
+            // A tick may only take the state this round answers.
+            self.polled_states.remove(key);
             if let Some(quote) = outcome.quotes.get(request.symbol.as_str()) {
                 let quote = self.with_stream_reference(planned.listing, key, *quote, now);
                 updates.insert(
@@ -2004,6 +2006,40 @@ mod tests {
             health.iter().all(|health| health.last_error.is_some()),
             "{health:?}"
         );
+    }
+
+    #[test]
+    fn a_poll_that_says_nothing_of_a_market_takes_its_state_from_the_ticks() {
+        let refused = ProviderError::new(DataSource::Biquote, ErrorKind::RateLimited);
+        let unanswered = Outcome {
+            complete: true,
+            ..Outcome::default()
+        };
+        let rejected = Outcome {
+            complete: true,
+            rejected: ["EURUSD".to_owned()].into(),
+            ..Outcome::default()
+        };
+        let failed = Outcome::failing(vec!["EURUSD".to_owned()], refused);
+        for silent in [failed, unanswered, rejected] {
+            let (engine, book, _provider) = setup();
+            let eurusd = id(DataSource::Biquote, "EURUSD");
+            lock(&engine).update(1, vec![eurusd.clone()], true, T0);
+            let planned = lock(&engine).plan(T0).remove(0);
+            let quote = SourceQuote {
+                price: 1.2,
+                ..SourceQuote::default()
+            };
+            let open = Outcome::from_quotes([("EURUSD".to_owned(), quote)].into());
+            lock(&engine).apply(&planned, &open, T0);
+            lock(&engine).apply(&planned, &silent, T0 + 5_000);
+
+            let before = book.get(&eurusd);
+            let mut ticked = tick("EURUSD", 1.3, None);
+            ticked.source = DataSource::Biquote;
+            lock(&engine).receive_ticks(vec![ticked], T0 + 6_000);
+            assert_eq!(book.get(&eurusd), before, "{silent:?}");
+        }
     }
 
     #[test]

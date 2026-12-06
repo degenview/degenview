@@ -35,7 +35,8 @@ const CLOSE_TOLERANCE_MS: i64 = SECOND_MS;
 /// no countdown can promise. Heikin Ashi has one bar per source candle and counts down with it.
 /// A source whose candles are not cut on the UTC grid, or are not real-time bars, has no
 /// countdown either (see [`DataSource::counts_down_bars`]). A source that publishes no hours
-/// counts down only while it has the forming bar ([`DataSource::counts_down_only_a_forming_bar`]).
+/// counts down only while it answers that the market is trading
+/// ([`DataSource::counts_down_only_while_said_open`]).
 pub fn eligible(chart_type: ChartType, source: DataSource) -> bool {
     chart_type.is_time_based() && source.counts_down_bars()
 }
@@ -57,6 +58,9 @@ pub struct CountdownInput<'a> {
     pub refresh_ms: i64,
     /// A replay cuts the chart at a past bar: the wall clock says nothing about it.
     pub replay: bool,
+    /// Whether a recent answer of the provider said the market is trading. Read only for a
+    /// source that [`DataSource::counts_down_only_while_said_open`].
+    pub said_open: bool,
 }
 
 /// The close of the forming bar and how far off it is.
@@ -74,6 +78,9 @@ impl Countdown {
         if !eligible(input.chart_type, input.source) || input.replay {
             return None;
         }
+        if input.source.counts_down_only_while_said_open() && !input.said_open {
+            return None;
+        }
         let newest = input.newest?;
         // A clock set back makes the last answer look as if it came from the future: as far from
         // now as it is out, it is not to be trusted either way.
@@ -85,14 +92,6 @@ impl Countdown {
         // it; once the bar has rolled over, the candle is behind and only the clock speaks.
         let forming = bucket_start_ms(input.timeframe, input.now_ms) == newest.open_time;
         if forming && (newest.close_time + 1 - close_ms).abs() > CLOSE_TOLERANCE_MS {
-            return None;
-        }
-        // Where only a candle says the market is open, the next one is waited for as long as
-        // any data is.
-        if !forming
-            && input.source.counts_down_only_a_forming_bar()
-            && input.now_ms - (newest.close_time + 1) > input.refresh_ms * STALE_AFTER_REFRESHES
-        {
             return None;
         }
         // A bar that has just opened has just under its length left, so the text of a bar of an
