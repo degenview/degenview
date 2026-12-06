@@ -616,7 +616,7 @@ impl Parser {
     }
 
     fn is_function_definition(&self) -> bool {
-        if !matches!(&self.current().kind, TokenKind::Identifier(_)) {
+        if function_name(self.current()).is_none() {
             return false;
         }
         if self.peek(1).is_none_or(|t| t.kind != TokenKind::LeftParen) {
@@ -643,10 +643,7 @@ impl Parser {
     }
 
     fn function_definition(&mut self, kind: FunctionKind) -> Option<Statement> {
-        let TokenKind::Identifier(name) = &self.current().kind else {
-            return None;
-        };
-        let name = name.clone();
+        let name = function_name(self.current())?;
         let range = self.current().range;
         self.advance();
         self.expect(TokenKind::LeftParen, "Expected '('.");
@@ -861,10 +858,9 @@ impl Parser {
     }
 
     fn member_access(&mut self, lhs: Expression) -> Extension {
-        let member = match &self.current().kind {
-            TokenKind::Identifier(value) => value.clone(),
-            TokenKind::TypeKeyword(kind) => value_type_name(*kind).to_owned(),
-            _ => {
+        let member = match function_name(self.current()) {
+            Some(member) => member,
+            None => {
                 self.error("PINE2004", "Expected member name.", self.current().range);
                 return Extension::Finished(lhs);
             }
@@ -1654,13 +1650,25 @@ impl Parser {
             return false;
         };
         matches!(&self.current().kind, TokenKind::Identifier(word) if word == "method")
-            && matches!(&name.kind, TokenKind::Identifier(_))
+            && function_name(name).is_some()
             && self.peek(2).is_some_and(|t| t.kind == TokenKind::LeftParen)
     }
 
     fn method_definition(&mut self) -> Option<Statement> {
         self.advance();
         self.function_definition(FunctionKind::Method)
+    }
+}
+
+/// The name `token` gives a function or method, where one is declared or named after a dot: an
+/// identifier, or the keyword of a type or of `na`, which are builtin functions' names too
+/// (`int(x) => …`, `na(x) => …`).
+fn function_name(token: &Token) -> Option<String> {
+    match &token.kind {
+        TokenKind::Identifier(name) => Some(name.clone()),
+        TokenKind::TypeKeyword(kind) => Some(value_type_name(*kind).to_owned()),
+        TokenKind::Na => Some("na".to_owned()),
+        _ => None,
     }
 }
 
