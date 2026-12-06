@@ -3,6 +3,7 @@
 
 use super::ChartWorkspace;
 use super::chart::{Chart, MarketState};
+use crate::model::drawings::patch::DrawingPatch;
 use crate::model::overlay::OverlayId;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{Drawing, DrawingCommand, IndicatorConfig};
@@ -19,8 +20,8 @@ pub(super) struct UndoEntry {
 
 /// The part of a chart an undoable change touched.
 pub(super) enum Snapshot {
-    /// The chart's drawings before a batch of commands (rulers excluded).
-    Drawings(Vec<Drawing>),
+    /// What a batch of commands did to the chart's drawings, drawing by drawing.
+    Drawings(DrawingPatch),
     /// The applied built-in indicators.
     BuiltIns(IndicatorConfig),
     /// The scripts on the chart.
@@ -83,14 +84,11 @@ impl Snapshot {
     }
 
     /// Puts this snapshot on `chart` and returns what the chart held, to undo the undo. `None` when
-    /// it cannot be put back (a view of bars the chart no longer shows): nothing changed.
+    /// it cannot be put back (a view of bars the chart no longer shows, drawings all changed
+    /// elsewhere since): nothing changed.
     fn swap_into(self, chart: &mut Chart) -> Option<Snapshot> {
         Some(match self {
-            Self::Drawings(drawings) => {
-                // Going back is an edit like any other: what it makes of the groups is the newest,
-                // so a computer that has the undone claim does not redo it.
-                Self::Drawings(chart.drawings.put_back(drawings))
-            }
+            Self::Drawings(step) => Self::Drawings(chart.drawings.revert(&step)?),
             Self::BuiltIns(config) => {
                 Self::BuiltIns(std::mem::replace(&mut chart.indicators, config))
             }
@@ -198,14 +196,6 @@ impl UndoHistory {
         self.redo.clear();
     }
 
-    /// Forgets the drawing steps of `chart_id`: they would put back drawings that were since
-    /// added or removed elsewhere.
-    pub(super) fn forget_drawings(&mut self, chart_id: u64) {
-        self.forget(|entry| {
-            entry.chart_id == chart_id && matches!(entry.before, Snapshot::Drawings(_))
-        });
-    }
-
     /// Forgets every step of a chart that is gone: pressing Undo would find nothing to put back.
     pub(super) fn forget_chart(&mut self, chart_id: u64) {
         self.forget(|entry| entry.chart_id == chart_id);
@@ -224,8 +214,10 @@ impl UndoHistory {
         });
     }
 
-    /// Drops the steps, undoable or redoable, that `gone` matches.
+    /// Drops the steps, undoable or redoable, that `gone` matches. A run of restyles ends too: its
+    /// step may be among them.
     fn forget(&mut self, gone: impl Fn(&UndoEntry) -> bool) {
+        self.last_restyle = None;
         self.undo.retain(|entry| !gone(entry));
         self.redo.retain(|entry| !gone(entry));
     }
@@ -244,6 +236,17 @@ impl UndoHistory {
         }
         self.redo.clear();
         self.last_restyle = restyle.map(|(drawing, at)| (chart_id, drawing, at));
+    }
+
+    /// Takes a restyle that continues the last one into its step.
+    fn extend_restyle(&mut self, drawing: &Drawing) {
+        if let Some(UndoEntry {
+            before: Snapshot::Drawings(step),
+            ..
+        }) = self.undo.last_mut()
+        {
+            step.then_restyled(drawing);
+        }
     }
 
     /// Whether restyling `drawing_id` of `chart_id` at `now` continues the last restyle.
@@ -325,7 +328,7 @@ impl ChartWorkspace {
         let restyled = restyled_drawing(&commands);
         let now = Instant::now();
         let merge = restyled.is_some_and(|id| self.history.continues_restyle(chart_id, id, now));
-        // A restyle that merges into the last step needs no copy of the drawings to go back to.
+        // A restyle that merges into the last step needs no copy of the drawings to compare.
         let before: Vec<Drawing> = if merge {
             Vec::new()
         } else {
@@ -335,9 +338,17 @@ impl ChartWorkspace {
         if chart.drawings.apply(commands) {
             self.layout.drawings_edited();
             // A restyle that follows another of the same drawing moments ago is part of it.
+            let step = if merge {
+                if let Some(drawing) = chart.drawings.iter().find(|d| Some(d.id()) == restyled) {
+                    self.history.extend_restyle(drawing);
+                }
+                None
+            } else {
+                DrawingPatch::between(&before, &chart.drawings.without_rulers())
+            };
             self.history.record_drawing_edit(
                 chart_id,
-                (!merge).then_some(Snapshot::Drawings(before)),
+                step.map(Snapshot::Drawings),
                 restyled.map(|id| (id, now)),
             );
         } else if restyled.is_none() {
@@ -484,7 +495,7 @@ mod tests {
         history.record(2, script());
         history.forget_chart(2);
         assert_eq!(history.steps(), 1);
-        history.record(1, Snapshot::Drawings(Vec::new()));
+        history.record(1, Snapshot::Drawings(DrawingPatch::default()));
         history.forget_for_new_market(1, true);
         assert_eq!(history.steps(), 1, "its scripts still fit");
         history.record(1, Snapshot::All(vec![script()]));
@@ -496,7 +507,7 @@ mod tests {
     fn removing_a_chart_takes_its_steps_with_it() {
         let mut workspace = empty_workspace(3);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
-        let drawings = Snapshot::Drawings(Vec::new());
+        let drawings = Snapshot::Drawings(DrawingPatch::default());
         workspace.history.record(chart, drawings);
         assert!(workspace.history.can_undo());
         workspace.remove_chart(chart);
