@@ -85,7 +85,9 @@ impl Flow {
                 let value = self.value(value);
                 self.set(name, value);
             }
-            Statement::Assignment { name, op, value, .. } => {
+            Statement::Assignment {
+                name, op, value, ..
+            } => {
                 let value = self.value(value);
                 let next = match op {
                     AssignmentOperator::Reassign => value,
