@@ -1,6 +1,8 @@
 use super::*;
 use crate::ports::fakes::Rig;
+use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::socket::Frame;
+use degenview_market_core::exchange::Market;
 
 /// A record as the hub sends it (captured 2026-12-06, shortened).
 fn tick(symbol: &str, mid: f64, timestamp: &str) -> String {
@@ -60,17 +62,31 @@ fn a_message_may_carry_several_records_and_only_quotes_are_read() {
 }
 
 #[test]
-fn an_old_quote_is_of_a_shut_market() {
+fn a_tick_takes_the_market_state_the_last_poll_read() {
     let rig = Rig::new();
     let venue = venue(&rig);
     let finish = QuoteStream::finisher(&venue).expect("a finisher");
-    let now = venue.clock.now_ms();
-    for (age_ms, closed) in [(1_000, false), (CLOSED_AFTER_MS + 1, true)] {
+    let closed = || {
         let mut tick = parse_ticks(&tick("EURUSD", 1.08, "2026-12-04T21:58:30Z")).remove(0);
-        tick.quote.timestamp_ms = Some(now - age_ms);
         finish(&mut tick);
-        assert_eq!(tick.quote.market_closed, closed, "{age_ms} ms old");
-    }
+        tick.quote.market_closed
+    };
+    let poll = |state: &str| {
+        let rig_body = format!(
+            r#"{{"EURUSD":{{"mid":1.08,"timestamp":"2026-12-04T21:58:30Z","marketState":"{state}"}}}}"#
+        );
+        rig.http.on("/latest", &rig_body);
+        let request = QuoteRequest {
+            symbol: VenueSymbol::new(DataSource::Biquote, "EURUSD"),
+            chain: None,
+        };
+        venue
+            .fetch_quotes(Market::Spot, &[request])
+            .expect("quotes");
+    };
+    assert!(!closed(), "not polled yet");
+    poll("closed");
+    assert!(closed());
 }
 
 #[test]
@@ -132,7 +148,7 @@ fn a_sunday_evening_is_part_of_mondays_candle_where_the_history_joins_them() {
 }
 
 #[test]
-fn a_week_is_not_streamed() {
+fn only_a_base_of_a_day_or_shorter_is_opened() {
     let rig = Rig::new();
     let venue = venue(&rig);
     let open = |base| CandleStream::open(&venue, LISTINGS[0], &symbols(&["BTCUSD"]), base);

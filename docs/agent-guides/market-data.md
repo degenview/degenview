@@ -391,7 +391,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - A quote's `marketState` becomes `SourceQuote::market_closed`, the only thing that says a shut
     market is shut, so paper orders price from the quote book (`bars_are_real_time` is false).
     Tokens close too (`UNHUSDT`, class crypto), so the picker asks the quote of every market.
-    With no hours published, no chart has a bar countdown.
+    With no hours published, a chart counts down only while its candles keep up with the clock
+    (`counts_down_only_a_forming_bar`).
   - A tick may be minutes old while the market is `open` (Turkish dealers), so paper trading ages
     the quote from its tick (`prices_age_from_their_tick`); the watchlist does not.
   - Search keeps its best hits of each kind (`Cut::First`), so a tab is not emptied by the rest.
@@ -416,14 +417,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
       the connection after 30 s without another. WebSocket ping frames (`Keepalive::Frame`) do
       not count. The server's own pings, every 15 s, keep a weekend's socket from reading dead.
     - `ReceiveCandle` comes only when a bar closes, so the forming candle is made of ticks. Those
-      are only what was seen since connecting (`CandleStream::partial`): they extend the held
+      are only what was seen since connecting (`CandleStream::partial`): they extend the newest
       candle's high, low and close, keep REST's open and volume, set no `LiveMark`, and the next
-      refresh replaces the candle (`market::live::extend_live`). Daily Sunday ticks go to Monday's
-      candle where `join_sunday_openings` would put them. Weeks poll.
+      refresh replaces the candle (`market::live::extend_live`). They never start a candle, so a
+      bar closes only with REST's figures (Pine alerts act on closed bars); a new one shows with
+      the next refresh. Daily Sunday ticks go to Monday's candle where `join_sunday_openings`
+      would put them. Weeks and longer extend from the same daily ticks.
     - A tick has no market state and no previous close. Watchlists poll beside the socket
-      (`DataSource::polls_beside_its_stream`), which also leaves a REST backoff in force; the
-      finisher takes the close the polls read and calls a quote over 5 minutes old
-      `market_closed`.
+      (`DataSource::polls_beside_its_stream`): provider health and backoff follow the polls
+      alone, and the finisher gives each tick the state and close they last read.
   - Not used: calendar, news and demo trading.
 - **Alpaca feeds** (`degenview_market_core::market::feed`): bars of a day and longer come from SIP (consolidated
   volume, 15 minutes late on the Basic plan, which the app cannot tell from a paid one), intraday

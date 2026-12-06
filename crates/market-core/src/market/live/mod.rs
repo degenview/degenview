@@ -28,10 +28,11 @@ pub fn apply_live(candles: &mut Vec<Kline>, kline: Kline) -> bool {
 
 /// Folds what a price socket saw of a bar into `candles`, the series of `target` cut on `grid`.
 /// Such a socket sends prices, not candles: `seen` holds only the ones that arrived since it
-/// connected. It extends the candle held, whose open and volume stay as REST gave them, so the
-/// next refresh replaces it freely. A bar newer than the series starts one at its first price. A
-/// series with no candles yet waits for its history. Returns the open time of the candle that
-/// changed, or `None` when nothing did.
+/// connected. It extends the newest candle, whose open and volume stay as REST gave them, so the
+/// next refresh replaces it freely. It never starts a candle: that would close the one before
+/// with figures the socket does not have (alerts act on a closed bar), so a new bar waits for
+/// the refresh that brings both. Returns the open time of the candle that changed, or `None`
+/// when nothing did.
 pub fn extend_live(
     grid: Grid,
     target: Timeframe,
@@ -40,22 +41,14 @@ pub fn extend_live(
 ) -> Option<i64> {
     let open_time = grid.bucket_start_ms(target, seen.open_time);
     let last = candles.last()?;
-    if last.open_time > open_time {
+    if last.open_time != open_time {
         return None;
     }
-    let candle = if last.open_time == open_time {
-        Kline {
-            high: last.high.max(seen.high),
-            low: last.low.min(seen.low),
-            close: seen.close,
-            ..last.clone()
-        }
-    } else {
-        Kline {
-            open_time,
-            close_time: grid.next_bucket_start_ms(target, open_time) - 1,
-            ..seen.clone()
-        }
+    let candle = Kline {
+        high: last.high.max(seen.high),
+        low: last.low.min(seen.low),
+        close: seen.close,
+        ..last.clone()
     };
     apply_live(candles, candle).then_some(open_time)
 }

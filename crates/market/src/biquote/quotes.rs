@@ -27,18 +27,25 @@ const BARS_FOR_PREVIOUS: usize = 4;
 /// The UTC day a close was read for, and the close; `None` where there is no earlier day.
 type Close = (i64, Option<f64>);
 
-/// The previous close of each market, for the UTC day its price is from. A clone shares them:
-/// the socket's ticks are measured from what the polls read.
+/// What the polls read that the socket's ticks do not carry: each market's previous close, for
+/// the UTC day its price is from, and which markets are shut. A clone shares it.
 #[derive(Clone, Default)]
-pub(super) struct PreviousCloses {
+pub(super) struct Polled {
+    /// The markets the last poll that named them called shut.
+    shut: Arc<Mutex<HashSet<String>>>,
     known: Arc<Mutex<HashMap<String, Close>>>,
     /// The markets whose close is being read, so rounds do not stack requests.
     pending: Arc<Mutex<HashSet<String>>>,
 }
 
-impl PreviousCloses {
+impl Polled {
+    /// Whether the last poll of `symbol` called its market shut.
+    pub(super) fn is_shut(&self, symbol: &str) -> bool {
+        lock(&self.shut).contains(symbol)
+    }
+
     /// The close `symbol`'s change on `day` is measured from, if it has been read.
-    pub(super) fn of(&self, symbol: &str, day: i64) -> Option<f64> {
+    pub(super) fn close(&self, symbol: &str, day: i64) -> Option<f64> {
         match lock(&self.known).get(symbol) {
             Some((of, close)) if *of == day => *close,
             _ => None,
@@ -78,11 +85,21 @@ impl QuoteSource for Biquote {
         let request = Request::get(&url).retry(Retry::Never);
         let body = self.http.fetch(DataSource::Biquote, &request)?;
         let mut quotes = parse(&body, requests)?;
+        {
+            let mut shut = lock(&self.polled.shut);
+            for (symbol, quote) in &quotes {
+                if quote.market_closed {
+                    shut.insert(symbol.clone());
+                } else {
+                    shut.remove(symbol);
+                }
+            }
+        }
 
         let mut wanted = Vec::new();
         {
-            let known = lock(&self.previous.known);
-            let mut pending = lock(&self.previous.pending);
+            let known = lock(&self.polled.known);
+            let mut pending = lock(&self.polled.pending);
             for (symbol, quote) in &mut quotes {
                 let Some(day) = quote.timestamp_ms.map(|at| at.div_euclid(DAY_MS)) else {
                     continue;
@@ -99,10 +116,10 @@ impl QuoteSource for Biquote {
         }
         let background = (!wanted.is_empty()).then(|| {
             let claim = Claim {
-                pending: Arc::clone(&self.previous.pending),
+                pending: Arc::clone(&self.polled.pending),
                 wanted,
             };
-            let known = Arc::clone(&self.previous.known);
+            let known = Arc::clone(&self.polled.known);
             let http = Arc::clone(&self.http);
             Background::new(move || {
                 for (symbol, day) in &claim.wanted {

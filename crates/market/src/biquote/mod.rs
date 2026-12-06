@@ -12,7 +12,6 @@ mod tests;
 
 use self::catalog::Instrument;
 use super::catalog::Catalog;
-use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
 use super::ports::http::Http;
 use super::venue::Venue;
@@ -30,9 +29,8 @@ const DAY_MS: i64 = 24 * 60 * 60_000;
 pub struct Biquote {
     http: Arc<dyn Http>,
     catalog: Catalog<Instrument>,
-    /// The closes a day's change is measured from, kept between rounds.
-    previous: quotes::PreviousCloses,
-    clock: Arc<dyn Clock>,
+    /// What the quote polls read, kept between rounds and for the socket's ticks.
+    polled: quotes::Polled,
 }
 
 impl Biquote {
@@ -44,8 +42,7 @@ impl Biquote {
                 "catalog_biquote_v1",
                 context,
             ),
-            previous: quotes::PreviousCloses::default(),
-            clock: context.clock.clone(),
+            polled: quotes::Polled::default(),
         }
     }
 }

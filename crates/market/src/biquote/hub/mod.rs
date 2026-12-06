@@ -8,7 +8,7 @@
 //! made of the ticks: what was seen of the bar, which extends the candle REST gave
 //! ([`CandleStream::partial`]). A tick says neither whether its market is open nor what the
 //! day's change is measured from, so a watchlist polls beside the socket
-//! (`DataSource::polls_beside_its_stream`).
+//! (`DataSource::polls_beside_its_stream`) and its ticks take both from the polls.
 
 use super::{Biquote, DAY_MS, klines};
 use crate::venue::socket::{Keepalive, Session};
@@ -31,10 +31,6 @@ const RECORD_END: char = '\u{1e}';
 
 /// The server pings every 15 seconds, open market or not.
 const MAX_SILENCE: Duration = Duration::from_secs(60);
-
-/// A quote older than this is of a shut market: what the hub sends of one on subscribing is its
-/// last, and biquote counts a market with no price for five minutes as closed.
-const CLOSED_AFTER_MS: i64 = 5 * 60_000;
 
 const LISTINGS: [Listing; 1] = [Listing::spot(DataSource::Biquote)];
 
@@ -128,13 +124,13 @@ impl QuoteStream for Biquote {
     }
 
     fn finisher(&self) -> Option<TickFinisher> {
-        let previous = self.previous.clone();
-        let clock = Arc::clone(&self.clock);
+        let polled = self.polled.clone();
         Some(Arc::new(move |tick: &mut StreamTick| {
+            // What the hub sends of a shut market on subscribing is its last quote.
+            tick.quote.market_closed = polled.is_shut(&tick.product_id);
             if let Some(at_ms) = tick.quote.timestamp_ms {
-                tick.quote.market_closed = clock.now_ms() - at_ms > CLOSED_AFTER_MS;
                 tick.quote.previous_day_price =
-                    previous.of(&tick.product_id, at_ms.div_euclid(DAY_MS));
+                    polled.close(&tick.product_id, at_ms.div_euclid(DAY_MS));
             }
         }))
     }

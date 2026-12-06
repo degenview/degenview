@@ -639,7 +639,11 @@ impl Engine {
         quote: SourceQuote,
         now: i64,
     ) -> SourceQuote {
-        if quote.previous_day_price.is_some() || self.supply(listing) != Supply::Streamed {
+        if quote.previous_day_price.is_some()
+            || self.supply(listing) != Supply::Streamed
+            // Its ticks only repeat what its polls read, and may be a day older.
+            || listing.source.polls_beside_its_stream()
+        {
             return quote;
         }
         let reference = self
@@ -734,14 +738,15 @@ impl Engine {
             self.known.insert(key.clone(), quote.clone());
         }
         for source in heard {
+            // Polls say how a source polled beside its socket fares: a tick is no answer to
+            // them, and ends no backoff.
+            if source.polls_beside_its_stream() {
+                continue;
+            }
             let state = self.sources.entry(source.into()).or_default();
             state.last_successful_quote_ms = Some(now);
             state.last_error = None;
-            // Where the socket stands in for the polls, its ticks end a backoff. A source
-            // polled beside its socket is still asked no sooner than it said.
-            if !source.polls_beside_its_stream() {
-                state.next_allowed_ms = i64::MIN;
-            }
+            state.next_allowed_ms = i64::MIN;
         }
         self.book.apply(latest);
     }
@@ -1970,6 +1975,11 @@ mod tests {
         lock(&engine).receive_ticks(vec![ticked], T0 + 5_000);
 
         assert!(lock(&engine).plan(T0 + 5_000).is_empty());
+        let health = lock(&engine).provider_health();
+        assert!(
+            health.iter().all(|health| health.last_error.is_some()),
+            "{health:?}"
+        );
     }
 
     #[test]

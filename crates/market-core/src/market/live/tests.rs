@@ -526,12 +526,15 @@ fn a_seen_price_extends_the_held_candle_and_keeps_its_open_and_volume() {
 
     assert_eq!(
         extend(&mut candles, &seen(6 * minute, 8.0)),
-        Some(5 * minute)
+        None,
+        "the next bar is the refresh's to start"
     );
-    assert_eq!(candles[1].open_time, 5 * minute);
-    assert_eq!(candles[1].close_time, 10 * minute - 1);
-    assert_eq!((candles[1].open, candles[1].close), (8.0, 8.0));
+    assert_eq!(candles.len(), 1);
 
+    candles.push(Kline {
+        open_time: 5 * minute,
+        ..held.clone()
+    });
     assert_eq!(
         extend(&mut candles, &seen(minute, 20.0)),
         None,
