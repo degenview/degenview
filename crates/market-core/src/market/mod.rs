@@ -4,6 +4,7 @@ pub mod asset_name;
 pub mod bucket;
 pub mod cmc;
 pub mod coin;
+pub mod contract;
 pub mod currency;
 pub mod feed;
 pub mod grammar;

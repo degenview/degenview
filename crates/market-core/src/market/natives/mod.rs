@@ -330,9 +330,12 @@ impl DataSource {
     }
 
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
-    /// provider, so this is what everything outside this crate asks. Only `^VIX` has hours other
-    /// than its source's.
+    /// provider, so this is what everything outside this crate asks. Yahoo's futures and currency
+    /// pairs keep the forex trading day, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
+        if self.contract(symbol).is_some() {
+            return Grid::Forex;
+        }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),

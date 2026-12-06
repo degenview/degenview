@@ -454,19 +454,22 @@ fn price_line(
 /// Whether the market trades now: crypto around the clock, a share when its market is open.
 /// `None` while a share's market has not said.
 fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'static str, bool)> {
-    if MarketHours::for_source(result.source) == MarketHours::UsStock {
+    let hours = MarketHours::for_market(result.source, &result.full_symbol);
+    if hours == MarketHours::UsStock {
         return match quote.map(|quote| quote.freshness) {
             Some(Freshness::Live) => Some((tr!("Market open"), true)),
             Some(Freshness::MarketClosed) => Some((tr!("Market closed"), false)),
             _ => None,
         };
     }
-    // Forex and the CFDs on it rest over the weekend.
-    Some(if result.source.is_forex() {
-        (tr!("Open 24/5"), true)
-    } else {
-        (tr!("Open 24/7"), true)
-    })
+    // Forex and the CFDs on it, and Yahoo's futures and currency pairs, rest over the weekend.
+    Some(
+        if result.source.is_forex() || hours == MarketHours::TradingDay {
+            (tr!("Open 24/5"), true)
+        } else {
+            (tr!("Open 24/7"), true)
+        },
+    )
 }
 
 /// Where the market is listed and, after it, whether it trades now, on one line across `line`. A

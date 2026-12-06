@@ -1913,3 +1913,42 @@ fn the_venue_menu_names_its_categories_only_when_there_are_several() {
         ["Crypto exchanges", "DEX & aggregators"]
     );
 }
+
+#[test]
+fn yahoos_futures_and_currency_pairs_are_listed_under_forex_and_no_other_tab_but_all() {
+    let gold = SearchResult::new(DataSource::Yahoo, "GC=F — Gold", "GC=F");
+    let euro = SearchResult::new(DataSource::Yahoo, "EURUSD=X — Euro / US Dollar", "EURUSD=X");
+    let stock = SearchResult::new(DataSource::Yahoo, "AAPL — Apple Inc.", "AAPL");
+    let index = SearchResult::new(DataSource::Yahoo, "^GSPC — S&P 500", "^GSPC");
+    for result in [&gold, &euro] {
+        assert!(Scope::All.shows(result));
+        assert!(Scope::Forex.shows(result));
+        assert!(!Scope::Stocks.shows(result));
+        assert!(!Scope::Indices.shows(result));
+        assert!(!Scope::Crypto.shows(result));
+    }
+    // The stocks and the indices stay off the Forex tab Yahoo now takes part in.
+    assert!(!Scope::Forex.shows(&stock) && !Scope::Forex.shows(&index));
+    assert!(Scope::Stocks.shows(&stock) && Scope::Indices.shows(&index));
+    assert_eq!(search::hit_kind(&gold), "Futures");
+    assert_eq!(search::hit_kind(&euro), "Forex");
+    assert_eq!(search::hit_kind(&stock), "Stock");
+    assert_eq!(search::trading_kind(&gold), "Futures");
+}
+
+#[test]
+fn the_forex_tab_offers_yahoos_markets_while_the_box_is_empty() {
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker.set_scope(Scope::Forex);
+    rig.settle();
+    let names = rig.names();
+    assert!(names.iter().any(|name| name == "GC=F — Gold"), "{names:?}");
+    assert!(
+        names.iter().any(|name| name.starts_with("EURUSD=X")),
+        "{names:?}"
+    );
+    assert!(
+        !names.iter().any(|name| name.starts_with("AAPL")),
+        "{names:?}"
+    );
+}

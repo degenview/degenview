@@ -22,6 +22,7 @@ use degenview_market::venue::search::NAME_SEPARATOR;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::contract::{self, ContractKind};
 use degenview_market_core::market::currency::is_dollar_quote;
 use degenview_market_core::market::index;
 use degenview_market_core::market::well_known;
@@ -69,7 +70,7 @@ pub enum Scope {
     /// Stock market indices: Yahoo's, and Oanda's and Tiingo's CFDs on them.
     Indices,
     Crypto,
-    /// Oanda's and Tiingo's forex, metals and index CFDs.
+    /// Oanda's and Tiingo's forex, metals and index CFDs, and Yahoo's currency pairs and futures.
     Forex,
     /// Polymarket and Kalshi: events with their choices.
     Predictions,
@@ -109,7 +110,7 @@ impl Scope {
             Self::All | Self::Watchlists => PROVIDERS.contains(&source),
             Self::Stocks => source.trades_us_session(),
             Self::Indices => source == DataSource::Yahoo || source.is_forex(),
-            Self::Forex => source.is_forex(),
+            Self::Forex => source.is_forex() || source == DataSource::Yahoo,
             Self::Crypto => {
                 PROVIDERS.contains(&source) && !source.trades_us_session() && !source.is_forex()
             }
@@ -119,13 +120,20 @@ impl Scope {
     }
 
     /// Whether the tab lists `result`. A venue's markets are not all of one kind: Yahoo's indices
-    /// are listed under Indices and not among its stocks, and a forex source's currency pairs are
-    /// no index.
+    /// are listed under Indices and its futures and currency pairs under Forex, neither among its
+    /// stocks, and a forex source's currency pairs are no index.
     pub fn shows(self, result: &SearchResult) -> bool {
         self.includes(result.source)
             && match self {
                 Self::Indices => result.source.is_index(&result.full_symbol),
-                Self::Stocks => !result.source.is_index(&result.full_symbol),
+                Self::Stocks => {
+                    !result.source.is_index(&result.full_symbol)
+                        && result.source.contract(&result.full_symbol).is_none()
+                }
+                Self::Forex => {
+                    result.source.is_forex()
+                        || result.source.contract(&result.full_symbol).is_some()
+                }
                 _ => true,
             }
     }
@@ -192,6 +200,21 @@ pub fn us_indices() -> Vec<SearchResult> {
         .collect()
 }
 
+/// Every future and currency pair Yahoo charts here: what the Forex tab lists before anything is
+/// typed and nothing has been picked yet.
+pub fn yahoo_contracts() -> Vec<SearchResult> {
+    contract::CONTRACTS
+        .iter()
+        .map(|contract| {
+            SearchResult::new(
+                DataSource::Yahoo,
+                format!("{}{NAME_SEPARATOR}{}", contract.symbol, contract.name),
+                contract.symbol,
+            )
+        })
+        .collect()
+}
+
 /// Markets offered before anything is typed and nothing has been picked yet: the largest crypto
 /// dollar pairs and the biggest US stocks ([`well_known`]).
 pub fn popular() -> Vec<SearchResult> {
@@ -222,12 +245,22 @@ fn is_index(result: &SearchResult) -> bool {
     result.source.is_index(&result.full_symbol)
 }
 
-/// [`market_kind`] of one hit: a perpetual and an index say that they are one.
+/// What a future or a currency pair of Yahoo's says it is, `None` for any other market.
+fn contract_kind(result: &SearchResult) -> Option<&'static str> {
+    let contract = result.source.contract(&result.full_symbol)?;
+    Some(match contract.kind {
+        ContractKind::Future => tr!("Futures"),
+        ContractKind::Currency => tr!("Forex"),
+    })
+}
+
+/// [`market_kind`] of one hit: a perpetual, an index, a future and a currency pair say that they
+/// are one.
 pub fn hit_kind(result: &SearchResult) -> &'static str {
     match result.market() {
         Market::Perpetual => tr!("Perpetual"),
         Market::Spot if is_index(result) => tr!("Index"),
-        Market::Spot => market_kind(result.source),
+        Market::Spot => contract_kind(result).unwrap_or_else(|| market_kind(result.source)),
     }
 }
 
@@ -260,6 +293,9 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
     }
     if is_index(result) {
         return tr!("Index");
+    }
+    if let Some(kind) = contract_kind(result) {
+        return kind;
     }
     match result.source {
         DataSource::Binance
