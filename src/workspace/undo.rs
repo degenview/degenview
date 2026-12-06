@@ -1,16 +1,24 @@
 //! Undo and redo of drawing, indicator and market changes, and how a burst of restyles becomes one
-//! step.
+//! step. A session can edit for days, so the history is bounded: at most [`STEP_LIMIT`] steps. A
+//! step shares with the one before it every drawing the edit left alone, and a script's source is
+//! shared by every copy of its instance.
 
 use super::ChartWorkspace;
 use super::chart::{Chart, MarketState};
 use super::drawing::is_ruler;
 use crate::model::drawings::groups;
 use crate::model::overlay::OverlayId;
+use crate::model::pine::instance::PineInstance;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{Drawing, DrawingCommand, IndicatorConfig};
 use crate::ui::{ViewMove, ViewStep};
 use eframe::egui;
+use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+/// The most steps Undo keeps: past it the oldest is dropped.
+pub(super) const STEP_LIMIT: usize = 200;
 
 /// A reversible change to one chart: what it held before, so undo can restore it. The stack is
 /// the workspace's, in the order things happened, whatever they changed.
@@ -22,11 +30,11 @@ pub(super) struct UndoEntry {
 /// The part of a chart an undoable change touched.
 pub(super) enum Snapshot {
     /// The chart's drawings before a batch of commands (rulers excluded).
-    Drawings(Vec<Drawing>),
+    Drawings(Vec<Arc<Drawing>>),
     /// The applied built-in indicators.
     BuiltIns(IndicatorConfig),
     /// The scripts on the chart.
-    Scripts(Vec<crate::model::pine::instance::PineInstance>),
+    Scripts(Vec<PineInstance>),
     /// The market the chart showed before it was replaced. Putting it back reloads the candles.
     Market(MarketState),
     /// The markets compared on the chart, with their looks: configuration only, never candles.
@@ -54,6 +62,38 @@ impl Snapshot {
     /// The scripts `chart` holds now.
     pub(super) fn scripts_of(chart: &Chart) -> Self {
         Self::Scripts(chart.chart.pine_instances().to_vec())
+    }
+
+    /// The drawings this holds, if any.
+    fn drawings(&self) -> Option<&[Arc<Drawing>]> {
+        match self {
+            Self::Drawings(drawings) => Some(drawings),
+            Self::All(parts) => parts.iter().find_map(Self::drawings),
+            _ => None,
+        }
+    }
+
+    /// Takes from the newest step of `chart_id` on `below` every drawing that is the same here, so
+    /// this one costs only what its edit changed.
+    fn share_with(&mut self, below: &VecDeque<UndoEntry>, chart_id: u64) {
+        match self {
+            Self::Drawings(drawings) => {
+                let older = below
+                    .iter()
+                    .rev()
+                    .filter(|entry| entry.chart_id == chart_id)
+                    .find_map(|entry| entry.before.drawings());
+                if let Some(older) = older {
+                    share(drawings, older);
+                }
+            }
+            Self::All(parts) => {
+                for part in parts {
+                    part.share_with(below, chart_id);
+                }
+            }
+            _ => {}
+        }
     }
 
     /// Whether restoring this swaps the chart's market, which needs its candles loaded again.
@@ -92,9 +132,16 @@ impl Snapshot {
                 // Going back is an edit like any other: what it makes of the groups is the newest,
                 // so a computer that has the undone claim does not redo it.
                 let was = groups::claims(&chart.drawings);
-                let current = std::mem::replace(&mut chart.drawings, drawings);
+                let restored = drawings.into_iter().map(Arc::unwrap_or_clone).collect();
+                let current = std::mem::replace(&mut chart.drawings, restored);
                 groups::supersede(&was, &mut chart.drawings);
-                Self::Drawings(current.into_iter().filter(|d| !is_ruler(d)).collect())
+                Self::Drawings(
+                    current
+                        .into_iter()
+                        .filter(|d| !is_ruler(d))
+                        .map(Arc::new)
+                        .collect(),
+                )
             }
             Self::BuiltIns(config) => {
                 Self::BuiltIns(std::mem::replace(&mut chart.indicators, config))
@@ -135,6 +182,34 @@ impl Snapshot {
     }
 }
 
+/// Makes every drawing that `older` holds unchanged that same copy. Rows are looked up by the id
+/// they were saved with, which a row this version cannot read may lack (0), and matched by all they
+/// hold.
+fn share(drawings: &mut [Arc<Drawing>], older: &[Arc<Drawing>]) {
+    let mut held: HashMap<u64, Vec<&Arc<Drawing>>> = HashMap::new();
+    for drawing in older {
+        held.entry(drawing.stored_id()).or_default().push(drawing);
+    }
+    for drawing in drawings {
+        let same = held
+            .get(&drawing.stored_id())
+            .and_then(|rows| rows.iter().find(|row| ***row == *drawing));
+        if let Some(&same) = same {
+            *drawing = Arc::clone(same);
+        }
+    }
+}
+
+/// Puts a step on `stack`, sharing the drawings it has in common with the step below and dropping the
+/// oldest past [`STEP_LIMIT`].
+fn push(stack: &mut VecDeque<UndoEntry>, mut entry: UndoEntry) {
+    entry.before.share_with(stack, entry.chart_id);
+    stack.push_back(entry);
+    if stack.len() > STEP_LIMIT {
+        stack.pop_front();
+    }
+}
+
 /// How long after a restyle another of the same drawing still counts as the same edit.
 pub(super) const RESTYLE_WINDOW: Duration = Duration::from_millis(800);
 
@@ -161,26 +236,27 @@ fn restyle_merges(
 }
 
 /// The workspace's undo and redo stacks, and the runs of edits that collapse into one step (a
-/// drawing's restyles, an overlay's colour drag). Every step goes through `record`, which ends the
-/// redo line and any restyle run.
+/// drawing's restyles, an overlay's colour drag). A new step ends the redo line, and any change to
+/// the stacks ends both runs. Undo and redo move a step between the stacks, so together they never
+/// hold more than [`STEP_LIMIT`].
 #[derive(Default)]
 pub(super) struct UndoHistory {
-    undo: Vec<UndoEntry>,
-    redo: Vec<UndoEntry>,
+    undo: VecDeque<UndoEntry>,
+    redo: VecDeque<UndoEntry>,
     /// The last restyle, so a burst of them (dragging a colour picker) is one undo step.
     last_restyle: Option<(u64, u64, Instant)>,
-    /// The overlay colour edit the undo stack last took: chart, overlay, the stack's length right
-    /// after, and when. A drag of the colour picker continues it instead of stacking steps.
-    last_overlay_style: Option<(u64, OverlayId, usize, Instant)>,
+    /// The overlay colour edit just made, with no step taken since: chart, overlay and when. A
+    /// drag of the colour picker continues it instead of stacking steps.
+    last_overlay_style: Option<(u64, OverlayId, Instant)>,
 }
 
 impl UndoHistory {
     /// Takes a new step: what `chart_id` held before the change. It ends the redo line and any
     /// run of restyles.
     pub(super) fn record(&mut self, chart_id: u64, before: Snapshot) {
-        self.undo.push(UndoEntry { chart_id, before });
+        push(&mut self.undo, UndoEntry { chart_id, before });
         self.redo.clear();
-        self.last_restyle = None;
+        self.end_runs();
     }
 
     pub(super) fn can_undo(&self) -> bool {
@@ -199,8 +275,7 @@ impl UndoHistory {
 
     /// Forgets every step: they belonged to a layout that is no longer open.
     pub(super) fn clear(&mut self) {
-        self.undo.clear();
-        self.redo.clear();
+        *self = Self::default();
     }
 
     /// Forgets the drawing steps of `chart_id`: they would put back drawings that were since
@@ -231,8 +306,12 @@ impl UndoHistory {
 
     /// Drops the steps, undoable or redoable, that `gone` matches.
     fn forget(&mut self, gone: impl Fn(&UndoEntry) -> bool) {
+        let held = self.undo.len() + self.redo.len();
         self.undo.retain(|entry| !gone(entry));
         self.redo.retain(|entry| !gone(entry));
+        if self.undo.len() + self.redo.len() != held {
+            self.end_runs();
+        }
     }
 
     /// Takes a drawing edit: `before` is the step to push, `None` when the edit continues the last
@@ -245,9 +324,10 @@ impl UndoHistory {
         restyle: Option<(u64, Instant)>,
     ) {
         if let Some(before) = before {
-            self.undo.push(UndoEntry { chart_id, before });
+            push(&mut self.undo, UndoEntry { chart_id, before });
         }
         self.redo.clear();
+        self.last_overlay_style = None;
         self.last_restyle = restyle.map(|(drawing, at)| (chart_id, drawing, at));
     }
 
@@ -260,21 +340,27 @@ impl UndoHistory {
         self.last_restyle = None;
     }
 
+    fn end_runs(&mut self) {
+        self.last_restyle = None;
+        self.last_overlay_style = None;
+    }
+
     /// Takes the newest step off the undo stack (or the redo stack).
     fn pop(&mut self, undoing: bool) -> Option<UndoEntry> {
+        self.end_runs();
         if undoing {
-            self.undo.pop()
+            self.undo.pop_back()
         } else {
-            self.redo.pop()
+            self.redo.pop_back()
         }
     }
 
     /// Puts what a step replaced on the other stack, so the step can be taken back.
     fn push_inverse(&mut self, undoing: bool, entry: UndoEntry) {
         if undoing {
-            self.redo.push(entry);
+            push(&mut self.redo, entry);
         } else {
-            self.undo.push(entry);
+            push(&mut self.undo, entry);
         }
     }
 
@@ -286,26 +372,23 @@ impl UndoHistory {
         overlay: OverlayId,
         now: Instant,
     ) -> bool {
-        self.last_overlay_style
-            .is_some_and(|(chart, last, len, at)| {
-                chart == chart_id
-                    && last == overlay
-                    && len == self.undo.len()
-                    && now.saturating_duration_since(at) <= RESTYLE_WINDOW
-            })
+        self.last_overlay_style.is_some_and(|(chart, last, at)| {
+            chart == chart_id
+                && last == overlay
+                && now.saturating_duration_since(at) <= RESTYLE_WINDOW
+        })
     }
 
     /// Notes the overlay edit just made: a colour edit of `(chart, overlay)` at `at` starts or
     /// continues a run, anything else (`None`) ends it.
     pub(super) fn set_overlay_style_run(&mut self, run: Option<(u64, OverlayId, Instant)>) {
-        self.last_overlay_style =
-            run.map(|(chart, overlay, at)| (chart, overlay, self.undo.len(), at));
+        self.last_overlay_style = run;
     }
 
     /// Moves the overlay colour run back in time by `age`, as if the user had paused.
     #[cfg(test)]
     pub(super) fn age_overlay_style_run(&mut self, age: Duration) {
-        if let Some((_, _, _, at)) = &mut self.last_overlay_style {
+        if let Some((_, _, at)) = &mut self.last_overlay_style {
             *at -= age;
         }
     }
@@ -331,7 +414,7 @@ impl ChartWorkspace {
         let now = Instant::now();
         let merge = restyled.is_some_and(|id| self.history.continues_restyle(chart_id, id, now));
         // A restyle that merges into the last step needs no copy of the drawings to go back to.
-        let before: Vec<Drawing> = if merge {
+        let before: Vec<Arc<Drawing>> = if merge {
             Vec::new()
         } else {
             chart
@@ -339,6 +422,7 @@ impl ChartWorkspace {
                 .iter()
                 .filter(|drawing| !is_ruler(drawing))
                 .cloned()
+                .map(Arc::new)
                 .collect()
         };
         // One batch is one undo step, and a batch that changes nothing (or only a ruler) none.
@@ -407,7 +491,6 @@ impl ChartWorkspace {
     /// bars the chart no longer shows cannot be put back, so it is dropped and the step beneath it
     /// is the one this press takes: a press that did nothing would be worse than skipping.
     fn step_through(&mut self, undoing: bool, ctx: &egui::Context) {
-        self.history.end_restyle_run();
         loop {
             let entry = self.history.pop(undoing);
             let Some(entry) = entry else {
@@ -463,7 +546,7 @@ impl Chart {
 mod tests {
     use super::*;
     use crate::model::Tool;
-    use crate::model::pine::instance::PineInstance;
+    use crate::model::pine::command::NewScript;
     use crate::workspace::test_support::{
         chart_with_drawings, drawing_ids, empty_workspace, rectangle,
     };
@@ -500,6 +583,125 @@ mod tests {
         history.record(1, Snapshot::All(vec![script()]));
         history.forget_for_new_market(1, false);
         assert_eq!(history.steps(), 0);
+    }
+
+    #[test]
+    fn the_oldest_step_goes_when_the_history_is_full() {
+        let mut history = UndoHistory::default();
+        let steps = STEP_LIMIT as u64 + 5;
+        for chart in 1..=steps {
+            history.record(chart, Snapshot::Drawings(Vec::new()));
+        }
+        assert_eq!(history.steps(), STEP_LIMIT);
+        assert_eq!(history.undo.front().map(|entry| entry.chart_id), Some(6));
+        assert_eq!(history.undo.back().map(|entry| entry.chart_id), Some(steps));
+    }
+
+    /// A full history keeps its length whatever is recorded, so the length cannot tell whether a
+    /// step was taken since a colour edit.
+    #[test]
+    fn a_step_ends_a_colour_run_in_a_full_history() {
+        let mut history = UndoHistory::default();
+        for _ in 0..STEP_LIMIT {
+            history.record(1, Snapshot::Drawings(Vec::new()));
+        }
+        let now = Instant::now();
+        history.set_overlay_style_run(Some((1, OverlayId(7), now)));
+        assert!(history.continues_overlay_style(1, OverlayId(7), now));
+        history.record(1, Snapshot::Drawings(Vec::new()));
+        assert!(!history.continues_overlay_style(1, OverlayId(7), now));
+    }
+
+    #[test]
+    fn a_step_shares_the_drawings_its_edit_left_alone() {
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2]);
+        for time in [500, 600] {
+            workspace.apply_drawing_commands(
+                chart,
+                vec![DrawingCommand::Replace {
+                    id: 1,
+                    drawing: rectangle(1, time),
+                }],
+            );
+        }
+        let held: Vec<&[Arc<Drawing>]> = workspace
+            .history
+            .undo
+            .iter()
+            .filter_map(|entry| entry.before.drawings())
+            .collect();
+        assert!(!Arc::ptr_eq(&held[0][0], &held[1][0]), "the one edited");
+        assert!(Arc::ptr_eq(&held[0][1], &held[1][1]), "the one left alone");
+    }
+
+    /// Changing a script's settings must not copy its source into the step.
+    #[test]
+    fn steps_hold_one_copy_of_a_source_whatever_settings_change() {
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        let id = workspace
+            .insert_script(
+                chart,
+                NewScript {
+                    script_id: None,
+                    name: "a".into(),
+                    source: "plot(close)".into(),
+                    inputs: Default::default(),
+                    visible: true,
+                },
+            )
+            .expect("added");
+        for _ in 0..3 {
+            workspace.toggle_script(chart, id);
+        }
+        let live = workspace.charts[0].chart.pine_instances()[0]
+            .source
+            .as_ptr();
+        let held: Vec<*const u8> = workspace
+            .history
+            .undo
+            .iter()
+            .filter_map(|entry| match &entry.before {
+                Snapshot::Scripts(scripts) => scripts.first().map(|s| s.source.as_ptr()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(held, vec![live; 3], "the steps after the add");
+    }
+
+    /// Every row this build cannot read answers `id()` with 0.
+    #[test]
+    fn a_step_shares_the_rows_it_cannot_read() {
+        let unreadable =
+            |body: serde_json::Value| Drawing::Unreadable(serde_json::json!({ "Later": body }));
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
+        workspace.charts[0].drawings.extend([
+            unreadable(serde_json::json!({ "id": 7 })),
+            unreadable(serde_json::json!({ "id": 8 })),
+            unreadable(serde_json::json!({ "note": "no id" })),
+            unreadable(serde_json::json!({ "note": "no id either" })),
+        ]);
+        for time in [500, 600] {
+            workspace.apply_drawing_commands(
+                chart,
+                vec![DrawingCommand::Replace {
+                    id: 1,
+                    drawing: rectangle(1, time),
+                }],
+            );
+        }
+        let held: Vec<&[Arc<Drawing>]> = workspace
+            .history
+            .undo
+            .iter()
+            .filter_map(|entry| entry.before.drawings())
+            .collect();
+        let shared: Vec<bool> = (1..5)
+            .map(|row| Arc::ptr_eq(&held[0][row], &held[1][row]))
+            .collect();
+        assert_eq!(shared, vec![true; 4]);
     }
 
     #[test]
