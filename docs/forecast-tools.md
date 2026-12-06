@@ -150,8 +150,9 @@ library names three multipliers (1, 2, 3) and a mode, Standard Deviation. It run
 traded has no VWAP; a market with no volume has none at all, and the drawing says so (`No volume data`) instead
 of drawing a line it made up. A bar that is not a number is skipped.
 
-A profile's or a VWAP's note (`No volume data`, `From the loaded bars only`) is always whole inside the
-plot (`LabelPlace::Within`): between the two points of a fixed range with no volume, above the anchor of
+A profile's or a VWAP's note (`No volume data`, `From the loaded bars only`) is always whole in the plot
+below the chart's header and values line (`LabelPlace::Within`), for as long as the drawing (an extended point of control
+included) reaches across the plot, even with every handle off it: between the two points of a fixed range with no volume, above the anchor of
 the anchored tools, above the histogram for a range that starts before the loaded bars.
 
 ## Volume profiles

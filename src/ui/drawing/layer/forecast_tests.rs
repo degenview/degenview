@@ -985,6 +985,93 @@ fn a_profile_scrolled_out_of_sight_keeps_its_note_with_it() {
     assert!(screen.labels.is_empty(), "{:?}", texts(&screen));
 }
 
+/// Where `text` is painted when the layer paints `drawing`, culling and clipping as it does on a
+/// chart: `None` if it paints no such text.
+fn painted(drawing: Drawing, proj: &Projection, text: &str) -> Option<Rect> {
+    let ctx = egui::Context::default();
+    let drawings = [drawing];
+    let mut layer = DrawingLayer::default();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let frame = DrawingFrame::new(&drawings, Tool::Cursor, None, 2);
+        layer.paint(&ui.painter().clone(), proj, &frame);
+    });
+    output.textures_delta.clear();
+    output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape) if shape.galley.job.text == text => {
+                let rect = shape.galley.rect.translate(shape.pos.to_vec2());
+                clipped.clip_rect.contains_rect(rect).then_some(rect)
+            }
+            _ => None,
+        })
+}
+
+fn drawn(tool: Tool, anchors: &[Anchor], style: DrawingStyle) -> Drawing {
+    let count = if tool == Tool::FixedRangeVolumeProfile {
+        2
+    } else {
+        1
+    };
+    Drawing::build(tool, 1, &anchors[..count], style).expect("built")
+}
+
+const VOLUME_TOOLS: [Tool; 3] = [
+    Tool::FixedRangeVolumeProfile,
+    Tool::AnchoredVolumeProfile,
+    Tool::AnchoredVwap,
+];
+
+#[test]
+fn a_note_is_painted_below_the_header() {
+    // A header and the values line cover the top 84 px of the plot.
+    let scale = PriceScale::linear(80.0, 120.0, 60.0, 340.0);
+    let data = silent();
+    let mut proj = projection(&data, &scale);
+    proj.header_bottom = 84.0;
+    for tool in VOLUME_TOOLS {
+        let drawing = drawn(tool, &[at(0, 120.0), at(2, 120.0)], tool.default_style());
+        let text = painted(drawing, &proj, "No volume data").expect("painted");
+        assert!(text.top() >= 84.0, "{tool:?}: {text:?}");
+    }
+}
+
+#[test]
+fn a_note_is_painted_when_every_handle_is_off_the_plot() {
+    let (data, scale) = (silent(), scale(false));
+    // Scrolled so that bar 0 is far left of the plot while later bars are in sight, and anchors far
+    // above the prices shown.
+    for (start, price) in [(6, 100.0), (0, 400.0)] {
+        let mut proj = projection(&data, &scale);
+        proj.start = start;
+        for tool in VOLUME_TOOLS {
+            let drawing = drawn(tool, &[at(0, price), at(8, price)], tool.default_style());
+            let text = painted(drawing, &proj, "No volume data");
+            assert!(text.is_some(), "{tool:?}, start {start}, price {price}");
+        }
+    }
+}
+
+#[test]
+fn an_extended_point_of_control_keeps_the_partial_history_note() {
+    let early = Anchor {
+        time_ms: -3 * 60_000,
+        price: 100.0,
+    };
+    let (data, scale) = (flat(), scale(false));
+    let mut proj = projection(&data, &scale);
+    // The range ends at bar 2, left of the plot.
+    proj.start = 6;
+    for extend in [false, true] {
+        let mut style = profile_style(4);
+        style.profile.extend_poc = extend;
+        let drawing = drawn(Tool::FixedRangeVolumeProfile, &[early, at(2, 100.0)], style);
+        let text = painted(drawing, &proj, "From the loaded bars only");
+        assert_eq!(text.is_some(), extend, "extended {extend}");
+    }
+}
+
 #[test]
 fn a_range_that_starts_before_the_loaded_bars_says_it_covers_only_those() {
     // The chart's first bar is bar 0; an anchor three bars before it is not loaded.

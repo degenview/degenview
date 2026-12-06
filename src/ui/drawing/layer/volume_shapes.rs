@@ -69,7 +69,7 @@ fn before_the_loaded_bars(proj: &Projection, time_ms: i64) -> bool {
 }
 
 /// A grey note on a plate, for what cannot be shown, on `at` as `edge` says
-/// ([`PivotLabel::edge`]) and always whole inside the plot.
+/// ([`PivotLabel::edge`]) and always whole in the plot below the header and the values line.
 fn note(at: Pos2, edge: Vec2, text: &str) -> PivotLabel {
     PivotLabel {
         at,
@@ -88,6 +88,12 @@ fn note(at: Pos2, edge: Vec2, text: &str) -> PivotLabel {
 /// A note standing above a point.
 fn note_above(at: Pos2, text: &str) -> PivotLabel {
     note(at - vec2(0.0, NOTE_GAP), vec2(0.0, 1.0), text)
+}
+
+/// Whether anything drawn from `left` to `right` is in sight across the plot: what a note of it
+/// goes by.
+fn reaches(proj: &Projection, left: f32, right: f32) -> bool {
+    right >= proj.plot.left() && left <= proj.plot.right()
 }
 
 // MARK: Anchored VWAP
@@ -164,8 +170,10 @@ fn vwap(
         )
     });
     screen.handles = vertex_handles(&[at]);
-    // A VWAP runs from its anchor rightwards: one anchored past the plot has nothing to say yet.
-    if at.x <= proj.plot.right() {
+    // A VWAP runs from its anchor to the newest bar.
+    let newest = bars.len().saturating_sub(1) as f64;
+    let end = proj.x_at_index(newest) + proj.width_at(newest) / 2.0;
+    if reaches(proj, at.x, end) {
         if series.is_empty() && first < bars.len() {
             screen.labels.push(note_above(at, tr!("No volume data")));
         } else if before_the_loaded_bars(proj, anchor.time_ms) {
@@ -222,7 +230,7 @@ fn profile(
     let left = proj.x_at_index(first as f64) - proj.width_at(first as f64) / 2.0;
     let right = proj.x_at_index(last as f64) + proj.width_at(last as f64) / 2.0;
     // A range scrolled out of sight takes its notes with it.
-    let on_plot = right >= proj.plot.left() && left <= proj.plot.right();
+    let on_plot = reaches(proj, left, right);
     let Some(built) = forecast::volume_profile::profile(
         bars,
         first,
@@ -251,15 +259,16 @@ fn profile(
         width,
         dash,
     };
+    // An extended point of control stays in sight after the range has left the plot.
+    let line_end = if options.poc && options.extend_poc {
+        proj.plot.right().max(right)
+    } else {
+        right
+    };
     if options.poc {
-        let to = if options.extend_poc {
-            proj.plot.right().max(right)
-        } else {
-            right
-        };
         screen.styled.push(line(
             built.poc_price(),
-            to,
+            line_end,
             options.poc_color,
             1.5,
             LineDash::Solid,
@@ -286,7 +295,7 @@ fn profile(
         Range::Fixed(a, b) => a.time_ms.min(b.time_ms),
         Range::Anchored(at) => at.time_ms,
     };
-    if on_plot && before_the_loaded_bars(proj, starts) {
+    if reaches(proj, left, line_end) && before_the_loaded_bars(proj, starts) {
         screen.labels.push(note(
             pos2(left, top - NOTE_GAP),
             vec2(-1.0, 1.0),

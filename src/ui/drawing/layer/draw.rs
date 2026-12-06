@@ -824,7 +824,11 @@ pub(super) fn paint(
             accent,
         );
     }
-    draw_labels(painter, screen, style, emphasis.selected);
+    // The plot reaches under the chart's header, which is painted over it: a note has the room
+    // below.
+    let mut room = painter.clip_rect();
+    room.min.y = room.min.y.max(proj.header_bottom);
+    draw_labels(painter, screen, style, emphasis.selected, room);
     if screen.arrow.is_some() {
         draw_arrow_extras(painter, screen, drawing, style, proj, emphasis.selected);
     }
@@ -924,8 +928,8 @@ fn paint_candle(painter: &Painter, candle: &super::shape::Candle) {
 const LABEL_GAP: f32 = 7.0;
 
 /// Where a label whose plate is `outer` big goes, `along` px further along its push than at
-/// first. `plot` is what the painter is clipped to.
-pub(super) fn label_rect(label: &PivotLabel, outer: Vec2, along: f32, plot: Rect) -> Rect {
+/// first. `room` is where a [`LabelPlace::Within`] label has to stay.
+pub(super) fn label_rect(label: &PivotLabel, outer: Vec2, along: f32, room: Rect) -> Rect {
     let distance = match label.place {
         LabelPlace::On | LabelPlace::Within => along,
         LabelPlace::Beside => LABEL_GAP + outer.y / 2.0 + along,
@@ -935,14 +939,14 @@ pub(super) fn label_rect(label: &PivotLabel, outer: Vec2, along: f32, plot: Rect
     if label.place != LabelPlace::Within {
         return rect;
     }
-    // The left and top edges win where the plate is bigger than the plot.
+    // The left and top edges win where the plate is bigger than the room.
     rect.translate(vec2(
-        (plot.right() - rect.right())
+        (room.right() - rect.right())
             .min(0.0)
-            .max(plot.left() - rect.left()),
-        (plot.bottom() - rect.bottom())
+            .max(room.left() - rect.left()),
+        (room.bottom() - rect.bottom())
             .min(0.0)
-            .max(plot.top() - rect.top()),
+            .max(room.top() - rect.top()),
     ))
 }
 /// Space (px) kept between two labels that would meet.
@@ -954,7 +958,13 @@ const LABEL_TRIES: usize = 5;
 /// text colour; a wave's are the text alone with a halo. Each is laid out here, where text can be
 /// sized, and gives way along its push to the labels already placed, so a ratio never sits on a
 /// neighbour's.
-fn draw_labels(painter: &Painter, screen: &Screen, style: &DrawingStyle, selected: bool) {
+fn draw_labels(
+    painter: &Painter,
+    screen: &Screen,
+    style: &DrawingStyle,
+    selected: bool,
+    room: Rect,
+) {
     if screen.labels.is_empty() {
         return;
     }
@@ -979,7 +989,7 @@ fn draw_labels(painter: &Painter, screen: &Screen, style: &DrawingStyle, selecte
         let step = outer.y + LABEL_CLEARANCE;
         let rect_at = |tries: usize| {
             let along = tries as f32 * step;
-            let center = label_rect(label, outer, along, painter.clip_rect()).center();
+            let center = label_rect(label, outer, along, room).center();
             Rect::from_center_size(pos2(snap(center.x), snap(center.y)), outer)
         };
         let mut rect = rect_at(0);
