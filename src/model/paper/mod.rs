@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::currency::is_dollar_quote;
 pub use note::PaperNote;
 
@@ -268,13 +269,17 @@ impl PaperInstrument {
         source: DataSource,
     ) -> Self {
         let symbol = symbol.into();
-        let whole_units = source.trades_whole_units(&symbol);
-        let asset_class = if whole_units {
-            PaperAssetClass::Stock
-        } else if source.is_prediction_market() {
-            PaperAssetClass::Prediction
-        } else {
-            PaperAssetClass::Crypto
+        let contract = source.contract(&symbol).map(|contract| contract.kind);
+        // Shares and contracts are whole; a currency pair is traded in any amount.
+        let whole_units = contract.map_or(source.trades_whole_units(&symbol), |kind| {
+            kind == ContractKind::Future
+        });
+        let asset_class = match contract {
+            Some(ContractKind::Future) => PaperAssetClass::Futures,
+            Some(ContractKind::Currency) => PaperAssetClass::Forex,
+            None if whole_units => PaperAssetClass::Stock,
+            None if source.is_prediction_market() => PaperAssetClass::Prediction,
+            None => PaperAssetClass::Crypto,
         };
         // A market whose quoted places are known is counted in them; any other has no tick of its
         // own here, and is counted finely enough for any price.
@@ -772,6 +777,21 @@ mod tests {
         let prediction = instrument(DataSource::Polymarket);
         assert_eq!(prediction.asset_class, PaperAssetClass::Prediction);
         assert_eq!(prediction.tick_size, 0.001);
+    }
+
+    #[test]
+    fn a_yahoo_future_is_counted_in_whole_contracts_and_a_currency_pair_in_any_amount() {
+        let chart = |symbol| PaperInstrument::chart(symbol, symbol, DataSource::Yahoo);
+        let gold = chart("GC=F");
+        assert_eq!(gold.asset_class, PaperAssetClass::Futures);
+        assert_eq!((gold.tick_size, gold.minimum_quantity), (0.01, 1.0));
+        let euro = chart("EURUSD=X");
+        assert_eq!(euro.asset_class, PaperAssetClass::Forex);
+        assert_eq!(
+            (euro.tick_size, euro.minimum_quantity),
+            (0.000_01, 0.000_000_01)
+        );
+        assert_eq!(chart("AAPL").asset_class, PaperAssetClass::Stock);
     }
 
     #[test]
