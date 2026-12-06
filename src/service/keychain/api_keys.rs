@@ -600,6 +600,11 @@ pub fn alpaca_credentials_with(
             return Some((saved.key_id, saved.secret_key));
         }
     }
+    alpaca_from_env(env)
+}
+
+/// The Alpaca login the environment holds: both halves, or nothing.
+fn alpaca_from_env(env: &dyn Fn(&str) -> Option<String>) -> Option<(String, String)> {
     Some((
         non_empty(env(ALPACA_KEY_ID_ENV))?,
         non_empty(env(ALPACA_SECRET_KEY_ENV))?,
@@ -629,6 +634,12 @@ pub fn oanda_credentials_with(
             return Some(saved);
         }
     }
+    oanda_from_env(env)
+}
+
+/// The Oanda login the environment holds: account and token, on a host it names correctly (a
+/// misspelt environment is refused rather than sent to the live host).
+fn oanda_from_env(env: &dyn Fn(&str) -> Option<String>) -> Option<OandaCredentials> {
     Some(OandaCredentials {
         account_id: non_empty(env(OANDA_ACCOUNT_ID_ENV))?,
         access_token: non_empty(env(OANDA_ACCESS_TOKEN_ENV))?,
@@ -663,6 +674,23 @@ pub fn tiingo_api_key_with(
 
 pub fn tiingo_api_key() -> Option<String> {
     tiingo_api_key_with(ApiKeyStore::tiingo(), &|name| std::env::var(name).ok())
+}
+
+/// Whether the environment alone gives `source` a complete credential, the way the providers'
+/// fallback reads it. The saved keys are not asked, so the setup assistant can tell a key that
+/// was supplied from outside the app from one the user typed in.
+pub fn from_environment(source: DataSource) -> bool {
+    from_environment_with(source, &|name| std::env::var(name).ok())
+}
+
+fn from_environment_with(source: DataSource, env: &dyn Fn(&str) -> Option<String>) -> bool {
+    match source {
+        DataSource::Alpaca => alpaca_from_env(env).is_some(),
+        DataSource::Oanda => oanda_from_env(env).is_some(),
+        DataSource::CoinMarketCap => non_empty(env(CMC_API_KEY_ENV)).is_some(),
+        DataSource::Tiingo => non_empty(env(TIINGO_API_KEY_ENV)).is_some(),
+        _ => false,
+    }
 }
 
 /// The key `store` holds, else the one the environment variable `name` holds.
@@ -910,6 +938,48 @@ mod tests {
             None,
             "a misspelt environment is not sent to the live host"
         );
+    }
+
+    #[test]
+    fn the_environment_completes_a_credential_only_with_every_part() {
+        let with = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                pairs
+                    .iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| (*value).to_owned())
+            }
+        };
+        let check =
+            |source, env: &dyn Fn(&str) -> Option<String>| from_environment_with(source, env);
+
+        let both = with(&[(ALPACA_KEY_ID_ENV, "id"), (ALPACA_SECRET_KEY_ENV, "secret")]);
+        assert!(check(DataSource::Alpaca, &both));
+        let half = with(&[(ALPACA_KEY_ID_ENV, "id"), (ALPACA_SECRET_KEY_ENV, "  ")]);
+        assert!(!check(DataSource::Alpaca, &half), "a blank secret is none");
+
+        let oanda = with(&[
+            (OANDA_ACCOUNT_ID_ENV, "001"),
+            (OANDA_ACCESS_TOKEN_ENV, "tok"),
+        ]);
+        assert!(check(DataSource::Oanda, &oanda));
+        let misspelt = with(&[
+            (OANDA_ACCOUNT_ID_ENV, "001"),
+            (OANDA_ACCESS_TOKEN_ENV, "tok"),
+            (OANDA_ENVIRONMENT_ENV, "demo"),
+        ]);
+        assert!(!check(DataSource::Oanda, &misspelt));
+        let lone = with(&[(OANDA_ACCOUNT_ID_ENV, "001")]);
+        assert!(!check(DataSource::Oanda, &lone));
+
+        let cmc = with(&[(CMC_API_KEY_ENV, "key")]);
+        assert!(check(DataSource::CoinMarketCap, &cmc));
+        assert!(!check(DataSource::CoinMarketCap, &|_| None));
+        let tiingo = with(&[(TIINGO_API_KEY_ENV, "key")]);
+        assert!(check(DataSource::Tiingo, &tiingo));
+
+        let everything = |_: &str| Some("x".to_owned());
+        assert!(!check(DataSource::Yahoo, &everything), "needs no key");
     }
 
     #[test]

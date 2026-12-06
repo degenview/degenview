@@ -61,6 +61,14 @@ impl AiKeyStore {
         self.secret(kind).is_saved(&*self.backend)
     }
 
+    /// Whether a key is saved, if this process already knows. Never asks the Keychain, so a frame
+    /// may call it; `None` until a worker has looked ([`Self::is_configured`]) or a key was
+    /// saved, removed or used.
+    pub fn known_saved(&self, kind: ProviderKind) -> Option<bool> {
+        // A provider never touched has no item yet, and making one asks nobody.
+        lock(&self.keys).get(&kind)?.known_saved()
+    }
+
     /// Saves the trimmed key; an empty one removes it. If the Keychain refuses (or there is none),
     /// the key is still kept for this session and the error says it was not saved for good.
     pub fn save(&self, kind: ProviderKind, key: &str) -> Result<(), SecretStoreError> {
@@ -136,6 +144,23 @@ mod tests {
         assert_eq!(store.key(ProviderKind::Anthropic).as_deref(), Some("sk-b"));
         assert!(store.is_configured(ProviderKind::OpenAi));
         assert!(!store.is_configured(ProviderKind::Compatible));
+    }
+
+    #[test]
+    fn known_saved_is_none_until_something_looked() {
+        let store = store();
+        assert_eq!(store.known_saved(ProviderKind::OpenAi), None);
+        assert!(!store.is_configured(ProviderKind::OpenAi));
+        assert_eq!(store.known_saved(ProviderKind::OpenAi), Some(false));
+        store.save(ProviderKind::OpenAi, "k").unwrap();
+        assert_eq!(store.known_saved(ProviderKind::OpenAi), Some(true));
+        store.remove(ProviderKind::OpenAi);
+        assert_eq!(store.known_saved(ProviderKind::OpenAi), Some(false));
+        assert_eq!(
+            store.known_saved(ProviderKind::Anthropic),
+            None,
+            "another provider is still unknown"
+        );
     }
 
     #[test]

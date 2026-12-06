@@ -64,6 +64,14 @@ pub struct Contents {
     pub lines: usize,
 }
 
+impl Contents {
+    /// Whether there is nothing to bring over. A kind counts by its names, as the welcome's cards
+    /// do: counts without a name (a layout whose name did not read) are not something to offer.
+    pub fn is_empty(&self) -> bool {
+        self.layouts.is_empty() && self.watchlists.is_empty() && self.scripts.is_empty()
+    }
+}
+
 /// A group of drawings. Its drawings say they are in it ([`RawDrawing::group`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TvGroup {
@@ -175,4 +183,37 @@ pub struct Script {
     pub source: String,
     /// TradingView's version of the newest copy found (`25.0`).
     pub version: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_library_is_empty_without_any_layout_watchlist_or_script() {
+        assert!(Contents::default().is_empty());
+        let counts_only = Contents {
+            drawings: 3,
+            markets: 4,
+            lines: 5,
+            ..Contents::default()
+        };
+        assert!(counts_only.is_empty(), "counts without names offer nothing");
+        for found in [
+            Contents {
+                layouts: vec!["Main".to_owned()],
+                ..Contents::default()
+            },
+            Contents {
+                watchlists: vec!["Crypto".to_owned()],
+                ..Contents::default()
+            },
+            Contents {
+                scripts: vec!["RSI".to_owned()],
+                ..Contents::default()
+            },
+        ] {
+            assert!(!found.is_empty(), "{found:?}");
+        }
+    }
 }

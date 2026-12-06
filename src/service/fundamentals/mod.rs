@@ -40,6 +40,17 @@ impl SecContact for SavedContact {
     }
 }
 
+/// Whether the development environment variable holds a usable SEC contact address, which the
+/// service falls back on while none is saved. Read from the environment each time, so a worker
+/// asks rather than a frame.
+pub fn contact_in_environment() -> bool {
+    contact_valid(std::env::var(CONTACT_ENV).ok().as_deref())
+}
+
+fn contact_valid(text: Option<&str>) -> bool {
+    text.is_some_and(degenview_fundamentals::is_contact)
+}
+
 /// Takes the saved SEC contact address, empty for none, and lets what waited for it be asked.
 pub fn set_contact(contact: &str) {
     contact.clone_into(&mut degenview_market_core::lock::write(&CONTACT));

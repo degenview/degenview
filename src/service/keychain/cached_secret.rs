@@ -96,6 +96,16 @@ impl CachedSecret {
         }
     }
 
+    /// Whether one is saved, if this process already knows: a value read or saved, or an
+    /// `is_saved` answer. Never asks the storage and never waits, so a frame may call it.
+    pub(crate) fn known_saved(&self) -> Option<bool> {
+        let state = lock(&self.state);
+        match &state.value {
+            Some(value) => Some(value.is_some()),
+            None => state.exists,
+        }
+    }
+
     /// Saves `value` as it is. If the storage refuses, the value is still kept for this session
     /// and the error says it was not saved for good.
     pub(crate) fn save(
@@ -186,6 +196,30 @@ mod tests {
         assert!(secret.is_saved(&backend));
         secret.remove(&backend).unwrap();
         assert!(!secret.is_saved(&backend));
+    }
+
+    /// A frame can ask what is known; the storage is asked only by `is_saved`.
+    #[test]
+    fn known_saved_answers_from_what_was_learned_and_never_asks_the_storage() {
+        let backend = MemoryBackend::default();
+        backend.write(SCOPE, "item", "v").unwrap();
+        let secret = CachedSecret::new(SCOPE, "item");
+        assert_eq!(secret.known_saved(), None, "saved, but nobody looked");
+        assert!(secret.is_saved(&backend));
+        assert_eq!(secret.known_saved(), Some(true));
+
+        let fresh = CachedSecret::new(SCOPE, "item");
+        assert_eq!(fresh.read(&backend).as_deref(), Some("v"));
+        assert_eq!(fresh.known_saved(), Some(true));
+
+        let absent = CachedSecret::new(SCOPE, "other");
+        assert!(!absent.is_saved(&backend));
+        assert_eq!(absent.known_saved(), Some(false));
+
+        secret.remove(&backend).unwrap();
+        assert_eq!(secret.known_saved(), Some(false));
+        secret.save(&backend, "again").unwrap();
+        assert_eq!(secret.known_saved(), Some(true));
     }
 
     fn backend_with(backend: &crate::service::keychain::gated_backend::GatedBackend, value: &str) {
