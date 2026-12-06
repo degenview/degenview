@@ -3,11 +3,11 @@
     "kind": "fixed",
     "rank": 8,
     "text": {
-      "en": "iCloud Sync: after “Delete iCloud Data” on one Mac, another Mac that had been away no longer removes its own items, and keeps asking what to do until you answer.",
-      "de": "iCloud-Synchronisation: Nach „iCloud-Daten löschen“ auf einem Mac entfernt ein länger nicht genutzter Mac nicht mehr seine eigenen Einträge und fragt so lange nach, bis du antwortest.",
-      "es": "Sincronización de iCloud: tras «Eliminar datos de iCloud» en un Mac, otro que llevaba tiempo sin usarse ya no elimina sus propios elementos y sigue preguntando qué hacer hasta que respondas.",
-      "ru": "Синхронизация iCloud: после «Удалить данные iCloud» на одном Mac другой, давно не использовавшийся, больше не удаляет свои объекты и спрашивает, что делать, пока вы не ответите.",
-      "zh": "iCloud 同步：在一台 Mac 上执行“删除 iCloud 数据”后，另一台久未使用的 Mac 不再删除自己的项目，并会一直询问如何处理，直到你作出回答。"
+      "en": "iCloud Sync: after “Delete iCloud Data” on one Mac, your other Macs keep their items and ask what to do, instead of removing some of them or quietly uploading them again.",
+      "de": "iCloud-Synchronisation: Nach „iCloud-Daten löschen“ auf einem Mac behalten deine anderen Macs ihre Einträge und fragen nach, statt einige davon zu entfernen oder sie unbemerkt wieder hochzuladen.",
+      "es": "Sincronización de iCloud: tras «Eliminar datos de iCloud» en un Mac, tus otros Macs conservan sus elementos y preguntan qué hacer, en lugar de eliminar algunos o volver a subirlos sin avisar.",
+      "ru": "Синхронизация iCloud: после «Удалить данные iCloud» на одном Mac остальные ваши Mac сохраняют свои объекты и спрашивают, что делать, вместо того чтобы удалять некоторые из них или незаметно загружать их снова.",
+      "zh": "iCloud 同步：在一台 Mac 上执行“删除 iCloud 数据”后，你的其他 Mac 会保留自己的项目并询问如何处理，而不是删除其中一部分或悄悄重新上传。"
     }
   }
 ]
