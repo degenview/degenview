@@ -181,6 +181,16 @@ pub fn left_out(entry: &LeftOut) -> String {
             symbol = symbol.as_str(),
             exchange = source.display_name()
         ),
+        LeftOut::HiddenDrawings(count) => tr_n!(
+            *count,
+            "{count} drawing is hidden, as in TradingView: show it from the Object tree",
+            "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+        ),
+        LeftOut::HiddenOnInterval(count) => tr_n!(
+            *count,
+            "{count} drawing isn\u{2019}t shown on its chart\u{2019}s interval, as in TradingView",
+            "{count} drawings aren\u{2019}t shown on their chart\u{2019}s interval, as in TradingView"
+        ),
         LeftOut::Pinned(count) => tr_n!(
             *count,
             "{count} drawing pinned to the screen can\u{2019}t be brought over",

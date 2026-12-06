@@ -456,6 +456,8 @@ fn file_drawings(
     let (mut pinned, mut estimated, mut unplaced, mut percent_bands) = (0, 0, 0, 0);
     // Whose price is still being looked up.
     let mut placing = 0;
+    // Brought over, but not on the screen when the layout opens.
+    let (mut hidden, mut hidden_on_interval) = (0, 0);
     // Filed on a chart that opens on another market, by market.
     let mut elsewhere: BTreeMap<String, (DataSource, String, usize)> = BTreeMap::new();
     for raw in ordered {
@@ -514,6 +516,14 @@ fn file_drawings(
                 if let (Some(group), Some(filing)) = (&raw.group, converted.drawing.filing_mut()) {
                     filing.groups = groups.path(group);
                 }
+                if converted.drawing.hidden() {
+                    hidden += 1;
+                } else if !converted
+                    .drawing
+                    .is_visible(target.interval.unwrap_or(replacement))
+                {
+                    hidden_on_interval += 1;
+                }
                 let key = InstrumentId::new(market.source, &market.symbol).key();
                 let shown = InstrumentId::new(target.chart.source, &target.chart.symbol).key();
                 if key != shown {
@@ -570,6 +580,11 @@ fn file_drawings(
             }),
     );
     for (count, entry) in [
+        (hidden, LeftOut::HiddenDrawings(hidden)),
+        (
+            hidden_on_interval,
+            LeftOut::HiddenOnInterval(hidden_on_interval),
+        ),
         (pictures, LeftOut::Pictures(pictures)),
         (positions, LeftOut::PositionsWithoutPriceStep(positions)),
         (broken, LeftOut::BrokenDrawings(broken)),
