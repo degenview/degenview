@@ -76,6 +76,8 @@
   (which create and remove every other window) never wait on a frame callback the compositor may
   withhold while it is minimized or on another desktop. On Windows a hidden root that presented every
   heartbeat queued behind the mouse-driven frames of the visible windows and made the cursor feel stuck.
+  The same crate creates every other window hidden and shows it after its first painted frame, so
+  none flashes white; the app sends no `Visible` command for it, and one it does send decides alone.
 - macOS: transparent full-size content, traffic-light `leading_inset` (zero fullscreen).
   Windows/Linux: undecorated, `trailing_inset` for controls; the app draws the resize borders on
   both (`handle_resize_edges`, called last in the frame). A press on a border is taken out
