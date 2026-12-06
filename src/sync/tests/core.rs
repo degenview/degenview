@@ -4,7 +4,9 @@
 use crate::model::encoding::sha256_hex;
 use crate::store::sync::{OutboxOp, OutboxState};
 use crate::store::{Document, SharedStore, Store};
-use crate::sync::engine::core::{Effect, PauseReason, Phase, RemoteBatch, SyncCore};
+use crate::sync::engine::core::{
+    BLOCKED_RETRIED_BY, Effect, PauseReason, Phase, RemoteBatch, SyncCore,
+};
 use crate::sync::record::SCHEMA_VERSION;
 use crate::sync::record::policy::EntityKind;
 use crate::sync::record::project::project_row;
@@ -245,6 +247,19 @@ impl Mac {
         self.now.fetch_add(ms, Ordering::Relaxed);
     }
 
+    /// The app was quit or killed and launched again: a new core on the same database, not yet
+    /// started.
+    pub(in crate::sync) fn relaunch(&mut self, cloud: &MockCloud, name: &str) {
+        let now = self.now.clone();
+        let mut core = SyncCore::new(
+            self.store.clone(),
+            MockTransport::new(cloud, name, "acct"),
+            Box::new(move || now.load(Ordering::Relaxed)),
+        );
+        core.set_script_cache(self.script_cache.clone());
+        self.core = core;
+    }
+
     pub(in crate::sync) fn start(&mut self) {
         self.core.start();
         self.run();
@@ -252,6 +267,12 @@ impl Mac {
 
     pub(in crate::sync) fn deliver(&mut self, event: TransportEvent) {
         let effects = self.core.handle(event);
+        self.carry_out(effects);
+        self.check_invariant();
+    }
+
+    /// Does what the core asks, and as the host does, whatever acknowledging that asks in turn.
+    fn carry_out(&mut self, effects: Vec<Effect>) {
         for effect in effects {
             if let Effect::RemoteChanges(batch) = &effect {
                 self.batches.push(batch.clone());
@@ -267,7 +288,10 @@ impl Mac {
             }
             self.effects.push(effect);
         }
-        self.check_invariant();
+        let more = self.core.take_effects();
+        if !more.is_empty() {
+            self.carry_out(more);
+        }
     }
 
     /// Delivers events until the transport is quiet, ticking first.
@@ -307,10 +331,23 @@ impl Mac {
             .unwrap();
     }
 
+    /// The host gets round to the batches it has been holding.
+    pub(in crate::sync) fn apply_waiting(&mut self) {
+        self.hold_applies = false;
+        for batch in self.batches.clone() {
+            if self.unapplied.contains(&batch.id) {
+                self.apply_to_store(&batch);
+            }
+        }
+        self.apply_held();
+    }
+
     pub(in crate::sync) fn apply_held(&mut self) {
         for id in std::mem::take(&mut self.unapplied) {
             self.core.remote_applied(id);
         }
+        let more = self.core.take_effects();
+        self.carry_out(more);
         self.run();
     }
 
@@ -732,6 +769,52 @@ fn the_engines_generic_send_error_does_not_hide_the_records_reason() {
         message: "Failed to send changes".into(),
     });
     assert_eq!(a.core.status().last_error.as_deref(), Some(reason.as_str()));
+}
+
+#[test]
+fn a_record_refused_only_because_its_batch_was_is_sent_again() {
+    let cloud = MockCloud::new();
+    cloud.inject(Fault::Partial(
+        vec!["watchlist.1".into()],
+        ErrorKind::BatchFailed,
+    ));
+    let mut a = mac(&cloud, "A", "acct", Some("acct"));
+    a.lists(&[(1, "Tech")]);
+    a.start();
+    assert!(cloud.names().is_empty());
+    assert_eq!(a.phase(), Phase::Syncing);
+    assert_eq!(a.core.status().blocked, 0);
+    assert_eq!(a.core.status().last_error, None);
+    a.advance(3_000);
+    a.run();
+    assert_eq!(cloud.names(), ["watchlist.1"]);
+    assert_eq!(a.phase(), Phase::UpToDate);
+}
+
+#[test]
+fn a_change_an_earlier_version_gave_up_on_is_tried_again_after_an_update() {
+    let cloud = MockCloud::new();
+    cloud.inject(Fault::Partial(
+        vec!["watchlist.1".into()],
+        ErrorKind::TooLarge,
+    ));
+    let mut a = mac(&cloud, "A", "acct", Some("acct"));
+    a.lists(&[(1, "Tech")]);
+    a.start();
+    assert_eq!(a.core.status().blocked, 1);
+    // The same version does not try again.
+    a.core.stop();
+    a.start();
+    assert_eq!(a.core.status().blocked, 1);
+    a.store
+        .lock()
+        .unwrap()
+        .set_setting(BLOCKED_RETRIED_BY, &"0.0.1".to_string())
+        .unwrap();
+    a.core.stop();
+    a.start();
+    assert_eq!(cloud.names(), ["watchlist.1"]);
+    assert_eq!(a.phase(), Phase::UpToDate);
 }
 
 #[test]

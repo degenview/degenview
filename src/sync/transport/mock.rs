@@ -20,6 +20,8 @@ pub enum Fault {
     Partial(Vec<String>, ErrorKind),
     /// The next request to delete the zone fails.
     DeleteZone(ErrorKind),
+    /// The next fetch fails: only an error follows, no completion.
+    Fetch(ErrorKind),
 }
 
 #[derive(Debug, Clone)]
@@ -69,8 +71,15 @@ impl MockCloud {
     /// checkpoint predates this can no longer be told what was deleted.
     pub fn compact_deletions(&self) {
         let mut inner = self.inner.lock().unwrap();
-        for change in &mut inner.log {
-            if matches!(change, Change::Deleted(..)) {
+        let Inner { log, records, .. } = &mut *inner;
+        for change in log {
+            // Nothing is left of a record that is gone: not even that it was once saved.
+            let gone = match change {
+                Change::Saved(name, _) => !records.contains_key(name),
+                Change::Deleted(..) => true,
+                Change::Forgotten => false,
+            };
+            if gone {
                 *change = Change::Forgotten;
             }
         }
@@ -230,8 +239,8 @@ impl MockTransport {
                 partial = names;
                 partial_kind = kind;
             }
-            Some(other @ Fault::DeleteZone(_)) => {
-                // Not for a send: leave it for the delete that follows.
+            Some(other @ (Fault::DeleteZone(_) | Fault::Fetch(_))) => {
+                // Not for a send: leave it for what follows.
                 self.cloud.inner.lock().unwrap().faults.push_front(other);
             }
             None => {}
@@ -322,7 +331,22 @@ impl MockTransport {
         });
     }
 
-    fn fetch(&mut self) {
+    fn fetch(&mut self, id: u64) {
+        let failing = {
+            let mut inner = self.cloud.inner.lock().unwrap();
+            match inner.faults.front() {
+                Some(Fault::Fetch(_)) => inner.faults.pop_front(),
+                _ => None,
+            }
+        };
+        if let Some(Fault::Fetch(kind)) = failing {
+            self.events.push_back(TransportEvent::FetchFailed {
+                id,
+                kind,
+                message: format!("{kind:?}"),
+            });
+            return;
+        }
         let inner = self.cloud.inner.lock().unwrap();
         let mut order: Vec<(String, bool)> = Vec::new();
         for change in &inner.log[self.token.min(inner.log.len())..] {
@@ -331,7 +355,8 @@ impl MockTransport {
                 Change::Deleted(name, writer) => (name, writer, true),
                 Change::Forgotten => continue,
             };
-            if writer == &self.device && !self.echo_own {
+            // A catch-up from no checkpoint lists everything, this Mac's own writes included.
+            if writer == &self.device && !self.echo_own && self.token > 0 {
                 continue;
             }
             if !order.iter().any(|(n, _)| n == name) {
@@ -360,7 +385,7 @@ impl MockTransport {
                 (new_token as u64).to_le_bytes().to_vec(),
             ));
         }
-        self.events.push_back(TransportEvent::FetchComplete);
+        self.events.push_back(TransportEvent::FetchComplete { id });
     }
 }
 
@@ -373,6 +398,7 @@ impl SyncTransport for MockTransport {
                     .as_deref()
                     .and_then(|bytes| bytes.try_into().ok())
                     .map_or(0, |bytes| u64::from_le_bytes(bytes) as usize);
+                self.staged.clear();
                 self.events.push_back(TransportEvent::Ready);
             }
             TransportCommand::AccountCheck => {
@@ -394,7 +420,7 @@ impl SyncTransport for MockTransport {
                 }
             }
             TransportCommand::Send => self.send_staged(),
-            TransportCommand::Fetch => self.fetch(),
+            TransportCommand::Fetch { id } => self.fetch(id),
             TransportCommand::DeleteZone => {
                 let failing = {
                     let mut inner = self.cloud.inner.lock().unwrap();

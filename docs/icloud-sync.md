@@ -70,6 +70,9 @@ SettingsPage ← SyncView ← SyncHost (app thread: apply, actions)   ──mpsc
   batches tagged with the account they belong to, clears an entry only when the cloud accepted
   that exact `seq`, retries with backoff per failure kind (honouring server retry-after), and
   saves the engine checkpoint only after a fetched batch was applied.
+  A custom zone saves a batch whole, so one failing record fails the rest with
+  `batchRequestFailed`: those are sent again, with nothing shown. A change blocked as too large is
+  tried once more by each new app version.
 * **Apply** (`src/sync/engine/apply/`, one file per record kind) writes one fetched batch in one transaction. Each remote row is
   checked against this version's own model first; a table holding a row this version cannot read
   is never rewritten; what cannot be applied is kept in `sync_inbox`, never dropped.
@@ -110,7 +113,9 @@ Private database, zone `DegenViewZone`, **one record type `DegenViewSyncRecord`*
 entity never need a manual schema deploy. `recordName = <kind>.<id>`, deterministic from the
 entity's identity, so repeated uploads and downloads hit the same record. Plain fields:
 `schemaVersion`, `entityType`, `revision`, `originDevice`, `payloadSize`. Encrypted
-(`encryptedValues`): `payload` (JSON), `modifiedAtMs`. A record this build cannot read when it
+(`encryptedValues`): `payload` (JSON), `modifiedAtMs`. A Mac that saves over a cloud
+version it conflicted with numbers its save above that version's `revision`, because a Mac holding
+the higher number discards a lower one as stale. A record this build cannot read when it
 arrives (a kind it does not know, `unknown_type`, or a schema above its own, `newer_schema`) is kept
 untouched in the inbox. An update that teaches it to read the record applies it: `apply_batch` looks at
 those entries again on every apply, and a launch with any waiting (after the first sync) asks for one
@@ -303,15 +308,51 @@ list that is not built yet.
 
 **Edit beats delete**: if the stale Mac changed the item, the item comes back everywhere, and a
 layout brings its drawings back with it. Deleting at least five items and over half of a kind in
-one write is *held* for explicit confirmation instead of propagating. A delete is never sent
-before the session has completed a fetch, so an edit made elsewhere is seen first.
+one write is *held* for explicit confirmation instead of propagating.
+
+The rule holds for a delete still queued on this Mac too:
+
+* A delete is sent only after a fetch asked for *after* it was queued has been applied, with no
+  other fetch still unanswered, so an edit made elsewhere is seen first. The queue asks for that
+  fetch itself. Each `fetch` carries an id that its answer returns, so a late answer from before
+  an account change, a new engine or the delete does not count. A checkpoint the replaced engine
+  reports is not saved. Uploads still on their way when the
+  core stops waiting for them (a new engine, an account change) get new queue positions, so a late
+  answer cannot be taken for the next send's.
+* Only a fetch that succeeded counts. The bridge reports `fetch_complete` after `fetchChanges`
+  returns without an error, not on `didFetchChanges`, which `CKSyncEngine` also sends for a failed
+  fetch. A failed one is `fetch_error`, apart from every other error. While no fetch succeeds,
+  deletes stay queued and a Mac that has not joined is not asked to; uploads go on. Settings shows
+  the error for a cause that cannot pass by itself at once, and for others (not a lost network,
+  which reads "Waiting for the network") after three failures in a row.
+* The engine fetches every zone of the database. The bridge takes records and deletions from its
+  own zone only.
+* A fetched record that this Mac has a delete queued for is compared with what was last synced.
+  Unchanged, the delete stands (a catch-up from scratch hands back records nobody touched).
+  Changed, or written by a newer version, the delete is withdrawn and the record applied.
+* A layout brought back this way also brings back its drawings, and a portfolio its transactions.
+  This Mac no longer holds them, so it drops their deletes and fetches everything again from the
+  start. That fetch stays owed (`sync.refetch`, with `sync.revived_portfolios` naming the
+  portfolios) until it has been applied, across quits, and no delete is sent meanwhile. A drawing
+  or transaction deleted on its own just before its layout or portfolio comes back with it. A
+  drawing or transaction edit alone does not bring back a deleted layout or portfolio.
+* If a delete that was already on its way is confirmed for something that is back, it is uploaded
+  again.
 
 iCloud does not replay old deletions to a device whose checkpoint is too old. So a Mac whose
 checkpoint expired, or that has not fetched for 60 days, starts from scratch, and once that
-catch-up completes, anything it holds that iCloud no longer lists is treated as deleted elsewhere
+catch-up succeeds, anything it holds that iCloud no longer lists is treated as deleted elsewhere
 (removed if unedited, kept and uploaded again if edited). If that would remove more than 20 items
 and over a quarter of what is synced, it removes nothing and says so: that looks like a problem,
 not a clean-up.
+
+A catch-up keeps everything this Mac knows iCloud holds: what a fetch listed, what this Mac's own
+upload put there, and what a refused upload returned. An upload made during a catch-up is not
+necessarily listed by any fetch. The catch-up is owed (`sync.refetch`, as above) until its removals
+are applied, so after a quit it starts over, and no delete is sent meanwhile.
+What to remove is worked out only once everything fetched before it is applied, and an upload
+confirmed while a removal waits to be applied keeps the item. Nothing from an engine being replaced
+counts as listed.
 
 ### Alerts
 
@@ -514,6 +555,8 @@ It is on `main` too.
 * A delete reaching iCloud before another Mac's concurrent edit of the same item is seen can still
   lose that edit (CloudKit deletes are unconditional); the delete-after-fetch rule narrows the
   window, it cannot close it.
+* A drawing added on one Mac to a layout another Mac deletes at the same time stays in iCloud as a
+  record without a layout. Nothing shows it.
 * If another Mac deletes a layout while this one has edited it, the layout returns; but a drawing
   deletion that reached this Mac in an earlier batch than the layout deletion has already removed
   that drawing locally.
