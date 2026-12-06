@@ -58,11 +58,12 @@ dev-unsealed-mcp = []
 dev-mock-broker = ["degenview-brokers/testing"]
 
 [dependencies]
-# The patched eframe 0.37.0 in our own crate (a Wayland fix, issue #622): AGENTS.md "Supply chain".
+# The patched eframe 0.37 in our own crate (a hidden viewport is never presented, windows show after
+# their first painted frame; issue #622 and #733): AGENTS.md "Supply chain".
 # The library is still called `eframe`, so `use eframe::...` is unchanged.
 # Its default features are listed, all but `system_fonts` (on-demand system font fallback, new in 0.37):
 # the app picks its own fonts (`ui::theme`).
-eframe = { package = "degenview-eframe", version = "=0.37.0", default-features = false, features = [
+eframe = { package = "degenview-eframe", version = "=0.37.2", default-features = false, features = [
     "accesskit",
     "clipboard",
     "default_fonts",
