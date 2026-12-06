@@ -26,10 +26,7 @@ fn candle(date: (i64, i64, i64), ms_of_day: i64) -> Kline {
 }
 
 fn calendar(timeframe: Timeframe) -> Calendar {
-    Calendar {
-        grid: Grid::UsEquities,
-        timeframe,
-    }
+    Calendar::on(Grid::UsEquities, timeframe)
 }
 
 /// Wed 7, Thu 8, Fri 9, Mon 12 August 2024.

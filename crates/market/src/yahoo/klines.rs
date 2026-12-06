@@ -42,6 +42,7 @@ use crate::candles::market_plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
+use degenview_market_core::market::contract::Hours;
 use degenview_market_core::market::session;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
@@ -102,11 +103,14 @@ fn long_lead_ms(timeframe: Timeframe) -> i64 {
 }
 
 /// How much wall-clock time a bar's worth of data spans on average: a stock's session is 6.5 of 24
-/// hours, a future's or a currency pair's most of them, and each is five days of seven.
-fn gap_factor(timeframe: Timeframe, grid: Grid) -> f64 {
+/// hours, and a future or currency pair trades the share of the week its hours say, which a window
+/// is sized by (with a margin for holidays: a pair's comes to 1.5).
+fn gap_factor(timeframe: Timeframe, grid: Grid, hours: Hours) -> f64 {
+    const WEEK_MS: f64 = 7.0 * DAY_MS as f64;
+    const HOLIDAY_MARGIN: f64 = 1.07;
     match (timeframe.is_intraday(), grid) {
         (false, _) => 2.0,
-        (true, Grid::Forex) => 1.5,
+        (true, Grid::Forex) => WEEK_MS / hours.open_week_ms() as f64 * HOLIDAY_MARGIN,
         (true, _) => 6.0,
     }
 }
@@ -120,10 +124,15 @@ fn min_lookback_ms(_: Timeframe) -> i64 {
 /// 1970-01-01: Yahoo's days begin well after it, and an earlier `period1` costs it nothing.
 const EARLIEST_MS: i64 = 0;
 
-fn lookback_start_ms(timeframe: Timeframe, grid: Grid, requested: i64, now_ms: i64) -> i64 {
+fn lookback_start_ms(
+    timeframe: Timeframe,
+    (grid, hours): (Grid, Hours),
+    requested: i64,
+    now_ms: i64,
+) -> i64 {
     let span = (timeframe.nominal_ms() as f64
         * requested.max(1) as f64
-        * gap_factor(timeframe, grid)) as i64;
+        * gap_factor(timeframe, grid, hours)) as i64;
     (now_ms - span.max(min_lookback_ms(timeframe))).max(EARLIEST_MS)
 }
 
@@ -164,8 +173,11 @@ impl CandleSource for Yahoo {
         let earliest = earliest_start_ms(base, now);
         match span {
             Span::Latest(_) => {
-                let since =
-                    lookback_start_ms(base, plan.grid(), requested as i64, now).max(earliest);
+                let hours = DataSource::Yahoo
+                    .contract(symbol.as_str())
+                    .map_or(Hours::Week, |contract| contract.hours);
+                let since = lookback_start_ms(base, (plan.grid(), hours), requested as i64, now)
+                    .max(earliest);
                 let fetched =
                     self.fetch_bars(symbol.as_str(), plan, since..now, i64::MAX, requested, now)?;
                 // A market with no bar in the newest window has nothing to chart.
@@ -637,6 +649,29 @@ mod tests {
             column("11"),
             column("500"),
         )
+    }
+
+    /// A window that asks for 300 bars reaches back over at least 300 of the hours the market
+    /// trades, whatever its hours (the grains trade 88 hours of a week, a pair 120).
+    #[test]
+    fn a_window_reaches_back_over_as_many_hours_as_the_market_trades() {
+        use degenview_market_core::market::contract::CONTRACTS;
+        let now = 1_797_000_000_000;
+        for contract in &CONTRACTS {
+            for timeframe in [
+                Timeframe::HOUR_1,
+                Timeframe::new(30, TimeUnit::Minute).unwrap(),
+            ] {
+                let since = lookback_start_ms(timeframe, (Grid::Forex, contract.hours), 300, now);
+                let trading = (now - since) as f64 * contract.hours.open_week_ms() as f64
+                    / (7 * DAY_MS) as f64;
+                assert!(
+                    trading >= (300 * timeframe.nominal_ms()) as f64,
+                    "{} {timeframe:?}: {trading}",
+                    contract.symbol
+                );
+            }
+        }
     }
 
     #[test]

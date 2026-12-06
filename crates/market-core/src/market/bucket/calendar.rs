@@ -8,6 +8,7 @@ use super::{
     month_start_ms,
 };
 use crate::calendar::civil_from_days;
+use crate::market::contract::Hours;
 use crate::market::session::{self, forex};
 use crate::{TimeUnit, Timeframe};
 use std::sync::LazyLock;
@@ -17,9 +18,26 @@ use std::sync::LazyLock;
 pub struct Calendar {
     pub grid: Grid,
     pub timeframe: Timeframe,
+    /// When a market of the forex grid trades within its day. Nothing else has any use for it.
+    pub hours: Hours,
 }
 
 impl Calendar {
+    /// The bars of a market that trades the whole of its grid's days.
+    pub fn on(grid: Grid, timeframe: Timeframe) -> Self {
+        Self {
+            grid,
+            timeframe,
+            hours: Hours::Week,
+        }
+    }
+
+    /// The same bars counted over the hours a market trades within the days of the forex grid, as
+    /// a future's break or a grain's afternoon leave out the bars that would fall in them.
+    pub fn trading(self, hours: Hours) -> Self {
+        Self { hours, ..self }
+    }
+
     /// Bars from the one that opens at `from` to the moment `to`: a whole number where `to` is a
     /// bar's open, negative before `from`.
     pub fn steps(self, from: i64, to: i64) -> f64 {
@@ -290,17 +308,90 @@ impl Calendar {
         }
     }
 
+    /// The runs of buckets of an intraday length that hold trading in a forex day, as bucket
+    /// numbers from the day's open, `first..end`: a bucket is a bar where any of the market's
+    /// windows touches it. A pair's day is one run of all its buckets.
+    fn forex_runs(self) -> Vec<(i64, i64)> {
+        let length = self.timeframe.nominal_ms();
+        let mut runs: Vec<(i64, i64)> = Vec::new();
+        for &(start, end) in self.hours.day_windows() {
+            let (first, past) = (
+                start.div_euclid(length),
+                (end + length - 1).div_euclid(length),
+            );
+            match runs.last_mut() {
+                Some(run) if first <= run.1 => run.1 = run.1.max(past),
+                _ => runs.push((first, past)),
+            }
+        }
+        runs
+    }
+
+    /// How many bars a forex day holds at an intraday length.
+    fn forex_bars_per_day(self) -> i64 {
+        self.forex_runs()
+            .iter()
+            .map(|(first, past)| past - first)
+            .sum()
+    }
+
+    /// `ms` into a forex day as a number of its bars: whole at a bar's open, and, in the hours the
+    /// market is shut, the open of the bar after them.
+    fn forex_bars_into(self, ms: i64) -> f64 {
+        let runs = self.forex_runs();
+        let per_day: i64 = runs.iter().map(|(first, past)| past - first).sum();
+        let ms = ms.clamp(0, DAY_MS);
+        if ms == DAY_MS {
+            return per_day as f64;
+        }
+        let length = self.timeframe.nominal_ms();
+        let bucket = ms / length;
+        // Bars before the bucket, and whether it is one.
+        let before: i64 = runs
+            .iter()
+            .map(|(first, past)| (bucket.min(*past) - first).max(0))
+            .sum();
+        if runs
+            .iter()
+            .any(|(first, past)| (*first..*past).contains(&bucket))
+        {
+            let bar = length.min(DAY_MS - bucket * length);
+            before as f64 + (ms - bucket * length) as f64 / bar as f64
+        } else {
+            before as f64
+        }
+    }
+
+    /// The inverse of `forex_bars_into`, for less than all of the day's bars.
+    fn forex_ms_into(self, bars: f64) -> i64 {
+        let runs = self.forex_runs();
+        let per_day: i64 = runs.iter().map(|(first, past)| past - first).sum();
+        let mut index = (bars.floor() as i64).clamp(0, per_day - 1);
+        let part = bars - index as f64;
+        let length = self.timeframe.nominal_ms();
+        let mut bucket = 0;
+        for (first, past) in runs {
+            if index < past - first {
+                bucket = first + index;
+                break;
+            }
+            index -= past - first;
+        }
+        let bar = length.min(DAY_MS - bucket * length);
+        bucket * length + (part * bar as f64).round() as i64
+    }
+
     /// `position` of the dated instant `at`.
     fn forex_position(self, at: i64) -> f64 {
         match self.timeframe.unit() {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
                 let day = at.div_euclid(DAY_MS);
                 let within = if forex::is_trading_day(day) {
-                    self.bars_into(day, at - day * DAY_MS)
+                    self.forex_bars_into(at - day * DAY_MS)
                 } else {
                     0.0
                 };
-                (weekdays_before(day) * self.bars_in(DAY_MS)) as f64 + within
+                (weekdays_before(day) * self.forex_bars_per_day()) as f64 + within
             }
             TimeUnit::Day => {
                 let count = i64::from(self.timeframe.count());
@@ -325,10 +416,10 @@ impl Calendar {
     fn forex_moment(self, position: f64) -> i64 {
         match self.timeframe.unit() {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
-                let per_day = self.bars_in(DAY_MS) as f64;
+                let per_day = self.forex_bars_per_day() as f64;
                 let weekday = (position / per_day).floor();
                 let day = nth_weekday(weekday as i64);
-                day * DAY_MS + self.ms_into(day, position - weekday * per_day)
+                day * DAY_MS + self.forex_ms_into(position - weekday * per_day)
             }
             TimeUnit::Day => {
                 let count = i64::from(self.timeframe.count());
@@ -574,7 +665,7 @@ mod tests {
     }
 
     fn calendar(grid: Grid, timeframe: Timeframe) -> Calendar {
-        Calendar { grid, timeframe }
+        Calendar::on(grid, timeframe)
     }
 
     #[test]
@@ -971,5 +1062,115 @@ mod tests {
         assert_eq!(seen[0], utc(2026, 12, 3, 8, 15));
         assert_eq!(seen[6], utc(2026, 12, 3, 14, 15));
         assert_eq!(seen[7], utc(2026, 12, 3, 14, 30));
+    }
+
+    /// A grain's bars still to come skip the evening it is shut: after the 14:00 New York bar of
+    /// corn the next opens at 20:00, nineteen bars to the day.
+    #[test]
+    fn a_grains_bars_skip_its_closed_hours() {
+        let hourly = calendar(Grid::Forex, Timeframe::HOUR_1).trading(Hours::Grains);
+        // Tuesday 2026-12-01, 14:00 New York (19:00 UTC); 20:00 that evening is 01:00 UTC.
+        let last = utc(2026, 12, 1, 19, 0);
+        assert_eq!(hourly.after(last, 1.0), utc(2026, 12, 2, 1, 0));
+        assert_eq!(hourly.steps(last, utc(2026, 12, 2, 1, 0)), 1.0);
+        assert_eq!(hourly.after(utc(2026, 12, 2, 1, 0), -1.0), last);
+        // The morning break leaves a bar: 08:00 holds the session's last 45 minutes, 09:00 its
+        // first half hour.
+        let eight = utc(2026, 12, 2, 13, 0);
+        assert_eq!(hourly.after(eight, 1.0), utc(2026, 12, 2, 14, 0));
+        // Nineteen bars from one evening's open to the next's.
+        let open = utc(2026, 12, 2, 1, 0);
+        assert_eq!(hourly.after(open, 19.0), utc(2026, 12, 3, 1, 0));
+        assert_eq!(hourly.steps(open, utc(2026, 12, 3, 1, 0)), 19.0);
+    }
+
+    /// A future's hour of break leaves no bar, and a pair keeps all twenty-four.
+    #[test]
+    fn a_futures_break_and_a_pairs_day_count_their_bars() {
+        let gold = calendar(Grid::Forex, Timeframe::HOUR_1).trading(Hours::Globex);
+        // Tuesday 16:00 New York (21:00 UTC); the break holds 17:00, the market is back at 18:00.
+        let last = utc(2026, 12, 1, 21, 0);
+        assert_eq!(gold.after(last, 1.0), utc(2026, 12, 1, 23, 0));
+        assert_eq!(gold.steps(last, utc(2026, 12, 1, 23, 0)), 1.0);
+        let open = utc(2026, 12, 1, 23, 0);
+        assert_eq!(gold.after(open, 23.0), utc(2026, 12, 2, 23, 0));
+        let pair = calendar(Grid::Forex, Timeframe::HOUR_1);
+        assert_eq!(pair.after(last, 1.0), utc(2026, 12, 1, 22, 0));
+        assert_eq!(
+            pair.after(utc(2026, 12, 1, 22, 0), 24.0),
+            utc(2026, 12, 2, 22, 0)
+        );
+    }
+
+    /// Whatever the hours and the length, bars still to come read back as the bars they are and
+    /// every one is a bucket the market trades in.
+    #[test]
+    fn a_markets_bars_to_come_round_trip_through_their_hours() {
+        for hours in [Hours::Week, Hours::Globex, Hours::Grains] {
+            for tf in [
+                Timeframe::MINUTE_30,
+                Timeframe::HOUR_1,
+                timeframe(3, TimeUnit::Hour),
+                Timeframe::HOUR_4,
+            ] {
+                let calendar = calendar(Grid::Forex, tf).trading(hours);
+                let from = Grid::Forex.bucket_start_ms(tf, utc(2026, 12, 2, 15, 0));
+                let mut at = from;
+                for step in 1..200 {
+                    let bar = calendar.after(from, f64::from(step));
+                    assert!(bar > at, "{hours:?} {tf:?} {step}");
+                    assert_eq!(
+                        bar,
+                        Grid::Forex.bucket_start_ms(tf, bar),
+                        "{hours:?} {tf:?} {step}"
+                    );
+                    let end = Grid::Forex.next_bucket_start_ms(tf, bar);
+                    assert!(
+                        (bar..end)
+                            .step_by(300_000)
+                            .any(|t| forex::is_open(t) && hours_trade_at(hours, t)),
+                        "{hours:?} {tf:?} {step} {bar}"
+                    );
+                    assert_eq!(
+                        calendar.steps(from, bar),
+                        f64::from(step),
+                        "{hours:?} {tf:?} {step}"
+                    );
+                    assert_eq!(
+                        calendar.after(bar, f64::from(-step)),
+                        from,
+                        "{hours:?} {tf:?} -{step}"
+                    );
+                    at = bar;
+                }
+            }
+        }
+    }
+
+    /// The windows a market's hours list in the forex day are the minutes it trades at.
+    #[test]
+    fn the_windows_of_a_day_are_when_the_market_trades() {
+        for hours in [Hours::Week, Hours::Globex, Hours::Grains] {
+            // A midweek day from its 17:00 New York open (22:00 UTC).
+            let open = utc(2026, 12, 2, 22, 0);
+            for minute in (0..DAY_MS / 60_000).step_by(5) {
+                let t = open + minute * 60_000;
+                let inside = hours
+                    .day_windows()
+                    .iter()
+                    .any(|&(from, to)| (from..to).contains(&(minute * 60_000)));
+                assert_eq!(inside, hours_trade_at(hours, t), "{hours:?} +{minute}m");
+            }
+        }
+    }
+
+    /// Whether `hours` trade at `t`, as the one market that has them does.
+    fn hours_trade_at(hours: Hours, t: i64) -> bool {
+        let contract = match hours {
+            Hours::Week => crate::market::contract::find("EURUSD=X"),
+            Hours::Globex => crate::market::contract::find("GC=F"),
+            Hours::Grains => crate::market::contract::find("ZC=F"),
+        };
+        contract.is_some_and(|c| c.trades_at(t))
     }
 }

@@ -521,3 +521,21 @@ fn a_grains_bar_stops_where_its_market_shuts() {
         None
     );
 }
+
+#[test]
+fn a_bar_that_trades_on_after_a_pause_counts_down_to_its_own_end() {
+    // Corn rests from 08:45 to 09:30 New York. The three hour bar from 08:00 to 11:00 trades again
+    // and runs to 11:00 (16:00 UTC): at 10:00 an hour is left, not the 00:00 the pause would give.
+    let three_hours = Timeframe::new(3, TimeUnit::Hour).unwrap();
+    let now = utc(2026, 1, 14, 15, 0, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", three_hours, now),
+        Some(utc(2026, 1, 14, 16, 0, 0) - now)
+    );
+    // Before the pause the same bar still ends at 11:00, as the market is shut at 08:45 only.
+    let early = utc(2026, 1, 14, 13, 20, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", three_hours, early),
+        Some(utc(2026, 1, 14, 16, 0, 0) - early)
+    );
+}

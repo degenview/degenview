@@ -60,6 +60,32 @@ impl Hours {
             Self::Grains => GRAINS_WINDOWS,
         }
     }
+
+    /// The windows in which the market trades, on the clock of its trading day: from 0 at its
+    /// open (17:00 New York) to a day, as [`Calendar`](crate::market::bucket::Calendar) counts
+    /// the bars of a day.
+    pub fn day_windows(self) -> &'static [(i64, i64)] {
+        match self {
+            Self::Week => WEEK_WINDOWS,
+            Self::Globex => &[(HOUR_MS, DAY_MS)],
+            Self::Grains => &[
+                (3 * HOUR_MS, 15 * HOUR_MS + 45 * MINUTE_MS),
+                (16 * HOUR_MS + 30 * MINUTE_MS, 21 * HOUR_MS + 20 * MINUTE_MS),
+            ],
+        }
+    }
+
+    /// How long the market trades in a week: from Sunday 17:00 to Friday 17:00 New York, in the
+    /// windows of its day. What share of the week's clock time holds bars.
+    pub fn open_week_ms(self) -> i64 {
+        let within = |from: i64, to: i64| -> i64 {
+            self.windows()
+                .iter()
+                .map(|(start, end)| (end.min(&to) - start.max(&from)).max(0))
+                .sum()
+        };
+        within(forex::ROLLOVER_MS, DAY_MS) + 4 * within(0, DAY_MS) + within(0, forex::ROLLOVER_MS)
+    }
 }
 
 /// One market, as Yahoo names it.
@@ -232,11 +258,15 @@ impl Contract {
     }
 
     /// Where trading stops in the bar that opens at `opened_ms` and is followed by the one that
-    /// opens at `next_ms`: the last moment in between at which the market shuts, or `next_ms` where
-    /// it never does before then. A bar of the forex grid is cut on the trading day, but a grain's
+    /// opens at `next_ms`: `next_ms` where the market trades up to it, else the last moment in
+    /// between at which the market shuts. A bar of the forex grid is cut on the trading day, but a grain's
     /// hour that begins at 14:00 ends at 14:20, a day's last trade is at 14:20, and a week's is
     /// Friday's; none of them has a bar that runs to its bucket's end.
     pub fn bar_end_ms(&self, opened_ms: i64, next_ms: i64) -> i64 {
+        // A market that trades up to the bucket's end, whatever it did before, has a bar to it.
+        if self.trades_at(next_ms - 1) {
+            return next_ms;
+        }
         // The latest close is within the last week of the bar: every market rests at the weekend.
         let last_day = session::local_day(next_ms);
         let first_day = session::local_day(opened_ms).max(last_day - 8);
@@ -456,6 +486,26 @@ mod tests {
         assert_eq!(end(corn, at(11, 22, 0), at(18, 22, 0)), at(16, 19, 20));
         // The pair trades through the afternoon and the evening.
         assert_eq!(end(euro, at(14, 19, 0), at(14, 20, 0)), at(14, 20, 0));
+        // A three hour bar from 08:00 to 11:00 New York trades again from 09:30 and runs to its
+        // end, though the market shut at 08:45 inside it.
+        assert_eq!(end(corn, at(14, 13, 0), at(14, 16, 0)), at(14, 16, 0));
+        // One from 11:00 to 14:00 trades to its end too; one from 14:00 to 17:00 shuts at 14:20.
+        assert_eq!(end(corn, at(14, 16, 0), at(14, 19, 0)), at(14, 19, 0));
+        assert_eq!(end(corn, at(14, 19, 0), at(14, 22, 0)), at(14, 19, 20));
+    }
+
+    #[test]
+    fn a_market_trades_the_share_of_the_week_its_hours_say() {
+        let hours = |symbol: &str| find(symbol).expect(symbol).hours.open_week_ms();
+        // Sunday from 17:00, Monday to Thursday whole, Friday to 17:00: 7 + 96 + 17 hours.
+        assert_eq!(hours("EURUSD=X"), 120 * HOUR_MS);
+        // The same less the hour of the break on each of the five days it falls in.
+        assert_eq!(hours("GC=F"), 115 * HOUR_MS);
+        // Sunday 20:00 to 24:00, four days of 17h35m, and Friday's 13h35m.
+        assert_eq!(
+            hours("ZC=F"),
+            4 * HOUR_MS + 4 * (17 * HOUR_MS + 35 * MINUTE_MS) + 13 * HOUR_MS + 35 * MINUTE_MS
+        );
     }
 
     #[test]

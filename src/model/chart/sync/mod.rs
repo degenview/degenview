@@ -446,7 +446,9 @@ impl<'a> TimeAxis<'a> {
         let mut until = open.saturating_add(length.max(1));
         // The calendar's own bar ends where its session does, short of its length if need be.
         // A bar stamped off the grid is not one of those buckets.
-        if let Some(Calendar { grid, timeframe }) = self.calendar
+        if let Some(Calendar {
+            grid, timeframe, ..
+        }) = self.calendar
             && grid.bucket_start_ms(timeframe, open) == open
         {
             until = until.min(grid.next_bucket_start_ms(timeframe, open));

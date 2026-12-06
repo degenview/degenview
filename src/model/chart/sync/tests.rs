@@ -769,7 +769,7 @@ fn charts_are_linked_both_ways_unless_the_user_says_otherwise() {
 #[test]
 fn the_bars_to_come_are_counted_by_the_series_calendar() {
     const DAY: i64 = 86_400_000;
-    let calendar = |grid, timeframe| Calendar { grid, timeframe };
+    let calendar = |grid, timeframe| Calendar::on(grid, timeframe);
     // Midnight UTC of Thursday 2026-12-03.
     let thursday = 20_790 * DAY;
     let stock = calendar(Grid::UsEquities, Timeframe::DAY_1);
@@ -850,10 +850,7 @@ fn the_bars_to_come_are_counted_by_the_series_calendar() {
 #[test]
 fn closed_time_past_the_newest_bar_is_not_the_newest_bar() {
     const HOUR: i64 = 3_600_000;
-    let hourly = Calendar {
-        grid: Grid::UsEquities,
-        timeframe: Timeframe::HOUR_1,
-    };
+    let hourly = Calendar::on(Grid::UsEquities, Timeframe::HOUR_1);
     // Friday 2026-12-04, the 15:30 New York bar; it closes at 16:00.
     let last = 20_791 * 24 * HOUR + 20 * HOUR + HOUR / 2;
     let close = last + HOUR / 2;
@@ -882,7 +879,7 @@ fn a_time_beyond_all_reach_of_the_calendar_is_still_placed() {
     let thursday = 20_790 * 24 * HOUR;
     for grid in [Grid::Utc, Grid::UsEquities, Grid::Forex] {
         for timeframe in [Timeframe::MINUTE_1, Timeframe::DAY_1, Timeframe::MONTH_1] {
-            let calendar = Calendar { grid, timeframe };
+            let calendar = Calendar::on(grid, timeframe);
             let length = timeframe.nominal_ms();
             let bars = [bar(thursday - length, length), bar(thursday, length)];
             let axis = TimeAxis::new(&bars).counted_by(Some(calendar));
@@ -907,10 +904,7 @@ fn a_time_beyond_all_reach_of_the_calendar_is_still_placed() {
 #[test]
 fn a_point_bar_on_a_calendar_lasts_one_bar_of_it() {
     const HOUR: i64 = 3_600_000;
-    let hourly = Calendar {
-        grid: Grid::UsEquities,
-        timeframe: Timeframe::HOUR_1,
-    };
+    let hourly = Calendar::on(Grid::UsEquities, Timeframe::HOUR_1);
     // Monday 2026-12-07, the 09:30 New York bar, after Friday's last.
     let monday = 20_794 * 24 * HOUR + 14 * HOUR + HOUR / 2;
     let bars = [
@@ -946,7 +940,7 @@ fn candles(grid: Option<Grid>, timeframe: Timeframe, opens: &[i64]) -> TimeAxis<
     let bars: Vec<Kline> = opens.iter().map(|&open| bar(open, length)).collect();
     TimeAxis::new(Box::leak(bars.into_boxed_slice()))
         .of_length(Some(timeframe))
-        .counted_by(grid.map(|grid| Calendar { grid, timeframe }))
+        .counted_by(grid.map(|grid| Calendar::on(grid, timeframe)))
 }
 
 /// Daily bars of the dates from Monday 2026-11-02 to Friday 13th and Monday 16th, `stamp` after

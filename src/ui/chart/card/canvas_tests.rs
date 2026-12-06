@@ -817,10 +817,7 @@ fn the_times_projected_follow_the_empty_slots_on_screen() {
 #[test]
 fn a_place_past_the_newest_bar_is_the_same_time_to_the_axis_the_sync_and_a_drawing() {
     use degenview_market_core::market::bucket::{Calendar, Grid};
-    let calendar = Calendar {
-        grid: Grid::UsEquities,
-        timeframe: Timeframe::DAY_1,
-    };
+    let calendar = Calendar::on(Grid::UsEquities, Timeframe::DAY_1);
     // Midnight UTC of Wednesday 2026-12-23: the 24th trades, then Christmas and a weekend.
     let newest = 20_810 * 24 * HOUR;
     let mut harness = Harness::new(ChartCanvas::default());

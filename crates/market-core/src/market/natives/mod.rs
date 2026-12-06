@@ -5,7 +5,7 @@
 //! source folds the coarsest finer native candle for a timeframe it lacks and never substitutes a
 //! nearby length (`Grid::fold_base` says what nests).
 
-use super::bucket::{FoldPlan, Grid};
+use super::bucket::{Calendar, FoldPlan, Grid};
 use super::samples;
 use super::source::DataSource;
 use crate::market::index::IndexHours;
@@ -419,12 +419,19 @@ impl DataSource {
         self.market_grid(symbol) == Grid::UsEquities && self.index(symbol).is_none()
     }
 
-    /// The grid the opening times of the bars of `symbol` can be counted on past the data held.
+    /// The calendar the opening times of the bars of `symbol` can be counted on past the data held.
     /// None where they follow no clock known here: a line's points are as far apart as the
     /// provider spaces them, and a currency market shuts at weekends, which no grid says.
-    pub fn bar_clock(self, symbol: &str) -> Option<Grid> {
+    pub fn bar_calendar(self, symbol: &str, timeframe: Timeframe) -> Option<Calendar> {
         let shuts = self == Self::Oanda || self.is_shutting_biquote_market(symbol);
-        (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
+        if self.is_line_chart() || shuts {
+            return None;
+        }
+        let calendar = Calendar::on(self.market_grid(symbol), timeframe);
+        Some(match self.contract(symbol) {
+            Some(contract) => calendar.trading(contract.hours),
+            None => calendar,
+        })
     }
 
     /// Whether the source's bars close on the UTC clock, which a countdown to a bar's close needs.
