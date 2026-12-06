@@ -1,5 +1,16 @@
 [
   {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "On Windows, the app's hidden background window is no longer drawn on every tick, which could make the mouse feel sticky inside DegenView.",
+      "de": "Unter Windows wird das versteckte Hintergrundfenster der App nicht mehr bei jedem Takt gezeichnet, was die Maus in DegenView zäh wirken lassen konnte.",
+      "es": "En Windows, la ventana oculta de fondo de la app ya no se dibuja en cada ciclo, lo que podía hacer que el ratón se sintiera pegajoso dentro de DegenView.",
+      "ru": "В Windows скрытое фоновое окно приложения больше не перерисовывается на каждом такте, из-за чего мышь в DegenView могла двигаться рывками.",
+      "zh": "在 Windows 上，应用隐藏的后台窗口不再每个周期都重绘，这曾可能让鼠标在 DegenView 内显得发卡。"
+    }
+  },
+  {
     "kind": "new",
     "rank": 3,
     "text": {
