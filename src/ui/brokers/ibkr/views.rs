@@ -4,7 +4,10 @@
 //!
 //! The typed table stays as the fallback for a statement stored before the report was kept.
 
+use crate::clock::now_ms;
+use crate::host::ibkr::IbkrSnapshot;
 use crate::i18n::tr;
+use crate::model::broker_views::ViewId;
 use crate::model::statement_view::{
     COST_BASIS_PRICE, CURRENCY, CellSpec, ColumnRef, MARK_PRICE, QUANTITY, RowFilter, SYMBOL, Sort,
     StatementView, TRADE_PRICE, ValueExpr, ViewColumn,
@@ -14,6 +17,143 @@ use crate::ui::kit::time_text::compact_text;
 use crate::ui::theme;
 use degenview_broker_core::{ParsedPositions, Report, Section};
 use eframe::egui::Ui;
+
+/// Draws one of the page's views, with its title and the spacing before it. Returns whether it drew
+/// anything: an option or bond table with no rows leaves the page as it was.
+pub(super) fn draw(
+    ui: &mut Ui,
+    id: ViewId,
+    snapshot: &IbkrSnapshot,
+    typed: &ParsedPositions,
+    first: bool,
+) -> bool {
+    match id {
+        ViewId::Positions => {
+            space(ui, first);
+            crate::ui::settings::card::section_title(ui, tr!("Current positions"), None);
+            if let Some(raw) = &snapshot.report {
+                positions(ui, raw, typed);
+            } else if typed.positions.is_empty() {
+                super::positions::empty(ui, typed);
+            } else {
+                super::positions::table(ui, &typed.positions);
+            }
+            true
+        }
+        ViewId::SoldOptions => {
+            if !super::sold_options::any_open(typed) {
+                return false;
+            }
+            space(ui, first);
+            crate::ui::settings::card::section_title(
+                ui,
+                tr!("Options sold"),
+                Some(tr!(
+                    "The contracts the account is still short, soonest expiry first; distance is \
+                     from the statement's mark."
+                )),
+            );
+            super::sold_options::table(ui, typed, now_ms());
+            true
+        }
+        ViewId::Trades => {
+            space(ui, first);
+            crate::ui::settings::card::section_title(
+                ui,
+                tr!("Past trades"),
+                Some(tr!("The fills the statement carries, newest first.")),
+            );
+            if let Some(raw) = &snapshot.report {
+                trades(ui, raw, typed);
+            } else if typed.trades.is_empty() {
+                super::trades::empty(ui, typed);
+            } else {
+                super::trades::table(ui, &typed.trades);
+            }
+            true
+        }
+        ViewId::OptionFills => {
+            let view = option_fills_view();
+            let present = match &snapshot.report {
+                Some(raw) => has_rows(&view, raw),
+                None => !typed.option_fills.is_empty(),
+            };
+            if !present {
+                return false;
+            }
+            space(ui, first);
+            crate::ui::settings::card::section_title(
+                ui,
+                tr!("Option fills"),
+                Some(tr!(
+                    "The contracts the statement bought and sold, newest first."
+                )),
+            );
+            if let Some(raw) = &snapshot.report {
+                option_fills(ui, raw);
+            } else {
+                super::option_fills::table(ui, &typed.option_fills);
+            }
+            true
+        }
+        ViewId::BondFills => {
+            let view = bonds_view();
+            let present = match &snapshot.report {
+                Some(raw) => has_rows(&view, raw),
+                None => !typed.bond_fills.is_empty(),
+            };
+            if !present {
+                return false;
+            }
+            space(ui, first);
+            crate::ui::settings::card::section_title(
+                ui,
+                tr!("Bond fills"),
+                Some(tr!(
+                    "The bonds the statement bought and sold, newest first, each priced as a \
+                     percentage of its face value."
+                )),
+            );
+            if let Some(raw) = &snapshot.report {
+                bonds(ui, raw);
+            } else {
+                super::bonds::table(ui, &typed.bond_fills);
+            }
+            true
+        }
+    }
+}
+
+/// Draws the page's visible views in their saved order, and says so when none is shown.
+pub(super) fn page(ui: &mut Ui, snapshot: &IbkrSnapshot, typed: &ParsedPositions) {
+    let mut first = true;
+    for view in snapshot.views.visible() {
+        if draw(ui, view.id, snapshot, typed, first) {
+            first = false;
+        }
+    }
+    if first {
+        ui.add_space(20.0);
+        ui.label(crate::ui::kit::text(
+            tr!("No tables are shown. Choose Views to show one."),
+            crate::ui::kit::size::BODY,
+            crate::ui::kit::REGULAR,
+            theme::text_secondary(),
+        ));
+    }
+}
+
+fn space(ui: &mut Ui, first: bool) {
+    if !first {
+        ui.add_space(20.0);
+    }
+}
+
+fn has_rows(view: &StatementView, report: &Report) -> bool {
+    report
+        .section(&view.section)
+        .is_some_and(|section| !view.rows(section).is_empty())
+}
 
 /// The Positions table from the report's `Open Positions` section. The typed statement supplies
 /// the empty state, so a query that carried no section still says which one it lacked.
@@ -286,14 +426,6 @@ pub(super) fn option_fills(ui: &mut Ui, report: &Report) -> bool {
     if rows.is_empty() {
         return false;
     }
-    ui.add_space(20.0);
-    crate::ui::settings::card::section_title(
-        ui,
-        tr!("Option fills"),
-        Some(tr!(
-            "The contracts the statement bought and sold, newest first."
-        )),
-    );
     let whens: Vec<String> = rows
         .iter()
         .filter_map(|row| view.columns[0].spec.moment(section, *row).map(compact_text))
@@ -383,15 +515,6 @@ pub(super) fn bonds(ui: &mut Ui, report: &Report) -> bool {
     if rows.is_empty() {
         return false;
     }
-    ui.add_space(20.0);
-    crate::ui::settings::card::section_title(
-        ui,
-        tr!("Bond fills"),
-        Some(tr!(
-            "The bonds the statement bought and sold, newest first, each priced as a percentage \
-             of its face value."
-        )),
-    );
     let whens: Vec<String> = rows
         .iter()
         .filter_map(|row| view.columns[0].spec.moment(section, *row).map(compact_text))
@@ -556,6 +679,7 @@ fn dash(ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::broker_views::BrokerViews;
     use crate::ui::render_tests::Screen;
     use degenview_broker_core::{AssetCategory, Cell, Position};
     use eframe::egui::vec2;
@@ -709,7 +833,7 @@ mod tests {
         }
     }
 
-    fn draw(screen: &mut Screen, report: &Report) -> eframe::egui::FullOutput {
+    fn draw_positions(screen: &mut Screen, report: &Report) -> eframe::egui::FullOutput {
         let size = screen.size;
         screen.run(Vec::new(), |ui| {
             let page = eframe::egui::Rect::from_min_size(eframe::egui::Pos2::ZERO, size);
@@ -764,7 +888,7 @@ mod tests {
             held("PATH", "UiPath Inc - Class A", 250.0, 18.400_002, 18.4),
         ];
         let mut screen = Screen::new(vec2(1200.0, 500.0));
-        let words = Screen::words(&draw(&mut screen, &report(&positions)));
+        let words = Screen::words(&draw_positions(&mut screen, &report(&positions)));
         for expected in [
             "Ticker",
             "Name",
@@ -908,6 +1032,10 @@ mod tests {
     }
 
     fn draw_option_fills(screen: &mut Screen, report: &Report) -> eframe::egui::FullOutput {
+        let snapshot = IbkrSnapshot {
+            report: Some(std::sync::Arc::new(report.clone())),
+            ..IbkrSnapshot::default()
+        };
         let size = screen.size;
         screen.run(Vec::new(), |ui| {
             let page = eframe::egui::Rect::from_min_size(eframe::egui::Pos2::ZERO, size);
@@ -917,7 +1045,13 @@ mod tests {
                     .inner_margin(8)
                     .show(ui, |ui| {
                         crate::ui::brokers::centred(ui, |ui| {
-                            option_fills(ui, report);
+                            draw(
+                                ui,
+                                ViewId::OptionFills,
+                                &snapshot,
+                                &ParsedPositions::default(),
+                                true,
+                            );
                         });
                     });
             });
@@ -925,6 +1059,10 @@ mod tests {
     }
 
     fn draw_bonds(screen: &mut Screen, report: &Report) -> eframe::egui::FullOutput {
+        let snapshot = IbkrSnapshot {
+            report: Some(std::sync::Arc::new(report.clone())),
+            ..IbkrSnapshot::default()
+        };
         let size = screen.size;
         screen.run(Vec::new(), |ui| {
             let page = eframe::egui::Rect::from_min_size(eframe::egui::Pos2::ZERO, size);
@@ -934,7 +1072,13 @@ mod tests {
                     .inner_margin(8)
                     .show(ui, |ui| {
                         crate::ui::brokers::centred(ui, |ui| {
-                            bonds(ui, report);
+                            draw(
+                                ui,
+                                ViewId::BondFills,
+                                &snapshot,
+                                &ParsedPositions::default(),
+                                true,
+                            );
                         });
                     });
             });
@@ -987,6 +1131,59 @@ mod tests {
                 "{expected} is not in the table: {words:?}"
             );
         }
+    }
+
+    /// A hidden table is not drawn, and a moved one is drawn in its new place.
+    #[test]
+    fn the_page_shows_only_the_visible_views_in_their_order() {
+        let positions = [held("AAPL", "Apple Inc", 10.0, 171.25, 190.5)];
+        let mut views = BrokerViews::default();
+        views
+            .views
+            .iter_mut()
+            .find(|view| view.id == ViewId::Positions)
+            .expect("positions")
+            .shown = false;
+        views.move_up(2);
+        let snapshot = IbkrSnapshot {
+            report: Some(std::sync::Arc::new(report(&positions))),
+            views: std::sync::Arc::new(views),
+            ..IbkrSnapshot::default()
+        };
+        let mut screen = Screen::new(vec2(1200.0, 500.0));
+        let output = screen.run(Vec::new(), |ui| {
+            page(ui, &snapshot, &ParsedPositions::default());
+        });
+        let words = Screen::words(&output);
+        assert!(
+            !words.iter().any(|word| word == "Current positions"),
+            "{words:?}"
+        );
+        assert!(words.iter().any(|word| word == "Past trades"), "{words:?}");
+    }
+
+    /// Every table hidden says how to bring one back.
+    #[test]
+    fn the_page_says_when_no_table_is_shown() {
+        let mut views = BrokerViews::default();
+        for view in &mut views.views {
+            view.shown = false;
+        }
+        let snapshot = IbkrSnapshot {
+            views: std::sync::Arc::new(views),
+            ..IbkrSnapshot::default()
+        };
+        let mut screen = Screen::new(vec2(900.0, 300.0));
+        let output = screen.run(Vec::new(), |ui| {
+            page(ui, &snapshot, &ParsedPositions::default());
+        });
+        let words = Screen::words(&output);
+        assert!(
+            words
+                .iter()
+                .any(|word| word == "No tables are shown. Choose Views to show one."),
+            "{words:?}"
+        );
     }
 
     /// The option and bond fill views in both themes: `DEGENVIEW_GALLERY_DIR=<dir> cargo test
@@ -1066,7 +1263,7 @@ mod tests {
         for (name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
             let mut screen = Screen::new(vec2(1400.0, 520.0));
             apply(&screen.ctx, app_theme);
-            let output = draw(&mut screen, &report);
+            let output = draw_positions(&mut screen, &report);
             if gallery_dir().is_some() {
                 screen.save(&format!("ibkr-positions-view-{name}"), output);
             }

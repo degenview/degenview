@@ -2376,10 +2376,12 @@ msgid "Bollinger upper"
 msgstr ""
 
 #: src/ui/brokers/ibkr/bonds.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "Bond"
 msgstr ""
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/view_editor.rs
+#: src/ui/brokers/ibkr/views.rs
 #: src/ui/brokers/mod.rs
 msgid "Bond fills"
 msgstr ""
@@ -2642,6 +2644,7 @@ msgstr ""
 #: src/ui/brokers/ibkr/bonds.rs
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs
+#: src/ui/brokers/ibkr/views.rs
 #: src/ui/trade/fields.rs
 msgid "Buy"
 msgstr ""
@@ -3469,6 +3472,11 @@ msgid ""
 "Choose which columns the table shows, in what order, and what each is called."
 msgstr ""
 
+#: src/ui/brokers/ibkr/view_editor.rs
+msgid ""
+"Choose which tables the page shows, in what order, and what each is called."
+msgstr ""
+
 #: src/model/drawings/style.rs
 #: src/model/drawings/tool.rs
 msgid "Circle"
@@ -4170,11 +4178,13 @@ msgstr ""
 
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/sold_options.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "Contract"
 msgstr ""
 
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/sold_options.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "Contracts"
 msgstr ""
 
@@ -4398,6 +4408,7 @@ msgstr ""
 
 #: src/model/chart/object_tree/mod.rs
 #: src/ui/brokers/ibkr/positions.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "Cost basis"
 msgstr ""
 
@@ -4959,7 +4970,8 @@ msgstr ""
 msgid "Current line number"
 msgstr ""
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/view_editor.rs
+#: src/ui/brokers/ibkr/views.rs
 #: src/ui/brokers/mod.rs
 msgid "Current positions"
 msgstr ""
@@ -5744,6 +5756,7 @@ msgid "Donchian Channels"
 msgstr ""
 
 #: src/ui/brokers/ibkr/data.rs
+#: src/ui/brokers/ibkr/view_editor.rs
 #: src/ui/chart/indicator_picker/mod.rs
 #: src/ui/chart/settings/mod.rs
 #: src/ui/chart/settings/templates/mod.rs
@@ -6857,6 +6870,7 @@ msgid "Extreme Greed"
 msgstr ""
 
 #: src/ui/brokers/ibkr/bonds.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "Face value"
 msgstr ""
 
@@ -7869,6 +7883,7 @@ msgid "Hide Watchlists"
 msgstr ""
 
 #: src/ui/brokers/ibkr/data.rs
+#: src/ui/brokers/ibkr/view_editor.rs
 #: src/ui/chart/settings/compare.rs
 msgid "Hide all"
 msgstr ""
@@ -10423,6 +10438,7 @@ msgid "Move Up"
 msgstr ""
 
 #: src/ui/brokers/ibkr/data.rs
+#: src/ui/brokers/ibkr/view_editor.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move down"
 msgstr ""
@@ -10456,6 +10472,7 @@ msgid "Move to Section"
 msgstr ""
 
 #: src/ui/brokers/ibkr/data.rs
+#: src/ui/brokers/ibkr/view_editor.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move up"
 msgstr ""
@@ -10520,6 +10537,7 @@ msgid "My {tool}"
 msgstr ""
 
 #: src/ui/brokers/ibkr/positions.rs
+#: src/ui/brokers/ibkr/views.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/properties/content.rs
 #: src/ui/portfolio/sheets.rs
@@ -11280,6 +11298,10 @@ msgstr ""
 
 #: src/ui/brokers/ibkr/mod.rs
 msgid "No statement yet"
+msgstr ""
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "No tables are shown. Choose Views to show one."
 msgstr ""
 
 #: src/ui/settings/ibkr.rs
@@ -12213,7 +12235,8 @@ msgstr ""
 msgid "Operators"
 msgstr ""
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/view_editor.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "Option fills"
 msgstr ""
 
@@ -12224,7 +12247,8 @@ msgid "Optional"
 msgstr ""
 
 #: src/model/chart/object_tree/mod.rs
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/view_editor.rs
+#: src/ui/brokers/ibkr/views.rs
 #: src/ui/brokers/mod.rs
 msgid "Options sold"
 msgstr ""
@@ -12551,7 +12575,8 @@ msgstr ""
 msgid "Past month"
 msgstr ""
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/view_editor.rs
+#: src/ui/brokers/ibkr/views.rs
 #: src/ui/brokers/mod.rs
 msgid "Past trades"
 msgstr ""
@@ -13167,6 +13192,7 @@ msgstr ""
 
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/sold_options.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "Premium"
 msgstr ""
 
@@ -13239,6 +13265,7 @@ msgstr ""
 #: src/ui/broker/panel.rs
 #: src/ui/brokers/ibkr/bonds.rs
 #: src/ui/brokers/ibkr/trades.rs
+#: src/ui/brokers/ibkr/views.rs
 #: src/ui/chart/settings/overlay.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -15549,6 +15576,7 @@ msgstr ""
 #: src/ui/brokers/ibkr/bonds.rs
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs
+#: src/ui/brokers/ibkr/views.rs
 #: src/ui/trade/fields.rs
 msgid "Sell"
 msgstr ""
@@ -15857,6 +15885,7 @@ msgstr ""
 
 #: src/ui/brokers/ibkr/positions.rs
 #: src/ui/brokers/ibkr/trades.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "Shares"
 msgstr ""
 
@@ -15973,6 +16002,7 @@ msgid "Show alerts inside DegenView while the app is open."
 msgstr ""
 
 #: src/ui/brokers/ibkr/data.rs
+#: src/ui/brokers/ibkr/view_editor.rs
 #: src/ui/chart/settings/compare.rs
 msgid "Show all"
 msgstr ""
@@ -16172,6 +16202,7 @@ msgstr ""
 #: src/ui/brokers/ibkr/bonds.rs
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs
+#: src/ui/brokers/ibkr/views.rs
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/paper/tables.rs
@@ -17476,7 +17507,7 @@ msgstr ""
 msgid "The blinking text cursor, including extra carets."
 msgstr ""
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid ""
 "The bonds the statement bought and sold, newest first, each priced as a "
 "percentage of its face value."
@@ -17647,13 +17678,13 @@ msgstr ""
 msgid "The connection test stopped unexpectedly."
 msgstr ""
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid ""
 "The contracts the account is still short, soonest expiry first; distance is "
 "from the statement's mark."
 msgstr ""
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "The contracts the statement bought and sold, newest first."
 msgstr ""
 
@@ -17774,7 +17805,7 @@ msgid ""
 "The fill behind a bracket and its partner, or behind one with no partner."
 msgstr ""
 
-#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "The fills the statement carries, newest first."
 msgstr ""
 
@@ -18948,6 +18979,7 @@ msgstr ""
 
 #: src/ui/brokers/ibkr/positions.rs
 #: src/ui/brokers/ibkr/trades.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "Ticker"
 msgstr ""
 
@@ -19560,6 +19592,7 @@ msgid "Unpin"
 msgstr ""
 
 #: src/ui/brokers/ibkr/positions.rs
+#: src/ui/brokers/ibkr/views.rs
 #: src/ui/paper/tables.rs
 #: src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
@@ -20064,6 +20097,11 @@ msgstr ""
 msgid "Viewing"
 msgstr ""
 
+#: src/ui/brokers/ibkr/mod.rs
+#: src/ui/brokers/ibkr/view_editor.rs
+msgid "Views"
+msgstr ""
+
 #: src/model/tab/link/mod.rs
 msgid "Violet"
 msgstr ""
@@ -20450,6 +20488,7 @@ msgstr ""
 #: src/ui/brokers/ibkr/bonds.rs
 #: src/ui/brokers/ibkr/option_fills.rs
 #: src/ui/brokers/ibkr/trades.rs
+#: src/ui/brokers/ibkr/views.rs
 msgid "When"
 msgstr ""
 

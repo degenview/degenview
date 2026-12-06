@@ -24849,3 +24849,15 @@ msgstr "Нет в этом отчёте: {columns}"
 #: src/ui/brokers/ibkr/data_table.rs
 msgid "No columns are shown."
 msgstr "Столбцы не показаны."
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Views"
+msgstr "Представления"
+
+#: src/ui/brokers/ibkr/view_editor.rs
+msgid "Choose which tables the page shows, in what order, and what each is called."
+msgstr "Выберите, какие таблицы показывает страница, в каком порядке и как называется каждая."
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "No tables are shown. Choose Views to show one."
+msgstr "Таблицы не показаны. Выберите «Представления», чтобы показать одну."

@@ -24754,3 +24754,15 @@ msgstr "No está en este extracto: {columns}"
 #: src/ui/brokers/ibkr/data_table.rs
 msgid "No columns are shown."
 msgstr "No se muestra ninguna columna."
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Views"
+msgstr "Vistas"
+
+#: src/ui/brokers/ibkr/view_editor.rs
+msgid "Choose which tables the page shows, in what order, and what each is called."
+msgstr "Elige qué tablas muestra la página, en qué orden y cómo se llama cada una."
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "No tables are shown. Choose Views to show one."
+msgstr "No se muestra ninguna tabla. Elige «Vistas» para mostrar una."

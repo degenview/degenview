@@ -23684,3 +23684,15 @@ msgstr "此报表中没有：{columns}"
 #: src/ui/brokers/ibkr/data_table.rs
 msgid "No columns are shown."
 msgstr "未显示任何列。"
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "Views"
+msgstr "视图"
+
+#: src/ui/brokers/ibkr/view_editor.rs
+msgid "Choose which tables the page shows, in what order, and what each is called."
+msgstr "选择页面显示哪些表格、按什么顺序显示，以及每个表格的名称。"
+
+#: src/ui/brokers/ibkr/mod.rs
+msgid "No tables are shown. Choose Views to show one."
+msgstr "未显示任何表格。选择“视图”以显示一个。"

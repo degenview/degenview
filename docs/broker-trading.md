@@ -197,8 +197,11 @@ own column names and cells, exactly as the delivery wrote them, with a picker to
 sections the query carried. The columns can be shown or hidden, reordered and renamed; a chosen
 column the statement no longer carries is named under the table. A one-table query that concatenates
 several tables is read table by table, and a Transaction Fees table that follows Trades is kept as
-its own section by its tax columns. A statement written before the report existed still reads: the
-typed page is unchanged, and the panel waits for the next refresh.
+its own section by its tax columns. The page's own tables are a saved set of views: **Views** shows
+or hides each one, moves it and renames it. Options sold stays the special table built from the typed
+statement, since its break-even and days-to-expiry figures are derived from both positions and fills.
+A statement written before the report existed still reads: the typed page is unchanged, and the
+panel waits for the next refresh.
 
 Each table takes the height its rows need, so the page scrolls as one and every row the statement gave
 is there. The fills are listed newest first, sorted by their own moment: IBKR writes its Trades section

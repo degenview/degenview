@@ -16,15 +16,16 @@ mod positions;
 mod sold_options;
 mod summary;
 mod trades;
+mod view_editor;
 mod views;
 
 use super::{Broker, PAGE_MARGIN, centred};
 use crate::clock::now_ms;
 use crate::host::ibkr::{IbkrHost, IbkrSnapshot};
 use crate::i18n::tr;
+use crate::model::broker_views::ViewId;
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, size, time_text::relative_time};
-use crate::ui::settings::card;
 use crate::ui::theme;
 use eframe::egui::{self, ScrollArea, Ui};
 
@@ -35,6 +36,8 @@ pub(super) struct Ibkr {
     skips_open: bool,
     /// Which section the data panel's table shows.
     data: data::DataState,
+    /// Which tables the page shows, their order and their names.
+    views: view_editor::ViewsState,
 }
 
 impl Ibkr {
@@ -43,6 +46,7 @@ impl Ibkr {
             id,
             skips_open: false,
             data: data::DataState::default(),
+            views: view_editor::ViewsState::default(),
         }
     }
 
@@ -103,6 +107,9 @@ impl Ibkr {
         if let Some(change) = data_change {
             host.set_column_choices(&change.section, change.choices);
         }
+        if let Some(views) = view_editor::show(ui.ctx(), &mut self.views) {
+            host.set_views(views);
+        }
         open_settings
     }
 
@@ -131,7 +138,15 @@ impl Ibkr {
             kit::REGULAR,
             theme::text_secondary(),
         ));
-        ui.add_space(14.0);
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if kit::push_button(ui, Some(Icon::Sliders), tr!("Views"), true).clicked() {
+                    self.views.open(snapshot);
+                }
+            });
+        });
+        ui.add_space(8.0);
         // What the account was worth, above the positions that add up to it. A statement whose query
         // does not ask for the summary leaves the page exactly as it was.
         if summary::card(ui, snapshot) {
@@ -170,72 +185,10 @@ impl Ibkr {
             return (open_settings, change);
         };
 
-        card::section_title(ui, tr!("Current positions"), None);
-        if let Some(raw) = &snapshot.report {
-            views::positions(ui, raw, report);
-        } else if report.positions.is_empty() {
-            positions::empty(ui, report);
-        } else {
-            positions::table(ui, &report.positions);
+        views::page(ui, snapshot, report);
+        if snapshot.views.shown(ViewId::Trades) {
+            trades::notes(ui, report);
         }
-        // The options the account is still short sit beside the positions they were sold against:
-        // the chart draws each as a band, and this is the list of what is open now.
-        if sold_options::any_open(report) {
-            ui.add_space(20.0);
-            card::section_title(
-                ui,
-                tr!("Options sold"),
-                Some(tr!(
-                    "The contracts the account is still short, soonest expiry first; distance is \
-                     from the statement's mark."
-                )),
-            );
-            sold_options::table(ui, report, now_ms());
-        }
-        ui.add_space(20.0);
-        card::section_title(
-            ui,
-            tr!("Past trades"),
-            Some(tr!("The fills the statement carries, newest first.")),
-        );
-        if let Some(raw) = &snapshot.report {
-            views::trades(ui, raw, report);
-        } else if report.trades.is_empty() {
-            trades::empty(ui, report);
-        } else {
-            trades::table(ui, &report.trades);
-        }
-        // The contracts are a table of their own: a premium is not a share's price, and a statement
-        // of shares only leaves the section out, rather than draw a table with no rows.
-        if let Some(raw) = &snapshot.report {
-            views::option_fills(ui, raw);
-        } else if !report.option_fills.is_empty() {
-            ui.add_space(20.0);
-            card::section_title(
-                ui,
-                tr!("Option fills"),
-                Some(tr!(
-                    "The contracts the statement bought and sold, newest first."
-                )),
-            );
-            option_fills::table(ui, &report.option_fills);
-        }
-        // Bonds too, and for the same reason: a bond is quoted as a percentage of its face value.
-        if let Some(raw) = &snapshot.report {
-            views::bonds(ui, raw);
-        } else if !report.bond_fills.is_empty() {
-            ui.add_space(20.0);
-            card::section_title(
-                ui,
-                tr!("Bond fills"),
-                Some(tr!(
-                    "The bonds the statement bought and sold, newest first, each priced as a \
-                     percentage of its face value."
-                )),
-            );
-            bonds::table(ui, &report.bond_fills);
-        }
-        trades::notes(ui, report);
         if !report.skipped.is_empty() || report.unreadable > 0 {
             ui.add_space(10.0);
             not_charted::section(ui, report, &mut self.skips_open);

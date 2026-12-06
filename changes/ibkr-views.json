@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "The IBKR page's tables can be shown or hidden, reordered and renamed from Views.",
+      "de": "Die Tabellen der IBKR-Seite lassen sich unter „Ansichten“ ein- und ausblenden, umsortieren und umbenennen.",
+      "es": "Las tablas de la página de IBKR se pueden mostrar u ocultar, reordenar y renombrar desde «Vistas».",
+      "ru": "Таблицы страницы IBKR можно показывать или скрывать, менять их порядок и переименовывать в разделе «Представления».",
+      "zh": "IBKR 页面的表格可在“视图”中显示或隐藏、重新排序和重命名。"
+    }
+  }
+]
