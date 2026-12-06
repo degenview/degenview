@@ -52,7 +52,10 @@ impl Art<'_> {
         let base = card.bottom() - 9.0;
         let budget = card.top() + 12.0;
         self.painter.extend(Shape::dashed_line(
-            &[pos2(card.left() + 7.0, budget), pos2(card.right() - 7.0, budget)],
+            &[
+                pos2(card.left() + 7.0, budget),
+                pos2(card.right() - 7.0, budget),
+            ],
             Stroke::new(1.0, self.tint.gamma_multiply(0.7)),
             3.0,
             2.5,
