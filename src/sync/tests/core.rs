@@ -198,6 +198,9 @@ pub(in crate::sync) fn mac_with(
     state.enabled = true;
     state.account_hash = bound.map(String::from);
     state.initial_sync_done = initial_done;
+    // Joined long ago, so no Mac of an ordinary test has a marker to upload. The tests of the
+    // marker clear this.
+    state.dataset_id = Some("test-dataset".into());
     store.save_sync_state(&state).unwrap();
     let store: SharedStore = Arc::new(Mutex::new(store));
     // The store stamps rows with the wall clock, so the core's clock starts there too.

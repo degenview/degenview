@@ -55,6 +55,16 @@ const CHECKPOINT_HELD: u64 = u64::MAX;
 /// Entries handed to the engine per stage command.
 const STAGE_BATCH: usize = 100;
 
+/// The record that names the data iCloud holds: `{"id": …}`, made once by the first Mac that has
+/// none to put there, and never edited. Data deleted and uploaded again has another one, which is
+/// how a Mac that comes back later, and was told nothing of the deletion, can tell. It looks like
+/// a setting to the apps that know no better, and is kept apart from the ones that do.
+const DATASET_RECORD: &str = "setting.sync.dataset";
+/// Stands for this upload where an outbox entry's number would: not a row, never a real number.
+const DATASET_SEQ: i64 = 1 << 52;
+/// How long a marker upload that failed for a reason of its own waits.
+const DATASET_RETRY_MS: i64 = 30_000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PauseReason {
     /// Another Apple Account is signed in; nothing moves until the user chooses.
@@ -209,6 +219,10 @@ pub struct SyncCore<T: SyncTransport> {
     stale_seen: Option<HashSet<String>>,
     /// An upload found no zone: judged when the first fetch asked from then on has ended.
     zone_check: Option<u64>,
+    /// The id this Mac wants to put in iCloud, while it has not been accepted.
+    dataset_candidate: Option<String>,
+    dataset_inflight: bool,
+    dataset_retry_ms: i64,
     /// Why the last requested deletion failed.
     cloud_delete_error: Option<String>,
 }
@@ -260,6 +274,9 @@ impl<T: SyncTransport> SyncCore<T> {
             cloud_delete: CloudDelete::Idle,
             stale_seen: None,
             zone_check: None,
+            dataset_candidate: None,
+            dataset_inflight: false,
+            dataset_retry_ms: 0,
             cloud_delete_error: None,
         }
     }
@@ -512,6 +529,7 @@ impl<T: SyncTransport> SyncCore<T> {
     /// still answers for what it was sending, and an answer says only which queue entry it is
     /// for, so each entry gets a new place: a late answer must not be taken for the next send's.
     fn forget_inflight(&mut self) {
+        self.dataset_inflight = false;
         let mut seqs: Vec<i64> = self.inflight.keys().copied().collect();
         self.inflight.clear();
         seqs.sort_unstable();
@@ -559,6 +577,40 @@ impl<T: SyncTransport> SyncCore<T> {
     /// Whether a fetch the user would notice is running.
     fn fetching_visibly(&self) -> bool {
         self.fetch_in_flight && !self.quiet_fetch
+    }
+
+    /// The marker, once a fetch of this session has shown whether iCloud has one already. It is
+    /// made new in iCloud only: if one is there, the save is refused and that one is taken.
+    fn dataset_change(&mut self, device: &str, now: i64) -> Option<StagedChange> {
+        if self.dataset_inflight
+            || now < self.dataset_retry_ms
+            || !self.fetch_completed
+            || self.state()?.dataset_id.is_some()
+        {
+            return None;
+        }
+        let id = self
+            .dataset_candidate
+            .get_or_insert_with(new_dataset_id)
+            .clone();
+        let payload = serde_json::to_vec(&serde_json::json!({ "id": id })).ok()?;
+        let name = RecordName::new(EntityKind::Setting, "sync.dataset")?;
+        self.dataset_inflight = true;
+        Some(StagedChange {
+            outbox_seq: DATASET_SEQ,
+            name: name.clone(),
+            op: StagedOp::Save {
+                record: SyncRecord {
+                    name,
+                    schema_version: SCHEMA_VERSION,
+                    revision: 1,
+                    origin_device: device.to_string(),
+                    modified_ms: now,
+                    payload,
+                },
+                system_fields: None,
+            },
+        })
     }
 
     /// Stages every due outbox entry that is not already on its way, and sends.
@@ -623,6 +675,9 @@ impl<T: SyncTransport> SyncCore<T> {
                 );
                 staged.push(change);
             }
+        }
+        if let Some(change) = self.dataset_change(&device, now) {
+            staged.push(change);
         }
         if !staged.is_empty() {
             // The account the data is bound to travels with it, so the bridge can refuse to stage
@@ -817,6 +872,52 @@ impl<T: SyncTransport> SyncCore<T> {
         }
     }
 
+    /// The marker of the data iCloud holds, as a fetch or a refused upload shows it. A Mac that
+    /// knows another one is looking at other data than it joined: deleted, then uploaded again.
+    fn on_dataset(&mut self, id: String) {
+        let state = self.state();
+        let known = state.as_ref().and_then(|s| s.dataset_id.as_deref());
+        let joined = state.as_ref().is_some_and(|s| s.initial_sync_done);
+        match known {
+            Some(mine) if mine == id => {}
+            Some(_) if joined && self.pause.is_none() => self.pause_for_deleted_data(),
+            Some(_) if joined => {}
+            _ => {
+                let kept = lock(&self.store).set_dataset_id(Some(&id));
+                match kept {
+                    Ok(()) => self.dataset_candidate = None,
+                    Err(error) => self.note_store_error("remember which data iCloud holds", &error),
+                }
+            }
+        }
+    }
+
+    fn on_dataset_saved(&mut self) {
+        self.dataset_inflight = false;
+        if let Some(id) = self.dataset_candidate.take() {
+            let kept = lock(&self.store).set_dataset_id(Some(&id));
+            if let Err(error) = kept {
+                self.note_store_error("remember which data iCloud holds", &error);
+            }
+        }
+    }
+
+    fn on_dataset_refused(&mut self, failure: SendFailure, now: i64) {
+        self.dataset_inflight = false;
+        match classify(failure.kind, 0, 0, failure.retry_after_s) {
+            Disposition::Conflict => match failure.server_record.as_ref().and_then(dataset_id_of) {
+                Some(id) => self.on_dataset(id),
+                None => self.dataset_retry_ms = now + DATASET_RETRY_MS,
+            },
+            Disposition::EnsureZone => self.on_zone_missing_for_send(),
+            Disposition::StaleToken => self.restart_from_scratch(),
+            Disposition::WaitForAccount => self.account = Account::Unavailable,
+            // Failed only because another record of the batch did.
+            _ if failure.kind == ErrorKind::BatchFailed => {}
+            _ => self.dataset_retry_ms = now + DATASET_RETRY_MS,
+        }
+    }
+
     /// iCloud refused an upload because the zone is not there. A fetch is asked before judging:
     /// it may bring the reason, a deletion or a reset of encrypted data, that this Mac has not
     /// heard yet.
@@ -883,9 +984,15 @@ impl<T: SyncTransport> SyncCore<T> {
             ZoneEvent::EncryptedDataReset => {
                 let store = lock(&self.store);
                 let forgot = store.forget_cloud_state();
+                // Whatever is uploaded now is new data, with a marker of its own.
+                let unnamed = store.set_dataset_id(None);
                 let reconciled = store.reconcile_stored();
                 drop(store);
-                for error in [forgot.err(), reconciled.err()].into_iter().flatten() {
+                self.dataset_candidate = None;
+                for error in [forgot.err(), unnamed.err(), reconciled.err()]
+                    .into_iter()
+                    .flatten()
+                {
                     self.note_store_error("start over after iCloud reset its data", &error);
                 }
                 self.forget_inflight();
@@ -1007,6 +1114,24 @@ impl<T: SyncTransport> SyncCore<T> {
     // MARK: Fetch
 
     fn on_fetched(&mut self, raw: Vec<RawRecord>, deletions: Vec<String>) {
+        // The marker is not an item: it says which data this is.
+        let (markers, raw): (Vec<_>, Vec<_>) = raw
+            .into_iter()
+            .partition(|record| record.name == DATASET_RECORD);
+        let deletions: Vec<String> = deletions
+            .into_iter()
+            .filter(|name| name != DATASET_RECORD)
+            .collect();
+        for marker in &markers {
+            if let Some(id) = dataset_id_of(marker) {
+                self.on_dataset(id);
+            }
+        }
+        // Not another data's items: this Mac is to be asked first, and a fetch from the start
+        // follows its answer.
+        if self.pause == Some(PauseReason::RemoteDataDeleted) && !markers.is_empty() {
+            return;
+        }
         for record in &raw {
             self.note_in_cloud(&record.name);
         }
@@ -1288,6 +1413,10 @@ impl<T: SyncTransport> SyncCore<T> {
             self.zone_check = None;
         }
         for done in saved {
+            if done.outbox_seq == DATASET_SEQ {
+                self.on_dataset_saved();
+                continue;
+            }
             self.note_in_cloud(&done.name);
             let entry = self.inflight.remove(&done.outbox_seq);
             let Some(name) = RecordName::parse(&done.name) else {
@@ -1386,6 +1515,10 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 
     fn on_failure(&mut self, failure: SendFailure, now: i64) {
+        if failure.outbox_seq == DATASET_SEQ {
+            self.on_dataset_refused(failure, now);
+            return;
+        }
         let entry = self.inflight.remove(&failure.outbox_seq);
         let row = lock(&self.store)
             .outbox()
@@ -1658,4 +1791,19 @@ fn delete_failure_text(kind: ErrorKind, message: &str) -> String {
         _ if message.is_empty() => "iCloud didn't confirm the deletion.".to_string(),
         _ => format!("iCloud didn't confirm the deletion ({message})."),
     }
+}
+
+fn new_dataset_id() -> String {
+    crate::store::sync::new_device_id()
+}
+
+/// The id a marker record carries; `None` when it is not one this version reads.
+fn dataset_id_of(record: &RawRecord) -> Option<String> {
+    let payload = crate::sync::record::from_wire(record.payload.clone())?;
+    let value: Value = serde_json::from_slice(&payload).ok()?;
+    let id = value.get("id")?.as_str()?;
+    let legal = !id.is_empty()
+        && id.len() <= 64
+        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    legal.then(|| id.to_string())
 }

@@ -106,6 +106,14 @@ impl MockCloud {
         }
     }
 
+    /// What a Mac that looks only after the zone was made again is told: nothing of the deletion.
+    pub fn delete_zone_silently(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.records.clear();
+        inner.log.fill(Change::Forgotten);
+        inner.zone_exists = false;
+    }
+
     pub fn delete_zone_contents(&self) {
         let mut inner = self.inner.lock().unwrap();
         inner.records.clear();
@@ -113,8 +121,16 @@ impl MockCloud {
         inner.zone_exists = false;
     }
 
+    /// The items in the cloud. The marker that names the data is not one; see `record`.
     pub fn names(&self) -> Vec<String> {
-        self.inner.lock().unwrap().records.keys().cloned().collect()
+        self.inner
+            .lock()
+            .unwrap()
+            .records
+            .keys()
+            .filter(|name| *name != "setting.sync.dataset")
+            .cloned()
+            .collect()
     }
 
     pub fn record(&self, name: &str) -> Option<RawRecord> {
