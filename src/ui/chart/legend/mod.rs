@@ -305,6 +305,13 @@ enum Button {
     More,
 }
 
+impl Button {
+    fn id(self, row_id: Id) -> Id {
+        // egui uses numeric children of the row ID for its tooltips.
+        row_id.with(("button", self))
+    }
+}
+
 /// The buttons a row has, left to right.
 fn buttons(row: &Row) -> Vec<Button> {
     // A script still waiting for its inputs is not on the chart yet: it can only be taken off.
@@ -482,7 +489,7 @@ fn show_row(
         resting
     };
     let focused = ui.memory(|memory| memory.focused()).is_some_and(|focus| {
-        focus == id || hover.buttons.iter().any(|button| focus == id.with(*button))
+        focus == id || hover.buttons.iter().any(|button| focus == button.id(id))
     });
     let under_pointer = ui.rect_contains_pointer(reach);
     let selected = live.selected == Some(row.key);
@@ -568,7 +575,7 @@ fn show_button(
     outcome: &mut Outcome,
 ) {
     let response = ui
-        .interact(slot, row_id.with(button), Sense::click())
+        .interact(slot, button.id(row_id), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(
         response,
