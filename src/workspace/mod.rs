@@ -5,10 +5,11 @@ use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::model::IndicatorKey;
 use crate::model::alert::PriceAlert;
 use crate::model::chart::sync::SyncHub;
+use crate::model::drawings::market::MarketDrawings;
 use crate::model::tab::link::LinkColor;
 use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{ChartColumn, ChartSyncSettings, Drawing, DrawingCommand};
+use crate::model::{ChartColumn, ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
@@ -35,7 +36,7 @@ use layout::session::LayoutSession;
 pub use pine::setup::AddOutcome;
 use replay::ReplayState;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -159,6 +160,36 @@ pub struct PersistedWorkspace {
         deserialize_with = "LinkColor::lenient"
     )]
     pub link: Option<LinkColor>,
+    /// What the tab last saved or opened, written only while it holds edits that are not saved,
+    /// so a restart does not count them as saved. Device-local like the title.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "UnsavedBase::lenient"
+    )]
+    pub unsaved: Option<UnsavedBase>,
+}
+
+/// The saved state a tab's unsaved edits started from. Each part is absent when the tab has no
+/// unsaved edit of that kind.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct UnsavedBase {
+    /// The layout fingerprint as last saved or opened.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<LayoutSnapshot>,
+    /// Each chart's drawings as last saved or opened.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawings: Option<BTreeMap<u64, MarketDrawings>>,
+}
+
+impl UnsavedBase {
+    /// A base this build cannot read costs the unsaved mark, not the tab.
+    fn lenient<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<Self>, D::Error> {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        Ok(serde_json::from_value(value).ok())
+    }
 }
 
 impl crate::store::Document for PersistedWorkspace {
@@ -423,6 +454,7 @@ impl ChartWorkspace {
             active_view,
             custom_title,
             link,
+            unsaved,
         } = saved;
 
         // The layout may have been deleted (here or on another Mac) since the tab was saved.
@@ -470,7 +502,7 @@ impl ChartWorkspace {
         {
             workspace.focused = workspace.charts.first().map(|chart| chart.id);
         }
-        workspace.set_baseline();
+        workspace.restore_baseline(unsaved);
         workspace
     }
 
@@ -1140,6 +1172,7 @@ mod tests {
             active_view: Some(42),
             custom_title: Some("Earnings".into()),
             link: Some(LinkColor::Orange),
+            unsaved: None,
         };
         let encoded = serde_json::to_string(&saved).expect("serialize workspace");
         let decoded: PersistedWorkspace =
