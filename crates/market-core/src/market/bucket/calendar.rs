@@ -37,6 +37,43 @@ impl Calendar {
         stamp.off_grid(self.moment(self.position(stamp.on_grid(from)) + steps))
     }
 
+    /// When the bar stamped `open` starts to trade: its stamp, except for a stock's day, week or
+    /// month, which is stamped at a midnight, hours before (a weekend or holiday before) the first
+    /// session it holds.
+    pub fn opens_at(self, open: i64) -> i64 {
+        if !self.stock() || self.timeframe.is_intraday() {
+            return open;
+        }
+        let mut day = session::bar_day(open);
+        while !session::is_trading_day(day) {
+            day += 1;
+        }
+        self.grid.day_open_ms(day)
+    }
+
+    /// Bars from the one that opens at `from` to the first that starts to trade at or after `to`
+    /// (negative before `from`): the bar TradingView puts a time on.
+    pub fn bars_to_reach(self, from: i64, to: i64) -> i64 {
+        let to = within_reach(to);
+        let reaches = |bars: i64| self.opens_at(self.after(from, bars as f64)) >= to;
+        // The count by position is off by the part of a bar a stock's stamp lies ahead of its
+        // session: close in from there.
+        let mut bars = self.steps(from, to).floor() as i64;
+        for _ in 0..8 {
+            if !reaches(bars) {
+                break;
+            }
+            bars -= 1;
+        }
+        for _ in 0..16 {
+            if reaches(bars) {
+                break;
+            }
+            bars += 1;
+        }
+        bars
+    }
+
     /// How the series that has a bar opening at `open` stamps its bars: a provider need not stamp
     /// them where the grid's own buckets open.
     fn stamp(self, open: i64) -> Stamp {
@@ -971,5 +1008,107 @@ mod tests {
         assert_eq!(seen[0], utc(2026, 12, 3, 8, 15));
         assert_eq!(seen[6], utc(2026, 12, 3, 14, 15));
         assert_eq!(seen[7], utc(2026, 12, 3, 14, 30));
+    }
+
+    /// TradingView, `NASDAQ:AAPL` on 2026-12-03: the bars ahead of the last one, Wednesday
+    /// 2026-12-02, that a time reaches. Weekends and the holidays of 25 December, 1 January and
+    /// 18 January are not bars.
+    #[test]
+    fn a_time_reaches_the_first_stock_bar_that_opens_at_or_after_it() {
+        let daily = calendar(Grid::UsEquities, Timeframe::DAY_1);
+        // Stamped at New York midnight (Alpaca) and at UTC midnight (Yahoo).
+        for last in [utc(2026, 12, 2, 5, 0), utc(2026, 12, 2, 0, 0)] {
+            let reach = |month, day, hour, minute| {
+                let year = if month == 12 || month == 11 {
+                    2026
+                } else {
+                    2027
+                };
+                daily.bars_to_reach(last, utc(year, month, day, hour, minute))
+            };
+            // 09:30 New York is 14:30 UTC.
+            assert_eq!(reach(12, 3, 14, 30), 1);
+            assert_eq!(reach(12, 3, 5, 0), 1);
+            assert_eq!(reach(12, 3, 14, 31), 2);
+            assert_eq!(reach(12, 5, 17, 0), 3, "a Saturday");
+            assert_eq!(reach(12, 7, 14, 30), 3);
+            assert_eq!(reach(12, 16, 14, 30), 10);
+            assert_eq!(reach(12, 24, 14, 30), 16);
+            assert_eq!(reach(12, 25, 14, 30), 17, "Christmas");
+            assert_eq!(reach(12, 28, 14, 30), 17);
+            assert_eq!(reach(1, 4, 14, 30), 21);
+            assert_eq!(reach(1, 19, 14, 30), 31);
+            assert_eq!(reach(3, 1, 14, 30), 59);
+            // Behind: the session of the last bar and the ones before it.
+            assert_eq!(reach(12, 2, 13, 0), 0);
+            assert_eq!(reach(12, 2, 14, 30), 0);
+            assert_eq!(reach(11, 28, 17, 0), -2, "a Saturday");
+            assert_eq!(reach(11, 26, 17, 0), -3, "Thanksgiving");
+        }
+        assert_eq!(
+            daily.bars_to_reach(utc(2026, 12, 2, 0, 0), utc(2027, 12, 1, 14, 30)),
+            250
+        );
+        let hourly = calendar(Grid::UsEquities, Timeframe::HOUR_1);
+        // The 15:30 New York bar of 2026-12-02.
+        let last = utc(2026, 12, 2, 20, 30);
+        let reach =
+            |day, hour, minute| hourly.bars_to_reach(last, utc(2026, 12, day, hour, minute));
+        assert_eq!(reach(2, 20, 30), 0);
+        assert_eq!(reach(2, 20, 31), 1);
+        assert_eq!(reach(3, 14, 30), 1);
+        assert_eq!(reach(3, 15, 29), 2);
+        assert_eq!(reach(3, 21, 0), 8);
+        assert_eq!(reach(7, 14, 30), 15);
+        assert_eq!(reach(24, 14, 30), 106);
+        assert_eq!(reach(24, 17, 30), 109);
+        assert_eq!(reach(28, 14, 30), 110);
+    }
+
+    /// A time while the market is shut is the first bar after it.
+    #[test]
+    fn a_time_in_the_forex_weekend_reaches_the_sunday_evening_bar() {
+        let hourly = calendar(Grid::Forex, Timeframe::HOUR_1);
+        // Friday 27 November 2026, the last hour: 21:00 UTC.
+        let last = utc(2026, 11, 27, 21, 0);
+        assert_eq!(hourly.bars_to_reach(last, utc(2026, 11, 28, 12, 0)), 1);
+        assert_eq!(hourly.after(last, 1.0), utc(2026, 11, 29, 22, 0));
+        let daily = calendar(Grid::Forex, Timeframe::DAY_1);
+        // Friday's day opens Thursday at 22:00 UTC; Monday's on Sunday.
+        let friday = utc(2026, 11, 26, 22, 0);
+        assert_eq!(daily.after(friday, 1.0), utc(2026, 11, 29, 22, 0));
+        assert_eq!(daily.bars_to_reach(friday, utc(2026, 11, 28, 12, 0)), 1);
+    }
+
+    /// TradingView, `OANDA:EURUSD` on 2026-12-03, from the bar that opens at 22:00 UTC (17:00 New
+    /// York): the bars ahead that a time reaches. The weekends hold none; 25 December and 1 January
+    /// are bars like any other.
+    #[test]
+    fn a_time_reaches_the_forex_bar_tradingview_puts_it_on() {
+        let last = utc(2026, 12, 3, 22, 0);
+        let hourly = calendar(Grid::Forex, Timeframe::HOUR_1);
+        for (to, bars) in [
+            (utc(2026, 12, 6, 23, 0), 25),
+            (utc(2026, 12, 7, 17, 0), 43),
+            (utc(2026, 12, 11, 17, 0), 139),
+            (utc(2026, 12, 24, 23, 0), 361),
+            (utc(2026, 12, 31, 23, 0), 481),
+            (utc(2027, 3, 1, 17, 0), 1483),
+            (last + 14 * DAY_MS, 240),
+            (utc(2026, 11, 28, 17, 0), -96),
+        ] {
+            assert_eq!(hourly.bars_to_reach(last, to), bars, "{to}");
+        }
+        let daily = calendar(Grid::Forex, Timeframe::DAY_1);
+        for (to, bars) in [
+            (utc(2026, 12, 5, 17, 0), 1),
+            (utc(2026, 12, 6, 23, 0), 2),
+            (utc(2026, 12, 11, 17, 0), 6),
+            (last + 14 * DAY_MS, 10),
+            (last + 1, 1),
+            (utc(2026, 11, 28, 17, 0), -4),
+        ] {
+            assert_eq!(daily.bars_to_reach(last, to), bars, "{to}");
+        }
     }
 }
