@@ -12,7 +12,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, CARD_RADIUS, MEDIUM, REGULAR, SEMIBOLD, loading, sheet, size};
 use crate::ui::theme;
 use eframe::egui::{
-    self, Id, Key, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
+    self, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
 };
 use std::time::Duration;
 
@@ -30,8 +30,6 @@ const NAME_ROW: f32 = 18.0;
 /// The names a card lists before it counts the rest.
 const NAMES: usize = 3;
 const WAITING_SIZE: f32 = 40.0;
-const PROMISE_ICON: f32 = 14.0;
-const PROMISE_GAP: f32 = 20.0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Choice {
@@ -166,7 +164,15 @@ fn body(
             None => waiting(ui),
         }
         ui.add_space(18.0);
-        promises(ui);
+        // What the import will not do to anything.
+        kit::promises(
+            ui,
+            &[
+                (Icon::Eye, tr!("Preview first")),
+                (Icon::Shield, tr!("TradingView unchanged")),
+                (Icon::CheckCircle, tr!("Nothing replaced")),
+            ],
+        );
         if occasion == Occasion::Offer {
             ui.add_space(14.0);
             headline(
@@ -298,56 +304,4 @@ fn paint_card(ui: &Ui, rect: Rect, card: &Card<'_>) {
     if let Some(rest) = rest {
         line(y, &rest, size::CAPTION, REGULAR, theme::text_tertiary());
     }
-}
-
-/// What the import will not do to anything: in a row, or one under the other where the words
-/// need it.
-fn promises(ui: &mut Ui) {
-    let promises = [
-        (Icon::Eye, tr!("Preview first")),
-        (Icon::Shield, tr!("TradingView unchanged")),
-        (Icon::CheckCircle, tr!("Nothing replaced")),
-    ];
-    let color = theme::text_secondary();
-    let available = ui.available_width();
-    let texts: Vec<_> = promises
-        .iter()
-        .map(|(_, text)| kit::galley(ui, text, size::CAPTION, REGULAR, color, available))
-        .collect();
-    let widths: Vec<f32> = texts
-        .iter()
-        .map(|text| PROMISE_ICON + 6.0 + text.size().x)
-        .collect();
-    let across = widths.iter().sum::<f32>() + PROMISE_GAP * (widths.len() - 1) as f32;
-    let widest = widths.iter().copied().fold(0.0, f32::max);
-    let one_row = across <= available;
-    let rows = if one_row { 1 } else { promises.len() };
-    let (area, _) = ui.allocate_exact_size(vec2(available, rows as f32 * NAME_ROW), Sense::hover());
-    // Under one another they share a left edge, so the icons stand in a column.
-    let wide = if one_row { across } else { widest };
-    let mut at = pos2(area.center().x - wide / 2.0, area.top() + NAME_ROW / 2.0);
-    for (index, (text, width)) in texts.into_iter().zip(widths).enumerate() {
-        paint_promise(ui, at, promises[index].0, text);
-        if one_row {
-            at.x += width + PROMISE_GAP;
-        } else {
-            at.y += NAME_ROW;
-        }
-    }
-}
-
-fn paint_promise(ui: &Ui, left: Pos2, icon: Icon, text: std::sync::Arc<egui::Galley>) {
-    let color = theme::text_secondary();
-    icons::paint(
-        ui.painter(),
-        Rect::from_center_size(
-            left + vec2(PROMISE_ICON / 2.0, 0.0),
-            Vec2::splat(PROMISE_ICON),
-        ),
-        icon,
-        color,
-    );
-    let height = text.size().y;
-    ui.painter()
-        .galley(left + vec2(PROMISE_ICON + 6.0, -height / 2.0), text, color);
 }

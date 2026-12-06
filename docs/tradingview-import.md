@@ -8,7 +8,7 @@ File ▸ Import from TradingView on macOS.
 
 The import's first page (`ui::tradingview::welcome`): a moving picture of the move, one card per
 kind that was found (how many, how much is in them, the first names), and what the import never
-does. "Choose What to Import" leads on to choosing. The data is read and its symbols matched behind
+does (`kit::promises`). "Choose What to Import" leads on to choosing. The data is read and its symbols matched behind
 it. When there is nothing to read, the page that says why takes its place.
 
 ## The offer at launch

@@ -358,17 +358,157 @@ pub(crate) fn link(ui: &mut egui::Ui, label: &str, url: &str) {
     }
 }
 
-pub fn alpaca_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &AlpacaCredentialsStore) {
-    let form = &mut state.alpaca;
+/// The key pages that more than one view draws: Settings' own, and the Setup Assistant's steps.
+/// Each is the badge, the credentials card and the getting-your-keys steps, drawn by the three
+/// functions below with the same form, so what is typed in one view is there in the other.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(in crate::ui) enum KeyPage {
+    Alpaca,
+    Oanda,
+    CoinMarketCap,
+    Tiingo,
+}
+
+/// What the page's badge says. It loads the form first, as `credentials` would later in the frame:
+/// the badge is drawn above the card, and would otherwise say "Not configured" for one frame.
+pub(in crate::ui) fn badge(keys: &mut ApiKeysState, page: KeyPage) -> (&'static str, Tone) {
+    match page {
+        KeyPage::Alpaca => {
+            keys.alpaca.load(AlpacaCredentialsStore::shared());
+            keys.alpaca.badge()
+        }
+        KeyPage::Oanda => {
+            keys.oanda.load(OandaCredentialsStore::shared());
+            keys.oanda.badge()
+        }
+        KeyPage::CoinMarketCap => {
+            keys.cmc.load(ApiKeyStore::cmc());
+            keys.cmc.badge()
+        }
+        KeyPage::Tiingo => {
+            keys.tiingo.load(ApiKeyStore::tiingo());
+            keys.tiingo.badge()
+        }
+    }
+}
+
+/// The page's fields, Test, Remove and what they said, saved as typed. The form's stores are the
+/// shared ones.
+pub(in crate::ui) fn credentials(ui: &mut egui::Ui, keys: &mut ApiKeysState, page: KeyPage) {
+    match page {
+        KeyPage::Alpaca => {
+            alpaca_credentials(ui, &mut keys.alpaca, AlpacaCredentialsStore::shared())
+        }
+        KeyPage::Oanda => oanda_credentials(ui, &mut keys.oanda, OandaCredentialsStore::shared()),
+        KeyPage::CoinMarketCap => key_credentials(
+            ui,
+            &mut keys.cmc,
+            ApiKeyStore::cmc(),
+            crate::service::cmc_test_connection,
+            CMC_KEY_URL,
+        ),
+        KeyPage::Tiingo => key_credentials(
+            ui,
+            &mut keys.tiingo,
+            ApiKeyStore::tiingo(),
+            crate::service::tiingo_test_connection,
+            TIINGO_KEY_URL,
+        ),
+    }
+}
+
+/// The steps to get the keys. CoinMarketCap and Tiingo have none: one key each, and the link to
+/// get it is the "Get API Key" button in the credentials card.
+pub(in crate::ui) fn how_to(ui: &mut egui::Ui, page: KeyPage) {
+    match page {
+        KeyPage::Alpaca => section(ui, tr!("Getting your keys"), None, |ui| {
+            card(ui, |ui| {
+                step_row(ui, 1, tr!("Create a free Alpaca account."));
+                step_row(
+                    ui,
+                    2,
+                    tr!("Open the API Keys section of the dashboard and generate a key."),
+                );
+                step_row(
+                    ui,
+                    3,
+                    tr!("Copy both values here. Alpaca only shows the secret once."),
+                );
+                link(
+                    ui,
+                    tr!("Open the Alpaca dashboard"),
+                    "https://app.alpaca.markets/",
+                );
+            });
+        }),
+        KeyPage::Oanda => section(ui, tr!("Getting your credentials"), None, |ui| {
+            card(ui, |ui| {
+                step_row(ui, 1, tr!("Create an Oanda account."));
+                step_row(
+                    ui,
+                    2,
+                    tr!("In Account Management, open Personal Access Tokens and generate a token."),
+                );
+                step_row(
+                    ui,
+                    3,
+                    tr!("Copy the account ID and the token here. Oanda only shows the token once."),
+                );
+                link(
+                    ui,
+                    tr!("Open the Oanda API documentation"),
+                    "https://developer.oanda.com/",
+                );
+            });
+        }),
+        KeyPage::CoinMarketCap | KeyPage::Tiingo => {}
+    }
+}
+
+/// Says that CoinMarketCap works without a key.
+pub(in crate::ui) fn optional_notice(ui: &mut egui::Ui) {
+    kit::notice_card(
+        ui,
+        Icon::InfoCircle,
+        theme::text_secondary(),
+        tr!("A key is optional"),
+        Some(tr!(
+            "CoinMarketCap works without an API key. Adding one gives DegenView higher API rate limits."
+        )),
+        None,
+    );
+}
+
+pub fn alpaca_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
+    page_body(ui, keys, KeyPage::Alpaca);
+}
+
+pub fn oanda_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
+    page_body(ui, keys, KeyPage::Oanda);
+}
+
+pub fn coinmarketcap_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
+    page_body(ui, keys, KeyPage::CoinMarketCap);
+    optional_notice(ui);
+}
+
+fn page_body(ui: &mut egui::Ui, keys: &mut ApiKeysState, page: KeyPage) {
+    let (text, tone) = badge(keys, page);
+    kit::status_badge(ui, text, tone);
+    ui.add_space(18.0);
+    credentials(ui, keys, page);
+    how_to(ui, page);
+}
+
+/// The credentials card of the Alpaca page. A store of the caller's, so a test can hand it one in
+/// memory.
+fn alpaca_credentials(ui: &mut egui::Ui, form: &mut AlpacaForm, store: &AlpacaCredentialsStore) {
     form.load(store);
     form.poll_test();
     if form.is_testing() {
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(150));
     }
-    let (text, tone) = form.badge();
-    kit::status_badge(ui, text, tone);
-    ui.add_space(18.0);
     section(ui, tr!("API credentials"), None, |ui| {
         card(ui, |ui| {
             ui.vertical(|ui| {
@@ -417,39 +557,16 @@ pub fn alpaca_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &AlpacaCr
     });
     // Both keys are needed, so nothing is saved until both are there.
     form.save_if_due(ui.ctx(), store);
-    section(ui, tr!("Getting your keys"), None, |ui| {
-        card(ui, |ui| {
-            step_row(ui, 1, tr!("Create a free Alpaca account."));
-            step_row(
-                ui,
-                2,
-                tr!("Open the API Keys section of the dashboard and generate a key."),
-            );
-            step_row(
-                ui,
-                3,
-                tr!("Copy both values here. Alpaca only shows the secret once."),
-            );
-            link(
-                ui,
-                tr!("Open the Alpaca dashboard"),
-                "https://app.alpaca.markets/",
-            );
-        });
-    });
 }
 
-pub fn oanda_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &OandaCredentialsStore) {
-    let form = &mut state.oanda;
+/// The credentials card of the Oanda page.
+fn oanda_credentials(ui: &mut egui::Ui, form: &mut OandaForm, store: &OandaCredentialsStore) {
     form.load(store);
     form.poll_test();
     if form.is_testing() {
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(150));
     }
-    let (text, tone) = form.badge();
-    kit::status_badge(ui, text, tone);
-    ui.add_space(18.0);
     section(ui, tr!("API credentials"), None, |ui| {
         card(ui, |ui| {
             ui.vertical(|ui| {
@@ -518,61 +635,18 @@ pub fn oanda_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &OandaCred
     });
     // Both fields are needed, so nothing is saved until both are there.
     form.save_if_due(ui.ctx(), store);
-    section(ui, tr!("Getting your credentials"), None, |ui| {
-        card(ui, |ui| {
-            step_row(ui, 1, tr!("Create an Oanda account."));
-            step_row(
-                ui,
-                2,
-                tr!("In Account Management, open Personal Access Tokens and generate a token."),
-            );
-            step_row(
-                ui,
-                3,
-                tr!("Copy the account ID and the token here. Oanda only shows the token once."),
-            );
-            link(
-                ui,
-                tr!("Open the Oanda API documentation"),
-                "https://developer.oanda.com/",
-            );
-        });
-    });
 }
 
-pub fn coinmarketcap_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &ApiKeyStore) {
-    key_form(
-        ui,
-        &mut state.cmc,
-        store,
-        crate::service::cmc_test_connection,
-        "https://pro.coinmarketcap.com/signup/",
-    );
-    kit::notice_card(
-        ui,
-        Icon::InfoCircle,
-        theme::text_secondary(),
-        tr!("A key is optional"),
-        Some(tr!(
-            "CoinMarketCap works without an API key. Adding one gives DegenView higher API rate limits."
-        )),
-        None,
-    );
+const CMC_KEY_URL: &str = "https://pro.coinmarketcap.com/signup/";
+const TIINGO_KEY_URL: &str = "https://www.tiingo.com/account/api/token";
+
+pub fn tiingo_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
+    page_body(ui, keys, KeyPage::Tiingo);
 }
 
-pub fn tiingo_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &ApiKeyStore) {
-    key_form(
-        ui,
-        &mut state.tiingo,
-        store,
-        crate::service::tiingo_test_connection,
-        "https://www.tiingo.com/account/api/token",
-    );
-}
-
-/// The badge, the key field, Test Connection, the link to get a key and Remove Key of a
-/// provider's one API key, saved as it is typed.
-fn key_form(
+/// The key field, Test Connection, the link to get a key and Remove Key of a provider's one API
+/// key, saved as it is typed.
+fn key_credentials(
     ui: &mut egui::Ui,
     form: &mut KeyForm,
     store: &ApiKeyStore,
@@ -585,9 +659,6 @@ fn key_form(
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(150));
     }
-    let (text, tone) = form.badge();
-    kit::status_badge(ui, text, tone);
-    ui.add_space(18.0);
     let (title, hint) = (form.field_title(), form.field_hint());
     section(ui, tr!("API access"), None, |ui| {
         card(ui, |ui| {
@@ -886,7 +957,10 @@ mod tests {
             let mut screen = Screen::new(egui::vec2(width, 1_100.0));
             let mut last = None;
             for _ in 0..3 {
-                last = Some(screen.run(Vec::new(), |ui| alpaca_body(ui, &mut state, &store)));
+                last = Some(screen.run(Vec::new(), |ui| {
+                    alpaca_credentials(ui, &mut state.alpaca, &store);
+                    how_to(ui, KeyPage::Alpaca);
+                }));
             }
             for (text, rect) in painted_boxes(&last.expect("a frame")) {
                 assert!(

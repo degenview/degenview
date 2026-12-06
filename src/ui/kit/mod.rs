@@ -34,6 +34,7 @@ mod page;
 mod palette;
 mod pill;
 pub mod popover;
+mod promise;
 pub mod ruler;
 pub mod scroll;
 pub mod search_box;
@@ -84,6 +85,7 @@ pub use pill::{
     paint_delay_badge, paint_status_badge, status_badge, status_badge_size, tile_chip_starred,
     tile_chip_text_width, value_chip,
 };
+pub use promise::promises;
 pub use star::{paint_star, star_button};
 pub use tab_bar::{TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim};
 pub use text::{

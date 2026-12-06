@@ -9,6 +9,7 @@ pub mod broker_words;
 pub mod brokers;
 pub mod card;
 pub mod connection_test;
+pub mod forms;
 pub mod graphics;
 pub mod mcp;
 pub mod network;

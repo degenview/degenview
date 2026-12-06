@@ -47,7 +47,6 @@ impl SecEdgarState {
 }
 
 pub fn body(ui: &mut egui::Ui, state: &mut SecEdgarState, saved: &str) -> Option<String> {
-    state.load(saved);
     let (text, tone) = if saved.is_empty() {
         (tr!("Not configured"), Tone::Neutral)
     } else {
@@ -55,6 +54,19 @@ pub fn body(ui: &mut egui::Ui, state: &mut SecEdgarState, saved: &str) -> Option
     };
     kit::status_badge(ui, text, tone);
     ui.add_space(18.0);
+    let contact = contact_section(ui, state, saved);
+    about_line(ui);
+    contact
+}
+
+/// The contact address field, with why it is not saved or what saving said under it. Returns the
+/// address to save once typing has paused (empty to remove it).
+pub(in crate::ui) fn contact_section(
+    ui: &mut egui::Ui,
+    state: &mut SecEdgarState,
+    saved: &str,
+) -> Option<String> {
+    state.load(saved);
     section(ui, tr!("Your contact address"), None, |ui| {
         card(ui, |ui| {
             let edit = ui
@@ -83,6 +95,14 @@ pub fn body(ui: &mut egui::Ui, state: &mut SecEdgarState, saved: &str) -> Option
         status_message(ui, &status.text(), status.is_error);
         ui.add_space(8.0);
     }
+    if state.autosave.due(ui.ctx()) {
+        return state.save();
+    }
+    None
+}
+
+/// Where earnings dates and filings come from, and that no account is needed.
+pub(in crate::ui) fn about_line(ui: &mut egui::Ui) {
     ui.add(
         egui::Label::new(kit::text(
             tr!(
@@ -94,10 +114,6 @@ pub fn body(ui: &mut egui::Ui, state: &mut SecEdgarState, saved: &str) -> Option
         ))
         .wrap(),
     );
-    if state.autosave.due(ui.ctx()) {
-        return state.save();
-    }
-    None
 }
 
 #[cfg(test)]

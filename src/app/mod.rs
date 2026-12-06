@@ -30,6 +30,7 @@ use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::host::settings::SettingsHost;
+use crate::host::settings::forms::SharedForms;
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
@@ -161,6 +162,9 @@ pub struct DegenViewApp {
     /// Settings: the one owner of a venue's lifecycle.
     trading_hub: Arc<crate::host::trading::TradingHub>,
     settings_host: Arc<Mutex<SettingsHost>>,
+    /// The key and address forms, shared by Settings and the Setup Assistant.
+    #[expect(dead_code, reason = "the Setup Assistant draws these forms next")]
+    forms: SharedForms,
     /// What the user chose about chart snapshots, shared by every window and Settings.
     snapshots: SnapshotHost,
     /// The forced-liquidation feed every window's panel reads.
@@ -292,7 +296,9 @@ impl DegenViewApp {
             .map(|store| crate::host::settings::graphics::load(&store))
             .unwrap_or_default();
         let import_offer = ImportOffer::new(store.clone(), &creation.egui_ctx);
+        let forms = SharedForms::default();
         let settings_host = Arc::new(Mutex::new(SettingsHost::new(
+            forms.clone(),
             snapshots.clone(),
             editor_themes.clone(),
             tab_title_host.clone(),
@@ -459,6 +465,7 @@ impl DegenViewApp {
             broker_host,
             trading_hub,
             settings_host,
+            forms,
             snapshots,
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             fundamentals,

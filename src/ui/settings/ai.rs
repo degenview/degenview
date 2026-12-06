@@ -256,7 +256,27 @@ fn key_page(kind: ProviderKind) -> Option<(&'static str, &'static str)> {
     }
 }
 
+/// The whole page: the badge, setting up the provider and its key, what is sent where, and the
+/// saved conversations.
 pub fn body(
+    ui: &mut egui::Ui,
+    state: &mut AiSettingsState,
+    input: &AiSettingsInput,
+    actions: &mut Vec<AiAction>,
+) {
+    // `setup` loads too; the badge above it needs the draft first.
+    state.load(input.prefs);
+    let (text, tone) = state.badge(AiKeyStore::shared());
+    kit::status_badge(ui, text, tone);
+    ui.add_space(18.0);
+    setup(ui, state, input, actions);
+    privacy_notice(ui, state);
+    conversations(ui, actions);
+}
+
+/// What it takes to use the assistant: a failure card when the last test or save failed, the
+/// provider and model, and the key with its Test, Get API Key and Remove. Saved as it is typed.
+pub(in crate::ui) fn setup(
     ui: &mut egui::Ui,
     state: &mut AiSettingsState,
     input: &AiSettingsInput,
@@ -269,11 +289,14 @@ pub fn body(
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(150));
     }
-    let (text, tone) = state.badge(store);
-    kit::status_badge(ui, text, tone);
-    ui.add_space(18.0);
     failure_card(ui, state);
+    provider_section(ui, state);
+    ui.add_space(18.0);
+    access_section(ui, state, store, actions);
+}
 
+/// Which provider and model, and the server's address for a compatible one.
+fn provider_section(ui: &mut egui::Ui, state: &mut AiSettingsState) {
     section(ui, tr!("Provider"), None, |ui| {
         card(ui, |ui| {
             let options: Vec<(ProviderKind, &str)> = ProviderKind::ALL
@@ -334,8 +357,15 @@ pub fn body(
             }
         });
     });
-    ui.add_space(18.0);
+}
 
+/// The key field and the buttons under it; saves as typed.
+fn access_section(
+    ui: &mut egui::Ui,
+    state: &mut AiSettingsState,
+    store: &'static AiKeyStore,
+    actions: &mut Vec<AiAction>,
+) {
     let (title, hint) = (state.field_title(store), state.field_hint(store));
     section(ui, tr!("API access"), None, |ui| {
         card(ui, |ui| {
@@ -390,6 +420,10 @@ pub fn body(
             state.autosave.cancel();
         }
     }
+}
+
+/// What leaves the computer, and to whom.
+fn privacy_notice(ui: &mut egui::Ui, state: &AiSettingsState) {
     let provider = state.kind().title();
     kit::notice_card(
         ui,
@@ -403,6 +437,10 @@ pub fn body(
         None,
     );
     ui.add_space(18.0);
+}
+
+/// The saved assistant conversations, and the button that forgets them.
+fn conversations(ui: &mut egui::Ui, actions: &mut Vec<AiAction>) {
     section(ui, tr!("Conversations"), None, |ui| {
         card(ui, |ui| {
             ui.add(

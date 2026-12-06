@@ -164,7 +164,7 @@ mistakes, on an import that points up a layer, and on drawing code outside the v
 beside it: `alert/` (with `runtime`), `broker/`, `depth/` (the order-book feeds), `editor_theme/`, `lease_map/` (the lease and entry bookkeeping that `taker_flow` and `depth` share: one feed, record and lease per key), `memo/` (one value kept while its key holds, for their per-frame snapshots), `mcp/` (with `confirmation`), `paper/`,
 `pine/` (with `chart/`, the runs of a chart's scripts and their workers; `batch`, scripts run once
 each; `subscription`), `portfolio/` (with `card` and `import_flow`), `settings/` (the Settings
-window's controller: it builds the page's input and applies its actions), `snapshot/`, `sync/` (with
+window's controller: it builds the page's input and applies its actions; `forms`: the one instance of the key and address forms that Settings and the Setup Assistant both draw. Lock order: the store, then the forms), `snapshot/`, `sync/` (with
 `scripts`, the script sink over the file store), `tab/` (`window`, `title`, `link`), `trading/` (the
 hub), `update/`. Hosts draw nothing: the views that sit on them live in `ui/` (`ui::portfolio::tab`,
 `ui::paper::panel`), and views run nothing: the chart card hands its bars to `host::pine::chart` and
