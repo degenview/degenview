@@ -37,7 +37,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 16] = [
+pub const PROVIDERS: [DataSource; 17] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -55,6 +55,7 @@ pub const PROVIDERS: [DataSource; 16] = [
     // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
     DataSource::Tiingo,
     DataSource::Oanda,
+    DataSource::TqSdk,
 ];
 
 /// The prediction markets the Predictions tab asks, in the order their answers are listed.
@@ -63,9 +64,10 @@ pub const PREDICTION_PROVIDERS: [DataSource; 2] = [DataSource::Polymarket, DataS
 /// What the market tabs narrow the list to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Scope {
-    /// Crypto, stocks and forex together.
+    /// Crypto, stocks, futures and forex together.
     All,
     Stocks,
+    Futures,
     /// Stock market indices: Yahoo's, and Oanda's and Tiingo's CFDs on them.
     Indices,
     Crypto,
@@ -80,9 +82,10 @@ pub enum Scope {
 }
 
 impl Scope {
-    pub const TABS: [Self; 8] = [
+    pub const TABS: [Self; 9] = [
         Self::All,
         Self::Stocks,
+        Self::Futures,
         Self::Indices,
         Self::Crypto,
         Self::Forex,
@@ -95,6 +98,7 @@ impl Scope {
         match self {
             Self::All => tr!("All"),
             Self::Stocks => tr!("Stocks"),
+            Self::Futures => tr!("Futures"),
             Self::Indices => tr!("Indices"),
             Self::Crypto => tr!("Crypto"),
             Self::Forex => tr!("Forex"),
@@ -108,10 +112,14 @@ impl Scope {
         match self {
             Self::All | Self::Watchlists => PROVIDERS.contains(&source),
             Self::Stocks => source.trades_us_session(),
+            Self::Futures => source == DataSource::TqSdk,
             Self::Indices => source == DataSource::Yahoo || source.is_forex(),
             Self::Forex => source.is_forex(),
             Self::Crypto => {
-                PROVIDERS.contains(&source) && !source.trades_us_session() && !source.is_forex()
+                PROVIDERS.contains(&source)
+                    && !source.trades_us_session()
+                    && !source.is_forex()
+                    && source != DataSource::TqSdk
             }
             Self::Predictions => PREDICTION_PROVIDERS.contains(&source),
             Self::Dashboards => source == DataSource::CoinMarketCap,
@@ -171,7 +179,12 @@ impl Scope {
             Self::Predictions => tr!("Search markets (e.g. Bitcoin, Fed, election)"),
             Self::Dashboards => tr!("Filter sentiment charts and portfolio views"),
             Self::Watchlists => tr!("Filter your watchlists"),
-            Self::All | Self::Stocks | Self::Indices | Self::Crypto | Self::Forex => {
+            Self::All
+            | Self::Stocks
+            | Self::Futures
+            | Self::Indices
+            | Self::Crypto
+            | Self::Forex => {
                 tr!("Search symbol…")
             }
         }
@@ -248,6 +261,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         DataSource::Alpaca | DataSource::Yahoo | DataSource::Oanda | DataSource::Tiingo => {
             tr!("Stocks & forex")
         }
+        DataSource::TqSdk => tr!("Futures"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Predictions"),
         DataSource::CoinMarketCap => tr!("Index"),
     }
@@ -635,12 +649,13 @@ mod tests {
     fn a_mode_offers_only_the_tabs_it_can_use() {
         assert_eq!(Scope::tabs(PickMode::Chart), Scope::TABS);
         assert_eq!(Scope::tabs(PickMode::Add), Scope::TABS);
-        // A market compared over a chart is a crypto, stock or forex market.
+        // A market compared over a chart is a crypto, stock, futures or forex market.
         assert_eq!(
             Scope::tabs(PickMode::Compare),
             [
                 Scope::All,
                 Scope::Stocks,
+                Scope::Futures,
                 Scope::Indices,
                 Scope::Crypto,
                 Scope::Forex,
@@ -724,6 +739,7 @@ mod tests {
             DataSource::Yahoo,
             DataSource::Oanda,
             DataSource::Tiingo,
+    DataSource::TqSdk,
         ] {
             search
                 .answers

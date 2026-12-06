@@ -269,6 +269,8 @@ impl PaperInstrument {
     ) -> Self {
         let asset_class = if source.trades_us_session() {
             PaperAssetClass::Stock
+        } else if source == DataSource::TqSdk {
+            PaperAssetClass::Futures
         } else if source.is_prediction_market() {
             PaperAssetClass::Prediction
         } else {
@@ -279,16 +281,17 @@ impl PaperInstrument {
         // own here, and is counted finely enough for any price.
         let tick_size = match source {
             DataSource::Polymarket => 0.001,
-            DataSource::Kalshi => 0.01,
+            DataSource::Kalshi | DataSource::TqSdk => 0.01,
             _ => source
                 .quoted_decimals(&symbol)
                 .map_or(0.000_000_01, |places| 1.0 / 10f64.powi(i32::from(places))),
         };
-        let (minimum_quantity, quantity_increment) = if source.trades_us_session() {
-            (1.0, 1.0)
-        } else {
-            (0.000_000_01, 0.000_000_01)
-        };
+        let (minimum_quantity, quantity_increment) =
+            if source.trades_us_session() || matches!(source, DataSource::TqSdk) {
+                (1.0, 1.0)
+            } else {
+                (0.000_000_01, 0.000_000_01)
+            };
         Self {
             key: format!("{}:{}", source.display_name(), symbol),
             symbol,

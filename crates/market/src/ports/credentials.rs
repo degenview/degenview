@@ -11,6 +11,9 @@ pub trait Credentials: Send + Sync {
     /// Oanda's account, access token and the environment they belong to.
     fn oanda(&self) -> Option<OandaCredentials>;
 
+    /// TqSdk's Shinny username and password.
+    fn tqsdk(&self) -> Option<(String, String)>;
+
     /// CoinMarketCap's API key. Its public endpoints answer without one, at lower limits.
     fn cmc(&self) -> Option<String>;
 

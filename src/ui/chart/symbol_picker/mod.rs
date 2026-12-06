@@ -97,6 +97,8 @@ pub enum Output {
     OpenOandaSettings,
     /// Open Settings on the Tiingo page; the picker stays open.
     OpenTiingoSettings,
+    /// Open Settings on the TqSdk page; the picker stays open.
+    OpenTqSdkSettings,
 }
 
 /// What the picker was opened for.
@@ -472,6 +474,7 @@ impl SymbolPicker {
                 SettingsPage::Alpaca => Output::OpenAlpacaSettings,
                 SettingsPage::Oanda => Output::OpenOandaSettings,
                 SettingsPage::Tiingo => Output::OpenTiingoSettings,
+                SettingsPage::TqSdk => Output::OpenTqSdkSettings,
             });
         }
         if keys.close || clicked_outside {
@@ -621,7 +624,12 @@ impl SymbolPicker {
                 });
                 return Rows::of_items(items, head.as_deref());
             }
-            Scope::All | Scope::Stocks | Scope::Indices | Scope::Crypto | Scope::Forex => {}
+            Scope::All
+            | Scope::Stocks
+            | Scope::Futures
+            | Scope::Indices
+            | Scope::Crypto
+            | Scope::Forex => {}
         }
         if !lookup.is_empty() {
             let head = lookup.unread_prefix(&listing.results).map(|prefix| {

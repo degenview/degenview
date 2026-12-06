@@ -548,6 +548,10 @@ fn tab_walks_the_market_tabs_and_each_narrows_the_list() {
     assert_eq!(rig.names(), ["BTC — Grayscale Bitcoin Mini Trust"]);
     rig.key(Key::Tab, Modifiers::NONE);
     rig.settle();
+    assert_eq!(rig.picker.scope, Scope::Futures);
+    assert!(rig.names().is_empty());
+    rig.key(Key::Tab, Modifiers::NONE);
+    rig.settle();
     assert_eq!(rig.picker.scope, Scope::Indices);
     assert!(rig.names().is_empty());
     rig.key(Key::Tab, Modifiers::NONE);
@@ -756,6 +760,7 @@ fn the_watchlists_tab_is_the_last_tab_and_tab_wraps_to_all() {
     let mut rig = Rig::new(1100.0, "btc");
     for expected in [
         Scope::Stocks,
+        Scope::Futures,
         Scope::Indices,
         Scope::Crypto,
         Scope::Forex,
@@ -1565,9 +1570,10 @@ fn comparing_offers_only_the_tabs_whose_markets_can_be_drawn_over_a_chart() {
         seen.push(rig.picker.scope);
     }
     assert_eq!(
-        seen[..6],
+        seen[..7],
         [
             Scope::Stocks,
+            Scope::Futures,
             Scope::Indices,
             Scope::Crypto,
             Scope::Forex,
@@ -1579,8 +1585,8 @@ fn comparing_offers_only_the_tabs_whose_markets_can_be_drawn_over_a_chart() {
 
 #[test]
 fn the_tab_row_gives_up_room_in_order_and_never_asks_for_more_than_it_has() {
-    // The seven tab titles and the "All venues" pull-down, as wide as they come.
-    let labels = [16.9, 45.5, 45.6, 37.1, 74.7, 80.3, 69.3];
+    // The eight tab titles and the "All venues" pull-down, as wide as they come.
+    let labels = [16.9, 45.5, 45.5, 45.6, 37.1, 74.7, 80.3, 69.3];
     let filter = Some(161.7);
     let roomy = TabFit {
         padding: 28.0,

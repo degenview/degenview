@@ -305,7 +305,8 @@ mod tests {
                 "Alpaca",
                 "Yahoo Finance",
                 "Tiingo",
-                "Oanda"
+                "Oanda",
+                "TqSdk"
             ]
         );
         assert_eq!(

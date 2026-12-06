@@ -7,11 +7,15 @@ use super::clock::Clock;
 use super::context::MarketContext;
 use super::credentials::Credentials;
 use super::diagnostics::Diagnostics;
-use super::http::{Answer, Error, Http, Pace, Request, Retry};
+use super::http::{self, Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
+use super::tqsdk_md::{TqSdkMd, TqSdkSession};
 use crate::catalog::registry::Registry;
+use crate::error::{ErrorKind, ProviderError};
+use crate::tqsdk::FuturesAsset;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
+use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -163,10 +167,12 @@ impl Clock for FixedClock {
 pub struct FakeCredentials {
     alpaca: Mutex<Option<(String, String)>>,
     oanda: Mutex<Option<OandaCredentials>>,
+    tqsdk: Mutex<Option<(String, String)>>,
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
     oanda_lookups: AtomicUsize,
+    tqsdk_lookups: AtomicUsize,
     cmc_lookups: AtomicUsize,
 }
 
@@ -177,6 +183,10 @@ impl FakeCredentials {
 
     pub fn save_oanda(&self, login: OandaCredentials) {
         *lock(&self.oanda) = Some(login);
+    }
+
+    pub fn save_tqsdk(&self, username: &str, password: &str) {
+        *lock(&self.tqsdk) = Some((username.to_owned(), password.to_owned()));
     }
 
     pub fn save_tiingo(&self, token: &str) {
@@ -195,6 +205,10 @@ impl FakeCredentials {
         self.oanda_lookups.load(Ordering::SeqCst)
     }
 
+    pub fn tqsdk_lookups(&self) -> usize {
+        self.tqsdk_lookups.load(Ordering::SeqCst)
+    }
+
     pub fn cmc_lookups(&self) -> usize {
         self.cmc_lookups.load(Ordering::SeqCst)
     }
@@ -209,6 +223,11 @@ impl Credentials for FakeCredentials {
     fn oanda(&self) -> Option<OandaCredentials> {
         self.oanda_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.oanda).clone()
+    }
+
+    fn tqsdk(&self) -> Option<(String, String)> {
+        self.tqsdk_lookups.fetch_add(1, Ordering::SeqCst);
+        lock(&self.tqsdk).clone()
     }
 
     fn cmc(&self) -> Option<String> {
@@ -264,6 +283,43 @@ impl CacheStore for MemoryCache {
     }
 }
 
+/// A TqSdk DIFF gateway that answers nothing: offline venue tests never open Shinny.
+#[derive(Default)]
+pub struct FakeTqSdkMd;
+
+impl TqSdkMd for FakeTqSdkMd {
+    fn authenticate(&self, _: &str, _: &str) -> Result<TqSdkSession, ProviderError> {
+        Err(ProviderError::new(DataSource::TqSdk, ErrorKind::MissingKey))
+    }
+
+    fn chart_klines(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: i64,
+        _: u32,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        Err(ProviderError::new(
+            DataSource::TqSdk,
+            ErrorKind::Transport(http::Error::Network("offline".into())),
+        ))
+    }
+
+    fn ins_query(&self, _: &str, _: &str) -> Result<Vec<FuturesAsset>, ProviderError> {
+        Ok(Vec::new())
+    }
+
+    fn quotes(
+        &self,
+        _: &str,
+        _: &str,
+        _: &[String],
+    ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
+        Ok(HashMap::new())
+    }
+}
+
 /// The four ports as fakes, and the context a venue is built from.
 pub struct Rig {
     pub http: Arc<FakeHttp>,
@@ -274,6 +330,7 @@ pub struct Rig {
     pub ledger: Arc<MemoryLedger>,
     pub diagnostics: Arc<MemoryDiagnostics>,
     pub catalogs: Arc<Registry>,
+    pub tqsdk_md: Arc<FakeTqSdkMd>,
 }
 
 impl Default for Rig {
@@ -288,6 +345,7 @@ impl Default for Rig {
             ledger: Arc::default(),
             diagnostics: Arc::default(),
             catalogs: Arc::default(),
+            tqsdk_md: Arc::default(),
         }
     }
 }
@@ -310,6 +368,7 @@ impl Rig {
             ledger: self.ledger.clone(),
             diagnostics: self.diagnostics.clone(),
             catalogs: self.catalogs.clone(),
+            tqsdk_md: self.tqsdk_md.clone(),
         }
     }
 }

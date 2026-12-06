@@ -32,6 +32,7 @@ pub enum DataSource {
     CoinGecko,
     DexScreener,
     Alpaca,
+    TqSdk,
     Yahoo,
     Oanda,
     Tiingo,
@@ -56,6 +57,7 @@ impl DataSource {
             Self::CoinGecko => "CoinGecko",
             Self::DexScreener => "DEXScreener",
             Self::Alpaca => "Alpaca (IEX)",
+            Self::TqSdk => "TqSdk",
             Self::Yahoo => "Yahoo Finance",
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
@@ -81,6 +83,7 @@ impl DataSource {
             Self::CoinGecko => "COINGECKO",
             Self::DexScreener => "DEXSCREENER",
             Self::Alpaca => "ALPACA",
+            Self::TqSdk => "TQSDK",
             Self::Yahoo => "YAHOO",
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
@@ -91,7 +94,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 19] = [
+    pub const ALL: [DataSource; 20] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -105,6 +108,7 @@ impl DataSource {
         DataSource::CoinGecko,
         DataSource::DexScreener,
         DataSource::Alpaca,
+        DataSource::TqSdk,
         DataSource::Yahoo,
         DataSource::Oanda,
         DataSource::Tiingo,
@@ -143,7 +147,8 @@ impl DataSource {
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
-            | Self::Hyperliquid => Some(30 * SECOND),
+            | Self::Hyperliquid
+            | Self::TqSdk => Some(30 * SECOND),
             Self::Alpaca
             | Self::Yahoo
             | Self::Oanda
@@ -249,6 +254,7 @@ impl DataSource {
                 | Self::Hyperliquid
                 | Self::DexScreener
                 | Self::Alpaca
+                | Self::TqSdk
                 | Self::Yahoo
                 | Self::Oanda
         )
@@ -271,6 +277,8 @@ impl DataSource {
     pub fn syminfo_kind(self, symbol: &str) -> &'static str {
         if self.index(symbol).is_some() {
             "index"
+        } else if matches!(self, Self::TqSdk) {
+            "futures"
         } else if self.trades_us_session() {
             "stock"
         } else {
@@ -473,6 +481,9 @@ mod tests {
         assert_eq!(base(DataSource::Mexc, "WBTC"), "WBTC");
         assert_eq!(base(DataSource::Gate, "BTC3L_USDT"), "BTC3L");
         assert_eq!(base(DataSource::Alpaca, "AAPL — Apple Inc."), "AAPL");
+        assert_eq!(base(DataSource::TqSdk, "SHFE.rb2610 — 螺纹钢2610"), "RB");
+        assert_eq!(base(DataSource::TqSdk, "KQ.m@SHFE.rb"), "RB");
+        assert_eq!(base(DataSource::TqSdk, "CFFEX.IF2612"), "IF");
         assert_eq!(base(DataSource::DexScreener, "PEPE/WETH"), "PEPE");
         assert_eq!(base(DataSource::Tiingo, "gbpjpy"), "GBP");
         assert_eq!(base(DataSource::Tiingo, "XAU/USD"), "XAU");

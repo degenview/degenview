@@ -33,6 +33,7 @@ mod polymarket;
 pub mod ports;
 pub mod retry;
 pub mod tiingo;
+pub mod tqsdk;
 pub mod url;
 pub mod venue;
 pub mod venues;

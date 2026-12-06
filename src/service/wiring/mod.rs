@@ -15,6 +15,7 @@ mod clock;
 mod credentials;
 mod diagnostics;
 mod http;
+mod tqsdk_md;
 
 use degenview_market::catalog::registry::Registry;
 use degenview_market::ports::context::MarketContext;
@@ -33,6 +34,7 @@ fn context() -> MarketContext {
         ledger: archive_file,
         diagnostics: Arc::new(diagnostics::LogFile::default()),
         catalogs: Arc::default(),
+        tqsdk_md: Arc::new(tqsdk_md::AppTqSdkMd),
     }
 }
 
@@ -56,6 +58,11 @@ fn app() -> &'static App {
 /// The app's venues.
 pub fn venues() -> &'static Venues {
     &app().venues
+}
+
+/// The TqSdk venue (futures metadata and catalog helpers).
+pub fn tqsdk() -> &'static degenview_market::tqsdk::TqSdk {
+    &venues().tqsdk
 }
 
 /// The catalogs of the app's venues, for the cache clearing to empty.

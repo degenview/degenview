@@ -62,13 +62,12 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   - **The footer names the market** Return adds, resolved from the highlighted row: "Add Binance ·
     BTCUSDT to Favorites" (the venue as `lookup::short_name` says it, so "Alpaca (IEX)" is "Alpaca",
     then the row's name; an event's title for a prediction market).
-- **Tabs** All, Stocks, Indices, Crypto, Forex, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
+- **Tabs** All, Stocks, Futures, Indices, Crypto, Forex, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
   and a filter pull-down at their right: the exchange ("All venues"), the prediction provider, or on
   Dashboards the portfolio ("All Portfolios"). With venues of several categories the venue list is headed
   "Crypto exchanges", "DEX & aggregators" and "Stocks & forex" (`search::venue_group`). All is every
-  spot and index market together; prediction markets and CoinMarketCap's gauges never appear in All
-  or Watchlists. Futures, commodities and ETF tabs are not offered because no provider here lists
-  them.
+  spot, futures and index market together; prediction markets and CoinMarketCap's gauges never appear in All
+  or Watchlists. **Futures** is TqSdk's Chinese futures contracts (`SHFE.rb2610`, continuous `KQ.m@…`).
   - **Indices** lists stock market indices (`DataSource::is_index`): Yahoo's (`^GSPC`, found as
     `SPX` too; see [Market data](agent-guides/market-data.md)) and Oanda's and Tiingo's CFDs on
     them. They say "Index" and are in All too; Yahoo's are not under Stocks, and the CFDs stay

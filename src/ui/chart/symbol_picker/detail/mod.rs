@@ -554,7 +554,9 @@ fn change_color(change: f64) -> Color32 {
 
 /// Whether a price is quoted to the cent: a share, or anything from a thousand up.
 fn in_cents(source: DataSource, price: f64) -> bool {
-    price.abs() >= 1_000.0 || (source.trades_us_session() && price.abs() >= 1.0)
+    price.abs() >= 1_000.0
+        || ((source.trades_us_session() || matches!(source, DataSource::TqSdk))
+            && price.abs() >= 1.0)
 }
 
 /// A price as the app writes one, but to the cent for a share (`228.40`, not `228.4000`).

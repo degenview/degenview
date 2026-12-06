@@ -6,10 +6,14 @@
 
 use crate::i18n::tr;
 use crate::model::labels;
+use crate::host::trading::TradingHub;
 use crate::service::keychain::api_keys::{
     AlpacaCredentials, AlpacaCredentialsStore, ApiKeyStore, CredentialPair, CredentialsStore,
-    OandaCredentialsStore,
+    OandaCredentialsStore, TqSdkCredentials, TqSdkCredentialsStore, TqSdkTradeCredentials,
+    TqSdkTradeCredentialsStore,
 };
+use crate::model::broker::venue::TradingVenue;
+use std::sync::Arc;
 use crate::service::provider_message;
 use crate::service::work_queue;
 use crate::ui::icons::{self, Icon};
@@ -65,6 +69,8 @@ pub struct KeyForm {
 pub struct ApiKeysState {
     pub alpaca: AlpacaForm,
     pub oanda: OandaForm,
+    pub tqsdk: TqSdkForm,
+    pub tqsdk_trade: TqSdkTradeForm,
     pub cmc: KeyForm,
     pub tiingo: KeyForm,
 }
@@ -74,10 +80,34 @@ impl Default for ApiKeysState {
         Self {
             alpaca: AlpacaForm::default(),
             oanda: OandaForm::default(),
+            tqsdk: TqSdkForm::default(),
+            tqsdk_trade: TqSdkTradeForm::default(),
             cmc: KeyForm::new(KeyOwner::CoinMarketCap),
             tiingo: KeyForm::new(KeyOwner::Tiingo),
         }
     }
+}
+
+#[derive(Default)]
+pub struct TqSdkForm {
+    pub username: String,
+    pub password: String,
+    loaded: bool,
+    pub is_saved: bool,
+    pub status: Option<StatusMessage>,
+    test: ConnectionTest<(String, String), Result<(), ProviderError>>,
+    autosave: Autosave,
+}
+
+#[derive(Default)]
+pub struct TqSdkTradeForm {
+    pub broker_id: String,
+    pub account_id: String,
+    pub password: String,
+    loaded: bool,
+    pub is_saved: bool,
+    pub status: Option<StatusMessage>,
+    autosave: Autosave,
 }
 
 pub trait CredentialFormCopy: CredentialPair + PartialEq + Send + 'static {
@@ -356,6 +386,299 @@ pub(crate) fn link(ui: &mut egui::Ui, label: &str, url: &str) {
     if response.clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
+}
+
+impl TqSdkForm {
+    pub fn load(&mut self, store: &TqSdkCredentialsStore) {
+        if self.loaded {
+            return;
+        }
+        self.loaded = true;
+        self.is_saved = store.is_configured();
+        if self.is_saved {
+            let saved = store.credentials();
+            self.username = saved.username;
+            self.password = saved.password;
+        }
+    }
+
+    pub fn can_save(&self) -> bool {
+        !self.username.trim().is_empty() && !self.password.trim().is_empty()
+    }
+
+    pub fn badge(&self) -> (&'static str, Tone) {
+        if self.is_saved {
+            ("Account saved", Tone::Good)
+        } else {
+            ("Not configured", Tone::Neutral)
+        }
+    }
+
+    pub fn save(&mut self, store: &TqSdkCredentialsStore) {
+        let credentials = TqSdkCredentials {
+            username: self.username.clone(),
+            password: self.password.clone(),
+        };
+        self.status = Some(match store.save(&credentials) {
+            Ok(()) => {
+                self.is_saved = true;
+                StatusMessage::saved_securely()
+            }
+            Err(error) => StatusMessage::error(format!("Could not save: {}", error.0)),
+        });
+    }
+
+    pub fn save_if_due(&mut self, ctx: &egui::Context, store: &TqSdkCredentialsStore) {
+        if self.autosave.due(ctx) && self.can_save() {
+            self.save(store);
+        }
+    }
+
+    pub fn is_testing(&self) -> bool {
+        self.test.is_running()
+    }
+
+    pub fn start_test(&mut self, repaint: Option<&egui::Context>) {
+        self.status = None;
+        let user = self.username.clone();
+        let pass = self.password.clone();
+        let subject = (user.clone(), pass.clone());
+        self.test.start(subject, || {
+            work_queue::start_for(DataSource::TqSdk, repaint.map(Into::into), move || {
+                crate::service::tqsdk_test_connection(&user, &pass)
+            })
+        });
+    }
+
+    pub fn poll_test(&mut self) {
+        let subject = (self.username.clone(), self.password.clone());
+        self.test.follow(&subject, connection_status);
+    }
+
+    pub fn statuses(&self) -> impl Iterator<Item = &StatusMessage> {
+        let subject = (self.username.clone(), self.password.clone());
+        [self.test.answer(&subject), self.status.as_ref()]
+            .into_iter()
+            .flatten()
+    }
+
+    pub fn remove(&mut self, store: &TqSdkCredentialsStore) {
+        self.autosave.cancel();
+        self.status = Some(match store.save(&TqSdkCredentials::default()) {
+            Ok(()) => {
+                self.username.clear();
+                self.password.clear();
+                self.is_saved = false;
+                StatusMessage::ok("Account removed. Futures charts need a TqSdk account to load.")
+            }
+            Err(error) => {
+                StatusMessage::error(format!("Could not remove the account: {}", error.0))
+            }
+        });
+    }
+}
+
+impl TqSdkTradeForm {
+    pub fn load(&mut self, store: &TqSdkTradeCredentialsStore) {
+        if self.loaded {
+            return;
+        }
+        self.loaded = true;
+        self.is_saved = store.is_configured();
+        if self.is_saved {
+            let saved = store.credentials();
+            self.broker_id = saved.broker_id;
+            self.account_id = saved.account_id;
+            self.password = saved.password;
+        } else if self.broker_id.is_empty() {
+            self.broker_id = "快期模拟".to_owned();
+        }
+    }
+
+    pub fn can_save(&self) -> bool {
+        !self.broker_id.trim().is_empty()
+            && !self.account_id.trim().is_empty()
+            && !self.password.trim().is_empty()
+    }
+
+    pub fn credentials(&self) -> TqSdkTradeCredentials {
+        TqSdkTradeCredentials {
+            broker_id: self.broker_id.clone(),
+            account_id: self.account_id.clone(),
+            password: self.password.clone(),
+        }
+    }
+
+    pub fn save_only(&mut self, store: &TqSdkTradeCredentialsStore) {
+        self.status = Some(match store.save(&self.credentials()) {
+            Ok(()) => {
+                self.is_saved = true;
+                StatusMessage::saved_securely()
+            }
+            Err(error) => StatusMessage::error(format!("Could not save: {}", error.0)),
+        });
+    }
+
+    pub fn save_if_due(&mut self, ctx: &egui::Context, store: &TqSdkTradeCredentialsStore) {
+        if self.autosave.due(ctx) && self.can_save() {
+            self.save_only(store);
+        }
+    }
+
+    pub fn remove(&mut self, store: &TqSdkTradeCredentialsStore) {
+        self.autosave.cancel();
+        self.status = Some(match store.save(&TqSdkTradeCredentials::default()) {
+            Ok(()) => {
+                self.broker_id = "快期模拟".to_owned();
+                self.account_id.clear();
+                self.password.clear();
+                self.is_saved = false;
+                StatusMessage::ok("Trade account removed.")
+            }
+            Err(error) => StatusMessage::error(format!("Could not remove: {}", error.0)),
+        });
+    }
+}
+
+pub fn tqsdk_body(
+    ui: &mut egui::Ui,
+    state: &mut ApiKeysState,
+    store: &TqSdkCredentialsStore,
+    trading_hub: Option<&Arc<TradingHub>>,
+) {
+    let form = &mut state.tqsdk;
+    form.load(store);
+    form.poll_test();
+    if form.is_testing() {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(150));
+    }
+    let (text, tone) = form.badge();
+    kit::status_badge(ui, text, tone);
+    ui.add_space(18.0);
+    section(ui, "Shinny (快期) account", None, |ui| {
+        card(ui, |ui| {
+            ui.vertical(|ui| {
+                let user = field(
+                    ui,
+                    "tqsdk-username",
+                    "Shinny Username",
+                    None,
+                    "your-id",
+                    &mut form.username,
+                    false,
+                );
+                form.autosave.watch(&user, false);
+                ui.add_space(12.0);
+                let pass = field(
+                    ui,
+                    "tqsdk-password",
+                    "Password",
+                    Some(crate::platform::credential_stored_hint()),
+                    "",
+                    &mut form.password,
+                    true,
+                );
+                form.autosave.watch(&pass, true);
+            });
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                if form.is_testing() {
+                    ui.add(LoadingIndicator::new().size(14.0));
+                } else if kit::sheet_button(ui, "Test Connection", false, form.can_save()).clicked()
+                {
+                    form.start_test(Some(ui.ctx()));
+                }
+                if form.is_saved && destructive_button(ui, "Remove Account").clicked() {
+                    form.remove(store);
+                }
+            });
+        });
+        for status in form.statuses() {
+            ui.add_space(8.0);
+            status_message(ui, &status.text(), status.is_error);
+        }
+    });
+    form.save_if_due(ui.ctx(), store);
+    tqsdk_trade_section(ui, &mut state.tqsdk_trade, trading_hub);
+    section(ui, "Getting an account", None, |ui| {
+        card(ui, |ui| {
+            step_row(ui, 1, "Create a Shinny Tech / 快期 account.");
+            step_row(ui, 2, "Enter the username and password here.");
+            link(ui, "Open Shinny Tech", "https://www.shinnytech.com/tqsdk/");
+        });
+    });
+}
+
+fn tqsdk_trade_section(
+    ui: &mut egui::Ui,
+    trade_form: &mut TqSdkTradeForm,
+    trading_hub: Option<&Arc<TradingHub>>,
+) {
+    let trade_store = TqSdkTradeCredentialsStore::shared();
+    trade_form.load(&trade_store);
+    section(ui, "Futures trade account", None, |ui| {
+        card(ui, |ui| {
+            ui.vertical(|ui| {
+                let broker = field(
+                    ui,
+                    "tqsdk-broker-id",
+                    "Broker",
+                    None,
+                    "快期模拟",
+                    &mut trade_form.broker_id,
+                    false,
+                );
+                trade_form.autosave.watch(&broker, false);
+                ui.add_space(12.0);
+                let account = field(
+                    ui,
+                    "tqsdk-account-id",
+                    "Account ID",
+                    None,
+                    "",
+                    &mut trade_form.account_id,
+                    false,
+                );
+                trade_form.autosave.watch(&account, false);
+                ui.add_space(12.0);
+                let password = field(
+                    ui,
+                    "tqsdk-trade-password",
+                    "Trade password",
+                    Some(crate::platform::credential_stored_hint()),
+                    "",
+                    &mut trade_form.password,
+                    true,
+                );
+                trade_form.autosave.watch(&password, true);
+            });
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                if let Some(hub) = trading_hub {
+                    if kit::sheet_button(ui, "Save & Enable Trading", false, trade_form.can_save())
+                        .clicked()
+                    {
+                        trade_form.save_only(&trade_store);
+                        let _ = hub.enable(TradingVenue::TqSdk);
+                    }
+                    if trade_form.is_saved && destructive_button(ui, "Disable Trading").clicked() {
+                        let _ = hub.disable(TradingVenue::TqSdk);
+                    }
+                } else if kit::sheet_button(ui, "Save", false, trade_form.can_save()).clicked() {
+                    trade_form.save_only(&trade_store);
+                }
+                if trade_form.is_saved && destructive_button(ui, "Remove").clicked() {
+                    trade_form.remove(&trade_store);
+                }
+            });
+        });
+        if let Some(status) = &trade_form.status {
+            ui.add_space(8.0);
+            status_message(ui, &status.text(), status.is_error);
+        }
+    });
+    trade_form.save_if_due(ui.ctx(), &trade_store);
 }
 
 pub fn alpaca_body(ui: &mut egui::Ui, state: &mut ApiKeysState, store: &AlpacaCredentialsStore) {

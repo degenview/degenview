@@ -252,6 +252,7 @@ impl SymbolPicker {
             }
             Scope::All
             | Scope::Stocks
+            | Scope::Futures
             | Scope::Indices
             | Scope::Crypto
             | Scope::Forex

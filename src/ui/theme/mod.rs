@@ -785,7 +785,7 @@ mod tests {
         let draws = |with_fallback: bool| {
             let mut fonts = egui::FontDefinitions::default();
             if with_fallback {
-                add_symbol_fallback(&mut fonts);
+                    add_symbol_fallback(&mut fonts);
             }
             let ctx = egui::Context::default();
             ctx.set_fonts(fonts);
@@ -885,5 +885,52 @@ mod tests {
         assert_eq!(choice(), AppTheme::Dark);
         assert_eq!(text_primary(), DARK.text_primary);
         assert_eq!(ink(255), Color32::WHITE);
+    }
+}
+
+/// Appends the platform's CJK and symbol fallback fonts to both `Proportional` and `Monospace`
+/// so Chinese futures names, notices, and UI labels never render as tofu squares.
+fn add_cjk_fallback(fonts: &mut egui::FontDefinitions) {
+    let candidates: &[(&str, &str)] = &[
+        // Windows
+        ("msyh", r"C:\Windows\Fonts\msyh.ttc"),
+        ("simhei", r"C:\Windows\Fonts\simhei.ttf"),
+        ("simsun", r"C:\Windows\Fonts\simsun.ttc"),
+        ("dengxian", r"C:\Windows\Fonts\Deng.ttf"),
+        ("segoe-symbol", r"C:\Windows\Fonts\seguisym.ttf"),
+        // macOS
+        ("pingfang", "/System/Library/Fonts/PingFang.ttc"),
+        ("hiragino-gb", "/System/Library/Fonts/Hiragino Sans GB.ttc"),
+        ("stheiti", "/System/Library/Fonts/STHeiti Light.ttc"),
+        // Linux
+        (
+            "noto-cjk-ot",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        ),
+        (
+            "noto-cjk",
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        ),
+        (
+            "wqy-microhei",
+            "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        ),
+        ("wqy-zenhei", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"),
+    ];
+
+    for (name, path) in candidates {
+        if let Ok(bytes) = std::fs::read(path) {
+            fonts.font_data.insert(
+                (*name).to_owned(),
+                std::sync::Arc::new(egui::FontData::from_owned(bytes)),
+            );
+            for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+                fonts
+                    .families
+                    .entry(family)
+                    .or_default()
+                    .push((*name).to_owned());
+            }
+        }
     }
 }

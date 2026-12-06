@@ -6,6 +6,8 @@ pub mod depth;
 pub mod discovery;
 pub mod editor_theme;
 pub mod fundamentals;
+pub mod futures;
+pub mod tqsdk;
 pub mod fx;
 pub mod image;
 pub mod keychain;
@@ -114,6 +116,16 @@ pub fn cmc_test_connection() -> Result<(), ProviderError> {
 /// Settings ▸ Tiingo ▸ Test Connection, with the saved token.
 pub fn tiingo_test_connection() -> Result<(), ProviderError> {
     wiring::venues().tiingo.test_connection()
+}
+
+/// Settings ▸ TqSdk ▸ Test Connection, with the Shinny credentials typed on the page.
+pub fn tqsdk_test_connection(username: &str, password: &str) -> Result<(), ProviderError> {
+    wiring::venues().tqsdk.test_connection(username, password)
+}
+
+/// Cached futures contract metadata for a TqSdk symbol, when the catalog knows it.
+pub fn tqsdk_asset_meta(symbol: &str) -> Option<degenview_market::tqsdk::FuturesAsset> {
+    wiring::tqsdk().asset_meta(symbol)
 }
 
 /// Where the candles kept for good are stored: `candle-archive.sqlite` in the data directory.
