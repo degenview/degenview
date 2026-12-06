@@ -1783,6 +1783,22 @@ mod tests {
     }
 
     #[test]
+    fn renaming_a_counter_named_like_a_type_leaves_the_casts_and_annotations() {
+        let source = script(
+            "s = 0\nfor int = 0 to 2\n    int x = int(1.5) + int\n    s += x\nfloat y = float(s)\nplot(y)\n",
+        );
+        let counter = renamed(&source, "int", 0, "n").unwrap();
+        assert!(counter.contains("for n = 0 to 2"), "{counter}");
+        assert!(counter.contains("int x = int(1.5) + n"), "{counter}");
+        assert!(counter.contains("float y = float(s)"), "{counter}");
+        // A function of the keyword's name takes the calls, and only the calls.
+        let source = script("int(x) => x + 1\nint y = int(2)\nplot(y)\n");
+        let function = renamed(&source, "int", 0, "inc").unwrap();
+        assert!(function.contains("inc(x) => x + 1"), "{function}");
+        assert!(function.contains("int y = inc(2)"), "{function}");
+    }
+
+    #[test]
     fn a_typed_name_in_a_tuple_loop_is_the_type() {
         let source = script("for [int i, float x] in array.from(1)\n    plot(i + x)\n");
         let kinds = declared(&analyze(&source));
