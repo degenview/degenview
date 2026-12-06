@@ -5,6 +5,7 @@ use crate::format::in_currency;
 use crate::i18n::{tr, tr_c};
 use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::forex;
 
@@ -310,7 +311,9 @@ pub fn evaluate_freshness(
     // the last close for the delay after the open, and moves for as long after the close.
     let grid = source.market_grid(symbol);
     let market_ms = source.market_time_ms(symbol, now_ms);
-    if (grid.is_us_session() && !grid.is_open(market_ms)) || (kept && !forex::is_open(now_ms)) {
+    // A currency market, and a future on the same days, rests over the weekend.
+    let weekend = (kept || grid == Grid::Forex) && !forex::is_open(now_ms);
+    if (grid.is_us_session() && !grid.is_open(market_ms)) || weekend {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -739,6 +742,30 @@ mod tests {
             (after_open, "^GSPC", Freshness::Live),
             (after_close, "^RUT", Freshness::Live),
             (after_close, "^GSPC", Freshness::MarketClosed),
+        ] {
+            assert_eq!(
+                evaluate_freshness((symbol, DataSource::Yahoo), at, at),
+                freshness,
+                "{symbol} at {at}"
+            );
+        }
+    }
+
+    /// A future trades through the New York afternoon, where a stock has shut, and rests with the
+    /// currency markets from Friday evening to Sunday evening.
+    #[test]
+    fn a_future_or_a_currency_pair_rests_at_the_weekend_not_after_the_stock_close() {
+        // 2026-12-02 21:05 UTC, a Wednesday after the stock close; Saturday 2026-12-05 12:00 UTC;
+        // Sunday 2026-12-06 23:00 UTC, an hour after the week opens.
+        let (after_close, saturday, sunday_evening) =
+            (1_796_245_500_000, 1_796_472_000_000, 1_796_598_000_000);
+        for (at, symbol, freshness) in [
+            (after_close, "GC=F", Freshness::Live),
+            (after_close, "EURUSD=X", Freshness::Live),
+            (saturday, "GC=F", Freshness::MarketClosed),
+            (saturday, "EURUSD=X", Freshness::MarketClosed),
+            (sunday_evening, "GC=F", Freshness::Live),
+            (sunday_evening, "EURUSD=X", Freshness::Live),
         ] {
             assert_eq!(
                 evaluate_freshness((symbol, DataSource::Yahoo), at, at),
