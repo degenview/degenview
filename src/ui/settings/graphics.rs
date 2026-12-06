@@ -58,6 +58,18 @@ pub fn body(
     input: &GraphicsInput<'_>,
     actions: &mut Vec<GraphicsAction>,
 ) {
+    body_with(ui, state, input, BackendChoice::selectable(), actions);
+}
+
+/// `body` with the API choices this build offers named, so a test can draw the page of a platform
+/// other than its own.
+fn body_with(
+    ui: &mut egui::Ui,
+    state: &mut GraphicsState,
+    input: &GraphicsInput<'_>,
+    choices: &[BackendChoice],
+    actions: &mut Vec<GraphicsAction>,
+) {
     state.sync(input.prefs);
 
     section(
@@ -88,7 +100,7 @@ pub fn body(
     ui.add_space(16.0);
     if advanced_toggle(ui, &mut state.advanced_open) {
         ui.add_space(12.0);
-        advanced(ui, state, input, actions);
+        advanced(ui, state, input, choices, actions);
     }
 
     if let Some(status) = &state.status {
@@ -125,6 +137,7 @@ fn advanced(
     ui: &mut egui::Ui,
     state: &mut GraphicsState,
     input: &GraphicsInput<'_>,
+    choices: &[BackendChoice],
     actions: &mut Vec<GraphicsAction>,
 ) {
     section(
@@ -158,7 +171,6 @@ fn advanced(
         },
     );
 
-    let choices = BackendChoice::selectable();
     // macOS has one renderer: nothing to choose.
     if choices.len() > 1 {
         ui.add_space(22.0);
@@ -258,5 +270,161 @@ fn backend_title(choice: BackendChoice) -> &'static str {
         BackendChoice::OpenGl => "OpenGL",
         BackendChoice::Vulkan => "Vulkan",
         BackendChoice::Metal => "Metal",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::render_tests::Screen;
+    use crate::ui::trade::pseudo_text::{painted, painted_boxes};
+
+    /// The page's room in the Settings window at its smallest.
+    const WIDTH: f32 =
+        crate::ui::settings::window::MIN_SIZE.x - crate::ui::settings::window::SIDEBAR_WIDTH;
+
+    fn input(prefs: GraphicsPrefs, started_with: BackendChoice) -> GraphicsInput<'static> {
+        GraphicsInput {
+            prefs,
+            adapter: "NVIDIA GeForce GTX 1660 Ti",
+            active_backend: "Dx12",
+            started_with,
+        }
+    }
+
+    /// Two choices, as on Windows and Linux; macOS offers one and hides the card.
+    const CHOICES: &[BackendChoice] = &[
+        BackendChoice::Automatic,
+        BackendChoice::OpenGl,
+        BackendChoice::Vulkan,
+    ];
+
+    fn draw(
+        state: &mut GraphicsState,
+        input: &GraphicsInput<'_>,
+    ) -> (eframe::egui::FullOutput, Vec<GraphicsAction>) {
+        let mut screen = Screen::new(egui::vec2(WIDTH, 1_400.0));
+        let mut actions = Vec::new();
+        let mut last = None;
+        for _ in 0..3 {
+            last = Some(screen.run(Vec::new(), |ui| {
+                body_with(ui, state, input, CHOICES, &mut actions)
+            }));
+        }
+        (last.expect("a frame"), actions)
+    }
+
+    /// Every message goes through `tr!` and fits the page however long its translation is; what is
+    /// left bare is the vendors' API names and this computer's own GPU line.
+    #[test]
+    fn the_page_is_translated_and_fits_in_the_pseudo_locale() {
+        with_locale(Locale::PSEUDO, || {
+            let mut state = GraphicsState {
+                advanced_open: true,
+                ..GraphicsState::default()
+            };
+            let (output, _) = draw(
+                &mut state,
+                &input(GraphicsPrefs::default(), BackendChoice::Automatic),
+            );
+            for (text, rect) in painted_boxes(&output) {
+                assert!(
+                    rect.right() <= WIDTH,
+                    "{text:?} runs past the page: {rect:?}"
+                );
+            }
+            let bare = ["DirectX 12", "OpenGL", "Vulkan", "Metal", "NVIDIA", "Dx12"];
+            for text in painted(&output) {
+                let words = text.chars().any(char::is_alphabetic);
+                let translated = text.trim_start().starts_with('[');
+                let vendor = bare.iter().any(|name| text.contains(name));
+                assert!(
+                    !words || translated || vendor,
+                    "{text:?} was never put through tr!"
+                );
+            }
+        });
+    }
+
+    #[test]
+    fn the_restart_note_shows_while_the_saved_api_differs_from_the_running_one() {
+        let note = "Restart DegenView to use the new graphics API.";
+        let mut state = GraphicsState {
+            advanced_open: true,
+            ..GraphicsState::default()
+        };
+        let chosen = GraphicsPrefs {
+            backend: BackendChoice::Vulkan,
+            ..GraphicsPrefs::default()
+        };
+        let (output, _) = draw(&mut state, &input(chosen, BackendChoice::Automatic));
+        assert!(painted(&output).iter().any(|text| text == note));
+
+        // Frames later, with the choice saved, it is still there: it is not a one-frame message.
+        let (output, _) = draw(&mut state, &input(chosen, BackendChoice::Automatic));
+        assert!(painted(&output).iter().any(|text| text == note));
+
+        // After a restart the running API is the choice.
+        let mut state = GraphicsState {
+            advanced_open: true,
+            ..GraphicsState::default()
+        };
+        let (output, _) = draw(&mut state, &input(chosen, BackendChoice::Vulkan));
+        assert!(!painted(&output).iter().any(|text| text == note));
+    }
+
+    #[test]
+    fn the_page_saves_nothing_until_a_control_changes() {
+        let mut state = GraphicsState {
+            advanced_open: true,
+            ..GraphicsState::default()
+        };
+        let (_, actions) = draw(
+            &mut state,
+            &input(GraphicsPrefs::default(), BackendChoice::Automatic),
+        );
+        assert!(actions.is_empty());
+    }
+
+    #[test]
+    fn a_saved_change_from_elsewhere_replaces_the_draft() {
+        let mut state = GraphicsState::default();
+        let _ = draw(
+            &mut state,
+            &input(GraphicsPrefs::default(), BackendChoice::Automatic),
+        );
+        let off = GraphicsPrefs {
+            display_sync: DisplaySync::Off,
+            ..GraphicsPrefs::default()
+        };
+        let _ = draw(&mut state, &input(off, BackendChoice::Automatic));
+        assert_eq!(state.draft, off);
+    }
+
+    #[test]
+    fn a_platform_with_one_renderer_has_no_api_card() {
+        let mut state = GraphicsState {
+            advanced_open: true,
+            ..GraphicsState::default()
+        };
+        let mut screen = Screen::new(egui::vec2(WIDTH, 1_400.0));
+        let given = input(GraphicsPrefs::default(), BackendChoice::Automatic);
+        let mut actions = Vec::new();
+        let mut last = None;
+        for _ in 0..3 {
+            last = Some(screen.run(Vec::new(), |ui| {
+                body_with(
+                    ui,
+                    &mut state,
+                    &given,
+                    &[BackendChoice::Automatic],
+                    &mut actions,
+                )
+            }));
+        }
+        let texts = painted(&last.expect("a frame"));
+        assert!(!texts.iter().any(|text| text == "Graphics API"));
+        assert!(texts.iter().any(|text| text == "Buffering"));
     }
 }
