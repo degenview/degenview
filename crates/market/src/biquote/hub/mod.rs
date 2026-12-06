@@ -8,7 +8,8 @@
 //! made of the ticks: what was seen of the bar, which extends the candle REST gave
 //! ([`CandleStream::partial`]). A tick says neither whether its market is open nor what the
 //! day's change is measured from, so a watchlist polls beside the socket
-//! (`DataSource::polls_beside_its_stream`) and its ticks take both from the polls.
+//! (`DataSource::polls_beside_its_stream`): a tick takes the close the polls read here, and its
+//! market state where it is consumed (`DataSource::ticks_lack_market_state`).
 
 use super::{Biquote, DAY_MS, klines};
 use crate::venue::socket::{Keepalive, Session};
@@ -124,13 +125,11 @@ impl QuoteStream for Biquote {
     }
 
     fn finisher(&self) -> Option<TickFinisher> {
-        let polled = self.polled.clone();
+        let previous = self.previous.clone();
         Some(Arc::new(move |tick: &mut StreamTick| {
-            // What the hub sends of a shut market on subscribing is its last quote.
-            tick.quote.market_closed = polled.is_shut(&tick.product_id);
             if let Some(at_ms) = tick.quote.timestamp_ms {
                 tick.quote.previous_day_price =
-                    polled.close(&tick.product_id, at_ms.div_euclid(DAY_MS));
+                    previous.close(&tick.product_id, at_ms.div_euclid(DAY_MS));
             }
         }))
     }

@@ -62,31 +62,34 @@ fn a_message_may_carry_several_records_and_only_quotes_are_read() {
 }
 
 #[test]
-fn a_tick_takes_the_market_state_the_last_poll_read() {
+fn a_tick_is_measured_from_the_close_the_polls_read() {
     let rig = Rig::new();
+    rig.http.on(
+        "/latest",
+        r#"{"EURUSD":{"mid":1.08,"timestamp":"2026-12-04T21:58:30Z","marketState":"open"}}"#,
+    );
+    rig.http.on(
+        "/EURUSD/ohlc",
+        r#"{"bars":[{"openTime":"2026-12-03T00:00:00Z","open":1.0,"high":1.1,"low":0.9,"close":1.05,"tickVolume":1}]}"#,
+    );
     let venue = venue(&rig);
     let finish = QuoteStream::finisher(&venue).expect("a finisher");
-    let closed = || {
+    let previous = || {
         let mut tick = parse_ticks(&tick("EURUSD", 1.08, "2026-12-04T21:58:30Z")).remove(0);
         finish(&mut tick);
-        tick.quote.market_closed
+        tick.quote.previous_day_price
     };
-    let poll = |state: &str| {
-        let rig_body = format!(
-            r#"{{"EURUSD":{{"mid":1.08,"timestamp":"2026-12-04T21:58:30Z","marketState":"{state}"}}}}"#
-        );
-        rig.http.on("/latest", &rig_body);
-        let request = QuoteRequest {
-            symbol: VenueSymbol::new(DataSource::Biquote, "EURUSD"),
-            chain: None,
-        };
-        venue
-            .fetch_quotes(Market::Spot, &[request])
-            .expect("quotes");
+    assert_eq!(previous(), None, "not polled yet");
+
+    let request = QuoteRequest {
+        symbol: VenueSymbol::new(DataSource::Biquote, "EURUSD"),
+        chain: None,
     };
-    assert!(!closed(), "not polled yet");
-    poll("closed");
-    assert!(closed());
+    let fetched = venue
+        .fetch_quotes(Market::Spot, &[request])
+        .expect("quotes");
+    fetched.background.expect("the close to read").run();
+    assert_eq!(previous(), Some(1.05));
 }
 
 #[test]

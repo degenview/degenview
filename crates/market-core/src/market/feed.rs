@@ -105,6 +105,12 @@ impl DataSource {
         self.answers_from_kept_prices() || self == Self::Biquote
     }
 
+    /// Whether a tick of this source's socket does not say whether its market is open, so only
+    /// what a recent poll answered does: biquote's, which also sends a shut market's last quote.
+    pub fn ticks_lack_market_state(self) -> bool {
+        self == Self::Biquote
+    }
+
     /// Whether a quote of this source is only as new as the tick it carries: Tiingo's kept prices,
     /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
     /// ages such a quote from its tick, not from when it was read.

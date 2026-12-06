@@ -263,3 +263,35 @@ fn a_sunday_stays_a_day_where_the_market_traded_the_saturday_or_never_shuts() {
     assert_eq!(days_of("USDTRY_HKN", &days).len(), 3);
     assert_eq!(days_of("BTCUSD", &days[1..]).len(), 2);
 }
+
+#[test]
+fn a_page_that_ends_on_a_monday_keeps_the_days_before_its_sunday_evening() {
+    let rig = Rig::new();
+    let day = |date: &str| {
+        format!(
+            r#"{{"openTime":"{date}T00:00:00Z","open":1.1,"high":1.2,"low":1.0,"close":1.15,"tickVolume":5}}"#
+        )
+    };
+    rig.http.on(
+        "/EURUSD/ohlc",
+        &format!(
+            r#"{{"bars":[{},{},{}]}}"#,
+            day("2026-11-29"),
+            day("2026-11-27"),
+            day("2026-11-26")
+        ),
+    );
+    let symbol = VenueSymbol::new(DataSource::Biquote, "EURUSD");
+    let end = parse_iso8601("2026-11-30T00:00:00Z").unwrap();
+    let candles = venue(&rig)
+        .fetch_candles(&CandleRequest::between(
+            &symbol,
+            Timeframe::DAY_1,
+            0,
+            end,
+            1,
+        ))
+        .expect("candles");
+    let opens: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
+    assert_eq!(opens, [parse_iso8601("2026-11-27T00:00:00Z").unwrap()]);
+}

@@ -290,6 +290,12 @@ impl DataSource {
         self.trades_us_session() && self.index(symbol).is_none()
     }
 
+    /// Whether an order for `symbol` is of whole units: the markets of a stock source, and the
+    /// shares biquote lists among its other markets.
+    pub fn trades_whole_units(self, symbol: &str) -> bool {
+        self.trades_us_session() || self.biquote_class(symbol) == Some(biquote::Class::Stock)
+    }
+
     /// What a script's `syminfo.type` reads for `symbol`.
     pub fn syminfo_kind(self, symbol: &str) -> &'static str {
         let class = self.biquote_class(symbol);

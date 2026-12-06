@@ -396,6 +396,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - A tick may be minutes old while the market is `open` (Turkish dealers), so paper trading ages
     the quote from its tick (`prices_age_from_their_tick`); the watchlist does not.
   - Search keeps its best hits of each kind (`Cut::First`), so a tab is not emptied by the rest.
+  - Paper orders for its shares are of whole units (`DataSource::trades_whole_units`).
   - Daily bars are cut at UTC midnight, with a two-hour bar of its own for Sunday evening; that one
     is joined into Monday's (`join_sunday_openings`), so days and weeks hold what TradingView's do.
   - Against TradingView (2026-12-06, 30 bars each): 15m and 1h of `EURUSD`, `XAUUSD`, `USDJPY`
@@ -425,7 +426,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
       would put them. Weeks and longer extend from the same daily ticks.
     - A tick has no market state and no previous close. Watchlists poll beside the socket
       (`DataSource::polls_beside_its_stream`): provider health and backoff follow the polls
-      alone, and the finisher gives each tick the state and close they last read.
+      alone, and the finisher gives each tick the close they last read. Market state is put on a
+      tick where it is consumed (`ticks_lack_market_state`, `watchlist_quotes::engine`): from a
+      poll answered in the last 30 s, else the tick is not shown, so paper trading never fills
+      on a market nothing has called open.
   - Not used: calendar, news and demo trading.
 - **Alpaca feeds** (`degenview_market_core::market::feed`): bars of a day and longer come from SIP (consolidated
   volume, 15 minutes late on the Basic plan, which the app cannot tell from a paid one), intraday

@@ -153,6 +153,9 @@ impl KlineEndpoint for Klines<'_> {
         let url = bars_url(id, base, asked, before);
         let body = self.http.fetch(DataSource::Biquote, &Request::get(&url))?;
         let mut candles = parse_bars(&body, id, base)?;
+        // The Sunday evening before a Monday cursor is stamped as that Monday, which is not
+        // older than it: dropped before the count is, or it would take a candle's place.
+        candles.retain(|candle| before.is_none_or(|before| candle.open_time < before));
         // The newest page can hold one bar more than it was asked for.
         if candles.len() > limit {
             candles.drain(..candles.len() - limit);

@@ -29,8 +29,9 @@ const DAY_MS: i64 = 24 * 60 * 60_000;
 pub struct Biquote {
     http: Arc<dyn Http>,
     catalog: Catalog<Instrument>,
-    /// What the quote polls read, kept between rounds and for the socket's ticks.
-    polled: quotes::Polled,
+    /// The closes a day's change is measured from, kept between rounds and for the socket's
+    /// ticks.
+    previous: quotes::PreviousCloses,
 }
 
 impl Biquote {
@@ -42,7 +43,7 @@ impl Biquote {
                 "catalog_biquote_v1",
                 context,
             ),
-            polled: quotes::Polled::default(),
+            previous: quotes::PreviousCloses::default(),
         }
     }
 }
