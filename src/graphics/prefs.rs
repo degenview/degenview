@@ -4,6 +4,7 @@
 //! not something to sync).
 //! The surface fields apply on the next paint; a backend choice needs a restart.
 
+use super::ladder::Rung;
 use eframe::egui_wgpu::SurfaceConfig;
 use eframe::wgpu::{Backends, PresentMode};
 use serde::{Deserialize, Serialize};
@@ -78,20 +79,25 @@ pub enum BackendChoice {
 }
 
 impl BackendChoice {
-    /// Choices this build can start with.
-    pub fn selectable() -> &'static [Self] {
-        #[cfg(windows)]
-        {
-            &[Self::Automatic, Self::Dx12, Self::OpenGl, Self::Vulkan]
+    /// Choices this build can start with: Automatic, and each API the platform's ladder has a rung
+    /// for. A platform with one rung (macOS: Metal) has nothing to choose, so only Automatic.
+    pub fn selectable() -> Vec<Self> {
+        Self::selectable_in(super::ladder::LADDER)
+    }
+
+    fn selectable_in(ladder: &[Rung]) -> Vec<Self> {
+        let mut choices = vec![Self::Automatic];
+        if ladder.len() > 1 {
+            choices.extend(
+                [Self::Dx12, Self::OpenGl, Self::Vulkan, Self::Metal]
+                    .into_iter()
+                    .filter(|choice| {
+                        let offered = choice.backends();
+                        ladder.iter().any(|rung| Some(rung.backends) == offered)
+                    }),
+            );
         }
-        #[cfg(target_os = "macos")]
-        {
-            &[Self::Automatic, Self::Metal]
-        }
-        #[cfg(not(any(windows, target_os = "macos")))]
-        {
-            &[Self::Automatic, Self::OpenGl, Self::Vulkan]
-        }
+        choices
     }
 
     /// The wgpu backends to force, or `None` to keep the ladder.
@@ -150,11 +156,43 @@ mod tests {
     }
 
     #[test]
+    fn the_choices_are_the_ladders_rungs_and_one_rung_leaves_nothing_to_choose() {
+        let rung = |backends| Rung {
+            name: "any",
+            backends,
+        };
+        assert_eq!(
+            BackendChoice::selectable_in(&[rung(Backends::METAL)]),
+            [BackendChoice::Automatic]
+        );
+        assert_eq!(
+            BackendChoice::selectable_in(&[
+                rung(Backends::VULKAN.union(Backends::GL)),
+                rung(Backends::GL),
+                rung(Backends::VULKAN),
+            ]),
+            [
+                BackendChoice::Automatic,
+                BackendChoice::OpenGl,
+                BackendChoice::Vulkan
+            ]
+        );
+        // Whatever this platform offers can be put first on its own ladder.
+        for choice in BackendChoice::selectable().iter().skip(1) {
+            assert!(
+                super::super::ladder::LADDER
+                    .iter()
+                    .any(|rung| Some(rung.backends) == choice.backends())
+            );
+        }
+    }
+
+    #[test]
     fn every_selectable_backend_forces_one_backend_and_automatic_none() {
         for choice in BackendChoice::selectable() {
             assert_eq!(
                 choice.backends().is_none(),
-                *choice == BackendChoice::Automatic
+                choice == BackendChoice::Automatic
             );
         }
     }

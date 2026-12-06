@@ -58,7 +58,7 @@ pub fn body(
     input: &GraphicsInput<'_>,
     actions: &mut Vec<GraphicsAction>,
 ) {
-    body_with(ui, state, input, BackendChoice::selectable(), actions);
+    body_with(ui, state, input, &BackendChoice::selectable(), actions);
 }
 
 /// `body` with the API choices this build offers named, so a test can draw the page of a platform
@@ -72,30 +72,23 @@ fn body_with(
 ) {
     state.sync(input.prefs);
 
-    section(
-        ui,
-        tr!("Mouse and display"),
-        Some(tr!(
-            "If the cursor feels sticky inside DegenView but fine outside it, try turning VSync off."
-        )),
-        |ui| {
-            let mut vsync = state.draft.display_sync.vsync_on();
-            card::card(
-                ui,
-                Icon::GaugeHigh,
-                tr!("VSync"),
-                Some(tr!(
-                    "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
-                )),
-                |ui| {
-                    if card::switch(ui, &mut vsync) {
-                        state.draft.display_sync = DisplaySync::from_vsync(vsync);
-                        state.save(actions);
-                    }
-                },
-            );
-        },
-    );
+    section(ui, tr!("Mouse and display"), None, |ui| {
+        let mut vsync = state.draft.display_sync.vsync_on();
+        card::card(
+            ui,
+            Icon::GaugeHigh,
+            tr!("VSync"),
+            Some(tr!(
+                "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+            )),
+            |ui| {
+                if card::switch(ui, &mut vsync) {
+                    state.draft.display_sync = DisplaySync::from_vsync(vsync);
+                    state.save(actions);
+                }
+            },
+        );
+    });
 
     ui.add_space(16.0);
     if advanced_toggle(ui, &mut state.advanced_open) {

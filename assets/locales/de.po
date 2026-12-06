@@ -22293,10 +22293,6 @@ msgid "Mouse and display"
 msgstr "Maus und Anzeige"
 
 #: src/ui/settings/graphics.rs
-msgid "If the cursor feels sticky inside DegenView but fine outside it, try turning VSync off."
-msgstr "Wenn sich der Mauszeiger in DegenView zäh anfühlt, außerhalb aber normal, schalte VSync aus."
-
-#: src/ui/settings/graphics.rs
 msgid "VSync"
 msgstr "VSync"
 

@@ -8219,12 +8219,6 @@ msgid ""
 "while DegenView is open."
 msgstr ""
 
-#: src/ui/settings/graphics.rs
-msgid ""
-"If the cursor feels sticky inside DegenView but fine outside it, try turning "
-"VSync off."
-msgstr ""
-
 #: src/ui/settings/window.rs
 msgid ""
 "If the mouse feels sticky inside DegenView, try turning VSync off. Open "
