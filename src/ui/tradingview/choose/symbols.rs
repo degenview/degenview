@@ -195,7 +195,7 @@ fn symbol_row(
             target_left: TARGET_LEFT,
         },
         |ui, rect| match status.market() {
-            Some(market) => ticker_icon(ui, rect, &market.name, market.source),
+            Some(market) => ticker_icon(ui, rect, &market.symbol, &market.name, market.source),
             None => matching::placeholder_icon(ui, rect, symbol.ticker()),
         },
     );

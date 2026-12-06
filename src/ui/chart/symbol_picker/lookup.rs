@@ -305,7 +305,8 @@ mod tests {
                 "Alpaca",
                 "Yahoo Finance",
                 "Tiingo",
-                "Oanda"
+                "Oanda",
+                "biquote"
             ]
         );
         assert_eq!(
@@ -314,11 +315,11 @@ mod tests {
         );
         assert_eq!(
             names(&of("btc", Scope::Stocks), Scope::Stocks),
-            ["Alpaca", "Yahoo Finance"]
+            ["Alpaca", "Yahoo Finance", "biquote"]
         );
         assert_eq!(
             names(&of("eur", Scope::Forex), Scope::Forex),
-            ["Tiingo", "Oanda"]
+            ["Tiingo", "Oanda", "biquote"]
         );
     }
 }

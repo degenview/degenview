@@ -511,6 +511,7 @@ mod tests {
             (DataSource::Yahoo, Some(0)),
             (DataSource::Oanda, None),
             (DataSource::Tiingo, Some(1)),
+            (DataSource::Biquote, None),
             (DataSource::Polymarket, None),
             (DataSource::Kalshi, None),
             (DataSource::CoinMarketCap, None),

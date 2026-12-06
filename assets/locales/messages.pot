@@ -20563,6 +20563,10 @@ msgstr ""
 msgid "bearish"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "biquote markets are written like EURUSD, US500 or AAPL"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
 msgid "bullish"
 msgstr ""
