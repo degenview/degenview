@@ -472,6 +472,25 @@ fn a_builtin_functions_name_is_free_for_a_declaration() {
         "s = 0\nfor int int = 0 to 2\n    s += int",
         "s = 0\nfor [int, color] in array.from(1, 2)\n    s += int + color",
         "int = 1\nfor int i = 0 to 2\n    int += i",
+        "int int = 3\nx = int",
+        "float int = 3.0\nx = int",
+        "var int int = 3\nx = int",
+        "int int = 3\nint := int + 1\nx = int",
+        "s = 0\nfor int = 0 to 6 by 2\n    s += int",
+        "s = 0\nfor label = 0 to 2\n    s += label",
+        "s = 0\nfor array = 0 to 2\n    s += array",
+        "s = 0\nfor bool in array.from(true, false)\n    s += bool ? 1 : 0",
+        "f() => [1, 2]\n[label, line] = f()\nx = label + line",
+        "f() => [1, 2]\n[map, matrix] = f()\nx = map + matrix",
+        "s = 0\nfor int = 0 to 2\n    s += int(1.5) + int",
+        "f(int) => int\nx = f(1)",
+        "f(int int) => int\nx = f(1)",
+        "f(int = 3) => int\nx = f()",
+        "f(float x, int) => x + int\nx = f(1.0, 2)",
+        "f(series int int) => int\nx = f(1)",
+        "f(array<int> int) => int.size()\nx = f(array.from(1))",
+        "method m(float float) => float\nx = close.m()",
+        "f() =>\n    int = 2\n    int + 1\nx = f()",
         "f(fill) => fill\nx = f(1)",
         "f(float plot) => plot\nx = f(1.0)",
         "type fill\n    float x\na = fill.new(1.0)\nx = a.x",
@@ -505,9 +524,16 @@ fn a_type_keyword_names_a_loop_counter_and_a_tuple_element() {
          [int, string] = f()\n\
          pair = int * 100 + string\n\
          int typed = 0\n\
-         for int k = 1 to 3\n    typed += k",
+         for int k = 1 to 3\n    typed += k\n\
+         g(int, float = 2.0) => int * float\n\
+         h(int int = 3) => int + 1\n\
+         viaparam = g(4) + h()\n\
+         stepped = 0\n\
+         for int = 0 to 6 by 2\n    stepped += int",
         3,
     );
+    assert_eq!(value(&session, "viaparam").number(), Some(12.0));
+    assert_eq!(value(&session, "stepped").number(), Some(12.0));
     assert_eq!(value(&session, "total").number(), Some(3.0));
     assert_eq!(value(&session, "sum").number(), Some(4.0));
     assert_eq!(value(&session, "pair").number(), Some(1020.0));

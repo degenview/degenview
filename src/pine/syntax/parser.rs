@@ -683,8 +683,23 @@ impl Parser {
 
     fn function_parameter(&mut self) -> Option<Parameter> {
         let qualifier = self.skip_qualifier();
-        let type_ref = self.annotated_type_ref();
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        // A type keyword with nothing after it but the end of the parameter is the name
+        // (`f(int) => int`). Behind a qualifier it is a type that lacks its name, which TradingView
+        // refuses (CE10147, measured 2026-12-06) and this parser, as it always did, lets pass.
+        let named_by_keyword = qualifier.is_none()
+            && matches!(self.current().kind, TokenKind::TypeKeyword(_))
+            && self.peek(1).is_some_and(|next| {
+                matches!(
+                    next.kind,
+                    TokenKind::Comma | TokenKind::RightParen | TokenKind::Assign
+                )
+            });
+        let type_ref = if named_by_keyword {
+            None
+        } else {
+            self.annotated_type_ref()
+        };
+        let Some(name) = declared_name(self.current()) else {
             self.error(
                 "PINE2011",
                 "Expected a parameter name.",
@@ -692,7 +707,6 @@ impl Parser {
             );
             return None;
         };
-        let name = name.clone();
         self.advance();
         let mut default_value = None;
         if self.take(TokenKind::Assign) {
@@ -1211,7 +1225,8 @@ impl Parser {
             _ => return None,
         }
         let next = self.peek(1)?;
-        if matches!(&next.kind, TokenKind::Identifier(_)) {
+        // A type, then the name it types (`float x`, `int int`).
+        if next.kind.declared_name().is_some() {
             self.advance();
             return Some(kind);
         }
@@ -1827,6 +1842,8 @@ mod tests {
             ("for int int = 0 to 2\n    x = 1\n", (None, "int")),
             ("for float in a\n    x = 1\n", (None, "float")),
             ("for float f in a\n    x = 1\n", (None, "f")),
+            // TradingView refuses a type before an element (CE10159, 2026-12-06); here it is
+            // still read, as it always was, and never taken for the name.
             ("for Zone z in a\n    x = 1\n", (None, "z")),
             ("for [int, b] in a\n    x = 1\n", (Some("int"), "b")),
             ("for [i, string] in a\n    x = 1\n", (Some("i"), "string")),
@@ -1851,8 +1868,28 @@ mod tests {
                 "{source:?}: {statements:?}"
             );
         }
+        for (source, expected) in [
+            ("f(int) => 1\n", vec!["int"]),
+            ("f(int int) => 1\n", vec!["int"]),
+            ("f(int = 3, float x) => 1\n", vec!["int", "x"]),
+            ("f(float x, int) => 1\n", vec!["x", "int"]),
+            ("f(series int int) => 1\n", vec!["int"]),
+            ("f(array<int> string) => 1\n", vec!["string"]),
+            ("f(float x, string y = \"\") => 1\n", vec!["x", "y"]),
+        ] {
+            let (statements, diagnostics) = parse(source);
+            assert!(diagnostics.is_empty(), "{source:?}: {diagnostics:?}");
+            let [Statement::Function { parameters, .. }] = statements.as_slice() else {
+                panic!("{source:?}: {statements:?}");
+            };
+            let names: Vec<&str> = parameters.iter().map(|p| p.name.as_str()).collect();
+            assert_eq!(names, expected, "{source:?}");
+        }
         // Not a name: a keyword that is not a type's, or a literal.
-        for source in ["for if = 0 to 2\n    x = 1\n", "[1, b] = f()\n"] {
+        for source in [
+            "for if = 0 to 2\n    x = 1\n",
+            "[1, b] = f()\n",
+        ] {
             let (_, diagnostics) = parse(source);
             assert!(!diagnostics.is_empty(), "{source:?}");
         }

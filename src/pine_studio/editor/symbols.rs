@@ -1751,6 +1751,14 @@ mod tests {
             Some(at(&source, "bool", 0)),
             "the call of the function"
         );
+        let with_parameters = script("f(int, float x = 1.0) => int + x\nplot(f(2))\n");
+        let kinds = declared(&analyze(&with_parameters));
+        assert_eq!(kinds["int"], Kind::Parameter);
+        assert_eq!(kinds["x"], Kind::Parameter);
+        assert_eq!(
+            definition(&with_parameters, "int +", 0),
+            Some(at(&with_parameters, "int", 0))
+        );
         let renamed = renamed(&source, "int", 0, "left").unwrap();
         assert!(renamed.contains("[left, b] = f()"), "{renamed}");
         assert!(renamed.contains("float + left"), "{renamed}");
