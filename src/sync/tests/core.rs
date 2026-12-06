@@ -393,6 +393,7 @@ pub(in crate::sync) fn raw(
         modified_ms,
         payload: serde_json::to_vec(payload).unwrap(),
         system_fields: Vec::new(),
+        created_ms: None,
     }
 }
 

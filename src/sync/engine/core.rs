@@ -26,6 +26,8 @@ use std::collections::{HashMap, HashSet};
 
 /// A Mac that has not fetched for this long starts from scratch: its checkpoint is not trusted.
 const STALE_AFTER_MS: i64 = 60 * 24 * 60 * 60 * 1_000;
+/// How far this Mac's clock may trail iCloud's when comparing a record's creation with it.
+const CREATED_SLACK_MS: i64 = 10 * 60 * 1_000;
 /// A fetch that has not reported back after this long is asked for again.
 const FETCH_STUCK_MS: i64 = 60_000;
 /// Deletions found by catching up are applied unless they would remove this many items and over a
@@ -203,14 +205,27 @@ pub struct SyncCore<T: SyncTransport> {
     scripts: Option<crate::sync::record::scripts::ScriptCache>,
     /// A requested deletion of all data in iCloud: asked for, then confirmed.
     cloud_delete: CloudDelete,
-    /// While catching up from scratch (an expired checkpoint, or a Mac that has been away for
-    /// months): the names iCloud is known to hold, listed by a fetch or saved by this Mac. iCloud does not replay deletions to a device that
-    /// old, so whatever it no longer lists was deleted while this Mac was away.
-    stale_seen: Option<HashSet<String>>,
+    catch_up: Option<CatchUp>,
     /// An upload found no zone: judged when the first fetch asked from then on has ended.
     zone_check: Option<u64>,
     /// Why the last requested deletion failed.
     cloud_delete_error: Option<String>,
+}
+
+/// A catch-up from scratch: an expired checkpoint, or a Mac that has been away for months. iCloud
+/// does not replay deletions to a device that old, so whatever it no longer lists was deleted while
+/// this Mac was away.
+struct CatchUp {
+    /// The names iCloud is known to hold, listed by a fetch or saved by this Mac.
+    seen: HashSet<String>,
+    /// When this Mac had last looked.
+    since: Option<i64>,
+    /// iCloud lists a record that was already there then, so this is still the data this Mac
+    /// knew. Also assumed when either time is not known.
+    lists_older: bool,
+    /// iCloud lists a record made since. Data deleted and uploaded again has only these, and
+    /// iCloud says nothing of the deletion.
+    lists_newer: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -258,7 +273,7 @@ impl<T: SyncTransport> SyncCore<T> {
             effects: Vec::new(),
             scripts: None,
             cloud_delete: CloudDelete::Idle,
-            stale_seen: None,
+            catch_up: None,
             zone_check: None,
             cloud_delete_error: None,
         }
@@ -331,7 +346,7 @@ impl<T: SyncTransport> SyncCore<T> {
             .is_some_and(|last| self.now() - last > STALE_AFTER_MS);
         let again = away || lock(&self.store).refetch_owed() > 0;
         if again && state.initial_sync_done {
-            self.begin_catch_up();
+            self.begin_catch_up(state.last_fetch_ms);
         }
         self.refetch_serving = lock(&self.store).refetch_owed();
         self.fetch_completed = false;
@@ -809,7 +824,7 @@ impl<T: SyncTransport> SyncCore<T> {
     /// the empty zone for everything having been deleted one by one.
     fn pause_for_deleted_data(&mut self) {
         self.pause = Some(PauseReason::RemoteDataDeleted);
-        self.stale_seen = None;
+        self.catch_up = None;
         self.zone_check = None;
         let kept = lock(&self.store).set_cloud_data_deleted();
         if let Err(error) = kept {
@@ -957,6 +972,8 @@ impl<T: SyncTransport> SyncCore<T> {
 
     /// Drops the checkpoint and fetches everything again.
     fn restart_from_scratch(&mut self) {
+        // Saving no checkpoint stamps the time, so read it first.
+        let looked = self.state().and_then(|s| s.last_fetch_ms);
         let saved = lock(&self.store).save_engine_state(None, None, self.now());
         if let Err(error) = saved {
             self.note_store_error("forget the old sync position", &error);
@@ -968,7 +985,7 @@ impl<T: SyncTransport> SyncCore<T> {
         // The new engine holds nothing staged by the old one.
         self.forget_inflight();
         if self.state().is_some_and(|s| s.initial_sync_done) {
-            self.begin_catch_up();
+            self.begin_catch_up(looked);
         }
         // Whatever is owed, this covers it.
         self.refetch_serving = lock(&self.store).refetch_owed();
@@ -984,12 +1001,26 @@ impl<T: SyncTransport> SyncCore<T> {
 
     /// Starts noting what iCloud holds, to remove the rest when the catch-up ends. Owed on disk
     /// until then: a checkpoint saved half way through would not report those deletions again.
-    fn begin_catch_up(&mut self) {
-        let owed = lock(&self.store).owe_refetch();
+    /// `looked` is when this Mac last looked; one left unfinished keeps its own.
+    fn begin_catch_up(&mut self, looked: Option<i64>) {
+        let (since, owed) = {
+            let store = lock(&self.store);
+            let since = store.catch_up_since().or(looked);
+            let owed = store.owe_refetch().and_then(|()| match since {
+                Some(since) => store.set_catch_up_since(since),
+                None => Ok(()),
+            });
+            (since, owed)
+        };
         if let Err(error) = owed {
             self.note_store_error("remember to catch up", &error);
         }
-        self.stale_seen = Some(HashSet::new());
+        self.catch_up = Some(CatchUp {
+            seen: HashSet::new(),
+            since,
+            lists_older: false,
+            lists_newer: false,
+        });
     }
 
     /// iCloud holds this record, so a catch-up in progress must not take it for deleted. Not
@@ -999,8 +1030,24 @@ impl<T: SyncTransport> SyncCore<T> {
         if self.engines_starting > 0 {
             return;
         }
-        if let Some(seen) = self.stale_seen.as_mut() {
-            seen.insert(name.to_string());
+        if let Some(catch_up) = self.catch_up.as_mut() {
+            catch_up.seen.insert(name.to_string());
+        }
+    }
+
+    /// A fetch lists this record; see [`CatchUp::lists_newer`].
+    fn note_listed(&mut self, record: &RawRecord) {
+        self.note_in_cloud(&record.name);
+        if self.engines_starting > 0 {
+            return;
+        }
+        if let Some(catch_up) = self.catch_up.as_mut() {
+            match (catch_up.since, record.created_ms) {
+                (Some(since), Some(created)) if created > since + CREATED_SLACK_MS => {
+                    catch_up.lists_newer = true;
+                }
+                _ => catch_up.lists_older = true,
+            }
         }
     }
 
@@ -1008,7 +1055,7 @@ impl<T: SyncTransport> SyncCore<T> {
 
     fn on_fetched(&mut self, raw: Vec<RawRecord>, deletions: Vec<String>) {
         for record in &raw {
-            self.note_in_cloud(&record.name);
+            self.note_listed(record);
         }
         let now = self.now();
         let mut records = Vec::new();
@@ -1177,19 +1224,24 @@ impl<T: SyncTransport> SyncCore<T> {
         self.refetch_if_asked();
     }
 
-    /// The end of a catch-up from scratch: what iCloud no longer lists was deleted.
-    fn remove_unlisted(&mut self) {
-        let Some(seen) = self.stale_seen.take() else {
-            return;
+    /// The end of a catch-up from scratch: what iCloud no longer lists was deleted. False when
+    /// it is not the data this Mac knew, so nothing was deleted one by one: it asks instead.
+    fn remove_unlisted(&mut self) -> bool {
+        let Some(catch_up) = self.catch_up.take() else {
+            return true;
         };
         let known = lock(&self.store).synced_entities().unwrap_or_default();
         let missing: Vec<RecordName> = known
             .iter()
             .filter_map(|(kind, id)| RecordName::new(*kind, id.clone()))
-            .filter(|name| !seen.contains(&name.render()))
+            .filter(|name| !catch_up.seen.contains(&name.render()))
             .collect();
         if missing.is_empty() {
-            return;
+            return true;
+        }
+        if catch_up.lists_newer && !catch_up.lists_older {
+            self.pause_for_deleted_data();
+            return false;
         }
         if missing.len() > STALE_DELETE_LIMIT && missing.len() * 4 > known.len() {
             self.last_error = Some((
@@ -1199,7 +1251,7 @@ impl<T: SyncTransport> SyncCore<T> {
                     missing.len()
                 ),
             ));
-            return;
+            return true;
         }
         let id = self.next_batch;
         self.next_batch += 1;
@@ -1209,6 +1261,7 @@ impl<T: SyncTransport> SyncCore<T> {
             records: Vec::new(),
             deletions: missing,
         }));
+        true
     }
 
     fn on_state(&mut self, bytes: Vec<u8>) {
@@ -1239,11 +1292,8 @@ impl<T: SyncTransport> SyncCore<T> {
         }
         // A catch-up compares what iCloud holds with what this Mac holds, so not before all that
         // was fetched is applied. What it removes has to be applied before it counts as done.
-        if self.fetch_completed {
-            self.remove_unlisted();
-            if !self.unapplied.is_empty() {
-                return;
-            }
+        if self.fetch_completed && (!self.remove_unlisted() || !self.unapplied.is_empty()) {
+            return;
         }
         // Caught up: a fetch finished and everything it brought has been applied, whether or not
         // the engine had a new checkpoint to report.

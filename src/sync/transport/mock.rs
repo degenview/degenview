@@ -46,6 +46,8 @@ struct Inner {
     log: Vec<Change>,
     next_tag: u64,
     zone_exists: bool,
+    /// iCloud's clock, which stamps a record when it is first stored.
+    now_ms: i64,
     faults: VecDeque<Fault>,
     save_attempts: usize,
     delete_attempts: usize,
@@ -104,6 +106,11 @@ impl MockCloud {
         if let Some(last) = inner.log.last_mut() {
             *last = Change::EncryptedDataReset;
         }
+    }
+
+    /// Records made from now on carry this creation time; zero until set.
+    pub fn set_time(&self, now_ms: i64) {
+        self.inner.lock().unwrap().now_ms = now_ms;
     }
 
     pub fn delete_zone_contents(&self) {
@@ -305,6 +312,10 @@ impl MockTransport {
                 } => {
                     inner.save_attempts += 1;
                     let known = inner.records.get(&name).cloned();
+                    let created = known
+                        .as_ref()
+                        .and_then(|server| server.raw.created_ms)
+                        .unwrap_or(inner.now_ms);
                     let held_tag = system_fields
                         .as_ref()
                         .and_then(|bytes| bytes.as_slice().try_into().ok())
@@ -331,6 +342,7 @@ impl MockTransport {
                         modified_ms: record.modified_ms,
                         payload: record.payload.clone(),
                         system_fields: fields.clone(),
+                        created_ms: Some(created),
                     };
                     inner.records.insert(name.clone(), CloudRecord { raw, tag });
                     inner

@@ -2,7 +2,7 @@
 //! cloud end up holding the same thing.
 
 use super::apply::{layout_of, outbox_len, pair, put, put_layouts, rows, settle, watchlist};
-use super::core::Mac;
+use super::core::{Mac, mac};
 use crate::model::{Anchor, Drawing, DrawingStyle, Tool};
 use crate::sync::engine::account::resolve_remote_deletion;
 use crate::sync::engine::core::{PauseReason, Phase};
@@ -876,4 +876,82 @@ fn an_encrypted_data_reset_met_first_by_an_upload_uploads_again() {
     }
     assert_eq!(a.phase(), Phase::UpToDate);
     assert_eq!(cloud.names(), ["watchlist.10", "watchlist.11"]);
+}
+
+#[test]
+fn a_catch_up_of_data_that_was_made_anew_removes_nothing() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let one = watchlist(10, "One", &[(1, "AAA")], false);
+    let two = watchlist(11, "Two", &[(2, "BBB")], false);
+    put(&a, &[one.clone(), two]);
+    settle(&mut a, &mut b);
+    // Deleted, and uploaded again by a Mac that has only one of them. iCloud then says nothing
+    // of any deletion to a Mac that comes back later.
+    cloud.delete_zone_contents();
+    cloud.set_time(i64::MAX / 2);
+    let mut c = mac(&cloud, "Mac C", "acct", Some("acct"));
+    c.apply = true;
+    c.core.start();
+    put(&c, &[one]);
+    for _ in 0..4 {
+        c.run();
+        c.advance(60_000);
+    }
+    assert_eq!(cloud.names(), ["watchlist.10"]);
+    b.advance(61 * 24 * 60 * 60 * 1_000);
+    // Twice: the first time as found, then as remembered over a quit.
+    for _ in 0..2 {
+        b.relaunch(&cloud, "Mac B");
+        b.start();
+        b.run();
+        assert_kept_and_paused(&b, "after a re-upload");
+    }
+}
+
+#[test]
+fn an_expired_checkpoint_after_data_was_made_anew_removes_nothing() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let one = watchlist(10, "One", &[(1, "AAA")], false);
+    let two = watchlist(11, "Two", &[(2, "BBB")], false);
+    put(&a, &[one.clone(), two]);
+    settle(&mut a, &mut b);
+    cloud.delete_zone_contents();
+    cloud.set_time(i64::MAX / 2);
+    let mut c = mac(&cloud, "Mac C", "acct", Some("acct"));
+    c.core.start();
+    put(&c, &[one]);
+    for _ in 0..4 {
+        c.run();
+        c.advance(60_000);
+    }
+    b.deliver(TransportEvent::Error {
+        kind: ErrorKind::ChangeTokenExpired,
+        message: "expired".into(),
+    });
+    b.run();
+    assert_kept_and_paused(&b, "after the checkpoint expired");
+}
+
+#[test]
+fn a_catch_up_still_removes_what_was_deleted_when_newer_items_are_listed_too() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let one = watchlist(10, "One", &[(1, "AAA")], false);
+    let two = watchlist(11, "Two", &[(2, "BBB")], false);
+    put(&a, &[one.clone(), two]);
+    settle(&mut a, &mut b);
+    cloud.set_time(i64::MAX / 2);
+    put(&a, &[one, watchlist(12, "Three", &[(3, "CCC")], false)]);
+    a.run();
+    cloud.compact_deletions();
+    b.advance(61 * 24 * 60 * 60 * 1_000);
+    b.relaunch(&cloud, "Mac B");
+    b.start();
+    b.run();
+    assert_eq!(names(&b, "watchlist"), ["One", "Three"]);
 }

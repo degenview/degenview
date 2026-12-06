@@ -66,7 +66,7 @@ enum Codec {
     static func json(_ record: CKRecord) -> [String: Any] {
         let encrypted = record.encryptedValues
         let payload = encrypted["payload"] as? Data ?? Data()
-        return [
+        var json: [String: Any] = [
             "name": record.recordID.recordName,
             "schema_version": (record["schemaVersion"] as? Int64).map(Int.init) ?? 0,
             "revision": (record["revision"] as? Int64).map(Int.init) ?? 0,
@@ -75,6 +75,10 @@ enum Codec {
             "payload": payload.base64EncodedString(),
             "system_fields": systemFields(of: record).base64EncodedString(),
         ]
+        if let created = record.creationDate {
+            json["created_ms"] = Int(created.timeIntervalSince1970 * 1000)
+        }
+        return json
     }
 
     /// The kind Rust classifies a failure by.

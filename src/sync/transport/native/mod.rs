@@ -120,6 +120,7 @@ fn raw_record(value: &Value) -> Result<RawRecord, String> {
             .unwrap_or(0),
         payload: bytes(value, "payload")?,
         system_fields: bytes(value, "system_fields").unwrap_or_default(),
+        created_ms: value.get("created_ms").and_then(Value::as_i64),
     })
 }
 
