@@ -5,6 +5,7 @@ pub mod bucket;
 pub mod cmc;
 pub mod coin;
 pub mod currency;
+pub mod emblem;
 pub mod feed;
 pub mod grammar;
 pub mod history;

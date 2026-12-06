@@ -5,7 +5,7 @@
 //! chosen against the canvas' fill (dark text on a light chart, light on a dark one) and the
 //! subline uses the canvas' axis text colour.
 
-use super::super::capture::ChartCapture;
+use super::super::capture::{ChartCapture, Logo};
 use crate::model::chart::snapshot::composition::{
     HEADER_GAP_SHARE, HEADER_LOGO_SHARE, HEADER_PAD_SHARE,
 };
@@ -123,7 +123,7 @@ pub fn paint_header(
         vec2(diameter, diameter),
     );
     match chart.logo() {
-        Some(image) => {
+        Some(Logo::Image(image)) => {
             paint_round_image(
                 painter,
                 logo,
@@ -137,6 +137,24 @@ pub fn paint_header(
                 Stroke::new(1.0, style.scale_line),
             );
         }
+        Some(Logo::Emblem { emblem, flags }) => kit::emblem::paint(
+            painter,
+            logo,
+            *emblem,
+            top_color(style.fill),
+            1.0,
+            &|mark, _| {
+                let (_, image) = flags.iter().find(|(known, _)| *known == mark)?;
+                let name = format!("studio-flag-{}-{}", chart.chart_id(), mark.flag()?);
+                let image = egui::ImageData::Color(Arc::clone(image));
+                Some(
+                    painter
+                        .ctx()
+                        .load_texture(name, image, TextureOptions::LINEAR)
+                        .id(),
+                )
+            },
+        ),
         None => kit::monogram_on(
             painter,
             logo,

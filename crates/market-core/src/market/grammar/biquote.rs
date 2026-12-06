@@ -29,7 +29,7 @@ const INDICES: [&str; 15] = [
 ];
 
 /// The currencies biquote quotes against each other (read from its list, 2026-12-05).
-const CURRENCIES: [&str; 78] = [
+pub(crate) const CURRENCIES: [&str; 78] = [
     "AED", "AMD", "AOA", "ARS", "AUD", "AZN", "BDT", "BGN", "BHD", "BND", "BRL", "BWP", "CAD",
     "CHF", "CLP", "CNH", "CNY", "COP", "CZK", "DKK", "DZD", "EGP", "EUR", "GBP", "GEL", "GHS",
     "GTQ", "HKD", "HNL", "HRK", "HUF", "IDR", "ILS", "INR", "IQD", "ISK", "JOD", "JPY", "KES",

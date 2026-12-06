@@ -1,9 +1,10 @@
 //! Market artwork: coin, company and chart logos from the shared icon cache, clipped to a circle,
 //! the monogram that stands in for one, and the data source's corner badge.
 
-use super::{BOLD, galley_on, source_logo, window};
+use super::{BOLD, emblem, galley_on, source_logo, window};
 use crate::service::image::icon;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::emblem as marks;
 use degenview_market_core::market::grammar::biquote::Class;
 use eframe::egui::{self, Color32, CornerRadius, FontId, Painter, Rect, Ui, Vec2};
 
@@ -13,6 +14,10 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, symbol: &str, source: DataSource) {
     if source == DataSource::CoinMarketCap {
         // Its charts are indices, not assets: the CoinMarketCap mark stands in for a coin logo.
         source_logo::paint(ui, source, rect);
+        return;
+    }
+    if let Some(marks) = marks::of(source, symbol) {
+        emblem::show(ui, rect, marks, Color32::WHITE);
         return;
     }
     let base = source.base_asset(symbol);
@@ -83,7 +88,8 @@ pub fn chart_icon_with_label(
 }
 
 /// The shared icon cache's logo for `market` on `source`, clipped to a circle in `rect` and
-/// multiplied by `tint` (white leaves it as it is). Returns whether it was drawn: while the cache
+/// multiplied by `tint` (white leaves it as it is); for a currency pair, a metal or an index, its
+/// emblem. Returns whether it was drawn: while the cache
 /// has none it asks for one and returns false, so the caller draws its stand-in. `base` is the
 /// asset the artwork is shared by when the caller knows it (a portfolio asset's ticker, while
 /// `market` is a CoinGecko id or a DEX pair); without it the cache reads it off `market`.
@@ -95,6 +101,10 @@ pub fn cached_logo(
     base: Option<&str>,
     tint: Color32,
 ) -> bool {
+    if let Some(marks) = marks::of(source, market) {
+        emblem::show(ui, rect, marks, tint);
+        return true;
+    }
     if let Some(url) = icon::get_url(source, market) {
         round_image(ui, rect, url, tint);
         return true;

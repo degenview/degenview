@@ -378,7 +378,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - <a id="biquote"></a>**biquote** (`crates/market/src/biquote/`, <https://biquote.io/docs/>; measured
   2026-12-05) lists currencies, metals, oil, indices, US shares, coins and Turkish bazaar gold in one
   source, so what a market is comes from its id (`grammar::biquote::class`): picker tabs, labels,
-  artwork. Prices are indicative mid prices from third parties.
+  artwork (its shares' and coins' logos; emblems for the rest). Prices are indicative mid prices
+  from third parties.
   - Rolling retention, not an archive: 1m 300 bars, 5m 288, 15m and 30m 192, 1h 168, 4h 180,
     1D 500. Weeks and months fold from days, so a 1W chart has about 70 bars. A short answer is
     therefore not the market's start (`HistoryStart::Rolling`): an oldest fold that begins before
@@ -549,6 +550,14 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   class (`BRK.B`, `BRK-B`) is a ticker here (`is_stock_ticker`).
 - `service::image::icon` keys by `"<source>:<ticker>"`, never chart id: static CDN (unthrottled HEAD), then
   rate-limited CoinGecko search, then a letter monogram.
+- A currency pair, a metal, oil or gas and a stock index have no logo anywhere. Their emblem
+  (`degenview_market_core::market::emblem::of`) is worked out from the id alone: two flags, a metal's
+  symbol, an index's number beside its country. `ui::kit::emblem` draws it, and `kit::cached_logo`,
+  `kit::ticker_icon` and a snapshot's `cached_logo_image` ask for it before the icon cache. Flags are
+  HatScripts/circle-flags (MIT) pinned to a commit (`icon::flag_url`), loaded through the image
+  cache; a currency's flag is its code's first two letters, `eu` being filed as `european_union`
+  (the set's `eu.svg` is a link). A new index goes in `emblem::INDICES`. A forex source's other
+  markets (grains, bonds) are never looked up as coins.
 - Use one `service::live::LiveFeed` per workspace and streamed source. Protocols live with the
   venues and return sessions to the shared transport.
   - MEXC spot uses binary protobuf (`mexc/protobuf.rs`, no dependency), with
