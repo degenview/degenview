@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "DegenView starts without flashing: no white frame before a window's first chart, and nothing blinking in the screen's top left corner.",
+      "de": "DegenView startet ohne Aufblitzen: kein weißer Frame vor dem ersten Chart eines Fensters, und nichts blinkt in der linken oberen Bildschirmecke.",
+      "es": "DegenView arranca sin parpadeos: ningún fotograma en blanco antes del primer gráfico de una ventana, y nada parpadea en la esquina superior izquierda de la pantalla.",
+      "ru": "DegenView запускается без вспышек: нет белого кадра перед первым графиком окна, и в левом верхнем углу экрана ничего не мигает.",
+      "zh": "DegenView 启动时不再闪：窗口不会在首帧前先白一下，屏幕左上角也不会再闪出小窗口。"
+    }
+  }
+]
