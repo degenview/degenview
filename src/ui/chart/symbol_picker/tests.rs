@@ -678,9 +678,9 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     assert!(rig.picker.notice(&listing, &lookup).is_none());
     let shown = texts(&mut rig);
     assert!(
-        shown
-            .iter()
-            .any(|text| text == "Nothing matches “zzz”. Searched: Tiingo and Oanda."),
+        shown.iter().any(
+            |text| text == "Nothing matches “zzz”. Searched: Yahoo Finance, Tiingo, and Oanda."
+        ),
         "{shown:?}"
     );
 
