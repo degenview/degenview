@@ -85,6 +85,7 @@ fn pane(ui: &mut Ui, cell: Rect, chart: &PersistedChart) {
             &inside,
             Rect::from_center_size(cell.center(), Vec2::splat(LOGO)),
             &chart.symbol,
+            &chart.symbol,
             chart.source,
         );
         return;
@@ -115,6 +116,7 @@ fn pane(ui: &mut Ui, cell: Rect, chart: &PersistedChart) {
             pos2(cell.left() + 16.0, cell.top() + 14.0),
             Vec2::splat(LOGO),
         ),
+        &chart.symbol,
         &chart.symbol,
         chart.source,
     );

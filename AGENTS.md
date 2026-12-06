@@ -89,6 +89,24 @@ surrounding code, remove dead paths and update docs as needed. Add a regression 
 cause. Avoid symptom-only branches and temporary workarounds. Ask if you cannot resolve the
 cause, or if resolving it requires a user decision.
 
+## Adding a market
+
+A new market source is done when all of these hold; read [Market data](docs/agent-guides/market-data.md)
+first.
+
+- **Stream** rather than poll wherever the provider has a socket; polling is the fallback and the
+  history.
+- **Logos** load in the symbol picker and in watchlists, for every kind of market it lists.
+- **Volume**: check whether the provider gives it, and load it if so.
+- **History**: load as much as the provider has. Check whether results are paginated, and read
+  every page.
+- **Countdown** to the candle's close shows under the price on its charts
+  (`DataSource::counts_down_bars`; where the provider publishes no market hours,
+  `counts_down_only_while_said_open`), and not over a shut market.
+- **Compare with TradingView** once it works: check its candles against the live chart there.
+- **Picker tabs**: its results appear under the right one (Crypto, Stocks, Indices, Forex and so
+  on); see [Symbol picker](docs/symbol-picker.md).
+
 ## Changelog
 
 A pull request with a change a person using the app would notice and care about adds
