@@ -2043,9 +2043,11 @@ fn a_zero_divisor_quotient_is_an_infinity_to_arithmetic_and_na_to_the_na_functio
     }
 }
 
-/// TradingView (probes V7 U1 and P18, BTCUSDT 4h): a divisor that folds to zero does not compile
-/// ("Division by zero", CE10224), whatever the dividend and in `/=` too; `%` and a divisor that is
-/// zero only at run time do.
+/// TradingView (probes V7 U1 and P18, BTCUSDT 4h; the variable and call rows 2026-12-01): a divisor
+/// that folds to zero does not compile ("Division by zero", CE10224), whatever the dividend and in
+/// `/=` too, also when the zero comes through variables set in straight-line code or `math.abs` /
+/// `int` of a constant; `%`, a zero that depends on a branch, an input or a call's argument, and
+/// a divisor that is zero only at run time do.
 #[test]
 fn a_constant_zero_divisor_is_a_compile_error() {
     let errors = |body: &str| -> Vec<String> {
@@ -2070,6 +2072,20 @@ fn a_constant_zero_divisor_is_a_compile_error() {
         "x = close\nx /= 0\nplot(x)",
         "x = close\nif close > 0\n    x /= 0.0\nplot(x)",
         "type P\n    float v = 1.0\np = P.new()\np.v /= 0\nplot(p.v)",
+        "z = 0\nplot(close / z)",
+        "const int z = 0\nplot(close / z)",
+        "float z = 0.0\nplot(close / z)",
+        "var z = 0\nplot(close / z)",
+        "z = 0\ny = z * 5\nplot(close / y)",
+        "z = 1\nz := 0\nplot(close / z)",
+        "z = 0\nx = close\nx /= z",
+        "plot(close / math.abs(0))",
+        "plot(close / int(0.5))",
+        "plot(close / math.abs(-0.0))",
+        "plot(close / int(-0.5))",
+        "z = 5\nz -= 5\nplot(close / z)",
+        "z = 0\nplot(close / math.abs(z))",
+        "z = 0\ny = close / z\nplot(y)",
     ] {
         assert_eq!(errors(body), vec!["Division by zero".to_string()], "{body}");
     }
@@ -2083,6 +2099,26 @@ fn a_constant_zero_divisor_is_a_compile_error() {
         "var float z = 0.0\nif bar_index > 5\n    z := 1.0\nplot(close / z)",
         "plot(close / 2)",
         "plot(0 / close)",
+        // A reassignment inside a branch makes the name unknown, wherever it is read from.
+        "z = 0\nif close > 0\n    z := 1\nplot(close / z)",
+        "z = 1\nif close > 0\n    z := 0\nplot(close / z)",
+        "z = 0\nplot(close / z)\nif close > 0\n    z := 1\nplot(z)",
+        "z = 0\nwhile z < 3\n    z += 1\nplot(close / z)",
+        "z = 0\nfor i = 0 to 3\n    z := i\nplot(close / z)",
+        // A variable that keeps its value between bars, once it can change.
+        "var z = 0\nz := 1\nplot(close / z)",
+        "varip z = 0\nplot(close / z)",
+        // Not measured on TradingView: the names of a block, a function, a tuple or a field.
+        "z = 0\nif close > 0\n    plot(close / z)",
+        "z = 0\nf() => close / z\nplot(f())",
+        "[z, w] = [0, 1]\nplot(close / z)",
+        "type P\n    float v = 0.0\np = P.new()\nplot(close / p.v)",
+        "z = 0\nz := close\nplot(close / z)",
+        "z = 0\nz += close\nplot(close / z)",
+        "plot(close / math.abs(close))",
+        "plot(close / int(close))",
+        "plot(close / int(1.5))",
+        "plot(close / math.floor(0.5))",
     ] {
         assert!(errors(body).is_empty(), "{body}");
     }

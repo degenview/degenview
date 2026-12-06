@@ -514,9 +514,30 @@ fn constant_environment(statements: &[Statement]) -> HashMap<String, RuntimeValu
     environment
 }
 
+/// Which calls [`folded`] evaluates. `timestamp` and `color.*` always fold; a check that follows
+/// TradingView's own compile-time folding also takes the number functions measured on it.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum Folding {
+    /// What a setting's value needs: no number function folds, so an `input.*` default or an
+    /// `active` condition that calls one is left to the run.
+    Settings,
+    /// `math.abs` and `int` of a constant fold too (TradingView, probe P18).
+    Numbers,
+}
+
 pub(super) fn constant_value(
     expression: &Expression,
     environment: &HashMap<String, RuntimeValue>,
+) -> Option<RuntimeValue> {
+    folded(expression, environment, Folding::Settings)
+}
+
+/// The value `expression` has without running the script, from literals, builtin constants and the
+/// names in `environment`; None when it depends on anything else.
+pub(super) fn folded(
+    expression: &Expression,
+    environment: &HashMap<String, RuntimeValue>,
+    folding: Folding,
 ) -> Option<RuntimeValue> {
     match expression {
         Expression::Literal(value, _) => {
@@ -551,7 +572,7 @@ pub(super) fn constant_value(
             op: super::syntax::ast::UnaryOperator::Negate,
             operand,
             ..
-        } => match constant_value(operand, environment)? {
+        } => match folded(operand, environment, folding)? {
             RuntimeValue::Int(n) => Some(RuntimeValue::Int(0i64.wrapping_sub(n))),
             RuntimeValue::Float(n) => Some(RuntimeValue::Float(-n)),
             _ => None,
@@ -560,11 +581,11 @@ pub(super) fn constant_value(
             op: super::syntax::ast::UnaryOperator::Not,
             operand,
             ..
-        } => Session::truth(constant_value(operand, environment)?)
+        } => Session::truth(folded(operand, environment, folding)?)
             .map(|value| RuntimeValue::Bool(!value)),
         Expression::Binary { lhs, op, rhs, .. } => {
-            let a = constant_value(lhs, environment)?;
-            let b = constant_value(rhs, environment)?;
+            let a = folded(lhs, environment, folding)?;
+            let b = folded(rhs, environment, folding)?;
             let value = match op {
                 BinaryOperator::And => RuntimeValue::Bool(Session::truth(a)? && Session::truth(b)?),
                 BinaryOperator::Or => RuntimeValue::Bool(Session::truth(a)? || Session::truth(b)?),
@@ -582,12 +603,26 @@ pub(super) fn constant_value(
             when_false,
             ..
         } => {
-            let chosen = if Session::truth(constant_value(condition, environment)?)? {
+            let chosen = if Session::truth(folded(condition, environment, folding)?)? {
                 when_true
             } else {
                 when_false
             };
-            constant_value(chosen, environment)
+            folded(chosen, environment, folding)
+        }
+        Expression::Call {
+            name, arguments, ..
+        } if folding == Folding::Numbers && matches!(name.as_str(), "math.abs" | "int") => {
+            let [argument] = arguments.as_slice() else {
+                return None;
+            };
+            let value = folded(&argument.value, environment, folding)?;
+            let result = if name == "int" {
+                value.truncated()
+            } else {
+                builtins::math::call(name, &[value], 0.0)
+            };
+            (result != RuntimeValue::Na).then_some(result)
         }
         Expression::Call {
             name, arguments, ..
