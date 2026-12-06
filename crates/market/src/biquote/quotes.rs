@@ -5,7 +5,7 @@
 //! (checked 2026-12-05).
 
 use super::klines::{bars_url, parse_bars};
-use super::{BASE_URL, Biquote};
+use super::{BASE_URL, Biquote, DAY_MS};
 use crate::error::ProviderError;
 use crate::ports::http::{Http, Request, Retry};
 use crate::url::encode_component;
@@ -20,7 +20,6 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-const DAY_MS: i64 = 24 * 60 * 60_000;
 /// Daily bars asked for a previous close: today's, the day before, and the two behind a Sunday
 /// evening that Monday's takes in.
 const BARS_FOR_PREVIOUS: usize = 4;
@@ -28,12 +27,23 @@ const BARS_FOR_PREVIOUS: usize = 4;
 /// The UTC day a close was read for, and the close; `None` where there is no earlier day.
 type Close = (i64, Option<f64>);
 
-/// The previous close of each market, for the UTC day its price is from.
-#[derive(Default)]
+/// The previous close of each market, for the UTC day its price is from. A clone shares them:
+/// the socket's ticks are measured from what the polls read.
+#[derive(Clone, Default)]
 pub(super) struct PreviousCloses {
     known: Arc<Mutex<HashMap<String, Close>>>,
     /// The markets whose close is being read, so rounds do not stack requests.
     pending: Arc<Mutex<HashSet<String>>>,
+}
+
+impl PreviousCloses {
+    /// The close `symbol`'s change on `day` is measured from, if it has been read.
+    pub(super) fn of(&self, symbol: &str, day: i64) -> Option<f64> {
+        match lock(&self.known).get(symbol) {
+            Some((of, close)) if *of == day => *close,
+            _ => None,
+        }
+    }
 }
 
 /// The claim on the markets a background job reads, given back when the job is dropped, run or

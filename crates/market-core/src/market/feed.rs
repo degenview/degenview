@@ -98,6 +98,13 @@ impl DataSource {
         self == Self::Tiingo
     }
 
+    /// Whether a watchlist polls this source's quotes although its socket carries its prices:
+    /// Tiingo's poll is what downloads the history it keeps, and biquote's socket says neither
+    /// whether a market is open nor what its day's change is measured from.
+    pub fn polls_beside_its_stream(self) -> bool {
+        self.answers_from_kept_prices() || self == Self::Biquote
+    }
+
     /// Whether a quote of this source is only as new as the tick it carries: Tiingo's kept prices,
     /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
     /// ages such a quote from its tick, not from when it was read.

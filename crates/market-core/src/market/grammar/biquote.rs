@@ -49,6 +49,12 @@ const ENERGIES: [&str; 3] = ["UKOIL", "USOIL", "XNGUSD"];
 /// The dealers of the bazaar quotes.
 const DEALERS: [&str; 2] = ["_HKN", "_HRM"];
 
+/// Whether `symbol` is a bazaar quote of a dealer, who trades on Saturdays too.
+pub fn is_bazaar(symbol: &str) -> bool {
+    let id = symbol.to_uppercase();
+    DEALERS.iter().any(|dealer| id.ends_with(dealer))
+}
+
 /// What a biquote market is.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Class {
@@ -67,7 +73,7 @@ pub fn class(symbol: &str) -> Class {
     if INDICES.contains(&id.as_str()) {
         return Class::Index;
     }
-    if ENERGIES.contains(&id.as_str()) || DEALERS.iter().any(|dealer| id.ends_with(dealer)) {
+    if ENERGIES.contains(&id.as_str()) || is_bazaar(&id) {
         return Class::Forex;
     }
     match parts(&id) {

@@ -475,9 +475,9 @@ impl Engine {
         }
         match self.supply(instrument.listing()) {
             Supply::None => false,
-            // Reading what is kept costs the provider nothing, and the read is what has the venue
-            // download what it lacks: ticks don't stand in for it.
-            Supply::Streamed if instrument.source.answers_from_kept_prices() => true,
+            // Ticks don't stand in for these sources' quotes
+            // ([`DataSource::polls_beside_its_stream`]).
+            Supply::Streamed if instrument.source.polls_beside_its_stream() => true,
             Supply::Streamed => {
                 // The socket supplies prices; REST fills a product it has not answered, and
                 // refreshes one it has gone quiet on, so a thin market's price never ages.
@@ -737,7 +737,11 @@ impl Engine {
             let state = self.sources.entry(source.into()).or_default();
             state.last_successful_quote_ms = Some(now);
             state.last_error = None;
-            state.next_allowed_ms = i64::MIN;
+            // Where the socket stands in for the polls, its ticks end a backoff. A source
+            // polled beside its socket is still asked no sooner than it said.
+            if !source.polls_beside_its_stream() {
+                state.next_allowed_ms = i64::MIN;
+            }
         }
         self.book.apply(latest);
     }
@@ -1949,6 +1953,23 @@ mod tests {
             let plan = lock(&engine).plan(now);
             assert_eq!(plan.len(), 1, "at {second} s");
         }
+    }
+
+    #[test]
+    fn a_source_polled_beside_its_socket_keeps_its_backoff_when_a_tick_arrives() {
+        let (engine, _book, _provider) = setup();
+        let eurusd = id(DataSource::Biquote, "EURUSD");
+        lock(&engine).update(1, vec![eurusd], true, T0);
+        let mut planned = lock(&engine).plan(T0);
+        let refused = ProviderError::new(DataSource::Biquote, ErrorKind::RateLimited);
+        let outcome = Outcome::failing(vec!["EURUSD".to_owned()], refused);
+        lock(&engine).apply(&planned.remove(0), &outcome, T0);
+
+        let mut ticked = tick("EURUSD", 1.1, None);
+        ticked.source = DataSource::Biquote;
+        lock(&engine).receive_ticks(vec![ticked], T0 + 5_000);
+
+        assert!(lock(&engine).plan(T0 + 5_000).is_empty());
     }
 
     #[test]

@@ -407,7 +407,24 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     days back and is not read.
   - `/latest` leaves unknown symbols out; unknown symbols answer `ohlc` with no bars. 15,000
     requests a minute per address: no pace. Terms allow display and caching, not reselling the feed.
-  - Not used: the SignalR hub (`/hubs/tick`), calendar, news and demo trading.
+  - Live (`biquote/hub.rs`, measured 2026-12-06): the SignalR hub `wss://biquote.io/hubs/tick`
+    over a plain WebSocket (no negotiate; JSON protocol, records end in `0x1E`, several to a
+    message; handshake and `Subscribe` can go out together). `ReceiveTick` pushes `mid` and
+    `timestamp`, one or two a second for a coin; subscribing answers each market's last quote,
+    days old for a shut one. `Subscribe`/`Unsubscribe` change an open connection.
+    - **Never send a SignalR ping** (`{"type":6}`): once a client has sent one, the server closes
+      the connection after 30 s without another. WebSocket ping frames (`Keepalive::Frame`) do
+      not count. The server's own pings, every 15 s, keep a weekend's socket from reading dead.
+    - `ReceiveCandle` comes only when a bar closes, so the forming candle is made of ticks. Those
+      are only what was seen since connecting (`CandleStream::partial`): they extend the held
+      candle's high, low and close, keep REST's open and volume, set no `LiveMark`, and the next
+      refresh replaces the candle (`market::live::extend_live`). Daily Sunday ticks go to Monday's
+      candle where `join_sunday_openings` would put them. Weeks poll.
+    - A tick has no market state and no previous close. Watchlists poll beside the socket
+      (`DataSource::polls_beside_its_stream`), which also leaves a REST backoff in force; the
+      finisher takes the close the polls read and calls a quote over 5 minutes old
+      `market_closed`.
+  - Not used: calendar, news and demo trading.
 - **Alpaca feeds** (`degenview_market_core::market::feed`): bars of a day and longer come from SIP (consolidated
   volume, 15 minutes late on the Basic plan, which the app cannot tell from a paid one), intraday
   bars from real-time IEX (a single venue: 2-4% of the volume). A SIP request whose `end` falls inside
@@ -588,6 +605,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     and protocol pings. OKX `candle<bar>` uses the `/ws/v5/business` endpoint, one subscription for
     all markets and text `ping`/ `pong`. Binance streams the candle plan's base interval
     (e.g. `1m` for `22m`, `1M` for quarters and years).
+  - A socket of prices, not candles, says so (`CandleStream::partial`, biquote): its klines go
+    to `market::live::extend_live` instead of the fold below.
   - Charts and overlays keep their own `LiveFold` but share ticks. `LiveFold::apply` replaces or
     appends native bars and drops older ticks. For a fold it rebuilds the forming bucket from
     each base bar's latest running total using the common grid.

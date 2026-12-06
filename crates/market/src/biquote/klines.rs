@@ -8,7 +8,7 @@
 //! the new week. Those hours belong to Monday's candle, as on TradingView, so the two are joined:
 //! left apart they are an extra candle, and each week would end on the next week's opening.
 
-use super::{BASE_URL, Biquote};
+use super::{BASE_URL, Biquote, DAY_MS};
 use crate::candles::normalize;
 use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
@@ -22,8 +22,6 @@ use degenview_market_core::market::grammar::biquote::{self, Class};
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use serde_json::Value;
 use std::time::Duration;
-
-const DAY_MS: i64 = 24 * 60 * 60_000;
 
 /// The most bars one request returns, which is more than biquote keeps of any length.
 const MAX_PER_REQUEST: usize = 1_000;
@@ -91,7 +89,7 @@ pub(super) fn parse_bars(
 }
 
 /// Whether the bars may hold a Sunday evening apart: daily ones of a market that is not a coin's.
-fn has_sunday_openings(id: &str, bar: Timeframe) -> bool {
+pub(super) fn has_sunday_openings(id: &str, bar: Timeframe) -> bool {
     bar == Timeframe::DAY_1 && biquote::class(id) != Class::Crypto
 }
 
