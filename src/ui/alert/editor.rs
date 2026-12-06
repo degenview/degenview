@@ -285,12 +285,7 @@ fn form(
 fn header(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
     let (row, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 46.0), Sense::hover());
     let icon = Rect::from_min_size(row.min + Vec2::new(0.0, 1.0), Vec2::splat(40.0));
-    kit::ticker_icon(
-        ui,
-        icon,
-        &state.draft.asset().symbol,
-        state.draft.asset().source(),
-    );
+    super::alert_icon(ui, icon, state.draft.asset());
     kit::source_badge(ui, icon, state.draft.asset().source());
     let left = icon.right() + 3.0 + 14.0;
     let width = row.right() - left;

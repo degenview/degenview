@@ -517,7 +517,10 @@ impl Related {
             found.insert(asset.clone(), answer);
             false
         });
-        if !PROVIDERS.contains(&of.source) || of.source.trades_us_session() || has_free_ticker(of) {
+        // A share's ticker is often also a coin's (`C`, `F`, `T`), whose markets are not its own.
+        let share = of.source.trades_us_session()
+            || of.source.biquote_class(&of.full_symbol) == Some(Class::Stock);
+        if !PROVIDERS.contains(&of.source) || share || has_free_ticker(of) {
             return Some(Vec::new());
         }
         let asset = of.base_asset();
@@ -886,6 +889,11 @@ mod tests {
         let found = related.get(&ctx, &btc).expect("held");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].symbol, "BTC-USD");
+
+        // A share is not the coin of its ticker, though that coin's markets are held.
+        related.found.insert("C".into(), vec![btc.clone()]);
+        let citigroup = SearchResult::new(DataSource::Biquote, "C", "C");
+        assert_eq!(related.get(&ctx, &citigroup), Some(Vec::new()));
 
         for free in ["xyz:BTC", "@142"] {
             let market = SearchResult::new(DataSource::Hyperliquid, free, free);

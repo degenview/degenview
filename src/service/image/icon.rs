@@ -108,6 +108,10 @@ pub fn flag_url(mark: Mark) -> Option<String> {
 
 /// The cached icon URL for a market, or `None` if unresolved (callers draw a monogram).
 pub fn get_url(source: DataSource, ticker: &str) -> Option<String> {
+    // Also what an earlier version stored for such a market: another market's artwork.
+    if has_no_artwork(source, ticker) {
+        return None;
+    }
     let cache_key = key(source, ticker);
     let mut guard = cache().lock().ok()?;
     let entry = guard.entry(cache_key.clone()).or_default();
@@ -216,6 +220,12 @@ fn base_symbol(source: DataSource, symbol: &str) -> String {
     }
 }
 
+/// A forex source's market that is no coin. A grain or a bond of one would otherwise take the
+/// artwork of a coin that happens to share its name.
+fn has_no_artwork(source: DataSource, ticker: &str) -> bool {
+    source.is_forex() && !FOREX_COINS.contains(&source.base_asset(ticker).to_lowercase().as_str())
+}
+
 // MARK: Chain
 
 /// The artwork for a market and whether a step *failed* on the way (so the miss is not final).
@@ -234,9 +244,7 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
     if source.is_prediction_market() || source == DataSource::CoinMarketCap {
         return (None, false);
     }
-    // A grain or a bond of a forex source would otherwise take the artwork of a coin that
-    // happens to share its name.
-    if source.is_forex() && !FOREX_COINS.contains(&base) {
+    if has_no_artwork(source, ticker) {
         return (None, false);
     }
     if source.trades_us_session() {
@@ -622,6 +630,26 @@ mod tests {
             !guard.get(&cache_key).is_some_and(|entry| entry.resolving),
             "no lookup was started"
         );
+    }
+
+    #[test]
+    fn artwork_once_stored_for_a_grain_is_no_longer_shown() {
+        for (market, shown) in [("CORN_USD", false), ("BTC_USD", true)] {
+            let cache_key = key(DataSource::Oanda, market);
+            cache().lock().unwrap().insert(
+                cache_key,
+                Entry {
+                    url: Some("https://x/coin.png".into()),
+                    seeded: true,
+                    ..Entry::default()
+                },
+            );
+            assert_eq!(
+                get_url(DataSource::Oanda, market).is_some(),
+                shown,
+                "{market}"
+            );
+        }
     }
 
     #[test]
