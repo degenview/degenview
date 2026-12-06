@@ -128,11 +128,11 @@ impl ActivityState {
 }
 
 fn from_id() -> Id {
-    Id::new("mcp-activity-from")
+    Id::unique("mcp-activity-from")
 }
 
 fn to_id() -> Id {
-    Id::new("mcp-activity-to")
+    Id::unique("mcp-activity-to")
 }
 
 /// What the sheet lists: the rows that match, and the page of them in view.
@@ -547,7 +547,7 @@ pub fn sheet(
     let mut clear = false;
     let mut page_move: i32 = 0;
 
-    sheet::show(ctx, Id::new("mcp-activity"), width, |ui| {
+    sheet::show(ctx, Id::unique("mcp-activity"), width, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             sheet::header(
@@ -689,7 +689,7 @@ fn controls(
     ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
     kit::search_field(
         ui,
-        Id::new("mcp-activity-search"),
+        Id::unique("mcp-activity-search"),
         &mut state.search,
         tr!("Search tool, id or error code"),
         ui.available_width(),

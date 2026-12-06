@@ -297,19 +297,24 @@ impl ChartWorkspace {
         spec.destructive = true;
         spec.cautious = true;
         let remember = &mut removal.remember;
-        let outcome = dialog::show(ctx, egui::Id::new("remove-locked-drawings"), &spec, |ui| {
-            ui.add_space(14.0);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                crate::ui::kit::switch(ui, remember, tr!("Don't show again"));
-                ui.label(crate::ui::kit::text(
-                    tr!("Don't show again"),
-                    crate::ui::kit::size::BODY,
-                    crate::ui::kit::REGULAR,
-                    crate::ui::theme::text_secondary(),
-                ));
-            });
-        });
+        let outcome = dialog::show(
+            ctx,
+            egui::Id::unique("remove-locked-drawings"),
+            &spec,
+            |ui| {
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    crate::ui::kit::switch(ui, remember, tr!("Don't show again"));
+                    ui.label(crate::ui::kit::text(
+                        tr!("Don't show again"),
+                        crate::ui::kit::size::BODY,
+                        crate::ui::kit::REGULAR,
+                        crate::ui::theme::text_secondary(),
+                    ));
+                });
+            },
+        );
         match outcome {
             Some(Outcome::Accepted) => self.answer_locked_removal(true),
             Some(Outcome::Leading) => self.answer_locked_removal(false),
@@ -341,7 +346,7 @@ impl ChartWorkspace {
         );
         let result = crate::ui::kit::confirm(
             ctx,
-            egui::Id::new("remove-drawings"),
+            egui::Id::unique("remove-drawings"),
             &crate::ui::kit::Confirm {
                 icon: crate::ui::icons::Icon::Trash,
                 title: tr!("Remove all drawings?"),

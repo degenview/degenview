@@ -302,6 +302,9 @@ impl Session {
         }
         self.restart_state();
         self.security_series.clear();
+        if let Some(provider) = &self.security_data {
+            provider.replay_started();
+        }
         self.logs.restart();
         self.bar_seconds = self.known_bar_seconds().unwrap_or(0.0);
         self.last_bar_index = -1;

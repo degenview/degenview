@@ -198,7 +198,7 @@ fn header(ui: &mut egui::Ui, width: f32, output: &mut Output) {
     if kit::hover_button(
         ui,
         close,
-        Id::new("studio-close"),
+        Id::unique("studio-close"),
         Icon::Xmark,
         tr!("Close"),
         true,

@@ -105,7 +105,7 @@ fn listed(names: &[String]) -> (&[String], Option<String>) {
 /// Draws the sheet until it is answered; `found` is `None` while TradingView's data is still being
 /// read. A click beside it is not an answer: the offer appears unasked, and it appears once.
 pub fn show(ctx: &egui::Context, found: Option<&Contents>, occasion: Occasion) -> Option<Choice> {
-    let id = Id::new(("tradingview-welcome", occasion == Occasion::Offer));
+    let id = Id::unique(("tradingview-welcome", occasion == Occasion::Offer));
     // No button has the focus until the keyboard moves it there, so a key pressed for something
     // else answers nothing.
     let ring = kit::focus::start_on(ctx, id, None);

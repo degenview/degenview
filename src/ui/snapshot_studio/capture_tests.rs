@@ -1,6 +1,6 @@
 //! What a capture holds and what it says about itself.
 
-use super::capture::cached_logo_image;
+use super::capture::{Logo, cached_logo_image};
 use super::fixtures::{CHART_ID, chart_capture, parts, single};
 use crate::model::ChartCanvas;
 use crate::model::chart::snapshot::framing::Framing;
@@ -130,6 +130,21 @@ fn a_capture_is_frozen_from_what_the_card_was_given() {
 fn a_market_with_no_logo_of_its_own_has_none_to_freeze() {
     let ctx = eframe::egui::Context::default();
     assert!(cached_logo_image(&ctx, "CMC-TOP", DataSource::CoinMarketCap).is_none());
+}
+
+#[test]
+fn a_pair_freezes_its_emblem_whatever_has_loaded() {
+    let ctx = eframe::egui::Context::default();
+    let Some(Logo::Emblem { emblem, flags }) =
+        cached_logo_image(&ctx, "EURUSD", DataSource::Biquote)
+    else {
+        panic!("an emblem");
+    };
+    assert_eq!(
+        Some(emblem),
+        degenview_market_core::market::emblem::of(DataSource::Biquote, "EURUSD")
+    );
+    assert!(flags.is_empty(), "no loader here, so letters stand in");
 }
 
 #[test]

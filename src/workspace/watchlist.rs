@@ -528,7 +528,7 @@ mod tests {
         add(&workspace);
         let select = |ctx: &egui::Context, workspace: &mut ChartWorkspace| {
             frame(ctx, workspace, &paper, Vec::new());
-            workspace.watchlist_pane.sidebar.selected_entry = Some(entry);
+            workspace.watchlist_pane.sidebar.select_entry(entry);
             frame(ctx, workspace, &paper, Vec::new());
         };
 

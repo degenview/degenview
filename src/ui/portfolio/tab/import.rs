@@ -106,29 +106,34 @@ fn show_notice(ctx: &egui::Context, flow: &mut PortfolioImportFlow) {
     let Some(message) = flow.notice.clone() else {
         return;
     };
-    sheet::show(ctx, egui::Id::new("portfolio-import-notice"), 380.0, |ui| {
-        ui.add_space(20.0);
-        sheet::inset(ui, |ui| {
-            sheet::header(
-                ui,
-                Icon::Triangle,
-                tr!("Import or Export"),
-                &message,
-                theme::ORANGE,
-            );
+    sheet::show(
+        ctx,
+        egui::Id::unique("portfolio-import-notice"),
+        380.0,
+        |ui| {
             ui.add_space(20.0);
-        });
-        ui.separator();
-        sheet::inset(ui, |ui| {
-            ui.add_space(12.0);
-            ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                if ui.button(tr!("OK")).clicked() {
-                    flow.notice = None;
-                }
+            sheet::inset(ui, |ui| {
+                sheet::header(
+                    ui,
+                    Icon::Triangle,
+                    tr!("Import or Export"),
+                    &message,
+                    theme::ORANGE,
+                );
+                ui.add_space(20.0);
             });
-            ui.add_space(12.0);
-        });
-    });
+            ui.separator();
+            sheet::inset(ui, |ui| {
+                ui.add_space(12.0);
+                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                    if ui.button(tr!("OK")).clicked() {
+                        flow.notice = None;
+                    }
+                });
+                ui.add_space(12.0);
+            });
+        },
+    );
     if ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
         flow.notice = None;
     }

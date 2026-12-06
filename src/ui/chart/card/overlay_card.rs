@@ -41,7 +41,7 @@ struct Memo {
 }
 
 fn memo_id(chart_id: u64) -> Id {
-    Id::new(("overlay-card", chart_id))
+    Id::unique(("overlay-card", chart_id))
 }
 
 /// The crosshair is on `index`: the card shows there, `top` under the readout above it.

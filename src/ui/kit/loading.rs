@@ -14,7 +14,7 @@ use crate::ui::accessibility;
 use crate::ui::kit::{self, REGULAR};
 use crate::ui::theme;
 use eframe::egui::{
-    Color32, Painter, Rect, Response, Sense, Stroke, Ui, Vec2, Widget, WidgetType, pos2, vec2,
+    Color32, Painter, Rect, Response, Role, Sense, Stroke, Ui, Vec2, Widget, pos2, vec2,
 };
 
 /// Seconds a candle takes to move one slot to the left.
@@ -304,7 +304,7 @@ impl Widget for LoadingIndicator {
     fn ui(self, ui: &mut Ui) -> Response {
         let (rect, response) = ui.allocate_exact_size(Vec2::splat(self.size), Sense::hover());
         self.paint_at(ui, rect);
-        accessibility::label_as(response, WidgetType::ProgressIndicator, tr!("Loading"))
+        accessibility::label_as(response, Role::ProgressIndicator, tr!("Loading"))
     }
 }
 

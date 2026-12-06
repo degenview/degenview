@@ -86,7 +86,7 @@ pub fn show(
         });
     let viewport = scrolled.inner_rect;
     let beyond = Beyond::of(
-        scrolled.state.offset.y,
+        scrolled.state.clamped_offset().y,
         scrolled.content_size.y,
         viewport.height(),
     );

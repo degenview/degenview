@@ -7,7 +7,7 @@ use super::wire::{category, listing, result_of};
 use super::{BASE_URL, Bybit};
 use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
-use crate::paging::Paging;
+use crate::paging::{HistoryStart, Paging};
 use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::exchange::Market;
@@ -23,6 +23,7 @@ const PAGING: Paging = Paging {
     page: 1_000,
     max_candles: 60_000,
     pause: Duration::ZERO,
+    history_start: HistoryStart::ShortPage,
 };
 
 /// Bybit's `interval` for a candle length it serves itself: minutes (`"1"`, `"60"`, `"720"`), or
@@ -60,6 +61,10 @@ impl KlineEndpoint for Bybit {
 }
 
 impl CandleSource for Bybit {
+    fn request_reach(&self) -> Option<usize> {
+        Some(PAGING.max_candles)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         kline_endpoint::candles(self, self.clock.now_ms(), request)
     }

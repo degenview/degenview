@@ -586,7 +586,7 @@ fn every_drag_direction_captures_the_same_portion() {
         rig.drag(start, end);
         let capture = single(&rig);
         sizes.push(capture.size());
-        bases.push(*capture.base());
+        bases.push(capture.base().clone());
     }
     assert!(sizes.iter().all(|size| *size == sizes[0]), "{sizes:?}");
     assert!(bases.iter().all(|base| *base == bases[0]));
@@ -832,6 +832,7 @@ fn the_charts_stand_back_while_it_runs() {
         delta: vec2(0.0, -5.0),
         phase: egui::TouchPhase::Move,
         modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
     }]);
     assert_eq!(rig.view_of(0), view, "the wheel does not zoom");
     rig.release(rig.at(0, (0.8, 0.8)));
