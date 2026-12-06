@@ -408,7 +408,11 @@ layouts and watchlists that point at them) are rewritten to the form the old tag
 was running now names another Mac, so it waits for the user to take it over. Not verified on two real
 Macs; open tabs' portfolio cards may fall back to All Portfolios after the move. *Delete my iCloud data* is a separate, typed-confirmation action that only
 targets the bound account and forgets the binding only after iCloud confirms; other Macs pause and
-offer to upload again.
+offer to upload again. The question is kept (`sync.cloud_data_deleted`) until answered, because
+iCloud reports a deleted zone only once per checkpoint, and a catch-up from scratch in progress is
+dropped: an empty zone is not every item deleted one by one. The zone is created only while a Mac joins. A joined Mac
+whose upload finds no zone fetches first: a reported deletion pauses it, and only without one is the
+zone made (a Mac that joined with nothing to send never made it).
 
 ## Privacy
 

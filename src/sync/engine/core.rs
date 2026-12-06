@@ -207,6 +207,8 @@ pub struct SyncCore<T: SyncTransport> {
     /// months): the names iCloud is known to hold, listed by a fetch or saved by this Mac. iCloud does not replay deletions to a device that
     /// old, so whatever it no longer lists was deleted while this Mac was away.
     stale_seen: Option<HashSet<String>>,
+    /// A send found no zone: the first fetch asked from then on says whether it was deleted.
+    zone_check: Option<u64>,
     /// Why the last requested deletion failed.
     cloud_delete_error: Option<String>,
 }
@@ -257,6 +259,7 @@ impl<T: SyncTransport> SyncCore<T> {
             scripts: None,
             cloud_delete: CloudDelete::Idle,
             stale_seen: None,
+            zone_check: None,
             cloud_delete_error: None,
         }
     }
@@ -288,6 +291,9 @@ impl<T: SyncTransport> SyncCore<T> {
             return;
         }
         self.started = true;
+        if lock(&self.store).cloud_data_deleted() {
+            self.pause = Some(PauseReason::RemoteDataDeleted);
+        }
         // Records an earlier launch had to set aside (a kind, schema or value it did not know)
         // are looked at again, now that this one may.
         let waiting = {
@@ -782,13 +788,30 @@ impl<T: SyncTransport> SyncCore<T> {
         match self.state().and_then(|s| s.account_hash) {
             None => self.effects.push(Effect::NeedsBinding { user_hash }),
             Some(bound) if bound == user_hash => {
-                self.transport.send(TransportCommand::EnsureZone);
+                // Only while joining. Later a missing zone means the data was deleted, and
+                // asking for it again would undo that before the user has been asked.
+                if !self.state().is_some_and(|s| s.initial_sync_done) {
+                    self.transport.send(TransportCommand::EnsureZone);
+                }
                 self.request_fetch();
             }
             Some(_) => {
                 self.pause = Some(PauseReason::AccountChanged);
                 self.effects.push(Effect::AccountMismatch { user_hash });
             }
+        }
+    }
+
+    /// Another Mac deleted the data in iCloud: nothing local goes, and nothing is sent until the
+    /// user answers. A catch-up in progress has nothing left to compare with, and would take
+    /// the empty zone for everything having been deleted one by one.
+    fn pause_for_deleted_data(&mut self) {
+        self.pause = Some(PauseReason::RemoteDataDeleted);
+        self.stale_seen = None;
+        self.zone_check = None;
+        let kept = lock(&self.store).set_cloud_data_deleted();
+        if let Err(error) = kept {
+            self.note_store_error("remember that iCloud's data was deleted", &error);
         }
     }
 
@@ -806,9 +829,7 @@ impl<T: SyncTransport> SyncCore<T> {
             {
                 self.transport.send(TransportCommand::EnsureZone);
             }
-            ZoneEvent::Deleted | ZoneEvent::Purged => {
-                self.pause = Some(PauseReason::RemoteDataDeleted);
-            }
+            ZoneEvent::Deleted | ZoneEvent::Purged => self.pause_for_deleted_data(),
             ZoneEvent::EncryptedDataReset => {
                 let store = lock(&self.store);
                 let forgot = store.forget_cloud_state();
@@ -827,7 +848,12 @@ impl<T: SyncTransport> SyncCore<T> {
     /// while it keeps happening. (Waiting for a per-record result that never comes would leave them
     /// "in flight" until the next launch.)
     fn on_send_failed(&mut self, kind: ErrorKind, message: String) {
-        self.on_error(kind, message);
+        if matches!(classify(kind, 0, 0, None), Disposition::EnsureZone) {
+            self.last_error = Some((kind, message));
+            self.on_zone_missing_for_send();
+        } else {
+            self.on_error(kind, message);
+        }
         self.forget_inflight();
         let delay = super::outbox::backoff_ms(self.send_failures, 0, None);
         self.send_failures = self.send_failures.saturating_add(1);
@@ -853,11 +879,38 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 
     /// Does what an error of this kind calls for. False when there is nothing to do but tell.
+    /// iCloud refused a send because the zone is not there. While joining it is simply made.
+    /// Later it may have been deleted by another Mac, which only a fetch can tell.
+    fn on_zone_missing_for_send(&mut self) {
+        if !self.state().is_some_and(|s| s.initial_sync_done) {
+            self.transport.send(TransportCommand::EnsureZone);
+        } else if self.pause.is_none() {
+            self.zone_check.get_or_insert(self.next_fetch);
+            self.start_fetch(true);
+        }
+    }
+
+    /// A fetch has ended without reporting the zone deleted. If it was asked after a send
+    /// missed the zone, the zone was never there: make it.
+    fn settle_zone_check(&mut self, fetch: u64) {
+        let Some(from) = self.zone_check else { return };
+        if self.pause.is_some() {
+            self.zone_check = None;
+        } else if fetch >= from {
+            self.zone_check = None;
+            self.transport.send(TransportCommand::EnsureZone);
+        } else {
+            self.start_fetch(true);
+        }
+    }
+
     fn recover_from(&mut self, kind: ErrorKind) -> bool {
         match classify(kind, 0, 0, None) {
             Disposition::WaitForAccount => self.account = Account::Unavailable,
             Disposition::StaleToken => self.restart_from_scratch(),
-            Disposition::EnsureZone => self.transport.send(TransportCommand::EnsureZone),
+            Disposition::EnsureZone if self.pause.is_none() => {
+                self.transport.send(TransportCommand::EnsureZone);
+            }
             _ => return false,
         }
         true
@@ -1096,6 +1149,7 @@ impl<T: SyncTransport> SyncCore<T> {
             self.fetched_through = mark;
             self.fetch_mark = None;
         }
+        self.settle_zone_check(id);
         self.flush_state();
         self.refetch_if_asked();
     }
@@ -1329,7 +1383,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 self.retry_later(row.seq, now + delay, &failure);
             }
             Disposition::EnsureZone => {
-                self.transport.send(TransportCommand::EnsureZone);
+                self.on_zone_missing_for_send();
                 let delay = super::outbox::backoff_ms(attempts, row.seq, None);
                 self.retry_later(row.seq, now + delay, &failure);
             }
