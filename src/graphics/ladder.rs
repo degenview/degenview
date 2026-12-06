@@ -52,6 +52,31 @@ pub const LADDER: &[Rung] = &[
     },
 ];
 
+/// `LADDER` with the rung for `preferred` moved to the front, so Settings ▸ Graphics names the
+/// first try and the rest stay the fallbacks. No preference, or one no rung offers, is the ladder as
+/// it is. Leaked once per launch: it is chosen once, and the session wants a `'static` slice.
+pub fn preferring(preferred: Option<Backends>) -> &'static [Rung] {
+    match preferred.and_then(|backends| moved_first(LADDER, backends)) {
+        Some(order) => Box::leak(order.into_boxed_slice()),
+        None => LADDER,
+    }
+}
+
+/// `ladder` with the rung that probes `backends` moved to the front; `None` when no rung does.
+fn moved_first(ladder: &[Rung], backends: Backends) -> Option<Vec<Rung>> {
+    let first = ladder.iter().position(|rung| rung.backends == backends)?;
+    let mut order: Vec<Rung> = ladder
+        .iter()
+        .map(|rung| Rung {
+            name: rung.name,
+            backends: rung.backends,
+        })
+        .collect();
+    let chosen = order.remove(first);
+    order.insert(0, chosen);
+    Some(order)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,5 +88,64 @@ mod tests {
             assert!(!rung.backends.is_empty(), "{} probes nothing", rung.name);
             assert!(LADDER[..at].iter().all(|other| other.name != rung.name));
         }
+    }
+
+    #[test]
+    fn a_preferred_backend_goes_first_and_the_others_stay_in_order() {
+        for rung in LADDER {
+            let order = preferring(Some(rung.backends));
+            assert_eq!(order.len(), LADDER.len());
+            assert_eq!(order[0].name, rung.name);
+            let rest: Vec<_> = order[1..].iter().map(|other| other.name).collect();
+            let expected: Vec<_> = LADDER
+                .iter()
+                .filter(|other| other.name != rung.name)
+                .map(|other| other.name)
+                .collect();
+            assert_eq!(rest, expected);
+        }
+    }
+
+    #[test]
+    fn no_preference_or_an_unknown_one_keeps_the_ladder() {
+        assert_eq!(preferring(None).len(), LADDER.len());
+        assert_eq!(preferring(None)[0].name, LADDER[0].name);
+        assert_eq!(
+            preferring(Some(Backends::BROWSER_WEBGPU))[0].name,
+            LADDER[0].name
+        );
+    }
+
+    /// The point of making Settings' choice a rung: when it does not start, the next start (and
+    /// this one) takes the platform's own order, and the choice is not tried again on this build.
+    #[test]
+    fn a_preferred_backend_that_does_not_start_is_skipped_like_any_rung() {
+        use super::super::record::Record;
+        let ladder = [
+            Rung {
+                name: "dx12",
+                backends: Backends::DX12,
+            },
+            Rung {
+                name: "gl",
+                backends: Backends::GL,
+            },
+            Rung {
+                name: "vulkan",
+                backends: Backends::VULKAN,
+            },
+        ];
+        let order = moved_first(&ladder, Backends::VULKAN).expect("a rung probes Vulkan");
+        let mut record = Record::default();
+        let first = record.select(&order, "launch-1");
+        assert_eq!(first.rung.name, "vulkan", "the choice goes first");
+        let attempt = first.attempt.clone();
+        record.fail(&attempt);
+        let second = record.select(&order, "launch-1");
+        assert_eq!(second.rung.name, "dx12", "then the platform's own order");
+        // A launch that died in the driver leaves its mark: the next one skips it as well.
+        let mut next = Record::open(record.clone(), "");
+        let third = next.select(&order, "launch-2");
+        assert_ne!(third.rung.name, "vulkan");
     }
 }
