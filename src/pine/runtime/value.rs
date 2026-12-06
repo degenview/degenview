@@ -170,6 +170,13 @@ impl RuntimeValue {
             Self::Float(value)
         }
     }
+
+    /// `int(x)`: the number cut toward zero. `na`, a value that is not a number and an infinity
+    /// have no integer.
+    pub fn truncated(&self) -> Self {
+        self.number()
+            .map_or(Self::Na, |number| Self::Int(number.trunc() as i64))
+    }
 }
 
 /// Absent → `fallback`; a color → itself; `na` (or anything else) → no color.
@@ -192,6 +199,22 @@ mod tests {
         assert_eq!(RuntimeValue::String("x".into()).number(), None);
         assert_eq!(RuntimeValue::Float(2.5).int_value(), None);
         assert_eq!(RuntimeValue::Float(3.0).int_value(), Some(3));
+    }
+
+    #[test]
+    fn int_cuts_toward_zero_and_has_none_for_what_is_not_a_finite_number() {
+        for (value, want) in [
+            (RuntimeValue::Float(0.5), RuntimeValue::Int(0)),
+            (RuntimeValue::Float(-0.5), RuntimeValue::Int(0)),
+            (RuntimeValue::Float(2.9), RuntimeValue::Int(2)),
+            (RuntimeValue::Float(-2.9), RuntimeValue::Int(-2)),
+            (RuntimeValue::Int(7), RuntimeValue::Int(7)),
+            (RuntimeValue::Float(f64::INFINITY), RuntimeValue::Na),
+            (RuntimeValue::Na, RuntimeValue::Na),
+            (RuntimeValue::String("1".into()), RuntimeValue::Na),
+        ] {
+            assert_eq!(value.truncated(), want, "{value:?}");
+        }
     }
 
     #[test]
