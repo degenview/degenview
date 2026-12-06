@@ -2,13 +2,14 @@
 //!
 //! Its concerns are beside this file: `auth` (the cookie and crumb Yahoo asks of some requests,
 //! and the one place every request is sent through), `wire` (the answers' shapes), `klines`
-//! (candles), `search` (symbol search) and `quotes` (watchlist prices). The request flow and
+//! (candles), `splits` (what Yahoo leaves unadjusted in them), `search` (symbol search) and `quotes` (watchlist prices). The request flow and
 //! wire formats are adapted from yfinance-rs (MIT), see `NOTICE.md`.
 
 mod auth;
 mod klines;
 mod quotes;
 mod search;
+mod splits;
 #[cfg(test)]
 mod tests;
 mod wire;

@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Intraday candles from Yahoo Finance are now adjusted for stock splits everywhere, in older history and replay too, and so is their volume.",
+      "de": "Intraday-Kerzen von Yahoo Finance sind jetzt überall um Aktiensplits bereinigt, auch im älteren Verlauf und im Replay, ebenso ihr Volumen.",
+      "es": "Las velas intradía de Yahoo Finance ahora están ajustadas por los splits de acciones en todas partes, también en el historial antiguo y en la repetición, y su volumen también.",
+      "ru": "Внутридневные свечи Yahoo Finance теперь везде скорректированы с учётом дробления и консолидации акций, в том числе в старой истории и в симуляторе рынка, и их объём тоже.",
+      "zh": "来自 Yahoo Finance 的分时 K 线现在在任何地方（包括较早的历史和回放）都已按股票拆分进行调整，成交量也是如此。"
+    }
+  }
+]
