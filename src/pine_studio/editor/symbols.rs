@@ -25,10 +25,12 @@
 //!   completion, and a name it cannot type is left untyped, never guessed.
 
 use crate::i18n::tr;
+use crate::pine::check::builtin_overloads::{self, Callee};
 use crate::pine::check::identifier_rules;
 use crate::pine::compiler::symbol_catalog;
 use crate::pine::syntax::lexer::Lexer;
 use crate::pine::syntax::token::{Token, TokenKind};
+use std::collections::HashMap;
 use std::ops::Range;
 
 pub type SymbolId = usize;
@@ -112,6 +114,8 @@ pub struct SymbolTable {
     pub types: Vec<TypeInfo>,
     /// Where each statement's tokens sit, and the scope they read in.
     statement_scopes: Vec<(Range<usize>, ScopeId)>,
+    /// Functions named like a builtin with a call that only the run can give to one of the two.
+    undecided: Vec<SymbolId>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -409,6 +413,12 @@ impl SymbolTable {
         new_name: &str,
     ) -> Result<Vec<(Range<usize>, String)>, RenameError> {
         check_name(new_name)?;
+        // Under another name the call could no longer fall to the builtin.
+        if new_name != self.symbols[id].name
+            && self.group(id).iter().any(|s| self.undecided.contains(s))
+        {
+            return Err(RenameError::Conflict);
+        }
         let edits: Vec<(Range<usize>, String)> = self
             .occurrences(id)
             .into_iter()
@@ -482,6 +492,16 @@ pub fn check_name(name: &str) -> Result<(), RenameError> {
     Ok(())
 }
 
+/// `tokens` without the keywords of types, which in a type position spell the type, not a use of
+/// a variable or function that is named like it.
+fn without_type_keywords(tokens: &[Tok]) -> Vec<Tok> {
+    tokens
+        .iter()
+        .filter(|token| !token.is_type_word())
+        .cloned()
+        .collect()
+}
+
 /// A lexed token with its range in characters.
 #[derive(Clone)]
 struct Tok {
@@ -490,11 +510,15 @@ struct Tok {
 }
 
 impl Tok {
+    /// The name this token spells: an identifier or a type keyword (`int = 1`, `int(x) => …`),
+    /// the parser's rule (`TokenKind::declared_name`).
     fn name(&self) -> Option<&str> {
-        match &self.kind {
-            TokenKind::Identifier(name) => Some(name),
-            _ => None,
-        }
+        self.kind.declared_name()
+    }
+
+    /// Whether this token is the type word of a declaration, in front of the name it declares.
+    fn is_type_word(&self) -> bool {
+        matches!(self.kind, TokenKind::TypeKeyword(_))
     }
 
     fn is_word(&self, word: &str) -> bool {
@@ -549,6 +573,7 @@ pub fn analyze(source: &str) -> SymbolTable {
         statements: &statements,
         chars: &chars,
         current_type: None,
+        builtin_calls: builtin_calls(source),
     };
     builder.table.scopes.push(Scope {
         parent: None,
@@ -560,6 +585,23 @@ pub fn analyze(source: &str) -> SymbolTable {
         .references
         .sort_by_key(|r| (r.range.start, r.range.end));
     builder.table
+}
+
+/// [`builtin_overloads::calls`] with the editor's character offsets.
+fn builtin_calls(source: &str) -> HashMap<usize, Callee> {
+    let by_unit = builtin_overloads::calls(source);
+    if by_unit.is_empty() {
+        return by_unit;
+    }
+    let mut unit = 0;
+    let mut by_character = HashMap::new();
+    for (index, character) in source.chars().enumerate() {
+        if let Some(choice) = by_unit.get(&unit) {
+            by_character.insert(index, *choice);
+        }
+        unit += character.len_utf16();
+    }
+    by_character
 }
 
 fn statements(chars: &[char], tokens: &[Token]) -> Vec<Statement> {
@@ -632,6 +674,8 @@ struct Builder<'a> {
     chars: &'a [char],
     /// The `type` whose field lines are being read.
     current_type: Option<usize>,
+    /// `builtin_overloads::calls`, by character.
+    builtin_calls: HashMap<usize, Callee>,
 }
 
 impl Builder<'_> {
@@ -744,7 +788,11 @@ impl Builder<'_> {
                         .filter(|before| *before == 0 || tokens[*before - 1].kind != TokenKind::Dot)
                         .and_then(|before| {
                             let name = tokens[before].name()?;
-                            self.lookup(scope, name, true, tokens[before].range.start, false)
+                            let at = tokens[before].range.start;
+                            if self.builtin_calls.get(&at) == Some(&Callee::Builtin) {
+                                return None;
+                            }
+                            self.lookup(scope, name, true, at, false)
                         });
                     calls.push(callee);
                 }
@@ -788,8 +836,20 @@ impl Builder<'_> {
                 continue;
             }
             let callable = next == Some(&TokenKind::LeftParen);
+            // A call that shares a builtin's name may be the builtin's, which is not ours.
+            let choice = self
+                .builtin_calls
+                .get(&token.range.start)
+                .copied()
+                .filter(|_| callable);
+            if choice == Some(Callee::Builtin) {
+                continue;
+            }
             if let Some(symbol) = self.lookup(scope, name, callable, position, false) {
                 self.reference(token.range.clone(), symbol);
+                if choice == Some(Callee::Either) {
+                    self.table.undecided.push(symbol);
+                }
             }
         }
     }
@@ -984,12 +1044,14 @@ impl Builder<'_> {
             let written = self.written_type(&tokens[..index]);
             self.table.types[owner].fields.push((field, written));
         }
-        let rest: Vec<Tok> = tokens
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| Some(*i) != name)
-            .map(|(_, t)| t.clone())
-            .collect();
+        let rest = match name {
+            Some(at) => {
+                let mut rest = without_type_keywords(&tokens[..at]);
+                rest.extend_from_slice(&tokens[at + 1..]);
+                rest
+            }
+            None => without_type_keywords(tokens),
+        };
         self.uses(&rest, scope);
     }
 
@@ -1072,12 +1134,8 @@ impl Builder<'_> {
             .checked_sub(1)
             .and_then(|i| tokens[i].name().map(|n| (i, n)))?;
         // The type words and the default value read in the enclosing scope.
-        let outside: Vec<Tok> = tokens
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i != name.0)
-            .map(|(_, t)| t.clone())
-            .collect();
+        let mut outside = without_type_keywords(&tokens[..name.0]);
+        outside.extend_from_slice(&tokens[name.0 + 1..]);
         self.uses(&outside, outer);
         let range = tokens[name.0].range.clone();
         let type_name = self.written_type(&tokens[..name.0]);
@@ -1122,8 +1180,16 @@ impl Builder<'_> {
         };
         // The names before `=` / `in`: one identifier, or a tuple of them.
         let names: Vec<usize> = if tokens[split - 1].kind == TokenKind::RightBracket {
+            // A name is followed by `,` or `]`; one followed by a name is a type (`[int i, x]`).
             (1..split)
-                .filter(|i| tokens[*i].name().is_some() && tokens[*i - 1].kind != TokenKind::Dot)
+                .filter(|i| {
+                    tokens[*i].name().is_some()
+                        && tokens[*i - 1].kind != TokenKind::Dot
+                        && matches!(
+                            tokens[*i + 1].kind,
+                            TokenKind::Comma | TokenKind::RightBracket
+                        )
+                })
                 .collect()
         } else {
             tokens[split - 1]
@@ -1209,9 +1275,10 @@ impl Builder<'_> {
         });
         match target {
             Some(position) => {
-                // Type words before the name are uses; the name is the declaration.
+                // Type words before the name are uses (`Zone`); a type's keyword is no use of a
+                // variable of its name. The name is the declaration.
                 let before: Vec<Tok> = left[..position].to_vec();
-                self.uses(&before, scope);
+                self.uses(&without_type_keywords(&before), scope);
                 let token = &left[position];
                 if let Some(name) = token.name() {
                     let written = self
@@ -1627,14 +1694,117 @@ mod tests {
     #[test]
     fn rename_refuses_builtins_keywords_and_junk() {
         let source = script("aa = 1\nplot(aa)\n");
-        for bad in [
-            "close", "ta.sma", "plot", "if", "1a", "a b", "", "in", "true",
-        ] {
+        for bad in ["close", "ta.sma", "if", "1a", "a b", "", "in", "true"] {
             assert!(
                 matches!(renamed(&source, "aa", 0, bad), Err(RenameError::Invalid(_))),
                 "{bad:?}"
             );
         }
+    }
+
+    #[test]
+    fn rename_a_function_of_a_builtins_name_leaves_the_builtins_calls() {
+        let source = script("nz(string a) => str.length(a)\nx = nz(\"ab\")\ny = nz(5)\n");
+        let renamed = renamed(&source, "nz", 0, "custom").unwrap();
+        assert!(renamed.contains("custom(string a)"), "{renamed}");
+        assert!(renamed.contains("x = custom(\"ab\")"), "{renamed}");
+        assert!(renamed.contains("y = nz(5)"), "{renamed}");
+    }
+
+    #[test]
+    fn rename_refuses_a_function_the_run_may_trade_for_the_builtin() {
+        let source = script("same(x) => x\nfixnan(string s) => 1.0\ny = fixnan(same(close))\n");
+        assert!(matches!(
+            renamed(&source, "fixnan", 0, "custom"),
+            Err(RenameError::Conflict)
+        ));
+    }
+
+    #[test]
+    fn a_type_keyword_names_a_counter_a_tuple_element_and_a_function() {
+        let source = script(
+            "f() => [1, 2]\n[int, b] = f()\nfor float = 0 to 2\n    plot(float + int)\n\
+             for string in array.from(1)\n    plot(string)\nbool(x) => x\nplot(bool(1))\n",
+        );
+        let kinds = declared(&analyze(&source));
+        assert_eq!(kinds["int"], Kind::Variable);
+        assert_eq!(kinds["float"], Kind::LoopVariable);
+        assert_eq!(kinds["string"], Kind::LoopVariable);
+        assert_eq!(kinds["bool"], Kind::Function);
+        assert_eq!(
+            definition(&source, "int)", 0),
+            Some(at(&source, "int", 0)),
+            "the tuple element"
+        );
+        assert_eq!(
+            definition(&source, "float +", 0),
+            Some(at(&source, "float", 0)),
+            "the counter"
+        );
+        assert_eq!(
+            definition(&source, "string)", 0),
+            Some(at(&source, "string", 0)),
+            "the element"
+        );
+        assert_eq!(
+            definition(&source, "bool(1", 0),
+            Some(at(&source, "bool", 0)),
+            "the call of the function"
+        );
+        let with_parameters = script("f(int, float x = 1.0) => int + x\nplot(f(2))\n");
+        let kinds = declared(&analyze(&with_parameters));
+        assert_eq!(kinds["int"], Kind::Parameter);
+        assert_eq!(kinds["x"], Kind::Parameter);
+        assert_eq!(
+            definition(&with_parameters, "int +", 0),
+            Some(at(&with_parameters, "int", 0))
+        );
+        let renamed = renamed(&source, "int", 0, "left").unwrap();
+        assert!(renamed.contains("[left, b] = f()"), "{renamed}");
+        assert!(renamed.contains("float + left"), "{renamed}");
+    }
+
+    #[test]
+    fn a_type_written_before_a_name_is_no_use_of_a_variable_named_like_it() {
+        let source = script(
+            "float = 1.0\nfloat x = 2.0\nf(float p) => p\ntype T\n    float y = float\n\
+             plot(float + x + f(1.0))\n",
+        );
+        let table = analyze(&source);
+        let variable = table.symbol_at(at(&source, "float", 0)).unwrap();
+        // The declaration and the two reads: the default of the field, and the plot.
+        assert_eq!(table.occurrences(variable).len(), 3);
+        for annotation in ["float x", "float p", "float y"] {
+            assert!(
+                table.definition_of(at(&source, annotation, 0)).is_none(),
+                "{annotation}"
+            );
+        }
+    }
+
+    #[test]
+    fn renaming_a_counter_named_like_a_type_leaves_the_casts_and_annotations() {
+        let source = script(
+            "s = 0\nfor int = 0 to 2\n    int x = int(1.5) + int\n    s += x\nfloat y = float(s)\nplot(y)\n",
+        );
+        let counter = renamed(&source, "int", 0, "n").unwrap();
+        assert!(counter.contains("for n = 0 to 2"), "{counter}");
+        assert!(counter.contains("int x = int(1.5) + n"), "{counter}");
+        assert!(counter.contains("float y = float(s)"), "{counter}");
+        // A function of the keyword's name takes the calls, and only the calls.
+        let source = script("int(x) => x + 1\nint y = int(2)\nplot(y)\n");
+        let function = renamed(&source, "int", 0, "inc").unwrap();
+        assert!(function.contains("inc(x) => x + 1"), "{function}");
+        assert!(function.contains("int y = inc(2)"), "{function}");
+    }
+
+    #[test]
+    fn a_typed_name_in_a_tuple_loop_is_the_type() {
+        let source = script("for [int i, float x] in array.from(1)\n    plot(i + x)\n");
+        let kinds = declared(&analyze(&source));
+        assert!(!kinds.contains_key("int") && !kinds.contains_key("float"));
+        assert_eq!(kinds["i"], Kind::LoopVariable);
+        assert_eq!(kinds["x"], Kind::LoopVariable);
     }
 
     #[test]

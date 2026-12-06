@@ -1,3 +1,4 @@
+use crate::market::contract::{self, Contract, ContractKind};
 use crate::market::grammar;
 use crate::market::grammar::biquote;
 use crate::market::index::{self, StockIndex};
@@ -177,6 +178,9 @@ impl DataSource {
         if self.index(symbol).is_some() {
             return Some(index::DECIMALS);
         }
+        if let Some(contract) = self.contract(symbol) {
+            return Some(contract.decimals);
+        }
         if !self.is_forex() && self.biquote_class(symbol) != Some(biquote::Class::Forex) {
             return None;
         }
@@ -207,6 +211,13 @@ impl DataSource {
     /// The stock market index `symbol` names on this source: Yahoo's `^GSPC`.
     pub fn index(self, symbol: &str) -> Option<&'static StockIndex> {
         (self == Self::Yahoo).then(|| index::find(symbol)).flatten()
+    }
+
+    /// The future or currency pair `symbol` names on this source: Yahoo's `GC=F` and `EURUSD=X`.
+    pub fn contract(self, symbol: &str) -> Option<&'static Contract> {
+        (self == Self::Yahoo)
+            .then(|| contract::find(symbol))
+            .flatten()
     }
 
     /// What kind of market `symbol` is on biquote, whose markets are not all of one kind; `None`
@@ -245,12 +256,14 @@ impl DataSource {
     }
 
     /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
-    /// reports a volume, and it is not an index with none of its own in bars of that length.
+    /// reports a volume, and it is not an index with none of its own in bars of that length, nor
+    /// a currency pair.
     pub fn provides_volume(self, symbol: &str, timeframe: Timeframe) -> bool {
         self.reports_volume()
             && self
                 .index(symbol)
                 .is_none_or(|index| index.has_volume(timeframe.is_intraday()))
+            && self.contract(symbol).is_none_or(Contract::has_volume)
     }
 
     /// Whether this source reports a volume per candle at all: turnover, or for Oanda and most of
@@ -284,10 +297,10 @@ impl DataSource {
     }
 
     /// Whether `symbol` is a share of a US company or fund: what has a company behind it, a logo,
-    /// corporate events and a pre and post market, and what a portfolio can hold. An index of the
-    /// same source is none.
+    /// corporate events and a pre and post market, and what a portfolio can hold. An index, a
+    /// future or a currency pair of the same source is none.
     pub fn is_stock(self, symbol: &str) -> bool {
-        self.trades_us_session() && self.index(symbol).is_none()
+        self.trades_us_session() && self.index(symbol).is_none() && self.contract(symbol).is_none()
     }
 
     /// Whether an order for `symbol` is of whole units: the markets of a stock source, and the
@@ -301,6 +314,11 @@ impl DataSource {
         let class = self.biquote_class(symbol);
         if self.index(symbol).is_some() || class == Some(biquote::Class::Index) {
             "index"
+        } else if let Some(contract) = self.contract(symbol) {
+            match contract.kind {
+                ContractKind::Future => "futures",
+                ContractKind::Currency => "forex",
+            }
         } else if class == Some(biquote::Class::Forex) {
             "forex"
         } else if class == Some(biquote::Class::Stock) || self.trades_us_session() {
@@ -378,6 +396,9 @@ impl DataSource {
     /// What a market's prices are in: the quote its pair spells out, else US dollars, which is
     /// what stocks, aggregators' coins, DEX pools and prediction markets are priced in.
     pub fn price_currency(self, symbol: &str) -> String {
+        if let Some(contract) = self.contract(symbol) {
+            return contract.currency.to_owned();
+        }
         self.quote_asset(symbol).unwrap_or_else(|| "USD".to_owned())
     }
 
@@ -554,6 +575,36 @@ mod tests {
         // The list is Yahoo's: another source's market of that name is not one.
         assert!(DataSource::Alpaca.index("^GSPC").is_none());
         assert_eq!(DataSource::Binance.syminfo_kind("BTCUSDT"), "crypto");
+    }
+
+    #[test]
+    fn a_future_or_a_currency_pair_of_yahoo_is_no_stock_and_keeps_the_forex_day() {
+        use crate::market::bucket::Grid;
+        let yahoo = DataSource::Yahoo;
+        for (symbol, kind, currency, volume, places) in [
+            ("GC=F", "futures", "USD", true, 2),
+            ("cl=f", "futures", "USD", true, 2),
+            ("EURUSD=X", "forex", "USD", false, 5),
+            ("USDJPY=X", "forex", "JPY", false, 3),
+        ] {
+            assert!(!yahoo.is_stock(symbol), "{symbol}");
+            assert!(!yahoo.has_extended_hours(symbol), "{symbol}");
+            assert!(!yahoo.is_index(symbol), "{symbol}");
+            assert_eq!(yahoo.market_grid(symbol), Grid::Forex, "{symbol}");
+            assert_eq!(yahoo.syminfo_kind(symbol), kind, "{symbol}");
+            assert_eq!(yahoo.price_currency(symbol), currency, "{symbol}");
+            assert_eq!(yahoo.written_currency(symbol).as_deref(), Some(currency));
+            assert_eq!(yahoo.quoted_decimals(symbol), Some(places), "{symbol}");
+            for timeframe in [Timeframe::MINUTE_30, Timeframe::DAY_1, Timeframe::WEEK_1] {
+                assert_eq!(yahoo.provides_volume(symbol, timeframe), volume, "{symbol}");
+            }
+            assert_eq!(yahoo.data_delay(symbol), None, "{symbol}");
+        }
+        // Stocks keep theirs, and the list is Yahoo's.
+        assert_eq!(yahoo.market_grid("AAPL"), Grid::UsEquities);
+        assert_eq!(DataSource::Alpaca.market_grid("GC=F"), Grid::UsEquities);
+        assert!(DataSource::Alpaca.contract("GC=F").is_none());
+        assert!(DataSource::Oanda.contract("EURUSD=X").is_none());
     }
 
     #[test]

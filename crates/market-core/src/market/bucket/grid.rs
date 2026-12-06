@@ -230,11 +230,16 @@ impl Grid {
     /// Whether every bucket of `base` candles lies in the session grid of `target`: a base length
     /// that divides the open's offset into the day and the session's length, so a base bucket never
     /// straddles the open, a target bucket's start or the close. Always true on the UTC grid. On the
-    /// forex grid only a base that divides the hour: the rollover is 21:00 or 22:00 UTC as New York
-    /// changes its clocks, so a provider's longer bars (cut on the UTC day) straddle its buckets.
+    /// forex grid only a base that divides the hour, and a day: the rollover is 21:00 or 22:00 UTC
+    /// as New York changes its clocks, so a provider's longer bars (cut on the UTC day) straddle its
+    /// buckets. A day is the one longer bar taken whole, as the trading day it is dated by
+    /// ([`Grid::dated_ms`]): Yahoo's, for a future (cut on that day) and a currency pair (cut two
+    /// hours from it). A provider that cuts its days on the UTC clock offers none here.
     fn aligns(self, base: Timeframe) -> bool {
         match self {
-            Self::Forex => base.is_intraday() && HOUR_MS % base.nominal_ms() == 0,
+            Self::Forex => {
+                base == Timeframe::DAY_1 || base.is_intraday() && HOUR_MS % base.nominal_ms() == 0
+            }
             // Both runs of the day, and a half day's shorter second one.
             Self::CboeFull => {
                 !self.anchors(base)
