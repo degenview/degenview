@@ -98,6 +98,9 @@ pub struct IbkrSnapshot {
     pub data_columns: Arc<DataColumns>,
     /// The page's tables: which are shown, in what order and under what names. Local-only.
     pub views: Arc<BrokerViews>,
+    /// Bumped whenever the statement, the raw-table columns or the views change. A page keeps the
+    /// measured widths of a statement and measures them again only when this number moves.
+    pub revision: u64,
     /// What the account was worth in dollars, when the app's rate service could convert the
     /// statement's own figure: drawn beside it as an estimate.
     pub nav_usd: Option<NavInUsd>,
@@ -175,6 +178,7 @@ impl IbkrHost {
             token_saved,
             data_columns: Arc::new(data_columns),
             views: Arc::new(views),
+            revision: 1,
             ..IbkrSnapshot::default()
         };
         // A statement is only shown while the token that read it is still saved: removing the token
@@ -204,6 +208,11 @@ impl IbkrHost {
         self.snapshot.clone()
     }
 
+    /// Moves the page's measurement cache past what it last saw.
+    fn bump(&mut self) {
+        self.snapshot.revision = self.snapshot.revision.wrapping_add(1);
+    }
+
     /// The positions of the last statement, for the cost-basis line a chart draws.
     pub fn positions(&self) -> Option<Arc<ParsedPositions>> {
         self.snapshot.positions.clone()
@@ -215,6 +224,7 @@ impl IbkrHost {
     pub fn plant_statement(&mut self, positions: ParsedPositions) {
         self.snapshot.read_at = Some(now_ms());
         self.snapshot.positions = Some(Arc::new(positions));
+        self.bump();
     }
 
     /// Plants the report a fetch would have kept, so a test can draw the data panel without a
@@ -222,6 +232,7 @@ impl IbkrHost {
     #[cfg(test)]
     pub fn plant_report(&mut self, report: Report) {
         self.snapshot.report = Some(Arc::new(report));
+        self.bump();
     }
 
     /// Plants the dollars the app's rate service made of the statement's figure, so a test draws the
@@ -250,6 +261,7 @@ impl IbkrHost {
         data.set_section(section, choices);
         self.save_setting(DATA_COLUMNS, &data);
         self.snapshot.data_columns = Arc::new(data);
+        self.bump();
     }
 
     /// Saves the page's views. The built-ins this version knows are merged in first, so a new table
@@ -258,6 +270,7 @@ impl IbkrHost {
         let views = views.merged();
         self.save_setting(VIEWS, &views);
         self.snapshot.views = Arc::new(views);
+        self.bump();
     }
 
     /// The Flex token, saved to the secret store. An empty one removes it.
@@ -285,6 +298,7 @@ impl IbkrHost {
         self.snapshot.positions = None;
         self.snapshot.report = None;
         self.snapshot.nav_usd = None;
+        self.bump();
         self.snapshot.read_at = None;
         self.snapshot.reading = false;
         if let Ok(store) = self.store.lock() {
@@ -395,6 +409,7 @@ impl IbkrHost {
                 self.snapshot.nav_usd = nav_usd;
                 self.snapshot.read_at = Some(read_at);
                 self.snapshot.problem = None;
+                self.bump();
             }
             (Err(error), _) => self.snapshot.problem = Some(problem_sentence(&error)),
         }

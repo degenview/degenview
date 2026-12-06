@@ -15,6 +15,7 @@ mod option_fills;
 mod positions;
 mod sold_options;
 mod summary;
+mod table_cache;
 mod trades;
 mod view_editor;
 mod views;
@@ -38,6 +39,8 @@ pub(super) struct Ibkr {
     data: data::DataState,
     /// Which tables the page shows, their order and their names.
     views: view_editor::ViewsState,
+    /// Measured table layouts, kept while the statement does not change.
+    tables: table_cache::TableCache,
 }
 
 impl Ibkr {
@@ -47,6 +50,7 @@ impl Ibkr {
             skips_open: false,
             data: data::DataState::default(),
             views: view_editor::ViewsState::default(),
+            tables: table_cache::TableCache::default(),
         }
     }
 
@@ -154,7 +158,7 @@ impl Ibkr {
         }
         // What the query carried, including a generic table for a section the typed tables below
         // cannot show.
-        let data = data::panel(ui, snapshot, &mut self.data);
+        let data = data::panel(ui, snapshot, &mut self.data, &mut self.tables);
         let change = data.change;
         if data.drawn {
             ui.add_space(18.0);
@@ -185,7 +189,7 @@ impl Ibkr {
             return (open_settings, change);
         };
 
-        views::page(ui, snapshot, report);
+        views::page(ui, snapshot, report, &mut self.tables);
         if snapshot.views.shown(ViewId::Trades) {
             trades::notes(ui, report);
         }

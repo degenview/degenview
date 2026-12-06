@@ -4,6 +4,7 @@
 //!
 //! The typed table stays as the fallback for a statement stored before the report was kept.
 
+use super::table_cache::{TableCache, ViewTable};
 use crate::clock::now_ms;
 use crate::host::ibkr::IbkrSnapshot;
 use crate::i18n::tr;
@@ -26,13 +27,22 @@ pub(super) fn draw(
     snapshot: &IbkrSnapshot,
     typed: &ParsedPositions,
     first: bool,
+    cache: &mut TableCache,
 ) -> bool {
     match id {
         ViewId::Positions => {
             space(ui, first);
-            crate::ui::settings::card::section_title(ui, tr!("Current positions"), None);
+            crate::ui::settings::card::section_title(
+                ui,
+                view_title(snapshot, ViewId::Positions, tr!("Current positions")),
+                None,
+            );
             if let Some(raw) = &snapshot.report {
-                positions(ui, raw, typed);
+                let view = positions_view();
+                let table = cache.view(ui, snapshot, ViewId::Positions, |ui| {
+                    positions_table(ui, &view, raw)
+                });
+                draw_positions(ui, &view, raw, table, typed);
             } else if typed.positions.is_empty() {
                 super::positions::empty(ui, typed);
             } else {
@@ -47,7 +57,7 @@ pub(super) fn draw(
             space(ui, first);
             crate::ui::settings::card::section_title(
                 ui,
-                tr!("Options sold"),
+                view_title(snapshot, ViewId::SoldOptions, tr!("Options sold")),
                 Some(tr!(
                     "The contracts the account is still short, soonest expiry first; distance is \
                      from the statement's mark."
@@ -60,11 +70,15 @@ pub(super) fn draw(
             space(ui, first);
             crate::ui::settings::card::section_title(
                 ui,
-                tr!("Past trades"),
+                view_title(snapshot, ViewId::Trades, tr!("Past trades")),
                 Some(tr!("The fills the statement carries, newest first.")),
             );
             if let Some(raw) = &snapshot.report {
-                trades(ui, raw, typed);
+                let view = trades_view();
+                let table = cache.view(ui, snapshot, ViewId::Trades, |ui| {
+                    trades_table(ui, &view, raw)
+                });
+                draw_trades(ui, &view, raw, table, typed);
             } else if typed.trades.is_empty() {
                 super::trades::empty(ui, typed);
             } else {
@@ -74,50 +88,77 @@ pub(super) fn draw(
         }
         ViewId::OptionFills => {
             let view = option_fills_view();
-            let present = match &snapshot.report {
-                Some(raw) => has_rows(&view, raw),
-                None => !typed.option_fills.is_empty(),
-            };
-            if !present {
-                return false;
-            }
-            space(ui, first);
-            crate::ui::settings::card::section_title(
-                ui,
-                tr!("Option fills"),
-                Some(tr!(
-                    "The contracts the statement bought and sold, newest first."
-                )),
-            );
-            if let Some(raw) = &snapshot.report {
-                option_fills(ui, raw);
-            } else {
-                super::option_fills::table(ui, &typed.option_fills);
+            match &snapshot.report {
+                Some(raw) => {
+                    let table = cache.view(ui, snapshot, ViewId::OptionFills, |ui| {
+                        option_fills_table(ui, &view, raw)
+                    });
+                    if table.rows.is_empty() {
+                        return false;
+                    }
+                    space(ui, first);
+                    crate::ui::settings::card::section_title(
+                        ui,
+                        view_title(snapshot, ViewId::OptionFills, tr!("Option fills")),
+                        Some(tr!(
+                            "The contracts the statement bought and sold, newest first."
+                        )),
+                    );
+                    draw_option_fills(ui, &view, raw, table);
+                }
+                None => {
+                    if typed.option_fills.is_empty() {
+                        return false;
+                    }
+                    space(ui, first);
+                    crate::ui::settings::card::section_title(
+                        ui,
+                        view_title(snapshot, ViewId::OptionFills, tr!("Option fills")),
+                        Some(tr!(
+                            "The contracts the statement bought and sold, newest first."
+                        )),
+                    );
+                    super::option_fills::table(ui, &typed.option_fills);
+                }
             }
             true
         }
         ViewId::BondFills => {
             let view = bonds_view();
-            let present = match &snapshot.report {
-                Some(raw) => has_rows(&view, raw),
-                None => !typed.bond_fills.is_empty(),
-            };
-            if !present {
-                return false;
-            }
-            space(ui, first);
-            crate::ui::settings::card::section_title(
-                ui,
-                tr!("Bond fills"),
-                Some(tr!(
-                    "The bonds the statement bought and sold, newest first, each priced as a \
-                     percentage of its face value."
-                )),
-            );
-            if let Some(raw) = &snapshot.report {
-                bonds(ui, raw);
-            } else {
-                super::bonds::table(ui, &typed.bond_fills);
+            match &snapshot.report {
+                Some(raw) => {
+                    let table = cache.view(ui, snapshot, ViewId::BondFills, |ui| {
+                        bonds_table(ui, &view, raw)
+                    });
+                    if table.rows.is_empty() {
+                        return false;
+                    }
+                    space(ui, first);
+                    crate::ui::settings::card::section_title(
+                        ui,
+                        view_title(snapshot, ViewId::BondFills, tr!("Bond fills")),
+                        Some(tr!(
+                            "The bonds the statement bought and sold, newest first, each priced as \
+                             a percentage of its face value."
+                        )),
+                    );
+                    draw_bonds(ui, &view, raw, table);
+                }
+                None => {
+                    if typed.bond_fills.is_empty() {
+                        return false;
+                    }
+                    space(ui, first);
+                    crate::ui::settings::card::section_title(
+                        ui,
+                        view_title(snapshot, ViewId::BondFills, tr!("Bond fills")),
+                        Some(tr!(
+                            "The bonds the statement bought and sold, newest first, each priced as \
+                             a percentage of its face value."
+                        )),
+                    );
+                    super::bonds::table(ui, &typed.bond_fills);
+                }
             }
             true
         }
@@ -125,10 +166,15 @@ pub(super) fn draw(
 }
 
 /// Draws the page's visible views in their saved order, and says so when none is shown.
-pub(super) fn page(ui: &mut Ui, snapshot: &IbkrSnapshot, typed: &ParsedPositions) {
+pub(super) fn page(
+    ui: &mut Ui,
+    snapshot: &IbkrSnapshot,
+    typed: &ParsedPositions,
+    cache: &mut TableCache,
+) {
     let mut first = true;
     for view in snapshot.views.visible() {
-        if draw(ui, view.id, snapshot, typed, first) {
+        if draw(ui, view.id, snapshot, typed, first, cache) {
             first = false;
         }
     }
@@ -143,30 +189,42 @@ pub(super) fn page(ui: &mut Ui, snapshot: &IbkrSnapshot, typed: &ParsedPositions
     }
 }
 
+fn view_title<'a>(snapshot: &'a IbkrSnapshot, id: ViewId, default: &'a str) -> &'a str {
+    snapshot
+        .views
+        .views
+        .iter()
+        .find(|view| view.id == id)
+        .and_then(|view| view.title.as_deref())
+        .unwrap_or(default)
+}
+
 fn space(ui: &mut Ui, first: bool) {
     if !first {
         ui.add_space(20.0);
     }
 }
 
-fn has_rows(view: &StatementView, report: &Report) -> bool {
-    report
-        .section(&view.section)
-        .is_some_and(|section| !view.rows(section).is_empty())
-}
-
 /// The Positions table from the report's `Open Positions` section. The typed statement supplies
 /// the empty state, so a query that carried no section still says which one it lacked.
+#[cfg(test)]
 pub(super) fn positions(ui: &mut Ui, report: &Report, typed: &ParsedPositions) -> bool {
     let view = positions_view();
+    let table = positions_table(ui, &view, report);
+    draw_positions(ui, &view, report, &table, typed);
+    true
+}
+
+fn positions_table(ui: &Ui, view: &StatementView, report: &Report) -> ViewTable {
     let Some(section) = report.section(&view.section) else {
-        super::positions::empty(ui, typed);
-        return false;
+        return ViewTable::default();
     };
     let rows = view.rows(section);
     if rows.is_empty() {
-        super::positions::empty(ui, typed);
-        return true;
+        return ViewTable {
+            rows,
+            widths: Vec::new(),
+        };
     }
     let cells: Vec<Vec<Option<String>>> = rows
         .iter()
@@ -178,22 +236,48 @@ pub(super) fn positions(ui: &mut Ui, report: &Report, typed: &ParsedPositions) -
         })
         .collect();
     let minimum = [76.0, 170.0, 100.0, 120.0, 130.0];
+    let widths = view
+        .columns
+        .iter()
+        .enumerate()
+        .map(|(index, _)| {
+            let min = minimum.get(index).copied().unwrap_or(80.0);
+            table::texts_width_large(
+                ui,
+                min,
+                cells.iter().filter_map(|row| row[index].as_deref()),
+            )
+        })
+        .collect();
+    ViewTable { rows, widths }
+}
+
+fn draw_positions(
+    ui: &mut Ui,
+    view: &StatementView,
+    report: &Report,
+    table: &ViewTable,
+    typed: &ParsedPositions,
+) {
+    let Some(section) = report.section(&view.section) else {
+        super::positions::empty(ui, typed);
+        return;
+    };
+    if table.rows.is_empty() {
+        super::positions::empty(ui, typed);
+        return;
+    }
     let grow = [0.4, 1.2, 0.6, 0.8, 0.9];
     let right = [false, false, true, true, true];
     let columns: Vec<table::Col> = view
         .columns
         .iter()
+        .zip(&table.widths)
         .enumerate()
-        .map(|(index, column)| {
-            let min = minimum.get(index).copied().unwrap_or(80.0);
-            let width = table::texts_width_large(
-                ui,
-                min,
-                cells.iter().filter_map(|row| row[index].as_deref()),
-            );
+        .map(|(index, (column, width))| {
             table::owned_col(
                 column.title.clone(),
-                width,
+                *width,
                 grow.get(index).copied().unwrap_or(1.0),
                 right.get(index).copied().unwrap_or(false),
             )
@@ -203,10 +287,10 @@ pub(super) fn positions(ui: &mut Ui, report: &Report, typed: &ParsedPositions) -
         ui,
         "ibkr-positions-view",
         &columns,
-        rows.len(),
+        table.rows.len(),
         true,
         |ui, row, column| {
-            let source = rows[row];
+            let source = table.rows[row];
             let spec = &view.columns[column].spec;
             match spec {
                 CellSpec::Text(_) => {
@@ -248,20 +332,27 @@ pub(super) fn positions(ui: &mut Ui, report: &Report, typed: &ParsedPositions) -
             }
         },
     );
-    true
 }
 
 /// The Past trades table from the report's `Trades` section: the shares' fills, newest first.
+#[cfg(test)]
 pub(super) fn trades(ui: &mut Ui, report: &Report, typed: &ParsedPositions) -> bool {
     let view = trades_view();
+    let table = trades_table(ui, &view, report);
+    draw_trades(ui, &view, report, &table, typed);
+    true
+}
+
+fn trades_table(ui: &Ui, view: &StatementView, report: &Report) -> ViewTable {
     let Some(section) = report.section(&view.section) else {
-        super::trades::empty(ui, typed);
-        return false;
+        return ViewTable::default();
     };
     let rows = view.rows(section);
     if rows.is_empty() {
-        super::trades::empty(ui, typed);
-        return true;
+        return ViewTable {
+            rows,
+            widths: Vec::new(),
+        };
     }
     let whens: Vec<String> = rows
         .iter()
@@ -274,21 +365,43 @@ pub(super) fn trades(ui: &mut Ui, report: &Report, typed: &ParsedPositions) -> b
         .collect();
     let ticker = table::texts_width(ui, 72.0, tickers);
     let side = table::tags_width(ui, 56.0, [tr!("Buy"), tr!("Sell")]);
+    ViewTable {
+        rows,
+        widths: vec![when, ticker, side, 90.0, 110.0],
+    }
+}
+
+fn draw_trades(
+    ui: &mut Ui,
+    view: &StatementView,
+    report: &Report,
+    table: &ViewTable,
+    typed: &ParsedPositions,
+) {
+    let Some(section) = report.section(&view.section) else {
+        super::trades::empty(ui, typed);
+        return;
+    };
+    if table.rows.is_empty() {
+        super::trades::empty(ui, typed);
+        return;
+    }
+    let width = |index: usize, default: f32| table.widths.get(index).copied().unwrap_or(default);
     let columns = [
-        table::col(tr!("When"), when, 0.6, false),
-        table::col(tr!("Ticker"), ticker, 0.5, false),
-        table::col(tr!("Side"), side, 0.0, false),
-        table::col(tr!("Shares"), 90.0, 0.6, true),
-        table::col(tr!("Price"), 110.0, 0.8, true),
+        table::col(tr!("When"), width(0, 92.0), 0.6, false),
+        table::col(tr!("Ticker"), width(1, 72.0), 0.5, false),
+        table::col(tr!("Side"), width(2, 56.0), 0.0, false),
+        table::col(tr!("Shares"), width(3, 90.0), 0.6, true),
+        table::col(tr!("Price"), width(4, 110.0), 0.8, true),
     ];
     table::show_rows(
         ui,
         "ibkr-trades-view",
         &columns,
-        rows.len(),
+        table.rows.len(),
         false,
         |ui, row, column| {
-            let source = rows[row];
+            let source = table.rows[row];
             let spec = &view.columns[column].spec;
             match spec {
                 CellSpec::Moment => match spec.moment(section, source) {
@@ -334,7 +447,6 @@ pub(super) fn trades(ui: &mut Ui, report: &Report, typed: &ParsedPositions) -> b
             }
         },
     );
-    true
 }
 
 /// The five columns the Positions table has always had. The titles are the app's; the values are
@@ -417,14 +529,16 @@ fn trades_view() -> StatementView {
 
 /// The option fills table from the report's Trades section. The section is drawn only when the
 /// statement carried a contract fill.
-pub(super) fn option_fills(ui: &mut Ui, report: &Report) -> bool {
-    let view = option_fills_view();
+fn option_fills_table(ui: &Ui, view: &StatementView, report: &Report) -> ViewTable {
     let Some(section) = report.section(&view.section) else {
-        return false;
+        return ViewTable::default();
     };
     let rows = view.rows(section);
     if rows.is_empty() {
-        return false;
+        return ViewTable {
+            rows,
+            widths: Vec::new(),
+        };
     }
     let whens: Vec<String> = rows
         .iter()
@@ -441,21 +555,35 @@ pub(super) fn option_fills(ui: &mut Ui, report: &Report) -> bool {
     let when = table::texts_width(ui, 92.0, whens.iter().map(String::as_str));
     let contract = table::texts_width(ui, 170.0, contracts.iter().map(String::as_str));
     let side = table::tags_width(ui, 56.0, [tr!("Buy"), tr!("Sell")]);
+    ViewTable {
+        rows,
+        widths: vec![when, contract, side, 100.0, 110.0],
+    }
+}
+
+fn draw_option_fills(ui: &mut Ui, view: &StatementView, report: &Report, table: &ViewTable) {
+    let Some(section) = report.section(&view.section) else {
+        return;
+    };
+    if table.rows.is_empty() {
+        return;
+    }
+    let width = |index: usize, default: f32| table.widths.get(index).copied().unwrap_or(default);
     let columns = [
-        table::col(tr!("When"), when, 0.6, false),
-        table::col(tr!("Contract"), contract, 1.2, false),
-        table::col(tr!("Side"), side, 0.0, false),
-        table::col(tr!("Contracts"), 100.0, 0.6, true),
-        table::col(tr!("Premium"), 110.0, 0.8, true),
+        table::col(tr!("When"), width(0, 92.0), 0.6, false),
+        table::col(tr!("Contract"), width(1, 170.0), 1.2, false),
+        table::col(tr!("Side"), width(2, 56.0), 0.0, false),
+        table::col(tr!("Contracts"), width(3, 100.0), 0.6, true),
+        table::col(tr!("Premium"), width(4, 110.0), 0.8, true),
     ];
     table::show_rows(
         ui,
         "ibkr-option-fills-view",
         &columns,
-        rows.len(),
+        table.rows.len(),
         false,
         |ui, row, column| {
-            let source = rows[row];
+            let source = table.rows[row];
             let spec = &view.columns[column].spec;
             match spec {
                 CellSpec::Moment => match spec.moment(section, source) {
@@ -502,18 +630,19 @@ pub(super) fn option_fills(ui: &mut Ui, report: &Report) -> bool {
             }
         },
     );
-    true
 }
 
 /// The bond fills table from the report's Trades section.
-pub(super) fn bonds(ui: &mut Ui, report: &Report) -> bool {
-    let view = bonds_view();
+fn bonds_table(ui: &Ui, view: &StatementView, report: &Report) -> ViewTable {
     let Some(section) = report.section(&view.section) else {
-        return false;
+        return ViewTable::default();
     };
     let rows = view.rows(section);
     if rows.is_empty() {
-        return false;
+        return ViewTable {
+            rows,
+            widths: Vec::new(),
+        };
     }
     let whens: Vec<String> = rows
         .iter()
@@ -526,21 +655,35 @@ pub(super) fn bonds(ui: &mut Ui, report: &Report) -> bool {
     let when = table::texts_width(ui, 92.0, whens.iter().map(String::as_str));
     let bond = table::texts_width(ui, 96.0, bonds);
     let side = table::tags_width(ui, 56.0, [tr!("Buy"), tr!("Sell")]);
+    ViewTable {
+        rows,
+        widths: vec![when, bond, side, 110.0, 100.0],
+    }
+}
+
+fn draw_bonds(ui: &mut Ui, view: &StatementView, report: &Report, table: &ViewTable) {
+    let Some(section) = report.section(&view.section) else {
+        return;
+    };
+    if table.rows.is_empty() {
+        return;
+    }
+    let width = |index: usize, default: f32| table.widths.get(index).copied().unwrap_or(default);
     let columns = [
-        table::col(tr!("When"), when, 0.6, false),
-        table::col(tr!("Bond"), bond, 1.0, false),
-        table::col(tr!("Side"), side, 0.0, false),
-        table::col(tr!("Face value"), 110.0, 0.7, true),
-        table::col(tr!("Price"), 100.0, 0.7, true),
+        table::col(tr!("When"), width(0, 92.0), 0.6, false),
+        table::col(tr!("Bond"), width(1, 96.0), 1.0, false),
+        table::col(tr!("Side"), width(2, 56.0), 0.0, false),
+        table::col(tr!("Face value"), width(3, 110.0), 0.7, true),
+        table::col(tr!("Price"), width(4, 100.0), 0.7, true),
     ];
     table::show_rows(
         ui,
         "ibkr-bond-fills-view",
         &columns,
-        rows.len(),
+        table.rows.len(),
         false,
         |ui, row, column| {
-            let source = rows[row];
+            let source = table.rows[row];
             let spec = &view.columns[column].spec;
             match spec {
                 CellSpec::Moment => match spec.moment(section, source) {
@@ -579,7 +722,6 @@ pub(super) fn bonds(ui: &mut Ui, report: &Report) -> bool {
             }
         },
     );
-    true
 }
 
 fn option_fills_view() -> StatementView {
@@ -1037,6 +1179,7 @@ mod tests {
             ..IbkrSnapshot::default()
         };
         let size = screen.size;
+        let mut cache = TableCache::default();
         screen.run(Vec::new(), |ui| {
             let page = eframe::egui::Rect::from_min_size(eframe::egui::Pos2::ZERO, size);
             ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(page), |ui| {
@@ -1051,6 +1194,7 @@ mod tests {
                                 &snapshot,
                                 &ParsedPositions::default(),
                                 true,
+                                &mut cache,
                             );
                         });
                     });
@@ -1064,6 +1208,7 @@ mod tests {
             ..IbkrSnapshot::default()
         };
         let size = screen.size;
+        let mut cache = TableCache::default();
         screen.run(Vec::new(), |ui| {
             let page = eframe::egui::Rect::from_min_size(eframe::egui::Pos2::ZERO, size);
             ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(page), |ui| {
@@ -1078,6 +1223,7 @@ mod tests {
                                 &snapshot,
                                 &ParsedPositions::default(),
                                 true,
+                                &mut cache,
                             );
                         });
                     });
@@ -1152,7 +1298,12 @@ mod tests {
         };
         let mut screen = Screen::new(vec2(1200.0, 500.0));
         let output = screen.run(Vec::new(), |ui| {
-            page(ui, &snapshot, &ParsedPositions::default());
+            page(
+                ui,
+                &snapshot,
+                &ParsedPositions::default(),
+                &mut TableCache::default(),
+            );
         });
         let words = Screen::words(&output);
         assert!(
@@ -1160,6 +1311,34 @@ mod tests {
             "{words:?}"
         );
         assert!(words.iter().any(|word| word == "Past trades"), "{words:?}");
+    }
+
+    /// A renamed table reads its new name on the page, not just in the Views sheet.
+    #[test]
+    fn a_renamed_view_uses_its_name_on_the_page() {
+        let positions = [held("AAPL", "Apple Inc", 10.0, 171.25, 190.5)];
+        let mut views = BrokerViews::default();
+        views.views[0].title = Some("My positions".to_owned());
+        let snapshot = IbkrSnapshot {
+            report: Some(std::sync::Arc::new(report(&positions))),
+            views: std::sync::Arc::new(views),
+            ..IbkrSnapshot::default()
+        };
+        let mut screen = Screen::new(vec2(1200.0, 500.0));
+        let output = screen.run(Vec::new(), |ui| {
+            page(
+                ui,
+                &snapshot,
+                &ParsedPositions::default(),
+                &mut TableCache::default(),
+            );
+        });
+        let words = Screen::words(&output);
+        assert!(words.iter().any(|word| word == "My positions"), "{words:?}");
+        assert!(
+            !words.iter().any(|word| word == "Current positions"),
+            "{words:?}"
+        );
     }
 
     /// Every table hidden says how to bring one back.
@@ -1175,7 +1354,12 @@ mod tests {
         };
         let mut screen = Screen::new(vec2(900.0, 300.0));
         let output = screen.run(Vec::new(), |ui| {
-            page(ui, &snapshot, &ParsedPositions::default());
+            page(
+                ui,
+                &snapshot,
+                &ParsedPositions::default(),
+                &mut TableCache::default(),
+            );
         });
         let words = Screen::words(&output);
         assert!(

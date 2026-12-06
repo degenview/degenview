@@ -5,6 +5,7 @@
 //! or decides what a view shows. The typed tables under it are still what the page lists.
 
 use super::data_table;
+use super::table_cache::TableCache;
 use crate::host::ibkr::IbkrSnapshot;
 use crate::i18n::{tr, tr_n};
 use crate::model::statement_columns::{SectionColumns, column_key};
@@ -45,7 +46,12 @@ pub(super) struct PanelOutcome {
 
 /// The panel, under the page's heading. `drawn` is false when no statement has been read, so the
 /// page leaves the room it would have taken rather than draw an empty card.
-pub(super) fn panel(ui: &mut Ui, snapshot: &IbkrSnapshot, state: &mut DataState) -> PanelOutcome {
+pub(super) fn panel(
+    ui: &mut Ui,
+    snapshot: &IbkrSnapshot,
+    state: &mut DataState,
+    cache: &mut TableCache,
+) -> PanelOutcome {
     let Some(report) = &snapshot.report else {
         // A statement written down before the report was kept: the typed page is unchanged, and
         // the next refresh fills the panel.
@@ -127,7 +133,7 @@ pub(super) fn panel(ui: &mut Ui, snapshot: &IbkrSnapshot, state: &mut DataState)
             });
         }
     }
-    table_for_selected(ui, report, snapshot, state);
+    table_for_selected(ui, report, snapshot, state, cache);
     let change = draw_chooser(ui.ctx(), state, report);
     PanelOutcome {
         drawn: true,
@@ -143,6 +149,7 @@ fn table_for_selected(
     report: &Report,
     snapshot: &IbkrSnapshot,
     state: &mut DataState,
+    cache: &mut TableCache,
 ) {
     if let Some(name) = &state.selected
         && report.section(name).is_none()
@@ -210,7 +217,13 @@ fn table_for_selected(
     });
     let section = &report.sections[selected];
     ui.add_space(10.0);
-    data_table::table(ui, section, snapshot.data_columns.section(&section.name));
+    data_table::table(
+        ui,
+        section,
+        snapshot.data_columns.section(&section.name),
+        cache,
+        snapshot,
+    );
 }
 
 /// The column chooser sheet, when it is open. Returns the choices to save when the sheet changed
@@ -442,8 +455,9 @@ mod tests {
 
     fn draw_with(snapshot: &IbkrSnapshot, state: &mut DataState) -> Vec<String> {
         let mut screen = Screen::new(vec2(900.0, 700.0));
+        let mut cache = TableCache::default();
         let output = screen.run(Vec::new(), |ui| {
-            panel(ui, snapshot, state);
+            panel(ui, snapshot, state, &mut cache);
         });
         Screen::words(&output)
     }
@@ -647,9 +661,10 @@ mod tests {
                 ..DataState::default()
             };
             let mut output = None;
+            let mut cache = TableCache::default();
             for _ in 0..4 {
                 output = Some(screen.run(Vec::new(), |ui| {
-                    panel(ui, &snapshot, &mut state);
+                    panel(ui, &snapshot, &mut state, &mut cache);
                 }));
             }
             if let Some(output) = output
@@ -682,7 +697,8 @@ mod tests {
                         .inner_margin(8)
                         .show(ui, |ui| {
                             crate::ui::brokers::centred(ui, |ui| {
-                                panel(ui, snapshot, state);
+                                let mut cache = TableCache::default();
+                                panel(ui, snapshot, state, &mut cache);
                             });
                         });
                 });

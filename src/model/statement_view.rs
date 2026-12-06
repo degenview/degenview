@@ -155,7 +155,7 @@ pub enum RowFilter {
 }
 
 impl RowFilter {
-    fn matches(self, section: &Section, row: usize) -> bool {
+    fn matches(self, section: &Section, row: usize, has_summary: bool) -> bool {
         match self {
             Self::All => true,
             Self::StockFills => fill(section, row, "STK"),
@@ -164,8 +164,6 @@ impl RowFilter {
             Self::SharesHeld => {
                 let category = text(section, row, ASSET_CLASS);
                 let summary = text(section, row, LEVEL_OF_DETAIL);
-                let has_summary = (0..section.rows.len())
-                    .any(|row| text(section, row, LEVEL_OF_DETAIL).eq_ignore_ascii_case("SUMMARY"));
                 category.eq_ignore_ascii_case("STK")
                     && !text(section, row, SYMBOL).trim().is_empty()
                     && (!has_summary || summary.eq_ignore_ascii_case("SUMMARY"))
@@ -198,8 +196,10 @@ pub struct StatementView {
 impl StatementView {
     /// The row indices of `section` this view reads, filtered and ordered.
     pub fn rows(&self, section: &Section) -> Vec<usize> {
+        let has_summary = (0..section.rows.len())
+            .any(|row| text(section, row, LEVEL_OF_DETAIL).eq_ignore_ascii_case("SUMMARY"));
         let mut rows: Vec<usize> = (0..section.rows.len())
-            .filter(|row| self.filter.matches(section, *row))
+            .filter(|row| self.filter.matches(section, *row, has_summary))
             .collect();
         if self.sort == Sort::NewestFirst {
             rows.sort_by_key(|row| {

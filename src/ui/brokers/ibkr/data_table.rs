@@ -5,6 +5,8 @@
 //! it proves a section the app has no types for can be read without a new Rust table. A later view
 //! adds types, filters and formulas on top of the same report.
 
+use super::table_cache::TableCache;
+use crate::host::ibkr::IbkrSnapshot;
 use crate::i18n::tr;
 use crate::model::statement_columns::SectionColumns;
 use crate::ui::kit::table;
@@ -14,21 +16,25 @@ use eframe::egui::Ui;
 
 /// The section's table: the columns the user chose, in their order and with their names, or every
 /// column the delivery carried when no choice has been made. A column the query no longer carries
-/// is named under the table rather than left blank.
-pub(super) fn table(ui: &mut Ui, section: &Section, choices: Option<&SectionColumns>) {
+/// is named under the table rather than left blank. The measurements are cached until the statement
+/// or the choices change.
+pub(super) fn table(
+    ui: &mut Ui,
+    section: &Section,
+    choices: Option<&SectionColumns>,
+    cache: &mut TableCache,
+    snapshot: &IbkrSnapshot,
+) {
     if section.columns.is_empty() {
         return;
     }
-    let effective = match choices {
-        Some(choices) => choices.effective(section),
-        None => SectionColumns::defaults(section).effective(section),
-    };
-    if !effective.missing.is_empty() {
+    let table = cache.raw(ui, snapshot, section, choices);
+    if !table.effective.missing.is_empty() {
         ui.add_space(6.0);
         ui.label(crate::ui::kit::text(
             tr!(
                 "Not in this statement: {columns}",
-                columns = effective.missing.join(" · ")
+                columns = table.effective.missing.join(" · ")
             ),
             crate::ui::kit::size::CAPTION + 0.5,
             crate::ui::kit::REGULAR,
@@ -36,7 +42,7 @@ pub(super) fn table(ui: &mut Ui, section: &Section, choices: Option<&SectionColu
         ));
         ui.add_space(6.0);
     }
-    if effective.columns.is_empty() {
+    if table.effective.columns.is_empty() {
         ui.label(crate::ui::kit::text(
             tr!("No columns are shown."),
             crate::ui::kit::size::CAPTION + 0.5,
@@ -45,25 +51,12 @@ pub(super) fn table(ui: &mut Ui, section: &Section, choices: Option<&SectionColu
         ));
         return;
     }
-    let widths: Vec<f32> = effective
+    let columns: Vec<table::Col> = table
+        .effective
         .columns
         .iter()
-        .map(|column| {
-            table::texts_width(
-                ui,
-                80.0,
-                section
-                    .rows
-                    .iter()
-                    .map(|row| row.get(column.source).map_or("", Cell::text)),
-            )
-        })
-        .collect();
-    let columns: Vec<table::Col> = effective
-        .columns
-        .iter()
-        .zip(widths)
-        .map(|(column, min)| table::owned_col(column.title.clone(), min, 1.0, false))
+        .zip(&table.widths)
+        .map(|(column, min)| table::owned_col(column.title.clone(), *min, 1.0, false))
         .collect();
     table::show_rows(
         ui,
@@ -72,7 +65,7 @@ pub(super) fn table(ui: &mut Ui, section: &Section, choices: Option<&SectionColu
         section.rows.len(),
         false,
         |ui, row, column| {
-            let source = effective.columns[column].source;
+            let source = table.effective.columns[column].source;
             let text = section
                 .rows
                 .get(row)
@@ -121,7 +114,13 @@ mod tests {
     fn the_table_writes_the_reports_own_columns_and_cells() {
         let mut screen = Screen::new(vec2(900.0, 400.0));
         let output = screen.run(Vec::new(), |ui| {
-            table(ui, &section(), None);
+            table(
+                ui,
+                &section(),
+                None,
+                &mut TableCache::default(),
+                &IbkrSnapshot::default(),
+            );
         });
         let words = Screen::words(&output);
         for expected in [
@@ -154,6 +153,8 @@ mod tests {
                     rows: vec![Vec::new()],
                 },
                 None,
+                &mut TableCache::default(),
+                &IbkrSnapshot::default(),
             );
         });
         assert!(Screen::words(&output).is_empty());
@@ -183,7 +184,13 @@ mod tests {
         };
         let mut screen = Screen::new(vec2(900.0, 400.0));
         let output = screen.run(Vec::new(), |ui| {
-            table(ui, &section(), Some(&choices));
+            table(
+                ui,
+                &section(),
+                Some(&choices),
+                &mut TableCache::default(),
+                &IbkrSnapshot::default(),
+            );
         });
         let words = Screen::words(&output);
         for expected in ["Fee", "12.34", "ReportDate", "2026-12-02"] {
@@ -236,7 +243,13 @@ mod tests {
         };
         let mut screen = Screen::new(vec2(900.0, 300.0));
         let output = screen.run(Vec::new(), |ui| {
-            table(ui, &section(), Some(&choices));
+            table(
+                ui,
+                &section(),
+                Some(&choices),
+                &mut TableCache::default(),
+                &IbkrSnapshot::default(),
+            );
         });
         let words = Screen::words(&output);
         assert!(
