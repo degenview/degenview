@@ -56,8 +56,6 @@ pub enum Load {
 /// what was deleted while it was away. It stays until such a fetch has been applied, so quitting
 /// does not lose it.
 const SYNC_REFETCH: &str = "sync.refetch";
-/// When this Mac had last looked at iCloud before the fetch from the start that is owed.
-const SYNC_CATCH_UP_SINCE: &str = "sync.catch_up_since";
 /// The setting naming the portfolios (shared ids) an edit brought back while their transactions'
 /// deletes were queued. Kept until the fetch from the start has handed those over.
 const SYNC_REVIVED: &str = "sync.revived_portfolios";
@@ -350,18 +348,6 @@ impl Store {
         self.set_setting(SYNC_REFETCH, &(self.refetch_owed() + 1))
     }
 
-    pub fn catch_up_since(&self) -> Option<i64> {
-        self.setting(SYNC_CATCH_UP_SINCE)
-    }
-
-    pub fn set_catch_up_since(&self, ms: i64) -> rusqlite::Result<()> {
-        self.set_setting(SYNC_CATCH_UP_SINCE, &ms)
-    }
-
-    pub(super) fn forget_catch_up_since(&self) -> rusqlite::Result<()> {
-        self.remove_setting(SYNC_CATCH_UP_SINCE)
-    }
-
     /// A fetch from the start that covers the first `served` requests has been applied. Nothing
     /// is cleared when more were asked for while it ran.
     pub fn finish_refetch(&self, served: u64) -> rusqlite::Result<()> {
@@ -369,7 +355,6 @@ impl Store {
             if self.refetch_owed() == served {
                 self.remove_setting(SYNC_REFETCH)?;
                 self.remove_setting(SYNC_REVIVED)?;
-                self.forget_catch_up_since()?;
             }
             Ok(())
         })

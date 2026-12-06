@@ -78,14 +78,12 @@ pub struct RawRecord {
     pub payload: Vec<u8>,
     /// CloudKit's encoded system fields (change tag), needed to save over this version.
     pub system_fields: Vec<u8>,
-    /// When iCloud first stored the record, on its clock; unchanged by later saves.
-    pub created_ms: Option<i64>,
 }
 
 impl RawRecord {
     /// `Err` when the name is not one this version understands, or the payload is a damaged
     /// deflated one. A deflated payload is unpacked here, so nothing after this sees the difference.
-    pub fn into_record(self) -> Result<(SyncRecord, Vec<u8>), Box<RawRecord>> {
+    pub fn into_record(self) -> Result<(SyncRecord, Vec<u8>), RawRecord> {
         match (
             RecordName::parse(&self.name),
             super::record::from_wire(self.payload.clone()),
@@ -101,7 +99,7 @@ impl RawRecord {
                 },
                 self.system_fields,
             )),
-            _ => Err(Box::new(self)),
+            _ => Err(self),
         }
     }
 }

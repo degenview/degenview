@@ -258,7 +258,6 @@ impl Store {
 
     pub fn reset_sync_data(&self) -> rusqlite::Result<()> {
         self.remove_setting(SYNC_CLOUD_DELETED)?;
-        self.forget_catch_up_since()?;
         self.connection.execute_batch(
             "DELETE FROM sync_entity;
              DELETE FROM sync_outbox;

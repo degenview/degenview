@@ -344,8 +344,7 @@ checkpoint expired, or that has not fetched for 60 days, starts from scratch, an
 catch-up succeeds, anything it holds that iCloud no longer lists is treated as deleted elsewhere
 (removed if unedited, kept and uploaded again if edited). If that would remove more than 20 items
 and over a quarter of what is synced, it removes nothing and says so: that looks like a problem,
-not a clean-up. Data deleted from iCloud and uploaded again is the other exception: see
-*Delete my iCloud data* below.
+not a clean-up.
 
 A catch-up keeps everything this Mac knows iCloud holds: what a fetch listed, what this Mac's own
 upload put there, and what a refused upload returned. An upload made during a catch-up is not
@@ -419,12 +418,11 @@ error reporting the zone missing is judged the same way at once. Zone changes ar
 they are asked for, dropped whatever comes of it, and one found in the engine's saved state at start
 is dropped too: carried out later, it would remake deleted data, or delete it.
 
-Data deleted and then uploaded again leaves no deletion for a later Mac to hear: on CloudKit, a Mac
-that returned afterwards was told nothing and was only listed the new records. So a catch-up from
-scratch removes nothing when iCloud lists records and every one of them was created after this Mac
-last looked (`sync.catch_up_since`, kept until the catch-up finishes; the bridge reports each
-record's `creationDate`, and ten minutes of clock difference are allowed). It pauses with the same
-question instead. A catch-up that lists nothing at all keeps the older rules.
+Not covered: data deleted and then uploaded again before a Mac looks. On CloudKit such a Mac is told
+nothing of the deletion and is only listed the new records, so it sees ordinary changes; if it then
+catches up from scratch (60 days away, or an expired checkpoint), what the new data lacks is removed
+under the usual catch-up rules. Telling the two apart needs an identity for the data in iCloud, which
+no record carries yet (`sync_state.dataset_id` is unused).
 
 ## Privacy
 
