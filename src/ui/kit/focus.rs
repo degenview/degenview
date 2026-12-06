@@ -111,6 +111,36 @@ pub fn was_typing(ctx: &egui::Context, id: Id) -> bool {
     noted.is_some_and(|(frame, typing)| typing && ctx.cumulative_frame_nr() <= frame + 1)
 }
 
+/// Remembers that the modal `id` was drawn this frame, and whether it was the one on top, for
+/// [`default_enter`] on the next. Call it inside the modal's body, every frame.
+pub fn note_modal(ui: &egui::Ui, id: Id) {
+    let on_top = ui.memory(|memory| memory.allows_interaction(ui.layer_id()));
+    let noted = (ui.ctx().cumulative_frame_nr(), on_top);
+    ui.ctx()
+        .data_mut(|data| data.insert_temp(id.with("modal"), noted));
+}
+
+/// Whether Return, pressed with nothing else to take it, is the answer of the modal `id`'s main
+/// button, and spends the press. This is the one place a key is read instead of a button's
+/// response, and only for a modal whose buttons have no focus to read it from: the keyboard has
+/// not moved the focus (a focused button answers Return itself), no field is being typed into
+/// (Return ends a line there), no popup is open (it is the popup's), and no modal lies over this
+/// one. The modal must have been drawn on the frame before ([`note_modal`]), so the Return that
+/// opened it is gone. `ready` is for what the modal knows more: a sheet nobody asked for waits a
+/// moment first, so a key pressed for something else does not answer it.
+///
+/// Ask before [`start_on`] in a frame, since both read what the frame before left.
+pub fn default_enter(ctx: &egui::Context, id: Id, ready: bool) -> bool {
+    let noted: Option<(u64, bool)> = ctx.data(|data| data.get_temp(id.with("modal")));
+    let live =
+        noted.is_some_and(|(frame, on_top)| on_top && frame + 1 == ctx.cumulative_frame_nr());
+    live && ready
+        && ctx.memory(|memory| memory.focused().is_none())
+        && !was_typing(ctx, id)
+        && !egui::Popup::is_any_open(ctx)
+        && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter))
+}
+
 /// The ring around a focused button of corner `radius` in `rect`. Never blue: it is the ink
 /// colour.
 pub fn paint_ring(painter: &Painter, rect: Rect, radius: f32) {
@@ -212,5 +242,102 @@ pub mod testing {
         // egui reports the focus as lost on this frame too.
         frame(Vec::new());
         (made, left_over)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::testing::key;
+    use super::*;
+    use eframe::egui::{Event, Modal, Pos2, Rect, Vec2};
+
+    const SHEET: &str = "default-enter";
+
+    /// One frame of a modal with a text field and a button; whether Return was its default answer.
+    struct Sheet {
+        ctx: egui::Context,
+        text: String,
+        field: Option<Id>,
+        button: Option<Id>,
+    }
+
+    impl Sheet {
+        fn new() -> Self {
+            Self {
+                ctx: egui::Context::default(),
+                text: String::new(),
+                field: None,
+                button: None,
+            }
+        }
+
+        fn frame(&mut self, events: Vec<Event>) -> bool {
+            let id = Id::unique(SHEET);
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 300.0))),
+                events,
+                ..Default::default()
+            };
+            let mut answered = false;
+            let mut output = self.ctx.run_ui(raw, |ui| {
+                answered = default_enter(ui.ctx(), id, true);
+                start_on(ui.ctx(), id, None);
+                Modal::new(id).show(ui.ctx(), |ui| {
+                    note_modal(ui, id);
+                    self.field = Some(ui.text_edit_singleline(&mut self.text).id);
+                    self.button = Some(ui.button("Answer").id);
+                });
+                note_typing(ui.ctx(), id);
+            });
+            output.textures_delta.clear();
+            answered
+        }
+    }
+
+    #[test]
+    fn return_answers_for_a_modal_with_nothing_focused() {
+        let mut sheet = Sheet::new();
+        assert!(
+            !sheet.frame(vec![key(Key::Enter, Modifiers::NONE)]),
+            "the opening frame"
+        );
+        assert!(
+            sheet.frame(vec![key(Key::Enter, Modifiers::NONE)]),
+            "the modal was drawn on the frame before"
+        );
+        assert!(!sheet.frame(Vec::new()), "a press answers once");
+    }
+
+    #[test]
+    fn return_ends_a_line_instead_of_answering_while_typing() {
+        let mut sheet = Sheet::new();
+        for _ in 0..3 {
+            sheet.frame(Vec::new());
+        }
+        let field = sheet.field.expect("drawn");
+        sheet.ctx.memory_mut(|memory| memory.request_focus(field));
+        sheet.frame(Vec::new());
+        sheet.frame(Vec::new());
+        assert!(
+            !sheet.frame(vec![key(Key::Enter, Modifiers::NONE)]),
+            "in the field"
+        );
+        // The field gave the focus up with that Return, so the next one is the sheet's.
+        assert!(
+            sheet.frame(vec![key(Key::Enter, Modifiers::NONE)]),
+            "left the field"
+        );
+    }
+
+    #[test]
+    fn a_focused_button_answers_for_itself() {
+        let mut sheet = Sheet::new();
+        for _ in 0..3 {
+            sheet.frame(Vec::new());
+        }
+        let button = sheet.button.expect("drawn");
+        sheet.ctx.memory_mut(|memory| memory.request_focus(button));
+        sheet.frame(Vec::new());
+        assert!(!sheet.frame(vec![key(Key::Enter, Modifiers::NONE)]));
     }
 }

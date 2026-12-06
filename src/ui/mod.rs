@@ -16,6 +16,7 @@ pub mod portfolio;
 pub(crate) mod render_tests;
 pub mod replay;
 pub mod settings;
+pub mod setup;
 pub mod shortcut;
 pub mod snapshot_studio;
 pub mod theme;

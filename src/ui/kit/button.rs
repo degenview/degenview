@@ -455,6 +455,23 @@ pub fn cta_button(
     )
 }
 
+/// Between a button's label and the two edges of it, together.
+const LABEL_PADDING: f32 = 36.0;
+
+/// How wide [`neutral_button`] is with `label` and `min_width`, for a row that needs to know
+/// whether its buttons fit before it draws them.
+pub fn neutral_button_width(ui: &Ui, label: &str, min_width: f32) -> f32 {
+    let text = galley(
+        ui,
+        label,
+        size::BODY + 1.0,
+        SEMIBOLD,
+        theme::text_primary(),
+        f32::INFINITY,
+    );
+    (text.size().x + LABEL_PADDING).max(min_width)
+}
+
 /// A 32 pt button in neutral colours, for the main actions of a window that has no accent. The
 /// prominent one is a plate in the label colour with the window's colour for its text (near white
 /// in the dark theme, near black in the light one); the other is a quiet fill. While `busy` a
@@ -516,7 +533,7 @@ fn button_in_tint(
     };
     let text = galley(ui, label, look.size, SEMIBOLD, color, f32::INFINITY);
     let spinner = if busy { 22.0 } else { 0.0 };
-    let width = (text.size().x + 36.0 + spinner).max(min_width);
+    let width = (text.size().x + LABEL_PADDING + spinner).max(min_width);
     let sense = if enabled {
         Sense::click()
     } else {

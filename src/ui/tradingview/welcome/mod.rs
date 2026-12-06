@@ -1,7 +1,7 @@
 //! The welcome to the import: a picture of what it does, what was found on this computer, and the
 //! way in. It is the import's first page, and the offer made once at launch.
 
-pub(super) mod art;
+pub(in crate::ui) mod art;
 #[cfg(test)]
 mod tests;
 
@@ -200,8 +200,53 @@ fn body(
     });
 }
 
+/// What was found, as the cards the welcome shows, for the Setup Assistant's import step. The
+/// cards stand side by side while every word of them fits; in a narrow sheet or a language that
+/// writes them longer they stand one under the other, as wide as the page, so none is cut.
+pub(in crate::ui) fn found_cards(ui: &mut Ui, found: &Contents) {
+    let cards = cards(found);
+    if fit_side_by_side(ui, &cards) {
+        card_row(ui, &cards);
+    } else {
+        card_stack(ui, &cards);
+    }
+}
+
+/// Whether the longest line of any card fits the card's inside when they share the width.
+fn fit_side_by_side(ui: &Ui, cards: &[Card<'_>]) -> bool {
+    let count = cards.len().max(1) as f32;
+    let width = ((ui.available_width() - CARD_GAP * (count - 1.0)) / count).min(CARD_MAX_WIDTH);
+    let room = width - 2.0 * CARD_PADDING;
+    let wide = |text: &str, size: f32, weight: f32| {
+        kit::paragraph(ui, text, size, weight, theme::text_primary(), 100_000.0)
+            .size()
+            .x
+    };
+    cards.iter().all(|card| {
+        let (names, rest) = listed(card.names);
+        wide(&card.title, size::TITLE2, SEMIBOLD) <= room
+            && wide(&card.detail, size::CAPTION, REGULAR) <= room
+            && names
+                .iter()
+                .all(|name| wide(name, size::CAPTION + 0.5, MEDIUM) <= room)
+            && rest.is_none_or(|rest| wide(&rest, size::CAPTION, REGULAR) <= room)
+    })
+}
+
+/// The cards one under the other, each across the page and as tall as its own names.
+fn card_stack(ui: &mut Ui, cards: &[Card<'_>]) {
+    for (index, card) in cards.iter().enumerate() {
+        if index > 0 {
+            ui.add_space(CARD_GAP);
+        }
+        let height = card_height(card.names.len().min(NAMES));
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+        paint_card(ui, rect, card);
+    }
+}
+
 /// Where the cards will be, as tall as the fullest can get, so the sheet does not grow much.
-fn waiting(ui: &mut Ui) {
+pub(in crate::ui) fn waiting(ui: &mut Ui) {
     let height = card_height(NAMES);
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     loading::LoadingIndicator::new()
