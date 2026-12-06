@@ -72,6 +72,13 @@
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
   row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
+- `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
+  each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
+  at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
+  is such an end. The rules and what was measured are in `pine::outputs::fill_gaps`. It runs in the
+  renderer (`PineLayer::bridged_fill`) on what is in view, not in the engine, because the closing
+  depends on the view; the engine only records the flag (`FillOutput::fill_gaps`). Unmeasured:
+  gradient fills, which are assumed to follow the same rules.
 - `ta.*` and a missing (`na`) source value: each function has its own rule, measured on TradingView
   and tabled in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Read it
   before changing a window; skipping is not the default (`ta.dev`, `ta.cci` and `ta.cog` are

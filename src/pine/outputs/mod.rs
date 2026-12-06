@@ -2,6 +2,7 @@
 //! ported from `Pine/Model/*.swift`.
 
 pub mod drawings;
+pub mod fill_gaps;
 pub mod rebase;
 pub mod style_overrides;
 pub mod visuals;
@@ -31,6 +32,16 @@ pub fn price_is_known(price: f64) -> bool {
 pub fn series_index(series_len: usize, candle_count: usize, candle_index: usize) -> Option<usize> {
     let index = series_len as isize - candle_count as isize + candle_index as isize;
     (index >= 0 && (index as usize) < series_len).then_some(index as usize)
+}
+
+/// The value of a per-bar series on a bar numbered from the first candle in view, as
+/// [`series_index`] places it: `None` before the series starts and past its end, and where it has
+/// no value. `bar` may be negative (before the view) or `candle_count` and up (past it).
+pub fn series_value<T: Copy>(series: &[Option<T>], candle_count: usize, bar: isize) -> Option<T> {
+    let index = series.len() as isize - candle_count as isize + bar;
+    usize::try_from(index)
+        .ok()
+        .and_then(|index| series.get(index).copied().flatten())
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -637,6 +648,10 @@ pub struct FillOutput {
     pub colors: Vec<Option<u32>>,
     pub title: Option<String>,
     pub gradients: Vec<Option<FillGradient>>,
+    /// `fillgaps = true`: a bar where a plot is `na` is filled as if the plot ran straight from
+    /// the bar before to the bar after (see [`fill_gaps`]). Otherwise only bars where both plots
+    /// have a value are filled.
+    pub fill_gaps: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

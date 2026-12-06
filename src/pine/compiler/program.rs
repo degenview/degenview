@@ -512,6 +512,7 @@ mod tests {
             colors: vec![Some(0)],
             title: None,
             gradients: Vec::new(),
+            fill_gaps: false,
         };
         let candle = CandleOutput {
             id: 2,

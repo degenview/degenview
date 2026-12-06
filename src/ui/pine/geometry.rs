@@ -3103,6 +3103,7 @@ mod tests {
             colors: Vec::new(),
             title: None,
             gradients: Vec::new(),
+            fill_gaps: false,
         });
         assert_eq!(reach(&overlay), [100.0, 200.0, 900.0]);
     }
@@ -3158,6 +3159,7 @@ mod tests {
             colors: Vec::new(),
             title: None,
             gradients: Vec::new(),
+            fill_gaps: false,
         };
         let mut pane = VisualOutput {
             overlay: false,

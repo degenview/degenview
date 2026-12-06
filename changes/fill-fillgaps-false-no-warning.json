@@ -1,13 +1,13 @@
 [
   {
-    "kind": "fixed",
-    "rank": 2,
+    "kind": "new",
+    "rank": 3,
     "text": {
-      "en": "Pine Studio no longer warns that `fillgaps` is ignored when a script writes `fill(..., fillgaps = false)`, which is the default.",
-      "de": "Pine Studio warnt nicht mehr, dass `fillgaps` ignoriert wird, wenn ein Skript `fill(..., fillgaps = false)` schreibt, was der Standardwert ist.",
-      "es": "Pine Studio ya no avisa de que `fillgaps` se ignora cuando un script escribe `fill(..., fillgaps = false)`, que es el valor por defecto.",
-      "ru": "Pine Studio больше не предупреждает, что `fillgaps` игнорируется, когда скрипт пишет `fill(..., fillgaps = false)` — это значение по умолчанию.",
-      "zh": "当脚本写出 `fill(..., fillgaps = false)`（即默认值）时，Pine Studio 不再提示 `fillgaps` 被忽略。"
+      "en": "Pine `fill()` now honours `fillgaps`: with `fillgaps = true` a fill carries on across bars where a plot has no value, as on TradingView, and `fillgaps = false` no longer shows a warning.",
+      "de": "Pine-`fill()` beachtet jetzt `fillgaps`: Mit `fillgaps = true` läuft eine Füllung wie auf TradingView über Bars hinweg, auf denen eine Linie keinen Wert hat, und `fillgaps = false` zeigt keine Warnung mehr.",
+      "es": "El `fill()` de Pine ahora respeta `fillgaps`: con `fillgaps = true` el relleno continúa por las barras en que una línea no tiene valor, como en TradingView, y `fillgaps = false` ya no muestra una advertencia.",
+      "ru": "Pine `fill()` теперь учитывает `fillgaps`: при `fillgaps = true` заливка продолжается через бары, где у линии нет значения, как на TradingView, а `fillgaps = false` больше не вызывает предупреждения.",
+      "zh": "Pine 的 `fill()` 现在支持 `fillgaps`：设为 `fillgaps = true` 时，填充会像在 TradingView 上一样跨过线条没有值的 K 线继续绘制；`fillgaps = false` 也不再显示警告。"
     }
   }
 ]

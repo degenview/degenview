@@ -427,6 +427,7 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         colors: Vec::new(),
         title: text(&b, "title"),
         gradients: Vec::new(),
+        fill_gaps: flag(b.get("fillgaps")),
     });
     if is_gradient {
         output.colors.push(None);
@@ -839,6 +840,29 @@ mod tests {
         assert!(gradient.colors[0].is_none());
         assert_eq!(gradient.gradients[0].unwrap().top, 1.0);
         assert_eq!(gradient.gradients[0].unwrap().top_color, 0xFF00_00FF);
+    }
+
+    #[test]
+    fn fill_reads_fillgaps_by_name() {
+        let mut state = RuntimeState::default();
+        let p1 = run(&mut state, "plot", 0, &[arg(Float(1.0))]).unwrap();
+        let p2 = run(&mut state, "plot", 1, &[arg(Float(2.0))]).unwrap();
+        let with = |extra: Vec<Arg>| {
+            let mut args = vec![
+                arg(p1.clone()),
+                arg(p2.clone()),
+                arg(RuntimeValue::Color(0xFF00_00FF)),
+            ];
+            args.extend(extra);
+            args
+        };
+        let mut gaps = |site: usize, extra: Vec<Arg>| {
+            run(&mut state, "fill", site, &with(extra)).unwrap();
+            state.fills[&site].fill_gaps
+        };
+        assert!(!gaps(0, vec![]), "off unless asked for");
+        assert!(gaps(1, vec![named("fillgaps", Bool(true))]));
+        assert!(!gaps(2, vec![named("fillgaps", Bool(false))]));
     }
 
     #[test]

@@ -17,7 +17,7 @@ use crate::pine::compiler::program::VisualOutput;
 use crate::pine::outputs::{
     DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
     LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
-    TableOutput, TextAlign, YLocation,
+    TableOutput, TextAlign, YLocation, fill_gaps, series_value,
 };
 use crate::pine::strategy::StrategyReport;
 use crate::ui::chart::canvas;
@@ -666,12 +666,45 @@ impl PineLayer<'_> {
         let (Some(a), Some(b)) = (plot(a), plot(b)) else {
             return;
         };
+        if fill.fill_gaps {
+            let bridged = self.bridged_fill(fill, &a.values, &b.values);
+            let pair = |i: usize| -> Option<(f32, f32, f32)> {
+                let (top, bottom) = bridged.get(i).copied().flatten()?;
+                Some((self.x_at(i), self.y(top), self.y(bottom)))
+            };
+            return self.draw_fill_strips(painter, fill, &pair);
+        }
         let pair = |i: usize| -> Option<(f32, f32, f32)> {
             let top = self.visible_opt(&a.values, i)?;
             let bottom = self.visible_opt(&b.values, i)?;
             Some((self.x_at(i), self.y(top), self.y(bottom)))
         };
         self.draw_fill_strips(painter, fill, &pair);
+    }
+
+    /// The two plots of a `fillgaps = true` fill on each candle in view, a bar where one has no
+    /// value taking the value on the line to its neighbours' (see [`fill_gaps`]).
+    fn bridged_fill(
+        &self,
+        fill: &FillOutput,
+        top: &[Option<f64>],
+        bottom: &[Option<f64>],
+    ) -> Vec<Option<(f64, f64)>> {
+        let span = self.count() + self.tail;
+        // What the fill is made of where it is drawn: a colour, or any gradient.
+        let run = |bar: isize| {
+            if fill.gradients.is_empty() {
+                series_value(&fill.colors, span, bar).map(u64::from)
+            } else {
+                series_value(&fill.gradients, span, bar).map(|_| 0)
+            }
+        };
+        fill_gaps::bridge(&fill_gaps::Fill {
+            count: self.count(),
+            top: &|bar| series_value(top, span, bar),
+            bottom: &|bar| series_value(bottom, span, bar),
+            run: &run,
+        })
     }
 
     /// The band between two levels. With `const` colours it belongs to no bar and spans the plot,
@@ -3082,6 +3115,7 @@ mod tests {
             colors: vec![Some(0x00FF_0040); 4],
             title: None,
             gradients: Vec::new(),
+            fill_gaps: false,
         });
         let layer = layer(&output, &candles, &x, &y);
         // Bars 0-1 form a run; bar 2 has no second plot; bar 3 alone is too short to fill.
@@ -3093,6 +3127,192 @@ mod tests {
             0,
             "unknown plot"
         );
+    }
+
+    #[test]
+    fn fillgaps_fills_the_bars_a_plot_has_no_value_on() {
+        let candles = candles(5);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let mut output = VisualOutput {
+            bar_count: 5,
+            ..empty()
+        };
+        let mut a = plot_output(
+            vec![Some(110.0), None, None, None, Some(110.0)],
+            PlotStyle::Line,
+        );
+        a.id = 1;
+        let mut b = plot_output(vec![Some(100.0); 5], PlotStyle::Line);
+        b.id = 2;
+        output.plots.extend([a, b]);
+        output.fills.push(FillOutput {
+            id: 0,
+            anchors: FillAnchors::Plots(1, 2),
+            constant: true,
+            colors: vec![Some(0x00FF_0040); 5],
+            title: None,
+            gradients: Vec::new(),
+            fill_gaps: false,
+        });
+        let span = |output: &VisualOutput| {
+            let layer = layer(output, &candles, &x, &y);
+            shapes_of(|painter| layer.draw_fills(painter))
+                .iter()
+                .map(|shape| match shape {
+                    Shape::Mesh(mesh) => mesh.calc_bounds(),
+                    other => panic!("a mesh, got {other:?}"),
+                })
+                .reduce(Rect::union)
+        };
+        assert_eq!(
+            span(&output),
+            None,
+            "no segment has both plots at both ends"
+        );
+        output.fills[0].fill_gaps = true;
+        let bounds = span(&output).expect("bridged");
+        assert_eq!((bounds.min.x, bounds.max.x), (x_of(0), x_of(4)));
+        assert_eq!((bounds.min.y, bounds.max.y), (y_of(110.0), y_of(100.0)));
+    }
+
+    #[test]
+    fn fillgaps_bridges_to_a_value_before_the_view_and_closes_at_its_edge() {
+        // Three candles in view of a six-bar series: the top had a value before the view and has
+        // none since, so the fill runs from it to the other plot on the last bar in view.
+        let candles = candles(3);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let mut output = VisualOutput {
+            bar_count: 6,
+            ..empty()
+        };
+        let mut a = plot_output(
+            vec![Some(130.0), None, None, None, None, None],
+            PlotStyle::Line,
+        );
+        a.id = 1;
+        let mut b = plot_output(vec![Some(100.0); 6], PlotStyle::Line);
+        b.id = 2;
+        output.plots.extend([a, b]);
+        output.fills.push(FillOutput {
+            id: 0,
+            anchors: FillAnchors::Plots(1, 2),
+            constant: true,
+            colors: vec![Some(0x00FF_0040); 6],
+            title: None,
+            gradients: Vec::new(),
+            fill_gaps: true,
+        });
+        let layer = layer(&output, &candles, &x, &y);
+        let bounds = shapes_of(|painter| layer.draw_fills(painter))
+            .iter()
+            .map(|shape| match shape {
+                Shape::Mesh(mesh) => mesh.calc_bounds(),
+                other => panic!("a mesh, got {other:?}"),
+            })
+            .reduce(Rect::union)
+            .expect("drawn");
+        // Bar 3 of the series is the first in view: 130 at bar 0, 100 at bar 5, so 112 there.
+        assert_eq!((bounds.min.x, bounds.max.x), (x_of(0), x_of(2)));
+        assert!((bounds.min.y - y_of(112.0)).abs() < 1e-3, "{bounds:?}");
+        assert_eq!(bounds.max.y, y_of(100.0));
+    }
+
+    /// Pictures of `fillgaps = true` fills made by running scripts: the same scripts were put on
+    /// TradingView, whose screenshots the rules in `fill_gaps` come from. Run by hand:
+    /// `DEGENVIEW_GALLERY_DIR=<folder> cargo test -p degenview --lib gallery_fillgaps -- --ignored`.
+    #[test]
+    #[ignore = "writes pictures only when DEGENVIEW_GALLERY_DIR is set"]
+    fn gallery_fillgaps() {
+        use crate::pine::compiler::program::SymbolInfo;
+        use crate::pine::compiler::{self, NoLibraries};
+        use crate::pine::runtime::session::Session;
+        use crate::pine::syntax::token::Limits;
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        if gallery_dir().is_none() {
+            return;
+        }
+        let scripts: [(&str, &str, usize, f64); 3] = [
+            (
+                "fillgaps-interior",
+                "k = bar_index % 30\n\
+                 gap = k >= 10 and k < 20\n\
+                 t1 = gap ? na : (k < 10 ? 10.0 : 40.0)\n\
+                 p1 = plot(t1)\np2 = plot(0.0)\n\
+                 fill(p1, p2, color.new(color.green, 60), fillgaps = true)\n\
+                 p3 = plot(160.0)\n\
+                 p4 = plot(gap ? na : 100.0 + (k < 10 ? 10.0 : 40.0))\n\
+                 fill(p3, p4, color.new(color.orange, 60), fillgaps = true)\n\
+                 p5 = plot(gap ? na : 200.0 + (k < 10 ? 30.0 : 40.0))\n\
+                 p6 = plot(gap ? na : 200.0 + (k < 10 ? 0.0 : 10.0))\n\
+                 fill(p5, p6, color.new(color.blue, 60), fillgaps = true)\n\
+                 ga = k >= 5 and k < 15\n\
+                 gb = k >= 10 and k < 20\n\
+                 p7 = plot(ga ? na : 300.0 + (k < 5 ? 30.0 : 40.0))\n\
+                 p8 = plot(gb ? na : 300.0 + (k < 10 ? 0.0 : 10.0))\n\
+                 fill(p7, p8, color.new(color.purple, 60), fillgaps = true)",
+                90,
+                1.0,
+            ),
+            (
+                "fillgaps-edges",
+                "k = bar_index % 30\n\
+                 gap = k >= 10 and k < 20\n\
+                 tail = last_bar_index - bar_index < 6\n\
+                 a1 = plot(tail ? na : 30.0)\na2 = plot(0.0)\n\
+                 fill(a1, a2, color.new(color.green, 60), fillgaps = true)\n\
+                 c1 = plot(230.0)\nc2 = plot(200.0)\n\
+                 fill(c1, c2, gap ? na : color.new(color.blue, 60), fillgaps = true)\n\
+                 e1 = plot(gap ? na : 430.0)\ne2 = plot(400.0)\n\
+                 fill(e1, e2, k < 15 ? color.new(color.green, 60) : color.new(color.red, 60), fillgaps = true)",
+                90,
+                0.85,
+            ),
+            (
+                "fillgaps-sloping",
+                "k = bar_index % 20\n\
+                 tail = last_bar_index - bar_index < 6\n\
+                 a1 = plot(tail ? na : k + 10.0)\na2 = plot(k + 0.0)\n\
+                 fill(a1, a2, color.new(color.green, 60), fillgaps = true)\n\
+                 gap = k >= 8 and k < 14\n\
+                 b1 = plot(gap ? na : 60.0 + k + 10.0)\nb2 = plot(60.0 + k)\n\
+                 fill(b1, b2, k < 11 ? color.new(color.orange, 40) : color.new(color.blue, 40), fillgaps = true)",
+                60,
+                4.0,
+            ),
+        ];
+        for (name, body, count, scale) in scripts {
+            let source = format!("//@version=6\nindicator(\"G\")\n{body}");
+            let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+            assert!(program.is_valid(), "{name}: {:?}", program.diagnostics);
+            let klines = candles(count);
+            let mut session = Session::new(
+                program,
+                std::collections::HashMap::new(),
+                Limits::default(),
+                None,
+                SymbolInfo::default(),
+                None,
+                None,
+            );
+            session.evaluate(&klines).expect("runs");
+            let output = session.output();
+            let x = |i: i64| 12.0 + i as f32 * (760.0 / count as f32);
+            let y = move |v: f64| 390.0 - (v * scale) as f32;
+            let layer = PineLayer {
+                plot: Rect::from_min_max(Pos2::ZERO, Pos2::new(800.0, 400.0)),
+                margins: egui::Rangef::new(0.0, 400.0),
+                slot_width: 760.0 / count as f32,
+                width_for: &|_| 8.0,
+                ..self::layer(&output, &klines, &x, &y)
+            };
+            let mut screen = Screen::new(egui::Vec2::new(800.0, 400.0));
+            let frame = screen.run(Vec::new(), |ui| {
+                ui.painter()
+                    .rect_filled(ui.max_rect(), 0.0, Color32::from_gray(18));
+                layer.draw_fills(ui.painter());
+            });
+            screen.save(name, frame);
+        }
     }
 
     #[test]
@@ -3122,6 +3342,7 @@ mod tests {
             colors: vec![Some(0x00FF_0040); 3],
             title: None,
             gradients: Vec::new(),
+            fill_gaps: false,
         });
         let width = |output: &VisualOutput| {
             let layer = layer(output, &candles, &x, &y);

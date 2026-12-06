@@ -318,7 +318,7 @@ fn strategy_settings_the_broker_ignores_are_warned_about() {
 }
 
 #[test]
-fn fill_gaps_is_warned_about_only_when_it_asks_for_bridging() {
+fn fillgaps_is_honoured_so_it_is_never_warned_about() {
     let diagnostics = |argument: &str| {
         let source = format!(
             "//@version=6\nindicator(\"F\", overlay = true)\n\
@@ -328,18 +328,9 @@ fn fill_gaps_is_warned_about_only_when_it_asks_for_bridging() {
         assert!(program.is_valid(), "{:?}", program.diagnostics);
         program.diagnostics
     };
-    // `false` is the default: a fill is not drawn where either plot is `na`, which is what is drawn.
-    assert!(diagnostics(", fillgaps = false").is_empty());
-    assert!(diagnostics("").is_empty());
-    // Bridging gaps is not drawn, so asking for it is still warned about.
-    let found = diagnostics(", fillgaps = true");
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0].code, "PINE7001");
-    assert!(
-        found[0].message.contains("fillgaps"),
-        "{}",
-        found[0].message
-    );
+    for argument in ["", ", fillgaps = false", ", fillgaps = true"] {
+        assert!(diagnostics(argument).is_empty(), "{argument}");
+    }
 }
 
 #[test]
@@ -653,6 +644,35 @@ fn a_function_named_like_a_drawing_builtin_leaves_other_calls_to_it() {
     );
     assert_eq!(value(&session, "y").number(), Some(3.0));
     assert_eq!(session.output().fills.len(), 1);
+}
+
+#[test]
+fn fillgaps_reaches_the_output_with_the_gap_and_the_colours_it_bridges() {
+    let session = run(
+        "k = bar_index % 4\n\
+         p1 = plot(k == 2 ? na : 10.0)\n\
+         p2 = plot(0.0)\n\
+         fill(p1, p2, k < 2 ? color.green : color.red, fillgaps = true)\n\
+         fill(p1, p2, color.blue)",
+        6,
+    );
+    let output = session.output();
+    assert_eq!(
+        output
+            .fills
+            .iter()
+            .map(|fill| fill.fill_gaps)
+            .collect::<Vec<_>>(),
+        [true, false]
+    );
+    assert_eq!(
+        output.plots[0].values[2], None,
+        "the gap is kept for the renderer to bridge"
+    );
+    assert_eq!(output.plots[0].values[3], Some(10.0));
+    let colours = &output.fills[0].colors;
+    assert_eq!(colours.len(), 6);
+    assert_ne!(colours[1], colours[2], "the colour changes after bar 1");
 }
 
 #[test]
