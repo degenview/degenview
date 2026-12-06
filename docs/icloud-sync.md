@@ -410,11 +410,13 @@ Macs; open tabs' portfolio cards may fall back to All Portfolios after the move.
 targets the bound account and forgets the binding only after iCloud confirms; other Macs pause and
 offer to upload again. The question is kept (`sync.cloud_data_deleted`) until answered, because
 iCloud reports a deleted zone only once per checkpoint, and a catch-up from scratch in progress is
-dropped: an empty zone is not every item deleted one by one. A fetch is not the only way to learn of
-it. A joined Mac that holds items iCloud had confirmed, and is told the zone is missing (an upload,
-a fetch or an error), pauses with the same question; with nothing confirmed, the zone was never made
-and it makes it. Zone changes are sent as soon as they are asked for, and one found in the engine's
-saved state at start is dropped: carried out later, it would remake deleted data, or delete it.
+dropped: an empty zone is not every item deleted one by one. A joined Mac whose upload finds no zone
+fetches first, which may bring a deletion or an encrypted-data reset it had not heard. Then, if it
+still counts items as confirmed in iCloud, the data was deleted and it pauses with the same question
+(this covers a Mac that already fetched past the news); otherwise the zone is made. A fetch or an
+error reporting the zone missing is judged the same way at once. Zone changes are sent as soon as
+they are asked for, dropped whatever comes of it, and one found in the engine's saved state at start
+is dropped too: carried out later, it would remake deleted data, or delete it.
 
 ## Privacy
 

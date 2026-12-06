@@ -37,6 +37,7 @@ enum Change {
     /// A deletion iCloud has since forgotten; keeps every checkpoint's position valid.
     Forgotten,
     ZoneDeleted,
+    EncryptedDataReset,
 }
 
 #[derive(Default)]
@@ -78,7 +79,7 @@ impl MockCloud {
             let gone = match change {
                 Change::Saved(name, _) => !records.contains_key(name),
                 Change::Deleted(..) => true,
-                Change::Forgotten | Change::ZoneDeleted => false,
+                Change::Forgotten | Change::ZoneDeleted | Change::EncryptedDataReset => false,
             };
             if gone {
                 *change = Change::Forgotten;
@@ -94,6 +95,15 @@ impl MockCloud {
         inner.log.fill(Change::Forgotten);
         inner.log.push(Change::ZoneDeleted);
         inner.zone_exists = false;
+    }
+
+    /// The user reset their encrypted iCloud data: the zone is gone, and a fetch says why.
+    pub fn reset_encrypted_data(&self) {
+        self.delete_zone();
+        let mut inner = self.inner.lock().unwrap();
+        if let Some(last) = inner.log.last_mut() {
+            *last = Change::EncryptedDataReset;
+        }
     }
 
     pub fn delete_zone_contents(&self) {
@@ -364,7 +374,7 @@ impl MockTransport {
             let (name, writer, _deleted) = match change {
                 Change::Saved(name, writer) => (name, writer, false),
                 Change::Deleted(name, writer) => (name, writer, true),
-                Change::Forgotten | Change::ZoneDeleted => continue,
+                Change::Forgotten | Change::ZoneDeleted | Change::EncryptedDataReset => continue,
             };
             // A catch-up from no checkpoint lists everything, this Mac's own writes included.
             if writer == &self.device && !self.echo_own && self.token > 0 {
@@ -383,17 +393,20 @@ impl MockTransport {
             }
         }
         let unseen = &inner.log[self.token.min(inner.log.len())..];
-        let zone_deleted = unseen
+        let gone = unseen
             .iter()
-            .rposition(|change| matches!(change, Change::ZoneDeleted))
-            .is_some_and(|at| {
+            .rposition(|change| matches!(change, Change::ZoneDeleted | Change::EncryptedDataReset))
+            .filter(|&at| {
                 !unseen[at..]
                     .iter()
                     .any(|change| matches!(change, Change::Saved(..)))
             });
-        if zone_deleted {
-            self.events
-                .push_back(TransportEvent::Zone(ZoneEvent::Deleted));
+        if let Some(at) = gone {
+            let event = match unseen[at] {
+                Change::EncryptedDataReset => ZoneEvent::EncryptedDataReset,
+                _ => ZoneEvent::Deleted,
+            };
+            self.events.push_back(TransportEvent::Zone(event));
         }
         let new_token = inner.log.len();
         drop(inner);

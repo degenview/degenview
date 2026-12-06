@@ -207,6 +207,8 @@ pub struct SyncCore<T: SyncTransport> {
     /// months): the names iCloud is known to hold, listed by a fetch or saved by this Mac. iCloud does not replay deletions to a device that
     /// old, so whatever it no longer lists was deleted while this Mac was away.
     stale_seen: Option<HashSet<String>>,
+    /// An upload found no zone: judged when the first fetch asked from then on has ended.
+    zone_check: Option<u64>,
     /// Why the last requested deletion failed.
     cloud_delete_error: Option<String>,
 }
@@ -257,6 +259,7 @@ impl<T: SyncTransport> SyncCore<T> {
             scripts: None,
             cloud_delete: CloudDelete::Idle,
             stale_seen: None,
+            zone_check: None,
             cloud_delete_error: None,
         }
     }
@@ -452,7 +455,7 @@ impl<T: SyncTransport> SyncCore<T> {
         }
     }
 
-    /// Fetched data, or what iCloud reported, could not be set aside durably. The checkpoint must not move past it, so a
+    /// Fetched data could not be set aside durably. The checkpoint must not move past it, so a
     /// batch id that is never acknowledged keeps `flush_state` closed until the session restarts
     /// and iCloud sends it again.
     fn hold_checkpoint(&mut self, error: &impl std::fmt::Display) {
@@ -525,6 +528,7 @@ impl<T: SyncTransport> SyncCore<T> {
         self.fetch_mark = None;
         self.fetched_through = 0;
         self.applied_through = 0;
+        self.zone_check = None;
     }
 
     /// The fetch from the start this engine is making has ended and all of it is applied, so
@@ -806,16 +810,40 @@ impl<T: SyncTransport> SyncCore<T> {
     fn pause_for_deleted_data(&mut self) {
         self.pause = Some(PauseReason::RemoteDataDeleted);
         self.stale_seen = None;
+        self.zone_check = None;
         let kept = lock(&self.store).set_cloud_data_deleted();
         if let Err(error) = kept {
-            // With the checkpoint held, iCloud reports the deletion again after a restart.
-            self.hold_checkpoint(&error);
+            self.note_store_error("remember that iCloud's data was deleted", &error);
         }
     }
 
-    /// iCloud refused something because the zone is not there. A Mac that has had items of its
-    /// own confirmed in it knows what that means: the data was deleted. Otherwise the zone was
-    /// never made. No fetch is needed to tell, and none would: iCloud reports a deletion once.
+    /// iCloud refused an upload because the zone is not there. A fetch is asked before judging:
+    /// it may bring the reason, a deletion or a reset of encrypted data, that this Mac has not
+    /// heard yet.
+    fn on_zone_missing_for_send(&mut self) {
+        if self.state().is_some_and(|s| s.initial_sync_done) && self.pause.is_none() {
+            self.zone_check.get_or_insert(self.next_fetch);
+            self.start_fetch(true);
+        } else {
+            self.on_zone_missing();
+        }
+    }
+
+    /// Judges the missing zone once a fetch asked after the refusal has ended.
+    fn settle_zone_check(&mut self, fetch: u64) {
+        let Some(from) = self.zone_check else { return };
+        if fetch >= from {
+            self.zone_check = None;
+            self.on_zone_missing();
+        } else {
+            self.start_fetch(true);
+        }
+    }
+
+    /// The zone is not there, and whatever iCloud had to say about it has been heard. A Mac that
+    /// still counts items as confirmed in it knows what that means: the data was deleted (iCloud
+    /// reports that only once, so a fetch may have brought nothing). Otherwise the zone was
+    /// never made, or its encrypted data was reset, and it is made.
     fn on_zone_missing(&mut self) {
         // Missing because this Mac is deleting it.
         if self.pause.is_some()
@@ -872,7 +900,7 @@ impl<T: SyncTransport> SyncCore<T> {
     fn on_send_failed(&mut self, kind: ErrorKind, message: String) {
         if matches!(classify(kind, 0, 0, None), Disposition::EnsureZone) {
             self.last_error = Some((kind, message));
-            self.on_zone_missing();
+            self.on_zone_missing_for_send();
         } else {
             self.on_error(kind, message);
         }
@@ -1144,6 +1172,7 @@ impl<T: SyncTransport> SyncCore<T> {
             self.fetched_through = mark;
             self.fetch_mark = None;
         }
+        self.settle_zone_check(id);
         self.flush_state();
         self.refetch_if_asked();
     }
@@ -1377,7 +1406,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 self.retry_later(row.seq, now + delay, &failure);
             }
             Disposition::EnsureZone => {
-                self.on_zone_missing();
+                self.on_zone_missing_for_send();
                 let delay = super::outbox::backoff_ms(attempts, row.seq, None);
                 self.retry_later(row.seq, now + delay, &failure);
             }

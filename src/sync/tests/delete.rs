@@ -843,3 +843,37 @@ fn a_fetch_or_an_error_reporting_the_zone_missing_does_not_remake_it() {
         assert_eq!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
     }
 }
+
+#[test]
+fn a_mac_with_nothing_of_its_own_in_icloud_does_not_remake_deleted_data() {
+    let (cloud, mut a, _b) = pair();
+    a.core.start();
+    a.run();
+    cloud.delete_zone();
+    put(&a, &[watchlist(10, "New", &[(1, "AAA")], false)]);
+    for _ in 0..3 {
+        a.run();
+        a.advance(60_000);
+    }
+    assert!(cloud.names().is_empty(), "{:?}", cloud.names());
+    assert_eq!(a.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+}
+
+#[test]
+fn an_encrypted_data_reset_met_first_by_an_upload_uploads_again() {
+    let (cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let mut lists = vec![watchlist(10, "Kept", &[(1, "AAA")], false)];
+    put(&a, &lists);
+    settle(&mut a, &mut b);
+    cloud.reset_encrypted_data();
+    lists.push(watchlist(11, "Later", &[(2, "BBB")], false));
+    put(&a, &lists);
+    for _ in 0..4 {
+        a.run();
+        a.advance(60_000);
+    }
+    assert_eq!(a.phase(), Phase::UpToDate);
+    assert_eq!(cloud.names(), ["watchlist.10", "watchlist.11"]);
+}

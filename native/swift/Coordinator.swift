@@ -180,17 +180,17 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         await sendNow(.saveZone(CKRecordZone(zoneID: zoneID)))
     }
 
-    /// Sends a zone change at once, and drops it if that fails: the engine must not keep it to
-    /// carry out later. The core asks again when it still wants it.
+    /// Sends a zone change at once and drops it whatever comes of it: the engine must not keep it
+    /// to carry out later. The core asks again when it still wants it.
     private func sendNow(_ change: CKSyncEngine.PendingDatabaseChange) async {
         guard let engine = lockedEngine() else { return }
         engine.state.add(pendingDatabaseChanges: [change])
         do {
             try await engine.sendChanges()
         } catch {
-            engine.state.remove(pendingDatabaseChanges: [change])
             fail(Codec.kind(of: error), error.localizedDescription)
         }
+        engine.state.remove(pendingDatabaseChanges: [change])
     }
 
     /// Hands changes to the engine, but only if the account signed in right now is the one this
