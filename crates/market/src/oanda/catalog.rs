@@ -7,20 +7,45 @@ use crate::error::ProviderError;
 use crate::ports::http::Retry;
 use crate::venue::search::{Found, SymbolSearch};
 use degenview_market_core::DataSource;
-use degenview_market_core::market::oanda::OandaCredentials;
+use degenview_market_core::market::oanda::{OandaCredentials, QUOTED_MARKETS};
 use degenview_market_core::market::search_text::normalize;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::sync::Arc;
 
 impl SymbolSearch for Oanda {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         // Credentials first: with none saved, a cached list must not make search seem available.
         let login = self.login()?;
         search::find(query, || {
-            self.catalog
-                .get_for(&login.account_id, || self.download_instruments(&login))
+            let traded = self
+                .catalog
+                .get_for(&login.account_id, || self.download_instruments(&login))?;
+            Ok(Arc::new(with_quoted_markets(&traded)))
         })
     }
+}
+
+/// The account's instruments and the markets Oanda quotes without listing them for it, the
+/// account's own entry standing where both name one. Its `/instruments` is what the account may
+/// trade, so a forex-only login would otherwise search among currency pairs alone; the candles
+/// endpoint answers for the quoted markets whatever the account trades.
+fn with_quoted_markets(traded: &[Instrument]) -> Vec<Instrument> {
+    let mut all = traded.to_vec();
+    all.extend(
+        QUOTED_MARKETS
+            .iter()
+            .filter(|market| {
+                !traded
+                    .iter()
+                    .any(|instrument| instrument.name == market.name)
+            })
+            .map(|market| Instrument {
+                name: market.name.to_owned(),
+                display_name: Some(market.display_name.to_owned()),
+            }),
+    );
+    all
 }
 
 /// One instrument of the account from `/accounts/{id}/instruments`: all the search needs of it.
@@ -42,7 +67,9 @@ impl Instrument {
 
 impl ListedMarket for Instrument {
     const SOURCE: DataSource = DataSource::Oanda;
-    const HITS: usize = WIDE_HITS;
+    /// Wide enough for the account's own list and every market it only quotes: the odd quotes must
+    /// not cut the dollar markets off the end of a broad query.
+    const HITS: usize = WIDE_HITS + QUOTED_MARKETS.len();
 
     fn id(&self) -> &str {
         &self.name
@@ -176,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn its_hits_are_for_the_app_to_rank_with_the_dollar_first_and_cut_to_thirty() {
+    fn its_hits_are_for_the_app_to_rank_with_the_dollar_first_and_room_for_every_quote() {
         let rig = Rig::new();
         rig.credentials.save_oanda(practice_login());
         rig.http.on(
@@ -186,7 +213,46 @@ mod tests {
         let oanda = venue(&rig);
         let found = oanda.search_tickers("eur").expect("hits");
         assert_eq!(found.order, Order::ranked("EUR"));
-        assert_eq!(found.cut, Cut::First(WIDE_HITS));
-        assert_eq!(found.hits.len(), 3);
+        assert_eq!(found.cut, Cut::First(WIDE_HITS + QUOTED_MARKETS.len()));
+        // Beside the markets it quotes without listing them for the account (`*_EUR` index CFDs).
+        let symbols: Vec<&str> = found.hits.iter().map(|hit| hit.symbol.as_str()).collect();
+        for account in ["GBP_EUR", "EUR_GBP", "EUR_USD"] {
+            assert!(symbols.contains(&account), "{account}: {symbols:?}");
+        }
+    }
+
+    #[test]
+    fn a_market_the_account_cannot_trade_is_still_searchable() {
+        let rig = Rig::new();
+        rig.credentials.save_oanda(practice_login());
+        rig.http.on(
+            "/accounts/101-001/instruments",
+            r#"{"instruments":[{"name":"EUR_USD","displayName":"EUR/USD"}]}"#,
+        );
+        let oanda = venue(&rig);
+        let gold = oanda.search_tickers("xauusd").expect("hits").hits;
+        assert_eq!(gold.len(), 1);
+        assert_eq!(gold[0].symbol, "XAU_USD");
+        assert_eq!(gold[0].base.as_deref(), Some("XAU"));
+        assert_eq!(gold[0].names.base.as_deref(), Some("Gold"));
+        // Whatever the account lists still answers.
+        assert_eq!(
+            oanda.search_tickers("eurusd").expect("hits").hits[0].symbol,
+            "EUR_USD"
+        );
+    }
+
+    #[test]
+    fn an_account_that_trades_a_quoted_market_lists_it_once() {
+        let rig = Rig::new();
+        rig.credentials.save_oanda(practice_login());
+        rig.http.on(
+            "/accounts/101-001/instruments",
+            r#"{"instruments":[{"name":"XAU_USD","displayName":"Gold"}]}"#,
+        );
+        let oanda = venue(&rig);
+        let gold = oanda.search_tickers("xauusd").expect("hits").hits;
+        assert_eq!(gold.len(), 1);
+        assert_eq!(gold[0].symbol, "XAU_USD");
     }
 }

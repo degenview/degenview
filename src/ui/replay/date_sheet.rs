@@ -61,7 +61,7 @@ pub fn show(
     }
     let range = range_of(timeline);
     let mut result = None;
-    sheet::show(ctx, egui::Id::new("start-replay"), 400.0, |ui| {
+    sheet::show(ctx, egui::Id::unique("start-replay"), 400.0, |ui| {
         egui::Frame::new()
             .inner_margin(egui::Margin::same(20))
             .show(ui, |ui| {
@@ -492,7 +492,7 @@ mod tests {
         }
         let rect = screen
             .ctx
-            .memory(|memory| memory.area_rect(egui::Id::new("start-replay")))
+            .memory(|memory| memory.area_rect(egui::Id::unique("start-replay")))
             .expect("the sheet is on screen");
         assert!(
             rect.height() < 700.0,

@@ -197,6 +197,8 @@ fn a_font_is_checked_for_letters_before_the_editor_is_given_it() {
     let hack = LoadedFont {
         bytes: eframe::egui::FontDefinitions::default().font_data["Hack"]
             .font
+            .as_ref()
+            .as_ref()
             .to_vec(),
         index: 0,
     };

@@ -486,3 +486,59 @@ fn a_currency_pairs_live_half_hour_on_sunday_evening_is_mondays_daily_candle() {
     assert_eq!(candles[0].open_time, rollover);
     assert_eq!(candles[0].close_time, rollover + 24 * HOUR - 1);
 }
+
+#[test]
+fn a_seen_price_extends_the_held_candle_and_keeps_its_open_and_volume() {
+    let minute = 60_000;
+    let held = Kline {
+        open_time: 0,
+        close_time: 5 * minute - 1,
+        open: 10.0,
+        high: 12.0,
+        low: 9.0,
+        close: 11.0,
+        volume: 40.0,
+    };
+    let seen = |at: i64, price: f64| Kline {
+        open_time: at,
+        close_time: at + minute - 1,
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 0.0,
+    };
+    let extend = |candles: &mut Vec<Kline>, seen: &Kline| {
+        extend_live(Grid::Utc, Timeframe::MINUTE_5, candles, seen)
+    };
+    let mut candles = vec![held.clone()];
+
+    assert_eq!(extend(&mut candles, &seen(minute, 13.0)), Some(0));
+    assert_eq!(
+        candles,
+        [Kline {
+            high: 13.0,
+            close: 13.0,
+            ..held.clone()
+        }]
+    );
+    assert_eq!(extend(&mut candles, &seen(minute, 13.0)), None);
+
+    assert_eq!(
+        extend(&mut candles, &seen(6 * minute, 8.0)),
+        None,
+        "the next bar is the refresh's to start"
+    );
+    assert_eq!(candles.len(), 1);
+
+    candles.push(Kline {
+        open_time: 5 * minute,
+        ..held.clone()
+    });
+    assert_eq!(
+        extend(&mut candles, &seen(minute, 20.0)),
+        None,
+        "an old price"
+    );
+    assert_eq!(extend(&mut Vec::new(), &seen(minute, 20.0)), None);
+}

@@ -104,7 +104,7 @@ pub(super) fn draw_signature(
     } else {
         below.min((bounds.bottom() - size.y).max(bounds.top()))
     };
-    egui::Area::new(Id::new("script-signature"))
+    egui::Area::new(Id::unique("script-signature"))
         .order(egui::Order::Foreground)
         .interactable(false)
         .fixed_pos(egui::pos2(x, y))

@@ -270,7 +270,7 @@ pub fn show(ui: &mut Ui, state: &mut EditorState) -> EditorOutput {
     navigation::keys(ui.ctx(), state);
     navigation::call_list_keys(ui.ctx(), state);
     edited |= navigation::edit_menu(ui.ctx(), state);
-    edited |= carets::apply(ui.ctx(), state, text_area);
+    edited |= carets::apply(ui.ctx(), state, text_area, ui.layer_id());
     edited |= apply_assists(ui.ctx(), state);
     let rows = text_view(ui, state, text_area, &look, &font, &mut edited);
     let visible = text_area.intersect(ui.clip_rect());

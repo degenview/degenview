@@ -1,6 +1,188 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.45",
+      "date": "2026-12-06",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Oanda finds the markets it quotes without trading them, gold (XAU_USD) among them, beside the account's own pairs: they chart like a currency pair.",
+            "de": "Oanda findet auch die Märkte, die es nur quotet und nicht handelt – darunter Gold (XAU_USD) – neben den Paaren des Kontos: sie lassen sich wie ein Währungspaar darstellen.",
+            "es": "Oanda encuentra también los mercados que solo cotiza y no negocia, entre ellos el oro (XAU_USD), junto a los pares de la cuenta: se grafican como un par de divisas.",
+            "ru": "Oanda находит и те рынки, которые только котирует, а не торгует, включая золото (XAU_USD), рядом с парами счёта: они строятся как валютная пара.",
+            "zh": "Oanda 现在也能找到只报价、不交易的品种（含黄金 XAU_USD），与账户自己的货币对并列：可以像货币对一样绘图。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Intraday charts of Alpaca stocks open with a full set of candles instead of only a few weeks of them.",
+            "de": "Intraday-Charts von Alpaca-Aktien öffnen mit dem vollen Satz an Kerzen statt nur mit denen weniger Wochen.",
+            "es": "Los gráficos intradía de acciones de Alpaca se abren con todas sus velas en lugar de solo las de unas pocas semanas.",
+            "ru": "Внутридневные графики акций Alpaca открываются с полным набором свечей, а не только за несколько недель.",
+            "zh": "Alpaca 股票的日内图表打开时会显示完整数量的 K 线，而不是只有几周的数据。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "With Keep drawing on, a text or comment being typed is no longer lost when you click the chart to place the next one.",
+            "de": "Ist „Weiterzeichnen“ an, geht ein Text oder Kommentar, den Sie gerade tippen, nicht mehr verloren, wenn Sie in den Chart klicken, um den nächsten zu setzen.",
+            "es": "Con «Mantener dibujo» activado, ya no se pierde el texto o comentario que estás escribiendo al hacer clic en el gráfico para colocar el siguiente.",
+            "ru": "Когда включено «Оставаться в режиме рисования», набираемый текст или комментарий больше не пропадает, когда вы щёлкаете по графику, чтобы поставить следующий.",
+            "zh": "开启“连续绘图”时，点击图表放置下一个文字或评论，正在输入的内容不会再丢失。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Volume candles now look like TradingView's: a busy candle no longer thins the others to lines, they sit side by side, and a candle takes more room on the time axis the more it traded.",
+            "de": "Volumenkerzen sehen jetzt wie bei TradingView aus: Eine Kerze mit viel Volumen macht die anderen nicht mehr zu Strichen, sie stehen dicht nebeneinander, und eine Kerze nimmt auf der Zeitachse umso mehr Platz ein, je mehr gehandelt wurde.",
+            "es": "Las velas de volumen ahora se ven como en TradingView: una vela con mucho volumen ya no convierte las demás en líneas, van una junto a otra, y una vela ocupa más espacio en el eje de tiempo cuanto más volumen tuvo.",
+            "ru": "Объёмные свечи теперь выглядят как в TradingView: свеча с большим объёмом больше не превращает остальные в чёрточки, они стоят вплотную, и чем больше объём свечи, тем больше места она занимает на оси времени.",
+            "zh": "成交量蜡烛图现在与 TradingView 一致：一根放量蜡烛不会再把其他蜡烛压成细线，蜡烛彼此紧邻，成交量越大的蜡烛在时间轴上占的宽度越大。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "The VIX daily chart no longer fails with \"HTTP 500\" on some days.",
+            "de": "Der Tageschart des VIX schlägt nicht mehr an manchen Tagen mit „HTTP 500“ fehl.",
+            "es": "El gráfico diario del VIX ya no falla algunos días con «HTTP 500».",
+            "ru": "Дневной график VIX больше не выдаёт в отдельные дни ошибку «HTTP 500».",
+            "zh": "VIX 日线图不再在某些日子因“HTTP 500”而加载失败。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Bitvavo charts no longer end their history early where the exchange returns fewer candles than asked.",
+            "de": "Bitvavo-Charts beenden ihren Verlauf nicht mehr zu früh, wenn die Börse weniger Kerzen liefert als angefragt.",
+            "es": "Los gráficos de Bitvavo ya no cortan el historial antes de tiempo cuando el exchange devuelve menos velas de las pedidas.",
+            "ru": "Графики Bitvavo больше не обрывают историю раньше времени, когда биржа возвращает меньше свечей, чем запрошено.",
+            "zh": "当交易所返回的 K 线少于请求数量时，Bitvavo 图表不再过早结束历史数据。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "The Fear & Greed Index and Altcoin Season Index cards show their score once, with the gauge clear of the card's title.",
+            "de": "Die Karten Fear & Greed Index und Altcoin Season Index zeigen ihren Wert nur noch einmal, und die Anzeige überdeckt den Kartentitel nicht mehr.",
+            "es": "Las tarjetas Fear & Greed Index y Altcoin Season Index muestran su puntuación una sola vez, y el indicador ya no se superpone al título de la tarjeta.",
+            "ru": "Карточки Fear & Greed Index и Altcoin Season Index показывают значение только один раз, а шкала больше не налезает на название карточки.",
+            "zh": "Fear & Greed Index 和 Altcoin Season Index 卡片现在只显示一次分值，仪表也不再与卡片标题重叠。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "DegenView uses less CPU while open charts sit idle.",
+            "de": "DegenView verbraucht weniger CPU, während geöffnete Charts im Leerlauf sind.",
+            "es": "DegenView usa menos CPU mientras los gráficos abiertos están inactivos.",
+            "ru": "DegenView меньше нагружает процессор, пока открытые графики простаивают.",
+            "zh": "图表打开且处于空闲状态时，DegenView 的 CPU 占用更低。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "The animation on a new tab can be paused with the button in its top right corner. This uses much less CPU on computers without graphics acceleration.",
+            "de": "Die Animation auf einem neuen Tab lässt sich mit der Schaltfläche oben rechts anhalten. Auf Computern ohne Grafikbeschleunigung verbraucht das deutlich weniger CPU.",
+            "es": "La animación de una pestaña nueva se puede pausar con el botón de la esquina superior derecha. En equipos sin aceleración gráfica, así se usa mucha menos CPU.",
+            "ru": "Анимацию на новой вкладке можно приостановить кнопкой в правом верхнем углу. На компьютерах без графического ускорения это заметно снижает нагрузку на процессор.",
+            "zh": "新标签页上的动画可以用右上角的按钮暂停。在没有图形加速的电脑上，这样可大幅降低 CPU 占用。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Saving paper trades or portfolio changes no longer fails with “database is locked” when another part of the app, such as background price alerts, is saving at the same moment.",
+            "de": "Das Speichern von Paper-Trades oder Portfolio-Änderungen schlägt nicht mehr mit „database is locked“ fehl, wenn gleichzeitig ein anderer Teil der App speichert, etwa die Preisalarme im Hintergrund.",
+            "es": "Guardar operaciones simuladas o cambios de la cartera ya no falla con «database is locked» cuando otra parte de la aplicación, como las alertas de precio en segundo plano, guarda en el mismo momento.",
+            "ru": "Сохранение бумажных сделок и изменений портфеля больше не завершается ошибкой «database is locked», если в тот же момент сохраняет другая часть приложения, например фоновые ценовые оповещения.",
+            "zh": "当应用的其他部分（例如后台价格提醒）同时在保存时，保存模拟交易或投资组合更改不再因“database is locked”而失败。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "A volume profile or anchored VWAP on a market with no volume now says so where you drew it, instead of looking like nothing happened.",
+            "de": "Ein Volumenprofil oder verankerter VWAP auf einem Markt ohne Volumen sagt das jetzt dort, wo Sie es gezeichnet haben, statt so auszusehen, als wäre nichts passiert.",
+            "es": "Un perfil de volumen o un VWAP anclado en un mercado sin volumen ahora lo indica donde lo dibujaste, en lugar de parecer que no ha pasado nada.",
+            "ru": "Профиль объёма или привязанный VWAP на рынке без объёма теперь сообщает об этом там, где вы его нарисовали, а не выглядит так, будто ничего не произошло.",
+            "zh": "在没有成交量的市场上，成交量分布图或锚定 VWAP 现在会在您绘制的位置给出说明，而不是看起来毫无反应。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Intraday charts from Yahoo Finance no longer show some candles with too little or no volume.",
+            "de": "Intraday-Charts von Yahoo Finance zeigen bei einigen Kerzen nicht mehr zu wenig oder gar kein Volumen.",
+            "es": "Los gráficos intradía de Yahoo Finance ya no muestran algunas velas con menos volumen del real o sin volumen.",
+            "ru": "На внутридневных графиках Yahoo Finance у некоторых свечей больше не показывается заниженный или нулевой объём.",
+            "zh": "来自 Yahoo Finance 的分时图表中，部分 K 线不再出现成交量偏少或缺失的情况。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "In the date and time picker, “Now” no longer covers the minute arrows, so clicking them changes the minute instead of jumping to the current time.",
+            "de": "In der Datums- und Zeitauswahl überdeckt „Jetzt“ die Minutenpfeile nicht mehr. Ein Klick darauf ändert jetzt die Minute, statt zur aktuellen Zeit zu springen.",
+            "es": "En el selector de fecha y hora, «Ahora» ya no tapa las flechas de los minutos: al pulsarlas cambian los minutos en lugar de saltar a la hora actual.",
+            "ru": "В окне выбора даты и времени надпись «Сейчас» больше не закрывает стрелки минут: нажатие на них меняет минуты, а не переключает на текущее время.",
+            "zh": "在日期和时间选择器中，“现在”不再遮挡分钟箭头，点击箭头会调整分钟，而不是跳到当前时间。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pine scripts that read another timeframe or market no longer download the same candles again when older history loads or the chart's timeframe changes.",
+            "de": "Pine-Skripte, die einen anderen Zeitrahmen oder Markt lesen, laden dieselben Kerzen nicht mehr erneut herunter, wenn ältere Historie nachgeladen wird oder sich der Zeitrahmen des Charts ändert.",
+            "es": "Los scripts de Pine que leen otra temporalidad u otro mercado ya no vuelven a descargar las mismas velas cuando se carga historial más antiguo o cambia la temporalidad del gráfico.",
+            "ru": "Скрипты Pine, читающие другой таймфрейм или рынок, больше не загружают повторно те же свечи, когда подгружается более ранняя история или меняется таймфрейм графика.",
+            "zh": "读取其他时间周期或市场的 Pine 脚本，在加载更早的历史数据或切换图表时间周期时，不再重复下载相同的 K 线。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "A thinly traded share on Yahoo no longer shows, in some past stretches of a chart, a flat candle for a trade that did not happen.",
+            "de": "Eine wenig gehandelte Aktie von Yahoo zeigt in manchen früheren Abschnitten eines Charts keine flache Kerze mehr für einen Handel, den es nicht gab.",
+            "es": "Una acción de Yahoo con pocas operaciones ya no muestra, en algunos tramos pasados de un gráfico, una vela plana de una operación que no existió.",
+            "ru": "Малоторгуемая акция из Yahoo больше не показывает на некоторых прошлых участках графика плоскую свечу сделки, которой не было.",
+            "zh": "在图表的某些历史区间中，Yahoo 上交易清淡的股票不再显示实际并未发生交易的平盘 K 线。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "VIX charts load the full number of candles, no longer fewer when a market holiday falls in the history.",
+            "de": "VIX-Charts laden die volle Anzahl an Kerzen und nicht mehr weniger, wenn ein Börsenfeiertag in den Verlauf fällt.",
+            "es": "Los gráficos del VIX cargan el número completo de velas, ya no menos cuando hay un festivo bursátil en el historial.",
+            "ru": "Графики VIX загружают полное число свечей, а не меньшее, когда в историю попадает биржевой праздник.",
+            "zh": "VIX 图表现在会加载完整数量的 K 线，历史区间内包含休市日时不再减少。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.44",
       "date": "2026-12-05",
       "changes": [

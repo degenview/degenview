@@ -122,7 +122,7 @@ fn gallery_of_the_notice() {
             for _ in 0..4 {
                 last = Some(screen.run(vec![], |ui| {
                     crate::ui::theme::sync(ui.ctx());
-                    egui::Panel::bottom(egui::Id::new("g"))
+                    egui::Panel::bottom(egui::Id::unique("g"))
                         .exact_size(260.0)
                         .frame(egui::Frame::new().fill(crate::ui::kit::window()))
                         .show(ui, |ui| {

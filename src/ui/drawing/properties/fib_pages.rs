@@ -138,7 +138,7 @@ impl DrawingProperties {
                 |ui| {
                     number_field(
                         ui,
-                        Id::new("fib-scale"),
+                        Id::unique("fib-scale"),
                         f64::from(fib.scale),
                         0.1,
                         0.0..=max,
@@ -225,7 +225,7 @@ impl DrawingProperties {
             if let Some(size) = card::card(ui, Icon::TextFormat, tr!("Font size"), None, |ui| {
                 number_field(
                     ui,
-                    Id::new("fib-font-size"),
+                    Id::unique("fib-font-size"),
                     f64::from(style.text.size),
                     1.0,
                     FONT_SIZES,
@@ -325,7 +325,7 @@ struct Row {
 /// One level on one row: shown or not, its ratio, its colour, its look and where it is in the list.
 fn level_row(ui: &mut Ui, row: Row, level: &mut FibLevel) -> Option<RowAction> {
     let mut action = None;
-    let id = Id::new(("fib-level", row.id.0, row.id.1));
+    let id = Id::unique(("fib-level", row.id.0, row.id.1));
     kit::card_frame(false)
         .inner_margin(egui::Margin::symmetric(10, 6))
         .show(ui, |ui| {
@@ -469,7 +469,7 @@ mod tests {
     /// Draws one level's chip that edits `level`.
     fn chip(level: &mut FibLevel) -> impl FnMut(&mut Ui) + '_ {
         |ui| {
-            look_chip(ui, Id::new("level"), level, (0, 2));
+            look_chip(ui, Id::unique("level"), level, (0, 2));
         }
     }
 

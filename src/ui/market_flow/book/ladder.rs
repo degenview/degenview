@@ -196,7 +196,7 @@ fn header(ui: &Ui, painter: &egui::Painter, area: Rect, columns: &Columns) {
         columns.stack.0 - PAD..=columns.stack.1,
         area.top()..=area.top() + HEADER_HEIGHT,
     );
-    ui.interact(tip, ui.id().with("stack-header"), Sense::hover())
+    ui.interact(tip, ui.scope_id().with("stack-header"), Sense::hover())
         .on_hover_text(tr!(
             "Pull/Stack: size added (+) or taken away (−) at the price over the last 10 seconds, not counting what traded"
         ));
@@ -236,7 +236,11 @@ fn draw_row(
         quote,
     } = drawing;
     let decimals = *decimals;
-    let response = ui.interact(rect, ui.id().with(("ladder-row", index)), Sense::hover());
+    let response = ui.interact(
+        rect,
+        ui.scope_id().with(("ladder-row", index)),
+        Sense::hover(),
+    );
     if response.hovered() {
         painter.rect_filled(rect, 0.0, kit::primary(0.06));
     }
@@ -332,7 +336,7 @@ fn draw_row(
         );
     }
     let description = describe(row, decimals, *quote);
-    accessibility::label_as(response, egui::WidgetType::Label, description.clone())
+    accessibility::label_as(response, egui::Role::Label, description.clone())
         .on_hover_text(description);
 }
 

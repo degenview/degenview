@@ -154,7 +154,7 @@ fn titles_and_menus(
 }
 
 fn kept_id() -> Id {
-    Id::new("pine-studio-menu-bar-keyboard")
+    Id::unique("pine-studio-menu-bar-keyboard")
 }
 
 /// Works out whether the editor keeps the keyboard this frame and gives it back if so. Runs
@@ -206,7 +206,7 @@ fn place_titles(ui: &mut Ui) -> Vec<(Menu, Response)> {
 }
 
 fn title_id(ui: &Ui, menu: Menu) -> Id {
-    ui.id().with(menu)
+    ui.scope_id().with(menu)
 }
 
 fn popup_id(response: &Response) -> Id {

@@ -13,7 +13,7 @@ pub const HEIGHT_TAKEN: f32 = RISE + 36.0;
 /// Whether the user closed it. `chart` is what the pill stands in: the plot and its panes.
 pub fn show(ui: &Ui, chart_id: u64, chart: Rect, text: &str) -> bool {
     let mut closed = false;
-    egui::Area::new(Id::new(("script-point-prompt", chart_id)))
+    egui::Area::new(Id::unique(("script-point-prompt", chart_id)))
         .order(egui::Order::Foreground)
         .pivot(Align2::CENTER_BOTTOM)
         .fixed_pos(pos2(chart.center().x, chart.bottom() - RISE))
@@ -35,7 +35,7 @@ pub fn show(ui: &Ui, chart_id: u64, chart: Rect, text: &str) -> bool {
                         );
                         let (rect, _) =
                             ui.allocate_exact_size(Vec2::splat(18.0), egui::Sense::hover());
-                        let id = Id::new(("script-point-prompt-close", chart_id));
+                        let id = Id::unique(("script-point-prompt-close", chart_id));
                         closed = dialog::close_button(ui, id, rect).clicked();
                     });
                 });

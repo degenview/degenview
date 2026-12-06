@@ -357,7 +357,7 @@ fn the_suggestion_list_shows_ten_rows_and_follows_the_arrow_keys() {
         .len();
     assert!(count > COMPLETION_ROWS, "color. offers {count}");
     let area = ctx
-        .memory(|memory| memory.area_rect(Id::new("script-completion")))
+        .memory(|memory| memory.area_rect(Id::unique("script-completion")))
         .expect("the list was laid out");
     let rows = COMPLETION_ROWS as f32 * COMPLETION_ROW_HEIGHT;
     assert!(
@@ -419,7 +419,7 @@ fn the_editor_draws_a_signature_panel_inside_a_call() {
     }
     assert!(signature::help(&state.source, 12).is_some());
     assert!(
-        ctx.memory(|memory| memory.area_rect(Id::new("script-signature")))
+        ctx.memory(|memory| memory.area_rect(Id::unique("script-signature")))
             .is_some(),
         "the panel was laid out"
     );
@@ -448,7 +448,7 @@ fn signature_panel(source: &str, width: f32) -> Rect {
         });
         output.textures_delta.clear();
     }
-    ctx.memory(|memory| memory.area_rect(Id::new("script-signature")))
+    ctx.memory(|memory| memory.area_rect(Id::unique("script-signature")))
         .expect("the panel was laid out")
 }
 
@@ -503,11 +503,11 @@ fn the_signature_panel_hides_when_the_caret_is_scrolled_out_of_the_editor() {
     for _ in 0..30 {
         frame(Vec::new(), &mut state);
     }
-    let layer = egui::LayerId::new(egui::Order::Foreground, Id::new("script-signature"));
+    let layer = egui::LayerId::new(egui::Order::Foreground, Id::unique("script-signature"));
     let drawn = |ctx: &egui::Context| ctx.memory(|m| m.areas().visible_last_frame(&layer));
     assert!(drawn(&ctx), "the panel is up while the caret is in view");
     let panel = ctx
-        .memory(|memory| memory.area_rect(Id::new("script-signature")))
+        .memory(|memory| memory.area_rect(Id::unique("script-signature")))
         .expect("laid out");
     let visible = state.text_visible.expect("set by show");
     assert!(
@@ -525,6 +525,7 @@ fn the_signature_panel_hides_when_the_caret_is_scrolled_out_of_the_editor() {
         delta: Vec2::new(0.0, 3000.0),
         phase: egui::TouchPhase::Move,
         modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
     };
     frame(
         vec![egui::Event::PointerMoved(egui::pos2(300.0, 150.0))],
