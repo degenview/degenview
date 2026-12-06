@@ -83,6 +83,10 @@ msgstr "No se pudo leer ni escribir el historial de precios guardado en este ord
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr "Los instrumentos de Tiingo se escriben como EURUSD o XAUUSD"
 
+#: src/model/watchlist/text.rs
+msgid "biquote markets are written like EURUSD, US500 or AAPL"
+msgstr "Los mercados de biquote se escriben como EURUSD, US500 o AAPL"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "\"fontFamily\" no es un nombre de fuente utilizable."
@@ -10896,6 +10900,14 @@ msgstr "Pausar (Shift–Flecha abajo)"
 #: src/model/mcp/operation.rs
 msgid "Pause a price alert"
 msgstr "Pausar una alerta de precio"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr "Pausar animación"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
+msgstr "Reproducir animación"
 
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"

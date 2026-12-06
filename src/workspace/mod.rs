@@ -664,6 +664,7 @@ impl ChartWorkspace {
         }
         self.configure_broker_cards();
         self.sync_extended_quotes();
+        self.sync_market_states();
         self.sync_stock_listings(&ctx);
         // First: egui closes a popup on Escape as it draws and leaves the key to whatever draws
         // after, so a menu must have taken the key before the rail and the grid are drawn.
@@ -713,7 +714,7 @@ impl ChartWorkspace {
         self.show_broker_dialogs(&ctx);
         self.sync_context_panels();
         if self.context.tree_chart.is_some() {
-            egui::Panel::right(egui::Id::new(("object_tree", self.id)))
+            egui::Panel::right(egui::Id::unique(("object_tree", self.id)))
                 .resizable(true)
                 .default_size(280.0)
                 .min_size(220.0)
@@ -726,7 +727,7 @@ impl ChartWorkspace {
                 .show(ui, |ui| self.show_tree_panel(ui));
         }
         if self.context.stats_chart.is_some() {
-            egui::Panel::right(egui::Id::new(("session_stats", self.id)))
+            egui::Panel::right(egui::Id::unique(("session_stats", self.id)))
                 .resizable(true)
                 .default_size(340.0)
                 .min_size(280.0)
@@ -739,7 +740,7 @@ impl ChartWorkspace {
                 .show(ui, |ui| self.show_stats_panel(ui));
         }
         if self.context.logs.chart.is_some() {
-            egui::Panel::right(egui::Id::new(("pine_logs", self.id)))
+            egui::Panel::right(egui::Id::unique(("pine_logs", self.id)))
                 .resizable(true)
                 .default_size(320.0)
                 .min_size(240.0)
@@ -752,7 +753,7 @@ impl ChartWorkspace {
                 .show(ui, |ui| self.show_logs_panel(ui));
         }
         if self.context.table_chart.is_some() {
-            egui::Panel::bottom(egui::Id::new(("chart_table", self.id)))
+            egui::Panel::bottom(egui::Id::unique(("chart_table", self.id)))
                 .resizable(true)
                 .default_size(260.0)
                 .min_size(150.0)
@@ -825,6 +826,8 @@ impl Drop for ChartWorkspace {
             .release(trade::paper::paper_quote_owner(self.id));
         self.quote_coordinator
             .release(chart::extended::extended_quote_owner(self.id));
+        self.quote_coordinator
+            .release(chart::market_state::market_state_owner(self.id));
     }
 }
 

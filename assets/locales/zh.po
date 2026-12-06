@@ -83,6 +83,10 @@ msgstr "无法读取或写入保存在这台电脑上的价格历史：{error}"
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr "Tiingo 品种的写法如 EURUSD 或 XAUUSD"
 
+#: src/model/watchlist/text.rs
+msgid "biquote markets are written like EURUSD, US500 or AAPL"
+msgstr "biquote 市场的写法如 EURUSD、US500 或 AAPL"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "“fontFamily”不是可用的字体名称。"
@@ -10855,6 +10859,14 @@ msgstr "暂停（Shift–下箭头）"
 #: src/model/mcp/operation.rs
 msgid "Pause a price alert"
 msgstr "暂停价格提醒"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr "暂停动画"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
+msgstr "播放动画"
 
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"

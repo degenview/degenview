@@ -107,6 +107,10 @@ msgstr "Не удалось прочитать или записать исто�
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr "Инструменты Tiingo записываются, например, как EURUSD или XAUUSD"
 
+#: src/model/watchlist/text.rs
+msgid "biquote markets are written like EURUSD, US500 or AAPL"
+msgstr "Рынки biquote записываются как EURUSD, US500 или AAPL"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "«fontFamily» не является подходящим названием шрифта."
@@ -11698,6 +11702,14 @@ msgstr "Пауза (Shift–Стрелка вниз)"
 #: src/model/mcp/operation.rs
 msgid "Pause a price alert"
 msgstr "Приостановить ценовое оповещение"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr "Приостановить анимацию"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
+msgstr "Воспроизвести анимацию"
 
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"

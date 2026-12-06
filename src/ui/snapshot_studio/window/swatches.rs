@@ -27,7 +27,11 @@ pub(super) fn row(ui: &mut Ui, selected: Background) -> Option<Background> {
             vec2(DIAMETER, DIAMETER),
         );
         let response = ui
-            .interact(cell, Id::new(("studio-background", index)), Sense::click())
+            .interact(
+                cell,
+                Id::unique(("studio-background", index)),
+                Sense::click(),
+            )
             .on_hover_text(background.label())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let response = crate::ui::accessibility::label(

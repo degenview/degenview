@@ -22,7 +22,7 @@ struct Cache {
 }
 
 fn cache_id() -> egui::Id {
-    egui::Id::new("script-catalog")
+    egui::Id::unique("script-catalog")
 }
 
 /// The saved scripts, re-read from disk when the last read is older than [`REFRESH`].

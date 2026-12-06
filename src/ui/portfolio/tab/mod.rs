@@ -200,7 +200,7 @@ impl PortfolioTab {
         // to act on: the page is one call to action. (Everything archived keeps the header, its
         // picker is the way back to an archived portfolio.)
         if shows_header(&snapshot) {
-            egui::Panel::top(egui::Id::new(("portfolio-header", self.id)))
+            egui::Panel::top(egui::Id::unique(("portfolio-header", self.id)))
                 .exact_size(kit::bar::HEIGHT)
                 .frame(egui::Frame::new().fill(theme::chrome()))
                 .show(ui, |ui| self.show_bar(ui, host, &snapshot));
@@ -208,7 +208,7 @@ impl PortfolioTab {
 
         // With nothing in scope there is nothing to section: the page is one call to action.
         if has_portfolio_scope(&snapshot) {
-            egui::Panel::top(egui::Id::new(("portfolio-sections", self.id)))
+            egui::Panel::top(egui::Id::unique(("portfolio-sections", self.id)))
                 .exact_size(64.0)
                 .frame(
                     egui::Frame::new()
@@ -257,7 +257,7 @@ impl PortfolioTab {
                             let ctx = ui.ctx().clone();
                             header_controls::menu_button(
                                 ui,
-                                egui::Id::new(("portfolio-empty-import", self.id)),
+                                egui::Id::unique(("portfolio-empty-import", self.id)),
                                 Icon::Download,
                                 tr!("Import Transactions"),
                                 &import_sources(),
@@ -824,7 +824,7 @@ impl PortfolioTab {
         if let Some(id) = self.pending_delete_transaction {
             let result = kit::confirm(
                 ctx,
-                egui::Id::new(("portfolio-delete-transaction", self.id)),
+                egui::Id::unique(("portfolio-delete-transaction", self.id)),
                 &Confirm {
                     icon: Icon::Trash,
                     title: tr!("Delete transaction?"),
@@ -854,7 +854,7 @@ impl PortfolioTab {
         let Some(message) = message else { return };
         sheet::show(
             ctx,
-            egui::Id::new(("portfolio-error", self.id)),
+            egui::Id::unique(("portfolio-error", self.id)),
             350.0,
             |ui| {
                 ui.add_space(20.0);
@@ -1067,7 +1067,7 @@ fn portfolio_sections(ui: &mut egui::Ui, selected: &mut PortfolioSection, id: u6
     });
     kit::tab_bar_regular(
         ui,
-        egui::Id::new(("portfolio-sections", id)),
+        egui::Id::unique(("portfolio-sections", id)),
         &items,
         selected,
     );

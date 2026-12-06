@@ -218,7 +218,8 @@ impl Grid {
     /// hours of trading in the extended hours as in the session (04:00 to 20:00 against 09:30 to
     /// 16:00); a request for three times as many leaves enough of the session in the answer.
     pub fn fetch_slack(self, base: Timeframe) -> usize {
-        // `^VIX`'s answers hold nothing outside its day.
+        // `^VIX`'s answers hold next to nothing outside its day: no hours around it, only whole
+        // holidays, which its fetch leaves out before it counts.
         if self == Self::UsEquities && self.anchors(base) {
             EXTENDED_HOURS_SLACK
         } else {

@@ -157,7 +157,11 @@ pub fn show_allocation(
         }
         start = end;
     }
-    let donut_response = ui.interact(donut, ui.id().with("allocation-donut"), Sense::hover());
+    let donut_response = ui.interact(
+        donut,
+        ui.scope_id().with("allocation-donut"),
+        Sense::hover(),
+    );
     if let Some(pointer) = donut_response.hover_pos() {
         next_hover = slice_at(&slices, pointer - donut.center(), radius, 18.0);
     }
@@ -301,7 +305,7 @@ pub fn show_allocation(
                 );
                 accessibility::label_as(
                     response,
-                    egui::WidgetType::Label,
+                    egui::Role::Label,
                     tr!(
                         "{name}, {share} of portfolio",
                         name = slice.label,

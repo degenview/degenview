@@ -229,7 +229,7 @@ fn bind_control(
     bind: BindMode,
     actions: &mut Vec<McpAction>,
 ) {
-    let id = Id::new("mcp-bind");
+    let id = Id::unique("mcp-bind");
     let editing = ui.memory(|memory| memory.has_focus(id));
     if !editing && state.bind_synced != Some(bind) {
         state.bind_text = match bind {
@@ -285,7 +285,7 @@ pub(super) fn turn_off_approvals_alert(
     }
     match kit::confirm(
         ctx,
-        Id::new("mcp-turn-off-approvals"),
+        Id::unique("mcp-turn-off-approvals"),
         &kit::Confirm {
             icon: Icon::LockFill,
             title: tr!("Turn off approvals?"),

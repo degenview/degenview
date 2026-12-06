@@ -65,9 +65,8 @@ impl ChartCard {
     ) -> Option<usize> {
         let slots = view.geometry(plot, bars.len()).slots();
         let x = self.crosshair_column(crosshair?, chart_id, market, plot, slots, bars)?;
-        let slot = ((x - plot.left()) / view.slot_width - view.lead).floor();
-        let index = view.start + usize::try_from(slot as isize).ok()?;
-        (index < view.end).then_some(index)
+        let index = usize::try_from(view.slots(plot).at(x).floor() as isize).ok()?;
+        (index >= view.start && index < view.end).then_some(index)
     }
 
     /// What the header of this live frame names: the change of the bar at `hovered`, else of the
@@ -117,6 +116,7 @@ impl ChartCard {
             box_size: data.constructed.and_then(|built| built.series.size),
             previous_close: start.checked_sub(1).map(|before| bars[before].close),
             slot_width: view.slot_width,
+            width_for: &|_| view.slot_width,
             x_for: &x_for,
             scale: &view.scale,
             palette: Palette::new(self.appearance.bullish, self.appearance.bearish),

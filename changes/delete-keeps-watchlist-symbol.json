@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "Pressing Delete or Backspace on a chart, for instance to remove a drawing, no longer takes the chart's symbol out of your watchlist.",
+      "de": "Entf oder Rücktaste im Chart, etwa um eine Zeichnung zu löschen, entfernt das Symbol des Charts nicht mehr aus deiner Watchlist.",
+      "es": "Pulsar Supr o Retroceso en un gráfico, por ejemplo para borrar un dibujo, ya no quita el símbolo del gráfico de tu lista de seguimiento.",
+      "ru": "Нажатие Delete или Backspace на графике, например чтобы удалить рисунок, больше не убирает символ графика из вашего списка наблюдения.",
+      "zh": "在图表上按 Delete 或 Backspace（例如删除绘图）不再把该图表的品种从自选列表中移除。"
+    }
+  }
+]

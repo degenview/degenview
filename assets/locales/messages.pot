@@ -12392,6 +12392,10 @@ msgstr ""
 msgid "Pause alert"
 msgstr ""
 
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr ""
+
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Pause at the next statement"
 msgstr ""
@@ -12708,6 +12712,10 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "Play an alert sound when a notification is delivered."
+msgstr ""
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
 msgstr ""
 
 #: src/ui/replay/bar.rs
@@ -20481,6 +20489,10 @@ msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
 msgid "bearish"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "biquote markets are written like EURUSD, US500 or AAPL"
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
