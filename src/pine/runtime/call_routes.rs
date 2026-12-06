@@ -135,11 +135,13 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         let args = self.eval_args(arguments, context)?;
+        let time = self.script_time(context.bar.open_time);
         drawings::call(
             name,
             &args,
             &mut self.working,
             &context.bar,
+            time,
             &self.drawing_limits,
             range,
         )
@@ -233,6 +235,13 @@ impl Session {
             &self.working.broker,
             context.bar.close,
         )
+        // The broker keeps the bars' stamps; the script reads its own `time`.
+        .map(|value| match value {
+            RuntimeValue::Int(stamp) if name.ends_with("_time") => {
+                RuntimeValue::Int(self.script_time(stamp))
+            }
+            other => other,
+        })
         .ok_or_else(|| {
             Diagnostic::error(
                 "PINE4007",

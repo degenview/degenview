@@ -19,6 +19,17 @@ pub struct Calendar {
     pub timeframe: Timeframe,
 }
 
+/// The trading a stock's day, week or month bar holds.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Sessions {
+    /// Where its first session opens.
+    pub open_ms: i64,
+    /// Where its last session closes, 13:00 New York on a half day.
+    pub close_ms: i64,
+    /// The trading date of that last session, as days since the epoch.
+    pub last_day: i64,
+}
+
 impl Calendar {
     /// Bars from the one that opens at `from` to the moment `to`: a whole number where `to` is a
     /// bar's open, negative before `from`.
@@ -37,18 +48,34 @@ impl Calendar {
         stamp.off_grid(self.moment(self.position(stamp.on_grid(from)) + steps))
     }
 
+    /// The sessions of the stock's day, week or month bar stamped `open` (any moment of its
+    /// bucket will do). `None` on any other bar, and on a bucket the rules leave without a
+    /// trading day.
+    pub fn sessions(self, open: i64) -> Option<Sessions> {
+        if !self.stock() || self.timeframe.is_intraday() {
+            return None;
+        }
+        let start = self
+            .grid
+            .bucket_start_ms(self.timeframe, within_reach(open));
+        let next = self.grid.next_bucket_start_ms(self.timeframe, start);
+        let mut days = (start.div_euclid(DAY_MS)..next.div_euclid(DAY_MS))
+            .filter(|&day| session::is_trading_day(day));
+        let first = days.next()?;
+        let last = days.next_back().unwrap_or(first);
+        Some(Sessions {
+            open_ms: self.grid.day_open_ms(first),
+            close_ms: self.grid.day_close_ms(last),
+            last_day: last,
+        })
+    }
+
     /// When the bar stamped `open` starts to trade: its stamp, except for a stock's day, week or
     /// month, which is stamped at a midnight, hours before (a weekend or holiday before) the first
     /// session it holds.
     pub fn opens_at(self, open: i64) -> i64 {
-        if !self.stock() || self.timeframe.is_intraday() {
-            return open;
-        }
-        let mut day = session::bar_day(open);
-        while !session::is_trading_day(day) {
-            day += 1;
-        }
-        self.grid.day_open_ms(day)
+        self.sessions(open)
+            .map_or(open, |sessions| sessions.open_ms)
     }
 
     /// Bars from the one that opens at `from` to the first that starts to trade at or after `to`
@@ -1110,5 +1137,59 @@ mod tests {
         ] {
             assert_eq!(daily.bars_to_reach(last, to), bars, "{to}");
         }
+    }
+
+    /// TradingView's `time` and `time_close` on `NASDAQ:AAPL` 1D, 1W and 1M.
+    #[test]
+    fn a_stocks_bar_holds_the_sessions_from_its_first_trading_day_to_its_last() {
+        let sessions = |timeframe, open| {
+            let sessions = calendar(Grid::UsEquities, timeframe)
+                .sessions(open)
+                .expect("a stock bar of a day or more");
+            (sessions.open_ms, sessions.close_ms, sessions.last_day)
+        };
+        let day = |year, month, date| days_from_civil(year, month, date);
+        // The day after Thanksgiving closes at 13:00, under either stamp.
+        for stamp in [utc(2026, 11, 27, 0, 0), utc(2026, 11, 27, 5, 0)] {
+            assert_eq!(
+                sessions(Timeframe::DAY_1, stamp),
+                (
+                    utc(2026, 11, 27, 14, 30),
+                    utc(2026, 11, 27, 18, 0),
+                    day(2026, 11, 27)
+                )
+            );
+        }
+        // Martin Luther King Day: the week opens on Tuesday.
+        assert_eq!(
+            sessions(Timeframe::WEEK_1, utc(2026, 1, 19, 0, 0)),
+            (
+                utc(2026, 1, 20, 14, 30),
+                utc(2026, 1, 23, 21, 0),
+                day(2026, 1, 23)
+            )
+        );
+        // Juneteenth: the week ends on Thursday.
+        assert_eq!(
+            sessions(Timeframe::WEEK_1, utc(2026, 6, 15, 0, 0)).2,
+            day(2026, 6, 18)
+        );
+        // May 2026 ends on a weekend.
+        assert_eq!(
+            sessions(Timeframe::MONTH_1, utc(2026, 5, 1, 0, 0)),
+            (
+                utc(2026, 5, 1, 13, 30),
+                utc(2026, 5, 29, 20, 0),
+                day(2026, 5, 29)
+            )
+        );
+        assert_eq!(
+            calendar(Grid::UsEquities, Timeframe::HOUR_1).sessions(utc(2026, 11, 27, 14, 30)),
+            None
+        );
+        assert_eq!(
+            calendar(Grid::Utc, Timeframe::DAY_1).sessions(utc(2026, 11, 27, 0, 0)),
+            None
+        );
     }
 }

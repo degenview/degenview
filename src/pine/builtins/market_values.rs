@@ -10,6 +10,7 @@ use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::time;
+use crate::pine::time::bucket;
 use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
 
@@ -36,14 +37,21 @@ pub struct MarketContext<'a> {
 /// The value of a market/symbol/timeframe identifier, or None when `name` is not one of them.
 pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
     match name {
-        "time_tradingday" => Some(RuntimeValue::Int(
-            context
-                .symbol
-                .grid
-                .dated_ms(context.bar.open_time)
-                .div_euclid(MILLIS_PER_DAY)
-                * MILLIS_PER_DAY,
-        )),
+        // A stock's week or month trades on its last day; a pair's bar on the date it is written as.
+        "time_tradingday" => {
+            let open = context.bar.open_time;
+            let day = bucket::sessions(context.symbol.grid, open, context.bar_seconds).map_or_else(
+                || {
+                    context
+                        .symbol
+                        .grid
+                        .dated_ms(open)
+                        .div_euclid(MILLIS_PER_DAY)
+                },
+                |sessions| sessions.last_day,
+            );
+            Some(RuntimeValue::Int(day * MILLIS_PER_DAY))
+        }
         "timenow" => Some(RuntimeValue::Int(now_ms())),
         "ta.tr" => Some(
             ta::true_range_checked(context.bar, previous_close(context.state), false)
@@ -87,22 +95,20 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
         "chart.is_linebreak" => Some(chart_is(context, ChartKind::LineBreak)),
         "chart.is_pnf" => Some(chart_is(context, ChartKind::PointAndFigure)),
         "chart.is_range" => Some(chart_is(context, ChartKind::Range)),
-        "chart.left_visible_bar_time" => Some(
+        "chart.left_visible_bar_time" => Some(chart_time(
+            context,
             context
                 .visible_range
                 .map(|range| range.0)
-                .or(context.first_bar_time)
-                .map(RuntimeValue::Int)
-                .unwrap_or(RuntimeValue::Na),
-        ),
-        "chart.right_visible_bar_time" => Some(
+                .or(context.first_bar_time),
+        )),
+        "chart.right_visible_bar_time" => Some(chart_time(
+            context,
             context
                 .visible_range
                 .map(|range| range.1)
-                .or(context.last_bar_time)
-                .map(RuntimeValue::Int)
-                .unwrap_or(RuntimeValue::Na),
-        ),
+                .or(context.last_bar_time),
+        )),
         "chart.fg_color" => Some(RuntimeValue::Color(context.theme.foreground)),
         "chart.bg_color" => Some(RuntimeValue::Color(context.theme.background)),
         _ if name.starts_with("timeframe.") => time::timeframe(name, context.bar_seconds),
@@ -137,6 +143,14 @@ fn session_flag(name: &str, context: &MarketContext) -> bool {
         }
         _ => !intraday || sessions.ends_regular_session(open, length),
     }
+}
+
+/// The `time` of the chart bar stamped `open`.
+fn chart_time(context: &MarketContext, open: Option<i64>) -> RuntimeValue {
+    open.map_or(RuntimeValue::Na, |open| {
+        let seconds = context.chart_bar_seconds;
+        RuntimeValue::Int(bucket::script_time(context.symbol.grid, open, seconds))
+    })
 }
 
 fn chart_is(context: &MarketContext, kind: ChartKind) -> RuntimeValue {
