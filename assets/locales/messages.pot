@@ -540,6 +540,10 @@ msgstr ""
 msgid "ALSO TRADES AS"
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid "API"
+msgstr ""
+
 #: src/ui/settings/ai.rs
 #: src/ui/settings/api_keys.rs
 msgid "API Key"
@@ -1083,6 +1087,10 @@ msgstr ""
 
 #: src/ui/portfolio/transactions.rs
 msgid "Adjustment"
+msgstr ""
+
+#: src/ui/settings/graphics.rs
+msgid "Advanced"
 msgstr ""
 
 #: src/pine_studio/editor/gutter/changes.rs
@@ -1965,6 +1973,10 @@ msgid ""
 "undo step. Click to review each change yourself."
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid "Automatic"
+msgstr ""
+
 #: src/service/update/install/app_bundle.rs
 msgid "Automatic updates are not available on this platform."
 msgstr ""
@@ -2520,6 +2532,10 @@ msgstr ""
 msgid "Brushes"
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid "Buffering"
+msgstr ""
+
 #: src/ui/settings/about.rs
 msgid "Build Info"
 msgstr ""
@@ -2702,6 +2718,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Can change DegenView"
+msgstr ""
+
+#: src/ui/settings/graphics.rs
+msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -6845,6 +6865,10 @@ msgstr ""
 msgid "Fee exchange rates"
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid "Feel"
+msgstr ""
+
 #: src/trading/broker/backend.rs
 #: src/ui/broker/panel.rs
 #: src/ui/paper/tables.rs
@@ -7132,6 +7156,10 @@ msgstr ""
 msgid "Find…"
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid "Fine-tune how frames are queued. Most people can leave these alone."
+msgstr ""
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Finished — the script ran to the end of the bars"
 msgstr ""
@@ -7407,6 +7435,10 @@ msgstr ""
 msgid "Functions and methods the script defines, where defined and called."
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid "GPU"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Gann"
 msgstr ""
@@ -7559,6 +7591,14 @@ msgstr ""
 
 #: src/model/pattern/elliott.rs
 msgid "Grand Supercycle"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid "Graphics"
+msgstr ""
+
+#: src/ui/settings/graphics.rs
+msgid "Graphics API"
 msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
@@ -7719,6 +7759,10 @@ msgstr ""
 #: src/ui/settings/brokers.rs
 #: src/ui/webhook/editor.rs
 msgid "Hide"
+msgstr ""
+
+#: src/ui/settings/graphics.rs
+msgid "Hide Advanced"
 msgstr ""
 
 #: src/pine_studio/menu_bar/view.rs
@@ -8175,6 +8219,18 @@ msgid ""
 "while DegenView is open."
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid ""
+"If the cursor feels sticky inside DegenView but fine outside it, try turning "
+"VSync off."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
+"If the mouse feels sticky inside DegenView, try turning VSync off. Open "
+"Advanced only if you still need to tune it."
+msgstr ""
+
 #: src/model/drawings/tool.rs
 #: src/ui/drawing/properties/mod.rs
 msgid "Image"
@@ -8354,6 +8410,10 @@ msgstr ""
 
 #: src/ui/tradingview/done.rs
 msgid "In the watchlist sidebar"
+msgstr ""
+
+#: src/ui/settings/graphics.rs
+msgid "In use"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -8735,6 +8795,10 @@ msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Keeps images for {duration}"
+msgstr ""
+
+#: src/ui/settings/graphics.rs
+msgid "Keeps the mouse feeling immediate."
 msgstr ""
 
 #: src/model/chart/template/mod.rs
@@ -10215,6 +10279,10 @@ msgstr ""
 msgid "More {symbol} dividends"
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid "Mouse and display"
+msgstr ""
+
 #: src/service/update/install/app_bundle.rs
 msgid "Move DegenView to the Applications folder first."
 msgstr ""
@@ -11659,6 +11727,12 @@ msgstr ""
 msgid "On hold"
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid ""
+"On locks drawing to the screen refresh. Off can feel snappier on some "
+"computers, but it may tear and use more power while something animates."
+msgstr ""
+
 #: src/pine_studio/debug/mod.rs
 msgid "On the hit number"
 msgstr ""
@@ -11735,6 +11809,10 @@ msgstr ""
 
 #: src/service/annotation/ingest.rs
 msgid "Only PNG and JPEG pictures can be added."
+msgstr ""
+
+#: src/ui/settings/graphics.rs
+msgid "Only change this if the app fails to start or still feels wrong."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
@@ -14266,6 +14344,10 @@ msgstr ""
 msgid "Restart DegenView to finish updating."
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid "Restart DegenView to use the new graphics API."
+msgstr ""
+
 #: src/app/window.rs
 #: src/ui/settings/window.rs
 msgid "Restart Now"
@@ -15981,6 +16063,14 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Small sample"
+msgstr ""
+
+#: src/ui/settings/graphics.rs
+msgid "Smoother"
+msgstr ""
+
+#: src/ui/settings/graphics.rs
+msgid "Snappy"
 msgstr ""
 
 #: src/ui/replay/date_sheet.rs
@@ -18271,6 +18361,10 @@ msgid ""
 "chart."
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid "This computer"
+msgstr ""
+
 #: src/service/system/entitlements.rs
 msgid ""
 "This copy of DegenView is not signed for iCloud. Install a release downloaded "
@@ -19476,6 +19570,10 @@ msgstr ""
 msgid "Using {server} from this page"
 msgstr ""
 
+#: src/ui/settings/graphics.rs
+msgid "VSync"
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "VWAP"
 msgstr ""
@@ -20073,6 +20171,12 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Where the time goes"
+msgstr ""
+
+#: src/ui/settings/graphics.rs
+msgid ""
+"Which API starts the app first. A change needs a restart; if it cannot start, "
+"the app falls back to another."
 msgstr ""
 
 #: src/model/drawings/style.rs

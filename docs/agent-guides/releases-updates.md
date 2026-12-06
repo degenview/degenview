@@ -426,6 +426,14 @@ before a panic or window (observed with Intel UHD in rc.33; GL/DX12 worked).
   which rungs failed. Unit tests cover policy and `smoke-windows` covers DX12 on WARP. A real
   Windows driver remains unverified.
 
+- **Settings ▸ Graphics** (`graphics::prefs`, saved as the local `graphics.prefs` setting by
+  `host::settings::graphics`) holds the present mode, the frame queue and a preferred API. The
+  surface fields apply to the live surface (`graphics::apply_surface`, from the root's `logic`); the
+  API is only the first rung of the ladder (`ladder::preferring`), so a choice the GPU cannot honour
+  fails and is skipped like any rung, and never keeps the app from opening. Defaults are what the
+  app always did (vsync, two frames): VSync off asks for `AutoNoVsync`, and any code that calls
+  `request_repaint()` every frame then runs unpaced, so keep animations on `request_repaint_after`.
+
 ### Windows installer
 
 `DegenView-<tag>-windows-x64-setup.exe` / `-windows-arm64-setup.exe` via

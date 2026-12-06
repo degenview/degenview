@@ -23940,3 +23940,99 @@ msgstr "Строка состояния"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "Параметры расчёта индикатора после его названия."
+
+#: src/graphics/prefs.rs
+msgid "Snappy"
+msgstr "Отзывчиво"
+
+#: src/graphics/prefs.rs
+msgid "Smoother"
+msgstr "Плавнее"
+
+#: src/graphics/prefs.rs
+msgid "Keeps the mouse feeling immediate."
+msgstr "Мышь реагирует без задержки."
+
+#: src/graphics/prefs.rs
+msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
+msgstr "Может выглядеть плавнее при загруженном GPU, но мышь может двигаться тяжелее."
+
+#: src/ui/settings/graphics.rs
+msgid "Mouse and display"
+msgstr "Мышь и экран"
+
+#: src/ui/settings/graphics.rs
+msgid "If the cursor feels sticky inside DegenView but fine outside it, try turning VSync off."
+msgstr "Если курсор в DegenView двигается рывками, а за его пределами нормально, попробуйте выключить VSync."
+
+#: src/ui/settings/graphics.rs
+msgid "VSync"
+msgstr "VSync"
+
+#: src/ui/settings/graphics.rs
+msgid "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+msgstr "Включено: отрисовка привязана к частоте обновления экрана. Выключено: на некоторых компьютерах отклик лучше, но возможны разрывы изображения и повышенный расход энергии во время анимации."
+
+#: src/ui/settings/graphics.rs
+msgid "Hide Advanced"
+msgstr "Скрыть дополнительные"
+
+#: src/ui/settings/graphics.rs
+msgid "Advanced"
+msgstr "Дополнительно"
+
+#: src/ui/settings/graphics.rs
+msgid "Feel"
+msgstr "Отклик"
+
+#: src/ui/settings/graphics.rs
+msgid "Fine-tune how frames are queued. Most people can leave these alone."
+msgstr "Настройте, как кадры ставятся в очередь. Большинству это менять не нужно."
+
+#: src/ui/settings/graphics.rs
+msgid "Buffering"
+msgstr "Буферизация"
+
+#: src/ui/settings/graphics.rs
+msgid "Graphics API"
+msgstr "Графический API"
+
+#: src/ui/settings/graphics.rs
+msgid "Which API starts the app first. A change needs a restart; if it cannot start, the app falls back to another."
+msgstr "Какой API приложение пробует запустить первым. Для изменения нужен перезапуск; если он не запустится, приложение перейдёт на другой."
+
+#: src/ui/settings/graphics.rs
+msgid "API"
+msgstr "API"
+
+#: src/ui/settings/graphics.rs
+msgid "Only change this if the app fails to start or still feels wrong."
+msgstr "Меняйте это, только если приложение не запускается или по-прежнему работает плохо."
+
+#: src/ui/settings/graphics.rs
+msgid "Restart DegenView to use the new graphics API."
+msgstr "Перезапустите DegenView, чтобы использовать новый графический API."
+
+#: src/ui/settings/graphics.rs
+msgid "This computer"
+msgstr "Этот компьютер"
+
+#: src/ui/settings/graphics.rs
+msgid "GPU"
+msgstr "GPU"
+
+#: src/ui/settings/graphics.rs
+msgid "In use"
+msgstr "Используется"
+
+#: src/ui/settings/window.rs
+msgid "Graphics"
+msgstr "Графика"
+
+#: src/ui/settings/window.rs
+msgid "If the mouse feels sticky inside DegenView, try turning VSync off. Open Advanced only if you still need to tune it."
+msgstr "Если мышь в DegenView двигается рывками, попробуйте выключить VSync. Откройте «Дополнительно», только если этого недостаточно."
+
+#: src/graphics/prefs.rs
+msgid "Automatic"
+msgstr "Автоматически"
