@@ -30,6 +30,8 @@ fn font_on_disk(dir: &str, family: &str) -> (std::path::PathBuf, FontEntry) {
     std::fs::create_dir_all(&root).unwrap();
     let bytes = egui::FontDefinitions::default().font_data["Hack"]
         .font
+        .as_ref()
+        .as_ref()
         .to_vec();
     let path = root.join("font.ttf");
     std::fs::write(&path, bytes).unwrap();

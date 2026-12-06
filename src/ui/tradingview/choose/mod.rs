@@ -18,7 +18,7 @@ pub(super) fn show(ui: &mut Ui, height: f32, content: &Content<'_>, actions: &mu
     let listed = content.selection.symbols(content.library);
     let tally = symbols::tally(content, &listed);
     // Set by the footer's note, taken up here on the next frame: show what is left to match.
-    let jump = Id::new(("tradingview-to-matching", content.opening));
+    let jump = Id::unique(("tradingview-to-matching", content.opening));
     let jumping = ui.data_mut(|data| data.remove_temp::<bool>(jump)).is_some();
     scrolling(ui, height, ("tradingview-choose", content.opening), |ui| {
         cards::show(ui, content, actions);

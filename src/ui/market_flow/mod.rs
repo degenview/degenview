@@ -157,7 +157,7 @@ fn header(ui: &mut Ui, state: &mut MarketFlowState, action: &mut Option<Action>)
         kit::Segment::new(Mode::TakerFlow, tr!("Taker flow")),
         kit::Segment::new(Mode::Book, tr!("Book")),
     ];
-    let id = egui::Id::new("market-flow-mode");
+    let id = egui::Id::unique("market-flow-mode");
     if tabs_fit_beside_close(kit::segments_width(ui, &modes), width) {
         ui.allocate_ui_with_layout(
             vec2(width, HEADER_HEIGHT),

@@ -75,7 +75,7 @@ fn pane(ui: &mut Ui, cell: Rect, chart: &PersistedChart, drawn: usize) {
     inside.set_clip_rect(inside.clip_rect().intersect(cell));
     let response = ui.interact(
         cell,
-        egui::Id::new(("tradingview-pane", chart.source, &chart.symbol, chart.id)),
+        egui::Id::unique(("tradingview-pane", chart.source, &chart.symbol, chart.id)),
         Sense::hover(),
     );
     response.on_hover_text(chart.source.display_name());
@@ -84,6 +84,7 @@ fn pane(ui: &mut Ui, cell: Rect, chart: &PersistedChart, drawn: usize) {
         ticker_icon(
             &inside,
             Rect::from_center_size(cell.center(), Vec2::splat(LOGO)),
+            &chart.symbol,
             &chart.symbol,
             chart.source,
         );
@@ -114,6 +115,7 @@ fn pane(ui: &mut Ui, cell: Rect, chart: &PersistedChart, drawn: usize) {
             pos2(cell.left() + 16.0, cell.top() + 14.0),
             Vec2::splat(LOGO),
         ),
+        &chart.symbol,
         &chart.symbol,
         chart.source,
     );

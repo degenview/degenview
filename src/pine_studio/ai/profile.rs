@@ -76,7 +76,7 @@ impl ProfileTool {
         config.theme = Some(feed.theme);
         config.timeframe_seconds = feed.timeframe_seconds;
         config.libraries = Box::new(LibraryRegistry);
-        config.security_data = Some(Box::new(KlineSecurityDataProvider));
+        config.security_data = Some(Box::new(KlineSecurityDataProvider::default()));
         let mut session = match ProfileSession::start(config, std::sync::Arc::new(|| {})) {
             Ok(session) => session,
             Err(error) => return Outcome::error(error.to_string()),

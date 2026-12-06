@@ -92,7 +92,7 @@ impl BrokerCardState {
         let mut actions = Vec::new();
         let esc = ui.input(|input| input.key_pressed(egui::Key::Escape));
         for line in &self.lines {
-            let id = egui::Id::new(("broker-order", line.id.as_str()));
+            let id = egui::Id::unique(("broker-order", line.id.as_str()));
             let dragging = ui.ctx().data(|data| data.get_temp::<f32>(id.with("y")));
             let dropped_flag = id.with("dropped-by-escape");
             if dragging.is_some() && esc {

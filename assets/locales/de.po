@@ -83,6 +83,10 @@ msgstr "Der auf diesem Computer gespeicherte Kursverlauf konnte nicht gelesen od
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr "Tiingo-Instrumente werden zum Beispiel als EURUSD oder XAUUSD geschrieben"
 
+#: src/model/watchlist/text.rs
+msgid "biquote markets are written like EURUSD, US500 or AAPL"
+msgstr "biquote-Märkte werden zum Beispiel als EURUSD, US500 oder AAPL geschrieben"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "„fontFamily“ ist kein verwendbarer Schriftname."
@@ -10914,6 +10918,14 @@ msgstr "Pause (Shift–Pfeil unten)"
 #: src/model/mcp/operation.rs
 msgid "Pause a price alert"
 msgstr "Preisalarm pausieren"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr "Animation anhalten"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
+msgstr "Animation abspielen"
 
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"

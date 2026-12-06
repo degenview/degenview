@@ -386,24 +386,32 @@ impl DrawingTemplateStore {
         }
         let shared = self.store.clone();
         let store = lock(&shared);
-        let mut defaults = match store.setting_strict::<HashMap<Tool, DrawingStyle>>(DEFAULTS_KEY) {
-            Ok(defaults) => defaults.unwrap_or_default(),
-            Err(error) => {
-                self.defaults_error = Some(error.to_string());
-                return Err(format!(
-                    "Default styles could not be read ({error}), so none are changed."
-                ));
+        // Read and written under one write lock, so what is replaced is what was read.
+        let written = store.in_transaction(|| {
+            let mut defaults = store
+                .setting_strict::<HashMap<Tool, DrawingStyle>>(DEFAULTS_KEY)
+                .map_err(DefaultsError::Unreadable)?
+                .unwrap_or_default();
+            let stored = defaults.clone();
+            change(&mut defaults);
+            if defaults != stored {
+                store.set_setting(DEFAULTS_KEY, &defaults)?;
             }
-        };
-        let stored = defaults.clone();
-        change(&mut defaults);
-        if defaults != stored {
-            store
-                .set_setting(DEFAULTS_KEY, &defaults)
-                .map_err(|error| format!("Could not save the default: {error}"))?;
+            Ok(defaults)
+        });
+        match written {
+            Ok(defaults) => {
+                self.defaults = defaults;
+                Ok(())
+            }
+            Err(DefaultsError::Unreadable(error)) => {
+                self.defaults_error = Some(error.to_string());
+                Err(format!(
+                    "Default styles could not be read ({error}), so none are changed."
+                ))
+            }
+            Err(DefaultsError::Save(error)) => Err(format!("Could not save the default: {error}")),
         }
-        self.defaults = defaults;
-        Ok(())
     }
 
     /// The strip's remembered options.
@@ -432,6 +440,18 @@ impl DrawingTemplateStore {
     }
 }
 
+/// Why a change to the default styles was not saved.
+enum DefaultsError {
+    Unreadable(rusqlite::Error),
+    Save(rusqlite::Error),
+}
+
+impl From<rusqlite::Error> for DefaultsError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Save(error)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -446,6 +466,23 @@ mod tests {
         let mut style = Tool::Rectangle.default_style();
         style.stroke.width = width;
         style
+    }
+
+    #[test]
+    fn defaults_made_unreadable_while_a_save_waited_are_not_written_over() {
+        use crate::store::other_writer::{database, while_another_writes};
+        let path = database("late-default");
+        let store = Arc::new(Mutex::new(Store::open(&path).expect("open")));
+        let mut templates = DrawingTemplateStore::new(store.clone());
+        let late = format!("INSERT INTO setting (key, value) VALUES ('{DEFAULTS_KEY}', '7')");
+
+        let saved = while_another_writes(&path, &late, || {
+            templates.set_default(Tool::Rectangle, &style(2.0))
+        });
+
+        assert!(saved.is_err());
+        let kept = store.lock().unwrap().setting::<u32>(DEFAULTS_KEY);
+        assert_eq!(kept, Some(7));
     }
 
     #[test]

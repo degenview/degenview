@@ -856,9 +856,9 @@ fn portfolio_gallery_header_menus() {
             ui.horizontal(|ui| {
                 ui.add_space(20.0);
                 let ids = [
-                    egui::Id::new("gallery-portfolio"),
-                    egui::Id::new("gallery-currency"),
-                    egui::Id::new("gallery-transfer"),
+                    egui::Id::unique("gallery-portfolio"),
+                    egui::Id::unique("gallery-currency"),
+                    egui::Id::unique("gallery-transfer"),
                 ];
                 open_for_gallery(ui.ctx(), ids[[2, 1, 0][which]]);
                 header_controls::menu_button(
@@ -1064,7 +1064,7 @@ fn portfolio_gallery_row_menus() {
     }
     both_themes("portfolio-row-menus", vec2(600.0, 240.0), |ui| {
         let cell = egui::Rect::from_min_size(egui::pos2(300.0, 40.0), vec2(280.0, 40.0));
-        let id = egui::Id::new("gallery-row-menu");
+        let id = egui::Id::unique("gallery-row-menu");
         egui::Popup::open_id(ui.ctx(), id.with("popup"));
         grid::row_menu_button(ui, cell, id, "Actions", |ui| {
             grid::fit_menu(ui, &["View Transactions", "Remap Asset\u{2026}"]);

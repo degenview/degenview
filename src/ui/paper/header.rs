@@ -59,7 +59,7 @@ pub fn delete_message() -> &'static str {
 pub fn delete_confirm(ctx: &egui::Context, name: &str) -> Option<ConfirmOutcome> {
     kit::confirm(
         ctx,
-        Id::new("paper-delete-account"),
+        Id::unique("paper-delete-account"),
         &Confirm {
             icon: Icon::Trash,
             title: &delete_title(name),
@@ -298,7 +298,7 @@ fn confirm_dialog(
     let button = confirm_button(confirm, count);
     let result = kit::confirm(
         ctx,
-        Id::new("paper-footer-confirm"),
+        Id::unique("paper-footer-confirm"),
         &Confirm {
             icon: match confirm {
                 PaperFooterConfirm::CloseAll => Icon::XmarkCircleFill,

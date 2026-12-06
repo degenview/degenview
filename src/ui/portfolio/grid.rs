@@ -400,7 +400,7 @@ pub fn show_table(
             sorted.and_then(|(column, ascending)| (column == index).then_some(ascending));
         if header_cell(
             ui,
-            Id::new((spec.id, "header", index)),
+            Id::unique((spec.id, "header", index)),
             *rect,
             column,
             &spec.headers[index],
@@ -491,7 +491,7 @@ pub fn show_table(
             );
         }
     });
-    navigation.scroll_y = scrolled.state.offset.y;
+    navigation.scroll_y = scrolled.state.clamped_offset().y;
     navigation.viewport_height = scrolled.inner_rect.height();
     output
 }

@@ -211,7 +211,7 @@ fn model_chip(ui: &mut Ui, label: &str) -> egui::Response {
     let size = vec2(galley.size().x + 30.0, 22.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     // Where the chip is, for the gallery to click it.
-    ui.data_mut(|data| data.insert_temp(Id::new("ai-model-chip"), rect));
+    ui.data_mut(|data| data.insert_temp(Id::unique("ai-model-chip"), rect));
     let response = response
         .on_hover_text(tr!("Choose the model"))
         .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -263,7 +263,7 @@ fn model_menu(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<
         .show(ui, |ui| {
             let field = kit::search_field(
                 ui,
-                Id::new("ai-model-filter"),
+                Id::unique("ai-model-filter"),
                 &mut ai.model_filter,
                 tr!("Filter, or type a model name"),
                 inner,
@@ -387,7 +387,7 @@ fn transcript(
                         }
                     }
                     Turn::Assistant { text, mode } => {
-                        let id = Id::new(("ai-turn", index));
+                        let id = Id::unique(("ai-turn", index));
                         if index + 1 == count && !busy {
                             steps_view(ui, id, &ai.steps, false);
                         }
@@ -407,8 +407,14 @@ fn transcript(
                 user_message(ui, request, false);
             }
             if ai.is_running() {
-                steps_view(ui, Id::new("ai-streaming"), &ai.steps, true);
-                assistant_message(ui, Id::new("ai-streaming"), &ai.streaming, ai.mode, false);
+                steps_view(ui, Id::unique("ai-streaming"), &ai.steps, true);
+                assistant_message(
+                    ui,
+                    Id::unique("ai-streaming"),
+                    &ai.streaming,
+                    ai.mode,
+                    false,
+                );
             }
             if let Some(plan) = &ai.plan {
                 plan_card(ui, plan, actions);
@@ -425,8 +431,9 @@ fn transcript(
             }
         });
     // For the tests: whether the end of the conversation is what is on screen.
-    let at_end = output.state.offset.y + output.inner_rect.height() >= output.content_size.y - 1.0;
-    ui.data_mut(|data| data.insert_temp(Id::new("ai-transcript-at-end"), at_end));
+    let at_end =
+        output.state.clamped_offset().y + output.inner_rect.height() >= output.content_size.y - 1.0;
+    ui.data_mut(|data| data.insert_temp(Id::unique("ai-transcript-at-end"), at_end));
 }
 /// What to do before the first request, with the button under the text so it never crowds it.
 fn setup_card(ui: &mut Ui, problem: &str) -> bool {
@@ -1009,7 +1016,7 @@ fn compile_summary(proposal: &Proposal) -> (String, Color32) {
 }
 
 fn composer(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<PanelAction>) {
-    let id = Id::new("ai-input");
+    let id = Id::unique("ai-input");
     let can_send = !ai.is_running() && setup.problem.is_none() && !ai.input.trim().is_empty();
     // Enter sends; Shift-Enter adds a line. Taken before the field sees it, and not while an
     // input method is composing text, where Enter confirms the composition instead.
@@ -1108,7 +1115,7 @@ fn composer(ui: &mut Ui, ai: &mut Assistant, setup: &Setup, actions: &mut Vec<Pa
                 ui.add_enabled_ui(!locked, |ui| {
                     kit::segmented(
                         ui,
-                        Id::new("ai-mode"),
+                        Id::unique("ai-mode"),
                         &[
                             (Mode::Ask, Mode::Ask.title()),
                             (Mode::Plan, Mode::Plan.title()),

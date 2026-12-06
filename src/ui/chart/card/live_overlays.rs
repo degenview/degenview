@@ -136,7 +136,7 @@ impl Overlays for LiveOverlays<'_> {
             .count();
         if let Some(action) = buttons::pane(
             self.ui,
-            egui::Id::new(("pane-buttons", self.chart_id, slot.id)),
+            egui::Id::unique(("pane-buttons", self.chart_id, slot.id)),
             slot.rect,
             layout.plot.right(),
             slot.legend,
@@ -190,7 +190,7 @@ impl Overlays for LiveOverlays<'_> {
         if !self.replay.selecting
             && let Some(action) = buttons::navigation(
                 self.ui,
-                egui::Id::new(("nav-buttons", self.chart_id)),
+                egui::Id::unique(("nav-buttons", self.chart_id)),
                 // Above the event markers, so neither covers the other.
                 plot.with_max_y(plot.bottom() - events::strip_height(markers)),
                 tables,

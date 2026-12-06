@@ -9,8 +9,7 @@ use eframe::egui;
 /// monospace font (as on Linux) is the first monospace font, Latin letters included.
 pub(crate) fn covers(ctx: &egui::Context, family: &egui::FontFamily, text: &str) -> bool {
     ctx.fonts_mut(|fonts| {
-        let mut font = fonts.fonts.font(family);
-        let characters = font.characters();
+        let characters = fonts.characters(family);
         text.chars().all(|c| characters.contains_key(&c))
     })
 }

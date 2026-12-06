@@ -150,7 +150,7 @@ fn estimate_card(ui: &mut Ui, stats: &Stats) {
                 tr!("Small sample"),
                 kit::Tone::Warning,
             );
-            ui.interact(badge, ui.id().with("small-sample"), Sense::hover())
+            ui.interact(badge, ui.scope_id().with("small-sample"), Sense::hover())
                 .on_hover_text(tr!(
                     "Fewer than {limit} qualifying days: the interval is wide, and one more day would move the number.",
                     limit = SMALL_SAMPLE
@@ -195,7 +195,7 @@ fn stability_card(ui: &mut Ui, halves: &crate::model::session_stats::Stability) 
             let (rect, _) =
                 ui.allocate_exact_size(kit::status_badge_size(ui, label), Sense::hover());
             let badge = kit::paint_status_badge(ui, rect.right(), rect.center().y, label, tone);
-            ui.interact(badge, ui.id().with("halves"), Sense::hover())
+            ui.interact(badge, ui.scope_id().with("halves"), Sense::hover())
                 .on_hover_text(tip);
         });
         let texts = [text::share(&halves.older), text::share(&halves.newer)];
