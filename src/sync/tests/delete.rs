@@ -783,3 +783,63 @@ fn a_zone_that_was_never_made_is_made_for_the_first_upload() {
     assert_eq!(cloud.names(), ["watchlist.10"]);
     assert_eq!(a.phase(), Phase::UpToDate);
 }
+
+#[test]
+fn a_missing_zone_that_once_held_this_macs_items_was_deleted() {
+    let (cloud, mut b) = wiped();
+    b.core.request_sync();
+    b.run();
+    // As the previous version left it: the news fetched past, and the question not kept.
+    b.store
+        .lock()
+        .unwrap()
+        .remove_setting("sync.cloud_data_deleted")
+        .unwrap();
+    b.relaunch(&cloud, "Mac B");
+    b.start();
+    put(&b, &[watchlist(10, "Edited", &[(1, "AAA")], false)]);
+    b.run();
+    assert!(cloud.names().is_empty(), "{:?}", cloud.names());
+    assert_eq!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+}
+
+#[test]
+fn an_answered_question_does_not_come_back_when_sync_is_turned_on_again() {
+    let (_cloud, mut b) = wiped();
+    b.core.request_sync();
+    b.run();
+    assert_kept_and_paused(&b, "when found");
+    resolve_remote_deletion(&b.store.lock().unwrap(), false).unwrap();
+    b.core.stop();
+    // Turned on again without quitting.
+    b.store
+        .lock()
+        .unwrap()
+        .execute_raw("UPDATE sync_state SET enabled = 1")
+        .unwrap();
+    b.core.start();
+    assert_ne!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+}
+
+#[test]
+fn a_fetch_or_an_error_reporting_the_zone_missing_does_not_remake_it() {
+    let missing = || "Zone does not exist".to_string();
+    let events = [
+        TransportEvent::Error {
+            kind: ErrorKind::ZoneNotFound,
+            message: missing(),
+        },
+        TransportEvent::FetchFailed {
+            id: u64::MAX,
+            kind: ErrorKind::ZoneNotFound,
+            message: missing(),
+        },
+    ];
+    for event in events {
+        let (cloud, mut b) = wiped();
+        b.deliver(event);
+        b.run();
+        assert!(cloud.names().is_empty(), "{:?}", cloud.names());
+        assert_eq!(b.phase(), Phase::Paused(PauseReason::RemoteDataDeleted));
+    }
+}

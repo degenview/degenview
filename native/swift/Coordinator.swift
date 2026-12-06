@@ -92,7 +92,7 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         switch name {
         case "start": await start(command)
         case "account_check": await accountCheck()
-        case "ensure_zone": ensureZone()
+        case "ensure_zone": await ensureZone()
         case "stage": await stage(command)
         case "send": await send()
         case "fetch": await fetch((command["id"] as? NSNumber)?.uint64Value ?? 0)
@@ -122,11 +122,16 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         // poll). With automatic syncing the engine hands a background app's fetch to the system's
         // scheduler, which may run it minutes later.
         configuration.automaticallySync = false
+        let engine = CKSyncEngine(configuration)
+        // Making and deleting the zone are sent as soon as they are asked for. One that a quit left
+        // in the saved state would be carried out later, unannounced: remaking data another Mac
+        // deleted, or deleting it long after it was asked.
+        engine.state.remove(pendingDatabaseChanges: engine.state.pendingDatabaseChanges)
         lock.withLock {
             self.container = container
             zoneID = CKRecordZone.ID(zoneName: zoneName, ownerName: CKCurrentUserDefaultName)
             staged.removeAll()
-            engine = CKSyncEngine(configuration)
+            self.engine = engine
         }
         registerForPushes()
         emitter.emit(["event": "ready"])
@@ -171,9 +176,21 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         }
     }
 
-    private func ensureZone() {
+    private func ensureZone() async {
+        await sendNow(.saveZone(CKRecordZone(zoneID: zoneID)))
+    }
+
+    /// Sends a zone change at once, and drops it if that fails: the engine must not keep it to
+    /// carry out later. The core asks again when it still wants it.
+    private func sendNow(_ change: CKSyncEngine.PendingDatabaseChange) async {
         guard let engine = lockedEngine() else { return }
-        engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))])
+        engine.state.add(pendingDatabaseChanges: [change])
+        do {
+            try await engine.sendChanges()
+        } catch {
+            engine.state.remove(pendingDatabaseChanges: [change])
+            fail(Codec.kind(of: error), error.localizedDescription)
+        }
     }
 
     /// Hands changes to the engine, but only if the account signed in right now is the one this
@@ -259,15 +276,7 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
     }
 
     private func deleteZone() async {
-        guard let engine = lockedEngine() else { return }
-        engine.state.add(pendingDatabaseChanges: [.deleteZone(zoneID)])
-        do {
-            try await engine.sendChanges()
-        } catch {
-            // Withdraw the request so the engine cannot carry it out later, unannounced.
-            engine.state.remove(pendingDatabaseChanges: [.deleteZone(zoneID)])
-            fail(Codec.kind(of: error), error.localizedDescription)
-        }
+        await sendNow(.deleteZone(zoneID))
     }
 
     private func stop() {
@@ -334,6 +343,10 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         case .sentRecordZoneChanges(let sent):
             sentRecordZoneChanges(sent, engine: syncEngine)
         case .sentDatabaseChanges(let sent):
+            // A refused zone change is dropped too; see `sendNow`.
+            let refused = sent.failedZoneSaves.map { CKSyncEngine.PendingDatabaseChange.saveZone($0.zone) }
+                + sent.failedZoneDeletes.keys.map { .deleteZone($0) }
+            if !refused.isEmpty { syncEngine.state.remove(pendingDatabaseChanges: refused) }
             for failure in sent.failedZoneSaves {
                 fail(Codec.kind(of: failure.error), failure.error.localizedDescription)
             }
