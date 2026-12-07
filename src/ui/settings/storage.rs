@@ -241,7 +241,7 @@ fn confirm_clear(ctx: &egui::Context, state: &mut StorageState, actions: &mut Ve
     }
     match kit::confirm(
         ctx,
-        egui::Id::new("settings-clear-cache"),
+        egui::Id::unique("settings-clear-cache"),
         &kit::Confirm {
             icon: Icon::Trash,
             title: tr!("Clear the cache?"),

@@ -65,6 +65,40 @@ fn keeping_no_text_adds_nothing() {
 }
 
 #[test]
+fn placing_the_next_text_keeps_the_one_being_typed() {
+    for tool in [Tool::Text, Tool::Comment] {
+        let mut rig = Rig::with_tool(tool);
+        rig.click(POINTS[0]);
+        rig.settle();
+        rig.frame(vec![Event::Text("first".to_owned())]);
+        // The click that places the next one is handled before the field sees it was left.
+        rig.click(POINTS[1]);
+        rig.settle();
+        assert_eq!(rig.drawings.len(), 1, "{tool:?}: the first one is kept");
+        assert_eq!(rig.last().text(), "first");
+        assert!(
+            rig.layer.is_editing_text(),
+            "{tool:?}: the next one is open"
+        );
+        type_and_keep(&mut rig, "second");
+        let texts: Vec<_> = rig.drawings.iter().map(Drawing::text).collect();
+        assert_eq!(texts, ["first", "second"], "{tool:?}");
+        assert_eq!(rig.undo_steps, 2, "{tool:?}: one step each");
+    }
+}
+
+#[test]
+fn placing_the_next_text_with_nothing_typed_adds_nothing() {
+    let mut rig = Rig::with_tool(Tool::Text);
+    rig.click(POINTS[0]);
+    rig.settle();
+    rig.click(POINTS[1]);
+    rig.settle();
+    assert!(rig.drawings.is_empty() && rig.undo_steps == 0);
+    assert!(rig.layer.is_editing_text());
+}
+
+#[test]
 fn a_text_is_added_with_its_text_in_one_undo_step_at_the_clicked_point() {
     let mut rig = Rig::with_tool(Tool::Text);
     rig.click(POINTS[0]);

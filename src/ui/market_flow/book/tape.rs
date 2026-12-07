@@ -221,6 +221,6 @@ fn row(
             worth = worth
         ),
     };
-    accessibility::label_as(response, egui::WidgetType::Label, description.clone())
+    accessibility::label_as(response, egui::Role::Label, description.clone())
         .on_hover_text(description);
 }

@@ -878,6 +878,7 @@ fn gallery_of_the_pane() {
                         delta: vec2(0.0, 600.0),
                         phase: egui::TouchPhase::Move,
                         modifiers: egui::Modifiers::NONE,
+                        source: egui::MouseWheelSource::Unknown,
                     },
                 ]
             } else {

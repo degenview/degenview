@@ -28,7 +28,7 @@ pub(super) fn credentials_section(
                 let width = ui.available_width();
                 let response = field(
                     ui,
-                    Id::new("mcp-client-name"),
+                    Id::unique("mcp-client-name"),
                     &mut state.new_client_name,
                     tr!("Client name, e.g. Claude Desktop"),
                     width,

@@ -25,6 +25,7 @@ impl Store {
         for kind in [
             EntityKind::Layout,
             EntityKind::LayoutDrawing,
+            EntityKind::SyncedDrawing,
             EntityKind::Watchlist,
             EntityKind::ChartTemplate,
             EntityKind::DrawingTemplate,

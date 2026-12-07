@@ -23,6 +23,7 @@ use crate::mcp::confirm::{
 };
 use crate::mcp::state::McpShared;
 use crate::mcp::types::AlertConditionKind;
+use crate::model::Drawing;
 use crate::model::alert::AlertId;
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome};
@@ -322,6 +323,14 @@ fn chart_label(workspace: &ChartWorkspace, chart_id: u64) -> Result<String, McpE
 
 pub fn remove_chart(workspace: &ChartWorkspace, chart_id: u64) -> Result<Summary, McpError> {
     let label = chart_label(workspace, chart_id)?;
+    let synced = workspace
+        .chart_data(chart_id)
+        .is_some_and(|data| data.drawings.iter().any(is_synced));
+    let note = if synced {
+        tr!("Its drawings go with it, except synced ones.")
+    } else {
+        tr!("Its drawings go with it.")
+    };
     Ok(Summary::new(
         Operation::RemoveChart,
         tr!(
@@ -330,7 +339,14 @@ pub fn remove_chart(workspace: &ChartWorkspace, chart_id: u64) -> Result<Summary
             workspace = workspace.title()
         ),
     )
-    .with_note(tr!("Its drawings go with it.")))
+    .with_note(note))
+}
+
+/// Whether other charts show this drawing too.
+fn is_synced(drawing: &Drawing) -> bool {
+    drawing
+        .filing()
+        .is_some_and(|filing| filing.reach.is_some())
 }
 
 pub fn remove_drawings(
@@ -344,11 +360,28 @@ pub fn remove_drawings(
         .ok_or_else(|| super::chart::no_chart(workspace, chart_id))?;
     // The same check the removal makes: unknown or locked drawings are refused here, unasked.
     let commands = data::plan_remove(data.drawings, ids)?;
+    let synced: Vec<String> = data
+        .drawings
+        .iter()
+        .filter(|drawing| ids.contains(&drawing.id()) && is_synced(drawing))
+        .map(|drawing| drawing.id().to_string())
+        .collect();
+    let note = if synced.is_empty() {
+        String::from(tr!("The user can undo it in the app."))
+    } else {
+        tr_n!(
+            synced.len(),
+            "{count} of them is synced and goes from other charts too. The user can undo it in the app.",
+            "{count} of them are synced and go from other charts too. The user can undo it in the app."
+        )
+    };
     Ok(Summary::new(
         Operation::DeleteDrawings(commands.len()),
         tr!("on {chart}", chart = label),
     )
-    .with_note(tr!("The user can undo it in the app.")))
+    .with_note(note)
+    // An approval does not carry over to a drawing that has been synced since.
+    .with_scope(synced.join(",")))
 }
 
 pub fn remove_pine_instance(

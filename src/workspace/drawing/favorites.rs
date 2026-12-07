@@ -42,7 +42,7 @@ impl ChartWorkspace {
     }
 
     fn favorites_bar_id(&self) -> Id {
-        Id::new(("favorites-bar", self.id))
+        Id::unique(("favorites-bar", self.id))
     }
 
     /// An open menu of the bar takes Escape before the charts do: the key must close it and
@@ -85,7 +85,7 @@ impl ChartWorkspace {
             match action {
                 FavoritesBarAction::Select(item) => {
                     self.press_favorite(item);
-                    self.save_drawing_prefs();
+                    self.sync_drawing_prefs();
                 }
                 FavoritesBarAction::Moved(moved) => self.change_favorites_bar(|bar| {
                     bar.placement = moved.placement;

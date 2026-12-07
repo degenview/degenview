@@ -11,10 +11,11 @@ use crate::mcp::chart::drawings::{
 };
 use crate::mcp::types::{
     CandleRange, CandleRow, CandleSummary, CandlesResult, DrawingAnchorInfo, DrawingInfo,
-    DrawingStyleInfo, DrawingsResult,
+    DrawingStyleInfo, DrawingSync, DrawingsResult,
 };
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::DrawingStyle;
+use crate::model::drawings::synced::{END_ID, FIRST_ID, Reach};
 use crate::model::{Anchor, ChartType, Drawing, DrawingCommand, Tool};
 use degenview_market_core::Timeframe;
 use degenview_market_core::calendar::civil_from_days;
@@ -245,6 +246,11 @@ pub fn drawing_info(drawing: &Drawing) -> Option<DrawingInfo> {
             .map(str::to_owned),
         locked: drawing.locked(),
         hidden: drawing.hidden(),
+        sync: match drawing.filing().and_then(|filing| filing.reach) {
+            None => DrawingSync::NoSync,
+            Some(Reach::Layout) => DrawingSync::Layout,
+            Some(Reach::Global) => DrawingSync::Global,
+        },
         editable: mcp_tool(Some(tool)).is_some() && !drawing.locked(),
     })
 }
@@ -393,10 +399,18 @@ fn check_extent(tool: McpDrawingTool, points: &[Anchor]) -> Result<(), McpError>
 /// The id a new drawing takes: the chart's counter, or past the highest id already stored
 /// (rows this version cannot read included), whichever is larger. The counter normally leads, but
 /// an id must never repeat, so the drawings are the final word.
+///
+/// Shared drawings are numbered apart and at random: a counter in their range is a fresh one, and
+/// their ids say nothing about the chart's own.
 pub fn next_free_id(drawings: &[Drawing], counter: u64) -> u64 {
+    if (FIRST_ID..END_ID).contains(&counter) {
+        return counter;
+    }
     drawings
         .iter()
-        .map(|drawing| drawing.stored_id().saturating_add(1))
+        .map(Drawing::stored_id)
+        .filter(|id| !(FIRST_ID..END_ID).contains(id))
+        .map(|id| id.saturating_add(1))
         .fold(counter.max(1), u64::max)
 }
 
@@ -950,6 +964,11 @@ mod tests {
         // The counter has fallen behind the stored ids: the drawings win.
         assert_eq!(next_free_id(&drawings, 2), 13);
         assert_eq!(next_free_id(&drawings, 40), 40);
+        // A shared drawing on the chart says nothing about the chart's own ids, and a counter
+        // among the shared ids is a fresh one.
+        let drawings = vec![line(7, false), line(FIRST_ID + 5, false)];
+        assert_eq!(next_free_id(&drawings, 2), 8);
+        assert_eq!(next_free_id(&drawings, FIRST_ID + 90), FIRST_ID + 90);
     }
 
     #[test]

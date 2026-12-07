@@ -439,7 +439,7 @@ fn context_menu(
 }
 
 pub fn row_id(ui: &Ui, result: &SearchResult, part: &str) -> Id {
-    ui.id()
+    ui.scope_id()
         .with((part, result.source as u8, result.full_symbol.as_str()))
 }
 

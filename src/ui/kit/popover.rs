@@ -61,7 +61,7 @@ pub fn show(
 }
 
 fn shown_key(ctx: &Context) -> Id {
-    Id::new(("popover-shown", ctx.viewport_id()))
+    Id::unique(("popover-shown", ctx.viewport_id()))
 }
 
 /// Whether a popover of this window was up on this frame or the previous one, so an Esc is its own.
@@ -338,7 +338,7 @@ mod tests {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 dismissed = show(
                     ui.ctx(),
-                    Id::new("test-popover"),
+                    Id::unique("test-popover"),
                     anchor,
                     300.0,
                     16,

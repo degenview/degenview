@@ -595,11 +595,11 @@ fn layout_row(ui: &mut Ui, id: u64, name: &str, current: bool) -> Option<LayoutR
         pos2(rect.right() - 26.0, rect.top() + 2.0),
         Vec2::splat(20.0),
     );
-    let row = ui.interact(rect, Id::new(("toolbar-layout-row", id)), Sense::click());
+    let row = ui.interact(rect, Id::unique(("toolbar-layout-row", id)), Sense::click());
     let delete = ui
         .interact(
             trash,
-            Id::new(("toolbar-layout-delete", id)),
+            Id::unique(("toolbar-layout-delete", id)),
             Sense::click(),
         )
         .on_hover_text(tr!("Delete this layout"));

@@ -98,7 +98,7 @@ impl<A, M> Button<A, M> {
     /// `id` names the button within its bar; the bar's own id scopes it.
     pub fn new(id: impl std::hash::Hash + std::fmt::Debug, tip: impl Into<String>) -> Self {
         Self {
-            id: Id::new(id),
+            id: Id::unique(id),
             glyph: None,
             label: None,
             suffix: None,
@@ -434,7 +434,7 @@ pub fn show<A: Copy, M: Copy>(
     ui.painter().rect_filled(bar, 0.0, theme::chrome());
     // The bar sits under the tab strip and is one surface with the showing tab, so its empty
     // space moves the window like the strip's.
-    chrome::title_bar(ui, bar, ui.id().with("title-bar"));
+    chrome::title_bar(ui, bar, ui.scope_id().with("title-bar"));
     let y = bar.center().y - BUTTON / 2.0;
     let runs = lay_out(ui, left, right, bar.width());
     for (x, slot) in arrange(bar.width(), &runs.left, &runs.right) {
@@ -535,7 +535,7 @@ fn paint_button<A, M>(ui: &mut Ui, measured: &Measured<A, M>, x: f32, y: f32) ->
     } else {
         Sense::hover()
     };
-    let response = ui.interact(rect, ui.id().with(button.id), sense);
+    let response = ui.interact(rect, ui.scope_id().with(button.id), sense);
     let tip = if button.tip.is_empty() {
         button.label.clone().unwrap_or_default()
     } else {

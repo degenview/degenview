@@ -18,7 +18,7 @@ use crate::model::chart::kind::{
     PriceSource, RangeLook, Rgba,
 };
 use crate::model::chart::look::{
-    CandleLook, Fill, Palette, drawn_extremes, split_at_level, step_points, volume_width_fraction,
+    CandleLook, Fill, Palette, drawn_extremes, split_at_level, step_points,
 };
 use crate::model::chart::synthetic::{BarShape, SyntheticBar};
 use crate::ui::chart::canvas;
@@ -43,7 +43,10 @@ pub struct SeriesFrame<'a> {
     pub box_size: Option<f64>,
     /// The close of the bar before `bars[0]`, for colouring by the previous close.
     pub previous_close: Option<f64>,
+    /// The width of an ordinary slot.
     pub slot_width: f32,
+    /// The width of the slot of the bar at an index: wider or narrower on Volume Candles only.
+    pub width_for: &'a dyn Fn(usize) -> f32,
     pub x_for: &'a dyn Fn(usize) -> f32,
     pub scale: &'a PriceScale,
     pub palette: Palette,
@@ -391,7 +394,7 @@ pub fn snap_rows(
     }
 }
 
-/// The share of its slot a brick, or the widest volume candle, takes: 0.92 at every zoom.
+/// The share of its slot a brick takes: 0.92 at every zoom.
 fn brick_half_width(slot_width: f32) -> f32 {
     (slot_width * 0.46).max(1.0)
 }
@@ -427,21 +430,13 @@ fn candles(frame: &SeriesFrame) {
     let brick = matches!(frame.chart_type, ChartType::Renko | ChartType::LineBreak);
     let ppp = sane_pixels_per_point(frame.painter.ctx().pixels_per_point());
     let wick_px = wick_pixels(WICK_WIDTH, ppp);
-    let max_volume = frame
-        .bars
-        .iter()
-        .map(|bar| bar.volume)
-        .fold(0.0_f64, f64::max);
     let mut open: Option<(f32, Candle)> = None;
     for (index, bar) in frame.bars.iter().enumerate() {
         let look = frame.candle_look_of(&settings, index);
-        let half = match frame.chart_type {
-            ChartType::VolumeCandles => {
-                let full = brick_half_width(frame.slot_width);
-                (full * volume_width_fraction(bar.volume, max_volume) as f32).max(1.0)
-            }
-            _ if brick => brick_half_width(frame.slot_width),
-            _ => candle_half_width(frame.slot_width),
+        let half = if brick {
+            brick_half_width(frame.slot_width)
+        } else {
+            candle_half_width((frame.width_for)(index))
         };
         let (high, low) = if brick {
             (bar.high, bar.low)
@@ -490,7 +485,7 @@ pub(crate) fn paint_candle(
         frame.y(low),
         ppp,
     );
-    let snapped = snap_candle(x, half_width, WICK_WIDTH, frame.slot_width, ppp);
+    let snapped = snap_candle(x, half_width, WICK_WIDTH, (frame.width_for)(index), ppp);
     if let Some(wick) = look.wick {
         let tint = frame.fade(index, color(wick));
         let (left, right) = snapped.wick;
@@ -1036,6 +1031,7 @@ mod tests {
                 box_size: series.as_ref().and_then(|series| series.size),
                 previous_close: None,
                 slot_width: slot,
+                width_for: &|_| slot,
                 x_for: &x_for,
                 scale: &scale,
                 palette: Palette::new([0, 200, 0], [200, 0, 0]),
@@ -1136,6 +1132,7 @@ mod tests {
                 box_size: None,
                 previous_close: None,
                 slot_width: slot,
+                width_for: &|_| slot,
                 x_for: &x_for,
                 scale: &scale,
                 palette: Palette::new([0, 200, 0], [200, 0, 0]),

@@ -9,15 +9,28 @@ use crate::service::notify::Notify;
 use degenview_market::ports::http::Pace;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
 
 type Job = Box<dyn FnOnce() + Send + 'static>;
 
+thread_local! {
+    static SET_ASIDE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether this thread is a worker set aside to wait for a provider's budget a minute. Any other
+/// (the UI thread, the general workers that every provider shares) must not be held that long.
+pub fn may_wait_for_budget() -> bool {
+    SET_ASIDE.get()
+}
+
 /// A fixed set of worker threads, started on first use, fed from one queue.
 pub struct WorkQueue {
     workers: usize,
+    /// Its workers may wait for a budget ([`may_wait_for_budget`]).
+    set_aside: bool,
     sender: OnceLock<mpsc::Sender<Job>>,
 }
 
@@ -25,8 +38,16 @@ impl WorkQueue {
     pub const fn new(workers: usize) -> Self {
         Self {
             workers,
+            set_aside: false,
             sender: OnceLock::new(),
         }
+    }
+
+    /// Workers for requests that may wait for their provider's budget.
+    const fn set_aside(workers: usize) -> Self {
+        let mut queue = Self::new(workers);
+        queue.set_aside = true;
+        queue
     }
 
     pub fn submit(&self, job: impl FnOnce() + Send + 'static) {
@@ -35,7 +56,9 @@ impl WorkQueue {
             let receiver = Arc::new(Mutex::new(receiver));
             for _ in 0..self.workers {
                 let receiver = receiver.clone();
+                let set_aside = self.set_aside;
                 std::thread::spawn(move || {
+                    SET_ASIDE.set(set_aside);
                     loop {
                         let job = lock(&receiver).recv();
                         match job {
@@ -315,6 +338,9 @@ struct Lanes {
     geckoterminal: WorkQueue,
     kraken: WorkQueue,
     tiingo: WorkQueue,
+    /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
+    /// The only workers that wait for it: elsewhere its requests are counted and go.
+    alpaca: WorkQueue,
 }
 
 impl Lanes {
@@ -326,6 +352,7 @@ impl Lanes {
             geckoterminal: WorkQueue::new(1),
             kraken: WorkQueue::new(1),
             tiingo: WorkQueue::new(1),
+            alpaca: WorkQueue::set_aside(4),
         }
     }
 
@@ -337,18 +364,18 @@ impl Lanes {
             Some(Pace::GeckoTerminal) => &self.geckoterminal,
             Some(Pace::Kraken) => &self.kraken,
             Some(Pace::Tiingo) => &self.tiingo,
+            Some(Pace::Alpaca { .. }) => &self.alpaca,
             None => &self.general,
         }
     }
 
-    /// The workers that suit a search of `source`'s provider: its lane when it has one, otherwise
-    /// the search workers.
+    /// The workers that suit a search of `source`'s provider: its lane where its host spaces
+    /// requests, otherwise the search workers (a search never waits for a budget of candles).
     fn of_search(&self, source: DataSource) -> &WorkQueue {
-        let queue = self.of(source);
-        if std::ptr::eq(queue, &self.general) {
-            &self.searches
+        if crate::service::is_paced(source) {
+            self.of(source)
         } else {
-            queue
+            &self.searches
         }
     }
 }
@@ -532,6 +559,18 @@ mod tests {
     }
 
     #[test]
+    fn only_the_workers_of_alpacas_lane_may_wait_for_its_budget() {
+        let lanes = Lanes::new();
+        let may_wait = |queue: &WorkQueue| {
+            poll_until(&mut queue.start(None, may_wait_for_budget)).expect("an answer")
+        };
+        assert!(may_wait(lanes.of(DataSource::Alpaca)));
+        assert!(!may_wait(&lanes.general), "Pine scripts and the like");
+        assert!(!may_wait(&lanes.searches));
+        assert!(!may_wait_for_budget(), "any other thread, the UI one too");
+    }
+
+    #[test]
     fn every_rate_limited_provider_has_a_lane_of_its_own() {
         let lanes = Lanes::new();
         let limited = [
@@ -563,8 +602,20 @@ mod tests {
                 "lane {index} is shared"
             );
         }
+        // A budget a minute: candles on workers of their own, so that a wait holds up no other
+        // provider's, and searches (which never wait) on the search ones.
+        let alpaca = lanes.of(DataSource::Alpaca);
+        assert!(std::ptr::eq(alpaca, &lanes.alpaca));
+        assert!(std::ptr::eq(
+            lanes.of_search(DataSource::Alpaca),
+            &lanes.searches
+        ));
+        assert!(!crate::service::is_paced(DataSource::Alpaca));
         // An unlimited provider keeps the general workers, and its searches the search ones.
-        for source in DataSource::ALL {
+        for source in DataSource::ALL
+            .into_iter()
+            .filter(|source| *source != DataSource::Alpaca)
+        {
             let limited = [
                 DataSource::CoinGecko,
                 DataSource::DexScreener,

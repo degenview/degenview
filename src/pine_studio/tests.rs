@@ -778,7 +778,10 @@ fn find_with_the_edit_menu_up_leaves_the_keyboard_in_the_find_field() {
     window.frames(vec![key_event(egui::Key::F, true)]);
     window.frames(Vec::new());
     assert!(window.find_open());
-    assert_eq!(window.focused(), Some(egui::Id::new("script-find-field")));
+    assert_eq!(
+        window.focused(),
+        Some(egui::Id::unique("script-find-field"))
+    );
 }
 
 #[test]

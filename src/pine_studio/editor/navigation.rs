@@ -663,7 +663,7 @@ pub(super) fn call_list(ui: &Ui, state: &mut EditorState, look: &Appearance, cod
     list.enter = false;
     let pointer_moved = ctx.input(|input| input.pointer.delta() != Vec2::ZERO);
     let calls = list.sites.len();
-    let shown = egui::Area::new(Id::new("script-call-list"))
+    let shown = egui::Area::new(Id::unique("script-call-list"))
         .order(egui::Order::Foreground)
         .fixed_pos(list.at + Vec2::new(0.0, 10.0))
         .show(&ctx, |ui| {
@@ -852,7 +852,7 @@ pub(super) fn rename_box(ctx: &egui::Context, state: &mut EditorState) -> bool {
         };
         rename.checked = Some(rename.text.clone());
     }
-    let field = Id::new(RENAME_ID);
+    let field = Id::unique(RENAME_ID);
     if rename.needs_focus && rename.shown {
         let mut edit_state = TextEditState::load(ctx, field).unwrap_or_default();
         edit_state.cursor.set_char_range(Some(CCursorRange::two(
@@ -865,7 +865,7 @@ pub(super) fn rename_box(ctx: &egui::Context, state: &mut EditorState) -> bool {
     }
     let mut accept = false;
     let mut cancel = ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
-    egui::Area::new(Id::new("script-rename"))
+    egui::Area::new(Id::unique("script-rename"))
         .order(egui::Order::Foreground)
         .fixed_pos(egui::pos2(anchor.left(), anchor.bottom() + 4.0))
         .show(ctx, |ui| {

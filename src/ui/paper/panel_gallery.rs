@@ -170,7 +170,7 @@ fn gallery_of_the_panel() {
                         currency: PaperCurrency::Usd,
                         utc_offset_secs: 0,
                     };
-                    egui::Panel::bottom(egui::Id::new("gallery-panel"))
+                    egui::Panel::bottom(egui::Id::unique("gallery-panel"))
                         .exact_size(height)
                         .frame(egui::Frame::new().fill(crate::ui::kit::window()))
                         .show(ui, |ui| {
