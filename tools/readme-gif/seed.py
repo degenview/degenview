@@ -22,7 +22,7 @@ PERMISSIONS = [
     "drawings.read", "drawings.write", "markets.read", "pine.scripts.list", "pine.scripts.read",
 ]
 # The saved name of every Setup Assistant step (`StepKey::key`); a step added later goes here too.
-SETUP_STEPS = ["alpaca", "oanda", "tiingo", "coinmarketcap", "sec-edgar", "ai", "icloud-sync", "tradingview"]
+SETUP_STEPS = ["alpaca", "oanda", "tiingo", "coinmarketcap", "sec-edgar", "icloud-sync", "tradingview"]
 chart = {
     "id": 1, "symbol": "BTCUSDT", "source": "binance", "y_zoom": 1.0,
     "indicators": {"show_volume": False, "show_rsi": False, "show_ema": False, "ema_period": 20,

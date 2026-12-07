@@ -172,6 +172,12 @@ pub enum Icon {
     AlpacaMark,
     /// OANDA's mark: a check of three leaning bars.
     OandaMark,
+    /// CoinMarketCap's mark: a ring open at the lower right, and inside it a wave of two peaks
+    /// whose last stroke curls up and out to the ring.
+    CoinMarketCapMark,
+    /// SEC EDGAR's mark, our own and not the SEC's seal: a columned building with a pediment,
+    /// inside a ring. Public filings, kept in a public building.
+    SecEdgarMark,
     ChainLinked,
     DocText,
     ShareUp,
@@ -2447,6 +2453,28 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(2.0, 6.4), p(6.2, 13.4), p(10.8, 3.4)]);
             line(&[p(11.8, 8.2), p(14.4, 2.6)]);
         }
+        // The ring is open at the lower right, and the wave's last stroke drops to a valley and
+        // rises up and out through the opening.
+        Icon::CoinMarketCapMark => {
+            line(&arc(8.0, 8.0, 6.4, 54.0, 340.0));
+            line(&[
+                p(3.8, 11.4),
+                p(5.9, 5.5),
+                p(7.8, 9.5),
+                p(9.9, 5.5),
+                p(11.3, 9.9),
+                p(14.6, 7.4),
+            ]);
+        }
+        // A roof, three columns and a step, in a ring: a public building, not the SEC's seal.
+        Icon::SecEdgarMark => {
+            circle(p(8.0, 8.0), 6.6, false);
+            line(&[p(4.6, 6.6), p(8.0, 4.1), p(11.4, 6.6)]);
+            for x in [5.9, 8.0, 10.1] {
+                line(&[p(x, 8.0), p(x, 10.8)]);
+            }
+            line(&[p(4.6, 11.9), p(11.4, 11.9)]);
+        }
         Icon::Link => {
             line(&[p(6.8, 9.2), p(9.2, 6.8)]);
             line(&[
@@ -2625,6 +2653,8 @@ mod tests {
             ChartUptrend,
             AlpacaMark,
             OandaMark,
+            CoinMarketCapMark,
+            SecEdgarMark,
             TiingoMark,
             RectLeft,
             RectTop,
@@ -2917,9 +2947,12 @@ mod tests {
             Icon::GraphicsCard,
             Icon::AlpacaMark,
             Icon::OandaMark,
+            Icon::TiingoMark,
+            Icon::CoinMarketCapMark,
+            Icon::SecEdgarMark,
             Icon::ArrowLeftRight,
         ];
-        let mut screen = Screen::new(egui::vec2(360.0, 220.0));
+        let mut screen = Screen::new(egui::vec2(12.0 + icons.len() as f32 * 86.0, 220.0));
         let mut last = None;
         for _ in 0..3 {
             last = Some(screen.run(Vec::new(), |ui| {
@@ -2933,7 +2966,10 @@ mod tests {
                 {
                     let top = row as f32 * 110.0;
                     painter.rect_filled(
-                        Rect::from_min_size(pos2(0.0, top), egui::vec2(360.0, 110.0)),
+                        Rect::from_min_size(
+                            pos2(0.0, top),
+                            egui::vec2(12.0 + icons.len() as f32 * 86.0, 110.0),
+                        ),
                         0.0,
                         ground,
                     );

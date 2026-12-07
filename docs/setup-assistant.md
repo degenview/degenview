@@ -1,8 +1,7 @@
 # Setup Assistant
 
 A sheet that walks a person through the keys, accounts and permissions that unlock more of the app:
-Alpaca, Oanda, Tiingo, CoinMarketCap, SEC EDGAR, the AI Assistant, iCloud Sync and the TradingView
-import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
+Alpaca, Oanda, Tiingo, CoinMarketCap, SEC EDGAR, iCloud Sync and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
 the key right there. Nothing is required: every step can be skipped and every page can be reached
 again.
 
@@ -66,13 +65,16 @@ over, which is best done once the rest is ready.
 | Tiingo | `tiingo` | Tiingo | Everywhere | Same, for Tiingo |
 | CoinMarketCap | `coinmarketcap` | CoinMarketCap | Everywhere | Same, for CoinMarketCap |
 | SEC EDGAR | `sec-edgar` | SEC EDGAR | Everywhere | A contact address is saved, or the environment gives one |
-| AI Assistant | `ai` | AI Assistant | Everywhere | `AiPrefs::problem` finds nothing wrong: the assistant could make a request |
 | iCloud Sync | `icloud-sync` | iCloud Sync | Only builds with iCloud Sync (`platform::has_icloud_sync`) | The switch is on and no consent prompt waits |
 | TradingView | `tradingview` | none | Only when `tradingview::discover` finds layouts, watchlists, scripts or drawings | Never (an action) |
 
 **The keys are stable. Never rename one and never reuse one**, even for a step that is removed: an
 old string in someone's `setup.seen` would mark a new step as seen. `StepKey::parse` reads them
 back; a string it does not know was written by a newer build and is kept.
+
+**Retired keys:** `ai`, the AI Assistant step, which was removed before release. Lists written by
+development builds may still hold it; it reads as unknown, never counts as a step seen and is kept
+like any other name. Pine Studio and Settings ▸ AI Assistant carry their own setup.
 
 ## What is done: the survey and the live probes
 
@@ -92,13 +94,10 @@ on screen turns its progress capsule green on the next frame.
 | --- | --- | --- | --- |
 | Alpaca, Oanda, Tiingo, CoinMarketCap | `api_keys::sample_key(source)`, which may ask the Keychain | `api_keys::key_stamp(source)`, an atomic | `api_keys::from_environment(source)`; the step is in `from_env` and stays done |
 | SEC EDGAR | The `sec.contact` setting | `FormInputs::sec_contact`, the saved address as the forms read it | `fundamentals::contact_in_environment()` |
-| AI Assistant | `AiPrefs::problem`, after asking `AiKeyStore` about every provider so its cache is warm | `AiPrefs::problem` with `AiKeyStore::known_saved(kind)`, which never calls the backend | `ProviderKind::env_key_present()` inside the same rule |
 | iCloud Sync | `store.sync_enabled()` and no pending prompt | `store.sync_enabled()` kept in a `ChangeCached` until the database changes, and `SyncView::prompt` | none |
 | TradingView | `tradingview::discover()` is non-empty (decides availability, not done) | never done | none |
 
-A key the app has not been asked about yet counts as not saved in `done_now`; the survey asked, and
-a key saved or used since is known. `AiPrefs::problem` is the one rule for "the AI is ready": Pine
-Studio's own setup check is built on it too.
+A key the app has not been asked about yet counts as not saved in `done_now`; the survey asked, and a key saved or used since is known.
 
 An unconfigured step that was passed is "skipped"; one not reached yet is "not set up". The sheet
 tells them apart with the steps visited in this run (`ui::setup::visited`).
@@ -136,9 +135,9 @@ Settings window.
 
 Settings and the assistant edit **one** `SharedForms` (`host::settings::forms`), built in
 `app/mod.rs` and cloned into `SettingsHost` and `SetupAssistant`. It holds `KeyForms`
-(`ui::settings::forms`: the Alpaca, Oanda, CoinMarketCap and Tiingo key forms, the AI form and the
-SEC EDGAR form) and the saved values the forms show (`FormInputs`: the AI prefs and the contact
-address). A key half-typed in one view is still there in the other.
+(`ui::settings::forms`: the Alpaca, Oanda, CoinMarketCap and Tiingo key forms, the AI form, which
+only Settings draws, and the SEC EDGAR form) and the saved values the forms show (`FormInputs`: the
+AI prefs and the contact address). A key half-typed in one view is still there in the other.
 
 - `inputs(&store)` reads the saved values: the AI prefs again every second, the contact address only
   after a database write.
@@ -165,17 +164,26 @@ footer   hairline and buttons
 A page arrives with a 0.18 s fade and a 12 point slide in the direction of travel.
 
 - **Welcome** (`welcome_page`): a moving picture, a headline per occasion ("Welcome to DegenView",
-  "Something New to Set Up", "Setup Assistant"), one list of every step (logo or bare icon, name,
+  "Something New to Set Up", "Setup Assistant"), one list of every step (the provider's line mark
+  in a hairline square, or a bare icon; name,
   a cost chip or a green "Set up" badge; a row opens its step) and the promises: about two minutes,
   where keys are kept (`platform::keys_stay_hint`) and that everything can be changed in Settings.
 - **Step page** (`step_page`), top to bottom:
-  1. the picture, title and subtitle (the step's Settings art);
-  2. neutral **cost chips** ("Free account", "Paid usage") and a green "Set up" badge once done;
-  3. **why** the key is needed;
+  1. the logo, title and subtitle: a provider's line mark (`Icon::AlpacaMark`, `OandaMark`,
+     `TiingoMark`, `CoinMarketCapMark`, `SecEdgarMark`, the same marks as Settings' sidebar), drawn
+     large and bare in a 56 point rounded square with a faint fill and a hairline. iCloud Sync keeps
+     its Settings art;
+  2. neutral **cost chips** ("Free account", "Free, no account") and a green "Set up" badge once done;
+  3. **why** the key is needed. SEC EDGAR says here that the SEC does not check the address, so a
+     made-up one works too;
   4. **What you get**, a card of two or three rows with a bare check icon;
-  5. **the Settings page's own form piece**, drawn from the shared forms (`api_keys::credentials`,
-     `sec_edgar::contact_section`, `ai::setup`, `sync::setup`);
-  6. **how to get it** (`api_keys::how_to`).
+  5. **how to get it** (`api_keys::how_to`, drawn with `kit::steps`): numbered steps and a button
+     that opens the page they start on. It comes before the form, so the person reads where the key
+     comes from before being asked for it. Settings keeps the form first. SEC EDGAR has none: there
+     is nothing to get;
+  6. **the Settings page's own form piece**, drawn from the shared forms (`api_keys::credentials`,
+     `sec_edgar::contact_section`, `sync::setup`). The link to get a key is the button under the
+     steps, so the form has no "Get API Key" of its own.
 - **TradingView step**: the import welcome's moving picture, the cards of what was found
   (`ui::tradingview::welcome::found_cards`) and the promises. Its main button, Choose What to
   Import, ends the assistant and returns the outcome.
@@ -245,7 +253,7 @@ All pictures take a long while. Narrow them with comma-separated filters
 
 | Variable | Narrows to | Example |
 | --- | --- | --- |
-| `DEGENVIEW_GALLERY_ONLY` | Pictures by name (`welcome-first`, `step-ai`, `step-alpaca-set-up`, `finish-partly`, ...) | `welcome-first,step-ai` |
+| `DEGENVIEW_GALLERY_ONLY` | Pictures by name (`welcome-first`, `step-tiingo`, `step-alpaca-set-up`, `finish-partly`, ...) | `welcome-first,step-tiingo` |
 | `DEGENVIEW_GALLERY_THEMES` | `dark` or `light` | `dark` |
 | `DEGENVIEW_GALLERY_SIZES` | `1200x800` or `620x420` (the larger pages are drawn at both) | `620x420` |
 

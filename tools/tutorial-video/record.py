@@ -28,7 +28,7 @@ from common import DATA_DIR, REPO, app_window, load_tutorial, narration_length, 
 
 LEAD, TAIL, GAP = 1.5, 2.0, 0.45     # seconds before the first beat, after the last, after each sentence
 # The saved name of every Setup Assistant step (`StepKey::key`): seeded as shown, so no recording opens it.
-SETUP_STEPS = ["alpaca", "oanda", "tiingo", "coinmarketcap", "sec-edgar", "ai", "icloud-sync", "tradingview"]
+SETUP_STEPS = ["alpaca", "oanda", "tiingo", "coinmarketcap", "sec-edgar", "icloud-sync", "tradingview"]
 STAGING = Path.home() / "Library/Group Containers/group.com.apple.screencapture/ScreenRecordings"
 
 

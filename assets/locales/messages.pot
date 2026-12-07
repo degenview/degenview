@@ -1413,6 +1413,10 @@ msgstr ""
 msgid "Alpaca lists no dividend for this security."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Alpaca only shows the secret once."
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "Alpaca refused your API key. Check it in Settings"
 msgstr ""
@@ -4285,7 +4289,7 @@ msgid "Copy as Text"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
-msgid "Copy both values here. Alpaca only shows the secret once."
+msgid "Copy both values here."
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -4343,7 +4347,11 @@ msgid "Copy style"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
-msgid "Copy the account ID and the token here. Oanda only shows the token once."
+msgid "Copy the API key from the developer dashboard."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy the account ID and the token here."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
@@ -4741,6 +4749,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Create a free Alpaca account."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Create a free account at tiingo.com."
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
@@ -5203,6 +5215,10 @@ msgstr ""
 msgid "DegenView on GitHub"
 msgstr ""
 
+#: src/ui/settings/sec_edgar.rs
+msgid "DegenView sends this to sec.gov with each request, and nowhere else."
+msgstr ""
+
 #: src/model/webhook/policy.rs
 msgid "DegenView sets this header itself."
 msgstr ""
@@ -5498,10 +5514,6 @@ msgstr ""
 msgid ""
 "Describe a change and an AI model edits your Pine script, using your own API "
 "key."
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "Describe a change and the assistant edits your Pine script"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -6133,7 +6145,8 @@ msgstr ""
 #: src/ui/settings/sec_edgar.rs
 msgid ""
 "Earnings dates and company filings come from the SEC's public EDGAR system. No"
-" account or key is needed."
+" account or key is needed, and the SEC doesn't check the address, so a made-up"
+" one works too."
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -6167,10 +6180,6 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Edit Expression"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "Edit Pine scripts by describing the change"
 msgstr ""
 
 #: src/ui/alert/editor.rs
@@ -7493,10 +7502,6 @@ msgid "Free practice account"
 msgstr ""
 
 #: src/ui/setup/words.rs
-msgid "Free with a local server"
-msgstr ""
-
-#: src/ui/setup/words.rs
 msgid "Free with your Apple Account"
 msgstr ""
 
@@ -7630,7 +7635,6 @@ msgid "Generate Credential"
 msgstr ""
 
 #: src/ui/settings/ai.rs
-#: src/ui/settings/api_keys.rs
 msgid "Get API Key"
 msgstr ""
 
@@ -7652,6 +7656,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Getting your credentials"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Getting your key"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -11803,6 +11811,10 @@ msgstr ""
 msgid "Oanda instruments are written BASE_QUOTE, like EUR_USD"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Oanda only shows the token once."
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "Oanda refused your access token. Check it in Settings"
 msgstr ""
@@ -12113,6 +12125,10 @@ msgstr ""
 msgid "Open Settings"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Open Tiingo’s API page"
+msgstr ""
+
 #: src/pine_studio/workspace.rs
 msgid "Open a Script"
 msgstr ""
@@ -12179,7 +12195,15 @@ msgid "Open the API page and copy your API key."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
+msgid "Open the API section of your account and copy your API token."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
 msgid "Open the Alpaca dashboard"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the CoinMarketCap sign-up"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -12207,10 +12231,6 @@ msgstr ""
 msgid ""
 "Open, high, low and close above the chart, for the bar under the crosshair or "
 "else the last one."
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid "OpenAI, Anthropic or a server of your own"
 msgstr ""
 
 #: src/service/llm/mod.rs
@@ -12478,10 +12498,6 @@ msgstr ""
 msgid "Page {page} of {pages}"
 msgstr ""
 
-#: src/ui/setup/words.rs
-msgid "Paid usage"
-msgstr ""
-
 #: src/ui/chart/settings/canvas.rs
 msgid "Pane"
 msgstr ""
@@ -12595,6 +12611,10 @@ msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Paste it below and turn ImgBB on."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Paste it here."
 msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
@@ -12853,12 +12873,6 @@ msgstr ""
 #: src/native_bridge.rs
 #: src/ui/settings/window.rs
 msgid "Pine Studio"
-msgstr ""
-
-#: src/ui/setup/words.rs
-msgid ""
-"Pine Studio's assistant uses a model you choose, with your own key. OpenAI and"
-" Anthropic bill your usage; a local OpenAI-compatible server is free."
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -16207,6 +16221,10 @@ msgstr ""
 msgid "Sign in to iCloud to sync"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Sign up for the free Basic plan."
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "Sign-in refused"
 msgstr ""
@@ -17405,8 +17423,8 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid ""
-"The SEC asks automated requests to say who to write to. Your email goes to "
-"sec.gov and nowhere else."
+"The SEC asks automated requests to say who to write to. It doesn't check the "
+"address, so a made-up one such as name@example.com works too."
 msgstr ""
 
 #: src/ui/fundamentals/message.rs
@@ -17417,12 +17435,6 @@ msgstr ""
 msgid ""
 "The SEC lists this ticker under another company's name, so no filings are "
 "shown."
-msgstr ""
-
-#: src/ui/settings/sec_edgar.rs
-msgid ""
-"The SEC requires automated requests to say who to write to. DegenView sends "
-"this to sec.gov with each request, and nowhere else."
 msgstr ""
 
 #: src/ui/fundamentals/message.rs

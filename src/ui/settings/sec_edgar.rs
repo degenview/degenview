@@ -76,7 +76,7 @@ pub(in crate::ui) fn contact_section(
                         "sec-contact",
                         tr!("Email"),
                         Some(tr!(
-                            "The SEC requires automated requests to say who to write to. DegenView sends this to sec.gov with each request, and nowhere else."
+                            "DegenView sends this to sec.gov with each request, and nowhere else."
                         )),
                         "name@example.com",
                         &mut state.draft,
@@ -106,7 +106,7 @@ pub(in crate::ui) fn about_line(ui: &mut egui::Ui) {
     ui.add(
         egui::Label::new(kit::text(
             tr!(
-                "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed."
+                "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed, and the SEC doesn't check the address, so a made-up one works too."
             ),
             kit::size::CALLOUT,
             kit::REGULAR,

@@ -276,7 +276,7 @@ pub fn body(
 
 /// What it takes to use the assistant: a failure card when the last test or save failed, the
 /// provider and model, and the key with its Test, Get API Key and Remove. Saved as it is typed.
-pub(in crate::ui) fn setup(
+fn setup(
     ui: &mut egui::Ui,
     state: &mut AiSettingsState,
     input: &AiSettingsInput,

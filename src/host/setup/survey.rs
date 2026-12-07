@@ -8,10 +8,7 @@ use crate::model::setup::{StepKey, StepSet};
 use crate::model::tradingview::library::Contents;
 use crate::platform;
 use crate::service::fundamentals;
-use crate::service::keychain::ai_keys::AiKeyStore;
 use crate::service::keychain::api_keys;
-use crate::service::llm::ProviderKind;
-use crate::service::llm::prefs::AiPrefs;
 use crate::service::tradingview;
 use crate::store::SharedStore;
 use crate::ui::settings::forms::FormInputs;
@@ -70,11 +67,10 @@ impl Survey {
             }
         }
 
-        let (contact, prefs, sync_enabled) = {
+        let (contact, sync_enabled) = {
             let store = lock(store);
             (
                 store.setting::<String>(fundamentals::CONTACT_KEY),
-                AiPrefs::load(&store),
                 store.sync_enabled(),
             )
         };
@@ -84,19 +80,6 @@ impl Survey {
         }
         if contact_in_environment || contact.is_some_and(|contact| !contact.trim().is_empty()) {
             done.insert(StepKey::SecEdgar);
-        }
-
-        // Asking about every provider's key fills the cache `done_now` answers from, so a
-        // provider picked on the AI page is known by the time it is picked.
-        let keys = AiKeyStore::shared();
-        for kind in ProviderKind::ALL {
-            keys.is_configured(kind);
-        }
-        if prefs
-            .problem(&|kind| keys.is_configured(kind) || kind.env_key_present())
-            .is_none()
-        {
-            done.insert(StepKey::Ai);
         }
 
         if sync_enabled && sync.view().prompt.is_none() {
@@ -147,14 +130,6 @@ pub fn done_now(
     if !inputs.sec_contact.trim().is_empty() || from_env.contains(&StepKey::SecEdgar) {
         done.insert(StepKey::SecEdgar);
     }
-    let keys = AiKeyStore::shared();
-    if inputs
-        .ai_prefs
-        .problem(&|kind| keys.known_saved(kind).unwrap_or(false) || kind.env_key_present())
-        .is_none()
-    {
-        done.insert(StepKey::Ai);
-    }
     // A switch that is on but waits for the person to agree to the account is not done yet.
     if sync_enabled && sync.prompt.is_none() {
         done.insert(StepKey::Sync);
@@ -182,21 +157,10 @@ mod tests {
         view
     }
 
-    /// Prefs that are ready without any key: a server of the user's own, and its model.
-    fn ready_ai() -> AiPrefs {
-        let mut prefs = AiPrefs {
-            provider: ProviderKind::Compatible,
-            compatible_base_url: "http://localhost:11434/v1".to_owned(),
-            ..AiPrefs::default()
-        };
-        prefs.set_model(ProviderKind::Compatible, "llama3");
-        prefs
-    }
-
-    fn inputs(sec_contact: &str, ai_prefs: AiPrefs) -> FormInputs {
+    fn inputs(sec_contact: &str) -> FormInputs {
         FormInputs {
-            ai_prefs,
             sec_contact: sec_contact.to_owned(),
+            ..FormInputs::default()
         }
     }
 
@@ -242,27 +206,23 @@ mod tests {
     #[test]
     fn a_contact_address_sets_up_sec_whether_typed_or_from_the_environment() {
         let none = StepSet::new();
-        let ai = AiPrefs::default();
         let off = view(None);
+        assert!(!done_now(&none, &inputs(""), false, &off).contains(&StepKey::SecEdgar));
         assert!(
-            !done_now(&none, &inputs("", ai.clone()), false, &off).contains(&StepKey::SecEdgar)
-        );
-        assert!(
-            !done_now(&none, &inputs("  ", ai.clone()), false, &off).contains(&StepKey::SecEdgar),
+            !done_now(&none, &inputs("  "), false, &off).contains(&StepKey::SecEdgar),
             "blanks are no address"
         );
         assert!(
-            done_now(&none, &inputs("me@example.com", ai.clone()), false, &off)
-                .contains(&StepKey::SecEdgar)
+            done_now(&none, &inputs("me@example.com"), false, &off).contains(&StepKey::SecEdgar)
         );
         let env: StepSet = [StepKey::SecEdgar].into();
-        assert!(done_now(&env, &inputs("", ai), false, &off).contains(&StepKey::SecEdgar));
+        assert!(done_now(&env, &inputs(""), false, &off).contains(&StepKey::SecEdgar));
     }
 
     #[test]
     fn the_environment_alone_sets_up_a_key() {
         let env: StepSet = [StepKey::Alpaca, StepKey::Oanda].into();
-        let done = done_now(&env, &inputs("", AiPrefs::default()), false, &view(None));
+        let done = done_now(&env, &inputs(""), false, &view(None));
         assert!(done.contains(&StepKey::Alpaca) && done.contains(&StepKey::Oanda));
         assert!(
             !done.contains(&StepKey::Tiingo),
@@ -271,25 +231,10 @@ mod tests {
     }
 
     #[test]
-    fn ai_is_set_up_when_the_assistant_could_make_a_request() {
-        let none = StepSet::new();
-        let off = view(None);
-        assert!(
-            done_now(&none, &inputs("", ready_ai()), false, &off).contains(&StepKey::Ai),
-            "a server of one's own needs no key"
-        );
-        let mut no_server = ready_ai();
-        no_server.compatible_base_url.clear();
-        assert!(!done_now(&none, &inputs("", no_server), false, &off).contains(&StepKey::Ai));
-    }
-
-    #[test]
     fn sync_is_set_up_once_it_is_on_and_nothing_waits_for_an_answer() {
         let none = StepSet::new();
-        let ai = AiPrefs::default();
         let done = |enabled, prompt| {
-            done_now(&none, &inputs("", ai.clone()), enabled, &view(prompt))
-                .contains(&StepKey::Sync)
+            done_now(&none, &inputs(""), enabled, &view(prompt)).contains(&StepKey::Sync)
         };
         assert!(!done(false, None));
         assert!(done(true, None));
@@ -303,12 +248,7 @@ mod tests {
     #[test]
     fn the_import_is_never_set_up() {
         let all: StepSet = StepKey::ORDER.into_iter().collect();
-        let done = done_now(
-            &all,
-            &inputs("me@example.com", ready_ai()),
-            true,
-            &view(None),
-        );
+        let done = done_now(&all, &inputs("me@example.com"), true, &view(None));
         assert!(!done.contains(&StepKey::TradingView));
     }
 

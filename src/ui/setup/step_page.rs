@@ -1,5 +1,7 @@
-//! A step's page: the picture and name of what it sets up, what it costs, why it is asked, what it
-//! gives, and then the Settings page's own form, so a key typed here is the key Settings shows.
+//! A step's page: the logo and name of what it sets up, what it costs, why it is asked, what it
+//! gives, how to get the key, and then the Settings page's own form, so a key typed here is the key
+//! Settings shows. The how-to comes first so the person reads where the key comes from before
+//! being asked for it; Settings keeps its form first.
 //! The TradingView step is the import's welcome instead: its moving picture is the page's header,
 //! and this draws the rest.
 
@@ -10,13 +12,18 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, Tone, size};
 use crate::ui::settings::forms::{FormAction, KeyForms};
 use crate::ui::settings::window::{card, section};
-use crate::ui::settings::{ai, api_keys, art, sec_edgar, sync};
+use crate::ui::settings::{api_keys, art, sec_edgar, sync};
 use crate::ui::theme;
 use crate::ui::tradingview::welcome;
-use eframe::egui::{self, Rect, Sense, Ui, Vec2, vec2};
+use eframe::egui::{self, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, vec2};
 
-/// The picture's card starts this far left of its box so it lines up with the body's left edge.
+/// The Settings picture's card starts this far left of its box so it lines up with the body's left
+/// edge.
 const PICTURE_LEAD: f32 = 16.0;
+/// A provider's logo tile, the mark in it, and the tile's corners.
+const TILE: f32 = 56.0;
+const TILE_MARK: f32 = 30.0;
+const TILE_RADIUS: f32 = 14.0;
 /// Between the header and the chips, the chips and the reason, the reason and what follows.
 const AFTER_HEADER: f32 = 14.0;
 const AFTER_CHIPS: f32 = 14.0;
@@ -38,7 +45,16 @@ pub fn show(
 ) {
     ui.spacing_mut().item_spacing = vec2(8.0, 0.0);
     let done = view.done.contains(&step);
-    if let Some(page) = words::section(step) {
+    if let Some(mark) = words::mark(step) {
+        kit::sheet::header_picture(
+            ui,
+            Vec2::splat(TILE),
+            0.0,
+            words::title(step),
+            words::subtitle(step),
+            |ui, rect| logo_tile(ui, rect, mark),
+        );
+    } else if let Some(page) = words::section(step) {
         kit::sheet::header_picture(
             ui,
             art::SIZE,
@@ -62,7 +78,29 @@ pub fn show(
     );
     ui.add_space(AFTER_REASON);
     benefits(ui, step);
+    if let Some(page) = words::key_page(step) {
+        api_keys::how_to(ui, page);
+    }
     form(ui, step, view, forms, actions);
+}
+
+/// A provider's logo: its line mark, large, bare, in a rounded square with a faint fill and a
+/// hairline. The mark keeps the neutral text colour like every icon; the tile is the only frame.
+fn logo_tile(ui: &Ui, rect: Rect, mark: Icon) {
+    let painter = ui.painter();
+    painter.rect_filled(rect, TILE_RADIUS, theme::card_fill(false));
+    painter.rect_stroke(
+        rect,
+        TILE_RADIUS,
+        Stroke::new(1.0, theme::card_border(false)),
+        StrokeKind::Inside,
+    );
+    icons::paint(
+        painter,
+        Rect::from_center_size(rect.center(), Vec2::splat(TILE_MARK)),
+        mark,
+        theme::text_primary(),
+    );
 }
 
 /// What it costs, as neutral chips, and a green "Set up" once it is.
@@ -109,7 +147,8 @@ fn benefits(ui: &mut Ui, step: StepKey) {
     });
 }
 
-/// The Settings page's own form for the step: its pieces, drawn from the same forms.
+/// The Settings page's own form for the step: its pieces, drawn from the same forms. The key
+/// pages' how-to comes before it (`show`).
 fn form(
     ui: &mut Ui,
     step: StepKey,
@@ -119,7 +158,6 @@ fn form(
 ) {
     if let Some(page) = words::key_page(step) {
         api_keys::credentials(ui, &mut forms.api_keys, page);
-        api_keys::how_to(ui, page);
         return;
     }
     match step {
@@ -129,22 +167,6 @@ fn form(
             {
                 actions.push(SetupAction::Form(FormAction::SetSecContact(contact)));
             }
-        }
-        StepKey::Ai => {
-            let mut asked = Vec::new();
-            ai::setup(
-                ui,
-                &mut forms.ai,
-                &ai::AiSettingsInput {
-                    prefs: &view.inputs.ai_prefs,
-                },
-                &mut asked,
-            );
-            actions.extend(
-                asked
-                    .into_iter()
-                    .map(|action| SetupAction::Form(FormAction::Ai(action))),
-            );
         }
         StepKey::Sync => {
             sync::setup(ui, view.sync, view.sync_view, view.now_ms);

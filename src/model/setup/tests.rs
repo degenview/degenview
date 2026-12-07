@@ -23,12 +23,29 @@ fn keys_are_stable() {
         "tiingo",
         "coinmarketcap",
         "sec-edgar",
-        "ai",
         "icloud-sync",
         "tradingview",
     ];
     let keys: Vec<&str> = StepKey::ORDER.iter().map(|step| step.key()).collect();
     assert_eq!(keys, golden);
+}
+
+#[test]
+fn a_retired_key_is_unknown_and_never_counts_as_seen() {
+    // The AI Assistant step was removed before release, but `setup.seen` lists written by
+    // development builds still hold its key. It must stay unreadable, and no step may reuse it.
+    assert_eq!(StepKey::parse("ai"), None);
+    assert!(StepKey::ORDER.iter().all(|step| step.key() != "ai"));
+    let old: Seen = serde_json::from_str(r#"["ai"]"#).unwrap();
+    assert!(
+        old.knows_none(),
+        "a retired name does not count as a step seen"
+    );
+    for step in StepKey::ORDER {
+        assert!(!old.contains(step));
+    }
+    let kept = old.with([Oanda]);
+    assert_eq!(serde_json::to_string(&kept).unwrap(), r#"["ai","oanda"]"#);
 }
 
 #[test]
@@ -59,10 +76,10 @@ fn order_has_no_repeats() {
 #[test]
 fn seen_keeps_names_it_does_not_know() {
     let future: Seen = serde_json::from_str(r#"["future-step"]"#).unwrap();
-    let kept = future.with([Ai]);
-    assert!(kept.contains(Ai));
+    let kept = future.with([Oanda]);
+    assert!(kept.contains(Oanda));
     let text = serde_json::to_string(&kept).unwrap();
-    assert_eq!(text, r#"["ai","future-step"]"#);
+    assert_eq!(text, r#"["future-step","oanda"]"#);
     let back: Seen = serde_json::from_str(&text).unwrap();
     assert_eq!(back, kept);
 }
@@ -81,7 +98,7 @@ fn only_names_this_build_knows_count_as_seen() {
 fn seen_with_is_a_union() {
     let both = seen(&[Alpaca]).with([Oanda, Alpaca]);
     assert!(both.contains(Alpaca) && both.contains(Oanda));
-    assert!(!both.contains(Ai));
+    assert!(!both.contains(Tiingo));
 }
 
 #[test]
@@ -94,11 +111,11 @@ fn first_launch_opens_with_every_step() {
 
 #[test]
 fn first_launch_with_everything_set_up_opens_nothing() {
-    let done = set(&StepKey::ORDER[..7]);
+    let done = set(&StepKey::ORDER[..6]);
     // TradingView is an action and never done, so it alone still opens the assistant.
     let plan = on_launch(&Seen::default(), &all(), &done).unwrap();
     assert_eq!(plan.occasion(), Occasion::First);
-    let without_tv = &all()[..7];
+    let without_tv = &all()[..6];
     assert!(on_launch(&Seen::default(), without_tv, &done).is_none());
 }
 
@@ -109,7 +126,7 @@ fn everything_seen_opens_nothing() {
 
 #[test]
 fn one_new_step_opens_alone() {
-    let known = seen(&StepKey::ORDER[..7]);
+    let known = seen(&StepKey::ORDER[..6]);
     let plan = on_launch(&known, &all(), &StepSet::new()).unwrap();
     assert_eq!(plan.occasion(), Occasion::New);
     assert_eq!(plan.steps().collect::<Vec<_>>(), [TradingView]);
@@ -119,8 +136,8 @@ fn one_new_step_opens_alone() {
 #[test]
 fn a_new_step_that_is_already_done_opens_nothing() {
     let known = seen(&[Alpaca, Oanda, CoinMarketCap, SecEdgar, TradingView]);
-    let available = [Alpaca, Oanda, CoinMarketCap, SecEdgar, Ai, TradingView];
-    assert!(on_launch(&known, &available, &set(&[Ai])).is_none());
+    let available = [Alpaca, Oanda, CoinMarketCap, SecEdgar, Tiingo, TradingView];
+    assert!(on_launch(&known, &available, &set(&[Tiingo])).is_none());
 }
 
 #[test]
@@ -131,13 +148,13 @@ fn two_new_steps_open_together_even_when_one_is_done() {
         Oanda,
         CoinMarketCap,
         SecEdgar,
-        Ai,
+        Tiingo,
         Sync,
         TradingView,
     ];
-    let plan = on_launch(&known, &available, &set(&[Ai])).unwrap();
+    let plan = on_launch(&known, &available, &set(&[Tiingo])).unwrap();
     assert_eq!(plan.occasion(), Occasion::New);
-    assert_eq!(plan.steps().collect::<Vec<_>>(), [Ai, Sync]);
+    assert_eq!(plan.steps().collect::<Vec<_>>(), [Tiingo, Sync]);
     assert_eq!(plan.page(), Page::Welcome);
     assert!(!plan.is_single_step());
 }
@@ -157,9 +174,9 @@ fn unavailable_steps_are_left_out() {
 
 #[test]
 fn opened_lists_every_available_step_in_order() {
-    let plan = opened(&[Sync, Ai]);
+    let plan = opened(&[Sync, Tiingo]);
     assert_eq!(plan.occasion(), Occasion::Opened);
-    assert_eq!(plan.steps().collect::<Vec<_>>(), [Ai, Sync]);
+    assert_eq!(plan.steps().collect::<Vec<_>>(), [Tiingo, Sync]);
     assert_eq!(plan.page(), Page::Welcome);
 }
 
@@ -183,9 +200,9 @@ fn an_action_step_is_never_skipped() {
 
 #[test]
 fn the_last_step_leads_to_finish_and_then_to_the_end() {
-    let mut plan = opened(&[Ai]);
+    let mut plan = opened(&[Tiingo]);
     assert!(plan.advance(&StepSet::new()));
-    assert_eq!(plan.page(), Page::Step(Ai));
+    assert_eq!(plan.page(), Page::Step(Tiingo));
     assert!(plan.advance(&StepSet::new()));
     assert_eq!(plan.page(), Page::Finish);
     assert!(!plan.advance(&StepSet::new()));
@@ -194,8 +211,8 @@ fn the_last_step_leads_to_finish_and_then_to_the_end() {
 
 #[test]
 fn everything_done_goes_from_welcome_to_finish() {
-    let mut plan = opened(&[Alpaca, Ai]);
-    assert!(plan.advance(&set(&[Alpaca, Ai])));
+    let mut plan = opened(&[Alpaca, Tiingo]);
+    assert!(plan.advance(&set(&[Alpaca, Tiingo])));
     assert_eq!(plan.page(), Page::Finish);
 }
 
@@ -229,7 +246,7 @@ fn show_jumps_to_a_step() {
     plan.show(Sync);
     assert_eq!(plan.page(), Page::Step(Sync));
     assert_eq!(plan.current_step(), Some(Sync));
-    let mut small = opened(&[Ai]);
+    let mut small = opened(&[Tiingo]);
     small.show(Sync);
     assert_eq!(small.page(), Page::Welcome);
 }
@@ -239,9 +256,9 @@ fn position_counts_steps_only() {
     let mut plan = opened(&all());
     assert_eq!(plan.position(), None);
     plan.show(Tiingo);
-    assert_eq!(plan.position(), Some((3, 8)));
+    assert_eq!(plan.position(), Some((3, 7)));
     assert_eq!(plan.index_of(Tiingo), Some(2));
-    assert_eq!(plan.index_of(Sync), Some(6));
+    assert_eq!(plan.index_of(Sync), Some(5));
     while plan.advance(&StepSet::new()) {}
     assert_eq!(plan.page(), Page::Finish);
     assert_eq!(plan.position(), None);

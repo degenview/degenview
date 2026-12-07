@@ -100,6 +100,7 @@ content they act on.
 | Fields (`field`) | `field` (labelled, with a reveal eye for secrets), `search_field`, `plain_field`, `input_frame`, `field_frame`, `FIELD_HEIGHT`; saving as typed: `Autosave` (`autosave`) |
 | Form controls (`form`) | `switch`, `paint_switch`, `segmented`, `segments` (per-choice tooltip and disabled, focus ring), `stepper`, `color_well`; by path `ruler` (a dial of sliding ticks) |
 | Cards (`card`) | `card_frame`, `CARD_RADIUS`, `paint_card_badge`, `paint_well`, `divider` (hairline across), `panel_divider` (a docked panel's separator line) |
+| Steps (`steps`) | `steps` (a card of numbered steps, each a neutral disc joined to the next by a hairline, with an optional detail line, ending in a button that opens a page), `Step`, `Opens`: how to get a key or an account |
 | Promises (`promise`) | `promises` (icon and a few words each, in a row or one under the other where the words need it) |
 | Pages (`page`) | `empty_state`, `footer_bar`, `notice_card` |
 | Dialogs (`confirm`) | `confirm`, `alert`, `notice` over `kit::dialog` |

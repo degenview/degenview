@@ -526,14 +526,14 @@ fn an_address_typed_in_the_assistant_reaches_the_store_and_the_forms_inputs() {
 fn marking_steps_shown_keeps_the_names_a_newer_build_wrote() {
     let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("a store")));
     lock(&store)
-        .set_setting(SEEN_KEY, &["alpaca", "from-a-newer-build"])
+        .set_setting(SEEN_KEY, &["ai", "alpaca", "from-a-newer-build"])
         .expect("saved");
     mark_seen(&store, &[StepKey::Oanda]);
-    mark_seen(&store, &[StepKey::Oanda, StepKey::Ai]);
+    mark_seen(&store, &[StepKey::Oanda, StepKey::Tiingo]);
     assert_eq!(
         lock(&store).setting::<Vec<String>>(SEEN_KEY),
         Some(
-            ["ai", "alpaca", "from-a-newer-build", "oanda"]
+            ["ai", "alpaca", "from-a-newer-build", "oanda", "tiingo"]
                 .map(str::to_owned)
                 .to_vec()
         )

@@ -71,8 +71,7 @@ impl AiPrefs {
 
     /// Why a request cannot be made yet, or `None` when the assistant is ready. `key_available`
     /// says whether a provider has a key (saved or from the environment); it is asked only for a
-    /// provider that needs one. The one rule for "AI is set up", for the Pine Studio panel and the
-    /// setup assistant alike.
+    /// provider that needs one. The one rule for "AI is set up" that Pine Studio's panel is built on.
     pub fn problem(&self, key_available: &dyn Fn(ProviderKind) -> bool) -> Option<AiMissing> {
         let kind = self.provider;
         if kind.needs_key() && !key_available(kind) {

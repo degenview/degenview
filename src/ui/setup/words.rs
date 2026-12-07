@@ -7,7 +7,6 @@ use crate::model::setup::{Occasion, StepKey};
 use crate::ui::icons::Icon;
 use crate::ui::settings::api_keys::KeyPage;
 use crate::ui::settings::window::SettingsSection;
-use degenview_market_core::DataSource;
 
 /// The Settings page a step is the setup of; the import has none.
 pub fn section(step: StepKey) -> Option<SettingsSection> {
@@ -17,7 +16,6 @@ pub fn section(step: StepKey) -> Option<SettingsSection> {
         StepKey::Tiingo => Some(SettingsSection::Tiingo),
         StepKey::CoinMarketCap => Some(SettingsSection::CoinMarketCap),
         StepKey::SecEdgar => Some(SettingsSection::SecEdgar),
-        StepKey::Ai => Some(SettingsSection::Ai),
         StepKey::Sync => Some(SettingsSection::Sync),
         StepKey::TradingView => None,
     }
@@ -34,14 +32,16 @@ pub fn key_page(step: StepKey) -> Option<KeyPage> {
     }
 }
 
-/// The logo a step's row shows in place of an icon: the providers that have one.
-pub fn logo(step: StepKey) -> Option<DataSource> {
+/// The step's logo, for the steps that are a provider: the line mark Settings' sidebar shows, so
+/// the two match. The others have only an icon.
+pub fn mark(step: StepKey) -> Option<Icon> {
     match step {
-        StepKey::Alpaca => Some(DataSource::Alpaca),
-        StepKey::Oanda => Some(DataSource::Oanda),
-        StepKey::Tiingo => Some(DataSource::Tiingo),
-        StepKey::CoinMarketCap => Some(DataSource::CoinMarketCap),
-        _ => None,
+        StepKey::Alpaca
+        | StepKey::Oanda
+        | StepKey::Tiingo
+        | StepKey::CoinMarketCap
+        | StepKey::SecEdgar => Some(icon(step)),
+        StepKey::Sync | StepKey::TradingView => None,
     }
 }
 
@@ -64,7 +64,6 @@ pub fn subtitle(step: StepKey) -> &'static str {
         StepKey::Tiingo => tr!("Forex history kept on this computer"),
         StepKey::CoinMarketCap => tr!("Market sentiment charts"),
         StepKey::SecEdgar => tr!("Earnings dates and filings"),
-        StepKey::Ai => tr!("Edit Pine scripts by describing the change"),
         StepKey::Sync => tr!("The same setup on every Mac"),
         StepKey::TradingView => tr!("Bring layouts, drawings, watchlists and scripts over"),
     }
@@ -78,7 +77,6 @@ pub fn chips(step: StepKey) -> Vec<&'static str> {
         StepKey::Tiingo => vec![tr!("Free plan")],
         StepKey::CoinMarketCap => vec![tr!("Free Basic plan"), tr!("Optional")],
         StepKey::SecEdgar => vec![tr!("Free, no account")],
-        StepKey::Ai => vec![tr!("Paid usage"), tr!("Free with a local server")],
         StepKey::Sync => vec![tr!("Free with your Apple Account")],
         StepKey::TradingView => vec![tr!("Preview first")],
     }
@@ -100,10 +98,7 @@ pub fn why(step: StepKey) -> &'static str {
             "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
         ),
         StepKey::SecEdgar => tr!(
-            "The SEC asks automated requests to say who to write to. Your email goes to sec.gov and nowhere else."
-        ),
-        StepKey::Ai => tr!(
-            "Pine Studio's assistant uses a model you choose, with your own key. OpenAI and Anthropic bill your usage; a local OpenAI-compatible server is free."
+            "The SEC asks automated requests to say who to write to. It doesn't check the address, so a made-up one such as name@example.com works too."
         ),
         StepKey::Sync => tr!(
             "iCloud Sync uses your Apple Account and your own iCloud storage, so there is nothing else to sign up for."
@@ -138,10 +133,6 @@ pub fn benefits(step: StepKey) -> Vec<&'static str> {
         StepKey::SecEdgar => vec![
             tr!("Earnings dates for US stocks, marked on the chart"),
             tr!("Company filings in the Financials window"),
-        ],
-        StepKey::Ai => vec![
-            tr!("Describe a change and the assistant edits your Pine script"),
-            tr!("OpenAI, Anthropic or a server of your own"),
         ],
         StepKey::Sync => vec![
             tr!("Watchlists, layouts, drawings, templates and scripts, the same on every Mac"),

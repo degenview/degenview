@@ -36,7 +36,7 @@ fn gallery_of_the_setup_assistant() {
         done_steps(&[StepKey::Alpaca]),
         false,
     ));
-    // `DEGENVIEW_GALLERY_ONLY=welcome-first,step-ai` draws just the pictures with these names (all
+    // `DEGENVIEW_GALLERY_ONLY=welcome-first,step-tiingo` draws just the pictures with these names (all
     // of them take a long while); `DEGENVIEW_GALLERY_THEMES=dark` and `..._SIZES=620x420` narrow it.
     let only: Vec<String> = std::env::var("DEGENVIEW_GALLERY_ONLY")
         .map(|names| names.split(',').map(str::to_owned).collect())
@@ -55,7 +55,7 @@ fn gallery_of_the_setup_assistant() {
                 name.as_str(),
                 "welcome-first"
                     | "step-alpaca-set-up"
-                    | "step-ai"
+                    | "step-tiingo"
                     | "step-tradingview"
                     | "finish-partly"
                     | "welcome-opened-looking"

@@ -116,20 +116,12 @@ msgid "Company search by name, dividends and splits"
 msgstr "按名称搜索公司，查看股息和拆股"
 
 #: src/ui/setup/words.rs
-msgid "Describe a change and the assistant edits your Pine script"
-msgstr "描述想要的更改，助手就会编辑你的 Pine 脚本"
-
-#: src/ui/setup/words.rs
 msgid "Earnings dates and filings"
 msgstr "财报日期和申报文件"
 
 #: src/ui/setup/words.rs
 msgid "Earnings dates for US stocks, marked on the chart"
 msgstr "美股财报日期会标注在图表上"
-
-#: src/ui/setup/words.rs
-msgid "Edit Pine scripts by describing the change"
-msgstr "通过描述更改来编辑 Pine 脚本"
 
 #: src/ui/setup/finish_page.rs
 msgid "Everything is ready."
@@ -180,10 +172,6 @@ msgid "Free practice account"
 msgstr "免费模拟账户"
 
 #: src/ui/setup/words.rs
-msgid "Free with a local server"
-msgstr "使用本地服务器则免费"
-
-#: src/ui/setup/words.rs
 msgid "Free with your Apple Account"
 msgstr "使用你的 Apple 账户即可免费"
 
@@ -231,21 +219,9 @@ msgstr "暂不"
 msgid "Oanda's markets need an account ID and an access token. A practice account works."
 msgstr "Oanda 的市场需要账户 ID 和访问令牌。模拟账户即可。"
 
-#: src/ui/setup/words.rs
-msgid "OpenAI, Anthropic or a server of your own"
-msgstr "OpenAI、Anthropic，或你自己的服务器"
-
 #: src/ui/settings/about.rs
 msgid "Open…"
 msgstr "打开…"
-
-#: src/ui/setup/words.rs
-msgid "Paid usage"
-msgstr "按用量付费"
-
-#: src/ui/setup/words.rs
-msgid "Pine Studio's assistant uses a model you choose, with your own key. OpenAI and Anthropic bill your usage; a local OpenAI-compatible server is free."
-msgstr "Pine Studio 的助手使用你选择的模型和你自己的密钥。OpenAI 和 Anthropic 按用量计费；本地的 OpenAI 兼容服务器则免费。"
 
 #: src/ui/setup/words.rs
 msgid "Portfolios and paper-trading accounts too"
@@ -286,10 +262,6 @@ msgstr "第 {at} 步，共 {of} 步"
 #: src/ui/setup/progress.rs
 msgid "Summary"
 msgstr "概览"
-
-#: src/ui/setup/words.rs
-msgid "The SEC asks automated requests to say who to write to. Your email goes to sec.gov and nowhere else."
-msgstr "美国证监会要求自动化请求注明联系方式。你的邮箱只会发送给 sec.gov，不会发给其他任何地方。"
 
 #: src/ui/setup/words.rs
 msgid "The same setup on every Mac"
@@ -3987,10 +3959,6 @@ msgstr "复制所有问题"
 msgid "Copy as Text"
 msgstr "复制为文本"
 
-#: src/ui/settings/api_keys.rs
-msgid "Copy both values here. Alpaca only shows the secret once."
-msgstr "把两个值复制到这里。Alpaca 只会显示一次私密密钥。"
-
 #: src/ui/settings/about.rs
 msgid "Copy build info"
 msgstr "复制构建信息"
@@ -4041,11 +4009,6 @@ msgstr "复制回复"
 #: src/ui/drawing/layer/menu.rs
 msgid "Copy style"
 msgstr "复制样式"
-
-#: src/ui/settings/api_keys.rs
-msgid ""
-"Copy the account ID and the token here. Oanda only shows the token once."
-msgstr "将账户 ID 和令牌复制到这里。Oanda 只显示一次令牌。"
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Copy the answer"
@@ -21589,10 +21552,6 @@ msgid "Earnings"
 msgstr "财报"
 
 #: src/ui/settings/sec_edgar.rs
-msgid "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed."
-msgstr "财报日期和公司申报文件来自美国证监会公开的 EDGAR 系统，无需账户或密钥。"
-
-#: src/ui/settings/sec_edgar.rs
 msgid "Email"
 msgstr "邮箱"
 
@@ -21639,10 +21598,6 @@ msgstr "美国证监会没有以此代码登记的公司。"
 #: src/ui/fundamentals/message.rs
 msgid "The SEC lists this ticker under another company's name, so no filings are shown."
 msgstr "美国证监会将此代码登记在另一家公司名下，因此不显示申报文件。"
-
-#: src/ui/settings/sec_edgar.rs
-msgid "The SEC requires automated requests to say who to write to. DegenView sends this to sec.gov with each request, and nowhere else."
-msgstr "美国证监会要求自动请求注明联系人。DegenView 仅在向 sec.gov 发送请求时附带此邮箱，不发往别处。"
 
 #: src/ui/fundamentals/message.rs
 msgid "The company the SEC lists no longer claims this ticker, so no filings are shown."
@@ -22479,3 +22434,63 @@ msgstr "同步标的"
 #: src/ui/workspace/link_charts.rs
 msgid "Changing the market of one chart changes the others."
 msgstr "更改一个图表的市场时，其他图表一起更改。"
+
+#: src/ui/setup/words.rs
+msgid "The SEC asks automated requests to say who to write to. It doesn't check the address, so a made-up one such as name@example.com works too."
+msgstr "美国证监会要求自动化请求注明联系方式。它不会核实这个地址，所以随便编一个，例如 name@example.com，也可以。"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "DegenView sends this to sec.gov with each request, and nowhere else."
+msgstr "DegenView 仅在向 sec.gov 发送请求时附带此邮箱，不发往别处。"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed, and the SEC doesn't check the address, so a made-up one works too."
+msgstr "财报日期和公司申报文件来自美国证监会公开的 EDGAR 系统，无需账户或密钥。美国证监会不会核实这个地址，所以随便编一个也可以。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy both values here."
+msgstr "把两个值复制到这里。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Alpaca only shows the secret once."
+msgstr "Alpaca 只会显示一次私密密钥。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy the account ID and the token here."
+msgstr "将账户 ID 和令牌复制到这里。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Oanda only shows the token once."
+msgstr "Oanda 只显示一次令牌。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Getting your key"
+msgstr "获取密钥"
+
+#: src/ui/settings/api_keys.rs
+msgid "Create a free account at tiingo.com."
+msgstr "在 tiingo.com 创建免费账户。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the API section of your account and copy your API token."
+msgstr "打开账户中的 API 部分，复制你的 API 令牌。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Paste it here."
+msgstr "粘贴到这里。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open Tiingo’s API page"
+msgstr "打开 Tiingo 的 API 页面"
+
+#: src/ui/settings/api_keys.rs
+msgid "Sign up for the free Basic plan."
+msgstr "注册免费的 Basic 套餐。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy the API key from the developer dashboard."
+msgstr "从开发者控制台复制 API 密钥。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the CoinMarketCap sign-up"
+msgstr "打开 CoinMarketCap 注册页面"

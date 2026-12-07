@@ -45,6 +45,7 @@ pub mod source_logo;
 pub mod sparkline;
 pub mod split;
 mod star;
+mod steps;
 mod tab_bar;
 pub mod table;
 mod text;
@@ -87,6 +88,7 @@ pub use pill::{
 };
 pub use promise::promises;
 pub use star::{paint_star, star_button};
+pub use steps::{Opens, Step, steps};
 pub use tab_bar::{TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim};
 pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,

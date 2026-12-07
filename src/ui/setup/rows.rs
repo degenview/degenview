@@ -7,8 +7,7 @@ use crate::model::setup::StepKey;
 use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{
-    self, CARD_RADIUS, MEDIUM, REGULAR, Tone, focus, paint_status_badge, size, source_logo,
-    status_badge_size,
+    self, CARD_RADIUS, MEDIUM, REGULAR, Tone, focus, paint_status_badge, size, status_badge_size,
 };
 use crate::ui::theme;
 use eframe::egui::{self, CursorIcon, Id, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
@@ -20,6 +19,8 @@ const EDGE: f32 = 14.0;
 /// The box of a logo or an icon, and the room between it and the words.
 const MARK: f32 = 24.0;
 const MARK_GAP: f32 = 12.0;
+/// A provider's line mark inside its square.
+const MARK_ICON: f32 = 16.0;
 /// Between the words and what trails them.
 const TRAILING_GAP: f32 = 12.0;
 const CHEVRON: f32 = 12.0;
@@ -174,15 +175,20 @@ fn paint_row(ui: &mut Ui, id: Id, rect: Rect, row: &Row, layout: Layout, ring: b
     row.opens && response.clicked()
 }
 
-/// The provider's logo with a hairline, or the step's icon bare.
+/// The provider's line mark in a hairline square, or the step's icon bare.
 fn mark(ui: &Ui, rect: Rect, step: StepKey) {
-    if let Some(source) = words::logo(step) {
-        source_logo::paint(ui, source, rect);
+    if let Some(logo) = words::mark(step) {
         ui.painter().rect_stroke(
             rect,
-            MARK * 0.22,
-            Stroke::new(1.0, theme::ink(18)),
+            MARK * 0.26,
+            Stroke::new(1.0, theme::card_border(false)),
             StrokeKind::Inside,
+        );
+        icons::paint(
+            ui.painter(),
+            Rect::from_center_size(rect.center(), vec2(MARK_ICON, MARK_ICON)),
+            logo,
+            theme::text_primary(),
         );
     } else {
         icons::paint(

@@ -140,20 +140,12 @@ msgid "Company search by name, dividends and splits"
 msgstr "Поиск компаний по названию, дивиденды и сплиты"
 
 #: src/ui/setup/words.rs
-msgid "Describe a change and the assistant edits your Pine script"
-msgstr "Опишите изменение, и ассистент отредактирует ваш скрипт Pine"
-
-#: src/ui/setup/words.rs
 msgid "Earnings dates and filings"
 msgstr "Даты отчётностей и документы компаний"
 
 #: src/ui/setup/words.rs
 msgid "Earnings dates for US stocks, marked on the chart"
 msgstr "Даты отчётностей по акциям США, отмеченные на графике"
-
-#: src/ui/setup/words.rs
-msgid "Edit Pine scripts by describing the change"
-msgstr "Правка скриптов Pine по описанию изменения"
 
 #: src/ui/setup/finish_page.rs
 msgid "Everything is ready."
@@ -204,10 +196,6 @@ msgid "Free practice account"
 msgstr "Бесплатный демо-счёт"
 
 #: src/ui/setup/words.rs
-msgid "Free with a local server"
-msgstr "Бесплатно с локальным сервером"
-
-#: src/ui/setup/words.rs
 msgid "Free with your Apple Account"
 msgstr "Бесплатно с вашим Apple Account"
 
@@ -255,21 +243,9 @@ msgstr "Не сейчас"
 msgid "Oanda's markets need an account ID and an access token. A practice account works."
 msgstr "Для рынков Oanda нужны ID аккаунта и токен доступа. Подойдёт демо-счёт."
 
-#: src/ui/setup/words.rs
-msgid "OpenAI, Anthropic or a server of your own"
-msgstr "OpenAI, Anthropic или собственный сервер"
-
 #: src/ui/settings/about.rs
 msgid "Open…"
 msgstr "Открыть…"
-
-#: src/ui/setup/words.rs
-msgid "Paid usage"
-msgstr "Платное использование"
-
-#: src/ui/setup/words.rs
-msgid "Pine Studio's assistant uses a model you choose, with your own key. OpenAI and Anthropic bill your usage; a local OpenAI-compatible server is free."
-msgstr "Ассистент Pine Studio использует выбранную вами модель с вашим собственным ключом. OpenAI и Anthropic берут плату за использование; локальный OpenAI-совместимый сервер бесплатен."
 
 #: src/ui/setup/words.rs
 msgid "Portfolios and paper-trading accounts too"
@@ -310,10 +286,6 @@ msgstr "Шаг {at} из {of}"
 #: src/ui/setup/progress.rs
 msgid "Summary"
 msgstr "Итоги"
-
-#: src/ui/setup/words.rs
-msgid "The SEC asks automated requests to say who to write to. Your email goes to sec.gov and nowhere else."
-msgstr "SEC требует, чтобы автоматические запросы указывали, кому писать. Ваш адрес эл. почты передаётся только на sec.gov и больше никуда."
 
 #: src/ui/setup/words.rs
 msgid "The same setup on every Mac"
@@ -4320,12 +4292,6 @@ msgstr "Копировать все проблемы"
 msgid "Copy as Text"
 msgstr "Скопировать как текст"
 
-#: src/ui/settings/api_keys.rs
-msgid "Copy both values here. Alpaca only shows the secret once."
-msgstr ""
-"Скопируйте оба значения сюда. Alpaca показывает секретный ключ только один "
-"раз."
-
 #: src/ui/settings/about.rs
 msgid "Copy build info"
 msgstr "Копировать сведения о сборке"
@@ -4376,11 +4342,6 @@ msgstr "Копировать ответ"
 #: src/ui/drawing/layer/menu.rs
 msgid "Copy style"
 msgstr "Копировать стиль"
-
-#: src/ui/settings/api_keys.rs
-msgid ""
-"Copy the account ID and the token here. Oanda only shows the token once."
-msgstr "Скопируйте сюда ID аккаунта и токен. Oanda показывает токен только один раз."
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Copy the answer"
@@ -23531,10 +23492,6 @@ msgid "Earnings"
 msgstr "Отчётности"
 
 #: src/ui/settings/sec_edgar.rs
-msgid "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed."
-msgstr "Даты отчётностей и документы компаний берутся из открытой системы SEC EDGAR. Учётная запись и ключ не нужны."
-
-#: src/ui/settings/sec_edgar.rs
 msgid "Email"
 msgstr "Эл. почта"
 
@@ -23581,10 +23538,6 @@ msgstr "SEC не указывает компанию под этим тикер�
 #: src/ui/fundamentals/message.rs
 msgid "The SEC lists this ticker under another company's name, so no filings are shown."
 msgstr "В SEC этот тикер записан за компанией с другим названием, поэтому документы не показываются."
-
-#: src/ui/settings/sec_edgar.rs
-msgid "The SEC requires automated requests to say who to write to. DegenView sends this to sec.gov with each request, and nowhere else."
-msgstr "SEC требует, чтобы автоматические запросы указывали контакт. DegenView отправляет его на sec.gov с каждым запросом и больше никуда."
 
 #: src/ui/fundamentals/message.rs
 msgid "The company the SEC lists no longer claims this ticker, so no filings are shown."
@@ -24429,3 +24382,63 @@ msgstr "Синхронизировать символ"
 #: src/ui/workspace/link_charts.rs
 msgid "Changing the market of one chart changes the others."
 msgstr "Смена рынка на одном графике меняет его и на остальных."
+
+#: src/ui/setup/words.rs
+msgid "The SEC asks automated requests to say who to write to. It doesn't check the address, so a made-up one such as name@example.com works too."
+msgstr "SEC требует, чтобы автоматические запросы указывали, кому писать. Адрес она не проверяет, поэтому подойдёт и выдуманный, например name@example.com."
+
+#: src/ui/settings/sec_edgar.rs
+msgid "DegenView sends this to sec.gov with each request, and nowhere else."
+msgstr "DegenView отправляет его на sec.gov с каждым запросом и больше никуда."
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed, and the SEC doesn't check the address, so a made-up one works too."
+msgstr "Даты отчётностей и документы компаний берутся из открытой системы SEC EDGAR. Учётная запись и ключ не нужны, а адрес SEC не проверяет, поэтому подойдёт и выдуманный."
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy both values here."
+msgstr "Скопируйте оба значения сюда."
+
+#: src/ui/settings/api_keys.rs
+msgid "Alpaca only shows the secret once."
+msgstr "Alpaca показывает секретный ключ только один раз."
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy the account ID and the token here."
+msgstr "Скопируйте сюда ID аккаунта и токен."
+
+#: src/ui/settings/api_keys.rs
+msgid "Oanda only shows the token once."
+msgstr "Oanda показывает токен только один раз."
+
+#: src/ui/settings/api_keys.rs
+msgid "Getting your key"
+msgstr "Как получить ключ"
+
+#: src/ui/settings/api_keys.rs
+msgid "Create a free account at tiingo.com."
+msgstr "Создайте бесплатный аккаунт на tiingo.com."
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the API section of your account and copy your API token."
+msgstr "Откройте в аккаунте раздел API и скопируйте свой API-токен."
+
+#: src/ui/settings/api_keys.rs
+msgid "Paste it here."
+msgstr "Вставьте его сюда."
+
+#: src/ui/settings/api_keys.rs
+msgid "Open Tiingo’s API page"
+msgstr "Открыть страницу API Tiingo"
+
+#: src/ui/settings/api_keys.rs
+msgid "Sign up for the free Basic plan."
+msgstr "Зарегистрируйтесь на бесплатном тарифе Basic."
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy the API key from the developer dashboard."
+msgstr "Скопируйте API-ключ из панели разработчика."
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the CoinMarketCap sign-up"
+msgstr "Открыть регистрацию в CoinMarketCap"

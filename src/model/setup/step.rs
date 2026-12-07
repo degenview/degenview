@@ -8,6 +8,9 @@ pub type StepSet = BTreeSet<StepKey>;
 /// A step is added here when a feature needs a key, an account or a permission. The strings from
 /// [`key`](Self::key) are saved as "seen" and are never renamed or reused, even when a step is
 /// removed: an old string would otherwise mark a new step as seen.
+///
+/// Retired keys, which no step may ever use again: `"ai"` (the AI Assistant step, removed before
+/// release; saved `setup.seen` lists may still hold it, and [`StepKey::parse`] reads it as unknown).
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum StepKey {
     Alpaca,
@@ -15,7 +18,6 @@ pub enum StepKey {
     Tiingo,
     CoinMarketCap,
     SecEdgar,
-    Ai,
     Sync,
     TradingView,
 }
@@ -23,13 +25,12 @@ pub enum StepKey {
 impl StepKey {
     /// Every step, in the order the assistant shows them. TradingView is last: it is not a setting
     /// but an offer to bring a whole account over, which is best done once the rest is ready.
-    pub const ORDER: [Self; 8] = [
+    pub const ORDER: [Self; 7] = [
         Self::Alpaca,
         Self::Oanda,
         Self::Tiingo,
         Self::CoinMarketCap,
         Self::SecEdgar,
-        Self::Ai,
         Self::Sync,
         Self::TradingView,
     ];
@@ -42,7 +43,6 @@ impl StepKey {
             Self::Tiingo => "tiingo",
             Self::CoinMarketCap => "coinmarketcap",
             Self::SecEdgar => "sec-edgar",
-            Self::Ai => "ai",
             Self::Sync => "icloud-sync",
             Self::TradingView => "tradingview",
         }

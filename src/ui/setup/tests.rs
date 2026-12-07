@@ -14,7 +14,7 @@ pub(super) const WINDOW: Vec2 = vec2(1200.0, 800.0);
 /// The smallest window the app opens.
 pub(super) const SMALLEST: Vec2 = vec2(620.0, 420.0);
 /// The steps a Mac with everything on offers.
-pub(super) const ALL: [StepKey; 8] = StepKey::ORDER;
+pub(super) const ALL: [StepKey; 7] = StepKey::ORDER;
 
 /// What the sheet reads that is not the plan: saved values, a sync host that is not running and what it
 /// would draw.
@@ -373,7 +373,7 @@ fn the_main_button_waits_for_what_it_needs() {
 #[test]
 fn continue_replaces_skip_when_the_step_is_set_up() {
     let fixture = Fixture::new();
-    let plan = plan_at(Occasion::First, &ALL, Page::Step(StepKey::Ai));
+    let plan = plan_at(Occasion::First, &ALL, Page::Step(StepKey::Tiingo));
     let looks = |done: &StepSet| {
         let (_, trailing) = buttons(&view(&fixture, &plan, done, None, false));
         trailing
@@ -383,7 +383,7 @@ fn continue_replaces_skip_when_the_step_is_set_up() {
     };
     assert_eq!(looks(&StepSet::new()), [("Skip", false), ("Back", false)]);
     assert_eq!(
-        looks(&done_steps(&[StepKey::Ai])),
+        looks(&done_steps(&[StepKey::Tiingo])),
         [("Continue", true), ("Back", false)]
     );
 }
@@ -529,7 +529,7 @@ fn only_a_step_that_is_not_set_up_opens_from_the_summary() {
 #[test]
 fn the_summary_badges_end_at_one_edge() {
     let mut scene = scene(Occasion::First, Page::Finish);
-    scene.done = done_steps(&[StepKey::Alpaca, StepKey::Ai]);
+    scene.done = done_steps(&[StepKey::Alpaca, StepKey::Tiingo]);
     let ends: Vec<f32> = ["Set up", "Skipped", "Not now"]
         .into_iter()
         .flat_map(|label| scene.rects(label))
@@ -573,7 +573,7 @@ fn the_progress_header_lines_up_with_the_body_and_the_footer() {
         let caption = if page == Page::Finish {
             "Summary"
         } else {
-            "Step 1 of 8"
+            "Step 1 of 7"
         };
         let left = scene.rects(caption);
         let right = scene.rects("2 set up");
@@ -594,25 +594,32 @@ fn the_progress_header_lines_up_with_the_body_and_the_footer() {
 
 #[test]
 fn sections_of_a_step_page_are_a_section_apart() {
-    // The key form follows "What you get" as one Settings section follows another: not with the
-    // page's own gap added to the section's.
+    // The how-to follows "What you get" as one Settings section follows another: not with the
+    // page's own gap added to the section's. The key form comes after the how-to.
     let mut scene = scene(Occasion::First, Page::Step(StepKey::Alpaca));
     let reason = scene.rects(words::why(StepKey::Alpaca));
     let benefits = scene.rects("What you get");
     let last = scene.rects("Company search by name, dividends and splits");
-    let credentials = scene.rects("API credentials");
+    let how_to = scene.rects("Getting your keys");
     assert_eq!(reason.len(), 1, "{:?}", scene.words());
-    assert_eq!(benefits.len(), 1);
-    assert_eq!(last.len(), 1);
-    assert_eq!(credentials.len(), 1);
+    for found in [&benefits, &last, &how_to] {
+        assert_eq!(found.len(), 1, "{:?}", scene.words());
+    }
     let before_card = benefits[0].top() - reason[0].bottom();
-    let before_form = credentials[0].top() - last[0].bottom();
+    let before_how_to = how_to[0].top() - last[0].bottom();
     // The last benefit sits inside the card, so its bottom padding (and the hairline) is part of
     // the second gap. The page's own gap once doubled the section's: 14 more than this.
     let padding = f32::from(crate::ui::kit::card_frame(false).inner_margin.bottom);
     assert!(
-        (before_form - padding - before_card).abs() <= 3.0,
-        "before the card {before_card}, before the form {before_form}, padding {padding}"
+        (before_how_to - padding - before_card).abs() <= 3.0,
+        "before the card {before_card}, before the how-to {before_how_to}, padding {padding}"
+    );
+    let shown = scene.words();
+    let at = |text: &str| shown.iter().position(|shown| shown == text);
+    let (steps, field) = (at("Getting your keys"), at("PK…"));
+    assert!(
+        steps.is_some() && field.is_some() && steps < field,
+        "the how-to comes before the form: {shown:?}"
     );
 }
 
@@ -642,13 +649,13 @@ fn a_step_that_is_passed_by_is_told_from_one_not_reached() {
     let mut plan = plan_at(Occasion::First, &ALL, Page::Step(StepKey::Alpaca));
     let seen = visited(&ctx, id, &view(&fixture, &plan, &none, None, false));
     assert_eq!(seen, done_steps(&[StepKey::Alpaca]));
-    plan.show(StepKey::Ai);
+    plan.show(StepKey::Tiingo);
     let seen = visited(&ctx, id, &view(&fixture, &plan, &none, None, false));
-    assert_eq!(seen, done_steps(&[StepKey::Alpaca, StepKey::Ai]));
+    assert_eq!(seen, done_steps(&[StepKey::Alpaca, StepKey::Tiingo]));
     // The assistant opened again starts over.
     let mut later = view(&fixture, &plan, &none, None, false);
     later.opened_at = 100.0;
-    assert_eq!(visited(&ctx, id, &later), done_steps(&[StepKey::Ai]));
+    assert_eq!(visited(&ctx, id, &later), done_steps(&[StepKey::Tiingo]));
 }
 
 // MARK: The pseudo-locale
@@ -711,13 +718,13 @@ pub(super) fn every_page() -> Vec<(String, Plan, StepSet)> {
     pages.push((
         "finish-partly".to_owned(),
         plan_at(Occasion::First, &ALL, Page::Finish),
-        done_steps(&[StepKey::Alpaca, StepKey::Ai]),
+        done_steps(&[StepKey::Alpaca, StepKey::Tiingo]),
     ));
     pages
 }
 
 /// Names that are data or products, which no catalog translates.
-const KNOWN: [&str; 16] = [
+const KNOWN: [&str; 13] = [
     "Alpaca",
     "Oanda",
     "Tiingo",
@@ -729,9 +736,6 @@ const KNOWN: [&str; 16] = [
     "Scalping desk",
     "Trend filter",
     "name@example.com",
-    "OpenAI",
-    "Anthropic",
-    "gpt-5",
     "Macro weekly",
     "Majors",
 ];
