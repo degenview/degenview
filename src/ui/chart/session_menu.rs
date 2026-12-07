@@ -1,5 +1,5 @@
 //! The session button of a stock chart, TradingView's `RTH` / `ETH`, and the menu it opens:
-//! Regular, Extended, 24 hours and 23 hours, with the hours each shows.
+//! Regular, Extended, 24 hours and 23 hours. Each row's tooltip says its hours.
 //!
 //! It sits in the corner where the axes meet, beside the price-scale button, and reports the hours
 //! picked; the workspace sets them (`ChartWorkspace::set_session`). Only an intraday chart of a
@@ -49,8 +49,10 @@ pub const BESIDE: f32 = 24.0;
 pub struct SessionButton {
     /// The hours the chart shows.
     pub shown: SessionMode,
-    /// The hours its market and provider offer, in the menu's order.
+    /// The hours the menu lists, in its order.
     pub offered: &'static [SessionMode],
+    /// Of those, the ones the chart's provider has; picking another moves the chart to Alpaca.
+    pub own: &'static [SessionMode],
     pub source: DataSource,
 }
 
@@ -59,15 +61,33 @@ impl SessionButton {
         tr!("Trading session: {session}", session = label(self.shown))
     }
 
-    /// What the provider's data outside the regular session is short of.
-    fn note(&self) -> Option<&'static str> {
-        match self.source {
-            DataSource::Yahoo => Some(tr!("Yahoo reports no volume outside regular hours.")),
-            DataSource::Alpaca => Some(tr!(
-                "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
-            )),
-            _ => None,
+    /// The provider named beside a row that the chart's own cannot show.
+    fn moves_to(&self, session: SessionMode) -> Option<&'static str> {
+        (!self.own.contains(&session)).then_some("Alpaca")
+    }
+
+    /// A row's tooltip: its hours, what choosing it does and what its data is short of.
+    fn about(&self, session: SessionMode) -> String {
+        let mut lines = vec![tr!("{hours} New York time", hours = hours(session))];
+        let source = if self.own.contains(&session) {
+            self.source
+        } else {
+            lines
+                .push(tr!("Switches this chart to Alpaca, which needs a free API key.").to_owned());
+            DataSource::Alpaca
+        };
+        match source {
+            _ if session.is_regular() => {}
+            DataSource::Yahoo => {
+                lines.push(tr!("Yahoo reports no volume outside regular hours.").to_owned());
+            }
+            DataSource::Alpaca => lines.push(
+                tr!("On Alpaca's free plan, bars outside regular hours are 15 minutes late.")
+                    .to_owned(),
+            ),
+            _ => {}
         }
+        lines.join("\n")
     }
 }
 
@@ -118,7 +138,7 @@ pub fn show(ui: &mut Ui, id: Id, centre: egui::Pos2, state: &SessionButton) -> O
         let rows: Vec<(&str, Option<&str>)> = state
             .offered
             .iter()
-            .map(|&session| (label(session), Some(hours(session))))
+            .map(|&session| (label(session), state.moves_to(session)))
             .collect();
         let width = kit::menu_width_for_rows(ui, &rows, 0.0);
         kit::menu_popup(&response)
@@ -133,37 +153,69 @@ pub fn show(ui: &mut Ui, id: Id, centre: egui::Pos2, state: &SessionButton) -> O
                     let row = kit::menu_row(
                         ui,
                         kit::MenuRow {
-                            checked: state.shown == session,
-                            shortcut: Some(hours(session)),
+                            filled: state.shown == session,
+                            shortcut: state.moves_to(session),
+                            reserve_icon: false,
                             ..kit::MenuRow::new(label(session))
                         },
-                    );
+                    )
+                    .on_hover_text(state.about(session));
                     if row.clicked() {
                         picked = Some(session);
                         ui.close();
                     }
-                }
-                if let Some(note) = state.note() {
-                    kit::menu_separator(ui);
-                    note_text(ui, note);
                 }
             });
     }
     picked
 }
 
-/// A line of small print under the rows, wrapped to the menu's width.
-fn note_text(ui: &mut Ui, note: &str) {
-    egui::Frame::new()
-        .inner_margin(egui::Margin::symmetric(kit::HEADING_INSET as i8, 3))
-        .show(ui, |ui| {
-            ui.add(
-                egui::Label::new(
-                    egui::RichText::new(note)
-                        .size(FONT)
-                        .color(theme::text_tertiary()),
-                )
-                .wrap(),
-            );
-        });
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The open menu of a Yahoo chart in both themes. `DEGENVIEW_GALLERY_DIR=<dir> cargo test
+    /// --lib gallery_of_the_session_menu -- --ignored` writes them.
+    #[test]
+    #[ignore = "writes images for a person to look at"]
+    fn gallery_of_the_session_menu() {
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        use crate::ui::theme::{self, AppTheme};
+        use degenview_market_core::market::session::SessionMode::{Extended, Regular};
+        if gallery_dir().is_none() {
+            return;
+        }
+        let _restore = theme::RestoreDefaultTheme;
+        let state = SessionButton {
+            shown: Extended,
+            offered: DataSource::Yahoo.session_choices("AAPL"),
+            own: &[Regular, Extended],
+            source: DataSource::Yahoo,
+        };
+        let centre = egui::pos2(200.0, 190.0);
+        let button = |pressed| egui::Event::PointerButton {
+            pos: centre,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for (suffix, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+            let mut screen = Screen::new(egui::vec2(240.0, 210.0));
+            theme::apply(&screen.ctx, app_theme);
+            let mut last = None;
+            for events in [
+                vec![egui::Event::PointerMoved(centre)],
+                vec![button(true)],
+                vec![button(false)],
+                vec![egui::Event::PointerGone],
+                Vec::new(),
+                Vec::new(),
+            ] {
+                last = Some(screen.run(events, |ui| {
+                    show(ui, id(1), centre, &state);
+                }));
+            }
+            screen.save(&format!("session-menu-{suffix}"), last.expect("a frame"));
+        }
+    }
 }

@@ -15801,6 +15801,10 @@ msgstr "Переключить демо-счёт"
 msgid "Switch tab"
 msgstr "Сменить вкладку"
 
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr "Переводит этот график на Alpaca; нужен бесплатный ключ API."
+
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
 msgstr "Переключается в режим редактирования и запрашивает эти изменения."
@@ -21190,6 +21194,10 @@ msgstr "ещё {hidden}"
 msgid "{host} needs setting up"
 msgstr "{host} требует настройки"
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr "{hours} по Нью-Йорку"
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr "{hours} ч назад"
@@ -21688,6 +21696,10 @@ msgstr "Сессий: {sessions} · с {first} по {last}"
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
 msgstr "Сессий: {sessions}, с {first} по {last} · {hours}"
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
+msgstr "{session} (Alpaca)"
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{share} ({hits} of {days} days) · 95% CI {low} – {high}"

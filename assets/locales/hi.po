@@ -15942,6 +15942,10 @@ msgstr "पेपर खाता बदलें"
 msgid "Switch tab"
 msgstr "टैब बदलें"
 
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr "यह चार्ट को Alpaca पर ले जाता है, जिसके लिए एक मुफ़्त API कुंजी चाहिए।"
+
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
 msgstr "संपादन मोड पर जाकर ये बदलाव माँगता है।"
@@ -21164,6 +21168,10 @@ msgstr "{hidden} और"
 msgid "{host} needs setting up"
 msgstr "{host} को सेट अप करना होगा"
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr "{hours} न्यूयॉर्क समय"
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr "{hours} घं. पहले"
@@ -21669,6 +21677,10 @@ msgstr "{sessions} सेशन · {first} से {last} तक"
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
 msgstr "{sessions} सेशन, {first} से {last} तक · {hours}"
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
+msgstr "{session} (Alpaca)"
 
 #: src/ui/fundamentals/labels.rs
 msgid "{shares} shares per share"

@@ -458,6 +458,30 @@ impl DataSource {
         }
     }
 
+    /// The hours a stock's menu lists: all of them where its provider has a choice at all, since
+    /// Alpaca shows the ones another lacks ([`Self::session_market`]).
+    pub fn session_choices(self, symbol: &str) -> &'static [SessionMode] {
+        use SessionMode::{Extended, Hours23, Hours24, Regular};
+        if self.sessions(symbol).is_empty() {
+            &[]
+        } else {
+            &[Regular, Extended, Hours24, Hours23]
+        }
+    }
+
+    /// Where the candles of `symbol` over `session` come from, and the name they go by there:
+    /// the chart's own provider where it has those hours, else Alpaca, the one with a night.
+    pub fn session_market(self, symbol: &str, session: SessionMode) -> Option<(Self, String)> {
+        if self.sessions(symbol).contains(&session) {
+            Some((self, symbol.to_owned()))
+        } else if self.session_choices(symbol).contains(&session) {
+            // Yahoo writes a share class `BRK-B`, Alpaca `BRK.B`.
+            Some((Self::Alpaca, symbol.replace('-', ".")))
+        } else {
+            None
+        }
+    }
+
     /// The hours a chart of `symbol` at `timeframe` shows when `wanted` is chosen for it: the
     /// regular session where the market has no such hours, and from a day up.
     pub fn session_shown(

@@ -14820,6 +14820,10 @@ msgstr "Cambiar de cuenta simulada"
 msgid "Switch tab"
 msgstr "Cambiar de pestaña"
 
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr "Cambia este gráfico a Alpaca, que necesita una clave API gratuita."
+
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
 msgstr "Cambia al modo Editar y pide estos cambios."
@@ -19613,6 +19617,10 @@ msgstr "{hidden} más"
 msgid "{host} needs setting up"
 msgstr "{host} necesita configuración"
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr "{hours}, hora de Nueva York"
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr "hace {hours} h"
@@ -20087,6 +20095,10 @@ msgstr "{sessions} sesiones · {first} a {last}"
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
 msgstr "{sessions} sesiones, {first} a {last} · {hours}"
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
+msgstr "{session} (Alpaca)"
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{share} ({hits} of {days} days) · 95% CI {low} – {high}"

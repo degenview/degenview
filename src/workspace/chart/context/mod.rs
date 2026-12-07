@@ -298,6 +298,7 @@ impl ChartWorkspace {
             scale_mode: chart.scale_mode,
             session: chart.chart.session(),
             sessions: chart.sessions_offered(self.shared_timeframe),
+            own_sessions: chart.source.sessions(&chart.symbol),
             bar_countdown: appearance.canvas.bar_countdown,
             status: appearance.canvas,
             bar_countdown_eligible: chart::countdown::eligible(
@@ -397,7 +398,7 @@ impl ChartWorkspace {
     ) -> Vec<WorkspaceAction> {
         let mut actions = self.apply_alert_moves();
         self.apply_scale_requests();
-        self.apply_session_requests(ctx);
+        actions.extend(self.apply_session_requests(ctx));
         if let Some(mut open) = self.context.menu.take() {
             match self.context_facts(ctx, &open.context, &open.templates) {
                 // The chart closed while the menu was up: it goes with it.
@@ -596,7 +597,9 @@ impl ChartWorkspace {
             }
             Command::ResetPriceScale => self.charts[index].chart.reset_price_scale(),
             Command::SetScaleMode(mode) => self.set_scale_mode(chart_id, mode),
-            Command::SetSession(session) => self.set_session(chart_id, session, ctx),
+            Command::SetSession(session) => {
+                actions.extend(self.set_session(chart_id, session, ctx));
+            }
             Command::ToggleBarCountdown => {
                 let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
                 canvas.bar_countdown = !canvas.bar_countdown;

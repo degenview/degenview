@@ -14764,6 +14764,10 @@ msgstr "切换模拟账户"
 msgid "Switch tab"
 msgstr "切换分类"
 
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr "将此图表切换到 Alpaca，需要免费的 API 密钥。"
+
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
 msgstr "切换到编辑模式并请求这些更改。"
@@ -19445,6 +19449,10 @@ msgstr "另有 {hidden} 个"
 msgid "{host} needs setting up"
 msgstr "{host} 需要设置"
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr "纽约时间 {hours}"
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr "{hours} 小时前"
@@ -19915,6 +19923,10 @@ msgstr "{sessions} 个时段 · {first} 至 {last}"
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
 msgstr "{sessions} 个时段，{first} 至 {last} · {hours}"
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
+msgstr "{session}（Alpaca）"
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{share} ({hits} of {days} days) · 95% CI {low} – {high}"

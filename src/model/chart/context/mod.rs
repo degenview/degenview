@@ -190,6 +190,8 @@ pub struct Facts {
     pub session: SessionMode,
     /// The hours its market offers at its timeframe, empty where there is no choice.
     pub sessions: &'static [SessionMode],
+    /// Of those, the ones the chart's own provider has; picking another moves it to Alpaca.
+    pub own_sessions: &'static [SessionMode],
     /// Whether the chart's last-price tag carries the countdown to the bar's close.
     pub bar_countdown: bool,
     /// Whether the chart has bars that close on a clock (see `countdown::eligible`); the menu
@@ -230,6 +232,7 @@ impl Default for Facts {
             scale_mode: PriceScaleMode::Regular,
             session: SessionMode::Regular,
             sessions: &[],
+            own_sessions: &[],
             bar_countdown: true,
             bar_countdown_eligible: true,
             templates: Vec::new(),
@@ -1062,9 +1065,14 @@ fn session_submenu(facts: &Facts) -> Option<Item> {
         .sessions
         .iter()
         .map(|&session| {
+            let label = session_choice::label(session);
+            let label = if facts.own_sessions.contains(&session) {
+                label.to_owned()
+            } else {
+                tr!("{session} (Alpaca)", session = label)
+            };
             Entry::Item(
-                Item::new(Command::SetSession(session), session_choice::label(session))
-                    .checked(facts.session == session),
+                Item::new(Command::SetSession(session), label).checked(facts.session == session),
             )
         })
         .collect();

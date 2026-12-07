@@ -3,6 +3,7 @@
 //! regular session, and the choice waits for one that can.
 
 use super::super::*;
+use crate::service::keychain::api_keys::alpaca_credentials;
 use degenview_market_core::VenueSymbol;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session::SessionMode;
@@ -22,7 +23,7 @@ impl Chart {
         shared: Timeframe,
     ) -> &'static [SessionMode] {
         if self.is_market() && self.timeframe_in(shared).is_intraday() {
-            self.source.sessions(&self.symbol)
+            self.source.session_choices(&self.symbol)
         } else {
             &[]
         }
@@ -41,19 +42,46 @@ impl Chart {
 
 impl ChartWorkspace {
     /// Switches the hours a chart shows and loads their candles: the one place the chart's session
-    /// button and its menu end up. The bars are other bars, so the view, the rulers, the replay's
-    /// position and the history paged in start again, as for a change of timeframe.
-    pub(crate) fn set_session(&mut self, chart_id: u64, session: SessionMode, ctx: &egui::Context) {
-        let shared = self.shared_timeframe;
-        let Some(chart) = self
+    /// button and its menu end up. Hours the chart's provider lacks move it to Alpaca, or ask for
+    /// Alpaca's key, which is what the returned action opens.
+    pub(crate) fn set_session(
+        &mut self,
+        chart_id: u64,
+        session: SessionMode,
+        ctx: &egui::Context,
+    ) -> Option<WorkspaceAction> {
+        self.set_session_with(chart_id, session, ctx, || alpaca_credentials().is_some())
+    }
+
+    /// [`Self::set_session`], with whether Alpaca can be asked given by the caller: reading it
+    /// goes to the Keychain.
+    fn set_session_with(
+        &mut self,
+        chart_id: u64,
+        session: SessionMode,
+        ctx: &egui::Context,
+        alpaca_ready: impl FnOnce() -> bool,
+    ) -> Option<WorkspaceAction> {
+        let chart = self
             .charts
-            .iter_mut()
-            .find(|chart| chart.id == chart_id && chart.is_market())
-        else {
-            return;
-        };
+            .iter()
+            .find(|chart| chart.id == chart_id && chart.is_market())?;
+        let (source, symbol) = chart.source.session_market(&chart.symbol, session)?;
+        if source != chart.source {
+            if !alpaca_ready() {
+                return Some(WorkspaceAction::OpenAlpacaSettings);
+            }
+            let mut item = self.favorite_item(chart);
+            item.instrument = InstrumentId::new(source, &symbol);
+            self.replace_market_showing(chart_id, &item, session, ctx);
+            return None;
+        }
+        // The bars are other bars, so the view, the rulers, the replay's position and the history
+        // paged in start again, as for a change of timeframe.
+        let shared = self.shared_timeframe;
+        let chart = self.charts.iter_mut().find(|chart| chart.id == chart_id)?;
         if chart.session == session {
-            return;
+            return None;
         }
         chart.session = session;
         chart.last_paper_quote = None;
@@ -63,20 +91,26 @@ impl ChartWorkspace {
         self.replay.rebase_on_new_bars(Some(chart_id));
         self.forget_views(Some(chart_id));
         self.link_state.series_changed();
+        None
     }
 
     /// Applies the sessions picked on the charts since the last frame. The chart picked on is the
     /// focused one from then on, as after any click on it.
-    pub(in crate::workspace) fn apply_session_requests(&mut self, ctx: &egui::Context) {
+    pub(in crate::workspace) fn apply_session_requests(
+        &mut self,
+        ctx: &egui::Context,
+    ) -> Vec<WorkspaceAction> {
         let picks: Vec<(u64, SessionMode)> = self
             .charts
             .iter_mut()
             .filter_map(|chart| Some((chart.id, chart.chart.take_session_request()?)))
             .collect();
+        let mut actions = Vec::new();
         for (chart_id, session) in picks {
-            self.set_session(chart_id, session, ctx);
+            actions.extend(self.set_session(chart_id, session, ctx));
             self.focused = Some(chart_id);
         }
+        actions
     }
 }
 
@@ -136,5 +170,45 @@ mod tests {
         let shared = workspace.shared_timeframe;
         assert!(workspace.charts[0].sessions_offered(shared).is_empty());
         assert_eq!(workspace.charts[0].grid(), Grid::Utc);
+    }
+
+    #[test]
+    fn hours_the_provider_lacks_move_the_chart_to_alpaca_and_undo_puts_both_back() {
+        let ctx = egui::Context::default();
+        let (mut workspace, id) = rig(&ctx, DataSource::Yahoo, "BRK-B");
+        workspace.set_session(id, SessionMode::Extended, &ctx);
+        let shared = workspace.shared_timeframe;
+        assert_eq!(workspace.charts[0].sessions_offered(shared).len(), 4);
+
+        let action = workspace.set_session_with(id, SessionMode::Hours24, &ctx, || true);
+
+        assert!(action.is_none());
+        let chart = &workspace.charts[0];
+        assert_eq!(
+            (chart.source, chart.symbol.as_str()),
+            (DataSource::Alpaca, "BRK.B")
+        );
+        assert_eq!(chart.chart.session(), SessionMode::Hours24);
+
+        workspace.undo(&ctx);
+        let chart = &workspace.charts[0];
+        assert_eq!(
+            (chart.source, chart.symbol.as_str()),
+            (DataSource::Yahoo, "BRK-B")
+        );
+        assert_eq!(chart.chart.session(), SessionMode::Extended);
+    }
+
+    #[test]
+    fn without_an_alpaca_key_the_night_asks_for_one_and_leaves_the_chart() {
+        let ctx = egui::Context::default();
+        let (mut workspace, id) = rig(&ctx, DataSource::Yahoo, "AAPL");
+
+        let action = workspace.set_session_with(id, SessionMode::Hours23, &ctx, || false);
+
+        assert!(matches!(action, Some(WorkspaceAction::OpenAlpacaSettings)));
+        let chart = &workspace.charts[0];
+        assert_eq!(chart.source, DataSource::Yahoo);
+        assert_eq!(chart.session, SessionMode::Regular);
     }
 }

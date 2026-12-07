@@ -709,12 +709,13 @@ impl ChartCard {
         symbol: &str,
         source: DataSource,
     ) -> Option<session_menu::SessionButton> {
-        let offered = source.sessions(symbol);
+        let offered = source.session_choices(symbol);
         let intraday = self.timeframe.is_some_and(Timeframe::is_intraday);
         (self.scale_menu && intraday && !offered.is_empty()).then_some(
             session_menu::SessionButton {
                 shown: self.session,
                 offered,
+                own: source.sessions(symbol),
                 source,
             },
         )

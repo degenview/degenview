@@ -484,7 +484,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   | 23 hours | 21:00–20:00 | `Us23h` | Alpaca |
 
   Buckets count from the mode's own open and are cut at its close (4h extended: 04, 08, 12, 16).
-  `DataSource::sessions` lists what a market offers, `session_grid` and `VenueSymbol::in_session`
+  The menus list all four for any stock with a choice (`DataSource::session_choices`), as
+  TradingView does. One the chart's provider lacks is marked `Alpaca`, and picking it moves the
+  chart to Alpaca in one undo step (`session_market`), or opens Settings ▸ Alpaca without a key.
+  Drawings are filed per provider, so they stay with the market the chart left.
+  `DataSource::sessions` lists what a market's own provider has, `session_grid` and `VenueSymbol::in_session`
   carry the choice to the fetch, the cache key, older pages, compared markets, replay and Pine.
   Outside regular hours the bars are tinted (`ui/chart/card/session_shade.rs`) and there is no
   separate `Pre`/`Post` price tag, the candles being the price.

@@ -370,3 +370,14 @@ fn only_binance_okx_gate_and_oanda_serve_seconds_and_gate_only_those_of_ten() {
     }
     assert!(DataSource::Polymarket.serves(tf("1m")));
 }
+
+#[test]
+fn a_session_a_stocks_provider_lacks_is_alpacas() {
+    use crate::market::session::SessionMode;
+    let own = DataSource::Yahoo.session_market("AAPL", SessionMode::Extended);
+    assert_eq!(own, Some((DataSource::Yahoo, "AAPL".to_owned())));
+    let night = DataSource::Yahoo.session_market("BRK-B", SessionMode::Hours24);
+    assert_eq!(night, Some((DataSource::Alpaca, "BRK.B".to_owned())));
+    assert_eq!(DataSource::Yahoo.session_choices("AAPL").len(), 4);
+    assert!(DataSource::Binance.session_choices("BTCUSDT").is_empty());
+}

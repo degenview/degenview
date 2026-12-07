@@ -17027,6 +17027,10 @@ msgstr ""
 msgid "Switch tab"
 msgstr ""
 
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
 msgstr ""
@@ -22652,6 +22656,10 @@ msgstr ""
 msgid "{host} needs setting up"
 msgstr ""
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr ""
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr ""
@@ -23168,6 +23176,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
