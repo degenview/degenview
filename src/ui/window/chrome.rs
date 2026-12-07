@@ -62,8 +62,8 @@ pub fn branded(builder: ViewportBuilder) -> ViewportBuilder {
 /// native frame to do it, and the system composites, so a transparent window can show what is behind
 /// its corners. A Wayland session always composites; on X11 a compositor must own the screen's
 /// `_NET_WM_CM_S<n>` selection, or the corners would come out black. Decided once, at startup: a
-/// compositor started later is not noticed. macOS rounds its windows itself, and Windows is not
-/// done yet.
+/// compositor started later is not noticed. macOS rounds its windows itself, and on Windows
+/// DWM does (`native_bridge::round_window_corners`), so neither paints or needs transparency.
 pub fn rounded_corners() -> bool {
     #[cfg(target_os = "linux")]
     {
