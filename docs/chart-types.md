@@ -257,6 +257,8 @@ claims identity:
 * **Pagination / warm-up:** constructions run over everything loaded (Heikin Ashi recursion, ATR
   box size, Kagi/Line Break/P&F state). Older history changes the earliest bars slightly, as on
   TradingView; the chart never starts a construction at the visible left edge.
+* **Position and forecast drawings** judge whether the price reached a level on the market's
+  candles, never the constructed bars ([Forecasting, volume and measurement tools](forecast-tools.md)).
 * **Drawings** keep their time/price anchors and are never rewritten by a type change. On a
   price-based chart they sit where the constructed bars around that time are (anchors outside the
   bars extrapolate at the bars' average spacing); price-only levels are unaffected. Switching back

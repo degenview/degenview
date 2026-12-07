@@ -42,6 +42,7 @@ pub(super) fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projec
         format: PriceFormat::AUTO,
         scale,
         times: TimeIndex::new(data, None),
+        market: data,
         start: 0,
         slot_width: 100.0,
         widths: None,

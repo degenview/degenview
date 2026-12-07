@@ -180,6 +180,56 @@ fn a_position_reaching_back_past_the_loaded_bars_says_nothing() {
 }
 
 #[test]
+fn positions_and_forecasts_are_judged_on_the_market_not_the_constructed_bars() {
+    use crate::model::chart::synthetic::{Construction, build_with};
+    let mut market = flat();
+    for (bar, (open, high, low, close)) in market.iter_mut().zip([
+        (110.0, 111.0, 109.0, 110.0),
+        (110.0, 110.0, 99.5, 100.0),
+        (100.0, 101.0, 99.8, 100.5),
+    ]) {
+        (bar.open, bar.high, bar.low, bar.close) = (open, high, low, close);
+    }
+    let market = &market[..3];
+    let drawn = build_with(Construction::HeikinAshi, market, i64::MAX).klines();
+    // The averaged open carries the third bar to a price that never traded.
+    assert!(drawn[2].high > 106.0 && market[2].high < 106.0);
+    let scale = scale(false);
+    let screen = |tool: Tool, anchors: &[Anchor], market: &[Kline]| {
+        let drawing = Drawing::build(tool, 1, anchors, tool.default_style()).expect("built");
+        let proj = Projection {
+            market,
+            ..projection(&drawn, &scale)
+        };
+        shape::build(&drawing, &proj).expect("projected")
+    };
+    let position = [at(1, 100.3), at(2, 106.0), at(2, 90.0)];
+    let long = screen(Tool::LongPosition, &position, market);
+    assert!(long.labels[2].text.contains("Open P&L: "));
+    assert!(near(long.styled[0].path[1], pos2(250.0, scale.y(100.5))));
+    let forecast = [at(1, 100.0), at(2, 106.0)];
+    let judged = screen(Tool::PositionForecast, &forecast, market);
+    assert!(texts(&judged).contains(&"Failure"));
+}
+
+#[test]
+fn a_position_follows_a_market_tick_that_changes_no_bar() {
+    let drawn = flat();
+    let mut market = flat();
+    let scale = scale(false);
+    let key = |market: &[Kline]| {
+        Projection {
+            market,
+            ..projection(&drawn, &scale)
+        }
+        .key()
+    };
+    let before = key(&market);
+    market[11].close = 104.0;
+    assert!(before != key(&market), "the shapes must be rebuilt");
+}
+
+#[test]
 fn a_long_position_is_a_profit_zone_over_a_stop_zone_between_three_levels() {
     let screen = built(Tool::LongPosition, &long());
     // The entry (250, 200), the target (550, 100) and the stop (550, 250).
