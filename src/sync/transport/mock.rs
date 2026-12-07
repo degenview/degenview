@@ -20,6 +20,8 @@ pub enum Fault {
     Partial(Vec<String>, ErrorKind),
     /// The next request to delete the zone fails.
     DeleteZone(ErrorKind),
+    /// The next fetch fails: only an error follows, no completion.
+    Fetch(ErrorKind),
 }
 
 #[derive(Debug, Clone)]
@@ -34,6 +36,8 @@ enum Change {
     Deleted(String, String),
     /// A deletion iCloud has since forgotten; keeps every checkpoint's position valid.
     Forgotten,
+    ZoneDeleted,
+    EncryptedDataReset,
 }
 
 #[derive(Default)]
@@ -69,11 +73,45 @@ impl MockCloud {
     /// checkpoint predates this can no longer be told what was deleted.
     pub fn compact_deletions(&self) {
         let mut inner = self.inner.lock().unwrap();
-        for change in &mut inner.log {
-            if matches!(change, Change::Deleted(..)) {
+        let Inner { log, records, .. } = &mut *inner;
+        for change in log {
+            // Nothing is left of a record that is gone: not even that it was once saved.
+            let gone = match change {
+                Change::Saved(name, _) => !records.contains_key(name),
+                Change::Deleted(..) => true,
+                Change::Forgotten | Change::ZoneDeleted | Change::EncryptedDataReset => false,
+            };
+            if gone {
                 *change = Change::Forgotten;
             }
         }
+    }
+
+    /// Another Mac deletes all data in iCloud. A fetch says so once per checkpoint, and again to
+    /// a device that starts without one, until something is saved there again.
+    pub fn delete_zone(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.records.clear();
+        inner.log.fill(Change::Forgotten);
+        inner.log.push(Change::ZoneDeleted);
+        inner.zone_exists = false;
+    }
+
+    /// The user reset their encrypted iCloud data: the zone is gone, and a fetch says why.
+    pub fn reset_encrypted_data(&self) {
+        self.delete_zone();
+        let mut inner = self.inner.lock().unwrap();
+        if let Some(last) = inner.log.last_mut() {
+            *last = Change::EncryptedDataReset;
+        }
+    }
+
+    /// What a Mac that looks only after the zone was made again is told: nothing of the deletion.
+    pub fn delete_zone_silently(&self) {
+        let mut inner = self.inner.lock().unwrap();
+        inner.records.clear();
+        inner.log.fill(Change::Forgotten);
+        inner.zone_exists = false;
     }
 
     pub fn delete_zone_contents(&self) {
@@ -83,8 +121,16 @@ impl MockCloud {
         inner.zone_exists = false;
     }
 
+    /// The items in the cloud. The marker that names the data is not one; see `record`.
     pub fn names(&self) -> Vec<String> {
-        self.inner.lock().unwrap().records.keys().cloned().collect()
+        self.inner
+            .lock()
+            .unwrap()
+            .records
+            .keys()
+            .filter(|name| *name != "setting.sync.dataset")
+            .cloned()
+            .collect()
     }
 
     pub fn record(&self, name: &str) -> Option<RawRecord> {
@@ -230,8 +276,8 @@ impl MockTransport {
                 partial = names;
                 partial_kind = kind;
             }
-            Some(other @ Fault::DeleteZone(_)) => {
-                // Not for a send: leave it for the delete that follows.
+            Some(other @ (Fault::DeleteZone(_) | Fault::Fetch(_))) => {
+                // Not for a send: leave it for what follows.
                 self.cloud.inner.lock().unwrap().faults.push_front(other);
             }
             None => {}
@@ -322,16 +368,32 @@ impl MockTransport {
         });
     }
 
-    fn fetch(&mut self) {
+    fn fetch(&mut self, id: u64) {
+        let failing = {
+            let mut inner = self.cloud.inner.lock().unwrap();
+            match inner.faults.front() {
+                Some(Fault::Fetch(_)) => inner.faults.pop_front(),
+                _ => None,
+            }
+        };
+        if let Some(Fault::Fetch(kind)) = failing {
+            self.events.push_back(TransportEvent::FetchFailed {
+                id,
+                kind,
+                message: format!("{kind:?}"),
+            });
+            return;
+        }
         let inner = self.cloud.inner.lock().unwrap();
         let mut order: Vec<(String, bool)> = Vec::new();
         for change in &inner.log[self.token.min(inner.log.len())..] {
             let (name, writer, _deleted) = match change {
                 Change::Saved(name, writer) => (name, writer, false),
                 Change::Deleted(name, writer) => (name, writer, true),
-                Change::Forgotten => continue,
+                Change::Forgotten | Change::ZoneDeleted | Change::EncryptedDataReset => continue,
             };
-            if writer == &self.device && !self.echo_own {
+            // A catch-up from no checkpoint lists everything, this Mac's own writes included.
+            if writer == &self.device && !self.echo_own && self.token > 0 {
                 continue;
             }
             if !order.iter().any(|(n, _)| n == name) {
@@ -345,6 +407,22 @@ impl MockTransport {
                 Some(record) => records.push(record.raw.clone()),
                 None => deletions.push(name),
             }
+        }
+        let unseen = &inner.log[self.token.min(inner.log.len())..];
+        let gone = unseen
+            .iter()
+            .rposition(|change| matches!(change, Change::ZoneDeleted | Change::EncryptedDataReset))
+            .filter(|&at| {
+                !unseen[at..]
+                    .iter()
+                    .any(|change| matches!(change, Change::Saved(..)))
+            });
+        if let Some(at) = gone {
+            let event = match unseen[at] {
+                Change::EncryptedDataReset => ZoneEvent::EncryptedDataReset,
+                _ => ZoneEvent::Deleted,
+            };
+            self.events.push_back(TransportEvent::Zone(event));
         }
         let new_token = inner.log.len();
         drop(inner);
@@ -360,7 +438,7 @@ impl MockTransport {
                 (new_token as u64).to_le_bytes().to_vec(),
             ));
         }
-        self.events.push_back(TransportEvent::FetchComplete);
+        self.events.push_back(TransportEvent::FetchComplete { id });
     }
 }
 
@@ -373,6 +451,7 @@ impl SyncTransport for MockTransport {
                     .as_deref()
                     .and_then(|bytes| bytes.try_into().ok())
                     .map_or(0, |bytes| u64::from_le_bytes(bytes) as usize);
+                self.staged.clear();
                 self.events.push_back(TransportEvent::Ready);
             }
             TransportCommand::AccountCheck => {
@@ -394,7 +473,7 @@ impl SyncTransport for MockTransport {
                 }
             }
             TransportCommand::Send => self.send_staged(),
-            TransportCommand::Fetch => self.fetch(),
+            TransportCommand::Fetch { id } => self.fetch(id),
             TransportCommand::DeleteZone => {
                 let failing = {
                     let mut inner = self.cloud.inner.lock().unwrap();
@@ -409,7 +488,7 @@ impl SyncTransport for MockTransport {
                         message: String::new(),
                     });
                 } else {
-                    self.cloud.delete_zone_contents();
+                    self.cloud.delete_zone();
                     self.events.push_back(TransportEvent::ZoneDeleted);
                 }
             }

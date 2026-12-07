@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 8,
+    "text": {
+      "en": "iCloud Sync: when a Mac learns that “Delete iCloud Data” was used on another, even if the data was uploaded again meanwhile, it keeps its items and asks what to do, instead of removing some of them or quietly uploading them again.",
+      "de": "iCloud-Synchronisation: Erfährt ein Mac, dass auf einem anderen „iCloud-Daten löschen“ verwendet wurde, auch wenn die Daten inzwischen wieder hochgeladen wurden, behält er seine Einträge und fragt nach, statt einige davon zu entfernen oder sie unbemerkt wieder hochzuladen.",
+      "es": "Sincronización de iCloud: cuando un Mac descubre que en otro se usó «Eliminar datos de iCloud», aunque entretanto se hayan vuelto a subir los datos, conserva sus elementos y pregunta qué hacer, en lugar de eliminar algunos o volver a subirlos sin avisar.",
+      "ru": "Синхронизация iCloud: когда Mac узнаёт, что на другом использовали «Удалить данные iCloud», даже если данные тем временем загрузили снова, он сохраняет свои объекты и спрашивает, что делать, вместо того чтобы удалять некоторые из них или незаметно загружать их снова.",
+      "zh": "iCloud 同步：当一台 Mac 得知另一台执行了“删除 iCloud 数据”后（即使数据随后已被重新上传），它会保留自己的项目并询问如何处理，而不是删除其中一部分或悄悄重新上传。"
+    }
+  }
+]

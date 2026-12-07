@@ -2,6 +2,8 @@ mod apply;
 mod asset;
 mod core;
 mod crash;
+mod delete;
+mod identity;
 mod initial;
 mod paper;
 mod perf;
