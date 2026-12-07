@@ -24142,3 +24142,27 @@ msgstr "Изменить размер графиков"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "Изменить ширину столбцов"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync symbol"
+msgstr "Синхронизировать символ"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Changing the market of one chart changes the others."
+msgstr "Смена рынка на одном графике меняет его и на остальных."
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol"
+msgstr "Связывание графиков: символ"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol and position"
+msgstr "Связывание графиков: символ и позиция"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol and zoom"
+msgstr "Связывание графиков: символ и масштаб"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol, position and zoom"
+msgstr "Связывание графиков: символ, позиция и масштаб"

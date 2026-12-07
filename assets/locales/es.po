@@ -22406,3 +22406,27 @@ msgstr "Cambiar el tamaño de los gráficos"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "Cambiar el ancho de las columnas"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync symbol"
+msgstr "Sincronizar símbolo"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Changing the market of one chart changes the others."
+msgstr "Cambiar el mercado de un gráfico cambia los demás."
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol"
+msgstr "Vincular gráficos: símbolo"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol and position"
+msgstr "Vincular gráficos: símbolo y posición"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol and zoom"
+msgstr "Vincular gráficos: símbolo y zoom"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol, position and zoom"
+msgstr "Vincular gráficos: símbolo, posición y zoom"

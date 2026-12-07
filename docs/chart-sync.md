@@ -1,7 +1,7 @@
 # Linked charts
 
-What the charts of a workspace share: the timeframe, and how panning and zooming one carries over
-to the others. The brief this
+What the charts of a workspace share: the market, the timeframe, and how panning and zooming one
+carries over to the others. The brief this
 implements is the "Linked Chart Zoom and Horizontal Position" document; this file records what was
 built, what is verified, and what is not.
 
@@ -29,6 +29,19 @@ DegenView-specific:
 - Position and zoom are **two** switches, not one "date range" switch (the brief's request).
 - Different timeframes and different widths are first-class (see below).
 - Charts with price-based types opt out, and the popover says which.
+
+## Symbol
+
+Off by default. On, the market given to one chart is given to the others (`workspace/chart/symbol_sync.rs`):
+by the symbol picker, a watchlist row, a [Tab Linking](tab-linking.md) delivery, or turning the
+switch on, which puts every chart on the focused one's market at once. A chart *added* keeps the
+market it was added with. Portfolio cards and CoinMarketCap's gauges neither lead nor follow.
+
+A follower takes the market as a replaced chart does: its drawings are the new market's, indicators
+and scripts stay unless the market takes none, and prediction choices come along. The focus does not
+move. One change is **one Undo** for every chart it touched (`UndoEntry::parts`); removing a chart
+leaves the others their part. A watchlist row moves the whole tab even when one chart already shows
+it, where without the link that chart is only focused.
 
 ## Timeframes
 
@@ -237,8 +250,8 @@ cards have no time axis and are ignored (the control is disabled with fewer than
 
 ## Settings and persistence
 
-`ChartSyncSettings { timeframe, horizontal_position, horizontal_zoom }`, all **on** by default,
-lives in
+`ChartSyncSettings { symbol, timeframe, horizontal_position, horizontal_zoom }`, all but `symbol`
+**on** by default, lives in
 `PersistedWorkspace.sync`, `SavedView.sync` and `LayoutSnapshot.sync` (all `#[serde(default)]`, so
 rows saved before linking open linked and nothing is migrated; a saved choice, including
 `ChartSyncSettings::UNLINKED`, is kept). The brief asked for both off so that existing layouts keep
@@ -247,7 +260,7 @@ together from the first pan or zoom. Linking is part of the layout fingerprint, 
 named layout with Autosave saves it and an unnamed one shows "(unsaved)". The session saves it with
 the tab. The settings are kept while the layout holds one chart.
 
-Turning a switch on moves nothing: it takes effect on the next navigation. Turning one off leaves
+Turning a navigation switch on moves nothing: it takes effect on the next navigation. Turning one off leaves
 every chart where it is. Changing a switch resets the hub, so a stale event is never replayed.
 
 ## UI
@@ -255,7 +268,7 @@ every chart where it is. Changing a switch resets the hub, so a stale event is n
 A tile on the left tool strip, under the hide-all-drawings eye behind its own separator: a chain on a
 grey wash (never the blue accent) while anything is linked, a broken chain while nothing is, and not drawn at all while
 the layout holds a single chart (or on a window too short for the options). It opens a popover to
-the right of the strip with three switches, each a full-width row with its description. Rows take the keyboard (Tab, Space or
+the right of the strip with four switches, each a full-width row with its description. Rows take the keyboard (Tab, Space or
 Enter) and show a focus ring, carry checkbox accessibility info, and use the app's theme colors.
 
 ## Measurements

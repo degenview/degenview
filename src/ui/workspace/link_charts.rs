@@ -1,5 +1,5 @@
-//! The "Link charts" popover: what the charts of a workspace share, the timeframe and the parts
-//! of horizontal navigation. The toolbar owns the button; this draws what opens from it.
+//! The "Link charts" popover: what the charts of a workspace share, the market, the timeframe and
+//! the parts of horizontal navigation. The toolbar owns the button; this draws what opens from it.
 
 use crate::i18n::tr;
 use crate::model::ChartSyncSettings;
@@ -17,11 +17,19 @@ pub fn summary(settings: ChartSyncSettings) -> &'static str {
     if !settings.timeframe {
         return tr!("Link charts: separate timeframes");
     }
-    match (settings.horizontal_position, settings.horizontal_zoom) {
-        (false, false) => tr!("Link charts"),
-        (true, false) => tr!("Link charts: position"),
-        (false, true) => tr!("Link charts: zoom"),
-        (true, true) => tr!("Link charts: position and zoom"),
+    match (
+        settings.symbol,
+        settings.horizontal_position,
+        settings.horizontal_zoom,
+    ) {
+        (false, false, false) => tr!("Link charts"),
+        (false, true, false) => tr!("Link charts: position"),
+        (false, false, true) => tr!("Link charts: zoom"),
+        (false, true, true) => tr!("Link charts: position and zoom"),
+        (true, false, false) => tr!("Link charts: symbol"),
+        (true, true, false) => tr!("Link charts: symbol and position"),
+        (true, false, true) => tr!("Link charts: symbol and zoom"),
+        (true, true, true) => tr!("Link charts: symbol, position and zoom"),
     }
 }
 
@@ -48,6 +56,13 @@ pub fn show(
         ));
     });
     ui.add_space(4.0);
+    option(
+        ui,
+        "link-symbol",
+        tr!("Sync symbol"),
+        tr!("Changing the market of one chart changes the others."),
+        &mut next.symbol,
+    );
     option(
         ui,
         "link-timeframe",

@@ -22467,3 +22467,27 @@ msgstr "Charts in der Größe ändern"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "Spaltenbreite ändern"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync symbol"
+msgstr "Symbol synchronisieren"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Changing the market of one chart changes the others."
+msgstr "Den Markt eines Charts zu wechseln, wechselt auch die anderen."
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol"
+msgstr "Charts verknüpfen: Symbol"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol and position"
+msgstr "Charts verknüpfen: Symbol und Position"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol and zoom"
+msgstr "Charts verknüpfen: Symbol und Zoom"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol, position and zoom"
+msgstr "Charts verknüpfen: Symbol, Position und Zoom"

@@ -31,7 +31,7 @@ Everything else is **not stated by TradingView, so it is a decision here**:
 | What is Time, what is Date range? | Time is the **position** (the time at the right edge of the chart), Date range is the **zoom** (the span of time shown). These are `ChartSyncSettings::horizontal_position` / `horizontal_zoom`, so Link charts' table applies: both on gives the same time range. |
 | Restart | The colour is saved with the tab, the switches in a setting. No event is saved, and nothing moves at startup. |
 | Replay | A tab in replay takes neither a symbol nor an interval (it would move the replay's timeline from under it); it catches up with the group's next change. |
-| Multi-chart layouts | The **focused market chart** leads and follows. Its siblings are not moved by the link; they follow only through their own Link charts when the user navigates. |
+| Multi-chart layouts | The **focused market chart** leads and follows. Its siblings are not moved by the link; they follow only through their own Link charts, when the user navigates or, with Sync symbol, when the focused chart changes market. |
 
 ## Rules
 
@@ -53,7 +53,8 @@ Everything else is **not stated by TradingView, so it is a decision here**:
 - Choosing a market that is already open on the tab (from the watchlist) is announced like any
   other change of the focused market.
 - A symbol that cannot load is put back: the chart's first fetch fails with nothing on it, so the
-  tab shows what it had and says so in the chart notice. The rest of the group is unaffected.
+  tab shows what it had and says so in the chart notice. Charts that followed with Sync symbol get
+  their own markets back too. The rest of the group is unaffected.
 - A tab with no market chart (a blank tab, a portfolio card in focus) has nothing to change and gets
   no chart invented for it.
 - Tab Linking never touches the crosshair, alerts or Pine scripts, and no drawing is moved or

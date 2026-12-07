@@ -1198,6 +1198,7 @@ mod tests {
                 relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: false,
+                symbol: false,
             },
             active_view: Some(42),
             custom_title: Some("Earnings".into()),
@@ -1337,6 +1338,7 @@ mod tests {
             relinked: false,
             horizontal_position: true,
             horizontal_zoom: true,
+            symbol: false,
         };
         assert_eq!(workspace.sync, both, "new tabs start linked both ways");
         workspace.mark_clean();
@@ -1455,6 +1457,7 @@ mod tests {
                 relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: false,
+                symbol: false,
             },
             &egui::Context::default(),
         );

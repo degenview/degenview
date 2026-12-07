@@ -62,18 +62,21 @@ const POSITION: ChartSyncSettings = ChartSyncSettings {
     relinked: false,
     horizontal_position: true,
     horizontal_zoom: false,
+    symbol: false,
 };
 const ZOOM: ChartSyncSettings = ChartSyncSettings {
     timeframe: true,
     relinked: false,
     horizontal_position: false,
     horizontal_zoom: true,
+    symbol: false,
 };
 const BOTH: ChartSyncSettings = ChartSyncSettings {
     timeframe: true,
     relinked: false,
     horizontal_position: true,
     horizontal_zoom: true,
+    symbol: false,
 };
 
 /// The change a leader's navigation from `before` to `after` makes.

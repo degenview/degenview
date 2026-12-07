@@ -22198,3 +22198,27 @@ msgstr "调整图表大小"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "调整列宽"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync symbol"
+msgstr "同步标的"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Changing the market of one chart changes the others."
+msgstr "更改一个图表的市场时，其他图表一起更改。"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol"
+msgstr "链接图表：标的"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol and position"
+msgstr "链接图表：标的和位置"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol and zoom"
+msgstr "链接图表：标的和缩放"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol, position and zoom"
+msgstr "链接图表：标的、位置和缩放"

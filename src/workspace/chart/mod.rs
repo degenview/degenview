@@ -10,6 +10,7 @@ pub(in crate::workspace) mod market_state;
 pub(in crate::workspace) mod settings;
 pub(in crate::workspace) mod snapshot;
 pub(in crate::workspace) mod symbol_picker;
+mod symbol_sync;
 
 use super::PersistedChart;
 use crate::host::portfolio::card::CardRuntime;
@@ -104,6 +105,7 @@ pub(super) struct Chart {
 
 /// The market a chart shows, as undo puts it back: what names it and how it is titled, never the
 /// candles, which are fetched again.
+#[derive(Clone, PartialEq)]
 pub(super) struct MarketState {
     symbol: String,
     source: DataSource,

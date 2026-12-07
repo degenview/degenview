@@ -23958,3 +23958,27 @@ msgstr ""
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync symbol"
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Changing the market of one chart changes the others."
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol"
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol and position"
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol and zoom"
+msgstr ""
+
+#: src/ui/workspace/link_charts.rs
+msgid "Link charts: symbol, position and zoom"
+msgstr ""

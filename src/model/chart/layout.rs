@@ -78,6 +78,7 @@ mod tests {
                 relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: true,
+                symbol: false,
             },
         };
         let encoded = serde_json::to_string(&snapshot).expect("serialize");

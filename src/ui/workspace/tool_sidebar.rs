@@ -1345,6 +1345,7 @@ mod tests {
                     relinked: false,
                     horizontal_position: replay,
                     horizontal_zoom: false,
+                    symbol: false,
                 },
                 can_link: market,
                 unlinkable: vec!["ETHUSDT (Renko)".to_owned()],

@@ -7,6 +7,7 @@
 //! a comparison of values.
 
 use super::ChartWorkspace;
+use super::undo::Snapshot;
 use crate::host::tab::link::TabLinkHost;
 use crate::i18n::tr;
 use crate::model::chart::sync::{ChartSyncSettings, SyncHub};
@@ -23,6 +24,8 @@ pub(super) struct Probation {
     /// The whole market (provider and symbol): `BTCUSDT` on Coinbase is not `BTCUSDT` on Binance.
     market: InstrumentId,
     previous: WatchlistInstrument,
+    /// What the charts that followed it with linked symbols showed.
+    followers: Vec<(u64, Snapshot)>,
 }
 
 /// What a tab remembers about its link beyond its colour.
@@ -121,6 +124,7 @@ impl ChartWorkspace {
                 relinked: false,
                 horizontal_position: false,
                 horizontal_zoom: false,
+                symbol: false,
             },
         }
     }
@@ -153,13 +157,17 @@ impl ChartWorkspace {
         ctx: &egui::Context,
     ) {
         if self.switch_chart(chart_id, item, ctx) {
-            let takes_indicators = self
-                .charts
-                .iter()
-                .any(|chart| chart.id == chart_id && chart.takes_indicators());
-            self.history
-                .forget_for_new_market(chart_id, takes_indicators);
+            self.forget_steps_of_a_left_market(chart_id);
         }
+    }
+
+    fn forget_steps_of_a_left_market(&mut self, chart_id: u64) {
+        let takes_indicators = self
+            .charts
+            .iter()
+            .any(|chart| chart.id == chart_id && chart.takes_indicators());
+        self.history
+            .forget_for_new_market(chart_id, takes_indicators);
     }
 
     #[cfg(test)]
@@ -204,10 +212,15 @@ impl ChartWorkspace {
                     false
                 } else {
                     self.switch_chart_outside_undo(chart_id, item, ctx);
+                    let followers = self.follow_symbol(chart_id, ctx);
+                    for (follower, _) in &followers {
+                        self.forget_steps_of_a_left_market(*follower);
+                    }
                     self.link_state.probation = Some(Probation {
                         chart_id,
                         market: item.instrument.clone(),
                         previous,
+                        followers,
                     });
                     true
                 }
@@ -265,12 +278,23 @@ impl ChartWorkspace {
                 chart_id,
                 market,
                 previous,
+                followers,
             }) = self.link_state.probation.take()
             else {
                 return;
             };
             // Not announced: this is putting back what the tab had, not a choice of the user's.
             self.switch_chart_outside_undo(chart_id, &previous, ctx);
+            for (follower, before) in followers {
+                let still_there = self.charts.iter().any(|chart| {
+                    chart.id == follower
+                        && InstrumentId::new(chart.source, &chart.symbol).is_same_market(&market)
+                });
+                if still_there {
+                    self.put_back(follower, before, ctx);
+                    self.forget_steps_of_a_left_market(follower);
+                }
+            }
             self.say(
                 tr!(
                     "Couldn\u{2019}t load {symbol}. This tab kept {previous}.",
