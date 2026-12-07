@@ -1,5 +1,6 @@
 //! Undo and redo of drawing, indicator and market changes, and how a burst of restyles becomes one
-//! step. A session can edit for days, so the history is bounded: at most [`STEP_LIMIT`] steps.
+//! step. A session can edit for days, so the history is bounded: at most [`STEP_LIMIT`] steps, and
+//! a script's source is shared by every copy of its instance.
 
 use super::ChartWorkspace;
 use super::chart::drawing_sets::SharedChanges;
@@ -570,6 +571,7 @@ impl Chart {
 mod tests {
     use super::*;
     use crate::model::Tool;
+    use crate::model::pine::command::NewScript;
     use crate::model::pine::instance::PineInstance;
     use crate::workspace::test_support::{
         chart_with_drawings, drawing_ids, empty_workspace, rectangle,
@@ -660,6 +662,42 @@ mod tests {
         assert!(history.continues_overlay_style(1, OverlayId(7), now));
         history.record(1, Snapshot::Scripts(Vec::new()));
         assert!(!history.continues_overlay_style(1, OverlayId(7), now));
+    }
+
+    /// Changing a script's settings must not copy its source into the step.
+    #[test]
+    fn steps_hold_one_copy_of_a_source_whatever_settings_change() {
+        let mut workspace = empty_workspace(8);
+        let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        let id = workspace
+            .insert_script(
+                chart,
+                NewScript {
+                    script_id: None,
+                    name: "a".into(),
+                    source: "plot(close)".into(),
+                    inputs: Default::default(),
+                    visible: true,
+                },
+            )
+            .expect("added");
+        for _ in 0..3 {
+            workspace.toggle_script(chart, id);
+        }
+        let live = workspace.charts[0].chart.pine_instances()[0]
+            .source
+            .as_ptr();
+        let held: Vec<*const u8> = workspace
+            .history
+            .undo
+            .iter()
+            .flat_map(|entry| &entry.parts)
+            .filter_map(|(_, before)| match before {
+                Snapshot::Scripts(scripts) => scripts.first().map(|s| s.source.as_ptr()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(held, vec![live; 3], "the steps after the add");
     }
 
     #[test]

@@ -174,7 +174,7 @@ impl Declared {
 
 /// One instance's last run, cached so the chart does not recompile every frame.
 struct Run {
-    source: String,
+    source: Arc<str>,
     inputs: HashMap<String, StoredInput>,
     /// The series the run was started for: its output is of these bars.
     series: Series,
@@ -558,7 +558,7 @@ impl ChartRuns {
         let worker = PineWorker::new(
             WorkerConfig {
                 theme: chart.theme,
-                source: instance.source.clone(),
+                source: instance.source.to_string(),
                 inputs: instance.input_values(),
                 symbol: chart.series.symbol.clone(),
                 bar_seconds: chart.series.bar_seconds,
