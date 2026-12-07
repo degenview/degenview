@@ -184,6 +184,29 @@ pub fn body(ui: &mut egui::Ui, sync: &SyncHost, now_ms: i64) {
 }
 
 fn show(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView, now_ms: i64) {
+    if !setup(ui, sync, view, now_ms) {
+        return;
+    }
+    attention(ui, sync, view);
+    conflicts(ui, sync, view, now_ms);
+    categories(ui, sync, view);
+    ui.add_space(14.0);
+    small(ui, not_synced());
+    ui.add_space(8.0);
+    small(ui, privacy());
+    delete_section(ui, sync, view);
+}
+
+/// Everything it takes to turn sync on, as one piece the Setup Assistant draws too: why it is not
+/// available, or the notice of a finished deletion, the decisions waiting for an answer (the
+/// account to use, how to join the data already in iCloud), the switch, and once on, its status.
+/// Returns whether sync is on, which is when the rest of the page has anything to show.
+pub(in crate::ui) fn setup(
+    ui: &mut egui::Ui,
+    sync: &SyncHost,
+    view: &SyncView,
+    now_ms: i64,
+) -> bool {
     if let Some(reason) = &view.unavailable {
         kit::notice_card(
             ui,
@@ -193,7 +216,7 @@ fn show(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView, now_ms: i64) {
             Some(reason),
             None,
         );
-        return;
+        return false;
     }
     notice(ui, sync, view);
     prompts(ui, sync, view);
@@ -223,17 +246,10 @@ fn show(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView, now_ms: i64) {
             ui,
             tr!("Turning sync off keeps all your data here and removes nothing from iCloud."),
         );
-        return;
+        return false;
     }
     status(ui, sync, view, now_ms);
-    attention(ui, sync, view);
-    conflicts(ui, sync, view, now_ms);
-    categories(ui, sync, view);
-    ui.add_space(14.0);
-    small(ui, not_synced());
-    ui.add_space(8.0);
-    small(ui, privacy());
-    delete_section(ui, sync, view);
+    true
 }
 
 /// A finished thing worth a line, until the user dismisses it. Shown even when sync is off, which

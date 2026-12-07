@@ -869,11 +869,13 @@ const MAC_WORDING_FILES: [&str; 3] = [
 ];
 
 /// Messages elsewhere that only iCloud Sync, which exists on a Mac alone, can bring up.
-const ICLOUD_MESSAGES: [&str; 6] = [
+const ICLOUD_MESSAGES: [&str; 8] = [
     "Keep your watchlists, layouts, drawings, templates, scripts, portfolios and paper trading the same on every Mac.",
     "Paused: two Macs changed this account. Placing an order here takes it over.",
     "Running on another Mac. Placing an order here takes it over.",
     "Stop Watching on This Mac",
+    "The same setup on every Mac",
+    "Watchlists, layouts, drawings, templates and scripts, the same on every Mac",
     "This alert came from another Mac and is switched off on this one, so it notifies from one Mac only. Choose Watch on This Mac to turn it on here too.",
     "Watch on This Mac",
 ];

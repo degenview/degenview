@@ -19,6 +19,7 @@ pub mod pattern;
 pub mod pine;
 pub mod portfolio;
 pub mod session_stats;
+pub mod setup;
 pub mod tab;
 pub mod timezone;
 pub mod tradingview;

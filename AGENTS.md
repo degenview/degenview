@@ -11,6 +11,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | Providers, symbols, timeframes, prediction markets, caches, icons, live data, or watchlists | [Market data](docs/agent-guides/market-data.md) |
 | Live trading, brokers, broker credentials, or Settings ▸ Brokers | [Live trading](docs/broker-trading.md) |
 | The symbol picker (⌘K, Add Chart and a watchlist's plus: markets, prediction markets, indices and portfolio cards), symbol search ranking, or how markets are named | [Symbol picker](docs/symbol-picker.md) |
+| A feature that needs a key, account, sign-in or permission before it works, or the Setup Assistant itself | [Setup assistant](docs/setup-assistant.md) |
 | Any UI: a new or restyled window, sheet, panel, card, sidebar, icon, menu, button, link or dialog | [UI style](docs/agent-guides/ui-style.md) |
 | Any user-facing text, interface languages, `tr!`, dates and times, translation catalogs (`.po`), or the language setting | [Localization](docs/localization.md) |
 | Adding or updating a language, translating `.po` catalogs, or reviewing a translation | [Translation](docs/agent-guides/translation.md) |
@@ -60,6 +61,13 @@ bare literal in a widget call, and never a sentence assembled from pieces. Exist
 directory by directory. A new or reworded message is translated in every `assets/locales/*.po` in the
 same change; the tests fail otherwise. Rules and the pseudo-locale for checking a screen:
 [Localization](docs/localization.md).
+
+## Setup assistant
+
+When a feature needs a key, account or permission, add a Setup Assistant step in the same change: it
+explains why, what the user gets and whether it is free. A new step opens the assistant once for
+existing users who have not set it up. Embed the Settings page's own form piece, never a copy.
+Details and the checklist: [Setup assistant](docs/setup-assistant.md).
 
 ## Never blue
 

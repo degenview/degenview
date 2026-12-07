@@ -359,6 +359,18 @@ fn an_import_opened_by_hand_starts_on_the_welcome() {
 }
 
 #[test]
+fn an_import_opened_on_choosing_reads_the_data_itself_and_shows_the_wait() {
+    // The Setup Assistant's step reads nothing, so the import it opens has nothing handed over: it
+    // reads when it opens, behind the waiting page, and goes on to choosing.
+    let scratch = Scratch::new();
+    let ctx = egui::Context::default();
+    let mut import = open(&targets(&scratch), data_folder(&scratch), &ctx);
+    assert!(matches!(import.view(), View::Working(Work::Reading)));
+    settle(&mut import, &ctx, matched);
+    assert!(matches!(import.view(), View::Content(content) if content.step == Step::Choose));
+}
+
+#[test]
 fn a_welcome_with_nothing_to_bring_says_why() {
     let scratch = Scratch::new();
     let ctx = egui::Context::default();

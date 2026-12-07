@@ -125,6 +125,26 @@ pub fn key_stays_stored() -> &'static str {
     }
 }
 
+/// Where the Setup Assistant says the keys it takes are kept, as one of its promises.
+pub fn keys_stay_hint() -> &'static str {
+    if cfg!(target_os = "macos") {
+        tr!("Keys stay in your Keychain")
+    } else if cfg!(windows) {
+        tr!("Keys stay in Windows Credential Manager")
+    } else {
+        tr!("Keys stay in secure storage")
+    }
+}
+
+/// Where to go to finish setting up later, under the Setup Assistant's last page.
+pub fn setup_again_hint() -> &'static str {
+    if cfg!(target_os = "macos") {
+        tr!("Finish the rest any time from Help ▸ Setup Assistant… or in Settings.")
+    } else {
+        tr!("Finish the rest any time from Settings ▸ About.")
+    }
+}
+
 /// The hint under a credential field that already holds a key.
 pub fn credential_saved_hint() -> &'static str {
     if cfg!(target_os = "macos") {
@@ -509,6 +529,7 @@ mod tests {
     /// Every wording above that can name the machine or its secret store.
     fn machine_wordings() -> Vec<String> {
         vec![
+            keys_stay_hint().to_string(),
             ai_server_url_hint().to_string(),
             ai_plain_http_refused().to_string(),
             ai_history_hint().to_string(),
@@ -560,6 +581,7 @@ mod tests {
                 credential_stored_hint(),
                 key_stays_stored(),
                 credential_saved_hint(),
+                setup_again_hint(),
             ]
             .map(str::to_owned)
             .into_iter()

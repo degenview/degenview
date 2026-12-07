@@ -132,6 +132,25 @@ impl Clicker {
         }
     }
 
+    /// The context the screen draws with, for a test that sets focus or an image loader up.
+    pub(crate) fn context(&self) -> egui::Context {
+        self.screen.ctx.clone()
+    }
+
+    /// Every text of the last frame.
+    pub(crate) fn words(&self) -> Vec<String> {
+        self.texts.iter().map(|(text, _)| text.clone()).collect()
+    }
+
+    /// Where every text reading `shown` was painted on the last frame.
+    pub(crate) fn rects_of(&self, shown: &str) -> Vec<egui::Rect> {
+        self.texts
+            .iter()
+            .filter(|(text, _)| text == shown)
+            .map(|(_, rect)| *rect)
+            .collect()
+    }
+
     pub(crate) fn popup_open(&self) -> bool {
         egui::Popup::is_any_open(&self.screen.ctx)
     }

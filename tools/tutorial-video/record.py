@@ -27,6 +27,8 @@ import drive
 from common import DATA_DIR, REPO, app_window, load_tutorial, narration_length, swift_tool, work_dir
 
 LEAD, TAIL, GAP = 1.5, 2.0, 0.45     # seconds before the first beat, after the last, after each sentence
+# The saved name of every Setup Assistant step (`StepKey::key`): seeded as shown, so no recording opens it.
+SETUP_STEPS = ["alpaca", "oanda", "tiingo", "coinmarketcap", "sec-edgar", "icloud-sync", "tradingview"]
 STAGING = Path.home() / "Library/Group Containers/group.com.apple.screencapture/ScreenRecordings"
 
 
@@ -61,7 +63,9 @@ def seed_home(tutorial, home):
     store.execute("CREATE TABLE IF NOT EXISTS tab (id TEXT PRIMARY KEY, position INTEGER NOT NULL, payload TEXT NOT NULL)")
     store.execute("CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     store.execute("INSERT INTO tab VALUES (?, 0, ?)", (str(tutorial.TAB["id"]), json.dumps(tutorial.TAB)))
-    store.executemany("INSERT INTO setting VALUES (?, ?)", tutorial.SETTINGS.items())
+    # Every Setup Assistant step counts as shown, so the recording never opens the assistant.
+    settings = {"setup.seen": json.dumps(SETUP_STEPS), **tutorial.SETTINGS}
+    store.executemany("INSERT INTO setting VALUES (?, ?)", settings.items())
     store.commit()
     store.close()
 

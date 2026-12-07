@@ -1093,6 +1093,19 @@ mod tests {
     }
 
     #[test]
+    fn a_new_tab_opens_a_window_when_the_last_one_closed() {
+        let host = TabWindowHost::restore([1], Placement::default());
+        let closed = host.focused_window().unwrap();
+        host.close_tab(1);
+        // The closed window's id lingers in the focus order; it must not count as focused.
+        assert_eq!(host.focused_window(), None);
+        host.add_tab(2);
+        let reopened = host.focused_window().expect("a window holds the new tab");
+        assert_ne!(reopened, closed);
+        assert_eq!(host.window_of(2), Some(reopened));
+    }
+
+    #[test]
     fn new_tabs_join_the_window_in_front() {
         let host = TabWindowHost::restore([1, 2], Placement::default());
         host.apply(
