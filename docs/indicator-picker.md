@@ -48,8 +48,9 @@ a portfolio card is not a target) through `apply_indicator_action`, so undo is o
 The bar's script button (⌃⌘S / Ctrl+B) opens it on **My scripts** with the open script selected and
 badged "In editor". It is the only place to list, open, rename or delete scripts.
 
-- **Sidebar**: Yours (Favorites, Recents, My scripts, Indicators, Strategies, Libraries), Library
-  (Discover, All scripts), Families. No native built-ins: they have no source to edit.
+- **Sidebar**: Yours (Favorites, Recents, My scripts, Indicators, Strategies, Libraries), Built-in
+  (Overlays, Separate pane: the bundled ones), Library (Discover, All scripts), Families. No native
+  built-ins: they have no source to edit.
 - Search also reads script sources (`catalog::Depth::Sources`), ranked after name and alias matches.
   Saved scripts come before bundled ones, so typing "rsi" and Return opens yours.
 - A **bundled** indicator is read only, so choosing it saves an editable copy in the Scripts folder
