@@ -869,3 +869,26 @@ fn a_search_that_dies_leaves_the_symbol_unmatched_not_waiting() {
         &Match::Unmatched(Unmatched::Unreachable)
     );
 }
+
+#[test]
+fn a_stock_without_an_alpaca_key_is_matched_on_yahoo() {
+    let mut matching = Matching::new(search());
+    let ctx = egui::Context::default();
+    let mut mappings = Mappings::default();
+    let wanted = [tv("NASDAQ:AAPL")];
+    wait_until("never matched", || {
+        let answered = mappings.has_answer(&wanted[0]);
+        if !answered {
+            matching.poll(&wanted, &mut mappings, &ctx);
+        }
+        answered
+    });
+    let Match::OtherProvider { market, needs_key } = mappings.status(&wanted[0]) else {
+        panic!("{:?}", mappings.status(&wanted[0]));
+    };
+    assert_eq!(
+        (market.source, market.symbol.as_str()),
+        (degenview_market_core::DataSource::Yahoo, "AAPL")
+    );
+    assert!(needs_key);
+}
