@@ -164,6 +164,26 @@ mod tests {
         }
     }
 
+    /// Run with `cargo test --lib quote_stream::tests::live_bitstamp -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_bitstamp_ticks_each_market_from_its_trades() {
+        use std::collections::HashSet;
+        use std::time::{Duration, Instant};
+        let products = ["BTCUSD", "ETHUSD"];
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let _socket = connect(DataSource::Bitstamp, &products, sender);
+        let mut heard = HashSet::new();
+        let deadline = Instant::now() + Duration::from_secs(90);
+        while Instant::now() < deadline && heard.len() < products.len() {
+            if let Ok(tick) = receiver.recv_timeout(Duration::from_secs(1)) {
+                assert!(tick.quote.price > 0.0, "{tick:?}");
+                heard.insert(tick.product_id);
+            }
+        }
+        assert_eq!(heard.len(), products.len(), "{heard:?}");
+    }
+
     /// Run with `cargo test --lib quote_stream::tests::live_biquote -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the network"]

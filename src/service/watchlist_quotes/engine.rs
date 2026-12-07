@@ -133,6 +133,9 @@ pub struct Engine {
     /// For markets whose ticks carry no market state: whether the last poll called each shut,
     /// and when it answered.
     polled_states: HashMap<String, (bool, i64)>,
+    /// The last quote polled of each market that is polled beside its socket, and when it
+    /// answered: what a tick is compared with, and completed from.
+    polls: HashMap<String, (SourceQuote, i64)>,
     /// When each remembered market stopped being asked for (see `Config::idle_grace_ms`).
     idle_since: HashMap<String, i64>,
     last_prune_ms: i64,
@@ -156,6 +159,7 @@ impl Engine {
             stream_subscribed_at: HashMap::new(),
             stream_references: HashMap::new(),
             polled_states: HashMap::new(),
+            polls: HashMap::new(),
             idle_since: HashMap::new(),
             last_prune_ms: i64::MIN / 2,
             supplies: DataSource::ALL
@@ -380,6 +384,7 @@ impl Engine {
             .chain(self.stream_subscribed_at.keys())
             .chain(self.stream_references.keys())
             .chain(self.polled_states.keys())
+            .chain(self.polls.keys())
             .chain(self.unresolved_chains.iter())
             .cloned()
             .collect();
@@ -407,6 +412,7 @@ impl Engine {
             self.stream_subscribed_at.remove(key);
             self.stream_references.remove(key);
             self.polled_states.remove(key);
+            self.polls.remove(key);
             self.unresolved_chains.remove(key);
         }
         self.book.remove(&expired);
@@ -420,6 +426,7 @@ impl Engine {
             + self.stream_subscribed_at.len()
             + self.stream_references.len()
             + self.polled_states.len()
+            + self.polls.len()
             + self.unresolved_chains.len()
             + self.idle_since.len()
     }
@@ -598,10 +605,15 @@ impl Engine {
             self.polled_states.remove(key);
             if let Some(quote) = outcome.quotes.get(request.symbol.as_str()) {
                 let quote = self.with_stream_reference(planned.listing, key, *quote, now);
-                updates.insert(
-                    key.clone(),
-                    WatchlistQuote::from_source((request.symbol.as_str(), source), &quote, now),
-                );
+                let mut row =
+                    WatchlistQuote::from_source((request.symbol.as_str(), source), &quote, now);
+                if quote.trade_time_unknown {
+                    row.timestamp_ms = self.traded_by(key, &quote);
+                }
+                updates.insert(key.clone(), row);
+                if source.polls_beside_its_stream() {
+                    self.polls.insert(key.clone(), (quote, now));
+                }
                 self.received.insert(key.clone(), now);
                 self.rejected.remove(key);
                 if source.ticks_lack_market_state() {
@@ -641,6 +653,45 @@ impl Engine {
             self.known.insert(key.clone(), quote.clone());
         }
         self.book.apply(updates);
+    }
+
+    /// A time by which `polled`'s price had traded, for an answer that does not give one: that of
+    /// the same price already shown, else the poll before it where the price has moved since.
+    fn traded_by(&self, key: &str, polled: &SourceQuote) -> Option<i64> {
+        let shown = self
+            .known
+            .get(key)
+            .filter(|shown| shown.last == Some(polled.price))
+            .and_then(|shown| shown.timestamp_ms);
+        shown.or_else(|| {
+            let (before, _) = self.polls.get(key)?;
+            before.timestamp_ms.filter(|_| before.price != polled.price)
+        })
+    }
+
+    /// A tick set against the last poll of its market; `None` for one the poll already saw,
+    /// which was queued while it ran and would roll the row back.
+    fn since_poll(
+        &self,
+        source: DataSource,
+        key: &str,
+        mut tick: SourceQuote,
+        now: i64,
+    ) -> Option<SourceQuote> {
+        let Some((poll, answered)) = self.polls.get(key) else {
+            return Some(tick);
+        };
+        if let (Some(traded), Some(polled)) = (tick.timestamp_ms, poll.timestamp_ms)
+            && traded < polled
+        {
+            return None;
+        }
+        if source.ticks_are_bare_trades() && now - answered <= self.config.stream_reference_ms {
+            tick.previous_day_price = poll.previous_day_price;
+            tick.volume_24h = poll.volume_24h;
+            tick.volume_kind = poll.volume_kind;
+        }
+        Some(tick)
     }
 
     /// `quote` of a streamed market with the price a day ago its last tick gave, when REST gives
@@ -734,7 +785,9 @@ impl Engine {
             }) else {
                 continue;
             };
-            let mut quote = tick.quote;
+            let Some(mut quote) = self.since_poll(tick.source, key, tick.quote, now) else {
+                continue;
+            };
             if tick.source.ticks_lack_market_state() {
                 // Until a recent poll says how the market stands, a tick is not shown: a price
                 // taken for an open market's may fill a paper order.
@@ -2078,6 +2131,78 @@ mod tests {
         assert_eq!(
             ticked(1.4, T0 + 60_000).and_then(|(last, _)| last),
             Some(1.3)
+        );
+    }
+
+    /// Polls `engine`'s one Bitstamp market as its ticker answers: at `at`, with no trade's time.
+    fn bitstamp_poll(engine: &Mutex<Engine>, price: f64, at: i64) {
+        let planned = lock(engine).plan(at).remove(0);
+        let quote = SourceQuote {
+            price,
+            previous_day_price: Some(100.0),
+            volume_24h: Some(7.0),
+            timestamp_ms: Some(at),
+            trade_time_unknown: true,
+            ..SourceQuote::default()
+        };
+        let outcome = Outcome::from_quotes([("BTCUSD".to_owned(), quote)].into());
+        lock(engine).apply(&planned, &outcome, at);
+    }
+
+    fn bitstamp_trade(engine: &Mutex<Engine>, price: f64, traded: i64, now: i64) {
+        let mut ticked = tick("BTCUSD", price, None);
+        ticked.source = DataSource::Bitstamp;
+        ticked.quote.timestamp_ms = Some(traded);
+        lock(engine).receive_ticks(vec![ticked], now);
+    }
+
+    #[test]
+    fn a_price_is_dated_only_by_what_shows_when_it_traded() {
+        let (engine, book, _provider) = setup();
+        let btc = id(DataSource::Bitstamp, "BTCUSD");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        let row = || {
+            let row = book.get(&btc).expect("a row");
+            (row.last, row.timestamp_ms, row.freshness)
+        };
+        // A last price that may be days old is shown, and has no time a price alert could take.
+        bitstamp_poll(&engine, 110.0, T0);
+        assert_eq!(row(), (Some(110.0), None, Freshness::Live));
+        bitstamp_poll(&engine, 110.0, T0 + 10_000);
+        assert_eq!(row(), (Some(110.0), None, Freshness::Live));
+        // It moved, so it traded after the answer that had the old price.
+        bitstamp_poll(&engine, 111.0, T0 + 20_000);
+        assert_eq!(row().1, Some(T0 + 10_000));
+        // A trade gives its own time, which an answer repeating its price keeps.
+        bitstamp_trade(&engine, 112.0, T0 + 24_000, T0 + 24_100);
+        assert_eq!(row().1, Some(T0 + 24_000));
+        bitstamp_poll(&engine, 112.0, T0 + 30_000);
+        assert_eq!(row().1, Some(T0 + 24_000));
+    }
+
+    #[test]
+    fn a_trade_queued_while_a_poll_ran_does_not_roll_the_row_back() {
+        let (engine, book, _provider) = setup();
+        let btc = id(DataSource::Bitstamp, "BTCUSD");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        bitstamp_poll(&engine, 110.0, T0 + 10_000);
+        let polled = book.get(&btc);
+        bitstamp_trade(&engine, 90.0, T0 + 9_900, T0 + 10_100);
+        assert_eq!(book.get(&btc), polled, "the answer already saw that trade");
+
+        bitstamp_trade(&engine, 120.0, T0 + 10_200, T0 + 10_300);
+        let row = book.get(&btc).expect("a row");
+        assert_eq!(
+            (row.last, row.change, row.volume),
+            (Some(120.0), Some(20.0), Some(7.0))
+        );
+
+        let long_after = T0 + 10_000 + Config::default().stream_reference_ms + 1;
+        bitstamp_trade(&engine, 130.0, long_after, long_after);
+        let row = book.get(&btc).expect("a row");
+        assert_eq!(
+            (row.last, row.change, row.volume),
+            (Some(130.0), None, None)
         );
     }
 

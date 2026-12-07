@@ -240,6 +240,30 @@ mod tests {
         assert!(heard.last().is_some_and(|at| *at > 60));
     }
 
+    /// Run with `cargo test --lib live::tests::live_bitstamp -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_bitstamp_trades_build_the_forming_candle() {
+        let feed = connect(
+            DataSource::Bitstamp,
+            &["BTCUSD"],
+            Timeframe::MINUTE_1,
+            Notify::new(|| {}),
+        )
+        .expect("Bitstamp streams trades");
+        assert!(feed.partial);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            if let Some((symbol, kline)) = feed.inbox.drain().pop() {
+                assert_eq!(symbol, "BTCUSD");
+                assert!(kline.low <= kline.close && kline.close <= kline.high);
+                return;
+            }
+            assert!(std::time::Instant::now() < deadline, "no trade in 60 s");
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+
     /// Run with `cargo test --lib live::tests::live_okx -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the network"]
