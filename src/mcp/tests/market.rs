@@ -46,6 +46,7 @@ impl QuoteProvider for OneMarket {
                             degenview_market_core::market::quote::VolumeKind::QuoteCurrency,
                         ),
                         timestamp_ms: None,
+                        trade_time_unknown: false,
                         extended: None,
                         market_closed: false,
                     },

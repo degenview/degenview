@@ -98,6 +98,7 @@ fn parse(
                     .then(|| extended_quote(symbol, entry, price))
                     .flatten(),
                 market_closed: false,
+                trade_time_unknown: false,
             },
         );
     }

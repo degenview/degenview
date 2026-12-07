@@ -99,10 +99,17 @@ impl DataSource {
     }
 
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
-    /// Tiingo's poll is what downloads the history it keeps, and biquote's socket says neither
-    /// whether a market is open nor what its day's change is measured from.
+    /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
+    /// whether a market is open nor what its day's change is measured from, and Bitstamp's
+    /// carries trades alone.
     pub fn polls_beside_its_stream(self) -> bool {
-        self.answers_from_kept_prices() || self == Self::Biquote
+        self.answers_from_kept_prices() || matches!(self, Self::Biquote | Self::Bitstamp)
+    }
+
+    /// Whether a tick of this source's socket is a trade and nothing else: the day's figures
+    /// beside it are the last poll's.
+    pub fn ticks_are_bare_trades(self) -> bool {
+        self == Self::Bitstamp
     }
 
     /// Whether a tick of this source's socket does not say whether its market is open, so only

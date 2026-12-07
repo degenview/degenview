@@ -14,7 +14,7 @@
 use super::{Biquote, DAY_MS, klines};
 use crate::venue::socket::{Keepalive, Session};
 use crate::venue::streams::{
-    CandleSockets, CandleStream, QuoteStream, StreamTick, TickFinisher, TickParser,
+    CandleSockets, CandleStream, QuoteStream, StreamTick, TickFinisher, TickParser, see_price,
 };
 use crate::venue::ticker::number;
 use degenview_market_core::calendar::parse_iso8601;
@@ -146,34 +146,15 @@ fn day_of(symbol: &str, at_ms: i64) -> i64 {
     if sunday && joined { day + 1 } else { day }
 }
 
-/// Takes `tick` into what was seen of the `base` bar of its market: the bar as it stands, or
-/// `None` for a tick of an earlier bar than the one held.
+/// Takes `tick` into what was seen of the `base` bar of its market ([`see_price`]).
 fn see(seen: &mut HashMap<String, Kline>, base: Timeframe, tick: Tick) -> Option<(String, Kline)> {
     let open_time = if base == Timeframe::DAY_1 {
         day_of(&tick.symbol, tick.at_ms) * DAY_MS
     } else {
         tick.at_ms - tick.at_ms.rem_euclid(base.nominal_ms())
     };
-    let bar = match seen.get(&tick.symbol) {
-        Some(bar) if bar.open_time > open_time => return None,
-        Some(bar) if bar.open_time == open_time => Kline {
-            high: bar.high.max(tick.price),
-            low: bar.low.min(tick.price),
-            close: tick.price,
-            ..bar.clone()
-        },
-        _ => Kline {
-            open_time,
-            close_time: open_time + base.nominal_ms() - 1,
-            open: tick.price,
-            high: tick.price,
-            low: tick.price,
-            close: tick.price,
-            volume: 0.0,
-        },
-    };
-    seen.insert(tick.symbol.clone(), bar.clone());
-    Some((tick.symbol, bar))
+    let close_time = open_time + base.nominal_ms() - 1;
+    see_price(seen, tick.symbol, (open_time, close_time), tick.price)
 }
 
 impl CandleStream for Biquote {
