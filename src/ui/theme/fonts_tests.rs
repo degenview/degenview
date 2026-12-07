@@ -14,6 +14,8 @@ const INTER: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
 const NOTO: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSymbols2-subset.ttf");
 const NOTO_SC: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSC-language-names.otf");
 const NOTO_SC_LICENCE: &str = include_str!("../../../assets/fonts/OFL-NotoSansSC.txt");
+const DEVANAGARI: &[u8] = include_bytes!("../../../assets/fonts/NotoSansDevanagari-Regular.ttf");
+const DEVANAGARI_LICENCE: &str = include_str!("../../../assets/fonts/OFL-NotoSansDevanagari.txt");
 const JETBRAINS_LICENCE: &str = include_str!("../../../assets/fonts/OFL-JetBrainsMono.txt");
 const INTER_LICENCE: &str = include_str!("../../../assets/fonts/OFL-Inter.txt");
 const NOTO_LICENCE: &str = include_str!("../../../assets/fonts/OFL-NotoSansSymbols2.txt");
@@ -78,6 +80,21 @@ fn the_language_names_font_is_the_file_the_readme_describes() {
 }
 
 #[test]
+fn the_devanagari_font_is_the_file_the_readme_describes() {
+    let line = FONTS_README
+        .lines()
+        .find(|line| line.starts_with("sha256 ") && line.contains("NotoSansDevanagari"))
+        .expect("the README states the file's hash");
+    assert!(
+        line.contains(&sha256(DEVANAGARI)),
+        "{} vs {line}",
+        sha256(DEVANAGARI)
+    );
+    assert!(FONTS_README.contains("184,228 bytes"));
+    assert_eq!(DEVANAGARI.len(), 184_228);
+}
+
+#[test]
 fn the_licence_texts_are_the_ofl_with_the_right_copyright() {
     for (text, holder) in [
         (
@@ -86,6 +103,10 @@ fn the_licence_texts_are_the_ofl_with_the_right_copyright() {
         ),
         (NOTO_LICENCE, "Copyright 2022 The Noto Project Authors"),
         (NOTO_SC_LICENCE, "Copyright 2014-2021 Adobe"),
+        (
+            DEVANAGARI_LICENCE,
+            "Copyright 2022 The Noto Project Authors",
+        ),
         (
             INTER_LICENCE,
             "Copyright (c) 2016 The Inter Project Authors",
@@ -122,6 +143,8 @@ fn the_readmes_name_the_fonts_their_licence_and_their_files() {
             "OFL-Inter.txt",
             "Noto Sans SC",
             "OFL-NotoSansSC.txt",
+            "Noto Sans Devanagari",
+            "OFL-NotoSansDevanagari.txt",
             "The Inter Project Authors",
             "The JetBrains Mono Project Authors",
             "The Noto Project Authors",
@@ -153,6 +176,8 @@ fn every_file_the_readmes_point_at_exists() {
         "assets/fonts/Inter-Regular.ttf",
         "assets/fonts/NotoSansSC-language-names.otf",
         "assets/fonts/OFL-NotoSansSC.txt",
+        "assets/fonts/NotoSansDevanagari-Regular.ttf",
+        "assets/fonts/OFL-NotoSansDevanagari.txt",
         "assets/fonts/OFL-Inter.txt",
         "assets/fonts/OFL-JetBrainsMono.txt",
         "assets/fonts/OFL-NotoSansSymbols2.txt",
@@ -188,6 +213,10 @@ fn the_licence_texts_ship_with_every_kind_of_download() {
             text.contains("OFL-NotoSansSC.txt"),
             "{what}: Noto Sans SC's licence"
         );
+        assert!(
+            text.contains("OFL-NotoSansDevanagari.txt"),
+            "{what}: Noto Sans Devanagari's licence"
+        );
     }
     assert!(BUNDLE_SCRIPT.contains("Contents/Resources/Licenses"));
     assert!(FLATPAK.contains("/app/share/licenses/es.nico.degenview"));
@@ -195,6 +224,7 @@ fn the_licence_texts_ship_with_every_kind_of_download() {
     assert_eq!(RELEASE.matches("OFL-JetBrainsMono.txt").count(), 2);
     assert_eq!(RELEASE.matches("OFL-Inter.txt").count(), 2);
     assert_eq!(RELEASE.matches("OFL-NotoSansSC.txt").count(), 2);
+    assert_eq!(RELEASE.matches("OFL-NotoSansDevanagari.txt").count(), 2);
 }
 
 #[test]
@@ -286,6 +316,34 @@ fn what_the_bundled_font_lacks_falls_back_to_the_rest_of_the_chain() {
             let width = ui.fonts_mut(|fonts| fonts.glyph_width(&font, symbol));
             assert!(width > 0.0 && (width - tofu).abs() > 0.01, "{symbol} draws");
         }
+    })
+    .textures_delta
+    .clear();
+}
+
+/// Devanagari is only right shaped: the vowel sign I is written after its consonant and drawn
+/// before it, and a virama joins two consonants into one form.
+#[test]
+fn devanagari_is_shaped_not_set_letter_by_letter() {
+    let ctx = context();
+    let font = egui::FontId::new(40.0, egui::FontFamily::Proportional);
+    ctx.run_ui(egui::RawInput::default(), |ui| {
+        let layout = |text: &str| {
+            ui.fonts_mut(|fonts| {
+                fonts.layout_no_wrap(text.to_owned(), font.clone(), egui::Color32::WHITE)
+            })
+        };
+        // "कि" is क then ि: the sign's glyph (drawn first) takes the left side.
+        let ki = layout("कि");
+        let glyphs = &ki.rows[0].row.glyphs;
+        let sign_first = glyphs[0].uv_rect.size.x > 0.0 && glyphs[0].pos.x < glyphs[1].pos.x;
+        assert!(sign_first, "{glyphs:?}");
+        assert!(
+            glyphs[0].advance_width < layout("क").size().x * 0.8,
+            "the first glyph is the narrow vowel sign, not the consonant: {glyphs:?}"
+        );
+        // "क्ष" is one conjunct, narrower than its two consonants side by side.
+        assert!(layout("क्ष").size().x < layout("कष").size().x * 0.85);
     })
     .textures_delta
     .clear();

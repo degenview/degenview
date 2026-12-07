@@ -17,7 +17,7 @@ The pieces are the standard ones, so a translator's tools and a new engineer's e
 shared date helpers (`ui::kit::time_text`, `i18n::datetime`, Settings ▸ Appearance) are translated.
 **Spanish (Spain)** (`assets/locales/es.po`, tag `es`) was the first translation, **Simplified
 Chinese** (`assets/locales/zh.po`, tag `zh`) the second and **German** (`assets/locales/de.po`, tag
-`de`) the third, so the language card shows in release builds too; it hides itself whenever only one
+`de`) the third, followed by **Russian** (`ru`) and **Hindi** (`assets/locales/hi.po`, tag `hi`), so the language card shows in release builds too; it hides itself whenever only one
 language is offered. The rest of the
 interface is still English literals; moving it over, directory by directory, is the next step.
 
@@ -113,7 +113,8 @@ month name in a sentence. The language's own order, names and separators come fr
 - Times are on a 24-hour clock in every language, as a trading app shows them. `month_day_clock` is the
   one place that follows the language's own clock (the alert drawer).
 - ICU writes U+202F before "PM"; it is turned into a plain space, because fonts rarely have it.
-- Weekday initials are the first letter of the language's short name, capitalised.
+- Weekday initials are CLDR's narrow stand-alone names (`M`, `一`, `सो`), never the first letter of a
+  longer name.
 - Relative time ("5 min. ago") stays `tr_n!` messages: ICU4X has no stable formatter for it.
 
 ## Languages
@@ -229,7 +230,7 @@ verification are in [Translation](agent-guides/translation.md). The steps for th
 
 ### Packaging that names languages
 
-Spanish, Simplified Chinese and German are listed in each of these (the macOS bundle, the Windows installer,
+Spanish, Simplified Chinese, German, Russian and Hindi are listed in each of these (the macOS bundle, the Windows installer,
 the Flatpak metainfo and desktop entry); a language added later is added to each, as follows:
 
 - **macOS bundle** (`tools/bundle.sh` writes both `Info.plist` files). Add `CFBundleDevelopmentRegion`
@@ -317,6 +318,22 @@ its capital inside a sentence, which is why a name put into one goes through `i1
 instead of `to_lowercase`. It was looked at in real windows on Linux (Fedora, GNOME), macOS (menu
 bar and window) and Windows 11 on ARM64 (language switch and restart, settings pages, installer),
 and has had no native speaker's review.
+
+### Hindi
+
+`assets/locales/hi.po` is standard Hindi of India, tagged `hi` (`hi-IN` reaches it; `hi-Latn`, romanised
+Hindi, follows CLDR to English). It addresses the reader with आप, writes the polite imperative on buttons
+and hints, ends full sentences with the danda, and keeps Western digits. Words traders and software users
+say in English are written in Devanagari (चार्ट, वॉचलिस्ट, लॉन्ग, शॉर्ट, स्टॉप लॉस); names,
+abbreviations and formats stay in Latin. The macOS menu bar takes Apple's Hindi names (फ़ाइल, संपादन,
+दृश्य, विंडो, सहायता). Plural form 0 covers both 0 and 1 (`plural=(n > 1)`). It has had no native
+speaker's review.
+
+Devanagari needs text shaping (the vowel sign ि is drawn before its consonant, a virama joins
+consonants), which egui does with `harfrust`; `devanagari_is_shaped_not_set_letter_by_letter` checks it.
+The font is the bundled Noto Sans Devanagari (`assets/fonts`), in every interface language, so a name
+typed in Hindi draws too. Text cut to a length by `char` may end inside a syllable. Hindi input methods
+are unchecked.
 
 ## Not done yet
 

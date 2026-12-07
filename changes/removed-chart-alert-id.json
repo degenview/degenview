@@ -7,7 +7,8 @@
       "de": "Nach einem Neustart übernimmt ein neuer Chart nicht mehr die Skript-Alarme eines entfernten Charts.",
       "es": "Tras reiniciar, un gráfico nuevo ya no hereda las alertas de script de un gráfico que quitaste.",
       "ru": "После перезапуска новый график больше не перенимает скриптовые оповещения удалённого графика.",
-      "zh": "重启后，新图表不会再接手已移除图表的脚本提醒。"
+      "zh": "重启后，新图表不会再接手已移除图表的脚本提醒。",
+      "hi": "रीस्टार्ट के बाद नया चार्ट अब हटाए गए चार्ट के स्क्रिप्ट अलर्ट नहीं ले लेता।"
     }
   }
 ]

@@ -6165,7 +6165,6 @@ msgid "Earnings yield"
 msgstr ""
 
 #: src/pine_studio/ai/prompt.rs
-#: src/pine_studio/menu_bar/mod.rs
 #: src/ui/alert/center.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/transactions.rs
@@ -16527,7 +16526,6 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/style.rs
-#: src/ui/replay/bar.rs
 msgid "Start"
 msgstr ""
 
@@ -23863,6 +23861,7 @@ msgid "log"
 msgstr ""
 
 #: src/native_bridge.rs
+#: src/pine_studio/menu_bar/mod.rs
 msgctxt "menu bar"
 msgid "Edit"
 msgstr ""
@@ -24189,6 +24188,11 @@ msgstr ""
 #: src/ui/window/update_sheet/mod.rs
 msgctxt "release notes heading"
 msgid "New"
+msgstr ""
+
+#: src/ui/replay/bar.rs
+msgctxt "replay button"
+msgid "Start"
 msgstr ""
 
 #: src/pine_studio/ai/review_view.rs
