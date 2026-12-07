@@ -24709,3 +24709,7 @@ msgstr "У капитализации крипторынка нет торгуе
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Crypto market cap"
 msgstr "Капитализация крипторынка"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "Данные сайта CoinMarketCap (неофициальные)"

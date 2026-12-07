@@ -22761,3 +22761,7 @@ msgstr "加密市值没有可交易的价格，模拟交易会跳过它们。"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Crypto market cap"
 msgstr "加密市值"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "CoinMarketCap 网站数据（非官方）"

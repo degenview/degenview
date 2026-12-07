@@ -150,12 +150,12 @@ impl Key {
 }
 
 /// Whether `result` is a stock or index whose ticker is `needle`, where the ticker is not also a
-/// well-known coin's. A crypto market cap (`TOTAL`) is one: it is no coin's market, whatever
-/// markets carry its name.
+/// well-known coin's. A crypto market cap (`TOTAL`) is an index: it is no coin's market, whatever
+/// markets carry its name. Only the stock sources' own markets are named by their ticker alone;
+/// an index, future or currency pair is named by any of its tickers (`is_index_ticker`).
 fn is_named_stock(result: &SearchResult, needle: &str) -> bool {
-    let named = result.source.trades_us_session()
-        && (normalize(result.ticker()) == needle || is_index_ticker(result, needle));
-    (named || is_crypto_cap_ticker(result, needle))
+    (result.source.trades_us_session() && normalize(result.ticker()) == needle
+        || is_index_ticker(result, needle))
         && !COINS.iter().any(|coin| normalize(coin.ticker) == needle)
 }
 

@@ -23060,3 +23060,7 @@ msgstr "क्रिप्टो मार्केट कैप की को�
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Crypto market cap"
 msgstr "क्रिप्टो मार्केट कैप"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "CoinMarketCap वेबसाइट का डेटा (अनौपचारिक)"

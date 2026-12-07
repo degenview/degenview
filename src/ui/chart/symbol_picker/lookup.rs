@@ -326,7 +326,7 @@ mod tests {
                 "Hyperliquid",
                 "DEXScreener",
                 "CoinGecko",
-                "Crypto market cap",
+                "CRYPTOCAP",
                 "Alpaca",
                 "Yahoo Finance",
                 "Tiingo",

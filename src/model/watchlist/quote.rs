@@ -5,6 +5,7 @@ use crate::format::in_currency;
 use crate::i18n::{tr, tr_c};
 use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::session::forex;
@@ -257,6 +258,14 @@ pub fn maximum_price_age_secs((symbol, source): (&str, DataSource)) -> i64 {
     }
 }
 
+/// How old the newest reading of a crypto market cap is allowed to be, which is also how old its
+/// own time is when a price alert judges it. The readings are one `FINEST_SPACING_MS` (five
+/// minutes) apart, so the newest is up to a spacing old on the day it is new, and then the website
+/// publishes it some minutes after its time, the kept window serves it for a minute and the row
+/// is polled once a minute: two spacings hold all of that, where a bound under the spacing would
+/// call every reading stale and never let an alert judge a price.
+const CRYPTO_CAP_PRICE_AGE_SECS: i64 = 2 * crypto_cap::FINEST_SPACING_MS / 1_000;
+
 /// How long after its last refresh a price is still shown as current: a few poll
 /// intervals, so one missed round does not dim a row but a real outage does.
 pub fn maximum_age_secs(source: DataSource) -> i64 {
@@ -280,7 +289,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 120,
-        DataSource::CryptoCap => 180,
+        DataSource::CryptoCap => CRYPTO_CAP_PRICE_AGE_SECS,
         DataSource::CoinMarketCap => 0,
     }
 }
@@ -524,6 +533,23 @@ mod tests {
         // price altogether past the second. Five seconds are left for the request itself.
         assert!(settled + 5 <= crate::model::paper::engine::QUOTE_MAX_AGE_MS / 1_000);
         assert!(settled + 5 <= maximum_age_secs(DataSource::Alpaca));
+    }
+
+    #[test]
+    fn a_crypto_market_caps_newest_reading_is_current_for_longer_than_the_readings_are_apart() {
+        let spacing = crypto_cap::FINEST_SPACING_MS / 1_000;
+        let source = DataSource::CryptoCap;
+        // A reading one spacing old, and a couple of minutes of the website's own lag: a price
+        // alert still judges it, and the row still reads live.
+        let age = spacing + 120;
+        assert!(maximum_price_age_secs(("TOTAL", source)) >= age);
+        assert!(maximum_age_secs(source) >= age);
+        let now = 2_000_000_000_000;
+        let freshness =
+            |age_secs: i64| evaluate_freshness(("TOTAL", source), now - age_secs * 1_000, now);
+        assert_eq!(freshness(age), Freshness::Live);
+        // Two spacings and more is a feed that stopped.
+        assert_eq!(freshness(2 * spacing + 1), Freshness::Stale);
     }
 
     #[test]

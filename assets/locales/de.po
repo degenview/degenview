@@ -23034,3 +23034,7 @@ msgstr "Krypto-Marktkapitalisierungen haben keinen handelbaren Preis, daher läs
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Crypto market cap"
 msgstr "Krypto-Marktkapitalisierung"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "Website-Daten von CoinMarketCap (inoffiziell)"

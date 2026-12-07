@@ -201,14 +201,17 @@ impl CryptoCap {
     }
 
     /// Whether a search for `needle` (as [`normalize`] writes text) finds this index: the start of
-    /// one of its tickers or of its name, or, from three characters, any part of its name.
+    /// one of its tickers or of its name, or, from three characters, the start of a later word of
+    /// its name (and the words after it, so `market cap` finds the caps): never the middle of one,
+    /// so `eth` is Ether's and not Tether's.
     fn is_found_by(&self, needle: &str) -> bool {
-        let name = normalize(self.name);
+        let words: Vec<&str> = self.name.split_whitespace().collect();
+        let from_a_word = |first: usize| normalize(&words[first..].join(" ")).starts_with(needle);
         std::iter::once(self.symbol)
             .chain(self.aliases.iter().copied())
             .any(|ticker| normalize(ticker).starts_with(needle))
-            || name.starts_with(needle)
-            || (needle.len() >= 3 && name.contains(needle))
+            || from_a_word(0)
+            || (needle.len() >= 3 && (1..words.len()).any(from_a_word))
     }
 
     /// Whether the readings need Tether's own market cap ([`with_tether`]) before this index can
@@ -425,10 +428,27 @@ mod tests {
         assert_eq!(found("btc.d"), ["BTC.D"]);
         assert_eq!(found("dominance"), ["BTC.D", "ETH.D", "USDT.D"]);
         assert_eq!(found("tether"), ["USDT.D"]);
+        assert_eq!(found("excluding btc and eth"), ["TOTAL3"]);
         assert_eq!(found("ethereum dominance"), ["ETH.D"]);
         assert_eq!(found("market cap").len(), 3);
         assert!(found("").is_empty());
         assert!(found("AAPL").is_empty());
+    }
+
+    #[test]
+    fn a_name_is_searched_by_the_start_of_its_words_and_never_the_inside_of_one() {
+        // `eth` begins Ether's name and a word of Total3's, and is in the middle of Tether's.
+        assert_eq!(found("eth"), ["TOTAL3", "ETH.D"]);
+        assert_eq!(found("ethereum"), ["ETH.D"]);
+        assert_eq!(found("teth"), ["USDT.D"]);
+        assert!(!found("ether").contains(&"USDT.D"));
+        // A word of the name, from three letters; the middle of a word is no word.
+        assert_eq!(found("dom"), ["BTC.D", "ETH.D", "USDT.D"]);
+        assert!(found("inance").is_empty() && found("tal").is_empty());
+        assert!(found("cap").len() == 3 && found("xcl").is_empty());
+        // Two letters begin a name or a ticker only.
+        assert_eq!(found("to"), ["TOTAL", "TOTAL2", "TOTAL3"]);
+        assert!(found("mi").is_empty());
     }
 
     #[test]

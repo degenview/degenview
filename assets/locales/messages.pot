@@ -3827,6 +3827,10 @@ msgid ""
 "CoinMarketCap charts have no tradable price, so paper trading skips them."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid ""
 "CoinMarketCap works without an API key. Adding one gives DegenView higher API "

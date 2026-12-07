@@ -154,7 +154,8 @@ watchlists.
 
 ## Crypto market caps
 
-`DataSource::CryptoCap` (slug `CRYPTOCAP`, TradingView's exchange name, shown as "Crypto market cap")
+`DataSource::CryptoCap` (slug `CRYPTOCAP`, TradingView's exchange name, which is also its display name: a name, not words;
+the picker's heading for its six is `tr!("Crypto market cap")`)
 lists `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D`, a fixed table in
 `market-core`'s `market::crypto_cap` like Yahoo's stock indices (`CRYPTO_CAPS`: symbol, name, other
 tickers, `Unit`, artwork). Their `syminfo.type` is `index`, `DataSource::is_index` is true, they take
@@ -170,11 +171,24 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   published allowance and no promise to stay: it answers HTTP 200 with its own `status`, whose
   `error_code` is a **string** (`"0"` is success; 400 to 599 is read as that HTTP status, `"500"` is
   "the system is busy"; other codes are a refusal in its own words). The chart says so
-  (`chart_feed_label`: "CoinMarketCap website data (unofficial)"). `TOTAL` is the total cap, `TOTAL2`
+  (`labels::chart_feed`, which writes "CoinMarketCap website data (unofficial)" in the language in use
+  where the core crate has no words). `TOTAL` is the total cap, `TOTAL2`
   its `altcoinMarketCap`, `TOTAL3` the total times one minus both dominances, `BTC.D` and `ETH.D` the
   dominances. Measured 2026-11-21 to 2026-12-07: the daily reading is stamped at some hour of the
-  day (10:10 UTC on 11-18 to 20, 00:55 on 11-30), so the newest five-minute readings follow a coarser
-  series (`with_newest`) and today's candle moves.
+  day (10:10 UTC on 11-18 to 20, 00:55 on 11-30).
+- **What a candle is made of: one rule.** A candle that has **closed** is built from the coarse
+  readings (the ones of the chart's interval) alone, so it never changes again: a closed daily candle
+  is CoinMarketCap's daily snapshot reading or readings in that UTC day, which is few samples for an
+  open, a high, a low and a close. The candle still **open**, the one that holds now, is built from
+  fine readings from the start of its bucket to now, and the coarse readings inside it are dropped so
+  that it is not a mixture (`CryptoCap::with_open_bucket`): five-minute readings for a bucket of up to
+  a week, hourly up to eleven weeks (`Interval::finer_over`: the finest spacing whose readings from
+  the bucket's start fit in two windows), read through the same grid-cached windows as any reading,
+  never a sliding span. A request for them that fails, or a bucket longer than that, leaves the coarse
+  readings standing: no error. So today's high and low cover every reading since 00:00, and
+  yesterday's candle is the same at 00:10, 00:45 and 03:00. When a candle closes it takes the coarse
+  reading's values for its own (a day's candle can differ from the open candle it was a moment before):
+  a script alert that committed that open candle's close at the bucket's end saw the other.
 - **`USDT.D`** is Tether's market cap over the whole market's. The global reading has no figure of
   Tether, so its own history is read from the same website, `/data-api/v3/cryptocurrency/historical?id=825&convertId=2781`
   (hourly or daily points only: five minutes answers an error; the `v3.1` path ignores the time
@@ -189,7 +203,7 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   request. Requests are windows of 2,000 readings on a grid fixed from the epoch (`interval.rs`), at
   most the newest four per chart, so a window that is over is the same request for ever: kept per window
   through the `CacheStore` port (namespaces `crypto_cap_5m`, `crypto_cap_1h`, `crypto_cap_1d`,
-  `crypto_cap_newest`, `crypto_cap_tether_1h`, `crypto_cap_tether_1d`; never renamed), the open window for 60 s,
+  `crypto_cap_tether_1h`, `crypto_cap_tether_1d`; never renamed), the open window for 60 s,
   5 and 30 minutes, a failed request served from what was kept however old. The first candle of a
   series whose first window does not reach the start of the history (2013-04-29) is left out: the
   window cut it. No older-history paging (`Candles::Newest`).

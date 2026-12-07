@@ -22971,3 +22971,7 @@ msgstr "Las capitalizaciones del mercado cripto no tienen un precio operable, as
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Crypto market cap"
 msgstr "Capitalización del mercado cripto"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "Datos del sitio web de CoinMarketCap (no oficiales)"
