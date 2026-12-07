@@ -595,7 +595,7 @@ mod tests {
 
     #[test]
     fn a_yahoo_future_or_currency_pair_imports_under_its_name_and_exports_as_it_came() {
-        let parsed = parse("YAHOO:gc=f\nYAHOO:EURUSD=X\nYAHOO:ES=F\nALPACA:GC=F");
+        let parsed = parse("YAHOO:gc=f\nYAHOO:EURUSD=X\nYAHOO:LE=F\nALPACA:GC=F");
         assert_eq!(
             instruments(&parsed),
             [("YAHOO", "GC=F"), ("YAHOO", "EURUSD=X")]

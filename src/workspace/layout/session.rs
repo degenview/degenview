@@ -13,11 +13,8 @@ use std::collections::HashMap;
 pub(in crate::workspace) struct LayoutSession {
     /// The layout's fingerprint as last saved or opened; `None` until the tab has one.
     pub(super) baseline: Option<LayoutSnapshot>,
-    /// Bumped by every change to a chart's drawings; see `ChartWorkspace::drawings_dirty`.
-    pub(super) drawings_version: u64,
-    pub(super) saved_drawings_version: u64,
-    /// Each chart's drawings as of the last save or open: the common ancestor when the stored
-    /// layout was changed elsewhere (`merge_stored_layout`).
+    /// Each chart's own drawings as of the last save or open: what unsaved ones differ from, and
+    /// the common ancestor when the stored layout was changed elsewhere (`merge_stored_layout`).
     pub(super) saved_drawings: HashMap<u64, MarketDrawings>,
     /// The database state when the stored layout was last merged in (`follow_stored_layout`).
     pub(super) seen_stamp: Option<ChangeStamp>,
@@ -56,11 +53,6 @@ impl LayoutSession {
         self.error = Some(error);
     }
 
-    /// A chart's drawings changed: an Autosave layout now has something to write.
-    pub(in crate::workspace) fn drawings_edited(&mut self) {
-        self.drawings_version += 1;
-    }
-
     /// A name prompt is up, which takes the keyboard.
     pub(in crate::workspace) fn is_prompting(&self) -> bool {
         self.prompt.is_some()
@@ -69,10 +61,5 @@ impl LayoutSession {
     /// The last autosave did not reach disk.
     pub(in crate::workspace) fn autosave_failed(&self) -> bool {
         self.autosave.failed
-    }
-
-    #[cfg(test)]
-    pub(in crate::workspace) fn drawings_version(&self) -> u64 {
-        self.drawings_version
     }
 }
