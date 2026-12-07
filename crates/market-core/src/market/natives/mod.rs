@@ -458,12 +458,13 @@ impl DataSource {
         }
     }
 
-    /// The hours a stock's menu lists: all of them where its provider has a choice at all, since
-    /// Alpaca shows the ones another lacks ([`Self::session_market`]).
+    /// The hours a stock's menu lists: all of them where its provider has a choice and Alpaca
+    /// can show the ones it lacks ([`Self::session_market`]).
     pub fn session_choices(self, symbol: &str) -> &'static [SessionMode] {
         use SessionMode::{Extended, Hours23, Hours24, Regular};
-        if self.sessions(symbol).is_empty() {
-            &[]
+        let own = self.sessions(symbol);
+        if own.is_empty() || (self != Self::Alpaca && alpaca_name(symbol).is_none()) {
+            own
         } else {
             &[Regular, Extended, Hours24, Hours23]
         }
@@ -475,8 +476,7 @@ impl DataSource {
         if self.sessions(symbol).contains(&session) {
             Some((self, symbol.to_owned()))
         } else if self.session_choices(symbol).contains(&session) {
-            // Yahoo writes a share class `BRK-B`, Alpaca `BRK.B`.
-            Some((Self::Alpaca, symbol.replace('-', ".")))
+            Some((Self::Alpaca, alpaca_name(symbol)?))
         } else {
             None
         }
@@ -600,6 +600,16 @@ impl DataSource {
             Self::Biquote => false,
             _ => true,
         }
+    }
+}
+
+/// What Alpaca calls a stock Yahoo calls `symbol`. A share class is `BRK-B` there and `BRK.B`
+/// here; preferred shares and warrants (`BAC-PL`, `-WT`) are spelled by other rules, so none.
+fn alpaca_name(symbol: &str) -> Option<String> {
+    match symbol.split_once('-') {
+        None => Some(symbol.to_owned()),
+        Some((root, class)) if class.len() == 1 => Some(format!("{root}.{class}")),
+        Some(_) => None,
     }
 }
 

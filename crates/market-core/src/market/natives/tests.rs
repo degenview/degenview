@@ -380,4 +380,6 @@ fn a_session_a_stocks_provider_lacks_is_alpacas() {
     assert_eq!(night, Some((DataSource::Alpaca, "BRK.B".to_owned())));
     assert_eq!(DataSource::Yahoo.session_choices("AAPL").len(), 4);
     assert!(DataSource::Binance.session_choices("BTCUSDT").is_empty());
+    // A preferred share has no known name at Alpaca, so no night.
+    assert_eq!(DataSource::Yahoo.session_choices("BAC-PL").len(), 2);
 }

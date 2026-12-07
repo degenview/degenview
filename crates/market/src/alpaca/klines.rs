@@ -176,7 +176,13 @@ impl Alpaca {
         let name = symbol.as_str();
         let mut bars = self.fetch_bars(name, bar, feed, start_ms, end_ms, limit)?;
         if session == SessionMode::Hours24 {
-            let night = self.fetch_bars(name, bar, AlpacaFeed::Boats, start_ms, end_ms, limit)?;
+            // A plan without Blue Ocean's feed still has the exchanges' bars, night included.
+            // Any other failure is the request's: a series with a hole must not be kept.
+            let night = match self.fetch_bars(name, bar, AlpacaFeed::Boats, start_ms, end_ms, limit)
+            {
+                Err(error) if error.kind == ErrorKind::NotInPlan => Vec::new(),
+                answer => answer?,
+            };
             bars = merged(bars, night);
             // Both answers are their newest bars, so the newest of the two together are whole.
             bars.drain(..bars.len().saturating_sub(limit));
@@ -945,6 +951,27 @@ mod tests {
         let shown: Vec<(f64, f64)> = bars.iter().map(|bar| (bar.close, bar.volume)).collect();
         // 08:00 UTC is in both: their volumes add and the busier one closes the bar.
         assert_eq!(shown, [(10.1, 2.0), (10.8, 8.0), (11.0, 5.0)]);
+    }
+
+    #[test]
+    fn a_plan_without_blue_ocean_still_shows_the_exchanges_day() {
+        let rig = Rig::new();
+        rig.http
+            .on("feed=sip", &hours_of_the_16th(&[(11, 11.0, 5.0)]));
+        rig.http.fail("feed=boats", http::Error::Status(403));
+        let around = symbol("AAPL").in_session(SessionMode::Hours24);
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&around, Timeframe::HOUR_1, 10))
+            .expect("the exchanges' bars");
+        assert_eq!(bars.len(), 1);
+
+        let rig = Rig::new();
+        rig.http
+            .on("feed=sip", &hours_of_the_16th(&[(11, 11.0, 5.0)]));
+        rig.http.fail("feed=boats", http::Error::Status(500));
+        venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&around, Timeframe::HOUR_1, 10))
+            .expect_err("a failure is not a night without trades");
     }
 
     #[test]

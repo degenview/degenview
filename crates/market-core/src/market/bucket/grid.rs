@@ -36,6 +36,10 @@ use crate::{Kline, TimeUnit, Timeframe};
 /// [`Grid::fetch_slack`].
 const EXTENDED_HOURS_SLACK: usize = 3;
 
+/// The same for the extended hours: the consolidated tape's day also holds the exchanges' night,
+/// 7 hours (21:00 to 04:00) beside the 16 that are shown.
+const NIGHT_SLACK: usize = 2;
+
 const HOUR_MS: i64 = 3_600_000;
 const MINUTE_MS: i64 = 60_000;
 
@@ -357,10 +361,10 @@ impl Grid {
     pub fn fetch_slack(self, base: Timeframe) -> usize {
         // `^VIX`'s answers hold next to nothing outside its day: no hours around it, only whole
         // holidays, which its fetch leaves out before it counts.
-        if self == Self::UsEquities && self.anchors(base) {
-            EXTENDED_HOURS_SLACK
-        } else {
-            1
+        match self {
+            Self::UsEquities if self.anchors(base) => EXTENDED_HOURS_SLACK,
+            Self::UsExtended if self.anchors(base) => NIGHT_SLACK,
+            _ => 1,
         }
     }
 

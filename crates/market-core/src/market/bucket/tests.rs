@@ -1784,7 +1784,9 @@ fn an_extended_hour_is_the_providers_own() {
             Some(Timeframe::HOUR_1),
             "{grid:?}"
         );
-        assert_eq!(grid.fetch_slack(Timeframe::MINUTE_30), 1, "{grid:?}");
+        // Only the extended hours leave out part of what the tape holds: the night.
+        let slack = if grid == Grid::UsExtended { 2 } else { 1 };
+        assert_eq!(grid.fetch_slack(Timeframe::MINUTE_30), slack, "{grid:?}");
     }
     assert_eq!(
         Grid::UsEquities.fold_base(Timeframe::HOUR_1, &natives),
