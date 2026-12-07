@@ -86,14 +86,17 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     `TOTAL — Crypto Total Market Cap`, its id `TOTAL`. Typing a ticker (`TOTAL`, `BTCD`) puts the index
     first of its tier, before the markets that carry the name (`rank::is_index_ticker`), as a stock
     named by its ticker leads; `CRYPTOCAP:TOTAL` is the prefix form, read like any served prefix.
-    An entry of a venue's catalog of indices (these six, Yahoo's stock indices) that the query finds
-    by a ticker, an alias or the start of a word of its name counts as the market itself
-    (`rank::is_catalog_index_found`), and then a token of anyone's (a DEXScreener pool, a CoinGecko
-    coin) comes after the other hits of its tier whichever provider was asked first
-    (`Key::behind_a_catalog_index`): a pool `DOMINANCE/USDC` or a coin called `tether` does not stand
-    before `BTC.D` or `USDT.D`; the exchanges' pairs of a coin still lead. A DEX pool is no exchange's
-    spot pair of a coin (`coin_has_a_pair`), so it cannot put a coin's ticker before an index's or a
-    share's.
+    A venue's catalog of indices (these six, Yahoo's stock indices) is searched by one rule
+    (`search_text::finds_entry`): the start of a ticker or alias, of the name or of a later word of the
+    name (from three letters), never the inside of a word, so `eth` is Ether's and not Tether's and
+    `one` is not the Dow Jones. An exact ticker or alias is the market itself (tier 0, and leads its tier
+    as a stock named by its ticker does); any other match keeps the tier its own text earns, so typing a
+    coin (`btc`, `eth`, `bt`) lists the coin's exchange pairs first, then the dominance of that coin,
+    then the indices that only name it ("Excluding BTC"). What a catalog entry found does is move the
+    tokens of anyone's (DEXScreener pools, CoinGecko coins) behind every other hit
+    (`Key::behind_a_catalog_index`), whichever tier and provider order: a pool `DOMINANCE/USDC` or a coin
+    called `tether` does not stand before `BTC.D` or `USDT.D`. A DEX pool is no exchange's spot pair of
+    a coin (`coin_has_a_pair`), so it cannot put a coin's ticker before an index's or a share's.
     `Scope::includes` says which venues a tab asks, `Scope::shows` which of their hits it lists.
   - **Forex** lists Oanda's and Tiingo's currency pairs, metals and index CFDs and Yahoo's own list of
     currency pairs (`EURUSD=X`), from `market::contract` (found by `EURUSD` too). Yahoo's rows say

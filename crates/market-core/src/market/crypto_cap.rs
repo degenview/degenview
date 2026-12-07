@@ -7,7 +7,7 @@
 //! dominance also needs Tether's own market cap, which that data has apart ([`TetherCap`]). Market
 //! caps are in US dollars as the reading has them, dominances are a percent.
 
-use super::search_text::normalize;
+use super::search_text::{finds_entry, normalize};
 use serde::{Deserialize, Serialize};
 
 /// How far apart the finest readings are, in milliseconds: five minutes. A candle is made of
@@ -222,13 +222,11 @@ impl CryptoCap {
     /// its name (and the words after it, so `market cap` finds the caps): never the middle of one,
     /// so `eth` is Ether's and not Tether's.
     pub fn is_found_by(&self, needle: &str) -> bool {
-        let words: Vec<&str> = self.name.split_whitespace().collect();
-        let from_a_word = |first: usize| normalize(&words[first..].join(" ")).starts_with(needle);
-        std::iter::once(self.symbol)
-            .chain(self.aliases.iter().copied())
-            .any(|ticker| normalize(ticker).starts_with(needle))
-            || from_a_word(0)
-            || (needle.len() >= 3 && (1..words.len()).any(from_a_word))
+        finds_entry(
+            std::iter::once(self.symbol).chain(self.aliases.iter().copied()),
+            self.name,
+            needle,
+        )
     }
 
     /// Whether the readings need Tether's own market cap ([`with_tether`]) before this index can

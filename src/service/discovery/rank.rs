@@ -130,14 +130,15 @@ pub fn merge_ranked(groups: Vec<Vec<SearchResult>>, query: &str) -> Vec<SearchRe
 /// The sort key of one hit.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Key {
+    /// True for a token of anyone's, listed by a service that lists them all (a DEX's pools, an
+    /// aggregator's coins), while the query found an entry of a catalog of indices: such a token
+    /// follows every other hit, whichever tier it is in and provider was asked first, so that it
+    /// never stands between the index and the person who typed its name. The index is no better
+    /// placed than its own match is (its tier): only the tokens of anyone's give way.
+    behind_a_catalog_index: bool,
     tier: u8,
     /// False for a stock named exactly by the query, which leads its tier.
     behind_a_stock: bool,
-    /// True for a token of anyone's, listed by a service that lists them all (a DEX's pools, an
-    /// aggregator's coins), while the query found an entry of a catalog of indices: such a token
-    /// follows the other hits of its tier, whichever provider was asked first, so that it never
-    /// stands between the index and the person who typed its name.
-    behind_a_catalog_index: bool,
     group: usize,
     quote: usize,
     perpetual: bool,
@@ -247,10 +248,11 @@ fn is_long_tail(result: &SearchResult) -> bool {
 }
 
 /// Whether `result` is an entry of a venue's fixed catalog of indices (Yahoo's stock indices, the
-/// crypto market caps) that a query for `needle` asks for: a ticker or the start of one, or the
-/// start of a word of its name. A catalog is a short list of what someone looks for, so its entry
-/// is the market itself in any of those readings, where a token that merely carries the name is
-/// another market's.
+/// crypto market caps) that a query for `needle` finds: by the one rule of the catalogs
+/// (`search_text::finds_entry`), the start of a ticker, of the name or of a later word of it. A
+/// catalog is a short list of what someone looks for, so a query that finds an entry means it
+/// more than a token of anyone's that merely carries the same word; the entry keeps the tier its
+/// own match earns (only an exact ticker is the market itself, tier 0).
 fn is_catalog_index_found(result: &SearchResult, needle: &str) -> bool {
     let symbol = &result.full_symbol;
     result
@@ -282,7 +284,6 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
         || ticker == needle
         || (base == needle && main)
         || is_index_ticker(result, needle)
-        || is_catalog_index_found(result, needle)
     {
         0
     } else if main && needle.starts_with(&base) && pair.starts_with(needle) {
@@ -302,7 +303,7 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
 mod tests {
     use super::*;
     use degenview_market_core::DataSource::{Alpaca, Binance, CoinGecko, Coinbase, DexScreener};
-    use degenview_market_core::market::crypto_cap;
+    use degenview_market_core::market::{crypto_cap, index};
 
     fn binance(base: &str, quote: &str) -> SearchResult {
         SearchResult::new(Binance, format!("{base}{quote}"), format!("{base}{quote}"))
@@ -493,6 +494,108 @@ mod tests {
             "eth",
         );
         assert_eq!(ranked[0].source, DataSource::CryptoCap);
+    }
+
+    fn symbols_of(hits: Vec<Vec<SearchResult>>, query: &str) -> Vec<String> {
+        merge_ranked(hits, query)
+            .into_iter()
+            .map(|hit| hit.full_symbol)
+            .collect()
+    }
+
+    /// What the venue of the market caps answers to `query`, as the app asks it.
+    fn caps_found(query: &str) -> Vec<SearchResult> {
+        crypto_cap::matching(query)
+            .map(|index| cap(index.symbol, index.name))
+            .collect()
+    }
+
+    fn yahoo_found(query: &str) -> Vec<SearchResult> {
+        index::matching(query)
+            .map(|index| {
+                SearchResult::new(
+                    DataSource::Yahoo,
+                    format!("{}{} — {}", index.symbol, "", index.name),
+                    index.symbol,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn typing_a_coin_lists_its_exchange_pairs_before_the_indices_that_say_its_name_and_those_before_the_tokens()
+     {
+        let gecko = SearchResult::new(CoinGecko, "BTC", "bitcoin");
+        let order = symbols_of(
+            vec![
+                vec![
+                    binance("BTC", "USDT"),
+                    binance("BTC", "EUR"),
+                    binance("BTC", "TRY"),
+                ],
+                caps_found("btc"),
+                vec![pool("BTC", "USDC")],
+                vec![gecko],
+            ],
+            "btc",
+        );
+        assert_eq!(
+            order,
+            [
+                "BTCUSDT", "BTCEUR", "BTCTRY", "BTC.D", "TOTAL2", "TOTAL3", "0xpool", "bitcoin"
+            ]
+        );
+        let order = symbols_of(
+            vec![
+                vec![binance("ETH", "USDT"), binance("ETH", "BTC")],
+                caps_found("eth"),
+            ],
+            "eth",
+        );
+        // `TOTAL3` is "excluding BTC and ETH": it is found by a word, and ranks as such.
+        assert_eq!(order, ["ETHUSDT", "ETHBTC", "ETH.D", "TOTAL3"]);
+        // The start of a coin's name does not put its dominance before the coin.
+        let order = symbols_of(vec![vec![binance("BTC", "USDT")], caps_found("bt")], "bt");
+        assert_eq!(order, ["BTCUSDT", "BTC.D"]);
+    }
+
+    #[test]
+    fn typing_the_start_of_usd_or_us_leaves_the_dollar_coins_before_the_indices() {
+        for query in ["us", "usd"] {
+            let order = symbols_of(
+                vec![
+                    vec![binance("USDC", "USDT")],
+                    caps_found(query),
+                    yahoo_found(query),
+                ],
+                query,
+            );
+            assert_eq!(order[0], "USDCUSDT", "{query}: {order:?}");
+            assert_eq!(order[1], "USDT.D", "{query}: {order:?}");
+        }
+    }
+
+    #[test]
+    fn the_inside_of_an_indexs_name_ranks_nothing_before_the_coins_that_begin_with_it() {
+        // `one` is in DOW JONES and `comp` begins Composite, which is no reason to list either
+        // index above a coin of that name.
+        assert!(yahoo_found("one").is_empty());
+        let order = symbols_of(
+            vec![vec![binance("ONE", "USDT")], yahoo_found("one")],
+            "one",
+        );
+        assert_eq!(order, ["ONEUSDT"]);
+        let order = symbols_of(
+            vec![
+                vec![binance("COMP", "USDT"), binance("COMP", "BTC")],
+                yahoo_found("comp"),
+                vec![pool("COMP", "WETH")],
+            ],
+            "comp",
+        );
+        assert_eq!(order[..2], ["COMPUSDT", "COMPBTC"]);
+        assert_eq!(order.last().map(String::as_str), Some("0xpool"));
+        assert!(order.iter().any(|symbol| symbol == "^IXIC"));
     }
 
     #[test]
