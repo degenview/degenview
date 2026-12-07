@@ -9447,22 +9447,6 @@ msgstr ""
 msgid "Link charts"
 msgstr ""
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr ""
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr ""
@@ -23959,26 +23943,32 @@ msgstr ""
 msgid "Resize columns"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "Chart grid"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Remove chart"
+msgstr ""
+
+#: src/workspace/grid/preset.rs
+msgid "These leave this tab: {charts}. You can add them again from the symbol search."
+msgstr ""
+
+#: src/workspace/grid/preset.rs
+msgid "Remove {count} chart?"
+msgid_plural "Remove {count} charts?"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/workspace/link_charts.rs
 msgid "Sync symbol"
 msgstr ""
 
 #: src/ui/workspace/link_charts.rs
 msgid "Changing the market of one chart changes the others."
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: symbol"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: symbol and position"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: symbol and zoom"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: symbol, position and zoom"
 msgstr ""

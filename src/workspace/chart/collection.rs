@@ -271,6 +271,36 @@ impl ChartWorkspace {
         self.focused = Some(id);
     }
 
+    /// A second chart like `chart_id`, with its drawings, indicators, scripts and view, under an
+    /// id of its own. Not yet in the grid. Alerts watch the chart they were made on, so a copy has
+    /// none. `None` for what a tab holds one of ([`Chart::can_copy`]).
+    pub(in crate::workspace) fn copy_chart(
+        &mut self,
+        chart_id: u64,
+        ctx: &egui::Context,
+    ) -> Option<u64> {
+        let mut saved = self
+            .charts
+            .iter()
+            .find(|chart| chart.id == chart_id && chart.can_copy())?
+            .persisted();
+        saved.id = self.fresh_id();
+        saved.drawings.regroup();
+        let id = saved.id;
+        self.charts
+            .push(Chart::restored(saved, self.shared_timeframe, ctx));
+        Some(id)
+    }
+
+    /// Adds a copy of a chart to the grid and turns to it.
+    pub(in crate::workspace) fn duplicate_chart(&mut self, chart_id: u64, ctx: &egui::Context) {
+        if let Some(copy) = self.copy_chart(chart_id, ctx) {
+            self.place_in_grid(copy);
+            self.focused = Some(copy);
+            self.follow_shared_drawings();
+        }
+    }
+
     pub(in crate::workspace) fn add_from_search(
         &mut self,
         result: &SearchResult,
@@ -404,7 +434,7 @@ impl ChartWorkspace {
         self.reconcile_selection();
         self.history.forget_chart(chart_id);
         if self.focused == Some(chart_id) {
-            self.focused = None;
+            self.focused = grid::neighbour(&self.columns, chart_id);
         }
         grid::remove(&mut self.columns, chart_id);
         // The replay moves onto another chart's bars.

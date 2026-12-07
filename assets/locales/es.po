@@ -8230,22 +8230,6 @@ msgstr "Vincular pestañas"
 msgid "Link charts"
 msgstr "Vincular gráficos"
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr "Vincular gráficos: posición"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr "Vincular gráficos: posición y zoom"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr "Vincular gráficos: marcos temporales separados"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr "Vincular gráficos: zoom"
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr "Pestaña vinculada: {color} ({synced})"
@@ -22407,6 +22391,28 @@ msgstr "Cambiar el tamaño de los gráficos"
 msgid "Resize columns"
 msgstr "Cambiar el ancho de las columnas"
 
+#: src/ui/workspace/toolbar.rs
+msgid "Chart grid"
+msgstr "Cuadrícula de gráficos"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "Duplicar gráfico"
+
+#: src/model/chart/context/mod.rs
+msgid "Remove chart"
+msgstr "Quitar gráfico"
+
+#: src/workspace/grid/preset.rs
+msgid "These leave this tab: {charts}. You can add them again from the symbol search."
+msgstr "Salen de esta pestaña: {charts}. Puedes volver a añadirlos desde la búsqueda de símbolos."
+
+#: src/workspace/grid/preset.rs
+msgid "Remove {count} chart?"
+msgid_plural "Remove {count} charts?"
+msgstr[0] "¿Quitar {count} gráfico?"
+msgstr[1] "¿Quitar {count} gráficos?"
+
 #: src/ui/workspace/link_charts.rs
 msgid "Sync symbol"
 msgstr "Sincronizar símbolo"
@@ -22414,19 +22420,3 @@ msgstr "Sincronizar símbolo"
 #: src/ui/workspace/link_charts.rs
 msgid "Changing the market of one chart changes the others."
 msgstr "Cambiar el mercado de un gráfico cambia los demás."
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: symbol"
-msgstr "Vincular gráficos: símbolo"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: symbol and position"
-msgstr "Vincular gráficos: símbolo y posición"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: symbol and zoom"
-msgstr "Vincular gráficos: símbolo y zoom"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: symbol, position and zoom"
-msgstr "Vincular gráficos: símbolo, posición y zoom"

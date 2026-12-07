@@ -173,7 +173,6 @@ pub enum Icon {
     /// OANDA's mark: a check of three leaning bars.
     OandaMark,
     ChainLinked,
-    ChainBroken,
     DocText,
     ShareUp,
     Minus,
@@ -2425,12 +2424,6 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             closed(&capsule(5.3, 10.7, 2.3, 2.3, -45.0));
             closed(&capsule(10.7, 5.3, 2.3, 2.3, -45.0));
         }
-        // The same links pulled apart, with a cut between them.
-        Icon::ChainBroken => {
-            closed(&capsule(4.3, 11.7, 1.5, 2.2, -45.0));
-            closed(&capsule(11.7, 4.3, 1.5, 2.2, -45.0));
-            line(&[p(5.2, 5.2), p(10.8, 10.8)]);
-        }
         Icon::Target => {
             circle(p(8.0, 8.0), 6.2, false);
             circle(p(8.0, 8.0), 3.0, false);
@@ -2675,7 +2668,6 @@ mod tests {
             PriceScale,
             XLogo,
             ChainLinked,
-            ChainBroken,
             DocText,
             ShareUp,
             Minus,

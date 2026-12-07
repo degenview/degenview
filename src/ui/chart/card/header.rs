@@ -32,7 +32,14 @@ impl ChartCard {
         let header_width = ui.available_width();
         // The body sets the card's own copy; the header is drawn from the market it is given.
         let places = source.quoted_decimals(symbol);
-        // The right end holds the star and little else.
+        // The right end holds the star, the cross and little else. A chart alone in its tab keeps
+        // its place there, except a CoinMarketCap gauge, which nothing else would remove.
+        let closable = self.closable || source == DataSource::CoinMarketCap;
+        let buttons_end = if closable {
+            2.0 * BUTTON_END
+        } else {
+            BUTTON_END
+        };
         let paper_price = if self.paper.trading_enabled {
             candles
                 .last()
@@ -54,11 +61,11 @@ impl ChartCard {
             } else {
                 0.0
             }
-            // The star and the gap after it.
-            + STAR_END
-            // And what the pills need beyond the star to stay clear of the price axis.
+            // The star, the cross and the gap after each.
+            + buttons_end
+            // And what the pills need beyond those to stay clear of the price axis.
             + if paper_price.is_some() || live_pills {
-                (self.axis_clearance() - STAR_END).max(0.0)
+                (self.axis_clearance() - buttons_end).max(0.0)
             } else {
                 0.0
             };
@@ -319,18 +326,6 @@ impl ChartCard {
                 });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if source == DataSource::CoinMarketCap
-                        && icons::button(
-                            ui,
-                            Icon::Xmark,
-                            27.0,
-                            theme::text_secondary(),
-                            tr!("Remove Chart"),
-                        )
-                        .clicked()
-                    {
-                        action.remove_requested = true;
-                    }
                     let favorite_icon = if is_favorite {
                         Icon::StarFill
                     } else {
@@ -346,21 +341,12 @@ impl ChartCard {
                     } else {
                         tr!("Add to watchlist")
                     };
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    // At the header's top, not centred in it: the star then sits the same distance
-                    // from the card's top edge as from its right edge.
-                    let favorite = ui
-                        .allocate_ui_with_layout(
-                            Vec2::new(27.0, ui.available_height()),
-                            egui::Layout::top_down(egui::Align::Min),
-                            |ui| {
-                                // The star's points sit low in its square and its sides inset
-                                // from it: lift it until the two margins read the same.
-                                ui.add_space(-3.5);
-                                icons::button(ui, favorite_icon, 27.0, favorite_color, favorite_tip)
-                            },
-                        )
-                        .inner;
+                    ui.spacing_mut().item_spacing.x = BUTTON_GAP;
+                    let (favorite, remove) =
+                        corner_buttons(ui, closable, (favorite_icon, favorite_color, favorite_tip));
+                    if remove {
+                        action.remove_requested = true;
+                    }
                     favorite.context_menu(|ui| {
                         ui.label(egui::RichText::new(tr!("Add to Watchlist")).small().weak());
                         for list in watchlists {
@@ -424,8 +410,57 @@ impl ChartCard {
     }
 }
 
-/// How far from the header's right edge the star's own room reaches: its width and the gap after.
-const STAR_END: f32 = 27.0 + 4.0;
+/// The side of the header's corner buttons (the star and the cross) and the gap after each.
+const BUTTON_SIZE: f32 = 27.0;
+const BUTTON_GAP: f32 = 4.0;
+/// How far one of them reaches along the header: its width and the gap after.
+const BUTTON_END: f32 = BUTTON_SIZE + BUTTON_GAP;
+
+/// The buttons in the header's right end: the star, and beyond it the cross of a chart that can be
+/// removed. At the header's top, not centred in it: the star then sits the same distance from the
+/// card's top edge as from its right edge. They share one row, so neither moves the other. Returns
+/// the star's response and whether the cross was clicked.
+fn corner_buttons(
+    ui: &mut egui::Ui,
+    closable: bool,
+    star: (Icon, Color32, &str),
+) -> (egui::Response, bool) {
+    let width = if closable {
+        BUTTON_END + BUTTON_SIZE
+    } else {
+        BUTTON_SIZE
+    };
+    ui.allocate_ui_with_layout(
+        Vec2::new(width, ui.available_height()),
+        egui::Layout::top_down(egui::Align::Min),
+        |ui| {
+            // The star's points sit low in its square and its sides inset from it: lift it until
+            // the two margins read the same.
+            ui.add_space(-3.5);
+            ui.allocate_ui_with_layout(
+                Vec2::new(width, BUTTON_SIZE),
+                egui::Layout::right_to_left(egui::Align::Min),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = BUTTON_GAP;
+                    let remove = closable
+                        && icons::button(
+                            ui,
+                            Icon::Xmark,
+                            BUTTON_SIZE,
+                            theme::text_secondary(),
+                            tr!("Remove Chart"),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .clicked();
+                    let (icon, color, tip) = star;
+                    (icons::button(ui, icon, BUTTON_SIZE, color, tip), remove)
+                },
+            )
+            .inner
+        },
+    )
+    .inner
+}
 
 /// The gap between the trade pills and the price axis they must stay left of.
 const AXIS_GAP: f32 = 8.0;

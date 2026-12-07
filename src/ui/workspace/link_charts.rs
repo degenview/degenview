@@ -1,5 +1,5 @@
-//! The "Link charts" popover: what the charts of a workspace share, the market, the timeframe and
-//! the parts of horizontal navigation. The toolbar owns the button; this draws what opens from it.
+//! The "Link charts" column of the chart grid menu (`ui::workspace::grid::menu`): what the charts
+//! of a workspace share, the market, the timeframe and the parts of horizontal navigation.
 
 use crate::i18n::tr;
 use crate::model::ChartSyncSettings;
@@ -7,33 +7,12 @@ use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
 use eframe::egui::{self, Id, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2};
 
-/// Width of the popover's content.
+/// Width of the column.
 pub const WIDTH: f32 = 288.0;
 const SWITCH: egui::Vec2 = vec2(32.0, 18.0);
 const PADDING: f32 = 10.0;
 
-/// What the toolbar button says, for its tooltip and its accessibility name.
-pub fn summary(settings: ChartSyncSettings) -> &'static str {
-    if !settings.timeframe {
-        return tr!("Link charts: separate timeframes");
-    }
-    match (
-        settings.symbol,
-        settings.horizontal_position,
-        settings.horizontal_zoom,
-    ) {
-        (false, false, false) => tr!("Link charts"),
-        (false, true, false) => tr!("Link charts: position"),
-        (false, false, true) => tr!("Link charts: zoom"),
-        (false, true, true) => tr!("Link charts: position and zoom"),
-        (true, false, false) => tr!("Link charts: symbol"),
-        (true, true, false) => tr!("Link charts: symbol and position"),
-        (true, false, true) => tr!("Link charts: symbol and zoom"),
-        (true, true, true) => tr!("Link charts: symbol, position and zoom"),
-    }
-}
-
-/// Draws the popover's content. Returns the settings when the user changed one.
+/// Draws the column. Returns the settings when the user changed one.
 ///
 /// `excluded` names the charts that cannot take part (price-based chart types); each is listed
 /// with the reason, so a chart that does not follow is never a mystery.
@@ -214,6 +193,6 @@ mod tests {
             });
             output.textures_delta.clear();
         }
-        assert!(heights[1] > heights[0], "a note makes the popover taller");
+        assert!(heights[1] > heights[0], "a note makes the column taller");
     }
 }
