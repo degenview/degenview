@@ -4,6 +4,40 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.46 (2026-12-07)
+
+### New
+
+- Drawings can be shared between charts as in TradingView: on every chart of the same market in a layout, or in every layout and on your other Macs. New drawings sync in their layout; the globe in the drawing toolbar and each drawing's menu change that.
+- biquote is a new market source with no key: currencies, metals, oil, indices, US shares, crypto and Turkish bazaar gold. Prices are indicative and its chart history is short.
+- Yahoo Finance now charts gold, silver, oil, natural gas, copper, platinum and palladium futures and the main currency pairs (GC=F, CL=F, EURUSD=X and more), found under Futures and Forex and by names like GOLD or EURUSD, with no account needed.
+- Pasted drawings are placed as in TradingView: on another chart of the same market they keep their times and prices, instead of jumping to the mouse pointer. Locked and hidden drawings stay so.
+- Pine `fill()` now honours `fillgaps`: with `fillgaps = true` a fill carries on across bars where a plot has no value, as on TradingView, and `fillgaps = false` no longer shows a warning.
+- Settings has a Graphics page with a VSync switch, so you can turn it off if the mouse feels sticky inside the window but smooth outside it.
+- Currency pairs, metals, oil, gas and stock indices have icons: flags, metal symbols and index numbers instead of letters.
+- The TradingView import preview says how many drawings arrive hidden or are not shown on their chart’s interval.
+
+### Fixed
+
+- iCloud Sync: deleting something that another Mac has just edited now keeps the edited version on both Macs, instead of leaving them showing different things.
+- Drawings and layout changes that were not saved when DegenView restarted are still unsaved afterwards, so they are saved or asked about instead of being lost later.
+- With the same saved layout open in two tabs, saving one no longer erases drawings made in the other, and both tabs show them.
+- iCloud Sync: a change that was sent along with a conflicting one is no longer left unsent for good.
+- iCloud Sync: when a Mac learns that “Delete iCloud Data” was used on another, even if the data was uploaded again meanwhile, it keeps its items and asks what to do, instead of removing some of them or quietly uploading them again.
+- iCloud Sync: a Mac catching up after a long break no longer removes items because the connection dropped or because they were added meanwhile, and quitting partway no longer leaves deleted items behind.
+- Drawings imported from TradingView keep how they were synced, so they show on every chart of their market as they did there, not only on one chart
+- Pressing Delete or Backspace on a chart, for instance to remove a drawing, no longer takes the chart's symbol out of your watchlist.
+- On Windows, the app's hidden background window is no longer drawn on every tick, which could make the mouse feel sticky inside DegenView.
+- iCloud Sync: after two Macs changed the same item at once, one of them no longer stays on the old version for good.
+- iCloud Sync: when changes from iCloud keep failing to arrive, Settings now shows an error instead of looking up to date.
+- Pine scripts can name their own variables and functions after built-in functions such as `fill` or `nz`, as on TradingView.
+- Drawing settings such as the magnet and keep drawing now apply to every open tab, and changing one in a tab no longer undoes what you chose in another.
+- Undo is no longer lost when drawings of the open layout change in another tab or on another Mac. It takes back your own edits and leaves the others' alone.
+
+### Fixed in release candidates
+
+- Paper orders on Tiingo pairs no longer fill on a price that is minutes old.
+
 ## 0.6.0-rc.45 (2026-12-06)
 
 ### New
