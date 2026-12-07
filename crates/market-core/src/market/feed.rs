@@ -156,8 +156,13 @@ mod tests {
 
     #[test]
     fn a_stocks_bars_are_settled_outside_the_session_and_its_late_data() {
-        let settled =
-            |text: &str| DataSource::Alpaca.bars_are_settled("AAPL", SessionMode::Regular, parse_iso8601(text).unwrap());
+        let settled = |text: &str| {
+            DataSource::Alpaca.bars_are_settled(
+                "AAPL",
+                SessionMode::Regular,
+                parse_iso8601(text).unwrap(),
+            )
+        };
         // Monday 30 November 2026: the session is 14:30 to 21:00 UTC.
         assert!(settled("2026-11-30T14:29:59Z"));
         assert!(!settled("2026-11-30T14:30:00Z"));
@@ -184,7 +189,10 @@ mod tests {
             DataSource::Oanda,
             DataSource::Polymarket,
         ] {
-            assert!(!source.bars_are_settled("X", SessionMode::Regular, saturday), "{source:?}");
+            assert!(
+                !source.bars_are_settled("X", SessionMode::Regular, saturday),
+                "{source:?}"
+            );
         }
     }
 
@@ -205,8 +213,15 @@ mod tests {
     /// IEX trades too little outside the regular session to draw it.
     #[test]
     fn hours_outside_the_session_come_from_sip() {
-        for session in [SessionMode::Extended, SessionMode::Hours24, SessionMode::Hours23] {
-            assert_eq!(AlpacaFeed::for_bars(Timeframe::HOUR_1, session).query(), "sip");
+        for session in [
+            SessionMode::Extended,
+            SessionMode::Hours24,
+            SessionMode::Hours23,
+        ] {
+            assert_eq!(
+                AlpacaFeed::for_bars(Timeframe::HOUR_1, session).query(),
+                "sip"
+            );
             assert!(!DataSource::Alpaca.bars_are_real_time(Timeframe::HOUR_1, session));
         }
     }
@@ -224,10 +239,16 @@ mod tests {
     #[test]
     fn days_and_longer_come_from_sip_minutes_and_hours_from_iex() {
         for timeframe in [Timeframe::DAY_1, Timeframe::WEEK_1, Timeframe::MONTH_1] {
-            assert_eq!(AlpacaFeed::for_bars(timeframe, SessionMode::Regular).query(), "sip");
+            assert_eq!(
+                AlpacaFeed::for_bars(timeframe, SessionMode::Regular).query(),
+                "sip"
+            );
         }
         for timeframe in [Timeframe::MINUTE_1, Timeframe::HOUR_1] {
-            assert_eq!(AlpacaFeed::for_bars(timeframe, SessionMode::Regular).query(), "iex");
+            assert_eq!(
+                AlpacaFeed::for_bars(timeframe, SessionMode::Regular).query(),
+                "iex"
+            );
         }
     }
 
@@ -282,7 +303,11 @@ mod tests {
     #[test]
     fn vix_bars_move_on_its_own_hours() {
         let settled = |symbol, text: &str| {
-            DataSource::Yahoo.bars_are_settled(symbol, SessionMode::Regular, parse_iso8601(text).unwrap())
+            DataSource::Yahoo.bars_are_settled(
+                symbol,
+                SessionMode::Regular,
+                parse_iso8601(text).unwrap(),
+            )
         };
         // Wednesday 2 December 2026, New York five hours behind UTC.
         assert!(!settled("^VIX", "2026-12-02T11:00:00Z"));

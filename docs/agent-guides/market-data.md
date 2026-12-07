@@ -459,9 +459,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   its web app, 2026-12-07; its night change baseline is not seen). A night price moves from the newest bar before its trade date; whether the tape starts that
   date's bar at 20:00 is **not verified**, and where it does the previous close, and with it the
   watchlist's day change, is missing. Staleness is `holds_at` alone, never the bars' dates. Yahoo
-  gives no night price (its post price stays); intraday charts leave the night out as they do the
-  other extended hours. Alpaca has announced 24-hour historical bars without a date: if they reach
-  the feed intraday charts use, `EXTENDED_HOURS_SLACK` (3) needs to cover 23 h against 6.5 h. Answers are held per symbol for 30 s
+  gives no night price (its post price stays). Answers are held per symbol for 30 s
   (`EXTENDED_HOLD_MS`), so the account's 200 requests a minute are not spent on them and two
   pages of symbols do not ask again for each other. A refused round is not repeated sooner and
   keeps the prices, up to 5 minutes without an answer (`EXTENDED_KEPT_MS`). `WatchlistQuote::last` stays the latest IEX trade (alerts and paper pricing are
@@ -473,13 +471,34 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   chart's automatic range fits the extended price while the newest bar is on screen (not compared
   with TradingView), and a price is dropped once the next session opens
   (`ExtendedQuote::holds_at`).
+- **Session candles** (TradingView's session menu, measured on `NASDAQ:AAPL` 2026-12-07). An
+  intraday stock chart shows the hours chosen with the corner's `RTH`/`ETH` button or the
+  right-click `Trading session` menu (`SessionMode`, saved per chart; days and longer are always
+  the regular session's, and the choice waits):
+
+  | Mode | New York hours | Grid | Providers |
+  | --- | --- | --- | --- |
+  | Regular | 09:30–16:00 | `UsEquities` | all |
+  | Extended | 04:00–20:00 (17:00 on a half day) | `UsExtended` | Alpaca, Yahoo |
+  | 24 hours | 20:00–20:00 | `Us24h` | Alpaca |
+  | 23 hours | 21:00–20:00 | `Us23h` | Alpaca |
+
+  Buckets count from the mode's own open and are cut at its close (4h extended: 04, 08, 12, 16).
+  `DataSource::sessions` lists what a market offers, `session_grid` and `VenueSymbol::in_session`
+  carry the choice to the fetch, the cache key, older pages, compared markets, replay and Pine.
+  Outside regular hours the bars are tinted (`ui/chart/card/session_shade.rs`) and there is no
+  separate `Pre`/`Post` price tag, the candles being the price.
+  - *Alpaca* uses `feed=sip` for every non-regular mode (IEX has almost no trade there), 15 minutes
+    late on Basic. 24 hours merges in `feed=boats` (Blue Ocean ATS, 20:00–04:00), which SIP's
+    exchange night (from 21:00, since 2026-12-06) does not hold. **Not verified against a live
+    account.**
+  - *Yahoo* (`includePrePost=true`) reports zero volume outside regular hours and has no night.
+  - Session statistics keep to 09:30–16:00 whatever the chart shows; paper trading prices a
+    non-regular chart from the quote, not the candle.
 - **A US stock differs from TradingView in these ways** (as of 2026-11-25; `Grid::UsEquities`, probe A8 in
   `report-dont-commit/verify/README.md`, TradingView `NASDAQ:AAPL` on its default regular trading hours,
   `RTH` in its status bar):
-  - *Extended hours are never drawn.* Regular hours are TradingView's default, so the candles agree.
-    TradingView's own "extended trading hours" setting is not supported, and its candle structure in
-    that mode has not been measured (it probably anchors and cuts differently, so do not build
-    pre and post market buckets on a guess: measure it first).
+  - *Extended hours are off until chosen*, as on TradingView (see Session candles).
   - *Half days are a rule, not a calendar*: a close the exchanges call once (and 23 December 2027,
     which TradingView lists as one and NYSE does not) is not in it.
   - *Holidays are not modelled.* They hold no bar, so nothing is built for them; a week or month
@@ -687,13 +706,12 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - **Names told apart by case.** `kPEPE` is a market and `KPEPE` is none, so
   `SymbolGrammar::folds_case` is false for Hyperliquid and `DataSource::same_id` / `id_key` are how
   ids are compared (`InstrumentId::is_same_market`, the candle cache, live candle routing).
-- **Polling a shut stock market.** A stock's candles cover the regular session, so from 20 minutes
-  after a close to the next open (`DataSource::bars_are_settled`) charts, compared markets and the
+- **Polling a shut stock market.** From 20 minutes after a close to the next open of the hours the
+  chart shows (`DataSource::bars_are_settled`) charts, compared markets and the
   Pine preview ask every 20 s (`SETTLED_POLL`) instead of every 5 s: 3 of the account's 200
   requests a minute per chart instead of 12. It must stay under paper trading's
   `QUOTE_MAX_AGE_MS` (30 s, which refuses an order) and `maximum_age_secs(Alpaca)` (45 s, which
-  drops the price). A failed fetch retries at the normal pace. Bars that cover extended hours
-  would need their own window.
+  drops the price). A failed fetch retries at the normal pace.
 
 ## Watchlists
 

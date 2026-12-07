@@ -371,7 +371,9 @@ fn the_ticker_functions_set_and_clear_the_session() {
     assert!(holds(
         r#"ticker.modify("NASDAQ:AAPL", session = session.extended) == syminfo.tickerid"#
     ));
-    assert!(holds(r#"ticker.standard(syminfo.tickerid) == "NASDAQ:AAPL""#));
+    assert!(holds(
+        r#"ticker.standard(syminfo.tickerid) == "NASDAQ:AAPL""#
+    ));
     assert!(holds(
         r#"ticker.inherit(syminfo.tickerid, "NASDAQ:MSFT") == "NASDAQ:MSFT@extended""#
     ));

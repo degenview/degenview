@@ -10471,6 +10471,10 @@ msgstr "Más antiguas primero"
 msgid "Oldest first: click for newest first"
 msgstr "Más antiguas primero: haz clic para ver las más recientes primero"
 
+#: src/ui/chart/session_menu.rs
+msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
+msgstr "En el plan gratuito de Alpaca, las velas fuera del horario regular llegan con 15 minutos de retraso."
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr "En un gráfico logarítmico, espacia los niveles según el ratio de los precios."
@@ -13778,6 +13782,10 @@ msgstr "URL base del servidor"
 msgid "Services"
 msgstr "Servicios"
 
+#: src/ui/chart/session_menu.rs
+msgid "Session"
+msgstr "Sesión"
+
 #: src/model/chart/context/mod.rs src/ui/chart/session_stats_view/mod.rs
 msgid "Session statistics"
 msgstr "Estadísticas de sesión"
@@ -16715,6 +16723,14 @@ msgstr "Comisión de trading"
 msgid "Trading fee ({percent}%)"
 msgstr "Comisión de trading ({percent}%)"
 
+#: src/model/chart/context/mod.rs
+msgid "Trading session"
+msgstr "Sesión de negociación"
+
+#: src/ui/chart/session_menu.rs
+msgid "Trading session: {session}"
+msgstr "Sesión de negociación: {session}"
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
 msgstr "Ajustes de trading"
@@ -18029,6 +18045,10 @@ msgstr "Columnas X"
 #: src/model/drawings/tool.rs
 msgid "XABCD pattern"
 msgstr "Patrón XABCD"
+
+#: src/ui/chart/session_menu.rs
+msgid "Yahoo reports no volume outside regular hours."
+msgstr "Yahoo no informa volumen fuera del horario regular."
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Yearly High"
@@ -21065,6 +21085,26 @@ msgctxt "select changes"
 msgid "None"
 msgstr "Ninguno"
 
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "23h"
+msgstr "23 h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "24h"
+msgstr "24 h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: extended trading hours"
+msgid "ETH"
+msgstr "ETH"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: regular trading hours"
+msgid "RTH"
+msgstr "RTH"
+
 #: src/model/broker/ticket.rs src/model/paper/format.rs src/trading/draft.rs
 #: src/trading/edit/mod.rs src/ui/broker/panel.rs
 #: src/ui/market_flow/book/tape.rs src/ui/portfolio/transaction_editor.rs
@@ -21101,6 +21141,26 @@ msgstr "Prueba"
 msgctxt "text or image size"
 msgid "Size"
 msgstr "Tamaño"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "23 hours"
+msgstr "23 horas"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "24 hours"
+msgstr "24 horas"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Extended"
+msgstr "Ampliada"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Regular"
+msgstr "Regular"
 
 #: src/service/update/check.rs
 msgctxt "update channel"

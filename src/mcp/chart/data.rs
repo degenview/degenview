@@ -13,14 +13,14 @@ use crate::mcp::types::{
     CandleRange, CandleRow, CandleSummary, CandlesResult, DrawingAnchorInfo, DrawingInfo,
     DrawingStyleInfo, DrawingSync, DrawingsResult,
 };
-use crate::model::chart::session_choice;
 use crate::model::chart::kind::{LineDash, Rgba};
+use crate::model::chart::session_choice;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::{END_ID, FIRST_ID, Reach};
 use crate::model::{Anchor, ChartType, Drawing, DrawingCommand, Tool};
-use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::Timeframe;
 use degenview_market_core::calendar::civil_from_days;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{InstrumentId, Kline};
 
 /// Bars returned when the caller does not say.

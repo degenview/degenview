@@ -331,8 +331,7 @@ impl ChartWorkspace {
             .map(|session| session.current_ms)
             .zip(source)
             .map(|(ms, source)| source.grid.session_end_ms(source.timeframe, ms));
-        let target = over
-            .map(|over| newest_over_by(over, timeframe, chart.grid()));
+        let target = over.map(|over| newest_over_by(over, timeframe, chart.grid()));
         // A reload brings the newest candles only: wait for the older ones to reach the moment,
         // or the replay would be carried forward to where they begin.
         if chart.replay_gap(timeframe, target) == Some(ReplayGap::Loading) {

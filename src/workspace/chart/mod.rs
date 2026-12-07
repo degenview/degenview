@@ -441,12 +441,10 @@ impl Chart {
                 return;
             }
             let result = if choices.is_empty() {
-                service::fetch_klines_live(&market, timeframe, CANDLE_LIMIT).map(|live| {
-                    Fetched {
-                        candles: live.candles,
-                        bars: live.bars,
-                        series: Vec::new(),
-                    }
+                service::fetch_klines_live(&market, timeframe, CANDLE_LIMIT).map(|live| Fetched {
+                    candles: live.candles,
+                    bars: live.bars,
+                    series: Vec::new(),
                 })
             } else {
                 Fetched::from_choices(

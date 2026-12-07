@@ -7,7 +7,6 @@
 //! mutation, [`check`]s the snapshot against what is live before it acts. The price and time of
 //! the click are captured once, so moving the pointer to an entry never changes them.
 
-use degenview_market_core::market::session::SessionMode;
 use crate::i18n::{tr, tr_n};
 use crate::model::PriceFormat;
 use crate::model::alert::{AlertId, AlertState};
@@ -20,6 +19,7 @@ use crate::model::pine::instance::VisualOrder;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorKey};
 use degenview_brokers::model::ticket::TicketKind;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::session::SessionMode;
 
 /// What the right-click landed on. Drawings keep their own menu (`drawing_layer`), which opens
 /// first when a drawing is under the pointer.

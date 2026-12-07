@@ -13,8 +13,8 @@
 pub mod forex;
 
 use crate::calendar::{civil_from_days, days_from_civil};
-use crate::market::quote::ExtendedSession;
 use crate::market::bucket::Grid;
+use crate::market::quote::ExtendedSession;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 

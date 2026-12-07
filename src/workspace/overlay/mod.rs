@@ -25,10 +25,10 @@ use crate::service::provider_message;
 use crate::service::{self, LiveCandles};
 use degenview_market::error::ProviderError;
 use degenview_market_core::market;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::live::{LiveFold, LiveMark};
-use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
 use eframe::egui;
@@ -189,10 +189,11 @@ impl Series {
     /// is not: it is retried as soon as one of an open market.
     fn settled(&self, now_ms: i64) -> bool {
         self.retry_at.is_none()
-            && self
-                .instrument
-                .source
-                .bars_are_settled(&self.instrument.symbol, self.session, now_ms)
+            && self.instrument.source.bars_are_settled(
+                &self.instrument.symbol,
+                self.session,
+                now_ms,
+            )
     }
 
     fn new(instrument: InstrumentId, timeframe: Timeframe, session: SessionMode) -> Self {
@@ -376,9 +377,10 @@ impl OverlayHub {
             entries.push((overlay.id, overlay.instrument.clone(), overlay.visible));
             let key = cut.key(&overlay.instrument);
             let session = key.2;
-            let series = self.series.entry(key).or_insert_with(|| {
-                Series::new(overlay.instrument.clone(), cut.timeframe, session)
-            });
+            let series = self
+                .series
+                .entry(key)
+                .or_insert_with(|| Series::new(overlay.instrument.clone(), cut.timeframe, session));
             let holder = series.holders.entry(chart_id).or_insert(Holder {
                 visible: 0,
                 main_first_ms,
@@ -527,13 +529,11 @@ impl OverlayHub {
             }
             let mut candles = (*series.candles).clone();
             let grid = series.grid();
-            let Some(open_time) = series.live_fold.apply(
-                grid,
-                series.timeframe,
-                base,
-                &mut candles,
-                kline.clone(),
-            ) else {
+            let Some(open_time) =
+                series
+                    .live_fold
+                    .apply(grid, series.timeframe, base, &mut candles, kline.clone())
+            else {
                 continue;
             };
             series.live = Some(LiveMark::new(open_time, now));

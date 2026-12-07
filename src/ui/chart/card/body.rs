@@ -834,7 +834,13 @@ mod tests {
     #[test]
     fn only_alpaca_is_a_stock() {
         assert_eq!(
-            symbol_info("AAPL", DataSource::Alpaca, ChartType::Candles, SessionMode::Regular).kind,
+            symbol_info(
+                "AAPL",
+                DataSource::Alpaca,
+                ChartType::Candles,
+                SessionMode::Regular
+            )
+            .kind,
             "stock"
         );
         for source in [
@@ -864,7 +870,12 @@ mod tests {
 
     #[test]
     fn the_ticker_id_is_the_sources_slug_and_the_symbol() {
-        let info = symbol_info("BTCUSDT", DataSource::Binance, ChartType::Candles, SessionMode::Regular);
+        let info = symbol_info(
+            "BTCUSDT",
+            DataSource::Binance,
+            ChartType::Candles,
+            SessionMode::Regular,
+        );
         assert_eq!(info.ticker, "BTCUSDT");
         assert_eq!(info.ticker_id, "BINANCE:BTCUSDT");
         // As TradingView says it: the pair's own quote.
@@ -874,9 +885,19 @@ mod tests {
 
     #[test]
     fn the_symbol_info_carries_the_chart_type() {
-        let renko = symbol_info("X", DataSource::Binance, ChartType::Renko, SessionMode::Regular);
+        let renko = symbol_info(
+            "X",
+            DataSource::Binance,
+            ChartType::Renko,
+            SessionMode::Regular,
+        );
         assert_eq!(renko.chart, ChartType::Renko.kind());
-        let standard = symbol_info("X", DataSource::Binance, ChartType::Candles, SessionMode::Regular);
+        let standard = symbol_info(
+            "X",
+            DataSource::Binance,
+            ChartType::Candles,
+            SessionMode::Regular,
+        );
         assert_eq!(standard.chart, ChartType::Candles.kind());
         assert_ne!(renko.chart, standard.chart);
     }

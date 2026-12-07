@@ -5,7 +5,6 @@
 //! scale, so the menu agrees with the labels, the crosshair and the drawings. Nothing is
 //! recomputed later: the request is a plain value the workspace keeps while the menu is open.
 
-use degenview_market_core::market::session::SessionMode;
 use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
@@ -14,6 +13,7 @@ use crate::model::{Anchor, MagnetMode, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
 use crate::ui::drawing::layer::Projection;
+use degenview_market_core::market::session::SessionMode;
 use eframe::egui::{self, Pos2, Rect};
 
 /// A right-click that is the chart menu's to answer.

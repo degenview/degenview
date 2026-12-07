@@ -1592,11 +1592,8 @@ mod tests {
             let rig = Rig::new();
             rig.http.on("/AAPL?", MINUTES);
             let market = symbol("AAPL").in_session(session);
-            let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
-                &market,
-                Timeframe::MINUTE_5,
-                2,
-            ));
+            let _ =
+                venue(&rig).fetch_candles(&CandleRequest::latest(&market, Timeframe::MINUTE_5, 2));
             assert!(rig.http.urls()[0].ends_with(asked), "{session:?}");
         }
     }

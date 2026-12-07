@@ -464,9 +464,12 @@ impl ChartCard {
         let areas: Vec<Rect> = main_visible
             .then_some(plot)
             .into_iter()
-            .chain(layout.pane_rects.iter().map(|pane| {
-                Rect::from_x_y_ranges(plot.x_range(), pane.y_range())
-            }))
+            .chain(
+                layout
+                    .pane_rects
+                    .iter()
+                    .map(|pane| Rect::from_x_y_ranges(plot.x_range(), pane.y_range())),
+            )
             .collect();
         let column = |index: usize| {
             let half = width_for(index) / 2.0;

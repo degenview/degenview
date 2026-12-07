@@ -451,8 +451,9 @@ pub fn validate(
         if crate::pine::compiler::symbol_catalog::is_unimplemented_variable(name)
             && !own.contains(name)
         {
-            let message =
-                format!("`{name}` is not supported. It is not modelled here, so it is always `na`.");
+            let message = format!(
+                "`{name}` is not supported. It is not modelled here, so it is always `na`."
+            );
             diagnostics.push(warning("PINE7003", message, spanning(name, range)));
         }
     });

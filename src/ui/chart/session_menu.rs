@@ -82,12 +82,7 @@ pub fn width(painter: &egui::Painter, state: &SessionButton) -> f32 {
 }
 
 /// The button, centred on `centre`. Returns the hours picked this frame.
-pub fn show(
-    ui: &mut Ui,
-    id: Id,
-    centre: egui::Pos2,
-    state: &SessionButton,
-) -> Option<SessionMode> {
+pub fn show(ui: &mut Ui, id: Id, centre: egui::Pos2, state: &SessionButton) -> Option<SessionMode> {
     let rect = Rect::from_center_size(centre, Vec2::new(width(ui.painter(), state), HEIGHT));
     let response = ui
         .interact(rect, id, Sense::click())

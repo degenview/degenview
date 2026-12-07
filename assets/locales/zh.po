@@ -10430,6 +10430,10 @@ msgstr "最早在前"
 msgid "Oldest first: click for newest first"
 msgstr "最早在前：点击切换为最新在前"
 
+#: src/ui/chart/session_menu.rs
+msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
+msgstr "在 Alpaca 免费套餐中，常规时段以外的 K 线延迟 15 分钟。"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr "在对数图表上，按价格比例确定级别间距。"
@@ -13726,6 +13730,10 @@ msgstr "服务器基础 URL"
 msgid "Services"
 msgstr "服务"
 
+#: src/ui/chart/session_menu.rs
+msgid "Session"
+msgstr "时段"
+
 #: src/model/chart/context/mod.rs src/ui/chart/session_stats_view/mod.rs
 msgid "Session statistics"
 msgstr "时段统计"
@@ -16660,6 +16668,14 @@ msgstr "手续费"
 msgid "Trading fee ({percent}%)"
 msgstr "手续费（{percent}%）"
 
+#: src/model/chart/context/mod.rs
+msgid "Trading session"
+msgstr "交易时段"
+
+#: src/ui/chart/session_menu.rs
+msgid "Trading session: {session}"
+msgstr "交易时段：{session}"
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
 msgstr "交易设置"
@@ -17969,6 +17985,10 @@ msgstr "X 列"
 #: src/model/drawings/tool.rs
 msgid "XABCD pattern"
 msgstr "XABCD 形态"
+
+#: src/ui/chart/session_menu.rs
+msgid "Yahoo reports no volume outside regular hours."
+msgstr "Yahoo 不提供常规时段以外的成交量。"
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Yearly High"
@@ -20886,6 +20906,26 @@ msgctxt "select changes"
 msgid "None"
 msgstr "全不选"
 
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "23h"
+msgstr "23h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "24h"
+msgstr "24h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: extended trading hours"
+msgid "ETH"
+msgstr "ETH"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: regular trading hours"
+msgid "RTH"
+msgstr "RTH"
+
 #: src/model/broker/ticket.rs src/model/paper/format.rs src/trading/draft.rs
 #: src/trading/edit/mod.rs src/ui/broker/panel.rs
 #: src/ui/market_flow/book/tape.rs src/ui/portfolio/transaction_editor.rs
@@ -20922,6 +20962,26 @@ msgstr "测试"
 msgctxt "text or image size"
 msgid "Size"
 msgstr "大小"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "23 hours"
+msgstr "23 小时"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "24 hours"
+msgstr "24 小时"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Extended"
+msgstr "盘前盘后"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Regular"
+msgstr "常规"
 
 #: src/service/update/check.rs
 msgctxt "update channel"

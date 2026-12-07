@@ -17,9 +17,9 @@ use crate::ui::chart::card::{
     ChartCard, FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotInput,
 };
 use crate::ui::chart::snapshot_scene::Images;
-use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::emblem::{self, Emblem, Mark};
 use degenview_market_core::market::quote::ExtendedQuote;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use eframe::egui::{self, ColorImage, Rect, Vec2, load::ImagePoll, load::SizeHint};
 use std::sync::Arc;

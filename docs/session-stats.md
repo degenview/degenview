@@ -82,7 +82,8 @@ condition about the gap or the previous day leaves out a day that has no previou
 - **A stock's hourly bars are cut on its session** (09:30, `bucket::Grid::UsEquities`), so a
   day's open is the session's open. Bars that began before 09:30 (a source with clock-hour bars)
   would make it a pre-market price; the result then carries `Note::BoundaryOpen`. The daily
-  timeframe has no such blur.
+  timeframe has no such blur. A chart showing extended hours has such bars (its 09:00 hour spans
+  the open): only bars that touch 09:30–16:00 are counted, and the same note appears.
 - **A market that trades round the clock has almost no gaps**, so gap questions on crypto are
   mostly empty; the result says why (`Note::NoGaps`).
 - **"The halves agree"** means the older and newer half's Wilson intervals overlap. Edge-stats

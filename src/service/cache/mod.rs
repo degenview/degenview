@@ -304,14 +304,16 @@ mod tests {
                 series(0..10)
             })
         };
-        fetch(&VenueSymbol::new(DataSource::Alpaca, "gap-test"),
+        fetch(
+            &VenueSymbol::new(DataSource::Alpaca, "gap-test"),
             Timeframe::DAY_1,
             10,
             STALE,
             provider,
         )
         .unwrap();
-        fetch(&VenueSymbol::new(DataSource::Alpaca, "gap-test"),
+        fetch(
+            &VenueSymbol::new(DataSource::Alpaca, "gap-test"),
             Timeframe::DAY_1,
             10,
             STALE,
@@ -335,14 +337,16 @@ mod tests {
                 Ok(series(0..10))
             }
         };
-        fetch(&VenueSymbol::new(DataSource::Alpaca, "tail-error-test"),
+        fetch(
+            &VenueSymbol::new(DataSource::Alpaca, "tail-error-test"),
             Timeframe::HOUR_1,
             10,
             STALE,
             provider,
         )
         .unwrap();
-        let refreshed = fetch(&VenueSymbol::new(DataSource::Alpaca, "tail-error-test"),
+        let refreshed = fetch(
+            &VenueSymbol::new(DataSource::Alpaca, "tail-error-test"),
             Timeframe::HOUR_1,
             10,
             STALE,
@@ -366,14 +370,16 @@ mod tests {
                 Ok(series(0..10))
             }
         };
-        fetch(&VenueSymbol::new(DataSource::Coinbase, "tail-limit-test"),
+        fetch(
+            &VenueSymbol::new(DataSource::Coinbase, "tail-limit-test"),
             Timeframe::HOUR_1,
             10,
             STALE,
             provider,
         )
         .unwrap();
-        let refreshed = fetch(&VenueSymbol::new(DataSource::Coinbase, "tail-limit-test"),
+        let refreshed = fetch(
+            &VenueSymbol::new(DataSource::Coinbase, "tail-limit-test"),
             Timeframe::HOUR_1,
             10,
             STALE,
@@ -386,7 +392,8 @@ mod tests {
     #[test]
     fn a_failed_refresh_is_an_error_not_a_stale_answer() {
         let ok = |_: u32| Ok(series(0..10));
-        fetch(&VenueSymbol::new(DataSource::Coinbase, "error-test"),
+        fetch(
+            &VenueSymbol::new(DataSource::Coinbase, "error-test"),
             Timeframe::HOUR_1,
             10,
             STALE,
@@ -400,7 +407,8 @@ mod tests {
             ))
         };
         assert!(
-            fetch(&VenueSymbol::new(DataSource::Coinbase, "error-test"),
+            fetch(
+                &VenueSymbol::new(DataSource::Coinbase, "error-test"),
                 Timeframe::HOUR_1,
                 10,
                 STALE,
@@ -417,7 +425,8 @@ mod tests {
             .map(|_| {
                 let calls = calls.clone();
                 std::thread::spawn(move || {
-                    fetch(&VenueSymbol::new(DataSource::DexScreener, "flight-test"),
+                    fetch(
+                        &VenueSymbol::new(DataSource::DexScreener, "flight-test"),
                         Timeframe::HOUR_1,
                         10,
                         LONG,
@@ -445,7 +454,8 @@ mod tests {
             calls.fetch_add(1, Ordering::SeqCst);
             Ok(series(0..10))
         };
-        fetch(&VenueSymbol::new(DataSource::CoinGecko, "clear-test"),
+        fetch(
+            &VenueSymbol::new(DataSource::CoinGecko, "clear-test"),
             Timeframe::DAY_1,
             10,
             LONG,
@@ -454,7 +464,8 @@ mod tests {
         .unwrap();
         // Not `clear()`: the other tests share the table and run alongside this one.
         forget_where(|key| key.contains("clear-test"));
-        fetch(&VenueSymbol::new(DataSource::CoinGecko, "clear-test"),
+        fetch(
+            &VenueSymbol::new(DataSource::CoinGecko, "clear-test"),
             Timeframe::DAY_1,
             10,
             LONG,
@@ -519,7 +530,12 @@ mod tests {
 
     #[test]
     fn a_series_is_held_per_timeframe() {
-        let key_of = |timeframe| key(&VenueSymbol::new(DataSource::Coinbase, "BTC-USD"), timeframe);
+        let key_of = |timeframe| {
+            key(
+                &VenueSymbol::new(DataSource::Coinbase, "BTC-USD"),
+                timeframe,
+            )
+        };
         assert_eq!(key_of(Timeframe::DAY_1), key_of(Timeframe::DAY_1));
         assert_ne!(key_of(Timeframe::DAY_1), key_of(Timeframe::HOUR_1));
         // Lengths of one duration are two series: a calendar day is not 24 hours.

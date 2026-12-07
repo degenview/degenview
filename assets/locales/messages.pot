@@ -11941,6 +11941,10 @@ msgstr ""
 msgid "Oldest first: click for newest first"
 msgstr ""
 
+#: src/ui/chart/session_menu.rs
+msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
+msgstr ""
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr ""
@@ -15827,6 +15831,10 @@ msgstr ""
 msgid "Services"
 msgstr ""
 
+#: src/ui/chart/session_menu.rs
+msgid "Session"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Session statistics"
@@ -19283,6 +19291,14 @@ msgstr ""
 msgid "Trading fee ({percent}%)"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+msgid "Trading session"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Trading session: {session}"
+msgstr ""
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
 msgstr ""
@@ -20751,6 +20767,10 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "XABCD pattern"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Yahoo reports no volume outside regular hours."
 msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
@@ -24262,6 +24282,26 @@ msgctxt "select changes"
 msgid "None"
 msgstr ""
 
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "23h"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "24h"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: extended trading hours"
+msgid "ETH"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: regular trading hours"
+msgid "RTH"
+msgstr ""
+
 #: src/ui/setup/finish_page.rs
 #: src/ui/setup/step_page.rs
 #: src/ui/setup/welcome_page.rs
@@ -24316,6 +24356,26 @@ msgstr ""
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgctxt "text or image size"
 msgid "Size"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "23 hours"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "24 hours"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Extended"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Regular"
 msgstr ""
 
 #: src/service/update/check.rs
