@@ -140,7 +140,8 @@ opacity. Every row writes straight into the chart, which repaints at once.
   every script pane's ticks, measured by `ChartCard::body` before the plot is laid out), plus a
   margin, rounded up to 4 pt (`canvas::axis_width`) and never under 44 pt scaled by the text size. Inter's digits differ in width, so every width and tick
   spacing is measured with each digit written as the widest (`price_text::widest_digits`): it depends
-  on a label's shape, not its digits, and a live price or countdown does not move the plot.
+  on a label's shape, not its digits, and a live price does not move the plot. The countdown is not
+  measured at all (see [the countdown](#countdown-to-bar-close)).
   Only the visible range counts, so an old high out of view does not widen it. The width changes
   by a step when the range crosses a digit boundary. The 44 pt floor and the 4 pt step are
   inferred, not taken from TradingView.
@@ -352,9 +353,10 @@ hovered label or cell after the tables are drawn (see the Pine guide), and a sna
   Comparison-overlay tags keep clear of the whole tag (`TagBand`): the room they have is the plot
   less the tag, each keeps its side, and one its side has no room for goes to the other, so the
   plot's edge never pushes a tag back over the countdown. The axis is
-  measured with the widest text the timeframe can show (`widest_texts`) whenever the setting is on
-  and the chart's type and source are eligible, whether or not the countdown is showing, so its width
-  never changes with the digits or with the connection.
+  sized by its prices alone: a countdown longer than they are (`HH:MM:SS`) takes the tag left over
+  the plot, with the delay mark and the overlay tags drawn in the plot keeping clear of it, so the
+  countdown never changes the axis's width. The tag is measured with each digit written as the
+  widest, so its edge holds still as the digits change.
 - **Frame.** The workspace resolves it once per frame (`Chart::bar_countdown`, one clock reading for
   all charts) and pushes it into the card (`ChartCard::set_countdown`), like the replay cutoff. The
   card never reads the clock; the Pine Studio preview has no data age and shows none. A repaint is

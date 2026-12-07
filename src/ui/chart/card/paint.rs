@@ -7,6 +7,9 @@ use crate::i18n::tr_c;
 use crate::ui::chart::series::snap_column;
 use degenview_market_core::market::bucket::Grid;
 
+/// The least room left and right of a price tag's text.
+const TAG_PADDING: f32 = 4.0;
+
 impl ChartCard {
     /// The price labels and the grid lines behind the series. One tick list serves both, so a
     /// line is always on its label; the vertical lines stand on the time axis' own ticks. The
@@ -420,11 +423,6 @@ impl ChartCard {
         } else {
             (y - half - pitch, y + half)
         };
-        let tag = Rect::from_min_max(
-            Pos2::new(plot.right() + 3.0, top),
-            Pos2::new(rect.right() - 3.0, bottom),
-        );
-        painter.rect_filled(tag, 3.0, color);
         let ink = on_color(color);
         let rows = [
             Some((scale.tag_label(self.price_format(), last.close), y)),
@@ -438,23 +436,40 @@ impl ChartCard {
                 (
                     price_text::PriceText::new(painter, &text, style.price_font(), ink),
                     row_y,
+                    text,
                 )
             })
             .collect();
-        let width = laid_out
+        let font = style.price_font();
+        // Measured by the rows' shapes, so the tag's edge holds still as the digits change.
+        let width = laid_out.iter().fold(0.0f32, |widest, (_, _, row)| {
+            let shape = price_text::widest_digits(painter, row, &font);
+            let measured = price_text::PriceText::new(painter, &shape, font.clone(), ink);
+            widest.max(measured.size().x)
+        });
+        // The axis is only as wide as its prices: a longer row (a countdown of hours) takes the
+        // tag left over the plot instead of widening it.
+        let left = (plot.right() + 3.0).min(rect.right() - 3.0 - width - 2.0 * TAG_PADDING);
+        let tag = Rect::from_min_max(Pos2::new(left, top), Pos2::new(rect.right() - 3.0, bottom));
+        painter.rect_filled(tag, 3.0, color);
+        let shown = laid_out
             .iter()
-            .fold(0.0f32, |widest, (text, _)| widest.max(text.size().x));
-        let left = tag.center().x - width / 2.0;
-        for (text, row_y) in &laid_out {
+            .fold(0.0f32, |widest, (text, _, _)| widest.max(text.size().x));
+        let left = tag.center().x - shown / 2.0;
+        for (text, row_y, _) in &laid_out {
             text.paint(painter, Align2::LEFT_CENTER, Pos2::new(left, *row_y));
         }
-        Some(TagBand { top, bottom })
+        Some(TagBand {
+            top,
+            bottom,
+            left: tag.left(),
+        })
     }
 
-    /// The "D" beside the last price's tag, on the line at `y`: the price is published late.
+    /// The "D" beside the last price's `tag`, on the line at `y`: the price is published late.
     pub(super) fn paint_delay_chip(
         painter: &egui::Painter,
-        plot: Rect,
+        tag: TagBand,
         y: f32,
         style: &CanvasStyle,
     ) {
@@ -466,8 +481,8 @@ impl ChartCard {
             ink,
         );
         let chip = Rect::from_min_max(
-            Pos2::new(plot.right() - letter.size().x - 7.0, y - half),
-            Pos2::new(plot.right() + 1.0, y + half),
+            Pos2::new(tag.left - letter.size().x - 10.0, y - half),
+            Pos2::new(tag.left - 2.0, y + half),
         );
         painter.rect_filled(chip, 3.0, theme::ORANGE);
         painter.galley(chip.center() - letter.size() / 2.0, letter, ink);

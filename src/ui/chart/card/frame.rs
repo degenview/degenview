@@ -284,16 +284,6 @@ impl ChartCard {
             };
             let measure = |text: &str| measure_as(text, false);
             let mut widest = 0.0f32;
-            // The countdown's width comes from what the chart could show, not from what it shows
-            // now, so the axis keeps its width as the digits change and as the countdown comes
-            // and goes with the connection.
-            if let Some(timeframe) = self.timeframe.filter(|_| {
-                style.bar_countdown && countdown::eligible(chart_type, data.source, data.symbol)
-            }) {
-                for text in countdown::widest_texts(timeframe) {
-                    widest = widest.max(measure(&text));
-                }
-            }
             if let Some(view) = self.view(
                 framing,
                 bars,
@@ -649,8 +639,8 @@ impl ChartCard {
         let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
         // The band of a late market's price, which its "D" stands beside.
         let delayed_tag = last_price_tag.filter(|_| data.delay.is_some());
-        if let (Some(_), Some(last)) = (delayed_tag, candles.last()) {
-            Self::paint_delay_chip(&main_painter, plot, scale.y(last.close), style);
+        if let (Some(tag), Some(last)) = (delayed_tag, candles.last()) {
+            Self::paint_delay_chip(&main_painter, tag, scale.y(last.close), style);
         }
         self.paint_overlay_tags(
             &main_painter,

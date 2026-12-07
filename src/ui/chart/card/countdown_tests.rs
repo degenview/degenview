@@ -4,6 +4,7 @@
 use super::canvas_tests::{Drawn, Harness};
 use crate::model::ChartCanvas;
 use crate::model::chart::countdown::Countdown;
+use degenview_market_core::DataSource;
 use degenview_market_core::Timeframe;
 use eframe::egui::Pos2;
 
@@ -152,35 +153,55 @@ fn daily(scale: f64, countdown: bool) -> Harness {
     harness
 }
 
+/// The countdown at its longest, on a chart whose prices are shorter than it.
+fn long_countdown() -> Harness {
+    let mut harness = daily(1.0, true);
+    harness.card.set_countdown(Some(countdown(86_399_000)));
+    harness
+}
+
 #[test]
-fn the_axis_reserves_room_for_the_countdown_text_of_the_timeframe() {
-    let with = plot_right_of(&mut daily(1.0, true));
+fn a_countdown_longer_than_the_prices_does_not_widen_the_axis() {
+    let with = plot_right_of(&mut long_countdown());
     let without = plot_right_of(&mut daily(1.0, false));
-    assert!(
-        with < without,
-        "a short price leaves the countdown (23:59:59 on a daily bar) wider than the labels: {with} vs {without}"
-    );
+    assert_eq!(with, without);
 }
 
 #[test]
-fn price_labels_wider_than_the_reservation_still_widen_the_axis() {
-    let short = plot_right_of(&mut daily(1.0, true));
-    let long_with = plot_right_of(&mut daily(10_000.0, true));
-    let long_without = plot_right_of(&mut daily(10_000.0, false));
-    assert!(long_with < short, "{long_with} vs {short}");
-    assert_eq!(
-        long_with, long_without,
-        "where the labels are wider the countdown adds nothing"
-    );
-}
-
-#[test]
-fn a_bar_of_an_hour_reserves_less_than_a_day() {
-    let mut hourly = daily(1.0, true);
-    hourly.card.set_timeframe(Timeframe::HOUR_1);
+fn the_tag_of_a_long_countdown_reaches_left_over_the_plot() {
+    let mut harness = long_countdown();
+    let (drawn, _) = harness.draw();
+    let plot_right = super::overlay_tests::plot_right(&drawn);
+    let (text, _) = tag_rows(&drawn, "23:59:59").expect("drawn").0;
+    let (tag, _) = drawn
+        .rects
+        .iter()
+        .find(|(rect, _)| rect.contains(text) && rect.height() < 60.0)
+        .expect("the tag holds its countdown");
     assert!(
-        plot_right_of(&mut hourly) > plot_right_of(&mut daily(1.0, true)),
-        "an hour never reads `23:59:59`"
+        tag.left() < plot_right,
+        "{} is left of {plot_right}",
+        tag.left()
+    );
+    assert!(tag.right() > plot_right, "and still ends on the axis");
+
+    harness.source = DataSource::Yahoo;
+    harness.symbol = "^VIX";
+    let (drawn, _) = harness.draw();
+    let (letter, _, _) = drawn
+        .texts
+        .iter()
+        .find(|(_, text, _)| text == "D")
+        .expect("a late market");
+    let (text, _) = tag_rows(&drawn, "23:59:59").expect("drawn").0;
+    let (tag, _) = drawn
+        .rects
+        .iter()
+        .find(|(rect, _)| rect.contains(text) && rect.height() < 60.0)
+        .expect("the tag");
+    assert!(
+        letter.x < tag.left(),
+        "the D stands left of the tag, not under it"
     );
 }
 
@@ -293,6 +314,7 @@ mod placement {
         let band = TagBand {
             top: 100.0,
             bottom: 131.0,
+            left: 0.0,
         };
         let placed = place(&[95.0, 105.0, 118.0, 130.0, 140.0], plot(400.0), Some(band));
         clear_of(&placed, band);
@@ -308,6 +330,7 @@ mod placement {
         let band = TagBand {
             top: 150.0,
             bottom: 181.0,
+            left: 0.0,
         };
         for ys in [&[185.0][..], &[185.0, 190.0, 195.0][..]] {
             let placed = place(ys, plot, Some(band));
@@ -324,6 +347,7 @@ mod placement {
         let band = TagBand {
             top: 10.0,
             bottom: 41.0,
+            left: 0.0,
         };
         let placed = place(&[5.0, 12.0, 30.0], plot, Some(band));
         clear_of(&placed, band);
@@ -337,6 +361,7 @@ mod placement {
         let band = TagBand {
             top: 20.0,
             bottom: 50.0,
+            left: 0.0,
         };
         let placed = place(&[10.0, 30.0, 55.0], plot, Some(band));
         assert_eq!(placed.len(), 3);
