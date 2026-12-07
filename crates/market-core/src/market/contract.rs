@@ -44,6 +44,10 @@ pub struct Contract {
     /// Whether its daily volume is the day's. Yahoo's is not for the grains: a day holds a few
     /// thousand contracts, where its half hours add up to more than a hundred thousand.
     pub has_daily_volume: bool,
+    /// How many price steps make a point, where the step is a binary fraction (a Treasury's). Yahoo
+    /// cuts such a quote short (`105.859` for a candle's `105.859375`): [`Self::on_step`] puts it
+    /// back.
+    pub steps_per_point: Option<u32>,
     /// How late Yahoo publishes it; `None` where it is current. Measured 2026-12-07 in the
     /// session: quotes and candles of every future were 602 seconds old or a little more (longer
     /// since the last trade of a quiet one), the currency pairs' a second.
@@ -69,6 +73,21 @@ const fn future(
         grid: Grid::Globex,
         has_daily_volume: true,
         delay: DELAYED,
+        steps_per_point: None,
+    }
+}
+
+/// A US Treasury future. It trades in thirty-seconds of a point and parts of one, `steps_per_point`
+/// in all, and is written to five places, which keeps every step apart.
+const fn treasury(
+    symbol: &'static str,
+    name: &'static str,
+    aliases: &'static [&'static str],
+    steps_per_point: u32,
+) -> Contract {
+    Contract {
+        steps_per_point: Some(steps_per_point),
+        ..future(symbol, name, aliases, 5)
     }
 }
 
@@ -91,6 +110,7 @@ const fn grain(
         grid: Grid::Grains,
         has_daily_volume: false,
         delay: DELAYED,
+        steps_per_point: None,
     }
 }
 
@@ -116,6 +136,7 @@ const fn pair(
         grid: Grid::Forex,
         has_daily_volume: false,
         delay: None,
+        steps_per_point: None,
     }
 }
 
@@ -135,12 +156,10 @@ pub const CONTRACTS: [Contract; 50] = [
     future("NQ=F", "E-mini Nasdaq 100", &["NQ"], 2),
     future("YM=F", "E-mini Dow", &["YM"], 0),
     future("RTY=F", "E-mini Russell 2000", &["RTY"], 1),
-    // Treasuries trade in thirty-seconds of a point and parts of one (an eighth for the two year, a
-    // quarter for the five, a half for the ten): the places write each step exactly.
-    future("ZT=F", "2-Year Treasury Note", &["ZT"], 8),
-    future("ZF=F", "5-Year Treasury Note", &["ZF"], 7),
-    future("ZN=F", "10-Year Treasury Note", &["ZN"], 6),
-    future("ZB=F", "30-Year Treasury Bond", &["ZB"], 5),
+    treasury("ZT=F", "2-Year Treasury Note", &["ZT"], 256),
+    treasury("ZF=F", "5-Year Treasury Note", &["ZF"], 128),
+    treasury("ZN=F", "10-Year Treasury Note", &["ZN"], 64),
+    treasury("ZB=F", "30-Year Treasury Bond", &["ZB"], 32),
     grain("ZC=F", "Corn", &["ZC", "CORN"], "USX", 2),
     grain("ZW=F", "Chicago Wheat", &["ZW", "WHEAT"], "USX", 2),
     grain("KE=F", "KC Hard Red Wheat", &["KE", "KCWHEAT"], "USX", 2),
@@ -286,6 +305,14 @@ impl Contract {
     /// can be shown ([`Self::has_daily_volume`]), and nor have the weeks and months made of them.
     pub fn has_volume(&self, intraday: bool) -> bool {
         self.kind == ContractKind::Future && (intraday || self.has_daily_volume)
+    }
+
+    /// The price `value` stands for: the nearest step, where the steps are known
+    /// ([`Self::steps_per_point`]), else `value` itself.
+    pub fn on_step(&self, value: f64) -> f64 {
+        self.steps_per_point.map_or(value, |steps| {
+            (value * f64::from(steps)).round() / f64::from(steps)
+        })
     }
 
     /// Whether the market trades at `t_ms` ([`Grid::trades_at`]).
@@ -436,18 +463,21 @@ mod tests {
     }
 
     #[test]
-    fn a_treasury_is_quoted_in_the_places_of_its_step() {
-        for (symbol, step) in [
-            ("ZT=F", 1.0 / 256.0),
-            ("ZF=F", 1.0 / 128.0),
-            ("ZN=F", 1.0 / 64.0),
-            ("ZB=F", 1.0 / 32.0),
+    fn a_treasurys_short_quote_is_put_back_on_its_step() {
+        for (symbol, quoted, traded) in [
+            ("ZT=F", 101.80078, 101.800_781_25),
+            ("ZF=F", 104.23438, 104.234_375),
+            ("ZN=F", 105.859, 105.859_375),
+            ("ZB=F", 106.0, 106.0),
         ] {
-            let places = i32::from(find(symbol).expect(symbol).decimals);
-            let scaled: f64 = step * 10_f64.powi(places);
-            assert_eq!(scaled.fract(), 0.0, "{symbol}");
-            assert_ne!((step * 10_f64.powi(places - 1)).fract(), 0.0, "{symbol}");
+            let contract = find(symbol).expect(symbol);
+            assert_eq!(contract.on_step(quoted), traded, "{symbol}");
+            assert_eq!(contract.on_step(traded), traded, "{symbol}");
+            // Five places keep one step from the next.
+            let step = 1.0 / f64::from(contract.steps_per_point.expect(symbol));
+            assert!(step > 1e-5 && contract.decimals == 5, "{symbol}");
         }
+        assert_eq!(find("GC=F").expect("gold").on_step(3783.3), 3783.3);
     }
 
     #[test]
