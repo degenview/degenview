@@ -11,6 +11,9 @@ use eframe::egui::{self, Color32, Rect, Response, Sense, Stroke, Ui, Vec2, vec2}
 
 /// The room between the two columns, with the rule down its middle.
 const DIVIDER: f32 = 11.0;
+/// Above the first preset and under the last, beside the link column: what the column leaves
+/// there itself, so the two read level.
+const PRESET_INSET: f32 = 4.0;
 
 /// What the menu needs of the tab.
 #[derive(Clone, Debug)]
@@ -59,9 +62,15 @@ pub fn show(ui: &Ui, response: &Response, menu: &GridMenu) -> Option<Pick> {
             .as_ref()
             .map_or(0.0, |_| DIVIDER + link_charts::width(ui));
     let popup = kit::menu_popup(response)
-        .align(egui::RectAlign::BOTTOM_END)
+        .align(egui::RectAlign::BOTTOM)
         .gap(4.0)
         .width(width + kit::MENU_FRAME_MARGIN);
+    // How tall the link column stood last frame: the presets are spread down it.
+    let remembered = response.id.with("grid-menu-column");
+    let height: f32 = match menu.link {
+        Some(_) => ui.data(|data| data.get_temp(remembered)).unwrap_or(0.0),
+        None => 0.0,
+    };
     let mut pick = None;
     kit::show_popup(response, popup, |ui| {
         ui.set_width(width);
@@ -69,7 +78,13 @@ pub fn show(ui: &Ui, response: &Response, menu: &GridMenu) -> Option<Pick> {
         ui.horizontal_top(|ui| {
             let rows = ui.vertical(|ui| {
                 ui.set_width(presets);
-                for (preset, label) in grid::PRESETS.into_iter().zip(&labels) {
+                if height > 0.0 {
+                    ui.add_space(PRESET_INSET);
+                }
+                for (index, (preset, label)) in grid::PRESETS.into_iter().zip(&labels).enumerate() {
+                    if index > 0 {
+                        ui.add_space(preset_gap(height));
+                    }
                     let glyph = |painter: &egui::Painter, rect: Rect, color: Color32| {
                         preset_glyph(painter, rect, preset, color);
                     };
@@ -93,6 +108,11 @@ pub fn show(ui: &Ui, response: &Response, menu: &GridMenu) -> Option<Pick> {
             if let Some(sync) = column.inner {
                 pick = Some(Pick::Sync(sync));
             }
+            let drawn = column.response.rect.height();
+            if drawn != height {
+                ui.data_mut(|data| data.insert_temp(remembered, drawn));
+                ui.ctx().request_repaint();
+            }
             let bottom = column
                 .response
                 .rect
@@ -106,6 +126,13 @@ pub fn show(ui: &Ui, response: &Response, menu: &GridMenu) -> Option<Pick> {
         });
     });
     pick
+}
+
+/// The room between two presets that takes them down a column `height` tall; none without one.
+fn preset_gap(height: f32) -> f32 {
+    let rows = grid::PRESETS.len() as f32;
+    let free = height - 2.0 * PRESET_INSET - rows * kit::MENU_ROW_HEIGHT;
+    (free / (rows - 1.0)).max(0.0)
 }
 
 /// A preset's shape in a menu row's icon slot: the frame, its columns and each column's cards.
@@ -135,6 +162,8 @@ mod tests {
         time: f64,
         menu: GridMenu,
         button: Pos2,
+        /// Where the open menu was drawn.
+        popup: Option<Rect>,
         words: Vec<(String, Pos2)>,
     }
 
@@ -149,6 +178,7 @@ mod tests {
                     link,
                 },
                 button: Pos2::ZERO,
+                popup: None,
                 words: Vec::new(),
             }
         }
@@ -162,6 +192,7 @@ mod tests {
                 ..Default::default()
             };
             let (menu, mut pick, mut button) = (self.menu.clone(), None, Pos2::ZERO);
+            let mut popup = None;
             let mut output = self.ctx.clone().run_ui(raw, |ui| {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -169,10 +200,13 @@ mod tests {
                     let response = ui.button("grid");
                     button = response.rect.center();
                     pick = show(ui, &response, &menu).or(pick);
+                    let id = egui::Popup::default_response_id(&response);
+                    popup = ui.ctx().memory(|memory| memory.area_rect(id));
                 });
             });
             output.textures_delta.clear();
             self.button = button;
+            self.popup = popup;
             self.words = output
                 .shapes
                 .iter()
@@ -247,5 +281,31 @@ mod tests {
         rig.open();
         assert!(rig.at("4 charts").is_some());
         assert_eq!(rig.at("Sync zoom level"), None);
+    }
+
+    #[test]
+    fn the_menu_hangs_centred_under_its_button() {
+        let mut rig = Rig::new(Some(linking()));
+        rig.open();
+        let popup = rig.popup.expect("open");
+        assert!(
+            (popup.center().x - rig.button.x).abs() <= 1.0,
+            "{popup:?} under {:?}",
+            rig.button
+        );
+    }
+
+    #[test]
+    fn the_presets_reach_down_the_link_column() {
+        let mut rig = Rig::new(Some(linking()));
+        rig.open();
+        let heading = rig.at("Link charts").expect("the heading");
+        let note = rig
+            .at("Vertical scales remain independent.")
+            .expect("the note");
+        let first = rig.at("1 chart").expect("the first preset");
+        let last = rig.at("6 charts").expect("the last preset");
+        assert!((first.y - heading.y).abs() <= 4.0, "{first:?} {heading:?}");
+        assert!((last.y - note.y).abs() <= 8.0, "{last:?} {note:?}");
     }
 }
