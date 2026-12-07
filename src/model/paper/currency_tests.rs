@@ -200,3 +200,15 @@ fn a_row_that_still_names_its_currency_is_read_and_the_market_decides() {
             .is_none()
     );
 }
+
+#[test]
+fn a_market_with_no_tradable_price_takes_no_order_and_records_nothing() {
+    let (mut engine, account_id) = engine_with(PaperCurrency::Usd);
+    let gauge = instrument(DataSource::CoinMarketCap, "FEAR_GREED");
+    let request = buy(account_id, gauge, PaperOrderType::Market);
+    assert_eq!(
+        engine.submit(request),
+        Err(PaperTradingError::UnsupportedSymbol)
+    );
+    assert!(engine.snapshot().orders.is_empty());
+}

@@ -146,7 +146,7 @@ fn instrument(market: &MarketRef) -> Result<PaperInstrument, Unavailable> {
     };
     let source = DataSource::from_watchlist_slug(&market.source)
         .ok_or_else(|| not_here(tr!("Paper trading has no price for this chart.")))?;
-    if source == DataSource::CoinMarketCap {
+    if !source.is_tradable() {
         return Err(not_here(tr!(
             "CoinMarketCap charts have no tradable price, so paper trading skips them."
         )));

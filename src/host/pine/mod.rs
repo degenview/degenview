@@ -511,36 +511,9 @@ fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
 /// source.
 fn resolve_symbol(symbol: &str) -> Option<(DataSource, String)> {
     if let Some((prefix, rest)) = symbol.split_once(':') {
-        return Some((source_for_slug(prefix)?, rest.to_owned()));
+        return Some((DataSource::from_watchlist_slug(prefix)?, rest.to_owned()));
     }
     Some((DataSource::Binance, symbol.to_owned()))
-}
-
-fn source_for_slug(slug: &str) -> Option<DataSource> {
-    match slug.to_ascii_uppercase().as_str() {
-        "BINANCE" => Some(DataSource::Binance),
-        "COINBASE" => Some(DataSource::Coinbase),
-        "OKX" => Some(DataSource::Okx),
-        "KRAKEN" => Some(DataSource::Kraken),
-        "BYBIT" => Some(DataSource::Bybit),
-        "BITGET" => Some(DataSource::Bitget),
-        "GATEIO" => Some(DataSource::Gate),
-        "MEXC" => Some(DataSource::Mexc),
-        "BITVAVO" => Some(DataSource::Bitvavo),
-        "BITSTAMP" => Some(DataSource::Bitstamp),
-        "HYPERLIQUID" => Some(DataSource::Hyperliquid),
-        "COINGECKO" => Some(DataSource::CoinGecko),
-        "DEXSCREENER" => Some(DataSource::DexScreener),
-        "ALPACA" => Some(DataSource::Alpaca),
-        "YAHOO" => Some(DataSource::Yahoo),
-        "OANDA" => Some(DataSource::Oanda),
-        "TIINGO" => Some(DataSource::Tiingo),
-        "BIQUOTE" => Some(DataSource::Biquote),
-        "POLYMARKET" => Some(DataSource::Polymarket),
-        "KALSHI" => Some(DataSource::Kalshi),
-        "CMC" => Some(DataSource::CoinMarketCap),
-        _ => None,
-    }
 }
 
 /// Compiles `source` and runs it once over every bar (historical phase) with the user's input
@@ -619,6 +592,19 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn every_sources_prefix_names_it_and_a_bare_symbol_is_binance() {
+        for source in DataSource::ALL {
+            let written = format!("{}:Abc", source.watchlist_slug().to_lowercase());
+            assert_eq!(resolve_symbol(&written), Some((source, "Abc".to_owned())));
+        }
+        assert_eq!(resolve_symbol("NOWHERE:Abc"), None);
+        assert_eq!(
+            resolve_symbol("BTCUSDT"),
+            Some((DataSource::Binance, "BTCUSDT".to_owned()))
+        );
+    }
 
     #[test]
     fn a_late_markets_requested_candle_settles_its_delay_later() {

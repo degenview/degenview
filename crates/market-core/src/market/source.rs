@@ -347,6 +347,36 @@ impl DataSource {
         !self.is_line_chart()
     }
 
+    /// Whether this source's markets have a price an order can be filled at, on paper or at a
+    /// broker. A CoinMarketCap chart is a gauge of the whole market, not something to buy.
+    ///
+    /// Written as a match over every source, so a new one has to answer before anything fills.
+    pub fn is_tradable(self) -> bool {
+        match self {
+            Self::Binance
+            | Self::Coinbase
+            | Self::Okx
+            | Self::Kraken
+            | Self::Bybit
+            | Self::Bitget
+            | Self::Gate
+            | Self::Mexc
+            | Self::Bitvavo
+            | Self::Bitstamp
+            | Self::Hyperliquid
+            | Self::CoinGecko
+            | Self::DexScreener
+            | Self::Alpaca
+            | Self::Yahoo
+            | Self::Oanda
+            | Self::Tiingo
+            | Self::Biquote
+            | Self::Polymarket
+            | Self::Kalshi => true,
+            Self::CoinMarketCap => false,
+        }
+    }
+
     /// The market's name as its exchange writes it: `BTCUSDT` on Binance, `BTC-USD` on Coinbase,
     /// `AAPL` on Alpaca. Nothing is reformatted, only upper-cased where the exchange's own ids are
     /// (CoinGecko ids and Alpaca tickers). A chart, a search hit and a watchlist row all use it.
@@ -667,6 +697,15 @@ mod tests {
             DataSource::Yahoo.market_time_ms("^GSPC", 1_000_000),
             1_000_000
         );
+    }
+
+    #[test]
+    fn only_a_market_wide_gauge_cannot_be_traded() {
+        let untradable: Vec<_> = DataSource::ALL
+            .into_iter()
+            .filter(|source| !source.is_tradable())
+            .collect();
+        assert_eq!(untradable, [DataSource::CoinMarketCap]);
     }
 
     #[test]

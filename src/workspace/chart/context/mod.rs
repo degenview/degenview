@@ -232,7 +232,7 @@ impl ChartWorkspace {
     /// Whether the chart can trade on paper at all. Having no account yet does not count against
     /// it: choosing an order entry creates the default account, as opening the paper panel does.
     fn paper_access(chart: &Chart) -> PaperAccess {
-        if !chart.is_market() || !Self::supports_paper_trading(chart.source) {
+        if !chart.is_market() || !chart.source.is_tradable() {
             PaperAccess::Unsupported
         } else {
             PaperAccess::Available
