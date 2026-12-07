@@ -106,6 +106,7 @@ pub(super) fn context_quote(context: &Value) -> Option<SourceQuote> {
         timestamp_ms: None,
         extended: None,
         market_closed: false,
+        trade_time_unknown: false,
     })
 }
 

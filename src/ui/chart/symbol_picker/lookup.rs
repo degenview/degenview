@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn a_venue_nothing_serves_is_named_and_searched_everywhere() {
-        for prefix in ["kucoin", "BITSTAMP", "HKEX", "SSE", "CME"] {
+        for prefix in ["kucoin", "BITFINEX", "HKEX", "SSE", "CME"] {
             let lookup = of(&format!("{prefix}:BTCUSDT"), Scope::All);
             assert_eq!(lookup.unsupported, Some(prefix.to_uppercase()));
             assert_eq!(lookup.query, "BTCUSDT");
@@ -299,6 +299,7 @@ mod tests {
                 "Gate.io",
                 "MEXC",
                 "Bitvavo",
+                "Bitstamp",
                 "Hyperliquid",
                 "DEXScreener",
                 "CoinGecko",

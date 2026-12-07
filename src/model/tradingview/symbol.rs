@@ -99,15 +99,17 @@ impl fmt::Display for TvSymbol {
 
 /// The exchanges a pair missing from its own venue is looked for on, in order: the ones that
 /// trade real currencies first for a pair priced in one.
-pub fn substitutes(quote: &str) -> [DataSource; 9] {
-    use DataSource::{Binance, Bitget, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
+pub fn substitutes(quote: &str) -> [DataSource; 10] {
+    use DataSource::{
+        Binance, Bitget, Bitstamp, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx,
+    };
     if matches!(quote, "USD" | "EUR" | "GBP" | "CHF" | "CAD" | "AUD" | "JPY") {
         [
-            Coinbase, Kraken, Bitvavo, Binance, Okx, Bybit, Bitget, Gate, Mexc,
+            Coinbase, Kraken, Bitstamp, Bitvavo, Binance, Okx, Bybit, Bitget, Gate, Mexc,
         ]
     } else {
         [
-            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, Gate, Mexc, Bitvavo,
+            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, Gate, Mexc, Bitstamp, Bitvavo,
         ]
     }
 }
@@ -162,6 +164,7 @@ mod tests {
             ("BITVAVO:ETHUSDC", DataSource::Bitvavo, "ETH-USDC"),
             ("BINANCE:BTCFDUSD", DataSource::Binance, "BTCFDUSD"),
             ("COINBASE:ENAUSD", DataSource::Coinbase, "ENA-USD"),
+            ("BITSTAMP:ETHUSD", DataSource::Bitstamp, "ETHUSD"),
             ("NASDAQ:AAPL", DataSource::Alpaca, "AAPL"),
         ] {
             assert_eq!(
@@ -211,8 +214,8 @@ mod tests {
             assert!(symbol(text).is_derivative(), "{text}");
             assert_eq!(native_name(&symbol(text)), None, "{text}");
         }
-        assert_eq!(native_name(&symbol("BITSTAMP:ETHUSD")), None);
-        assert_eq!(symbol("BITSTAMP:ETHUSD").pair(), Some(("ETH", "USD")));
+        assert_eq!(native_name(&symbol("BITFINEX:ETHUSD")), None);
+        assert_eq!(symbol("BITFINEX:ETHUSD").pair(), Some(("ETH", "USD")));
     }
 
     #[test]

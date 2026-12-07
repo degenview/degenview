@@ -210,6 +210,7 @@ fn parse(
                 timestamp_ms: trade_ms,
                 extended: None,
                 market_closed: false,
+                trade_time_unknown: false,
             },
         );
     }
