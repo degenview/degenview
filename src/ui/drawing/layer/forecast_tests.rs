@@ -370,8 +370,8 @@ fn a_position_says_how_it_ended_once_the_bars_have_reached_a_level() {
         "{}",
         ignored.labels[2].text
     );
-    // Its low through the stop did not: the bar fell into the entry first. Nothing is shaded, as
-    // the trade ended on the bar it started on.
+    // Its low through the stop does count. Nothing is shaded, as the trade ended on the bar it
+    // started on.
     data[2].low = 94.0;
     let stopped = built_on(
         Tool::LongPosition,

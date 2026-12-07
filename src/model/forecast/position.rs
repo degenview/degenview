@@ -193,10 +193,11 @@ pub struct Evaluation {
 /// draws it: times are never rounded to a neighbouring bar. A position starts on the first such
 /// bar whose traded range contains the entry; earlier target/stop touches do not belong to it.
 ///
-/// The entry bar itself counts for a level only when it shows the level traded after the entry
-/// ([`traded_after_entry`]). A bar that reaches both is counted as hitting the stop (**inferred**:
-/// the bars cannot say which came first, and the cautious reading is the one a trader would not be
-/// surprised by). Only supplied bars are read, including during replay. `None` means there is
+/// The bars do not say in what order a bar made its high and low, so the cautious reading is
+/// taken, the one that never states a win that may not have happened: a stop the entry bar reached
+/// counts even if it may have traded before the entry, a target on that bar only when the bar shows
+/// it traded after ([`traded_after_entry`]), and a bar that reaches both is the stop (**inferred**).
+/// Only supplied bars are read, including during replay. `None` means there is
 /// nothing to say: entry has not been reached, no bar opened within the span, or the span starts
 /// before the first supplied bar, so the entry could be in history that is not loaded.
 pub fn evaluate(
@@ -228,10 +229,9 @@ pub fn evaluate(
                 Side::Long => (bar.low <= stop, bar.high >= target),
                 Side::Short => (bar.high >= stop, bar.low <= target),
             };
-            let counts = |level| index > entry_bar || traded_after_entry(bar, entry, level);
-            if stopped && counts(stop) {
+            if stopped {
                 Some((index, stop, Outcome::Stop))
-            } else if targeted && counts(target) {
+            } else if targeted && (index > entry_bar || traded_after_entry(bar, entry, target)) {
                 Some((index, target, Outcome::Target))
             } else {
                 None
@@ -640,7 +640,7 @@ mod tests {
     }
 
     #[test]
-    fn a_level_on_the_open_side_counts_on_the_entry_bar_only_if_the_close_is_past_it() {
+    fn a_target_on_the_open_side_counts_on_the_entry_bar_only_if_the_close_is_past_it() {
         // Opened above the entry: the high may have come before the entry traded.
         let unknown = [candle(104.0, 111.0, 99.0, 103.0)];
         assert_eq!(
@@ -653,11 +653,50 @@ mod tests {
             outcome(Side::Long, levels(100.0, 95.0, 110.0), &closed_past, 0, 0),
             Some((Outcome::Target, 0, 110.0))
         );
-        // Opened beyond the stop and rose into the entry: that low came first.
-        let from_below = [candle(94.0, 101.0, 93.0, 100.5)];
+    }
+
+    #[test]
+    fn a_stop_reached_on_the_entry_bar_counts_whatever_came_first() {
+        for side in [Side::Long, Side::Short] {
+            let mirror = |price: f64| 100.0 + side.sign() * (price - 100.0);
+            // Opened on the losing side of the entry and closed back above the stop: the bar
+            // cannot say whether the stop traded before the entry or after it.
+            let (high, low) = (mirror(101.0), mirror(93.0));
+            let bars = [candle(
+                mirror(97.0),
+                high.max(low),
+                high.min(low),
+                mirror(100.5),
+            )];
+            let prices = levels(100.0, mirror(95.0), mirror(110.0));
+            assert_eq!(
+                outcome(side, prices, &bars, 0, 0),
+                Some((Outcome::Stop, 0, mirror(95.0)))
+            );
+        }
+    }
+
+    #[test]
+    fn recorded_entry_bars_are_never_read_as_an_unearned_win() {
+        // BTCUSDT 1h candles, December 2026, with the order their minute bars show.
+        let read = |bar, prices| outcome(Side::Long, prices, &[bar], 0, 0).unwrap().0;
+        // Entry at once, the stop nine minutes later.
+        let stopped_after = candle(46_018.57, 46_147.92, 42_000.0, 45_500.0);
         assert_eq!(
-            outcome(Side::Long, levels(100.0, 95.0, 110.0), &from_below, 0, 0),
-            Some((Outcome::Open, 0, 100.5))
+            read(stopped_after, levels(46_096.0, 42_530.0, 46_348.0)),
+            Outcome::Stop
+        );
+        // The stop half an hour before the entry: counted all the same.
+        let stopped_before = candle(41_328.11, 42_665.97, 40_832.87, 42_256.06);
+        assert_eq!(
+            read(stopped_before, levels(42_131.0, 41_080.0, 45_198.0)),
+            Outcome::Stop
+        );
+        // The target in the first minute, the entry in the last: no win.
+        let target_before = candle(50_184.04, 50_288.87, 48_920.27, 49_005.2);
+        assert_eq!(
+            read(target_before, levels(48_988.0, 41_160.0, 50_257.0)),
+            Outcome::Open
         );
     }
 

@@ -75,14 +75,17 @@ The formulas are TradingView's published ones ("How to use long and short positi
   middle shows `Closed P&L` in the success or failure colour; otherwise `Open P&L` to the last close
   within the drawing's time span.
   Only bars the chart has are read, so a replay knows only what it has shown.
-  The entry bar counts for a level only when it shows that level traded after the entry: the bar
-  opened across the entry from it (a long that fell into its entry and on through its stop is
-  stopped), or closed at or past it. Otherwise OHLC cannot order the two touches (**inferred**).
-  A gap over the entry is not a traded entry (**inferred**).
-  Seen on a live TradingView chart (BTCUSDT 1h, December 2026): progress starts on the first bar to
-  trade the entry, an earlier stop touch is ignored, open P&L reads the close at the right edge, and
-  a stop reached on the entry bar of a position that fell into it closes it. Unlike here,
-  TradingView still shows an open P&L for a position whose entry never traded.
+  OHLC cannot order the touches within the entry bar, so it is read cautiously: a stop it reached
+  counts even if it may have traded before the entry, while its target counts only when the bar
+  shows it traded after, having opened across the entry from it or closed at or past it
+  (**inferred**). No win is stated that may not have happened; the cost is that some stops are
+  counted that traded before the entry. A gap over the entry is not a traded entry.
+  Seen on a live TradingView chart (BTCUSDT 1h and NVDA 1D, December 2026): progress starts on the
+  first bar to trade the entry, an earlier bar's stop touch is ignored, open P&L reads the close at
+  the right edge, and a gap over the entry does not fill it. TradingView counts the whole entry bar,
+  stop or target, also where minute bars show the touch came before the entry; it differs from this
+  build there for a target only. It also still shows an open P&L for a position whose entry never
+  traded.
 - The rectangle from the candle that first touches entry to the current outcome is shaded again
   in the profit or stop colour, with a dashed line starting on that candle at the entry price.
   The original target/stop zones keep their drawn bounds. Progress ends at the first TP/SL hit,
