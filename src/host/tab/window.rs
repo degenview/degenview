@@ -222,6 +222,18 @@ struct Opening {
 /// How long a window may take to reach the mode it opens in before it is taken as ordinary.
 const OPENING_MS: u64 = 5_000;
 
+impl Opening {
+    /// Whether a window showing `state` is done opening. A maximized one is not on its way to
+    /// fullscreen yet: a window manager may maximize a large new window by itself.
+    fn reached(&self, state: WindowState) -> bool {
+        match state {
+            WindowState::Fullscreen => true,
+            WindowState::Maximized => self.mode == WindowMode::Maximized,
+            WindowState::Normal | WindowState::Minimized => false,
+        }
+    }
+}
+
 impl State {
     fn place(&mut self, window: WindowId, placement: Placement) {
         self.placement.entry(window).or_insert(placement);
@@ -273,7 +285,8 @@ impl State {
         let opening = self.opening.as_mut()?;
         opening.since.get_or_insert(now);
         let view = self.views.get(&opening.window)?;
-        if opening.entered || view.state != WindowState::Normal {
+        // One already there was cleared as it reported it (`publish_view`).
+        if opening.entered || view.state == WindowState::Minimized {
             return None;
         }
         opening.entered = true;
@@ -624,8 +637,9 @@ impl TabWindowHost {
         let mut host = self.lock();
         // Seen in the mode, a window is done opening and what it shows next is the user's choice.
         // Noted as it is reported: by the app's next tick they may have left the mode again.
-        if matches!(state, WindowState::Maximized | WindowState::Fullscreen)
-            && host.opening.is_some_and(|opening| opening.window == window)
+        if host
+            .opening
+            .is_some_and(|opening| opening.window == window && opening.reached(state))
         {
             host.opening = None;
         }
@@ -1625,6 +1639,28 @@ mod tests {
         show(&host, window, 0.0, WindowState::Maximized);
         show(&host, window, 120.0, WindowState::Normal);
         assert_eq!(host.lock().entering(1_000), None);
+    }
+
+    #[test]
+    fn a_window_the_wm_maximized_still_goes_fullscreen() {
+        let (host, window) = opening_host(WindowMode::Fullscreen);
+        host.seed_saved(SavedWindow {
+            position: Some([120.0, 80.0]),
+            size: [1300.0, 800.0],
+            mode: WindowMode::Fullscreen,
+            screens: vec![[0, 0, 1512, 982]],
+        });
+        // A window manager that maximizes a large new window, before the app has looked.
+        show(&host, window, 0.0, WindowState::Maximized);
+        assert_eq!(
+            host.lock().entering(1_000),
+            Some((window, WindowMode::Fullscreen))
+        );
+        tick(&host, 1_250);
+        assert_eq!(host.unsaved_frame(1_250, 0), None, "still on its way");
+        show(&host, window, 0.0, WindowState::Fullscreen);
+        show(&host, window, 0.0, WindowState::Maximized);
+        assert_eq!(host.lock().entering(2_000), None, "the user left it");
     }
 
     #[test]
