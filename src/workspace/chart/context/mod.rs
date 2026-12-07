@@ -730,7 +730,7 @@ impl ChartWorkspace {
             self.say(tr!("There is no price at that point."), true);
             return;
         };
-        let last = chart.candles.last().map(|candle| candle.close);
+        let last = chart.market_close();
         self.alerts.request(AlertRequest {
             asset: Self::alert_asset(chart),
             price: Some(price),

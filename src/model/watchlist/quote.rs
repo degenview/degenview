@@ -6,7 +6,7 @@ use crate::i18n::{tr, tr_c};
 use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
-use degenview_market_core::market::session::forex;
+use degenview_market_core::market::session::{self, forex};
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -148,13 +148,30 @@ impl WatchlistQuote {
     }
 
     /// This quote at the price a live chart of the market shows, so that the two read the same.
-    /// The change is still counted from the quote's own reference. A quote of a shut market keeps
-    /// its close, and one with no price stays without.
-    pub fn at_chart_price(&self, source: DataSource, price: f64, arrived_ms: i64) -> Self {
+    /// The change is counted from the quote's own reference while that still is the price's: the
+    /// previous close of the day the chart is in, or a window a current quote measured. Else it
+    /// is left out. A quote of a shut market keeps its close, and one with no price stays without.
+    pub fn at_chart_price(
+        &self,
+        (symbol, source): (&str, DataSource),
+        price: f64,
+        arrived_ms: i64,
+    ) -> Self {
         let (Freshness::Live | Freshness::Stale, Some(last)) = (self.freshness, self.last) else {
             return self.clone();
         };
-        let previous = self.change.map(|change| last - change);
+        let reference_holds = match self.change_basis {
+            Some(ChangeBasis::PreviousClose) => self.timestamp_ms.is_some_and(|quoted_ms| {
+                let reached_ms = source.market_time_ms(symbol, arrived_ms);
+                trading_day((symbol, source), quoted_ms)
+                    == trading_day((symbol, source), reached_ms)
+            }),
+            _ => self.freshness == Freshness::Live,
+        };
+        let previous = self
+            .change
+            .filter(|_| reference_holds)
+            .map(|change| last - change);
         let (change, change_percent) = price_move(source, price, previous);
         Self {
             last: Some(price),
@@ -162,6 +179,8 @@ impl WatchlistQuote {
             change_percent,
             timestamp_ms: Some(arrived_ms),
             freshness: Freshness::Live,
+            // The market trades: a pre or post market price is of a break that is over.
+            extended: None,
             ..self.clone()
         }
     }
@@ -230,6 +249,15 @@ fn price_move(source: DataSource, price: f64, previous: Option<f64>) -> (Option<
         (Some(delta), Some((price / previous - 1.0) * 100.0))
     } else {
         (None, None)
+    }
+}
+
+/// The day a market's previous close is counted by.
+fn trading_day((symbol, source): (&str, DataSource), t_ms: i64) -> i64 {
+    if source.market_grid(symbol).is_forex_day() {
+        forex::trading_day(t_ms)
+    } else {
+        session::local_day(t_ms)
     }
 }
 
@@ -507,7 +535,6 @@ fn trimmed(value: f64) -> String {
 mod tests {
     use super::*;
     use degenview_market_core::market::quote::ExtendedSession;
-    use degenview_market_core::market::session;
 
     // 2024-01-15 (Monday) 15:00 UTC = 10:00 EST.
     const MONDAY_10AM_EST: i64 = 1_705_330_800_000;
@@ -522,29 +549,68 @@ mod tests {
 
     #[test]
     fn a_charted_price_moves_the_change_with_it_but_not_a_shut_markets_close() {
-        let live = WatchlistQuote {
+        let tsla = ("TSLA", DataSource::Yahoo);
+        let quote = WatchlistQuote {
             last: Some(361.42),
             change: Some(-49.23),
             change_percent: Some(-11.99),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            timestamp_ms: Some(MONDAY_10AM_EST),
             freshness: Freshness::Stale,
             ..WatchlistQuote::default()
         };
-        let charted = live.at_chart_price(DataSource::Yahoo, 359.6, 7);
+        let arrived = MONDAY_10AM_EST + 60_000;
+        let charted = quote.at_chart_price(tsla, 359.6, arrived);
         assert_eq!(charted.last, Some(359.6));
         assert!((charted.change.unwrap() + 51.05).abs() < 1e-9);
         assert!((charted.change_percent.unwrap() + 12.43).abs() < 0.01);
         assert_eq!(
             (charted.timestamp_ms, charted.freshness),
-            (Some(7), Freshness::Live)
+            (Some(arrived), Freshness::Live)
         );
 
-        let shut = live.with_freshness(Freshness::MarketClosed);
-        assert_eq!(shut.at_chart_price(DataSource::Yahoo, 359.6, 7), shut);
+        let shut = quote.with_freshness(Freshness::MarketClosed);
+        assert_eq!(shut.at_chart_price(tsla, 359.6, arrived), shut);
         let unpriced = WatchlistQuote::default();
+        assert_eq!(unpriced.at_chart_price(tsla, 359.6, arrived), unpriced);
+    }
+
+    #[test]
+    fn a_change_is_not_counted_from_another_days_reference() {
+        // Friday's quote: 100 after Thursday's 90. Monday's chart reads 95.
+        let friday = WatchlistQuote {
+            last: Some(100.0),
+            change: Some(10.0),
+            change_percent: Some(11.1),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            timestamp_ms: Some(MONDAY_10AM_EST - 3 * 86_400_000),
+            freshness: Freshness::Stale,
+            extended: Some(ExtendedQuote {
+                session: ExtendedSession::Pre,
+                price: 101.0,
+                timestamp_ms: MONDAY_10AM_EST - 3_600_000,
+                regular_close: 100.0,
+                previous_close: Some(90.0),
+                regular_close_ms: MONDAY_10AM_EST - 3 * 86_400_000,
+            }),
+            ..WatchlistQuote::default()
+        };
+        let shown = friday
+            .at_chart_price(("AAPL", DataSource::Yahoo), 95.0, MONDAY_10AM_EST)
+            .shown();
         assert_eq!(
-            unpriced.at_chart_price(DataSource::Yahoo, 359.6, 7),
-            unpriced
+            (shown.last, shown.change, shown.change_percent),
+            (Some(95.0), None, None)
         );
+
+        // A window ending when an old quote did is no longer the price's either.
+        let rolling = WatchlistQuote {
+            change_basis: Some(ChangeBasis::Rolling24h),
+            extended: None,
+            ..friday
+        };
+        let charted = rolling.at_chart_price(("BTCUSDT", DataSource::Binance), 95.0, 7);
+        assert_eq!((charted.last, charted.change), (Some(95.0), None));
     }
 
     #[test]

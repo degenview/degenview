@@ -179,7 +179,9 @@ impl ChartWorkspace {
             let quote = |id: &InstrumentId| {
                 let quote = self.quote_book.get(id)?;
                 Some(match charted.get(&id.key()) {
-                    Some(chart) => quote.at_chart_price(id.source, chart.price, chart.arrived_ms),
+                    Some(chart) => {
+                        quote.at_chart_price((&id.symbol, id.source), chart.price, chart.arrived_ms)
+                    }
                     None => quote,
                 })
             };

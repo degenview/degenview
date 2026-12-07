@@ -14,21 +14,32 @@ pub(in crate::workspace) struct ChartPrice {
 }
 
 impl Chart {
+    /// The newest close of the chart's own market, however old. `None` while the candles drawn
+    /// are another's.
+    pub(in crate::workspace) fn market_close(&self) -> Option<f64> {
+        let newest = self.candles.last().filter(|_| !self.borrowed_candles)?;
+        Some(newest.close)
+    }
+
     /// The market's price now as this chart has it: `None` while its bars may be late, its newest
     /// bar is over, its data stopped arriving or the market is shut.
     fn present_price(&self, now_ms: i64) -> Option<ChartPrice> {
-        if !self.is_market() || !self.source.bars_are_real_time(self.data_timeframe?) {
+        if !self.is_market()
+            || !self
+                .source
+                .bars_are_real_time(&self.symbol, self.data_timeframe?)
+        {
             return None;
         }
+        let price = self.market_close()?;
         let newest = self.candles.last()?;
         let arrived_ms = self.last_data_ms?;
-        let present = now_ms - newest.close_time <= maximum_age_secs(self.source) * 1_000
+        // A market published late has bars that are over by the clock while they still fill.
+        let reached_ms = self.source.market_time_ms(&self.symbol, now_ms);
+        let present = reached_ms - newest.close_time <= maximum_age_secs(self.source) * 1_000
             && evaluate_freshness((&self.symbol, self.source), arrived_ms, now_ms)
                 == Freshness::Live;
-        present.then_some(ChartPrice {
-            price: newest.close,
-            arrived_ms,
-        })
+        present.then_some(ChartPrice { price, arrived_ms })
     }
 }
 
@@ -96,9 +107,26 @@ mod tests {
         shut.candles[0].close_time = evening;
         assert_eq!(shut.present_price(evening), None, "the market is shut");
 
+        let mut other = chart(1, 359.6, NOW - 1_000);
+        other.borrowed_candles = true;
+        assert_eq!(other.present_price(NOW), None, "another choice's candles");
+        assert_eq!(other.market_close(), None);
+
         let mut late = chart(1, 359.6, NOW - 1_000);
         late.source = DataSource::Alpaca;
         late.data_timeframe = Some(Timeframe::DAY_1);
         assert_eq!(late.present_price(NOW), None, "bars published late");
+    }
+
+    #[test]
+    fn a_late_markets_filling_bar_is_its_present_one() {
+        // Yahoo's gold is 10 minutes late: its minute bar closed 9 minutes ago by the clock.
+        let mut gold = chart(1, 2_650.0, NOW - 1_000);
+        gold.symbol = "GC=F".into();
+        gold.data_timeframe = Some(Timeframe::MINUTE_1);
+        gold.candles[0].close_time = NOW - 9 * 60_000;
+        assert!(gold.present_price(NOW).is_some());
+        gold.data_timeframe = Some(Timeframe::DAY_1);
+        assert_eq!(gold.present_price(NOW), None, "may be the expiring month's");
     }
 }

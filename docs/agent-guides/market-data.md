@@ -702,10 +702,14 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   source, shares Coinbase's socket, backs off per source, fills `WatchlistQuoteBook`; never persists
   quotes or uses the alert quote path.
 - A row of a market that a chart of the workspace shows live reads that chart's newest close
-  (`ChartWorkspace::chart_prices`, `WatchlistQuote::at_chart_price`), with the change counted from
-  the quote's own reference: a quote is another request, taken at another moment, and the two read
-  apart on a fast market. Not while the chart's bars may be late, its data stopped or the market is
-  shut (the row keeps the official close). Only the sidebar: alerts and MCP quotes stay on `last`.
+  (`ChartWorkspace::chart_prices`, `WatchlistQuote::at_chart_price`): a quote is another request,
+  taken at another moment, and the two read apart on a fast market. The change is counted from the
+  quote's reference only while it is the price's (the previous close of the same trading day, or a
+  window a current quote measured), else left blank. Not while the chart's bars may be late or
+  another market's (`bars_are_real_time(symbol, timeframe)`: a Yahoo future's days around a roll;
+  `Chart::market_close`: another prediction outcome's candles standing in), its data stopped or the
+  market is shut (the row keeps the official close). Only the sidebar: alerts and MCP quotes stay on
+  `last`. Read a chart's price through `market_close`, never `candles.last()`.
 - A sidebar requests quotes only for market rows it draws (`WatchlistSidebarState::quote_demand`):
   not other lists, filtered-out rows, collapsed sections or portfolio cards. The highlighted row is
   always drawn, so Enter/Delete and the detail card never act on a hidden one.
@@ -760,8 +764,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - Paper orders fill from chart prices, no own feed. `sync_paper_quotes` hands each rendered market
   chart's last close to `PaperHost`, panel open or not (closed: only instruments with a working order
   or position). Nothing fills while the app is quit/asleep or no chart for the instrument renders.
-- A chart whose bars may be late (`DataSource::bars_are_real_time`: Alpaca on SIP, 1D and longer)
-  never prices an order with its close. `sync_paper_quotes` takes the real-time IEX snapshot from
+- A chart whose bars may be late or another contract's (`DataSource::bars_are_real_time`: Alpaca on
+  SIP and Yahoo futures, 1D and longer) never prices an order with its close. `sync_paper_quotes` takes the real-time IEX snapshot from
   the watchlist quote book instead (demand owner `paper_quote_owner`), and withholds the price
   while that snapshot is not current.
 - Quote timestamp = candle arrival (`Chart::last_data_ms`), never read time. Prices older than

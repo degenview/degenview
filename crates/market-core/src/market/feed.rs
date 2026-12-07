@@ -5,6 +5,7 @@
 //! free (Basic) plan. The delay is invisible on a daily bar, so bars of a day and longer come from
 //! SIP and intraday bars stay on IEX. The app does not know the account's plan.
 
+use super::contract::ContractKind;
 use crate::market::session;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
@@ -125,14 +126,21 @@ impl DataSource {
         self.answers_from_kept_prices() || self == Self::Biquote
     }
 
-    /// Whether the last close of a chart of `timeframe` is a price of this moment on every
-    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, for
-    /// bars read from what is kept, which may end long ago, and for biquote, whose shut markets
-    /// answer with their last bars and say so only beside a quote.
-    pub fn bars_are_real_time(self, timeframe: Timeframe) -> bool {
+    /// Whether the last close of a chart of `symbol` at `timeframe` is the market's price of this
+    /// moment on every account (a market published late is as late as its quote). False for
+    /// Alpaca bars from SIP, which a Basic account gets 15 minutes late, for bars read from what
+    /// is kept, which may end long ago, for biquote, whose shut markets answer with their last
+    /// bars and say so only beside a quote, and for the days of a Yahoo future, which around a
+    /// roll stay on the expiring month while its quote has moved to the next.
+    pub fn bars_are_real_time(self, symbol: &str, timeframe: Timeframe) -> bool {
+        let rolls_late = !timeframe.is_intraday()
+            && self
+                .contract(symbol)
+                .is_some_and(|contract| contract.kind == ContractKind::Future);
         !(self.answers_from_kept_prices()
             || self == Self::Biquote
-            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
+            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip
+            || rolls_late)
     }
 }
 
@@ -235,10 +243,17 @@ mod tests {
 
     #[test]
     fn only_alpaca_sip_bars_may_be_late() {
-        assert!(DataSource::Alpaca.bars_are_real_time(Timeframe::HOUR_1));
-        assert!(!DataSource::Alpaca.bars_are_real_time(Timeframe::DAY_1));
-        assert!(DataSource::Binance.bars_are_real_time(Timeframe::DAY_1));
-        assert!(!DataSource::Tiingo.bars_are_real_time(Timeframe::HOUR_1));
+        let real =
+            |source: DataSource, symbol, timeframe| source.bars_are_real_time(symbol, timeframe);
+        assert!(real(DataSource::Alpaca, "AAPL", Timeframe::HOUR_1));
+        assert!(!real(DataSource::Alpaca, "AAPL", Timeframe::DAY_1));
+        assert!(real(DataSource::Binance, "BTCUSDT", Timeframe::DAY_1));
+        assert!(!real(DataSource::Tiingo, "AAPL", Timeframe::HOUR_1));
+        assert!(real(DataSource::Yahoo, "ZC=F", Timeframe::HOUR_1));
+        assert!(!real(DataSource::Yahoo, "ZC=F", Timeframe::DAY_1));
+        assert!(!real(DataSource::Yahoo, "ZC=F", Timeframe::WEEK_1));
+        assert!(real(DataSource::Yahoo, "EURUSD=X", Timeframe::DAY_1));
+        assert!(real(DataSource::Yahoo, "AAPL", Timeframe::DAY_1));
     }
 
     /// At 06:00 New York `^VIX` is being calculated and a stock is not; its candles settle twenty
