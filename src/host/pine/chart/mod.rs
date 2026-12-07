@@ -16,7 +16,6 @@ use crate::pine::logs::LogHistory;
 use crate::pine::outputs::rebase::BarMap;
 use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
 use crate::pine::syntax::token::Diagnostic;
-use crate::pine::time::bucket::seconds_of;
 use degenview_market_core::{Kline, Timeframe};
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
@@ -563,7 +562,7 @@ impl ChartRuns {
                 inputs: instance.input_values(),
                 symbol: chart.series.symbol.clone(),
                 bar_seconds: chart.series.bar_seconds,
-                timeframe_seconds: chart.series.timeframe.map(seconds_of),
+                timeframe: chart.series.timeframe,
                 series: held_series.clone(),
             },
             repaint.clone(),
