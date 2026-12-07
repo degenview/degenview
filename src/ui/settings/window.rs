@@ -192,6 +192,8 @@ pub enum SettingsAction {
     Graphics(crate::ui::settings::graphics::GraphicsAction),
     /// An update was swapped in and a helper will reopen the app: quit now.
     QuitForUpdate,
+    /// The About page's Setup Assistant row: open the assistant.
+    OpenSetupAssistant,
     /// The About page chose which releases updates offer.
     SetUpdateChannel(crate::service::update::check::Channel),
 }
@@ -684,6 +686,9 @@ pub fn show(
             }
             if let Some(channel) = about.channel {
                 actions.push(SettingsAction::SetUpdateChannel(channel));
+            }
+            if about.open_setup {
+                actions.push(SettingsAction::OpenSetupAssistant);
             }
         }
         SettingsSection::Sync => {

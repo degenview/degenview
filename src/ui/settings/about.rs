@@ -94,6 +94,8 @@ pub struct Outcome {
     pub quit: bool,
     /// The user picked another update channel.
     pub channel: Option<Channel>,
+    /// The user asked for the Setup Assistant.
+    pub open_setup: bool,
 }
 
 pub fn show(ui: &mut Ui, updates: &UpdateHost) -> Outcome {
@@ -154,6 +156,18 @@ pub fn show(ui: &mut Ui, updates: &UpdateHost) -> Outcome {
                                         )
                                         .monospace(),
                                     );
+                                },
+                            );
+                            divider(ui);
+                            row(
+                                ui,
+                                Icon::Sparkles,
+                                Color32::from_rgb(255, 159, 10),
+                                tr!("Setup Assistant"),
+                                |ui| {
+                                    if kit::push_button(ui, None, tr!("Open…"), true).clicked() {
+                                        outcome.open_setup = true;
+                                    }
                                 },
                             );
                         });

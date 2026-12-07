@@ -48,6 +48,8 @@ pub enum SettingsHostAction {
     Mcp(crate::model::mcp::McpAction),
     /// The About page installed an update; quit so the helper can reopen the app.
     QuitForUpdate,
+    /// The About page's Setup Assistant row: the app opens the assistant over a tab window.
+    OpenSetupAssistant,
     /// Quit and open the app again, for a choice that only applies at startup (the language).
     Restart,
     /// Graphics prefs were saved; the app applies the surface on its next frame.
@@ -349,6 +351,9 @@ impl SettingsHost {
                 }
                 SettingsAction::Mcp(action) => out.push(SettingsHostAction::Mcp(action)),
                 SettingsAction::QuitForUpdate => out.push(SettingsHostAction::QuitForUpdate),
+                SettingsAction::OpenSetupAssistant => {
+                    out.push(SettingsHostAction::OpenSetupAssistant);
+                }
                 SettingsAction::SetUpdateChannel(channel) => {
                     updates.set_channel(store, ctx, channel);
                 }

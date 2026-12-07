@@ -349,8 +349,9 @@ mod tests {
             "alert.rejectedCommands",
             "alerts.lastSeenAt",
             "session.next_id",
-            // About the TradingView data on this computer.
-            "tradingview.offered",
+            // Which Setup Assistant steps were shown here. Keys and accounts are per computer, so
+            // a step shown on one Mac says nothing about another.
+            "setup.seen",
             // What the animation costs depends on this computer's graphics.
             "newTab.animationPaused",
             "pineStudio.layout",

@@ -13,9 +13,9 @@ use crate::host::paper::PaperHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::host::settings::{SettingsHost, SettingsHostAction};
+use crate::host::setup::{Outcome, SetupAssistant};
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::window::TabWindowHost;
-use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
@@ -74,7 +74,7 @@ pub(super) struct WindowEnv {
     pub(super) app_actions: Arc<Mutex<Vec<AppAction>>>,
     pub(super) session_save_error: SessionSaveError,
     pub(super) updates: UpdateHost,
-    pub(super) import_offer: ImportOffer,
+    pub(super) setup: SetupAssistant,
     pub(super) snapshots: SnapshotHost,
     pub(super) liquidations: crate::host::liquidation::LiquidationHost,
     pub(super) fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
@@ -221,15 +221,17 @@ fn show_window(
     }
     update_sheet::show_review(&ctx, &env.updates, &update);
     if focused {
+        // First, so what the app has to say (a restart, a failed save, a question from a client)
+        // is drawn above it.
+        if env.setup.show(&ctx) == Some(Outcome::ImportTradingView)
+            && let Ok(mut pending) = env.app_actions.lock()
+        {
+            pending.push(AppAction::ChooseTradingViewImport);
+            ctx.request_repaint_of(egui::ViewportId::ROOT);
+        }
         show_restart_prompt(&ctx, env, &update);
         show_session_save_error(&ctx, &env.session_save_error);
         env.mcp_questions.show(&ctx);
-        if env.import_offer.show(&ctx)
-            && let Ok(mut pending) = env.app_actions.lock()
-        {
-            pending.push(AppAction::AcceptImportOffer);
-            ctx.request_repaint_of(egui::ViewportId::ROOT);
-        }
         let cycle = ui.input_mut(|input| {
             // macOS reaches these two through File ▸ New Tab / Close Tab.
             if !shortcut::is_mac() && shortcut::NEW_TAB.consume(input) {
@@ -374,7 +376,7 @@ impl DegenViewApp {
             app_actions: Arc::clone(&self.actions),
             session_save_error: self.session.error().clone(),
             updates: self.updates.clone(),
-            import_offer: self.import_offer.clone(),
+            setup: self.setup.clone(),
             snapshots: self.snapshots.clone(),
             liquidations: self.liquidations.clone(),
             fundamentals: self.fundamentals.clone(),
@@ -563,6 +565,12 @@ impl DegenViewApp {
                             }
                             ui.ctx().request_repaint();
                         }
+                        SettingsHostAction::OpenSetupAssistant => {
+                            if let Ok(mut pending) = app_actions.lock() {
+                                pending.push(AppAction::OpenSetupAssistant);
+                            }
+                            ui.ctx().request_repaint();
+                        }
                         SettingsHostAction::Restart => {
                             if let Ok(mut pending) = app_actions.lock() {
                                 pending.push(AppAction::Restart);
@@ -629,6 +637,15 @@ impl DegenViewApp {
     /// Shows the Settings window: from the macOS menu, or the strip's button and Ctrl+, elsewhere.
     pub(super) fn open_settings(&self, ctx: &egui::Context) {
         self.open_settings_page(ctx, |host| host.set_open(true));
+    }
+
+    /// Opens the Setup Assistant over the window the person last worked in, which comes forward:
+    /// from Settings ▸ About it would otherwise open behind the Settings window.
+    pub(super) fn open_setup_assistant(&self, ctx: &egui::Context) {
+        self.setup.open(ctx);
+        if let Some(window) = self.tabs.windows().focused_window() {
+            raise_viewport(ctx, TabWindowHost::viewport_id(window));
+        }
     }
 
     /// Opens Settings through `open` (which may pick a page). A window that is already open is

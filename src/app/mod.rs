@@ -31,11 +31,11 @@ use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::host::settings::SettingsHost;
 use crate::host::settings::forms::SharedForms;
+use crate::host::setup::SetupAssistant;
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::Placement;
-use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::UpdateHost;
 use crate::model::alert::AlertState;
 use crate::model::alert::pine::ChartKey;
@@ -79,9 +79,10 @@ enum AppAction {
     OpenPine,
     /// Open the Pine Studio on the source of a Pine logs message.
     OpenPineSource(crate::model::pine::logs_view::SourceTarget),
-    /// The TradingView import was asked for from outside a chart tab (the offer at launch).
-    /// The offer to import from TradingView was taken.
-    AcceptImportOffer,
+    /// The Setup Assistant's "Choose What to Import": the import, started past its welcome.
+    ChooseTradingViewImport,
+    /// Open the Setup Assistant (Settings ▸ About), in the window the person last worked in.
+    OpenSetupAssistant,
     /// Open Settings on the Alpaca page.
     OpenAlpacaSettings,
     OpenSecSettings,
@@ -162,9 +163,6 @@ pub struct DegenViewApp {
     /// Settings: the one owner of a venue's lifecycle.
     trading_hub: Arc<crate::host::trading::TradingHub>,
     settings_host: Arc<Mutex<SettingsHost>>,
-    /// The key and address forms, shared by Settings and the Setup Assistant.
-    #[expect(dead_code, reason = "the Setup Assistant draws these forms next")]
-    forms: SharedForms,
     /// What the user chose about chart snapshots, shared by every window and Settings.
     snapshots: SnapshotHost,
     /// The forced-liquidation feed every window's panel reads.
@@ -187,8 +185,8 @@ pub struct DegenViewApp {
     pine_host: Arc<Mutex<PineSubscriptionHost>>,
     /// Looks for a newer release on a schedule; the tab bar and Settings ▸ About draw it.
     updates: UpdateHost,
-    /// The one-time offer to import from TradingView.
-    import_offer: ImportOffer,
+    /// The Setup Assistant: asks about keys and accounts the first time, and when a step is new.
+    setup: SetupAssistant,
     /// Set by Settings' Restart: open the app again when it exits, so a choice that applies at
     /// startup takes effect. Cleared when the quit is called off.
     reopen_on_exit: bool,
@@ -295,7 +293,6 @@ impl DegenViewApp {
             .ok()
             .map(|store| crate::host::settings::graphics::load(&store))
             .unwrap_or_default();
-        let import_offer = ImportOffer::new(store.clone(), &creation.egui_ctx);
         let forms = SharedForms::default();
         let settings_host = Arc::new(Mutex::new(SettingsHost::new(
             forms.clone(),
@@ -352,6 +349,7 @@ impl DegenViewApp {
                 }),
             )
         };
+        let setup = SetupAssistant::new(store.clone(), forms, sync.clone(), &creation.egui_ctx);
         let actions = Arc::new(Mutex::new(Vec::new()));
         let notifier = macos_notifications::default_notifier();
         let alerts =
@@ -465,7 +463,6 @@ impl DegenViewApp {
             broker_host,
             trading_hub,
             settings_host,
-            forms,
             snapshots,
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             fundamentals,
@@ -479,7 +476,7 @@ impl DegenViewApp {
             alerts,
             pine_host,
             updates,
-            import_offer,
+            setup,
             reopen_on_exit: false,
             sync,
             script_signature: 0,
@@ -523,7 +520,7 @@ impl eframe::App for DegenViewApp {
         self.tick_pine(ctx);
         self.tick_mcp(ctx);
         self.updates.tick(ctx);
-        if self.import_offer.poll() {
+        if self.setup.poll() {
             self.tabs.repaint_windows(ctx);
         }
         self.tick_sync(ctx);

@@ -1,5 +1,6 @@
 //! The welcome to the import: a picture of what it does, what was found on this computer, and the
-//! way in. It is the import's first page, and the offer made once at launch.
+//! way in. It is the import's first page; the Setup Assistant's import step draws the same pieces
+//! (`found_cards`, `art`).
 
 pub(in crate::ui) mod art;
 #[cfg(test)]
@@ -35,15 +36,6 @@ const WAITING_SIZE: f32 = 40.0;
 pub enum Choice {
     Import,
     Dismiss,
-}
-
-/// What brought the welcome up.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Occasion {
-    /// Nobody asked: the offer made at launch.
-    Offer,
-    /// Someone opened the import.
-    Opened,
 }
 
 /// One kind of thing there is to bring over.
@@ -101,16 +93,16 @@ fn listed(names: &[String]) -> (&[String], Option<String>) {
 }
 
 /// Draws the sheet until it is answered; `found` is `None` while TradingView's data is still being
-/// read. A click beside it is not an answer: the offer appears unasked, and it appears once.
-pub fn show(ctx: &egui::Context, found: Option<&Contents>, occasion: Occasion) -> Option<Choice> {
-    let id = Id::unique(("tradingview-welcome", occasion == Occasion::Offer));
+/// read.
+pub fn show(ctx: &egui::Context, found: Option<&Contents>) -> Option<Choice> {
+    let id = Id::unique("tradingview-welcome");
     // No button has the focus until the keyboard moves it there, so a key pressed for something
     // else answers nothing.
     let ring = kit::focus::start_on(ctx, id, None);
     let mut choice = None;
     sheet::show(ctx, id, WIDTH, |ui| {
         let time = ui.input(|input| input.time);
-        body(ui, found, occasion, time, ring, &mut choice);
+        body(ui, found, time, ring, &mut choice);
     });
     if choice.is_none() && ctx.input(|input| input.key_pressed(Key::Escape)) {
         choice = Some(Choice::Dismiss);
@@ -119,14 +111,7 @@ pub fn show(ctx: &egui::Context, found: Option<&Contents>, occasion: Occasion) -
 }
 
 /// The sheet's inside, also what the gallery draws; `time` is where its picture is.
-fn body(
-    ui: &mut Ui,
-    found: Option<&Contents>,
-    occasion: Occasion,
-    time: f64,
-    ring: bool,
-    choice: &mut Option<Choice>,
-) {
+fn body(ui: &mut Ui, found: Option<&Contents>, time: f64, ring: bool, choice: &mut Option<Choice>) {
     ui.spacing_mut().item_spacing = Vec2::ZERO;
     let (picture, _) = ui.allocate_exact_size(vec2(WIDTH, art::HEIGHT), Sense::hover());
     // Inside the sheet's rounded corners and hairline.
@@ -145,14 +130,11 @@ fn body(
         ui.add_space(6.0);
         headline(
             ui,
-            match (occasion, found) {
-                (Occasion::Offer, _) => {
-                    tr!("DegenView found it on this computer. You choose what comes over.")
-                }
-                (Occasion::Opened, Some(_)) => {
+            match found {
+                Some(_) => {
                     tr!("Layouts, drawings, watchlists and scripts the TradingView app has loaded.")
                 }
-                (Occasion::Opened, None) => tr!("Reading TradingView\u{2019}s data\u{2026}"),
+                None => tr!("Reading TradingView\u{2019}s data\u{2026}"),
             },
             size::BODY,
             REGULAR,
@@ -173,16 +155,6 @@ fn body(
                 (Icon::CheckCircle, tr!("Nothing replaced")),
             ],
         );
-        if occasion == Occasion::Offer {
-            ui.add_space(14.0);
-            headline(
-                ui,
-                tr!("Asked only once. Later, choose Import from TradingView in the layout menu."),
-                size::CAPTION,
-                REGULAR,
-                theme::text_tertiary(),
-            );
-        }
     });
     ui.add_space(16.0);
     sheet::footer(ui, |ui| {
@@ -190,11 +162,7 @@ fn body(
         if button(ui, tr!("Choose What to Import"), true, ready, ring).clicked() {
             *choice = Some(Choice::Import);
         }
-        let leave = match occasion {
-            Occasion::Offer => tr!("No Thanks"),
-            Occasion::Opened => tr!("Cancel"),
-        };
-        if button(ui, leave, false, true, ring).clicked() {
+        if button(ui, tr!("Cancel"), false, true, ring).clicked() {
             *choice = Some(Choice::Dismiss);
         }
     });

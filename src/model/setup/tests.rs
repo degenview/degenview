@@ -89,7 +89,7 @@ fn first_launch_opens_with_every_step() {
     let plan = on_launch(&Seen::default(), &all(), &StepSet::new()).unwrap();
     assert_eq!(plan.occasion(), Occasion::First);
     assert_eq!(plan.steps().collect::<Vec<_>>(), all());
-    assert!(plan.has_welcome());
+    assert_eq!(plan.page(), Page::Welcome);
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn two_new_steps_open_together_even_when_one_is_done() {
     let plan = on_launch(&known, &available, &set(&[Ai])).unwrap();
     assert_eq!(plan.occasion(), Occasion::New);
     assert_eq!(plan.steps().collect::<Vec<_>>(), [Ai, Sync]);
-    assert!(plan.has_welcome());
+    assert_eq!(plan.page(), Page::Welcome);
     assert!(!plan.is_single_step());
 }
 
@@ -186,10 +186,8 @@ fn the_last_step_leads_to_finish_and_then_to_the_end() {
     let mut plan = opened(&[Ai]);
     assert!(plan.advance(&StepSet::new()));
     assert_eq!(plan.page(), Page::Step(Ai));
-    assert!(!plan.is_last_page());
     assert!(plan.advance(&StepSet::new()));
     assert_eq!(plan.page(), Page::Finish);
-    assert!(plan.is_last_page());
     assert!(!plan.advance(&StepSet::new()));
     assert_eq!(plan.page(), Page::Finish);
 }
@@ -252,10 +250,10 @@ fn position_counts_steps_only() {
 #[test]
 fn a_single_new_step_has_no_frame() {
     let mut plan = Plan::new(Occasion::New, vec![Sync]);
-    assert!(!plan.has_welcome());
+    assert_ne!(plan.page(), Page::Welcome);
     assert!(plan.is_single_step());
     assert_eq!(plan.page(), Page::Step(Sync));
-    assert!(plan.is_first_page() && plan.is_last_page());
+    assert!(plan.is_first_page());
     assert_eq!(plan.position(), Some((1, 1)));
     assert!(!plan.advance(&StepSet::new()));
     assert!(!plan.back());
@@ -265,7 +263,7 @@ fn a_single_new_step_has_no_frame() {
 #[test]
 fn a_single_step_on_first_launch_keeps_its_frame() {
     let plan = Plan::new(Occasion::First, vec![Sync]);
-    assert!(plan.has_welcome());
+    assert_eq!(plan.page(), Page::Welcome);
     assert!(!plan.is_single_step());
 }
 

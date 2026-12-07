@@ -107,10 +107,6 @@ impl Plan {
         self.steps().position(|candidate| candidate == step)
     }
 
-    pub fn has_welcome(&self) -> bool {
-        self.pages.first() == Some(&Page::Welcome)
-    }
-
     /// A plan of one step and nothing around it: no progress, no Back.
     pub fn is_single_step(&self) -> bool {
         self.pages.len() == 1
@@ -118,10 +114,6 @@ impl Plan {
 
     pub fn is_first_page(&self) -> bool {
         self.at == 0
-    }
-
-    pub fn is_last_page(&self) -> bool {
-        self.at + 1 == self.pages.len()
     }
 
     /// "Step 3 of 7": the number of the current step, from 1, and how many steps there are. Not

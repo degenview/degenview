@@ -13,6 +13,8 @@ pub enum NativeCommand {
     OpenPortfolio,
     /// File ▸ Import from TradingView….
     ImportTradingView,
+    /// Help ▸ Setup Assistant….
+    OpenSetupAssistant,
     /// Help ▸ DegenView Documentation.
     OpenDocs,
     /// Help ▸ DegenView on GitHub.
@@ -160,6 +162,7 @@ mod menu_titles {
             "selectNextTab:" => tr!("Show Next Tab").to_string(),
             "selectPreviousTab:" => tr!("Show Previous Tab").to_string(),
             // Help.
+            "openSetupAssistant:" => tr!("Setup Assistant…").to_string(),
             "openDocs:" => tr!("DegenView Documentation").to_string(),
             "openGitHub:" => tr!("DegenView on GitHub").to_string(),
             "openCoffee:" => tr!("Help supporting this project").to_string(),
@@ -318,6 +321,14 @@ mod platform {
 
     extern "C-unwind" fn import_tradingview(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
         push(NativeCommand::ImportTradingView);
+    }
+
+    extern "C-unwind" fn open_setup_assistant(
+        _d: &AnyObject,
+        _s: Sel,
+        _sender: Option<&AnyObject>,
+    ) {
+        push(NativeCommand::OpenSetupAssistant);
     }
 
     extern "C-unwind" fn open_docs(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
@@ -600,6 +611,11 @@ mod platform {
         install_action(delegate_class, sel!(openSettings:), open_settings);
         install_action(delegate_class, sel!(openPineStudio:), open_pine_studio);
         install_action(delegate_class, sel!(openPortfolio:), open_portfolio);
+        install_action(
+            delegate_class,
+            sel!(openSetupAssistant:),
+            open_setup_assistant,
+        );
         install_action(delegate_class, sel!(openDocs:), open_docs);
         install_action(delegate_class, sel!(importTradingView:), import_tradingview);
         install_action(delegate_class, sel!(openGitHub:), open_github);
@@ -793,13 +809,21 @@ mod platform {
         menubar.addItem(&top_level(mtm, menu_titles::WINDOW, &window_menu));
         app.setWindowsMenu(Some(&window_menu));
 
-        // Help: the user guide, the project's GitHub organisation and the maintainer's Buy Me a
-        // Coffee page.
+        // Help: the Setup Assistant, then the user guide, the project's GitHub organisation and the
+        // maintainer's Buy Me a Coffee page.
         let help_menu = submenu(mtm, menu_titles::HELP);
-        for selector in [sel!(openDocs:), sel!(openGitHub:), sel!(openCoffee:)] {
+        for selector in [
+            sel!(openSetupAssistant:),
+            sel!(openDocs:),
+            sel!(openGitHub:),
+            sel!(openCoffee:),
+        ] {
             let item = menu_item(mtm, selector, ns_string!(""));
             unsafe { item.setTarget(Some(delegate)) };
             help_menu.addItem(&item);
+            if selector == sel!(openSetupAssistant:) {
+                help_menu.addItem(&NSMenuItem::separatorItem(mtm));
+            }
         }
         menubar.addItem(&top_level(mtm, menu_titles::HELP, &help_menu));
         app.setHelpMenu(Some(&help_menu));
@@ -1441,7 +1465,7 @@ mod menu_title_tests {
     use crate::i18n::{Locale, with_locale};
 
     /// Every action the menus send, as `install_menus` builds them.
-    const ACTIONS: [&str; 26] = [
+    const ACTIONS: [&str; 27] = [
         "openSettings:",
         "hide:",
         "hideOtherApplications:",
@@ -1465,6 +1489,7 @@ mod menu_title_tests {
         "mergeAllWindows:",
         "selectNextTab:",
         "selectPreviousTab:",
+        "openSetupAssistant:",
         "openDocs:",
         "openGitHub:",
         "openCoffee:",
