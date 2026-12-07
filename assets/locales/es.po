@@ -22959,3 +22959,11 @@ msgstr "No con este horario"
 
 msgid "Other session on chart"
 msgstr "Otra sesión en el gráfico"
+
+#: src/model/watchlist/text.rs
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D"
+msgstr "Las capitalizaciones del mercado cripto se escriben TOTAL, TOTAL2, TOTAL3, BTC.D o ETH.D"
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
+msgstr "Las capitalizaciones del mercado cripto no tienen un precio operable, así que el trading simulado las omite."

@@ -12,8 +12,8 @@ use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
     Alpaca, Binance, Biquote, Bitget, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase,
-    DexScreener, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc, Oanda, Okx, Polymarket, Tiingo,
-    Yahoo,
+    CryptoCap, DexScreener, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc, Oanda, Okx,
+    Polymarket, Tiingo, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -197,6 +197,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Oanda, Some(100)),
         (Tiingo, Some(100)),
         (Biquote, Some(50)),
+        (CryptoCap, Some(usize::MAX)),
         (Polymarket, Some(100)),
         (Kalshi, Some(100)),
         (CoinMarketCap, None),
@@ -250,6 +251,7 @@ fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
             (DexScreener, Pace::GeckoTerminal),
             (Alpaca, Pace::Alpaca { waits: true }),
             (Tiingo, Pace::Tiingo),
+            (CryptoCap, Pace::CryptoCap),
         ]
     );
 }
@@ -267,7 +269,15 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
     for source in [Binance, Bybit, Gate, Mexc, Bitvavo, Bitstamp] {
         assert_eq!(held(source), Caching::WhenFolded, "{source:?}");
     }
-    for source in [Kraken, Oanda, Biquote, Polymarket, Kalshi, CoinMarketCap] {
+    for source in [
+        Kraken,
+        Oanda,
+        Biquote,
+        CryptoCap,
+        Polymarket,
+        Kalshi,
+        CoinMarketCap,
+    ] {
         assert_eq!(held(source), Caching::Never, "{source:?}");
     }
 }

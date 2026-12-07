@@ -55,7 +55,7 @@ const QUOTE_POLL: Duration = Duration::from_millis(100);
 const DEFAULT_ENTRY_PAGE: usize = 100;
 
 /// Providers searched when the caller names none: every one a market can be charted from.
-const ALL_SOURCES: [McpSource; 17] = [
+const ALL_SOURCES: [McpSource; 18] = [
     McpSource::Binance,
     McpSource::Coinbase,
     McpSource::Okx,
@@ -73,6 +73,7 @@ const ALL_SOURCES: [McpSource; 17] = [
     McpSource::Yahoo,
     McpSource::Oanda,
     McpSource::Biquote,
+    McpSource::Cryptocap,
 ];
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]

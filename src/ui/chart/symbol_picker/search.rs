@@ -341,7 +341,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
             tr!("Stocks & forex")
         }
         DataSource::Polymarket | DataSource::Kalshi => tr!("Predictions"),
-        DataSource::CoinMarketCap => tr!("Index"),
+        DataSource::CryptoCap | DataSource::CoinMarketCap => tr!("Index"),
     }
 }
 

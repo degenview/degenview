@@ -1,0 +1,162 @@
+//! `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D` and `ETH.D`: TradingView's `CRYPTOCAP` indices, read from
+//! the global-metrics history behind CoinMarketCap's website (`api.coinmarketcap.com/data-api`).
+//!
+//! That API is unofficial and undocumented, so it can change or go away, and it takes no key: these
+//! charts never read the Pro API key the gauges of [`crate::cmc`] use. Its readings are price
+//! samples, folded into candles the way CoinGecko's are
+//! ([`degenview_market_core::market::samples`]): five-minute readings serve candles of a whole
+//! number of five minutes, hourly readings whole hours, daily readings whole days, the newest
+//! five-minute readings following the last of the coarser ones. There is no older-history paging:
+//! a chart asks for as many candles as it shows.
+//!
+//! Its concerns are beside this file: `interval` (the spacings and the windows of a request),
+//! `rest` and `parse` (one window's request and answer), `windows` (what is kept of each), `quotes`
+//! (watchlist prices) and `search` (the fixed list of indices).
+
+mod interval;
+mod parse;
+mod quotes;
+mod rest;
+mod search;
+#[cfg(test)]
+mod tests;
+mod windows;
+
+use super::ports::cache::CacheStore;
+use super::ports::clock::Clock;
+use super::ports::context::MarketContext;
+use super::ports::http::{Http, Pace};
+use super::venue::Venue;
+use super::venue::candles::{Candles, NewestCandles};
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::SymbolSearch;
+use crate::error::{ErrorKind, ProviderError};
+use degenview_market_core::market::crypto_cap::{self, CryptoCap as Index, Reading};
+use degenview_market_core::market::samples;
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
+use interval::{HISTORY_START_MS, Interval, Window};
+use std::sync::Arc;
+
+pub struct CryptoCap {
+    http: Arc<dyn Http>,
+    clock: Arc<dyn Clock>,
+    cache: Arc<dyn CacheStore>,
+}
+
+impl CryptoCap {
+    pub fn new(context: &MarketContext) -> Self {
+        Self {
+            http: context.http.clone(),
+            clock: context.clock.clone(),
+            cache: context.cache.clone(),
+        }
+    }
+}
+
+/// The schedule of `api.coinmarketcap.com/data-api`, which has no published limit. Twelve requests
+/// in a row were all answered (2026-11-21); it does answer "the system is busy" under load. A
+/// second a request keeps a chart's few windows from arriving as a burst.
+const PACE: Pace = Pace::CryptoCap;
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::CryptoCap,
+    // Each window of readings is kept on its own, so a series is cheap to build again.
+    caching: Caching::Never,
+    pace: Some(PACE),
+};
+
+impl Venue for CryptoCap {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> Candles<'_> {
+        Candles::Newest(self)
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
+    }
+}
+
+impl NewestCandles for CryptoCap {
+    fn fetch_newest(
+        &self,
+        symbol: &VenueSymbol,
+        timeframe: Timeframe,
+        count: usize,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        let index = index_of(symbol)?;
+        let interval = Interval::for_timeframe(timeframe)
+            .ok_or_else(|| ProviderError::unsupported(DataSource::CryptoCap, timeframe))?;
+        let now = self.clock.now_ms();
+        let from = now - count as i64 * timeframe.nominal_ms();
+        let windows = interval.windows(from, now);
+        let readings =
+            windows::readings(&*self.cache, interval, &windows, now, |interval, window| {
+                rest::fetch_window(&*self.http, interval, window)
+            })?;
+        let readings = with_newest(readings, interval, || {
+            windows::newest(&*self.cache, now, |interval, window| {
+                rest::fetch_window(&*self.http, interval, window)
+            })
+        });
+        candles(index, timeframe, count, &windows, &readings)
+    }
+}
+
+/// The index a chart's symbol names.
+pub(crate) fn index_of(symbol: &VenueSymbol) -> Result<&'static Index, ProviderError> {
+    crypto_cap::find(symbol.as_str())
+        .ok_or_else(|| ProviderError::new(DataSource::CryptoCap, ErrorKind::UnknownSymbol))
+}
+
+/// The readings of a spacing coarser than five minutes trail the clock by up to a spacing: the
+/// day's reading is taken hours into the day (stamped 10:10 UTC on 2026-11-18 to 20) and a day's
+/// candle sits still from then until the next, today's missing until then. So the newest readings
+/// at the finest spacing, those after the last one, follow them and the candle moves with the
+/// market.
+fn with_newest(
+    mut readings: Vec<Reading>,
+    interval: Interval,
+    newest: impl FnOnce() -> Vec<Reading>,
+) -> Vec<Reading> {
+    if interval == Interval::Minutes5 {
+        return readings;
+    }
+    let after = readings.last().map_or(i64::MIN, |reading| reading.time_ms);
+    readings.extend(
+        newest()
+            .into_iter()
+            .filter(|reading| reading.time_ms > after),
+    );
+    readings
+}
+
+/// The newest `count` candles of `index` the readings of `windows` make. A candle opens where the
+/// one before it closed, which the readings do not say of their first bucket when the windows do
+/// not reach the start of the history: that one is cut by the first window, so it is left out
+/// (unless it is all there is), and a candle is the same whichever window it was asked in.
+fn candles(
+    index: &Index,
+    timeframe: Timeframe,
+    count: usize,
+    windows: &[Window],
+    readings: &[Reading],
+) -> Result<Vec<Kline>, ProviderError> {
+    let candles = samples::fold_samples(&index.samples(readings), timeframe);
+    if candles.is_empty() {
+        return Err(ProviderError::new(DataSource::CryptoCap, ErrorKind::NoData));
+    }
+    let reaches_start = windows
+        .first()
+        .is_some_and(|window| window.start_ms <= HISTORY_START_MS);
+    let unanchored = usize::from(!reaches_start && candles.len() > 1);
+    let start = candles.len().saturating_sub(count).max(unanchored);
+    Ok(candles[start..].to_vec())
+}

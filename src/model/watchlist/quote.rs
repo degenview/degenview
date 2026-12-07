@@ -37,7 +37,8 @@ impl ChangeBasis {
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda
-            | DataSource::Tiingo => Self::Rolling24h,
+            | DataSource::Tiingo
+            | DataSource::CryptoCap => Self::Rolling24h,
             DataSource::Alpaca | DataSource::Yahoo | DataSource::Biquote => Self::PreviousClose,
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
         }
@@ -239,6 +240,8 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::DexScreener
         | DataSource::Hyperliquid => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
+        // Its readings come every five minutes and are kept for one.
+        DataSource::CryptoCap => 60,
         DataSource::CoinMarketCap => 0,
     }
 }
@@ -277,6 +280,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 120,
+        DataSource::CryptoCap => 180,
         DataSource::CoinMarketCap => 0,
     }
 }

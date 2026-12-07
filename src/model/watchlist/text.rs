@@ -21,7 +21,7 @@ use crate::model::watchlist::{
 };
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
-use degenview_market_core::market::{contract, index};
+use degenview_market_core::market::{contract, crypto_cap, index};
 use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -414,6 +414,12 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             found.display_name = Some(title);
             Ok(found)
         }
+        DataSource::CryptoCap => crypto_cap::find(&rest)
+            .map(|cap| item(source, cap.symbol, cap.name, cap.symbol))
+            .ok_or_else(|| {
+                tr!("Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D")
+                    .to_owned()
+            }),
         DataSource::CoinMarketCap => Err("CoinMarketCap index charts aren't markets".to_owned()),
     }
 }

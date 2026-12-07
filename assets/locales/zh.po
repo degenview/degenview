@@ -22749,3 +22749,11 @@ msgstr "当前交易时段不支持"
 
 msgid "Other session on chart"
 msgstr "图表上是其他交易时段"
+
+#: src/model/watchlist/text.rs
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D"
+msgstr "加密市值写作 TOTAL、TOTAL2、TOTAL3、BTC.D 或 ETH.D"
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
+msgstr "加密市值没有可交易的价格，模拟交易会跳过它们。"

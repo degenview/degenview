@@ -69,8 +69,9 @@ impl AlpacaFeed {
 
 impl DataSource {
     /// How a chart of `symbol` at `timeframe` names where its bars come from: the exchange, and
-    /// for Alpaca the feed that carries them. [`DataSource::display_name`] stays the venue's
-    /// stable name; portfolio and paper keys are built from it.
+    /// for Alpaca the feed that carries them, and for the crypto market caps that they are
+    /// CoinMarketCap's website data, which it does not document. [`DataSource::display_name`]
+    /// stays the venue's stable name; portfolio and paper keys are built from it.
     pub fn chart_feed_label(
         self,
         symbol: &str,
@@ -82,6 +83,7 @@ impl DataSource {
         }
         match (self, AlpacaFeed::for_bars(timeframe, session)) {
             (Self::Alpaca, AlpacaFeed::Sip) => "Alpaca (SIP · 15 min delay on Basic)",
+            (Self::CryptoCap, _) => "CoinMarketCap website data (unofficial)",
             (source, _) => source.display_name(),
         }
     }
@@ -299,6 +301,20 @@ mod tests {
         assert_eq!(
             DataSource::Binance.chart_feed_label("AAPL", Timeframe::DAY_1, SessionMode::Regular),
             "Binance"
+        );
+    }
+
+    #[test]
+    fn the_crypto_market_caps_say_their_data_is_unofficial() {
+        for timeframe in [Timeframe::MINUTE_5, Timeframe::HOUR_1, Timeframe::DAY_1] {
+            assert_eq!(
+                DataSource::CryptoCap.chart_feed_label(timeframe),
+                "CoinMarketCap website data (unofficial)"
+            );
+        }
+        assert_eq!(
+            DataSource::CoinMarketCap.chart_feed_label(Timeframe::HOUR_1),
+            "CoinMarketCap"
         );
     }
 
