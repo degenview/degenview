@@ -233,7 +233,7 @@ impl Session {
                 && span_ms as f64 / (seconds * 1000.0) <= MAX_SERIES_CANDLES as f64
         })?;
         let key = SecurityKey {
-            symbol: self.symbol.ticker_id.clone(),
+            symbol: self.running_symbol().ticker_id.clone(),
             interval: seconds,
             depth: SeriesDepth::Chart,
         };

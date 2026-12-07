@@ -216,6 +216,18 @@ pub struct SymbolInfo {
 }
 
 impl SymbolInfo {
+    /// A symbol of which only its `<exchange>:<ticker>` name is known.
+    pub fn of_ticker_id(ticker_id: &str) -> Self {
+        let ticker = ticker_id
+            .split_once(':')
+            .map_or(ticker_id, |(_, ticker)| ticker);
+        Self {
+            ticker: ticker.to_owned(),
+            ticker_id: ticker_id.to_owned(),
+            ..Self::default()
+        }
+    }
+
     /// Where the market cuts the chart's bars; `None` for a price-based chart.
     pub fn bar_grid(&self) -> Option<degenview_market_core::market::bucket::Grid> {
         // A price-based chart's bars are not the market's: its calendar says nothing of them.

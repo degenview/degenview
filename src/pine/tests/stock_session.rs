@@ -154,8 +154,11 @@ impl SecurityDataProvider for Other {
         (key.interval == 14_400.0).then(|| self.0.clone())
     }
 
-    fn grid(&self, _: &str) -> Grid {
-        Grid::UsEquities
+    fn symbol_info(&self, symbol: &str) -> SymbolInfo {
+        SymbolInfo {
+            grid: Grid::UsEquities,
+            ..SymbolInfo::of_ticker_id(symbol)
+        }
     }
 }
 
@@ -305,12 +308,12 @@ impl SecurityDataProvider for Quarter {
         (key.interval == 900.0).then(|| self.0.clone())
     }
 
-    fn grid(&self, _: &str) -> Grid {
-        Grid::UsEquities
-    }
-
-    fn data_delay_ms(&self, _: &str) -> i64 {
-        self.1
+    fn symbol_info(&self, symbol: &str) -> SymbolInfo {
+        SymbolInfo {
+            grid: Grid::UsEquities,
+            data_delay_ms: self.1,
+            ..SymbolInfo::of_ticker_id(symbol)
+        }
     }
 }
 
@@ -521,11 +524,14 @@ impl SecurityDataProvider for Elsewhere {
         Some(self.0.clone())
     }
 
-    fn grid(&self, symbol: &str) -> Grid {
-        if symbol == "STOCK" {
-            Grid::UsEquities
-        } else {
-            Grid::Utc
+    fn symbol_info(&self, symbol: &str) -> SymbolInfo {
+        SymbolInfo {
+            grid: if symbol == "STOCK" {
+                Grid::UsEquities
+            } else {
+                Grid::Utc
+            },
+            ..SymbolInfo::of_ticker_id(symbol)
         }
     }
 }

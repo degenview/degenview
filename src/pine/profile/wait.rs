@@ -12,9 +12,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::clock::Clock;
+use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::support::{ChartSpan, SecurityDataProvider, SecurityKey};
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Grid;
 
 pub struct WaitMeter {
     inner: Box<dyn SecurityDataProvider>,
@@ -65,11 +65,7 @@ impl SecurityDataProvider for WaitMeter {
     }
 
     /// Not a fetch, so not a wait.
-    fn grid(&self, symbol: &str) -> Grid {
-        self.inner.grid(symbol)
-    }
-
-    fn data_delay_ms(&self, symbol: &str) -> i64 {
-        self.inner.data_delay_ms(symbol)
+    fn symbol_info(&self, symbol: &str) -> SymbolInfo {
+        self.inner.symbol_info(symbol)
     }
 }

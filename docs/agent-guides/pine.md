@@ -554,9 +554,13 @@
   history, calendar parts, `time()`, trade and `chart.point.now` times, `{{time}}`). Bar keys
   (ticks, alert events, logs, requests) stay the stamps. A new way of handing a script a bar's time
   goes through `script_time`.
-- Inside a request every one of these is read by the requested market, never the chart's
-  (`Session::running_grid`; TradingView: `BINANCE:BTCUSDT` asked from an `AAPL` chart keeps its
-  midnights). Read a grid for a script's time through it, not `symbol.grid`.
+- Inside a request every one of these, `syminfo.*`, `session.*` and the tick size (`syminfo.mintick`,
+  `format.mintick`) are the requested symbol's, never the chart's (`Session::running_symbol`;
+  TradingView: `BINANCE:BTCUSDT` asked from an `AAPL` chart keeps its midnights and is
+  `Etc/UTC` crypto). Read these through it, not `Session::symbol`, which is the chart's:
+  `syminfo.main_tickerid`, `chart.*` and `strategy.*` read that one. A request inside a request
+  starts from the requested symbol. `SecurityDataProvider::symbol_info` says what a requested
+  symbol is; its tick size is inferred from its candles, as the chart's is from its bars.
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
   UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
   `session::is_early_close`, regular to 13:00 and post- to 17:00). Charts show the
@@ -564,7 +568,8 @@
   is a whole session (`ismarket` true, pre/post false). First/last bar from the neighbouring bar's
   open time (`histories["time"]`), stateless. Known gap: `hour`, `dayofweek`, `time(..., session)` and
   other calendar parts default to UTC, not the exchange zone, so stocks differ from TradingView;
-  `syminfo.timezone` and `session.*` use the exchange zone.
+  `syminfo.timezone` and `session.*` use the exchange zone. Forex pairs read as 24x7 `Etc/UTC`;
+  TradingView has them in `America/New_York`, a session opening at 17:00.
 - Time zone names are TradingView's (`time::timezone::resolve`, probed 2026-12-04): IANA ids in
   their own letter case without `EST`, `MST`, `HST`, `ROC`, `Factory` and `Etc/Unknown`; `Z`; `UTC`,
   `GMT` or `UT` with `+h`, `+hh`, `+hmm`, `+hhmm`, `+hhmmss`, `+h:mm`, `+hh:mm` or `+hh:mm:ss` up

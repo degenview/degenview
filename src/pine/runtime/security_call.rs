@@ -19,6 +19,7 @@ use super::support::{ChartSpan, MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
 use super::types::{BarFlags, RuntimeContext};
 use super::value::{RefKind, RuntimeValue};
 use crate::pine::builtins::array;
+use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::logs::LogRequest;
 use crate::pine::syntax::ast::{Argument, Expression, Statement};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
@@ -252,9 +253,10 @@ struct SeriesFrame {
     bar_seconds: f64,
     /// The chart's own bar length, known only while a request runs.
     chart_bar_seconds: Option<f64>,
-    /// Where the series' market cuts its periods, set only while a request runs
-    /// (`Session::series_grid`).
-    grid: Option<Grid>,
+    /// The series' symbol (`Session::request_symbol`), set only while a request runs.
+    symbol: Option<Arc<SymbolInfo>>,
+    /// The series' tick size (`Session::mintick`).
+    mintick: f64,
     /// The series' candles known ahead of the run (`Session::known_bars`).
     known: Option<Arc<Vec<Kline>>>,
 }
@@ -275,10 +277,16 @@ struct SecurityRequest {
     /// Where the chart ended when `foreign` was asked for ([`SecurityRequest::may_be_half_formed`]).
     /// None for the chart's own symbol, and for a provider that was not told.
     asked_end: Option<i64>,
-    /// Where the series' market cuts its buckets (the chart's for its own symbol).
-    grid: Grid,
-    /// How late the series' market is published (the chart's for its own symbol).
-    data_delay_ms: i64,
+    /// The series' symbol: the running one's for its own.
+    info: Arc<SymbolInfo>,
+    /// The series' tick size.
+    mintick: f64,
+}
+
+/// A symbol a request asked for: its facts, and its tick size once its candles were seen.
+pub(crate) struct RequestedSymbol {
+    info: Arc<SymbolInfo>,
+    mintick: Option<f64>,
 }
 
 impl SecurityRequest {
@@ -287,7 +295,7 @@ impl SecurityRequest {
     fn may_be_half_formed(&self, candle: &Kline) -> bool {
         self.asked_end.is_some_and(|asked| {
             candle.open_time < asked
-                && asked < time::bucket::end(self.grid, candle.open_time, self.interval)
+                && asked < time::bucket::end(self.info.grid, candle.open_time, self.interval)
         })
     }
 }
@@ -443,7 +451,7 @@ impl Session {
             ));
         };
         if let Some(RuntimeValue::String(text)) = values.get("symbol") {
-            let foreign = !(text.is_empty() || *text == self.symbol.ticker_id);
+            let foreign = !self.names_running_symbol(text);
             if foreign
                 && self.security_data.is_none()
                 && values.get("ignore_invalid_symbol") != Some(&RuntimeValue::Bool(true))
@@ -468,8 +476,15 @@ impl Session {
                 range,
             ));
         }
+        // Another symbol's candles are its own at the chart's timeframe too: the chart's bars stand
+        // in only for the running symbol.
+        let symbol = values
+            .get("symbol")
+            .and_then(RuntimeValue::text_value)
+            .unwrap_or_default();
+        let own_symbol = self.names_running_symbol(symbol);
         if let Some(seconds) = seconds
-            && seconds < self.bar_seconds
+            && (seconds < self.bar_seconds || seconds == self.bar_seconds && !own_symbol)
             && let Some(candles) = self.lower_timeframe_candles(
                 values.get("symbol"),
                 seconds,
@@ -477,12 +492,8 @@ impl Session {
                 context.flags.is_realtime,
             )
         {
-            let (grid, data_delay_ms) = match values.get("symbol") {
-                Some(RuntimeValue::String(text)) => {
-                    (self.series_grid(text), self.series_delay_ms(text))
-                }
-                _ => (self.symbol.grid, self.symbol.data_delay_ms),
-            };
+            let info = self.symbol_of(symbol);
+            let mintick = self.mintick_of(symbol, &candles);
             let request = SecurityRequest {
                 symbol: String::new(),
                 interval: seconds,
@@ -492,8 +503,8 @@ impl Session {
                 recent_bars,
                 foreign: None,
                 asked_end: None,
-                grid,
-                data_delay_ms,
+                info,
+                mintick,
             };
             return self.serve_intrabars(&candles, &request, site, context);
         }
@@ -506,7 +517,10 @@ impl Session {
         let mut intrabars: Option<RuntimeValue> = None;
         if let Some(seconds) = seconds
             && seconds == self.bar_seconds
+            && own_symbol
         {
+            let info = self.symbol_of("");
+            let mintick = self.mintick;
             intrabars = Some(self.serve_security(
                 &SecurityRequest {
                     symbol: String::new(),
@@ -517,8 +531,8 @@ impl Session {
                     recent_bars,
                     foreign: None,
                     asked_end: None,
-                    grid: self.symbol.grid,
-                    data_delay_ms: self.symbol.data_delay_ms,
+                    info,
+                    mintick,
                 },
                 site,
                 context,
@@ -563,7 +577,7 @@ impl Session {
         };
         let last_bar_time = series_last.filter(|last| *last > bar.open_time);
         ChartBar::of(
-            self.symbol.grid,
+            self.running_grid(),
             bar,
             self.bar_seconds,
             flags,
@@ -572,35 +586,64 @@ impl Session {
         )
     }
 
+    /// Whether `symbol` is the one the running series is of, `""` standing for it.
+    fn names_running_symbol(&self, symbol: &str) -> bool {
+        symbol.is_empty() || symbol == self.running_symbol().ticker_id
+    }
+
+    /// Whether `symbol`'s candles are folded from the running series. A price-based chart's bars
+    /// are constructed ones, so even its own symbol is requested from the provider:
+    /// `request.security()` on a standard ticker gives the real market data there.
+    fn is_running_series(&self, symbol: &str) -> bool {
+        self.names_running_symbol(symbol)
+            && (self.request_symbol.is_some() || self.symbol.chart.is_standard())
+    }
+
+    /// What is known of `symbol` (`""` for the running one), asked of the provider once a run.
+    fn symbol_of(&mut self, symbol: &str) -> Arc<SymbolInfo> {
+        let name = if symbol.is_empty() {
+            self.running_symbol().ticker_id.as_str()
+        } else {
+            symbol
+        };
+        if let Some(running) = &self.request_symbol
+            && running.ticker_id == name
+        {
+            return Arc::clone(running);
+        }
+        if let Some(known) = self.request_symbols.get(name) {
+            return Arc::clone(&known.info);
+        }
+        let name = name.to_owned();
+        let info = Arc::new(match &self.security_data {
+            _ if name == self.symbol.ticker_id => self.symbol.clone(),
+            Some(provider) => provider.symbol_info(&name),
+            None => SymbolInfo::of_ticker_id(&name),
+        });
+        let known = RequestedSymbol {
+            info: Arc::clone(&info),
+            mintick: None,
+        };
+        self.request_symbols.insert(name, known);
+        info
+    }
+
+    /// The tick size of `symbol`, whose `candles` a request reads: the running series' own, else
+    /// read off those candles as the chart's is off its bars.
+    fn mintick_of(&mut self, symbol: &str, candles: &[Kline]) -> f64 {
+        if self.names_running_symbol(symbol) {
+            return self.mintick;
+        }
+        match self.request_symbols.get_mut(symbol) {
+            Some(known) => *known
+                .mintick
+                .get_or_insert_with(|| Session::inferred_mintick(candles)),
+            None => Session::inferred_mintick(candles),
+        }
+    }
+
     /// Reads the call's arguments; `expression` stays unevaluated. None when the symbol or timeframe
     /// cannot be served and the script passed `ignore_invalid_*`.
-    /// Whether `symbol` names the series the chart itself runs on. On a price-based chart the
-    /// chart's bars are constructed ones, so even its own symbol is requested from the provider:
-    /// `request.security()` on a standard ticker gives the real market data there.
-    fn is_chart_series(&self, symbol: &str) -> bool {
-        self.symbol.chart.is_standard() && (symbol.is_empty() || symbol == self.symbol.ticker_id)
-    }
-
-    /// How late `symbol`'s market is published: the chart's own, or the provider's say for another.
-    fn series_delay_ms(&self, symbol: &str) -> i64 {
-        if self.is_chart_series(symbol) {
-            return self.symbol.data_delay_ms;
-        }
-        self.security_data
-            .as_ref()
-            .map_or(0, |provider| provider.data_delay_ms(symbol))
-    }
-
-    /// Where `symbol`'s market cuts its buckets: the chart's own, or the provider's say for another.
-    fn series_grid(&self, symbol: &str) -> Grid {
-        if self.is_chart_series(symbol) {
-            return self.symbol.grid;
-        }
-        self.security_data
-            .as_ref()
-            .map_or(Grid::Utc, |provider| provider.grid(symbol))
-    }
-
     fn security_request(
         &mut self,
         arguments: &[Argument],
@@ -638,11 +681,11 @@ impl Session {
             }
         };
         let symbol_name = if symbol_name.is_empty() {
-            self.symbol.ticker_id.clone()
+            self.running_symbol().ticker_id.clone()
         } else {
             symbol_name
         };
-        let is_chart_symbol = self.is_chart_series(&symbol_name);
+        let is_chart_symbol = self.is_running_series(&symbol_name);
         if !is_chart_symbol && self.security_data.is_none() {
             if ignore_symbol {
                 return Ok(None);
@@ -690,8 +733,11 @@ impl Session {
         } else {
             None
         };
-        let grid = self.series_grid(&symbol_name);
-        let data_delay_ms = self.series_delay_ms(&symbol_name);
+        let info = self.symbol_of(&symbol_name);
+        let mintick = match &foreign {
+            Some(candles) => self.mintick_of(&symbol_name, candles),
+            None => self.mintick,
+        };
         Ok(Some(SecurityRequest {
             symbol: if is_chart_symbol {
                 String::new()
@@ -707,8 +753,8 @@ impl Session {
             recent_bars,
             foreign,
             asked_end,
-            grid,
-            data_delay_ms,
+            info,
+            mintick,
         }))
     }
 
@@ -727,11 +773,12 @@ impl Session {
         realtime: bool,
     ) -> Option<Arc<Vec<Kline>>> {
         let mut previous = None;
+        let grid = self.symbol_of(&key.symbol).grid;
         if let Some(known) = self.security_series.get(&key) {
             let ask = match &known.candles {
                 Some(candles) => {
                     realtime && known.asked.elapsed() >= self.security_live_refresh
-                        || self.has_outgrown(&key, known, candles)
+                        || self.has_outgrown(&key, grid, known, candles)
                 }
                 None => known.asked.elapsed() >= self.security_retry_after,
             };
@@ -794,7 +841,13 @@ impl Session {
     /// `candles` does, or where it does if the answer came before (a day's candle serves all its
     /// hours but the last). A provider that failed to extend the
     /// answer is left alone for [`Session::security_retry_after`].
-    fn has_outgrown(&self, key: &SecurityKey, known: &SeriesAnswer, candles: &[Kline]) -> bool {
+    fn has_outgrown(
+        &self,
+        key: &SecurityKey,
+        grid: Grid,
+        known: &SeriesAnswer,
+        candles: &[Kline],
+    ) -> bool {
         let Some(last) = self
             .last_bar_time
             .filter(|last| Some(*last) > known.reaches)
@@ -805,7 +858,6 @@ impl Session {
             return false;
         }
         candles.last().is_none_or(|newest| {
-            let grid = self.series_grid(&key.symbol);
             let end = time::bucket::end(grid, newest.open_time, key.interval);
             let reached = self.chart_end(last);
             // A candle asked for while the chart was inside it may be only as far as the chart had
@@ -965,7 +1017,7 @@ impl Session {
     ) -> Result<(), Diagnostic> {
         site.is_warmed_up = true;
         let key = SecurityKey {
-            symbol: self.symbol.ticker_id.clone(),
+            symbol: self.running_symbol().ticker_id.clone(),
             interval: request.interval,
             depth: SeriesDepth::Chart,
         };
@@ -974,7 +1026,7 @@ impl Session {
             return Ok(());
         };
         for candle in candles.iter() {
-            if time::bucket::end(request.grid, candle.open_time, request.interval) > before {
+            if time::bucket::end(request.info.grid, candle.open_time, request.interval) > before {
                 break;
             }
             if site
@@ -994,17 +1046,21 @@ impl Session {
         // A chart that opens inside a candle holds only the rest of it. The source's candle is the
         // one of that bucket, however it stamps it (Alpaca opens a day at New York midnight, a
         // bucket at UTC's), and is kept under the bucket's own times, as the folded one carries.
-        let chart_candle = time::bucket::start(request.grid, before, request.interval);
+        let chart_candle = time::bucket::start(request.info.grid, before, request.interval);
         if chart_candle < before {
             site.first_candle = candles
                 .iter()
                 .find(|candle| {
-                    time::bucket::start(request.grid, candle.open_time, request.interval)
+                    time::bucket::start(request.info.grid, candle.open_time, request.interval)
                         == chart_candle
                 })
                 .map(|candle| Kline {
                     open_time: chart_candle,
-                    close_time: time::bucket::end(request.grid, chart_candle, request.interval),
+                    close_time: time::bucket::end(
+                        request.info.grid,
+                        chart_candle,
+                        request.interval,
+                    ),
                     ..candle.clone()
                 });
         }
@@ -1068,7 +1124,7 @@ impl Session {
         let bar = context.bar.clone();
         if request.recent_bars > 0 && state.window_start.is_none() {
             state.window_start =
-                Some(self.window_start(request.grid, request.interval, request.recent_bars));
+                Some(self.window_start(request.info.grid, request.interval, request.recent_bars));
         }
         if !state.is_warmed_up {
             // History from before the chart's first bar; the chart's own bars, the ones this site
@@ -1128,7 +1184,7 @@ impl Session {
                 &Step {
                     bar: &bar,
                     confirmed: true,
-                    chart: ChartBar::replayed(self.symbol.grid, &bar, seconds, self.history_end),
+                    chart: ChartBar::replayed(self.running_grid(), &bar, seconds, self.history_end),
                     skipped_after: Some(skipped_after),
                 },
             )?;
@@ -1180,7 +1236,7 @@ impl Session {
             skipped_after,
         } = *step;
         let replay = skipped_after.is_some();
-        let start = time::bucket::start(request.grid, bar.open_time, request.interval);
+        let start = time::bucket::start(request.info.grid, bar.open_time, request.interval);
         // This chart bar is the first of its bucket (the chart's first bar counts when it opens one).
         let opens = match state.bucket {
             Some(previous) => previous != start,
@@ -1211,8 +1267,8 @@ impl Session {
             developing.push(accumulated.clone());
         }
         developing.push(bar.clone());
-        let developing = fold_one(request.grid, &developing, request.interval);
-        let end = time::bucket::end(request.grid, start, request.interval);
+        let developing = fold_one(request.info.grid, &developing, request.interval);
+        let end = time::bucket::end(request.info.grid, start, request.interval);
         // The chart bar closes the bucket when its own end reaches the bucket's: a monthly bar is
         // not `open_time + 30 days` (a 31-day month would never close its quarter or year).
         let closes_bucket = chart.end >= end;
@@ -1300,8 +1356,8 @@ impl Session {
         let chart = self.chart_bar(&bar, &context.flags).reading(
             candles,
             request.interval,
-            request.grid,
-            self.history_end_for(request.data_delay_ms),
+            request.info.grid,
+            self.history_end_for(request.info.data_delay_ms),
         );
         // `calc_bars_count`: older candles are never evaluated.
         let first = self.first_counted(candles, &bar, request.recent_bars);
@@ -1328,7 +1384,8 @@ impl Session {
         if context.flags.is_confirmed {
             let chart_close = self.bar_end(&bar);
             while let Some(candle) = candles.get(done) {
-                if time::bucket::end(request.grid, candle.open_time, request.interval) > chart_close
+                if time::bucket::end(request.info.grid, candle.open_time, request.interval)
+                    > chart_close
                     || request.may_be_half_formed(candle)
                 {
                     break;
@@ -1352,8 +1409,11 @@ impl Session {
         let closes = held.is_some_and(|index| {
             index >= done
                 && !request.may_be_half_formed(&candles[index])
-                && time::bucket::end(request.grid, candles[index].open_time, request.interval)
-                    <= self.bar_end(&bar)
+                && time::bucket::end(
+                    request.info.grid,
+                    candles[index].open_time,
+                    request.interval,
+                ) <= self.bar_end(&bar)
         });
         if request.gaps_on && !self.owns_value(request, fresh, opens, closes) {
             result = SiteValue::na();
@@ -1367,7 +1427,7 @@ impl Session {
         Ok(handed)
     }
 
-    /// The provider's intrabar candles of the chart's own symbol at `seconds` (`realtime`: the
+    /// The provider's intrabar candles of a symbol (the running one unless given) at `seconds` (`realtime`: the
     /// request is on a realtime bar, see [`Session::series`]).
     fn lower_timeframe_candles(
         &mut self,
@@ -1378,7 +1438,7 @@ impl Session {
     ) -> Option<Arc<Vec<Kline>>> {
         let symbol = match symbol_value {
             Some(RuntimeValue::String(text)) if !text.is_empty() => text.clone(),
-            _ => self.symbol.ticker_id.clone(),
+            _ => self.running_symbol().ticker_id.clone(),
         };
         let key = SecurityKey {
             symbol,
@@ -1420,7 +1480,7 @@ impl Session {
         // all its own (TradingView probes R2 and R5).
         let chart = self.chart_bar(&bar, &context.flags);
         let window_end = self.bar_end(&bar);
-        let (interval, grid) = (request.interval, request.grid);
+        let (interval, grid) = (request.interval, request.info.grid);
         let ends = |candle: &Kline| time::bucket::end(grid, candle.open_time, interval);
         let low = candles.partition_point(|candle| ends(candle) <= bar.open_time);
         // Every intrabar is taken in as it comes: the request's own options do not apply to one.
@@ -1433,10 +1493,10 @@ impl Session {
             recent_bars: 0,
             foreign: None,
             asked_end: None,
-            grid,
-            data_delay_ms: request.data_delay_ms,
+            info: Arc::clone(&request.info),
+            mintick: request.mintick,
         };
-        let series_end = self.history_end_for(request.data_delay_ms);
+        let series_end = self.history_end_for(request.info.data_delay_ms);
         let chart = chart.reading(candles, interval, grid, series_end);
         let mut results = Vec::new();
         let counted = (self.security_depth == 0)
@@ -1499,7 +1559,7 @@ impl Session {
             return None;
         }
         Some(Arc::new(fold_all(
-            request.grid,
+            request.info.grid,
             self.known_bars.as_ref()?,
             request.interval,
         )))
@@ -1535,16 +1595,16 @@ impl Session {
             return Ok(None);
         };
         let opens_in =
-            |bar: &Kline| time::bucket::start(request.grid, bar.open_time, request.interval);
+            |bar: &Kline| time::bucket::start(request.info.grid, bar.open_time, request.interval);
         let first = known.partition_point(|bar| opens_in(bar) < start);
         let last = known.partition_point(|bar| opens_in(bar) <= start);
         if first == last {
             return Ok(None);
         }
-        let mut candle = fold_one(request.grid, &known[first..last], request.interval);
+        let mut candle = fold_one(request.info.grid, &known[first..last], request.interval);
         // Only a run that has the bucket's last bar may take the source's whole candle for it:
         // nothing past the bars it was given leaks in.
-        let end = time::bucket::end(request.grid, start, request.interval);
+        let end = time::bucket::end(request.info.grid, start, request.interval);
         if self
             .history_end
             .is_some_and(|history_end| end <= history_end)
@@ -1574,7 +1634,8 @@ impl Session {
         let known = site.known.clone();
         // A request for the chart's own timeframe that was given no candles runs the chart's bars,
         // which on a price-based chart are not the market's.
-        let own_bricks = self.symbol.chart.is_price_based()
+        let own_bricks = self.request_symbol.is_none()
+            && self.symbol.chart.is_price_based()
             && request.foreign.is_none()
             && request.interval == self.chart_bar_seconds.unwrap_or(self.bar_seconds);
         self.security_depth += 1;
@@ -1604,7 +1665,8 @@ impl Session {
             // The outermost request remembers the chart's own bar length for
             // `timeframe.main_period`.
             chart_bar_seconds: Some(self.chart_bar_seconds.unwrap_or(chart_bar_seconds)),
-            grid: (!own_bricks).then_some(request.grid),
+            symbol: (!own_bricks).then(|| Arc::clone(&request.info)),
+            mintick: request.mintick,
             known,
         });
         self.working.instructions = 0;
@@ -1625,7 +1687,7 @@ impl Session {
         let mut security_context = RuntimeContext::new(candle.clone(), flags);
         let requested = LogRequest {
             symbol: if request.symbol.is_empty() {
-                self.symbol.ticker_id.clone()
+                self.running_symbol().ticker_id.clone()
             } else {
                 request.symbol.clone()
             },
@@ -1659,7 +1721,7 @@ impl Session {
         }
         self.slice_claims.leave_bar(chart_claims);
         if !commit && chart_bar.realtime && value.is_ok() {
-            let end = time::bucket::end(request.grid, candle.open_time, request.interval);
+            let end = time::bucket::end(request.info.grid, candle.open_time, request.interval);
             self.carry(candle.open_time, end);
         }
         let mut request_frame = self.leave_series(chart);
@@ -1750,7 +1812,8 @@ impl Session {
                 &mut self.chart_bar_seconds,
                 frame.chart_bar_seconds,
             ),
-            grid: std::mem::replace(&mut self.request_grid, frame.grid),
+            symbol: std::mem::replace(&mut self.request_symbol, frame.symbol),
+            mintick: std::mem::replace(&mut self.mintick, frame.mintick),
             known: std::mem::replace(&mut self.known_bars, frame.known),
         }
     }
@@ -3819,8 +3882,11 @@ x = result.price"#;
             fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
                 Some(self.0.clone())
             }
-            fn grid(&self, _symbol: &str) -> Grid {
-                Grid::UsEquities
+            fn symbol_info(&self, symbol: &str) -> SymbolInfo {
+                SymbolInfo {
+                    grid: Grid::UsEquities,
+                    ..SymbolInfo::of_ticker_id(symbol)
+                }
             }
         }
         const HALF_HOUR: i64 = 1_800_000;
