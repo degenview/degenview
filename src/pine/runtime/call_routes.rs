@@ -140,7 +140,6 @@ impl Session {
             &args,
             &mut self.working,
             &context.bar,
-            self.bar_seconds,
             &self.drawing_limits,
             range,
         )

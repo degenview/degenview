@@ -384,7 +384,7 @@ impl<'a> TimeAxis<'a> {
                     day += 1;
                 }
             }
-            Some(Grid::Forex) => {
+            Some(Grid::Forex | Grid::Globex | Grid::Grains) => {
                 while !forex::is_trading_day(day) {
                     day += 1;
                 }
@@ -426,7 +426,7 @@ impl<'a> TimeAxis<'a> {
                 dated: true,
                 opens: match self.calendar.map(|calendar| calendar.grid) {
                     Some(grid @ (Grid::UsEquities | Grid::CboeFull)) => grid.day_open_ms(day),
-                    Some(Grid::Forex) => forex::day_open_ms(day),
+                    Some(Grid::Forex | Grid::Globex | Grid::Grains) => forex::day_open_ms(day),
                     Some(Grid::Utc) | None => from,
                 },
             });
@@ -468,7 +468,7 @@ impl<'a> TimeAxis<'a> {
         let period = self.period_of(slot)?;
         let currency = self
             .calendar
-            .is_some_and(|calendar| calendar.grid == Grid::Forex);
+            .is_some_and(|calendar| calendar.grid.is_forex_day());
         Some(if currency && self.dated() {
             let opens = |midnight: i64| forex::day_open_ms(midnight.div_euclid(DAY_MS));
             BarPeriod {
