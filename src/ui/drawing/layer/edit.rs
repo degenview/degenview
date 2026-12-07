@@ -8,7 +8,7 @@ use crate::model::fib::gann::GannKind;
 use crate::model::{Anchor, Drawing, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{self, RulerCorner};
-use eframe::egui::{Pos2, Vec2};
+use eframe::egui::{Pos2, Vec2, vec2};
 
 /// How far a duplicate is offset from the original, in px (right and down).
 pub(super) const DUPLICATE_OFFSET: Vec2 = Vec2::new(16.0, 16.0);
@@ -164,6 +164,7 @@ pub(super) fn edited(
     now: Pos2,
     target: Anchor,
     proj: &Projection,
+    shift: bool,
 ) -> Drawing {
     let delta = now - press;
     // A drawing moves by whole bars, stepping when the crosshair does.
@@ -173,8 +174,14 @@ pub(super) fn edited(
     );
     let mut result = original.clone();
     match part {
-        Part::Body if pinned(&result) => translate(&mut result, delta, proj),
-        Part::Body => translate(&mut result, stepped, proj),
+        Part::Body if pinned(&result) => {
+            let delta = constrain_delta(delta, shift);
+            translate(&mut result, delta, proj);
+        }
+        Part::Body => {
+            let delta = constrain_delta(stepped, shift);
+            translate(&mut result, delta, proj);
+        }
         // A pinned table has no anchor to set: its corner moves with the pointer instead.
         Part::Anchor(_) if pinned(&result) => translate(&mut result, delta, proj),
         Part::Anchor(index) => {
@@ -529,4 +536,18 @@ pub(super) fn duplicate(drawing: &Drawing, id: u64, proj: &Projection) -> Drawin
     translate(&mut copy, offset, proj);
     copy.set_locked(false);
     copy
+}
+
+/// Constrains `delta` to the dominant axis when `shift` is held: keeps only the larger
+/// of |dx| and |dy|, zeroing the other. This locks movement to horizontal or vertical.
+fn constrain_delta(delta: Vec2, shift: bool) -> Vec2 {
+    if shift {
+        if delta.x.abs() > delta.y.abs() {
+            vec2(delta.x, 0.0)
+        } else {
+            vec2(0.0, delta.y)
+        }
+    } else {
+        delta
+    }
 }

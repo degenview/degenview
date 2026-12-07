@@ -1,0 +1,17 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": "Holding Shift while drawing or editing a trend line, ray, info line, extended line, trend angle, arrow, arrow marker, parallel channel, flat channel, disjoint channel, pitchfork (all variants), or regression trend now snaps the anchor to 45° increments (horizontal, vertical, or diagonal). Previously this only worked during initial placement for trend lines and related tools, and not at all for channels and pitchforks."
+  },
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": "Holding Shift while dragging an anchor handle on any of the above tools now constrains the anchor to 45° angles from another anchor of the same drawing. This matches the behavior during initial placement."
+  },
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": "Holding Shift while dragging a drawing by its body (the whole shape) now locks movement to the dominant axis (horizontal or vertical), matching standard charting software behavior."
+  }
+]

@@ -168,6 +168,7 @@ fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
             pos2(360.0, 240.0),
             anchor(0, 0.0),
             &proj,
+            false,
         );
         let stored = vec![original.clone()];
         let mut frame = DrawingFrame::new(&stored, Tool::Cursor, None, 8);
@@ -214,7 +215,7 @@ fn dragging_a_body_uses_the_pointer_position_on_release() {
         Event::PointerMoved(to),
         rig.button(to, false, PointerButton::Primary),
     ]);
-    let expected = edit::edited(&original, Part::Body, from, to, anchor(0, 0.0), &rig.proj());
+    let expected = edit::edited(&original, Part::Body, from, to, anchor(0, 0.0), &rig.proj(), false);
     assert_eq!(rig.drawings[0], expected);
     assert_eq!(rig.undo_steps, 1);
 }
@@ -231,6 +232,7 @@ fn dragging_the_body_moves_every_anchor_and_keeps_the_id() {
         pos2(400.0, 200.0),
         anchor(0, 0.0),
         &proj,
+        false,
     );
     assert_eq!(moved.tool(), Some(Tool::TrendLine), "still a trend line");
     assert_eq!(moved.id(), 7);
@@ -254,6 +256,7 @@ fn dragging_a_handle_moves_only_that_anchor() {
         pos2(550.0, 200.0),
         target,
         &proj,
+        false,
     );
     let (before, after) = (original.anchors(), moved.anchors());
     assert_eq!(after[0], before[0]);

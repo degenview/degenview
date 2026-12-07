@@ -686,7 +686,15 @@ fn held(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Option<P
         | Tool::ExtendedLine
         | Tool::TrendAngle
         | Tool::Arrow
-        | Tool::ArrowMarker => Some(geo::snap_angle(first, pointer)),
+        | Tool::ArrowMarker
+        | Tool::ParallelChannel
+        | Tool::FlatChannel
+        | Tool::DisjointChannel
+        | Tool::Pitchfork
+        | Tool::SchiffPitchfork
+        | Tool::ModifiedSchiffPitchfork
+        | Tool::InsidePitchfork
+        | Tool::RegressionTrend => Some(geo::snap_angle(first, pointer)),
         _ => None,
     }
 }
@@ -1206,7 +1214,7 @@ impl DrawingLayer {
                     .iter()
                     .map(|original| {
                         let edited =
-                            edit::edited(original, edit.part, edit.press, pointer, target, proj);
+                            edit::edited(original, edit.part, edit.press, pointer, target, proj, modifiers.shift);
                         // Shift holds a Gann square's ratio of price to time while a corner moves.
                         if modifiers.shift {
                             edit::keep_ratio(original, edited, edit.part, proj)
@@ -1215,6 +1223,39 @@ impl DrawingLayer {
                         }
                     })
                     .collect();
+                // Shift constrains anchor editing to 45° angles (like initial placement).
+                if modifiers.shift {
+                    if let Some(original) = edit.originals.first() {
+                        let first_anchor = match edit.part {
+                            Part::Anchor(i) if i < original.anchors().len() => {
+                                // Find another anchor to measure angle from.
+                                let other_idx = original
+                                    .anchors()
+                                    .iter()
+                                    .enumerate()
+                                    .find(|(j, _)| *j != i)
+                                    .map(|(j, _)| j);
+                                other_idx.map(|j| proj.point(original.anchors()[j]))
+                            }
+                            _ => None,
+                        };
+                        if let Some(from) = first_anchor {
+                            if let Some(tool) = original.tool() {
+                                let shaped = held(tool, Some(from), proj.point(target), true);
+                                if let Some(shaped) = shaped {
+                                    let constrained_anchor = proj.bar_anchor(shaped, MagnetMode::Off).0;
+                                    for current in &mut edit.currents {
+                                        if let Part::Anchor(idx) = edit.part {
+                                            if let Some(anchor) = current.anchors_mut().get_mut(idx) {
+                                                **anchor = constrained_anchor;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Some(Gesture::Draft(draft)) if draft.dragging => {
                 let tool = draft.tool;
