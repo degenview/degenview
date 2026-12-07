@@ -492,7 +492,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     late on Basic. 24 hours merges in `feed=boats` (Blue Ocean ATS, 20:00–04:00), which SIP's
     exchange night (from 21:00, since 2026-12-06) does not hold. **Not verified against a live
     account.**
-  - *Yahoo* (`includePrePost=true`) reports zero volume outside regular hours and has no night.
+  - *Yahoo* (`includePrePost=true`) reports zero volume outside regular hours and has no night. Its
+    after hours can end at 19:00 New York: AAPL's last 30m bar was 18:30 on 3 and 4 December 2026.
   - Session statistics keep to 09:30–16:00 whatever the chart shows; paper trading prices a
     non-regular chart from the quote, not the candle.
 - **A US stock differs from TradingView in these ways** (as of 2026-11-25; `Grid::UsEquities`, probe A8 in
