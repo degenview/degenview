@@ -138,8 +138,8 @@
   ordinary at its saved place (fullscreen from creation opens on the main display on macOS,
   whatever the position), then switched into the mode after its first frame (`Opening`); so is a
   maximized one the window manager showed ordinary. The mode is read from `publish_view`, which
-  Wayland reports too. When the user leaves that mode the stored frame is sent only if the window
-  neither moved nor changed size: a snap, a drag or the frame the OS kept stays. Each window keeps its own last ordinary frame; Quit samples the windows again
+  Wayland reports too. No frame is sent when the user leaves
+  the mode: the OS keeps the one to go back to, and a snap or a drag stays. Each window keeps its own last ordinary frame; Quit samples the windows again
   (`note_views`). Restore keeps the size on unchanged displays and leaves the tab's minimum to
   the window's `min_inner_size`. Verified live on macOS, Fedora (Wayland) and
   Windows 11; GNOME auto-maximizes windows near a small screen's size. Only one window is
