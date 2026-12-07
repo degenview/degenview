@@ -11640,6 +11640,15 @@ msgstr "{period} में"
 msgid "Overlays"
 msgstr "ओवरले"
 
+#: src/ui/chart/card/header.rs
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr "ओवरनाइट"
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
+msgstr "ओवरनाइट {price} ({percent})"
+
 #: src/ui/fundamentals/financials/mod.rs src/ui/portfolio/tab/mod.rs
 msgid "Overview"
 msgstr "अवलोकन"
@@ -22575,6 +22584,11 @@ msgstr "स्टॉप"
 msgctxt "order type in a sentence"
 msgid "StopLimit"
 msgstr "स्टॉप-लिमिट"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Overnight"
+msgstr "ओवरनाइट"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "post-market price tag"
