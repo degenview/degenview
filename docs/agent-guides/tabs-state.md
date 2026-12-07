@@ -77,6 +77,8 @@
   (which create and remove every other window) never wait on a frame callback the compositor may
   withhold while it is minimized or on another desktop. On Windows a hidden root that presented every
   heartbeat queued behind the mouse-driven frames of the visible windows and made the cursor feel stuck.
+  The same crate creates every other window hidden and shows it after its first painted frame, so
+  none flashes white; the app sends no `Visible` command for it, and one it does send decides alone.
 - macOS: transparent full-size content, traffic-light `leading_inset` (zero fullscreen).
   Windows/Linux: undecorated, `trailing_inset` for controls; the app draws the resize borders on
   both (`handle_resize_edges`, called last in the frame). A press on a border is taken out
@@ -119,6 +121,7 @@
 - macOS menus emit `NativeCommand`s. Windows/Linux: `ui::shortcut` for tab create/close; next/previous
   tab everywhere. No menu bar there, so Settings is Ctrl+, or the strip's settings button (left of
   the window buttons), both `TabRequest::OpenSettings`. macOS: Settings… in its menu, no button.
+- A window left maximized is built maximized (`Placement::apply`), at its saved place, so its first frame is drawn at the size it is shown at and the OS puts it on the display it was left on; `degenview-eframe` holds it hidden until that frame is painted. A window left fullscreen is built as an ordinary window and switched into fullscreen after it has drawn (one made fullscreen from the start opens on the main display; `Opening`). Where the OS ignores a hidden window's maximized state (X11 window managers), the same switch maximizes it after the first draw. A window manager may also maximize a large new window by itself (GNOME does), so a maximized window opening fullscreen is still switched (`Opening::reached`).
 - macOS full screen is View ▸ Enter Full Screen (⌃⌘F): AppKit's `toggleFullScreen:` with no target,
   so every window that can fill the screen gets it. Not an app shortcut; none on Windows/Linux.
 - GitHub/Buy Me a Coffee (`tab_bar::GITHUB_URL`/`COFFEE_URL`): gray icons at the strip's far right,
@@ -132,11 +135,12 @@
   when `native_bridge::screen_layout` equals the one saved; otherwise size and mode are kept,
   clamped to the work area and centered. Without a layout (Windows/Linux) only size and mode return.
   Where the platform hides the position (Wayland) it is saved as `null` and only size and mode
-  return (`publish_view` reports the window without it). A window that opens maximized or
-  fullscreen is created ordinary at its saved place (fullscreen from creation opens on the main
-  display on macOS, whatever the position), then switched into the mode after its first frame
-  (`Opening`), and sent back to the stored frame when the user leaves it: the OS would leave it
-  at screen size. Each window keeps its own last ordinary frame; Quit samples the windows again
+  return (`publish_view` reports the window without it). A window left fullscreen is created
+  ordinary at its saved place (fullscreen from creation opens on the main display on macOS,
+  whatever the position), then switched into the mode after its first frame (`Opening`); so is a
+  maximized one the window manager showed ordinary. The mode is read from `publish_view`, which
+  Wayland reports too. No frame is sent when the user leaves
+  the mode: the OS keeps the one to go back to, and a snap or a drag stays. Each window keeps its own last ordinary frame; Quit samples the windows again
   (`note_views`). Restore keeps the size on unchanged displays and leaves the tab's minimum to
   the window's `min_inner_size`. Verified live on macOS, Fedora (Wayland) and
   Windows 11; GNOME auto-maximizes windows near a small screen's size. Only one window is

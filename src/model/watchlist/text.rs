@@ -270,13 +270,14 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::Mexc => {
+        DataSource::Mexc | DataSource::Bitstamp => {
             let symbol = rest.to_uppercase();
             if !(3..=20).contains(&symbol.len()) || !symbol.chars().all(is_upper_alphanumeric) {
-                return Err(format!(
-                    "Not a {} spot symbol (perpetuals and futures aren't supported)",
-                    source.display_name()
-                ));
+                return Err(tr!(
+                    "Not a {exchange} spot symbol (perpetuals and futures aren't supported)",
+                    exchange = source.display_name()
+                )
+                .to_string());
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
@@ -758,6 +759,16 @@ mod tests {
                 .map(|skipped| skipped.reason.as_str())
                 .collect::<Vec<_>>(),
             ["Not a MEXC spot symbol (perpetuals and futures aren't supported)"; 2]
+        );
+    }
+
+    #[test]
+    fn a_bitstamp_perpetual_is_refused_as_no_spot_symbol() {
+        let parsed = parse("BITSTAMP:BTCUSD.P");
+        assert!(parsed.rows.is_empty());
+        assert_eq!(
+            parsed.skipped[0].reason,
+            "Not a Bitstamp spot symbol (perpetuals and futures aren't supported)"
         );
     }
 

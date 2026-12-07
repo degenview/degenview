@@ -14131,6 +14131,10 @@ msgstr "Betrag in {unit} ausgeben"
 msgid "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
 msgstr "Kein {exchange}-Symbol wie BTCUSDT oder BTCUSDT.P (Terminkontrakte mit Verfall werden nicht unterstützt)"
 
+#: src/model/watchlist/text.rs
+msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
+msgstr "Kein {exchange}-Spot-Symbol (Perpetuals und Futures werden nicht unterstützt)"
+
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
 msgstr "Perpetual"

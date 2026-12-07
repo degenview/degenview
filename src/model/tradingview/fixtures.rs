@@ -124,7 +124,7 @@ pub fn layout_page(layout: &str, at_ms: i64) -> Fetched {
                 {"type": "Study", "metaInfo": "RSI@tv-basicstudies-1",
                  "state": {"inputs": {"length": 14}}},
             ]}]},
-            {"panes": [{"sources": [main_series("BITSTAMP:ETHUSD", "60")]}]},
+            {"panes": [{"sources": [main_series("BITFINEX:ETHUSD", "60")]}]},
             {"panes": [{"sources": [main_series("NASDAQ:AAPL", "D")]}]},
         ],
     });

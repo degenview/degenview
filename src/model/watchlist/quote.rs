@@ -30,6 +30,7 @@ impl ChangeBasis {
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
+            | DataSource::Bitstamp
             | DataSource::Hyperliquid
             | DataSource::CoinGecko
             | DataSource::DexScreener
@@ -192,7 +193,9 @@ impl WatchlistQuote {
             change_basis: Some(ChangeBasis::for_source(source)),
             volume: quote.volume_24h,
             volume_kind: quote.volume_kind,
-            timestamp_ms: quote.timestamp_ms.or(Some(received_at_ms)),
+            // When the price was last the market's; unknown stays unknown.
+            timestamp_ms: (!quote.trade_time_unknown)
+                .then(|| quote.timestamp_ms.unwrap_or(received_at_ms)),
             freshness: match evaluate_freshness(
                 (symbol, source),
                 confirmed_ms(source, quote.timestamp_ms, received_at_ms),
@@ -227,7 +230,10 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Biquote => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
-        DataSource::Bitvavo | DataSource::DexScreener | DataSource::Hyperliquid => 10,
+        DataSource::Bitvavo
+        | DataSource::Bitstamp
+        | DataSource::DexScreener
+        | DataSource::Hyperliquid => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
         DataSource::CoinMarketCap => 0,
     }
@@ -256,6 +262,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
+        | DataSource::Bitstamp
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
@@ -585,6 +592,7 @@ mod tests {
                 timestamp_ms: Some(priced_at),
                 extended: None,
                 market_closed: false,
+                trade_time_unknown: false,
             };
             WatchlistQuote::from_source(("X", source), &quote, wednesday).freshness
         };
