@@ -268,21 +268,16 @@ impl State {
     }
 
     /// The window to switch into its mode now: it has drawn as an ordinary window and was not sent
-    /// there yet. Once seen in the mode it is done opening, and what it shows is the user's choice.
+    /// there yet.
     fn entering(&mut self, now: u64) -> Option<(WindowId, WindowMode)> {
         let opening = self.opening.as_mut()?;
         opening.since.get_or_insert(now);
-        match self.views.get(&opening.window)?.state {
-            WindowState::Maximized | WindowState::Fullscreen => {
-                self.opening = None;
-                None
-            }
-            WindowState::Normal if !opening.entered => {
-                opening.entered = true;
-                Some((opening.window, opening.mode))
-            }
-            WindowState::Normal | WindowState::Minimized => None,
+        let view = self.views.get(&opening.window)?;
+        if opening.entered || view.state != WindowState::Normal {
+            return None;
         }
+        opening.entered = true;
+        Some((opening.window, opening.mode))
     }
 
     /// Whether the window is on its way into the mode it opened in, when what it shows says
@@ -626,7 +621,15 @@ impl TabWindowHost {
         size: Vec2,
         state: WindowState,
     ) {
-        self.lock().views.insert(
+        let mut host = self.lock();
+        // Seen in the mode, a window is done opening and what it shows next is the user's choice.
+        // Noted as it is reported: by the app's next tick they may have left the mode again.
+        if matches!(state, WindowState::Maximized | WindowState::Fullscreen)
+            && host.opening.is_some_and(|opening| opening.window == window)
+        {
+            host.opening = None;
+        }
+        host.views.insert(
             window,
             View {
                 position,
@@ -1613,6 +1616,15 @@ mod tests {
         assert_eq!(host.lock().reveal, Some(floating));
         tick(&host, 1_000);
         assert_eq!(host.lock().reveal, None, "asked to show");
+    }
+
+    #[test]
+    fn leaving_the_mode_before_the_first_tick_is_the_users_choice_too() {
+        let (host, window) = opening_host(WindowMode::Maximized);
+        // Both reported by the window's own frames, with no tick of the app in between.
+        show(&host, window, 0.0, WindowState::Maximized);
+        show(&host, window, 120.0, WindowState::Normal);
+        assert_eq!(host.lock().entering(1_000), None);
     }
 
     #[test]
