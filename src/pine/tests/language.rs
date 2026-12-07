@@ -4541,6 +4541,69 @@ fn a_time_ahead_of_a_thirty_day_chart_counts_thirty_day_bars() {
     assert_eq!(places, [1]);
 }
 
+/// Measured on TradingView: a month is 2,628,003 seconds, a twelfth of a year, so thirty days are
+/// days and not a month.
+#[test]
+fn thirty_days_are_not_a_month() {
+    let session = run(
+        "month = timeframe.in_seconds(\"1M\")\n\
+         thirty = timeframe.in_seconds(\"30D\")\n\
+         year = timeframe.in_seconds(\"12M\")\n\
+         days = timeframe.from_seconds(2592000)\n\
+         monthly = timeframe.from_seconds(2628003)",
+        2,
+    );
+    assert_eq!(value(&session, "month"), RuntimeValue::Int(2_628_003));
+    assert_eq!(value(&session, "thirty"), RuntimeValue::Int(2_592_000));
+    assert_eq!(value(&session, "year"), RuntimeValue::Int(31_536_036));
+    assert_eq!(value(&session, "days"), RuntimeValue::String("30D".into()));
+    assert_eq!(
+        value(&session, "monthly"),
+        RuntimeValue::String("1M".into())
+    );
+}
+
+/// A `30D` chart and a `30D` request are daily ones, cut every thirty days.
+#[test]
+fn a_thirty_day_chart_and_request_read_as_days() {
+    use degenview_market_core::market::bucket::Grid;
+    use degenview_market_core::{TimeUnit, Timeframe};
+    let thirty = Timeframe::new(30, TimeUnit::Day).expect("a timeframe");
+    let source = "//@version=6\nindicator(\"T\")\n\
+         period = timeframe.period\n\
+         daily = timeframe.isdaily\n\
+         monthly = timeframe.ismonthly\n\
+         opened = time(\"30D\")";
+    let program = compiler::compile(source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session.configured_timeframe = Some(thirty);
+    // The 30 day bucket that holds mid January 2027, which no month starts with.
+    let inside = crate::pine::time::calendar::make(2027, 1, 15, 0, 0, 0, 0).unwrap();
+    let open = Grid::Utc.bucket_start_ms(thirty, inside);
+    let data = [Kline {
+        open_time: open,
+        close_time: open + 30 * 86_400_000 - 1,
+        ..bars(1)[0].clone()
+    }];
+    session.evaluate(&data).expect("runs");
+    assert_eq!(
+        value(&session, "period"),
+        RuntimeValue::String("30D".into())
+    );
+    assert_eq!(value(&session, "daily"), RuntimeValue::Bool(true));
+    assert_eq!(value(&session, "monthly"), RuntimeValue::Bool(false));
+    assert_eq!(value(&session, "opened"), RuntimeValue::Int(open));
+}
+
 /// Measured on TradingView: it takes `bar_index - 5 / 2` and draws 3 bars back.
 #[test]
 fn a_fraction_for_an_x_is_rounded_down() {

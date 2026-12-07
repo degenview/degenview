@@ -544,6 +544,8 @@
     A stock's `""` is unmeasured.
     Ordinary `ta.*` still pushes history per loop iteration (audit items 20/21).
 
+- A timeframe's length in seconds is `time::bucket::seconds_of`; a month is `time::MONTH_SECONDS`
+  (2,628,003, as TradingView), so `30D` is days and never a month. Do not write a month as 30 days.
 - `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is
   (always `"regular"`); read on TradingView 2026-12-04.
 - A stock's day, week or month bar is stamped at a midnight, and a script reads TradingView's times

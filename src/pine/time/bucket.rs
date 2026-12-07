@@ -3,6 +3,7 @@
 //! [`Grid`]: a length that is a whole timeframe (`30S`, `5` minutes, `1D`, `2W`, `3M`, `12M`) gets
 //! its buckets, quarters and years included. Any other length (90.5 seconds) floors onto the epoch.
 
+use super::MONTH_SECONDS;
 use degenview_market_core::market::bucket::{Calendar, Grid, Sessions};
 use degenview_market_core::{TimeUnit, Timeframe};
 
@@ -21,7 +22,7 @@ pub fn timeframe_of(seconds: f64) -> Option<Timeframe> {
         return Timeframe::new(u16::try_from(whole).ok()?, TimeUnit::Second).ok();
     }
     let (count, unit) = [
-        (30 * DAY, TimeUnit::Month),
+        (MONTH_SECONDS, TimeUnit::Month),
         (7 * DAY, TimeUnit::Week),
         (DAY, TimeUnit::Day),
         (MINUTE, TimeUnit::Minute),
@@ -32,8 +33,7 @@ pub fn timeframe_of(seconds: f64) -> Option<Timeframe> {
     Timeframe::new(u16::try_from(count).ok()?, unit).ok()
 }
 
-/// The length of `timeframe` in seconds as Pine states it, a month being 30 days (`3M` is 90 days
-/// and `1Y` 360): what `timeframe.in_seconds()` answers on a chart of that timeframe, and the
+/// The length of `timeframe` in seconds as Pine states it, a month being [`MONTH_SECONDS`]: what `timeframe.in_seconds()` answers on a chart of that timeframe, and the
 /// inverse of [`timeframe_of`].
 pub fn seconds_of(timeframe: Timeframe) -> f64 {
     let count = f64::from(timeframe.count());
@@ -43,7 +43,7 @@ pub fn seconds_of(timeframe: Timeframe) -> f64 {
         TimeUnit::Hour => count * 3_600.0,
         TimeUnit::Day => count * DAY as f64,
         TimeUnit::Week => count * 7.0 * DAY as f64,
-        TimeUnit::Month => count * 30.0 * DAY as f64,
+        TimeUnit::Month => count * MONTH_SECONDS as f64,
     }
 }
 
@@ -52,22 +52,26 @@ fn epoch_grid_ms(seconds: f64) -> i64 {
     ((seconds * 1_000.0).round() as i64).max(1)
 }
 
-/// Pine's length of a calendar bar (`timeframe.in_seconds()`: a month is 30 days) for a bar of
+/// Pine's length of a calendar bar (`timeframe.in_seconds()`: [`MONTH_SECONDS`] a month) for a bar of
 /// `seconds` that opens at `open_time`, as measured between bars: a 31-day month is 2,678,400
-/// seconds, but a monthly chart (or a quarterly or yearly one) is `2,592,000`, so a `"M"` request
+/// seconds, but a monthly chart (or a quarterly or yearly one) is `2,628,003`, so a `"M"` request
 /// is the chart's own timeframe and not a finer one. Any other length is returned as it is.
 pub fn nominal_length(open_time: i64, seconds: f64) -> f64 {
-    let months = (seconds / (30 * DAY) as f64).round();
+    let months = (seconds / MONTH_SECONDS as f64).round();
     if months < 1.0 || seconds < (28 * DAY) as f64 {
         return seconds;
     }
-    let nominal = months * (30 * DAY) as f64;
+    let nominal = months * MONTH_SECONDS as f64;
     if timeframe_of(nominal).is_none() {
         return seconds;
     }
     let bucket_start = start(Grid::Utc, open_time, nominal);
     let measured = (end(Grid::Utc, bucket_start, nominal) - bucket_start) as f64 / 1_000.0;
-    if bucket_start == open_time && (measured - seconds).abs() < 1.0 {
+    // A feed may stamp a month at New York midnight, hours into its first UTC day, and is then an
+    // hour longer or shorter across a clock change.
+    if (0..DAY * 1_000).contains(&(open_time - bucket_start))
+        && (measured - seconds).abs() <= 3_600.0
+    {
         nominal
     } else {
         seconds
@@ -130,7 +134,7 @@ pub fn bar_end(grid: Grid, open_time: i64, seconds: f64) -> i64 {
 /// December 2025 closes on 5 January). Any other bar closes `seconds` after it opens, as a stock's
 /// :30 hourly bar does off the UTC grid its bucket is cut on.
 pub fn close_time(grid: Grid, open_time: i64, seconds: f64) -> i64 {
-    let month = (30 * DAY) as f64;
+    let month = MONTH_SECONDS as f64;
     let whole_months = seconds >= month && (seconds / month).fract() == 0.0;
     let several_weeks = grid == Grid::Utc
         && timeframe_of(seconds).is_some_and(|tf| tf.unit() == TimeUnit::Week && tf.count() > 1);
@@ -194,9 +198,9 @@ mod tests {
             (86_400.0, Some(Timeframe::DAY_1)),
             (172_800.0, Timeframe::new(2, TimeUnit::Day).ok()),
             (604_800.0, Some(Timeframe::WEEK_1)),
-            (2_592_000.0, Some(Timeframe::MONTH_1)),
-            (7_776_000.0, Some(Timeframe::MONTH_3)),
-            (31_104_000.0, Some(Timeframe::YEAR_1)),
+            (2_628_003.0, Some(Timeframe::MONTH_1)),
+            (7_884_009.0, Some(Timeframe::MONTH_3)),
+            (31_536_036.0, Some(Timeframe::YEAR_1)),
             (1_320.0, Timeframe::new(22, TimeUnit::Minute).ok()),
             (1.0, Some(Timeframe::SECOND_1)),
             (30.0, Some(Timeframe::SECOND_30)),
@@ -224,8 +228,8 @@ mod tests {
             let seconds = seconds_of(timeframe);
             assert_eq!(timeframe_of(seconds), Some(timeframe), "{timeframe}");
         }
-        assert_eq!(seconds_of(Timeframe::MONTH_3), 7_776_000.0);
-        assert_eq!(seconds_of(Timeframe::YEAR_1), 31_104_000.0);
+        assert_eq!(seconds_of(Timeframe::MONTH_3), 7_884_009.0);
+        assert_eq!(seconds_of(Timeframe::YEAR_1), 31_536_036.0);
     }
 
     #[test]
@@ -247,7 +251,7 @@ mod tests {
     #[test]
     fn a_calendar_bar_closes_where_the_calendar_does() {
         let day = 86_400_000;
-        let month = 2_592_000.0;
+        let month = 2_628_003.0;
         // TradingView (BTCUSDT 1M): October 31 days, February 28 (2026), the next bar opens at the close.
         assert_eq!(close_time(ms(2026, 10, 1, 0), month), ms(2026, 11, 1, 0));
         assert_eq!(
@@ -277,10 +281,17 @@ mod tests {
     fn a_calendar_bars_length_is_pines_nominal_one() {
         let day = 86_400.0;
         // January (31 days), February (28) and a quarter and a year of 2024 (leap).
-        assert_eq!(nominal_length(ms(2024, 1, 1, 0), 31.0 * day), 30.0 * day);
-        assert_eq!(nominal_length(ms(2024, 2, 1, 0), 29.0 * day), 30.0 * day);
-        assert_eq!(nominal_length(ms(2024, 1, 1, 0), 91.0 * day), 90.0 * day);
-        assert_eq!(nominal_length(ms(2024, 1, 1, 0), 366.0 * day), 360.0 * day);
+        let month = MONTH_SECONDS as f64;
+        assert_eq!(nominal_length(ms(2024, 1, 1, 0), 31.0 * day), month);
+        assert_eq!(nominal_length(ms(2024, 2, 1, 0), 29.0 * day), month);
+        assert_eq!(nominal_length(ms(2024, 1, 1, 0), 91.0 * day), 3.0 * month);
+        assert_eq!(nominal_length(ms(2024, 1, 1, 0), 366.0 * day), 12.0 * month);
+        // Stamped at New York midnight, and across the change to summer time.
+        assert_eq!(nominal_length(ms(2026, 2, 1, 5), 28.0 * day), month);
+        assert_eq!(
+            nominal_length(ms(2026, 3, 1, 5), 31.0 * day - 3_600.0),
+            month
+        );
         // A length that is not a calendar bucket stays: four weeks, a month that opens mid-month.
         assert_eq!(nominal_length(ms(2024, 1, 1, 0), 28.0 * day), 28.0 * day);
         assert_eq!(nominal_length(ms(2024, 1, 10, 0), 31.0 * day), 31.0 * day);
@@ -295,18 +306,18 @@ mod tests {
         assert_eq!(start(thursday, 604_800.0), ms(2024, 1, 8, 0));
         // A month bucket is the first of the month, and ends at the next one's.
         let first = ms(2024, 1, 1, 0);
-        assert_eq!(start(thursday, 2_592_000.0), first);
-        assert_eq!(end(first, 2_592_000.0), ms(2024, 2, 1, 0));
+        assert_eq!(start(thursday, 2_628_003.0), first);
+        assert_eq!(end(first, 2_628_003.0), ms(2024, 2, 1, 0));
     }
 
     #[test]
     fn quarters_and_years_are_not_monthly_buckets() {
         let may = ms(2024, 5, 20, 12);
         // 3M is the calendar quarter, 12M the calendar year; both used to cut monthly buckets.
-        assert_eq!(start(may, 7_776_000.0), ms(2024, 4, 1, 0));
-        assert_eq!(end(ms(2024, 4, 1, 0), 7_776_000.0), ms(2024, 7, 1, 0));
-        assert_eq!(start(may, 31_104_000.0), ms(2024, 1, 1, 0));
-        assert_eq!(end(ms(2024, 1, 1, 0), 31_104_000.0), ms(2025, 1, 1, 0));
+        assert_eq!(start(may, 7_884_009.0), ms(2024, 4, 1, 0));
+        assert_eq!(end(ms(2024, 4, 1, 0), 7_884_009.0), ms(2024, 7, 1, 0));
+        assert_eq!(start(may, 31_536_036.0), ms(2024, 1, 1, 0));
+        assert_eq!(end(ms(2024, 1, 1, 0), 31_536_036.0), ms(2025, 1, 1, 0));
     }
 
     #[test]
@@ -326,10 +337,10 @@ mod tests {
         assert!(!nests(604_800.0, 172_800.0), "a week in 2D bars");
         assert!(nests(172_800.0, 172_800.0), "2D in 2D");
         assert!(!nests(172_800.0, 259_200.0), "2D in 3D");
-        assert!(!nests(2_592_000.0, 604_800.0), "a month in weeks");
-        assert!(nests(2_592_000.0, 86_400.0), "a month in days");
-        assert!(nests(7_776_000.0, 2_592_000.0), "3M in 1M");
-        assert!(!nests(2_592_000.0, 7_776_000.0), "1M in 3M");
+        assert!(!nests(2_628_003.0, 604_800.0), "a month in weeks");
+        assert!(nests(2_628_003.0, 86_400.0), "a month in days");
+        assert!(nests(7_884_009.0, 2_628_003.0), "3M in 1M");
+        assert!(!nests(2_628_003.0, 7_884_009.0), "1M in 3M");
         assert!(nests(90.0, 30.0), "90s in 30s");
         assert!(!nests(90.0, 60.0), "90s in 60s");
     }

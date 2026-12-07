@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "In Pine scripts, a 30-day timeframe is no longer read as one month: timeframe.period, time(\"30D\") and request.security give 30 days, and a month lasts 2,628,003 seconds as on TradingView.",
+      "de": "In Pine-Skripten wird ein 30-Tage-Zeitrahmen nicht mehr als ein Monat gelesen: timeframe.period, time(\"30D\") und request.security liefern 30 Tage, und ein Monat dauert wie auf TradingView 2.628.003 Sekunden.",
+      "es": "En los scripts de Pine, un marco temporal de 30 días ya no se lee como un mes: timeframe.period, time(\"30D\") y request.security dan 30 días, y un mes dura 2.628.003 segundos, como en TradingView.",
+      "ru": "В скриптах Pine таймфрейм в 30 дней больше не читается как месяц: timeframe.period, time(\"30D\") и request.security дают 30 дней, а месяц длится 2 628 003 секунды, как в TradingView.",
+      "zh": "在 Pine 脚本中，30 天的时间周期不再被当作一个月：timeframe.period、time(\"30D\") 和 request.security 给出 30 天，一个月按 TradingView 的做法为 2,628,003 秒。"
+    }
+  }
+]

@@ -167,13 +167,19 @@ fn interval_label(bar_seconds: f64) -> Option<String> {
     if bar_seconds < day {
         return Some(((bar_seconds / 60.0) as i64).to_string());
     }
+    let month = crate::pine::time::MONTH_SECONDS;
+    let seconds = bar_seconds.round() as i64;
+    if seconds % month == 0 {
+        let months = seconds / month;
+        return Some(match months {
+            1 => "M".to_owned(),
+            _ => format!("{months}M"),
+        });
+    }
     let days = (bar_seconds / day).round() as i64;
     Some(match days {
         1 => "D".to_owned(),
         7 => "W".to_owned(),
-        28..=31 => "M".to_owned(),
-        88..=93 => "3M".to_owned(),
-        360..=370 => "12M".to_owned(),
         _ => format!("{days}D"),
     })
 }
@@ -333,7 +339,8 @@ mod tests {
         assert_eq!(interval_label(3600.0).as_deref(), Some("60"));
         assert_eq!(interval_label(86_400.0).as_deref(), Some("D"));
         assert_eq!(interval_label(7.0 * 86_400.0).as_deref(), Some("W"));
-        assert_eq!(interval_label(30.0 * 86_400.0).as_deref(), Some("M"));
+        assert_eq!(interval_label(2_628_003.0).as_deref(), Some("M"));
+        assert_eq!(interval_label(30.0 * 86_400.0).as_deref(), Some("30D"));
         assert_eq!(interval_label(10.0), None);
     }
 
