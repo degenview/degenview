@@ -350,3 +350,23 @@ fn claiming_a_name_never_takes_a_file_that_is_there() {
     );
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// Pine Studio keeps one store open while the chart's indicator picker stars through another:
+/// saving or renaming from the older one must not take the star back.
+#[test]
+fn a_store_that_has_not_rescanned_keeps_a_star_set_elsewhere() {
+    let (mut studio, root) = temp_store("stale-star");
+    let script = studio
+        .create("Starred", ScriptType::Indicator, None, true)
+        .unwrap();
+    let mut picker = ScriptStore::new(root.join("Scripts"), root.join("ScriptMetadata"));
+    picker.set_favorite(&script.id, true).unwrap();
+
+    studio.save(&script.id, "indicator(\"x\")\nplot(open)\n").unwrap();
+    assert!(studio.script(&script.id).unwrap().unwrap().is_favorite);
+
+    picker.set_favorite(&script.id, false).unwrap();
+    studio.rename(&script.id, "Renamed").unwrap();
+    assert!(!studio.script(&script.id).unwrap().unwrap().is_favorite);
+    let _ = std::fs::remove_dir_all(root);
+}

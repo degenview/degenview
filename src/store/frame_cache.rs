@@ -11,6 +11,7 @@ use super::Store;
 use super::chart::template::default_look::DefaultTemplate;
 use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::drawings::favorites::{BarPrefs, Favorite};
+use crate::model::indicators::catalog::EntryKey;
 use crate::model::webhook::WebhookEndpoint;
 use crate::store::drawing_template::DrawingPrefs;
 use degenview_market_core::Timeframe;
@@ -108,6 +109,8 @@ pub(crate) struct FrameCaches {
     pinned_timeframes: ChangeCached<Vec<Timeframe>>,
     /// The favorite timeframes, which every chart toolbar and Pine Studio bar shows as buttons.
     favorite_timeframes: ChangeCached<Vec<Timeframe>>,
+    /// The starred built-in and bundled indicators, which an open indicator picker shows.
+    indicator_favorites: ChangeCached<Vec<EntryKey>>,
     /// The starred drawing tools and cursors, which every flyout row, the cursor menu and the
     /// favorites bar show.
     drawing_favorites: ChangeCached<Vec<Favorite>>,
@@ -176,6 +179,13 @@ impl Store {
         self.frame_caches
             .favorite_timeframes
             .get(self.change_stamp(), || self.favorite_timeframes())
+    }
+
+    /// `indicator_favorites`, read again only after a write.
+    pub fn indicator_favorites_cached(&self) -> Arc<Vec<EntryKey>> {
+        self.frame_caches
+            .indicator_favorites
+            .get(self.change_stamp(), || self.indicator_favorites())
     }
 
     /// `drawing_favorites`, read again only after a write.

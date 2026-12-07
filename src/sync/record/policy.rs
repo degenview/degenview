@@ -368,6 +368,9 @@ mod tests {
             "scriptPreview.market",
             "scripts.demosSeeded",
             "addTicker.recentMarkets",
+            // What was used here lately; a list two Macs both write all the time would only
+            // overwrite itself.
+            "indicatorPicker.recents",
             "paper.selectedAccountID",
             // Whether this Mac plays a sound on a paper fill.
             "paper.prefs",
