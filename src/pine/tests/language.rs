@@ -334,6 +334,41 @@ fn fillgaps_is_honoured_so_it_is_never_warned_about() {
 }
 
 #[test]
+fn positional_fill_arguments_are_named_by_the_overload_they_belong_to() {
+    // The warnings name an argument by its parameter, which depends on the form of the call.
+    let ignored = |call: &str| {
+        let source = format!(
+            "//@version=6\nindicator(\"F\", overlay = false)\n\
+             a = plot(close)\nb = plot(open)\nh1 = hline(10)\nh2 = hline(20)\n{call}"
+        );
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{call}: {:?}", program.diagnostics);
+        program
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.message.clone())
+            .collect::<Vec<_>>()
+    };
+    // The gradient between plots: its fifth and sixth arguments are colours, not `editable` and
+    // `show_last`, and its ninth is `fillgaps`.
+    assert!(
+        ignored("fill(a, b, 20.0, 10.0, color.green, color.red, \"g\", display.all, true)")
+            .is_empty()
+    );
+    // The same between hlines.
+    assert!(ignored("fill(h1, h2, 20.0, 10.0, color.green, color.red)").is_empty());
+    // A flat fill between plots: `editable` fifth, `show_last` sixth, `fillgaps` seventh.
+    let flat = ignored("fill(a, b, color.red, \"t\", false, 100, true)");
+    assert_eq!(flat.len(), 2, "{flat:?}");
+    assert!(flat[0].contains("`editable`"), "{flat:?}");
+    assert!(flat[1].contains("`show_last`"), "{flat:?}");
+    // Between hlines the sixth is `fillgaps`, which is honoured.
+    let flat = ignored("fill(h1, h2, color.red, \"t\", false, true)");
+    assert_eq!(flat.len(), 1, "{flat:?}");
+    assert!(flat[0].contains("`editable`"), "{flat:?}");
+}
+
+#[test]
 fn a_history_of_a_builtin_variable_reads_the_value_it_had_inside_a_request() {
     // The request asks for the chart's own series, so each history read there is the chart's.
     let session = run(

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use crate::pine::compiler::signatures;
 use crate::pine::outputs::drawings;
+use crate::pine::outputs::visuals::FillForm;
 use crate::pine::syntax::ast::{Argument, Expression, Literal, Statement};
 use crate::pine::syntax::traversal::{
     for_each_call_site, for_each_identifier, for_each_string_literal,
@@ -318,8 +319,13 @@ fn argument_names<'a>(
     function: &str,
     arguments: &'a [Argument],
     receiver_before: bool,
+    fill_form: Option<FillForm>,
 ) -> Vec<Option<&'a str>> {
-    let mut parameters = signatures::parameters(function).unwrap_or_default();
+    // `fill` has three parameter lists, which the checker told apart by the types it saw.
+    let mut parameters = match fill_form {
+        Some(form) => form.parameters(),
+        None => signatures::parameters(function).unwrap_or_default(),
+    };
     // A constructor given `chart.point`s takes their parameter list, not the coordinates'.
     let first_positional = arguments.iter().find(|argument| argument.name.is_none());
     if let Some(Argument {
@@ -349,6 +355,7 @@ fn argument_names<'a>(
 pub fn validate(
     statements: &[Statement],
     builtin_methods: &HashMap<usize, String>,
+    fill_forms: &HashMap<usize, FillForm>,
 ) -> Vec<Diagnostic> {
     let own: std::collections::HashSet<&str> = statements
         .iter()
@@ -396,7 +403,10 @@ pub fn validate(
         if !arguments.contains_key(name) && !values.contains_key(name) {
             return;
         }
-        let names = argument_names(name, call.arguments, resolved.is_some());
+        let fill_form = (name == "fill")
+            .then(|| fill_forms.get(&call.site).copied())
+            .flatten();
+        let names = argument_names(name, call.arguments, resolved.is_some(), fill_form);
         for (argument, argument_name) in call.arguments.iter().zip(names) {
             let Some(argument_name) = argument_name else {
                 continue;

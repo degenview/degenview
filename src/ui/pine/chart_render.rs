@@ -3199,6 +3199,63 @@ mod tests {
     }
 
     #[test]
+    fn a_gradient_fill_is_bridged_as_a_flat_one_and_a_gradient_of_na_leaves_the_gap() {
+        // TradingView, probe_gradient.pine: the top is missing on bars 1-3.
+        let candles = candles(5);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let mut output = VisualOutput {
+            bar_count: 5,
+            ..empty()
+        };
+        let mut a = plot_output(
+            vec![Some(110.0), None, None, None, Some(110.0)],
+            PlotStyle::Line,
+        );
+        a.id = 1;
+        let mut b = plot_output(vec![Some(100.0); 5], PlotStyle::Line);
+        b.id = 2;
+        output.plots.extend([a, b]);
+        let gradient = Some(FillGradient {
+            top: 110.0,
+            bottom: 100.0,
+            top_color: 0xFF00_00FF,
+            bottom_color: 0x0000_FFFF,
+        });
+        output.fills.push(FillOutput {
+            id: 0,
+            anchors: FillAnchors::Plots(1, 2),
+            constant: false,
+            colors: vec![None; 5],
+            title: None,
+            gradients: vec![gradient; 5],
+            fill_gaps: true,
+            gap_index: None,
+        });
+        let span = |output: &VisualOutput| {
+            let layer = layer(output, &candles, &x, &y);
+            shapes_of(|painter| layer.draw_fills(painter))
+                .iter()
+                .map(|shape| match shape {
+                    Shape::Mesh(mesh) => mesh.calc_bounds(),
+                    other => panic!("a mesh, got {other:?}"),
+                })
+                .reduce(Rect::union)
+        };
+        let bounds = span(&output).expect("bridged");
+        assert_eq!((bounds.min.x, bounds.max.x), (x_of(0), x_of(4)));
+        // Without `fillgaps` no segment has both plots at both ends.
+        output.fills[0].fill_gaps = false;
+        assert_eq!(span(&output), None);
+        // A gradient of `na` on the bars of the gap is out of any run: the bridge is not drawn.
+        // What is left is the last segment, which opens from the other plot over one bar (the
+        // slanted edge of TradingView's probe B).
+        output.fills[0].fill_gaps = true;
+        output.fills[0].gradients[1..4].fill(None);
+        let bounds = span(&output).expect("the last segment");
+        assert_eq!((bounds.min.x, bounds.max.x), (x_of(3), x_of(4)));
+    }
+
+    #[test]
     fn fillgaps_edges_are_straight_on_the_screen_of_a_logarithmic_scale() {
         // 100 on the first bar and 10 000 on the last, nothing between: on a logarithmic axis the
         // middle of the edge is 1 000 (halfway up the screen), not 5 050.
@@ -3258,7 +3315,7 @@ mod tests {
         if gallery_dir().is_none() {
             return;
         }
-        let scripts: [(&str, &str, usize, f64); 3] = [
+        let scripts: [(&str, &str, usize, f64); 4] = [
             (
                 "fillgaps-interior",
                 "k = bar_index % 30\n\
@@ -3305,6 +3362,26 @@ mod tests {
                  fill(b1, b2, k < 11 ? color.new(color.orange, 40) : color.new(color.blue, 40), fillgaps = true)",
                 60,
                 4.0,
+            ),
+            (
+                "fillgaps-gradient-positional",
+                "k = bar_index % 30\n\
+                 gap = k >= 10 and k < 20\n\
+                 c1 = color.new(color.green, 20)\nc2 = color.new(color.red, 20)\n\
+                 p1 = plot(gap ? na : (k < 10 ? 10.0 : 40.0))\np2 = plot(0.0)\n\
+                 fill(p1, p2, 40.0, 0.0, c1, c2, fillgaps = true)\n\
+                 q1 = plot(gap ? na : 100.0 + (k < 10 ? 10.0 : 40.0))\nq2 = plot(100.0)\n\
+                 fill(q1, q2, gap ? na : 140.0, 100.0, c1, c2, fillgaps = true)\n\
+                 r1 = plot(gap ? na : 200.0 + (k < 10 ? 10.0 : 40.0))\nr2 = plot(200.0)\n\
+                 fill(r1, r2, 240.0, 200.0, c1, c2, fillgaps = false)\n\
+                 s1 = plot(gap ? na : 300.0 + (k < 10 ? 10.0 : 40.0))\ns2 = plot(300.0)\n\
+                 fill(s1, s2, color.new(color.blue, 50), \"Band\", true, 100, true)\n\
+                 u1 = plot(gap ? na : 400.0 + (k < 10 ? 10.0 : 40.0))\nu2 = plot(400.0)\n\
+                 fill(u1, u2, 440.0, 400.0, c1, c2, \"Grad\", display.all, true)\n\
+                 v1 = plot(gap ? na : 500.0 + (k < 10 ? 10.0 : 40.0))\nv2 = plot(500.0)\n\
+                 fill(v1, v2, color.new(color.orange, 50), \"NoGaps\", true, 100)",
+                90,
+                0.65,
             ),
         ];
         for (name, body, count, scale) in scripts {

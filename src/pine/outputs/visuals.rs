@@ -380,31 +380,67 @@ fn plot_arrow(
     Ok(RuntimeValue::Void)
 }
 
-/// The three forms of `fill()` (Pine v6 reference, `fill`), by what follows the two handles:
+/// The forms of `fill()` (Pine v6 reference, `fill`), by what the call fills and what follows the
+/// two handles:
 ///
 /// - `fill(hline1, hline2, color, title, editable, fillgaps, display)`
 /// - `fill(plot1, plot2, color, title, editable, show_last, fillgaps, display)`
 /// - `fill(plot1, plot2, top_value, bottom_value, top_color, bottom_color, title, display,
 ///   fillgaps, editable)`, and the same between two hlines
-const FLAT_HLINE_FILL: &[&str] = &["color", "title", "editable", "fillgaps", "display"];
-const FLAT_PLOT_FILL: &[&str] = &[
-    "color",
-    "title",
-    "editable",
-    "show_last",
-    "fillgaps",
-    "display",
-];
-const GRADIENT_FILL: &[&str] = &[
-    "top_value",
-    "bottom_value",
-    "top_color",
-    "bottom_color",
-    "title",
-    "display",
-    "fillgaps",
-    "editable",
-];
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FillForm {
+    FlatHline,
+    FlatPlot,
+    GradientPlot,
+    GradientHline,
+}
+
+impl FillForm {
+    pub fn new(gradient: bool, hlines: bool) -> Self {
+        match (gradient, hlines) {
+            (false, true) => Self::FlatHline,
+            (false, false) => Self::FlatPlot,
+            (true, false) => Self::GradientPlot,
+            (true, true) => Self::GradientHline,
+        }
+    }
+
+    fn handles(self) -> [&'static str; 2] {
+        match self {
+            Self::FlatHline | Self::GradientHline => ["hline1", "hline2"],
+            Self::FlatPlot | Self::GradientPlot => ["plot1", "plot2"],
+        }
+    }
+
+    fn rest(self) -> &'static [&'static str] {
+        match self {
+            Self::FlatHline => &["color", "title", "editable", "fillgaps", "display"],
+            Self::FlatPlot => &[
+                "color",
+                "title",
+                "editable",
+                "show_last",
+                "fillgaps",
+                "display",
+            ],
+            Self::GradientPlot | Self::GradientHline => &[
+                "top_value",
+                "bottom_value",
+                "top_color",
+                "bottom_color",
+                "title",
+                "display",
+                "fillgaps",
+                "editable",
+            ],
+        }
+    }
+
+    /// The parameters in Pine's order, the handles first.
+    pub fn parameters(self) -> Vec<&'static str> {
+        [&self.handles()[..], self.rest()].concat()
+    }
+}
 
 /// Whether a call is the gradient form: it names one of its parameters, or gives a number where
 /// the flat form has the colour (the next one is then `bottom_value`, never the title, which a
@@ -436,17 +472,9 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         arg.name.as_deref() == Some("hline1")
             || (arg.name.is_none() && matches!(arg.value, RuntimeValue::Ref(RefKind::Hline, _)))
     });
-    let handles = if hlines {
-        ["hline1", "hline2"]
-    } else {
-        ["plot1", "plot2"]
-    };
-    let rest = match (is_gradient, hlines) {
-        (true, _) => GRADIENT_FILL,
-        (false, true) => FLAT_HLINE_FILL,
-        (false, false) => FLAT_PLOT_FILL,
-    };
-    let b = bind(args, &[&handles[..], rest].concat());
+    let form = FillForm::new(is_gradient, hlines);
+    let handles = form.handles();
+    let b = bind(args, &form.parameters());
     // One of each is a compile error (the type checker's), so it draws nothing here.
     let anchors = match (b.get(handles[0]), b.get(handles[1])) {
         (

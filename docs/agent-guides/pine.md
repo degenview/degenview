@@ -83,8 +83,8 @@
   `VisualOutput::index_fill_gaps` (after the style choices and the chart's bars are laid on it, in
   `host::pine::chart`): never walk the bars per frame. `fill()` binds its three overloads by
   position (`FLAT_PLOT_FILL`, `FLAT_HLINE_FILL`, `GRADIENT_FILL`), so a positional `fillgaps` works.
-  Unmeasured: gradient fills, which are assumed to follow the same rules, and a logarithmic scale
-  (assumed straight on the screen).
+  Measured on TradingView too: gradient fills follow the same rules, a logarithmic scale draws the
+  edge straight on the screen, and all three overloads take `fillgaps` by position.
 - `ta.*` and a missing (`na`) source value: each function has its own rule, measured on TradingView
   and tabled in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Read it
   before changing a window; skipping is not the default (`ta.dev`, `ta.cci` and `ta.cog` are

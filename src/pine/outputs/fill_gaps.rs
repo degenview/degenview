@@ -19,8 +19,9 @@
 //!   past the first bar in view closes on its first bar in view, however far back its plot's last
 //!   value is, but a value past the edge still counts as a neighbour to bridge to.
 //!
-//! The same is assumed, unmeasured, of gradient fills (their runs are the bars that have a
-//! gradient).
+//! Gradient fills follow the same rules (measured too, probe `probe_gradient.pine`): a bar whose
+//! gradient values are `na` is out of any run, as a colour of `na` is, and the rest are one run.
+//! The fill's `fillgaps` is read in the positional forms too.
 //!
 //! The values are bridged in whatever coordinate the caller draws in (`Fill::axis`): on a
 //! logarithmic scale the edge of the fill is a straight line on the screen, not between the prices.
