@@ -14,7 +14,7 @@ impl ChartWorkspace {
         grid::move_chart(&mut self.columns, chart_id, to_column, before);
     }
 
-    pub(super) fn move_to_new_trailing_column(&mut self, chart_id: u64) {
-        grid::move_to_new_column(&mut self.columns, chart_id, &mut self.next_id);
+    pub(super) fn move_to_new_trailing_column(&mut self, chart_id: u64, grid_width: f32) {
+        grid::move_to_new_column(&mut self.columns, chart_id, &mut self.next_id, grid_width);
     }
 }

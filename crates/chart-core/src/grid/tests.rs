@@ -46,7 +46,7 @@ fn a_column_made_after_loading_never_takes_a_kept_columns_id() {
     ];
     let mut next_id = 5;
     let mut columns = resolved(Some(&saved), &[1, 2, 3, 4], &mut next_id);
-    move_to_new_column(&mut columns, 2, &mut next_id);
+    move_to_new_column(&mut columns, 2, &mut next_id, 2000.0);
     let column_ids: HashSet<u64> = columns.iter().map(|column| column.id).collect();
     assert_eq!(column_ids.len(), columns.len());
 }
@@ -119,7 +119,7 @@ fn a_move_that_goes_nowhere_keeps_the_sizes() {
         move_chart(&mut columns, chart, column, above);
         assert_eq!(columns, before);
     }
-    move_to_new_column(&mut columns, 3, &mut 200);
+    move_to_new_column(&mut columns, 3, &mut 200, 2000.0);
     assert_eq!(columns, before);
 }
 
@@ -127,8 +127,36 @@ fn a_move_that_goes_nowhere_keeps_the_sizes() {
 fn a_new_column_in_a_sized_grid_takes_the_average_width() {
     let mut columns = grid(&[&[1, 2], &[3]]);
     set_widths(&mut columns, &[30, 10]);
-    move_to_new_column(&mut columns, 2, &mut 200);
+    move_to_new_column(&mut columns, 2, &mut 200, 2000.0);
     assert_eq!(column_shares(&columns), [30, 10, 20]);
+}
+
+#[test]
+fn a_lone_card_takes_its_width_to_the_right_edge() {
+    let mut columns = grid(&[&[1], &[2]]);
+    set_widths(&mut columns, &[7, 3]);
+    move_to_new_column(&mut columns, 1, &mut 200, 2000.0);
+    assert_eq!(ids(&columns), [vec![2], vec![1]]);
+    assert_eq!(column_shares(&columns), [3, 7]);
+}
+
+fn widths_on(total: f32, columns: &[ChartColumn]) -> Vec<f32> {
+    spans(total, &column_shares(columns))
+        .iter()
+        .map(|(from, to)| (to - from).round())
+        .collect()
+}
+
+#[test]
+fn a_new_column_leaves_a_narrowed_one_usable() {
+    let mut columns = grid(&[&[1, 2], &[3]]);
+    set_widths(&mut columns, &[1520, 400]);
+    assert!(can_add_column(1920.0, &columns));
+    move_to_new_column(&mut columns, 2, &mut 200, 1920.0);
+    let widths = widths_on(1920.0, &columns);
+    assert_eq!(widths[1], MIN_COLUMN_WIDTH);
+    assert_eq!(widths.iter().sum::<f32>(), 1920.0);
+    assert!(widths[0] > widths[2], "{widths:?}");
 }
 
 #[test]
@@ -179,9 +207,15 @@ fn another_column_needs_room_for_every_column() {
     let mut columns = grid(&[&[1], &[2]]);
     assert!(can_add_column(900.0, &columns));
     assert!(!can_add_column(839.0, &columns));
-    // The narrowest of an uneven grid is what has to fit.
+    // A column dragged narrow is widened when the new one arrives, not a reason to refuse it.
     set_widths(&mut columns, &[3, 1]);
-    assert!(!can_add_column(900.0, &columns));
+    assert!(can_add_column(900.0, &columns));
+}
+
+#[test]
+fn widths_are_left_alone_where_nothing_can_or_need_be_widened() {
+    assert_eq!(widen_narrow(1200.0, &[2, 1, 1]), [2, 1, 1]);
+    assert_eq!(widen_narrow(500.0, &[3, 1]), [3, 1]);
 }
 
 #[test]

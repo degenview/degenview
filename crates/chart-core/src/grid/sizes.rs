@@ -107,13 +107,52 @@ pub fn set_row_heights(columns: &mut [ChartColumn], column: u64, shares: &[u32])
     }
 }
 
-/// Whether one more column would leave every column usable on `width` points.
+/// Whether `width` points have room for one more column, however the columns are sized now.
 pub fn can_add_column(width: f32, columns: &[ChartColumn]) -> bool {
-    let mut shares = column_shares(columns);
-    shares.push(average_share(&shares));
-    spans(width, &shares)
-        .iter()
-        .all(|(from, to)| to - from >= MIN_COLUMN_WIDTH - 0.01)
+    width / (columns.len() + 1) as f32 >= MIN_COLUMN_WIDTH
+}
+
+/// `shares` with every column given [`MIN_COLUMN_WIDTH`] on `total` points, the room for it taken
+/// from the wider ones in proportion. Left as they are where all are wide enough already, or where
+/// `total` cannot hold them all at the minimum.
+pub fn widen_narrow(total: f32, shares: &[u32]) -> Vec<u32> {
+    let narrow = |(from, to): &(f32, f32)| to - from < MIN_COLUMN_WIDTH - 0.01;
+    if total < MIN_COLUMN_WIDTH * shares.len() as f32 || !spans(total, shares).iter().any(narrow) {
+        return shares.to_vec();
+    }
+    // Giving one column the minimum leaves less for the rest, which can put another under it.
+    let mut held = vec![false; shares.len()];
+    loop {
+        let room = total - MIN_COLUMN_WIDTH * held.iter().filter(|&&held| held).count() as f32;
+        let sum: u64 = shares
+            .iter()
+            .zip(&held)
+            .filter(|(_, held)| !**held)
+            .map(|(&share, _)| u64::from(share))
+            .sum();
+        let length = |share: u32| room * share as f32 / sum.max(1) as f32;
+        let mut more = false;
+        for (&share, held) in shares.iter().zip(&mut held) {
+            if !*held && length(share) < MIN_COLUMN_WIDTH {
+                *held = true;
+                more = true;
+            }
+        }
+        if !more {
+            return shares
+                .iter()
+                .zip(&held)
+                .map(|(&share, &held)| {
+                    let length = if held {
+                        MIN_COLUMN_WIDTH
+                    } else {
+                        length(share)
+                    };
+                    (f64::from(length / total) * WHOLE as f64).round().max(1.0) as u32
+                })
+                .collect();
+        }
+    }
 }
 
 /// Where each share begins and ends along `total` points. Every edge comes from the running sum,
