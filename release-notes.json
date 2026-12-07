@@ -1,6 +1,265 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.46",
+      "date": "2026-12-07",
+      "changes": [
+        {
+          "kind": "fixed",
+          "rank": 9,
+          "text": {
+            "en": "iCloud Sync: deleting something that another Mac has just edited now keeps the edited version on both Macs, instead of leaving them showing different things.",
+            "de": "iCloud-Synchronisation: Wird etwas gelöscht, das ein anderer Mac gerade bearbeitet hat, bleibt jetzt auf beiden Macs die bearbeitete Fassung erhalten, statt dass sie Unterschiedliches anzeigen.",
+            "es": "Sincronización de iCloud: al eliminar algo que otro Mac acaba de editar, ahora se conserva la versión editada en ambos Mac, en lugar de que muestren cosas distintas.",
+            "ru": "Синхронизация iCloud: если удалить то, что только что изменили на другом Mac, теперь на обоих Mac остаётся изменённая версия, а не разное содержимое.",
+            "zh": "iCloud 同步：删除另一台 Mac 刚编辑过的内容时，两台 Mac 现在都会保留编辑后的版本，而不再显示不同的内容。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 9,
+          "text": {
+            "en": "Drawings and layout changes that were not saved when DegenView restarted are still unsaved afterwards, so they are saved or asked about instead of being lost later.",
+            "de": "Zeichnungen und Layoutänderungen, die beim Neustart von DegenView nicht gespeichert waren, gelten auch danach als ungespeichert: Sie werden gespeichert oder nachgefragt, statt später verloren zu gehen.",
+            "es": "Los dibujos y cambios de diseño sin guardar al reiniciar DegenView siguen sin guardar después, así que se guardan o se pregunta por ellos en lugar de perderse más tarde.",
+            "ru": "Рисунки и изменения макета, не сохранённые к моменту перезапуска DegenView, после него по-прежнему считаются несохранёнными: они будут сохранены или о них спросят, а не потеряются позже.",
+            "zh": "重启 DegenView 时尚未保存的绘图和布局更改，重启后仍视为未保存，因此会被保存或询问是否保存，而不会在之后丢失。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 9,
+          "text": {
+            "en": "With the same saved layout open in two tabs, saving one no longer erases drawings made in the other, and both tabs show them.",
+            "de": "Ist dasselbe gespeicherte Layout in zwei Tabs offen, löscht das Speichern im einen nicht mehr die Zeichnungen aus dem anderen, und beide Tabs zeigen sie.",
+            "es": "Con el mismo diseño guardado abierto en dos pestañas, guardar en una ya no borra los dibujos hechos en la otra, y ambas pestañas los muestran.",
+            "ru": "Если один сохранённый макет открыт в двух вкладках, сохранение в одной больше не стирает рисунки, сделанные в другой, и обе вкладки их показывают.",
+            "zh": "当同一个已保存布局在两个标签页中打开时，保存其中一个不会再抹掉另一个中画的绘图，两个标签页都会显示它们。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "Drawings can be shared between charts as in TradingView: on every chart of the same market in a layout, or in every layout and on your other Macs. New drawings sync in their layout; the globe in the drawing toolbar and each drawing's menu change that.",
+            "de": "Zeichnungen lassen sich wie in TradingView zwischen Charts teilen: auf jedem Chart desselben Markts in einem Layout oder in allen Layouts und auf Ihren anderen Macs. Neue Zeichnungen werden in ihrem Layout synchronisiert; das ändern Sie über die Weltkugel in der Zeichenleiste und im Menü jeder Zeichnung.",
+            "es": "Los dibujos se pueden compartir entre gráficos como en TradingView: en todos los gráficos del mismo mercado de un diseño, o en todos los diseños y en sus otros Mac. Los dibujos nuevos se sincronizan en su diseño; se cambia con el globo de la barra de dibujo y en el menú de cada dibujo.",
+            "ru": "Рисунками можно делиться между графиками, как в TradingView: на всех графиках того же рынка в макете или во всех макетах и на других ваших Mac. Новые рисунки синхронизируются в своём макете; это меняется значком глобуса на панели рисования и в меню каждого рисунка.",
+            "zh": "绘图可以像在 TradingView 中一样在图表间共享：显示在同一布局中该市场的所有图表上，或显示在所有布局以及您的其他 Mac 上。新绘图默认在其布局内同步；可通过绘图工具栏中的地球图标和每个绘图的菜单更改。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 8,
+          "text": {
+            "en": "iCloud Sync: a change that was sent along with a conflicting one is no longer left unsent for good.",
+            "de": "iCloud-Synchronisation: Eine Änderung, die zusammen mit einer widersprüchlichen gesendet wurde, bleibt nicht mehr dauerhaft ungesendet.",
+            "es": "Sincronización de iCloud: un cambio enviado junto con otro en conflicto ya no se queda sin enviar para siempre.",
+            "ru": "Синхронизация iCloud: изменение, отправленное вместе с конфликтующим, больше не остаётся неотправленным навсегда.",
+            "zh": "iCloud 同步：与冲突更改一起发送的更改，不再永远停留在未发送状态。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 8,
+          "text": {
+            "en": "iCloud Sync: when a Mac learns that “Delete iCloud Data” was used on another, even if the data was uploaded again meanwhile, it keeps its items and asks what to do, instead of removing some of them or quietly uploading them again.",
+            "de": "iCloud-Synchronisation: Erfährt ein Mac, dass auf einem anderen „iCloud-Daten löschen“ verwendet wurde, auch wenn die Daten inzwischen wieder hochgeladen wurden, behält er seine Einträge und fragt nach, statt einige davon zu entfernen oder sie unbemerkt wieder hochzuladen.",
+            "es": "Sincronización de iCloud: cuando un Mac descubre que en otro se usó «Eliminar datos de iCloud», aunque entretanto se hayan vuelto a subir los datos, conserva sus elementos y pregunta qué hacer, en lugar de eliminar algunos o volver a subirlos sin avisar.",
+            "ru": "Синхронизация iCloud: когда Mac узнаёт, что на другом использовали «Удалить данные iCloud», даже если данные тем временем загрузили снова, он сохраняет свои объекты и спрашивает, что делать, вместо того чтобы удалять некоторые из них или незаметно загружать их снова.",
+            "zh": "iCloud 同步：当一台 Mac 得知另一台执行了“删除 iCloud 数据”后（即使数据随后已被重新上传），它会保留自己的项目并询问如何处理，而不是删除其中一部分或悄悄重新上传。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "biquote is a new market source with no key: currencies, metals, oil, indices, US shares, crypto and Turkish bazaar gold. Prices are indicative and its chart history is short.",
+            "de": "biquote ist eine neue Marktquelle ohne Schlüssel: Währungen, Metalle, Öl, Indizes, US-Aktien, Krypto und Gold vom türkischen Basar. Die Kurse sind unverbindlich und der Chartverlauf ist kurz.",
+            "es": "biquote es una nueva fuente de mercados sin clave: divisas, metales, petróleo, índices, acciones de EE. UU., criptomonedas y oro del bazar turco. Los precios son indicativos y el historial de los gráficos es corto.",
+            "ru": "biquote — новый источник рынков без ключа: валюты, металлы, нефть, индексы, акции США, криптовалюты и золото турецкого базара. Цены индикативные, а история графиков короткая.",
+            "zh": "新增行情源 biquote，无需密钥：外汇、贵金属、原油、指数、美股、加密货币以及土耳其巴扎黄金。价格仅供参考，图表历史较短。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "iCloud Sync: a Mac catching up after a long break no longer removes items because the connection dropped or because they were added meanwhile, and quitting partway no longer leaves deleted items behind.",
+            "de": "iCloud-Synchronisation: Ein Mac, der nach längerer Pause aufholt, entfernt keine Einträge mehr, weil die Verbindung abbrach oder weil sie währenddessen hinzugefügt wurden, und ein Beenden mittendrin lässt gelöschte Einträge nicht mehr zurück.",
+            "es": "Sincronización de iCloud: un Mac que se pone al día tras una pausa larga ya no elimina elementos porque se cortara la conexión o porque se añadieran mientras tanto, y salir a mitad del proceso ya no deja elementos eliminados.",
+            "ru": "Синхронизация iCloud: Mac, догоняющий изменения после долгого перерыва, больше не удаляет объекты из-за обрыва соединения или из-за того, что их добавили в это время, а выход на полпути больше не оставляет удалённые объекты.",
+            "zh": "iCloud 同步：长时间未同步的 Mac 在追赶更新时，不再因连接中断或期间新增而删除项目；中途退出也不再遗留已删除的项目。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 7,
+          "text": {
+            "en": "Drawings imported from TradingView keep how they were synced, so they show on every chart of their market as they did there, not only on one chart",
+            "de": "Aus TradingView importierte Zeichnungen behalten ihre Synchronisierung und erscheinen wie dort in allen Charts ihres Markts, nicht nur in einem",
+            "es": "Los dibujos importados de TradingView conservan su sincronización y aparecen en todos los gráficos de su mercado como allí, no solo en uno",
+            "ru": "Импортированные из TradingView рисунки сохраняют свою синхронизацию и, как там, видны на всех графиках своего рынка, а не только на одном",
+            "zh": "从 TradingView 导入的绘图会保留原有的同步方式，像在那里一样显示在该市场的所有图表上，而不只在一个图表上"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Yahoo Finance now charts gold, silver, oil, natural gas, copper, platinum and palladium futures and the main currency pairs (GC=F, CL=F, EURUSD=X and more), found under Futures and Forex and by names like GOLD or EURUSD, with no account needed.",
+            "de": "Yahoo Finance zeigt jetzt Futures auf Gold, Silber, Öl, Erdgas, Kupfer, Platin und Palladium sowie die wichtigsten Währungspaare (GC=F, CL=F, EURUSD=X und mehr). Sie sind unter Futures und Devisen sowie über Namen wie GOLD oder EURUSD zu finden, ganz ohne Konto.",
+            "es": "Yahoo Finance ahora muestra futuros de oro, plata, petróleo, gas natural, cobre, platino y paladio, y los principales pares de divisas (GC=F, CL=F, EURUSD=X y más). Se encuentran en Futuros y Divisas, y con nombres como GOLD o EURUSD, sin necesidad de cuenta.",
+            "ru": "Yahoo Finance теперь показывает фьючерсы на золото, серебро, нефть, природный газ, медь, платину и палладий и основные валютные пары (GC=F, CL=F, EURUSD=X и другие). Их можно найти в разделах «Фьючерсы» и «Форекс» и по названиям вроде GOLD или EURUSD, без аккаунта.",
+            "zh": "Yahoo Finance 现在可显示黄金、白银、原油、天然气、铜、铂和钯期货以及主要货币对（GC=F、CL=F、EURUSD=X 等）。可在“期货”和“外汇”中找到，也可用 GOLD、EURUSD 等名称搜索，无需账户。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "Pressing Delete or Backspace on a chart, for instance to remove a drawing, no longer takes the chart's symbol out of your watchlist.",
+            "de": "Entf oder Rücktaste im Chart, etwa um eine Zeichnung zu löschen, entfernt das Symbol des Charts nicht mehr aus deiner Watchlist.",
+            "es": "Pulsar Supr o Retroceso en un gráfico, por ejemplo para borrar un dibujo, ya no quita el símbolo del gráfico de tu lista de seguimiento.",
+            "ru": "Нажатие Delete или Backspace на графике, например чтобы удалить рисунок, больше не убирает символ графика из вашего списка наблюдения.",
+            "zh": "在图表上按 Delete 或 Backspace（例如删除绘图）不再把该图表的品种从自选列表中移除。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "On Windows, the app's hidden background window is no longer drawn on every tick, which could make the mouse feel sticky inside DegenView.",
+            "de": "Unter Windows wird das versteckte Hintergrundfenster der App nicht mehr bei jedem Takt gezeichnet, was die Maus in DegenView zäh wirken lassen konnte.",
+            "es": "En Windows, la ventana oculta de fondo de la app ya no se dibuja en cada ciclo, lo que podía hacer que el ratón se sintiera pegajoso dentro de DegenView.",
+            "ru": "В Windows скрытое фоновое окно приложения больше не перерисовывается на каждом такте, из-за чего мышь в DegenView могла двигаться рывками.",
+            "zh": "在 Windows 上，应用隐藏的后台窗口不再每个周期都重绘，这曾可能让鼠标在 DegenView 内显得发卡。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "iCloud Sync: after two Macs changed the same item at once, one of them no longer stays on the old version for good.",
+            "de": "iCloud-Synchronisation: Haben zwei Macs denselben Eintrag gleichzeitig geändert, bleibt keiner der beiden mehr dauerhaft auf der alten Fassung.",
+            "es": "Sincronización de iCloud: cuando dos Mac cambian lo mismo a la vez, ninguno se queda ya para siempre con la versión antigua.",
+            "ru": "Синхронизация iCloud: после одновременного изменения одного объекта на двух Mac ни один из них больше не остаётся навсегда со старой версией.",
+            "zh": "iCloud 同步：两台 Mac 同时更改同一项目后，其中一台不再永远停留在旧版本。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Pasted drawings are placed as in TradingView: on another chart of the same market they keep their times and prices, instead of jumping to the mouse pointer. Locked and hidden drawings stay so.",
+            "de": "Eingefügte Zeichnungen werden wie in TradingView platziert: Auf einem anderen Chart desselben Markts behalten sie Zeiten und Preise, statt zum Mauszeiger zu springen. Gesperrte und ausgeblendete Zeichnungen bleiben es.",
+            "es": "Los dibujos pegados se colocan como en TradingView: en otro gráfico del mismo mercado conservan sus horas y precios en lugar de saltar al puntero. Los dibujos bloqueados y ocultos siguen así.",
+            "ru": "Вставленные рисунки располагаются как в TradingView: на другом графике того же рынка они сохраняют время и цены, а не переносятся к указателю мыши. Заблокированные и скрытые рисунки остаются такими.",
+            "zh": "粘贴的绘图按 TradingView 的方式放置：在同一市场的另一图表上保留原来的时间和价格，而不是跳到鼠标指针处。锁定和隐藏的绘图保持原状态。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "iCloud Sync: when changes from iCloud keep failing to arrive, Settings now shows an error instead of looking up to date.",
+            "de": "iCloud-Synchronisation: Kommen Änderungen aus iCloud wiederholt nicht an, zeigen die Einstellungen jetzt einen Fehler an, statt aktuell zu wirken.",
+            "es": "Sincronización de iCloud: cuando los cambios de iCloud siguen sin llegar, Ajustes ahora muestra un error en lugar de aparentar estar al día.",
+            "ru": "Синхронизация iCloud: если изменения из iCloud раз за разом не доходят, в настройках теперь показывается ошибка, а не видимость, что всё актуально.",
+            "zh": "iCloud 同步：当 iCloud 的更改持续无法到达时，“设置”现在会显示错误，而不是看起来已是最新。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine scripts can name their own variables and functions after built-in functions such as `fill` or `nz`, as on TradingView.",
+            "de": "Pine-Skripte können eigene Variablen und Funktionen wie eingebaute Funktionen nennen, etwa `fill` oder `nz`, wie auf TradingView.",
+            "es": "Los scripts de Pine pueden dar a sus variables y funciones el nombre de funciones integradas como `fill` o `nz`, como en TradingView.",
+            "ru": "Скрипты Pine могут называть свои переменные и функции именами встроенных функций, например `fill` или `nz`, как на TradingView.",
+            "zh": "Pine 脚本可以像在 TradingView 上一样，用内置函数名（如 `fill` 或 `nz`）命名自己的变量和函数。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "Paper orders on Tiingo pairs no longer fill on a price that is minutes old.",
+            "de": "Paper-Orders auf Tiingo-Paaren werden nicht mehr zu einem minutenalten Preis ausgeführt.",
+            "es": "Las órdenes simuladas en pares de Tiingo ya no se ejecutan a un precio de hace varios minutos.",
+            "ru": "Бумажные заявки по парам Tiingo больше не исполняются по цене многоминутной давности.",
+            "zh": "Tiingo 货币对的模拟订单不再按几分钟前的旧价格成交。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Drawing settings such as the magnet and keep drawing now apply to every open tab, and changing one in a tab no longer undoes what you chose in another.",
+            "de": "Zeicheneinstellungen wie Magnet und Weiterzeichnen gelten jetzt in allen offenen Tabs, und eine Änderung in einem Tab macht die Wahl aus einem anderen nicht mehr rückgängig.",
+            "es": "Los ajustes de dibujo, como el imán y mantener dibujo, ahora se aplican a todas las pestañas abiertas, y cambiar uno en una pestaña ya no deshace lo elegido en otra.",
+            "ru": "Настройки рисования, например магнит и режим рисования, теперь действуют во всех открытых вкладках, а изменение в одной вкладке больше не отменяет выбор, сделанный в другой.",
+            "zh": "磁吸、连续绘图等绘图设置现在对所有打开的标签页生效，在一个标签页中更改设置也不会再撤销你在另一个标签页中的选择。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Pine `fill()` now honours `fillgaps`: with `fillgaps = true` a fill carries on across bars where a plot has no value, as on TradingView, and `fillgaps = false` no longer shows a warning.",
+            "de": "Pine-`fill()` beachtet jetzt `fillgaps`: Mit `fillgaps = true` läuft eine Füllung wie auf TradingView über Bars hinweg, auf denen eine Linie keinen Wert hat, und `fillgaps = false` zeigt keine Warnung mehr.",
+            "es": "El `fill()` de Pine ahora respeta `fillgaps`: con `fillgaps = true` el relleno continúa por las barras en que una línea no tiene valor, como en TradingView, y `fillgaps = false` ya no muestra una advertencia.",
+            "ru": "Pine `fill()` теперь учитывает `fillgaps`: при `fillgaps = true` заливка продолжается через бары, где у линии нет значения, как на TradingView, а `fillgaps = false` больше не вызывает предупреждения.",
+            "zh": "Pine 的 `fill()` 现在支持 `fillgaps`：设为 `fillgaps = true` 时，填充会像在 TradingView 上一样跨过线条没有值的 K 线继续绘制；`fillgaps = false` 也不再显示警告。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Settings has a Graphics page with a VSync switch, so you can turn it off if the mouse feels sticky inside the window but smooth outside it.",
+            "de": "Die Einstellungen haben eine Seite „Grafik“ mit einem VSync-Schalter, damit sich die Maus ausschalten lässt, wenn sie sich im Fenster zäh anfühlt, außerhalb aber flüssig.",
+            "es": "Los ajustes tienen una página de Gráficos con un interruptor de VSync, para desactivarlo si el ratón se siente pegajoso dentro de la ventana pero fluido fuera de ella.",
+            "ru": "В настройках появилась страница «Графика» с переключателем VSync: его можно выключить, если мышь внутри окна двигается рывками, а за его пределами плавно.",
+            "zh": "设置中新增“图形”页面，带有垂直同步开关；如果鼠标在窗口内发卡、在窗口外却很流畅，可以将其关闭。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Currency pairs, metals, oil, gas and stock indices have icons: flags, metal symbols and index numbers instead of letters.",
+            "de": "Währungspaare, Metalle, Öl, Gas und Aktienindizes haben Symbole: Flaggen, Elementzeichen und Indexzahlen statt Buchstaben.",
+            "es": "Los pares de divisas, los metales, el petróleo, el gas y los índices bursátiles tienen iconos: banderas, símbolos de metales y números de índice en lugar de letras.",
+            "ru": "У валютных пар, металлов, нефти, газа и фондовых индексов появились значки: флаги, символы металлов и номера индексов вместо букв.",
+            "zh": "外汇货币对、贵金属、原油、天然气和股指现在有图标：显示国旗、金属元素符号和指数数字，而不是字母。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "The TradingView import preview says how many drawings arrive hidden or are not shown on their chart’s interval.",
+            "de": "Die Vorschau beim Import aus TradingView zeigt, wie viele Zeichnungen ausgeblendet ankommen oder im Intervall ihres Charts nicht angezeigt werden.",
+            "es": "La vista previa de la importación desde TradingView indica cuántos dibujos llegan ocultos o no se muestran en el intervalo de su gráfico.",
+            "ru": "Предпросмотр импорта из TradingView показывает, сколько рисунков придут скрытыми или не видны на интервале своего графика.",
+            "zh": "TradingView 导入预览会说明有多少绘图以隐藏状态导入，或在其图表周期上不显示。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Undo is no longer lost when drawings of the open layout change in another tab or on another Mac. It takes back your own edits and leaves the others' alone.",
+            "de": "„Rückgängig“ geht nicht mehr verloren, wenn sich Zeichnungen des geöffneten Layouts in einem anderen Tab oder auf einem anderen Mac ändern. Es nimmt Ihre eigenen Änderungen zurück und lässt die anderen unangetastet.",
+            "es": "Ya no se pierde la posibilidad de deshacer cuando los dibujos del diseño abierto cambian en otra pestaña o en otro Mac. Deshace sus propios cambios y deja intactos los demás.",
+            "ru": "Отмена больше не теряется, когда фигуры открытого макета меняются в другой вкладке или на другом Mac. Она отменяет ваши правки и не трогает чужие.",
+            "zh": "当打开的布局中的绘图在另一个标签页或另一台 Mac 上发生变化时，撤销记录不再丢失。撤销只收回您自己的修改，不影响其他修改。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.45",
       "date": "2026-12-06",
       "changes": [
