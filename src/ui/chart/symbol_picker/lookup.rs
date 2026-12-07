@@ -180,9 +180,13 @@ mod tests {
             assert!(lookup.outside(scope).is_none(), "{text}");
         }
         assert_eq!(of("CRYPTOCAP:TOTAL", Scope::All).query, "TOTAL");
-        // The crypto tab does not list them.
+        // The crypto tab lists them, the stock tab does not.
         assert_eq!(
             of("CRYPTOCAP:TOTAL", Scope::Crypto).outside(Scope::Crypto),
+            None
+        );
+        assert_eq!(
+            of("CRYPTOCAP:TOTAL", Scope::Stocks).outside(Scope::Stocks),
             Some(DataSource::CryptoCap)
         );
     }

@@ -51,6 +51,12 @@ fn stub_search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Pro
             "BTC",
         )]),
         (Binance, "btcusdt") => Ok(vec![pair(Binance, "BTCUSDT", "BTC", "USDT")]),
+        (DataSource::CryptoCap, "total") => Ok(vec![SearchResult::new(
+            DataSource::CryptoCap,
+            "TOTAL — Crypto Total Market Cap",
+            "TOTAL",
+        )]),
+        (DexScreener, "total") => Ok(vec![pair(DexScreener, "TOTAL/USDC", "TOTAL", "USDC")]),
         (Alpaca, "aapl") => Ok(vec![SearchResult::new(Alpaca, "AAPL — Apple Inc.", "AAPL")]),
         (Binance, "eth") => Ok(vec![
             pair(Binance, "ETHUSDT", "ETH", "USDT"),
@@ -1405,15 +1411,33 @@ fn the_empty_indices_tab_lists_the_us_indices_then_the_crypto_market_caps() {
     rig.picker.set_venue(Some(DataSource::CryptoCap));
     assert_eq!(rig.heads(), ["Crypto market cap"]);
     assert_eq!(rig.names().len(), 6);
-    // Neither the crypto tab nor the stock tab lists them.
+    // The stock tab does not list them. The crypto tab lists what is typed, below.
     rig.picker.set_venue(None);
-    for scope in [Scope::Crypto, Scope::Stocks] {
+    rig.picker.set_scope(Scope::Stocks);
+    rig.settle();
+    assert!(!rig.names().iter().any(|name| name.starts_with("TOTAL")));
+    // Its box is empty to popular markets (or recent picks), not to a headed list of the six.
+    rig.picker.set_scope(Scope::Crypto);
+    rig.settle();
+    assert_eq!(rig.heads(), ["Popular"]);
+}
+
+#[test]
+fn a_crypto_market_cap_is_listed_on_the_crypto_tab_above_the_tokens_that_carry_its_name() {
+    for scope in [Scope::All, Scope::Crypto, Scope::Indices] {
+        let mut rig = Rig::new(1100.0, "");
         rig.picker.set_scope(scope);
-        rig.settle();
-        assert!(
-            !rig.names().iter().any(|name| name.starts_with("TOTAL")),
-            "{scope:?}"
-        );
+        rig.type_text("total");
+        let names = rig.names();
+        let cap = names
+            .iter()
+            .position(|name| name.starts_with("TOTAL — "))
+            .unwrap_or_else(|| panic!("{scope:?}: {names:?}"));
+        match names.iter().position(|name| name == "TOTAL/USDC") {
+            // A token called TOTAL on a DEX is on the tabs of tokens, behind the index.
+            Some(pool) => assert!(cap < pool, "{scope:?}: {names:?}"),
+            None => assert_eq!(scope, Scope::Indices, "{scope:?}: {names:?}"),
+        }
     }
 }
 
