@@ -1,6 +1,6 @@
 //! The regular US equity session in New York time: Monday to Friday, 09:30 to 16:00, to 13:00 on
-//! the exchanges' half days ([`is_early_close`]), with the clock changes of the United States
-//! (second Sunday of March to first Sunday of November).
+//! the exchanges' half days ([`is_early_close`]), with the clock changes New York made at the time
+//! ([`eastern_offset_ms`]).
 //!
 //! A half day needs its close, since trades go on being reported after it. The bar grid,
 //! [`is_open`] and Pine's `session.*` count a holiday as a weekday; what must know when trading
@@ -12,6 +12,7 @@ pub mod forex;
 
 use crate::calendar::{civil_from_days, days_from_civil};
 use crate::market::quote::ExtendedSession;
+use std::ops::Range;
 use std::sync::LazyLock;
 
 const HOUR_MS: i64 = 3_600_000;
@@ -34,18 +35,46 @@ pub const CBOE_OPEN_MS: i64 = 3 * HOUR_MS + HOUR_MS / 4;
 /// How long after the stock close Cboe goes on calculating it: to 16:15, 13:15 on a half day.
 pub const CBOE_LATE_MS: i64 = HOUR_MS / 4;
 
-/// UTC offset of America/New_York at `t_ms`, in milliseconds: -5 h, or -4 h during US daylight
-/// time (02:00 local on the second Sunday of March to 02:00 on the first Sunday of November).
+/// UTC offset of America/New_York at `t_ms`, in milliseconds: -5 h, or -4 h during daylight time
+/// ([`daylight_time`]).
 pub fn eastern_offset_ms(t_ms: i64) -> i64 {
     let (year, ..) = civil_from_days(t_ms.div_euclid(DAY_MS));
-    // The changes in UTC: 02:00 EST is 07:00 UTC in spring, 02:00 EDT is 06:00 UTC in autumn.
-    let spring = nth_sunday(year, 3, 2) * DAY_MS + 7 * HOUR_MS;
-    let autumn = nth_sunday(year, 11, 1) * DAY_MS + 6 * HOUR_MS;
-    if (spring..autumn).contains(&t_ms) {
+    if daylight_time(year).contains(&t_ms) {
         -4 * HOUR_MS
     } else {
         -5 * HOUR_MS
     }
+}
+
+/// When New York kept daylight time in `year`, in UTC milliseconds: since 2007 from 02:00 on the
+/// second Sunday of March to 02:00 on the first Sunday of November, before that on the dates of
+/// the law of the day. The app tests these against the zone database for every hour since 1918.
+fn daylight_time(year: i64) -> Range<i64> {
+    // The changes in UTC: 02:00 EST is 07:00 UTC in spring, 02:00 EDT is 06:00 UTC in autumn.
+    let spring = |day: i64| day * DAY_MS + 7 * HOUR_MS;
+    let autumn = |day: i64| day * DAY_MS + 6 * HOUR_MS;
+    let (from, to) = match year {
+        ..1918 => return 0..0,
+        // War time ran from February 1942 to September 1945 without a break.
+        1942 => return spring(days_from_civil(1942, 2, 9))..i64::MAX,
+        1943 | 1944 => return i64::MIN..i64::MAX,
+        1945 => return i64::MIN..autumn(days_from_civil(1945, 9, 30)),
+        1918..=1920 => (last_sunday(year, 3), last_sunday(year, 10)),
+        // New York's own rule ended in September until 1954.
+        1921..=1954 => (last_sunday(year, 4), last_sunday(year, 9)),
+        // The oil crisis started these two early.
+        1974 => (days_from_civil(1974, 1, 6), last_sunday(year, 10)),
+        1975 => (last_sunday(year, 2), last_sunday(year, 10)),
+        1955..=1986 => (last_sunday(year, 4), last_sunday(year, 10)),
+        1987..=2006 => (nth_sunday(year, 4, 1), last_sunday(year, 10)),
+        _ => (nth_sunday(year, 3, 2), nth_sunday(year, 11, 1)),
+    };
+    spring(from)..autumn(to)
+}
+
+/// Days since the epoch of the last Sunday of a month, January to November.
+fn last_sunday(year: i64, month: i64) -> i64 {
+    nth_sunday(year, month + 1, 1) - 7
 }
 
 /// Days since the epoch of the `nth` Sunday of a month.

@@ -164,6 +164,23 @@ mod tests {
         resolve(name).unwrap().offset_at(at) / HOUR
     }
 
+    /// The market crate works New York's clock out by rule, without a zone database. Every hour
+    /// since the first daylight time, it must agree with the database scripts read.
+    #[test]
+    fn the_markets_new_york_clock_is_the_databases() {
+        use degenview_market_core::market::session::eastern_offset_ms;
+        let zone = resolve("America/New_York").unwrap();
+        let mut at = utc(1918, 1, 1, 0, 0);
+        while at < utc(2100, 1, 1, 0, 0) {
+            assert_eq!(
+                eastern_offset_ms(at),
+                zone.offset_at(at) * 1_000,
+                "at {at} ms"
+            );
+            at += HOUR * 1_000;
+        }
+    }
+
     #[test]
     fn fixed_offsets_and_names_resolve() {
         assert_eq!(resolve("UTC+3").map(|z| z.offset_at(0)), Some(3 * HOUR));
