@@ -1,7 +1,7 @@
 //! The Pine Studio window: file-backed Pine script library, editor, preview chart and drawer.
 //! A port of DegenView's `PineStudioView` and its view models.
 //!
-//! Layout (see `workspace.rs`): the bar's script button opens the script picker, and for the
+//! Layout (see `workspace.rs`): the bar's script button opens the indicator picker over the scripts, and for the
 //! open script the window is a split between the code editor and the preview chart, with the
 //! Inputs / Report / Problems drawer under the chart.
 
@@ -27,6 +27,7 @@ use crate::clock::now_ms;
 use crate::host::editor_theme::EditorThemeHost;
 use crate::i18n::tr;
 use crate::model::alert::pine::ChartKey;
+use crate::model::indicators::catalog::EntryKey;
 use crate::model::pine::instance::{PineInstance, StoredInput};
 use crate::model::pine::script::{CompileStatus, LocalScript, ScriptDraft, ScriptId, ScriptType};
 use crate::pine::compiler;
@@ -158,7 +159,7 @@ pub struct PineStudio {
     last_scan: Instant,
     pub(crate) prefs: LayoutPrefs,
     saved_prefs: LayoutPrefs,
-    /// The popup under the bar's script button.
+    /// The indicator picker over the scripts, which the bar's script button opens.
     picker: Picker,
     pub(crate) open: Option<OpenScript>,
     pub(crate) sheet: Option<Sheet>,
@@ -204,6 +205,7 @@ impl PineStudio {
         let prefs = LayoutPrefs::load(&shared);
         Self {
             id,
+            picker: Picker::new(shared.clone(), id),
             preview: workspace::PreviewState::load(&shared),
             logs: drawer::logs::LogsPane::load(&shared),
             debug: debug::DebugPanel::load(&shared),
@@ -217,7 +219,6 @@ impl PineStudio {
             last_scan: Instant::now(),
             saved_prefs: prefs.clone(),
             prefs,
-            picker: Picker::default(),
             open: None,
             sheet: None,
             exit_prompt: None,
@@ -444,10 +445,15 @@ impl PineStudio {
         let ctx = ui.ctx().clone();
         self.begin_frame(&ctx);
         self.shortcuts(&ctx);
-        self.debug_shortcuts(&ctx);
+        if !self.picker.is_open() {
+            self.debug_shortcuts(&ctx);
+            self.profiler_shortcuts(&ctx);
+        }
         self.debug_frame(&ctx);
-        self.profiler_shortcuts(&ctx);
         self.profiler_frame(&ctx);
+        // Before the toolbar and the editor: the picker takes the arrows, Return and Escape
+        // before either sees them.
+        self.picker_ui(&ctx);
 
         egui::Panel::top("pine-studio-toolbar")
             .exact_size(crate::ui::kit::bar::HEIGHT)
@@ -520,11 +526,40 @@ impl PineStudio {
         if save && self.open.is_some() {
             self.cmds.push(Cmd::Save);
         }
+        // Under the open picker these would change what cannot be seen.
+        if self.picker.is_open() {
+            return;
+        }
         if picker {
             self.cmds.push(Cmd::OpenScriptPicker);
         }
         if chart {
             self.cmds.push(Cmd::ToggleChart);
+        }
+    }
+
+    fn picker_ui(&mut self, ctx: &egui::Context) {
+        if !self.picker.is_open() {
+            return;
+        }
+        // A question the studio has to ask comes first.
+        if self.sheet.is_some()
+            || self.error.is_some()
+            || self.exit_prompt.is_some()
+            || self.ai.review.is_some()
+        {
+            self.picker.close();
+            return;
+        }
+        let open_id = self.open.as_ref().map(|open| open.id.as_str());
+        self.picker
+            .show(ctx, &self.scripts, open_id, &mut self.cmds);
+    }
+
+    /// Puts a script the person opened first among the picker's recents.
+    fn used_script(&self, id: &str) {
+        if let Ok(store) = self.shared.lock() {
+            let _ = store.record_recent_indicator(&EntryKey::Script(id.to_owned()));
         }
     }
 

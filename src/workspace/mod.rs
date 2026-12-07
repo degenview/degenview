@@ -14,12 +14,14 @@ use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
+use crate::store::indicator_picker::PickerPlace;
 use crate::store::watchlist::WatchlistStore;
 use crate::ui::alert::editor;
-use crate::ui::chart::indicator_picker::{self, IndicatorPicker};
+use crate::ui::chart::indicator_host;
 use crate::ui::chart::settings::overlay_popover::OverlaySettingsPopover;
 use crate::ui::chart::settings::{self as chart_settings, ChartSettingsState};
 use crate::ui::chart::symbol_picker::SymbolPicker;
+use crate::ui::indicator_picker::IndicatorPicker;
 use crate::ui::paper::chart_trading::PaperOverlayAction;
 use crate::ui::pine::settings_popover::PineSettingsPopover;
 use crate::ui::watchlist::sidebar::WatchlistSidebarState;
@@ -400,7 +402,11 @@ impl ChartWorkspace {
             sync_hub: SyncHub::default(),
             focused: None,
             next_id: 1,
-            indicator_picker: IndicatorPicker::new(Some(store.clone())),
+            indicator_picker: IndicatorPicker::new(
+                store.clone(),
+                PickerPlace::Chart,
+                egui::Id::unique(("indicator_picker", id)),
+            ),
             symbol_picker: SymbolPicker::new(store.clone()),
             card_env: None,
             live_feeds: HashMap::new(),
@@ -798,13 +804,13 @@ impl ChartWorkspace {
         self.show_tradingview_import(&ctx, &mut actions);
         if self.indicator_picker.is_open() {
             let target = self.indicator_target();
-            match self.indicator_picker.show(&ctx, target.as_ref()) {
-                Some(indicator_picker::Output::Apply { action, .. }) => {
+            match indicator_host::show(&mut self.indicator_picker, &ctx, target.as_ref()) {
+                Some(indicator_host::Output::Apply { action, .. }) => {
                     if let Some(chart_id) = self.resolved_focused_id() {
                         self.apply_indicator_action(chart_id, &action);
                     }
                 }
-                Some(indicator_picker::Output::OpenPineStudio) => {
+                Some(indicator_host::Output::OpenPineStudio) => {
                     actions.push(WorkspaceAction::OpenPineScripts);
                 }
                 None => {}

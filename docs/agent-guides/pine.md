@@ -1039,7 +1039,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   `drawer_tabs_tests::inputs_fit_the_drawer` at five sizes).
 - Pine Studio with no scripts (`pine_studio::library::empty_library`): detail area `centered` +
   `intro`, the two ways to begin as footer; the script picker's list a short form with the same
-  picture (`empty_library::short`). No-match search stays the small "No matches" tile. Pictures: `cargo test --lib empty_library -- --ignored`
+  picture (`empty_library::short`). A search that finds nothing says so in one line. Pictures: `cargo test --lib empty_library -- --ignored`
   with `DEGENVIEW_GALLERY_DIR` set.
 - Problems copy button copies all problems (errors first); right-click a row copies it or just its
   message.

@@ -9897,10 +9897,6 @@ msgstr "未应用脚本"
 msgid "No script open"
 msgstr "没有打开的脚本"
 
-#: src/pine_studio/library/picker.rs
-msgid "No script's name or source contains that text."
-msgstr "没有名称或源码包含该文本的脚本。"
-
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts match “{query}”"
 msgstr "没有匹配“{query}”的脚本"
@@ -13399,10 +13395,6 @@ msgstr "搜索市场（例如比特币、美联储、大选）"
 #: src/model/editor_theme/roles.rs
 msgid "Search matches"
 msgstr "搜索匹配项"
-
-#: src/pine_studio/library/picker.rs
-msgid "Search name or source"
-msgstr "搜索名称或源码"
 
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Search scripts"
@@ -22523,3 +22515,51 @@ msgstr "您的图表网格，包括其中的市场、周期和绘图。"
 #: src/ui/setup/words.rs
 msgid "Your lists and their sections, matched to markets here."
 msgstr "您的列表及其分组，并匹配到这里的市场。"
+
+#: src/model/indicators/catalog.rs
+msgid "A Pine library from your Scripts folder."
+msgstr "来自你的脚本文件夹的 Pine 库。"
+
+#: src/pine_studio/library/picker.rs
+msgid "All scripts"
+msgstr "全部脚本"
+
+#: src/pine_studio/library/picker.rs
+msgid "Edit a copy"
+msgstr "编辑副本"
+
+#: src/pine_studio/library/picker.rs
+msgid "In editor"
+msgstr "编辑器中"
+
+#: src/pine_studio/library/picker.rs
+msgid "No script's name or code contains “{query}”."
+msgstr "没有脚本的名称或代码包含“{query}”。"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Nothing used yet. What you use shows up here."
+msgstr "尚未使用任何内容。你用过的会显示在这里。"
+
+#: src/pine_studio/library/picker.rs
+msgid "Open your copy"
+msgstr "打开你的副本"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Recents"
+msgstr "最近使用"
+
+#: src/pine_studio/library/picker.rs
+msgid "Search {total} scripts, names and code"
+msgstr "搜索 {total} 个脚本的名称和代码"
+
+#: src/ui/indicator_picker/card.rs
+msgid "Your library"
+msgstr "你的库"
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved Pine library."
+msgstr "你保存的 Pine 库。"
+
+#: src/ui/indicator_picker/card.rs
+msgid "Your strategy"
+msgstr "你的策略"

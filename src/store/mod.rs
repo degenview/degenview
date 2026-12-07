@@ -21,6 +21,7 @@ pub mod drawing_template;
 pub mod editor_theme;
 pub mod frame_cache;
 pub mod identity;
+pub mod indicator_picker;
 pub mod language;
 pub mod mcp;
 pub mod new_tab;

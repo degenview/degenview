@@ -11,6 +11,7 @@ mod tests;
 
 use crate::host::pine::declaration::ScriptDeclaration;
 use crate::i18n::tr;
+use crate::model::indicators::catalog::EntryKey;
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
 use crate::model::pine::instance::PineInstance;
 use crate::model::pine::setup::{InputSetup, Purpose, Step};
@@ -173,8 +174,20 @@ impl ScriptSetups {
 
 impl ChartWorkspace {
     /// A person adds a script to a chart. One that marks inputs `confirm` is asked for them
-    /// first, and goes on the chart when they are given.
+    /// first, and goes on the chart when they are given. What a person adds is among the
+    /// indicator picker's recents; `insert_script`, which the MCP tools use, records nothing.
     pub fn add_script(&mut self, chart_id: u64, script: NewScript) -> AddOutcome {
+        let used = script.script_id.as_deref().map(EntryKey::of_script_id);
+        let outcome = self.place_script(chart_id, script);
+        if outcome != AddOutcome::Refused
+            && let Some(used) = used
+        {
+            self.used_indicator(&used);
+        }
+        outcome
+    }
+
+    fn place_script(&mut self, chart_id: u64, script: NewScript) -> AddOutcome {
         let Some(chart) = self
             .charts
             .iter_mut()

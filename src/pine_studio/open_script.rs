@@ -102,6 +102,7 @@ impl PineStudio {
             .as_ref()
             .is_some_and(|ran| *ran != script.source);
         let id = script.id.clone();
+        self.used_script(&id);
         // A script already in the editor stays as it is, with its caret and undo history.
         if self.open.as_ref().map(|open| open.id.as_str()) != Some(id.as_str()) {
             self.open_script(&id);
