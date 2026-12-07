@@ -41,14 +41,16 @@ use super::geometry as geo;
 use super::render::{
     self, HANDLE_RADIUS, HIT_TOLERANCE, RulerCorner, RulerPart, RulerReadout, TimeIndex,
 };
+use crate::model::chart::viewport::BarWidths;
 use crate::model::chart::viewport::zoom::Slots;
 use crate::model::drawings::style::DrawingStyle;
+use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
 };
 use crate::ui::chart::card::PriceScale;
-use degenview_market_core::Timeframe;
+use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
@@ -84,6 +86,8 @@ pub struct DrawingFrame<'a> {
     pub selected: Vec<u64>,
     /// First unused id; the layer increments it for every drawing it creates.
     pub next_id: u64,
+    /// First unused id of the chart's own drawings: `next_id` unless new drawings are shared.
+    pub own_next_id: u64,
     /// The chart's timeframe: a drawing shows only on the ones it is visible on.
     pub timeframe: Timeframe,
     pub magnet: MagnetMode,
@@ -121,6 +125,8 @@ pub struct DrawingFrame<'a> {
     pub style_copied: Option<(Tool, DrawingStyle)>,
     /// The menu's Copy: the workspace copies the selected drawings.
     pub copy_requested: bool,
+    /// The menu's sync rows: share these drawings this far (`None`, not at all).
+    pub share_requested: Option<(Vec<u64>, Option<Reach>)>,
     /// A removal of several drawings, some locked: the workspace asks about those.
     pub remove_requested: Option<Vec<u64>>,
     /// A right-click on empty chart (no drawing under it, nothing else claiming it): the chart's
@@ -185,6 +191,7 @@ impl<'a> DrawingFrame<'a> {
             tool,
             selected: selected.into_iter().collect(),
             next_id,
+            own_next_id: next_id,
             timeframe: Timeframe::DAY_1,
             magnet: MagnetMode::Off,
             hide_all: false,
@@ -202,6 +209,7 @@ impl<'a> DrawingFrame<'a> {
             open_properties: None,
             style_copied: None,
             copy_requested: false,
+            share_requested: None,
             remove_requested: None,
             background_click: None,
             reveal_all: false,
@@ -214,6 +222,26 @@ impl<'a> DrawingFrame<'a> {
             link_request: None,
             alert_price: None,
         }
+    }
+
+    /// Where the chart's own ids go on, while new drawings take shared ones.
+    pub fn with_own_ids(mut self, own_next_id: u64) -> Self {
+        self.own_next_id = own_next_id;
+        self
+    }
+
+    /// The id for a copy of the drawing `of`, which is shared as far as that one is.
+    fn copy_id(&mut self, of: u64) -> u64 {
+        if of >= FIRST_ID {
+            return SyncedDrawing::new_id();
+        }
+        let next = if self.next_id < FIRST_ID {
+            &mut self.next_id
+        } else {
+            &mut self.own_next_id
+        };
+        *next += 1;
+        *next - 1
     }
 
     pub fn with_selection(mut self, selected: Vec<u64>) -> Self {
@@ -314,6 +342,9 @@ impl<'a> DrawingFrame<'a> {
 /// Anchor <-> screen mapping for the current frame.
 pub(in crate::ui) struct Projection<'a> {
     pub plot: Rect,
+    /// Where what the chart paints over the plot's top ends (the header and the values line
+    /// under it): a note that has to be read stays below.
+    pub header_bottom: f32,
     /// Physical pixels per point, for the shapes that are painted as images.
     pub pixels_per_point: f32,
     /// How the chart writes a price: the fib labels, the ruler's readout and the arrow's
@@ -321,10 +352,16 @@ pub(in crate::ui) struct Projection<'a> {
     pub format: PriceFormat,
     pub scale: &'a PriceScale,
     pub times: TimeIndex<'a>,
+    /// The market's own candles, cut at the replay cursor: the drawn bars, except on a price-based
+    /// chart type, whose bars may never have traded. What says whether the price reached a level
+    /// (a position, a forecast) reads these.
+    pub market: &'a [Kline],
     /// Global index of the first shown candle.
     pub start: usize,
     pub slot_width: f32,
     pub lead: f32,
+    /// Uneven slots (Volume Candles).
+    pub widths: Option<Arc<BarWidths>>,
     /// Sizes text with the painting context, for the shapes sized to their text.
     pub measure: TextMeasure,
 }
@@ -337,12 +374,36 @@ struct ProjectionKey {
     slot_width: f32,
     start: usize,
     lead: f32,
+    /// The units before the first bar shown and of every bar, which uneven slots move.
+    widths: Option<(u64, u64)>,
     price: (f64, f64, f32, f32, bool),
-    data: (usize, i64, i64),
-    /// The newest bar's open, high, low, close and volume: a regression is fitted to prices, a
-    /// VWAP and a profile to prices and volume, and the live bar changes them without changing the
-    /// bars' count or times.
+    drawn: SeriesKey,
+    /// Apart from `drawn`: on a price-based chart a tick can change the market's candle and no bar.
+    market: SeriesKey,
+}
+
+/// A series' length, first and last times, and its newest bar's open, high, low, close and volume:
+/// a regression is fitted to prices, a VWAP and a profile to prices and volume, and the live bar
+/// changes them without changing the bars' count or times.
+#[derive(Clone, Copy, PartialEq)]
+struct SeriesKey {
+    len: usize,
+    times: (i64, i64),
     newest: [u64; 5],
+}
+
+impl SeriesKey {
+    fn of(bars: &[Kline]) -> Self {
+        let first = bars.first().map_or(0, |bar| bar.open_time);
+        let last = bars.last();
+        Self {
+            len: bars.len(),
+            times: (first, last.map_or(0, |bar| bar.open_time)),
+            newest: last.map_or([0; 5], |bar| {
+                [bar.open, bar.high, bar.low, bar.close, bar.volume].map(f64::to_bits)
+            }),
+        }
+    }
 }
 
 impl Projection<'_> {
@@ -352,19 +413,26 @@ impl Projection<'_> {
 
     /// Where the bar at (fractional) `index` of the bars the chart draws sits on screen.
     pub(in crate::ui) fn x_at_index(&self, index: f64) -> f32 {
-        let index = index - self.start as f64;
-        self.plot.left() + self.slot_width * (index as f32 + 0.5) + self.slot_width * self.lead
+        self.slots().centre(index)
+    }
+
+    /// The width of the slot of the bar at (fractional) `index`.
+    pub(in crate::ui) fn width_at(&self, index: f64) -> f32 {
+        self.slots().width_of(index.round())
+    }
+
+    /// [`Self::width_at`] of the bar at `time_ms`.
+    pub(in crate::ui) fn width_at_time(&self, time_ms: i64) -> f32 {
+        self.width_at(self.times.index_of(time_ms))
     }
 
     /// The (fractional) bar index at screen position `x`.
     pub(in crate::ui) fn index_at(&self, x: f32) -> f64 {
-        let slots = (x - self.plot.left()) / self.slot_width - 0.5 - self.lead;
-        f64::from(slots) + self.start as f64
+        self.slots().at(x) - 0.5
     }
 
     pub(in crate::ui) fn time(&self, x: f32) -> i64 {
-        let slots = (x - self.plot.left()) / self.slot_width - 0.5 - self.lead;
-        self.times.time_at(f64::from(slots) + self.start as f64)
+        self.times.time_at(self.index_at(x))
     }
 
     pub(in crate::ui) fn point(&self, anchor: Anchor) -> Pos2 {
@@ -409,10 +477,13 @@ impl Projection<'_> {
             return Pos2::new(x, shaped.y);
         }
         if (x - from.x).abs() <= 0.5 {
-            let step = self.slot_width.copysign(was);
-            x = slots.middle_under(from.x + step, within);
+            // By bar, not by distance: a wide slot swallows a step of an ordinary one.
+            let own = slots.at(from.x).floor();
+            let beside = |step: f64| slots.middle_under(slots.centre(own + step), within);
+            let step = f64::from(was.signum());
+            x = beside(step);
             if (x - from.x).abs() <= 0.5 {
-                x = slots.middle_under(from.x - step, within);
+                x = beside(-step);
             }
         }
         let scale = ((x - from.x) / was).abs();
@@ -434,19 +505,18 @@ impl Projection<'_> {
             first: self.start as f64 - f64::from(self.lead),
             left: f64::from(self.plot.left()),
             width: f64::from(self.slot_width),
+            widths: self.widths.clone(),
         }
     }
 
     fn key(&self) -> ProjectionKey {
-        let time_at = |index: Option<usize>| {
-            index
-                .and_then(|index| self.times.bar(index))
-                .map_or(0, |bar| bar.open_time)
-        };
-        let len = self.times.len();
         ProjectionKey {
             plot: self.plot,
             slot_width: self.slot_width,
+            widths: self.widths.as_ref().map(|widths| {
+                let units = |slot: usize| widths.units_at(slot as f64).to_bits();
+                (units(self.start), units(self.times.bars().len()))
+            }),
             start: self.start,
             lead: self.lead,
             price: (
@@ -456,17 +526,8 @@ impl Projection<'_> {
                 self.scale.height,
                 self.scale.logarithmic,
             ),
-            data: (
-                len,
-                time_at((len > 0).then_some(0)),
-                time_at(len.checked_sub(1)),
-            ),
-            newest: len
-                .checked_sub(1)
-                .and_then(|index| self.times.bar(index))
-                .map_or([0; 5], |bar| {
-                    [bar.open, bar.high, bar.low, bar.close, bar.volume].map(f64::to_bits)
-                }),
+            drawn: SeriesKey::of(self.times.bars()),
+            market: SeriesKey::of(self.market),
         }
     }
 
@@ -847,7 +908,7 @@ impl DrawingLayer {
         }
         if self.table_cell.is_some() {
             ui.ctx()
-                .data_mut(|data| data.insert_temp(egui::Id::new(TABLE_CELL_FLAG), true));
+                .data_mut(|data| data.insert_temp(egui::Id::unique(TABLE_CELL_FLAG), true));
         }
         self.place_waiting_content(frame, proj);
         self.replace_picture(frame);
@@ -871,7 +932,7 @@ impl DrawingLayer {
             let held = button_modifiers(ui, true).unwrap_or(modifiers);
             self.begin_drag(point, held, frame, proj);
         }
-        if response.dragged_by(primary)
+        if (response.dragged_by(primary) || response.drag_stopped_by(primary))
             && let Some(point) = pointer
         {
             self.measure_to(proj.clamp(point), modifiers, frame, proj);
@@ -1509,7 +1570,7 @@ impl DrawingLayer {
         if tool.caps().has(Caps::TEXT_FIRST) {
             // Nothing without its text: the editor opens, and the drawing is added with what is
             // typed. Escape leaves nothing behind.
-            self.begin_draft_text_edit(drawing, proj);
+            self.begin_draft_text_edit(drawing, frame, proj);
         } else {
             frame.commands.push(DrawingCommand::Add(drawing));
             frame.select = Some(vec![id]);
@@ -1594,7 +1655,18 @@ impl DrawingLayer {
         let mut live = HashSet::new();
         self.tags.clear();
         self.textures.begin();
-        for stored in frame.drawings {
+        // Input queues commands before painting; the workspace persists them after the frame.
+        // Paint that same resulting state so completing an edit is visually continuous.
+        let resolved;
+        let drawings = if frame.commands.is_empty() {
+            frame.drawings
+        } else {
+            let mut drawings = frame.drawings.to_vec();
+            crate::model::drawings::apply_commands(&mut drawings, frame.commands.clone());
+            resolved = drawings;
+            &resolved
+        };
+        for stored in drawings {
             live.insert(stored.id());
             if !frame.shows(stored) {
                 self.text_boxes.remove(&stored.id());
@@ -1786,8 +1858,7 @@ impl DrawingLayer {
                     self.screen(drawing, proj)
                 };
                 // Nothing showing means nothing to click: forget where the text was.
-                let Some(screen) = screen.filter(|screen| screen.bounds.intersects(proj.plot))
-                else {
+                let Some(screen) = screen.filter(|screen| screen.shows_on(proj.plot)) else {
                     if !draft {
                         self.text_boxes.remove(&drawing.id());
                     }

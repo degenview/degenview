@@ -1,0 +1,26 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Importing from TradingView now matches US stocks on Yahoo Finance when no Alpaca key is saved, instead of leaving them unmatched.",
+      "de": "Der Import aus TradingView ordnet US-Aktien jetzt Yahoo Finance zu, wenn kein Alpaca-Schlüssel gespeichert ist, statt sie ohne Zuordnung zu lassen.",
+      "es": "La importación desde TradingView ahora asocia las acciones de EE. UU. con Yahoo Finance cuando no hay una clave de Alpaca guardada, en lugar de dejarlas sin asociar.",
+      "ru": "Импорт из TradingView теперь сопоставляет акции США с Yahoo Finance, если ключ Alpaca не сохранён, вместо того чтобы оставлять их без соответствия.",
+      "zh": "从 TradingView 导入时，如果没有保存 Alpaca 密钥，现在会将美国股票匹配到 Yahoo Finance，而不是留作未匹配。",
+      "hi": "कोई Alpaca कुंजी सहेजी न होने पर TradingView से इंपोर्ट अब अमेरिकी स्टॉक को बेमेल छोड़ने के बजाय Yahoo Finance से मिलाता है।"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Searching Yahoo Finance for a stock such as Costco no longer sometimes finds nothing.",
+      "de": "Die Suche bei Yahoo Finance nach einer Aktie wie Costco findet nicht mehr manchmal nichts.",
+      "es": "Buscar en Yahoo Finance una acción como Costco ya no devuelve a veces ningún resultado.",
+      "ru": "Поиск акции вроде Costco в Yahoo Finance больше не возвращает иногда пустой результат.",
+      "zh": "在 Yahoo Finance 中搜索 Costco 等股票时，不会再偶尔一无所获。",
+      "hi": "Yahoo Finance पर Costco जैसे स्टॉक की खोज में अब कभी-कभी खाली नतीजा नहीं आता।"
+    }
+  }
+]

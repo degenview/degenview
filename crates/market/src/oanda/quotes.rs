@@ -149,6 +149,8 @@ fn parse(
                         .and_then(Value::as_str)
                         .and_then(degenview_market_core::calendar::parse_iso8601),
                     extended: None,
+                    market_closed: false,
+                    trade_time_unknown: false,
                 },
             );
         }
@@ -389,6 +391,8 @@ mod tests {
             volume_kind: None,
             timestamp_ms: None,
             extended: None,
+            market_closed: false,
+            trade_time_unknown: false,
         }
     }
 

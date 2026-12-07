@@ -25,7 +25,7 @@ use super::commands::Cmd;
 use super::editor::EditorMenuState;
 use super::editor::status::ProblemsChip;
 use crate::host::editor_theme::EditorThemeHost;
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::ui::kit::{self, size};
 use crate::ui::theme;
 use eframe::egui::{self, Id, Popup, Rect, Response, Sense, Ui, pos2, vec2};
@@ -56,7 +56,7 @@ impl Menu {
     fn title(self) -> &'static str {
         match self {
             Self::File => tr!("File"),
-            Self::Edit => tr!("Edit"),
+            Self::Edit => tr_c!("menu bar", "Edit"),
             Self::View => tr!("View"),
             Self::Theme => tr!("Theme"),
         }
@@ -154,7 +154,7 @@ fn titles_and_menus(
 }
 
 fn kept_id() -> Id {
-    Id::new("pine-studio-menu-bar-keyboard")
+    Id::unique("pine-studio-menu-bar-keyboard")
 }
 
 /// Works out whether the editor keeps the keyboard this frame and gives it back if so. Runs
@@ -206,7 +206,7 @@ fn place_titles(ui: &mut Ui) -> Vec<(Menu, Response)> {
 }
 
 fn title_id(ui: &Ui, menu: Menu) -> Id {
-    ui.id().with(menu)
+    ui.scope_id().with(menu)
 }
 
 fn popup_id(response: &Response) -> Id {

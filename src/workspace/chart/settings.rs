@@ -1,5 +1,7 @@
 //! The chart settings window and applying one chart's appearance to the others.
 
+use crate::model::BuiltIn;
+use crate::model::indicators::catalog::EntryKey;
 use crate::ui::chart::settings::{self, ChartSettingsAction, ChartSettingsContext};
 use crate::workspace::{ChartWorkspace, WorkspaceAction, events};
 use degenview_market_core::{DataSource, InstrumentId};
@@ -25,6 +27,7 @@ impl ChartWorkspace {
             ctx,
             &InstrumentId::new(chart.source, &chart.symbol),
         );
+        let before = chart.indicators;
         let outcome = settings::show(
             ctx,
             &mut self.settings_state,
@@ -39,6 +42,13 @@ impl ChartWorkspace {
                 events_errors: &events_errors,
             },
         );
+        // The sheet switches built-in indicators on in place.
+        let after = chart.indicators;
+        for kind in BuiltIn::ALL {
+            if kind.applied(&after) && !kind.applied(&before) {
+                self.used_indicator(&EntryKey::Native(kind));
+            }
+        }
         let mut actions = Vec::new();
         match outcome {
             Some(ChartSettingsAction::Done) => {

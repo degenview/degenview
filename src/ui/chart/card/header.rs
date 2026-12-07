@@ -3,6 +3,12 @@
 
 use super::*;
 use crate::i18n::tr;
+use crate::ui::paper::chart_trading::QUICK_TRADE_HEIGHT;
+
+/// The height of the title row, so that its middle is the header's title line.
+const TITLE_ROW: f32 = 2.0 * header_buttons::TITLE_LINE;
+/// How far the star's own margins eat into the row's gaps, on each side of it.
+const STAR_TUCK: f32 = 3.0;
 
 impl ChartCard {
     /// How high the header stands: a second row only where the last one drawn needed it.
@@ -32,7 +38,10 @@ impl ChartCard {
         let header_width = ui.available_width();
         // The body sets the card's own copy; the header is drawn from the market it is given.
         let places = source.quoted_decimals(symbol);
-        // The right end holds the star and little else.
+        // The right end holds the cross and little else. A chart alone in its tab has none, except
+        // a CoinMarketCap gauge, which nothing else would remove.
+        let closable = self.closable || source == DataSource::CoinMarketCap;
+        let corner_end = header_buttons::corner_reach(closable);
         let paper_price = if self.paper.trading_enabled {
             candles
                 .last()
@@ -54,11 +63,11 @@ impl ChartCard {
             } else {
                 0.0
             }
-            // The star and the gap after it.
-            + STAR_END
-            // And what the pills need beyond the star to stay clear of the price axis.
+            // The corner and the gap after it.
+            + corner_end
+            // And what the pills need beyond it to stay clear of the price axis.
             + if paper_price.is_some() || live_pills {
-                (self.axis_clearance() - STAR_END).max(0.0)
+                (self.axis_clearance() - corner_end).max(0.0)
             } else {
                 0.0
             };
@@ -91,10 +100,12 @@ impl ChartCard {
         let mut inline_change = None;
         ui.allocate_ui_with_layout(
             Vec2::new(ui.available_width(), self.header_height()),
-            egui::Layout::left_to_right(egui::Align::Center),
+            // Top-aligned: what shares the title line is placed on it, however tall the header is.
+            egui::Layout::left_to_right(egui::Align::Min),
             |ui| {
-                ui.dnd_drag_source(egui::Id::new(("chart-drag", drag_id)), drag_id, |ui| {
-                    let (rect, _) = ui.allocate_exact_size(Vec2::new(10.0, 20.0), Sense::hover());
+                ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
+                    let (rect, _) =
+                        ui.allocate_exact_size(Vec2::new(10.0, TITLE_ROW), Sense::hover());
                     let color = theme::text_secondary().gamma_multiply(0.7);
                     for x in [-2.0, 2.0] {
                         for y in [-4.0, 0.0, 4.0] {
@@ -108,7 +119,10 @@ impl ChartCard {
                 ui.vertical(|ui| {
                     ui.set_width(title_content_width);
                     ui.spacing_mut().item_spacing.y = -3.0;
-                    ui.horizontal(|ui| {
+                    let row = Vec2::new(title_content_width, TITLE_ROW);
+                    let along = egui::Layout::left_to_right(egui::Align::Center);
+                    ui.allocate_ui_with_layout(row, along, |ui| {
+                        ui.set_min_height(TITLE_ROW);
                         ui.spacing_mut().item_spacing.x = 6.0;
                         let (icon_rect, icon_response) =
                             ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
@@ -123,8 +137,12 @@ impl ChartCard {
                         if icon_response.settings_tip(source).clicked() {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
+                        // The star keeps its place however narrow the card: the words make room.
+                        let star_width =
+                            ui.spacing().item_spacing.x + header_buttons::SIZE - 2.0 * STAR_TUCK;
                         let title_max_width = (title_content_width
                             - 26.0
+                            - star_width
                             - if show_replay_badge { 72.0 } else { 0.0 }
                             - if session_badge.is_some() { 104.0 } else { 0.0 })
                         .max(20.0);
@@ -215,6 +233,14 @@ impl ChartCard {
                                     .color(theme::text_secondary()),
                             );
                         }
+                        ui.add_space(-STAR_TUCK);
+                        let tip = if is_favorite {
+                            tr!("Remove from watchlist")
+                        } else {
+                            tr!("Add to watchlist")
+                        };
+                        header_buttons::star(ui, is_favorite, tip, watchlists, action);
+                        ui.add_space(-STAR_TUCK);
                         match (fit.delay, delay) {
                             (Some(DelayMark::Words), Some((_, words, _))) => {
                                 ui.label(
@@ -272,10 +298,14 @@ impl ChartCard {
                         }
                     });
                     // A second row only for what the first has no room for: the change, or the
-                    // value of an index, which is no price and has no axis tag to read it from.
+                    // value of an index series, written on its 0–100 scale. A gauge card writes
+                    // its reading itself.
                     let index = candles
                         .last()
-                        .filter(|_| source == DataSource::CoinMarketCap)
+                        .filter(|_| {
+                            source == DataSource::CoinMarketCap
+                                && !body::draws_gauge(symbol, source)
+                        })
                         .map(|last| format!("{:.0} / 100", last.close));
                     let wrapped = change
                         .filter(|_| inline_change.is_none())
@@ -315,64 +345,8 @@ impl ChartCard {
                 });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if source == DataSource::CoinMarketCap
-                        && icons::button(
-                            ui,
-                            Icon::Xmark,
-                            27.0,
-                            theme::text_secondary(),
-                            tr!("Remove Chart"),
-                        )
-                        .clicked()
-                    {
+                    if header_buttons::corner(ui, closable) {
                         action.remove_requested = true;
-                    }
-                    let favorite_icon = if is_favorite {
-                        Icon::StarFill
-                    } else {
-                        Icon::Star
-                    };
-                    let favorite_color = if is_favorite {
-                        theme::text_primary()
-                    } else {
-                        theme::text_secondary()
-                    };
-                    let favorite_tip = if is_favorite {
-                        tr!("Remove from watchlist")
-                    } else {
-                        tr!("Add to watchlist")
-                    };
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    // At the header's top, not centred in it: the star then sits the same distance
-                    // from the card's top edge as from its right edge.
-                    let favorite = ui
-                        .allocate_ui_with_layout(
-                            Vec2::new(27.0, ui.available_height()),
-                            egui::Layout::top_down(egui::Align::Min),
-                            |ui| {
-                                // The star's points sit low in its square and its sides inset
-                                // from it: lift it until the two margins read the same.
-                                ui.add_space(-3.5);
-                                icons::button(ui, favorite_icon, 27.0, favorite_color, favorite_tip)
-                            },
-                        )
-                        .inner;
-                    favorite.context_menu(|ui| {
-                        ui.label(egui::RichText::new(tr!("Add to Watchlist")).small().weak());
-                        for list in watchlists {
-                            let mut included = list.contains_market;
-                            if ui.checkbox(&mut included, &list.name).changed() {
-                                action.watchlist_change = Some((list.id, included));
-                                ui.close();
-                            }
-                        }
-                    });
-                    // The header is drawn over the plot, whose crosshair cursor would show here.
-                    favorite
-                        .clone()
-                        .on_hover_cursor(egui::CursorIcon::PointingHand);
-                    if favorite.clicked() {
-                        action.toggle_favorite = true;
                     }
                     if paper_price.is_some() || self.live.pills_visible() {
                         // The header is drawn over the plot, so the pills would cover the price
@@ -384,7 +358,7 @@ impl ChartCard {
                         }
                     }
                     if let Some(price_text) = &paper_price
-                        && let Some(side) = pills_beside_star(
+                        && let Some(side) = pills_on_title_line(
                             ui,
                             chart_trading::quick_trade_width(ui, price_text),
                             |ui| chart_trading::quick_trade_buttons(ui, price_text),
@@ -394,7 +368,7 @@ impl ChartCard {
                     }
                     if let Some(entry) = self.live.order_entry
                         // Live pills: the broker's own bid and ask, never the chart's last price.
-                        && let Some(side) = pills_beside_star(
+                        && let Some(side) = pills_on_title_line(
                             ui,
                             crate::ui::broker::chart_trading::quick_trade_width(
                                 ui,
@@ -420,15 +394,12 @@ impl ChartCard {
     }
 }
 
-/// How far from the header's right edge the star's own room reaches: its width and the gap after.
-const STAR_END: f32 = 27.0 + 4.0;
-
 /// The gap between the trade pills and the price axis they must stay left of.
 const AXIS_GAP: f32 = 8.0;
 
 impl ChartCard {
     /// How far from the header's right edge the trade pills must end: the price axis the header is
-    /// drawn over, and a gap. Zero before a plot has been drawn, which leaves the pills at the star.
+    /// drawn over, and a gap. Zero before a plot has been drawn, which leaves the pills at the corner.
     fn axis_clearance(&self) -> f32 {
         if self.axis_width > 0.0 {
             self.axis_width + AXIS_GAP
@@ -438,11 +409,10 @@ impl ChartCard {
     }
 }
 
-/// Draws a group of quick-trade pills in the header's right-to-left end, level with the favourite
-/// star: the star is pinned to the header's top, so the pills sit at the top too, lifted until
-/// their centre meets the star's (star 27 tall at -3.5, pill 24 tall at -2.0: both centre at 10).
-/// `width` is the pills' own, so the group takes exactly its room and nothing after it is pushed.
-fn pills_beside_star<R>(
+/// Draws a group of quick-trade pills in the header's right-to-left end, level with the header's
+/// buttons on the title line. `width` is the pills' own, so the group takes exactly its
+/// room and nothing after it is pushed.
+fn pills_on_title_line<R>(
     ui: &mut egui::Ui,
     width: f32,
     pills: impl FnOnce(&mut egui::Ui) -> R,
@@ -451,7 +421,7 @@ fn pills_beside_star<R>(
         Vec2::new(width, ui.available_height()),
         egui::Layout::top_down(egui::Align::Min),
         |ui| {
-            ui.add_space(-2.0);
+            ui.add_space(header_buttons::TITLE_LINE - QUICK_TRADE_HEIGHT / 2.0);
             pills(ui)
         },
     )

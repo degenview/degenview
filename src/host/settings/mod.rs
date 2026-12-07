@@ -4,15 +4,18 @@
 //! reach outside the settings it owns (notifications, login items, alert reference bookkeeping) are
 //! handed back to the caller.
 
+pub mod forms;
+pub mod graphics;
+
+use self::forms::SharedForms;
+use crate::graphics::prefs::{BackendChoice, GraphicsPrefs};
 use crate::i18n::tr;
 use crate::model::alert::{AlertNotificationSettings, AlertRuntimeHealth};
 use crate::model::webhook::{EndpointId, WebhookDeliveryResult, WebhookEndpoint};
 use crate::service::archive;
 use crate::service::cache::control;
 use crate::service::cache::disk::{CacheStats, ClearOutcome};
-use crate::service::fundamentals;
 use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
-use crate::service::llm::prefs::AiPrefs;
 use crate::service::net::proxy::ProxyConfig;
 use crate::service::net::proxy::{self, ApplyReport};
 use crate::service::webhook::delivery::{self, Mode, UreqTransport, WebhookSecretStore};
@@ -20,6 +23,8 @@ use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
 use crate::store::frame_cache::ChangeCached;
 use crate::ui::settings::card::StatusMessage;
+use crate::ui::settings::forms::{FormInputs, KeyForms};
+use crate::ui::settings::graphics::GraphicsAction;
 use crate::ui::settings::network::NetworkAction;
 use crate::ui::settings::snapshots::SnapshotsAction;
 use crate::ui::settings::storage::StorageAction;
@@ -43,8 +48,12 @@ pub enum SettingsHostAction {
     Mcp(crate::model::mcp::McpAction),
     /// The About page installed an update; quit so the helper can reopen the app.
     QuitForUpdate,
+    /// The About page's Setup Assistant row: the app opens the assistant over a tab window.
+    OpenSetupAssistant,
     /// Quit and open the app again, for a choice that only applies at startup (the language).
     Restart,
+    /// Graphics prefs were saved; the app applies the surface on its next frame.
+    ApplyGraphics(GraphicsPrefs),
 }
 
 /// What the Storage page's background work reports back, on the UI thread's next frame.
@@ -89,13 +98,16 @@ pub struct SettingsHost {
     /// The language chosen in this run, which the next start puts in use. `None` until one is
     /// chosen: the saved choice is then the one in use.
     language: Option<crate::i18n::Preference>,
-    /// The saved assistant settings, read from the store when Settings first needs them.
-    ai_prefs: Option<AiPrefs>,
-    ai_prefs_read_at: Option<std::time::Instant>,
+    /// The key and address forms, which the Setup Assistant draws too.
+    forms: SharedForms,
     /// The `net.proxy` setting the Network page shows, read again only after a write.
     network_config: ChangeCached<ProxyConfig>,
-    /// The saved SEC contact address, read again only after a write.
-    sec_contact: ChangeCached<String>,
+    /// The `graphics.prefs` setting the Graphics page shows, read again only after a write.
+    graphics_prefs: ChangeCached<GraphicsPrefs>,
+    /// The GPU and API this launch runs on, and the API choice it started with (set by the app).
+    graphics_adapter: String,
+    graphics_active_backend: String,
+    graphics_started_with: BackendChoice,
     /// When the snapshot choices were last read again, for what iCloud Sync applied meanwhile.
     snapshots_read_at: Option<std::time::Instant>,
     state: SettingsState,
@@ -111,16 +123,31 @@ pub struct SettingsHost {
 
 impl SettingsHost {
     pub fn new(
+        forms: SharedForms,
         snapshots: crate::host::snapshot::SnapshotHost,
         editor_themes: crate::host::editor_theme::EditorThemeHost,
         tab_titles: crate::host::tab::title::TabTitleHost,
     ) -> Self {
         Self {
+            forms,
             snapshots,
             editor_themes,
             tab_titles,
             ..Self::default()
         }
+    }
+
+    /// Fills the Graphics page's "This computer" lines from the adapter chosen at start, and
+    /// records which API choice this launch started with (the page says when a change needs a restart).
+    pub fn set_graphics_info(
+        &mut self,
+        adapter: impl Into<String>,
+        active_backend: impl Into<String>,
+        started_with: BackendChoice,
+    ) {
+        self.graphics_adapter = adapter.into();
+        self.graphics_active_backend = active_backend.into();
+        self.graphics_started_with = started_with;
     }
 
     pub fn is_open(&self) -> bool {
@@ -194,7 +221,12 @@ impl SettingsHost {
     pub fn show(
         &mut self,
         ctx: &egui::Context,
-        view: impl FnOnce(&mut SettingsState, &SettingsInput<'_>) -> Vec<SettingsAction>,
+        view: impl FnOnce(
+            &mut SettingsState,
+            &mut KeyForms,
+            &SettingsInput<'_>,
+            &FormInputs,
+        ) -> Vec<SettingsAction>,
         store: &Store,
         notifications: &AlertNotificationSettings,
         health: &AlertRuntimeHealth,
@@ -224,24 +256,13 @@ impl SettingsHost {
             self.snapshots_read_at = Some(std::time::Instant::now());
         }
         let snapshot_prefs = self.snapshots.prefs();
-        // Read again every second: the assistant panel changes these too, in another window.
-        if self.ai_prefs.is_none()
-            || self
-                .ai_prefs_read_at
-                .is_none_or(|at| at.elapsed() > Duration::from_secs(1))
-        {
-            self.ai_prefs = Some(AiPrefs::load(store));
-            self.ai_prefs_read_at = Some(std::time::Instant::now());
-        }
-        let ai_prefs = self.ai_prefs.clone().unwrap_or_default();
+        let form_inputs = self.forms.inputs(store);
         let network_config = self
             .network_config
             .get(store.change_stamp(), || ProxyConfig::load(store));
-        let sec_contact = self.sec_contact.get(store.change_stamp(), || {
-            store
-                .setting::<String>(fundamentals::CONTACT_KEY)
-                .unwrap_or_default()
-        });
+        let graphics_prefs = *self
+            .graphics_prefs
+            .get(store.change_stamp(), || graphics::load(store));
         let proxy_status = proxy::status();
         self.collect_network();
         let input = SettingsInput {
@@ -259,12 +280,16 @@ impl SettingsHost {
                 prefs: &snapshot_prefs,
                 secrets: self.snapshots.secrets(),
             },
-            ai: crate::ui::settings::ai::AiSettingsInput { prefs: &ai_prefs },
             network: crate::ui::settings::network::NetworkInput {
                 config: &network_config,
                 status: &proxy_status,
             },
-            sec_contact: &sec_contact,
+            graphics: crate::ui::settings::graphics::GraphicsInput {
+                prefs: graphics_prefs,
+                adapter: &self.graphics_adapter,
+                active_backend: &self.graphics_active_backend,
+                started_with: self.graphics_started_with,
+            },
             updates,
             sync,
             trading_hub,
@@ -273,7 +298,11 @@ impl SettingsHost {
             language: self.language.unwrap_or_else(crate::i18n::preference),
             now_ms,
         };
-        for action in view(&mut self.state, &input) {
+        let state = &mut self.state;
+        let actions = self
+            .forms
+            .with(|forms| view(state, forms, &input, &form_inputs));
+        for action in actions {
             match action {
                 SettingsAction::Webhook(action) => {
                     self.apply_webhook(action, store, &endpoints, now_ms, &mut out);
@@ -282,41 +311,8 @@ impl SettingsHost {
                 SettingsAction::Tiingo(action) => self.apply_tiingo(action, store, ctx),
                 SettingsAction::Snapshots(action) => self.apply_snapshots(action, store),
                 SettingsAction::Network(action) => self.apply_network(action, store, ctx),
-                SettingsAction::SetSecContact(contact) => {
-                    self.state.sec_edgar.status =
-                        match store.set_setting(fundamentals::CONTACT_KEY, &contact) {
-                            Ok(()) => {
-                                fundamentals::set_contact(&contact);
-                                None
-                            }
-                            Err(error) => Some(StatusMessage::error(tr!(
-                                "Could not save the settings: {error}",
-                                error = error
-                            ))),
-                        };
-                }
-                SettingsAction::Ai(crate::ui::settings::ai::AiAction::SavePrefs(prefs)) => {
-                    if let Err(error) = prefs.save(store) {
-                        self.state.ai.status = Some(StatusMessage::error(tr!(
-                            "Could not save the settings: {error}",
-                            error = error
-                        )));
-                    }
-                    self.ai_prefs = Some(prefs);
-                    self.ai_prefs_read_at = Some(std::time::Instant::now());
-                }
-                SettingsAction::Ai(crate::ui::settings::ai::AiAction::ClearHistory) => {
-                    use crate::pine_studio::ai::history::History;
-                    let mut history = History::load(store);
-                    history.clear();
-                    self.state.ai.status = Some(match history.save(store) {
-                        Ok(()) => StatusMessage::ok(tr!("Saved conversations cleared.")),
-                        Err(error) => StatusMessage::error(tr!(
-                            "Could not clear them: {error}",
-                            error = error
-                        )),
-                    });
-                }
+                SettingsAction::Graphics(action) => self.apply_graphics(action, store, &mut out),
+                SettingsAction::Form(action) => self.forms.apply(store, action),
                 SettingsAction::SetTheme(theme) => {
                     let _ = store.set_setting(crate::ui::theme::THEME_KEY, &theme);
                     crate::ui::theme::apply(ctx, theme);
@@ -355,12 +351,35 @@ impl SettingsHost {
                 }
                 SettingsAction::Mcp(action) => out.push(SettingsHostAction::Mcp(action)),
                 SettingsAction::QuitForUpdate => out.push(SettingsHostAction::QuitForUpdate),
+                SettingsAction::OpenSetupAssistant => {
+                    out.push(SettingsHostAction::OpenSetupAssistant);
+                }
                 SettingsAction::SetUpdateChannel(channel) => {
                     updates.set_channel(store, ctx, channel);
                 }
             }
         }
         out
+    }
+
+    /// Saves graphics prefs and asks the app to apply the surface on its next frame.
+    fn apply_graphics(
+        &mut self,
+        action: GraphicsAction,
+        store: &Store,
+        out: &mut Vec<SettingsHostAction>,
+    ) {
+        let GraphicsAction::Save(prefs) = action;
+        if let Err(error) = graphics::save(store, prefs) {
+            self.state.graphics.status = Some(StatusMessage::error(tr!(
+                "Could not save the settings: {error}",
+                error = error
+            )));
+            return;
+        }
+        self.state.graphics.status = None;
+        self.graphics_prefs = ChangeCached::default();
+        out.push(SettingsHostAction::ApplyGraphics(prefs));
     }
 
     /// Saves the proxy setting and hands it to the proxy worker, which applies it whether or not

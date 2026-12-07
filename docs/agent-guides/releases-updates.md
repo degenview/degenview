@@ -182,11 +182,17 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
 - **Dependencies.** `supply-chain.yml` runs `cargo deny` (`deny.toml`: RustSec advisories, yanked
   crates, crates.io only, license allow list, banned TLS stacks) on every PR and weekly. An `ignore`
   needs a reason. Locally: `cargo install cargo-deny --locked && cargo deny check`.
-  Nothing is patched or vendored. The one dependency we changed is `eframe` (a Wayland fix for hidden
-  viewports, issue #622): it is our own crate `degenview-eframe` (repository `degenview/eframe`, eframe
-  0.36.2 plus that diff), published to crates.io and pinned exactly in `Cargo.toml` as
-  `eframe = { package = "degenview-eframe", version = "=0.36.2" }`, so `cargo deny` and the checksum in
-  `Cargo.lock` cover it like any other crate. Remove it once egui ships the fix.
+  Nothing is patched or vendored. The one dependency we changed is `eframe` (window fixes: a hidden
+  viewport is never presented, issues #622 and #733, every other window shown only after its first
+  painted frame, and on macOS a zoom made through the system is seen): it is our own crate `degenview-eframe` (repository
+  `degenview/eframe`, eframe 0.37 plus that diff), published to crates.io and pinned exactly in `Cargo.toml` as
+  `eframe = { package = "degenview-eframe", version = "=0.37.4" }`, so `cargo deny` and the checksum in
+  `Cargo.lock` cover it like any other crate. Remove it once egui ships the fix. Its default features are listed in
+  `Cargo.toml` without `system_fonts` (the app picks its own fonts), and a direct `winit` line turns on
+  winit's defaults, which that list cannot name; compare both with the new eframe on every upgrade.
+  A direct `egui` line turns on `monochrome_emoji_fonts`, the emoji eframe no longer brings, and
+  `experimental`, which makes the widget theme API public: `ui::theme::text_fields` keeps text fields
+  at their 0.36 size with it. That API may change with any egui release.
 - **Seven-day cooldown.** `.cargo/config.toml` sets `global-min-publish-age = "7 days"` (Cargo
   1.100+), matching Dependabot's `cooldown`: resolving skips crate versions newer than a week.
   `--locked` builds are unaffected. Our own `degenview-brokers` and `degenview-eframe` fall under it
@@ -420,6 +426,14 @@ before a panic or window (observed with Intel UHD in rc.33; GL/DX12 worked).
   `graphics.json` resets the record. For startup failures collect it with `startup.log` to see
   which rungs failed. Unit tests cover policy and `smoke-windows` covers DX12 on WARP. A real
   Windows driver remains unverified.
+
+- **Settings ▸ Graphics** (`graphics::prefs`, saved as the local `graphics.prefs` setting by
+  `host::settings::graphics`) holds the present mode, the frame queue and a preferred API. The
+  surface fields apply to the live surface (`graphics::apply_surface`, from the root's `logic`); the
+  API is only the first rung of the ladder (`ladder::preferring`), so a choice the GPU cannot honour
+  fails and is skipped like any rung, and never keeps the app from opening. Defaults are what the
+  app always did (vsync, two frames): VSync off asks for `AutoNoVsync`, and any code that calls
+  `request_repaint()` every frame then runs unpaced, so keep animations on `request_repaint_after`.
 
 ### Windows installer
 

@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "On Windows and macOS, a window you left maximized opens maximized right away instead of opening smaller and then growing.",
+      "de": "Unter Windows und macOS öffnet sich ein Fenster, das du maximiert gelassen hast, sofort maximiert, statt zuerst kleiner zu erscheinen und dann zu wachsen.",
+      "es": "En Windows y macOS, una ventana que dejaste maximizada se abre maximizada de inmediato, en lugar de abrirse más pequeña y crecer después.",
+      "ru": "В Windows и macOS окно, которое вы оставили развёрнутым, сразу открывается развёрнутым, а не появляется меньшим и потом увеличивается.",
+      "zh": "在 Windows 和 macOS 上，上次最大化的窗口现在会直接以最大化打开，不再先以较小尺寸出现再放大。",
+      "hi": "Windows और macOS पर, मैक्सिमाइज़ छोड़ी गई विंडो अब पहले छोटी खुलकर बड़ी होने के बजाय सीधे मैक्सिमाइज़ खुलती है।"
+    }
+  }
+]

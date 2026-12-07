@@ -1,43 +1,78 @@
 use degenview_market_core::lock::lock;
+use std::collections::VecDeque;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Enforces a minimum gap between calls to one rate-limited host. Callers reserve
-/// their slot before sleeping, so concurrent callers don't all read the same free
-/// slot and fire together.
+/// Lets at most `most` calls to one rate-limited host through in any `span`: with one, a minimum
+/// gap between calls. Callers reserve their slot before sleeping, so concurrent callers don't all
+/// read the same free slot and fire together.
 pub struct RateLimiter {
-    next_slot: Mutex<Option<Instant>>,
-    gap: Duration,
+    /// When the calls of the last `span` were or will be made, oldest first.
+    slots: Mutex<VecDeque<Instant>>,
+    most: usize,
+    span: Duration,
 }
 
 impl RateLimiter {
     fn new(gap: Duration) -> Self {
+        Self::budget(1, gap)
+    }
+
+    fn budget(most: usize, span: Duration) -> Self {
         Self {
-            next_slot: Mutex::new(None),
-            gap,
+            slots: Mutex::new(VecDeque::new()),
+            most,
+            span,
         }
     }
 
     pub fn wait_for_slot(&self) {
-        let mut guard = lock(&self.next_slot);
         let now = Instant::now();
-        let next = match *guard {
-            Some(slot) if slot > now => slot,
-            _ => now,
-        };
-        *guard = Some(next + self.gap);
-        let wait = next.saturating_duration_since(now);
-        drop(guard);
+        let wait = self.reserve(now).saturating_duration_since(now);
         if !wait.is_zero() {
             std::thread::sleep(wait);
         }
     }
+
+    /// Counts a call made now without waiting for room: one that must not be held up still takes
+    /// its share from those that wait.
+    pub fn count(&self) {
+        let now = Instant::now();
+        let mut slots = lock(&self.slots);
+        self.forget(&mut slots, now);
+        insert(&mut slots, now);
+    }
+
+    /// The slot of a call asked for at `now`, taken.
+    fn reserve(&self, now: Instant) -> Instant {
+        let mut slots = lock(&self.slots);
+        self.forget(&mut slots, now);
+        // Room opens a span after the `most`th newest call.
+        let slot = slots
+            .len()
+            .checked_sub(self.most)
+            .map_or(now, |index| (slots[index] + self.span).max(now));
+        insert(&mut slots, slot);
+        slot
+    }
+
+    /// Drops the calls a span or more before `now`.
+    fn forget(&self, slots: &mut VecDeque<Instant>, now: Instant) {
+        while slots.front().is_some_and(|slot| *slot + self.span <= now) {
+            slots.pop_front();
+        }
+    }
+}
+
+fn insert(slots: &mut VecDeque<Instant>, slot: Instant) {
+    slots.insert(slots.partition_point(|held| *held <= slot), slot);
 }
 
 static COINGECKO: OnceLock<RateLimiter> = OnceLock::new();
 static GECKOTERMINAL: OnceLock<RateLimiter> = OnceLock::new();
 static KRAKEN: OnceLock<RateLimiter> = OnceLock::new();
 static TIINGO: OnceLock<RateLimiter> = OnceLock::new();
+static ALPACA: OnceLock<RateLimiter> = OnceLock::new();
 
 pub fn coingecko() -> &'static RateLimiter {
     COINGECKO.get_or_init(|| RateLimiter::new(Duration::from_secs(4)))
@@ -60,4 +95,54 @@ pub fn geckoterminal() -> &'static RateLimiter {
 /// a second between two requests, so a burst of downloads stays polite.
 pub fn tiingo() -> &'static RateLimiter {
     TIINGO.get_or_init(|| RateLimiter::new(Duration::from_secs(1)))
+}
+
+/// Alpaca's free plan answers 200 requests a minute and refuses the rest. A request that waits
+/// does so while 150 were made in the last minute, which leaves 50 to those that never wait (the
+/// first page of a candle request) and to what is not counted here (quotes, another process).
+pub fn alpaca() -> &'static RateLimiter {
+    ALPACA.get_or_init(|| RateLimiter::budget(150, Duration::from_secs(60)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SECOND: Duration = Duration::from_secs(1);
+
+    #[test]
+    fn a_gap_limiter_spaces_every_call() {
+        let limiter = RateLimiter::new(6 * SECOND);
+        let now = Instant::now();
+        assert_eq!(limiter.reserve(now), now);
+        assert_eq!(limiter.reserve(now), now + 6 * SECOND);
+        assert_eq!(limiter.reserve(now + SECOND), now + 12 * SECOND);
+        // Long idle: the next goes at once.
+        assert_eq!(limiter.reserve(now + 60 * SECOND), now + 60 * SECOND);
+    }
+
+    #[test]
+    fn a_budget_lets_calls_through_at_once_until_it_is_spent() {
+        let limiter = RateLimiter::budget(3, 60 * SECOND);
+        let now = Instant::now();
+        for second in 0..3 {
+            let at = now + second * SECOND;
+            assert_eq!(limiter.reserve(at), at);
+        }
+        let at = now + 3 * SECOND;
+        // Each further call waits until the call three before it is a span old.
+        assert_eq!(limiter.reserve(at), now + 60 * SECOND);
+        assert_eq!(limiter.reserve(at), now + 61 * SECOND);
+        assert_eq!(limiter.reserve(at), now + 62 * SECOND);
+        assert_eq!(limiter.reserve(at), now + 120 * SECOND);
+    }
+
+    #[test]
+    fn a_counted_call_takes_room_from_those_that_wait() {
+        let limiter = RateLimiter::budget(2, 60 * SECOND);
+        limiter.count();
+        limiter.count();
+        let now = Instant::now();
+        assert!(limiter.reserve(now) > now + 59 * SECOND);
+    }
 }

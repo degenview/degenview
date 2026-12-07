@@ -8,7 +8,6 @@
 
 use crate::i18n::tr;
 use crate::model::chart::kind::ChartType;
-use degenview_market_core::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use std::time::Duration;
 
@@ -34,9 +33,11 @@ const CLOSE_TOLERANCE_MS: i64 = SECOND_MS;
 /// (Renko, Kagi, Line Break, Point & Figure, Range) closes a bar when the price has moved, which
 /// no countdown can promise. Heikin Ashi has one bar per source candle and counts down with it.
 /// A source whose candles are not cut on the UTC grid, or are not real-time bars, has no
-/// countdown either (see [`DataSource::counts_down_bars`]).
-pub fn eligible(chart_type: ChartType, source: DataSource) -> bool {
-    chart_type.is_time_based() && source.counts_down_bars()
+/// countdown either (see [`DataSource::counts_down_bars_of`]). A source that publishes no hours
+/// counts down only while it answers that the market is trading
+/// ([`DataSource::counts_down_only_while_said_open`]).
+pub fn eligible(chart_type: ChartType, source: DataSource, symbol: &str) -> bool {
+    chart_type.is_time_based() && source.counts_down_bars_of(symbol)
 }
 
 /// What is known of one chart at one instant.
@@ -45,6 +46,7 @@ pub struct CountdownInput<'a> {
     /// The type the chart draws (`ChartStyle::effective_type`).
     pub chart_type: ChartType,
     pub source: DataSource,
+    pub symbol: &'a str,
     pub timeframe: Timeframe,
     /// The newest candle of the market, which is the forming bar while the market is live.
     pub newest: Option<&'a Kline>,
@@ -56,6 +58,9 @@ pub struct CountdownInput<'a> {
     pub refresh_ms: i64,
     /// A replay cuts the chart at a past bar: the wall clock says nothing about it.
     pub replay: bool,
+    /// Whether a recent answer of the provider said the market is trading. Read only for a
+    /// source that [`DataSource::counts_down_only_while_said_open`].
+    pub said_open: bool,
 }
 
 /// The close of the forming bar and how far off it is.
@@ -68,31 +73,45 @@ pub struct Countdown {
 impl Countdown {
     /// The countdown to show, or `None` when it would mislead: a chart type or source without
     /// clock-cut bars, a replay, nothing loaded, data that stopped arriving, a provider whose
-    /// candles are not on the grid.
+    /// candles are not on the grid, a market that may be shut.
     pub fn resolve(input: &CountdownInput) -> Option<Self> {
-        if !eligible(input.chart_type, input.source) || input.replay {
+        if !eligible(input.chart_type, input.source, input.symbol) || input.replay {
             return None;
         }
+        if input.source.counts_down_only_while_said_open() && !input.said_open {
+            return None;
+        }
+        // A late market is still filling the bar it traded that long ago, so its hours and the
+        // close of its bar are read at the time its data has reached.
+        let market_ms = input.source.market_time_ms(input.symbol, input.now_ms);
+        // A market that is shut has no bar forming, whatever its last answer says.
+        if !input.source.trades_at(input.symbol, market_ms) {
+            return None;
+        }
+        let grid = input.source.market_grid(input.symbol);
         let newest = input.newest?;
         // A clock set back makes the last answer look as if it came from the future: as far from
         // now as it is out, it is not to be trusted either way.
         if input.data_age_ms?.abs() > input.refresh_ms * STALE_AFTER_REFRESHES {
             return None;
         }
-        let close_ms = next_bucket_start_ms(input.timeframe, input.now_ms);
+        let next_ms = grid.next_bucket_start_ms(input.timeframe, market_ms);
         // While the newest candle is the forming bar its own close must be where the grid puts
         // it; once the bar has rolled over, the candle is behind and only the clock speaks.
-        let forming = bucket_start_ms(input.timeframe, input.now_ms) == newest.open_time;
-        if forming && (newest.close_time + 1 - close_ms).abs() > CLOSE_TOLERANCE_MS {
+        let opened = grid.bucket_start_ms(input.timeframe, market_ms);
+        let forming = opened == newest.open_time;
+        if forming && (newest.close_time + 1 - next_ms).abs() > CLOSE_TOLERANCE_MS {
             return None;
         }
+        // A bar stops trading where its market shuts, which is not always where the next bucket
+        // opens: a week ends on Friday, and a grain's hour that begins at 14:00 at 14:20.
+        let close_ms = input.source.bar_end_ms(input.symbol, opened, next_ms);
         // A bar that has just opened has just under its length left, so the text of a bar of an
         // hour never reads `01:00:00` for the instant it opens in: the form a bar passes through
         // depends on its length alone.
-        let opened = bucket_start_ms(input.timeframe, input.now_ms);
         Some(Self {
             close_ms,
-            remaining_ms: (close_ms - input.now_ms).min(close_ms - opened - 1),
+            remaining_ms: (close_ms - market_ms).min(close_ms - opened - 1),
         })
     }
 
@@ -142,22 +161,4 @@ pub fn next_repaint(remaining_ms: i64) -> Duration {
         remaining % SECOND_MS + 1
     };
     Duration::from_millis(until.max(1) as u64)
-}
-
-/// The texts [`format`] gives at their widest for a bar of `timeframe`, which the axis is measured
-/// with so its width does not change as the digits do. A bar always has less than its length left
-/// ([`Countdown::resolve`]), so a bar of an hour reads `59:59` at most, one of a day `23:59:59`,
-/// and a longer one `6d 23h` as well.
-pub fn widest_texts(timeframe: Timeframe) -> Vec<String> {
-    let nominal = timeframe.nominal_ms();
-    if nominal > DAY_MS {
-        vec![
-            format(DAY_MS - 1),
-            format((nominal / DAY_MS - 1) * DAY_MS + 23 * HOUR_MS),
-        ]
-    } else if nominal > HOUR_MS {
-        vec![format(DAY_MS - 1)]
-    } else {
-        vec![format(HOUR_MS - 1)]
-    }
 }

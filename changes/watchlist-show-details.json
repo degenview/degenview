@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "The watchlist remembers your Show Details setting when you restart DegenView.",
+      "de": "Die Watchlist behält die Einstellung „Details anzeigen“ auch nach einem Neustart von DegenView bei.",
+      "es": "La lista de seguimiento conserva el ajuste «Mostrar detalles» al reiniciar DegenView.",
+      "ru": "Настройка «Показать подробности» в списке наблюдения сохраняется после перезапуска DegenView.",
+      "zh": "重启 DegenView 后，自选列表会保留你的“显示详情”设置。",
+      "hi": "DegenView रीस्टार्ट करने पर वॉचलिस्ट अब आपकी “विवरण दिखाएँ” सेटिंग याद रखती है।"
+    }
+  }
+]

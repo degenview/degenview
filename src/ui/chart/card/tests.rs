@@ -367,12 +367,13 @@ fn the_visible_change_uses_visible_closes_after_pan_and_zoom() {
         candle(95.0, 90.0),
         candle(115.0, 120.0),
     ];
-    let percent =
-        |count, offset| visible_price_move(&candles, count, offset, 0).map(|(_, percent)| percent);
+    let percent = |count, offset| {
+        visible_price_move(&candles, count, offset, 0, None).map(|(_, percent)| percent)
+    };
     assert_eq!(percent(2, 0.0), Some(30.0 / 90.0 * 100.0));
     assert_eq!(percent(2, 1.0), Some(-20.0 / 110.0 * 100.0));
     assert_eq!(percent(1, 0.0), None);
-    assert_eq!(visible_price_move(&[], 2, 0.0, 0), None);
+    assert_eq!(visible_price_move(&[], 2, 0.0, 0, None), None);
 }
 
 fn hourly(closes: &[f64]) -> Vec<Kline> {
@@ -715,11 +716,17 @@ fn gallery_of_the_stock_header() {
     }
 }
 
-/// The words the header paints for a stock whose company is known, in a card `width` wide.
-fn stock_header_words(width: f32) -> (Vec<String>, Vec<String>) {
+/// The words the header paints for a stock whose company is known, in a card `width` wide, and
+/// whether the company's name was cut short. Only the name: egui's own placeholder for an image
+/// that did not load (these screens install no loaders) is elided in the small source badge.
+fn stock_header_words(width: f32) -> (Vec<String>, bool) {
     use crate::ui::render_tests::Screen;
-    let (_, output) = stock_header_frame(width, "MSFT", "Microsoft Corporation");
-    (Screen::words(&output), Screen::truncated_text(&output))
+    let company = "Microsoft Corporation";
+    let (_, output) = stock_header_frame(width, "MSFT", company);
+    let cut = Screen::truncated_text(&output)
+        .iter()
+        .any(|text| text == company);
+    (Screen::words(&output), cut)
 }
 
 fn stock_header_frame(
@@ -778,12 +785,9 @@ fn a_stock_headers_suffix_gives_way_before_its_name_is_cut() {
         stage = now;
         seen[now] = true;
         if now < 2 {
-            assert!(
-                cut.is_empty(),
-                "the name was cut beside its suffix at {width}"
-            );
+            assert!(!cut, "the name was cut beside its suffix at {width}");
         }
-        if !cut.is_empty() {
+        if cut {
             seen[3] = true;
         }
     }
@@ -956,4 +960,185 @@ fn a_late_markets_header_words_explain_themselves() {
         .map(|_| Screen::words(&frame(Vec::new())))
         .any(|words| words.iter().any(|word| word == "Data is delayed"));
     assert!(said);
+}
+
+#[test]
+fn a_removed_script_releases_what_was_compiled_for_it() {
+    const SOURCE: &str = "//@version=6\nindicator(\"T\")\nplot(close)";
+    let compiled = |card: &ChartCard, id: u64| {
+        let instance = card.pine_instances().iter().find(|i| i.id == id);
+        Arc::downgrade(&card.declaration(instance.expect("on the chart")))
+    };
+    let mut card = ChartCard::default();
+    let removed = card.add_pine_instance(None, "A", SOURCE);
+    let kept = card.add_pine_instance(None, "B", SOURCE);
+
+    let first = compiled(&card, removed);
+    let second = compiled(&card, kept);
+    card.remove_pine_instance(removed);
+    assert!(first.upgrade().is_none());
+    assert!(second.upgrade().is_some());
+
+    card.set_pine_instances(Vec::new());
+    assert!(second.upgrade().is_none());
+
+    card.set_pine_source(Some(SOURCE.to_owned()));
+    let preview = compiled(&card, PREVIEW_INSTANCE);
+    card.set_pine_source(None);
+    assert!(preview.upgrade().is_none());
+}
+
+/// A "Latest" gauge card writes its reading itself, so only the index charts that draw a series,
+/// which have no price axis tag, write the value under their title.
+#[test]
+fn only_a_cmc_series_writes_its_value_under_the_title() {
+    use crate::ui::render_tests::Screen;
+    use degenview_market_core::market::cmc;
+    let candles = [point(0, 56.0)];
+    for (symbol, _) in cmc::CHART_TYPES {
+        let card = ChartCard::default();
+        let mut screen = Screen::new(egui::vec2(700.0, 60.0));
+        let output = screen.run(Vec::new(), |ui| {
+            card.header(
+                ui,
+                symbol,
+                DataSource::CoinMarketCap,
+                &candles,
+                false,
+                false,
+                &[],
+                &mut ChartCardAction::default(),
+                1,
+            );
+        });
+        let series = !cmc::is_latest(symbol);
+        let words = Screen::words(&output);
+        assert_eq!(
+            words.iter().any(|word| word == "56 / 100"),
+            series,
+            "{symbol}: {words:?}"
+        );
+        assert_eq!(card.header_height() > HEADER_HEIGHT, series, "{symbol}");
+    }
+}
+
+/// The header is drawn over the top of the plot, so a gauge keeps every word it writes below it.
+#[test]
+fn a_cmc_gauge_stays_clear_of_the_header() {
+    use crate::ui::render_tests::Screen;
+    use degenview_market_core::market::cmc::{self, Classification, LatestReading};
+    let reading = LatestReading {
+        value: 56.0,
+        classification: Classification::Greed,
+        yearly_high: Some((68.0, "2026-12-03".to_owned())),
+        yearly_low: Some((14.0, "2025-12-19".to_owned())),
+        altcoin_market_cap: Some(7.5e11),
+        history: (0..90)
+            .map(|day| (day * 86_400_000, (day % 100) as f64))
+            .collect(),
+    };
+    let mut card = ChartCard::default();
+    card.set_top_inset(HEADER_HEIGHT);
+    for symbol in [cmc::FEAR_GREED_LATEST, cmc::ALTCOIN_LATEST] {
+        for size in [
+            egui::vec2(360.0, 180.0),
+            egui::vec2(520.0, 260.0),
+            egui::vec2(900.0, 600.0),
+        ] {
+            let plot = Rect::from_min_size(egui::pos2(0.0, 0.0), size);
+            let mut screen = Screen::new(size);
+            let output = screen.run(Vec::new(), |ui| {
+                card.paint_gauge(ui, ui.painter(), plot, symbol, &reading);
+            });
+            for word in Screen::words(&output) {
+                let at = Screen::position_of(&output, &word).expect("drawn");
+                assert!(
+                    at.y >= HEADER_HEIGHT,
+                    "{symbol} at {size:?}: {word:?} at {at:?} is under the header"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_headers_handle_name_and_buttons_stand_on_one_line() {
+    use crate::ui::render_tests::Screen;
+    let _restore = theme::RestoreDefaultTheme;
+    let bar = candle(64_000.0, 64_348.0);
+    let mut card = ChartCard::default();
+    card.set_closable(true);
+    card.bar_change = BarChange::new(&bar, Some(64_000.0), theme::UP);
+    let candles = [bar];
+    // A wide card's header is one row; a narrow one wraps the change under the name.
+    for (width, rows) in [(500.0, 1), (230.0, 2)] {
+        let mut screen = Screen::new(egui::vec2(width, 60.0));
+        let mut output = None;
+        for _ in 0..4 {
+            let height = card.header_height();
+            output = Some(screen.run(Vec::new(), |ui| {
+                theme::sync(ui.ctx());
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ui, |ui| {
+                        ui.allocate_ui(egui::vec2(width, height), |ui| {
+                            card.header(
+                                ui,
+                                "BTC-USD",
+                                DataSource::Coinbase,
+                                &candles,
+                                false,
+                                false,
+                                &[],
+                                &mut ChartCardAction::default(),
+                                1,
+                            );
+                        });
+                    });
+            }));
+        }
+        assert_eq!(card.header_wraps.get(), rows == 2, "at {width}");
+        let (mut handle, mut name, mut glyphs) = (Vec::new(), None, Vec::new());
+        let (mut name_end, mut change_start) = (0.0_f32, None);
+        for clipped in output.expect("ran").shapes {
+            let rect = clipped.shape.visual_bounding_rect();
+            match &clipped.shape {
+                egui::Shape::Circle(circle) if circle.radius == 1.0 => handle.push(rect.center().y),
+                egui::Shape::Text(text) if text.galley.text() == "BTC-USD" => {
+                    name = Some(text.pos.y + text.galley.size().y / 2.0);
+                    name_end = text.pos.x + text.galley.size().x;
+                }
+                egui::Shape::Text(text) if text.galley.text().starts_with('+') => {
+                    change_start = Some(text.pos);
+                }
+                egui::Shape::Path(_) => glyphs.push(rect),
+                _ => {}
+            }
+        }
+        // The handle's two columns of three dots, centred on the middle pair.
+        let handle = handle.iter().sum::<f32>() / handle.len() as f32;
+        for (what, at) in [("handle", handle), ("name", name.expect("a name"))]
+            .into_iter()
+            .chain(glyphs.iter().map(|rect| ("button", rect.center().y)))
+        {
+            assert!(
+                (at - header_buttons::TITLE_LINE).abs() < 0.6,
+                "the {what} is at {at} at {width}"
+            );
+        }
+        // The star follows the title; only the cross is in the corner.
+        let star = glyphs
+            .iter()
+            .min_by(|a, b| a.left().total_cmp(&b.left()))
+            .expect("a star");
+        assert!(star.left() > name_end, "{star:?} over the name at {width}");
+        assert!(
+            star.right() < width - 40.0,
+            "{star:?} in the corner at {width}"
+        );
+        if rows == 1 {
+            let change = change_start.expect("the change on the title row");
+            assert!(star.right() < change.x, "{star:?} after the change");
+        }
+    }
 }

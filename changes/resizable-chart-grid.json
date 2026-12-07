@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Charts in a tab can be resized by dragging the edges between them, and a column with fewer charts now fills the whole height.",
+      "de": "Charts in einem Tab lassen sich durch Ziehen der Ränder zwischen ihnen in der Größe ändern, und eine Spalte mit weniger Charts füllt jetzt die ganze Höhe.",
+      "es": "Los gráficos de una pestaña se pueden redimensionar arrastrando los bordes entre ellos, y una columna con menos gráficos ocupa ahora toda la altura.",
+      "ru": "Графики на вкладке можно изменять в размере, перетаскивая границы между ними, а столбец с меньшим числом графиков теперь занимает всю высоту.",
+      "zh": "拖动图表之间的边缘即可调整标签页中图表的大小，图表较少的列现在会占满整个高度。",
+      "hi": "टैब के चार्ट के बीच के किनारे खींचकर उनका साइज़ बदला जा सकता है, और कम चार्ट वाला कॉलम अब पूरी ऊँचाई भरता है।"
+    }
+  }
+]

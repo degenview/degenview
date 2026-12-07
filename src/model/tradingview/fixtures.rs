@@ -66,6 +66,42 @@ pub fn sources(layout: &str, at_ms: i64, drawings: &[Value]) -> Fetched {
     }
 }
 
+/// `drawing` synced as TradingView's `SharingMode` says: 0 not, 1 in the layout, 2 globally.
+pub fn sharing(mut drawing: Value, mode: u8) -> Value {
+    drawing["state"]["sharingMode"] = mode.into();
+    drawing
+}
+
+/// A response of the globally synced drawings.
+pub fn global_sources(at_ms: i64, drawings: &[Value]) -> Fetched {
+    let map: serde_json::Map<String, Value> = drawings
+        .iter()
+        .map(|d| (d["id"].as_str().unwrap_or_default().to_owned(), d.clone()))
+        .collect();
+    Fetched {
+        at_ms,
+        folder: 0,
+        document: Document::GlobalSources {
+            json: json!({"success": true, "payload": {"sources": map}}).to_string(),
+        },
+    }
+}
+
+/// [`documents`] with one more trend line in each of TradingView's sync modes.
+pub fn documents_in_every_mode() -> Vec<Fetched> {
+    let mut documents = documents();
+    documents.push(sources(
+        "Ab",
+        70,
+        &[
+            sharing(trend_line("own"), 0),
+            sharing(trend_line("in-layout"), 1),
+        ],
+    ));
+    documents.push(global_sources(71, &[sharing(trend_line("everywhere"), 2)]));
+    documents
+}
+
 fn main_series(symbol: &str, interval: &str) -> Value {
     json!({
         "type": "MainSeries",
@@ -88,7 +124,7 @@ pub fn layout_page(layout: &str, at_ms: i64) -> Fetched {
                 {"type": "Study", "metaInfo": "RSI@tv-basicstudies-1",
                  "state": {"inputs": {"length": 14}}},
             ]}]},
-            {"panes": [{"sources": [main_series("BITSTAMP:ETHUSD", "60")]}]},
+            {"panes": [{"sources": [main_series("BITFINEX:ETHUSD", "60")]}]},
             {"panes": [{"sources": [main_series("NASDAQ:AAPL", "D")]}]},
         ],
     });

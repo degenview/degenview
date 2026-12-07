@@ -181,7 +181,7 @@ impl PineAlertSubscription {
         self.instance_id = Some(instance.id);
         self.script_id = instance.script_id.clone();
         self.script_name = instance.name.clone();
-        self.source = instance.source.clone();
+        self.source = instance.source.to_string();
         self.inputs = instance.inputs.clone();
         self.source_hash = source_hash;
         self.state = PineAlertState::Active;

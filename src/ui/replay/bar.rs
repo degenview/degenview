@@ -1261,7 +1261,7 @@ fn start_options(ui: &mut egui::Ui, actions: &mut Vec<ReplayBarAction>, armed: b
         let response = primary_button(
             ui,
             Glyph::Play,
-            tr!("Start"),
+            tr_c!("replay button", "Start"),
             true,
             tr!("Choose where the replay starts"),
             false,
@@ -1361,7 +1361,7 @@ fn start_group(ui: &mut egui::Ui, labels: bool, actions: &mut Vec<ReplayBarActio
         x += width;
         let response = ui.interact(
             segment,
-            ui.id().with(("replay-start", index)),
+            ui.scope_id().with(("replay-start", index)),
             Sense::click(),
         );
         let hovered = response.hovered();
@@ -1612,7 +1612,7 @@ mod tests {
                             resolved_interval: Some(ReplayInterval::FiveMinutes),
                             available_intervals: &available,
                         };
-                        egui::Panel::top(egui::Id::new(("bar", index)))
+                        egui::Panel::top(egui::Id::unique(("bar", index)))
                             .exact_size(preferred_height(engine.status, width, notice.is_some()))
                             .frame(egui::Frame::new().fill(theme::chrome()))
                             .show(ui, |ui| {

@@ -8,6 +8,7 @@
 mod tests;
 mod worker;
 
+use super::SeriesHold;
 use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
 use crate::pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
@@ -15,7 +16,6 @@ use crate::pine::logs::LogHistory;
 use crate::pine::outputs::rebase::BarMap;
 use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
 use crate::pine::syntax::token::Diagnostic;
-use crate::pine::time::bucket::seconds_of;
 use degenview_market_core::{Kline, Timeframe};
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
@@ -174,13 +174,16 @@ impl Declared {
 
 /// One instance's last run, cached so the chart does not recompile every frame.
 struct Run {
-    source: String,
+    source: Arc<str>,
     inputs: HashMap<String, StoredInput>,
     /// The series the run was started for: its output is of these bars.
     series: Series,
     /// The chart colours the script ran against; a change of app theme runs it again.
     theme: ChartTheme,
     worker: PineWorker,
+    /// The `request.*` series the worker's run reads, and until it has replayed those of the run
+    /// it replaced. Dropped with the run, which releases them.
+    held_series: SeriesHold,
     requested: Option<RunRevision>,
     /// The bars of that request: what the next result is computed over.
     requested_bars: Arc<Vec<Kline>>,
@@ -241,7 +244,8 @@ impl Run {
             (Some(computed), Some(map)) => Arc::new(
                 StyleOverrides::new(overrides.clone())
                     .apply(&computed.output)
-                    .on_bars(map),
+                    .on_bars(map)
+                    .index_fill_gaps(),
             ),
             _ => self
                 .declared
@@ -546,15 +550,20 @@ impl ChartRuns {
             .as_ref()
             .filter(|run| run.series == chart.series)
             .and_then(|run| run.last_valid.clone());
+        let held_series = previous
+            .as_ref()
+            .map(|run| run.held_series.succeeding())
+            .unwrap_or_default();
         let declared = previous.and_then(|run| run.declared);
         let worker = PineWorker::new(
             WorkerConfig {
                 theme: chart.theme,
-                source: instance.source.clone(),
+                source: instance.source.to_string(),
                 inputs: instance.input_values(),
                 symbol: chart.series.symbol.clone(),
                 bar_seconds: chart.series.bar_seconds,
-                timeframe_seconds: chart.series.timeframe.map(seconds_of),
+                timeframe: chart.series.timeframe,
+                series: held_series.clone(),
             },
             repaint.clone(),
         );
@@ -566,6 +575,7 @@ impl ChartRuns {
                 series: chart.series.clone(),
                 theme: chart.theme,
                 worker,
+                held_series,
                 requested: None,
                 requested_bars: Arc::default(),
                 generation: 0,
@@ -596,6 +606,12 @@ impl ChartRuns {
             });
         }
         self.handed.as_ref().expect("bars were just handed")
+    }
+
+    /// What keeps the series instance `id`'s run reads.
+    #[cfg(test)]
+    pub(crate) fn held_series_for_tests(&self, id: u64) -> Option<SeriesHold> {
+        self.runs.get(&id).map(|run| run.held_series.clone())
     }
 
     /// Which request instance `id`'s run is on.

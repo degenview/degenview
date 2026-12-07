@@ -26,7 +26,7 @@ pub enum Unmatched {
     NotFound,
     /// A formula, or something else that is not one market.
     Expression,
-    /// A stock, with no Alpaca key to search with.
+    /// A stock Yahoo Finance does not list, with no Alpaca key to search Alpaca with.
     NeedsKey,
     /// The providers could not be asked.
     Unreachable,
@@ -40,6 +40,12 @@ pub enum Match {
     Exact(Market),
     /// The same pair on another exchange.
     Substitute(Market),
+    /// The same stock from another provider than its exchange's own: Yahoo Finance for a US
+    /// stock Alpaca did not serve. `needs_key` when that was for want of an Alpaca key.
+    OtherProvider {
+        market: Market,
+        needs_key: bool,
+    },
     /// Picked by the person.
     Chosen(Market),
     /// Left out by the person.
@@ -50,7 +56,10 @@ pub enum Match {
 impl Match {
     pub fn market(&self) -> Option<&Market> {
         match self {
-            Self::Exact(market) | Self::Substitute(market) | Self::Chosen(market) => Some(market),
+            Self::Exact(market)
+            | Self::Substitute(market)
+            | Self::OtherProvider { market, .. }
+            | Self::Chosen(market) => Some(market),
             Self::Searching | Self::Skipped | Self::Unmatched(_) => None,
         }
     }

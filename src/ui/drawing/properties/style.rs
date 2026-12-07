@@ -93,7 +93,7 @@ impl DrawingProperties {
             if let Some(width) = card::card(ui, Icon::Sliders, tr!("Thickness"), None, |ui| {
                 number_field(
                     ui,
-                    Id::new("drawing-width"),
+                    Id::unique("drawing-width"),
                     f64::from(style.stroke.width),
                     1.0,
                     1.0..=max,
@@ -155,7 +155,7 @@ impl DrawingProperties {
                     card::card(ui, Icon::Sliders, tr!("Border thickness"), None, |ui| {
                         number_field(
                             ui,
-                            Id::new("drawing-border-width"),
+                            Id::unique("drawing-border-width"),
                             f64::from(style.border.width),
                             1.0,
                             1.0..=max,

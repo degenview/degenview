@@ -69,7 +69,8 @@ pub fn run_gui_with(
     ))?);
     #[cfg(not(target_os = "macos"))]
     let icon = ui::window::chrome::app_icon();
-    graphics::start(|graphics| {
+    let graphics_prefs = host::settings::graphics::load(&degenview_market_core::lock::lock(&store));
+    graphics::start(graphics_prefs, |graphics| {
         // The window is built afresh for each try: `run_native` takes its options and the app's
         // constructor by value, and a try that fails before the renderer exists never calls it.
         // Before the renderer starts: a driver that crashes while it is probed leaves no other trace.
@@ -85,10 +86,9 @@ pub fn run_gui_with(
                 .with_icon(icon.clone())
                 .with_inner_size([1.0, 1.0])
                 .with_position([-10_000.0, -10_000.0])
-                // The root is only the coordinator. Wayland cannot hide a window, so `degenview-eframe`
-                // (eframe with a Wayland fix) never presents a viewport asked to be hidden: the root
-                // stays unmapped.
-                // Elsewhere eframe still shows it for its first frame, and `DegenViewApp::ui` hides it.
+                // The root is only the coordinator and never shows: `degenview-eframe` leaves a
+                // window the app built hidden hidden (Wayland cannot hide one, so there it never
+                // presents it either).
                 .with_visible(false),
             ..Default::default()
         };

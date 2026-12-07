@@ -37,7 +37,7 @@ pub struct ImageSheet<'a> {
 /// Shows the sheet.
 pub fn show_image(ctx: &egui::Context, view: &ImageSheet) -> ImageSheetAction {
     let mut action = ImageSheetAction::None;
-    sheet::show(ctx, Id::new("image-sheet"), WIDTH, |ui| {
+    sheet::show(ctx, Id::unique("image-sheet"), WIDTH, |ui| {
         ui.add_space(f32::from(sheet::INSET));
         sheet::inset(ui, |ui| {
             sheet::header(
@@ -138,12 +138,12 @@ pub fn show_link(ctx: &egui::Context, view: LinkSheet) -> LinkSheetAction {
     };
     let hint = "https://x.com/name/status/…";
     let checked = check_link(view.text);
-    sheet::show(ctx, Id::new("link-sheet"), WIDTH, |ui| {
+    sheet::show(ctx, Id::unique("link-sheet"), WIDTH, |ui| {
         ui.add_space(f32::from(sheet::INSET));
         sheet::inset(ui, |ui| {
             sheet::header(ui, Icon::XLogo, title, subtitle, kit::ACCENT);
             ui.add_space(18.0);
-            let field = Id::new("link-sheet-field");
+            let field = Id::unique("link-sheet-field");
             let focused = ui.memory(|memory| memory.has_focus(field));
             kit::field_frame(focused).show(ui, |ui| {
                 let response = ui.add(
@@ -211,7 +211,7 @@ pub enum ConsentAction {
 /// Asks once whether links may be sent to X to fetch a preview.
 pub fn show_consent(ctx: &egui::Context) -> ConsentAction {
     let mut action = ConsentAction::None;
-    sheet::show(ctx, Id::new("link-consent-sheet"), WIDTH, |ui| {
+    sheet::show(ctx, Id::unique("link-consent-sheet"), WIDTH, |ui| {
         ui.add_space(f32::from(sheet::INSET));
         sheet::inset(ui, |ui| {
             sheet::header(

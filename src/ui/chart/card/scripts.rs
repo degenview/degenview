@@ -51,6 +51,13 @@ impl ChartCard {
             self.pine.remove(old.id);
         }
         self.instances = instances;
+        self.forget_absent_declarations();
+    }
+
+    /// Lets go of what was compiled for scripts no longer on the chart.
+    fn forget_absent_declarations(&self) {
+        self.declarations
+            .retain(|id| self.instances.iter().any(|instance| instance.id == id));
     }
 
     /// Applies a script to the chart, after the ones already there. Returns the new instance's id.
@@ -68,6 +75,7 @@ impl ChartCard {
     pub fn remove_pine_instance(&mut self, id: u64) {
         self.instances.retain(|instance| instance.id != id);
         self.pine.remove(id);
+        self.forget_absent_declarations();
     }
 
     /// Makes the change a person or an agent asked for. Returns whether any script differs.
@@ -214,17 +222,21 @@ impl ChartCard {
     pub fn set_pine_source(&mut self, source: Option<String>) {
         match source {
             Some(source) => match self.instances.first_mut() {
-                Some(instance) if instance.id == PREVIEW_INSTANCE => instance.source = source,
+                Some(instance) if instance.id == PREVIEW_INSTANCE => {
+                    instance.source = source.into()
+                }
                 _ => {
                     let mut instance =
                         PineInstance::new(PREVIEW_INSTANCE, None, "Preview", &source);
                     instance.set_input_values(&self.preview_inputs);
                     self.instances = vec![instance];
+                    self.forget_absent_declarations();
                     self.pine.stop_all();
                 }
             },
             None => {
                 self.instances.clear();
+                self.forget_absent_declarations();
                 self.pine.stop_all();
             }
         }
@@ -562,6 +574,7 @@ pub(super) fn draw_script_pane(
     visible: VisibleBars,
     slot_width: f32,
     x_for_index: &dyn Fn(i64) -> f32,
+    width_for: &dyn Fn(i64) -> f32,
     style: &CanvasStyle,
     tick_xs: &[f32],
     pointer: Option<Pos2>,
@@ -611,6 +624,7 @@ pub(super) fn draw_script_pane(
         },
         slot_width,
         x_for_index,
+        width_for,
         y_for: &y_for,
         // What hangs off a bar stands at that bar's price, read on the pane's own scale.
         price_y: &y_for,

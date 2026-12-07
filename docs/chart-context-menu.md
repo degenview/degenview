@@ -40,11 +40,13 @@ opens the menu; both axes open theirs with the tool still armed. Inferred, not s
 | --- | --- | --- |
 | Reset chart view ⌥R / Alt+R | Newest bars at the default spacing, autoscale on; linked charts follow. First row, as on TradingView, whose indicator-pane menu has no such row either. | `ChartCard::reset_view_for_user` |
 | Copy price *p* | Copies `p` as a bare number to the system clipboard. | `PriceFormat::plain` |
-| Paste ⌘V / Ctrl+V | Pastes copied drawings at the click. | `model::chart::clipboard`, `apply_drawing_commands` |
+| Paste ⌘V / Ctrl+V | Pastes copied drawings on the clicked chart (see Clipboard). | `model::chart::clipboard`, `apply_drawing_commands` |
 | Add alert on *SYMBOL* at *p*… | Opens the price-alert editor with the level and direction filled in. | `PriceAlertEditorState`, `SavePriceAlert` |
 | Sell limit / Buy stop / Buy limit / Sell stop @ *p* | Opens the order ticket on that side and type. | `PaperPanel::open_pending_ticket`, `TicketDraft::pending` |
 | Add order on *SYMBOL* at *p*… | Opens the full ticket with the price and the type the price suggests. | `PaperPanel::open_ticket` |
 | Lock / Unlock vertical cursor line by time | Pins a vertical line to the clicked time. | `ChartCard::time_lock` |
+| Duplicate chart | Adds a copy of the chart with its drawings, indicators, scripts and view. Alerts stay with the original. | `duplicate_chart`, `Chart::persisted` / `Chart::restored` |
+| Remove chart | Asks, then removes the chart. Only with another chart in the tab, whose header then has a ✕ for the same. | `confirm_chart_removal` |
 | Table view | Docks the bars and indicator values as a table under the charts. | `model::chart::table`, `ui::chart::table_view` |
 | Object tree | Docks the symbol, compared symbols, indicators, scripts, drawings and their groups as a list on the right (also the toolbar's layers button and Alt+O). | `model::chart::object_tree`, `ui::chart::object_tree` |
 | Session statistics | Docks a panel on the right that counts how often something happened on the chart's days, with N and a 95% interval. See [Session statistics](session-stats.md). | `model::session_stats`, `ui::chart::session_stats_view` |
@@ -90,10 +92,20 @@ system clipboard and keeps the copy for the menu's Paste. Pasting (menu or Cmd/C
 only that format: at most 4 MiB, 500 drawings and twice a brush's points, every drawing decoded
 and checked the way a saved chart's rows are, no rulers, no unreadable rows. Copy checks the same
 limits first (`DrawingClip::encode`) and puts nothing on either clipboard when they are passed. Anything else on the clipboard is ignored
-silently; a damaged DegenView payload is reported. A paste gets fresh ids, is unlocked and shown,
-moves every anchor by one time shift and one price shift (one price ratio on a log scale) so the
-first point lands on the click and the shapes keep their relationships, and is one undo step. A
-keyboard paste lands under the pointer of the chart it was last over.
+silently; a damaged DegenView payload is reported. A paste gets fresh ids and keeps what was
+locked or hidden so, and is one undo step. The pointer does not move it: Cmd/Ctrl+V goes to the
+chart the pointer was last over, the menu's Paste to the clicked chart, and there the drawings are
+placed as TradingView places them (`place_clip`, `ChartCard::plot_map`):
+
+| Pasted on | Anchors |
+| --- | --- |
+| Another chart of the same market | Times and prices as copied |
+| The chart they were copied from | The same place across the plot; prices 40 points higher on screen |
+| A chart of another market | The same place on screen, 40 points higher |
+
+The payload says where it was copied from (`from`: market, tab, chart) and where each anchor lay on
+that plot (`screen`, fractions of its size). Without them (an older build's copy), or on a chart
+not drawn yet, anchors stay as copied.
 
 ## Cursor time lock
 

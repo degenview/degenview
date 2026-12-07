@@ -2,6 +2,7 @@ use super::*;
 use crate::model::chart::kind::ChartGroup;
 use degenview_market_core::TimeUnit;
 use degenview_market_core::calendar::days_from_civil;
+use degenview_market_core::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 
 fn utc(year: i64, month: i64, day: i64, hour: i64, minute: i64, second: i64) -> i64 {
     days_from_civil(year, month, day) * DAY_MS
@@ -27,12 +28,14 @@ fn input<'a>(timeframe: Timeframe, newest: Option<&'a Kline>, now_ms: i64) -> Co
     CountdownInput {
         chart_type: ChartType::Candles,
         source: DataSource::Binance,
+        symbol: "BTCUSDT",
         timeframe,
         newest,
         now_ms,
         data_age_ms: Some(1_000),
         refresh_ms: 5_000,
         replay: false,
+        said_open: false,
     }
 }
 
@@ -286,7 +289,7 @@ fn price_based_types_have_no_countdown_and_heikin_ashi_has() {
             "{chart_type:?}"
         );
         assert_eq!(
-            eligible(chart_type, DataSource::Binance),
+            eligible(chart_type, DataSource::Binance, "BTCUSDT"),
             chart_type.is_time_based()
         );
     }
@@ -310,52 +313,38 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Gate,
             DataSource::Mexc,
             DataSource::Bitvavo,
+            DataSource::Bitstamp,
             DataSource::Hyperliquid,
             DataSource::DexScreener,
             DataSource::Oanda,
+            DataSource::Biquote,
         ]
     );
 }
 
 #[test]
-fn the_axis_is_measured_with_the_widest_text_of_each_form() {
-    assert_eq!(widest_texts(Timeframe::MINUTE_5), ["59:59"]);
-    assert_eq!(widest_texts(Timeframe::HOUR_1), ["59:59"]);
-    assert_eq!(
-        widest_texts(Timeframe::new(4, TimeUnit::Hour).unwrap()),
-        ["23:59:59"]
+fn biquote_publishes_no_hours_so_it_counts_down_only_while_said_open() {
+    let four_hours = Timeframe::new(4, TimeUnit::Hour).unwrap();
+    let now = utc(2026, 11, 27, 22, 30, 0);
+    // Its market shut inside this bar, so the newest candle is still the one of now.
+    let forming = candle(four_hours, now);
+    let counts = |source, said_open| {
+        Countdown::resolve(&CountdownInput {
+            source,
+            said_open,
+            ..input(four_hours, Some(&forming), now)
+        })
+        .is_some()
+    };
+    assert!(counts(DataSource::Biquote, true));
+    assert!(
+        !counts(DataSource::Biquote, false),
+        "the market may be shut"
     );
-    assert_eq!(widest_texts(Timeframe::DAY_1), ["23:59:59"]);
-    assert_eq!(widest_texts(Timeframe::WEEK_1), ["23:59:59", "6d 23h"]);
-}
-
-#[test]
-fn no_text_is_wider_than_the_one_the_axis_is_measured_with() {
-    let width = |text: &str| text.chars().count();
-    for timeframe in [
-        Timeframe::SECOND_1,
-        Timeframe::MINUTE_5,
-        Timeframe::HOUR_1,
-        Timeframe::new(4, TimeUnit::Hour).unwrap(),
-        Timeframe::DAY_1,
-        Timeframe::WEEK_1,
-        Timeframe::MONTH_1,
-        Timeframe::YEAR_1,
-    ] {
-        let widest = widest_texts(timeframe).iter().map(|text| width(text)).max();
-        // Walk a bar: its first instant, its last, and some between.
-        let start = bucket_start_ms(timeframe, utc(2026, 11, 25, 13, 7, 9));
-        let end = next_bucket_start_ms(timeframe, start);
-        for at in [start, start + 1, start + (end - start) / 3, end - 1] {
-            let text = Countdown::resolve(&input(timeframe, Some(&candle(timeframe, at)), at))
-                .expect("counts")
-                .text();
-            assert!(
-                Some(width(&text)) <= widest,
-                "{timeframe:?} at {at}: {text}"
-            );
-        }
-    }
+    assert!(
+        counts(DataSource::Binance, false),
+        "a market that never shuts is not asked"
+    );
 }
 
 #[test]
@@ -368,4 +357,168 @@ fn a_years_short_last_period_counts_down_to_the_next_years_first() {
         Countdown::resolve(&input(three_weeks, Some(&newest), utc(2026, 1, 4, 0, 0, 0)))
             .expect("counts");
     assert_eq!(countdown.text(), format(DAY_MS));
+}
+
+/// A candle of the forex day, as the fold makes it.
+fn forex_candle(
+    symbol_source: DataSource,
+    symbol: &str,
+    timeframe: Timeframe,
+    at_ms: i64,
+) -> Kline {
+    let grid = symbol_source.market_grid(symbol);
+    let open_time = grid.bucket_start_ms(timeframe, at_ms);
+    Kline {
+        close_time: grid.next_bucket_start_ms(timeframe, open_time) - 1,
+        ..candle(timeframe, open_time)
+    }
+}
+
+/// What is left of the bar `symbol` is filling when its data has reached `market_ms`: the clock of
+/// a late market is that much further on.
+fn yahoo_remaining(symbol: &str, timeframe: Timeframe, market_ms: i64) -> Option<i64> {
+    let now_ms = 2 * market_ms - DataSource::Yahoo.market_time_ms(symbol, market_ms);
+    let newest = forex_candle(DataSource::Yahoo, symbol, timeframe, market_ms);
+    Countdown::resolve(&CountdownInput {
+        source: DataSource::Yahoo,
+        symbol,
+        ..input(timeframe, Some(&newest), now_ms)
+    })
+    .map(|count| count.remaining_ms)
+}
+
+#[test]
+fn a_yahoo_future_and_pair_count_down_but_a_stock_does_not() {
+    let candles = ChartType::Candles;
+    assert!(eligible(candles, DataSource::Yahoo, "GC=F"));
+    assert!(eligible(candles, DataSource::Yahoo, "EURUSD=X"));
+    assert!(!eligible(candles, DataSource::Yahoo, "AAPL"));
+    assert!(!eligible(candles, DataSource::Yahoo, "^GSPC"));
+    assert!(!eligible(ChartType::Renko, DataSource::Yahoo, "GC=F"));
+}
+
+#[test]
+fn the_bar_of_a_pair_closes_on_the_forex_day() {
+    // Wednesday 14 January 2026, 10:07:09 UTC: 05:07:09 in New York. A 4h bar of the forex day
+    // opens at 01:00 New York and closes at 05:00... the next opens at 09:00 New York (14:00 UTC).
+    let now = utc(2026, 1, 14, 10, 7, 9);
+    let four_hours = Timeframe::new(4, TimeUnit::Hour).unwrap();
+    assert_eq!(
+        yahoo_remaining("EURUSD=X", four_hours, now),
+        Some(utc(2026, 1, 14, 14, 0, 0) - now)
+    );
+    // The UTC grid would have said 12:00.
+    assert_ne!(
+        yahoo_remaining("EURUSD=X", four_hours, now),
+        Some(utc(2026, 1, 14, 12, 0, 0) - now)
+    );
+    // A day closes at 17:00 New York: 22:00 UTC.
+    assert_eq!(
+        yahoo_remaining("GC=F", Timeframe::DAY_1, now),
+        Some(utc(2026, 1, 14, 22, 0, 0) - now)
+    );
+}
+
+#[test]
+fn a_week_of_a_pair_closes_on_friday_evening() {
+    // Wednesday 14 January 2026; the week closes on Friday 16 January at 17:00 New York.
+    let now = utc(2026, 1, 14, 10, 0, 0);
+    assert_eq!(
+        yahoo_remaining("EURUSD=X", Timeframe::WEEK_1, now),
+        Some(utc(2026, 1, 16, 22, 0, 0) - now)
+    );
+}
+
+#[test]
+fn nothing_counts_down_while_the_market_is_shut() {
+    // Saturday 17 January 2026.
+    let saturday = utc(2026, 1, 17, 12, 0, 0);
+    assert_eq!(
+        yahoo_remaining("EURUSD=X", Timeframe::HOUR_1, saturday),
+        None
+    );
+    assert_eq!(yahoo_remaining("GC=F", Timeframe::HOUR_1, saturday), None);
+    // Sunday 18 January: the pair opens at 17:00 New York (22:00 UTC), the future at 18:00.
+    let sunday = utc(2026, 1, 18, 22, 30, 0);
+    assert!(yahoo_remaining("EURUSD=X", Timeframe::HOUR_1, sunday).is_some());
+    assert_eq!(yahoo_remaining("GC=F", Timeframe::HOUR_1, sunday), None);
+    assert!(yahoo_remaining("GC=F", Timeframe::HOUR_1, utc(2026, 1, 18, 23, 30, 0)).is_some());
+    // The future's daily break, Wednesday 22:00 to 23:00 UTC, while the pair trades through it.
+    let break_ms = utc(2026, 1, 14, 22, 30, 0);
+    assert_eq!(yahoo_remaining("GC=F", Timeframe::HOUR_1, break_ms), None);
+    assert!(yahoo_remaining("EURUSD=X", Timeframe::HOUR_1, break_ms).is_some());
+}
+
+#[test]
+fn a_late_future_counts_down_the_bar_it_is_still_filling() {
+    // Wednesday 14 January 2026, 10:07 UTC. Gold's data has reached 09:57, in the hour from 09:00;
+    // the pair's is current, in the hour from 10:00.
+    let now = utc(2026, 1, 14, 10, 7, 0);
+    for (symbol, filling_since, left) in [
+        ("GC=F", utc(2026, 1, 14, 9, 0, 0), 3 * MINUTE_MS),
+        ("EURUSD=X", utc(2026, 1, 14, 10, 0, 0), 53 * MINUTE_MS),
+    ] {
+        let newest = forex_candle(DataSource::Yahoo, symbol, Timeframe::HOUR_1, filling_since);
+        let count = Countdown::resolve(&CountdownInput {
+            source: DataSource::Yahoo,
+            symbol,
+            ..input(Timeframe::HOUR_1, Some(&newest), now)
+        })
+        .expect("counts");
+        assert_eq!(count.remaining_ms, left, "{symbol}");
+    }
+}
+
+#[test]
+fn a_grains_bar_stops_where_its_market_shuts() {
+    // Wednesday 14 January 2026, 19:02 UTC: 14:02 in New York. Corn shuts for the afternoon at 14:20,
+    // so the hour that began at 14:00 has 18 minutes left, not 58.
+    let now = utc(2026, 1, 14, 19, 2, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, now),
+        Some(utc(2026, 1, 14, 19, 20, 0) - now)
+    );
+    // Gold trades on to the hour's end.
+    assert_eq!(
+        yahoo_remaining("GC=F", Timeframe::HOUR_1, now),
+        Some(utc(2026, 1, 14, 20, 0, 0) - now)
+    );
+    // The day's last trade is at 14:20, the week's on Friday at 14:20.
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::DAY_1, now),
+        Some(utc(2026, 1, 14, 19, 20, 0) - now)
+    );
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::WEEK_1, now),
+        Some(utc(2026, 1, 16, 19, 20, 0) - now)
+    );
+    // 09:40 in New York: the hour from 09:00 had no trading before 09:30 and runs to 10:00.
+    let morning = utc(2026, 1, 14, 14, 40, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, morning),
+        Some(utc(2026, 1, 14, 15, 0, 0) - morning)
+    );
+    // Between its sessions there is nothing to count: 15:00 in New York.
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, utc(2026, 1, 14, 20, 0, 0)),
+        None
+    );
+}
+
+#[test]
+fn a_bar_that_trades_on_after_a_pause_counts_down_to_its_own_end() {
+    // Corn rests from 08:45 to 09:30 New York. The three hour bar from 08:00 to 11:00 trades again
+    // and runs to 11:00 (16:00 UTC): at 10:00 an hour is left, not the 00:00 the pause would give.
+    let three_hours = Timeframe::new(3, TimeUnit::Hour).unwrap();
+    let now = utc(2026, 1, 14, 15, 0, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", three_hours, now),
+        Some(utc(2026, 1, 14, 16, 0, 0) - now)
+    );
+    // Before the pause the same bar still ends at 11:00, as the market is shut at 08:45 only.
+    let early = utc(2026, 1, 14, 13, 20, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", three_hours, early),
+        Some(utc(2026, 1, 14, 16, 0, 0) - early)
+    );
 }

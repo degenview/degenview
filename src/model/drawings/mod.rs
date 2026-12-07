@@ -9,9 +9,12 @@
 pub mod favorites;
 pub mod filing;
 pub mod groups;
+pub mod layers;
 pub mod market;
+pub mod patch;
 pub mod regression;
 pub mod style;
+pub mod synced;
 pub mod template;
 pub mod tool;
 
@@ -32,6 +35,7 @@ use crate::model::pattern::cycle::CycleKind;
 use crate::model::pattern::elliott::WaveKind;
 use degenview_market_core::Timeframe;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 /// The most vertices one drawing may hold: a safety limit on memory and rendering, far above
 /// anything drawn by hand.
@@ -735,8 +739,8 @@ impl Geometry {
     }
 
     /// `self`, just edited from `original`, brought back to what its tool can be: a horizontal
-    /// line keeps its time and a vertical one its price (the handle slid along the line), and a
-    /// flat channel's level edge keeps its time at the middle of the sloped one.
+    /// line keeps its time and a vertical one its price (the handle slid along the line), and
+    /// the parts that follow other anchors are lined up again.
     pub fn constrain(&mut self, original: &Self) {
         match (&mut *self, original) {
             (Self::HorizontalLine { at }, Self::HorizontalLine { at: before }) => {
@@ -745,11 +749,21 @@ impl Geometry {
             (Self::VerticalLine { at }, Self::VerticalLine { at: before }) => {
                 at.price = before.price;
             }
-            (Self::FlatChannel { a, b, c }, _) => {
+            _ => {}
+        }
+        self.align_followers();
+    }
+
+    /// Puts each time that follows other anchors back where they are: a flat channel's level
+    /// edge in the middle of the sloped one, a signpost's plate on its anchor's bar and a
+    /// position's stop under its target. Handles are drawn at these times.
+    fn align_followers(&mut self) {
+        match self {
+            Self::FlatChannel { a, b, c } => {
                 c.time_ms = a.time_ms / 2 + b.time_ms / 2 + (a.time_ms % 2 + b.time_ms % 2) / 2;
             }
-            (Self::Signpost { anchor, label }, _) => label.time_ms = anchor.time_ms,
-            (Self::Position { target, stop, .. }, _) => stop.time_ms = target.time_ms,
+            Self::Signpost { anchor, label } => label.time_ms = anchor.time_ms,
+            Self::Position { target, stop, .. } => stop.time_ms = target.time_ms,
             _ => {}
         }
     }
@@ -1639,6 +1653,18 @@ impl Drawing {
         }
     }
 
+    /// Moves anchor `index` to `anchor`, keeping the drawing what its tool can be (see
+    /// [`Geometry::constrain`]). An index the drawing does not have changes nothing.
+    pub fn set_anchor(&mut self, index: usize, anchor: Anchor) {
+        let before = self.geometry().cloned();
+        if let Some(slot) = self.anchors_mut().into_iter().nth(index) {
+            *slot = anchor;
+        }
+        if let (Some(geometry), Some(before)) = (self.geometry_mut(), before) {
+            geometry.constrain(&before);
+        }
+    }
+
     /// The geometry of a shape drawing.
     pub fn geometry(&self) -> Option<&Geometry> {
         match self {
@@ -1703,6 +1729,14 @@ pub enum DrawingCommand {
         id: u64,
         name: String,
     },
+    /// Shares the drawing `id` as far as `reach`, or makes it the chart's own again. It takes
+    /// `new_id` when that moves it between the chart's own and the shared ones, which are
+    /// numbered apart; else `new_id` is `id`.
+    Share {
+        id: u64,
+        new_id: u64,
+        reach: Option<synced::Reach>,
+    },
     /// The user's own name for a drawing, by the id it is stored with; empty takes it away.
     RenameDrawing {
         id: u64,
@@ -1758,6 +1792,20 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 drawings.retain(|d| d.stored_id() != id);
                 changed |= drawings.len() != before && !ruler;
             }
+            DrawingCommand::Share { id, new_id, reach } => {
+                let Some(slot) = drawings
+                    .iter_mut()
+                    .find(|d| d.id() == id && d.filing().is_some())
+                else {
+                    continue;
+                };
+                let mut shared = slot.clone().with_id(new_id);
+                if let Some(filing) = shared.filing_mut() {
+                    filing.reach = reach;
+                }
+                changed |= *slot != shared;
+                *slot = shared;
+            }
             DrawingCommand::Reorder { ids, step } => {
                 let ids: Vec<u64> = ids
                     .into_iter()
@@ -1795,6 +1843,44 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
         groups::supersede(&was, drawings);
     }
     changed
+}
+
+/// The drawings `commands` move among `drawings`, as opposed to those they only pass.
+pub fn moved_by(commands: &[DrawingCommand], drawings: &[Drawing]) -> HashSet<u64> {
+    let mut moved = HashSet::new();
+    let mut take = |items: &[groups::Item]| {
+        for item in items {
+            match item {
+                groups::Item::Drawing(id) => {
+                    moved.insert(*id);
+                }
+                groups::Item::Group(group) => moved.extend(
+                    drawings
+                        .iter()
+                        .filter(|d| {
+                            d.filing()
+                                .is_some_and(|f| f.groups.iter().any(|claim| claim.id == *group))
+                        })
+                        .map(Drawing::stored_id),
+                ),
+            }
+        }
+    };
+    for command in commands {
+        match command {
+            DrawingCommand::Reorder { ids, .. } => {
+                take(
+                    &ids.iter()
+                        .copied()
+                        .map(groups::Item::Drawing)
+                        .collect::<Vec<_>>(),
+                );
+            }
+            DrawingCommand::Group { items, .. } | DrawingCommand::Move { items, .. } => take(items),
+            _ => {}
+        }
+    }
+    moved
 }
 
 /// Takes the list a group operation made; `None` is a refusal. Returns whether it differs.
@@ -1878,6 +1964,10 @@ pub mod lenient {
             .ok()
             .filter(drawing_is_sane)
             .map(|mut drawing| {
+                // Rows saved with a follower left behind are lined up again.
+                if let Some(geometry) = drawing.geometry_mut() {
+                    geometry.align_followers();
+                }
                 // A damaged or crafted row does not bring in a name the app would not type.
                 if let Some(filing) = drawing.filing_mut() {
                     filing.sanitize();
@@ -2647,6 +2737,20 @@ mod tests {
             };
             assert_eq!(*made, variant);
         }
+    }
+
+    #[test]
+    fn a_stored_position_with_its_stop_left_behind_is_lined_up_on_load() {
+        let mut stored = Drawing::sample(
+            Tool::LongPosition,
+            1,
+            &[anchor(0, 100.0), anchor(9_000, 110.0), anchor(9_000, 95.0)],
+            Tool::LongPosition.default_style(),
+        )
+        .unwrap();
+        stored.anchors_mut()[2].time_ms = 20_000;
+        let read = lenient::read(serde_json::to_value(&stored).unwrap());
+        assert_eq!(read.anchors()[2], anchor(9_000, 95.0));
     }
 
     #[test]

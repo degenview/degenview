@@ -42,12 +42,15 @@ fn scale(logarithmic: bool) -> PriceScale {
 fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projection<'a> {
     Projection {
         plot: PLOT,
+        header_bottom: scale.top,
         pixels_per_point: 2.0,
         format: PriceFormat::AUTO,
         scale,
         times: TimeIndex::new(data, None),
+        market: data,
         start: 0,
         slot_width: 100.0,
+        widths: None,
         lead: 0.0,
         measure: super::TextMeasure::for_tests(),
     }
@@ -134,6 +137,86 @@ fn trend_line(id: u64, locked: bool) -> Drawing {
         Tool::TrendLine.default_style(),
         locked,
     )
+}
+
+#[test]
+fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
+    for tool in [
+        Tool::LongPosition,
+        Tool::ShortPosition,
+        Tool::Rectangle,
+        Tool::TrendLine,
+    ] {
+        let data = candles();
+        let scale = scale(false);
+        let proj = projection(&data, &scale);
+        let anchors = [
+            anchor(120_000, 100.0),
+            anchor(300_000, 110.0),
+            anchor(300_000, 95.0),
+        ];
+        let count = if matches!(tool, Tool::LongPosition | Tool::ShortPosition) {
+            3
+        } else {
+            2
+        };
+        let original = Drawing::build(tool, 7, &anchors[..count], tool.default_style()).unwrap();
+        let moved = edit::edited(
+            &original,
+            Part::Body,
+            pos2(300.0, 220.0),
+            pos2(360.0, 240.0),
+            anchor(0, 0.0),
+            &proj,
+        );
+        let stored = vec![original.clone()];
+        let mut frame = DrawingFrame::new(&stored, Tool::Cursor, None, 8);
+        let mut layer = DrawingLayer {
+            gesture: Some(Gesture::Edit(Edit {
+                originals: vec![original],
+                currents: vec![moved.clone()],
+                part: Part::Body,
+                press: pos2(300.0, 220.0),
+            })),
+            ..Default::default()
+        };
+        layer.finish_drag(None, Modifiers::NONE, &mut frame, &proj);
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(RawInput::default(), |ui| {
+            layer.paint(ui.painter(), &proj, &frame);
+        });
+        output.textures_delta.clear();
+        assert_eq!(
+            layer.cache[&7].drawing, moved,
+            "{tool:?} must not flash back to the original"
+        );
+        let commands = std::mem::take(&mut frame.commands);
+        drop(frame);
+        let mut committed = stored;
+        crate::model::drawings::apply_commands(&mut committed, commands);
+        assert_eq!(committed, vec![moved]);
+    }
+}
+
+#[test]
+fn dragging_a_body_uses_the_pointer_position_on_release() {
+    let mut rig = Rig::new();
+    rig.drawings = vec![trend_line(7, false)];
+    rig.selected = vec![7];
+    rig.settle();
+    let from = rig.body(7);
+    let original = rig.drawings[0].clone();
+    let to = from + vec2(80.0, 35.0);
+    rig.move_to(from);
+    rig.press(from);
+    rig.move_to(from + vec2(30.0, 10.0));
+    rig.frame(vec![
+        Event::PointerMoved(to),
+        rig.button(to, false, PointerButton::Primary),
+    ]);
+    let expected = edit::edited(&original, Part::Body, from, to, anchor(0, 0.0), &rig.proj());
+    assert_eq!(rig.drawings[0], expected);
+    assert_eq!(rig.undo_steps, 1);
 }
 
 #[test]
@@ -471,7 +554,7 @@ impl Rig {
         let release = std::mem::take(&mut self.release_next);
         let mut output = self.ctx.run_ui(input, |ui| {
             if let Some(cover) = cover {
-                egui::Area::new(egui::Id::new("cover"))
+                egui::Area::new(egui::Id::unique("cover"))
                     .order(egui::Order::Foreground)
                     .fixed_pos(cover.min)
                     .show(ui.ctx(), |ui| ui.allocate_rect(cover, Sense::click()));
@@ -546,7 +629,7 @@ impl Rig {
         let screen = self.screen_of(id);
         let toolbar = self
             .ctx
-            .memory(|memory| memory.area_rect(egui::Id::new("drawing-toolbar")))
+            .memory(|memory| memory.area_rect(egui::Id::unique("drawing-toolbar")))
             .map(|rect| rect.expand(10.0));
         body_point(&screen, toolbar)
     }
@@ -2127,7 +2210,7 @@ fn the_toolbar_floats_over_a_selection_only_while_nothing_is_in_progress() {
     let id = rig.rect_with(0.0);
     rig.selected = vec![id];
     rig.settle();
-    let toolbar = egui::Id::new("drawing-toolbar");
+    let toolbar = egui::Id::unique("drawing-toolbar");
     let shown = |rig: &Rig| rig.ctx.memory(|memory| memory.area_rect(toolbar)).is_some();
     assert!(shown(&rig), "a selected drawing has its toolbar");
     let bounds = rig.screen_of(id).bounds;
@@ -2570,5 +2653,30 @@ fn gallery_of_the_selection_and_the_editor() {
         rig.tool = Tool::Cursor;
         rig.selected = vec![rig.last().id()];
         shoot(&mut rig, name, Vec::new());
+    }
+}
+
+#[test]
+fn a_shape_held_square_on_a_wide_slot_keeps_a_bar_of_width() {
+    // The fourth bar trades far more than the rest: its slot is several steps of an ordinary
+    // one, which used to swallow the step to the next bar and drop the point back on the first.
+    let mut data = candles();
+    data[3].volume = 1000.0;
+    let widths =
+        crate::model::chart::viewport::BarWidths::by_volume(data.iter().map(|bar| bar.volume))
+            .expect("volume");
+    let scale = scale(false);
+    let proj = Projection {
+        widths: Some(std::sync::Arc::new(widths)),
+        ..projection(&data, &scale)
+    };
+    let from = pos2(proj.x_at_index(3.0), 200.0);
+    assert!(proj.width_at(3.0) > 2.0 * proj.slot_width, "a wide slot");
+    for (toward, index) in [(1.0, 4.0), (-1.0, 2.0)] {
+        let held = proj.on_column(from, pos2(from.x + 30.0 * toward, 230.0));
+        assert!(
+            (held.x - proj.x_at_index(index)).abs() < 0.01,
+            "{toward}: {held:?}"
+        );
     }
 }

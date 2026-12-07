@@ -5,6 +5,7 @@
 //! nothing left in it is gone, as on TradingView, and everything that already carries drawings
 //! (undo, the per-market sets, layouts, the clipboard, iCloud) carries their groups with them.
 
+use super::synced::Reach;
 use serde::{Deserialize, Serialize};
 
 /// The most groups one inside another, TradingView's own limit.
@@ -39,11 +40,24 @@ pub struct Filing {
     /// The groups it is in, the outermost first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<GroupTag>,
+    /// Where it is stacked among shared drawings ([`super::layers`]); absent on a chart that
+    /// shows none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z: Option<i64>,
+    /// How far a shared drawing is shared, so a copy of it, a menu or an undo knows; `None` for a
+    /// chart's own. Never written: a shared drawing's row says it ([`super::synced::Scope`]).
+    #[serde(skip)]
+    pub reach: Option<Reach>,
 }
 
 impl Filing {
     pub fn is_empty(&self) -> bool {
-        self.name.is_empty() && self.groups.is_empty()
+        !self.is_filed() && self.z.is_none()
+    }
+
+    /// Whether the user named the drawing or put it in a group.
+    pub fn is_filed(&self) -> bool {
+        !self.name.is_empty() || !self.groups.is_empty()
     }
 
     /// Brings what was read from outside within the limits the app keeps.
@@ -73,6 +87,17 @@ pub fn clean_name(name: &str) -> String {
         .collect::<String>()
         .trim_end()
         .to_owned()
+}
+
+impl Filing {
+    /// Moves the drawing into groups of its own, one new group per old one named in `renamed`:
+    /// a copy of grouped drawings makes new groups, not more members of the copied ones.
+    pub fn regroup(&mut self, renamed: &mut std::collections::HashMap<u64, u64>) {
+        for tag in &mut self.groups {
+            tag.id = *renamed.entry(tag.id).or_insert_with(new_group_id);
+            tag.rev = 0;
+        }
+    }
 }
 
 /// A new group's id. Random, so two computers making a group at once do not make one group.

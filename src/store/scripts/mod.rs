@@ -25,7 +25,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub const COMPILER_VERSION: &str = "pine-local-10";
+pub const COMPILER_VERSION: &str = "pine-local-11";
 #[cfg(target_os = "macos")]
 pub const ID_ATTRIBUTE: &str = "es.nico.degenview.script-id";
 const MAX_REVISIONS: usize = 100;
@@ -389,6 +389,7 @@ impl ScriptStore {
         }
         script.source = source.to_owned();
         script.modified_at_ms = now;
+        self.keep_stored_favorite(&mut script);
         script.compile_record = Some(ScriptCompileRecord {
             source_hash: hash_source(source),
             compiler_version: COMPILER_VERSION.to_owned(),
@@ -428,6 +429,7 @@ impl ScriptStore {
         self.rename_file(id, &clean)?;
         script.name = clean;
         script.modified_at_ms = now_ms();
+        self.keep_stored_favorite(&mut script);
         self.write_record(&Record::of(&script))?;
         self.metadata.insert(id.to_owned(), script.clone());
         self.save_index()?;
@@ -442,8 +444,20 @@ impl ScriptStore {
             .get_mut(id)
             .ok_or(ScriptStoreError::MissingScript)?;
         script.is_favorite = favorite;
-        let record = Record::of(script);
+        let fresh = Record::of(script);
+        // Only the star changes: the rest of the record may be newer than this store's last scan.
+        let mut record: Record = read_json(&self.record_path(id)).unwrap_or(fresh);
+        record.is_favorite = favorite;
         self.write_record(&record)
+    }
+
+    /// Takes the star from the record on disk before `script` is written over it: another
+    /// `ScriptStore` (the chart's indicator picker, sync) may have changed it since this one last
+    /// scanned.
+    fn keep_stored_favorite(&self, script: &mut LocalScript) {
+        if let Some(record) = read_json::<Record>(&self.record_path(&script.id)) {
+            script.is_favorite = record.is_favorite;
+        }
     }
 
     pub fn save_draft(&mut self, draft: &ScriptDraft) -> Result<()> {

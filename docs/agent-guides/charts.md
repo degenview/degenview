@@ -35,9 +35,11 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 ## The header over the plot
 
 - Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it
-  after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset`. It is one row
-  (`ChartCard::header_height`), two where the change wraps under the title or an index writes its
-  value there. It shows no price: the axis tag and the values line do.
+  after the body in `workspace/grid/mod.rs`, via `ChartCard::set_top_inset`. It is one row
+  (`ChartCard::header_height`), two where the change wraps under the title or a CoinMarketCap index
+  series writes its value there. A "Latest" gauge card (`card::body::draws_gauge`) writes its
+  reading itself, in the plot below the header (`ChartCard::paint_gauge`), so its header does not.
+  The header shows no price: the axis tag and the values line do.
   `PriceScale.top`/`height` start below it (`view`'s `top_inset`): bars clear it by default, may be
   panned under. Plot, grid, clip and pointer areas are the whole card.
 - Top-anchored items (values line, indicator legend, compare readouts, replay pick tag and badge, logs-range tag,
@@ -133,8 +135,8 @@ Read [chart overlays](../chart-overlays.md) first.
 
 ## Drawings
 
-- Pinned to time+price. **Per market:** a chart's `drawings` are the set of the market it shows; the
-  other markets' sets wait in `parked_drawings` and are saved with it (`MarketDrawings`, each drawing
+- Pinned to time+price. **Per market:** a chart's `drawings` (`ChartDrawings`) read as the set of the
+  market it shows; the other markets' sets wait inside it and are saved with it (`MarketDrawings`, each drawing
   names its `market`). Never write code that reads or sets a chart's saved drawings as one list: go
   through `Chart::stored_drawings` / `set_stored_drawings` (docs/drawing-tools.md). Brush and ruler have own variants; every other tool (trend line, Fibonacci
   included) is `Drawing::Shape { geometry: Geometry, style, text, locked, hidden, visibility }`. New
@@ -192,6 +194,9 @@ Read [chart overlays](../chart-overlays.md) first.
   older build strips it and syncs the stripped copy over yours. Table:
   [iCloud Sync](../icloud-sync.md#newer-versions).
 - Main pane only; use the chart's drawn bars (constructed, replay-cut), never index candles directly.
+  Exception: what says whether the price reached a level (position, forecast) reads
+  `Projection::market`, the market's candles; select them by time, as their indexes are not the
+  drawn bars'.
 - Text/note/content tools ([Annotation tools](../annotation-tools.md)) add: size boxes with
   `Projection.measure` (painting context), never guess. Nothing painted at the click spot → needs
   `Screen.hit`. Screen-fixed tools (pinned table) have no anchors, move via `edit::translate`.
@@ -245,7 +250,9 @@ Read [chart overlays](../chart-overlays.md) first.
   included, reports a `model::pine::command::ScriptCommand`; it never writes the card's list.
   Restoring a saved chart (`set_pine_instances`) is not a change.
 - Undo: one typed stack (`Snapshot`) of drawings, or indicators and scripts. Bulk changes = one
-  `apply_drawing_commands` batch or one `remember_indicators` entry.
+  `apply_drawing_commands` batch or one `remember_indicators` entry. It keeps `STEP_LIMIT` steps:
+  push only through `UndoHistory`. A script step copies the chart's instances, so heavy data in
+  them is shared, as `PineInstance::source` (`Arc<str>`) is.
   [Chart context menus](../chart-context-menu.md).
 
 ## Snapshots

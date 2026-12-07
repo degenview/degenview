@@ -1,5 +1,5 @@
 //! Portfolio cards on the chart grid: the header (an icon badge, the title and the portfolio it
-//! covers, a star, a remove button) and a body per kind. A card paints a `CardData` it is handed
+//! covers, a star beside the title, a remove button) and a body per kind. A card paints a `CardData` it is handed
 //! and never reaches for the ledger, the network or the database, so every state (loading,
 //! empty, privacy) is a function of that value.
 //!
@@ -19,6 +19,7 @@ use crate::model::portfolio::card::{CardData, CardKind, PortfolioCard};
 use crate::model::portfolio::format::Tone;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::ui::accessibility;
+use crate::ui::chart::card::header_buttons;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
@@ -88,14 +89,14 @@ pub fn header(
     action: &mut ChartCardAction,
 ) {
     let width = ui.available_width();
-    // Handle, badge, star and remove button take this much; the rest is the title.
-    let title_width = (width - 10.0 - 28.0 - 27.0 * 2.0 - 24.0).max(60.0);
+    // Handle, badge and remove button take this much; the rest is the title and its star.
+    let title_width = (width - 10.0 - 28.0 - header_buttons::corner_reach(true) - 24.0).max(60.0);
     ui.allocate_ui_with_layout(
         Vec2::new(width, HEADER_HEIGHT),
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            ui.dnd_drag_source(egui::Id::new(("chart-drag", drag_id)), drag_id, |ui| {
+            ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
                 let (rect, _) = ui.allocate_exact_size(Vec2::new(10.0, 20.0), Sense::hover());
                 let color = theme::text_secondary().gamma_multiply(0.7);
                 for x in [-2.0, 2.0] {
@@ -114,15 +115,27 @@ pub fn header(
             ui.vertical(|ui| {
                 ui.set_width(title_width);
                 ui.spacing_mut().item_spacing.y = 1.0;
-                ui.add(
-                    egui::Label::new(kit::text(
-                        card.kind.display_title(),
-                        13.0,
-                        kit::SEMIBOLD,
-                        theme::text_primary(),
-                    ))
-                    .truncate(),
-                );
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 3.0;
+                    ui.scope(|ui| {
+                        ui.set_max_width(title_width - 3.0 - header_buttons::SIZE);
+                        ui.add(
+                            egui::Label::new(kit::text(
+                                card.kind.display_title(),
+                                13.0,
+                                kit::SEMIBOLD,
+                                theme::text_primary(),
+                            ))
+                            .truncate(),
+                        );
+                    });
+                    let tip = if is_favorite {
+                        tr!("Remove from Favorites")
+                    } else {
+                        tr!("Add to Favorites")
+                    };
+                    header_buttons::star(ui, is_favorite, tip, watchlists, action);
+                });
                 ui.add(
                     egui::Label::new(kit::text(
                         scope,
@@ -135,40 +148,8 @@ pub fn header(
             });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if icons::button(
-                    ui,
-                    Icon::Xmark,
-                    27.0,
-                    theme::text_secondary(),
-                    tr!("Remove Chart"),
-                )
-                .clicked()
-                {
+                if header_buttons::corner(ui, true) {
                     action.remove_requested = true;
-                }
-                ui.spacing_mut().item_spacing.x = 4.0;
-                let (star, color, tip) = if is_favorite {
-                    (
-                        Icon::StarFill,
-                        theme::text_primary(),
-                        tr!("Remove from Favorites"),
-                    )
-                } else {
-                    (Icon::Star, theme::text_secondary(), tr!("Add to Favorites"))
-                };
-                let favorite = icons::button(ui, star, 27.0, color, tip);
-                favorite.context_menu(|ui| {
-                    ui.label(egui::RichText::new(tr!("Add to Watchlist")).small().weak());
-                    for list in watchlists {
-                        let mut included = list.contains_market;
-                        if ui.checkbox(&mut included, &list.name).changed() {
-                            action.watchlist_change = Some((list.id, included));
-                            ui.close();
-                        }
-                    }
-                });
-                if favorite.clicked() {
-                    action.toggle_favorite = true;
                 }
             });
         },
@@ -181,7 +162,7 @@ pub fn header(
 /// portfolio access (a test, or before the app wires it). Returns whether the card was clicked.
 pub fn body(ui: &mut Ui, card: &mut PortfolioCard, data: Option<&CardData>, chart_id: u64) -> bool {
     let size = ui.available_size().max(Vec2::splat(1.0));
-    let id = ui.id().with(("portfolio-card", chart_id));
+    let id = ui.scope_id().with(("portfolio-card", chart_id));
     // Allocated first so the controls drawn after it win the pointer where they overlap.
     let (area, response) = ui.allocate_exact_size(size, Sense::click());
     let painter = ui.painter_at(area);
@@ -246,11 +227,7 @@ pub fn body(ui: &mut Ui, card: &mut PortfolioCard, data: Option<&CardData>, char
     if card.kind.has_range() {
         paint_controls(ui, controls, id, card, data);
     }
-    accessibility::label_as(
-        response.clone(),
-        egui::WidgetType::Panel,
-        describe(card, data),
-    );
+    accessibility::label_as(response.clone(), egui::Role::Pane, describe(card, data));
     drop(painter);
     response.clicked()
 }
@@ -586,10 +563,10 @@ mod tests {
     #[test]
     fn the_reveal_eases_from_nothing_to_everything() {
         let ctx = egui::Context::default();
-        let id = Id::new("reveal-test");
+        let id = Id::unique("reveal-test");
         let first = reveal(&ctx, id, 10.0);
         assert!(first < 0.05, "an entrance starts at rest, got {first}");
         // A different id starts its own entrance.
-        assert!(reveal(&ctx, Id::new("other"), 10.0) < 0.05);
+        assert!(reveal(&ctx, Id::unique("other"), 10.0) < 0.05);
     }
 }

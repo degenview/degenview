@@ -15,6 +15,7 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Gate => egui::include_image!("../../../assets/source_logos/gateio.svg"),
         DataSource::Mexc => egui::include_image!("../../../assets/source_logos/mexc.svg"),
         DataSource::Bitvavo => egui::include_image!("../../../assets/source_logos/bitvavo.svg"),
+        DataSource::Bitstamp => egui::include_image!("../../../assets/source_logos/bitstamp.svg"),
         DataSource::Hyperliquid => {
             egui::include_image!("../../../assets/source_logos/hyperliquid.svg")
         }
@@ -26,6 +27,7 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Yahoo => egui::include_image!("../../../assets/source_logos/yahoo.svg"),
         DataSource::Oanda => egui::include_image!("../../../assets/source_logos/oanda.svg"),
         DataSource::Tiingo => egui::include_image!("../../../assets/source_logos/tiingo.svg"),
+        DataSource::Biquote => egui::include_image!("../../../assets/source_logos/biquote.svg"),
         DataSource::Polymarket => {
             egui::include_image!("../../../assets/source_logos/polymarket.png")
         }

@@ -113,6 +113,8 @@ pub(super) struct Harness {
     pub(super) error: Option<ProviderError>,
     pub(super) scale_mode: PriceScaleMode,
     pub(super) source: DataSource,
+    /// The market the chart is of; `BTCUSDT` unless a test needs one with traits of its own.
+    pub(super) symbol: &'static str,
     /// The time of the next frame in seconds, for what waits on it (a tooltip's delay).
     pub(super) clock: f64,
     /// The pointer as last told to egui: a still pointer sends no event, as in a real window.
@@ -153,6 +155,7 @@ impl Harness {
             error: None,
             scale_mode: PriceScaleMode::Regular,
             source: DataSource::Binance,
+            symbol: "BTCUSDT",
             clock: 0.0,
             sent: None,
             button: None,
@@ -220,6 +223,7 @@ impl Harness {
         }
         let mut pointer = ChartPointer::default();
         let source = self.source;
+        let symbol = self.symbol;
         let picking = self.picking;
         let (card, candles, replay_active, crosshair, error, scale_mode) = (
             &mut self.card,
@@ -243,7 +247,7 @@ impl Harness {
             };
             pointer = card.body(
                 ui,
-                "BTCUSDT",
+                symbol,
                 candles,
                 false,
                 error,
@@ -3142,4 +3146,21 @@ pub(super) fn is_time_label(text: &str) -> bool {
             "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
         ]
         .contains(&text)
+}
+
+#[test]
+fn a_scroll_button_moves_a_fifth_of_the_plot_over_uneven_slots() {
+    use crate::model::chart::viewport::{BarAxis, BarWidths};
+    // The older bars are several units wide: a fifth of the plot is far fewer of them.
+    let widths =
+        BarWidths::by_volume((0..500).map(|index| if index < 200 { 1000.0 } else { 10.0 }))
+            .expect("volume");
+    let axis = BarAxis::new(500, 0, Some(&widths));
+    let mut card = ChartCard::default();
+    card.viewport.horizontal.right_offset = 350.0;
+    let visible = card.viewport.horizontal.visible;
+    let edge = axis.right_edge(350.0);
+    card.apply_navigation(NavAction::ScrollLeft, axis);
+    let moved = edge - axis.right_edge(card.viewport.horizontal.right_offset);
+    assert!((moved - (visible / 5) as f64).abs() < 1e-6, "{moved}");
 }

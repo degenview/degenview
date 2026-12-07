@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Long position and Short position drawings shade the trade's profit or loss from where price reaches the entry, and count the target or stop only after that.",
+      "de": "Die Zeichnungen Long-Position und Short-Position schattieren Gewinn oder Verlust des Trades ab dem Punkt, an dem der Kurs den Einstieg erreicht, und werten Ziel oder Stop erst danach.",
+      "es": "Los dibujos Posición larga y Posición corta sombrean la ganancia o pérdida de la operación desde que el precio alcanza la entrada, y solo cuentan el objetivo o el stop a partir de ahí.",
+      "ru": "Инструменты «Длинная позиция (Long)» и «Короткая позиция (Short)» закрашивают прибыль или убыток сделки с момента, когда цена достигает входа, и учитывают цель или стоп только после этого.",
+      "zh": "多头仓位和空头仓位绘图会从价格触及入场价处开始为交易盈亏着色，并且只在此之后判定止盈或止损。",
+      "hi": "“लॉन्ग पोज़िशन” और “शॉर्ट पोज़िशन” ड्रॉइंग अब कीमत के एंट्री तक पहुँचने के बाद से ट्रेड का मुनाफ़ा या घाटा रंग से दिखाती हैं, और टारगेट या स्टॉप उसके बाद ही गिनती हैं।"
+    }
+  }
+]

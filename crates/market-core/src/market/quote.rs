@@ -56,6 +56,12 @@ pub struct SourceQuote {
     pub volume_24h: Option<f64>,
     pub volume_kind: Option<VolumeKind>,
     pub timestamp_ms: Option<i64>,
+    /// `timestamp_ms` is when the source answered, not when `price` was traded, which may be long
+    /// before (Bitstamp's ticker). The price is shown, and no price alert judges it by that time.
+    pub trade_time_unknown: bool,
     /// The price outside the regular session, from a source whose markets have one.
     pub extended: Option<ExtendedQuote>,
+    /// The source says the market is shut, so the price is its last one. False where a source
+    /// says nothing: its sessions are then known by [`crate::DataSource::market_grid`].
+    pub market_closed: bool,
 }

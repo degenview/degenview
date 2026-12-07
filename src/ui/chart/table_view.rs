@@ -261,7 +261,7 @@ fn header(
         let title = feed.title(*column);
         let response = ui.interact(
             cell,
-            ui.id().with(("table-header", title.as_str())),
+            ui.scope_id().with(("table-header", title.as_str())),
             if sortable {
                 Sense::click()
             } else {
@@ -416,11 +416,7 @@ fn paint_row(
         }
     }
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(
-            egui::WidgetType::Label,
-            true,
-            crate::i18n::join_list(&summary),
-        )
+        egui::WidgetInfo::labeled(egui::Role::Label, true, crate::i18n::join_list(&summary))
     });
 }
 

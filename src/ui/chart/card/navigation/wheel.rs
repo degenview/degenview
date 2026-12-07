@@ -109,6 +109,7 @@ mod tests {
             delta,
             phase: TouchPhase::Move,
             modifiers,
+            source: eframe::egui::MouseWheelSource::Unknown,
         }
     }
 

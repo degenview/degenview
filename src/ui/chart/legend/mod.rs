@@ -465,7 +465,7 @@ fn show_row(
         paint_resting(Some(ui), painter, row, &rest, place, look);
         return;
     }
-    let id = Id::new(("legend-row", chart_id, row.key));
+    let id = Id::unique(("legend-row", chart_id, row.key));
     let hover = pill(painter, row, room, look);
     let resting = Rect::from_min_size(place.min, vec2(rest.width(row).min(room), place.height()));
     let pill = Rect::from_min_size(
@@ -482,7 +482,11 @@ fn show_row(
         resting
     };
     let focused = ui.memory(|memory| memory.focused()).is_some_and(|focus| {
-        focus == id || hover.buttons.iter().any(|button| focus == id.with(*button))
+        focus == id
+            || hover
+                .buttons
+                .iter()
+                .any(|button| focus == kit::child_button_id(id, *button))
     });
     let under_pointer = ui.rect_contains_pointer(reach);
     let selected = live.selected == Some(row.key);
@@ -568,7 +572,7 @@ fn show_button(
     outcome: &mut Outcome,
 ) {
     let response = ui
-        .interact(slot, row_id.with(button), Sense::click())
+        .interact(slot, kit::child_button_id(row_id, button), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(
         response,
@@ -654,7 +658,11 @@ fn show_toggle(
     if live.interactive {
         outcome.covered.push(rect);
         let response = ui
-            .interact(rect, Id::new(("legend-toggle", chart_id)), Sense::click())
+            .interact(
+                rect,
+                Id::unique(("legend-toggle", chart_id)),
+                Sense::click(),
+            )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let response = crate::ui::accessibility::label(response, label).on_hover_text(label);
         hovered = response.hovered() || response.has_focus();

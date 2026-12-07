@@ -30,7 +30,7 @@ use crate::pine::debug::{
 };
 use crate::pine::logs::LogHistory;
 use crate::store::SharedStore;
-use degenview_market_core::Kline;
+use degenview_market_core::{Kline, Timeframe};
 
 use marks::{BreakpointMark, DebugMarks, GutterEvent, MarkKind, StopMark};
 use state::{DebugStates, KEY, ScriptDebugState, StoredBreakpoint};
@@ -45,8 +45,8 @@ pub struct DebugFeed {
     /// `chart.left_visible_bar_time` and `chart.right_visible_bar_time` sees.
     pub visible_range: Option<(i64, i64)>,
     pub theme: ChartTheme,
-    /// The length of the preview chart's timeframe, in Pine's seconds.
-    pub timeframe_seconds: Option<f64>,
+    /// The preview chart's timeframe.
+    pub timeframe: Option<Timeframe>,
     /// "BTCUSDT · 1D": shown beside the bar context.
     pub label: String,
 }
@@ -594,9 +594,11 @@ impl DebugPanel {
         let mut config = DebugConfig::new(source, feed.symbol, feed.bars, feed.now_ms);
         config.inputs = feed.inputs;
         config.theme = Some(feed.theme);
-        config.timeframe_seconds = feed.timeframe_seconds;
+        config.timeframe = feed.timeframe;
         config.libraries = libraries;
-        config.security_data = Some(Box::new(crate::host::pine::KlineSecurityDataProvider));
+        config.security_data = Some(Box::new(
+            crate::host::pine::KlineSecurityDataProvider::default(),
+        ));
         config.breakpoints = self.state.specs();
         config.watches = self.state.watches.clone();
         config.stop_on_entry = mode == StartMode::Entry;

@@ -31,6 +31,7 @@ against SQLite, and every sync problem leaves the app fully usable.
 | Watchlist flags | one record, `watchlist.flags` | colour marks per market; follows the Watchlists switch and merges key by key |
 | Saved layouts | one per layout | without drawings, `last_opened`, `autosave` (per Mac) |
 | Drawings | one per drawing, keyed `layout.chart.drawing` | only inside saved layouts, never the tab session |
+| Shared drawings | one per drawing (`syncdrawing`) | shown on every chart of their market, in one layout or in all; see [Shared drawings](#shared-drawings) |
 | Pictures | one per distinct picture, keyed by the hash of its bytes (`drawingasset`) | see [Pictures](#pictures); never deleted |
 | Chart / drawing templates, custom editor themes | one each | built-in presets and themes live in code; editor themes follow the Templates switch ([Editor themes](editor-themes.md)) |
 | Pine scripts | one per script, content inline | no drafts, no revisions; unmodified bundled examples are skipped |
@@ -42,7 +43,7 @@ against SQLite, and every sync problem leaves the app fully usable.
 Never synced: market and icon caches, portfolio valuation history, which paper account or
 portfolio is selected, live paper quotes, webhook endpoints and their Keychain secrets, API keys, **live trading** (broker credentials, orders sent and not yet confirmed, and how to trade: a Mac must never act on another Mac's live orders, and a trading credential never leaves the Mac it was entered on), MCP clients/tokens/port and the MCP activity log, Pine alert subscriptions
 (they bind device-local chart ids), the open tabs and windows, alert runtime state and history,
-snapshot consent and the snapshot providers' API keys and tokens, `content.prefs` (whether a Post card may fetch a preview from X), and `drawing.favoritesBar` (where the favorite tools' bar sits and whether it is hidden: it suits one screen), and `chart.keptTimeframes` (this Mac's record of unlinked chart timeframes, against older builds). Every document table and `setting` key is classified in
+snapshot consent and the snapshot providers' API keys and tokens, `content.prefs` (whether a Post card may fetch a preview from X), `drawing.favoritesBar` (where the favorite tools' bar sits and whether it is hidden: it suits one screen), `chart.keptTimeframes` (this Mac's record of unlinked chart timeframes, against older builds), `indicatorPicker.recents` (what was used last on this computer), `indicatorPicker.chartSection` and `indicatorPicker.editorSection` (the sidebar section each picker was left on), and `setup.seen` (which [Setup Assistant](setup-assistant.md) steps were shown on this Mac: a key or an account belongs to one computer). Every document table and `setting` key is classified in
 `src/sync/record/policy.rs`, and a test fails when one is added without a decision; unclassified means
 local.
 
@@ -70,6 +71,9 @@ SettingsPage ← SyncView ← SyncHost (app thread: apply, actions)   ──mpsc
   batches tagged with the account they belong to, clears an entry only when the cloud accepted
   that exact `seq`, retries with backoff per failure kind (honouring server retry-after), and
   saves the engine checkpoint only after a fetched batch was applied.
+  A custom zone saves a batch whole, so one failing record fails the rest with
+  `batchRequestFailed`: those are sent again, with nothing shown. A change blocked as too large is
+  tried once more by each new app version.
 * **Apply** (`src/sync/engine/apply/`, one file per record kind) writes one fetched batch in one transaction. Each remote row is
   checked against this version's own model first; a table holding a row this version cannot read
   is never rewritten; what cannot be applied is kept in `sync_inbox`, never dropped.
@@ -110,7 +114,9 @@ Private database, zone `DegenViewZone`, **one record type `DegenViewSyncRecord`*
 entity never need a manual schema deploy. `recordName = <kind>.<id>`, deterministic from the
 entity's identity, so repeated uploads and downloads hit the same record. Plain fields:
 `schemaVersion`, `entityType`, `revision`, `originDevice`, `payloadSize`. Encrypted
-(`encryptedValues`): `payload` (JSON), `modifiedAtMs`. A record this build cannot read when it
+(`encryptedValues`): `payload` (JSON), `modifiedAtMs`. A Mac that saves over a cloud
+version it conflicted with numbers its save above that version's `revision`, because a Mac holding
+the higher number discards a lower one as stale. A record this build cannot read when it
 arrives (a kind it does not know, `unknown_type`, or a schema above its own, `newer_schema`) is kept
 untouched in the inbox. An update that teaches it to read the record applies it: `apply_batch` looks at
 those entries again on every apply, and a launch with any waiting (after the first sync) asks for one
@@ -180,6 +186,26 @@ content drawings reaching the other Mac exactly as drawn; `sync/record/validate/
 records). Not verified: a real CloudKit transfer of a
 picture, and a record near the size limit.
 
+## Shared drawings
+
+A drawing that is not tied to one chart is its own row in `synced_drawing` and its own record
+(`EntityKind::SyncedDrawing`, prefix `syncdrawing`, category Layouts):
+`{ id, scope, market, z, drawing }`, `scope` being `"global"` or `{"layout": id}`
+(`model::drawings::synced`). The id is random, from 2^32 up, so it never meets a chart's own counter.
+
+* **Rows one at a time.** Store and apply read and write single rows. A row a newer version wrote
+  (a scope this one does not know) is not shown, not written over, and blocks no other row; a record
+  like it waits in the inbox.
+* **Merge.** The later edit wins; an edit beats a delete.
+* **Layouts.** Deleting a layout removes what is shared within it, on every Mac. A layout that comes
+  back because it was edited brings them back. A drawing for a layout this Mac does not hold yet is
+  stored and waits.
+* **Deletes are not held** for confirmation however many go at once (removing every drawing is an
+  ordinary action), except those that go with layouts whose delete is held.
+* **Older builds** keep the records in their inbox and do not show the drawings.
+
+Tested on `MockCloud` (`sync/tests/synced.rs`). Not verified: a real CloudKit round trip.
+
 ## Newer versions
 
 What an older build does with data a newer one wrote, and the rules a change has to follow so that
@@ -195,7 +221,7 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A new kind of paper journal note (`order_retired`, `position_retired`: [currency checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
 | A market on a venue the older build lacks, in a watchlist, price alert, portfolio or paper account | The record from iCloud is kept in the inbox as `invalid` and applied after an update. A **downgrade on the same Mac** cannot read that whole table (`documents_strict`): for watchlists, none of the lists, and nothing is overwritten. Every venue added has this effect. |
 | A new record kind (as pictures were), or a higher `SCHEMA_VERSION` | Kept in the inbox, applied by the first launch that reads it (see above). |
-| A new tool, magnet or cursor value in `drawing.prefs` (and the values-tooltip switch) | That one option falls back to its default; the others are kept. (The fallback is then what this build saves.) An older build that re-saves the setting leaves out the `cursor` it does not know, and that copy syncs back. |
+| A new tool, magnet or cursor value in `drawing.prefs` (and the values-tooltip switch) | That one option falls back to its default; the others are kept. (A save writes only the options changed, so what this build cannot read stays stored.) An older build that re-saves the setting leaves out the `cursor` it does not know, and that copy syncs back. |
 | A default style (`drawing.defaults`) or a template for a new tool | **Not read at all**: both are read whole, so one entry for a tool this build lacks leaves them unreadable. The build then refuses to change defaults or templates ("Default styles could not be read ...") and leaves them as written. Drawings are unaffected. Every new tool has this effect, once a default or a template is saved for it. |
 
 Groups have no record of their own. Every drawing record carries the claims about its groups, and
@@ -214,6 +240,11 @@ A chart's compared markets (`overlays` in the layout's chart rows, [chart overla
 are the same: no marker, dropped by an older build that re-saves the layout, which makes a "conflict
 from" copy. The field is left out of a row while it is empty, so a layout that compares nothing is
 unchanged for older builds.
+
+So are the chart grid's sizes (`sizes` in a layout, `width` and `heights` in a column): an even grid
+writes none, and an older build that re-saves a resized layout makes it even again.
+
+Sync symbol (`sync.symbol`, written only while on) is dropped the same way.
 
 A chart's own timeframe (`timeframe` in a chart row, `sync.timeframe` false) is also dropped by an
 older build. The newer build that wrote it restores it, in what the app reads, from its local
@@ -303,15 +334,51 @@ list that is not built yet.
 
 **Edit beats delete**: if the stale Mac changed the item, the item comes back everywhere, and a
 layout brings its drawings back with it. Deleting at least five items and over half of a kind in
-one write is *held* for explicit confirmation instead of propagating. A delete is never sent
-before the session has completed a fetch, so an edit made elsewhere is seen first.
+one write is *held* for explicit confirmation instead of propagating.
+
+The rule holds for a delete still queued on this Mac too:
+
+* A delete is sent only after a fetch asked for *after* it was queued has been applied, with no
+  other fetch still unanswered, so an edit made elsewhere is seen first. The queue asks for that
+  fetch itself. Each `fetch` carries an id that its answer returns, so a late answer from before
+  an account change, a new engine or the delete does not count. A checkpoint the replaced engine
+  reports is not saved. Uploads still on their way when the
+  core stops waiting for them (a new engine, an account change) get new queue positions, so a late
+  answer cannot be taken for the next send's.
+* Only a fetch that succeeded counts. The bridge reports `fetch_complete` after `fetchChanges`
+  returns without an error, not on `didFetchChanges`, which `CKSyncEngine` also sends for a failed
+  fetch. A failed one is `fetch_error`, apart from every other error. While no fetch succeeds,
+  deletes stay queued and a Mac that has not joined is not asked to; uploads go on. Settings shows
+  the error for a cause that cannot pass by itself at once, and for others (not a lost network,
+  which reads "Waiting for the network") after three failures in a row.
+* The engine fetches every zone of the database. The bridge takes records and deletions from its
+  own zone only.
+* A fetched record that this Mac has a delete queued for is compared with what was last synced.
+  Unchanged, the delete stands (a catch-up from scratch hands back records nobody touched).
+  Changed, or written by a newer version, the delete is withdrawn and the record applied.
+* A layout brought back this way also brings back its drawings, and a portfolio its transactions.
+  This Mac no longer holds them, so it drops their deletes and fetches everything again from the
+  start. That fetch stays owed (`sync.refetch`, with `sync.revived_portfolios` naming the
+  portfolios) until it has been applied, across quits, and no delete is sent meanwhile. A drawing
+  or transaction deleted on its own just before its layout or portfolio comes back with it. A
+  drawing or transaction edit alone does not bring back a deleted layout or portfolio.
+* If a delete that was already on its way is confirmed for something that is back, it is uploaded
+  again.
 
 iCloud does not replay old deletions to a device whose checkpoint is too old. So a Mac whose
 checkpoint expired, or that has not fetched for 60 days, starts from scratch, and once that
-catch-up completes, anything it holds that iCloud no longer lists is treated as deleted elsewhere
+catch-up succeeds, anything it holds that iCloud no longer lists is treated as deleted elsewhere
 (removed if unedited, kept and uploaded again if edited). If that would remove more than 20 items
 and over a quarter of what is synced, it removes nothing and says so: that looks like a problem,
 not a clean-up.
+
+A catch-up keeps everything this Mac knows iCloud holds: what a fetch listed, what this Mac's own
+upload put there, and what a refused upload returned. An upload made during a catch-up is not
+necessarily listed by any fetch. The catch-up is owed (`sync.refetch`, as above) until its removals
+are applied, so after a quit it starts over, and no delete is sent meanwhile.
+What to remove is worked out only once everything fetched before it is applied, and an upload
+confirmed while a removal waits to be applied keeps the item. Nothing from an engine being replaced
+counts as listed.
 
 ### Alerts
 
@@ -367,7 +434,37 @@ layouts and watchlists that point at them) are rewritten to the form the old tag
 was running now names another Mac, so it waits for the user to take it over. Not verified on two real
 Macs; open tabs' portfolio cards may fall back to All Portfolios after the move. *Delete my iCloud data* is a separate, typed-confirmation action that only
 targets the bound account and forgets the binding only after iCloud confirms; other Macs pause and
-offer to upload again.
+offer to upload again. The question is kept (`sync.cloud_data_deleted`) until answered, because
+iCloud reports a deleted zone only once per checkpoint, and a catch-up from scratch in progress is
+dropped: an empty zone is not every item deleted one by one. A joined Mac whose upload finds no zone
+fetches first, which may bring a deletion or an encrypted-data reset it had not heard. Then, if it
+still counts items as confirmed in iCloud, the data was deleted and it pauses with the same question
+(this covers a Mac that already fetched past the news); otherwise the zone is made. A fetch or an
+error reporting the zone missing is judged the same way at once. Zone changes are sent as soon as
+they are asked for, dropped whatever comes of it, and one found in the engine's saved state at start
+is dropped too: carried out later, it would remake deleted data, or delete it.
+
+Data deleted and then uploaded again before a Mac looks. On CloudKit such a Mac is told nothing of
+the deletion and is only listed the new records, so on its own it would see ordinary changes, and a
+catch-up from scratch (60 days away, or an expired checkpoint) would remove what the new data lacks.
+The data therefore carries an identity: one record, `setting.sync.dataset` (`DATASET_RECORD`), whose
+payload is `{"id": ...}`. A Mac that is joined and has no `sync_state.dataset_id` uploads one after a
+fetch has completed (`dataset_change`, staged under the reserved `DATASET_SEQ`, create-only, so two
+Macs that make one at once end with the first: the other gets a conflict and adopts that id). A Mac
+that finds a marker adopts its id when it has none; when it knew another id it pauses with the
+"iCloud data was deleted" question (`pause_for_deleted_data`) and removes nothing, and what the rest of that
+fetch brings is dropped (every batch that arrives while the question is open). Answering "upload again" clears the id (`reset_sync_data`), so the Mac takes up
+whatever is there and makes a marker if there is none; "Use iCloud's data" does the same. A reset of
+encrypted data also clears the id: what is uploaded after it is new data.
+
+The marker is not an item: it is taken out of a fetch before the items are applied, its deletion is
+ignored, and an older version keeps it as one unreadable inbox row that is not counted as needing
+attention. It needs no CloudKit schema change. No marker is no evidence, since data uploaded by a
+version without markers has none: such a re-upload, onto a Mac that has an id, is not noticed (test
+`data_uploaded_again_by_a_version_without_ids_is_not_noticed`), and when a Mac of a newer version later
+makes a marker for that data, the Mac that knew an older id is asked then. Records of that data
+that arrive in a batch before the marker's are applied as ordinary changes. A database with no id yet does not
+pause on a missing marker either; it makes one.
 
 ## Privacy
 
@@ -514,6 +611,8 @@ It is on `main` too.
 * A delete reaching iCloud before another Mac's concurrent edit of the same item is seen can still
   lose that edit (CloudKit deletes are unconditional); the delete-after-fetch rule narrows the
   window, it cannot close it.
+* A drawing added on one Mac to a layout another Mac deletes at the same time stays in iCloud as a
+  record without a layout. Nothing shows it.
 * If another Mac deletes a layout while this one has edited it, the layout returns; but a drawing
   deletion that reached this Mac in an earlier batch than the layout deletion has already removed
   that drawing locally.

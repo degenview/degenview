@@ -8,18 +8,18 @@ use crate::format;
 use crate::host::pine::chart::{
     ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
 };
-use crate::host::pine::declaration::Declarations;
+use crate::host::pine::declaration::{Declarations, ScriptDeclaration};
 use crate::i18n::tr;
 use crate::model::IndicatorKey;
 use crate::model::chart;
 use crate::model::chart::canvas::{PaneSpec, Window};
-use crate::model::chart::countdown::{self, Countdown};
+use crate::model::chart::countdown::Countdown;
 use crate::model::chart::kind::{ChartStyle, ChartType, DataClass};
 use crate::model::chart::look::Palette;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
-use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
+use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
@@ -40,7 +40,6 @@ use crate::ui::chart::scale_menu;
 use crate::ui::chart::series::{self, SeriesFrame};
 use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Projection, TextMeasure};
 use crate::ui::drawing::render::TimeIndex;
-use crate::ui::icons::{self, Icon};
 use crate::ui::paper::chart_trading::{self, PaperCardState};
 use crate::ui::pine::chart_render::{self, HoverTarget, PineLayer};
 use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, overlay_future_bars};
@@ -83,9 +82,15 @@ fn visible_price_move(
     visible_count: usize,
     right_offset: f64,
     reserved: usize,
+    widths: Option<&BarWidths>,
 ) -> Option<(f64, f64)> {
-    let window =
-        chart::canvas::visible_window(candles.len(), visible_count, right_offset, reserved);
+    let window = chart::canvas::visible_window_of(
+        candles.len(),
+        visible_count,
+        right_offset,
+        reserved,
+        widths,
+    );
     let visible = candles.get(window.start..window.end)?;
     let (Some(first), Some(last)) = (visible.first(), visible.last()) else {
         return None;
@@ -154,6 +159,7 @@ use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
+pub use plot_map::PlotMap;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
@@ -317,6 +323,8 @@ pub struct ChartCard {
     /// How much of the plot's top the header covers: the price scale starts below it, and what
     /// anchors to the plot's top (readouts, tags) sits under it. A snapshot has no header.
     top_inset: f32,
+    /// The header offers to remove the card: it is not the only one in its grid.
+    closable: bool,
     /// Whether the header last drawn needed a second row.
     header_wraps: std::cell::Cell<bool>,
     /// A human-readable title shown instead of an opaque provider id.
@@ -362,6 +370,8 @@ pub struct ChartCard {
     sync_baseline: Option<crate::model::chart::viewport::HorizontalViewport>,
     /// What the user's navigation changed this frame, for the workspace to hand to linked charts.
     sync_change: Option<crate::model::chart::sync::HorizontalChange>,
+    /// Where the plot last drawn lay, for [`Self::plot_map`].
+    drawn: Option<ViewGeometry>,
     /// What the last frame drew, for the tests that drive the chart by pointer.
     #[cfg(test)]
     probe: Option<Probe>,
@@ -393,6 +403,9 @@ pub struct ChartCard {
     market_volume: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
+    /// The width table of the bars measured last (Volume Candles), shared by every pass that
+    /// measures them.
+    width_cache: width_cache::WidthCache,
     /// The built-in indicators of the bars last painted. Behind a lock for painting, which only
     /// reads the card.
     indicator_cache: std::sync::Mutex<IndicatorCache>,
@@ -516,6 +529,7 @@ impl Default for ChartCard {
             axis_width: 0.0,
             bar_change: Default::default(),
             top_inset: 0.0,
+            closable: false,
             header_wraps: Default::default(),
             title: None,
             series: Vec::new(),
@@ -536,6 +550,7 @@ impl Default for ChartCard {
             near_oldest: false,
             sync_baseline: None,
             sync_change: None,
+            drawn: None,
             #[cfg(test)]
             probe: None,
             script_extent: OverlayExtent::default(),
@@ -550,6 +565,7 @@ impl Default for ChartCard {
             timeframe: None,
             market_volume: true,
             time_axis: Default::default(),
+            width_cache: Default::default(),
             indicator_cache: Default::default(),
             countdown: None,
             extended: None,
@@ -742,7 +758,13 @@ impl ChartCard {
             self.viewport.horizontal.visible,
             self.viewport.horizontal.right_offset,
             self.reserved_slots(),
+            self.bar_widths(candles).as_deref(),
         )
+    }
+
+    /// What a horizontal limit or move of this chart over `bars` is measured against.
+    fn bar_axis<'a>(&self, bars: usize, widths: Option<&'a BarWidths>) -> BarAxis<'a> {
+        BarAxis::new(bars, self.reserved_slots(), widths)
     }
 
     /// The slots past the newest bar the plot keeps free: the right margin, or more where an
@@ -977,7 +999,7 @@ pub fn supports_alerts(source: DataSource) -> bool {
 /// is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves them alone.
 pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
     ctx.data_mut(|data| {
-        data.remove_temp::<bool>(egui::Id::new(crate::ui::drawing::layer::TABLE_CELL_FLAG))
+        data.remove_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
             .unwrap_or(false)
     })
 }
@@ -1017,6 +1039,7 @@ mod events;
 mod events_tests;
 mod frame;
 mod header;
+pub(in crate::ui) mod header_buttons;
 mod legend;
 mod legend_change;
 mod live_overlays;
@@ -1025,6 +1048,7 @@ mod overlay_card;
 mod overlays;
 mod paint;
 mod pane_divider;
+mod plot_map;
 mod points;
 mod price_scale;
 mod scripts;
@@ -1035,6 +1059,7 @@ mod table;
 mod values_line;
 mod values_tooltip;
 mod view;
+mod width_cache;
 mod zoom_rect;
 pub use bar_marker::Scrolled;
 pub use zoom_rect::{ViewMove, ViewStep};

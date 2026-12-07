@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 const SEARCH_DELAY: Duration = Duration::from_millis(300);
 
 /// The crypto sources the picker searches, in order.
-const CRYPTO_SOURCES: [DataSource; 12] = [
+const CRYPTO_SOURCES: [DataSource; 13] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -34,6 +34,7 @@ const CRYPTO_SOURCES: [DataSource; 12] = [
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
+    DataSource::Bitstamp,
     DataSource::Hyperliquid,
     DataSource::CoinGecko,
     DataSource::DexScreener,
@@ -95,13 +96,13 @@ pub(in crate::pine_studio) fn market_picker(
     let toggled_closed = response.clicked() && preview.picker.is_some();
     if toggled_closed {
         preview.picker = None;
-        egui::Popup::close_id(ui.ctx(), Id::new("script-preview-picker"));
+        egui::Popup::close_id(ui.ctx(), Id::unique("script-preview-picker"));
     } else if response.clicked() {
         preview.picker = Some(Picker::new(&preview.market));
     }
     if preview.picker.is_some() {
         let popup = egui::Popup::from_response(response)
-            .id(Id::new("script-preview-picker"))
+            .id(Id::unique("script-preview-picker"))
             .open_memory(Some(egui::SetOpenCommand::Bool(true)))
             .anchor(egui::PopupAnchor::ParentRect(response.rect))
             .align(egui::RectAlign::BOTTOM_START)
@@ -138,7 +139,7 @@ pub(in crate::pine_studio) fn market_picker(
         }
         if close {
             preview.picker = None;
-            egui::Popup::close_id(ui.ctx(), Id::new("script-preview-picker"));
+            egui::Popup::close_id(ui.ctx(), Id::unique("script-preview-picker"));
         }
     }
 }
@@ -168,7 +169,7 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     let before = picker.asset;
     kit::tab_bar(
         ui,
-        Id::new("script-preview-asset"),
+        Id::unique("script-preview-asset"),
         &tabs,
         &mut picker.asset,
     );
@@ -217,7 +218,7 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
         AssetType::Crypto => tr!("Search coins and tokens, e.g. BTC, ETH, PEPE"),
         AssetType::Stock => tr!("Search US stocks and ETFs, e.g. AAPL, Tesla"),
     };
-    let field_id = Id::new("script-preview-search");
+    let field_id = Id::unique("script-preview-search");
     let searching = picker.search.is_some();
     let mut submitted = false;
     let mut text_changed = false;

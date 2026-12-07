@@ -4,7 +4,6 @@
 //! draw the state held here and answer with [`Action`]s; the rules are in `model::tradingview`.
 
 mod apply;
-pub mod offer;
 
 pub use apply::Targets;
 
@@ -53,7 +52,8 @@ pub struct Providers {
 pub enum Start {
     /// On its welcome: what it does and what there is to bring over.
     Welcome,
-    /// Past it, on choosing what to bring: the person has just seen it, as the offer at launch.
+    /// Past it, on choosing what to bring: the person has just seen it, on the Setup Assistant's
+    /// import step.
     Choose,
 }
 

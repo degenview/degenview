@@ -30,11 +30,12 @@ use crate::host::pine::subscription::PineSubscriptionHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::host::settings::SettingsHost;
+use crate::host::settings::forms::SharedForms;
+use crate::host::setup::SetupAssistant;
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::Placement;
-use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::UpdateHost;
 use crate::model::alert::AlertState;
 use crate::model::alert::pine::ChartKey;
@@ -105,9 +106,10 @@ enum AppAction {
     OpenPine,
     /// Open the Pine Studio on the source of a Pine logs message.
     OpenPineSource(crate::model::pine::logs_view::SourceTarget),
-    /// The TradingView import was asked for from outside a chart tab (the offer at launch).
-    /// The offer to import from TradingView was taken.
-    AcceptImportOffer,
+    /// The Setup Assistant's "Choose What to Import": the import, started past its welcome.
+    ChooseTradingViewImport,
+    /// Open the Setup Assistant (Settings ▸ About), in the window the person last worked in.
+    OpenSetupAssistant,
     /// Open Settings on the Alpaca page.
     OpenAlpacaSettings,
     OpenSecSettings,
@@ -118,6 +120,8 @@ enum AppAction {
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,
+    /// Settings ▸ Graphics saved new present prefs; apply on the next root frame.
+    ApplyGraphics(crate::graphics::prefs::GraphicsPrefs),
     /// Open Settings on the Snapshots page.
     OpenSnapshotSettings,
     /// Open Settings on the Pine Studio page, where the editor's themes are.
@@ -208,8 +212,8 @@ pub struct DegenViewApp {
     pine_host: Arc<Mutex<PineSubscriptionHost>>,
     /// Looks for a newer release on a schedule; the tab bar and Settings ▸ About draw it.
     updates: UpdateHost,
-    /// The one-time offer to import from TradingView.
-    import_offer: ImportOffer,
+    /// The Setup Assistant: asks about keys and accounts the first time, and when a step is new.
+    setup: SetupAssistant,
     /// Set by Settings' Restart: open the app again when it exits, so a choice that applies at
     /// startup takes effect. Cleared when the quit is called off.
     reopen_on_exit: bool,
@@ -220,12 +224,8 @@ pub struct DegenViewApp {
     notifier: Arc<dyn Notifier>,
     actions: Arc<Mutex<Vec<AppAction>>>,
     session: SessionState,
-    /// The root window is a hidden 1×1 surface; it is asked to hide once, because every viewport
-    /// command asks egui for another frame. Windows, macOS and X11 show it for eframe's first frame
-    /// and this hides it. Wayland cannot hide a window, so the root is built hidden and
-    /// `degenview-eframe` (eframe with a Wayland fix) never presents it there; it never maps, and its
-    /// passes never wait on frame callbacks.
-    root_hidden: bool,
+    /// Present / backend prefs from Settings ▸ Graphics; applied to the surface each logic frame.
+    graphics_prefs: crate::graphics::prefs::GraphicsPrefs,
 }
 
 impl DegenViewApp {
@@ -254,6 +254,7 @@ impl DegenViewApp {
                 .unwrap_or(false),
         );
         crate::service::archive::launch();
+        background::adopt_script_favorites(&store);
         native_bridge::install(&creation.egui_ctx);
         if crate::ui::window::chrome::rounded_corners()
             && let Some(render_state) = creation.wgpu_render_state.as_ref()
@@ -315,12 +316,30 @@ impl DegenViewApp {
             host
         };
         let updates = UpdateHost::load(&store);
-        let import_offer = ImportOffer::new(store.clone(), &creation.egui_ctx);
+        let graphics_prefs = store
+            .lock()
+            .ok()
+            .map(|store| crate::host::settings::graphics::load(&store))
+            .unwrap_or_default();
+        let forms = SharedForms::default();
         let settings_host = Arc::new(Mutex::new(SettingsHost::new(
+            forms.clone(),
             snapshots.clone(),
             editor_themes.clone(),
             tab_title_host.clone(),
         )));
+        if let Some(state) = creation.wgpu_render_state.as_ref() {
+            let info = state.adapter.get_info();
+            let adapter = if info.name.is_empty() {
+                format!("{:?}", info.device_type)
+            } else {
+                info.name.clone()
+            };
+            let backend = format!("{:?}", info.backend);
+            if let Ok(mut host) = settings_host.lock() {
+                host.set_graphics_info(adapter, backend, graphics_prefs.backend);
+            }
+        }
         let mcp = {
             let ctx = creation.egui_ctx.clone();
             McpState::load(
@@ -358,6 +377,7 @@ impl DegenViewApp {
                 }),
             )
         };
+        let setup = SetupAssistant::new(store.clone(), forms, sync.clone(), &creation.egui_ctx);
         let actions = Arc::new(Mutex::new(Vec::new()));
         let notifier = macos_notifications::default_notifier();
         let alerts =
@@ -404,7 +424,7 @@ impl DegenViewApp {
                 .filter_map(|saved| match saved {
                     PersistedTab::Chart(workspace) => Some(TabSlot::new(TabContent::Chart(
                         Box::new(ChartWorkspace::restored(
-                            workspace,
+                            *workspace,
                             Arc::clone(&watchlist),
                             quote_book.clone(),
                             quote_coordinator.clone(),
@@ -487,14 +507,14 @@ impl DegenViewApp {
             alerts,
             pine_host,
             updates,
-            import_offer,
+            setup,
             reopen_on_exit: false,
             sync,
             script_signature: 0,
             notifier,
             actions,
             session: SessionState::new(kept),
-            root_hidden: false,
+            graphics_prefs,
         }
     }
 }
@@ -509,9 +529,10 @@ impl eframe::App for DegenViewApp {
         }
     }
 
-    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         crate::ui::theme::sync(ctx);
         self.process_commands(ctx);
+        crate::graphics::apply_surface(frame, self.graphics_prefs);
         self.sync_viewports(ctx);
         self.sync_settings_viewport(ctx);
         self.sync_alerts_viewport(ctx);
@@ -530,11 +551,14 @@ impl eframe::App for DegenViewApp {
         self.tick_pine(ctx);
         self.tick_mcp(ctx);
         self.updates.tick(ctx);
-        if self.import_offer.poll() {
+        if self.setup.poll() {
             self.tabs.repaint_windows(ctx);
         }
         self.tick_sync(ctx);
         self.tick_editor_themes();
+        // Drawings shared between charts change from any tab, window or Mac.
+        self.tabs
+            .each_chart(|workspace| workspace.follow_shared_drawings());
         self.tabs.tick_quotes(
             ctx,
             &self.quote_book,
@@ -567,9 +591,6 @@ impl eframe::App for DegenViewApp {
         self.sync_alerts_viewport(&ctx);
         self.tick_alerts();
         self.alerts.show_banner(&ctx, now_ms());
-        if !std::mem::replace(&mut self.root_hidden, true) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-        }
     }
 
     /// The app is going: start the new version if "Restart Now" was chosen for an update and the quit

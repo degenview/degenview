@@ -30,12 +30,13 @@ impl ChangeBasis {
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
+            | DataSource::Bitstamp
             | DataSource::Hyperliquid
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda
             | DataSource::Tiingo => Self::Rolling24h,
-            DataSource::Alpaca | DataSource::Yahoo => Self::PreviousClose,
+            DataSource::Alpaca | DataSource::Yahoo | DataSource::Biquote => Self::PreviousClose,
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
         }
     }
@@ -192,12 +193,17 @@ impl WatchlistQuote {
             change_basis: Some(ChangeBasis::for_source(source)),
             volume: quote.volume_24h,
             volume_kind: quote.volume_kind,
-            timestamp_ms: quote.timestamp_ms.or(Some(received_at_ms)),
-            freshness: evaluate_freshness(
+            // When the price was last the market's; unknown stays unknown.
+            timestamp_ms: (!quote.trade_time_unknown)
+                .then(|| quote.timestamp_ms.unwrap_or(received_at_ms)),
+            freshness: match evaluate_freshness(
                 (symbol, source),
                 confirmed_ms(source, quote.timestamp_ms, received_at_ms),
                 received_at_ms,
-            ),
+            ) {
+                Freshness::Live if quote.market_closed => Freshness::MarketClosed,
+                freshness => freshness,
+            },
             note: None,
             extended: quote.extended,
         }
@@ -220,10 +226,14 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
-        | DataSource::Tiingo => 5,
+        | DataSource::Tiingo
+        | DataSource::Biquote => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
-        DataSource::Bitvavo | DataSource::DexScreener | DataSource::Hyperliquid => 10,
+        DataSource::Bitvavo
+        | DataSource::Bitstamp
+        | DataSource::DexScreener
+        | DataSource::Hyperliquid => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
         DataSource::CoinMarketCap => 0,
     }
@@ -252,10 +262,12 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
+        | DataSource::Bitstamp
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
-        | DataSource::Tiingo => 45,
+        | DataSource::Tiingo
+        | DataSource::Biquote => 45,
         DataSource::DexScreener | DataSource::Hyperliquid => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,
@@ -305,7 +317,13 @@ pub fn evaluate_freshness(
     // the last close for the delay after the open, and moves for as long after the close.
     let grid = source.market_grid(symbol);
     let market_ms = source.market_time_ms(symbol, now_ms);
-    if (grid.is_us_session() && !grid.is_open(market_ms)) || (kept && !forex::is_open(now_ms)) {
+    // A currency market rests over the weekend, and a future also in the hours its exchange keeps
+    // between sessions.
+    let shut = match source.contract(symbol) {
+        Some(_) => !source.trades_at(symbol, market_ms),
+        None => kept && !forex::is_open(now_ms),
+    };
+    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -573,6 +591,8 @@ mod tests {
                 volume_kind: None,
                 timestamp_ms: Some(priced_at),
                 extended: None,
+                market_closed: false,
+                trade_time_unknown: false,
             };
             WatchlistQuote::from_source(("X", source), &quote, wednesday).freshness
         };
@@ -705,6 +725,7 @@ mod tests {
                 previous_close: Some(358.54),
                 regular_close_ms: 0,
             }),
+            market_closed: false,
             ..SourceQuote::default()
         };
         let quote = WatchlistQuote::from_source(("X", DataSource::Alpaca), &source, 0);
@@ -732,6 +753,60 @@ mod tests {
             (after_open, "^GSPC", Freshness::Live),
             (after_close, "^RUT", Freshness::Live),
             (after_close, "^GSPC", Freshness::MarketClosed),
+        ] {
+            assert_eq!(
+                evaluate_freshness((symbol, DataSource::Yahoo), at, at),
+                freshness,
+                "{symbol} at {at}"
+            );
+        }
+    }
+
+    /// A future is shut in the hours its exchange keeps between sessions, a currency pair is not,
+    /// and the grains keep long ones.
+    #[test]
+    fn a_future_is_shut_between_its_sessions() {
+        use degenview_market_core::calendar::parse_iso8601;
+        // Wednesday 2 December 2026: New York is five hours behind UTC.
+        let at = |text: &str| parse_iso8601(&format!("2026-12-02T{text}:00Z")).unwrap();
+        for (time, symbol, freshness) in [
+            // A future is 10 minutes late, so at 17:05 its prices are from before the close.
+            ("22:05", "GC=F", Freshness::Live),
+            // 17:30: the break of CME Globex.
+            ("22:30", "GC=F", Freshness::MarketClosed),
+            ("22:30", "ES=F", Freshness::MarketClosed),
+            ("22:30", "EURUSD=X", Freshness::Live),
+            ("23:30", "ES=F", Freshness::Live),
+            // 15:05: corn has shut for the day; 10:00 it trades; 08:50 it is between sessions.
+            ("20:05", "ZC=F", Freshness::MarketClosed),
+            ("20:05", "ES=F", Freshness::Live),
+            ("15:00", "ZC=F", Freshness::Live),
+            ("14:05", "ZC=F", Freshness::MarketClosed),
+        ] {
+            let now = at(time);
+            assert_eq!(
+                evaluate_freshness((symbol, DataSource::Yahoo), now, now),
+                freshness,
+                "{symbol} at {time} UTC"
+            );
+        }
+    }
+
+    /// A future trades through the New York afternoon, where a stock has shut, and rests with the
+    /// currency markets from Friday evening to Sunday evening.
+    #[test]
+    fn a_future_or_a_currency_pair_rests_at_the_weekend_not_after_the_stock_close() {
+        // 2026-12-02 21:05 UTC, a Wednesday after the stock close; Saturday 2026-12-05 12:00 UTC;
+        // Sunday 2026-12-06 23:30 UTC, after the week opens.
+        let (after_close, saturday, sunday_evening) =
+            (1_796_245_500_000, 1_796_472_000_000, 1_796_599_800_000);
+        for (at, symbol, freshness) in [
+            (after_close, "GC=F", Freshness::Live),
+            (after_close, "EURUSD=X", Freshness::Live),
+            (saturday, "GC=F", Freshness::MarketClosed),
+            (saturday, "EURUSD=X", Freshness::MarketClosed),
+            (sunday_evening, "GC=F", Freshness::Live),
+            (sunday_evening, "EURUSD=X", Freshness::Live),
         ] {
             assert_eq!(
                 evaluate_freshness((symbol, DataSource::Yahoo), at, at),

@@ -33,7 +33,7 @@ pub(super) fn show(ui: &mut Ui, layout: &PlannedLayout) {
     let rows = layout
         .columns
         .iter()
-        .map(|column| column.chart_ids.len())
+        .map(|column| column.chart_ids().len())
         .max()
         .unwrap_or(1)
         .max(1);
@@ -50,9 +50,9 @@ pub(super) fn show(ui: &mut Ui, layout: &PlannedLayout) {
     let across = layout.columns.len().max(1) as f32;
     let width = (inner.width() - GAP * (across - 1.0)) / across;
     for (column, ids) in layout.columns.iter().enumerate() {
-        let down = ids.chart_ids.len().max(1) as f32;
+        let down = ids.chart_ids().len().max(1) as f32;
         let tall = (inner.height() - GAP * (down - 1.0)) / down;
-        for (row, id) in ids.chart_ids.iter().enumerate() {
+        for (row, id) in ids.chart_ids().iter().enumerate() {
             let Some(chart) = layout.charts.iter().find(|chart| chart.id == *id) else {
                 continue;
             };
@@ -60,12 +60,12 @@ pub(super) fn show(ui: &mut Ui, layout: &PlannedLayout) {
                 inner.min + vec2(column as f32 * (width + GAP), row as f32 * (tall + GAP)),
                 vec2(width, tall),
             );
-            pane(ui, cell, chart);
+            pane(ui, cell, chart, layout.drawings_on(chart));
         }
     }
 }
 
-fn pane(ui: &mut Ui, cell: Rect, chart: &PersistedChart) {
+fn pane(ui: &mut Ui, cell: Rect, chart: &PersistedChart, drawn: usize) {
     let name = chart
         .title
         .clone()
@@ -75,7 +75,7 @@ fn pane(ui: &mut Ui, cell: Rect, chart: &PersistedChart) {
     inside.set_clip_rect(inside.clip_rect().intersect(cell));
     let response = ui.interact(
         cell,
-        egui::Id::new(("tradingview-pane", chart.source, &chart.symbol, chart.id)),
+        egui::Id::unique(("tradingview-pane", chart.source, &chart.symbol, chart.id)),
         Sense::hover(),
     );
     response.on_hover_text(chart.source.display_name());
@@ -85,11 +85,11 @@ fn pane(ui: &mut Ui, cell: Rect, chart: &PersistedChart) {
             &inside,
             Rect::from_center_size(cell.center(), Vec2::splat(LOGO)),
             &chart.symbol,
+            &chart.symbol,
             chart.source,
         );
         return;
     }
-    let drawn = chart.drawings.count();
     // The chart itself, under its name.
     let plot = Rect::from_min_max(
         pos2(cell.left() + 10.0, cell.top() + 26.0),
@@ -115,6 +115,7 @@ fn pane(ui: &mut Ui, cell: Rect, chart: &PersistedChart) {
             pos2(cell.left() + 16.0, cell.top() + 14.0),
             Vec2::splat(LOGO),
         ),
+        &chart.symbol,
         &chart.symbol,
         chart.source,
     );

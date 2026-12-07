@@ -254,14 +254,25 @@ fn hero(ui: &Ui, painter: &Painter, rect: Rect, reading: &LatestReading) {
     sentiment_gauge(ui, painter, gauge, reading.value);
 }
 
+/// The gauge arc's thickness, as a share of its radius and at least.
+const THICKNESS: f32 = 0.13;
+const MIN_THICKNESS: f32 = 8.0;
+/// How far outside the arc a tick label is centred, and how far its top reaches from there.
+const TICK_LABEL_OFFSET: f32 = 14.0;
+const TICK_LABEL_REACH: f32 = TICK_LABEL_OFFSET + 6.0;
+
 /// Five zone arcs with the current one lit, tick labels at the zone edges, and a needle at
 /// `value`.
 fn sentiment_gauge(ui: &Ui, painter: &Painter, rect: Rect, value: f64) {
     let center = pos2(rect.center().x, rect.min.y + rect.height() * 0.88);
+    // The tick labels reach past the arc: half the thickest stroke the radius allows, then their
+    // offset and half their own height.
+    let rise = center.y - rect.min.y - TICK_LABEL_REACH;
     let radius = (rect.width() / 2.0 - 18.0)
         .min(rect.height() * 0.78)
+        .min((rise / (1.0 + THICKNESS / 2.0)).min(rise - MIN_THICKNESS / 2.0))
         .max(10.0);
-    let thickness = (radius * 0.13).max(8.0);
+    let thickness = (radius * THICKNESS).max(MIN_THICKNESS);
     let active = zone_index(value);
     let mut lower = 0.0;
     for (index, (upper, color)) in ZONES.iter().enumerate() {
@@ -286,7 +297,7 @@ fn sentiment_gauge(ui: &Ui, painter: &Painter, rect: Rect, value: f64) {
         let to = center + Vec2::angled(angle) * (radius + thickness / 2.0 + 6.0);
         painter.line_segment([from, to], Stroke::new(1.0, theme::text_tertiary()));
         painter.text(
-            center + Vec2::angled(angle) * (radius + thickness / 2.0 + 14.0),
+            center + Vec2::angled(angle) * (radius + thickness / 2.0 + TICK_LABEL_OFFSET),
             Align2::CENTER_CENTER,
             format!("{edge:.0}"),
             egui::FontId::proportional(9.0),

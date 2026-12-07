@@ -214,13 +214,13 @@ fn tab_tile(
     let response = ui
         .interact(
             rect,
-            egui::Id::new(("appearance-tab-title", std::mem::discriminant(&style))),
+            egui::Id::unique(("appearance-tab-title", std::mem::discriminant(&style))),
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::RadioButton,
+        egui::Role::RadioButton,
         tr!("{style} tab title", style = style.label()),
     );
     let painter = ui.painter();
@@ -421,13 +421,13 @@ fn tile(ui: &mut egui::Ui, rect: Rect, theme: AppTheme, label: &TileLabel, selec
     let response = ui
         .interact(
             rect,
-            egui::Id::new(("appearance-theme", std::mem::discriminant(&theme))),
+            egui::Id::unique(("appearance-theme", std::mem::discriminant(&theme))),
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::RadioButton,
+        egui::Role::RadioButton,
         tr!("{theme} theme", theme = theme.title()),
     );
     let painter = ui.painter();

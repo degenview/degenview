@@ -98,11 +98,40 @@ impl DataSource {
         self == Self::Tiingo
     }
 
+    /// Whether a watchlist polls this source's quotes although its socket carries its prices:
+    /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
+    /// whether a market is open nor what its day's change is measured from, and Bitstamp's
+    /// carries trades alone.
+    pub fn polls_beside_its_stream(self) -> bool {
+        self.answers_from_kept_prices() || matches!(self, Self::Biquote | Self::Bitstamp)
+    }
+
+    /// Whether a tick of this source's socket is a trade and nothing else: the day's figures
+    /// beside it are the last poll's.
+    pub fn ticks_are_bare_trades(self) -> bool {
+        self == Self::Bitstamp
+    }
+
+    /// Whether a tick of this source's socket does not say whether its market is open, so only
+    /// what a recent poll answered does: biquote's, which also sends a shut market's last quote.
+    pub fn ticks_lack_market_state(self) -> bool {
+        self == Self::Biquote
+    }
+
+    /// Whether a quote of this source is only as new as the tick it carries: Tiingo's kept prices,
+    /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
+    /// ages such a quote from its tick, not from when it was read.
+    pub fn prices_age_from_their_tick(self) -> bool {
+        self.answers_from_kept_prices() || self == Self::Biquote
+    }
+
     /// Whether the last close of a chart of `timeframe` is a price of this moment on every
-    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, and
-    /// for bars read from what is kept, which may end long ago.
+    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, for
+    /// bars read from what is kept, which may end long ago, and for biquote, whose shut markets
+    /// answer with their last bars and say so only beside a quote.
     pub fn bars_are_real_time(self, timeframe: Timeframe) -> bool {
         !(self.answers_from_kept_prices()
+            || self == Self::Biquote
             || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
     }
 }

@@ -262,6 +262,39 @@ fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-3 * a.abs().max(b.abs()).max(1.0)
 }
 
+/// A paste places a drawing by the plot the chart last drew: the map says where an anchor is on
+/// it, and reads the same place back.
+#[test]
+fn the_plot_map_agrees_with_what_was_drawn() {
+    let mut rig = Rig::new();
+    rig.frames(&[]);
+    let probe = rig.probe();
+    let candles = rig.candles.clone();
+    let map = rig
+        .card
+        .plot_map(&candles, ("BTCUSDT", DataSource::Binance))
+        .expect("a drawn plot");
+    let index = probe.start + 5;
+    let anchor = crate::model::drawings::Anchor {
+        time_ms: candles[index].open_time,
+        price: (probe.minimum + probe.maximum) / 2.0,
+    };
+
+    let [x, y] = map.fraction(anchor);
+
+    let at = probe.plot.left() + x * probe.plot.width();
+    assert!(
+        (at - rig.x_of(index)).abs() < 0.5,
+        "{at} {}",
+        rig.x_of(index)
+    );
+    let at = probe.plot.top() + y * probe.plot.height();
+    assert!((at - rig.y_of(anchor.price)).abs() < 0.5);
+    assert!((map.time_at(x) - anchor.time_ms).abs() < 1_000);
+    assert!(close(map.price_at(y, 0.0), anchor.price));
+    assert!(map.price_at(y, 40.0) > anchor.price);
+}
+
 #[test]
 fn dragging_right_reveals_older_bars_following_the_pointer_exactly() {
     let mut rig = Rig::new();
@@ -634,6 +667,7 @@ fn the_wheel_zooms_and_a_sideways_swipe_scrolls() {
         delta: Vec2::new(0.0, 40.0),
         phase: egui::TouchPhase::Move,
         modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
     }]);
     rig.frames(&[]);
     assert_ne!(rig.card.viewport.horizontal.visible, DEFAULT_VISIBLE);
@@ -643,6 +677,7 @@ fn the_wheel_zooms_and_a_sideways_swipe_scrolls() {
         delta: Vec2::new(60.0, 3.0),
         phase: egui::TouchPhase::Move,
         modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
     }]);
     rig.frames(&[]);
     assert!(rig.offset() > 0.0, "swiping right shows older bars");
@@ -663,6 +698,7 @@ impl Rig {
             delta,
             phase: egui::TouchPhase::Move,
             modifiers,
+            source: egui::MouseWheelSource::Unknown,
         }]);
         self.frames(&[]);
     }
@@ -831,6 +867,7 @@ fn a_slow_scroll_adds_up_instead_of_rounding_away() {
             delta: Vec2::new(0.0, 2.0),
             phase: egui::TouchPhase::Move,
             modifiers: Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         }]);
     }
     assert!(rig.card.viewport.horizontal.visible < DEFAULT_VISIBLE - 7);
@@ -1244,6 +1281,7 @@ fn the_eraser_holds_the_drag_so_the_chart_never_pans_but_the_axes_and_wheel_stil
             delta: Vec2::new(0.0, 60.0),
             modifiers: Modifiers::NONE,
             phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
         },
     ]);
     rig.frames(&[]);
@@ -1910,6 +1948,7 @@ mod select_portion {
                 delta,
                 phase: egui::TouchPhase::Move,
                 modifiers: Modifiers::NONE,
+                source: egui::MouseWheelSource::Unknown,
             }]);
             rig.frames(&[]);
         }
@@ -2762,4 +2801,33 @@ mod right_click {
         assert_eq!(rig.tool, Tool::Cursor);
         assert_eq!(rig.commands, 0, "nothing was drawn");
     }
+}
+
+// MARK: Uneven slots (Volume Candles)
+
+#[test]
+fn a_real_drag_over_volume_sized_slots_reaches_the_oldest_bar_and_comes_back() {
+    let mut rig = Rig::new();
+    // The oldest 200 trade a hundred times what the newest 200 do: far wider slots.
+    for (index, bar) in rig.candles.iter_mut().enumerate() {
+        bar.volume = if index < 200 { 1000.0 } else { 10.0 };
+    }
+    rig.card.set_chart_type(ChartType::VolumeCandles);
+    rig.card.set_market_volume(true);
+    rig.frames(&[]);
+
+    let from = rig.in_plot();
+    for _ in 0..40 {
+        rig.drag(from - Vec2::new(250.0, 0.0), Vec2::new(500.0, 0.0));
+    }
+    rig.frames(&[]);
+    let oldest = rig.offset();
+    assert_eq!(rig.probe().start, 0, "the first bar is on screen");
+    assert!(oldest > 300.0, "{oldest}");
+
+    for _ in 0..80 {
+        rig.drag(from + Vec2::new(250.0, 0.0), Vec2::new(-500.0, 0.0));
+    }
+    rig.frames(&[]);
+    assert!(rig.offset() < 0.0, "on into empty space: {}", rig.offset());
 }

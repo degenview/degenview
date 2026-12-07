@@ -1,0 +1,26 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Pine scripts that read back the position of a line, box or label placed by time now get the time, not a bar number, and drawings reaching into the future move to their bar once it appears.",
+      "de": "Pine-Skripte, die die Position einer nach Zeit platzierten Linie, Box oder eines Labels auslesen, erhalten jetzt die Zeit statt einer Balkennummer, und in die Zukunft reichende Zeichnungen rücken auf ihren Balken, sobald er erscheint.",
+      "es": "Los scripts de Pine que leen la posición de una línea, un cuadro o una etiqueta colocados por tiempo reciben ahora la hora y no un número de barra, y los dibujos que llegan al futuro pasan a su barra cuando esta aparece.",
+      "ru": "Скрипты Pine, читающие положение линии, прямоугольника или метки, заданных по времени, теперь получают время, а не номер бара, а объекты, уходящие в будущее, переносятся на свой бар, когда он появляется.",
+      "zh": "Pine 脚本读取按时间放置的线条、方框或标签的位置时，现在得到的是时间而不是 K 线序号；伸向未来的绘图会在对应 K 线出现后移到该 K 线上。",
+      "hi": "समय के हिसाब से रखी गई लाइन, बॉक्स या लेबल की जगह वापस पढ़ने वाली Pine स्क्रिप्ट को अब बार संख्या नहीं, समय मिलता है, और भविष्य तक पहुँचने वाली ड्रॉइंग अपना बार आते ही उस पर चली जाती हैं।"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "A Pine script that moves a line, box or label to an empty (na) position, or builds it from a chart point without the position it needs, now leaves it undrawn, as on TradingView.",
+      "de": "Verschiebt ein Pine-Skript eine Linie, Box oder ein Label auf eine leere (na) Position oder baut es aus einem Chartpunkt ohne die benötigte Position, wird es jetzt wie auf TradingView nicht gezeichnet.",
+      "es": "Si un script de Pine mueve una línea, un cuadro o una etiqueta a una posición vacía (na), o los crea con un punto del gráfico sin la posición necesaria, ahora no se dibujan, como en TradingView.",
+      "ru": "Если скрипт Pine переносит линию, прямоугольник или метку в пустую (na) позицию или строит их по точке графика без нужной позиции, теперь они не рисуются, как в TradingView.",
+      "zh": "当 Pine 脚本把线条、方框或标签移到空（na）位置，或用缺少所需位置的图表点创建它们时，现在像 TradingView 一样不再绘制。",
+      "hi": "जो Pine स्क्रिप्ट किसी लाइन, बॉक्स या लेबल को खाली (na) जगह पर ले जाती है, या ज़रूरी स्थिति के बिना किसी chart point से उसे बनाती है, वह अब TradingView की तरह उसे नहीं बनाती।"
+    }
+  }
+]

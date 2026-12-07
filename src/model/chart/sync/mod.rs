@@ -30,14 +30,15 @@
 //!
 //! Vertical state is not described by a [`HorizontalChange`], so it cannot be carried over.
 
-use crate::model::chart::viewport::HorizontalViewport;
+use crate::model::chart::viewport::{BarAxis, BarWidths, HorizontalViewport};
 use degenview_market_core::market::bucket::{Calendar, Grid};
 use degenview_market_core::market::session::{self, forex};
 use degenview_market_core::{Kline, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// What the charts of a workspace share: the timeframe and the parts of horizontal navigation.
+/// What the charts of a workspace share: the market, the timeframe and the parts of horizontal
+/// navigation.
 /// Saved with the layout.
 ///
 /// Charts are linked in both ways unless the user unlinks them: a layout saved before this
@@ -46,6 +47,10 @@ use std::collections::HashMap;
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ChartSyncSettings {
+    /// Changing the market of one chart changes the others'. Written only while on, so a layout
+    /// that never used it is the row older builds write.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub symbol: bool,
     /// Every chart is on the same timeframe. Off, each chart can be given its own. Written only
     /// while off, so a layout that never used it is the row older builds write.
     #[serde(skip_serializing_if = "Clone::clone")]
@@ -66,10 +71,12 @@ pub struct ChartSyncSettings {
 impl PartialEq for ChartSyncSettings {
     fn eq(&self, other: &Self) -> bool {
         (
+            self.symbol,
             self.timeframe,
             self.horizontal_position,
             self.horizontal_zoom,
         ) == (
+            other.symbol,
             other.timeframe,
             other.horizontal_position,
             other.horizontal_zoom,
@@ -82,6 +89,7 @@ impl Eq for ChartSyncSettings {}
 impl Default for ChartSyncSettings {
     fn default() -> Self {
         Self {
+            symbol: false,
             timeframe: true,
             relinked: false,
             horizontal_position: true,
@@ -94,6 +102,7 @@ impl ChartSyncSettings {
     /// Every chart navigates alone, on the tab's one timeframe.
     #[cfg(test)]
     pub const UNLINKED: Self = Self {
+        symbol: false,
         timeframe: true,
         relinked: false,
         horizontal_position: false,
@@ -174,6 +183,11 @@ pub struct TimeAxis<'a> {
     timeframe: Option<Timeframe>,
     /// The longest a line's point lasts: the spacing it was asked for.
     step: Option<i64>,
+    /// Uneven slots (Volume Candles): how many bars a viewport's slot widths hold.
+    widths: Option<&'a BarWidths>,
+    /// The free slots the chart keeps past the newest bar. Over uneven slots, which bars they
+    /// lie on once scrolled back decides where the bars in view end.
+    reserved: usize,
 }
 
 impl<'a> TimeAxis<'a> {
@@ -183,7 +197,48 @@ impl<'a> TimeAxis<'a> {
             calendar: None,
             timeframe: None,
             step: None,
+            widths: None,
+            reserved: 0,
         }
+    }
+
+    /// The same scale, drawn in slots as wide as `widths` says, `reserved` of them kept free
+    /// past the newest bar.
+    pub fn weighted(self, widths: Option<&'a BarWidths>, reserved: usize) -> Self {
+        Self {
+            widths,
+            reserved,
+            ..self
+        }
+    }
+
+    /// The bars a viewport of this chart looks at.
+    fn bar_axis(&self) -> BarAxis<'a> {
+        BarAxis::new(self.bars.len(), self.reserved, self.widths)
+    }
+
+    /// The slot coordinates `view`'s bars lie between: the plot, less the free slots' width at
+    /// its right.
+    fn slots_of(&self, view: &HorizontalViewport) -> (f64, f64) {
+        if self.widths.is_none() {
+            let right = self.bars.len() as f64 - view.right_offset;
+            return (right - view.visible as f64, right);
+        }
+        let axis = self.bar_axis();
+        let right = axis.right_edge(view.right_offset) - axis.reserved as f64;
+        (
+            axis.slot_at(right - view.visible as f64),
+            axis.slot_at(right),
+        )
+    }
+
+    /// The offset that puts the slot coordinate `right` where [`Self::slots_of`] ends.
+    fn offset_showing(&self, right: f64) -> f64 {
+        if self.widths.is_none() {
+            return self.bars.len() as f64 - right;
+        }
+        let axis = self.bar_axis();
+        axis.offset_at(axis.units_at(right) + axis.reserved as f64)
     }
 
     /// The same scale, for candles of this length. Not for a line whose points merely follow a
@@ -338,7 +393,7 @@ impl<'a> TimeAxis<'a> {
                     day += 1;
                 }
             }
-            Some(Grid::Forex) => {
+            Some(Grid::Forex | Grid::Globex | Grid::Grains) => {
                 while !forex::is_trading_day(day) {
                     day += 1;
                 }
@@ -380,7 +435,7 @@ impl<'a> TimeAxis<'a> {
                 dated: true,
                 opens: match self.calendar.map(|calendar| calendar.grid) {
                     Some(grid @ (Grid::UsEquities | Grid::CboeFull)) => grid.day_open_ms(day),
-                    Some(Grid::Forex) => forex::day_open_ms(day),
+                    Some(Grid::Forex | Grid::Globex | Grid::Grains) => forex::day_open_ms(day),
                     Some(Grid::Utc) | None => from,
                 },
             });
@@ -422,7 +477,7 @@ impl<'a> TimeAxis<'a> {
         let period = self.period_of(slot)?;
         let currency = self
             .calendar
-            .is_some_and(|calendar| calendar.grid == Grid::Forex);
+            .is_some_and(|calendar| calendar.grid.is_forex_day());
         Some(if currency && self.dated() {
             let opens = |midnight: i64| forex::day_open_ms(midnight.div_euclid(DAY_MS));
             BarPeriod {
@@ -585,9 +640,9 @@ impl<'a> TimeAxis<'a> {
 
     /// The time range a viewport shows, `None` for an empty chart.
     pub fn range_of(&self, view: &HorizontalViewport) -> Option<TimeRange> {
-        let right = self.bars.len() as f64 - view.right_offset;
+        let (left, right) = self.slots_of(view);
         Some(TimeRange {
-            left: self.time_at(right - view.visible as f64)?,
+            left: self.time_at(left)?,
             right: self.time_at(right)?,
         })
     }
@@ -678,6 +733,7 @@ pub fn follow(
     current: &HorizontalViewport,
 ) -> Followed {
     let total = axis.len();
+    let bars = axis.bar_axis();
     let mut next = *current;
     let unchanged = Followed {
         viewport: next,
@@ -713,34 +769,34 @@ pub fn follow(
         } else {
             edge
         };
-        let span = edge - left;
+        let span = bars.units_at(edge) - bars.units_at(left);
         if span > 0.0 {
             let wanted = (span.round() as usize).max(1);
-            next.set_visible(wanted, total);
+            next.set_visible(wanted, bars);
             // A chart with less history cannot show all of it yet; older bars may still load.
             reached = next.visible >= wanted;
-            wanted_offset = Some(total as f64 - right);
+            wanted_offset = Some(axis.offset_showing(right));
         }
     } else if zooms && let Some(zoom) = zoom {
         // Only zoom linked: the same factor about the follower's own right edge.
         let wanted = (zoom.start_visible as f64 * zoom.factor).round();
         if wanted.is_finite() && wanted >= 1.0 {
-            next.set_visible(wanted as usize, total);
+            next.set_visible(wanted as usize, bars);
         }
     }
     if moves && wanted_offset.is_none() {
-        wanted_offset = right.map(|right| total as f64 - right);
+        wanted_offset = right.map(|right| axis.offset_showing(right));
     }
 
     if let Some(offset) = wanted_offset.filter(|offset| offset.is_finite()) {
         next.right_offset = offset;
-        let (low, high) = next.offset_limits(total);
+        let (low, high) = next.offset_limits(bars);
         // Only the older end is worth another try: older bars may still load. Space past the
         // newest bar is bounded for every chart alike.
         reached &= offset <= high + 1e-6;
         next.right_offset = offset.clamp(low, high);
     }
-    next.clamp(total);
+    next.clamp(bars);
     Followed {
         viewport: next,
         reached,

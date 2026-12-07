@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "On Windows, DegenView no longer flashes a small window in the top left corner of the screen when it starts, and a window's first frame is no longer white.",
+      "de": "Unter Windows blitzt beim Start von DegenView kein kleines Fenster mehr in der linken oberen Bildschirmecke auf, und der erste Frame eines Fensters ist nicht mehr weiß.",
+      "es": "En Windows, DegenView ya no hace aparecer una ventana pequeña en la esquina superior izquierda de la pantalla al arrancar, y el primer fotograma de una ventana ya no es blanco.",
+      "ru": "В Windows при запуске DegenView больше не мелькает маленькое окно в левом верхнем углу экрана, а первый кадр окна больше не белый.",
+      "zh": "在 Windows 上，DegenView 启动时不再在屏幕左上角闪出小窗口，窗口的第一帧也不再是白色。",
+      "hi": "Windows पर DegenView शुरू होते समय अब स्क्रीन के ऊपरी बाएँ कोने में छोटी विंडो नहीं कौंधती, और विंडो का पहला फ़्रेम अब सफ़ेद नहीं होता।"
+    }
+  }
+]

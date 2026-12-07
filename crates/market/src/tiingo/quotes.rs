@@ -70,6 +70,8 @@ impl QuoteSource for Tiingo {
                     volume_kind: None,
                     timestamp_ms: Some(at),
                     extended: None,
+                    market_closed: false,
+                    trade_time_unknown: false,
                 },
             );
         }

@@ -94,6 +94,44 @@ impl Store {
         Ok(())
     }
 
+    /// This Mac and iCloud turn out to hold the same content: counts as iCloud does, unless an
+    /// upload is still waiting. See [`Store::link_entity`].
+    pub fn adopt_revision(
+        &self,
+        kind: EntityKind,
+        sync_id: &str,
+        cloud_revision: u64,
+    ) -> rusqlite::Result<()> {
+        let revision = i64::try_from(cloud_revision).unwrap_or(i64::MAX - 1);
+        self.connection.execute(
+            "UPDATE sync_entity SET logical_revision = CASE WHEN EXISTS
+                (SELECT 1 FROM sync_outbox
+                 WHERE entity_type = ?1 AND sync_id = ?2 AND op = 'upsert')
+                THEN MAX(logical_revision, ?3 + 1) ELSE ?3 END
+             WHERE entity_type = ?1 AND sync_id = ?2",
+            params![kind.prefix(), sync_id, revision],
+        )?;
+        Ok(())
+    }
+
+    /// This Mac is about to save over the cloud's version: takes its change tag and counts on from
+    /// its revision, since other Macs discard a save older than the revision they hold.
+    pub fn save_over(
+        &self,
+        kind: EntityKind,
+        sync_id: &str,
+        system_fields: &[u8],
+        cloud_revision: u64,
+    ) -> rusqlite::Result<()> {
+        let next = i64::try_from(cloud_revision.saturating_add(1)).unwrap_or(i64::MAX);
+        self.connection.execute(
+            "UPDATE sync_entity SET system_fields = ?3, logical_revision = MAX(logical_revision, ?4)
+             WHERE entity_type = ?1 AND sync_id = ?2",
+            params![kind.prefix(), sync_id, system_fields, next],
+        )?;
+        Ok(())
+    }
+
     /// Keeps the cloud's change tag current without touching the outbox.
     pub fn set_system_fields(
         &self,
@@ -136,7 +174,15 @@ impl Store {
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 0, NULL)
              ON CONFLICT (entity_type, sync_id) DO UPDATE SET
                 local_id = excluded.local_id,
-                logical_revision = MAX(logical_revision, excluded.logical_revision),
+                -- With nothing waiting, the cloud's count: edits and deletes it never saw would
+                -- make the next edit from elsewhere look stale. A waiting upload will carry this
+                -- Mac's count there, so that one is kept, above the cloud's: a late copy of an
+                -- older version must not lower it.
+                logical_revision = CASE WHEN EXISTS
+                    (SELECT 1 FROM sync_outbox
+                     WHERE entity_type = ?1 AND sync_id = ?2 AND op = 'upsert')
+                    THEN MAX(logical_revision, excluded.logical_revision + 1)
+                    ELSE excluded.logical_revision END,
                 synced_hash = excluded.synced_hash,
                 local_hash = excluded.synced_hash,
                 base_payload = excluded.base_payload,

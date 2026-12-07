@@ -152,7 +152,7 @@ fn pnl_bars_view(
         }
         accessibility::label_as(
             response,
-            egui::WidgetType::Other,
+            egui::Role::Unknown,
             format!(
                 "{}: {} ({})",
                 result.asset.display_ticker(),

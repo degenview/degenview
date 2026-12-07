@@ -15,6 +15,7 @@ mod confirm;
 pub mod date_picker;
 pub mod dialog;
 pub mod disclosure;
+pub mod emblem;
 pub mod error_notice;
 mod field;
 pub mod fit;
@@ -33,6 +34,7 @@ mod page;
 mod palette;
 mod pill;
 pub mod popover;
+mod promise;
 pub mod ruler;
 pub mod scroll;
 pub mod search_box;
@@ -43,6 +45,7 @@ pub mod source_logo;
 pub mod sparkline;
 pub mod split;
 mod star;
+mod steps;
 mod tab_bar;
 pub mod table;
 mod text;
@@ -52,9 +55,10 @@ pub mod timeframe_picker;
 
 pub use autosave::Autosave;
 pub use button::{
-    FooterButton, cta_button, destructive_button, destructive_sheet_button, footer_button,
-    hover_button, large_button, large_prominent_button, neutral_button, open_button, push_button,
-    push_button_width, sheet_button, sheet_button_focusable, sheet_button_width, tinted_button,
+    FooterButton, child_button_id, cta_button, destructive_button, destructive_sheet_button,
+    footer_button, hover_button, large_button, large_prominent_button, neutral_button,
+    neutral_button_width, open_button, push_button, push_button_width, sheet_button,
+    sheet_button_focusable, sheet_button_width, tinted_button,
 };
 pub use card::{CARD_RADIUS, card_frame, divider, paint_card_badge, paint_well, panel_divider};
 pub use confirm::{Alert, Confirm, ConfirmOutcome, Notice, alert, confirm, notice, notice_with};
@@ -72,7 +76,9 @@ pub use menu::{
     menu_item, menu_item_marked, menu_item_with_shortcut, menu_picker, menu_picker_fitted,
     menu_picker_hinted, menu_popup, menu_row, menu_scope, menu_separator, menu_submenu, show_popup,
 };
-pub(crate) use menu::{MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, menu_width_for, menu_width_for_rows};
+pub(crate) use menu::{
+    MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, MENU_ROW_HEIGHT, menu_width_for, menu_width_for_rows,
+};
 pub use page::{empty_state, footer_bar, footer_bar_with, notice_card};
 pub use palette::{ACCENT, GREEN, ORANGE, RED, Tone, hairline, primary, window};
 pub use pill::{
@@ -80,7 +86,9 @@ pub use pill::{
     paint_delay_badge, paint_status_badge, status_badge, status_badge_size, tile_chip_starred,
     tile_chip_text_width, value_chip,
 };
+pub use promise::promises;
 pub use star::{paint_star, star_button};
+pub use steps::{Opens, Step, steps};
 pub use tab_bar::{TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim};
 pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,

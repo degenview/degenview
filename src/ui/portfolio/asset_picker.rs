@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
-pub const CRYPTO_SOURCES: [DataSource; 12] = [
+pub const CRYPTO_SOURCES: [DataSource; 13] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -32,6 +32,7 @@ pub const CRYPTO_SOURCES: [DataSource; 12] = [
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
+    DataSource::Bitstamp,
     DataSource::Hyperliquid,
     DataSource::CoinGecko,
     DataSource::DexScreener,
@@ -346,11 +347,11 @@ pub fn show(
         picker_kit::SHEET_SIZE.x.min(screen.x - 32.0).max(560.0),
         picker_kit::SHEET_SIZE.y.min(screen.y - 32.0).max(440.0),
     );
-    let search_id = Id::new(SEARCH_ID);
+    let search_id = Id::unique(SEARCH_ID);
     let field_focused = ctx.memory(|memory| memory.has_focus(search_id));
     let mut outcome = None;
 
-    egui::Modal::new(Id::new("portfolio-asset-picker"))
+    egui::Modal::new(Id::unique("portfolio-asset-picker"))
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
@@ -665,6 +666,7 @@ mod tests {
                 | DataSource::Gate
                 | DataSource::Mexc
                 | DataSource::Bitvavo
+                | DataSource::Bitstamp
                 | DataSource::Hyperliquid => Ok(vec![]),
                 DataSource::CoinGecko => Err(ProviderError::new(
                     DataSource::CoinGecko,
@@ -742,11 +744,11 @@ mod tests {
             binance[0].full_symbol, "BTCUSDT",
             "the exact base ranks first"
         );
-        for (_, result) in &state.results()[1..10] {
+        for (_, result) in &state.results()[1..11] {
             assert!(result.as_ref().is_ok_and(Vec::is_empty));
         }
         assert_eq!(
-            state.results()[10].1.as_ref().err(),
+            state.results()[11].1.as_ref().err(),
             Some(&ProviderError::new(
                 DataSource::CoinGecko,
                 ErrorKind::RateLimited

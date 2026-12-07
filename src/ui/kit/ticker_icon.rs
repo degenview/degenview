@@ -1,24 +1,33 @@
 //! Market artwork: coin, company and chart logos from the shared icon cache, clipped to a circle,
 //! the monogram that stands in for one, and the data source's corner badge.
 
-use super::{BOLD, galley_on, source_logo, window};
+use super::{BOLD, emblem, galley_on, source_logo, window};
 use crate::service::image::icon;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::emblem as marks;
+use degenview_market_core::market::grammar::biquote::Class;
 use eframe::egui::{self, Color32, CornerRadius, FontId, Painter, Rect, Ui, Vec2};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
 /// shared icon cache resolves one. Crypto shares one lookup per base asset.
-pub fn ticker_icon(ui: &Ui, rect: Rect, symbol: &str, source: DataSource) {
+///
+/// `market` is the provider's id, which says what the market is; `label` is what it is written
+/// as, whose base asset names the coin or company (a CoinGecko id or a DEX pair names neither).
+pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataSource) {
     if source == DataSource::CoinMarketCap {
         // Its charts are indices, not assets: the CoinMarketCap mark stands in for a coin logo.
         source_logo::paint(ui, source, rect);
         return;
     }
-    let base = source.base_asset(symbol);
+    if let Some(marks) = marks::of(source, market) {
+        emblem::show(ui, rect, marks, Color32::WHITE);
+        return;
+    }
+    let base = source.base_asset(label);
     let lookup = match source {
         // Not looked up under the coin of the same ticker; the cache finds nothing for it.
-        DataSource::Hyperliquid if source.is_builder_market(symbol) => {
-            Some((source, symbol.to_owned()))
+        DataSource::Hyperliquid if source.is_builder_market(market) => {
+            Some((source, market.to_owned()))
         }
         DataSource::Binance
         | DataSource::Coinbase
@@ -29,16 +38,22 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, symbol: &str, source: DataSource) {
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
+        | DataSource::Bitstamp
         | DataSource::Hyperliquid
         | DataSource::CoinGecko => {
-            let coin = source.multiple_of(symbol).unwrap_or_else(|| base.clone());
+            let coin = source.multiple_of(market).unwrap_or_else(|| base.clone());
             Some((DataSource::Binance, format!("{coin}USDT")))
         }
         DataSource::Alpaca | DataSource::Yahoo => Some((source, base.clone())),
+        DataSource::Biquote => match source.biquote_class(market) {
+            Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
+            Some(Class::Stock) => Some((source, base.clone())),
+            _ => None,
+        },
         _ => None,
     };
-    if let Some((source, market)) = &lookup
-        && cached_logo(ui, rect, *source, market, None, Color32::WHITE)
+    if let Some((source, found)) = &lookup
+        && cached_logo(ui, rect, *source, found, None, Color32::WHITE)
     {
         return;
     }
@@ -77,7 +92,8 @@ pub fn chart_icon_with_label(
 }
 
 /// The shared icon cache's logo for `market` on `source`, clipped to a circle in `rect` and
-/// multiplied by `tint` (white leaves it as it is). Returns whether it was drawn: while the cache
+/// multiplied by `tint` (white leaves it as it is); for a currency pair, a metal or an index, its
+/// emblem. Returns whether it was drawn: while the cache
 /// has none it asks for one and returns false, so the caller draws its stand-in. `base` is the
 /// asset the artwork is shared by when the caller knows it (a portfolio asset's ticker, while
 /// `market` is a CoinGecko id or a DEX pair); without it the cache reads it off `market`.
@@ -89,6 +105,10 @@ pub fn cached_logo(
     base: Option<&str>,
     tint: Color32,
 ) -> bool {
+    if let Some(marks) = marks::of(source, market) {
+        emblem::show(ui, rect, marks, tint);
+        return true;
+    }
     if let Some(url) = icon::get_url(source, market) {
         round_image(ui, rect, url, tint);
         return true;

@@ -88,6 +88,9 @@ impl<'a> MenuRow<'a> {
     }
 }
 
+/// The height of a [`menu_row`].
+pub const MENU_ROW_HEIGHT: f32 = 24.0;
+
 /// Paints one menu row and returns its response. A disabled row still reports hovers (for its
 /// tooltip) but never clicks, and is announced to screen readers as disabled.
 pub fn menu_row(ui: &mut Ui, row: MenuRow) -> egui::Response {
@@ -97,7 +100,7 @@ pub fn menu_row(ui: &mut Ui, row: MenuRow) -> egui::Response {
     } else {
         Sense::hover()
     };
-    let (rect, response) = ui.allocate_exact_size(vec2(width, 24.0), sense);
+    let (rect, response) = ui.allocate_exact_size(vec2(width, MENU_ROW_HEIGHT), sense);
     let highlighted = row.enabled && (response.hovered() || row.focused);
     let painter = ui.painter();
     if highlighted {
@@ -196,7 +199,7 @@ pub fn menu_row(ui: &mut Ui, row: MenuRow) -> egui::Response {
     };
     response.widget_info(|| {
         egui::WidgetInfo::selected(
-            egui::WidgetType::Button,
+            egui::Role::Button,
             row.enabled,
             row.checked || row.current,
             &description,
@@ -266,7 +269,7 @@ pub fn menu_heading(ui: &mut Ui, text: &str) {
         label,
         color,
     );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
 }
 
 /// A thin divider between groups of menu items.

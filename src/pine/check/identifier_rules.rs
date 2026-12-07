@@ -1,8 +1,11 @@
 //! What a user may name a variable, function, parameter or loop counter, ported from
 //! `PineIdentifierRules.swift`.
 //!
-//! Pine identifiers are `[A-Za-z_][A-Za-z0-9_]*`, so a dotted name is never one. A name a builtin
-//! already owns cannot be reused; a bare namespace (`math`, `ta`) is not a builtin, so it stays free.
+//! Pine identifiers are `[A-Za-z_][A-Za-z0-9_]*`, so a dotted name is never one. A builtin
+//! *function's* name is free for anything the script declares (TradingView, measured 2026-12-02):
+//! a declared function of that name overloads the builtin (see `type_checker`). A builtin
+//! *variable's* name has rules of its own (`structure_validator`). A bare namespace (`math`, `ta`)
+//! is not a builtin, so it stays free.
 //!
 //! The thirteen words Pine reserves ([`RESERVED_WORDS`]) cannot name anything the script declares:
 //! a variable, function, method, parameter, loop counter, tuple element, type, enum, field or enum
@@ -57,12 +60,6 @@ pub fn violation(name: &str) -> Option<Violation> {
             message: format!("Cannot shadow the built-in variable \"{name}\"."),
         });
     }
-    if symbol_catalog::is_function(name) {
-        return Some(Violation {
-            code: "CE10190",
-            message: format!("Cannot shadow the built-in function \"{name}\"."),
-        });
-    }
     None
 }
 
@@ -111,9 +108,11 @@ mod tests {
     }
 
     #[test]
-    fn builtins_cannot_be_shadowed() {
+    fn only_a_builtin_variables_name_is_taken() {
         assert_eq!(violation("close").unwrap().code, "CE10190");
-        assert_eq!(violation("plot").unwrap().code, "CE10190");
+        for name in ["plot", "fill", "nz", "timestamp"] {
+            assert_eq!(violation(name), None, "{name}");
+        }
         assert_eq!(violation("bar_index").unwrap().code, "CE10190");
         assert_eq!(
             violation("ta").map(|v| v.code),

@@ -89,7 +89,7 @@ pub fn resolve_account_change(
     // is still bound to the old account, or half the collections cleared. (The file copy made
     // first is outside the database and stays either way; that is what it is for.)
     match choice {
-        AccountChoice::KeepLocalOnly => store.in_savepoint("resolve_account", || {
+        AccountChoice::KeepLocalOnly => store.in_transaction(|| {
             if let Some(mut state) = store.sync_state()? {
                 state.enabled = false;
                 state.account_hash = None;
@@ -107,7 +107,7 @@ pub fn resolve_account_change(
         }),
         AccountChoice::UseThisAccountsData => {
             let backup = stash(store, backups_dir, now_ms)?;
-            store.in_savepoint("resolve_account", || {
+            store.in_transaction(|| {
                 store.reset_sync_data()?;
                 store.clear_replaceable_collections()?;
                 bind(store, new_user_hash, now_ms)?;
@@ -117,7 +117,7 @@ pub fn resolve_account_change(
                 })
             })
         }
-        AccountChoice::MergeIntoThisAccount => store.in_savepoint("resolve_account", || {
+        AccountChoice::MergeIntoThisAccount => store.in_transaction(|| {
             store.reset_sync_data()?;
             bind(store, new_user_hash, now_ms)?;
             Ok(Resolution {
@@ -132,7 +132,7 @@ pub fn resolve_account_change(
 /// binding and everything learned about the cloud. Local data is untouched, and turning sync on
 /// again starts a fresh first-time merge.
 pub fn after_cloud_delete(store: &Store) -> Result<(), SyncError> {
-    Ok(store.in_savepoint("after_cloud_delete", || {
+    Ok(store.in_transaction(|| {
         if let Some(mut state) = store.sync_state()? {
             state.enabled = false;
             state.account_hash = None;
@@ -150,7 +150,7 @@ pub fn after_cloud_delete(store: &Store) -> Result<(), SyncError> {
 /// Another Mac deleted DegenView's data in iCloud. Either upload this Mac's data again as a fresh
 /// start (`reupload`), or stop syncing. Nothing local is removed either way.
 pub fn resolve_remote_deletion(store: &Store, reupload: bool) -> Result<(), SyncError> {
-    store.in_savepoint("resolve_remote_deletion", || {
+    store.in_transaction(|| {
         store.reset_sync_data()?;
         if let Some(mut state) = store.sync_state()? {
             state.initial_sync_done = false;
