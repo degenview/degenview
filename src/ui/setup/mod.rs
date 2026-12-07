@@ -501,19 +501,24 @@ fn header(
         }
         _ => {}
     }
-    if view.plan.is_single_step() || matches!(page, Page::Welcome) {
+    if matches!(page, Page::Welcome) {
         return;
     }
-    let strip = progress::Progress {
-        plan: view.plan,
-        done: view.done,
-        visited: seen,
-        ring,
-    };
-    // Inset like the body and the footer, so the caption and the capsules start and end where
-    // they do and the corner of the sheet does not cut the count.
-    if let Some(step) = sheet::inset(ui, |ui| progress::show(ui, id.with("progress"), &strip)) {
-        actions.push(SetupAction::Show(step));
+    if view.plan.is_single_step() {
+        // One step that appeared on its own, months after setup: the caption says why it is here.
+        sheet::inset(ui, progress::new_caption);
+    } else {
+        let strip = progress::Progress {
+            plan: view.plan,
+            done: view.done,
+            visited: seen,
+            ring,
+        };
+        // Inset like the body and the footer, so the caption and the capsules start and end where
+        // they do and the corner of the sheet does not cut the count.
+        if let Some(step) = sheet::inset(ui, |ui| progress::show(ui, id.with("progress"), &strip)) {
+            actions.push(SetupAction::Show(step));
+        }
     }
     let line = ui.cursor().top();
     ui.painter().hline(

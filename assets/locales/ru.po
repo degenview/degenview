@@ -14784,6 +14784,10 @@ msgstr "Укажите уровень для создания оповещени
 msgid "Set by script"
 msgstr "Задаётся скриптом"
 
+#: src/ui/setup/progress.rs
+msgid "New in DegenView"
+msgstr "Новое в DegenView"
+
 #: src/ui/setup/finish_page.rs src/ui/setup/step_page.rs src/ui/setup/welcome_page.rs
 msgctxt "setup status"
 msgid "Set up"

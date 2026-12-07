@@ -151,6 +151,28 @@ fn plate(ui: &Ui, id: Id, row: Rect, each: f32, current: usize, done: bool) {
     ui.painter().rect_filled(rect, PLATE / 2.0, colour);
 }
 
+/// The header of a plan of one new step: no strip, only the caption that says the step is new,
+/// with the strip's room around it so the page sits where a step of several does.
+pub fn new_caption(ui: &mut Ui) {
+    ui.add_space(TOP);
+    let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), CAPTION), Sense::hover());
+    let secondary = theme::text_secondary();
+    let text = kit::galley_words(
+        ui,
+        tr!("New in DegenView"),
+        size::SUBHEADLINE,
+        REGULAR,
+        secondary,
+        row.width(),
+    );
+    ui.painter().galley(
+        pos2(row.left(), row.center().y - text.size().y / 2.0),
+        text,
+        secondary,
+    );
+    ui.add_space(BOTTOM + CAPTION_GAP);
+}
+
 fn caption(ui: &mut Ui, plan: &Plan, steps: &[StepKey], done: &StepSet) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), CAPTION), Sense::hover());
     let left = match plan.position() {

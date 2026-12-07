@@ -10793,6 +10793,10 @@ msgstr ""
 msgid "New drawings: sync in layout"
 msgstr ""
 
+#: src/ui/setup/progress.rs
+msgid "New in DegenView"
+msgstr ""
+
 #: src/ui/trade/panel_header.rs
 msgid "New order"
 msgstr ""

@@ -13843,6 +13843,10 @@ msgstr "Lege eine Marke fest, um den Alarm zu erstellen."
 msgid "Set by script"
 msgstr "Vom Skript bestimmt"
 
+#: src/ui/setup/progress.rs
+msgid "New in DegenView"
+msgstr "Neu in DegenView"
+
 #: src/ui/setup/finish_page.rs src/ui/setup/step_page.rs src/ui/setup/welcome_page.rs
 msgctxt "setup status"
 msgid "Set up"

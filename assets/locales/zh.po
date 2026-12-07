@@ -13791,6 +13791,10 @@ msgstr "设置价位以创建提醒。"
 msgid "Set by script"
 msgstr "由脚本设定"
 
+#: src/ui/setup/progress.rs
+msgid "New in DegenView"
+msgstr "DegenView 新增"
+
 #: src/ui/setup/finish_page.rs src/ui/setup/step_page.rs src/ui/setup/welcome_page.rs
 msgctxt "setup status"
 msgid "Set up"
