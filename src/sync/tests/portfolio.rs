@@ -10,6 +10,7 @@ use crate::store::sync::Load;
 use crate::sync::engine::core::{RemoteBatch, RemoteRecord};
 use crate::sync::record::policy::EntityKind;
 use crate::sync::record::{RecordName, SCHEMA_VERSION, SyncRecord};
+use crate::sync::transport::TransportEvent;
 use crate::sync::transport::mock::MockCloud;
 use degenview_market_core::DataSource;
 use std::collections::HashMap;
@@ -838,4 +839,63 @@ fn a_portfolio_card_in_a_layout_follows_the_portfolio_to_the_other_mac() {
     assert_eq!(on_a[0]["charts"][0]["card"]["portfolio_id"], 1);
     assert_eq!(on_a[0]["charts"][0]["symbol"], "portfolio:allocation:1");
     assert_eq!(a.outbox().len() + b.outbox().len(), 0);
+}
+
+#[test]
+fn a_portfolio_renamed_elsewhere_comes_back_with_its_transactions_after_a_queued_delete() {
+    let (cloud, mut a, mut b) = pair();
+    save(&a, &[(1, "Main")], vec![tx(NANO, 1, BUY, 2.0, 1_000)]);
+    settle(&mut a, &mut b);
+    let mut snapshot = ledger(&a);
+    snapshot.portfolios[0].name = "Renamed".into();
+    a.store
+        .lock()
+        .unwrap()
+        .save_portfolio_ledger(&snapshot)
+        .unwrap();
+    a.run();
+    save(&b, &[], vec![]);
+    settle(&mut a, &mut b);
+    for mac in [&a, &b] {
+        assert_eq!(names(&ledger(mac)), ["Renamed"]);
+        assert_eq!(ledger(mac).transactions.len(), 1);
+        assert_eq!(mac.outbox().len(), 0);
+    }
+    assert_eq!(cloud.names().len(), 2, "{:?}", cloud.names());
+    assert!(b.store.lock().unwrap().revived_portfolios().is_empty());
+}
+
+#[test]
+fn quitting_before_a_revived_portfolio_is_fetched_again_does_not_lose_its_transactions() {
+    let (cloud, mut a, mut b) = pair();
+    save(&a, &[(1, "Main")], vec![tx(NANO, 1, BUY, 2.0, 1_000)]);
+    settle(&mut a, &mut b);
+    let mut snapshot = ledger(&a);
+    snapshot.portfolios[0].name = "Renamed".into();
+    a.store
+        .lock()
+        .unwrap()
+        .save_portfolio_ledger(&snapshot)
+        .unwrap();
+    a.run();
+    save(&b, &[], vec![]);
+    // B quits once the rename is applied, before that fetch reports its end.
+    b.core.request_sync();
+    for event in b.core.transport_mut().take_events() {
+        if matches!(event, TransportEvent::Fetched { .. }) {
+            b.deliver(event);
+        }
+    }
+    // Launched, and quit again before the fetch from the start has answered; then launched.
+    b.relaunch(&cloud, "Mac B");
+    b.core.start();
+    b.relaunch(&cloud, "Mac B");
+    b.start();
+    settle(&mut a, &mut b);
+    for mac in [&a, &b] {
+        assert_eq!(names(&ledger(mac)), ["Renamed"]);
+        assert_eq!(ledger(mac).transactions.len(), 1);
+        assert_eq!(mac.outbox().len(), 0);
+    }
+    assert_eq!(cloud.names().len(), 2, "{:?}", cloud.names());
 }

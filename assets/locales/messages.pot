@@ -4623,6 +4623,10 @@ msgstr ""
 msgid "Couldn’t rename the layout: {error}"
 msgstr ""
 
+#: src/workspace/drawing/shared/mod.rs
+msgid "Couldn’t save the drawing: {error}"
+msgstr ""
+
 #: src/workspace/layout/mod.rs
 msgid "Couldn’t save the layout: {error}"
 msgstr ""
@@ -5865,10 +5869,15 @@ msgstr ""
 msgid "Drawing the image…"
 msgstr ""
 
+#: src/host/tradingview/apply.rs
 #: src/model/chart/object_tree/mod.rs
 #: src/ui/snapshot_studio/window/toolbar.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Drawings"
+msgstr ""
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Drawings synced globally"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -8664,6 +8673,10 @@ msgid ""
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
+msgid "Its drawings go with it, except synced ones."
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
 msgid "Its drawings go with it."
 msgstr ""
 
@@ -10632,6 +10645,18 @@ msgstr ""
 msgid "New drawings start with the built-in style again"
 msgstr ""
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: no sync"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync globally"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync in layout"
+msgstr ""
+
 #: src/ui/trade/panel_header.rs
 msgid "New order"
 msgstr ""
@@ -11149,6 +11174,10 @@ msgstr ""
 #: src/pine_studio/library/empty_library.rs
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
+msgstr ""
+
+#: src/ui/drawing/sync.rs
+msgid "No sync"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -16722,14 +16751,26 @@ msgstr ""
 msgid "Sync Now"
 msgstr ""
 
+#: src/ui/drawing/sync.rs
+msgid "Sync globally"
+msgstr ""
+
 #: src/ui/workspace/link_charts.rs
 msgid "Sync horizontal position"
+msgstr ""
+
+#: src/ui/drawing/sync.rs
+msgid "Sync in layout"
 msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
 "ask what to do with their copies."
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Sync new drawings"
 msgstr ""
 
 #: src/ui/window/tab_link_menu/mod.rs
@@ -21332,11 +21373,37 @@ msgstr[1] ""
 
 #: src/ui/tradingview/words.rs
 msgid ""
+"{count} drawing is hidden, as in TradingView: show it from the Object tree"
+msgid_plural ""
+"{count} drawings are hidden, as in TradingView: show them from the Object tree"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid ""
 "{count} drawing is on {symbol} ({exchange}): switch the chart to that market "
 "to see it"
 msgid_plural ""
 "{count} drawings are on {symbol} ({exchange}): switch the chart to that market"
 " to see them"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid ""
+"{count} drawing is synced in the layout, as in TradingView: every chart of its"
+" market shows it"
+msgid_plural ""
+"{count} drawings are synced in the layout, as in TradingView: every chart of "
+"their market shows them"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid ""
+"{count} drawing isn’t shown on its chart’s interval, as in TradingView"
+msgid_plural ""
+"{count} drawings aren’t shown on their chart’s interval, as in TradingView"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -21355,6 +21422,12 @@ msgstr[1] ""
 #: src/ui/tradingview/words.rs
 msgid "{count} drawing that couldn’t be read"
 msgid_plural "{count} drawings that couldn’t be read"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing was imported before and isn’t added again"
+msgid_plural "{count} drawings were imported before and aren’t added again"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -21645,6 +21718,22 @@ msgstr[1] ""
 #: src/ui/window/update_sheet/mod.rs
 msgid "{count} new version"
 msgid_plural "{count} new versions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/workspace/drawing/mod.rs
+msgid "{count} of them is synced and goes from other charts too."
+msgid_plural "{count} of them are synced and go from other charts too."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/host/mcp/confirmation.rs
+msgid ""
+"{count} of them is synced and goes from other charts too. The user can undo it"
+" in the app."
+msgid_plural ""
+"{count} of them are synced and go from other charts too. The user can undo it "
+"in the app."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -23202,7 +23291,7 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr ""
 
-#: src/model/tradingview/plan/layout.rs
+#: src/model/tradingview/plan/drawings.rs
 #: src/ui/chart/object_tree/mod.rs
 msgctxt "a group of drawings in the Object tree"
 msgid "Group"

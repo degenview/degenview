@@ -9,6 +9,7 @@ fn only_layouts_drawings_watchlists_and_own_scripts_are_read() {
         "https://www.tradingview.com/chart/",
         "https://de.tradingview.com/chart/AbCd1234/?symbol=A",
         "https://charts-storage.tradingview.com/charts-storage/get/layout/AbCd1234/sources?jwt=x",
+        "https://charts-storage.tradingview.com/charts-storage/get/user/sources?layout_id=Ab&jwt=x",
         "https://www.tradingview.com/api/v1/symbols_list/all/",
         "https://www.tradingview.com/api/v1/symbols_list/custom/42",
         "https://pine-facade.tradingview.com/pine-facade/get/USER%3Babc/2.0",
@@ -25,7 +26,7 @@ fn only_layouts_drawings_watchlists_and_own_scripts_are_read() {
         "https://pine-facade.tradingview.com/pine-facade/list/?filter=standard",
         "https://evil.example/chart/AbCd1234/",
         "https://tradingview.com.evil.example/chart/AbCd1234/",
-        "https://charts-storage.tradingview.com/charts-storage/get/user/sources",
+        "https://charts-storage.tradingview.com/charts-storage/get/user/sizes",
     ] {
         assert_eq!(route(url), None, "{url}");
     }

@@ -4454,6 +4454,10 @@ msgstr "Не удалось загрузить {symbol}. На этой вкла�
 msgid "Couldn’t rename the layout: {error}"
 msgstr "Не удалось переименовать макет: {error}"
 
+#: src/workspace/drawing/shared/mod.rs
+msgid "Couldn’t save the drawing: {error}"
+msgstr "Не удалось сохранить рисунок: {error}"
+
 #: src/workspace/layout/mod.rs
 msgid "Couldn’t save the layout: {error}"
 msgstr "Не удалось сохранить макет: {error}"
@@ -5584,6 +5588,10 @@ msgstr "Отрисовка изображения…"
 #: src/model/chart/object_tree.rs src/ui/snapshot_studio/window/toolbar.rs
 msgid "Drawings"
 msgstr "Рисунки"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Drawings synced globally"
+msgstr "Рисунки с глобальной синхронизацией"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Drawn on the price axis' labels."
@@ -8128,6 +8136,10 @@ msgstr ""
 "отсутствуют."
 
 #: src/host/mcp/confirmation.rs
+msgid "Its drawings go with it, except synced ones."
+msgstr "Его рисунки удаляются вместе с ним, кроме синхронизированных."
+
+#: src/host/mcp/confirmation.rs
 msgid "Its drawings go with it."
 msgstr "Его рисунки переносятся вместе с ним."
 
@@ -9963,6 +9975,18 @@ msgstr "Новый столбец"
 msgid "New drawings start with the built-in style again"
 msgstr "Новые рисунки снова используют встроенный стиль"
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: no sync"
+msgstr "Новые рисунки: без синхронизации"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync globally"
+msgstr "Новые рисунки: синхронизация везде"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync in layout"
+msgstr "Новые рисунки: синхронизация в макете"
+
 #: src/ui/trade/panel_header.rs
 msgid "New order"
 msgstr "Новый ордер"
@@ -10450,6 +10474,10 @@ msgstr "На этом графике нет скриптов"
 msgid "No scripts yet"
 msgstr "Скриптов пока нет"
 
+#: src/ui/drawing/sync.rs
+msgid "No sync"
+msgstr "Без синхронизации"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "Collapse all"
 msgstr "Свернуть все"
@@ -10498,6 +10526,24 @@ msgid_plural "{count} new versions"
 msgstr[0] "{count} новая версия"
 msgstr[1] "{count} новые версии"
 msgstr[2] "{count} новых версий"
+
+#: src/workspace/drawing/mod.rs
+msgid "{count} of them is synced and goes from other charts too."
+msgid_plural "{count} of them are synced and go from other charts too."
+msgstr[0] "{count} из них синхронизирован и исчезнет и с других графиков."
+msgstr[1] "{count} из них синхронизированы и исчезнут и с других графиков."
+msgstr[2] "{count} из них синхронизированы и исчезнут и с других графиков."
+
+#: src/host/mcp/confirmation.rs
+msgid ""
+"{count} of them is synced and goes from other charts too. The user can undo it"
+" in the app."
+msgid_plural ""
+"{count} of them are synced and go from other charts too. The user can undo it "
+"in the app."
+msgstr[0] "{count} из них синхронизирован и исчезнет и с других графиков. Пользователь может отменить это в приложении."
+msgstr[1] "{count} из них синхронизированы и исчезнут и с других графиков. Пользователь может отменить это в приложении."
+msgstr[2] "{count} из них синхронизированы и исчезнут и с других графиков. Пользователь может отменить это в приложении."
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
@@ -15595,9 +15641,17 @@ msgstr "Синхронизировать данные DegenView с iCloud"
 msgid "Sync Now"
 msgstr "Синхронизировать сейчас"
 
+#: src/ui/drawing/sync.rs
+msgid "Sync globally"
+msgstr "Синхронизировать везде"
+
 #: src/ui/workspace/link_charts.rs
 msgid "Sync horizontal position"
 msgstr "Синхронизировать позицию по времени"
+
+#: src/ui/drawing/sync.rs
+msgid "Sync in layout"
+msgstr "Синхронизировать в макете"
 
 #: src/ui/workspace/link_charts.rs
 msgid "Sync timeframe"
@@ -15610,6 +15664,10 @@ msgid ""
 msgstr ""
 "Синхронизация отключена. Все данные на этом Mac сохранены, а другие ваши Mac "
 "спросят, что делать с их копиями."
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Sync new drawings"
+msgstr "Синхронизация новых рисунков"
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Sync this tab’s charts with other tabs."
@@ -22792,6 +22850,17 @@ msgstr[1] "{count} рисунка находятся на {symbol} ({exchange}):
 msgstr[2] "{count} рисунков находятся на {symbol} ({exchange}): переключите график на этот рынок, чтобы увидеть их"
 
 #: src/ui/tradingview/words.rs
+msgid ""
+"{count} drawing is synced in the layout, as in TradingView: every chart of its"
+" market shows it"
+msgid_plural ""
+"{count} drawings are synced in the layout, as in TradingView: every chart of "
+"their market shows them"
+msgstr[0] "{count} рисунок синхронизирован в макете, как в TradingView: он виден на всех графиках своего рынка"
+msgstr[1] "{count} рисунка синхронизированы в макете, как в TradingView: они видны на всех графиках своего рынка"
+msgstr[2] "{count} рисунков синхронизированы в макете, как в TradingView: они видны на всех графиках своего рынка"
+
+#: src/ui/tradingview/words.rs
 msgid "{count} drawing on {symbol}, which has no market"
 msgid_plural "{count} drawings on {symbol}, which has no market"
 msgstr[0] "{count} рисунок на {symbol}, которому не сопоставлен рынок"
@@ -22811,6 +22880,13 @@ msgid_plural "{count} drawings that couldn’t be read"
 msgstr[0] "{count} рисунок не удалось прочитать"
 msgstr[1] "{count} рисунка не удалось прочитать"
 msgstr[2] "{count} рисунков не удалось прочитать"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing was imported before and isn’t added again"
+msgid_plural "{count} drawings were imported before and aren’t added again"
+msgstr[0] "{count} рисунок уже был импортирован и не добавляется снова"
+msgstr[1] "{count} рисунка уже были импортированы и не добавляются снова"
+msgstr[2] "{count} рисунков уже были импортированы и не добавляются снова"
 
 #: src/ui/tradingview/words.rs
 msgid "{count} picture: TradingView keeps it online"
@@ -23940,6 +24016,20 @@ msgstr "Строка состояния"
 #: src/ui/chart/settings/status_line.rs
 msgid "The settings an indicator is computed with, after its name."
 msgstr "Параметры расчёта индикатора после его названия."
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing is hidden, as in TradingView: show it from the Object tree"
+msgid_plural "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+msgstr[0] "{count} рисунок скрыт, как в TradingView: показать его можно в Дереве объектов"
+msgstr[1] "{count} рисунка скрыты, как в TradingView: показать их можно в Дереве объектов"
+msgstr[2] "{count} рисунков скрыты, как в TradingView: показать их можно в Дереве объектов"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing isn’t shown on its chart’s interval, as in TradingView"
+msgid_plural "{count} drawings aren’t shown on their chart’s interval, as in TradingView"
+msgstr[0] "{count} рисунок не виден на интервале своего графика, как в TradingView"
+msgstr[1] "{count} рисунка не видны на интервале своего графика, как в TradingView"
+msgstr[2] "{count} рисунков не видны на интервале своего графика, как в TradingView"
 
 #: src/graphics/prefs.rs
 msgid "Snappy"

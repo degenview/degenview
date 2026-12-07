@@ -318,6 +318,57 @@ fn strategy_settings_the_broker_ignores_are_warned_about() {
 }
 
 #[test]
+fn fillgaps_is_honoured_so_it_is_never_warned_about() {
+    let diagnostics = |argument: &str| {
+        let source = format!(
+            "//@version=6\nindicator(\"F\", overlay = true)\n\
+             a = plot(close)\nb = plot(open)\nfill(a, b, color.new(color.green, 90){argument})"
+        );
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        program.diagnostics
+    };
+    for argument in ["", ", fillgaps = false", ", fillgaps = true"] {
+        assert!(diagnostics(argument).is_empty(), "{argument}");
+    }
+}
+
+#[test]
+fn positional_fill_arguments_are_named_by_the_overload_they_belong_to() {
+    // The warnings name an argument by its parameter, which depends on the form of the call.
+    let ignored = |call: &str| {
+        let source = format!(
+            "//@version=6\nindicator(\"F\", overlay = false)\n\
+             a = plot(close)\nb = plot(open)\nh1 = hline(10)\nh2 = hline(20)\n{call}"
+        );
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{call}: {:?}", program.diagnostics);
+        program
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.message.clone())
+            .collect::<Vec<_>>()
+    };
+    // The gradient between plots: its fifth and sixth arguments are colours, not `editable` and
+    // `show_last`, and its ninth is `fillgaps`.
+    assert!(
+        ignored("fill(a, b, 20.0, 10.0, color.green, color.red, \"g\", display.all, true)")
+            .is_empty()
+    );
+    // The same between hlines.
+    assert!(ignored("fill(h1, h2, 20.0, 10.0, color.green, color.red)").is_empty());
+    // A flat fill between plots: `editable` fifth, `show_last` sixth, `fillgaps` seventh.
+    let flat = ignored("fill(a, b, color.red, \"t\", false, 100, true)");
+    assert_eq!(flat.len(), 2, "{flat:?}");
+    assert!(flat[0].contains("`editable`"), "{flat:?}");
+    assert!(flat[1].contains("`show_last`"), "{flat:?}");
+    // Between hlines the sixth is `fillgaps`, which is honoured.
+    let flat = ignored("fill(h1, h2, color.red, \"t\", false, true)");
+    assert_eq!(flat.len(), 1, "{flat:?}");
+    assert!(flat[0].contains("`editable`"), "{flat:?}");
+}
+
+#[test]
 fn a_history_of_a_builtin_variable_reads_the_value_it_had_inside_a_request() {
     // The request asks for the chart's own series, so each history read there is the chart's.
     let session = run(
@@ -628,6 +679,35 @@ fn a_function_named_like_a_drawing_builtin_leaves_other_calls_to_it() {
     );
     assert_eq!(value(&session, "y").number(), Some(3.0));
     assert_eq!(session.output().fills.len(), 1);
+}
+
+#[test]
+fn fillgaps_reaches_the_output_with_the_gap_and_the_colours_it_bridges() {
+    let session = run(
+        "k = bar_index % 4\n\
+         p1 = plot(k == 2 ? na : 10.0)\n\
+         p2 = plot(0.0)\n\
+         fill(p1, p2, k < 2 ? color.green : color.red, fillgaps = true)\n\
+         fill(p1, p2, color.blue)",
+        6,
+    );
+    let output = session.output();
+    assert_eq!(
+        output
+            .fills
+            .iter()
+            .map(|fill| fill.fill_gaps)
+            .collect::<Vec<_>>(),
+        [true, false]
+    );
+    assert_eq!(
+        output.plots[0].values[2], None,
+        "the gap is kept for the renderer to bridge"
+    );
+    assert_eq!(output.plots[0].values[3], Some(10.0));
+    let colours = &output.fills[0].colors;
+    assert_eq!(colours.len(), 6);
+    assert_ne!(colours[1], colours[2], "the colour changes after bar 1");
 }
 
 #[test]
