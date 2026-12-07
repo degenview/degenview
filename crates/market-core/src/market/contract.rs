@@ -6,7 +6,7 @@
 //! All trade from Sunday evening to Friday evening and name a trading day by the date it closes
 //! on, opening it the evening before, so their days, weeks and months are the forex ones. Where
 //! intraday bars are cut and when each trades is its [`Grid`]: a pair's from 17:00 New York, a
-//! metal's, energy or index future's from 18:00, a grain's from 20:00 with most of the afternoon
+//! metal's, energy, index or Treasury future's from 18:00, a grain's from 20:00 with most of the afternoon
 //! shut. Yahoo lists many more (`ZO=F`, `LE=F`, `DX-Y.NYB`); those keep other hours or are too
 //! thin to chart and are not here.
 
@@ -44,6 +44,10 @@ pub struct Contract {
     /// Whether its daily volume is the day's. Yahoo's is not for the grains: a day holds a few
     /// thousand contracts, where its half hours add up to more than a hundred thousand.
     pub has_daily_volume: bool,
+    /// How many price steps make a point, where the step is a binary fraction (a Treasury's). Yahoo
+    /// cuts such a quote short (`105.859` for a candle's `105.859375`): [`Self::on_step`] puts it
+    /// back.
+    pub steps_per_point: Option<u32>,
     /// How late Yahoo publishes it; `None` where it is current. Measured 2026-12-07 in the
     /// session: quotes and candles of every future were 602 seconds old or a little more (longer
     /// since the last trade of a quiet one), the currency pairs' a second.
@@ -69,6 +73,21 @@ const fn future(
         grid: Grid::Globex,
         has_daily_volume: true,
         delay: DELAYED,
+        steps_per_point: None,
+    }
+}
+
+/// A US Treasury future. It trades in thirty-seconds of a point and parts of one, `steps_per_point`
+/// in all, and is written to five places, which keeps every step apart.
+const fn treasury(
+    symbol: &'static str,
+    name: &'static str,
+    aliases: &'static [&'static str],
+    steps_per_point: u32,
+) -> Contract {
+    Contract {
+        steps_per_point: Some(steps_per_point),
+        ..future(symbol, name, aliases, 5)
     }
 }
 
@@ -91,6 +110,7 @@ const fn grain(
         grid: Grid::Grains,
         has_daily_volume: false,
         delay: DELAYED,
+        steps_per_point: None,
     }
 }
 
@@ -116,13 +136,14 @@ const fn pair(
         grid: Grid::Forex,
         has_daily_volume: false,
         delay: None,
+        steps_per_point: None,
     }
 }
 
-/// Measured 2026-12-06: each answers a chart with its `instrumentType` and `currency` as above,
+/// Measured 2026-12-06, the Treasuries and the crosses 2026-12-07: each answers a chart with its `instrumentType` and `currency` as above,
 /// bars of 1 minute to a day from Sunday 18:00 New York to Friday 17:00 (futures send an empty row
 /// for the hour of the break, which no bar is made of), and a quote.
-pub const CONTRACTS: [Contract; 27] = [
+pub const CONTRACTS: [Contract; 50] = [
     future("GC=F", "Gold", &["GC", "GOLD"], 2),
     future("SI=F", "Silver", &["SI", "SILVER"], 3),
     future("CL=F", "WTI Crude Oil", &["CL", "WTI", "USOIL"], 2),
@@ -135,6 +156,10 @@ pub const CONTRACTS: [Contract; 27] = [
     future("NQ=F", "E-mini Nasdaq 100", &["NQ"], 2),
     future("YM=F", "E-mini Dow", &["YM"], 0),
     future("RTY=F", "E-mini Russell 2000", &["RTY"], 1),
+    treasury("ZT=F", "2-Year Treasury Note", &["ZT"], 256),
+    treasury("ZF=F", "5-Year Treasury Note", &["ZF"], 128),
+    treasury("ZN=F", "10-Year Treasury Note", &["ZN"], 64),
+    treasury("ZB=F", "30-Year Treasury Bond", &["ZB"], 32),
     grain("ZC=F", "Corn", &["ZC", "CORN"], "USX", 2),
     grain("ZW=F", "Chicago Wheat", &["ZW", "WHEAT"], "USX", 2),
     grain("KE=F", "KC Hard Red Wheat", &["KE", "KCWHEAT"], "USX", 2),
@@ -165,6 +190,95 @@ pub const CONTRACTS: [Contract; 27] = [
     pair("USDCHF=X", "US Dollar / Swiss Franc", &["USDCHF"], "CHF"),
     pair("EURGBP=X", "Euro / British Pound", &["EURGBP"], "GBP"),
     pair("EURJPY=X", "Euro / Japanese Yen", &["EURJPY"], "JPY"),
+    pair("EURCHF=X", "Euro / Swiss Franc", &["EURCHF"], "CHF"),
+    pair("EURAUD=X", "Euro / Australian Dollar", &["EURAUD"], "AUD"),
+    pair("EURCAD=X", "Euro / Canadian Dollar", &["EURCAD"], "CAD"),
+    pair("EURNZD=X", "Euro / New Zealand Dollar", &["EURNZD"], "NZD"),
+    pair(
+        "GBPJPY=X",
+        "British Pound / Japanese Yen",
+        &["GBPJPY"],
+        "JPY",
+    ),
+    pair(
+        "GBPCHF=X",
+        "British Pound / Swiss Franc",
+        &["GBPCHF"],
+        "CHF",
+    ),
+    pair(
+        "GBPAUD=X",
+        "British Pound / Australian Dollar",
+        &["GBPAUD"],
+        "AUD",
+    ),
+    pair(
+        "GBPCAD=X",
+        "British Pound / Canadian Dollar",
+        &["GBPCAD"],
+        "CAD",
+    ),
+    pair(
+        "GBPNZD=X",
+        "British Pound / New Zealand Dollar",
+        &["GBPNZD"],
+        "NZD",
+    ),
+    pair(
+        "AUDJPY=X",
+        "Australian Dollar / Japanese Yen",
+        &["AUDJPY"],
+        "JPY",
+    ),
+    pair(
+        "AUDCHF=X",
+        "Australian Dollar / Swiss Franc",
+        &["AUDCHF"],
+        "CHF",
+    ),
+    pair(
+        "AUDCAD=X",
+        "Australian Dollar / Canadian Dollar",
+        &["AUDCAD"],
+        "CAD",
+    ),
+    pair(
+        "AUDNZD=X",
+        "Australian Dollar / New Zealand Dollar",
+        &["AUDNZD"],
+        "NZD",
+    ),
+    pair(
+        "NZDJPY=X",
+        "New Zealand Dollar / Japanese Yen",
+        &["NZDJPY"],
+        "JPY",
+    ),
+    pair(
+        "NZDCHF=X",
+        "New Zealand Dollar / Swiss Franc",
+        &["NZDCHF"],
+        "CHF",
+    ),
+    pair(
+        "NZDCAD=X",
+        "New Zealand Dollar / Canadian Dollar",
+        &["NZDCAD"],
+        "CAD",
+    ),
+    pair(
+        "CADJPY=X",
+        "Canadian Dollar / Japanese Yen",
+        &["CADJPY"],
+        "JPY",
+    ),
+    pair(
+        "CADCHF=X",
+        "Canadian Dollar / Swiss Franc",
+        &["CADCHF"],
+        "CHF",
+    ),
+    pair("CHFJPY=X", "Swiss Franc / Japanese Yen", &["CHFJPY"], "JPY"),
 ];
 
 /// The contract Yahoo calls `symbol`, in any case.
@@ -191,6 +305,14 @@ impl Contract {
     /// can be shown ([`Self::has_daily_volume`]), and nor have the weeks and months made of them.
     pub fn has_volume(&self, intraday: bool) -> bool {
         self.kind == ContractKind::Future && (intraday || self.has_daily_volume)
+    }
+
+    /// The price `value` stands for: the nearest step, where the steps are known
+    /// ([`Self::steps_per_point`]), else `value` itself.
+    pub fn on_step(&self, value: f64) -> f64 {
+        self.steps_per_point.map_or(value, |steps| {
+            (value * f64::from(steps)).round() / f64::from(steps)
+        })
     }
 
     /// Whether the market trades at `t_ms` ([`Grid::trades_at`]).
@@ -268,7 +390,11 @@ mod tests {
         assert_eq!(found("brent"), ["BZ=F"]);
         assert_eq!(found("eurusd"), ["EURUSD=X"]);
         assert_eq!(found("eurusd=x"), ["EURUSD=X"]);
-        assert_eq!(found("yen"), ["USDJPY=X", "EURJPY=X"]);
+        let yen = [
+            "USDJPY=X", "EURJPY=X", "GBPJPY=X", "AUDJPY=X", "NZDJPY=X", "CADJPY=X", "CHFJPY=X",
+        ];
+        assert_eq!(found("yen"), yen);
+        assert_eq!(found("treasury"), ["ZT=F", "ZF=F", "ZN=F", "ZB=F"]);
         assert_eq!(found("crude"), ["CL=F", "BZ=F"]);
         assert!(found("").is_empty());
         assert!(found("AAPL").is_empty());
@@ -307,6 +433,51 @@ mod tests {
         assert_eq!(places("USDJPY=X"), Some(3));
         assert_eq!(places("EURJPY=X"), Some(3));
         assert_eq!(places("GC=F"), Some(2));
+    }
+
+    #[test]
+    fn every_two_of_the_eight_major_currencies_are_listed_once() {
+        const MAJORS: [&str; 8] = ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "NZD", "CAD"];
+        let pairs: Vec<&Contract> = CONTRACTS
+            .iter()
+            .filter(|contract| contract.kind == ContractKind::Currency)
+            .collect();
+        assert_eq!(pairs.len(), MAJORS.len() * (MAJORS.len() - 1) / 2);
+        for (place, first) in MAJORS.iter().enumerate() {
+            for second in &MAJORS[place + 1..] {
+                let names = [format!("{first}{second}=X"), format!("{second}{first}=X")];
+                let listed = names.iter().filter(|symbol| find(symbol).is_some()).count();
+                assert_eq!(listed, 1, "{names:?}");
+            }
+        }
+        for contract in pairs {
+            // Priced in the second currency, under the ticker people type.
+            assert_eq!(
+                contract.currency,
+                &contract.symbol[3..6],
+                "{}",
+                contract.symbol
+            );
+            assert_eq!(contract.aliases, [&contract.symbol[..6]]);
+        }
+    }
+
+    #[test]
+    fn a_treasurys_short_quote_is_put_back_on_its_step() {
+        for (symbol, quoted, traded) in [
+            ("ZT=F", 101.80078, 101.800_781_25),
+            ("ZF=F", 104.23438, 104.234_375),
+            ("ZN=F", 105.859, 105.859_375),
+            ("ZB=F", 106.0, 106.0),
+        ] {
+            let contract = find(symbol).expect(symbol);
+            assert_eq!(contract.on_step(quoted), traded, "{symbol}");
+            assert_eq!(contract.on_step(traded), traded, "{symbol}");
+            // Five places keep one step from the next.
+            let step = 1.0 / f64::from(contract.steps_per_point.expect(symbol));
+            assert!(step > 1e-5 && contract.decimals == 5, "{symbol}");
+        }
+        assert_eq!(find("GC=F").expect("gold").on_step(3783.3), 3783.3);
     }
 
     #[test]

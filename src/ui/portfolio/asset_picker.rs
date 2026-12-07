@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
-pub const CRYPTO_SOURCES: [DataSource; 12] = [
+pub const CRYPTO_SOURCES: [DataSource; 13] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -32,6 +32,7 @@ pub const CRYPTO_SOURCES: [DataSource; 12] = [
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
+    DataSource::Bitstamp,
     DataSource::Hyperliquid,
     DataSource::CoinGecko,
     DataSource::DexScreener,
@@ -665,6 +666,7 @@ mod tests {
                 | DataSource::Gate
                 | DataSource::Mexc
                 | DataSource::Bitvavo
+                | DataSource::Bitstamp
                 | DataSource::Hyperliquid => Ok(vec![]),
                 DataSource::CoinGecko => Err(ProviderError::new(
                     DataSource::CoinGecko,
@@ -742,11 +744,11 @@ mod tests {
             binance[0].full_symbol, "BTCUSDT",
             "the exact base ranks first"
         );
-        for (_, result) in &state.results()[1..10] {
+        for (_, result) in &state.results()[1..11] {
             assert!(result.as_ref().is_ok_and(Vec::is_empty));
         }
         assert_eq!(
-            state.results()[10].1.as_ref().err(),
+            state.results()[11].1.as_ref().err(),
             Some(&ProviderError::new(
                 DataSource::CoinGecko,
                 ErrorKind::RateLimited

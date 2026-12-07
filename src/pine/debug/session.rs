@@ -23,7 +23,7 @@ use crate::pine::logs::LogBatch;
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::support::SecurityDataProvider;
 use crate::pine::{Diagnostic, Limits};
-use degenview_market_core::Kline;
+use degenview_market_core::{Kline, Timeframe};
 
 use super::breakpoints::BreakpointSpec;
 use super::commands::{DebugCommand, Resume};
@@ -55,7 +55,7 @@ pub struct DebugConfig {
     pub theme: Option<ChartTheme>,
     pub bar_seconds: Option<f64>,
     /// The length of the timeframe the chart is set to, which the bars' gaps may misstate.
-    pub timeframe_seconds: Option<f64>,
+    pub timeframe: Option<Timeframe>,
     pub libraries: Box<dyn LibraryResolver + Send>,
     pub security_data: Option<Box<dyn SecurityDataProvider>>,
     pub breakpoints: Vec<BreakpointSpec>,
@@ -88,7 +88,7 @@ impl DebugConfig {
             limits: Limits::default(),
             theme: None,
             bar_seconds: None,
-            timeframe_seconds: None,
+            timeframe: None,
             libraries: Box::new(NoLibraries),
             security_data: None,
             breakpoints: Vec::new(),
@@ -636,8 +636,8 @@ impl Thread {
         if let Some(theme) = config.theme {
             controller = controller.with_theme(theme);
         }
-        if let Some(seconds) = config.timeframe_seconds {
-            controller = controller.with_timeframe_seconds(seconds);
+        if let Some(timeframe) = config.timeframe {
+            controller = controller.with_timeframe(timeframe);
         }
         if let Some(seconds) = config.bar_seconds {
             controller = controller.with_bar_seconds(seconds);

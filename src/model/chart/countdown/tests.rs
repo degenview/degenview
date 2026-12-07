@@ -313,6 +313,7 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Gate,
             DataSource::Mexc,
             DataSource::Bitvavo,
+            DataSource::Bitstamp,
             DataSource::Hyperliquid,
             DataSource::DexScreener,
             DataSource::Oanda,

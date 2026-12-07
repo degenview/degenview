@@ -77,7 +77,7 @@ fn a_month_of_31_days_takes_its_last_day_and_closes_on_the_first() {
         None,
     )
     .expect("compiles")
-    .with_timeframe_seconds(2_592_000.0);
+    .with_timeframe(degenview_market_core::Timeframe::MONTH_1);
     let update = chart.update(&months, None, APR_1_2024 + DAY);
     assert!(update.error.is_none(), "{:?}", update.error);
     let plot = |index: usize| -> Vec<f64> {
@@ -149,7 +149,7 @@ fn session(asked: &Arc<AtomicUsize>, failing: usize, gives: Option<Vec<Kline>>) 
         })),
         None,
     );
-    session.configured_bar_seconds = Some(3_600.0);
+    session.configured_timeframe = Some(degenview_market_core::Timeframe::HOUR_1);
     session
 }
 
