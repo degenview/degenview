@@ -57,7 +57,7 @@ pub fn show(ui: &Ui, response: &Response, menu: &GridMenu) -> Option<Pick> {
         + menu
             .link
             .as_ref()
-            .map_or(0.0, |_| DIVIDER + link_charts::WIDTH);
+            .map_or(0.0, |_| DIVIDER + link_charts::width(ui));
     let popup = kit::menu_popup(response)
         .align(egui::RectAlign::BOTTOM_END)
         .gap(4.0)
