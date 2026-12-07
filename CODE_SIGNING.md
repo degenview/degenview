@@ -20,4 +20,4 @@ The macOS builds are signed and notarized with an Apple Developer ID, not by Sig
 
 ## Privacy
 
-[Privacy policy](PRIVACY.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+[Privacy policy](https://degenview.app/privacy-policy/), which covers the desktop app. To report a security problem, see [SECURITY.md](SECURITY.md).

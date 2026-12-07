@@ -151,7 +151,7 @@ Want to build it yourself? See [BUILDING.md](BUILDING.md).
 ## Code signing policy
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org). [Code signing policy](CODE_SIGNING.md) · [Privacy policy](PRIVACY.md)
+[SignPath Foundation](https://signpath.org). [Code signing policy](CODE_SIGNING.md) · [Privacy policy](https://degenview.app/privacy-policy/)
 
 ## Learn more
 
