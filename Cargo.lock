@@ -1193,6 +1193,7 @@ dependencies = [
  "windows-sys 0.61.2",
  "winit",
  "winresource",
+ "writeable",
  "x11rb 0.14.0",
  "zip",
 ]
