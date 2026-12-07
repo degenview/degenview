@@ -565,7 +565,8 @@
   UTC day); a currency pair, and what a dealer quotes (`DataSource::trading_day_hours`), the forex
   trading day in `America/New_York`: pairs 17:00 to 17:00, a dealer's metals, commodities, indices
   and bonds from 18:00 after an hour's break, none at the weekend (TradingView `OANDA:`,
-  2026-12-07; its exchange-bound CFDs such as `DE30EUR` keep hours not modelled here); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
+  2026-12-07; its exchange-bound CFDs such as `DE30EUR` keep hours not modelled here), whose days
+  a strategy's risk rules count too (`DayClock`); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
   `session::is_early_close`, regular to 13:00 and post- to 17:00). Charts show the
   regular session, so `isfirstbar`/`islastbar` equal their `_regular` forms; a bar of a day or more
   is a whole session (`ismarket` true, pre/post false). First/last bar from the neighbouring bar's

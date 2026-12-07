@@ -112,6 +112,31 @@ struct HalfDay {
     postmarket: Option<TradingSession>,
 }
 
+/// How a market's trading days are told apart.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DayClock {
+    /// Midnight to midnight UTC.
+    #[default]
+    Utc,
+    /// Midnight to midnight in a zone.
+    Zone(&'static str),
+    /// The forex trading day, which rolls over at 17:00 New York.
+    Forex,
+}
+
+impl DayClock {
+    /// The number of the trading day `millis` falls in.
+    pub fn day(self, millis: i64) -> i64 {
+        let zone = match self {
+            Self::Forex => return session::forex::trading_day(millis),
+            Self::Zone(zone) => Some(zone),
+            Self::Utc => None,
+        };
+        let offset = super::zone_offset_secs(zone, millis);
+        (millis + offset * 1_000).div_euclid(86_400_000)
+    }
+}
+
 /// When a market trades, which is what `session.*` reads: the regular session, the extended hours
 /// around it and the zone they are kept in. Known for the kinds of symbol the app lists: crypto
 /// trades round the clock on UTC, US stocks keep New York's hours, shorter on the exchanges' half
@@ -205,6 +230,14 @@ impl MarketSessions {
                 half_day: None,
                 trading_day: None,
             }
+        }
+    }
+
+    /// How the market's trading days are told apart.
+    pub fn day_clock(&self) -> DayClock {
+        match self.trading_day {
+            Some(_) => DayClock::Forex,
+            None => DayClock::Zone(self.zone),
         }
     }
 
@@ -425,6 +458,10 @@ mod tests {
         assert!(pair.ends_regular_session(december(4, 16), HOUR));
         assert!(!pair.is_regular(december(4, 17)) && !pair.is_regular(december(5, 12)));
         assert!(pair.starts_regular_session(december(6, 17), Some(december(4, 16))));
+        // A strategy's days are the same ones.
+        let days = pair.day_clock();
+        assert_ne!(days.day(december(3, 16)), days.day(december(3, 17)));
+        assert_eq!(days.day(december(3, 17)), days.day(december(4, 16)));
     }
 
     /// TradingView, `OANDA:XAUUSD` and `OANDA:SPX500USD` (2026-12-07): first bar 18:00, last 16:00.

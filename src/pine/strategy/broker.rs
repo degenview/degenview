@@ -3,6 +3,7 @@
 
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
 use crate::pine::runtime::rewind::Log;
+use crate::pine::time::trading_session::DayClock;
 use degenview_market_core::Kline;
 
 pub const EPSILON: f64 = 1e-12;
@@ -163,8 +164,8 @@ pub struct Broker {
     halt: Halt,
     day: Option<Day>,
     consecutive_loss_days: usize,
-    /// The time zone the trading days are counted in (the exchange's).
-    pub zone: Option<&'static str>,
+    /// How the trading days the risk rules count are told apart (the exchange's).
+    pub day_clock: DayClock,
 }
 
 impl Broker {
@@ -184,7 +185,7 @@ impl Broker {
             halt: Halt::Running,
             day: None,
             consecutive_loss_days: 0,
-            zone: None,
+            day_clock: DayClock::default(),
         }
     }
 
@@ -297,16 +298,10 @@ impl Broker {
 
     // MARK: Risk rules
 
-    /// The number of the trading day `millis` falls in, in the broker's zone.
-    fn local_day(&self, millis: i64) -> i64 {
-        let offset = crate::pine::time::zone_offset_secs(self.zone, millis);
-        (millis + offset * 1_000).div_euclid(86_400_000)
-    }
-
     /// Starts a new trading day when the bar opens in one: the last day's result counts towards the
     /// run of losing days, and a halt that lasted the day is lifted.
     fn roll_day(&mut self, open_time: i64) {
-        let number = self.local_day(open_time);
+        let number = self.day_clock.day(open_time);
         if self.day.is_some_and(|day| day.number == number) {
             return;
         }
