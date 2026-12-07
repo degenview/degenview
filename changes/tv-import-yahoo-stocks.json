@@ -9,5 +9,16 @@
       "ru": "Импорт из TradingView теперь сопоставляет акции США с Yahoo Finance, если ключ Alpaca не сохранён, вместо того чтобы оставлять их без соответствия.",
       "zh": "从 TradingView 导入时，如果没有保存 Alpaca 密钥，现在会将美国股票匹配到 Yahoo Finance，而不是留作未匹配。"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Searching Yahoo Finance for a stock such as Costco no longer sometimes finds nothing.",
+      "de": "Die Suche bei Yahoo Finance nach einer Aktie wie Costco findet nicht mehr manchmal nichts.",
+      "es": "Buscar en Yahoo Finance una acción como Costco ya no devuelve a veces ningún resultado.",
+      "ru": "Поиск акции вроде Costco в Yahoo Finance больше не возвращает иногда пустой результат.",
+      "zh": "在 Yahoo Finance 中搜索 Costco 等股票时，不会再偶尔一无所获。"
+    }
   }
 ]
