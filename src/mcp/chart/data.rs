@@ -510,12 +510,10 @@ pub fn plan_edit(
                 "A {tool:?} has one point: change `a` only"
             )));
         }
-        let mut points = next.anchors_mut();
-        if let (Some(a), Some(slot)) = (a, points.get_mut(0)) {
-            **slot = a;
-        }
-        if let (Some(b), Some(slot)) = (b, points.get_mut(1)) {
-            **slot = b;
+        for (index, anchor) in [a, b].into_iter().enumerate() {
+            if let Some(anchor) = anchor {
+                next.set_anchor(index, anchor);
+            }
         }
         check_extent(tool, &next.anchors())?;
     }
