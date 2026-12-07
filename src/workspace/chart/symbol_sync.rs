@@ -295,6 +295,42 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_delivery_leaves_no_indicator_on_a_chart_that_takes_none() {
+        let ctx = egui::Context::default();
+        let (mut workspace, _, second) = tab();
+        let index = workspace.chart_index(second).unwrap();
+        workspace.charts[index].source = DataSource::Polymarket;
+        workspace.set_link(Some(LinkColor::Orange));
+        let signal = LinkSignal::Market(Box::new(row("NOPEUSDT")));
+        assert!(workspace.apply_link(1, &signal, &ctx));
+        let index = workspace.chart_index(second).unwrap();
+        workspace.charts[index]
+            .chart
+            .add_pine_instance(None, "Added while loading", "plot(close)");
+        refuse(&mut workspace, second);
+        workspace.tick_link_probation(&ctx);
+
+        let index = workspace.chart_index(second).unwrap();
+        assert_eq!(workspace.charts[index].source, DataSource::Polymarket);
+        assert!(workspace.charts[index].chart.pine_instances().is_empty());
+    }
+
+    #[test]
+    fn a_delivery_of_the_market_shown_brings_the_linked_charts_along() {
+        let ctx = egui::Context::default();
+        let (mut workspace, ..) = tab();
+        link(&mut workspace, &ctx);
+        chart_with_drawings(&mut workspace, "XRPUSDT", &[]);
+        workspace.focused = Some(workspace.charts[0].id);
+        workspace.set_link(Some(LinkColor::Orange));
+        let signal = LinkSignal::Market(Box::new(row("ETHUSDT")));
+        assert!(workspace.apply_link(1, &signal, &ctx));
+
+        assert_eq!(symbols(&workspace), ["ETHUSDT"; 4]);
+        assert!(workspace.link_state.probation.is_none());
+    }
+
+    #[test]
     fn a_watchlist_row_never_overwrites_a_focused_card() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);

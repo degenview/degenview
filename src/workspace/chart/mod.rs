@@ -113,6 +113,13 @@ pub(super) struct MarketState {
     pm_series: Vec<PmSeries>,
 }
 
+impl MarketState {
+    /// Whether a chart showing this market can have indicators and scripts.
+    pub(super) fn takes_indicators(&self) -> bool {
+        self.source.takes_indicators()
+    }
+}
+
 /// What one fetch brought back: the candles the chart reads, and for a multi-choice prediction
 /// market each choice's own history.
 pub(super) struct Fetched {

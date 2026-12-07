@@ -69,12 +69,23 @@ impl Snapshot {
         ])
     }
 
-    /// This snapshot without the indicators and scripts beside its market.
-    pub(super) fn market_alone(self) -> Self {
-        match self {
-            Self::All(parts) => Self::All(parts.into_iter().filter(Self::changes_market).collect()),
-            other => other,
-        }
+    /// What of a [`Self::market_of`] snapshot puts a chart back from a market of `failed` that
+    /// never loaded. Where both markets take indicators, those stayed on the chart with whatever
+    /// was done to them since, so the market alone; otherwise all of it, which also takes off
+    /// what the old market cannot hold.
+    pub(super) fn returning_from(self, failed: degenview_market_core::DataSource) -> Self {
+        let Self::All(parts) = self else {
+            return self;
+        };
+        let stayed = failed.takes_indicators()
+            && parts
+                .iter()
+                .any(|part| matches!(part, Self::Market(was) if was.takes_indicators()));
+        Self::All(if stayed {
+            parts.into_iter().filter(Self::changes_market).collect()
+        } else {
+            parts
+        })
     }
 
     /// The built-in indicators `chart` has now.

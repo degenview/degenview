@@ -216,17 +216,20 @@ impl ChartWorkspace {
                 let shows_it = chart.source == item.instrument.source
                     && degenview_market_core::InstrumentId::new(chart.source, &chart.symbol)
                         .is_same_market(&item.instrument);
-                if shows_it {
-                    false
-                } else {
+                if !shows_it {
                     // A delivery moves no focus, even when it goes past the focused gauge.
                     let focused = self.focused;
                     self.switch_chart_outside_undo(chart_id, item, ctx);
                     self.focused = focused;
-                    let followers = self.follow_symbol(chart_id, ctx);
-                    for (follower, _) in &followers {
-                        self.forget_steps_of_a_left_market(*follower);
-                    }
+                }
+                // Linked charts come along, even to a market the addressed one already shows.
+                let followers = self.follow_symbol(chart_id, ctx);
+                for (follower, _) in &followers {
+                    self.forget_steps_of_a_left_market(*follower);
+                }
+                let changed = !shows_it || !followers.is_empty();
+                // A market already on screen has proved itself.
+                if !shows_it {
                     let mut charts = vec![(chart_id, before)];
                     charts.extend(followers);
                     self.link_state.probation = Some(Probation {
@@ -234,8 +237,8 @@ impl ChartWorkspace {
                         previous,
                         charts,
                     });
-                    true
                 }
+                changed
             }
             LinkSignal::Timeframe(timeframe) => {
                 if self.replay.is_bar_visible() || self.timeframe() == *timeframe {
@@ -303,14 +306,7 @@ impl ChartWorkspace {
                         && InstrumentId::new(chart.source, &chart.symbol).is_same_market(&market)
                 });
                 if still_there {
-                    // A market that takes indicators left them on the chart, with whatever was
-                    // done to them while it loaded. One that takes none removed them.
-                    let before = if market.source.takes_indicators() {
-                        before.market_alone()
-                    } else {
-                        before
-                    };
-                    self.put_back(chart_id, before, ctx);
+                    self.put_back(chart_id, before.returning_from(market.source), ctx);
                     self.forget_steps_of_a_left_market(chart_id);
                 }
             }
