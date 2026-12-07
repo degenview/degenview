@@ -75,6 +75,23 @@ fn find(columns: &[ChartColumn], chart: u64) -> Option<(usize, usize)> {
         .find_map(|(index, column)| column.row_of(chart).map(|row| (index, row)))
 }
 
+/// The chart to turn to when `chart` goes: the one below it, else the one above, else the first of
+/// the rest. Ask while `chart` is still in the grid.
+pub fn neighbour(columns: &[ChartColumn], chart: u64) -> Option<u64> {
+    let (column, row) = find(columns, chart)?;
+    let beside = &columns[column].chart_ids;
+    beside
+        .get(row + 1)
+        .or_else(|| row.checked_sub(1).and_then(|above| beside.get(above)))
+        .or_else(|| {
+            columns
+                .iter()
+                .flat_map(|column| &column.chart_ids)
+                .find(|&&other| other != chart)
+        })
+        .copied()
+}
+
 fn fresh(next_id: &mut u64) -> u64 {
     let id = *next_id;
     *next_id += 1;

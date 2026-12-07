@@ -7,7 +7,6 @@
 //!
 //! Pure: no egui, no clipboard access. The caller owns where the text comes from and goes.
 
-use crate::model::drawings::filing::new_group_id;
 use crate::model::drawings::synced::{Reach, SyncedDrawing};
 use crate::model::drawings::{self, Anchor, Drawing, MAX_POINTS};
 use serde::{Deserialize, Serialize};
@@ -242,10 +241,7 @@ impl DrawingClip {
                 }
             }
             if let Some(filing) = copy.filing_mut() {
-                for tag in &mut filing.groups {
-                    tag.id = *groups.entry(tag.id).or_insert_with(new_group_id);
-                    tag.rev = 0;
-                }
+                filing.regroup(&mut groups);
             }
             placed.push(copy);
         }

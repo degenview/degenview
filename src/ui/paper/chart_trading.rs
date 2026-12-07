@@ -35,7 +35,7 @@ pub fn quick_trade_help(side: PaperOrderSide, price_text: &str) -> String {
 }
 
 /// Height of a header pill.
-const QUICK_TRADE_HEIGHT: f32 = 24.0;
+pub(in crate::ui) const QUICK_TRADE_HEIGHT: f32 = 24.0;
 /// Gap between the two header pills.
 const QUICK_TRADE_GAP: f32 = 4.0;
 

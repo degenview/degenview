@@ -8854,22 +8854,6 @@ msgstr "Связать вкладки"
 msgid "Link charts"
 msgstr "Связывание графиков"
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr "Связывание графиков: позиция"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr "Связывание графиков: позиция и масштаб"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr "Связывание графиков: разные таймфреймы"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr "Связывание графиков: масштаб"
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr "Связанная вкладка: {color} ({synced})"
@@ -10669,9 +10653,9 @@ msgid "Not in any line"
 msgstr "Ни в одной строке"
 
 #: src/ui/workspace/link_charts.rs
-msgid "Not linked: {charts}. Price-based chart types have no shared time."
+msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr ""
-"Не связано: {charts}. У графиков на основе цены нет общей шкалы времени."
+"Время не связано: {charts}. У графиков на основе цены нет общей шкалы времени."
 
 #: src/ui/portfolio/cmc_import.rs
 msgid "Not matched"
@@ -24146,3 +24130,34 @@ msgstr "Изменить размер графиков"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "Изменить ширину столбцов"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Chart grid"
+msgstr "Сетка графиков"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "Дублировать график"
+
+#: src/model/chart/context/mod.rs
+msgid "Remove chart"
+msgstr "Удалить график"
+
+#: src/workspace/grid/preset.rs
+msgid "These leave this tab: {charts}. You can add them again from the symbol search."
+msgstr "Эти графики покинут вкладку: {charts}. Их можно снова добавить через поиск символов."
+
+#: src/workspace/grid/preset.rs
+msgid "Remove {count} chart?"
+msgid_plural "Remove {count} charts?"
+msgstr[0] "Удалить {count} график?"
+msgstr[1] "Удалить {count} графика?"
+msgstr[2] "Удалить {count} графиков?"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync symbol"
+msgstr "Синхронизировать символ"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Changing the market of one chart changes the others."
+msgstr "Смена рынка на одном графике меняет его и на остальных."

@@ -226,3 +226,59 @@ fn a_drop_lands_above_the_upper_half_and_below_the_lower() {
     assert_eq!(drop_row(&rows, 150.0), 1);
     assert_eq!(drop_row(&rows, 250.0), 2);
 }
+
+#[test]
+fn there_is_one_preset_for_each_count_up_to_six() {
+    let counts: Vec<usize> = PRESETS.iter().map(|preset| preset.charts()).collect();
+    assert_eq!(counts, [1, 2, 3, 4, 5, 6]);
+}
+
+#[test]
+fn a_preset_fills_its_columns_and_widens_the_first_of_an_odd_count() {
+    let columns = PRESETS[4].arrange(&[1, 2, 3, 4, 5], &mut 10);
+    assert_eq!(ids(&columns), vec![vec![1, 2], vec![3, 4, 5]]);
+    assert_eq!(column_shares(&columns), [65, 35]);
+    assert!(sizes(&PRESETS[3].arrange(&[1, 2, 3, 4], &mut 10)).is_empty());
+}
+
+#[test]
+fn a_preset_keeps_the_first_place_for_the_chart_in_hand() {
+    let columns = grid(&[&[1, 2], &[3, 4]]);
+    assert_eq!(
+        PRESETS[2].plan(&columns, Some(4)),
+        Plan {
+            keep: vec![4, 1, 2],
+            close: vec![3],
+            missing: 0,
+        }
+    );
+    assert_eq!(
+        PRESETS[5].plan(&columns, None),
+        Plan {
+            keep: vec![1, 2, 3, 4],
+            close: vec![],
+            missing: 2,
+        }
+    );
+}
+
+#[test]
+fn a_grid_is_a_preset_until_it_is_resized() {
+    let mut columns = PRESETS[2].arrange(&[1, 2, 3], &mut 10);
+    assert!(PRESETS[2].matches(&columns));
+    set_widths(&mut columns, &[1, 1]);
+    assert!(!PRESETS[2].matches(&columns), "the preset gives widths");
+    let mut columns = PRESETS[3].arrange(&[1, 2, 3, 4], &mut 10);
+    assert!(PRESETS[3].matches(&columns));
+    set_row_heights(&mut columns, 10, &[1, 2]);
+    assert!(!PRESETS[3].matches(&columns));
+}
+
+#[test]
+fn the_chart_after_a_removed_one_is_beside_it() {
+    let columns = grid(&[&[1, 2, 3], &[4]]);
+    assert_eq!(neighbour(&columns, 2), Some(3));
+    assert_eq!(neighbour(&columns, 3), Some(2));
+    assert_eq!(neighbour(&columns, 4), Some(1));
+    assert_eq!(neighbour(&grid(&[&[1]]), 1), None);
+}

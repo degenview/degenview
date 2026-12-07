@@ -264,6 +264,8 @@ pub struct ChartWorkspace {
     tools: DrawingTools,
     /// The chart a header ✕ asked to remove, awaiting confirmation.
     removing_chart: Option<u64>,
+    /// A grid preset that closes charts; waiting for the confirmation.
+    applying_preset: Option<degenview_chart_core::grid::Preset>,
     settings_state: ChartSettingsState,
     crosshair: Option<CrosshairInfo>,
     /// Drawing, indicator, market and view edits as undoable steps.
@@ -411,6 +413,7 @@ impl ChartWorkspace {
             overlay_popover: None,
             tools: DrawingTools::default(),
             removing_chart: None,
+            applying_preset: None,
             settings_state: ChartSettingsState::default(),
             crosshair: None,
             history: UndoHistory::default(),
@@ -819,6 +822,9 @@ impl ChartWorkspace {
         if let Some(chart_id) = self.removing_chart {
             self.confirm_chart_removal(&ctx, chart_id);
         }
+        if let Some(preset) = self.applying_preset {
+            self.confirm_preset(&ctx, preset);
+        }
         self.show_setup_dialog(&ctx);
         actions.extend(self.show_alert_editor(&ctx));
         // Before the notices (in the context UI), so a result is drawn over the window.
@@ -1217,6 +1223,7 @@ mod tests {
                 relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: false,
+                symbol: false,
             },
             active_view: Some(42),
             custom_title: Some("Earnings".into()),
@@ -1356,6 +1363,7 @@ mod tests {
             relinked: false,
             horizontal_position: true,
             horizontal_zoom: true,
+            symbol: false,
         };
         assert_eq!(workspace.sync, both, "new tabs start linked both ways");
         workspace.mark_clean();
@@ -1474,6 +1482,7 @@ mod tests {
                 relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: false,
+                symbol: false,
             },
             &egui::Context::default(),
         );

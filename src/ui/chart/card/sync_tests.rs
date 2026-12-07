@@ -17,18 +17,21 @@ const POSITION: ChartSyncSettings = ChartSyncSettings {
     relinked: false,
     horizontal_position: true,
     horizontal_zoom: false,
+    symbol: false,
 };
 const ZOOM: ChartSyncSettings = ChartSyncSettings {
     timeframe: true,
     relinked: false,
     horizontal_position: false,
     horizontal_zoom: true,
+    symbol: false,
 };
 const BOTH: ChartSyncSettings = ChartSyncSettings {
     timeframe: true,
     relinked: false,
     horizontal_position: true,
     horizontal_zoom: true,
+    symbol: false,
 };
 
 fn series(start: i64, step: i64, count: usize) -> Vec<Kline> {

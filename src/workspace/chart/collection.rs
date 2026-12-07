@@ -279,6 +279,36 @@ impl ChartWorkspace {
         self.focused = Some(id);
     }
 
+    /// A second chart like `chart_id`, with its drawings, indicators, scripts and view, under an
+    /// id of its own. Not yet in the grid. Alerts watch the chart they were made on, so a copy has
+    /// none. `None` for what a tab holds one of ([`Chart::can_copy`]).
+    pub(in crate::workspace) fn copy_chart(
+        &mut self,
+        chart_id: u64,
+        ctx: &egui::Context,
+    ) -> Option<u64> {
+        let mut saved = self
+            .charts
+            .iter()
+            .find(|chart| chart.id == chart_id && chart.can_copy())?
+            .persisted();
+        saved.id = self.fresh_id();
+        saved.drawings.regroup();
+        let id = saved.id;
+        self.charts
+            .push(Chart::restored(saved, self.shared_timeframe, ctx));
+        Some(id)
+    }
+
+    /// Adds a copy of a chart to the grid and turns to it.
+    pub(in crate::workspace) fn duplicate_chart(&mut self, chart_id: u64, ctx: &egui::Context) {
+        if let Some(copy) = self.copy_chart(chart_id, ctx) {
+            self.place_in_grid(copy);
+            self.focused = Some(copy);
+            self.follow_shared_drawings();
+        }
+    }
+
     pub(in crate::workspace) fn add_from_search(
         &mut self,
         result: &SearchResult,
@@ -412,7 +442,7 @@ impl ChartWorkspace {
         self.reconcile_selection();
         self.history.forget_chart(chart_id);
         if self.focused == Some(chart_id) {
-            self.focused = None;
+            self.focused = grid::neighbour(&self.columns, chart_id);
         }
         grid::remove(&mut self.columns, chart_id);
         // The replay moves onto another chart's bars.
@@ -455,9 +485,15 @@ impl ChartWorkspace {
         true
     }
 
-    /// The chart shows another market than its candles: loads them, and forgets what refers to
-    /// the old ones (the views a zoom could go back to, the series Tab Linking compares).
+    /// The chart shows another market than its candles: [`Self::reload_market`], and turns to it.
     pub(in crate::workspace) fn market_changed(&mut self, chart_id: u64, ctx: &egui::Context) {
+        self.reload_market(chart_id, ctx);
+        self.focus_chart(chart_id);
+    }
+
+    /// Loads the candles of the market the chart was given, and forgets what refers to the old
+    /// ones (the views a zoom could go back to, the series Tab Linking compares).
+    pub(in crate::workspace) fn reload_market(&mut self, chart_id: u64, ctx: &egui::Context) {
         self.follow_shared_drawings();
         let shared = self.shared_timeframe;
         if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
@@ -472,7 +508,6 @@ impl ChartWorkspace {
         self.tools.forget_chart(chart_id);
         self.link_state.series_changed();
         self.forget_views(Some(chart_id));
-        self.focus_chart(chart_id);
     }
 
     /// Gives the cards on this tab their portfolios. Cheap to call every frame.

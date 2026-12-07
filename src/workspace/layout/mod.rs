@@ -8,7 +8,7 @@ use super::drawing::merge_remote_markets;
 use super::layout::autosave::AutosaveState;
 use crate::i18n::tr;
 
-use super::{ChartWorkspace, PersistedChart, PersistedWorkspace, UnsavedBase};
+use super::{ChartWorkspace, PersistedWorkspace, UnsavedBase};
 use crate::clock::now_ms;
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::drawings::synced::SyncedDrawing;
@@ -25,31 +25,7 @@ impl ChartWorkspace {
             timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
             watchlist_shows_detail: self.watchlist_pane.shows_detail(),
-            charts: self
-                .charts
-                .iter()
-                .map(|chart| PersistedChart {
-                    id: chart.id,
-                    symbol: chart.symbol.clone(),
-                    source: chart.source,
-                    timeframe: chart.own_timeframe,
-                    log_scale: chart.scale_mode.is_logarithmic(),
-                    scale_mode: Some(chart.scale_mode),
-                    y_zoom: chart.chart.y_zoom(),
-                    indicators: chart.indicators,
-                    appearance: chart.chart.appearance(),
-                    drawings: chart.stored_drawings(),
-                    pine_instances: chart.chart.pine_instances().to_vec(),
-                    candle_count: chart.chart.visible_candles() as i64,
-                    viewport: chart.chart.saved_viewport(),
-                    title: chart.chart.title().map(str::to_owned),
-                    pm_series: chart.pm_series.clone(),
-                    image_url: chart.image_url.clone(),
-                    card: chart.card,
-                    overlays: chart.overlays.clone(),
-                    legend_collapsed: chart.chart.legend_collapsed(),
-                })
-                .collect(),
+            charts: self.charts.iter().map(Chart::persisted).collect(),
             columns: self.columns.clone(),
             focused: self.focused,
             next_id: self.next_id,
@@ -506,6 +482,7 @@ impl ChartWorkspace {
         self.script_popover = None;
         self.overlay_popover = None;
         self.removing_chart = None;
+        self.applying_preset = None;
         self.grid_resize = None;
     }
 

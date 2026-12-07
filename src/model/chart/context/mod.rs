@@ -196,6 +196,10 @@ pub struct Facts {
     pub status: ChartCanvas,
     pub alert: Option<AlertState>,
     pub order: Option<OrderFacts>,
+    /// The tab has other charts, so this one may be removed.
+    pub can_remove: bool,
+    /// A tab may hold a second one of this chart (not of a card or a CoinMarketCap gauge).
+    pub can_duplicate: bool,
 }
 
 impl Default for Facts {
@@ -226,6 +230,8 @@ impl Default for Facts {
             status: ChartCanvas::default(),
             alert: None,
             order: None,
+            can_remove: false,
+            can_duplicate: true,
         }
     }
 }
@@ -243,6 +249,8 @@ pub enum Hint {
 pub enum Command {
     CopyPrice,
     Paste,
+    DuplicateChart,
+    RemoveChart,
     AddAlert,
     QuickOrder(QuickOrder),
     AddOrder,
@@ -918,12 +926,19 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     let financials = facts
         .financials
         .then(|| Item::new(Command::OpenFinancials, tr!("Financials…")));
-    let mut utilities = vec![
+    let mut utilities = Vec::new();
+    if facts.can_duplicate {
+        utilities.push(Item::new(Command::DuplicateChart, tr!("Duplicate chart")));
+    }
+    if facts.can_remove {
+        utilities.push(Item::new(Command::RemoveChart, tr!("Remove chart")));
+    }
+    utilities.extend([
         Item::new(Command::ToggleTable, tr!("Table view")).checked(facts.table_open),
         Item::new(Command::ToggleObjectTree, tr!("Object tree")).checked(facts.tree_open),
         Item::new(Command::ToggleSessionStats, tr!("Session statistics")).checked(facts.stats_open),
         template_submenu(facts),
-    ];
+    ]);
     utilities.extend(financials);
 
     let cleanup = vec![

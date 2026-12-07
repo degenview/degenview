@@ -8230,22 +8230,6 @@ msgstr "Tabs verknüpfen"
 msgid "Link charts"
 msgstr "Charts verknüpfen"
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr "Charts verknüpfen: Position"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr "Charts verknüpfen: Position und Zoom"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr "Charts verknüpfen: getrennte Zeiteinheiten"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr "Charts verknüpfen: Zoom"
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr "Verknüpfter Tab: {color} ({synced})"
@@ -9951,8 +9935,8 @@ msgid "Not in any line"
 msgstr "In keiner Zeile"
 
 #: src/ui/workspace/link_charts.rs
-msgid "Not linked: {charts}. Price-based chart types have no shared time."
-msgstr "Nicht verknüpft: {charts}. Preisbasierte Chart-Typen haben keine gemeinsame Zeit."
+msgid "Time not linked: {charts}. Price-based chart types have no shared time."
+msgstr "Zeit nicht verknüpft: {charts}. Preisbasierte Chart-Typen haben keine gemeinsame Zeit."
 
 #: src/ui/portfolio/cmc_import.rs
 msgid "Not matched"
@@ -22471,3 +22455,33 @@ msgstr "Charts in der Größe ändern"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "Spaltenbreite ändern"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Chart grid"
+msgstr "Chart-Raster"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "Chart duplizieren"
+
+#: src/model/chart/context/mod.rs
+msgid "Remove chart"
+msgstr "Chart entfernen"
+
+#: src/workspace/grid/preset.rs
+msgid "These leave this tab: {charts}. You can add them again from the symbol search."
+msgstr "Diese verlassen diesen Tab: {charts}. Du kannst sie über die Symbolsuche wieder hinzufügen."
+
+#: src/workspace/grid/preset.rs
+msgid "Remove {count} chart?"
+msgid_plural "Remove {count} charts?"
+msgstr[0] "{count} Chart entfernen?"
+msgstr[1] "{count} Charts entfernen?"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync symbol"
+msgstr "Symbol synchronisieren"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Changing the market of one chart changes the others."
+msgstr "Den Markt eines Charts zu wechseln, wechselt auch die anderen."

@@ -76,6 +76,7 @@ mod tests {
                 relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: false,
+                symbol: false,
             },
         }
     }
