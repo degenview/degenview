@@ -707,9 +707,13 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   quote's reference only while it is the price's (the previous close of the same trading day, or a
   window a current quote measured), else left blank. Not while the chart's bars may be late or
   another market's (`bars_are_real_time(symbol, timeframe)`: a Yahoo future's days around a roll;
-  `Chart::market_close`: another prediction outcome's candles standing in), its data stopped or the
-  market is shut (the row keeps the official close). Only the sidebar: alerts and MCP quotes stay on
-  `last`. Read a chart's price through `market_close`, never `candles.last()`.
+  `Chart::market_close`: another prediction outcome's candles standing in), the provider stopped
+  giving them or the market is shut (the row keeps the official close). Age is counted from when the
+  provider answered (`LiveCandles::age` for a series served from `service::cache`), not from the
+  arrival, and a prediction line's newest point is as current as its fetch. A cached quote's
+  open/shut label is of its arrival: a chart price overrides a "closed" one, and paper trading asks
+  `watchlist::quote::is_shut` again when it reads a snapshot. Only the sidebar: alerts and MCP quotes
+  stay on `last`. Read a chart's price through `market_close`, never `candles.last()`.
 - A sidebar requests quotes only for market rows it draws (`WatchlistSidebarState::quote_demand`):
   not other lists, filtered-out rows, collapsed sections or portfolio cards. The highlighted row is
   always drawn, so Enter/Delete and the detail card never act on a hidden one.

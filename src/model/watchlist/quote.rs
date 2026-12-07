@@ -148,23 +148,27 @@ impl WatchlistQuote {
     }
 
     /// This quote at the price a live chart of the market shows, so that the two read the same.
-    /// The change is counted from the quote's own reference while that still is the price's: the
-    /// previous close of the day the chart is in, or a window a current quote measured. Else it
-    /// is left out. A quote of a shut market keeps its close, and one with no price stays without.
+    /// A chart has such a price only while its market trades, so a quote still labelled shut is
+    /// of before the open. The change is counted from the quote's own reference while that still
+    /// is the price's: the previous close of a quote from the session the chart is in, or a window
+    /// a current quote measured. Else it is left out. A quote with no price stays without.
     pub fn at_chart_price(
         &self,
         (symbol, source): (&str, DataSource),
         price: f64,
-        arrived_ms: i64,
+        provided_ms: i64,
     ) -> Self {
-        let (Freshness::Live | Freshness::Stale, Some(last)) = (self.freshness, self.last) else {
+        let Some(last) = self.last else {
             return self.clone();
         };
         let reference_holds = match self.change_basis {
             Some(ChangeBasis::PreviousClose) => self.timestamp_ms.is_some_and(|quoted_ms| {
-                let reached_ms = source.market_time_ms(symbol, arrived_ms);
-                trading_day((symbol, source), quoted_ms)
-                    == trading_day((symbol, source), reached_ms)
+                let grid = source.market_grid(symbol);
+                let reached_ms = source.market_time_ms(symbol, provided_ms);
+                // A trade of before the open is measured from the session before's reference.
+                (!grid.is_us_session() || grid.is_open(quoted_ms))
+                    && trading_day((symbol, source), quoted_ms)
+                        == trading_day((symbol, source), reached_ms)
             }),
             _ => self.freshness == Freshness::Live,
         };
@@ -177,7 +181,7 @@ impl WatchlistQuote {
             last: Some(price),
             change,
             change_percent,
-            timestamp_ms: Some(arrived_ms),
+            timestamp_ms: Some(provided_ms),
             freshness: Freshness::Live,
             // The market trades: a pre or post market price is of a break that is over.
             extended: None,
@@ -364,20 +368,25 @@ pub fn evaluate_freshness(
     if age_ms > window * 1_000 {
         return Freshness::Stale;
     }
-    // Whether the market was trading at the time its prices are from: a late market still shows
-    // the last close for the delay after the open, and moves for as long after the close.
+    if is_shut((symbol, source), now_ms) {
+        return Freshness::MarketClosed;
+    }
+    Freshness::Live
+}
+
+/// Whether the market's hours say it is not trading, at the time the prices arriving at `now_ms`
+/// are from: a late market still shows the last close for the delay after the open, and moves for
+/// as long after the close.
+pub fn is_shut((symbol, source): (&str, DataSource), now_ms: i64) -> bool {
     let grid = source.market_grid(symbol);
     let market_ms = source.market_time_ms(symbol, now_ms);
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
     // between sessions.
-    let shut = match source.contract(symbol) {
+    let resting = match source.contract(symbol) {
         Some(_) => !source.trades_at(symbol, market_ms),
-        None => kept && !forex::is_open(now_ms),
+        None => source.answers_from_kept_prices() && !forex::is_open(now_ms),
     };
-    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut {
-        return Freshness::MarketClosed;
-    }
-    Freshness::Live
+    (grid.is_us_session() && !grid.is_open(market_ms)) || resting
 }
 
 // MARK: Formatting
@@ -548,7 +557,7 @@ mod tests {
     }
 
     #[test]
-    fn a_charted_price_moves_the_change_with_it_but_not_a_shut_markets_close() {
+    fn a_charted_price_moves_the_change_with_it() {
         let tsla = ("TSLA", DataSource::Yahoo);
         let quote = WatchlistQuote {
             last: Some(361.42),
@@ -569,10 +578,31 @@ mod tests {
             (Some(arrived), Freshness::Live)
         );
 
-        let shut = quote.with_freshness(Freshness::MarketClosed);
-        assert_eq!(shut.at_chart_price(tsla, 359.6, arrived), shut);
         let unpriced = WatchlistQuote::default();
         assert_eq!(unpriced.at_chart_price(tsla, 359.6, arrived), unpriced);
+    }
+
+    #[test]
+    fn a_quote_of_before_the_open_follows_the_chart_without_its_reference() {
+        // Yesterday's close, or a trade an hour before this open.
+        for quoted_ms in [
+            MONDAY_10AM_EST - 18 * 3_600_000,
+            MONDAY_10AM_EST - 3_600_000,
+        ] {
+            let early = WatchlistQuote {
+                last: Some(100.0),
+                change: Some(10.0),
+                change_basis: Some(ChangeBasis::PreviousClose),
+                timestamp_ms: Some(quoted_ms),
+                freshness: Freshness::MarketClosed,
+                ..WatchlistQuote::default()
+            };
+            let charted = early.at_chart_price(("AAPL", DataSource::Alpaca), 95.0, MONDAY_10AM_EST);
+            assert_eq!(
+                (charted.last, charted.change, charted.freshness),
+                (Some(95.0), None, Freshness::Live)
+            );
+        }
     }
 
     #[test]

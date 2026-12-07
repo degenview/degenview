@@ -81,6 +81,9 @@ pub(super) struct Chart {
     /// Wall-clock time (epoch ms) the candles last arrived from the provider or its live feed.
     /// Paper trading stamps its quotes with this, never with the time they are read.
     pub(super) last_data_ms: Option<i64>,
+    /// When the provider gave the newest candles: [`Self::last_data_ms`], or earlier for an
+    /// answer served from what is held.
+    provided_ms: Option<i64>,
     /// The timeframe the candles held were fetched for. A timeframe chosen since is not theirs
     /// until its answer arrives, and nothing counts down a bar of a length the candles are not.
     data_timeframe: Option<Timeframe>,
@@ -133,6 +136,8 @@ pub(super) struct Fetched {
     series: Vec<(String, Vec<Kline>)>,
     /// The candles are not the history of the chart's own market.
     borrowed: bool,
+    /// How old the candles were when they arrived (see [`service::LiveCandles::age`]).
+    age: Duration,
 }
 
 impl Fetched {
@@ -152,6 +157,7 @@ impl Fetched {
             .ok_or_else(|| ProviderError::new(source, ErrorKind::NoData))?;
         Ok(Self {
             borrowed,
+            age: Duration::ZERO,
             candles,
             bars: Vec::new(),
             series: histories,
@@ -194,6 +200,7 @@ impl Chart {
             drawings: ChartDrawings::default(),
             last_paper_quote: None,
             last_data_ms: None,
+            provided_ms: None,
             data_timeframe: None,
             said_open: false,
             live: None,
@@ -361,6 +368,7 @@ impl Chart {
         self.pm_series.clear();
         self.last_paper_quote = None;
         self.last_data_ms = None;
+        self.provided_ms = None;
         self.data_timeframe = None;
         self.borrowed_candles = false;
         self.forget_candles();
@@ -446,6 +454,7 @@ impl Chart {
                         bars: live.bars,
                         series: Vec::new(),
                         borrowed: false,
+                        age: live.age,
                     }
                 })
             } else {
@@ -490,6 +499,7 @@ impl Chart {
     pub(super) fn note_arrival(&mut self, timeframe: Timeframe, now_ms: i64) {
         self.chart.set_timeframe(timeframe);
         self.last_data_ms = Some(now_ms);
+        self.provided_ms = Some(now_ms);
         self.data_timeframe = Some(timeframe);
     }
 
@@ -725,7 +735,9 @@ impl Chart {
                         .set_series(SeriesLine::build(&self.pm_series, fetched.series));
                 }
                 self.error = None;
-                self.note_arrival(timeframe, crate::clock::now_ms());
+                let now_ms = crate::clock::now_ms();
+                self.note_arrival(timeframe, now_ms);
+                self.provided_ms = Some(now_ms - fetched.age.as_millis() as i64);
             }
             Err(error) => self.error = Some(error),
         }
@@ -969,6 +981,7 @@ mod tests {
                 bars: Vec::new(),
                 series: Vec::new(),
                 borrowed: false,
+                age: Duration::ZERO,
             }))
             .unwrap();
         chart.inbox = Some(receiver);
@@ -1054,6 +1067,7 @@ mod tests {
                 bars: Vec::new(),
                 series: Vec::new(),
                 borrowed: false,
+                age: Duration::ZERO,
             }))
             .unwrap();
         chart.inbox = Some(receiver);

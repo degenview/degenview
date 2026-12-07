@@ -205,6 +205,7 @@ mod tests {
                 bars: Vec::new(),
                 series: Vec::new(),
                 borrowed: false,
+                age: std::time::Duration::ZERO,
             }))
             .expect("send");
         chart.inbox = Some(receiver);
@@ -614,6 +615,7 @@ mod tests {
                 bars: Vec::new(),
                 series: Vec::new(),
                 borrowed: false,
+                age: std::time::Duration::ZERO,
             }))
             .unwrap();
         chart.inbox = Some(receiver);
@@ -678,6 +680,7 @@ mod tests {
                 bars,
                 series: Vec::new(),
                 borrowed: false,
+                age: std::time::Duration::ZERO,
             }))
             .unwrap();
         chart.inbox = Some(receiver);

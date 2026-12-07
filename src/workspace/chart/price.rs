@@ -6,11 +6,11 @@ use super::super::*;
 use crate::model::watchlist::quote::{Freshness, evaluate_freshness, maximum_age_secs};
 use std::collections::HashMap;
 
-/// A chart's newest close and when it arrived.
+/// A chart's newest close and when the provider gave it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::workspace) struct ChartPrice {
     pub price: f64,
-    pub arrived_ms: i64,
+    pub provided_ms: i64,
 }
 
 impl Chart {
@@ -21,8 +21,16 @@ impl Chart {
         Some(newest.close)
     }
 
+    /// Whether the provider gave the candles too long ago to price anything, however recently
+    /// they were handed over again from what is held.
+    pub(in crate::workspace) fn candles_aged_out(&self, now_ms: i64) -> bool {
+        self.provided_ms.is_some_and(|provided_ms| {
+            evaluate_freshness((&self.symbol, self.source), provided_ms, now_ms) == Freshness::Stale
+        })
+    }
+
     /// The market's price now as this chart has it: `None` while its bars may be late, its newest
-    /// bar is over, its data stopped arriving or the market is shut.
+    /// bar is over, the provider stopped giving them or the market is shut.
     fn present_price(&self, now_ms: i64) -> Option<ChartPrice> {
         if !self.is_market()
             || !self
@@ -33,13 +41,16 @@ impl Chart {
         }
         let price = self.market_close()?;
         let newest = self.candles.last()?;
-        let arrived_ms = self.last_data_ms?;
-        // A market published late has bars that are over by the clock while they still fill.
+        let provided_ms = self.provided_ms?;
+        // A market published late has bars that are over by the clock while they still fill, and
+        // a prediction line writes the newest ask onto a point stamped when it was sampled.
         let reached_ms = self.source.market_time_ms(&self.symbol, now_ms);
-        let present = reached_ms - newest.close_time <= maximum_age_secs(self.source) * 1_000
-            && evaluate_freshness((&self.symbol, self.source), arrived_ms, now_ms)
+        let over = !self.source.is_prediction_market()
+            && reached_ms - newest.close_time > maximum_age_secs(self.source) * 1_000;
+        let present = !over
+            && evaluate_freshness((&self.symbol, self.source), provided_ms, now_ms)
                 == Freshness::Live;
-        present.then_some(ChartPrice { price, arrived_ms })
+        present.then_some(ChartPrice { price, provided_ms })
     }
 }
 
@@ -55,7 +66,7 @@ impl ChartWorkspace {
             let held = prices
                 .entry(InstrumentId::new(chart.source, chart.symbol.as_str()).key())
                 .or_insert(price);
-            if price.arrived_ms > held.arrived_ms {
+            if price.provided_ms > held.provided_ms {
                 *held = price;
             }
         }
@@ -71,12 +82,13 @@ mod tests {
     // Monday 2026-12-07 14:41 UTC, 09:41 in New York.
     const NOW: i64 = 1_796_654_460_000;
 
-    fn chart(id: u64, price: f64, arrived_ms: i64) -> Chart {
+    fn chart(id: u64, price: f64, provided_ms: i64) -> Chart {
         let mut chart = Chart::blank(id, "TSLA", DataSource::Yahoo);
         let mut newest = candle(NOW - 60_000, price);
         newest.close_time = NOW + 4 * 60_000 - 1;
         chart.candles = vec![newest];
-        chart.last_data_ms = Some(arrived_ms);
+        chart.last_data_ms = Some(provided_ms);
+        chart.provided_ms = Some(provided_ms);
         chart.data_timeframe = Some(Timeframe::MINUTE_5);
         chart
     }
@@ -116,6 +128,23 @@ mod tests {
         late.source = DataSource::Alpaca;
         late.data_timeframe = Some(Timeframe::DAY_1);
         assert_eq!(late.present_price(NOW), None, "bars published late");
+    }
+
+    #[test]
+    fn a_held_answer_is_as_old_as_when_the_provider_gave_it() {
+        let mut held = chart(1, 359.6, NOW - 1_000);
+        held.provided_ms = Some(NOW - 60_000);
+        assert_eq!(held.present_price(NOW), None);
+        assert!(held.candles_aged_out(NOW));
+    }
+
+    #[test]
+    fn a_prediction_ask_is_present_however_old_its_point_is() {
+        let mut line = chart(1, 0.79, NOW - 1_000);
+        line.source = DataSource::Polymarket;
+        line.data_timeframe = Some(Timeframe::HOUR_1);
+        line.candles[0].close_time = NOW - 20 * 60_000;
+        assert!(line.present_price(NOW).is_some());
     }
 
     #[test]
