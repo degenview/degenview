@@ -1,6 +1,7 @@
 //! A drawing as TradingView stores it.
 
 use super::{TvSymbol, interval};
+use crate::model::drawings::synced::Reach;
 use serde_json::{Map, Value};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -18,6 +19,8 @@ pub struct RawDrawing {
     pub z: f64,
     /// The innermost group it is in.
     pub group: Option<String>,
+    /// How far TradingView syncs it; `None` is not at all.
+    pub reach: Option<Reach>,
     /// The X post, on a post drawing.
     pub post: Option<RawPost>,
     /// Whether the points' prices are places on the chart. A post's is not: TradingView sets it
@@ -113,8 +116,15 @@ impl RawDrawing {
             .get("tweetData")
             .or_else(|| source.get("tweetData"))
             .and_then(RawPost::read);
+        // TradingView's `SharingMode`: 0 not shared, 1 in the layout, 2 globally.
+        let reach = match state.get("sharingMode").and_then(Value::as_i64) {
+            Some(1) => Some(Reach::Layout),
+            Some(2) => Some(Reach::Global),
+            _ => None,
+        };
         Some(Self {
             id: id.to_owned(),
+            reach,
             symbol,
             tool: tool.to_owned(),
             props,

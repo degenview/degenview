@@ -73,7 +73,7 @@ pub fn command_json(command: &TransportCommand) -> String {
             "changes": changes.iter().map(change_json).collect::<Vec<_>>(),
         }),
         TransportCommand::Send => json!({"cmd": "send"}),
-        TransportCommand::Fetch => json!({"cmd": "fetch"}),
+        TransportCommand::Fetch { id } => json!({"cmd": "fetch", "id": id}),
         TransportCommand::DeleteZone => json!({"cmd": "delete_zone"}),
         TransportCommand::Stop => json!({"cmd": "stop"}),
     };
@@ -88,6 +88,13 @@ fn text(value: &Value, key: &str) -> Result<String, String> {
         .and_then(Value::as_str)
         .map(str::to_owned)
         .ok_or_else(|| format!("missing `{key}`"))
+}
+
+fn fetch_id(value: &Value) -> Result<u64, String> {
+    value
+        .get("id")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| "missing `id`".to_string())
 }
 
 fn bytes(value: &Value, key: &str) -> Result<Vec<u8>, String> {
@@ -127,6 +134,7 @@ pub fn error_kind(name: &str) -> ErrorKind {
         "unknown_item" => ErrorKind::UnknownItem,
         "change_token_expired" => ErrorKind::ChangeTokenExpired,
         "too_large" => ErrorKind::TooLarge,
+        "batch_failed" => ErrorKind::BatchFailed,
         "permission" => ErrorKind::Permission,
         _ => ErrorKind::Unknown,
     }
@@ -240,12 +248,23 @@ pub fn event_from_json(text_json: &str) -> Result<TransportEvent, String> {
             _ => ZoneEvent::Deleted,
         }),
         "zone_deleted" => TransportEvent::ZoneDeleted,
-        "fetch_complete" => TransportEvent::FetchComplete,
+        "fetch_complete" => TransportEvent::FetchComplete {
+            id: fetch_id(&value)?,
+        },
         "network" => TransportEvent::Network {
             available: value
                 .get("available")
                 .and_then(Value::as_bool)
                 .unwrap_or(true),
+        },
+        "fetch_error" => TransportEvent::FetchFailed {
+            id: fetch_id(&value)?,
+            kind: error_kind(&text(&value, "kind")?),
+            message: value
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .into(),
         },
         "send_error" => TransportEvent::SendFailed {
             kind: error_kind(&text(&value, "kind")?),

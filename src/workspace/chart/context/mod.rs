@@ -10,9 +10,10 @@
 //! message.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::Anchor;
 use crate::model::alert::AlertCondition;
 use crate::model::chart;
-use crate::model::chart::clipboard::DrawingClip;
+use crate::model::chart::clipboard::{DrawingClip, Origin};
 use crate::model::chart::context::IndicatorFacts;
 use crate::model::chart::context::{
     ChartContext, Command, Facts, Live, OrderFacts, PaneFacts, PaperAccess, TemplateRow,
@@ -28,6 +29,7 @@ use crate::model::pine::command::ScriptCommand;
 use crate::model::session_stats;
 use crate::model::{BuiltIn, IndicatorConfig, IndicatorKey};
 use crate::ui::ContextRequest;
+use crate::ui::PlotMap;
 use crate::ui::chart::context_menu::{self, MenuState, Outcome};
 use crate::ui::chart::indicator_action::Action;
 use crate::ui::chart::object_tree::{self as tree_view, TreeAction, TreeState};
@@ -99,8 +101,12 @@ impl ContextState {
 
 /// Where the copied drawings wait: shared by every tab and window of the app.
 fn clip_id() -> Id {
-    Id::new("degenview-drawing-clip")
+    Id::unique("degenview-drawing-clip")
 }
+
+/// How far above its place a paste lands where it is placed by the screen, in points, so it does
+/// not cover what it was copied from (TradingView's offset).
+const PASTE_LIFT: f32 = 40.0;
 
 fn stored_clip(ctx: &Context) -> Option<DrawingClip> {
     ctx.data(|data| data.get_temp::<DrawingClip>(clip_id()))
@@ -211,7 +217,7 @@ impl ChartWorkspace {
         ctx.request_repaint_after(Duration::from_millis(500));
         ui::chart::notice::show(
             ctx,
-            Id::new(("chart-notice", self.id)),
+            Id::unique(("chart-notice", self.id)),
             &notice.text,
             notice.error,
         );
@@ -295,6 +301,7 @@ impl ChartWorkspace {
             bar_countdown_eligible: chart::countdown::eligible(
                 chart.chart.effective_chart_type(chart.source),
                 chart.source,
+                &chart.symbol,
             ),
             can_close: self.charts.len() > 1,
             ..Facts::default()
@@ -393,7 +400,7 @@ impl ChartWorkspace {
                 None => {}
                 Some(facts) => {
                     let entries = chart::context::menu(&open.context, &facts);
-                    let id = Id::new(("chart-context-menu", self.id, open.serial));
+                    let id = Id::unique(("chart-context-menu", self.id, open.serial));
                     let outcome = context_menu::show(
                         ctx,
                         id,
@@ -455,7 +462,7 @@ impl ChartWorkspace {
                         has_source: false,
                     });
                 };
-                let overlay = chart.chart.declaration(&instance.source).overlay;
+                let overlay = chart.chart.declaration(instance).overlay;
                 Some(IndicatorFacts {
                     visible: instance.visible,
                     pending: false,
@@ -833,6 +840,15 @@ impl ChartWorkspace {
         let Some(clip) = DrawingClip::copy(&chart.symbol, &selected) else {
             return;
         };
+        let from = Origin {
+            market: chart.drawing_market(),
+            tab: self.id,
+            chart: chart_id,
+        };
+        let screen = self.plot_map(chart).map_or_else(Vec::new, |map| {
+            clip.anchors().map(|anchor| map.fraction(anchor)).collect()
+        });
+        let clip = clip.taken_from(from, screen);
         let count = clip.count();
         // What Paste would refuse is not put on either clipboard.
         let text = match clip.encode() {
@@ -850,8 +866,8 @@ impl ChartWorkspace {
         );
     }
 
-    /// A paste from the keyboard: DegenView's own copy lands under the pointer on the chart it
-    /// was last over; anything else on the clipboard is not ours and is ignored.
+    /// A paste from the keyboard: DegenView's own copy goes to the chart the pointer was last
+    /// over; anything else on the clipboard is not ours and is ignored.
     fn paste_text(&mut self, ctx: &Context, text: &str) {
         use crate::model::chart::clipboard::ClipError;
         let clip = match DrawingClip::decode(text) {
@@ -879,30 +895,32 @@ impl ChartWorkspace {
         else {
             return;
         };
-        let at = self
-            .context
-            .hover
-            .filter(|(chart, _)| *chart == chart_id)
-            .map(|(_, anchor)| anchor);
-        self.place_clip(&clip, chart_id, at);
+        self.place_clip(&clip, chart_id);
     }
 
-    /// Paste from the menu: the copy waiting in the app clipboard, at the clicked point.
+    /// Paste from the menu: the copy waiting in the app clipboard, on the clicked chart.
     fn paste(&mut self, ctx: &Context, context: &ChartContext) {
         let Some(clip) = stored_clip(ctx) else {
             self.say(tr!("There are no copied drawings to paste."), true);
             return;
         };
-        let at = context
-            .time_ms
-            .zip(context.price())
-            .map(|(time_ms, price)| crate::model::Anchor { time_ms, price });
-        self.place_clip(&clip, context.chart_id, at);
+        self.place_clip(&clip, context.chart_id);
     }
 
-    /// Adds a copy of `clip` to a chart as one undoable step, its first point at `at` (or where
-    /// it was copied from, when there is no point to put it at).
-    fn place_clip(&mut self, clip: &DrawingClip, chart_id: u64, at: Option<crate::model::Anchor>) {
+    /// What a chart's plot showed when it was last drawn.
+    fn plot_map(&self, chart: &Chart) -> Option<PlotMap> {
+        let cut = self.replay.cut_for(chart, self.shared_timeframe);
+        chart.chart.plot_map(
+            displayed_candles(&chart.candles, cut),
+            (&chart.symbol, chart.source),
+        )
+    }
+
+    /// Adds a copy of `clip` to a chart as one undoable step, placed as TradingView places a
+    /// paste, wherever the pointer is: on another chart of the same market at the same times and
+    /// prices; on the chart it was copied from, at the same spot on screen and a little higher;
+    /// on another market, at the same spot on screen of that chart.
+    fn place_clip(&mut self, clip: &DrawingClip, chart_id: u64) {
         let Some(index) = self.chart_index(chart_id) else {
             return;
         };
@@ -910,15 +928,31 @@ impl ChartWorkspace {
         if !chart.is_market() {
             return;
         }
-        let Some(origin) = clip.origin() else {
-            return;
+        let market = chart.drawing_market();
+        // A copy that does not say where it is from (an older build's) keeps its anchors.
+        let same_market = clip.origin().is_none_or(|from| from.market == market);
+        let same_chart = clip
+            .origin()
+            .is_some_and(|from| (from.tab, from.chart) == (self.id, chart_id));
+        let map = (!same_market || same_chart)
+            .then(|| self.plot_map(chart))
+            .flatten();
+        let position = |index: usize, anchor: Anchor| {
+            let Some((map, [x, y])) = map.as_ref().zip(clip.screen(index)) else {
+                return anchor;
+            };
+            Anchor {
+                time_ms: map.time_at(x),
+                price: if same_market {
+                    map.lifted(anchor.price, PASTE_LIFT)
+                } else {
+                    map.price_at(y, PASTE_LIFT)
+                },
+            }
         };
-        let target = at.unwrap_or(origin);
-        let drawings = match clip.placed(
-            target,
-            chart.scale_mode.is_logarithmic(),
-            chart.next_drawing_id,
-        ) {
+        let log = chart.scale_mode.is_logarithmic();
+        let first_own_id = chart.drawings.own_next_id();
+        let drawings = match clip.placed(log, first_own_id, position) {
             Ok(drawings) => drawings,
             Err(error) => {
                 self.say(error.to_string(), true);
@@ -928,7 +962,7 @@ impl ChartWorkspace {
         let ids: Vec<u64> = drawings.iter().map(Drawing::id).collect();
         let count = ids.len();
         let chart = &mut self.charts[index];
-        chart.next_drawing_id += count as u64;
+        chart.drawings.reserve_ids(first_own_id + count as u64);
         let commands = drawings.into_iter().map(DrawingCommand::Add).collect();
         self.apply_drawing_commands(chart_id, commands);
         // A paste while drawings are hidden would vanish; show them again.
@@ -1150,7 +1184,10 @@ impl ChartWorkspace {
         };
         let timeframe = self.charts[index].timeframe_in(self.shared_timeframe);
         let title = format!("{} {}", self.charts[index].symbol, timeframe.label());
-        let hours = session_stats::MarketHours::for_source(self.charts[index].source);
+        let hours = session_stats::MarketHours::for_market(
+            self.charts[index].source,
+            &self.charts[index].symbol,
+        );
         let bar_ms = timeframe.nominal_ms();
         // The chart data borrows the workspace, so the panel's state is lent out for the frame.
         let mut state = std::mem::take(&mut self.context.stats);
@@ -1261,6 +1298,7 @@ impl ChartWorkspace {
                     self.tools.deselect(id);
                 }
             }
+            TreeAction::Share(ids, reach) => self.share_drawings(chart_id, &ids, reach),
             TreeAction::DeleteDrawings(ids) => self.remove_drawings(chart_id, ids),
             // Nothing to group is not a refusal to explain.
             TreeAction::Group(items) if items.is_empty() => {}
@@ -1462,7 +1500,7 @@ impl ChartWorkspace {
         };
         let result = ui::kit::confirm(
             ctx,
-            Id::new(("remove-indicators", self.id)),
+            Id::unique(("remove-indicators", self.id)),
             &ui::kit::Confirm {
                 icon: ui::icons::Icon::Trash,
                 title: tr!("Remove all indicators?"),

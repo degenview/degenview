@@ -1,25 +1,25 @@
 //! Screen-reader labels for hand-painted and icon-only widgets.
 //!
-//! egui's accesskit integration (enabled by `eframe`'s default features) already names text
+//! egui's accesskit integration (`eframe`'s `accesskit` feature) already names text
 //! buttons, checkboxes, sliders, collapsing headers and plain labels from their on-screen
 //! text. This module fills the gaps: painter regions (the candle canvas) and buttons whose
 //! visible glyph (`×`, `🔔`, `/`) is not a useful spoken name.
 
-use eframe::egui::{Response, WidgetInfo, WidgetType};
+use eframe::egui::{Response, Role, WidgetInfo};
 
 /// Attach a spoken name to a widget response, defaulting to a button.
 ///
 /// The label is registered against the response's `Id` and may be read in a later frame, so
 /// pass an owned `String` or a `&'static str` rather than a temporary.
 pub fn label(response: Response, text: impl Into<String>) -> Response {
-    label_as(response, WidgetType::Button, text)
+    label_as(response, Role::Button, text)
 }
 
-/// [`label`] with an explicit [`WidgetType`], for panels, images, links and other regions.
-pub fn label_as(response: Response, typ: WidgetType, text: impl Into<String>) -> Response {
+/// [`label`] with an explicit [`Role`], for panels, images, links and other regions.
+pub fn label_as(response: Response, role: Role, text: impl Into<String>) -> Response {
     let text = text.into();
     let enabled = response.enabled();
-    response.widget_info(move || WidgetInfo::labeled(typ, enabled, text.clone()));
+    response.widget_info(move || WidgetInfo::labeled(role, enabled, text.clone()));
     response
 }
 
@@ -28,13 +28,13 @@ pub fn label_as(response: Response, typ: WidgetType, text: impl Into<String>) ->
 /// checked or not must come through here.
 pub fn selected_as(
     response: Response,
-    typ: WidgetType,
+    role: Role,
     text: impl Into<String>,
     selected: bool,
 ) -> Response {
     let text = text.into();
     let enabled = response.enabled();
-    response.widget_info(move || WidgetInfo::selected(typ, enabled, selected, text.clone()));
+    response.widget_info(move || WidgetInfo::selected(role, enabled, selected, text.clone()));
     response
 }
 
@@ -63,7 +63,7 @@ impl AccessNodes {
         }
     }
 
-    /// The node an app named `label` (its toggled state is `node.toggled()`). A [`WidgetType::Label`]
+    /// The node an app named `label` (its toggled state is `node.toggled()`). A [`Role::Label`]
     /// carries its text as its value, which is matched as well.
     pub(crate) fn find(&self, label: &str) -> Option<&eframe::egui::accesskit::Node> {
         self.nodes

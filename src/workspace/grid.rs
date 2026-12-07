@@ -376,11 +376,11 @@ impl ChartWorkspace {
         // Cues sit above the cards, on the grid's own layer.
         let painter_ui = egui::Ui::new(
             ctx.clone(),
-            egui::Id::new("grid-drop-cues"),
+            egui::Id::unique("grid-drop-cues"),
             egui::UiBuilder::new()
                 .layer_id(egui::LayerId::new(
                     egui::Order::Foreground,
-                    egui::Id::new("grid-drop-cues-layer"),
+                    egui::Id::unique("grid-drop-cues-layer"),
                 ))
                 .max_rect(grid_rect),
         );
@@ -532,6 +532,7 @@ impl ChartWorkspace {
         let mut drawing_reveal = false;
         let mut drawing_copy = false;
         let mut drawing_removal = None;
+        let mut drawing_share = None;
         let mut drawing_alert: Option<(u64, f64)> = None;
         self.reconcile_setups();
         self.reconcile_selection();
@@ -856,8 +857,9 @@ impl ChartWorkspace {
                                             &chart.drawings,
                                             active_tool,
                                             None,
-                                            chart.next_drawing_id,
+                                            chart.drawings.next_id(),
                                         )
+                                        .with_own_ids(chart.drawings.own_next_id())
                                         .with_pending_content(pending)
                                         .with_picture_work(place_now, replace_with)
                                         .with_selection(selected)
@@ -952,7 +954,11 @@ impl ChartWorkspace {
                                         {
                                             navigated = true;
                                         }
-                                        chart.next_drawing_id = frame.next_id;
+                                        let next_drawing_id = frame.next_id;
+                                        let own_next_id = frame.own_next_id;
+                                        if let Some(request) = frame.share_requested.take() {
+                                            drawing_share = Some((chart_id, request));
+                                        }
                                         if let Some(select) = frame.select {
                                             drawing_select = Some((chart_id, select));
                                         }
@@ -987,6 +993,9 @@ impl ChartWorkspace {
                                         if !frame_commands.is_empty() {
                                             drawing_commands.push((chart_id, frame_commands));
                                         }
+                                        // The frame borrowed the drawings until here.
+                                        chart.drawings.reserve_ids(next_drawing_id);
+                                        chart.drawings.reserve_ids(own_next_id);
                                         if pointer.clicked {
                                             action.focus_requested = true;
                                             // A click that only shut a menu or popover
@@ -1083,7 +1092,7 @@ impl ChartWorkspace {
                             );
                             let response = column_ui.interact(
                                 band,
-                                egui::Id::new(("row-splitter", column.id, row)),
+                                egui::Id::unique(("row-splitter", column.id, row)),
                                 egui::Sense::drag(),
                             );
                             if response.hovered() || response.dragged() {
@@ -1125,7 +1134,7 @@ impl ChartWorkspace {
                 );
                 let response = ui.interact(
                     band,
-                    egui::Id::new(("column-splitter", index)),
+                    egui::Id::unique(("column-splitter", index)),
                     egui::Sense::drag(),
                 );
                 if response.hovered() || response.dragged() {
@@ -1342,6 +1351,9 @@ impl ChartWorkspace {
         if drawing_copy {
             self.copy_selection(&ctx);
         }
+        if let Some((chart_id, (ids, reach))) = drawing_share {
+            self.share_drawings(chart_id, &ids, reach);
+        }
         if let Some((chart_id, ids)) = drawing_removal {
             self.remove_drawings(chart_id, ids);
         }
@@ -1405,7 +1417,7 @@ impl ChartWorkspace {
 
     /// Where the workspace notes whether a field is being typed into.
     pub(in crate::workspace) fn typing_id(&self) -> egui::Id {
-        egui::Id::new(("typing-over-charts", self.id))
+        egui::Id::unique(("typing-over-charts", self.id))
     }
 
     /// One press of Esc that no drawing or menu took lets go of one thing, the one taken up last:

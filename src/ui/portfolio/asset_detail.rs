@@ -157,7 +157,7 @@ pub fn show(
     input: &AssetDetailInput,
 ) -> Vec<AssetDetailAction> {
     let mut actions = Vec::new();
-    sheet::show(ctx, Id::new("portfolio-asset-detail"), SIZE.x, |ui| {
+    sheet::show(ctx, Id::unique("portfolio-asset-detail"), SIZE.x, |ui| {
         ui.set_height(SIZE.y);
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
@@ -450,7 +450,7 @@ fn transaction_row(
     if !transaction.notes.is_empty() {
         ui.interact(
             notes,
-            Id::new(("portfolio-detail-notes", transaction.id)),
+            Id::unique(("portfolio-detail-notes", transaction.id)),
             Sense::hover(),
         )
         .on_hover_text(&transaction.notes);
@@ -460,7 +460,7 @@ fn transaction_row(
     grid::row_menu_button(
         ui,
         cells[5],
-        Id::new(("portfolio-detail-menu", id)),
+        Id::unique(("portfolio-detail-menu", id)),
         &tr!("Actions for {kind}", kind = type_name(transaction.kind)),
         |ui| row_menu(ui, id, actions),
     );

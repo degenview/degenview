@@ -100,7 +100,7 @@ fn the_name_prompt_keeps_its_size_from_frame_to_frame() {
             output.textures_delta.clear();
             ctx.memory(|memory| {
                 memory
-                    .area_rect(Id::new("watchlist-prompt"))
+                    .area_rect(Id::unique("watchlist-prompt"))
                     .map_or(egui::Vec2::ZERO, |rect| rect.size())
             })
         })
@@ -337,6 +337,17 @@ fn show_frame(
     lists: &[Watchlist],
     events: Vec<egui::Event>,
 ) -> Vec<WatchlistAction> {
+    show_frame_following(ctx, state, lists, None, events)
+}
+
+/// One frame of the sidebar while the focused chart shows `focused_market`.
+fn show_frame_following(
+    ctx: &egui::Context,
+    state: &mut WatchlistSidebarState,
+    lists: &[Watchlist],
+    focused_market: Option<&InstrumentId>,
+    events: Vec<egui::Event>,
+) -> Vec<WatchlistAction> {
     let flags = Flags::default();
     let quote = |_: &InstrumentId| None;
     let input = WatchlistSidebarInput {
@@ -347,7 +358,7 @@ fn show_frame(
         flags: &flags,
         quote: &quote,
         trends: &HashMap::new(),
-        focused_market: None,
+        focused_market,
         load_failed: false,
         error: None,
         import_report: None,
@@ -371,7 +382,7 @@ fn primed(ctx: &egui::Context, lists: &[Watchlist], selected: EntryId) -> Watchl
     let mut state = WatchlistSidebarState::default();
     state.select_list(lists[0].id);
     show_frame(ctx, &mut state, lists, Vec::new());
-    state.selected_entry = Some(selected);
+    state.select_entry(selected);
     state
 }
 
@@ -439,6 +450,76 @@ fn only_drawn_market_rows_ask_for_quotes() {
     state.filter.text = "nothing".to_owned();
     show_frame(&ctx, &mut state, &collapsed, Vec::new());
     assert!(demanded(&state).is_empty());
+}
+
+/// The row lit because the focused chart shows its market was not picked in the list: Delete
+/// pressed over the chart (to remove a drawing) must not drop the symbol from the list.
+#[test]
+fn keys_never_reach_a_row_that_only_follows_the_chart() {
+    let (list, [btc, ..], _) = sample_list();
+    let lists = vec![list.clone()];
+    let focused = list.instruments().next().unwrap().instrument.clone();
+    for pressed in [egui::Key::Delete, egui::Key::Backspace, egui::Key::Enter] {
+        let ctx = egui::Context::default();
+        let mut state = WatchlistSidebarState::default();
+        state.select_list(lists[0].id);
+        show_frame_following(&ctx, &mut state, &lists, Some(&focused), Vec::new());
+        assert_eq!(state.selected_entry, Some(btc));
+        let actions = show_frame_following(&ctx, &mut state, &lists, Some(&focused), key(pressed));
+        assert!(
+            !actions.iter().any(|action| matches!(
+                action,
+                WatchlistAction::Open(_) | WatchlistAction::RemoveEntry { .. }
+            )),
+            "{pressed:?} acted on a row that only follows the chart"
+        );
+    }
+}
+
+/// A row the person picked loses the keys once the chart takes another market, or a press lands
+/// outside the sidebar.
+#[test]
+fn a_picked_row_gives_the_keys_back() {
+    let (list, [btc, ..], _) = sample_list();
+    let lists = vec![list.clone()];
+    let elsewhere = list.instruments().nth(1).unwrap().instrument.clone();
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    show_frame_following(&ctx, &mut state, &lists, Some(&elsewhere), Vec::new());
+    assert_ne!(state.selected_entry, Some(btc));
+    let actions = show_frame_following(
+        &ctx,
+        &mut state,
+        &lists,
+        Some(&elsewhere),
+        key(egui::Key::Delete),
+    );
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, WatchlistAction::RemoveEntry { .. }))
+    );
+
+    let mut state = primed(&ctx, &lists, btc);
+    let press = |pos| {
+        vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]
+    };
+    // The sidebar frame is 320 wide: a press at x = 500 is on the chart.
+    show_frame(&ctx, &mut state, &lists, press(Pos2::new(500.0, 300.0)));
+    let actions = show_frame(&ctx, &mut state, &lists, key(egui::Key::Delete));
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, WatchlistAction::RemoveEntry { .. }))
+    );
 }
 
 #[test]
@@ -515,7 +596,7 @@ fn show_under_modal(
         },
         |ui| {
             actions = show(ui, state, &input);
-            egui::Modal::new(egui::Id::new("over-the-sidebar")).show(ui.ctx(), |ui| {
+            egui::Modal::new(egui::Id::unique("over-the-sidebar")).show(ui.ctx(), |ui| {
                 ui.label("A dialog");
             });
         },

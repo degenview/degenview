@@ -105,7 +105,7 @@ impl DegenViewApp {
             }
             if report.tables.contains("saved_view") {
                 self.tabs
-                    .each_chart(|workspace| workspace.adopt_remote_layout());
+                    .each_chart(|workspace| workspace.merge_stored_layout());
             }
             if report.tables.contains("paper_account")
                 && let Ok(mut paper) = self.paper.lock()

@@ -16,11 +16,12 @@ pub(super) struct Measure {
     phase: Phase,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Phase {
-    /// The button is held. `began` is the press that started the measurement, which is a drag
-    /// to the second point only if it goes somewhere; any other press sets the second point.
-    Pressed { began: bool },
+    /// The button is held. `began` is where it went down if that press started the measurement:
+    /// it is a drag to the second point only if it goes somewhere. Any other press sets the
+    /// second point.
+    Pressed { began: Option<Pos2> },
     /// One point is set: the other follows the pointer until the next click.
     Following,
     /// Both points are set, and it stays to be read.
@@ -149,7 +150,7 @@ impl DrawingLayer {
     ) -> bool {
         match self.measure.as_mut().map(|measure| &mut measure.phase) {
             Some(phase @ Phase::Following) => {
-                *phase = Phase::Pressed { began: false };
+                *phase = Phase::Pressed { began: None };
                 return true;
             }
             Some(Phase::Pressed { .. }) => return true,
@@ -160,13 +161,8 @@ impl DrawingLayer {
         if !self.starts_measure(press, modifiers, frame, proj) {
             return false;
         }
-        self.begin_measure(
-            press,
-            Phase::Pressed { began: true },
-            modifiers,
-            frame,
-            proj,
-        );
+        let phase = Phase::Pressed { began: Some(press) };
+        self.begin_measure(press, phase, modifiers, frame, proj);
         true
     }
 
@@ -204,9 +200,11 @@ impl DrawingLayer {
         let Some(measure) = &mut self.measure else {
             return;
         };
-        let travelled = proj.point(measure.from).distance(proj.point(measure.to));
-        if began && travelled < MIN_DRAG {
-            // A wobble on the click that started it.
+        let wobble = began.is_some_and(|press| {
+            at.is_none_or(|at| !dragged_apart(press, at, measure.from, measure.to, proj))
+        });
+        if wobble {
+            // On the click that started it: the second point is still to come.
             measure.phase = Phase::Following;
         } else {
             self.finish_measure(proj);

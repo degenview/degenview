@@ -9,9 +9,12 @@
 pub mod favorites;
 pub mod filing;
 pub mod groups;
+pub mod layers;
 pub mod market;
+pub mod patch;
 pub mod regression;
 pub mod style;
+pub mod synced;
 pub mod template;
 pub mod tool;
 
@@ -32,6 +35,7 @@ use crate::model::pattern::cycle::CycleKind;
 use crate::model::pattern::elliott::WaveKind;
 use degenview_market_core::Timeframe;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 /// The most vertices one drawing may hold: a safety limit on memory and rendering, far above
 /// anything drawn by hand.
@@ -1703,6 +1707,14 @@ pub enum DrawingCommand {
         id: u64,
         name: String,
     },
+    /// Shares the drawing `id` as far as `reach`, or makes it the chart's own again. It takes
+    /// `new_id` when that moves it between the chart's own and the shared ones, which are
+    /// numbered apart; else `new_id` is `id`.
+    Share {
+        id: u64,
+        new_id: u64,
+        reach: Option<synced::Reach>,
+    },
     /// The user's own name for a drawing, by the id it is stored with; empty takes it away.
     RenameDrawing {
         id: u64,
@@ -1758,6 +1770,20 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 drawings.retain(|d| d.stored_id() != id);
                 changed |= drawings.len() != before && !ruler;
             }
+            DrawingCommand::Share { id, new_id, reach } => {
+                let Some(slot) = drawings
+                    .iter_mut()
+                    .find(|d| d.id() == id && d.filing().is_some())
+                else {
+                    continue;
+                };
+                let mut shared = slot.clone().with_id(new_id);
+                if let Some(filing) = shared.filing_mut() {
+                    filing.reach = reach;
+                }
+                changed |= *slot != shared;
+                *slot = shared;
+            }
             DrawingCommand::Reorder { ids, step } => {
                 let ids: Vec<u64> = ids
                     .into_iter()
@@ -1795,6 +1821,44 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
         groups::supersede(&was, drawings);
     }
     changed
+}
+
+/// The drawings `commands` move among `drawings`, as opposed to those they only pass.
+pub fn moved_by(commands: &[DrawingCommand], drawings: &[Drawing]) -> HashSet<u64> {
+    let mut moved = HashSet::new();
+    let mut take = |items: &[groups::Item]| {
+        for item in items {
+            match item {
+                groups::Item::Drawing(id) => {
+                    moved.insert(*id);
+                }
+                groups::Item::Group(group) => moved.extend(
+                    drawings
+                        .iter()
+                        .filter(|d| {
+                            d.filing()
+                                .is_some_and(|f| f.groups.iter().any(|claim| claim.id == *group))
+                        })
+                        .map(Drawing::stored_id),
+                ),
+            }
+        }
+    };
+    for command in commands {
+        match command {
+            DrawingCommand::Reorder { ids, .. } => {
+                take(
+                    &ids.iter()
+                        .copied()
+                        .map(groups::Item::Drawing)
+                        .collect::<Vec<_>>(),
+                );
+            }
+            DrawingCommand::Group { items, .. } | DrawingCommand::Move { items, .. } => take(items),
+            _ => {}
+        }
+    }
+    moved
 }
 
 /// Takes the list a group operation made; `None` is a refusal. Returns whether it differs.

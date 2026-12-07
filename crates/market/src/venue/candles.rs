@@ -74,6 +74,14 @@ impl<'a> CandleRequest<'a> {
 pub trait CandleSource: Send + Sync {
     /// The candles `request` names, oldest first.
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError>;
+
+    /// The most candles of one of the venue's own lengths one request reaches back to, however
+    /// many it asks for: `usize::MAX` where it pages to any count. None where that is not one
+    /// number (the venue serves a window of its own). Whoever puts the answers of two requests
+    /// together stays within it, so as never to hold what one request would not give.
+    fn request_reach(&self) -> Option<usize> {
+        None
+    }
 }
 
 /// A venue that keeps the candles it downloads for good (`ports::archive`) and can answer from

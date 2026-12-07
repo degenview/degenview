@@ -178,6 +178,7 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Yahoo => "yahoo",
         DataSource::Oanda => "oanda",
         DataSource::Tiingo => "tiingo",
+        DataSource::Biquote => "biquote",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
         DataSource::CoinMarketCap => "coinmarketcap",
@@ -385,9 +386,11 @@ pub fn chart_candles(
 }
 
 pub fn chart_drawings(
-    workspace: &ChartWorkspace,
+    workspace: &mut ChartWorkspace,
     chart_id: u64,
 ) -> Result<DrawingsResult, McpError> {
+    // Another tab may have changed a shared drawing since this one was last shown.
+    workspace.follow_shared_drawings();
     let data = workspace
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
@@ -430,6 +433,8 @@ pub fn add_drawings(
     chart_id: u64,
     specs: &[NewDrawing],
 ) -> Result<DrawingsChangeResult, McpError> {
+    // The chart has to know how far a new drawing is shared before it hands out ids.
+    workspace.follow_shared_drawings();
     let data = workspace
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
@@ -448,6 +453,7 @@ pub fn edit_drawing(
     chart_id: u64,
     edit: &DrawingEdit,
 ) -> Result<DrawingsChangeResult, McpError> {
+    workspace.follow_shared_drawings();
     let data = workspace
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
@@ -468,6 +474,7 @@ pub fn remove_drawings(
     chart_id: u64,
     ids: &[u64],
 ) -> Result<DrawingsChangeResult, McpError> {
+    workspace.follow_shared_drawings();
     let data = workspace
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
@@ -558,7 +565,10 @@ pub fn session_statistics(
         instrument: data.instrument.key(),
         timeframe: data.timeframe.label(),
         bar_ms: data.timeframe.nominal_ms(),
-        hours: crate::model::session_stats::MarketHours::for_source(data.instrument.source),
+        hours: crate::model::session_stats::MarketHours::for_market(
+            data.instrument.source,
+            &data.instrument.symbol,
+        ),
     };
     crate::mcp::session_stats::session_stats(&meta, data.candles, query)
 }

@@ -42,12 +42,14 @@ fn scale(logarithmic: bool) -> PriceScale {
 fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projection<'a> {
     Projection {
         plot: PLOT,
+        header_bottom: scale.top,
         pixels_per_point: 2.0,
         format: PriceFormat::AUTO,
         scale,
         times: TimeIndex::new(data, None),
         start: 0,
         slot_width: 100.0,
+        widths: None,
         lead: 0.0,
         measure: super::TextMeasure::for_tests(),
     }
@@ -471,7 +473,7 @@ impl Rig {
         let release = std::mem::take(&mut self.release_next);
         let mut output = self.ctx.run_ui(input, |ui| {
             if let Some(cover) = cover {
-                egui::Area::new(egui::Id::new("cover"))
+                egui::Area::new(egui::Id::unique("cover"))
                     .order(egui::Order::Foreground)
                     .fixed_pos(cover.min)
                     .show(ui.ctx(), |ui| ui.allocate_rect(cover, Sense::click()));
@@ -546,7 +548,7 @@ impl Rig {
         let screen = self.screen_of(id);
         let toolbar = self
             .ctx
-            .memory(|memory| memory.area_rect(egui::Id::new("drawing-toolbar")))
+            .memory(|memory| memory.area_rect(egui::Id::unique("drawing-toolbar")))
             .map(|rect| rect.expand(10.0));
         body_point(&screen, toolbar)
     }
@@ -1429,6 +1431,30 @@ fn a_drawing_moves_by_the_bars_the_pointer_crosses_and_stays_on_them() {
     on_bar(rig.last().anchors()[1], 5);
 }
 
+/// Presses just left of the edge between two bars' slots, strays far enough to be a drag and
+/// lets go 3 px from the press, across the edge.
+fn wobble_across_a_bar_edge(rig: &mut Rig) {
+    let press = pos2(298.0, 200.0);
+    let release = pos2(301.0, 200.0);
+    rig.move_to(press);
+    rig.press(press);
+    rig.move_to(pos2(330.0, 200.0));
+    rig.move_to(release);
+    rig.release(release);
+}
+
+#[test]
+fn a_wobble_onto_the_next_bar_leaves_the_line_waiting_for_its_second_point() {
+    let mut rig = Rig::with_tool(Tool::TrendLine);
+    wobble_across_a_bar_edge(&mut rig);
+    assert!(rig.drafting());
+    assert!(rig.drawings.is_empty(), "{:?}", rig.drawings);
+    rig.click(POINTS[1]);
+    let anchors = rig.last().anchors();
+    on_bar(anchors[0], 2);
+    on_bar(anchors[1], 4);
+}
+
 // MARK: Shift, magnet and freehand
 
 /// A short drag or second click and a corner dragged onto the other one's bar all keep a bar of
@@ -2103,7 +2129,7 @@ fn the_toolbar_floats_over_a_selection_only_while_nothing_is_in_progress() {
     let id = rig.rect_with(0.0);
     rig.selected = vec![id];
     rig.settle();
-    let toolbar = egui::Id::new("drawing-toolbar");
+    let toolbar = egui::Id::unique("drawing-toolbar");
     let shown = |rig: &Rig| rig.ctx.memory(|memory| memory.area_rect(toolbar)).is_some();
     assert!(shown(&rig), "a selected drawing has its toolbar");
     let bounds = rig.screen_of(id).bounds;
@@ -2546,5 +2572,30 @@ fn gallery_of_the_selection_and_the_editor() {
         rig.tool = Tool::Cursor;
         rig.selected = vec![rig.last().id()];
         shoot(&mut rig, name, Vec::new());
+    }
+}
+
+#[test]
+fn a_shape_held_square_on_a_wide_slot_keeps_a_bar_of_width() {
+    // The fourth bar trades far more than the rest: its slot is several steps of an ordinary
+    // one, which used to swallow the step to the next bar and drop the point back on the first.
+    let mut data = candles();
+    data[3].volume = 1000.0;
+    let widths =
+        crate::model::chart::viewport::BarWidths::by_volume(data.iter().map(|bar| bar.volume))
+            .expect("volume");
+    let scale = scale(false);
+    let proj = Projection {
+        widths: Some(std::sync::Arc::new(widths)),
+        ..projection(&data, &scale)
+    };
+    let from = pos2(proj.x_at_index(3.0), 200.0);
+    assert!(proj.width_at(3.0) > 2.0 * proj.slot_width, "a wide slot");
+    for (toward, index) in [(1.0, 4.0), (-1.0, 2.0)] {
+        let held = proj.on_column(from, pos2(from.x + 30.0 * toward, 230.0));
+        assert!(
+            (held.x - proj.x_at_index(index)).abs() < 0.01,
+            "{toward}: {held:?}"
+        );
     }
 }

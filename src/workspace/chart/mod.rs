@@ -2,24 +2,24 @@
 
 pub(in crate::workspace) mod collection;
 pub(in crate::workspace) mod context;
-mod drawing_sets;
+pub(in crate::workspace) mod drawing_sets;
 pub(in crate::workspace) mod extended;
 pub(in crate::workspace) mod listing;
 pub(in crate::workspace) mod live;
+pub(in crate::workspace) mod market_state;
 pub(in crate::workspace) mod settings;
 pub(in crate::workspace) mod snapshot;
 pub(in crate::workspace) mod symbol_picker;
 
 use super::PersistedChart;
 use crate::host::portfolio::card::CardRuntime;
+use crate::model::IndicatorConfig;
 use crate::model::chart::countdown::{Countdown, CountdownInput};
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::drawings::market::MarketDrawings;
 use crate::model::overlay::OverlayList;
 use crate::model::pine::bundled;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{Drawing, IndicatorConfig};
 use crate::service::{self};
 use crate::ui::ReplayGap;
 use crate::ui::{ChartCard, SeriesLine};
@@ -30,6 +30,7 @@ use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::live::{LiveFold, LiveMark};
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
+use drawing_sets::ChartDrawings;
 use eframe::egui;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -70,12 +71,8 @@ pub(super) struct Chart {
     pub(super) chart: ChartCard,
     pub(super) scale_mode: PriceScaleMode,
     pub(super) indicators: IndicatorConfig,
-    /// The drawings of the market the chart shows ([`drawing_sets`]).
-    pub(super) drawings: Vec<Drawing>,
-    /// The drawings of the markets the chart showed before, by market key.
-    pub(super) parked_drawings: MarketDrawings,
-    /// The next id a drawing takes: one counter for every market, ids being unique per chart.
-    pub(super) next_drawing_id: u64,
+    /// What is drawn on the chart ([`drawing_sets`]).
+    pub(super) drawings: ChartDrawings,
     pub(super) last_paper_quote: Option<(f64, Instant)>,
     /// Wall-clock time (epoch ms) the candles last arrived from the provider or its live feed.
     /// Paper trading stamps its quotes with this, never with the time they are read.
@@ -83,6 +80,9 @@ pub(super) struct Chart {
     /// The timeframe the candles held were fetched for. A timeframe chosen since is not theirs
     /// until its answer arrives, and nothing counts down a bar of a length the candles are not.
     data_timeframe: Option<Timeframe>,
+    /// Whether the provider's latest quote says the market is trading, asked for the sources
+    /// whose countdown needs it ([`market_state`]).
+    said_open: bool,
     /// The newest bar the live feed delivered: a refresh begun before it keeps it.
     pub(super) live: Option<LiveMark>,
     /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
@@ -171,12 +171,11 @@ impl Chart {
             chart: ChartCard::default(),
             scale_mode: PriceScaleMode::default(),
             indicators: IndicatorConfig::default(),
-            drawings: Vec::new(),
-            parked_drawings: MarketDrawings::default(),
-            next_drawing_id: 1,
+            drawings: ChartDrawings::default(),
             last_paper_quote: None,
             last_data_ms: None,
             data_timeframe: None,
+            said_open: false,
             live: None,
             live_fold: LiveFold::default(),
             pm_series: Vec::new(),
@@ -242,7 +241,8 @@ impl Chart {
             | DataSource::Alpaca
             | DataSource::Yahoo
             | DataSource::Oanda
-            | DataSource::Tiingo => self.source.display_symbol(&self.symbol),
+            | DataSource::Tiingo
+            | DataSource::Biquote => self.source.display_symbol(&self.symbol),
             DataSource::Hyperliquid if !self.source.is_opaque(&self.symbol) => {
                 self.source.display_symbol(&self.symbol)
             }
@@ -317,15 +317,25 @@ impl Chart {
         current
     }
 
+    /// Drops the candles held and all that came of asking for them: they answer a market or
+    /// timeframe the chart is leaving, and so do the error shown and the request still out. The
+    /// caller fetches.
+    pub(super) fn forget_candles(&mut self) {
+        self.candles.clear();
+        self.error = None;
+        self.inbox = None;
+        self.loading = false;
+        self.forget_live();
+        self.reset_history();
+    }
+
     fn clear_market_data(&mut self) {
         self.chart.set_series(Vec::new());
         self.pm_series.clear();
         self.last_paper_quote = None;
         self.last_data_ms = None;
         self.data_timeframe = None;
-        self.forget_live();
-        self.candles.clear();
-        self.reset_history();
+        self.forget_candles();
     }
 
     pub(super) fn restored(
@@ -485,12 +495,14 @@ impl Chart {
         Countdown::resolve(&CountdownInput {
             chart_type: self.chart.effective_chart_type(self.source),
             source: self.source,
+            symbol: &self.symbol,
             timeframe,
             newest: self.candles.last(),
             now_ms,
             data_age_ms: self.last_data_ms.map(|at| now_ms - at),
             refresh_ms: self.refresh_cadence().as_millis() as i64,
             replay,
+            said_open: self.said_open,
         })
     }
 
@@ -1069,6 +1081,28 @@ mod tests {
         chart.receive_older(Timeframe::HOUR_1);
         chart.reset_history();
         assert!(chart.older.should_request(true, true, 2, Instant::now()));
+    }
+
+    #[test]
+    fn a_new_market_is_not_told_what_the_old_one_answered() {
+        let mut chart = Chart::blank(1, "GONE", DataSource::Binance);
+        chart.error = Some(ProviderError::new(
+            DataSource::Binance,
+            ErrorKind::UnknownSymbol,
+        ));
+        let (_sender, receiver) = mpsc::channel();
+        chart.inbox = Some(receiver);
+        chart.loading = true;
+
+        chart.replace_market(&WatchlistInstrument::from_market(
+            DataSource::Binance,
+            "BTCUSDT",
+            "BTCUSDT",
+        ));
+
+        assert_eq!(chart.error, None);
+        assert!(!chart.is_unlisted(), "the new market is streamed at once");
+        assert!(chart.inbox.is_none() && !chart.loading);
     }
 
     #[test]

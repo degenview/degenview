@@ -58,18 +58,21 @@ jobs:
 
       # The version comes from Cargo.toml, which the Release workflow has already checked against
       # the tag. A hyphenated version is a pre-release, which AppStream calls "development".
+      # The id is quoted: a short hash of digits only (or like `1234e5678`) is a number to YAML,
+      # flatpak-builder then drops the whole `env` map, CARGO_HOME with it, and the offline build
+      # no longer finds the vendored crates.
       - name: Stamp build id and release
         run: |
           version=$(awk '/^\[/ { in_package = ($0 == "[package]") } in_package && /^version = "/ { gsub(/^version = "|"$/, ""); print; exit }' Cargo.toml)
           case "$version" in *-*) type=' type="development"' ;; *) type="" ;; esac
           sed -i "s|<release version=\"0.0.0\" date=\"1970-01-01\"/>|<release version=\"${version}\" date=\"$(date -u +%F)\"${type}/>|" \
             "$MANIFEST_DIR/es.nico.degenview.metainfo.xml"
-          sed -i "s|DEGENVIEW_BUILD_ID: unknown|DEGENVIEW_BUILD_ID: $(git rev-parse --short=9 HEAD)|" \
+          sed -i "s|DEGENVIEW_BUILD_ID: unknown|DEGENVIEW_BUILD_ID: \"$(git rev-parse --short=9 HEAD)\"|" \
             "$MANIFEST_DIR/es.nico.degenview.yml"
           grep -n "<release " "$MANIFEST_DIR/es.nico.degenview.metainfo.xml"
           grep -n "DEGENVIEW_BUILD_ID" "$MANIFEST_DIR/es.nico.degenview.yml"
           ! grep -qF 'version="0.0.0"' "$MANIFEST_DIR/es.nico.degenview.metainfo.xml"
-          ! grep -qF 'BUILD_ID: unknown' "$MANIFEST_DIR/es.nico.degenview.yml"
+          grep -qE 'DEGENVIEW_BUILD_ID: "[0-9a-f]+"$' "$MANIFEST_DIR/es.nico.degenview.yml"
 
       - name: Validate the launcher and the AppStream metadata
         run: |

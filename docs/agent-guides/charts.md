@@ -36,8 +36,10 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 
 - Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it
   after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset`. It is one row
-  (`ChartCard::header_height`), two where the change wraps under the title or an index writes its
-  value there. It shows no price: the axis tag and the values line do.
+  (`ChartCard::header_height`), two where the change wraps under the title or a CoinMarketCap index
+  series writes its value there. A "Latest" gauge card (`card::body::draws_gauge`) writes its
+  reading itself, in the plot below the header (`ChartCard::paint_gauge`), so its header does not.
+  The header shows no price: the axis tag and the values line do.
   `PriceScale.top`/`height` start below it (`view`'s `top_inset`): bars clear it by default, may be
   panned under. Plot, grid, clip and pointer areas are the whole card.
 - Top-anchored items (values line, indicator legend, compare readouts, replay pick tag and badge, logs-range tag,
@@ -133,8 +135,8 @@ Read [chart overlays](../chart-overlays.md) first.
 
 ## Drawings
 
-- Pinned to time+price. **Per market:** a chart's `drawings` are the set of the market it shows; the
-  other markets' sets wait in `parked_drawings` and are saved with it (`MarketDrawings`, each drawing
+- Pinned to time+price. **Per market:** a chart's `drawings` (`ChartDrawings`) read as the set of the
+  market it shows; the other markets' sets wait inside it and are saved with it (`MarketDrawings`, each drawing
   names its `market`). Never write code that reads or sets a chart's saved drawings as one list: go
   through `Chart::stored_drawings` / `set_stored_drawings` (docs/drawing-tools.md). Brush and ruler have own variants; every other tool (trend line, Fibonacci
   included) is `Drawing::Shape { geometry: Geometry, style, text, locked, hidden, visibility }`. New

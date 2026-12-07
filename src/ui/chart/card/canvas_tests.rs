@@ -890,9 +890,11 @@ fn names_the_time_ahead(mut harness: Harness) -> bool {
     let slot = probe.start as i64
         + ((x - probe.plot.left()) / probe.slot_width - probe.lead).floor() as i64;
     assert!(slot >= harness.candles.len() as i64, "slot {slot} is empty");
-    let wanted = harness
-        .card
-        .time_text(slot * HOUR, DataSource::Binance.market_grid("X"));
+    let wanted = crate::ui::chart::time_tag::text(
+        slot * HOUR,
+        harness.card.timeframe,
+        DataSource::Binance.market_grid("X"),
+    );
     drawn.texts.iter().any(|(_, text, _)| *text == wanted)
 }
 
@@ -3140,4 +3142,21 @@ pub(super) fn is_time_label(text: &str) -> bool {
             "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
         ]
         .contains(&text)
+}
+
+#[test]
+fn a_scroll_button_moves_a_fifth_of_the_plot_over_uneven_slots() {
+    use crate::model::chart::viewport::{BarAxis, BarWidths};
+    // The older bars are several units wide: a fifth of the plot is far fewer of them.
+    let widths =
+        BarWidths::by_volume((0..500).map(|index| if index < 200 { 1000.0 } else { 10.0 }))
+            .expect("volume");
+    let axis = BarAxis::new(500, 0, Some(&widths));
+    let mut card = ChartCard::default();
+    card.viewport.horizontal.right_offset = 350.0;
+    let visible = card.viewport.horizontal.visible;
+    let edge = axis.right_edge(350.0);
+    card.apply_navigation(NavAction::ScrollLeft, axis);
+    let moved = edge - axis.right_edge(card.viewport.horizontal.right_offset);
+    assert!((moved - (visible / 5) as f64).abs() < 1e-6, "{moved}");
 }

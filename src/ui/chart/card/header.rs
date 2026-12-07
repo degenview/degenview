@@ -102,7 +102,7 @@ impl ChartCard {
             Vec2::new(ui.available_width(), self.header_height()),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
-                ui.dnd_drag_source(egui::Id::new(("chart-drag", drag_id)), drag_id, |ui| {
+                ui.dnd_drag_source(egui::Id::unique(("chart-drag", drag_id)), drag_id, |ui| {
                     let (rect, _) = ui.allocate_exact_size(Vec2::new(10.0, 20.0), Sense::hover());
                     let color = theme::text_secondary().gamma_multiply(0.7);
                     for x in [-2.0, 2.0] {
@@ -281,10 +281,14 @@ impl ChartCard {
                         }
                     });
                     // A second row only for what the first has no room for: the change, or the
-                    // value of an index, which is no price and has no axis tag to read it from.
+                    // value of an index series, written on its 0–100 scale. A gauge card writes
+                    // its reading itself.
                     let index = candles
                         .last()
-                        .filter(|_| source == DataSource::CoinMarketCap)
+                        .filter(|_| {
+                            source == DataSource::CoinMarketCap
+                                && !body::draws_gauge(symbol, source)
+                        })
                         .map(|last| format!("{:.0} / 100", last.close));
                     let wrapped = change
                         .filter(|_| inline_change.is_none())

@@ -147,7 +147,7 @@ impl ChartCard {
         painter: &egui::Painter,
         plot: Rect,
         x_for: &dyn Fn(usize) -> f32,
-        slot_width: f32,
+        width_for: &dyn Fn(usize) -> f32,
         candles: &[Kline],
         colors: BarColors,
     ) {
@@ -172,7 +172,7 @@ impl ChartCard {
                 continue;
             }
             let height = (pane_height * (candle.volume / peak) as f32).max(1.0);
-            let (left, right) = snap_column(x_for(index), slot_width, ppp);
+            let (left, right) = snap_column(x_for(index), width_for(index), ppp);
             let color = colors.side(candle.is_up());
             let bar = Rect::from_min_max(
                 Pos2::new(left, pane_bottom - height),
