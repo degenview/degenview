@@ -6,6 +6,7 @@ Comment[de]=Markt-Dashboard mit lokaler Pine-Script-Engine
 Comment[es]=Panel de mercados con un motor local de Pine Script
 Comment[zh_CN]=内置本地 Pine Script 引擎的行情看板
 Comment[ru]=Рыночная панель с локальным движком Pine Script
+Comment[hi]=स्थानीय Pine Script इंजन वाला मार्केट डैशबोर्ड
 Exec=degenview
 Icon=es.nico.degenview
 Terminal=false

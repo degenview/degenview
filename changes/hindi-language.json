@@ -1,0 +1,26 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "DegenView is now available in Hindi.",
+      "de": "DegenView gibt es jetzt auf Hindi.",
+      "es": "DegenView ya está disponible en hindi.",
+      "ru": "DegenView теперь доступен на хинди.",
+      "zh": "DegenView 现在支持印地语。",
+      "hi": "DegenView अब हिन्दी में उपलब्ध है।"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "The date picker in Chinese now shows each weekday's own name above its column.",
+      "de": "Die Datumsauswahl zeigt auf Chinesisch jetzt über jeder Spalte den richtigen Wochentag.",
+      "es": "El selector de fechas en chino ya muestra el día de la semana correcto sobre cada columna.",
+      "ru": "В выборе даты на китайском над каждым столбцом теперь свой день недели.",
+      "zh": "中文界面的日期选择器现在会在每一列上方显示正确的星期。",
+      "hi": "चीनी भाषा में तारीख चुनने वाले कैलेंडर में अब हर कॉलम के ऊपर सही वार दिखता है।"
+    }
+  }
+]

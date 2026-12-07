@@ -14404,6 +14404,11 @@ msgstr "Markiere einen Markt in der Watchlist mit einem Stern, dann erscheint er
 msgid "Start"
 msgstr "Start"
 
+#: src/ui/replay/bar.rs
+msgctxt "replay button"
+msgid "Start"
+msgstr "Starten"
+
 #: src/ui/replay/date_sheet.rs
 msgid "Start Replay"
 msgstr "Replay starten"

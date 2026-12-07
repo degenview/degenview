@@ -14404,6 +14404,11 @@ msgstr "Marca con una estrella un mercado en la lista de seguimiento y aparecer√
 msgid "Start"
 msgstr "Inicio"
 
+#: src/ui/replay/bar.rs
+msgctxt "replay button"
+msgid "Start"
+msgstr "Iniciar"
+
 #: src/ui/replay/date_sheet.rs
 msgid "Start Replay"
 msgstr "Iniciar repetici√≥n"

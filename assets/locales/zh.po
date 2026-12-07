@@ -14350,6 +14350,11 @@ msgstr "在自选列表中为市场加星标后，会显示在这里。"
 msgid "Start"
 msgstr "起点"
 
+#: src/ui/replay/bar.rs
+msgctxt "replay button"
+msgid "Start"
+msgstr "开始"
+
 #: src/ui/replay/date_sheet.rs
 msgid "Start Replay"
 msgstr "开始回放"

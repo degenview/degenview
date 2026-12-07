@@ -15370,6 +15370,11 @@ msgstr "Отметьте рынок звёздочкой в списке наб�
 msgid "Start"
 msgstr "Старт"
 
+#: src/ui/replay/bar.rs
+msgctxt "replay button"
+msgid "Start"
+msgstr "Старт"
+
 #: src/ui/replay/date_sheet.rs
 msgid "Start Replay"
 msgstr "Начать воспроизведение"
