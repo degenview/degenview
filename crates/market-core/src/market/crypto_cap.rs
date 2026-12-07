@@ -204,7 +204,7 @@ impl CryptoCap {
     /// one of its tickers or of its name, or, from three characters, the start of a later word of
     /// its name (and the words after it, so `market cap` finds the caps): never the middle of one,
     /// so `eth` is Ether's and not Tether's.
-    fn is_found_by(&self, needle: &str) -> bool {
+    pub fn is_found_by(&self, needle: &str) -> bool {
         let words: Vec<&str> = self.name.split_whitespace().collect();
         let from_a_word = |first: usize| normalize(&words[first..].join(" ")).starts_with(needle);
         std::iter::once(self.symbol)

@@ -53,11 +53,12 @@ pub const PROVIDERS: [DataSource; 20] = [
     DataSource::Bitvavo,
     DataSource::Bitstamp,
     DataSource::Hyperliquid,
+    // Figures of the whole crypto market, aggregated like CoinGecko's, not a market anything
+    // trades on. A short list of what someone looks for, so it is asked before the pools and coins
+    // of anyone's token that carry its names (they sit in one group of the venue menu).
+    DataSource::CryptoCap,
     DataSource::DexScreener,
     DataSource::CoinGecko,
-    // Figures of the whole crypto market, aggregated like CoinGecko's, not a market anything
-    // trades on.
-    DataSource::CryptoCap,
     DataSource::Alpaca,
     DataSource::Yahoo,
     // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.

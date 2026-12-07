@@ -87,8 +87,12 @@ pub(crate) fn rank_results(results: Vec<SearchResult>, query: &str) -> Vec<Searc
 /// which breaks ties between exchanges that list the same market.
 pub fn merge_ranked(groups: Vec<Vec<SearchResult>>, query: &str) -> Vec<SearchResult> {
     let needle = normalize(query);
+    // A coin is a market of an exchange: a DEX pool is a token's, whose ticker anyone may take (a
+    // pool of a token called `TOTAL` or `AAPL` is no coin that ranks before the index or the share
+    // of that name).
     let coin_has_a_pair = groups.iter().flatten().any(|hit| {
         !hit.source.trades_us_session()
+            && hit.source != DataSource::DexScreener
             && hit.quote.is_some()
             && hit.market() == Market::Spot
             && normalize(&hit.base_asset()) == needle
@@ -214,6 +218,17 @@ fn is_crypto_cap_ticker(result: &SearchResult, needle: &str) -> bool {
         .is_some_and(|cap| cap.is_ticker(needle))
 }
 
+/// Whether the crypto market cap `result` is, if it is one, is what a query for `needle` asks
+/// for: a ticker or the start of one, or a word of its name. They are a short list of figures of
+/// the whole market that someone looked for, so they are the market itself in any of those readings,
+/// where a token that merely carries the name is another market's.
+fn is_crypto_cap_found(result: &SearchResult, needle: &str) -> bool {
+    result
+        .source
+        .crypto_cap(&result.full_symbol)
+        .is_some_and(|cap| cap.is_found_by(needle))
+}
+
 fn tier(result: &SearchResult, needle: &str) -> u8 {
     let ticker = normalize(result.ticker());
     let base = normalize(&result.base_asset());
@@ -233,6 +248,7 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
         || ticker == needle
         || (base == needle && main)
         || is_index_ticker(result, needle)
+        || is_crypto_cap_found(result, needle)
     {
         0
     } else if main && needle.starts_with(&base) && pair.starts_with(needle) {
@@ -314,6 +330,99 @@ mod tests {
         // Typing the coin finds its dollar markets first, then the dominance.
         let results = merge_ranked(vec![vec![binance("BTC", "USDT")], vec![dominance]], "btc");
         assert_eq!(results[0].full_symbol, "BTCUSDT");
+    }
+
+    /// A pool of a token on DEXScreener: `TOTAL/USDC`, its address the id.
+    fn pool(base: &str, quote: &str) -> SearchResult {
+        SearchResult::new(DexScreener, format!("{base}/{quote}"), "0xpool").pair(base, quote)
+    }
+
+    fn cap(symbol: &str, name: &str) -> SearchResult {
+        SearchResult::new(
+            DataSource::CryptoCap,
+            format!("{symbol} — {name}"),
+            symbol.to_owned(),
+        )
+    }
+
+    /// The hits in the order the providers are asked: the exchanges, the market caps, then the
+    /// pools and coins of anyone's token.
+    fn asked(
+        binance_hits: Vec<SearchResult>,
+        caps: &[SearchResult],
+        pools: Vec<SearchResult>,
+    ) -> Vec<Vec<SearchResult>> {
+        vec![binance_hits, caps.to_vec(), pools, Vec::new()]
+    }
+
+    #[test]
+    fn a_crypto_market_cap_outranks_the_tokens_that_carry_its_name_on_a_dex() {
+        let total = cap("TOTAL", "Crypto Total Market Cap");
+        let total2 = cap("TOTAL2", "Crypto Total Market Cap Excluding BTC");
+        let btcd = cap("BTC.D", "Bitcoin Dominance");
+        let tether = cap("USDT.D", "Tether Dominance");
+        let caps = [total.clone(), total2.clone(), btcd.clone(), tether.clone()];
+        let top = |query: &str, pools: Vec<SearchResult>| {
+            merge_ranked(asked(Vec::new(), &caps, pools), query)
+                .into_iter()
+                .map(|hit| (hit.source, hit.full_symbol))
+                .collect::<Vec<_>>()
+        };
+        // A pool of a token called `TOTAL`, dollars on one side: a coin's market on any exchange
+        // would lead, a DEX's does not.
+        let first = top("total", vec![pool("TOTAL", "USDC"), pool("TOTAL", "WETH")]);
+        assert_eq!(first[0], (DataSource::CryptoCap, "TOTAL".to_owned()));
+        let at = |hits: &[(DataSource, String)], source| {
+            hits.iter().position(|hit| hit.0 == source).unwrap()
+        };
+        assert!(at(&first, DataSource::CryptoCap) < at(&first, DexScreener));
+        // `BTCD`, the other name of a dominance, and a token called that.
+        let btc_d = top("btcd", vec![pool("BTCD", "USDC")]);
+        assert_eq!(btc_d[0], (DataSource::CryptoCap, "BTC.D".to_owned()));
+        let btc_d = top("btc.d", vec![pool("BTC.D", "WETH")]);
+        assert_eq!(btc_d[0], (DataSource::CryptoCap, "BTC.D".to_owned()));
+        // A word of a name, and a token with that exact name.
+        let tether = top("tether", vec![pool("TETHER", "USDC")]);
+        assert_eq!(tether[0], (DataSource::CryptoCap, "USDT.D".to_owned()));
+        // The start of a ticker: `TOTAL2` before a token called `TOTAL2X`.
+        let total2 = top("total2", vec![pool("TOTAL2X", "USDC")]);
+        assert_eq!(total2[0], (DataSource::CryptoCap, "TOTAL2".to_owned()));
+    }
+
+    #[test]
+    fn a_dex_pool_is_no_coin_pair_that_ranks_before_an_index_or_a_share() {
+        // The pool of a token called AAPL leaves the share first, as nothing of that name does.
+        let aapl = SearchResult::new(Alpaca, "AAPL — Apple Inc.", "AAPL");
+        let hits = merge_ranked(vec![vec![pool("AAPL", "USDC")], vec![aapl]], "aapl");
+        assert_eq!(hits[0].source, Alpaca);
+        // A coin that an exchange lists still keeps its ticker before the share's.
+        let hits = merge_ranked(
+            vec![
+                vec![binance("AAPL", "USDT")],
+                vec![SearchResult::new(Alpaca, "AAPL — Apple Inc.", "AAPL")],
+            ],
+            "aapl",
+        );
+        assert_eq!(hits[0].source, Binance);
+    }
+
+    #[test]
+    fn typing_a_coin_still_lists_its_dollar_markets_before_the_dominance_that_carries_its_name() {
+        let btcd = cap("BTC.D", "Bitcoin Dominance");
+        let total2 = cap("TOTAL2", "Crypto Total Market Cap Excluding BTC");
+        let hits = merge_ranked(
+            asked(
+                vec![binance("BTC", "USDT"), binance("BTC", "TRY")],
+                &[btcd, total2],
+                vec![pool("BTC", "USDC")],
+            ),
+            "btc",
+        );
+        let symbols: Vec<String> = hits.iter().map(|hit| hit.full_symbol.clone()).collect();
+        assert_eq!(symbols[0], "BTCUSDT");
+        // The dollar markets of the coin, whoever lists them, come before its other quotes.
+        let at = |name: &str| symbols.iter().position(|symbol| symbol == name).unwrap();
+        assert!(at("BTCUSDT") < at("BTCTRY"));
     }
 
     #[test]
