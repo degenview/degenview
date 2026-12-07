@@ -147,6 +147,12 @@ so SmartScreen may ask you to approve the first launch.
 
 Want to build it yourself? See [BUILDING.md](BUILDING.md).
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). The application is pending, so Windows releases are not
+signed yet. [Code signing policy](CODE_SIGNING.md) · [Privacy policy](PRIVACY.md)
+
 ## Learn more
 
 - [User guide](https://docs.degenview.app) for markets, charts, Pine Studio, alerts and more
