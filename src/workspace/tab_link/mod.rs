@@ -201,7 +201,13 @@ impl ChartWorkspace {
                 if self.replay.is_bar_visible() {
                     return false;
                 }
-                let Some(chart) = self.focused_market_chart() else {
+                // With symbols linked a gauge or a card keeps what it shows and the linked
+                // charts move.
+                let addressed = self
+                    .linked_target(item.instrument.source)
+                    .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
+                    .or_else(|| self.focused_market_chart());
+                let Some(chart) = addressed else {
                     return false;
                 };
                 let chart_id = chart.id;
@@ -213,7 +219,10 @@ impl ChartWorkspace {
                 if shows_it {
                     false
                 } else {
+                    // A delivery moves no focus, even when it goes past the focused gauge.
+                    let focused = self.focused;
                     self.switch_chart_outside_undo(chart_id, item, ctx);
+                    self.focused = focused;
                     let followers = self.follow_symbol(chart_id, ctx);
                     for (follower, _) in &followers {
                         self.forget_steps_of_a_left_market(*follower);
@@ -294,6 +303,13 @@ impl ChartWorkspace {
                         && InstrumentId::new(chart.source, &chart.symbol).is_same_market(&market)
                 });
                 if still_there {
+                    // A market that takes indicators left them on the chart, with whatever was
+                    // done to them while it loaded. One that takes none removed them.
+                    let before = if market.source.takes_indicators() {
+                        before.market_alone()
+                    } else {
+                        before
+                    };
                     self.put_back(chart_id, before, ctx);
                     self.forget_steps_of_a_left_market(chart_id);
                 }

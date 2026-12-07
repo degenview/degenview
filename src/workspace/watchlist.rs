@@ -418,7 +418,7 @@ impl ChartWorkspace {
         let instrument = &item.instrument;
         // With symbols linked the charts here move to the row's market, whether or not one of
         // them shows it already.
-        let linked = self.sync.symbol.then(|| self.symbol_leader()).flatten();
+        let linked = self.linked_target(instrument.source);
         if linked.is_none()
             && let Some(existing) = self.charts.iter().position(|chart| {
                 InstrumentId::new(chart.source, &chart.symbol).is_same_market(instrument)

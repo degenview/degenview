@@ -69,6 +69,14 @@ impl Snapshot {
         ])
     }
 
+    /// This snapshot without the indicators and scripts beside its market.
+    pub(super) fn market_alone(self) -> Self {
+        match self {
+            Self::All(parts) => Self::All(parts.into_iter().filter(Self::changes_market).collect()),
+            other => other,
+        }
+    }
+
     /// The built-in indicators `chart` has now.
     pub(super) fn built_ins_of(chart: &Chart) -> Self {
         Self::BuiltIns(chart.indicators)

@@ -78,6 +78,15 @@ impl ChartWorkspace {
             .map(|chart| chart.id)
     }
 
+    /// The chart a market arriving from outside the grid (a watchlist row, Tab Linking) goes to
+    /// when it changes the linked symbol. `None` when symbols are not linked, or `source` is a
+    /// gauge's, which the charts do not share.
+    pub(in crate::workspace) fn linked_target(&self, source: DataSource) -> Option<u64> {
+        (self.sync.symbol && source != DataSource::CoinMarketCap)
+            .then(|| self.symbol_leader())
+            .flatten()
+    }
+
     /// Linking the symbols puts every chart on the focused one's market at once, so that the
     /// switch never says something the charts do not show: one undo step.
     pub(in crate::workspace) fn link_symbols(&mut self, ctx: &egui::Context) {
@@ -234,6 +243,55 @@ mod tests {
 
         assert_eq!(workspace.charts[0].source, DataSource::CoinMarketCap);
         assert_eq!(symbols(&workspace), ["BTCUSDT", "XRPUSDT", "XRPUSDT"]);
+    }
+
+    #[test]
+    fn a_gauges_own_row_leaves_the_linked_charts_alone() {
+        let ctx = egui::Context::default();
+        let (mut workspace, first, _) = tab();
+        workspace.charts[0].source = DataSource::CoinMarketCap;
+        link(&mut workspace, &ctx);
+        let gauge = workspace.favorite_item(&workspace.charts[0]);
+        workspace.focused = Some(first);
+        workspace.open_watchlist_instrument(&gauge, &ctx);
+
+        assert_eq!(symbols(&workspace), ["BTCUSDT", "ETHUSDT", "ETHUSDT"]);
+        assert_eq!(workspace.focused, Some(first));
+    }
+
+    #[test]
+    fn a_delivery_goes_past_a_focused_gauge_to_the_linked_charts() {
+        let ctx = egui::Context::default();
+        let (mut workspace, first, _) = tab();
+        workspace.charts[0].source = DataSource::CoinMarketCap;
+        link(&mut workspace, &ctx);
+        workspace.focused = Some(first);
+        workspace.set_link(Some(LinkColor::Orange));
+        let signal = LinkSignal::Market(Box::new(row("XRPUSDT")));
+        assert!(workspace.apply_link(1, &signal, &ctx));
+
+        assert_eq!(workspace.charts[0].source, DataSource::CoinMarketCap);
+        assert_eq!(symbols(&workspace), ["BTCUSDT", "XRPUSDT", "XRPUSDT"]);
+        assert_eq!(workspace.focused, Some(first));
+    }
+
+    #[test]
+    fn a_failed_delivery_keeps_what_was_done_to_the_indicators_meanwhile() {
+        let ctx = egui::Context::default();
+        let (mut workspace, _, second) = tab();
+        workspace.set_link(Some(LinkColor::Orange));
+        let signal = LinkSignal::Market(Box::new(row("NOPEUSDT")));
+        assert!(workspace.apply_link(1, &signal, &ctx));
+        let index = workspace.chart_index(second).unwrap();
+        workspace.charts[index]
+            .chart
+            .add_pine_instance(None, "Added while loading", "plot(close)");
+        refuse(&mut workspace, second);
+        workspace.tick_link_probation(&ctx);
+
+        let index = workspace.chart_index(second).unwrap();
+        assert_eq!(workspace.charts[index].symbol, "ETHUSDT");
+        assert_eq!(workspace.charts[index].chart.pine_instances().len(), 1);
     }
 
     #[test]

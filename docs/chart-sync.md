@@ -35,7 +35,9 @@ DegenView-specific:
 Off by default. On, the market given to one chart is given to the others (`workspace/chart/symbol_sync.rs`):
 by the symbol picker, a watchlist row, a [Tab Linking](tab-linking.md) delivery, or turning the
 switch on, which puts every chart on the focused one's market at once. A chart *added* keeps the
-market it was added with. Portfolio cards and CoinMarketCap's gauges neither lead nor follow.
+market it was added with. Portfolio cards and CoinMarketCap's gauges neither lead nor follow: a row or
+delivery arriving while one is focused moves the linked charts instead (`linked_target`), and a gauge's
+own row is opened as without the link.
 
 A follower takes the market as a replaced chart does: its drawings are the new market's, indicators
 and scripts stay unless the market takes none, and prediction choices come along. The focus does not

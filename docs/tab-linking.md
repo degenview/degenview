@@ -54,7 +54,9 @@ Everything else is **not stated by TradingView, so it is a decision here**:
   other change of the focused market.
 - A symbol that cannot load is put back: the chart's first fetch fails with nothing on it, so the
   tab shows what it had and says so in the chart notice. Charts that followed with Sync symbol get
-  their own markets back too. The rest of the group is unaffected.
+  their own markets back too. Indicators and scripts are put back only where the failed market took
+  none; otherwise they never left, and what was done to them meanwhile stays. The rest of the group is
+  unaffected.
 - A tab with no market chart (a blank tab, a portfolio card in focus) has nothing to change and gets
   no chart invented for it.
 - Tab Linking never touches the crosshair, alerts or Pine scripts, and no drawing is moved or
