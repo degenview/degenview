@@ -22012,7 +22012,7 @@ msgstr "盘后"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "overnight price tag"
-msgid "Night"
+msgid "Overnight"
 msgstr "夜盘"
 
 #: src/ui/chart/card/paint.rs

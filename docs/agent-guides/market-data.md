@@ -455,7 +455,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   Since 2026-12-06 the exchanges trade at night (23/5: Sunday 21:00 to Friday 20:00 New York, a
   pause 20:00–21:00; overnight ATSs trade through it). `session::trade_date` counts anything after
   20:00 for the next day, so `Overnight` is after 20:00 and before 04:00 of a date that trades.
-  A night price moves from the newest bar before its trade date; whether the tape starts that
+  TradingView's night session is the same 20:00–04:00, tag `Overnight`, colour `#8e24aa` (read from
+  its web app, 2026-12-07; its night change baseline is not seen). A night price moves from the newest bar before its trade date; whether the tape starts that
   date's bar at 20:00 is **not verified**, and where it does the previous close, and with it the
   watchlist's day change, is missing. Staleness is `holds_at` alone, never the bars' dates. Yahoo
   gives no night price (its post price stays); intraday charts leave the night out as they do the
@@ -466,7 +467,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   keeps the prices, up to 5 minutes without an answer (`EXTENDED_KEPT_MS`). `WatchlistQuote::last` stays the latest IEX trade (alerts and paper pricing are
   unchanged); what a watchlist shows is `WatchlistQuote::shown()`, the regular session's close
   and change, with the extended price in the details card, a dot on the row, and on a chart a
-  `Pre`/`Post`/`Night` price tag and a badge (`ChartWorkspace::sync_extended_quotes`, which asks only
+  `Pre`/`Post`/`Overnight` price tag and a badge (`ChartWorkspace::sync_extended_quotes`, which asks only
   while the session is shut). Post market is TradingView's blue (a data colour, so an exception to "never blue"). The picker's detail pane and the Financials window show
   `shown()` too; alerts, paper pricing, portfolio valuation and MCP quotes stay on `last`. The
   chart's automatic range fits the extended price while the newest bar is on screen (not compared

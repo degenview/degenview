@@ -504,7 +504,7 @@ impl ChartCard {
             name: match extended.session {
                 ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
                 ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
-                ExtendedSession::Overnight => tr_c!("overnight price tag", "Night"),
+                ExtendedSession::Overnight => tr_c!("overnight price tag", "Overnight"),
             },
         })
     }

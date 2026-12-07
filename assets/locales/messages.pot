@@ -23719,7 +23719,7 @@ msgstr ""
 
 #: src/ui/chart/card/paint.rs
 msgctxt "overnight price tag"
-msgid "Night"
+msgid "Overnight"
 msgstr ""
 
 #: src/ui/chart/card/paint.rs

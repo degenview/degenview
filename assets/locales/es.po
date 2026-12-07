@@ -22217,7 +22217,7 @@ msgstr "Post"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "overnight price tag"
-msgid "Night"
+msgid "Overnight"
 msgstr "Noche"
 
 #: src/ui/chart/card/paint.rs

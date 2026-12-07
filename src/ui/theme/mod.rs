@@ -488,8 +488,8 @@ pub const ORANGE: Color32 = Color32::from_rgb(255, 159, 10);
 /// the one place blue is used).
 pub const PRE_MARKET: Color32 = ORANGE;
 pub const POST_MARKET: Color32 = Color32::from_rgb(41, 98, 255);
-/// The night session.
-pub const OVERNIGHT: Color32 = Color32::from_rgb(149, 117, 205);
+/// The night session (TradingView's purple).
+pub const OVERNIGHT: Color32 = Color32::from_rgb(142, 36, 170);
 
 /// The colour of a price traded outside the regular session.
 pub fn extended_session(session: ExtendedSession) -> Color32 {
