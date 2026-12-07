@@ -9,14 +9,27 @@
   (`ChartWorkspace::update_market_data`). Fetching never belongs in `ui` alone.
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
   per tab/window.
-- Layout dirty state is a `LayoutSnapshot` fingerprint, not a flag: timeframe, chart configs,
-  columns; not zoom, drawings, replay, market data. Autosave layouts also write on drawing-only
-  edits (`ChartWorkspace::drawings_dirty`) so drawings reach iCloud Sync; the toolbar's unsaved
-  state ignores them. `store::chart::saved_view` owns the library, the workspace the active layout. Named
-  layouts autosave after two seconds and flush before switch/quit; Unnamed never autosaves.
+- Layout dirty state (`ChartWorkspace::is_dirty`) is a comparison with what was saved, not a flag
+  or an edit counter: a `LayoutSnapshot` fingerprint (timeframe, chart configs with their indicators and
+  Pine scripts, columns, linking) and each chart's own drawings; not zoom, pane heights and folding,
+  replay or market data. Shared drawings are stored as they are
+  made and count only on a tab with no saved layout, which alone holds its layout-shared ones. It
+  decides "(unsaved)", the "save changes?" question and what Autosave writes.
+  `store::chart::saved_view` owns the library, the workspace the active layout. Named layouts
+  autosave after two seconds and flush before switch/quit; Unnamed never autosaves.
 - A tab saves its layout id (`PersistedWorkspace::active_view`); the name is looked up on restore,
-  a deleted layout restores as Unnamed. The dirty baseline is the restored state, so changes
-  unsaved at quit show clean after restart.
+  a deleted layout restores as Unnamed. While a tab holds unsaved edits its row also keeps what
+  they started from (`PersistedWorkspace::unsaved`), so a restart keeps them unsaved (a base
+  stored before indicators and scripts were compared takes them from the layout's row); the open
+  layout's stored drawings are then merged in three ways. Never take the stored layout as that
+  base: what it gained while the tab was closed would count as deleted here.
+- The same layout can be open in several tabs. A visible tab merges the stored drawings in after
+  any database write (`follow_stored_layout`) and every save merges first
+  (`merge_stored_layout`), so no tab writes over drawings it never saw. New drawings that took the
+  same id are both kept. Charts added or removed are still the last save's.
+- Shared drawings are not part of a layout's JSON: each is a row every workspace follows
+  (`follow_shared_drawings`: each frame, on a market change, and before saving the layout). See
+  [Drawing tools](../drawing-tools.md#shared-drawings).
 - `ChartWorkspace::title()` (focused-chart title, else layout name, else “New tab”) names the OS
   window, accessibility label and Move Tab to Window rows. The strip paints a chart tab from
   `ChartWorkspace::tab_chart()` via `model::tab::title`: logo, symbol, `▲`/`▼`, price and change,
@@ -57,10 +70,12 @@
 
 - Every tab kind's top bar is the shared `ui::kit::bar` (44 pt, `theme::chrome()`); see [Workspace toolbar](../workspace-toolbar.md). macOS's View menu (between Edit and Window) opens the Pine Studio and Portfolio tabs.
 - Tabs are app-owned on every OS; native automatic tabbing off. Each deferred viewport renders one
-  `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden. On
-  Wayland a window cannot be hidden, so the root is built hidden and the `degenview-eframe` crate
-  (eframe plus a Wayland fix, see its README) never presents it: it never maps, so its passes (which create and remove every other window) never
-  wait on a frame callback the compositor may withhold while it is minimized or on another desktop.
+  `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden: the
+  root is built hidden and the `degenview-eframe` crate (eframe plus window fixes, see its README)
+  never presents a viewport the app hid, on any platform. On Wayland it never maps, so its passes
+  (which create and remove every other window) never wait on a frame callback the compositor may
+  withhold while it is minimized or on another desktop. On Windows a hidden root that presented every
+  heartbeat queued behind the mouse-driven frames of the visible windows and made the cursor feel stuck.
 - macOS: transparent full-size content, traffic-light `leading_inset` (zero fullscreen).
   Windows/Linux: undecorated, `trailing_inset` for controls; the app draws the resize borders on
   both (`handle_resize_edges`, called last in the frame). A press on a border is taken out
@@ -70,8 +85,10 @@
   `TabBarOutput::strip` excludes both. Empty strip drags; double-click maximizes. Strip height
   `tab_bar::HEIGHT` (40); recenter macOS traffic lights in it each frame. Settings/Alerts keep
   native title bars.
-- Linux tab windows round their own corners (`ui::window::corners`; macOS uses AppKit's; Windows not
-  done, needs DWM's corner preference). egui only blends, so windows are transparent
+- Linux tab windows round their own corners (`ui::window::corners`; macOS uses AppKit's; Windows 11 uses
+  DWM's corner preference, set once per window by `native_bridge::round_window_corners` on every window of the
+  main thread (winit keeps `WS_CAPTION` on a tab window, so the style cannot tell them apart; the
+  attribute is write-only); Windows 10 stays square). egui only blends, so windows are transparent
   (`window_chrome::rounded_corners` on the root viewport, setting the shared surface's alpha mode,
   and each tab window; `App::clear_color` clear) and `show_window` finishes with a paint callback
   erasing outside a corner arc (`dst * (1 - a)`, antialiased). Decided at startup: Wayland, or X11

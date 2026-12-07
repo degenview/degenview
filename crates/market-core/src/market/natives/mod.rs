@@ -288,6 +288,18 @@ const OANDA: [Timeframe; 19] = [
 /// 17:00 New York.
 const TIINGO: [Timeframe; 1] = [minutes(30)];
 
+/// biquote's `interval`s. Its bars are cut on the UTC clock; longer lengths fold from days, and it
+/// keeps only a few hundred bars of each.
+const BIQUOTE: [Timeframe; 7] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(4),
+    Timeframe::DAY_1,
+];
+
 /// GeckoTerminal's OHLCV aggregates (it indexes DEXScreener's pools): minute 1, 5 and 15, hour 1,
 /// 4 and 12, and the day.
 const GECKOTERMINAL: [Timeframe; 7] = [
@@ -324,15 +336,19 @@ impl DataSource {
             Self::Yahoo => &YAHOO,
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
+            Self::Biquote => &BIQUOTE,
             Self::DexScreener => &GECKOTERMINAL,
             Self::CoinGecko | Self::Polymarket | Self::Kalshi | Self::CoinMarketCap => &[],
         }
     }
 
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
-    /// provider, so this is what everything outside this crate asks. Only `^VIX` has hours other
-    /// than its source's.
+    /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
+    /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
+        if let Some(contract) = self.contract(symbol) {
+            return contract.grid;
+        }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
@@ -340,11 +356,14 @@ impl DataSource {
     }
 
     /// How late the prices of `symbol` are published; `None` where they are current. A provider
-    /// has a default and a market may say otherwise (a listed index's entry is authoritative, as
-    /// for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
+    /// has a default and a market may say otherwise (the entry of a listed index, future or
+    /// currency pair is authoritative, as for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
     /// last close can price an order, which Alpaca's daily bars cannot on a free plan. The app
     /// marks no delay for those, not knowing the plan.
     pub fn data_delay(self, symbol: &str) -> Option<Duration> {
+        if let Some(contract) = self.contract(symbol) {
+            return contract.delay;
+        }
         match self.index(symbol) {
             Some(index) => index.delay,
             None => self.default_delay(),
@@ -379,6 +398,7 @@ impl DataSource {
             | Self::Yahoo
             | Self::Oanda
             | Self::Tiingo
+            | Self::Biquote
             | Self::Polymarket
             | Self::Kalshi
             | Self::CoinMarketCap => None,
@@ -406,7 +426,8 @@ impl DataSource {
     /// None where they follow no clock known here: a line's points are as far apart as the
     /// provider spaces them, and a currency market shuts at weekends, which no grid says.
     pub fn bar_clock(self, symbol: &str) -> Option<Grid> {
-        (!self.is_line_chart() && self != Self::Oanda).then(|| self.market_grid(symbol))
+        let shuts = self == Self::Oanda || self.is_shutting_biquote_market(symbol);
+        (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
     }
 
     /// Whether the source's bars close on the UTC clock, which a countdown to a bar's close needs.
@@ -415,6 +436,36 @@ impl DataSource {
     /// holidays that nothing here knows, so a countdown would run through a closed market.
     pub fn counts_down_bars(self) -> bool {
         !self.natives().is_empty() && self.grid() == Grid::Utc
+    }
+
+    /// Whether the bars of the market `symbol` names close on a clock a countdown can follow: the
+    /// source's ([`Self::counts_down_bars`]), or a Yahoo future or currency pair, whose day is the
+    /// forex trading day and whose hours are known ([`Self::trades_at`]), so the count stops where
+    /// the market shuts.
+    pub fn counts_down_bars_of(self, symbol: &str) -> bool {
+        self.counts_down_bars() || self.contract(symbol).is_some()
+    }
+
+    /// Whether the market `symbol` names trades at `t_ms`, where its hours are known: a Yahoo
+    /// future or currency pair's. Any other market is taken to, as a source's candles say.
+    pub fn trades_at(self, symbol: &str, t_ms: i64) -> bool {
+        self.contract(symbol)
+            .is_none_or(|contract| contract.trades_at(t_ms))
+    }
+
+    /// Where trading stops in the bar of the market `symbol` names that opens at `opened_ms` and is
+    /// followed by the one that opens at `next_ms`: where the market shuts, when it does within the
+    /// bar (a future's week ends on Friday and a grain's hour at 14:20), else `next_ms`.
+    pub fn bar_end_ms(self, symbol: &str, opened_ms: i64, next_ms: i64) -> i64 {
+        self.contract(symbol)
+            .map_or(next_ms, |contract| contract.bar_end_ms(opened_ms, next_ms))
+    }
+
+    /// Whether a countdown needs the provider to answer that the market is trading: biquote
+    /// publishes no hours, and shuts its currencies, indices, shares and some of its tokens at
+    /// times neither the clock nor its candles tell (a bar's bucket outlasts the shut).
+    pub fn counts_down_only_while_said_open(self) -> bool {
+        self == Self::Biquote
     }
 
     /// How `timeframe` is made from the source's own candles; `None` for a source that has none
@@ -441,6 +492,7 @@ impl DataSource {
             | Self::Yahoo
             | Self::Oanda
             | Self::Tiingo
+            | Self::Biquote
             | Self::DexScreener => self.plan(timeframe).is_some(),
             Self::CoinGecko => samples::chart_days(timeframe, 1).is_some(),
             // Their lines are drawn from points a minute or more apart.
@@ -459,6 +511,8 @@ impl DataSource {
                 let page_days = plan.base().nominal_ms() * GECKOTERMINAL_PAGE as i64 / 86_400_000;
                 page_days < GECKOTERMINAL_HISTORY_DAYS
             }),
+            // It keeps fewer bars of every length than one request brings.
+            Self::Biquote => false,
             _ => true,
         }
     }

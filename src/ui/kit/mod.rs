@@ -15,6 +15,7 @@ mod confirm;
 pub mod date_picker;
 pub mod dialog;
 pub mod disclosure;
+pub mod emblem;
 pub mod error_notice;
 mod field;
 pub mod fit;

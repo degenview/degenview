@@ -287,10 +287,9 @@ impl ChartCard {
             // The countdown's width comes from what the chart could show, not from what it shows
             // now, so the axis keeps its width as the digits change and as the countdown comes
             // and goes with the connection.
-            if let Some(timeframe) = self
-                .timeframe
-                .filter(|_| style.bar_countdown && countdown::eligible(chart_type, data.source))
-            {
+            if let Some(timeframe) = self.timeframe.filter(|_| {
+                style.bar_countdown && countdown::eligible(chart_type, data.source, data.symbol)
+            }) {
                 for text in countdown::widest_texts(timeframe) {
                     widest = widest.max(measure(&text));
                 }
@@ -605,7 +604,13 @@ impl ChartCard {
         }
 
         let format = self.price_format();
-        let projection = view.projection(plot, bars, format, calendar, painter.ctx());
+        let mut projection = view.projection(plot, bars, format, calendar, painter.ctx());
+        // The header covers the plot's top and the values line stands under it, both painted
+        // over the drawings.
+        let values_line = style.ohlc_readout && main_visible && !bars.is_empty();
+        if values_line {
+            projection.header_bottom += values_line::LINE_HEIGHT;
+        }
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
         let event_markers = if main_visible {
             layer.paint(&clipped, &projection, drawing);
@@ -690,7 +695,6 @@ impl ChartCard {
             ),
             plot.max,
         );
-        let values_line = style.ohlc_readout && main_visible && named_bar.is_some();
         let legend_top = below_header.top()
             + if values_line {
                 values_line::LINE_HEIGHT

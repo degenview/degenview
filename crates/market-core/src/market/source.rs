@@ -1,4 +1,6 @@
+use crate::market::contract::{self, Contract, ContractKind};
 use crate::market::grammar;
+use crate::market::grammar::biquote;
 use crate::market::index::{self, StockIndex};
 use crate::market::timeframe::Timeframe;
 use serde::{Deserialize, Serialize};
@@ -35,6 +37,7 @@ pub enum DataSource {
     Yahoo,
     Oanda,
     Tiingo,
+    Biquote,
     Polymarket,
     Kalshi,
     CoinMarketCap,
@@ -59,6 +62,7 @@ impl DataSource {
             Self::Yahoo => "Yahoo Finance",
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
+            Self::Biquote => "biquote",
             Self::Polymarket => "Polymarket",
             Self::Kalshi => "Kalshi",
             Self::CoinMarketCap => "CoinMarketCap",
@@ -84,6 +88,7 @@ impl DataSource {
             Self::Yahoo => "YAHOO",
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
+            Self::Biquote => "BIQUOTE",
             Self::Polymarket => "POLYMARKET",
             Self::Kalshi => "KALSHI",
             Self::CoinMarketCap => "CMC",
@@ -91,7 +96,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 19] = [
+    pub const ALL: [DataSource; 20] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -108,6 +113,7 @@ impl DataSource {
         DataSource::Yahoo,
         DataSource::Oanda,
         DataSource::Tiingo,
+        DataSource::Biquote,
         DataSource::Polymarket,
         DataSource::Kalshi,
         DataSource::CoinMarketCap,
@@ -148,6 +154,7 @@ impl DataSource {
             | Self::Yahoo
             | Self::Oanda
             | Self::Tiingo
+            | Self::Biquote
             | Self::Polymarket
             | Self::Kalshi
             | Self::CoinMarketCap => Some(60 * SECOND),
@@ -171,7 +178,10 @@ impl DataSource {
         if self.index(symbol).is_some() {
             return Some(index::DECIMALS);
         }
-        if !self.is_forex() {
+        if let Some(contract) = self.contract(symbol) {
+            return Some(contract.decimals);
+        }
+        if !self.is_forex() && self.biquote_class(symbol) != Some(biquote::Class::Forex) {
             return None;
         }
         let base = self.base_asset(symbol);
@@ -203,10 +213,32 @@ impl DataSource {
         (self == Self::Yahoo).then(|| index::find(symbol)).flatten()
     }
 
-    /// Whether `symbol` is a stock market index: one of Yahoo's, or the CFD Oanda or Tiingo quotes
-    /// on one.
+    /// The future or currency pair `symbol` names on this source: Yahoo's `GC=F` and `EURUSD=X`.
+    pub fn contract(self, symbol: &str) -> Option<&'static Contract> {
+        (self == Self::Yahoo)
+            .then(|| contract::find(symbol))
+            .flatten()
+    }
+
+    /// What kind of market `symbol` is on biquote, whose markets are not all of one kind; `None`
+    /// for every other source.
+    pub fn biquote_class(self, symbol: &str) -> Option<biquote::Class> {
+        (self == Self::Biquote).then(|| biquote::class(symbol.trim()))
+    }
+
+    /// Whether `symbol` is a biquote market that has hours: its currencies, indices and shares
+    /// shut, only its coins never do.
+    pub fn is_shutting_biquote_market(self, symbol: &str) -> bool {
+        self.biquote_class(symbol)
+            .is_some_and(|class| class != biquote::Class::Crypto)
+    }
+
+    /// Whether `symbol` is a stock market index: one of Yahoo's, one biquote quotes, or the CFD
+    /// Oanda or Tiingo quotes on one.
     pub fn is_index(self, symbol: &str) -> bool {
-        self.index(symbol).is_some() || self.is_index_cfd(symbol)
+        self.index(symbol).is_some()
+            || self.biquote_class(symbol) == Some(biquote::Class::Index)
+            || self.is_index_cfd(symbol)
     }
 
     /// Index CFDs are named for their index and its number (`US500`, `JPN225`), but for the few
@@ -224,15 +256,20 @@ impl DataSource {
     }
 
     /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
-    /// reports turnover, and it is not an index with none of its own in bars of that length.
+    /// reports a volume, and it is not an index with none of its own in bars of that length, nor a
+    /// currency pair, nor a grain in bars of days or longer.
     pub fn provides_volume(self, symbol: &str, timeframe: Timeframe) -> bool {
         self.reports_volume()
             && self
                 .index(symbol)
                 .is_none_or(|index| index.has_volume(timeframe.is_intraday()))
+            && self
+                .contract(symbol)
+                .is_none_or(|contract| contract.has_volume(timeframe.is_intraday()))
     }
 
-    /// Whether this source reports per-candle turnover at all. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
+    /// Whether this source reports a volume per candle at all: turnover, or for Oanda and most of
+    /// biquote the count of price changes. CoinGecko's OHLC endpoint has no volume column, Tiingo's forex bars are
     /// quotes with no traded amount, and the line charts report none at all.
     pub fn reports_volume(self) -> bool {
         matches!(
@@ -251,6 +288,7 @@ impl DataSource {
                 | Self::Alpaca
                 | Self::Yahoo
                 | Self::Oanda
+                | Self::Biquote
         )
     }
 
@@ -261,17 +299,31 @@ impl DataSource {
     }
 
     /// Whether `symbol` is a share of a US company or fund: what has a company behind it, a logo,
-    /// corporate events and a pre and post market, and what a portfolio can hold. An index of the
-    /// same source is none.
+    /// corporate events and a pre and post market, and what a portfolio can hold. An index, a
+    /// future or a currency pair of the same source is none.
     pub fn is_stock(self, symbol: &str) -> bool {
-        self.trades_us_session() && self.index(symbol).is_none()
+        self.trades_us_session() && self.index(symbol).is_none() && self.contract(symbol).is_none()
+    }
+
+    /// Whether an order for `symbol` is of whole units: the markets of a stock source, and the
+    /// shares biquote lists among its other markets.
+    pub fn trades_whole_units(self, symbol: &str) -> bool {
+        self.trades_us_session() || self.biquote_class(symbol) == Some(biquote::Class::Stock)
     }
 
     /// What a script's `syminfo.type` reads for `symbol`.
     pub fn syminfo_kind(self, symbol: &str) -> &'static str {
-        if self.index(symbol).is_some() {
+        let class = self.biquote_class(symbol);
+        if self.index(symbol).is_some() || class == Some(biquote::Class::Index) {
             "index"
-        } else if self.trades_us_session() {
+        } else if let Some(contract) = self.contract(symbol) {
+            match contract.kind {
+                ContractKind::Future => "futures",
+                ContractKind::Currency => "forex",
+            }
+        } else if class == Some(biquote::Class::Forex) {
+            "forex"
+        } else if class == Some(biquote::Class::Stock) || self.trades_us_session() {
             "stock"
         } else {
             "crypto"
@@ -346,14 +398,16 @@ impl DataSource {
     /// What a market's prices are in: the quote its pair spells out, else US dollars, which is
     /// what stocks, aggregators' coins, DEX pools and prediction markets are priced in.
     pub fn price_currency(self, symbol: &str) -> String {
+        if let Some(contract) = self.contract(symbol) {
+            return contract.currency.to_owned();
+        }
         self.quote_asset(symbol).unwrap_or_else(|| "USD".to_owned())
     }
 
     /// The currency a price of `symbol` is written with, `None` for an index: its level is points,
     /// written as a bare number, though `syminfo.currency` still reads dollars.
     pub fn written_currency(self, symbol: &str) -> Option<String> {
-        self.index(symbol)
-            .is_none()
+        (self.index(symbol).is_none() && self.biquote_class(symbol) != Some(biquote::Class::Index))
             .then(|| self.price_currency(symbol))
     }
 }
@@ -526,6 +580,37 @@ mod tests {
     }
 
     #[test]
+    fn a_future_or_a_currency_pair_of_yahoo_is_no_stock_and_keeps_the_forex_day() {
+        use crate::market::bucket::Grid;
+        let yahoo = DataSource::Yahoo;
+        for (symbol, kind, currency, volume, places) in [
+            ("GC=F", "futures", "USD", true, 2),
+            ("cl=f", "futures", "USD", true, 2),
+            ("EURUSD=X", "forex", "USD", false, 5),
+            ("USDJPY=X", "forex", "JPY", false, 3),
+        ] {
+            assert!(!yahoo.is_stock(symbol), "{symbol}");
+            assert!(!yahoo.has_extended_hours(symbol), "{symbol}");
+            assert!(!yahoo.is_index(symbol), "{symbol}");
+            assert!(yahoo.market_grid(symbol).is_forex_day(), "{symbol}");
+            assert_eq!(yahoo.syminfo_kind(symbol), kind, "{symbol}");
+            assert_eq!(yahoo.price_currency(symbol), currency, "{symbol}");
+            assert_eq!(yahoo.written_currency(symbol).as_deref(), Some(currency));
+            assert_eq!(yahoo.quoted_decimals(symbol), Some(places), "{symbol}");
+            for timeframe in [Timeframe::MINUTE_30, Timeframe::DAY_1, Timeframe::WEEK_1] {
+                assert_eq!(yahoo.provides_volume(symbol, timeframe), volume, "{symbol}");
+            }
+            let late = (kind == "futures").then(|| std::time::Duration::from_secs(600));
+            assert_eq!(yahoo.data_delay(symbol), late, "{symbol}");
+        }
+        // Stocks keep theirs, and the list is Yahoo's.
+        assert_eq!(yahoo.market_grid("AAPL"), Grid::UsEquities);
+        assert_eq!(DataSource::Alpaca.market_grid("GC=F"), Grid::UsEquities);
+        assert!(DataSource::Alpaca.contract("GC=F").is_none());
+        assert!(DataSource::Oanda.contract("EURUSD=X").is_none());
+    }
+
+    #[test]
     fn an_index_is_yahoos_or_the_cfd_a_forex_source_quotes_on_one() {
         use DataSource::{Alpaca, Binance, Oanda, Tiingo, Yahoo};
         for (source, symbol, index) in [
@@ -559,7 +644,7 @@ mod tests {
         assert_eq!(DataSource::Binance.data_delay("^VIX"), None);
         // Settled bars must still be asked for until the late ones have arrived.
         for source in DataSource::ALL {
-            for symbol in ["^VIX", "^RUT", "AAPL"] {
+            for symbol in ["^VIX", "^RUT", "AAPL", "GC=F", "ZC=F"] {
                 let delay = source.data_delay(symbol).unwrap_or_default();
                 assert!(delay.as_secs() < 20 * 60, "{source:?} {symbol}");
             }

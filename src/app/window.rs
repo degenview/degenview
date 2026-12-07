@@ -108,6 +108,7 @@ fn show_window(
     };
     crate::ui::window::chrome::paint_rounded_corners(&ctx);
     native_bridge::center_traffic_lights(tab_bar::HEIGHT);
+    native_bridge::round_window_corners();
     let focused = ui.input(|input| input.viewport().focused == Some(true));
     if focused {
         env.tabs.windows().note_focused(window_id);
@@ -567,6 +568,14 @@ impl DegenViewApp {
                                 pending.push(AppAction::Restart);
                             }
                             ui.ctx().request_repaint();
+                        }
+                        SettingsHostAction::ApplyGraphics(prefs) => {
+                            if let Ok(mut pending) = app_actions.lock() {
+                                pending.push(AppAction::ApplyGraphics(prefs));
+                            }
+                            // The surface is applied in the root's `logic`, which Settings'
+                            // own repaint does not run.
+                            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
                         }
                         SettingsHostAction::OpenLoginItems => {
                             BackgroundAlertService::open_login_items();

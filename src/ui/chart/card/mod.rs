@@ -160,6 +160,7 @@ use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
+pub use plot_map::PlotMap;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
@@ -368,6 +369,8 @@ pub struct ChartCard {
     sync_baseline: Option<crate::model::chart::viewport::HorizontalViewport>,
     /// What the user's navigation changed this frame, for the workspace to hand to linked charts.
     sync_change: Option<crate::model::chart::sync::HorizontalChange>,
+    /// Where the plot last drawn lay, for [`Self::plot_map`].
+    drawn: Option<ViewGeometry>,
     /// What the last frame drew, for the tests that drive the chart by pointer.
     #[cfg(test)]
     probe: Option<Probe>,
@@ -545,6 +548,7 @@ impl Default for ChartCard {
             near_oldest: false,
             sync_baseline: None,
             sync_change: None,
+            drawn: None,
             #[cfg(test)]
             probe: None,
             script_extent: OverlayExtent::default(),
@@ -1041,6 +1045,7 @@ mod overlay_card;
 mod overlays;
 mod paint;
 mod pane_divider;
+mod plot_map;
 mod points;
 mod price_scale;
 mod scripts;

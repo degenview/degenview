@@ -3,10 +3,12 @@
 
 use std::collections::{HashMap, HashSet};
 
+use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
 use super::types::{Ty, TyId, Types};
-use crate::pine::compiler::registry;
+use crate::pine::compiler::{registry, symbol_catalog};
+use crate::pine::outputs::visuals::FillForm;
 use crate::pine::syntax::ast::{
     Argument, AssignmentOperator, BinaryOperator, Blank, Expression, FunctionKind, Literal,
     Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
@@ -70,11 +72,16 @@ pub struct Checked {
     pub candidates: HashMap<usize, Vec<usize>>,
     /// The call sites of `candidates` that may also run the builtin method of that name.
     pub maybe_builtin: HashSet<usize>,
+    /// The calls of a builtin function's name that only the values can give to the script's own
+    /// function or to the builtin (see `builtin_overloads`).
+    pub either: HashSet<usize>,
     /// The names (by source offset) whose history is read while they hold a value of a user type,
     /// an object or an enum.
     pub user_type_histories: HashSet<usize>,
     /// The `fill()` call sites whose colours are all `const`.
     pub constant_fills: HashSet<usize>,
+    /// The form of each `fill()` call site, which says what its positional arguments are.
+    pub fill_forms: HashMap<usize, FillForm>,
     /// The structures and functions that give something other than `na` where their last line
     /// gives nothing, by the source offset they start at (see [`Blank`]).
     pub blanks: HashMap<usize, Blank>,
@@ -112,8 +119,10 @@ pub struct TypeChecker {
     builtin_methods: HashMap<usize, String>,
     candidates: HashMap<usize, Vec<usize>>,
     maybe_builtin: HashSet<usize>,
+    either: HashSet<usize>,
     user_type_histories: HashSet<usize>,
     constant_fills: HashSet<usize>,
+    fill_forms: HashMap<usize, FillForm>,
     blanks: HashMap<usize, Blank>,
     request_blanks: HashMap<usize, Blank>,
     /// What each callable gives where its body's last line gives nothing, like `returns`.
@@ -185,8 +194,10 @@ impl TypeChecker {
             builtin_methods: HashMap::new(),
             candidates: HashMap::new(),
             maybe_builtin: HashSet::new(),
+            either: HashSet::new(),
             user_type_histories: HashSet::new(),
             constant_fills: HashSet::new(),
+            fill_forms: HashMap::new(),
             blanks: HashMap::new(),
             request_blanks: HashMap::new(),
             returns_blank: vec![Blank::Na; callables_len],
@@ -217,8 +228,10 @@ impl TypeChecker {
             builtin_methods: checker.builtin_methods,
             candidates: checker.candidates,
             maybe_builtin: checker.maybe_builtin,
+            either: checker.either,
             user_type_histories: checker.user_type_histories,
             constant_fills: checker.constant_fills,
+            fill_forms: checker.fill_forms,
             blanks: checker.blanks,
             request_blanks: checker.request_blanks,
         }
@@ -232,6 +245,7 @@ impl TypeChecker {
         self.builtin_methods.clear();
         self.candidates.clear();
         self.maybe_builtin.clear();
+        self.either.clear();
         self.user_type_histories.clear();
         self.blanks.clear();
         self.request_blanks.clear();
@@ -1132,8 +1146,15 @@ impl TypeChecker {
                 return Inferred::Unknown;
             }
         }
-        if !self.callables.declared(name).is_empty() {
-            return self.plain_call(name, arguments, &values, site, range);
+        let (written, marked) = builtin_overloads::split(name);
+        if !self.callables.declared(written).is_empty() {
+            if !marked && !symbol_catalog::is_function(written) {
+                return self.plain_call(name, arguments, &values, site, range);
+            }
+            if let Some(result) = self.overload_of_builtin(written, arguments, &values, site, range)
+            {
+                return result;
+            }
         }
         if let Some(object) = name.strip_suffix(".new")
             && self.udts.contains_key(object)
@@ -1341,6 +1362,11 @@ impl TypeChecker {
                 matches!(value.kind(), Some(ValueType::Int | ValueType::Float))
             });
         let handles = [handle(0), handle(1)];
+        let hlines = named(&["hline1", "hline2"])
+            || matches!(handles[0], Some((Ty::Hline, _)))
+            || (!named(&["plot1", "plot2"]) && matches!(handles[1], Some((Ty::Hline, _))));
+        self.fill_forms
+            .insert(site, FillForm::new(gradient, hlines));
         // The colour (or a gradient's two values and two colours) by position, after the handles.
         let colors = if gradient { 2..6 } else { 2..3 };
         let constant = colors
@@ -1579,6 +1605,41 @@ impl TypeChecker {
         }
     }
 
+    /// `name(a, b)` where the script declares a function with a builtin function's name: one more
+    /// overload of it. The script's runs when it takes the call; None leaves the call to the
+    /// builtin. Where that rests on a value of a type nothing here can tell, the run decides.
+    fn overload_of_builtin(
+        &mut self,
+        name: &str,
+        arguments: &[Argument],
+        values: &[Inferred],
+        site: usize,
+        range: SourceRange,
+    ) -> Option<Inferred> {
+        let ids = self.callables.above(name, range.start.offset, self.current);
+        let given = self.given(None, arguments, values);
+        let candidates = match self.callables.resolve_among(&ids, &given, false) {
+            Resolution::Selected(id) if self.callables.get(id).proves(&given) => {
+                return Some(self.select(id, site, range));
+            }
+            Resolution::Selected(id) => vec![id],
+            Resolution::Dynamic(ids) => ids,
+            Resolution::Ambiguous(ids) => {
+                self.ambiguous(name, &ids, range);
+                return Some(Inferred::Unknown);
+            }
+            Resolution::NoFit(_) => return None,
+        };
+        if let Some(from) = self.current {
+            self.edges
+                .extend(candidates.iter().map(|&id| (from, id, range)));
+        }
+        self.either.insert(site);
+        self.maybe_builtin.insert(site);
+        self.candidates.insert(site, candidates);
+        Some(Inferred::Unknown)
+    }
+
     /// Notes which of the parameters the call at `site` gives a bool: the receiver of a method is
     /// its first parameter, so the arguments of a method call stand one place later than they are
     /// written. An argument given by name is left out.
@@ -1709,7 +1770,7 @@ impl TypeChecker {
         };
         let exists = !registry::is_closed(namespace)
             || self.imports
-            || registry::is_function(&format!("{namespace}.{member}"));
+            || registry::is_method(namespace, member);
         if !exists {
             return None;
         }

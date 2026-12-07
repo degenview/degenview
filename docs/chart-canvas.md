@@ -65,7 +65,9 @@ opacity. Every row writes straight into the chart, which repaints at once.
   `degenview-chart-core` is pure arithmetic and runs anywhere, a browser included):
   - *Time axis.* The axis runs on past the newest bar: panned into the empty space, the slots
     there carry the times of the bars to come, by the series' own `Calendar` (a stock skips nights,
-    weekends and the NYSE's holidays, a Tiingo currency pair the weekend), and are weighed,
+    weekends and the NYSE's holidays, a Tiingo currency pair the weekend, a Yahoo future or grain
+    the hours it is shut, as their `Grid` says, so corn's slot after 14:00 New York is 20:00
+    and gold has none at 17:00), and are weighed,
     labelled, given grid lines and named by the crosshair like any bar. A series with no `Calendar`
     (a price-based chart, a line chart, Oanda with its weekend closure) has an axis that ends at
     its newest bar. Checked against live
@@ -315,11 +317,25 @@ hovered label or cell after the tables are drawn (see the Pine guide), and a sna
   up. While the newest candle is the forming bar its own `close_time` must be where the grid puts it
   (within a second), else the countdown is hidden: provider and grid disagree. It is a function of the
   clock alone (a missed frame, sleep, or a clock set back change nothing but the instant asked).
+  The grid is the market's (`DataSource::market_grid`), so a Yahoo future or currency pair is cut on
+  its forex trading day (17:00 New York). A bar stops trading where its market last shuts within it
+  (`DataSource::bar_end_ms`, from the contract's `Hours`), which is the bucket's end only for a
+  market that trades up to it: a week or month ends with its last trading day (Friday 17:00; a
+  grain's, 14:20), a day with the market's last session, and a grain's hour that begins at 14:00 at
+  14:20. Not measured against TradingView.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
-  its candle); the source has no clock-cut bars (`DataSource::counts_down_bars`: not line charts,
-  CoinGecko, nor Alpaca, whose bars follow a US session with holidays that nothing models: a
-  countdown would run through a closed market); a replay cuts the chart (`cut_ms`);
+  its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
+  CoinGecko, nor a stock, whose bars follow a US session with holidays that nothing models: a
+  countdown would run through a closed market; a Yahoo future or currency pair is the exception,
+  its hours being known); the source publishes no hours and its latest quote does not say the
+  market is trading (`DataSource::counts_down_only_while_said_open`: biquote;
+  `workspace::chart::market_state` asks those charts' quotes, and only one that reads `Live`
+  counts, so a closed or unanswered market has no countdown, from the poll after it shuts); the
+  market is shut (`DataSource::trades_at`: a pair from Friday 17:00 to Sunday 17:00 New York, a
+  future that and its daily hour from 17:00 to 18:00, a grain that and from 08:45 to 09:30 and from
+  14:20 to 20:00; no holidays); a replay cuts the chart
+  (`cut_ms`);
   nothing is loaded for the timeframe (`Chart::data_timeframe`); or data has not arrived for three
   refresh intervals of the source (arrival of a refresh or the live feed, not of a trade, so a
   quiet market is not a dead one; a failed refresh alone does not hide it). Both are recorded by

@@ -14,7 +14,9 @@ license = "GPL-3.0-only"
 # The dependencies the crates share, so one line states each version.
 [workspace.dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+# float_roundtrip: a saved price must read back bit for bit, or a drawing compared with its stored
+# copy looks changed.
+serde_json = { version = "1.0.151", features = ["float_roundtrip"] }
 # Error enums derive their messages (`#[error("...")]`) instead of hand-written Display and Error
 # impls. Already in the tree through rustls, rmcp and others; derive only, no runtime.
 thiserror = "2.0.21"
@@ -28,7 +30,7 @@ degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.44"
+version = "0.6.0-rc.46"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
@@ -58,11 +60,12 @@ dev-unsealed-mcp = []
 dev-mock-broker = ["degenview-brokers/testing"]
 
 [dependencies]
-# The patched eframe 0.37.0 in our own crate (a Wayland fix, issue #622): AGENTS.md "Supply chain".
+# The patched eframe 0.37 in our own crate (a hidden viewport is never presented, windows show after
+# their first painted frame; issue #622 and #733): AGENTS.md "Supply chain".
 # The library is still called `eframe`, so `use eframe::...` is unchanged.
 # Its default features are listed, all but `system_fonts` (on-demand system font fallback, new in 0.37):
 # the app picks its own fonts (`ui::theme`).
-eframe = { package = "degenview-eframe", version = "=0.37.0", default-features = false, features = [
+eframe = { package = "degenview-eframe", version = "=0.37.2", default-features = false, features = [
     "accesskit",
     "clipboard",
     "default_fonts",

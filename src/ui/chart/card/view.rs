@@ -86,7 +86,7 @@ impl ViewGeometry {
         }
     }
 
-    fn scale(&self) -> PriceScale {
+    pub(super) fn scale(&self) -> PriceScale {
         PriceScale {
             minimum: self.minimum,
             maximum: self.maximum,
@@ -194,6 +194,7 @@ impl View {
     ) -> Projection<'a> {
         Projection {
             plot,
+            header_bottom: self.scale.top,
             pixels_per_point: ctx.pixels_per_point(),
             measure: TextMeasure::new(ctx),
             format,

@@ -291,7 +291,7 @@ fn words_at(ui: &Ui, line: Rect, left: f32, text: &str, color: Color32) -> f32 {
 /// The mark of `symbol`: its market's logo once it has one, its initials until then.
 fn logo(ui: &mut Ui, rect: Rect, symbol: &TvSymbol, mappings: &Mappings) {
     match mappings.market(symbol) {
-        Some(market) => ticker_icon(ui, rect, &market.name, market.source),
+        Some(market) => ticker_icon(ui, rect, &market.symbol, &market.name, market.source),
         None => matching::placeholder_icon(ui, rect, symbol.ticker()),
     }
 }

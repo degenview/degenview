@@ -15,8 +15,10 @@ use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
 use crate::pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::pine::outputs::drawings;
+use crate::pine::time::bucket::{seconds_of, timeframe_of};
 use crate::pine::{Diagnostic, Limits};
-use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Calendar;
+use degenview_market_core::{Kline, Timeframe};
 
 mod bookkeeping;
 mod build;
@@ -127,6 +129,9 @@ pub struct Session {
     /// `strategy.closedtrades[1]`) that `commit_histories` does not record on its own. Each is read at
     /// the end of every confirmed bar and kept like a variable. Empty for most scripts.
     history_builtins: Vec<String>,
+    /// The builtin functions' names that a function of the script or a library has: a bare call of
+    /// one is the builtin. Empty for most scripts.
+    pub(crate) builtin_named: HashSet<String>,
     /// Tests only: ignore every call's `route` and `target`, so a run can be compared with the
     /// chain's, which finds functions and methods by name.
     #[cfg(any(test, feature = "corpus"))]
@@ -199,10 +204,9 @@ pub struct Session {
     /// The length of the chart's own bars when it cannot be read off their open times: a
     /// price-based chart's bars follow price, not time.
     pub fixed_bar_seconds: Option<f64>,
-    /// The length of the chart's timeframe, as the chart is set to it. Without it the length is
-    /// read off the last two bars' open times, which lies where a bucket is cut short (the last
-    /// one of a day, the first of a session after a gap).
-    pub configured_bar_seconds: Option<f64>,
+    /// The timeframe the chart is set to, when the host says. Its length alone would not tell a
+    /// `30D` chart from a monthly one.
+    pub configured_timeframe: Option<Timeframe>,
     pub(crate) drawing_limits: drawings::DrawingLimits,
     supplied_mintick: Option<f64>,
     pub(crate) deadline_at: Option<Instant>,
@@ -290,10 +294,23 @@ impl Session {
         }
     }
 
+    /// The calendar the running series' bars follow: none on a price-based chart, or for a length
+    /// that is no timeframe.
+    pub(crate) fn calendar(&self) -> Option<Calendar> {
+        // The configured timeframe where it is what runs: a request runs another length.
+        let timeframe = self
+            .configured_timeframe
+            .filter(|timeframe| (seconds_of(*timeframe) - self.bar_seconds).abs() < 0.5)
+            .or_else(|| timeframe_of(self.bar_seconds))?;
+        let grid = self.symbol.bar_grid()?;
+        Some(Calendar { grid, timeframe })
+    }
+
     /// The chart's bar length when it is told rather than read off the bars: a price-based
     /// chart's candle length, else the timeframe the chart is set to.
     pub(crate) fn known_bar_seconds(&self) -> Option<f64> {
-        self.fixed_bar_seconds.or(self.configured_bar_seconds)
+        self.fixed_bar_seconds
+            .or(self.configured_timeframe.map(seconds_of))
     }
 
     pub fn reset(&mut self, inputs: Option<HashMap<String, InputValue>>) {

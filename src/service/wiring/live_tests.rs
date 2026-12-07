@@ -1449,14 +1449,16 @@ fn live_yahoo_serves_vix_days() {
 
 /// Yahoo's quotes are as late as `DataSource::data_delay` declares: a declared delay covers what
 /// is measured (a price alert allows that and a minute), and a market declared current is. Run it
-/// in New York hours; a failure means Yahoo changed a market's delay.
+/// in New York hours, 09:30 to 14:20 for the grain among them; a failure means Yahoo changed a
+/// market's delay.
 #[test]
 #[ignore = "needs the network and an open US session"]
 fn live_yahoo_quotes_are_as_late_as_declared() {
     use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
     use degenview_market_core::exchange::Market;
     let symbols = [
-        "^RUT", "^NYA", "^OEX", "^MID", "^VIX", "^GSPC", "^NDX", "^DJI", "AAPL",
+        "^RUT", "^NYA", "^OEX", "^MID", "^VIX", "^GSPC", "^NDX", "^DJI", "AAPL", "ES=F", "GC=F",
+        "ZC=F", "USDCHF=X",
     ];
     let requests: Vec<_> = symbols
         .iter()
@@ -1532,4 +1534,56 @@ fn live_oanda_answers_for_every_market_it_quotes_without_trading_it() {
         unpriced.is_empty(),
         "{unpriced:?} are quoted but not priced"
     );
+}
+
+#[test]
+#[ignore = "needs the network"]
+fn live_biquote_searches_charts_and_quotes_every_kind_of_market() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let biquote = &venues().biquote;
+    for (typed, id) in [
+        ("eur/usd", "EURUSD"),
+        ("gold", "XAUUSD"),
+        ("us500", "US500"),
+        ("apple", "AAPL"),
+        ("btcusdt", "BTCUSDT"),
+    ] {
+        let hits = search(biquote, typed).expect(typed);
+        assert!(hits.iter().any(|hit| hit.symbol == id), "{typed}: {hits:?}");
+        let market = symbol(DataSource::Biquote, id);
+        for length in ["1m", "30m", "1h", "4h", "1d", "1W"] {
+            let candles = biquote
+                .fetch_candles(&CandleRequest::latest(
+                    &market,
+                    Timeframe::parse(length).unwrap(),
+                    100,
+                ))
+                .expect(length);
+            assert!(!candles.is_empty(), "{id} {length}");
+            // A traded amount or a tick count: every market draws volume bars.
+            assert!(
+                candles.iter().any(|candle| candle.volume > 0.0),
+                "{id} {length}"
+            );
+            assert!(
+                candles
+                    .windows(2)
+                    .all(|pair| pair[0].open_time < pair[1].open_time),
+                "{id} {length}"
+            );
+        }
+    }
+    let asked: Vec<_> = ["EURUSD", "AAPL", "BTCUSDT", "NOSUCHMARKET"]
+        .map(|id| QuoteRequest::plain(DataSource::Biquote, id))
+        .into();
+    let first = biquote.fetch_quotes(Market::Spot, &asked).expect("quotes");
+    assert_eq!(first.outcome.quotes.len(), 3);
+    assert!(first.outcome.rejected.contains("NOSUCHMARKET"));
+    first.background.expect("closes to read").run();
+    let second = biquote.fetch_quotes(Market::Spot, &asked).expect("quotes");
+    for (id, quote) in &second.outcome.quotes {
+        assert!(quote.price > 0.0, "{id}");
+        assert!(quote.previous_day_price.is_some(), "{id}");
+    }
 }

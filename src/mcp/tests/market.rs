@@ -47,6 +47,7 @@ impl QuoteProvider for OneMarket {
                         ),
                         timestamp_ms: None,
                         extended: None,
+                        market_closed: false,
                     },
                 )
             })

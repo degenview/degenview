@@ -55,7 +55,7 @@ impl ChartWorkspace {
                     .is_some_and(|shortcut| ui.input_mut(|input| shortcut.consume(input)));
                 if pressed {
                     self.toggle_tool(tool);
-                    self.save_drawing_prefs();
+                    self.sync_drawing_prefs();
                 }
             }
         }

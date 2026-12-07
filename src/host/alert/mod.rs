@@ -598,4 +598,13 @@ mod tests {
         assert!(fires_on("^GSPC", 40));
         assert!(!fires_on("^GSPC", 46));
     }
+
+    /// Yahoo's futures are 10 minutes late, its currency pairs are not.
+    #[test]
+    fn an_alert_on_a_future_judges_its_late_price() {
+        assert!(fires_on("GC=F", 605));
+        assert!(!fires_on("GC=F", 661));
+        assert!(fires_on("EURUSD=X", 40));
+        assert!(!fires_on("EURUSD=X", 605));
+    }
 }

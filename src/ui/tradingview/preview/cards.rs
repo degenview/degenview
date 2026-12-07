@@ -4,7 +4,7 @@
 use super::window;
 use crate::i18n::tr;
 use crate::model::tradingview::plan::{
-    Fallback, LeftOut, PlannedLayout, PlannedScript, PlannedWatchlist,
+    Fallback, LeftOut, PlannedGlobal, PlannedLayout, PlannedScript, PlannedWatchlist,
 };
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, ticker_icon};
@@ -75,6 +75,19 @@ pub(super) fn layout(ui: &mut Ui, layout: &PlannedLayout, actions: &mut Vec<Acti
             fallback_choice(ui, &layout.source_id, fallback, actions);
         }
         notes(ui, &layout.left_out);
+    });
+}
+
+/// The drawings synced globally, which belong to no layout.
+pub(super) fn global(ui: &mut Ui, planned: &PlannedGlobal) {
+    card(ui, |ui| {
+        title_row(
+            ui,
+            tr!("Drawings synced globally"),
+            &words::drawings(planned.drawings.len()),
+            planned.drawings.is_empty(),
+        );
+        notes(ui, &planned.left_out);
     });
 }
 
@@ -234,7 +247,8 @@ pub(super) fn watchlist(ui: &mut Ui, planned: &PlannedWatchlist) {
             planned.markets == 0,
             |ui, rect| {
                 pictures::logos(ui, rect, marks.len(), |ui, at, index| {
-                    ticker_icon(ui, at, &marks[index].symbol, marks[index].source);
+                    let mark = marks[index];
+                    ticker_icon(ui, at, &mark.symbol, &mark.symbol, mark.source);
                 });
             },
             &words::markets(planned.markets),

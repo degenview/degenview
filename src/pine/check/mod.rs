@@ -1,5 +1,6 @@
 //! Static checks that run after parsing and before a script executes: the type checker, name and structure rules, and what each declaration may be called.
 
+pub mod builtin_overloads;
 pub mod builtin_types;
 pub mod callables;
 pub mod constant_division;

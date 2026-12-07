@@ -37,6 +37,43 @@ impl Calendar {
         stamp.off_grid(self.moment(self.position(stamp.on_grid(from)) + steps))
     }
 
+    /// When the bar stamped `open` starts to trade: its stamp, except for a stock's day, week or
+    /// month, which is stamped at a midnight, hours before (a weekend or holiday before) the first
+    /// session it holds.
+    pub fn opens_at(self, open: i64) -> i64 {
+        if !self.stock() || self.timeframe.is_intraday() {
+            return open;
+        }
+        let mut day = session::bar_day(open);
+        while !session::is_trading_day(day) {
+            day += 1;
+        }
+        self.grid.day_open_ms(day)
+    }
+
+    /// Bars from the one that opens at `from` to the first that starts to trade at or after `to`
+    /// (negative before `from`): the bar TradingView puts a time on.
+    pub fn bars_to_reach(self, from: i64, to: i64) -> i64 {
+        let to = within_reach(to);
+        let reaches = |bars: i64| self.opens_at(self.after(from, bars as f64)) >= to;
+        // The count by position is off by the part of a bar a stock's stamp lies ahead of its
+        // session: close in from there.
+        let mut bars = self.steps(from, to).floor() as i64;
+        for _ in 0..8 {
+            if !reaches(bars) {
+                break;
+            }
+            bars -= 1;
+        }
+        for _ in 0..16 {
+            if reaches(bars) {
+                break;
+            }
+            bars += 1;
+        }
+        bars
+    }
+
     /// How the series that has a bar opening at `open` stamps its bars: a provider need not stamp
     /// them where the grid's own buckets open.
     fn stamp(self, open: i64) -> Stamp {
@@ -46,6 +83,9 @@ impl Calendar {
         );
         if self.stock() && by_the_day && open == session::midnight_ms(open.div_euclid(DAY_MS)) {
             Stamp::NewYorkMidnight
+        } else if self.grid.is_forex_day() && by_the_day && open.rem_euclid(DAY_MS) == 0 {
+            // Yahoo's days of a future or a pair ([`Grid::dated_ms`]).
+            Stamp::TradingDate
         } else {
             Stamp::After(open - self.grid.bucket_start_ms(self.timeframe, open))
         }
@@ -173,8 +213,8 @@ impl Calendar {
 
     /// `t` as a number of bars from a fixed origin, whole at a bar's open.
     fn position(self, t: i64) -> f64 {
-        if self.grid == Grid::Forex {
-            return self.forex_position(forex_dated(t));
+        if self.grid.is_forex_day() {
+            return self.forex_position(forex_dated(t - self.session_open_ms()));
         }
         let length = self.timeframe.nominal_ms();
         match self.timeframe.unit() {
@@ -228,8 +268,8 @@ impl Calendar {
 
     /// The inverse of `position`.
     fn moment(self, position: f64) -> i64 {
-        if self.grid == Grid::Forex {
-            return forex_instant(self.forex_moment(position));
+        if self.grid.is_forex_day() {
+            return forex_instant(self.forex_moment(position)) + self.session_open_ms();
         }
         let length = self.timeframe.nominal_ms();
         match self.timeframe.unit() {
@@ -290,17 +330,96 @@ impl Calendar {
         }
     }
 
+    /// What the clock of [`forex_dated`] is moved by for this calendar: intraday bars count from
+    /// their session's open, longer ones are whole trading days.
+    fn session_open_ms(self) -> i64 {
+        if self.timeframe.is_intraday() {
+            self.grid.session_open_ms()
+        } else {
+            0
+        }
+    }
+
+    /// The runs of buckets of an intraday length that hold trading in a session, as bucket numbers
+    /// from its open, `first..past`: a bucket is a bar where any of the market's windows touches
+    /// it. A pair's day is one run of all its buckets.
+    fn forex_runs(self) -> Vec<(i64, i64)> {
+        let length = self.timeframe.nominal_ms();
+        let mut runs: Vec<(i64, i64)> = Vec::new();
+        for &(from, to) in self.grid.session_windows() {
+            let (first, past) = (
+                from.div_euclid(length),
+                (to + length - 1).div_euclid(length),
+            );
+            match runs.last_mut() {
+                Some(run) if first <= run.1 => run.1 = run.1.max(past),
+                _ => runs.push((first, past)),
+            }
+        }
+        runs
+    }
+
+    /// How many bars a trading day holds at an intraday length.
+    fn forex_bars_per_day(self) -> i64 {
+        self.forex_runs()
+            .iter()
+            .map(|(first, past)| past - first)
+            .sum()
+    }
+
+    /// `ms` into a session as a number of its bars: whole at a bar's open, and, in the hours the
+    /// market is shut, the open of the bar after them.
+    fn forex_bars_into(self, ms: i64) -> f64 {
+        let ms = ms.clamp(0, DAY_MS);
+        if ms == DAY_MS {
+            return self.forex_bars_per_day() as f64;
+        }
+        let length = self.timeframe.nominal_ms();
+        let bucket = ms / length;
+        let runs = self.forex_runs();
+        let before: i64 = runs
+            .iter()
+            .map(|(first, past)| (bucket.min(*past) - first).max(0))
+            .sum();
+        if runs
+            .iter()
+            .any(|(first, past)| (*first..*past).contains(&bucket))
+        {
+            let bar = length.min(DAY_MS - bucket * length);
+            before as f64 + (ms - bucket * length) as f64 / bar as f64
+        } else {
+            before as f64
+        }
+    }
+
+    /// The inverse of `forex_bars_into`, for less than all of the day's bars.
+    fn forex_ms_into(self, bars: f64) -> i64 {
+        let mut index = (bars.floor() as i64).clamp(0, self.forex_bars_per_day() - 1);
+        let part = bars - index as f64;
+        let length = self.timeframe.nominal_ms();
+        let mut bucket = 0;
+        for (first, past) in self.forex_runs() {
+            if index < past - first {
+                bucket = first + index;
+                break;
+            }
+            index -= past - first;
+        }
+        let bar = length.min(DAY_MS - bucket * length);
+        bucket * length + (part * bar as f64).round() as i64
+    }
+
     /// `position` of the dated instant `at`.
     fn forex_position(self, at: i64) -> f64 {
         match self.timeframe.unit() {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
                 let day = at.div_euclid(DAY_MS);
                 let within = if forex::is_trading_day(day) {
-                    self.bars_into(day, at - day * DAY_MS)
+                    self.forex_bars_into(at - day * DAY_MS)
                 } else {
                     0.0
                 };
-                (weekdays_before(day) * self.bars_in(DAY_MS)) as f64 + within
+                (weekdays_before(day) * self.forex_bars_per_day()) as f64 + within
             }
             TimeUnit::Day => {
                 let count = i64::from(self.timeframe.count());
@@ -325,10 +444,10 @@ impl Calendar {
     fn forex_moment(self, position: f64) -> i64 {
         match self.timeframe.unit() {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
-                let per_day = self.bars_in(DAY_MS) as f64;
+                let per_day = self.forex_bars_per_day() as f64;
                 let weekday = (position / per_day).floor();
                 let day = nth_weekday(weekday as i64);
-                day * DAY_MS + self.ms_into(day, position - weekday * per_day)
+                day * DAY_MS + self.forex_ms_into(position - weekday * per_day)
             }
             TimeUnit::Day => {
                 let count = i64::from(self.timeframe.count());
@@ -391,6 +510,9 @@ enum Stamp {
     After(i64),
     /// At New York midnight, which is another UTC hour in winter than in summer.
     NewYorkMidnight,
+    /// At the UTC midnight of the trading date: hours after the day opened, one more or less of
+    /// them once New York changes its clocks.
+    TradingDate,
 }
 
 impl Stamp {
@@ -399,6 +521,7 @@ impl Stamp {
         match self {
             Self::After(phase) => t - phase,
             Self::NewYorkMidnight => t + session::eastern_offset_ms(t),
+            Self::TradingDate => forex::day_open_ms(t.div_euclid(DAY_MS)) + t.rem_euclid(DAY_MS),
         }
     }
 
@@ -408,6 +531,10 @@ impl Stamp {
             Self::After(phase) => t + phase,
             Self::NewYorkMidnight => {
                 session::midnight_ms(t.div_euclid(DAY_MS)) + t.rem_euclid(DAY_MS)
+            }
+            Self::TradingDate => {
+                let day = forex::trading_day(t);
+                day * DAY_MS + (t - forex::day_open_ms(day))
             }
         }
     }
@@ -971,5 +1098,201 @@ mod tests {
         assert_eq!(seen[0], utc(2026, 12, 3, 8, 15));
         assert_eq!(seen[6], utc(2026, 12, 3, 14, 15));
         assert_eq!(seen[7], utc(2026, 12, 3, 14, 30));
+    }
+
+    /// A grain's bars still to come skip the afternoon it is shut: after the 14:00 New York bar of
+    /// corn the next opens at 20:00, nineteen bars to the day.
+    #[test]
+    fn a_grains_bars_skip_its_closed_hours() {
+        let hourly = calendar(Grid::Grains, Timeframe::HOUR_1);
+        // Tuesday 2026-12-01, 14:00 New York (19:00 UTC); 20:00 that evening is 01:00 UTC.
+        let last = utc(2026, 12, 1, 19, 0);
+        let open = utc(2026, 12, 2, 1, 0);
+        assert_eq!(hourly.after(last, 1.0), open);
+        assert_eq!(hourly.steps(last, open), 1.0);
+        assert_eq!(hourly.after(open, -1.0), last);
+        // The morning break leaves a bar: 08:00 holds the session's last 45 minutes, 09:00 its
+        // first half hour.
+        assert_eq!(
+            hourly.after(utc(2026, 12, 2, 13, 0), 1.0),
+            utc(2026, 12, 2, 14, 0)
+        );
+        assert_eq!(hourly.after(open, 19.0), utc(2026, 12, 3, 1, 0));
+    }
+
+    /// A future's hour of break leaves no bar, and a pair keeps all twenty-four.
+    #[test]
+    fn a_futures_break_and_a_pairs_day_count_their_bars() {
+        let gold = calendar(Grid::Globex, Timeframe::HOUR_1);
+        // Tuesday 16:00 New York (21:00 UTC); the market is back at 18:00.
+        let last = utc(2026, 12, 1, 21, 0);
+        let open = utc(2026, 12, 1, 23, 0);
+        assert_eq!(gold.after(last, 1.0), open);
+        assert_eq!(gold.after(open, 23.0), utc(2026, 12, 2, 23, 0));
+        let pair = calendar(Grid::Forex, Timeframe::HOUR_1);
+        assert_eq!(pair.after(last, 1.0), utc(2026, 12, 1, 22, 0));
+        assert_eq!(
+            pair.after(utc(2026, 12, 1, 22, 0), 24.0),
+            utc(2026, 12, 2, 22, 0)
+        );
+    }
+
+    /// Whatever the grid and the length, bars still to come read back as the bars they are, each
+    /// a bucket the market trades in, and none that trades is left out.
+    #[test]
+    fn the_bars_to_come_are_the_buckets_the_market_trades_in() {
+        for grid in [Grid::Forex, Grid::Globex, Grid::Grains] {
+            for tf in [
+                Timeframe::MINUTE_30,
+                Timeframe::HOUR_1,
+                timeframe(2, TimeUnit::Hour),
+                timeframe(3, TimeUnit::Hour),
+                Timeframe::HOUR_4,
+                timeframe(7, TimeUnit::Hour),
+            ] {
+                let calendar = calendar(grid, tf);
+                let trades = |start: i64| {
+                    (start..grid.next_bucket_start_ms(tf, start))
+                        .step_by(300_000)
+                        .any(|t| grid.trades_at(t))
+                };
+                // Wednesday 2026-12-02, 10:00 New York, into the week after the next.
+                let from = grid.bucket_start_ms(tf, utc(2026, 12, 2, 15, 0));
+                let mut at = from;
+                for step in 1..300 {
+                    loop {
+                        at = grid.next_bucket_start_ms(tf, at);
+                        if trades(at) {
+                            break;
+                        }
+                    }
+                    let n = f64::from(step);
+                    assert_eq!(calendar.after(from, n), at, "{grid:?} {tf:?} {step}");
+                    assert_eq!(calendar.steps(from, at), n, "{grid:?} {tf:?} {step}");
+                    assert_eq!(calendar.after(at, -n), from, "{grid:?} {tf:?} -{step}");
+                }
+            }
+        }
+    }
+
+    /// TradingView, `NASDAQ:AAPL` on 2026-12-03: the bars ahead of the last one, Wednesday
+    /// 2026-12-02, that a time reaches. Weekends and the holidays of 25 December, 1 January and
+    /// 18 January are not bars.
+    #[test]
+    fn a_time_reaches_the_first_stock_bar_that_opens_at_or_after_it() {
+        let daily = calendar(Grid::UsEquities, Timeframe::DAY_1);
+        // Stamped at New York midnight (Alpaca) and at UTC midnight (Yahoo).
+        for last in [utc(2026, 12, 2, 5, 0), utc(2026, 12, 2, 0, 0)] {
+            let reach = |month, day, hour, minute| {
+                let year = if month == 12 || month == 11 {
+                    2026
+                } else {
+                    2027
+                };
+                daily.bars_to_reach(last, utc(year, month, day, hour, minute))
+            };
+            // 09:30 New York is 14:30 UTC.
+            assert_eq!(reach(12, 3, 14, 30), 1);
+            assert_eq!(reach(12, 3, 5, 0), 1);
+            assert_eq!(reach(12, 3, 14, 31), 2);
+            assert_eq!(reach(12, 5, 17, 0), 3, "a Saturday");
+            assert_eq!(reach(12, 7, 14, 30), 3);
+            assert_eq!(reach(12, 16, 14, 30), 10);
+            assert_eq!(reach(12, 24, 14, 30), 16);
+            assert_eq!(reach(12, 25, 14, 30), 17, "Christmas");
+            assert_eq!(reach(12, 28, 14, 30), 17);
+            assert_eq!(reach(1, 4, 14, 30), 21);
+            assert_eq!(reach(1, 19, 14, 30), 31);
+            assert_eq!(reach(3, 1, 14, 30), 59);
+            // Behind: the session of the last bar and the ones before it.
+            assert_eq!(reach(12, 2, 13, 0), 0);
+            assert_eq!(reach(12, 2, 14, 30), 0);
+            assert_eq!(reach(11, 28, 17, 0), -2, "a Saturday");
+            assert_eq!(reach(11, 26, 17, 0), -3, "Thanksgiving");
+        }
+        assert_eq!(
+            daily.bars_to_reach(utc(2026, 12, 2, 0, 0), utc(2027, 12, 1, 14, 30)),
+            250
+        );
+        let hourly = calendar(Grid::UsEquities, Timeframe::HOUR_1);
+        // The 15:30 New York bar of 2026-12-02.
+        let last = utc(2026, 12, 2, 20, 30);
+        let reach =
+            |day, hour, minute| hourly.bars_to_reach(last, utc(2026, 12, day, hour, minute));
+        assert_eq!(reach(2, 20, 30), 0);
+        assert_eq!(reach(2, 20, 31), 1);
+        assert_eq!(reach(3, 14, 30), 1);
+        assert_eq!(reach(3, 15, 29), 2);
+        assert_eq!(reach(3, 21, 0), 8);
+        assert_eq!(reach(7, 14, 30), 15);
+        assert_eq!(reach(24, 14, 30), 106);
+        assert_eq!(reach(24, 17, 30), 109);
+        assert_eq!(reach(28, 14, 30), 110);
+    }
+
+    /// A time while the market is shut is the first bar after it.
+    #[test]
+    fn a_time_in_the_forex_weekend_reaches_the_sunday_evening_bar() {
+        let hourly = calendar(Grid::Forex, Timeframe::HOUR_1);
+        // Friday 27 November 2026, the last hour: 21:00 UTC.
+        let last = utc(2026, 11, 27, 21, 0);
+        assert_eq!(hourly.bars_to_reach(last, utc(2026, 11, 28, 12, 0)), 1);
+        assert_eq!(hourly.after(last, 1.0), utc(2026, 11, 29, 22, 0));
+        let daily = calendar(Grid::Forex, Timeframe::DAY_1);
+        // Friday's day opens Thursday at 22:00 UTC; Monday's on Sunday.
+        let friday = utc(2026, 11, 26, 22, 0);
+        assert_eq!(daily.after(friday, 1.0), utc(2026, 11, 29, 22, 0));
+        assert_eq!(daily.bars_to_reach(friday, utc(2026, 11, 28, 12, 0)), 1);
+    }
+
+    /// TradingView, `OANDA:EURUSD` on 2026-12-03, from the bar that opens at 22:00 UTC (17:00 New
+    /// York): the bars ahead that a time reaches. The weekends hold none; 25 December and 1 January
+    /// are bars like any other.
+    #[test]
+    fn a_time_reaches_the_forex_bar_tradingview_puts_it_on() {
+        let last = utc(2026, 12, 3, 22, 0);
+        let hourly = calendar(Grid::Forex, Timeframe::HOUR_1);
+        for (to, bars) in [
+            (utc(2026, 12, 6, 23, 0), 25),
+            (utc(2026, 12, 7, 17, 0), 43),
+            (utc(2026, 12, 11, 17, 0), 139),
+            (utc(2026, 12, 24, 23, 0), 361),
+            (utc(2026, 12, 31, 23, 0), 481),
+            (utc(2027, 3, 1, 17, 0), 1483),
+            (last + 14 * DAY_MS, 240),
+            (utc(2026, 11, 28, 17, 0), -96),
+        ] {
+            assert_eq!(hourly.bars_to_reach(last, to), bars, "{to}");
+        }
+        let daily = calendar(Grid::Forex, Timeframe::DAY_1);
+        for (to, bars) in [
+            (utc(2026, 12, 5, 17, 0), 1),
+            (utc(2026, 12, 6, 23, 0), 2),
+            (utc(2026, 12, 11, 17, 0), 6),
+            (last + 14 * DAY_MS, 10),
+            (last + 1, 1),
+            (utc(2026, 11, 28, 17, 0), -4),
+        ] {
+            assert_eq!(daily.bars_to_reach(last, to), bars, "{to}");
+        }
+    }
+
+    /// Yahoo writes a future's or a pair's day at the UTC midnight of its trading date, hours after
+    /// it opened, and those hours are one more or less once New York changes its clocks.
+    #[test]
+    fn a_day_written_by_its_trading_date_keeps_that_stamp_across_a_clock_change() {
+        for grid in [Grid::Globex, Grid::Forex] {
+            let daily = calendar(grid, Timeframe::DAY_1);
+            // New York moved its clocks on 14 March and on 7 November 2027.
+            for (friday, monday) in [
+                (utc(2027, 3, 12, 0, 0), utc(2027, 3, 15, 0, 0)),
+                (utc(2027, 11, 5, 0, 0), utc(2027, 11, 8, 0, 0)),
+            ] {
+                assert_eq!(daily.after(friday, 1.0), monday, "{grid:?}");
+                assert_eq!(daily.after(monday, -1.0), friday, "{grid:?}");
+                assert_eq!(daily.steps(friday, monday), 1.0, "{grid:?}");
+                assert_eq!(daily.bars_to_reach(friday, monday), 1, "{grid:?}");
+            }
+        }
     }
 }

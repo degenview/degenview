@@ -58,4 +58,7 @@ pub struct SourceQuote {
     pub timestamp_ms: Option<i64>,
     /// The price outside the regular session, from a source whose markets have one.
     pub extended: Option<ExtendedQuote>,
+    /// The source says the market is shut, so the price is its last one. False where a source
+    /// says nothing: its sessions are then known by [`crate::DataSource::market_grid`].
+    pub market_closed: bool,
 }

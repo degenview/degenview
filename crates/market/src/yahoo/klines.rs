@@ -38,7 +38,8 @@ use crate::candles::market_plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
-use degenview_market_core::market::{index, session};
+use degenview_market_core::market::index;
+use degenview_market_core::market::session::{self, forex};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
 use std::ops::Range;
@@ -97,10 +98,17 @@ fn long_lead_ms(timeframe: Timeframe) -> i64 {
     }
 }
 
-/// How much wall-clock time a bar's worth of data spans on average: a session is 6.5 of 24 hours and
-/// five days of seven.
-fn gap_factor(timeframe: Timeframe) -> f64 {
-    if timeframe.is_intraday() { 6.0 } else { 2.0 }
+/// How much wall-clock time a bar's worth of data spans on average: a stock's session is 6.5 of 24
+/// hours, and a future or currency pair trades the share of the week its grid says, which a window
+/// is sized by (with a margin for holidays: a pair's comes to 1.5).
+fn gap_factor(timeframe: Timeframe, grid: Grid) -> f64 {
+    const WEEK_MS: f64 = 7.0 * DAY_MS as f64;
+    const HOLIDAY_MARGIN: f64 = 1.07;
+    match (timeframe.is_intraday(), grid.is_forex_day()) {
+        (false, _) => 2.0,
+        (true, true) => WEEK_MS / grid.open_week_ms() as f64 * HOLIDAY_MARGIN,
+        (true, false) => 6.0,
+    }
 }
 
 /// The shortest window worth asking for: a long weekend or a holiday holds no bar, a day's
@@ -112,15 +120,21 @@ fn min_lookback_ms(_: Timeframe) -> i64 {
 /// 1970-01-01: Yahoo's days begin well after it, and an earlier `period1` costs it nothing.
 const EARLIEST_MS: i64 = 0;
 
-fn lookback_start_ms(timeframe: Timeframe, requested: i64, now_ms: i64) -> i64 {
-    let span =
-        (timeframe.nominal_ms() as f64 * requested.max(1) as f64 * gap_factor(timeframe)) as i64;
+fn lookback_start_ms(timeframe: Timeframe, grid: Grid, requested: i64, now_ms: i64) -> i64 {
+    let span = (timeframe.nominal_ms() as f64
+        * requested.max(1) as f64
+        * gap_factor(timeframe, grid)) as i64;
     (now_ms - span.max(min_lookback_ms(timeframe))).max(EARLIEST_MS)
 }
 
-/// `start_ms`, or the Monday after it when it falls in a weekend (UTC). No market charted here
-/// trades at one, so a window that opens on the Monday holds the same bars.
-fn skip_weekend(start_ms: i64) -> i64 {
+/// `start_ms`, or the Monday after it when it falls in a weekend (UTC). No stock or index charted
+/// here trades at one, so a window that opens on the Monday holds the same bars. A future and a
+/// currency pair do, from Sunday evening: its window is asked for as it is, and an answer that
+/// holds no bar is an empty range.
+fn skip_weekend(grid: Grid, start_ms: i64) -> i64 {
+    if grid.is_forex_day() {
+        return start_ms;
+    }
     let mut day = start_ms.div_euclid(DAY_MS);
     if session::is_weekday(day) {
         return start_ms;
@@ -154,7 +168,8 @@ impl CandleSource for Yahoo {
         let earliest = earliest_start_ms(base, now);
         match span {
             Span::Latest(_) => {
-                let since = lookback_start_ms(base, requested as i64, now).max(earliest);
+                let since =
+                    lookback_start_ms(base, plan.grid(), requested as i64, now).max(earliest);
                 let fetched =
                     self.fetch_bars(symbol.as_str(), plan, since..now, i64::MAX, requested, now)?;
                 // A market with no bar in the newest window has nothing to chart.
@@ -201,13 +216,7 @@ impl Yahoo {
             ));
         }
         let bar = plan.base();
-        let mut fetch = Fetch {
-            symbol,
-            bar,
-            since: asked.start,
-            now,
-            splits: None,
-        };
+        let mut fetch = Fetch::new(symbol, bar, asked.start, now);
         let window = window_ms(bar);
         let lead = lead_ms(bar);
         let earliest = earliest_start_ms(bar, now);
@@ -233,11 +242,51 @@ impl Yahoo {
         }
         bars.sort_by_key(|candle| candle.open_time);
         bars.dedup_by_key(|candle| candle.open_time);
+        // Before the cut, which may take the day a copy was made of.
+        if bar == Timeframe::DAY_1 {
+            self.replace_copied_volume(symbol, &mut bars, now);
+        }
         let excess = bars.len().saturating_sub(limit);
         bars.drain(..excess);
         // Whole from where it was asked, not from where a window of it was.
         let whole_from = dropped_to.map_or(asked.start, |end: i64| end.max(asked.start));
         Ok(Bars { bars, whole_from })
+    }
+
+    /// Yahoo gives a future's last finished day the volume of the day before it once the next
+    /// session has opened, and corrects it later (seen 2026-12-07 on `ES=F`, `NQ=F`, `GC=F` and
+    /// `CL=F`; a holiday's can stay). Two days do not trade the same number of contracts, so such
+    /// a day's volume is added up from its half hours, which fall a few per cent short of a day's.
+    /// Where Yahoo no longer serves them, or the request fails, the day stays as it came.
+    fn replace_copied_volume(&self, symbol: &str, days: &mut [Kline], now: i64) {
+        if DataSource::Yahoo.contract(symbol).is_none() {
+            return;
+        }
+        let half_hour = Timeframe::MINUTE_30;
+        let copies: Vec<usize> = (1..days.len())
+            .filter(|&i| days[i].volume > 0.0 && days[i].volume == days[i - 1].volume)
+            .collect();
+        for i in copies {
+            // The trading day opens at 17:00 New York the evening before its date.
+            let date = days[i].open_time.div_euclid(DAY_MS);
+            let (open, close) = (forex::day_open_ms(date), forex::day_open_ms(date + 1));
+            let from = open - lead_ms(half_hour);
+            if from < earliest_start_ms(half_hour, now) {
+                continue;
+            }
+            let mut fetch = Fetch::new(symbol, half_hour, open, now);
+            let Ok(halves) = self.ask(&mut fetch, from..close, close - 1) else {
+                continue;
+            };
+            let traded: f64 = halves
+                .iter()
+                .filter(|bar| bar.open_time >= open && bar.open_time < close)
+                .map(|bar| bar.volume)
+                .sum();
+            if traded > 0.0 {
+                days[i].volume = traded;
+            }
+        }
     }
 
     /// The bars of the fetch's length that open from `asked.start` and before `before`, as one
@@ -255,8 +304,9 @@ impl Yahoo {
             end: end_ms,
         } = asked;
 
+        let grid = DataSource::Yahoo.market_grid(fetch.symbol);
         // Nothing but a weekend: no bar to ask for.
-        if skip_weekend(start_ms) >= end_ms {
+        if skip_weekend(grid, start_ms) >= end_ms {
             return Ok((Vec::new(), None));
         }
         let lead = lead_ms(bar);
@@ -352,24 +402,21 @@ impl Yahoo {
     ) -> Result<Vec<Kline>, ProviderError> {
         let Fetch { symbol, bar, .. } = *fetch;
         let period2 = (asked.end + 999).div_euclid(1000);
-        // Days come adjusted.
-        let events = if bar.is_intraday() {
-            "&events=split"
-        } else {
-            ""
-        };
+        // Days come adjusted, and only a share splits.
+        let splits_apply = bar.is_intraday() && is_share(symbol);
+        let events = if splits_apply { "&events=split" } else { "" };
         let url = format!(
             "{CHART_URL}/{}?interval={}&period1={}&period2={period2}&includePrePost=false{events}",
             path_segment(symbol),
             token(bar),
-            skip_weekend(asked.start).div_euclid(1000),
+            skip_weekend(DataSource::Yahoo.market_grid(symbol), asked.start).div_euclid(1000),
         );
         let Some(body) = self.chart(&url)? else {
             return Ok(Vec::new());
         };
         // A split takes effect for an answer on its date, so one that ends today misses none.
         let ends_earlier = session::local_day(period2 * 1000) < session::local_day(fetch.now);
-        let later = if bar.is_intraday() && index::find(symbol).is_none() && ends_earlier {
+        let later = if splits_apply && ends_earlier {
             self.later_splits(fetch)?
         } else {
             &[]
@@ -386,7 +433,11 @@ impl Yahoo {
             let url = format!(
                 "{CHART_URL}/{}?interval=1d&period1={}&period2={}&events=split",
                 path_segment(fetch.symbol),
-                skip_weekend((fetch.since - 7 * DAY_MS).max(EARLIEST_MS)).div_euclid(1000),
+                skip_weekend(
+                    Grid::UsEquities,
+                    (fetch.since - 7 * DAY_MS).max(EARLIEST_MS)
+                )
+                .div_euclid(1000),
                 fetch.now.div_euclid(1000),
             );
             let splits = match self.chart(&url)? {
@@ -429,6 +480,24 @@ struct Fetch<'a> {
     splits: Option<Vec<Split>>,
 }
 
+impl<'a> Fetch<'a> {
+    fn new(symbol: &'a str, bar: Timeframe, since: i64, now: i64) -> Self {
+        Self {
+            symbol,
+            bar,
+            since,
+            now,
+            splits: None,
+        }
+    }
+}
+
+/// Whether `symbol` is a share or a fund: not one of the venue's indices, futures or currency
+/// pairs.
+fn is_share(symbol: &str) -> bool {
+    index::find(symbol).is_none() && DataSource::Yahoo.contract(symbol).is_none()
+}
+
 /// Whether nothing traded in `bar` and its price did not move: a quiet minute, or one Yahoo made up.
 fn is_quiet(bar: &Kline) -> bool {
     bar.volume == 0.0 && bar.open == bar.high && bar.high == bar.low && bar.low == bar.close
@@ -448,14 +517,18 @@ fn close_ms(timeframe: Timeframe, open_ms: i64) -> i64 {
 }
 
 /// Where Yahoo's bar stamped `stamp_ms` opens here: an intraday bar where it is stamped, a day's at
-/// the UTC midnight of its trading date (Yahoo stamps it at the session's open, 09:30 New York).
+/// the UTC midnight of its trading date. Yahoo stamps a stock's day at the session's open, 09:30 New
+/// York; a future's at midnight New York of the date, 09:30 on a short day; and a currency pair's at
+/// midnight UTC, which is its trading day's (it opens at 17:00 New York the evening before).
 ///
 /// While a session trades, Yahoo ends an intraday answer with the price now, stamped at the moment
 /// it was read (not on a bar's boundary) with no volume. It is the forming bar's only figure, so it
 /// is put in the bar it falls in, and the next answer's finished bar takes its place.
-fn open_ms(timeframe: Timeframe, stamp_ms: i64) -> i64 {
+fn open_ms(timeframe: Timeframe, grid: Grid, stamp_ms: i64) -> i64 {
     if timeframe.is_intraday() {
         stamp_ms - stamp_ms.rem_euclid(timeframe.nominal_ms())
+    } else if grid.is_forex_day() {
+        grid.dated_ms(stamp_ms)
     } else {
         session::local_day(stamp_ms) * DAY_MS
     }
@@ -561,8 +634,10 @@ fn parse_bars(
         column("volume"),
     );
     let at = |column: Option<&Vec<Value>>, row: usize| column?.get(row)?.as_f64();
-    // Some indices carry another market's turnover, or part of it: none is drawn for them.
-    let has_volume = index::find(symbol).is_none_or(|index| index.has_volume(length.is_intraday()));
+    // Some indices carry another market's turnover, or part of it, and a currency pair has none:
+    // none is drawn for them.
+    let has_volume = DataSource::Yahoo.provides_volume(symbol, length);
+    let grid = DataSource::Yahoo.market_grid(symbol);
     let mut out = Vec::with_capacity(stamps.len());
     for (row, stamp) in stamps.iter().enumerate() {
         let (Some(stamp), Some(o), Some(h), Some(l), Some(c)) = (
@@ -574,7 +649,7 @@ fn parse_bars(
         ) else {
             continue;
         };
-        let opened = open_ms(length, stamp * 1000);
+        let opened = open_ms(length, grid, stamp * 1000);
         if opened > until {
             continue;
         }
@@ -591,7 +666,7 @@ fn parse_bars(
         });
     }
     if length.is_intraday() {
-        take_closing_print(&mut out, length, DataSource::Yahoo.market_grid(symbol));
+        take_closing_print(&mut out, length, grid);
     }
     Ok(out)
 }
@@ -683,6 +758,251 @@ mod tests {
                 ErrorKind::UnknownSymbol,
                 "{symbol} {kind}"
             );
+        }
+    }
+
+    /// A chart answer for `symbol`, a market of `kind` priced in `currency`, one bar to a stamp.
+    fn market_body(symbol: &str, kind: &str, currency: &str, stamps: &[i64]) -> String {
+        let column = |value: &str| vec![value; stamps.len()].join(",");
+        format!(
+            r#"{{"chart":{{"result":[{{"meta":{{"symbol":"{symbol}","currency":"{currency}",
+            "exchangeName":"CMX","instrumentType":"{kind}"}},"timestamp":[{}],
+            "indicators":{{"quote":[{{"open":[{}],"high":[{}],"low":[{}],"close":[{}],
+            "volume":[{}]}}]}}}}],"error":null}}}}"#,
+            stamps
+                .iter()
+                .map(i64::to_string)
+                .collect::<Vec<_>>()
+                .join(","),
+            column("10"),
+            column("12"),
+            column("9"),
+            column("11"),
+            column("500"),
+        )
+    }
+
+    /// Bars of `symbol` with these stamps (seconds) and volumes.
+    fn volume_body(symbol: &str, bars: &[(i64, u32)]) -> String {
+        let list = |item: &dyn Fn(&(i64, u32)) -> String| {
+            bars.iter().map(item).collect::<Vec<_>>().join(",")
+        };
+        let price = list(&|_| "10".into());
+        format!(
+            r#"{{"chart":{{"result":[{{"meta":{{"symbol":"{symbol}","currency":"USD",
+            "exchangeName":"CME","instrumentType":"FUTURE"}},"timestamp":[{}],
+            "indicators":{{"quote":[{{"open":[{price}],"high":[{price}],"low":[{price}],
+            "close":[{price}],"volume":[{}]}}]}}}}],"error":null}}}}"#,
+            list(&|bar| bar.0.to_string()),
+            list(&|bar| bar.1.to_string()),
+        )
+    }
+
+    /// Yahoo hands a future's Friday the volume of its Thursday once Sunday's session has opened:
+    /// the day's own half hours are added up in its place, those of its trading day only, which
+    /// opens at 17:00 New York the evening before.
+    #[test]
+    fn a_day_with_the_volume_of_the_day_before_takes_its_half_hours() {
+        // 11, 12 and 13 November 2026, stamped at midnight New York.
+        let days = volume_body(
+            "ES=F",
+            &[
+                (1_794_373_200, 100),
+                (1_794_459_600, 700),
+                (1_794_546_000, 700),
+            ],
+        );
+        // 16:30 and 17:00 New York on the 12th, and 10:00 on the 13th.
+        let halves = volume_body(
+            "ES=F",
+            &[
+                (1_794_519_000, 9),
+                (1_794_520_800, 300),
+                (1_794_582_000, 450),
+            ],
+        );
+        for (answered, volume) in [(true, 750.0), (false, 700.0)] {
+            let rig = Rig::new();
+            rig.http.on("interval=1d&", &days);
+            if answered {
+                rig.http.on("interval=30m&", &halves);
+            }
+            let got = venue(&rig)
+                .fetch_candles(&CandleRequest::latest(&symbol("ES=F"), Timeframe::DAY_1, 1))
+                .expect("days");
+            assert_eq!(got.len(), 1);
+            assert_eq!(got[0].volume, volume);
+        }
+    }
+
+    /// Days that differ are as they came, with nothing more asked.
+    #[test]
+    fn days_of_different_volume_ask_for_no_half_hours() {
+        let rig = Rig::new();
+        rig.http.on(
+            "interval=1d&",
+            &volume_body("ES=F", &[(1_794_459_600, 700), (1_794_546_000, 701)]),
+        );
+        let got = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&symbol("ES=F"), Timeframe::DAY_1, 2))
+            .expect("days");
+        assert_eq!(got[1].volume, 701.0);
+        assert_eq!(rig.http.urls().len(), 1);
+    }
+
+    /// A window that asks for 300 bars reaches back over at least 300 of the hours the market
+    /// trades, whatever its hours (the grains trade 88 hours of a week, a pair 120).
+    #[test]
+    fn a_window_reaches_back_over_as_many_hours_as_the_market_trades() {
+        use degenview_market_core::market::contract::CONTRACTS;
+        let now = 1_797_000_000_000;
+        for contract in &CONTRACTS {
+            for timeframe in [Timeframe::HOUR_1, Timeframe::MINUTE_30] {
+                let since = lookback_start_ms(timeframe, contract.grid, 300, now);
+                let trading = (now - since) as f64 * contract.grid.open_week_ms() as f64
+                    / (7 * DAY_MS) as f64;
+                assert!(
+                    trading >= (300 * timeframe.nominal_ms()) as f64,
+                    "{} {timeframe:?}: {trading}",
+                    contract.symbol
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_future_and_a_currency_pair_are_charted_as_what_the_list_says() {
+        let bars = |symbol, kind, currency| {
+            parse_bars(
+                &market_body(symbol, kind, currency, &[1_794_891_600]),
+                Timeframe::DAY_1,
+                i64::MAX,
+                &[],
+            )
+        };
+        // Gold's turnover is drawn, a currency pair has none.
+        assert_eq!(
+            bars("GC=F", "FUTURE", "USD").expect("gold")[0].volume,
+            500.0
+        );
+        assert_eq!(
+            bars("CL=F", "ALTSYMBOL", "USD").expect("oil")[0].volume,
+            500.0
+        );
+        assert_eq!(
+            bars("EURUSD=X", "CURRENCY", "USD").expect("euro")[0].volume,
+            0.0
+        );
+        // A grain is priced in cents, but meal in dollars.
+        assert!(bars("ZC=F", "FUTURE", "USX").is_ok());
+        assert!(bars("ZM=F", "FUTURE", "USD").is_ok());
+        // Not listed, or not what the list says it is.
+        for (symbol, kind, currency) in [
+            ("LE=F", "FUTURE", "USD"),
+            ("GC=F", "EQUITY", "USD"),
+            // A grain is priced in cents: dollars are another market's.
+            ("ZC=F", "FUTURE", "USD"),
+            ("GC=F", "FUTURE", "JPY"),
+            ("EURUSD=X", "CURRENCY", "JPY"),
+            ("USDJPY=X", "CURRENCY", "USD"),
+        ] {
+            assert_eq!(
+                bars(symbol, kind, currency).unwrap_err().kind,
+                ErrorKind::UnknownSymbol,
+                "{symbol} {kind} {currency}"
+            );
+        }
+    }
+
+    /// 2026-11-17 is a Tuesday; Yahoo stamps a future's day at midnight New York (05:00 UTC), on a
+    /// short day (Friday 27 November) at 09:30, and a currency pair's at midnight UTC, the evening
+    /// the trading day opens in New York.
+    #[test]
+    fn a_future_and_a_currency_pair_open_their_day_on_the_trading_date_they_are_dated_by() {
+        let day = |symbol: &str, kind: &str, currency: &str, stamp: i64| {
+            parse_bars(
+                &market_body(symbol, kind, currency, &[stamp]),
+                Timeframe::DAY_1,
+                i64::MAX,
+                &[],
+            )
+            .expect("bars")[0]
+                .open_time
+        };
+        assert_eq!(day("GC=F", "FUTURE", "USD", 1_794_891_600), 20_774 * DAY_MS);
+        assert_eq!(day("GC=F", "FUTURE", "USD", 1_795_789_800), 20_784 * DAY_MS);
+        assert_eq!(
+            day("EURUSD=X", "CURRENCY", "USD", 1_794_787_200),
+            20_773 * DAY_MS
+        );
+    }
+
+    /// The week of a future or a currency pair opens on Sunday evening, which is Monday's trading
+    /// day: a window that starts on the Sunday is asked for from there. A stock's is moved to the
+    /// Monday, as Yahoo answers a 500 to some Sundays of a stock's days.
+    #[test]
+    fn a_window_that_opens_on_a_sunday_is_asked_for_there_only_where_the_market_trades() {
+        // Sunday 2026-11-08, 23:00 UTC, four days (the lead) before the start.
+        let sunday = 1_794_178_800_000;
+        let (start, end) = (sunday + 4 * DAY_MS, sunday + 4 * DAY_MS + 3_600_000);
+        for (ticker, from) in [
+            ("GC=F", sunday),
+            ("EURUSD=X", sunday),
+            ("AAPL", sunday + 3_600_000),
+        ] {
+            let rig = Rig::new();
+            let body = if ticker == "AAPL" {
+                MINUTES.to_owned()
+            } else {
+                market_body(ticker, "FUTURE", "USD", &[start / 1000])
+            };
+            rig.http.on("/v8/finance/chart/", &body);
+            let _ = venue(&rig).fetch_candles(&CandleRequest::between(
+                &symbol(ticker),
+                Timeframe::MINUTE_30,
+                start,
+                end,
+                10,
+            ));
+            let urls = rig.http.urls();
+            assert!(
+                urls[0].contains(&format!("period1={}&", from / 1000)),
+                "{ticker}: {urls:?}"
+            );
+        }
+    }
+
+    /// A future's or a currency pair's hours fold from half hours on the forex day, its days from
+    /// Yahoo's days, which no fold of shorter bars could make for more than two months.
+    #[test]
+    fn hours_are_asked_for_as_half_hours_and_days_and_weeks_as_days() {
+        for (timeframe, interval) in [
+            (Timeframe::HOUR_1, "interval=30m&"),
+            (Timeframe::HOUR_4, "interval=30m&"),
+            (Timeframe::DAY_1, "interval=1d&"),
+            (Timeframe::WEEK_1, "interval=1d&"),
+            (Timeframe::MONTH_1, "interval=1d&"),
+        ] {
+            for (ticker, kind, currency, path) in [
+                ("GC=F", "FUTURE", "USD", "GC%3DF"),
+                ("EURUSD=X", "CURRENCY", "USD", "EURUSD%3DX"),
+            ] {
+                let rig = Rig::new();
+                rig.http.on(
+                    "/v8/finance/chart/",
+                    &market_body(ticker, kind, currency, &[1_794_891_600]),
+                );
+                let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
+                    &symbol(ticker),
+                    timeframe,
+                    3,
+                ));
+                let urls = rig.http.urls();
+                assert!(
+                    urls[0].contains(&format!("/chart/{path}?{interval}")),
+                    "{ticker} {timeframe:?}: {urls:?}"
+                );
+            }
         }
     }
 
@@ -831,7 +1151,10 @@ mod tests {
         // where the reach ends, so only its first bar can be one to drop.
         assert_eq!(urls.len(), 9, "{urls:?}");
         // That end is a Sunday here.
-        let edge = format!("period1={}&", skip_weekend(end - 29 * DAY_MS) / 1000);
+        let edge = format!(
+            "period1={}&",
+            skip_weekend(Grid::UsEquities, end - 29 * DAY_MS) / 1000
+        );
         let at_the_edge: Vec<bool> = urls.iter().map(|url| url.contains(&edge)).collect();
         assert_eq!(at_the_edge.iter().filter(|&&at| at).count(), 1, "{urls:?}");
         assert!(urls[0].contains(&format!("period2={}", end / 1000)));
@@ -1196,7 +1519,7 @@ mod tests {
             let urls = rig.http.urls();
             let asked = format!(
                 "period1={}&period2={}&",
-                skip_weekend(start - 30 * DAY_MS) / 1000,
+                skip_weekend(Grid::UsEquities, start - 30 * DAY_MS) / 1000,
                 (start + FIVE) / 1000
             );
             assert!(urls[1].contains(&asked), "{asked}: {urls:?}");
@@ -1435,7 +1758,7 @@ mod tests {
             assert!(urls[0].ends_with("&events=split"), "{urls:?}");
             let listing = format!(
                 "interval=1d&period1={}&period2={}&events=split",
-                skip_weekend(start - 7 * DAY_MS) / 1000,
+                skip_weekend(Grid::UsEquities, start - 7 * DAY_MS) / 1000,
                 RECORDED / 1000
             );
             assert!(urls[1].ends_with(&listing), "{listing}: {urls:?}");
@@ -1478,6 +1801,35 @@ mod tests {
             ))
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::RateLimited);
+    }
+
+    /// Nor has a future or a currency pair.
+    #[test]
+    fn a_future_and_a_currency_pair_are_asked_for_no_splits() {
+        for (ticker, kind) in [("GC=F", "FUTURE"), ("EURUSD=X", "CURRENCY")] {
+            let rig = recorded_rig();
+            let at = 1_794_507_600_000;
+            rig.http.on(
+                "/v8/finance/chart/",
+                &market_body(ticker, kind, "USD", &[(at - FIVE) / 1000, at / 1000]),
+            );
+            venue(&rig)
+                .fetch_candles(&CandleRequest::between(
+                    &symbol(ticker),
+                    Timeframe::MINUTE_5,
+                    at,
+                    at + FIVE,
+                    10,
+                ))
+                .expect("bars");
+            let urls = rig.http.urls();
+            assert!(!urls.is_empty());
+            assert!(
+                urls.iter()
+                    .all(|url| !url.contains("events=split") && !url.contains("interval=1d")),
+                "{ticker}: {urls:?}"
+            );
+        }
     }
 
     /// An index has no splits to ask for.
