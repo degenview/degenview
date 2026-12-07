@@ -201,11 +201,12 @@ struct View {
     state: WindowState,
 }
 
-/// A window opened maximized or fullscreen. It is created as an ordinary window at its saved
-/// place, so the OS puts it on the display it was left on (a window made fullscreen from the
-/// start opens on the main display, whatever its position), and then switched into the mode. The
-/// frame it goes back to when the user leaves the mode is sent too: the OS would otherwise leave
-/// it at the size of the screen.
+/// A window opened maximized or fullscreen. A maximized one is built maximized; a fullscreen one
+/// is built as an ordinary window at its saved place, so the OS puts it on the display it was
+/// left on (made fullscreen from the start it opens on the main display, whatever its position),
+/// and then switched into the mode. So is a maximized one the window manager showed ordinary.
+/// The frame it goes back to when the user leaves the mode is sent too: the OS would otherwise
+/// leave it at the size of the screen.
 #[derive(Clone, Copy, Debug)]
 struct Opening {
     window: WindowId,
@@ -265,8 +266,8 @@ impl State {
         hover_slot(&candidates, &self.focus, cursor)
     }
 
-    /// The window to switch into its mode now: it has drawn once, as an ordinary window, in its
-    /// place.
+    /// The window to switch into its mode now: it has drawn as an ordinary window without having
+    /// been in the mode. Once it has, an ordinary window is the user's choice.
     fn entering(&mut self, now: u64) -> Option<(WindowId, WindowMode)> {
         let opening = self.opening.as_mut()?;
         opening.since.get_or_insert(now);
@@ -274,7 +275,7 @@ impl State {
             .geometry
             .get(&opening.window)
             .is_some_and(|geometry| geometry.state == WindowState::Normal);
-        if opening.entered || !drawn {
+        if opening.entered || opening.seen_mode || !drawn {
             return None;
         }
         opening.entered = true;
@@ -1609,6 +1610,18 @@ mod tests {
             Some((window, WindowMode::Fullscreen))
         );
         assert_eq!(host.lock().entering(1_500), None, "only once");
+    }
+
+    #[test]
+    fn a_window_created_in_its_mode_is_not_switched_back_when_the_user_leaves_it() {
+        let (host, window) = opening_host(WindowMode::Maximized);
+        // Built maximized, so it is never seen as an ordinary window before the user's choice.
+        show(&host, window, 0.0, WindowState::Maximized);
+        assert_eq!(host.lock().entering(1_000), None);
+        assert!(host.lock().leaving().is_none());
+        show(&host, window, 120.0, WindowState::Normal);
+        assert_eq!(host.lock().entering(9_000), None, "the user left the mode");
+        assert!(host.lock().leaving().is_some());
     }
 
     #[test]
