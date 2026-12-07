@@ -13,6 +13,7 @@ use crate::ui::fundamentals::financials::Place;
 use crate::ui::kit::popover;
 use crate::ui::{accessibility, kit, theme};
 use degenview_fundamentals::{CompanyFilings, CorporateActions, Day, Filing, ResultsRelease};
+use degenview_market_core::market::bucket::Calendar;
 use degenview_market_core::market::session;
 use eframe::egui::{self, Id, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2, pos2};
 use std::borrow::Cow;
@@ -152,12 +153,11 @@ impl ChartCard {
     /// The markers of the events in view, at the foot of `plot`.
     pub(super) fn event_markers(&self, data: &FrameData, view: &View, plot: Rect) -> Vec<Placed> {
         // The candles' own clock, whatever is drawn from them.
-        let Some(timeframe) = self.timeframe else {
+        let (Some(timeframe), Some(grid)) = (self.timeframe, data.source.bar_clock(data.symbol))
+        else {
             return Vec::new();
         };
-        let Some(calendar) = data.source.bar_calendar(data.symbol, timeframe) else {
-            return Vec::new();
-        };
+        let calendar = Calendar { grid, timeframe };
         // A type that closes its bars by price movement has bars of its own and no slot for a
         // date. Every other type, Heikin Ashi included, has one bar per candle.
         let by_price = data

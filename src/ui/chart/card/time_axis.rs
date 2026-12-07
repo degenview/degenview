@@ -309,7 +309,10 @@ mod tests {
 
     #[test]
     fn the_times_to_come_are_kept_until_the_newest_bar_or_the_calendar_changes() {
-        let hourly = Calendar::on(Grid::Utc, Timeframe::HOUR_1);
+        let hourly = Calendar {
+            grid: Grid::Utc,
+            timeframe: Timeframe::HOUR_1,
+        };
         let hour = 3_600_000;
         let mut ahead = Ahead::default();
         assert_eq!(ahead.opens(0, hourly, 2), [hour, 2 * hour]);
@@ -346,7 +349,7 @@ mod tests {
             (Grid::Forex, Timeframe::HOUR_4, open + 27_000_000),
             (Grid::Forex, Timeframe::DAY_1, open + 27_000_000),
         ] {
-            let calendar = Calendar::on(grid, timeframe);
+            let calendar = Calendar { grid, timeframe };
             let mut kept = Ahead::default();
             let mut newest = from;
             kept.opens(newest, calendar, 600);

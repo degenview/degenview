@@ -42,8 +42,7 @@ use crate::candles::market_plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
-use degenview_market_core::market::contract::Hours;
-use degenview_market_core::market::session;
+use degenview_market_core::market::session::{self, forex};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
 use std::ops::Range;
@@ -103,15 +102,15 @@ fn long_lead_ms(timeframe: Timeframe) -> i64 {
 }
 
 /// How much wall-clock time a bar's worth of data spans on average: a stock's session is 6.5 of 24
-/// hours, and a future or currency pair trades the share of the week its hours say, which a window
+/// hours, and a future or currency pair trades the share of the week its grid says, which a window
 /// is sized by (with a margin for holidays: a pair's comes to 1.5).
-fn gap_factor(timeframe: Timeframe, grid: Grid, hours: Hours) -> f64 {
+fn gap_factor(timeframe: Timeframe, grid: Grid) -> f64 {
     const WEEK_MS: f64 = 7.0 * DAY_MS as f64;
     const HOLIDAY_MARGIN: f64 = 1.07;
-    match (timeframe.is_intraday(), grid) {
+    match (timeframe.is_intraday(), grid.is_forex_day()) {
         (false, _) => 2.0,
-        (true, Grid::Forex) => WEEK_MS / hours.open_week_ms() as f64 * HOLIDAY_MARGIN,
-        (true, _) => 6.0,
+        (true, true) => WEEK_MS / grid.open_week_ms() as f64 * HOLIDAY_MARGIN,
+        (true, false) => 6.0,
     }
 }
 
@@ -124,15 +123,10 @@ fn min_lookback_ms(_: Timeframe) -> i64 {
 /// 1970-01-01: Yahoo's days begin well after it, and an earlier `period1` costs it nothing.
 const EARLIEST_MS: i64 = 0;
 
-fn lookback_start_ms(
-    timeframe: Timeframe,
-    (grid, hours): (Grid, Hours),
-    requested: i64,
-    now_ms: i64,
-) -> i64 {
+fn lookback_start_ms(timeframe: Timeframe, grid: Grid, requested: i64, now_ms: i64) -> i64 {
     let span = (timeframe.nominal_ms() as f64
         * requested.max(1) as f64
-        * gap_factor(timeframe, grid, hours)) as i64;
+        * gap_factor(timeframe, grid)) as i64;
     (now_ms - span.max(min_lookback_ms(timeframe))).max(EARLIEST_MS)
 }
 
@@ -141,7 +135,7 @@ fn lookback_start_ms(
 /// currency pair do, from Sunday evening: its window is asked for as it is, and an answer that
 /// holds no bar is an empty range.
 fn skip_weekend(grid: Grid, start_ms: i64) -> i64 {
-    if grid == Grid::Forex {
+    if grid.is_forex_day() {
         return start_ms;
     }
     let mut day = start_ms.div_euclid(DAY_MS);
@@ -173,11 +167,8 @@ impl CandleSource for Yahoo {
         let earliest = earliest_start_ms(base, now);
         match span {
             Span::Latest(_) => {
-                let hours = DataSource::Yahoo
-                    .contract(symbol.as_str())
-                    .map_or(Hours::Week, |contract| contract.hours);
-                let since = lookback_start_ms(base, (plan.grid(), hours), requested as i64, now)
-                    .max(earliest);
+                let since =
+                    lookback_start_ms(base, plan.grid(), requested as i64, now).max(earliest);
                 let fetched =
                     self.fetch_bars(symbol.as_str(), plan, since..now, i64::MAX, requested, now)?;
                 // A market with no bar in the newest window has nothing to chart.
@@ -249,11 +240,50 @@ impl Yahoo {
         }
         bars.sort_by_key(|candle| candle.open_time);
         bars.dedup_by_key(|candle| candle.open_time);
+        // Before the cut, which may take the day a copy was made of.
+        if bar == Timeframe::DAY_1 {
+            self.replace_copied_volume(symbol, &mut bars, now);
+        }
         let excess = bars.len().saturating_sub(limit);
         bars.drain(..excess);
         // Whole from where it was asked, not from where a window of it was.
         let whole_from = dropped_to.map_or(asked.start, |end: i64| end.max(asked.start));
         Ok(Bars { bars, whole_from })
+    }
+
+    /// Yahoo gives a future's last finished day the volume of the day before it once the next
+    /// session has opened, and corrects it later (seen 2026-12-07 on `ES=F`, `NQ=F`, `GC=F` and
+    /// `CL=F`; a holiday's can stay). Two days do not trade the same number of contracts, so such
+    /// a day's volume is added up from its half hours, which fall a few per cent short of a day's.
+    /// Where Yahoo no longer serves them, or the request fails, the day stays as it came.
+    fn replace_copied_volume(&self, symbol: &str, days: &mut [Kline], now: i64) {
+        if DataSource::Yahoo.contract(symbol).is_none() {
+            return;
+        }
+        let half_hour = Timeframe::MINUTE_30;
+        let copies: Vec<usize> = (1..days.len())
+            .filter(|&i| days[i].volume > 0.0 && days[i].volume == days[i - 1].volume)
+            .collect();
+        for i in copies {
+            // The trading day opens at 17:00 New York the evening before its date.
+            let date = days[i].open_time.div_euclid(DAY_MS);
+            let (open, close) = (forex::day_open_ms(date), forex::day_open_ms(date + 1));
+            let from = open - lead_ms(half_hour);
+            if from < earliest_start_ms(half_hour, now) {
+                continue;
+            }
+            let Ok(halves) = self.ask(symbol, half_hour, from..close, close - 1) else {
+                continue;
+            };
+            let traded: f64 = halves
+                .iter()
+                .filter(|bar| bar.open_time >= open && bar.open_time < close)
+                .map(|bar| bar.volume)
+                .sum();
+            if traded > 0.0 {
+                days[i].volume = traded;
+            }
+        }
     }
 
     /// The bars of `bar` that open from `asked.start` and before `before`, as one request over
@@ -426,7 +456,7 @@ fn close_ms(timeframe: Timeframe, open_ms: i64) -> i64 {
 fn open_ms(timeframe: Timeframe, grid: Grid, stamp_ms: i64) -> i64 {
     if timeframe.is_intraday() {
         stamp_ms - stamp_ms.rem_euclid(timeframe.nominal_ms())
-    } else if grid == Grid::Forex {
+    } else if grid.is_forex_day() {
         grid.dated_ms(stamp_ms)
     } else {
         session::local_day(stamp_ms) * DAY_MS
@@ -651,6 +681,74 @@ mod tests {
         )
     }
 
+    /// Bars of `symbol` with these stamps (seconds) and volumes.
+    fn volume_body(symbol: &str, bars: &[(i64, u32)]) -> String {
+        let list = |item: &dyn Fn(&(i64, u32)) -> String| {
+            bars.iter().map(item).collect::<Vec<_>>().join(",")
+        };
+        let price = list(&|_| "10".into());
+        format!(
+            r#"{{"chart":{{"result":[{{"meta":{{"symbol":"{symbol}","currency":"USD",
+            "exchangeName":"CME","instrumentType":"FUTURE"}},"timestamp":[{}],
+            "indicators":{{"quote":[{{"open":[{price}],"high":[{price}],"low":[{price}],
+            "close":[{price}],"volume":[{}]}}]}}}}],"error":null}}}}"#,
+            list(&|bar| bar.0.to_string()),
+            list(&|bar| bar.1.to_string()),
+        )
+    }
+
+    /// Yahoo hands a future's Friday the volume of its Thursday once Sunday's session has opened:
+    /// the day's own half hours are added up in its place, those of its trading day only, which
+    /// opens at 17:00 New York the evening before.
+    #[test]
+    fn a_day_with_the_volume_of_the_day_before_takes_its_half_hours() {
+        // 11, 12 and 13 November 2026, stamped at midnight New York.
+        let days = volume_body(
+            "ES=F",
+            &[
+                (1_794_373_200, 100),
+                (1_794_459_600, 700),
+                (1_794_546_000, 700),
+            ],
+        );
+        // 16:30 and 17:00 New York on the 12th, and 10:00 on the 13th.
+        let halves = volume_body(
+            "ES=F",
+            &[
+                (1_794_519_000, 9),
+                (1_794_520_800, 300),
+                (1_794_582_000, 450),
+            ],
+        );
+        for (answered, volume) in [(true, 750.0), (false, 700.0)] {
+            let rig = Rig::new();
+            rig.http.on("interval=1d&", &days);
+            if answered {
+                rig.http.on("interval=30m&", &halves);
+            }
+            let got = venue(&rig)
+                .fetch_candles(&CandleRequest::latest(&symbol("ES=F"), Timeframe::DAY_1, 1))
+                .expect("days");
+            assert_eq!(got.len(), 1);
+            assert_eq!(got[0].volume, volume);
+        }
+    }
+
+    /// Days that differ are as they came, with nothing more asked.
+    #[test]
+    fn days_of_different_volume_ask_for_no_half_hours() {
+        let rig = Rig::new();
+        rig.http.on(
+            "interval=1d&",
+            &volume_body("ES=F", &[(1_794_459_600, 700), (1_794_546_000, 701)]),
+        );
+        let got = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&symbol("ES=F"), Timeframe::DAY_1, 2))
+            .expect("days");
+        assert_eq!(got[1].volume, 701.0);
+        assert_eq!(rig.http.urls().len(), 1);
+    }
+
     /// A window that asks for 300 bars reaches back over at least 300 of the hours the market
     /// trades, whatever its hours (the grains trade 88 hours of a week, a pair 120).
     #[test]
@@ -658,12 +756,9 @@ mod tests {
         use degenview_market_core::market::contract::CONTRACTS;
         let now = 1_797_000_000_000;
         for contract in &CONTRACTS {
-            for timeframe in [
-                Timeframe::HOUR_1,
-                Timeframe::new(30, TimeUnit::Minute).unwrap(),
-            ] {
-                let since = lookback_start_ms(timeframe, (Grid::Forex, contract.hours), 300, now);
-                let trading = (now - since) as f64 * contract.hours.open_week_ms() as f64
+            for timeframe in [Timeframe::HOUR_1, Timeframe::MINUTE_30] {
+                let since = lookback_start_ms(timeframe, contract.grid, 300, now);
+                let trading = (now - since) as f64 * contract.grid.open_week_ms() as f64
                     / (7 * DAY_MS) as f64;
                 assert!(
                     trading >= (300 * timeframe.nominal_ms()) as f64,

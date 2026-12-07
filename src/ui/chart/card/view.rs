@@ -227,15 +227,17 @@ impl ChartCard {
     }
 
     /// The clock the bars a frame draws follow; `None` for a price-based chart, a series whose
-    /// times no grid tells (`DataSource::bar_calendar`) and before a timeframe is set.
+    /// times no grid tells (`DataSource::bar_clock`) and before a timeframe is set.
     pub(super) fn bar_calendar(
         &self,
         chart_type: ChartType,
         (symbol, source): (&str, DataSource),
     ) -> Option<Calendar> {
         let timeframe = self.timeframe?;
-        let calendar = source.bar_calendar(symbol, timeframe)?;
-        chart_type.is_time_based().then_some(calendar)
+        let grid = source.bar_clock(symbol)?;
+        chart_type
+            .is_time_based()
+            .then_some(Calendar { grid, timeframe })
     }
 
     /// Tells the card how much of the plot's top the header covers (zero when there is none). The

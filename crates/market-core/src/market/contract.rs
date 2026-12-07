@@ -3,19 +3,16 @@
 //! it is no share) comes from the symbol alone, with no request.
 //!
 //! Yahoo's `GC=F` is the front month of COMEX gold, rolled by Yahoo, and `EURUSD=X` a spot rate.
-//! All trade from Sunday evening to Friday evening and open their trading day at 17:00 New York,
-//! the evening before the date it closes on: a currency pair's day rolls over then, and every
-//! future's trading day starts at or after it, so all are cut on the forex grid
-//! ([`Grid::Forex`](crate::market::bucket::Grid::Forex)). What differs is when each trades within
-//! that day ([`Hours`]): the grains are shut for most of the afternoon. Yahoo lists many more
-//! (`ZO=F`, `LE=F`, `DX-Y.NYB`); those keep other hours or are too thin to chart and are not here.
+//! All trade from Sunday evening to Friday evening and name a trading day by the date it closes
+//! on, opening it the evening before, so their days, weeks and months are the forex ones. Where
+//! intraday bars are cut and when each trades is its [`Grid`]: a pair's from 17:00 New York, a
+//! metal's, energy or index future's from 18:00, a grain's from 20:00 with most of the afternoon
+//! shut. Yahoo lists many more (`ZO=F`, `LE=F`, `DX-Y.NYB`); those keep other hours or are too
+//! thin to chart and are not here.
 
+use super::bucket::Grid;
 use super::search_text::normalize;
-use super::session::{self, forex};
-
-const MINUTE_MS: i64 = 60_000;
-const HOUR_MS: i64 = 3_600_000;
-const DAY_MS: i64 = 86_400_000;
+use super::session::forex;
 
 /// What a contract is.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -24,68 +21,6 @@ pub enum ContractKind {
     Future,
     /// A currency pair: `CURRENCY`.
     Currency,
-}
-
-/// When a market trades within the forex week, in New York time. The week itself (Sunday 17:00 to
-/// Friday 17:00, [`forex::is_open`]) is the same for all of them; each is also shut for the hours
-/// its exchange keeps between sessions. Clock times in New York are fixed: Chicago, where the
-/// exchanges sit, changes its clocks on the same days.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Hours {
-    /// Every hour of the week: a currency pair.
-    Week,
-    /// COMEX and CME Globex: metals, energy and the equity indices. Shut from 17:00 to 18:00.
-    Globex,
-    /// CBOT grains and oilseeds: 19:00 to 07:45 and 08:30 to 13:20 in Chicago, so shut from 08:45 to
-    /// 09:30 and from 14:20 to 20:00 in New York.
-    Grains,
-}
-
-/// The windows of a day, as New York milliseconds of it, in which a market of these hours trades.
-type Windows = &'static [(i64, i64)];
-
-const WEEK_WINDOWS: Windows = &[(0, DAY_MS)];
-const GLOBEX_WINDOWS: Windows = &[(0, 17 * HOUR_MS), (18 * HOUR_MS, DAY_MS)];
-const GRAINS_WINDOWS: Windows = &[
-    (0, 8 * HOUR_MS + 45 * MINUTE_MS),
-    (9 * HOUR_MS + 30 * MINUTE_MS, 14 * HOUR_MS + 20 * MINUTE_MS),
-    (20 * HOUR_MS, DAY_MS),
-];
-
-impl Hours {
-    fn windows(self) -> Windows {
-        match self {
-            Self::Week => WEEK_WINDOWS,
-            Self::Globex => GLOBEX_WINDOWS,
-            Self::Grains => GRAINS_WINDOWS,
-        }
-    }
-
-    /// The windows in which the market trades, on the clock of its trading day: from 0 at its
-    /// open (17:00 New York) to a day, as [`Calendar`](crate::market::bucket::Calendar) counts
-    /// the bars of a day.
-    pub fn day_windows(self) -> &'static [(i64, i64)] {
-        match self {
-            Self::Week => WEEK_WINDOWS,
-            Self::Globex => &[(HOUR_MS, DAY_MS)],
-            Self::Grains => &[
-                (3 * HOUR_MS, 15 * HOUR_MS + 45 * MINUTE_MS),
-                (16 * HOUR_MS + 30 * MINUTE_MS, 21 * HOUR_MS + 20 * MINUTE_MS),
-            ],
-        }
-    }
-
-    /// How long the market trades in a week: from Sunday 17:00 to Friday 17:00 New York, in the
-    /// windows of its day. What share of the week's clock time holds bars.
-    pub fn open_week_ms(self) -> i64 {
-        let within = |from: i64, to: i64| -> i64 {
-            self.windows()
-                .iter()
-                .map(|(start, end)| (end.min(&to) - start.max(&from)).max(0))
-                .sum()
-        };
-        within(forex::ROLLOVER_MS, DAY_MS) + 4 * within(0, DAY_MS) + within(0, forex::ROLLOVER_MS)
-    }
 }
 
 /// One market, as Yahoo names it.
@@ -101,7 +36,9 @@ pub struct Contract {
     pub currency: &'static str,
     /// The decimal places its price is quoted in.
     pub decimals: u8,
-    pub hours: Hours,
+    /// Where its bars are cut, which says when it trades: [`Grid::Forex`] for a currency pair,
+    /// [`Grid::Globex`] or [`Grid::Grains`] for a future.
+    pub grid: Grid,
     /// Whether its daily volume is the day's. Yahoo's is not for the grains: a day holds a few
     /// thousand contracts, where its half hours add up to more than a hundred thousand.
     pub has_daily_volume: bool,
@@ -120,7 +57,7 @@ const fn future(
         kind: ContractKind::Future,
         currency: "USD",
         decimals,
-        hours: Hours::Globex,
+        grid: Grid::Globex,
         has_daily_volume: true,
     }
 }
@@ -141,7 +78,7 @@ const fn grain(
         kind: ContractKind::Future,
         currency,
         decimals,
-        hours: Hours::Grains,
+        grid: Grid::Grains,
         has_daily_volume: false,
     }
 }
@@ -165,7 +102,7 @@ const fn pair(
         } else {
             5
         },
-        hours: Hours::Week,
+        grid: Grid::Forex,
         has_daily_volume: false,
     }
 }
@@ -244,51 +181,31 @@ impl Contract {
         self.kind == ContractKind::Future && (intraday || self.has_daily_volume)
     }
 
-    /// Whether the market trades at `t_ms`: within the forex week ([`forex::is_open`]), in a window
-    /// of its [`Hours`]. Holidays are not known here, as for [`forex`].
+    /// Whether the market trades at `t_ms` ([`Grid::trades_at`]).
     pub fn trades_at(&self, t_ms: i64) -> bool {
-        if !forex::is_open(t_ms) {
-            return false;
-        }
-        let time_of_day = (t_ms + session::eastern_offset_ms(t_ms)).rem_euclid(DAY_MS);
-        self.hours
-            .windows()
-            .iter()
-            .any(|(start, end)| (*start..*end).contains(&time_of_day))
+        self.grid.trades_at(t_ms)
     }
 
     /// Where trading stops in the bar that opens at `opened_ms` and is followed by the one that
     /// opens at `next_ms`: `next_ms` where the market trades up to it, else the last moment in
-    /// between at which the market shuts. A bar of the forex grid is cut on the trading day, but a grain's
-    /// hour that begins at 14:00 ends at 14:20, a day's last trade is at 14:20, and a week's is
-    /// Friday's; none of them has a bar that runs to its bucket's end.
+    /// between at which the market shuts. A grain's hour that begins at 14:00 ends at 14:20, a
+    /// day's last trade is at 14:20, and a week's is Friday's; none of them has a bar that runs
+    /// to its bucket's end.
     pub fn bar_end_ms(&self, opened_ms: i64, next_ms: i64) -> i64 {
         // A market that trades up to the bucket's end, whatever it did before, has a bar to it.
         if self.trades_at(next_ms - 1) {
             return next_ms;
         }
         // The latest close is within the last week of the bar: every market rests at the weekend.
-        let last_day = session::local_day(next_ms);
-        let first_day = session::local_day(opened_ms).max(last_day - 8);
+        let last_day = forex::trading_day(next_ms);
+        let first_day = forex::trading_day(opened_ms).max(last_day - 8) - 1;
         (first_day..=last_day)
             .rev()
-            .flat_map(|day| {
-                let mut shuts: Vec<i64> = self
-                    .hours
-                    .windows()
-                    .iter()
-                    .map(|(_, end)| *end)
-                    .chain([forex::ROLLOVER_MS])
-                    .filter(|end| *end < DAY_MS)
-                    .map(|end| session::local_instant(day, end))
-                    .collect();
-                shuts.sort_unstable_by(|a, b| b.cmp(a));
-                shuts
-            })
-            .find(|shut| {
-                (opened_ms < *shut && *shut <= next_ms)
-                    && self.trades_at(shut - 1)
-                    && !self.trades_at(*shut)
+            .flat_map(|day| self.grid.session_stops_ms(day).rev())
+            .find(|stop| {
+                (opened_ms < *stop && *stop <= next_ms)
+                    && self.trades_at(stop - 1)
+                    && !self.trades_at(*stop)
             })
             .unwrap_or(next_ms)
     }
@@ -323,6 +240,10 @@ pub fn matching(query: &str) -> impl Iterator<Item = &'static Contract> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const MINUTE_MS: i64 = 60_000;
+    const HOUR_MS: i64 = 3_600_000;
+    const DAY_MS: i64 = 86_400_000;
 
     fn found(query: &str) -> Vec<&'static str> {
         matching(query).map(|contract| contract.symbol).collect()
@@ -496,16 +417,13 @@ mod tests {
 
     #[test]
     fn a_market_trades_the_share_of_the_week_its_hours_say() {
-        let hours = |symbol: &str| find(symbol).expect(symbol).hours.open_week_ms();
-        // Sunday from 17:00, Monday to Thursday whole, Friday to 17:00: 7 + 96 + 17 hours.
+        let hours = |symbol: &str| find(symbol).expect(symbol).grid.open_week_ms();
+        // Five days of twenty-four hours.
         assert_eq!(hours("EURUSD=X"), 120 * HOUR_MS);
         // The same less the hour of the break on each of the five days it falls in.
         assert_eq!(hours("GC=F"), 115 * HOUR_MS);
-        // Sunday 20:00 to 24:00, four days of 17h35m, and Friday's 13h35m.
-        assert_eq!(
-            hours("ZC=F"),
-            4 * HOUR_MS + 4 * (17 * HOUR_MS + 35 * MINUTE_MS) + 13 * HOUR_MS + 35 * MINUTE_MS
-        );
+        // Five sessions of 12h45m and 4h50m.
+        assert_eq!(hours("ZC=F"), 5 * (17 * HOUR_MS + 35 * MINUTE_MS));
     }
 
     #[test]

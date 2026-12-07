@@ -11,6 +11,13 @@
 //! anchor at the rollover (4h is `17:00 21:00 01:00 05:00 09:00 13:00` New York), and days, weeks
 //! and months are made of whole trading days, each counted as the date it closes on. The two
 //! trading days that close on a weekend hold no candles.
+//!
+//! A future keeps the same days, weeks and months, but its session opens after the rollover and
+//! its intraday buckets count from that open (TradingView, 2026-12-07). [`Grid::Globex`] (metals,
+//! energy and equity indices, `COMEX:GC1!`, `CME_MINI:ES1!`) opens at 18:00, so 4h is
+//! `18:00 22:00 02:00 06:00 10:00 14:00`; [`Grid::Grains`] (`CBOT:ZC1!`) opens at 20:00, so 4h is
+//! `20:00 00:00 04:00 08:00 12:00`. Their hours are the exchange's, in New York time: Chicago
+//! changes its clocks on the same days.
 
 use super::{
     DAY_MS, bucket_start_ms as utc_bucket_start_ms, nests_in,
@@ -24,6 +31,16 @@ use crate::{Kline, TimeUnit, Timeframe};
 const EXTENDED_HOURS_SLACK: usize = 3;
 
 const HOUR_MS: i64 = 3_600_000;
+const MINUTE_MS: i64 = 60_000;
+
+/// When a grid of the forex trading day trades, as milliseconds from its session's open.
+const PAIR_WINDOWS: &[(i64, i64)] = &[(0, DAY_MS)];
+const GLOBEX_WINDOWS: &[(i64, i64)] = &[(0, 23 * HOUR_MS)];
+/// 20:00 to 08:45 and 09:30 to 14:20 New York.
+const GRAINS_WINDOWS: &[(i64, i64)] = &[
+    (0, 12 * HOUR_MS + 45 * MINUTE_MS),
+    (13 * HOUR_MS + 30 * MINUTE_MS, 18 * HOUR_MS + 20 * MINUTE_MS),
+];
 
 /// How a market's buckets are cut.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
@@ -41,6 +58,12 @@ pub enum Grid {
     /// The forex trading day, [`forex`]: every bucket is cut on days that roll over at 17:00 New
     /// York, and only candles of the trading days that close on a weekday exist.
     Forex,
+    /// A COMEX, NYMEX or CME Globex future: the forex trading day, whose session opens at 18:00
+    /// New York after an hour's break.
+    Globex,
+    /// A CBOT grain or oilseed future: the forex trading day, whose session opens at 20:00 New
+    /// York, pauses at 08:45 and 09:30 and ends at 14:20.
+    Grains,
 }
 
 impl Grid {
@@ -48,6 +71,78 @@ impl Grid {
     /// nights hold none.
     pub fn is_us_session(self) -> bool {
         matches!(self, Self::UsEquities | Self::CboeFull)
+    }
+
+    /// Whether days, weeks and months are made of the forex trading day.
+    pub fn is_forex_day(self) -> bool {
+        matches!(self, Self::Forex | Self::Globex | Self::Grains)
+    }
+
+    /// How long after the 17:00 rollover a session of the forex trading day opens. Its intraday
+    /// buckets count from there.
+    pub(super) fn session_open_ms(self) -> i64 {
+        match self {
+            Self::Globex => HOUR_MS,
+            Self::Grains => 3 * HOUR_MS,
+            _ => 0,
+        }
+    }
+
+    /// When a session of the forex trading day trades, from its open.
+    pub(super) fn session_windows(self) -> &'static [(i64, i64)] {
+        match self {
+            Self::Globex => GLOBEX_WINDOWS,
+            Self::Grains => GRAINS_WINDOWS,
+            _ => PAIR_WINDOWS,
+        }
+    }
+
+    /// The trading day of the session that holds `t_ms`, and when that session opened.
+    fn session_at(self, t_ms: i64) -> (i64, i64) {
+        let after = self.session_open_ms();
+        let day = forex::trading_day(t_ms - after);
+        (day, forex::day_open_ms(day) + after)
+    }
+
+    /// How long a market of the forex trading day trades in a week: five sessions.
+    pub fn open_week_ms(self) -> i64 {
+        let session: i64 = self
+            .session_windows()
+            .iter()
+            .map(|(from, to)| to - from)
+            .sum();
+        5 * session
+    }
+
+    /// Whether a market of the forex trading day trades at `t_ms`: in a window of a session that
+    /// closes on a weekday. The sessions of a weekend hold nothing, however long a clock change
+    /// makes them. Holidays are not known here.
+    pub fn trades_at(self, t_ms: i64) -> bool {
+        let (day, open) = self.session_at(t_ms);
+        forex::is_trading_day(day)
+            && self
+                .session_windows()
+                .iter()
+                .any(|(from, to)| (*from..*to).contains(&(t_ms - open)))
+    }
+
+    /// Where the sessions of the trading day `day` stop trading, earliest first.
+    pub(crate) fn session_stops_ms(self, day: i64) -> impl DoubleEndedIterator<Item = i64> {
+        let open = forex::day_open_ms(day) + self.session_open_ms();
+        self.session_windows().iter().map(move |(_, to)| open + to)
+    }
+
+    /// Whether the bucket `start_ms..end_ms` of a grid of the forex trading day holds any trading.
+    fn holds_trading(self, timeframe: Timeframe, start_ms: i64, end_ms: i64) -> bool {
+        if !timeframe.is_intraday() {
+            return has_trading_day(start_ms, end_ms);
+        }
+        let (day, open) = self.session_at(start_ms);
+        forex::is_trading_day(day)
+            && self
+                .session_windows()
+                .iter()
+                .any(|(from, to)| start_ms - open < *to && end_ms - open > *from)
     }
 
     /// When the session of the New York day `day` opens.
@@ -115,8 +210,8 @@ impl Grid {
     /// intraday bucket counts from its trading day's open, and a longer one starts at the open of
     /// its first trading day.
     pub fn bucket_start_ms(self, timeframe: Timeframe, t_ms: i64) -> i64 {
-        if self == Self::Forex {
-            return forex_bucket(timeframe, t_ms).0;
+        if self.is_forex_day() {
+            return self.forex_bucket(timeframe, t_ms).0;
         }
         if !self.anchors(timeframe) {
             return utc_bucket_start_ms(timeframe, t_ms);
@@ -130,8 +225,8 @@ impl Grid {
     /// bucket of a session ends at the close, not a length after it opens, and on the forex grid the
     /// last intraday bucket of a trading day ends at its rollover.
     pub fn next_bucket_start_ms(self, timeframe: Timeframe, t_ms: i64) -> i64 {
-        if self == Self::Forex {
-            return forex_bucket(timeframe, t_ms).1;
+        if self.is_forex_day() {
+            return self.forex_bucket(timeframe, t_ms).1;
         }
         if !self.anchors(timeframe) {
             return utc_next_bucket_start_ms(timeframe, t_ms);
@@ -152,7 +247,7 @@ impl Grid {
             return next;
         }
         let close = match self {
-            Self::Forex => {
+            Self::Forex | Self::Globex | Self::Grains => {
                 let mut day = forex::trading_day(next) - 1;
                 while !forex::is_trading_day(day) {
                     day -= 1;
@@ -190,8 +285,12 @@ impl Grid {
                 }
                 next = self.day_open_ms(day);
             }
-            Self::Forex => {
-                while !has_trading_day(next, self.next_bucket_start_ms(timeframe, next)) {
+            Self::Forex | Self::Globex | Self::Grains => {
+                while !self.holds_trading(
+                    timeframe,
+                    next,
+                    self.next_bucket_start_ms(timeframe, next),
+                ) {
                     next = self.next_bucket_start_ms(timeframe, next);
                 }
             }
@@ -205,7 +304,12 @@ impl Grid {
     /// grid any candle opens in a trading day that closes on a weekday.
     pub fn is_traded(self, timeframe: Timeframe, t_ms: i64) -> bool {
         match self {
-            Self::Forex => forex::is_open(t_ms),
+            // An intraday candle also belongs to a session: a future's has not opened at 17:00 on
+            // Sunday, an hour or three after the forex week has.
+            Self::Forex | Self::Globex | Self::Grains => {
+                forex::is_open(t_ms)
+                    && (!timeframe.is_intraday() || forex::is_trading_day(self.session_at(t_ms).0))
+            }
             Self::CboeFull if timeframe.is_intraday() => self.is_open(t_ms),
             Self::CboeFull => timeframe > Timeframe::DAY_1 || !self.on_holiday(t_ms),
             _ => !self.anchors(timeframe) || session::is_open(t_ms),
@@ -237,7 +341,7 @@ impl Grid {
     /// hours from it). A provider that cuts its days on the UTC clock offers none here.
     fn aligns(self, base: Timeframe) -> bool {
         match self {
-            Self::Forex => {
+            Self::Forex | Self::Globex | Self::Grains => {
                 base == Timeframe::DAY_1 || base.is_intraday() && HOUR_MS % base.nominal_ms() == 0
             }
             // Both runs of the day, and a half day's shorter second one.
@@ -321,7 +425,7 @@ impl Grid {
     /// (Monday's daily candle on Sunday at 17:00 New York): midnight UTC of that day.
     pub fn dated_ms(self, t_ms: i64) -> i64 {
         match self {
-            Self::Forex => forex::trading_day(t_ms) * DAY_MS,
+            Self::Forex | Self::Globex | Self::Grains => forex::trading_day(t_ms) * DAY_MS,
             Self::Utc | Self::UsEquities | Self::CboeFull => t_ms,
         }
     }
@@ -334,32 +438,31 @@ impl Grid {
         }
         candles
     }
-}
 
-/// The open of the forex bucket of `timeframe` that holds `t_ms`, and the open of the next one.
-/// Intraday buckets count from the trading day's open and the last one ends at the rollover.
-/// Longer ones are cut as the UTC grid cuts days, with trading days for days (so weeks start on
-/// Monday's trading day, Sunday 17:00, and a month holds the trading days that close in it), and
-/// each opens when its first trading day does: a month that begins on a weekend opens with its
-/// Monday (TradingView, `OANDA:EURUSD`: February 2026 opens on Sunday 1 February at 17:00).
-fn forex_bucket(timeframe: Timeframe, t_ms: i64) -> (i64, i64) {
-    let day = forex::trading_day(t_ms);
-    if timeframe.is_intraday() {
-        let open = forex::day_open_ms(day);
-        let length = timeframe.nominal_ms();
-        let start = open + (t_ms - open).div_euclid(length) * length;
-        let next = (start + length).min(forex::day_open_ms(day + 1));
-        return (start, next);
+    /// The open of the forex bucket of `timeframe` that holds `t_ms`, and the open of the next one.
+    /// Intraday buckets count from the session's open and the last one ends where the next session opens.
+    /// Longer ones are cut as the UTC grid cuts days, with trading days for days (so weeks start on
+    /// Monday's trading day, Sunday 17:00, and a month holds the trading days that close in it), and
+    /// each opens when its first trading day does: a month that begins on a weekend opens with its
+    /// Monday (TradingView, `OANDA:EURUSD`: February 2026 opens on Sunday 1 February at 17:00).
+    fn forex_bucket(self, timeframe: Timeframe, t_ms: i64) -> (i64, i64) {
+        if timeframe.is_intraday() {
+            let (day, open) = self.session_at(t_ms);
+            let length = timeframe.nominal_ms();
+            let start = open + (t_ms - open).div_euclid(length) * length;
+            let next = (start + length).min(forex::day_open_ms(day + 1) + self.session_open_ms());
+            return (start, next);
+        }
+        let as_utc = forex::trading_day(t_ms) * DAY_MS;
+        let mut first = utc_bucket_start_ms(timeframe, as_utc).div_euclid(DAY_MS);
+        let mut after = utc_next_bucket_start_ms(timeframe, as_utc).div_euclid(DAY_MS);
+        // Weeks begin on a Monday; only a month can begin on a day that holds no prices.
+        if timeframe.unit() == TimeUnit::Month {
+            first = first_trading_day(first);
+            after = first_trading_day(after);
+        }
+        (forex::day_open_ms(first), forex::day_open_ms(after))
     }
-    let as_utc = day * DAY_MS;
-    let mut first = utc_bucket_start_ms(timeframe, as_utc).div_euclid(DAY_MS);
-    let mut after = utc_next_bucket_start_ms(timeframe, as_utc).div_euclid(DAY_MS);
-    // Weeks begin on a Monday; only a month can begin on a day that holds no prices.
-    if timeframe.unit() == TimeUnit::Month {
-        first = first_trading_day(first);
-        after = first_trading_day(after);
-    }
-    (forex::day_open_ms(first), forex::day_open_ms(after))
 }
 
 fn first_trading_day(mut day: i64) -> i64 {

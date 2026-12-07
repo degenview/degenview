@@ -5,7 +5,7 @@
 //! source folds the coarsest finer native candle for a timeframe it lacks and never substitutes a
 //! nearby length (`Grid::fold_base` says what nests).
 
-use super::bucket::{Calendar, FoldPlan, Grid};
+use super::bucket::{FoldPlan, Grid};
 use super::samples;
 use super::source::DataSource;
 use crate::market::index::IndexHours;
@@ -343,11 +343,11 @@ impl DataSource {
     }
 
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
-    /// provider, so this is what everything outside this crate asks. Yahoo's futures and currency
-    /// pairs keep the forex trading day, and `^VIX` hours of its own.
+    /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
+    /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
-        if self.contract(symbol).is_some() {
-            return Grid::Forex;
+        if let Some(contract) = self.contract(symbol) {
+            return contract.grid;
         }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
@@ -419,19 +419,12 @@ impl DataSource {
         self.market_grid(symbol) == Grid::UsEquities && self.index(symbol).is_none()
     }
 
-    /// The calendar the opening times of the bars of `symbol` can be counted on past the data held.
+    /// The grid the opening times of the bars of `symbol` can be counted on past the data held.
     /// None where they follow no clock known here: a line's points are as far apart as the
     /// provider spaces them, and a currency market shuts at weekends, which no grid says.
-    pub fn bar_calendar(self, symbol: &str, timeframe: Timeframe) -> Option<Calendar> {
+    pub fn bar_clock(self, symbol: &str) -> Option<Grid> {
         let shuts = self == Self::Oanda || self.is_shutting_biquote_market(symbol);
-        if self.is_line_chart() || shuts {
-            return None;
-        }
-        let calendar = Calendar::on(self.market_grid(symbol), timeframe);
-        Some(match self.contract(symbol) {
-            Some(contract) => calendar.trading(contract.hours),
-            None => calendar,
-        })
+        (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
     }
 
     /// Whether the source's bars close on the UTC clock, which a countdown to a bar's close needs.

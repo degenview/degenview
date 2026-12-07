@@ -66,7 +66,7 @@ opacity. Every row writes straight into the chart, which repaints at once.
   - *Time axis.* The axis runs on past the newest bar: panned into the empty space, the slots
     there carry the times of the bars to come, by the series' own `Calendar` (a stock skips nights,
     weekends and the NYSE's holidays, a Tiingo currency pair the weekend, a Yahoo future or grain
-    the hours it is shut: `Calendar::trading(Hours)`, so corn's slot after 14:00 New York is 20:00
+    the hours it is shut, as their `Grid` says, so corn's slot after 14:00 New York is 20:00
     and gold has none at 17:00), and are weighed,
     labelled, given grid lines and named by the crosshair like any bar. A series with no `Calendar`
     (a price-based chart, a line chart, Oanda with its weekend closure) has an axis that ends at

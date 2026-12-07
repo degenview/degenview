@@ -370,21 +370,3 @@ fn only_binance_okx_gate_and_oanda_serve_seconds_and_gate_only_those_of_ten() {
     }
     assert!(DataSource::Polymarket.serves(tf("1m")));
 }
-
-/// The bars a chart projects past its data follow the hours of the market they are of: a Yahoo
-/// grain skips the evening it is shut, a pair keeps the whole day.
-#[test]
-fn a_yahoo_contracts_calendar_follows_its_hours() {
-    use crate::market::contract::Hours;
-    let calendar = |symbol| DataSource::Yahoo.bar_calendar(symbol, tf("1h")).unwrap();
-    assert_eq!(calendar("ZC=F").hours, Hours::Grains);
-    assert_eq!(calendar("GC=F").hours, Hours::Globex);
-    assert_eq!(calendar("EURUSD=X").hours, Hours::Week);
-    assert_eq!(calendar("AAPL").hours, Hours::Week);
-    assert_eq!(calendar("AAPL").grid, DataSource::Yahoo.market_grid("AAPL"));
-    // 14:00 New York on a Tuesday (19:00 UTC): corn's next hour is at 20:00 that evening.
-    let last = 1_796_151_600_000;
-    let corn = calendar("ZC=F");
-    assert_eq!(corn.after(last, 1.0), last + 6 * 3_600_000);
-    assert_eq!(calendar("EURUSD=X").after(last, 1.0), last + 3_600_000);
-}

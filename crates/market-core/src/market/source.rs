@@ -592,7 +592,7 @@ mod tests {
             assert!(!yahoo.is_stock(symbol), "{symbol}");
             assert!(!yahoo.has_extended_hours(symbol), "{symbol}");
             assert!(!yahoo.is_index(symbol), "{symbol}");
-            assert_eq!(yahoo.market_grid(symbol), Grid::Forex, "{symbol}");
+            assert!(yahoo.market_grid(symbol).is_forex_day(), "{symbol}");
             assert_eq!(yahoo.syminfo_kind(symbol), kind, "{symbol}");
             assert_eq!(yahoo.price_currency(symbol), currency, "{symbol}");
             assert_eq!(yahoo.written_currency(symbol).as_deref(), Some(currency));
