@@ -252,11 +252,7 @@ impl DrawingProperties {
     }
 
     pub(super) fn move_anchor(&mut self, index: usize, anchor: Anchor) {
-        let mut candidate = self.draft.clone();
-        if let Some(slot) = candidate.anchors_mut().into_iter().nth(index) {
-            *slot = anchor;
-        }
-        self.draft = candidate;
+        self.draft.set_anchor(index, anchor);
         if let Some(text) = self.coordinates.get_mut(index) {
             text.time = format::timestamp(anchor.time_ms);
         }

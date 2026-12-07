@@ -348,6 +348,21 @@ fn editing_a_coordinate_moves_that_anchor_and_refreshes_its_text() {
 }
 
 #[test]
+fn a_position_stop_follows_a_target_time_edited_in_the_dialog() {
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::LongPosition)).expect("dialog");
+    let before = dialog.draft().anchors();
+    let target = Anchor {
+        time_ms: before[1].time_ms + 3_600_000,
+        ..before[1]
+    };
+    dialog.move_anchor(1, target);
+    let after = dialog.draft().anchors();
+    assert_eq!(after[1], target);
+    assert_eq!(after[2].time_ms, target.time_ms, "the stop stays under it");
+    assert_eq!(after[2].price, before[2].price);
+}
+
+#[test]
 fn a_picked_time_reads_back_as_the_same_utc_minute() {
     use crate::model::portfolio::editor::date_text;
     // The picker writes `date_text(.., 0)`; the dialog reads it with `parse_timestamp`.

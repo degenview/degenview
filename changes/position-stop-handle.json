@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 1,
+    "text": {
+      "en": "A long or short position's stop handle stays on the box's right edge when you change the end time in Coordinates.",
+      "de": "Der Stop-Anfasser einer Long- oder Short-Position bleibt am rechten Rand des Kastens, wenn du die Endzeit unter „Koordinaten“ änderst.",
+      "es": "El control del stop de una posición larga o corta se queda en el borde derecho de la caja al cambiar la hora final en Coordenadas.",
+      "ru": "Маркер стопа длинной или короткой позиции остаётся на правом краю блока, когда вы меняете время окончания во вкладке «Координаты».",
+      "zh": "在“坐标”中更改结束时间时，多头或空头持仓的止损控制点会保持在方框右边缘。"
+    }
+  }
+]
