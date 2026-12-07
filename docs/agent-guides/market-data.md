@@ -701,6 +701,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - Quotes are transient. `WatchlistQuoteCoordinator` merges demand by `InstrumentId`, batches per
   source, shares Coinbase's socket, backs off per source, fills `WatchlistQuoteBook`; never persists
   quotes or uses the alert quote path.
+- A row of a market that a chart of the workspace shows live reads that chart's newest close
+  (`ChartWorkspace::chart_prices`, `WatchlistQuote::at_chart_price`), with the change counted from
+  the quote's own reference: a quote is another request, taken at another moment, and the two read
+  apart on a fast market. Not while the chart's bars may be late, its data stopped or the market is
+  shut (the row keeps the official close). Only the sidebar: alerts and MCP quotes stay on `last`.
 - A sidebar requests quotes only for market rows it draws (`WatchlistSidebarState::quote_demand`):
   not other lists, filtered-out rows, collapsed sections or portfolio cards. The highlighted row is
   always drawn, so Enter/Delete and the detail card never act on a hidden one.

@@ -7,6 +7,7 @@ pub(in crate::workspace) mod extended;
 pub(in crate::workspace) mod listing;
 pub(in crate::workspace) mod live;
 pub(in crate::workspace) mod market_state;
+pub(in crate::workspace) mod price;
 pub(in crate::workspace) mod settings;
 pub(in crate::workspace) mod snapshot;
 pub(in crate::workspace) mod symbol_picker;

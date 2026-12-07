@@ -147,6 +147,25 @@ impl WatchlistQuote {
         }
     }
 
+    /// This quote at the price a live chart of the market shows, so that the two read the same.
+    /// The change is still counted from the quote's own reference. A quote of a shut market keeps
+    /// its close, and one with no price stays without.
+    pub fn at_chart_price(&self, source: DataSource, price: f64, arrived_ms: i64) -> Self {
+        let (Freshness::Live | Freshness::Stale, Some(last)) = (self.freshness, self.last) else {
+            return self.clone();
+        };
+        let previous = self.change.map(|change| last - change);
+        let (change, change_percent) = price_move(source, price, previous);
+        Self {
+            last: Some(price),
+            change,
+            change_percent,
+            timestamp_ms: Some(arrived_ms),
+            freshness: Freshness::Live,
+            ..self.clone()
+        }
+    }
+
     pub fn unsupported(note: Option<String>) -> Self {
         Self {
             freshness: Freshness::Unsupported,
@@ -171,21 +190,7 @@ impl WatchlistQuote {
         quote: &SourceQuote,
         received_at_ms: i64,
     ) -> Self {
-        let (mut change, mut percent) = (None, None);
-        if let Some(previous) = quote.previous_day_price
-            && previous.is_finite()
-            && quote.price.is_finite()
-        {
-            if source.is_prediction_market() {
-                let delta = quote.price - previous;
-                change = Some(delta);
-                // Percentage points of probability.
-                percent = Some(delta * 100.0);
-            } else if previous > 0.0 {
-                change = Some(quote.price - previous);
-                percent = Some((quote.price / previous - 1.0) * 100.0);
-            }
-        }
+        let (change, percent) = price_move(source, quote.price, quote.previous_day_price);
         Self {
             last: Some(quote.price),
             change,
@@ -207,6 +212,24 @@ impl WatchlistQuote {
             note: None,
             extended: quote.extended,
         }
+    }
+}
+
+/// The change from `previous` to `price`, and the same in percent; neither without a usable
+/// reference.
+fn price_move(source: DataSource, price: f64, previous: Option<f64>) -> (Option<f64>, Option<f64>) {
+    let Some(previous) = previous.filter(|previous| previous.is_finite() && price.is_finite())
+    else {
+        return (None, None);
+    };
+    let delta = price - previous;
+    if source.is_prediction_market() {
+        // Percentage points of probability.
+        (Some(delta), Some(delta * 100.0))
+    } else if previous > 0.0 {
+        (Some(delta), Some((price / previous - 1.0) * 100.0))
+    } else {
+        (None, None)
     }
 }
 
@@ -495,6 +518,33 @@ mod tests {
             previous_day_price: previous,
             ..SourceQuote::default()
         }
+    }
+
+    #[test]
+    fn a_charted_price_moves_the_change_with_it_but_not_a_shut_markets_close() {
+        let live = WatchlistQuote {
+            last: Some(361.42),
+            change: Some(-49.23),
+            change_percent: Some(-11.99),
+            freshness: Freshness::Stale,
+            ..WatchlistQuote::default()
+        };
+        let charted = live.at_chart_price(DataSource::Yahoo, 359.6, 7);
+        assert_eq!(charted.last, Some(359.6));
+        assert!((charted.change.unwrap() + 51.05).abs() < 1e-9);
+        assert!((charted.change_percent.unwrap() + 12.43).abs() < 0.01);
+        assert_eq!(
+            (charted.timestamp_ms, charted.freshness),
+            (Some(7), Freshness::Live)
+        );
+
+        let shut = live.with_freshness(Freshness::MarketClosed);
+        assert_eq!(shut.at_chart_price(DataSource::Yahoo, 359.6, 7), shut);
+        let unpriced = WatchlistQuote::default();
+        assert_eq!(
+            unpriced.at_chart_price(DataSource::Yahoo, 359.6, 7),
+            unpriced
+        );
     }
 
     #[test]

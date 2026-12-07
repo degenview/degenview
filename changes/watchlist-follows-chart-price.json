@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "A watchlist now shows the same price as the market's chart beside it.",
+      "de": "Eine Watchlist zeigt jetzt denselben Preis wie der Chart des Marktes daneben.",
+      "es": "Una lista de seguimiento muestra ahora el mismo precio que el gráfico del mercado a su lado.",
+      "hi": "वॉचलिस्ट अब वही भाव दिखाती है जो उसके बगल में उस बाज़ार का चार्ट दिखाता है।",
+      "ru": "Список наблюдения теперь показывает ту же цену, что и график этого рынка рядом.",
+      "zh": "自选列表现在显示与旁边该市场图表相同的价格。"
+    }
+  }
+]
