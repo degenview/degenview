@@ -128,6 +128,15 @@ impl PineInstance {
         }
     }
 
+    /// What is on the chart: the instance without how its pane is laid out, which is no edit of
+    /// the layout.
+    pub fn without_pane_layout(&self) -> Self {
+        Self {
+            pane: PaneLayout::default(),
+            ..self.clone()
+        }
+    }
+
     /// The overrides in the engine's own type.
     pub fn input_values(&self) -> HashMap<String, InputValue> {
         self.inputs
