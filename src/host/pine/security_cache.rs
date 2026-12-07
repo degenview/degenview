@@ -1,6 +1,9 @@
 //! The series `request.security` asked for, kept between runs. Asking again fetches what is newer
 //! than the candles held, never the history a second time: a live chart asks every 30 seconds, and a
-//! series can be tens of thousands of candles, many pages of most venues.
+//! series can be tens of thousands of candles, many pages of most venues. Where a chart starts only
+//! says how far back its answer reaches: one that comes to start elsewhere (older history paged in,
+//! another timeframe) is answered from the candles held, with only the older ones asked for. Whoever
+//! asks for what is being fetched waits and takes that answer.
 //!
 //! The cache only finds series; who reads one keeps it ([`SeriesHold`]). A series nothing holds any
 //! more (the script or its chart removed, another market or timeframe) is released with its last
@@ -13,19 +16,58 @@ use degenview_market_core::Kline;
 use degenview_market_core::lock::lock;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
+use std::time::Instant;
 
 /// How long an answer is given again without asking the source, so scripts that read the same
 /// series do not each fetch it.
 const TTL_MS: i64 = 30_000;
 
-/// One series as one chart reads it: where the chart starts decides how far back it was fetched, and
-/// its bar length whether the series is of intrabars.
+/// One series as one chart reads it: where the chart starts decides how far back it reaches, and its
+/// bar length whether the series is of intrabars.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct Slot {
     key: SecurityKey,
     /// The chart's start and bar length.
     chart: Option<(i64, i64)>,
 }
+
+impl Slot {
+    fn series(&self) -> Series {
+        Series {
+            key: self.key.clone(),
+            intrabars: self
+                .chart
+                .map(|(_, spacing_ms)| is_finer(&self.key, spacing_ms)),
+        }
+    }
+}
+
+/// The candles at the source that slots are views of: which they are, not how far back they go.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+struct Series {
+    key: SecurityKey,
+    /// Whether the chart's bars are longer than the series' candles; None without a chart.
+    intrabars: Option<bool>,
+}
+
+/// Whether `key`'s candles are finer than a chart's bars of `spacing_ms`, so intrabars of them.
+pub(super) fn is_finer(key: &SecurityKey, spacing_ms: i64) -> bool {
+    key.interval * 1_000.0 < spacing_ms as f64
+}
+
+/// What a series held for another reach gives one that starts elsewhere.
+#[derive(Debug, PartialEq)]
+pub(super) enum Reach {
+    /// The candles from where this one begins: cut, or with older ones put before them.
+    Series(Vec<Kline>),
+    /// Nothing can be made of them: the whole series is to be fetched.
+    Whole,
+    /// The source did not answer for the older candles.
+    Failed,
+}
+
+/// Held by whoever is asking the source for one slot: when that last failed.
+type Ask = Mutex<Option<Instant>>;
 
 #[derive(Clone)]
 struct Held {
@@ -38,7 +80,52 @@ struct Held {
     unsettled_from: Option<i64>,
 }
 
+/// How many of `candles` open before the chart's end. A chart that ends earlier than the last one
+/// (bar replay) is not given what came after.
+fn before_end(candles: &[Kline], end_ms: Option<i64>) -> usize {
+    candles.partition_point(|candle| end_ms.is_none_or(|end| candle.open_time < end))
+}
+
 impl Held {
+    /// The answer for a chart ending at `end_ms` that needs nothing from the source.
+    fn answer(
+        &self,
+        end_ms: Option<i64>,
+        settle_ms: Option<i64>,
+        now_ms: i64,
+        folded: bool,
+    ) -> Option<Vec<Kline>> {
+        let count = before_end(&self.candles, end_ms);
+        // A candle folded from finer ones that the chart's end cuts through holds what came
+        // after that end, unless it was fetched for a chart ending there.
+        let cut = folded
+            && self.end_ms != end_ms
+            && self.candles[..count]
+                .last()
+                .zip(end_ms)
+                .is_some_and(|(newest, end)| newest.close_time >= end);
+        if cut {
+            return None;
+        }
+        // Final candles up to the chart's end, with one held past them, are the whole answer
+        // however long ago they came: a bar replay of a chart that was live is answered from
+        // memory, step after step.
+        let complete = settle_ms.is_some() && count < self.candles.len() && self.is_final(count);
+        let fresh = now_ms - self.fetched_at < TTL_MS && end_ms <= self.end_ms;
+        (complete || fresh).then(|| self.candles[..count].to_vec())
+    }
+
+    /// The open of the candle to ask the source from, for a chart ending at `end_ms`: the newest
+    /// held before it, or the first that may have changed if that is older. None when nothing held
+    /// opens before the end.
+    fn ask_from(&self, end_ms: Option<i64>) -> Option<i64> {
+        let newest = self.candles[..before_end(&self.candles, end_ms)].last()?;
+        Some(
+            self.unsettled_from
+                .map_or(newest.open_time, |from| from.min(newest.open_time)),
+        )
+    }
+
     /// Whether the oldest `count` candles are final.
     fn is_final(&self, count: usize) -> bool {
         let newest = count
@@ -121,17 +208,58 @@ impl SeriesHold {
 #[derive(Default)]
 pub(super) struct SeriesCache {
     entries: Mutex<HashMap<Slot, Weak<Entry>>>,
+    /// The slots somebody is asking the source for. Only the same ask is waited for: a chart that
+    /// reads another reach of the series is never behind it.
+    asks: Mutex<HashMap<Slot, Arc<Ask>>>,
 }
+
+/// Makes a series that starts elsewhere out of the candles held for it.
+type Reaching<'a> = &'a dyn Fn(&[Kline]) -> Reach;
 
 /// The cache as one consumer reads it: what it asks for, `hold` keeps.
 pub(super) struct Reader<'a> {
     cache: &'a SeriesCache,
     hold: &'a SeriesHold,
+    reach: Reaching<'a>,
+    folded: bool,
 }
 
 impl SeriesCache {
+    /// A reader that fetches the whole series for a chart that starts where none was held, unless
+    /// it is [`reaching`](Reader::reaching).
     pub(super) fn held_by<'a>(&'a self, hold: &'a SeriesHold) -> Reader<'a> {
-        Reader { cache: self, hold }
+        Reader {
+            cache: self,
+            hold,
+            reach: &|_| Reach::Whole,
+            folded: false,
+        }
+    }
+
+    /// The turn to ask the source for `slot`.
+    fn ask(&self, slot: &Slot) -> Arc<Ask> {
+        let mut asks = lock(&self.asks);
+        asks.retain(|_, ask| Arc::strong_count(ask) > 1);
+        Arc::clone(asks.entry(slot.clone()).or_default())
+    }
+
+    /// What is held of `slot`'s series for another start or bar length: the one asked last, and of
+    /// those the one that reaches furthest back.
+    fn relative(&self, slot: &Slot) -> Option<Held> {
+        let series = slot.series();
+        let relatives: Vec<Arc<Entry>> = lock(&self.entries)
+            .iter()
+            .filter(|(other, _)| *other != slot && other.series() == series)
+            .filter_map(|(_, entry)| entry.upgrade())
+            .collect();
+        relatives
+            .iter()
+            .map(|entry| lock(entry).clone())
+            .filter(|held| !held.candles.is_empty())
+            .max_by_key(|held| {
+                let first = held.candles.first().map(|candle| candle.open_time);
+                (held.fetched_at, std::cmp::Reverse(first))
+            })
     }
 
     /// Puts `fetched` in `slot`'s entry, a new one when nothing holds the old, and forgets the slots
@@ -183,7 +311,33 @@ impl SeriesCache {
     }
 }
 
-impl Reader<'_> {
+impl<'a> Reader<'a> {
+    /// The series' candles are folded from finer ones, so the chart's end decides what the one it
+    /// falls inside of holds. A venue's own candle is whole wherever the chart ends.
+    pub(super) fn folded(self, folded: bool) -> Self {
+        Self { folded, ..self }
+    }
+
+    /// Answers a chart that starts where no series is held out of one held for elsewhere.
+    pub(super) fn reaching(self, reach: Reaching<'a>) -> Self {
+        Self { reach, ..self }
+    }
+
+    /// What `slot` holds, which the consumer reads from now on.
+    fn held(&self, slot: &Slot) -> Option<Held> {
+        let entry = lock(&self.cache.entries)
+            .get(slot)
+            .and_then(Weak::upgrade)?;
+        // Before anything is asked of the source: a series it fails to extend is still read.
+        self.hold.keep(&slot.key, &entry);
+        Some(lock(&entry).clone())
+    }
+
+    fn keep(&self, slot: Slot, held: Held) {
+        let key = slot.key.clone();
+        self.hold.keep(&key, &self.cache.store(slot, held));
+    }
+
     /// The candles of `key` that open before the chart's end, oldest first. `all` fetches the whole
     /// series; `since(from)` the candles from the one opening at `from` on, and runs instead when
     /// an older part is already held. `settle_ms` is how long after a candle's close the source may
@@ -203,58 +357,76 @@ impl Reader<'_> {
             chart: chart.map(|chart| (chart.start_ms, chart.spacing_ms)),
         };
         let end_ms = chart.map(|chart| chart.end_ms);
-        // A chart that ends earlier than the last one (bar replay) is not given what came after.
-        let before_end = |candles: &[Kline]| {
-            candles.partition_point(|candle| end_ms.is_none_or(|end| candle.open_time < end))
+        let memory = |held: &Held| held.answer(end_ms, settle_ms, now_ms, self.folded);
+        // What memory answers waits for nobody.
+        if let Some(candles) = self.held(&slot).as_ref().and_then(memory) {
+            return Some(candles);
+        }
+        let came = Instant::now();
+        let ask = self.cache.ask(&slot);
+        let mut failed = lock(&ask);
+        // The one it waited for was not answered: nor is this, yet.
+        if failed.is_some_and(|at| at >= came) {
+            return None;
+        }
+        let answer = self.ask_source(&slot, end_ms, settle_ms, now_ms, all, since);
+        if answer.is_none() {
+            *failed = Some(Instant::now());
+        }
+        answer
+    }
+
+    /// [`candles`](Self::candles), with the turn to ask the source.
+    fn ask_source(
+        &self,
+        slot: &Slot,
+        end_ms: Option<i64>,
+        settle_ms: Option<i64>,
+        now_ms: i64,
+        all: impl FnOnce() -> Option<Vec<Kline>>,
+        since: impl FnOnce(i64) -> Option<Vec<Kline>>,
+    ) -> Option<Vec<Kline>> {
+        let fetched = |candles: Vec<Kline>| Held {
+            unsettled_from: settle_ms
+                .and_then(|settle| first_unsettled(&candles, settle, now_ms, end_ms)),
+            candles,
+            end_ms,
+            fetched_at: now_ms,
         };
-        let known = lock(&self.cache.entries).get(&slot).and_then(Weak::upgrade);
-        let held = known.map(|entry| {
-            // Before anything is asked of the source: a series it fails to extend is still read.
-            self.hold.keep(key, &entry);
-            lock(&entry).clone()
-        });
-        let extended = match held {
-            // Final candles up to the chart's end, with one held past them, are the whole answer
-            // however long ago they came: a bar replay of a chart that was live is answered from
-            // memory, step after step.
-            Some(mut held)
-                if settle_ms.is_some()
-                    && before_end(&held.candles) < held.candles.len()
-                    && held.is_final(before_end(&held.candles)) =>
-            {
-                held.candles.truncate(before_end(&held.candles));
-                return Some(held.candles);
-            }
-            Some(mut held) if now_ms - held.fetched_at < TTL_MS && end_ms <= held.end_ms => {
-                held.candles.truncate(before_end(&held.candles));
-                return Some(held.candles);
-            }
-            Some(held) => match held.candles[..before_end(&held.candles)].last() {
-                Some(newest) => {
-                    // From the first that may have changed, if that is older than the newest.
-                    let from = held
-                        .unsettled_from
-                        .map_or(newest.open_time, |from| from.min(newest.open_time));
-                    splice(held.candles, since(from)?, from)
-                }
-                None => None,
+        // This chart's own series, or the one held for another that this one's is made of.
+        let (held, relative) = match self.held(slot) {
+            Some(own) => (Some(own), false),
+            None => (self.cache.relative(slot), true),
+        };
+        let current = match held {
+            Some(held) => match held.answer(end_ms, settle_ms, now_ms, self.folded) {
+                Some(answer) if !relative => return Some(answer),
+                // As old as it was: what is made of it is refreshed when it would have been.
+                Some(_) => Some(held),
+                None => match held.ask_from(end_ms) {
+                    Some(from) => splice(held.candles, since(from)?, from).map(fetched),
+                    None => None,
+                },
             },
             None => None,
         };
-        let mut candles = match extended {
-            Some(candles) => candles,
-            None => all()?,
+        // Only once it is up to this chart's end is a relative cut or added to: how far back it
+        // is to reach is counted from there, as by a fetch of the whole series.
+        let current = match current {
+            Some(current) if relative => match (self.reach)(&current.candles) {
+                Reach::Series(candles) => Some(Held { candles, ..current }),
+                Reach::Whole => None,
+                Reach::Failed => return None,
+            },
+            current => current,
         };
-        let fetched = Held {
-            candles: candles.clone(),
-            end_ms,
-            fetched_at: now_ms,
-            unsettled_from: settle_ms
-                .and_then(|settle| first_unsettled(&candles, settle, now_ms, end_ms)),
+        let current = match current {
+            Some(current) => current,
+            None => fetched(all()?),
         };
-        self.hold.keep(key, &self.cache.store(slot, fetched));
-        candles.truncate(before_end(&candles));
-        Some(candles)
+        let answer = current.candles[..before_end(&current.candles, end_ms)].to_vec();
+        self.keep(slot.clone(), current);
+        Some(answer)
     }
 }
 
@@ -384,6 +556,46 @@ mod tests {
             .candles(&key(), chart(120), SETTLE, SEEDED + 1, never, no_tail)
             .unwrap();
         assert_eq!(closes(&answer), [(0, 1.0), (60, 1.0)]);
+    }
+
+    /// A replay that stops inside a candle folded from finer ones must not read what came after:
+    /// the same series on another chart that reached further holds the whole candle.
+    #[test]
+    fn a_folded_candle_the_chart_ends_inside_is_asked_for_again() {
+        let (cache, hold) = seeded();
+        // The candle from 60 to 119, from one held for the chart that ran to 180.
+        let half = |from| {
+            assert_eq!(from, 60);
+            Some(candles(&[60], 9.0))
+        };
+        let answer = cache
+            .held_by(&hold)
+            .folded(true)
+            .candles(&key(), chart(90), SETTLE, SEEDED + 1, never, half)
+            .unwrap();
+        assert_eq!(closes(&answer), [(0, 1.0), (60, 9.0)]);
+        // Asked again for the same end, it is what was fetched for it.
+        let again = cache
+            .held_by(&hold)
+            .folded(true)
+            .candles(&key(), chart(90), SETTLE, SEEDED + 2, never, no_tail)
+            .unwrap();
+        assert_eq!(again, answer);
+    }
+
+    #[test]
+    fn a_venues_own_candle_and_a_folded_one_that_closed_are_read_from_memory() {
+        let (cache, hold) = seeded();
+        // A venue's own candle is whole wherever the chart ends; a folded one that closed by the
+        // chart's end is not cut.
+        for (folded, end) in [(false, 90), (true, 120)] {
+            let answer = cache
+                .held_by(&hold)
+                .folded(folded)
+                .candles(&key(), chart(end), SETTLE, SEEDED + 1, never, no_tail)
+                .unwrap();
+            assert_eq!(answer.len(), 2);
+        }
     }
 
     #[test]
@@ -615,5 +827,225 @@ mod tests {
         assert_eq!(cache.live(), 2, "kept while the replay goes on");
         hold.settle();
         assert_eq!(cache.live(), 1);
+    }
+
+    /// A chart that starts at `start_ms`, bars `spacing_ms` long.
+    fn from(start_ms: i64, spacing_ms: i64) -> Option<ChartSpan> {
+        Some(ChartSpan {
+            start_ms,
+            end_ms: 180,
+            spacing_ms,
+        })
+    }
+
+    fn no_reach(_: &[Kline]) -> Reach {
+        panic!("nothing held is of this series")
+    }
+
+    #[test]
+    fn a_chart_that_starts_elsewhere_is_answered_from_the_candles_held() {
+        let (cache, hold) = seeded();
+        let older = |held: &[Kline]| {
+            let mut all = candles(&[-60], 1.0);
+            all.extend_from_slice(held);
+            Reach::Series(all)
+        };
+        let answer = cache
+            .held_by(&hold)
+            .reaching(&older)
+            .candles(&key(), from(-60, 60), SETTLE, SEEDED + 1, never, no_tail)
+            .unwrap();
+        assert_eq!(
+            closes(&answer),
+            [(-60, 1.0), (0, 1.0), (60, 1.0), (120, 1.0)]
+        );
+        // The hold reads the new view, so what it was made of is released.
+        assert_eq!(cache.live(), 1);
+    }
+
+    /// What was made of an older answer is refreshed as that one would have been.
+    #[test]
+    fn a_series_made_of_a_stale_one_gets_its_newest_candles() {
+        let (cache, hold) = seeded();
+        let cut = |held: &[Kline]| Reach::Series(held[1..].to_vec());
+        let tail = |from| {
+            assert_eq!(from, 120);
+            Some(candles(&[120], 2.0))
+        };
+        let answer = cache
+            .held_by(&hold)
+            .reaching(&cut)
+            .candles(&key(), from(60, 60), SETTLE, LATER, never, tail)
+            .unwrap();
+        assert_eq!(closes(&answer), [(60, 1.0), (120, 2.0)]);
+    }
+
+    /// A series held for a chart that ends earlier (bar replay) is brought up to the new end
+    /// before it is cut: it reaches back as far as a fetch of the new ask, not further.
+    #[test]
+    fn a_series_held_short_of_the_end_is_brought_up_to_it_before_it_is_cut() {
+        let (cache, hold) = seeded();
+        // The newest two before the chart's end, as a fetch by count gives them.
+        let newest_two =
+            |held: &[Kline]| Reach::Series(held[held.len().saturating_sub(2)..].to_vec());
+        let chart = Some(ChartSpan {
+            start_ms: 60,
+            end_ms: 360,
+            spacing_ms: 60,
+        });
+        let tail = |from| {
+            assert_eq!(from, 120);
+            Some(candles(&[120, 180, 240, 300], 2.0))
+        };
+        let answer = cache
+            .held_by(&hold)
+            .reaching(&newest_two)
+            .candles(&key(), chart, SETTLE, LATER, never, tail)
+            .unwrap();
+        assert_eq!(closes(&answer), [(240, 2.0), (300, 2.0)]);
+    }
+
+    #[test]
+    fn what_no_held_series_can_make_is_fetched_whole() {
+        let (cache, hold) = seeded();
+        let answer = cache
+            .held_by(&hold)
+            .reaching(&|_| Reach::Whole)
+            .candles(
+                &key(),
+                from(-60, 60),
+                SETTLE,
+                SEEDED + 1,
+                || Some(candles(&[-60, 0], 2.0)),
+                no_tail,
+            )
+            .unwrap();
+        assert_eq!(closes(&answer), [(-60, 2.0), (0, 2.0)]);
+    }
+
+    #[test]
+    fn older_candles_the_source_did_not_give_are_not_made_up_for() {
+        let (cache, hold) = seeded();
+        let answer = cache.held_by(&hold).reaching(&|_| Reach::Failed).candles(
+            &key(),
+            from(-60, 60),
+            SETTLE,
+            SEEDED + 1,
+            never,
+            no_tail,
+        );
+        assert_eq!(answer, None);
+    }
+
+    #[test]
+    fn intrabars_are_not_made_of_a_series_of_its_own_length() {
+        let (cache, hold) = seeded();
+        // The chart's bars are longer than the series' minute candles.
+        let answer = cache
+            .held_by(&hold)
+            .reaching(&no_reach)
+            .candles(
+                &key(),
+                from(0, 120_000),
+                SETTLE,
+                SEEDED + 1,
+                || Some(candles(&[0], 2.0)),
+                no_tail,
+            )
+            .unwrap();
+        assert_eq!(closes(&answer), [(0, 2.0)]);
+    }
+
+    /// How many consumers have, or wait for, the turn to ask for `slot`.
+    fn askers(cache: &SeriesCache, slot: &Slot) -> usize {
+        lock(&cache.asks)
+            .get(slot)
+            .map_or(0, |ask| Arc::strong_count(ask) - 1)
+    }
+
+    /// Asks for one series from two threads, the second while the first's fetch is going on, which
+    /// `fetched` answers. Gives both answers; the second may ask the source for nothing.
+    fn asked_twice_at_once(
+        cache: &SeriesCache,
+        fetched: Option<Vec<Kline>>,
+    ) -> [Option<Vec<Kline>>; 2] {
+        let slot = Slot {
+            key: key(),
+            chart: Some((0, 60)),
+        };
+        let (first, second) = (SeriesHold::default(), SeriesHold::default());
+        let (asking, asked) = std::sync::mpsc::channel();
+        std::thread::scope(|scope| {
+            let one = scope.spawn(|| {
+                let all = || {
+                    asking.send(()).unwrap();
+                    while askers(cache, &slot) < 2 {
+                        std::thread::yield_now();
+                    }
+                    fetched
+                };
+                cache
+                    .held_by(&first)
+                    .candles(&key(), chart(180), SETTLE, SEEDED, all, no_tail)
+            });
+            asked.recv().unwrap();
+            let other = scope.spawn(|| {
+                cache
+                    .held_by(&second)
+                    .candles(&key(), chart(180), SETTLE, SEEDED, never, no_tail)
+            });
+            [one.join().unwrap(), other.join().unwrap()]
+        })
+    }
+
+    #[test]
+    fn two_asking_at_once_fetch_once() {
+        let cache = SeriesCache::default();
+        let [first, second] = asked_twice_at_once(&cache, Some(candles(&[0, 60], 1.0)));
+        assert_eq!(first, Some(candles(&[0, 60], 1.0)));
+        assert_eq!(second, first);
+    }
+
+    /// A short fetch is never behind a long one of the same series for another chart.
+    #[test]
+    fn a_chart_that_reads_another_reach_does_not_wait() {
+        let cache = SeriesCache::default();
+        let (long, short) = (SeriesHold::default(), SeriesHold::default());
+        let answer = cache.held_by(&long).candles(
+            &key(),
+            from(-60, 60),
+            SETTLE,
+            SEEDED,
+            // Asked while the long one is out: it would never come back if it waited.
+            || {
+                let other = cache.held_by(&short).candles(
+                    &key(),
+                    from(0, 60),
+                    SETTLE,
+                    SEEDED,
+                    || Some(candles(&[0], 1.0)),
+                    no_tail,
+                );
+                assert_eq!(other, Some(candles(&[0], 1.0)));
+                Some(candles(&[-60, 0], 1.0))
+            },
+            no_tail,
+        );
+        assert_eq!(answer, Some(candles(&[-60, 0], 1.0)));
+    }
+
+    #[test]
+    fn a_failure_is_shared_with_whoever_waited_and_no_longer() {
+        let cache = SeriesCache::default();
+        assert_eq!(asked_twice_at_once(&cache, None), [None, None]);
+        let later = cache.held_by(&SeriesHold::default()).candles(
+            &key(),
+            chart(180),
+            SETTLE,
+            SEEDED,
+            || Some(candles(&[0], 1.0)),
+            no_tail,
+        );
+        assert_eq!(later, Some(candles(&[0], 1.0)));
     }
 }

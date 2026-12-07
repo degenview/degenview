@@ -4,9 +4,10 @@
 
 use crate::clock::now_ms;
 use crate::i18n::tr;
+use crate::model::drawings::synced::{Scope, SyncedDrawing};
 use crate::model::tradingview::Library;
 use crate::model::tradingview::plan::{
-    self, Mappings, Placements, Plan, Selection, Summary, Taken,
+    self, Mappings, Placements, Plan, PlannedShared, Selection, Summary, Taken,
 };
 use crate::model::watchlist::new_id;
 use crate::model::{ChartAppearance, SavedView};
@@ -34,7 +35,7 @@ pub struct Order {
 
 /// The names an import must not take over, and the look a new chart gets.
 pub fn surroundings(targets: &Targets) -> (Taken, ChartAppearance) {
-    let (layouts, base) = {
+    let (layouts, base, drawings) = {
         let store = degenview_market_core::lock::lock(&targets.store);
         (
             store
@@ -43,6 +44,7 @@ pub fn surroundings(targets: &Targets) -> (Taken, ChartAppearance) {
                 .map(|view| view.name)
                 .collect(),
             store.default_chart_template().look.unwrap_or_default(),
+            store.known_synced_ids().unwrap_or_default(),
         )
     };
     let watchlists = degenview_market_core::lock::lock(&targets.watchlist)
@@ -58,6 +60,7 @@ pub fn surroundings(targets: &Targets) -> (Taken, ChartAppearance) {
             layouts,
             watchlists,
             scripts,
+            drawings,
         },
         base,
     )
@@ -135,10 +138,12 @@ fn add_layouts(
     scripts: &HashMap<String, String>,
     summary: &mut Summary,
 ) {
-    let added: Vec<SavedView> = plan
-        .layouts
-        .iter()
-        .filter(|layout| !layout.charts.is_empty())
+    let planned = || {
+        plan.layouts
+            .iter()
+            .filter(|layout| !layout.charts.is_empty())
+    };
+    let added: Vec<SavedView> = planned()
         .map(|layout| {
             let mut charts = layout.charts.clone();
             // An applied script of the account's own now has a script in the library.
@@ -169,11 +174,38 @@ fn add_layouts(
     if added.is_empty() {
         return;
     }
-    let written = {
+    // Synced drawings are rows of their own, filed by the new layout's id.
+    let row = |scope: Scope, shared: &PlannedShared| SyncedDrawing {
+        id: shared.drawing.stored_id(),
+        scope,
+        market: shared.market.clone(),
+        z: shared.z,
+        drawing: shared.drawing.clone(),
+    };
+    let mut rows: Vec<SyncedDrawing> = added
+        .iter()
+        .zip(planned())
+        .flat_map(|(view, layout)| {
+            let scope = Scope::Layout(view.id);
+            layout.shared.iter().map(move |shared| row(scope, shared))
+        })
+        .collect();
+    rows.extend(
+        plan.global
+            .drawings
+            .iter()
+            .map(|shared| row(Scope::Global, shared)),
+    );
+    let (written, shared_written) = {
         let store = degenview_market_core::lock::lock(&targets.store);
         let mut views = store.saved_views();
         views.extend(added.iter().cloned());
-        store.replace_saved_views(&views)
+        let written = store.replace_saved_views(&views);
+        let shared_written = match &written {
+            Ok(()) => store.put_synced_drawings(&rows),
+            Err(_) => Ok(()),
+        };
+        (written, shared_written)
     };
     match written {
         Ok(()) => {
@@ -184,5 +216,9 @@ fn add_layouts(
             summary.drawings = plan.drawing_count();
         }
         Err(error) => summary.failures.push(failed(tr!("Saved layouts"), error)),
+    }
+    if let Err(error) = shared_written {
+        summary.drawings = summary.drawings.saturating_sub(rows.len());
+        summary.failures.push(failed(tr!("Drawings"), error));
     }
 }

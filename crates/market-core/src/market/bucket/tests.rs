@@ -1267,6 +1267,49 @@ mod forex {
         series(start, HALF_HOUR, (hours * 2) as usize)
     }
 
+    /// Yahoo's bars: 1, 5, 15 and 30 minutes and a day dated by the trading day it belongs to.
+    #[test]
+    fn a_provider_that_dates_its_days_by_the_trading_day_gives_days_and_the_rest_fold_from_it() {
+        let natives = [
+            tf(1, TimeUnit::Minute),
+            tf(5, TimeUnit::Minute),
+            tf(15, TimeUnit::Minute),
+            tf(30, TimeUnit::Minute),
+            Timeframe::DAY_1,
+        ];
+        let base = |target| GRID.fold_base(target, &natives);
+        assert_eq!(base(Timeframe::DAY_1), Some(Timeframe::DAY_1));
+        assert_eq!(base(Timeframe::WEEK_1), Some(Timeframe::DAY_1));
+        assert_eq!(base(Timeframe::MONTH_1), Some(Timeframe::DAY_1));
+        assert_eq!(base(tf(3, TimeUnit::Day)), Some(Timeframe::DAY_1));
+        assert_eq!(base(Timeframe::HOUR_4), Some(tf(30, TimeUnit::Minute)));
+        assert_eq!(base(Timeframe::HOUR_1), Some(tf(30, TimeUnit::Minute)));
+        // Without a day of its own the days still come from half hours, as Tiingo's do.
+        assert_eq!(
+            GRID.fold_base(Timeframe::DAY_1, &natives[..4]),
+            Some(tf(30, TimeUnit::Minute))
+        );
+    }
+
+    #[test]
+    fn days_dated_by_their_trading_day_make_a_week_from_monday_to_friday() {
+        // Monday 2 to Friday 6 November 2026, then the next Monday.
+        let days: Vec<Kline> = [2, 3, 4, 5, 6, 9]
+            .iter()
+            .enumerate()
+            .map(|(index, date)| candle(at(2026, 11, *date, 0, 0), DAY_MS, 100.0 + index as f64))
+            .collect();
+        let weeks = GRID.fold(&days, Timeframe::WEEK_1, false);
+        // A week opens with its first trading day, the evening before it.
+        let dated: Vec<i64> = weeks
+            .iter()
+            .map(|week| GRID.dated_ms(week.open_time))
+            .collect();
+        assert_eq!(dated, [at(2026, 11, 2, 0, 0), at(2026, 11, 9, 0, 0)]);
+        // Friday's close (its price 104 and 1) closes the week.
+        assert_eq!((weeks[0].open, weeks[0].close), (100.0, 105.0));
+    }
+
     #[test]
     fn four_hour_candles_anchor_at_five_in_the_evening_new_york_time() {
         let four = tf(4, TimeUnit::Hour);
@@ -1415,10 +1458,17 @@ mod forex {
     }
 
     #[test]
-    fn only_half_hours_and_finer_lengths_that_divide_the_hour_fold_on_the_forex_day() {
+    fn only_a_day_and_lengths_that_divide_the_hour_fold_on_the_forex_day() {
         let thirty = tf(30, TimeUnit::Minute);
+        // A day in the provider's list is dated by the trading day: one cut on the UTC clock is
+        // left out of the list (Tiingo's), and the day then folds from half hours.
         assert_eq!(
             GRID.fold_base(Timeframe::DAY_1, &[thirty, Timeframe::DAY_1]),
+            Some(Timeframe::DAY_1)
+        );
+        assert_eq!(GRID.fold_base(Timeframe::DAY_1, &[thirty]), Some(thirty));
+        assert_eq!(
+            GRID.fold_base(Timeframe::HOUR_4, &[thirty, Timeframe::DAY_1]),
             Some(thirty)
         );
         assert_eq!(

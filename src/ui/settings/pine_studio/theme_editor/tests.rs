@@ -308,7 +308,7 @@ fn the_tabs_take_the_whole_width_and_the_search_sits_under_them() {
         let search = rig
             .screen
             .ctx
-            .read_response(Id::new("editor-theme-search"))
+            .read_response(Id::unique("editor-theme-search"))
             .unwrap_or_else(|| panic!("a search field at {width}"));
         // The editor's column is at most the page less its two insets; the search spans nearly
         // all of what there is, which it cannot while it shares a row with the tabs.

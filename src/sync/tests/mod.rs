@@ -9,4 +9,5 @@ mod perf;
 mod portfolio;
 mod replay;
 mod script;
+mod synced;
 mod theme;

@@ -127,6 +127,10 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   `docs/drawing-tools.md`), so the tools list, add, edit and remove on that market. Plan from `ChartWorkspace::chart_data` with `mcp::chart::data`, commit via
   `apply_planned_drawings` (pointer's path, one undo step); tool threads never read `Chart.drawings`
   or `Chart.candles`. Validate in `mcp::chart::drawings` before queueing; never edit a locked drawing.
+  Some of that list is shared with other charts: each drawing function calls
+  `follow_shared_drawings` first (the app refreshes tabs after the MCP tick), `DrawingInfo::sync`
+  reports the mode, new drawings take the user's setting, and removal questions say what other
+  charts lose. See [Shared drawings](../drawing-tools.md#shared-drawings).
 - `degenview_get_candles` returns the market's own candles, not constructed bars. Indicator readings
   use the drawn bars (`ChartWorkspace::constructed_bars` for Heikin Ashi, Renko etc.), never raw
   candles.

@@ -35,6 +35,7 @@ impl ChartWorkspace {
             fib_tool: self.tools.prefs.fib_tool,
             magnet: self.tools.prefs.magnet,
             keep_drawing: self.tools.prefs.keep_drawing,
+            drawing_sync: self.tools.prefs.sync,
             hide_all: self.tools.hide_all,
             all_locked,
             has_drawings,
@@ -69,6 +70,7 @@ impl ChartWorkspace {
                 ToolSidebarAction::ToggleKeepDrawing => {
                     self.tools.prefs.keep_drawing = !self.tools.prefs.keep_drawing
                 }
+                ToolSidebarAction::SetDrawingSync(reach) => self.tools.prefs.sync = reach,
                 ToolSidebarAction::ToggleHideAll => self.tools.hide_all = !self.tools.hide_all,
                 ToolSidebarAction::ToggleLockAll => {
                     let (_, all_locked) = self.drawing_lock_state();
@@ -82,7 +84,7 @@ impl ChartWorkspace {
                 ToolSidebarAction::ToggleFavorite(item) => self.toggle_favorite(item),
             }
         }
-        self.save_drawing_prefs();
+        self.sync_drawing_prefs();
         actions
     }
 
@@ -292,7 +294,7 @@ mod tests {
         workspace.tools.choose_cursor(CursorMode::Arrow);
         assert!(!workspace.tools.zoom_armed);
         // Saved with the strip's options, so the next tab starts on it.
-        workspace.save_drawing_prefs();
+        workspace.sync_drawing_prefs();
         assert_eq!(
             workspace.drawing_templates().prefs().cursor,
             CursorMode::Arrow
@@ -363,7 +365,7 @@ mod tests {
             workspace.tools.selection().is_none(),
             "nothing stays picked"
         );
-        workspace.save_drawing_prefs();
+        workspace.sync_drawing_prefs();
         assert_eq!(
             workspace.drawing_templates().prefs().cursor,
             CursorMode::Dot,
@@ -392,7 +394,7 @@ mod tests {
         let _ = workspace.drawing_templates();
         assert!(workspace.tools.values_tooltip());
         workspace.tools.toggle_values_tooltip();
-        workspace.save_drawing_prefs();
+        workspace.sync_drawing_prefs();
         assert!(!workspace.drawing_templates().prefs().values_tooltip);
     }
 }

@@ -81,7 +81,7 @@ impl ChartWorkspace {
         let market = (mode == Mode::Book)
             .then(|| self.focused_depth_market())
             .flatten();
-        let id = egui::Id::new(("market-flow", self.id));
+        let id = egui::Id::unique(("market-flow", self.id));
         let pane = &mut self.market_flow;
         if mode == Mode::Book {
             pane.view.book.follow(market.as_ref());

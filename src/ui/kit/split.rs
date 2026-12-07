@@ -247,7 +247,7 @@ mod tests {
                 let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                     show(
                         ui,
-                        Id::new("t"),
+                        Id::unique("t"),
                         spec,
                         &mut state,
                         |ui| {

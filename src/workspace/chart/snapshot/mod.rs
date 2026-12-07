@@ -227,7 +227,7 @@ impl ChartWorkspace {
         let mut drawings = if hidden {
             Vec::new()
         } else {
-            chart.drawings.clone()
+            chart.drawings.to_vec()
         };
         // No drawing, so hiding those leaves it on the chart.
         drawings.extend(chart.chart.measure_drawing());
@@ -537,7 +537,7 @@ impl ChartWorkspace {
             // the progress sits over it instead of under it.
             ui::chart::notice::show_progress(
                 ctx,
-                Id::new(("snapshot-progress", self.id)),
+                Id::unique(("snapshot-progress", self.id)),
                 &text,
                 self.context.notice.is_some(),
             );
@@ -554,7 +554,7 @@ impl ChartWorkspace {
             ]);
             let outcome = kit::alert(
                 ctx,
-                Id::new(("snapshot-consent", self.id)),
+                Id::unique(("snapshot-consent", self.id)),
                 &kit::Alert {
                     icon: Icon::ShareUp,
                     tint: kit::ORANGE,
@@ -574,7 +574,7 @@ impl ChartWorkspace {
         if let Some(waiting) = &self.snapshot.retry {
             let outcome = kit::alert(
                 ctx,
-                Id::new(("snapshot-retry", self.id)),
+                Id::unique(("snapshot-retry", self.id)),
                 &kit::Alert {
                     icon: Icon::TriangleFill,
                     tint: kit::ORANGE,

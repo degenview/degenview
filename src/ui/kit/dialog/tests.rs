@@ -46,7 +46,7 @@ impl Rig {
         let mut outcome = None;
         let mut output = self.ctx.run_ui(raw, |ui| {
             if let Some(dialog) = dialog {
-                outcome = show(ui.ctx(), Id::new(ID), dialog, |_| {});
+                outcome = show(ui.ctx(), Id::unique(ID), dialog, |_| {});
             }
         });
         output.textures_delta.clear();
@@ -62,14 +62,14 @@ impl Rig {
 
     fn rect(&self, name: &str) -> Rect {
         self.ctx
-            .read_response(Id::new(ID).with(name))
+            .read_response(Id::unique(ID).with(name))
             .unwrap_or_else(|| panic!("{name} was drawn"))
             .rect
     }
 
     fn focused(&self, name: &str) -> bool {
         self.ctx
-            .memory(|memory| memory.has_focus(Id::new(ID).with(name)))
+            .memory(|memory| memory.has_focus(Id::unique(ID).with(name)))
     }
 
     fn key(&mut self, key: Key, dialog: &Dialog) -> Option<Outcome> {
@@ -129,8 +129,8 @@ fn cancel_and_the_action_sit_side_by_side_with_the_action_on_the_right() {
 fn the_card_keeps_its_width_and_settles_in_height() {
     let area = |rig: &Rig| {
         rig.ctx
-            .memory(|memory| memory.area_rect(Id::new(ID).with("Modal")))
-            .or_else(|| rig.ctx.memory(|memory| memory.area_rect(Id::new(ID))))
+            .memory(|memory| memory.area_rect(Id::unique(ID).with("Modal")))
+            .or_else(|| rig.ctx.memory(|memory| memory.area_rect(Id::unique(ID))))
             .expect("the dialog was laid out")
     };
     let short = Dialog {
@@ -283,7 +283,11 @@ fn a_notice_has_one_button_and_enter_dismisses_it() {
     };
     let mut rig = Rig::new();
     rig.settle(&dialog);
-    assert!(rig.ctx.read_response(Id::new(ID).with("dismiss")).is_none());
+    assert!(
+        rig.ctx
+            .read_response(Id::unique(ID).with("dismiss"))
+            .is_none()
+    );
     assert_eq!(rig.key(Key::Enter, &dialog), Some(Outcome::Accepted));
 }
 
@@ -361,7 +365,7 @@ fn a_dialog_draws_in_the_pseudo_locale() {
             let mut last = None;
             for _ in 0..5 {
                 last = Some(screen.run(Vec::new(), |ui| {
-                    show(ui.ctx(), Id::new(ID), &dialog, |_| {});
+                    show(ui.ctx(), Id::unique(ID), &dialog, |_| {});
                 }));
             }
             let frame = last.expect("ran");
@@ -488,7 +492,7 @@ fn gallery_of_the_dialogs() {
             for _ in 0..5 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     theme::sync(ui.ctx());
-                    show(ui.ctx(), Id::new(ID), dialog, |_| {});
+                    show(ui.ctx(), Id::unique(ID), dialog, |_| {});
                 }));
             }
             screen.save(

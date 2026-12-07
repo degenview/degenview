@@ -177,7 +177,7 @@ pub fn show(
         theme::text_secondary(),
     );
 
-    let search_id = Id::new(("font-search", salt));
+    let search_id = Id::unique(("font-search", salt));
     let saved = match status {
         FontStatus::Missing(name) | FontStatus::Failed(name, _) | FontStatus::Loading(name) => {
             Some(name.as_str())
@@ -296,7 +296,7 @@ pub fn show(
                     }
                 }
             });
-            state.scroll = output.state.offset.y;
+            state.scroll = output.state.clamped_offset().y;
             if accept
                 && chosen.is_none()
                 && rows

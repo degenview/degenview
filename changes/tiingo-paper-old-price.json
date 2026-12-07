@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "Paper orders on Tiingo pairs no longer fill on a price that is minutes old.",
+      "de": "Paper-Orders auf Tiingo-Paaren werden nicht mehr zu einem minutenalten Preis ausgeführt.",
+      "es": "Las órdenes simuladas en pares de Tiingo ya no se ejecutan a un precio de hace varios minutos.",
+      "ru": "Бумажные заявки по парам Tiingo больше не исполняются по цене многоминутной давности.",
+      "zh": "Tiingo 货币对的模拟订单不再按几分钟前的旧价格成交。"
+    }
+  }
+]
