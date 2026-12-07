@@ -177,22 +177,25 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   dominances. Measured 2026-11-21 to 2026-12-07: the daily reading is stamped at some hour of the
   day (10:10 UTC on 11-18 to 20, 00:55 on 11-30).
 - **What a candle is made of: one rule** (`crypto_cap/plan.rs`). Every candle, open or closed, is built
-  from the finest readings that cover it, and never from two spacings. The series is cut at fixed candle
-  starts into a stretch of five-minute readings (the newest), a stretch of hourly ones and, for a chart
-  of days or more, the daily readings before them (a chart of hours never reads days). A cut is the
-  first candle start at or after the start of the window before the one that holds now, on the
-  grid of its spacing (`plan::region_start`), so it **moves only when a window begins** (every 6.9 days
-  for five minutes, 83 days for hours) and never with each refresh. A candle therefore keeps the
-  spacing it was built from for at least a window after it starts: a week at five minutes, eleven
-  weeks at one hour, through its close and a restart of the app. Resolution changes once, at that far
-  boundary, and only for a candle that is a week or more old; until then a closed day is the five-minute
-  readings' (its high and low include the 03:00 reading the day's daily snapshot never saw), and
-  once its readings are past the five-minute stretch the hourly ones'. After eleven weeks a day is
-  CoinMarketCap's daily snapshot reading or readings in that UTC day: few samples for an open, high, low
-  and close. A stretch whose readings cannot be read (a failed request with nothing kept, an answer with
-  no readings) is left to the next coarser spacing, whole, with no error; the oldest stretch failing is
-  the chart's error. A candle open for longer than the newest windows reach (a year) is the coarse
-  readings' whole.
+  from the finest readings that cover it, and never from two spacings. A spacing makes candles of a
+  length only if the longest of them (a month is 31 days, a quarter 92, a year 366) **fits in one
+  window of its grid** (`plan::fits`): five-minute readings for candles of up to six days (a day, 4h),
+  hourly readings up to eleven weeks (a week, a month, two months), daily readings beyond (a quarter,
+  a year); a chart of hours never reads days. The series is cut at fixed candle starts into a stretch
+  of each spacing it uses, newest finest. A cut is the first candle start at or after the start of the
+  window before the one that holds now, on the grid of its spacing (`plan::region_start`), so it
+  **moves only when a window begins** (every 6.9 days for five minutes, 83 days for hours), never with
+  each refresh, and because the longest candle fits in a window the candle open at any time began
+  after the cut: its spacing never changes while it is open. A closed candle keeps its spacing for at
+  least a window less its own length: five days for a day of five-minute readings, eleven weeks for a
+  week of hourly ones, through a restart of the app; the walk-the-clock test
+  (`no_candle_changes_its_spacing_while_open_and_a_closed_one_keeps_it_for_a_window_less_its_length`)
+  checks 1D to 12M. Until then a closed day is the five-minute readings' (its high and low include the
+  03:00 reading the daily snapshot never saw); after, the hourly ones', and a day older than the hourly
+  stretch is CoinMarketCap's daily snapshot reading or readings in that UTC day: few samples for an
+  open, high, low and close. A stretch whose readings cannot be read (a failed request with nothing
+  kept, an answer with no readings) is left to the next coarser spacing, whole, with no error; the
+  oldest stretch failing is the chart's error.
 - **`USDT.D`** is Tether's market cap over the whole market's. The global reading has no figure of
   Tether, so its own history is read from the same website, `/data-api/v3/cryptocurrency/historical?id=825&convertId=2781`
   (hourly or daily points only: five minutes answers an error; the `v3.1` path ignores the time
@@ -215,6 +218,12 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   5 and 30 minutes, a failed request served from what was kept however old. The first candle of a
   series whose first window does not reach the start of the history (2013-04-29) is left out: the
   window cut it. No older-history paging (`Candles::Newest`).
+- **Cost of a chart** (counted 2026-12-08, 500 candles): a cold start asks 1 window of five-minute
+  readings for a 5m chart, 3 for 1h, 5 for 1D and 1W, and 8 for `USDT.D` at 1D (Tether's hourly and
+  daily windows added), which at one request a second is the seconds the first picture takes. After that
+  only the window still filling is asked again (once a minute at five minutes, every five at hours, every
+  half hour at days): about one request a refresh. A chart's windows are kept per window, so a second
+  chart of another index or length shares most of them.
 - **One request a second** (`Pace::CryptoCap`, `rate_limit::crypto_cap`) on a lane of its own
   (`work_queue`), so charts of these markets refresh slowly like CoinGecko's. Prices for a watchlist
   come from the same kept readings (`QuoteSource`: the newest reading and the one a day before it,

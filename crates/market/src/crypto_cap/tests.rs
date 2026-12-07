@@ -459,11 +459,21 @@ fn a_chart_of_days_reads_each_candle_at_the_resolution_of_its_stretch() {
 }
 
 #[test]
-fn a_candle_of_a_week_is_open_from_monday_and_made_of_five_minutes() {
+fn a_candle_of_a_week_is_open_from_monday_and_made_of_hours_never_of_five_minutes() {
     // Thursday noon, three days into the week of Monday 2026-11-16.
     let now = NOW + 3 * DAY_MS;
     let monday = bucket_start_ms(Timeframe::parse("1W").unwrap(), now);
     assert_eq!(monday, NOW - NOW.rem_euclid(DAY_MS));
+    // A week is longer than a window of five-minute readings holds, so it is read hourly whole.
+    let (rig, _) = rig_at((now - NOW) / 60_000);
+    serve_all(&rig, now - 500 * DAY_MS, now);
+    fetch(&rig, "TOTAL", "1W", 4).expect("candles");
+    assert!(
+        !rig.http
+            .urls()
+            .iter()
+            .any(|url| url.contains("interval=5m&"))
+    );
     let candles = chart_at("TOTAL", "1W", 4, now);
     let week = candles.last().unwrap();
     assert_eq!(week.open_time, monday);
@@ -471,6 +481,40 @@ fn a_candle_of_a_week_is_open_from_monday_and_made_of_five_minutes() {
     // The highest reading since Monday: the spike of Thursday's 03:00 reading.
     assert_eq!(week.high, total_at(monday + 3 * DAY_MS + 3 * HOUR_MS));
     assert_eq!(candles[candles.len() - 2].open_time, monday - 7 * DAY_MS);
+}
+
+/// How many requests a chart asks of a cold start, and then of a refresh a minute and a half on.
+fn requests_of(text: &str, timeframe: &str, count: usize) -> (usize, usize) {
+    let rig = Rig::new();
+    let from = NOW - (count as i64 + 2) * Timeframe::parse(timeframe).unwrap().nominal_ms();
+    serve_all(&rig, from, NOW);
+    serve_tether(&rig, from, NOW);
+    serve_tether_days(&rig, from, NOW, 170e9);
+    fetch(&rig, text, timeframe, count).expect("candles");
+    let cold = rig.http.urls().len();
+    rig.clock.advance(Duration::from_secs(90));
+    serve_all(&rig, from, NOW + 90_000);
+    serve_tether(&rig, from, NOW + 90_000);
+    serve_tether_days(&rig, from, NOW + 90_000, 170e9);
+    fetch(&rig, text, timeframe, count).expect("candles");
+    (cold, rig.http.urls().len() - cold)
+}
+
+#[test]
+fn a_cold_chart_asks_a_handful_of_windows_and_a_refresh_only_the_one_still_filling() {
+    // Counted 2026-12-08, of 500 candles. At one request a second the cold figure is the seconds a
+    // chart waits for its first picture; USDT.D adds Tether's windows.
+    for (text, timeframe, cold) in [
+        ("TOTAL", "5m", 1),
+        ("TOTAL", "1h", 3),
+        ("TOTAL", "1D", 5),
+        ("TOTAL", "1W", 5),
+        ("USDT.D", "1D", 8),
+    ] {
+        let (asked, again) = requests_of(text, timeframe, 500);
+        assert_eq!(asked, cold, "{text} {timeframe}");
+        assert!(again <= 1, "{text} {timeframe}: {again} on refresh");
+    }
 }
 
 #[test]
