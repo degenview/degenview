@@ -8854,22 +8854,6 @@ msgstr "Связать вкладки"
 msgid "Link charts"
 msgstr "Связывание графиков"
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr "Связывание графиков: позиция"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr "Связывание графиков: позиция и масштаб"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr "Связывание графиков: разные таймфреймы"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr "Связывание графиков: масштаб"
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr "Связанная вкладка: {color} ({synced})"

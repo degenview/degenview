@@ -8194,22 +8194,6 @@ msgstr "链接标签页"
 msgid "Link charts"
 msgstr "链接图表"
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr "链接图表：位置"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr "链接图表：位置和缩放"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr "链接图表：周期相互独立"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr "链接图表：缩放"
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr "已链接的标签页：{color}（{synced}）"

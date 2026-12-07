@@ -1,12 +1,12 @@
 //! The chart window's toolbar, on the shared flat bar (`ui::kit::bar`). Left to right: the symbol
 //! of the focused chart, the timeframe, Indicators, the chart type, Replay and Alert (the last two
-//! icon only), Undo and Redo, in groups divided by separators. On the right: the grid presets, the
-//! layout menu, chart settings, the snapshot menu, Portfolio, Pine Studio and the watchlist toggle. The replay
+//! icon only), Undo and Redo, in groups divided by separators. On the right: the layout menu, the
+//! chart grid menu (presets and linking), chart settings, the snapshot menu, Portfolio, Pine Studio and the watchlist toggle. The replay
 //! bar under it (`replay_bar.rs`) uses the same flat style. The symbol, chart type, Indicators and
 //! chart settings act on the focused chart.
 
-use crate::i18n::{tr, tr_n};
-use crate::model::ChartType;
+use crate::i18n::tr;
+use crate::model::{ChartSyncSettings, ChartType};
 use crate::ui::chart::type_menu;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::bar::{self, Glyph};
@@ -14,6 +14,7 @@ use crate::ui::kit::timeframe_picker::{self, TimeframePick};
 use crate::ui::kit::{self, BOLD, REGULAR, SEMIBOLD, size};
 use crate::ui::shortcut;
 use crate::ui::theme;
+use crate::ui::workspace::grid::menu::{self as grid_menu, GridMenu};
 use degenview_chart_core::grid;
 use degenview_market_core::{DataSource, Listing, Timeframe};
 use eframe::egui::{self, Color32, Id, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
@@ -55,15 +56,6 @@ pub struct ToolbarInput<'a> {
     pub can_replay: bool,
     /// What the camera menu needs: whether a snapshot is under way, and what the hosted rows lack.
     pub snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu<'a>,
-}
-
-/// What the grid preset menu needs of the tab.
-#[derive(Clone, Copy, Debug)]
-pub struct GridMenu {
-    /// The preset the grid is in, if it is in one.
-    pub current: Option<grid::Preset>,
-    /// The most charts a preset may ask for.
-    pub most: usize,
 }
 
 /// What the toolbar needs of the focused chart.
@@ -109,6 +101,8 @@ pub enum ToolbarAction {
     /// A type picked from the chart-type menu, for the focused chart.
     SetChartType(ChartType),
     ApplyPreset(grid::Preset),
+    /// What the tab's charts share, from the grid menu's link column.
+    SetSync(ChartSyncSettings),
     SaveLayout,
     ToggleAutosave,
     CopyLayout,
@@ -205,7 +199,21 @@ pub fn show(ui: &mut Ui, input: &ToolbarInput) -> Vec<ToolbarAction> {
                     None => {}
                 }
             }
-            Menu::Grid => grid_popup(ui, response, input, actions),
+            Menu::Grid => {
+                match input
+                    .grid
+                    .as_ref()
+                    .and_then(|menu| grid_menu::show(ui, response, menu))
+                {
+                    Some(grid_menu::Pick::Preset(preset)) => {
+                        actions.push(ToolbarAction::ApplyPreset(preset));
+                    }
+                    Some(grid_menu::Pick::Sync(sync)) => {
+                        actions.push(ToolbarAction::SetSync(sync));
+                    }
+                    None => {}
+                }
+            }
             Menu::Layout => layout_popup(ui, response, input, actions),
             Menu::Snapshot => {
                 match crate::ui::workspace::snapshot_menu::menu(ui, response, &input.snapshot) {
@@ -384,9 +392,11 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
     } else {
         tr!("Show Market Flow")
     };
+    // The bar drops its right run from the front: the grid menu, the only way to the link
+    // switches, stands behind the layout name so a narrow window keeps it.
     vec![
-        Item::Button(presets),
         Item::Button(layout),
+        Item::Button(presets),
         Item::Button(
             Button::new("chart-settings", tr!("Chart settings"))
                 .icon(Icon::Gear)
@@ -426,58 +436,6 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .on_click(ToolbarAction::ToggleWatchlist),
         ),
     ]
-}
-
-/// The menu of grid presets, one for each number of charts, each drawn small.
-fn grid_popup(
-    ui: &mut Ui,
-    response: &Response,
-    input: &ToolbarInput,
-    actions: &mut Vec<ToolbarAction>,
-) {
-    let Some(menu) = input.grid else {
-        return;
-    };
-    let labels =
-        grid::PRESETS.map(|preset| tr_n!(preset.charts(), "{count} chart", "{count} charts"));
-    // The em space stands in for the check at the end of the current row when measuring.
-    let rows: Vec<(&str, Option<&str>)> = labels
-        .iter()
-        .map(|label| (label.as_str(), Some("\u{2003}")))
-        .collect();
-    kit::fitted_menu_rows(ui, response, egui::RectAlign::BOTTOM_END, &rows, |ui| {
-        for (preset, label) in grid::PRESETS.into_iter().zip(&labels) {
-            let glyph = |painter: &egui::Painter, rect: Rect, color: Color32| {
-                preset_glyph(painter, rect, preset, color);
-            };
-            let row = kit::MenuRow {
-                glyph: Some(&glyph),
-                current: menu.current == Some(preset),
-                enabled: preset.charts() <= menu.most,
-                ..kit::MenuRow::new(label)
-            };
-            if kit::menu_row(ui, row).clicked() {
-                actions.push(ToolbarAction::ApplyPreset(preset));
-                ui.close();
-            }
-        }
-    });
-}
-
-/// A preset's shape in a menu row's icon slot: the frame, its columns and each column's cards.
-fn preset_glyph(painter: &egui::Painter, rect: Rect, preset: grid::Preset, color: Color32) {
-    let stroke = egui::Stroke::new(1.0, color);
-    painter.rect_stroke(rect, 2.0, stroke, egui::StrokeKind::Inside);
-    let columns = grid::spans(rect.width(), &preset.column_shares());
-    for (&(from, to), &rows) in columns.iter().zip(preset.rows()) {
-        let (left, right) = (rect.left() + from, rect.left() + to);
-        if from > 0.0 {
-            painter.vline(left, rect.y_range(), stroke);
-        }
-        for &(top, _) in grid::spans(rect.height(), &vec![1; rows]).iter().skip(1) {
-            painter.hline(left..=right, rect.top() + top, stroke);
-        }
-    }
 }
 
 /// The menu under the layout button: what can be done with the layout.
@@ -1244,6 +1202,26 @@ mod tests {
                 egui::Popup::is_any_open(&ctx),
                 "the click opened it at {width}"
             );
+        }
+    }
+
+    /// The grid menu is the only way to the link switches.
+    #[test]
+    fn the_grid_button_survives_the_narrowest_window() {
+        let layouts = Vec::new();
+        let input = input(&layouts, true);
+        for width in [1400.0, 960.0] {
+            let ctx = egui::Context::default();
+            let mut menus = Vec::new();
+            run(&ctx, screen(width), |ui| {
+                let (left, right) = (left_items(&input), right_items(&input));
+                let (_, buttons) = bar::geometry(ui, &left, &right, width);
+                menus = buttons
+                    .into_iter()
+                    .filter_map(|button| button.menu)
+                    .collect();
+            });
+            assert!(menus.contains(&Menu::Grid), "gone at {width}");
         }
     }
 

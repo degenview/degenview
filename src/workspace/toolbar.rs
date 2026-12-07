@@ -1,11 +1,13 @@
 //! The workspace toolbar and what its buttons ask for.
 
 use super::alerts::AlertRequest;
+use super::chart::Chart;
 use super::{ChartWorkspace, WorkspaceAction};
 use crate::host::tradingview::Start;
 use crate::i18n::tr;
 use crate::model::ChartType;
 use crate::ui::chart::settings::ChartSettingsState;
+use crate::ui::workspace::grid::menu::{GridMenu, Linking};
 use crate::ui::workspace::layout_prompts::NamePrompt;
 use crate::ui::workspace::toolbar::{self, ToolbarAction};
 use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
@@ -96,9 +98,20 @@ impl ChartWorkspace {
                 .charts
                 .iter()
                 .any(|chart| chart.is_market() && chart.source != DataSource::CoinMarketCap),
-            grid: (!self.charts.is_empty()).then(|| crate::ui::workspace::toolbar::GridMenu {
+            grid: (!self.charts.is_empty()).then(|| GridMenu {
                 current: self.current_preset(),
                 most: self.most_preset_charts(),
+                link: (self.market_charts() > 1).then(|| Linking {
+                    sync: self.sync,
+                    excluded: self
+                        .charts
+                        .iter()
+                        .filter(|chart| {
+                            chart.is_market() && !chart.chart.takes_part_in_sync(chart.source)
+                        })
+                        .map(Chart::display_title)
+                        .collect(),
+                }),
             }),
             snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu {
                 busy: self.snapshot_busy(),
@@ -141,6 +154,7 @@ impl ChartWorkspace {
                     self.set_focused_chart_type(chart_type);
                 }
                 ToolbarAction::ApplyPreset(preset) => self.pick_preset(preset, ctx),
+                ToolbarAction::SetSync(sync) => self.set_sync(sync, ctx),
                 ToolbarAction::OpenChartSettings => self.open_focused_chart_settings(),
                 ToolbarAction::ToggleReplay => self.toggle_replay(),
                 ToolbarAction::CreateAlert => self.create_alert_for_focused_chart(),

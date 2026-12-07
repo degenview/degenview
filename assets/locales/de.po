@@ -8230,22 +8230,6 @@ msgstr "Tabs verknüpfen"
 msgid "Link charts"
 msgstr "Charts verknüpfen"
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr "Charts verknüpfen: Position"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr "Charts verknüpfen: Position und Zoom"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr "Charts verknüpfen: getrennte Zeiteinheiten"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr "Charts verknüpfen: Zoom"
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr "Verknüpfter Tab: {color} ({synced})"

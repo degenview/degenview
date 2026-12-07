@@ -232,8 +232,8 @@ publishes nothing.
 A chart takes part when it is time-based: every standard type, Heikin Ashi, lines and areas, and the
 line charts of prediction markets. **Renko, Kagi, Line Break, Point & Figure and Range** neither
 lead nor follow: their slots are price moves, not elapsed time, and a time borrowed for them would
-make the charts disagree about the date. The popover lists such charts ("Not linked: …"). Portfolio
-cards have no time axis and are ignored (the control is disabled with fewer than two market charts).
+make the charts disagree about the date. The menu lists such charts ("Not linked: …"). Portfolio
+cards have no time axis and are ignored (the switches are not shown with fewer than two market charts).
 
 ## Settings and persistence
 
@@ -252,11 +252,11 @@ every chart where it is. Changing a switch resets the hub, so a stale event is n
 
 ## UI
 
-A tile on the left tool strip, under the hide-all-drawings eye behind its own separator: a chain on a
-grey wash (never the blue accent) while anything is linked, a broken chain while nothing is, and not drawn at all while
-the layout holds a single chart (or on a window too short for the options). It opens a popover to
-the right of the strip with three switches, each a full-width row with its description. Rows take the keyboard (Tab, Space or
-Enter) and show a focus ring, carry checkbox accessibility info, and use the app's theme colors.
+The **Link charts** column of the toolbar's chart grid menu (`ui/workspace/grid/menu.rs`), beside the
+grid presets, drawn only while the layout holds two or more market charts. Three switches, each a
+full-width row with its description. Rows take the keyboard (Tab, Space or Enter) and show a focus
+ring, carry checkbox accessibility info, and use the app's theme colors. Nothing outside the menu
+says whether charts are linked.
 
 ## Measurements
 
@@ -277,10 +277,8 @@ and CPU in the running app, hundreds of drawings or several Pine overlays togeth
 
 ## Not verified, not done
 
-- **Not run in the real app.** Nothing here was driven with a physical mouse, and the strip
-  tile and popover were not looked at on screen (only drawn headlessly by a test): the
-  behaviours above were exercised through egui's input pipeline. Check the icon, the popover's
-  spacing in light and dark, and the keyboard focus ring by eye.
+- Panning and zooming linked charts were exercised through egui's input pipeline, not with a
+  physical mouse, and the keyboard focus ring of the switches was not looked at on screen.
 - Trackpad pinch does not zoom a chart in this app (only the wheel and a vertical swipe do), so
   there is nothing to link; it would work once added, as it would edit the same viewport.
 - The one keyboard shortcut that navigates a chart is Reset chart view (Alt+R / ⌥R). It links as

@@ -3,4 +3,5 @@
 
 pub mod card;
 pub mod drop;
+pub mod menu;
 pub mod splitter;

@@ -8230,22 +8230,6 @@ msgstr "Vincular pestañas"
 msgid "Link charts"
 msgstr "Vincular gráficos"
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr "Vincular gráficos: posición"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr "Vincular gráficos: posición y zoom"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr "Vincular gráficos: marcos temporales separados"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr "Vincular gráficos: zoom"
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr "Pestaña vinculada: {color} ({synced})"

@@ -9447,22 +9447,6 @@ msgstr ""
 msgid "Link charts"
 msgstr ""
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr ""
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr ""
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr ""
