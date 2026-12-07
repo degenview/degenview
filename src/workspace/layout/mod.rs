@@ -51,6 +51,7 @@ impl ChartWorkspace {
                 .collect(),
             columns: self.columns.clone(),
             focused: self.focused,
+            next_id: self.next_id,
             sync: self.sync,
             active_view: self.layout.active_view_id,
             custom_title: self.custom_title.clone(),
@@ -513,13 +514,8 @@ impl ChartWorkspace {
                 .push(Chart::restored(saved.clone(), view.timeframe, ctx));
         }
         self.shared_timeframe = view.timeframe;
-        self.next_id = self
-            .charts
-            .iter()
-            .map(|chart| chart.id)
-            .max()
-            .map_or(1, |max| max + 1);
         let chart_ids: Vec<u64> = self.charts.iter().map(|chart| chart.id).collect();
+        self.reserve_ids(chart_ids.iter().copied());
         self.columns =
             ChartColumn::resolved(view.columns.as_deref(), &chart_ids, &mut self.next_id);
         self.focused = self.charts.first().map(|chart| chart.id);
@@ -612,10 +608,12 @@ impl ChartWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::alert::pine::PineAlertSubscription;
     use crate::model::{Drawing, DrawingCommand};
     use crate::workspace::test_support::{
         chart_with_drawings, drawing_ids, empty_workspace, rectangle, unreadable,
     };
+    use degenview_market_core::lock::lock;
     use degenview_market_core::{DataSource, InstrumentId};
 
     /// What another Mac's edit looks like once iCloud Sync has stored it: the saved layout's
@@ -742,6 +740,64 @@ mod tests {
             .map(Drawing::id)
             .collect();
         assert_eq!(ids, [1, 3, 7]);
+    }
+
+    fn chart_on(workspace: &mut ChartWorkspace, symbol: &str) -> u64 {
+        let market = InstrumentId::new(DataSource::Binance, symbol);
+        workspace
+            .add_chart_for(&market, &eframe::egui::Context::default())
+            .chart_id
+    }
+
+    /// A tab with a chart removed: the id it had.
+    fn tab_with_a_removed_chart() -> (ChartWorkspace, u64) {
+        let mut workspace = empty_workspace(8);
+        chart_on(&mut workspace, "BTCUSDT");
+        let removed = chart_on(&mut workspace, "ETHUSDT");
+        workspace.remove_chart(removed);
+        (workspace, removed)
+    }
+
+    #[test]
+    fn a_restart_does_not_hand_out_a_removed_charts_id_again() {
+        let (workspace, removed) = tab_with_a_removed_chart();
+
+        let mut restored = restart(&workspace);
+
+        assert!(chart_on(&mut restored, "SOLUSDT") > removed);
+    }
+
+    #[test]
+    fn an_old_tab_row_does_not_hand_out_an_id_a_script_alert_still_names() {
+        let (workspace, removed) = tab_with_a_removed_chart();
+        let alert: PineAlertSubscription = serde_json::from_value(serde_json::json!({
+            "id": 1, "workspace_id": 8, "chart_id": removed, "instance_id": 1,
+            "script_name": "S", "symbol_key": "binance:ETHUSDT", "timeframe": "1h",
+            "source_hash": "h", "created_at_ms": 0,
+        }))
+        .expect("an alert");
+        lock(&workspace.store)
+            .replace_pine_subscriptions(&[alert])
+            .expect("stored");
+        let mut row = serde_json::to_value(workspace.persisted()).expect("encode");
+        row.as_object_mut().expect("a tab row").remove("next_id");
+
+        let mut restored = reopen(&workspace, &row.to_string());
+
+        assert!(chart_on(&mut restored, "SOLUSDT") > removed);
+    }
+
+    #[test]
+    fn opening_a_layout_does_not_hand_out_an_id_the_tab_has_used() {
+        let mut workspace = empty_workspace(8);
+        chart_on(&mut workspace, "BTCUSDT");
+        assert!(workspace.save_named("One".to_owned(), None));
+        let layout = workspace.load_saved_views()[0].clone();
+        let removed = chart_on(&mut workspace, "ETHUSDT");
+
+        workspace.apply_saved_view(&layout, &eframe::egui::Context::default());
+
+        assert!(chart_on(&mut workspace, "SOLUSDT") > removed);
     }
 
     /// What a restart does: the tab row is written, read back and restored over the same store.
