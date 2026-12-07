@@ -86,7 +86,7 @@ impl ViewGeometry {
         }
     }
 
-    fn scale(&self) -> PriceScale {
+    pub(super) fn scale(&self) -> PriceScale {
         PriceScale {
             minimum: self.minimum,
             maximum: self.maximum,

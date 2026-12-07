@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 9,
+    "text": {
+      "en": "Drawings and layout changes that were not saved when DegenView restarted are still unsaved afterwards, so they are saved or asked about instead of being lost later.",
+      "de": "Zeichnungen und Layoutänderungen, die beim Neustart von DegenView nicht gespeichert waren, gelten auch danach als ungespeichert: Sie werden gespeichert oder nachgefragt, statt später verloren zu gehen.",
+      "es": "Los dibujos y cambios de diseño sin guardar al reiniciar DegenView siguen sin guardar después, así que se guardan o se pregunta por ellos en lugar de perderse más tarde.",
+      "ru": "Рисунки и изменения макета, не сохранённые к моменту перезапуска DegenView, после него по-прежнему считаются несохранёнными: они будут сохранены или о них спросят, а не потеряются позже.",
+      "zh": "重启 DegenView 时尚未保存的绘图和布局更改，重启后仍视为未保存，因此会被保存或询问是否保存，而不会在之后丢失。"
+    }
+  }
+]

@@ -4,8 +4,11 @@
 
 use super::drawing::RawDrawing;
 use super::grid::Grid;
-use super::library::{Layout, LayoutChart, Library, Script, Study, TvGroup, TvWatchlist, WatchRow};
+use super::library::{
+    GlobalDrawings, Layout, LayoutChart, Library, Script, Study, TvGroup, TvWatchlist, WatchRow,
+};
 use super::{TvSymbol, interval};
+use crate::model::drawings::synced::Reach;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,6 +20,8 @@ pub enum Document {
     LayoutPage { html: String },
     /// Drawings of a layout, as a delta: a drawing named with `null` was deleted.
     Sources { layout: String, json: String },
+    /// Globally synced drawings, as a delta of the same shape.
+    GlobalSources { json: String },
     /// One watchlist, or several; `complete` when it is every list the account has.
     Watchlists { json: String, complete: bool },
     /// One version of a script of the account's own.
@@ -75,6 +80,7 @@ pub fn library(mut documents: Vec<Fetched>) -> Library {
     let mut watchlists: BTreeMap<String, (i64, usize, TvWatchlist)> = BTreeMap::new();
     let mut scripts: BTreeMap<String, ScriptBuild> = BTreeMap::new();
     let mut saved: BTreeMap<String, String> = BTreeMap::new();
+    let mut global = GlobalBuild::default();
 
     for Fetched {
         at_ms,
@@ -98,13 +104,38 @@ pub fn library(mut documents: Vec<Fetched>) -> Library {
                 }
                 let build = layouts.entry(layout).or_default();
                 build.seen_at_ms = at_ms;
-                build.drawings.extend(changes);
-                for (id, group) in groups {
-                    match group {
-                        Some(group) => build.groups.insert(id, group),
-                        None => build.groups.remove(&id),
-                    };
+                for (id, change) in changes {
+                    match change {
+                        Change::Drawn(drawing) if drawing.reach == Some(Reach::Global) => {
+                            build.drawings.remove(&id);
+                            global.drawings.insert(id, Change::Drawn(drawing));
+                        }
+                        change => {
+                            // It is synced globally no longer.
+                            if matches!(change, Change::Drawn(_)) {
+                                global.drawings.remove(&id);
+                            }
+                            build.drawings.insert(id, change);
+                        }
+                    }
                 }
+                apply_groups(&mut build.groups, groups);
+            }
+            Document::GlobalSources { json } => {
+                for (id, change) in sources(&json) {
+                    let change = match change {
+                        Change::Drawn(mut drawing) => {
+                            drawing.reach = Some(Reach::Global);
+                            for build in layouts.values_mut() {
+                                build.drawings.remove(&id);
+                            }
+                            Change::Drawn(drawing)
+                        }
+                        change => change,
+                    };
+                    global.drawings.insert(id, change);
+                }
+                apply_groups(&mut global.groups, drawing_groups(&json));
             }
             Document::Watchlists { json, complete } => {
                 // A list missing from a newer list of all of them was deleted.
@@ -161,23 +192,50 @@ pub fn library(mut documents: Vec<Fetched>) -> Library {
         .collect();
     scripts.sort_by_key(|script| script.name.to_lowercase());
 
+    let (drawings, unreadable) = drawn(global.drawings);
     Library {
+        global: GlobalDrawings {
+            drawings,
+            groups: global.groups,
+            unreadable,
+        },
         layouts,
         watchlists: watchlists.into_iter().map(|(_, list)| list).collect(),
         scripts,
     }
 }
 
-fn layout(id: String, build: LayoutBuild) -> Option<Layout> {
+#[derive(Default)]
+struct GlobalBuild {
+    drawings: BTreeMap<String, Change>,
+    groups: BTreeMap<String, TvGroup>,
+}
+
+fn apply_groups(groups: &mut BTreeMap<String, TvGroup>, changes: Vec<(String, Option<TvGroup>)>) {
+    for (id, group) in changes {
+        match group {
+            Some(group) => groups.insert(id, group),
+            None => groups.remove(&id),
+        };
+    }
+}
+
+/// The drawings there are, and how many could not be read.
+fn drawn(changes: BTreeMap<String, Change>) -> (Vec<RawDrawing>, usize) {
     let mut drawings = Vec::new();
     let mut unreadable = 0;
-    for change in build.drawings.into_values() {
+    for change in changes.into_values() {
         match change {
             Change::Drawn(drawing) => drawings.push(*drawing),
             Change::Unreadable => unreadable += 1,
             Change::Deleted => {}
         }
     }
+    (drawings, unreadable)
+}
+
+fn layout(id: String, build: LayoutBuild) -> Option<Layout> {
+    let (drawings, unreadable) = drawn(build.drawings);
     let (name, grid, charts) = match build.page {
         Some(page) => (Some(page.name), page.grid, page.charts),
         None => {

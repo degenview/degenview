@@ -144,6 +144,7 @@ fn read(folders: Vec<PathBuf>, chosen: bool) -> Result<Scan, ScanError> {
 enum Route {
     LayoutPage,
     Sources(String),
+    GlobalSources,
     /// Watchlists; `true` for the address that gives all of them.
     Watchlists(bool),
     Script(String),
@@ -178,6 +179,9 @@ fn route(url: &str) -> Option<Route> {
             "charts-storage.tradingview.com",
             ["charts-storage", "get", "layout", layout, "sources"],
         ) => id(layout).map(Route::Sources),
+        ("charts-storage.tradingview.com", ["charts-storage", "get", "user", "sources"]) => {
+            Some(Route::GlobalSources)
+        }
         ("pine-facade.tradingview.com", ["pine-facade", "get", script, _]) => {
             let script = script.replace("%3B", ";").replace("%3b", ";");
             script.starts_with("USER;").then_some(Route::Script(script))
@@ -196,6 +200,7 @@ fn document(url: &str, body: Vec<u8>) -> Option<Document> {
     Some(match route(url)? {
         Route::LayoutPage => Document::LayoutPage { html: text },
         Route::Sources(layout) => Document::Sources { layout, json: text },
+        Route::GlobalSources => Document::GlobalSources { json: text },
         Route::Watchlists(complete) => Document::Watchlists {
             json: text,
             complete,

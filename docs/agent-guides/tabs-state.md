@@ -15,8 +15,17 @@
   state ignores them. `store::chart::saved_view` owns the library, the workspace the active layout. Named
   layouts autosave after two seconds and flush before switch/quit; Unnamed never autosaves.
 - A tab saves its layout id (`PersistedWorkspace::active_view`); the name is looked up on restore,
-  a deleted layout restores as Unnamed. The dirty baseline is the restored state, so changes
-  unsaved at quit show clean after restart.
+  a deleted layout restores as Unnamed. While a tab holds unsaved edits its row also keeps what
+  they started from (`PersistedWorkspace::unsaved`), so a restart keeps them unsaved; the open
+  layout's stored drawings are then merged in three ways. Never take the stored layout as that
+  base: what it gained while the tab was closed would count as deleted here.
+- The same layout can be open in several tabs. A visible tab merges the stored drawings in after
+  any database write (`follow_stored_layout`) and every save merges first
+  (`merge_stored_layout`), so no tab writes over drawings it never saw. New drawings that took the
+  same id are both kept. Charts added or removed are still the last save's.
+- Shared drawings are not part of a layout's JSON: each is a row every workspace follows
+  (`follow_shared_drawings`: each frame, on a market change, and before saving the layout). See
+  [Drawing tools](../drawing-tools.md#shared-drawings).
 - `ChartWorkspace::title()` (focused-chart title, else layout name, else “New tab”) names the OS
   window, accessibility label and Move Tab to Window rows. The strip paints a chart tab from
   `ChartWorkspace::tab_chart()` via `model::tab::title`: logo, symbol, `▲`/`▼`, price and change,

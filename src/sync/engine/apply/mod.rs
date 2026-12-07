@@ -11,7 +11,7 @@
 //!
 //! This file holds the batch, the working copy of the tables, the dispatch by kind and the delete
 //! of a plain row. Each kind's rules are in its own file (`simple`, `asset`, `script`, `alert`,
-//! `layout`, `drawing`, `paper`, `portfolio`); `retry` looks again at what the inbox kept.
+//! `layout`, `drawing`, `synced`, `paper`, `portfolio`); `retry` looks again at what the inbox kept.
 
 use super::core::{RemoteBatch, RemoteRecord};
 use super::merge::{Outcome, Side, Stamp, conflict_copy_name, merge};
@@ -39,6 +39,7 @@ mod portfolio;
 mod retry;
 mod script;
 mod simple;
+mod synced;
 
 /// Why a fetched record was kept in the inbox, for the reasons an update can fix.
 pub const UNKNOWN_TYPE: &str = "unknown_type";
@@ -173,6 +174,7 @@ pub fn table_of(kind: EntityKind) -> Option<&'static str> {
         EntityKind::DrawingTemplate => Some("drawing_template"),
         EntityKind::Layout | EntityKind::LayoutDrawing => Some("saved_view"),
         EntityKind::DrawingAsset => Some("drawing_asset"),
+        EntityKind::SyncedDrawing => Some(crate::store::synced_drawing::TABLE),
         EntityKind::Alert => Some("price_alert"),
         EntityKind::Portfolio => Some("portfolio"),
         EntityKind::PortfolioTransaction => Some(portfolio::TRANSACTIONS),
@@ -245,6 +247,10 @@ impl<'a> Work<'a> {
                 local_id: sync_id.to_string(),
                 row,
             }));
+        }
+        // One row at a time: loading the table would read every shared drawing.
+        if kind == EntityKind::SyncedDrawing {
+            return self.synced_local(sync_id);
         }
         let Some(table) = table_of(kind) else {
             return Ok(None);
@@ -377,6 +383,7 @@ impl<'a> Work<'a> {
             EntityKind::PortfolioTransaction => self.apply_transaction(record),
             EntityKind::Layout => self.apply_layout(record),
             EntityKind::LayoutDrawing => self.apply_drawing(record),
+            EntityKind::SyncedDrawing => self.apply_synced_drawing(record),
             EntityKind::DrawingAsset => self.apply_asset(record),
             EntityKind::Alert => self.apply_alert(record),
             EntityKind::Script => self.apply_script(record),
@@ -463,6 +470,7 @@ impl<'a> Work<'a> {
         match kind {
             EntityKind::Layout => return self.delete_layout(id),
             EntityKind::LayoutDrawing => return self.delete_drawing(name),
+            EntityKind::SyncedDrawing => return self.delete_synced_drawing(id),
             EntityKind::Alert => return self.delete_alert(id),
             EntityKind::Script => return self.delete_script(id),
             EntityKind::PortfolioTransaction => return self.delete_transaction(name),

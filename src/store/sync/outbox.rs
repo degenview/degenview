@@ -161,6 +161,9 @@ impl Store {
                 by_id("portfolio_transaction", &local)?
                     .and_then(|payload| project_transaction(ids, &local, &payload))
             }
+            EntityKind::SyncedDrawing => {
+                pick("synced_drawing", sync_id, by_id("synced_drawing", sync_id)?)
+            }
             EntityKind::DrawingAsset => {
                 pick("drawing_asset", sync_id, by_id("drawing_asset", sync_id)?)
             }

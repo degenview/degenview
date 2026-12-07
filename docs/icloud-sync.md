@@ -31,6 +31,7 @@ against SQLite, and every sync problem leaves the app fully usable.
 | Watchlist flags | one record, `watchlist.flags` | colour marks per market; follows the Watchlists switch and merges key by key |
 | Saved layouts | one per layout | without drawings, `last_opened`, `autosave` (per Mac) |
 | Drawings | one per drawing, keyed `layout.chart.drawing` | only inside saved layouts, never the tab session |
+| Shared drawings | one per drawing (`syncdrawing`) | shown on every chart of their market, in one layout or in all; see [Shared drawings](#shared-drawings) |
 | Pictures | one per distinct picture, keyed by the hash of its bytes (`drawingasset`) | see [Pictures](#pictures); never deleted |
 | Chart / drawing templates, custom editor themes | one each | built-in presets and themes live in code; editor themes follow the Templates switch ([Editor themes](editor-themes.md)) |
 | Pine scripts | one per script, content inline | no drafts, no revisions; unmodified bundled examples are skipped |
@@ -180,6 +181,26 @@ content drawings reaching the other Mac exactly as drawn; `sync/record/validate/
 records). Not verified: a real CloudKit transfer of a
 picture, and a record near the size limit.
 
+## Shared drawings
+
+A drawing that is not tied to one chart is its own row in `synced_drawing` and its own record
+(`EntityKind::SyncedDrawing`, prefix `syncdrawing`, category Layouts):
+`{ id, scope, market, z, drawing }`, `scope` being `"global"` or `{"layout": id}`
+(`model::drawings::synced`). The id is random, from 2^32 up, so it never meets a chart's own counter.
+
+* **Rows one at a time.** Store and apply read and write single rows. A row a newer version wrote
+  (a scope this one does not know) is not shown, not written over, and blocks no other row; a record
+  like it waits in the inbox.
+* **Merge.** The later edit wins; an edit beats a delete.
+* **Layouts.** Deleting a layout removes what is shared within it, on every Mac. A layout that comes
+  back because it was edited brings them back. A drawing for a layout this Mac does not hold yet is
+  stored and waits.
+* **Deletes are not held** for confirmation however many go at once (removing every drawing is an
+  ordinary action), except those that go with layouts whose delete is held.
+* **Older builds** keep the records in their inbox and do not show the drawings.
+
+Tested on `MockCloud` (`sync/tests/synced.rs`). Not verified: a real CloudKit round trip.
+
 ## Newer versions
 
 What an older build does with data a newer one wrote, and the rules a change has to follow so that
@@ -195,7 +216,7 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A new kind of paper journal note (`order_retired`, `position_retired`: [currency checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
 | A market on a venue the older build lacks, in a watchlist, price alert, portfolio or paper account | The record from iCloud is kept in the inbox as `invalid` and applied after an update. A **downgrade on the same Mac** cannot read that whole table (`documents_strict`): for watchlists, none of the lists, and nothing is overwritten. Every venue added has this effect. |
 | A new record kind (as pictures were), or a higher `SCHEMA_VERSION` | Kept in the inbox, applied by the first launch that reads it (see above). |
-| A new tool, magnet or cursor value in `drawing.prefs` (and the values-tooltip switch) | That one option falls back to its default; the others are kept. (The fallback is then what this build saves.) An older build that re-saves the setting leaves out the `cursor` it does not know, and that copy syncs back. |
+| A new tool, magnet or cursor value in `drawing.prefs` (and the values-tooltip switch) | That one option falls back to its default; the others are kept. (A save writes only the options changed, so what this build cannot read stays stored.) An older build that re-saves the setting leaves out the `cursor` it does not know, and that copy syncs back. |
 | A default style (`drawing.defaults`) or a template for a new tool | **Not read at all**: both are read whole, so one entry for a tool this build lacks leaves them unreadable. The build then refuses to change defaults or templates ("Default styles could not be read ...") and leaves them as written. Drawings are unaffected. Every new tool has this effect, once a default or a template is saved for it. |
 
 Groups have no record of their own. Every drawing record carries the claims about its groups, and

@@ -19,8 +19,9 @@ an anchor needs the lines and the tags), and Esc or the tile brings it back.
   saved layout, and switching it moves nothing (viewport, symbol, timeframe, indicators, drawings,
   replay and sync stay as they were).
 - **Persistence.** `DrawingPrefs::cursor` in the synced `drawing.prefs` setting, saved when it
-  changes (never per pointer frame). A value this build does not know falls back to Cross and keeps
-  the other options. Only a resting cursor (`CursorMode::persists`: Cross, Dot, Arrow) is stored:
+  changes (never per pointer frame). An open tab keeps its own cursor when another tab picks one;
+  the stored cursor, the last one picked anywhere, is what a new tab starts on. A value this build
+  does not know falls back to Cross and keeps the other options. Only a resting cursor (`CursorMode::persists`: Cross, Dot, Arrow) is stored:
   Demonstration and the Eraser are modes of the moment, so a restart (or another Mac) never opens in
   a mode that marks the chart or deletes. Esc puts them down, back to the resting cursor, after letting go of Zoom In or an armed tool
   (`DrawingTools::put_down`, which a right-click on the chart also uses).
