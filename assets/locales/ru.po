@@ -24142,3 +24142,26 @@ msgstr "Изменить размер графиков"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "Изменить ширину столбцов"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Chart grid"
+msgstr "Сетка графиков"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "Дублировать график"
+
+#: src/model/chart/context/mod.rs
+msgid "Remove chart"
+msgstr "Удалить график"
+
+#: src/workspace/grid/preset.rs
+msgid "These leave this tab: {charts}. You can add them again from the symbol search."
+msgstr "Эти графики покинут вкладку: {charts}. Их можно снова добавить через поиск символов."
+
+#: src/workspace/grid/preset.rs
+msgid "Remove {count} chart?"
+msgid_plural "Remove {count} charts?"
+msgstr[0] "Удалить {count} график?"
+msgstr[1] "Удалить {count} графика?"
+msgstr[2] "Удалить {count} графиков?"

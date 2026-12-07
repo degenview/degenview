@@ -1,11 +1,11 @@
 //! The chart window's toolbar, on the shared flat bar (`ui::kit::bar`). Left to right: the symbol
 //! of the focused chart, the timeframe, Indicators, the chart type, Replay and Alert (the last two
-//! icon only), Undo and Redo, in groups divided by separators. On the right: the layout menu,
-//! chart settings, the snapshot menu, Portfolio, Pine Studio and the watchlist toggle. The replay
+//! icon only), Undo and Redo, in groups divided by separators. On the right: the grid presets, the
+//! layout menu, chart settings, the snapshot menu, Portfolio, Pine Studio and the watchlist toggle. The replay
 //! bar under it (`replay_bar.rs`) uses the same flat style. The symbol, chart type, Indicators and
 //! chart settings act on the focused chart.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_n};
 use crate::model::ChartType;
 use crate::ui::chart::type_menu;
 use crate::ui::icons::{self, Icon};
@@ -14,6 +14,7 @@ use crate::ui::kit::timeframe_picker::{self, TimeframePick};
 use crate::ui::kit::{self, BOLD, REGULAR, SEMIBOLD, size};
 use crate::ui::shortcut;
 use crate::ui::theme;
+use degenview_chart_core::grid;
 use degenview_market_core::{DataSource, Listing, Timeframe};
 use eframe::egui::{self, Color32, Id, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
 use std::sync::Arc;
@@ -29,6 +30,8 @@ pub struct ToolbarInput<'a> {
     /// The market sources of the tab's charts: the picker warns of one that cannot draw a
     /// timeframe.
     pub sources: &'a [Listing],
+    /// `None` on a tab with no chart to arrange.
+    pub grid: Option<GridMenu>,
     pub layout_name: &'a str,
     pub unsaved: bool,
     pub autosave: AutosaveState,
@@ -52,6 +55,15 @@ pub struct ToolbarInput<'a> {
     pub can_replay: bool,
     /// What the camera menu needs: whether a snapshot is under way, and what the hosted rows lack.
     pub snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu<'a>,
+}
+
+/// What the grid preset menu needs of the tab.
+#[derive(Clone, Copy, Debug)]
+pub struct GridMenu {
+    /// The preset the grid is in, if it is in one.
+    pub current: Option<grid::Preset>,
+    /// The most charts a preset may ask for.
+    pub most: usize,
 }
 
 /// What the toolbar needs of the focused chart.
@@ -96,6 +108,7 @@ pub enum ToolbarAction {
     CompareSymbol,
     /// A type picked from the chart-type menu, for the focused chart.
     SetChartType(ChartType),
+    ApplyPreset(grid::Preset),
     SaveLayout,
     ToggleAutosave,
     CopyLayout,
@@ -141,11 +154,12 @@ pub fn replay_tooltip(replay_open: bool, has_market: bool) -> &'static str {
 enum Menu {
     ChartType,
     Timeframe,
+    Grid,
     Layout,
     Snapshot,
 }
 
-/// The popup of a button that owns one: the chart type, timeframe, layout and camera menus.
+/// The popup of a button that owns one: the chart type, timeframe, grid, layout and camera menus.
 type Item = bar::Item<ToolbarAction, Menu>;
 type Button = bar::Button<ToolbarAction, Menu>;
 
@@ -191,6 +205,7 @@ pub fn show(ui: &mut Ui, input: &ToolbarInput) -> Vec<ToolbarAction> {
                     None => {}
                 }
             }
+            Menu::Grid => grid_popup(ui, response, input, actions),
             Menu::Layout => layout_popup(ui, response, input, actions),
             Menu::Snapshot => {
                 match crate::ui::workspace::snapshot_menu::menu(ui, response, &input.snapshot) {
@@ -342,6 +357,11 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
     layout.menu = Some(Menu::Layout);
     layout.access = Some(tr!("Layout: {help}", help = help));
 
+    let mut presets = Button::new("grid-preset", tr!("Chart grid"))
+        .icon(Icon::SplitColumns)
+        .enabled(input.grid.is_some());
+    presets.menu = Some(Menu::Grid);
+
     let mut snapshot = Button::new("snapshot", tr!("Take a snapshot"))
         .icon(Icon::Camera)
         .enabled(input.chart.is_some())
@@ -365,6 +385,7 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
         tr!("Show Market Flow")
     };
     vec![
+        Item::Button(presets),
         Item::Button(layout),
         Item::Button(
             Button::new("chart-settings", tr!("Chart settings"))
@@ -405,6 +426,58 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .on_click(ToolbarAction::ToggleWatchlist),
         ),
     ]
+}
+
+/// The menu of grid presets, one for each number of charts, each drawn small.
+fn grid_popup(
+    ui: &mut Ui,
+    response: &Response,
+    input: &ToolbarInput,
+    actions: &mut Vec<ToolbarAction>,
+) {
+    let Some(menu) = input.grid else {
+        return;
+    };
+    let labels =
+        grid::PRESETS.map(|preset| tr_n!(preset.charts(), "{count} chart", "{count} charts"));
+    // The em space stands in for the check at the end of the current row when measuring.
+    let rows: Vec<(&str, Option<&str>)> = labels
+        .iter()
+        .map(|label| (label.as_str(), Some("\u{2003}")))
+        .collect();
+    kit::fitted_menu_rows(ui, response, egui::RectAlign::BOTTOM_END, &rows, |ui| {
+        for (preset, label) in grid::PRESETS.into_iter().zip(&labels) {
+            let glyph = |painter: &egui::Painter, rect: Rect, color: Color32| {
+                preset_glyph(painter, rect, preset, color);
+            };
+            let row = kit::MenuRow {
+                glyph: Some(&glyph),
+                current: menu.current == Some(preset),
+                enabled: preset.charts() <= menu.most,
+                ..kit::MenuRow::new(label)
+            };
+            if kit::menu_row(ui, row).clicked() {
+                actions.push(ToolbarAction::ApplyPreset(preset));
+                ui.close();
+            }
+        }
+    });
+}
+
+/// A preset's shape in a menu row's icon slot: the frame, its columns and each column's cards.
+fn preset_glyph(painter: &egui::Painter, rect: Rect, preset: grid::Preset, color: Color32) {
+    let stroke = egui::Stroke::new(1.0, color);
+    painter.rect_stroke(rect, 2.0, stroke, egui::StrokeKind::Inside);
+    let columns = grid::spans(rect.width(), &preset.column_shares());
+    for (&(from, to), &rows) in columns.iter().zip(preset.rows()) {
+        let (left, right) = (rect.left() + from, rect.left() + to);
+        if from > 0.0 {
+            painter.vline(left, rect.y_range(), stroke);
+        }
+        for &(top, _) in grid::spans(rect.height(), &vec![1; rows]).iter().skip(1) {
+            painter.hline(left..=right, rect.top() + top, stroke);
+        }
+    }
 }
 
 /// The menu under the layout button: what can be done with the layout.
@@ -687,6 +760,7 @@ mod tests {
             can_redo: false,
             replay_open: false,
             can_replay: focused,
+            grid: None,
             snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu {
                 busy: false,
                 working: false,

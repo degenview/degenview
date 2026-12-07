@@ -338,6 +338,31 @@ impl Chart {
         self.forget_candles();
     }
 
+    /// Everything a session or a layout keeps of the chart, and a copy of it is made from.
+    pub(super) fn persisted(&self) -> PersistedChart {
+        PersistedChart {
+            id: self.id,
+            symbol: self.symbol.clone(),
+            source: self.source,
+            timeframe: self.own_timeframe,
+            log_scale: self.scale_mode.is_logarithmic(),
+            scale_mode: Some(self.scale_mode),
+            y_zoom: self.chart.y_zoom(),
+            indicators: self.indicators,
+            appearance: self.chart.appearance(),
+            drawings: self.stored_drawings(),
+            pine_instances: self.chart.pine_instances().to_vec(),
+            candle_count: self.chart.visible_candles() as i64,
+            viewport: self.chart.saved_viewport(),
+            title: self.chart.title().map(str::to_owned),
+            pm_series: self.pm_series.clone(),
+            image_url: self.image_url.clone(),
+            card: self.card,
+            overlays: self.overlays.clone(),
+            legend_collapsed: self.chart.legend_collapsed(),
+        }
+    }
+
     pub(super) fn restored(
         saved: PersistedChart,
         timeframe: Timeframe,

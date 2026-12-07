@@ -70,7 +70,7 @@ Left to right: symbol (the focused chart's market, opens the [symbol picker](sym
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |
 timeframe dropdown (one button, the current timeframe and a chevron that
 turns up while the picker is open) and one button per favorite timeframe | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle | Pine Studio, Portfolio |
-snapshot menu, chart settings | layout menu.
+snapshot menu, chart settings | layout menu, chart grid.
 
 - Every button is a `Button` (id, glyph, label, tooltip, enabled, lit, action). `measure` lays the
   labels out, `arrange` places the two runs, `paint_button` draws one. Tests use `arrange`, so the
@@ -78,9 +78,9 @@ snapshot menu, chart settings | layout menu.
 - Width: when both runs with labels do not fit, the Indicators label drops and the
   icons stay (Replay and Alert are icon only at every width, their tooltips name them); a button without an icon (the timeframe, the layout name) keeps its text. If the runs still
   collide, the left run's `optional` buttons (the favorite timeframes) are left out, the last first,
-  so a favorite never costs another button. If they still collide, the right run drops buttons from its left end (the layout menu first). Never overlap. The
-  narrowest window is 960 wide and keeps everything but possibly the layout name (the icon-only
-  bar with the layout menu measures 975 points, 910 before the separators and the compare button; at 960 the layout menu is the one that drops, and every other button is tested there).
+  so a favorite never costs another button. If they still collide, the right run drops buttons from its left end (the chart grid first, then the layout menu). Never overlap. The
+  narrowest window is 960 wide and keeps everything but possibly the chart grid and layout menus (the
+  icon-only bar with the layout menu measures 975 points before the chart grid button, 910 before the separators and the compare button; at 960 those two menus are the ones that drop, and every other button is tested there).
 - The colours are neutral (`kit::primary` tints, `text_primary` / `text_secondary` /
   `text_tertiary`); the only colour is Replay's orange while a replay is open (state, not a control).
 - `replay/bar.rs` (the strip under the toolbar while a replay is open) uses the same flat style: its
@@ -148,6 +148,13 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   disabled when the stack is empty. They also take back a replaced chart market.
 - **Alert** starts a price alert on the focused chart's market (`create_alert_for_focused_chart`); it
   opens the alert editor, never saves one, and is disabled for a market with no price feed.
+- **Chart grid** offers one shape for each count from 1 to 6 (`degenview_chart_core::grid::PRESETS`),
+  TradingView's own; 3 and 5 give the first column 65% of the width. The focused chart takes the first
+  place, the others follow down each column. Places left over are filled with copies of the focused
+  market chart (a tab of portfolio cards alone cannot grow); charts left over are named and removed
+  only once confirmed, since removing a chart has no Undo. The preset the grid is in is checked and
+  picking it again changes nothing. Known limit: chart ids can be reused after a restart, so a Pine
+  alert left behind by a removed chart could arm itself on a later copy that gets its number.
 - **Snapshot** (camera, right of chart settings) opens the snapshot menu for the focused chart
   (`snapshot_menu::menu`). Both were buttons in each card's header, which now has neither. Its
   rows: Download image, Copy image, Select portion (a mode of the workspace, see

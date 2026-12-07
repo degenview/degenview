@@ -1,8 +1,13 @@
-//! The grid's edges, driven by real pointer events over a drawn workspace.
+//! The grid's edges, driven by real pointer events over a drawn workspace; its presets, and the
+//! charts copied into it and removed from it.
 
 use crate::model::Tool;
+use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::portfolio::card::{CardKind, PortfolioCard};
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::snapshot::select_tests::{Rig, SIZE};
+use crate::workspace::test_support::{empty_workspace, rectangle};
+use degenview_chart_core::grid::{PRESETS, reading_order};
 use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{Pos2, pos2, vec2};
 
@@ -150,4 +155,113 @@ fn there_are_no_edges_while_a_portion_is_selected() {
     rig.drag(from, pos2(SIZE.x - 100.0, from.y + 100.0));
 
     assert!(!rig.workspace.is_dirty());
+}
+
+/// The symbols of the charts, down each column and then to the next.
+fn symbols(workspace: &ChartWorkspace) -> Vec<&str> {
+    reading_order(&workspace.columns)
+        .iter()
+        .filter_map(|id| workspace.charts.iter().find(|chart| chart.id == *id))
+        .map(|chart| chart.symbol.as_str())
+        .collect()
+}
+
+#[test]
+fn a_preset_with_places_to_spare_copies_the_focused_chart() {
+    let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT"]);
+    rig.workspace.focus_chart(rig.ids[1]);
+    let ctx = rig.ctx.clone();
+    rig.workspace.pick_preset(PRESETS[3], &ctx);
+
+    assert!(rig.workspace.applying_preset.is_none(), "nothing to ask");
+    assert_eq!(
+        symbols(&rig.workspace),
+        ["ETHUSDT", "BTCUSDT", "ETHUSDT", "ETHUSDT"]
+    );
+    assert_eq!(rig.workspace.current_preset(), Some(PRESETS[3]));
+    assert_eq!(rig.workspace.focused, Some(rig.ids[1]));
+}
+
+#[test]
+fn a_preset_that_removes_charts_waits_to_be_confirmed() {
+    let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT", "SOLUSDT"]);
+    rig.workspace.focus_chart(rig.ids[2]);
+    let ctx = rig.ctx.clone();
+    rig.workspace.pick_preset(PRESETS[0], &ctx);
+    assert_eq!(rig.workspace.applying_preset, Some(PRESETS[0]));
+    assert_eq!(rig.workspace.chart_count(), 3);
+
+    rig.workspace.apply_preset(PRESETS[0], &ctx);
+    assert_eq!(symbols(&rig.workspace), ["SOLUSDT"]);
+}
+
+#[test]
+fn the_preset_the_grid_is_in_moves_nothing() {
+    let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT"]);
+    rig.workspace.focus_chart(rig.ids[1]);
+    let before = rig.workspace.columns.clone();
+    let ctx = rig.ctx.clone();
+    rig.workspace.pick_preset(PRESETS[1], &ctx);
+
+    assert_eq!(rig.workspace.columns, before);
+}
+
+#[test]
+fn a_tab_of_cards_alone_cannot_grow() {
+    let mut workspace = empty_workspace(1);
+    workspace.add_card(PortfolioCard::new(CardKind::Value, None));
+    let ctx = eframe::egui::Context::default();
+    workspace.pick_preset(PRESETS[1], &ctx);
+
+    assert_eq!(workspace.chart_count(), 1);
+}
+
+#[test]
+fn a_duplicate_has_the_drawings_scripts_and_scale_of_its_chart() {
+    let mut rig = Rig::new(&["BTCUSDT"]);
+    let chart = &mut rig.workspace.charts[0];
+    *chart.drawings.shown_mut() = vec![rectangle(1, 0)];
+    chart.scale_mode = PriceScaleMode::Percent;
+    chart
+        .chart
+        .add_pine_instance(None, "script", "//@version=6\nindicator(\"x\")");
+    let kept = rig.workspace.charts[0].persisted();
+    let ctx = rig.ctx.clone();
+    rig.workspace.duplicate_chart(rig.ids[0], &ctx);
+
+    assert_eq!(rig.workspace.chart_count(), 2);
+    let mut copy = rig.workspace.charts[1].persisted();
+    assert_ne!(copy.id, kept.id);
+    assert_eq!(rig.workspace.focused, Some(copy.id));
+    assert!(reading_order(&rig.workspace.columns).contains(&copy.id));
+    copy.id = kept.id;
+    assert_eq!(copy.drawings, kept.drawings);
+    assert_eq!(copy.pine_instances, kept.pine_instances);
+    assert_eq!(copy.scale_mode, kept.scale_mode);
+}
+
+#[test]
+fn removing_the_focused_chart_turns_to_the_one_beside_it() {
+    // Columns: BTC over SOL, and ETH.
+    let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT", "SOLUSDT"]);
+    rig.workspace.focus_chart(rig.ids[2]);
+    rig.workspace.remove_chart(rig.ids[2]);
+
+    assert_eq!(rig.workspace.focused, Some(rig.ids[0]));
+}
+
+#[test]
+fn only_a_chart_with_company_has_a_cross_to_remove_it() {
+    let alone = rig(&["BTCUSDT"]);
+    assert!(!alone.labels.contains_key("Remove Chart"));
+
+    let mut beside = rig(&["BTCUSDT", "ETHUSDT"]);
+    let cross = beside.label_at("Remove Chart");
+    // Level with the star, which is where it is on a chart with no cross.
+    let star = beside.label_at("Add to watchlist");
+    assert!((cross.y - star.y).abs() < 0.1, "{cross:?} {star:?}");
+    assert!((star.y - alone.label_at("Add to watchlist").y).abs() < 0.1);
+    beside.press(cross);
+    beside.release(cross);
+    assert!(beside.workspace.removing_chart.is_some());
 }

@@ -102,6 +102,10 @@ impl ChartWorkspace {
                 .charts
                 .iter()
                 .any(|chart| chart.is_market() && chart.source != DataSource::CoinMarketCap),
+            grid: (!self.charts.is_empty()).then(|| crate::ui::workspace::toolbar::GridMenu {
+                current: self.current_preset(),
+                most: self.most_preset_charts(),
+            }),
             snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu {
                 busy: self.snapshot_busy(),
                 working: self.snapshot_working(),
@@ -142,6 +146,7 @@ impl ChartWorkspace {
                 ToolbarAction::SetChartType(chart_type) => {
                     self.set_focused_chart_type(chart_type);
                 }
+                ToolbarAction::ApplyPreset(preset) => self.pick_preset(preset, ctx),
                 ToolbarAction::OpenChartSettings => self.open_focused_chart_settings(),
                 ToolbarAction::ToggleReplay => self.toggle_replay(),
                 ToolbarAction::CreateAlert => self.create_alert_for_focused_chart(),

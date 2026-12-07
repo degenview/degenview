@@ -240,6 +240,11 @@ impl ChartCard {
             .then_some(Calendar { grid, timeframe })
     }
 
+    /// Whether the header has a cross that asks to remove the chart.
+    pub fn set_closable(&mut self, closable: bool) {
+        self.closable = closable;
+    }
+
     /// Tells the card how much of the plot's top the header covers (zero when there is none). The
     /// plot reaches the card's top edge; the price scale starts below the header.
     pub fn set_top_inset(&mut self, inset: f32) {

@@ -22406,3 +22406,25 @@ msgstr "Cambiar el tamaño de los gráficos"
 #: src/ui/workspace/grid/splitter.rs
 msgid "Resize columns"
 msgstr "Cambiar el ancho de las columnas"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Chart grid"
+msgstr "Cuadrícula de gráficos"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "Duplicar gráfico"
+
+#: src/model/chart/context/mod.rs
+msgid "Remove chart"
+msgstr "Quitar gráfico"
+
+#: src/workspace/grid/preset.rs
+msgid "These leave this tab: {charts}. You can add them again from the symbol search."
+msgstr "Salen de esta pestaña: {charts}. Puedes volver a añadirlos desde la búsqueda de símbolos."
+
+#: src/workspace/grid/preset.rs
+msgid "Remove {count} chart?"
+msgid_plural "Remove {count} charts?"
+msgstr[0] "¿Quitar {count} gráfico?"
+msgstr[1] "¿Quitar {count} gráficos?"

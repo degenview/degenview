@@ -324,6 +324,8 @@ pub struct ChartCard {
     /// How much of the plot's top the header covers: the price scale starts below it, and what
     /// anchors to the plot's top (readouts, tags) sits under it. A snapshot has no header.
     top_inset: f32,
+    /// The header offers to remove the card: it is not the only one in its grid.
+    closable: bool,
     /// Whether the header last drawn needed a second row.
     header_wraps: std::cell::Cell<bool>,
     /// A human-readable title shown instead of an opaque provider id.
@@ -528,6 +530,7 @@ impl Default for ChartCard {
             axis_width: 0.0,
             bar_change: Default::default(),
             top_inset: 0.0,
+            closable: false,
             header_wraps: Default::default(),
             title: None,
             series: Vec::new(),

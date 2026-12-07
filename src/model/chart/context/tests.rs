@@ -179,6 +179,17 @@ fn unsupported_sources_drop_whole_groups() {
 }
 
 #[test]
+fn a_chart_alone_in_its_tab_can_be_copied_but_not_removed() {
+    let alone = menu(&context(Some(1.0)), &facts());
+    assert!(find(&alone, &Command::DuplicateChart).is_some());
+    assert!(find(&alone, &Command::RemoveChart).is_none());
+    let mut facts = facts();
+    facts.can_remove = true;
+    let beside = menu(&context(Some(1.0)), &facts);
+    assert!(find(&beside, &Command::RemoveChart).is_some());
+}
+
+#[test]
 fn a_missing_price_disables_what_needs_one() {
     let menu = menu(&context(None), &facts());
     for command in [Command::CopyPrice, Command::AddAlert, Command::AddOrder] {
