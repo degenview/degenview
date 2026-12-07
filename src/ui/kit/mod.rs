@@ -74,7 +74,9 @@ pub use menu::{
     menu_item, menu_item_marked, menu_item_with_shortcut, menu_picker, menu_picker_fitted,
     menu_picker_hinted, menu_popup, menu_row, menu_scope, menu_separator, menu_submenu, show_popup,
 };
-pub(crate) use menu::{MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, menu_width_for, menu_width_for_rows};
+pub(crate) use menu::{
+    MENU_FRAME_MARGIN, MENU_MAX_HEIGHT, MENU_ROW_HEIGHT, menu_width_for, menu_width_for_rows,
+};
 pub use page::{empty_state, footer_bar, footer_bar_with, notice_card};
 pub use palette::{ACCENT, GREEN, ORANGE, RED, Tone, hairline, primary, window};
 pub use pill::{
