@@ -1,7 +1,8 @@
 //! What the picker lists for a sidebar choice. Pure: entries in, blocks of entries out.
 
 use crate::i18n::tr;
-use crate::model::indicators::catalog::{CatalogEntry, EntryKey, Family, Origin};
+use crate::model::indicators::catalog::{self, CatalogEntry, Depth, EntryKey, Family, Origin};
+use crate::model::pine::script::ScriptType;
 use crate::ui::icons::Icon;
 use std::collections::HashSet;
 
@@ -9,7 +10,11 @@ use std::collections::HashSet;
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Section {
     Favorites,
+    /// What was used last, newest first.
+    Recents,
     MyScripts,
+    /// The saved scripts of one type.
+    Kind(ScriptType),
     /// Built-in indicators that draw on the price pane.
     Overlays,
     /// Built-in indicators with a pane of their own.
@@ -19,8 +24,8 @@ pub enum Section {
     Family(Family),
 }
 
-/// The sidebar's groups, in order. "Open Pine Studio" is an action row after Yours' sections.
-pub const YOURS: [Section; 2] = [Section::Favorites, Section::MyScripts];
+/// The sidebar's groups, in order. Every host's "Yours" begins with these.
+pub const YOURS: [Section; 3] = [Section::Favorites, Section::Recents, Section::MyScripts];
 pub const BUILT_IN: [Section; 2] = [Section::Overlays, Section::Panes];
 pub const LIBRARY: [Section; 2] = [Section::Discover, Section::All];
 
@@ -28,7 +33,11 @@ impl Section {
     pub fn title(self) -> &'static str {
         match self {
             Self::Favorites => tr!("Favorites"),
+            Self::Recents => tr!("Recents"),
             Self::MyScripts => tr!("My scripts"),
+            Self::Kind(ScriptType::Indicator) => tr!("Indicators"),
+            Self::Kind(ScriptType::Strategy) => tr!("Strategies"),
+            Self::Kind(ScriptType::Library) => tr!("Libraries"),
             Self::Overlays => tr!("Overlays"),
             Self::Panes => tr!("Separate pane"),
             Self::Discover => tr!("Discover"),
@@ -40,7 +49,9 @@ impl Section {
     pub fn icon(self) -> Icon {
         match self {
             Self::Favorites => Icon::Star,
+            Self::Recents => Icon::ClockArrow,
             Self::MyScripts => Icon::PersonCircle,
+            Self::Kind(kind) => type_glyph(kind),
             Self::Overlays => Icon::ChartUptrend,
             Self::Panes => Icon::Waveform,
             Self::Discover => Icon::Sparkles,
@@ -57,17 +68,38 @@ impl Section {
     pub fn empty_message(self) -> &'static str {
         match self {
             Self::Favorites => tr!("No favorites yet. Star an indicator to keep it here."),
+            Self::Recents => tr!("Nothing used yet. What you use shows up here."),
             Self::MyScripts => tr!("No saved scripts yet. Open Pine Studio to write one."),
             _ => tr!("Nothing here."),
         }
     }
 
-    /// Whether `entry` belongs in this section (Discover is handled by [`blocks`]).
-    fn contains(self, entry: &CatalogEntry, favorites: &HashSet<String>) -> bool {
+    /// The entries of `all` in this section: Recents in the order used, the others in catalog
+    /// order (Discover's own order is made by [`blocks`]).
+    fn entries<'a>(self, all: &'a [CatalogEntry], lists: &Lists) -> Vec<&'a CatalogEntry> {
+        if self == Self::Recents {
+            // One the host does not list (a native one in Pine Studio) is passed over.
+            return lists
+                .recents
+                .iter()
+                .filter_map(|key| all.iter().find(|entry| entry.key == *key))
+                .collect();
+        }
+        all.iter()
+            .filter(|entry| self.contains(entry, &lists.favorites))
+            .collect()
+    }
+
+    fn contains(self, entry: &CatalogEntry, favorites: &HashSet<EntryKey>) -> bool {
         let built_in = entry.origin != Origin::Script;
         match self {
-            Self::Favorites => favorites.contains(&entry.key.stored()),
+            Self::Favorites => favorites.contains(&entry.key),
+            Self::Recents => false,
             Self::MyScripts => entry.origin == Origin::Script,
+            Self::Kind(kind) => entry
+                .script
+                .as_ref()
+                .is_some_and(|script| script.script_type == kind),
             Self::Overlays => built_in && entry.overlay,
             Self::Panes => built_in && !entry.overlay,
             Self::Discover => built_in,
@@ -77,11 +109,30 @@ impl Section {
     }
 }
 
+/// The glyph that says what a script is at a glance: a waveform for an indicator, two opposed
+/// arrows for a strategy (it trades), a stack for a library (it is built upon).
+pub fn type_glyph(script_type: ScriptType) -> Icon {
+    match script_type {
+        ScriptType::Indicator => Icon::Waveform,
+        ScriptType::Strategy => Icon::Exchange,
+        ScriptType::Library => Icon::Layers,
+    }
+}
+
+/// The person's own lists, which two sections show.
+#[derive(Default)]
+pub struct Lists {
+    pub favorites: HashSet<EntryKey>,
+    pub recents: Vec<EntryKey>,
+}
+
 /// A run of cards under an optional heading.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Block {
     pub heading: Option<&'static str>,
     pub entries: Vec<CatalogEntry>,
+    /// The heading carries the Shuffle button.
+    pub shuffles: bool,
 }
 
 /// The stored keys of the indicators Discover leads with, when they exist.
@@ -109,20 +160,12 @@ fn scramble(seed: u64, key: &EntryKey) -> u64 {
 
 /// What the grid lists for `section`. Discover is a "Popular" row, then the rest in the order
 /// `shuffle` gives; every other section is one block without a heading.
-pub fn blocks(
-    section: Section,
-    all: &[CatalogEntry],
-    favorites: &HashSet<String>,
-    shuffle: u64,
-) -> Vec<Block> {
+pub fn blocks(section: Section, all: &[CatalogEntry], lists: &Lists, shuffle: u64) -> Vec<Block> {
     if section != Section::Discover {
         return vec![Block {
             heading: None,
-            entries: all
-                .iter()
-                .filter(|entry| section.contains(entry, favorites))
-                .cloned()
-                .collect(),
+            entries: section.entries(all, lists).into_iter().cloned().collect(),
+            shuffles: false,
         }];
     }
     let popular: Vec<CatalogEntry> = POPULAR
@@ -140,29 +183,28 @@ pub fn blocks(
         Block {
             heading: Some(tr!("Popular")),
             entries: popular,
+            shuffles: false,
         },
         Block {
             heading: Some(tr!("More to explore")),
             entries: rest,
+            shuffles: true,
         },
     ]
 }
 
 /// The results of a search across everything, as one block.
-pub fn search_blocks(all: &[CatalogEntry], query: &str) -> Vec<Block> {
+pub fn search_blocks(all: &[CatalogEntry], query: &str, depth: Depth) -> Vec<Block> {
     vec![Block {
         heading: Some(tr!("Results")),
-        entries: crate::model::indicators::catalog::search(all, query),
+        entries: catalog::search(all, query, depth),
+        shuffles: false,
     }]
 }
 
 /// The number beside a sidebar row (none for Discover).
-pub fn count(section: Section, all: &[CatalogEntry], favorites: &HashSet<String>) -> Option<usize> {
-    (section != Section::Discover).then(|| {
-        all.iter()
-            .filter(|entry| section.contains(entry, favorites))
-            .count()
-    })
+pub fn count(section: Section, all: &[CatalogEntry], lists: &Lists) -> Option<usize> {
+    (section != Section::Discover).then(|| section.entries(all, lists).len())
 }
 
 /// Every entry of the blocks, in the order the keyboard walks them.
@@ -194,7 +236,7 @@ mod tests {
     #[test]
     fn overlays_and_panes_split_the_built_ins_and_leave_scripts_out() {
         let all = catalog();
-        let none = HashSet::new();
+        let none = Lists::default();
         let overlays = blocks(Section::Overlays, &all, &none, 1);
         let panes = blocks(Section::Panes, &all, &none, 1);
         let built_ins = all
@@ -217,7 +259,12 @@ mod tests {
     #[test]
     fn a_family_section_lists_only_that_family() {
         let all = catalog();
-        let momentum = blocks(Section::Family(Family::Momentum), &all, &HashSet::new(), 1);
+        let momentum = blocks(
+            Section::Family(Family::Momentum),
+            &all,
+            &Lists::default(),
+            1,
+        );
         assert!(titles(&momentum).contains(&"RSI"));
         assert!(!titles(&momentum).contains(&"ATR"));
         for entry in flatten(&momentum) {
@@ -228,15 +275,15 @@ mod tests {
     #[test]
     fn favorites_list_what_was_starred_and_ignore_the_rest() {
         let all = catalog();
-        let favorites: HashSet<String> = ["bundled:macd", "script:s1", "bundled:gone"]
-            .iter()
-            .map(|key| (*key).to_owned())
-            .collect();
+        let favorites = Lists {
+            favorites: [EntryKey::Bundled("macd"), EntryKey::Script("s1".to_owned())].into(),
+            recents: Vec::new(),
+        };
         let found = blocks(Section::Favorites, &all, &favorites, 1);
         assert_eq!(titles(&found), ["MACD", "My Script"]);
         assert_eq!(count(Section::Favorites, &all, &favorites), Some(2));
         assert!(
-            blocks(Section::Favorites, &all, &HashSet::new(), 1)[0]
+            blocks(Section::Favorites, &all, &Lists::default(), 1)[0]
                 .entries
                 .is_empty()
         );
@@ -245,7 +292,7 @@ mod tests {
     #[test]
     fn discover_leads_with_popular_and_shuffles_the_rest_repeatably() {
         let all = catalog();
-        let none = HashSet::new();
+        let none = Lists::default();
         let first = blocks(Section::Discover, &all, &none, 1);
         assert_eq!(first[0].heading, Some("Popular"));
         assert_eq!(first[0].entries.len(), POPULAR.len());
@@ -267,8 +314,43 @@ mod tests {
     #[test]
     fn the_all_count_is_every_entry_and_search_spans_every_section() {
         let all = catalog();
-        assert_eq!(count(Section::All, &all, &HashSet::new()), Some(all.len()));
-        let found = search_blocks(&all, "script");
+        assert_eq!(
+            count(Section::All, &all, &Lists::default()),
+            Some(all.len())
+        );
+        let found = search_blocks(&all, "script", Depth::Names);
         assert_eq!(titles(&found), ["My Script"]);
+    }
+
+    #[test]
+    fn recents_keep_the_order_used_and_pass_over_what_is_not_listed() {
+        let all = catalog();
+        let lists = Lists {
+            favorites: HashSet::new(),
+            recents: vec![
+                EntryKey::Script("s1".to_owned()),
+                EntryKey::Script("deleted".to_owned()),
+                EntryKey::Bundled("macd"),
+            ],
+        };
+        let found = blocks(Section::Recents, &all, &lists, 1);
+        assert_eq!(titles(&found), ["My Script", "MACD"]);
+        assert_eq!(count(Section::Recents, &all, &lists), Some(2));
+    }
+
+    #[test]
+    fn a_kind_section_lists_the_saved_scripts_of_that_type() {
+        let scripts: Vec<Arc<LocalScript>> = vec![
+            Arc::new(sample("i", "Mine", ScriptType::Indicator)),
+            Arc::new(sample("l", "Helpers", ScriptType::Library)),
+        ];
+        let all = all(&scripts);
+        let libraries = blocks(
+            Section::Kind(ScriptType::Library),
+            &all,
+            &Lists::default(),
+            1,
+        );
+        assert_eq!(titles(&libraries), ["Helpers"]);
     }
 }

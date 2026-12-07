@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Pine Studio picks scripts in the same large picker as charts, with search, previews, favorites and the built-in indicators. Both now have a Recents list.",
+      "de": "Pine Studio wählt Skripte jetzt in derselben großen Auswahl wie die Charts, mit Suche, Vorschau, Favoriten und den mitgelieferten Indikatoren. Beide haben nun eine Liste „Zuletzt verwendet“.",
+      "es": "Pine Studio elige los scripts en el mismo selector grande que los gráficos, con búsqueda, vistas previas, favoritos y los indicadores incluidos. Ambos tienen ahora una lista de recientes.",
+      "ru": "Pine Studio выбирает скрипты в том же большом окне, что и графики: поиск, предпросмотр, избранное и встроенные индикаторы. В обоих появился список недавних.",
+      "zh": "Pine Studio 现在使用与图表相同的大型选择器来挑选脚本，支持搜索、预览、收藏和内置指标。两处都新增了“最近使用”列表。"
+    }
+  }
+]

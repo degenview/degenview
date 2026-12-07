@@ -1,11 +1,11 @@
 //! The Pine Studio's bar, on the shared flat bar (`ui::kit::bar`) so it is as tall and looks like
 //! the chart's toolbar. Left to right: the market and timeframe (with the favorite timeframes)
 //! the script is tried on (the preview chart's own controls, which used to sit over it) and the
-//! script button, which opens the script picker. Its right end is empty: the panels and the
+//! script button, which opens the indicator picker over the scripts. Its right end is empty: the panels and the
 //! preview chart's place are on the editor's rail (`rail`).
 
 use super::PineStudio;
-use super::library;
+use super::commands::Cmd;
 use super::preview;
 use crate::i18n::tr;
 use crate::ui::icons::Icon;
@@ -18,13 +18,13 @@ use eframe::egui::Ui;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BarAction {
+    Scripts,
     Timeframe(TimeframePick),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BarMenu {
     Market,
-    Scripts,
     Timeframe,
 }
 
@@ -79,7 +79,7 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
     .label(state.script_name.as_deref().unwrap_or(tr!("Scripts")))
     .active(state.picker_open)
     .chevron()
-    .with_menu(BarMenu::Scripts);
+    .on_click(BarAction::Scripts);
     scripts.keep_label = true;
     left.push(Item::Button(scripts));
     (left, Vec::new())
@@ -107,19 +107,12 @@ impl PineStudio {
         };
         let (left, right) = items(&state);
         let preview = &mut self.preview;
-        let picker = &mut self.picker;
-        let cmds = &mut self.cmds;
-        let scripts = &self.scripts;
-        let open_id = self.open.as_ref().map(|open| open.id.as_str());
         let actions = bar::show(
             ui,
             &left,
             &right,
             |ui, menu, response, actions| match menu {
                 BarMenu::Market => preview::market_picker::market_picker(ui, preview, response),
-                BarMenu::Scripts => {
-                    library::picker::show(ui, picker, scripts, open_id, response, cmds);
-                }
                 BarMenu::Timeframe => {
                     let input = timeframe_picker::TimeframePickerInput {
                         current: state.market.timeframe,
@@ -135,6 +128,7 @@ impl PineStudio {
         );
         for action in actions {
             match action {
+                BarAction::Scripts => self.cmds.push(Cmd::OpenScriptPicker),
                 BarAction::Timeframe(TimeframePick::Chart(timeframe)) => {
                     self.preview.select_timeframe(timeframe);
                 }
@@ -231,7 +225,7 @@ mod tests {
     fn script_button(left: &[BarItem]) -> &BarButton {
         buttons(left)
             .into_iter()
-            .find(|b| b.menu == Some(BarMenu::Scripts))
+            .find(|b| b.action == Some(BarAction::Scripts))
             .expect("a script button")
     }
 
@@ -247,7 +241,7 @@ mod tests {
                 Some(if open { "Trend Bands" } else { "Scripts" })
             );
             assert!(
-                matches!(left.last(), Some(Item::Button(b)) if b.menu == Some(BarMenu::Scripts))
+                matches!(left.last(), Some(Item::Button(b)) if b.action == Some(BarAction::Scripts))
             );
             assert!(matches!(left[left.len() - 2], Item::Separator));
         }

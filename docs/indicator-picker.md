@@ -1,16 +1,29 @@
 # Indicator picker, catalog and bundled indicators
 
-How a chart gets an indicator: the picker modal, the one catalog every add-indicator surface draws
-from, the Pine indicators that ship inside the app, and the rules for adding one.
+The picker modal that adds an indicator to a chart and opens a script in Pine Studio, the one
+catalog every add-indicator surface draws from, the Pine indicators that ship inside the app, and the
+rules for adding one.
 
-## The picker
+## One picker, two hosts
+
+`ui::indicator_picker` draws the modal and keeps its search, selection and section. What choosing an
+entry means belongs to a `Host` (`host.rs`): the words, the sidebar rows, a card's badge and button,
+what activation does, a card's right-click menu, footer buttons and the empty state. The shared module
+imports neither `ui::chart` nor `pine_studio`; add what differs to `Host`, not a flag to the picker.
+
+| Host | Lists | Choosing an entry |
+| --- | --- | --- |
+| `ui::chart::indicator_host` | native built-ins, bundled indicators, saved indicators and strategies | adds it to the focused chart |
+| `pine_studio::library::picker` | saved scripts (libraries too, newest first), then bundled indicators | opens it in the editor |
+
+## On a chart
 
 The toolbar's **Indicators** pill (left of the timeframe selector, `ToolbarAction::OpenIndicators`)
-opens `ui::chart::indicator_picker`, a modal owned by `ChartWorkspace::indicator_picker` and shown beside
+opens the picker, owned by `ChartWorkspace::indicator_picker` and shown beside
 the symbol picker. It adds to the **focused** chart (`ChartWorkspace::indicator_target` names it;
 a portfolio card is not a target) through `apply_indicator_action`, so undo is one step.
 
-- **Sidebar**: Yours (Favorites, My scripts, Open Pine Studio), Built-in
+- **Sidebar**: Yours (Favorites, Recents, My scripts, Open Pine Studio), Built-in
   (Overlays, Separate pane), Library (Discover, All indicators), Families. Counts sit on the right.
   Searching lists matches across every section (`sections::search_blocks`) and ignores the sidebar.
   Discover is a fixed "Popular" row and the rest in a seeded order (the Shuffle button bumps the
@@ -30,19 +43,48 @@ a portfolio card is not a target) through `apply_indicator_action`, so undo is o
   prediction market or a CoinMarketCap gauge, `DataSource::takes_indicators`), is blocked with the
   reason shown; blocked entries are dimmed and Return does nothing. The toolbar's Indicators button
   is disabled on such a chart too.
-- **Favorites** are `native:ema` / `bundled:macd` / `script:<id>` strings in the
-  `indicatorPicker.favorites` setting (portable, last writer wins, see `sync::record::policy`); a key this
-  build no longer knows is dropped on load. Not verified against real CloudKit.
+## In Pine Studio
 
-Pictures: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib indicator_picker::tests::gallery -- --ignored`
-(a minute or two: it gives the preview worker time to finish).
+The bar's script button (⌃⌘S / Ctrl+B) opens it on **My scripts** with the open script selected and
+badged "In editor". It is the only place to list, open, rename or delete scripts.
+
+- **Sidebar**: Yours (Favorites, Recents, My scripts, Indicators, Strategies, Libraries), Library
+  (Discover, All scripts), Families. No native built-ins: they have no source to edit.
+- Search also reads script sources (`catalog::Depth::Sources`), ranked after name and alias matches.
+  Saved scripts come before bundled ones, so typing "rsi" and Return opens yours.
+- A **bundled** indicator is read only, so choosing it saves an editable copy in the Scripts folder
+  and opens that ("Edit a copy"). A copy whose source is still the bundled one is opened again
+  instead of making another ("Open your copy").
+- A card's right-click menu is the script's actions (`library::script_actions`); the footer has New
+  Script and the community scripts link; an empty library shows `library::empty_library::short`.
+- The picker is drawn before the toolbar and editor so it gets arrows, Return and Esc first, and it
+  closes if a sheet or prompt comes up.
+
+## Favorites and Recents
+
+One list each for every chart tab and Pine Studio (`store/indicator_picker.rs`).
+
+- **Favorites** of built-in and bundled indicators are `native:ema` / `bundled:macd` strings in the
+  `indicatorPicker.favorites` setting (portable, last writer wins, see `sync::record::policy`); a key
+  this build no longer knows is dropped on load. Not verified against real CloudKit.
+- A saved script's star is the script's own (`LocalScript::is_favorite`) and travels with it.
+  `ScriptStore::save` and `rename` keep the star on disk, so a store that has been open for a while
+  cannot undo one set elsewhere. Earlier builds put `script:<id>` in the setting;
+  `Store::adopt_script_favorites` moves those at startup and after a sync.
+- **Recents** (`indicatorPicker.recents`, newest first, 24, this computer only) records what a person
+  used: adding to a chart (picker, chart settings, Pine Studio's "Add to Chart") and opening a script
+  in Pine Studio. MCP calls, refused adds and the script reopened at startup do not count. The picker
+  reads the list when it opens, so cards do not move under the pointer.
+
+Pictures: `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib -- --ignored indicator_picker::tests::gallery
+pine_studio::tests::the_picker_gallery` (a minute or two: it gives the preview worker time to finish).
 
 ## The catalog
 
 `model::indicators::catalog` is pure data and search. A `CatalogEntry` is one row: a native built-in
 (`BuiltIn`), a bundled Pine indicator (`model::pine::bundled`) or a saved script. Its `EntryKey`
 (`Native`, `Bundled`, `Script`) is the stable identity that tells one row from another;
-`EntryKey::stored`/`parse` is the text the favorites keep.
+`EntryKey::stored`/`parse` is the text the favorites and recents keep.
 
 `search` is case-insensitive and ignores surrounding spaces. A title that starts with the query comes
 first, then a title or alias that contains it, each group in catalog order. Surfaces that group rows

@@ -9933,10 +9933,6 @@ msgstr "Kein Skript angewendet"
 msgid "No script open"
 msgstr "Kein Skript geöffnet"
 
-#: src/pine_studio/library/picker.rs
-msgid "No script's name or source contains that text."
-msgstr "Kein Skript enthält diesen Text im Namen oder Quelltext."
-
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts match “{query}”"
 msgstr "Keine Skripte passen zu „{query}“"
@@ -13451,10 +13447,6 @@ msgstr "Märkte suchen (z. B. Bitcoin, Fed, Wahl)"
 #: src/model/editor_theme/roles.rs
 msgid "Search matches"
 msgstr "Suchtreffer"
-
-#: src/pine_studio/library/picker.rs
-msgid "Search name or source"
-msgstr "Name oder Quelltext suchen"
 
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Search scripts"
@@ -22796,3 +22788,51 @@ msgstr "Deine Chart-Aufteilungen mit Märkten, Zeiteinheiten und Zeichnungen."
 #: src/ui/setup/words.rs
 msgid "Your lists and their sections, matched to markets here."
 msgstr "Deine Listen mit ihren Abschnitten, den Märkten hier zugeordnet."
+
+#: src/model/indicators/catalog.rs
+msgid "A Pine library from your Scripts folder."
+msgstr "Eine Pine-Bibliothek aus deinem Skripte-Ordner."
+
+#: src/pine_studio/library/picker.rs
+msgid "All scripts"
+msgstr "Alle Skripte"
+
+#: src/pine_studio/library/picker.rs
+msgid "Edit a copy"
+msgstr "Kopie bearbeiten"
+
+#: src/pine_studio/library/picker.rs
+msgid "In editor"
+msgstr "Im Editor"
+
+#: src/pine_studio/library/picker.rs
+msgid "No script's name or code contains “{query}”."
+msgstr "Kein Skript enthält „{query}“ im Namen oder Code."
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Nothing used yet. What you use shows up here."
+msgstr "Noch nichts verwendet. Was du verwendest, erscheint hier."
+
+#: src/pine_studio/library/picker.rs
+msgid "Open your copy"
+msgstr "Deine Kopie öffnen"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Recents"
+msgstr "Zuletzt verwendet"
+
+#: src/pine_studio/library/picker.rs
+msgid "Search {total} scripts, names and code"
+msgstr "{total} Skripte durchsuchen: Namen und Code"
+
+#: src/ui/indicator_picker/card.rs
+msgid "Your library"
+msgstr "Deine Bibliothek"
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved Pine library."
+msgstr "Deine gespeicherte Pine-Bibliothek."
+
+#: src/ui/indicator_picker/card.rs
+msgid "Your strategy"
+msgstr "Deine Strategie"

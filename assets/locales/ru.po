@@ -10634,10 +10634,6 @@ msgstr "Скрипт не применён"
 msgid "No script open"
 msgstr "Нет открытого скрипта"
 
-#: src/pine_studio/library/picker.rs
-msgid "No script's name or source contains that text."
-msgstr "Ни один скрипт не содержит этот текст в названии или коде."
-
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts match “{query}”"
 msgstr "Нет скриптов по запросу «{query}»"
@@ -11380,9 +11376,9 @@ msgstr "Непрозрачность (%)"
 msgid "Opacity percent"
 msgstr "Процент непрозрачности"
 
-#: src/ui/drawing/layer/menu.rs
+#: src/pine_studio/library/picker.rs src/ui/drawing/layer/menu.rs src/ui/tradingview/done.rs
 msgid "Open"
-msgstr "Открытие"
+msgstr "Открыть"
 
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Open 24/5"
@@ -14360,10 +14356,6 @@ msgstr "Поиск рынков (напр. Bitcoin, Fed, выборы)"
 #: src/model/editor_theme/roles.rs
 msgid "Search matches"
 msgstr "Поиск совпадений"
-
-#: src/pine_studio/library/picker.rs
-msgid "Search name or source"
-msgstr "Поиск по названию или источнику"
 
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Search scripts"
@@ -24471,3 +24463,51 @@ msgstr "Ваши сетки графиков с рынками, таймфрей
 #: src/ui/setup/words.rs
 msgid "Your lists and their sections, matched to markets here."
 msgstr "Ваши списки и их разделы, сопоставленные с рынками в приложении."
+
+#: src/model/indicators/catalog.rs
+msgid "A Pine library from your Scripts folder."
+msgstr "Библиотека Pine из вашей папки Scripts."
+
+#: src/pine_studio/library/picker.rs
+msgid "All scripts"
+msgstr "Все скрипты"
+
+#: src/pine_studio/library/picker.rs
+msgid "Edit a copy"
+msgstr "Изменить копию"
+
+#: src/pine_studio/library/picker.rs
+msgid "In editor"
+msgstr "В редакторе"
+
+#: src/pine_studio/library/picker.rs
+msgid "No script's name or code contains “{query}”."
+msgstr "Ни один скрипт не содержит «{query}» в названии или коде."
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Nothing used yet. What you use shows up here."
+msgstr "Вы ещё ничего не использовали. Здесь появится то, что вы используете."
+
+#: src/pine_studio/library/picker.rs
+msgid "Open your copy"
+msgstr "Открыть вашу копию"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Recents"
+msgstr "Недавние"
+
+#: src/pine_studio/library/picker.rs
+msgid "Search {total} scripts, names and code"
+msgstr "Поиск по скриптам ({total}): названия и код"
+
+#: src/ui/indicator_picker/card.rs
+msgid "Your library"
+msgstr "Ваша библиотека"
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved Pine library."
+msgstr "Ваша сохранённая библиотека Pine."
+
+#: src/ui/indicator_picker/card.rs
+msgid "Your strategy"
+msgstr "Ваша стратегия"

@@ -1,35 +1,33 @@
-//! The indicator picker: a large modal opened from the toolbar, next to the timeframe selector.
-//! A sidebar (Yours, Built-in, Library, Families), a search field, a grid of cards with a small
-//! generated chart each, and a detail panel with the add button. A pick is reported as an
-//! [`Output`]; the workspace applies it to the focused chart.
+//! The indicator picker: a large modal with a sidebar of sections, a search field, a grid of cards
+//! with a small generated chart each, and a detail panel. The chart toolbar and Pine Studio both
+//! show it; what an entry can do in each is the [`Host`]'s business.
 //!
 //! The list comes from `model::indicators::catalog`; see `docs/indicator-picker.md`.
 
+mod card;
+mod detail;
+mod footer;
+mod grid;
+mod host;
 mod preview;
 mod sections;
+mod sidebar;
 
-use crate::ui::chart::indicator_action::Action;
-use crate::i18n::{tr, tr_n};
-use crate::model::IndicatorConfig;
-use crate::model::indicators::catalog::{self, CatalogEntry, EntryKey, Family, Origin};
-use crate::model::pine::bundled;
+pub use host::{Activation, Host, Listing, Look, SidebarGroup, SidebarItem, Then, Wording};
+pub use sections::{BUILT_IN, LIBRARY, Section, YOURS};
+
+use crate::model::indicators::catalog::{CatalogEntry, Depth, EntryKey, Family};
 use crate::store::SharedStore;
-use crate::ui::icons::{self, Icon};
-use crate::ui::kit::{self, MEDIUM, SEMIBOLD, size};
-use crate::ui::pine::script_catalog;
+use crate::ui::kit::{self, SEMIBOLD, size};
 use crate::ui::theme;
-use degenview_market_core::DataSource;
-use eframe::egui::{
-    self, Color32, Id, Key, Modifiers, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2,
-};
+use eframe::egui::{self, Color32, Id, Key, Modifiers, Rect, Stroke, Ui, pos2, vec2};
 use preview::Previews;
-use sections::{Block, Section};
-use std::collections::HashSet;
-
-/// Where the favorites list is kept (`sync::record::policy` lists it as a portable setting).
-pub const FAVORITES_KEY: &str = "indicatorPicker.favorites";
+use sections::{Block, Lists};
+use std::sync::Arc;
 
 const SIZE: egui::Vec2 = vec2(1040.0, 680.0);
+/// The modal does not shrink below this while the window has room for it.
+const MIN_SIZE: egui::Vec2 = vec2(620.0, 440.0);
 const HEADER: f32 = 56.0;
 const FOOTER: f32 = 44.0;
 const SIDEBAR: f32 = 224.0;
@@ -42,72 +40,9 @@ const GAP: f32 = 12.0;
 /// The search field asks for focus this many frames: the first only measures the modal.
 const FOCUS_FRAMES: u8 = 3;
 
-/// The chart an indicator would be added to.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Target {
-    pub config: IndicatorConfig,
-    pub source: DataSource,
-    /// The script ids already on the chart (a bundled one is `builtin:<id>`).
-    pub on_chart: Vec<String>,
-}
-
-impl Target {
-    fn has(&self, entry: &CatalogEntry) -> bool {
-        match &entry.key {
-            EntryKey::Native(kind) => kind.applied(&self.config),
-            EntryKey::Bundled(id) => self
-                .on_chart
-                .iter()
-                .any(|script| script == &format!("{}{id}", bundled::SCRIPT_ID_PREFIX)),
-            EntryKey::Script(id) => self.on_chart.contains(id),
-        }
-    }
-}
-
-/// What the add button does for one entry.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Availability {
-    Add,
-    /// A script or bundled indicator that is already on the chart: another copy can be added.
-    AddAnother,
-    /// A native indicator that is on the chart: the button takes it off.
-    Remove,
-    Blocked(&'static str),
-}
-
-/// What the entry can do on `target`.
-pub fn availability(entry: &CatalogEntry, target: Option<&Target>) -> Availability {
-    let Some(target) = target else {
-        return Availability::Blocked(tr!("Open a chart to add indicators to it."));
-    };
-    if !target.source.takes_indicators() {
-        return Availability::Blocked(tr!("This chart takes no indicators."));
-    }
-    match &entry.key {
-        EntryKey::Native(kind) if kind.applied(&target.config) => Availability::Remove,
-        _ if target.has(entry) => Availability::AddAnother,
-        _ => Availability::Add,
-    }
-}
-
-/// The chart action behind an entry's button, or `None` when it is blocked.
-pub fn action_for(entry: &CatalogEntry, availability: Availability) -> Option<Action> {
-    match (availability, &entry.key) {
-        (Availability::Blocked(_), _) => None,
-        (Availability::Remove, EntryKey::Native(kind)) => Some(Action::Remove(*kind)),
-        (_, EntryKey::Native(kind)) => Some(Action::Add(*kind)),
-        (_, EntryKey::Bundled(id)) => bundled::find(id).map(Action::AddBundled),
-        (_, EntryKey::Script(_)) => entry.script.clone().map(Action::AddScript),
-    }
-}
-
-/// What the picker asks the workspace to do.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Output {
-    /// Apply to the focused chart; `keep_open` leaves the picker up for the next one.
-    Apply { action: Action, keep_open: bool },
-    /// "Open Pine Studio" in the sidebar.
-    OpenPineStudio,
+/// The family sections of the sidebar, which every host lists.
+pub fn family_sections() -> impl Iterator<Item = Section> {
+    Family::ALL.into_iter().map(Section::Family)
 }
 
 /// A keystroke the picker takes, read once per frame before anything is drawn.
@@ -122,52 +57,53 @@ struct Keys {
     favorite: bool,
 }
 
+/// What was clicked while the modal was drawn, applied once it is.
+#[derive(Default)]
+struct Asked {
+    section: Option<Section>,
+    favorite: Option<EntryKey>,
+    chosen: Option<(EntryKey, Activation)>,
+    sidebar_action: bool,
+    close: bool,
+}
+
 pub struct IndicatorPicker {
     open: bool,
-    store: Option<SharedStore>,
+    /// Tells this picker's widgets from another's: several windows share one `Context`.
+    salt: Id,
+    store: SharedStore,
     query: String,
     section: Section,
     selected: Option<EntryKey>,
-    favorites: Vec<String>,
+    /// What was used last, as it was when the picker opened: cards do not move under the pointer
+    /// while Shift-Return adds one after another.
+    recents: Vec<EntryKey>,
     shuffle: u64,
     focus_frames: u8,
     scroll_to_selected: bool,
     previews: Previews,
+    /// A search that read script sources, kept until the query or the listing changes.
+    searched: Option<Searched>,
 }
 
-/// The favorites a stored list names, each under the key the catalog uses today and listed once, in
-/// the order first kept. A key written for an indicator that has since moved (`native:rsi`, now
-/// `bundled:rsi`) is read as the one that replaced it, and one this build no longer has is dropped.
-fn canonical_favorites(stored: Vec<String>) -> Vec<String> {
-    let mut favorites: Vec<String> = Vec::with_capacity(stored.len());
-    for key in stored.iter().filter_map(|stored| EntryKey::parse(stored)) {
-        let key = key.stored();
-        if !favorites.contains(&key) {
-            favorites.push(key);
-        }
-    }
-    favorites
-}
+/// A search's blocks under the query and listing revision it ran for.
+type Searched = ((String, u64), Arc<Vec<Block>>);
 
 impl IndicatorPicker {
-    pub fn new(store: Option<SharedStore>) -> Self {
-        let favorites = canonical_favorites(
-            store
-                .as_ref()
-                .and_then(|store| store.lock().ok()?.setting::<Vec<String>>(FAVORITES_KEY))
-                .unwrap_or_default(),
-        );
+    pub fn new(store: SharedStore, salt: Id) -> Self {
         Self {
             open: false,
+            salt,
             store,
             query: String::new(),
             section: Section::Discover,
             selected: None,
-            favorites,
+            recents: Vec::new(),
             shuffle: 1,
             focus_frames: 0,
             scroll_to_selected: false,
             previews: Previews::default(),
+            searched: None,
         }
     }
 
@@ -179,72 +115,110 @@ impl IndicatorPicker {
         self.open = false;
     }
 
+    /// Shows the picker on the section it was last on.
     pub fn open(&mut self) {
         self.open = true;
         self.query.clear();
         self.focus_frames = 0;
         self.selected = None;
+        self.searched = None;
+        self.recents = self
+            .store
+            .lock()
+            .map(|store| store.recent_indicators())
+            .unwrap_or_default();
     }
 
-    fn favorite_set(&self) -> HashSet<String> {
-        self.favorites.iter().cloned().collect()
+    /// Shows the picker on `section`, with `selected` picked out and in view.
+    pub fn open_on(&mut self, section: Section, selected: Option<EntryKey>) {
+        self.open();
+        self.section = section;
+        self.scroll_to_selected = selected.is_some();
+        self.selected = selected;
     }
 
-    fn is_favorite(&self, key: &EntryKey) -> bool {
-        self.favorites.contains(&key.stored())
+    pub fn search_id(&self) -> Id {
+        self.salt.with("search")
     }
 
-    fn toggle_favorite(&mut self, key: &EntryKey) {
-        let stored = key.stored();
-        if let Some(position) = self.favorites.iter().position(|saved| *saved == stored) {
-            self.favorites.remove(position);
-        } else {
-            self.favorites.push(stored);
+    fn lists(&self, entries: &[CatalogEntry]) -> Lists {
+        let starred = self
+            .store
+            .lock()
+            .map(|store| store.indicator_favorites_cached())
+            .unwrap_or_default();
+        let scripts = entries
+            .iter()
+            .filter(|entry| entry.script.as_ref().is_some_and(|s| s.is_favorite))
+            .map(|entry| entry.key.clone());
+        Lists {
+            favorites: starred.iter().cloned().chain(scripts).collect(),
+            recents: self.recents.clone(),
         }
-        if let Some(store) = &self.store
-            && let Ok(store) = store.lock()
+    }
+
+    fn toggle_favorite(&mut self, ctx: &egui::Context, entry: &CatalogEntry, host: &mut dyn Host) {
+        match &entry.key {
+            EntryKey::Script(id) => {
+                let starred = entry.script.as_ref().is_some_and(|s| s.is_favorite);
+                host.set_script_favorite(ctx, id, !starred);
+            }
+            key => {
+                if let Ok(store) = self.store.lock() {
+                    let _ = store.toggle_indicator_favorite(key);
+                }
+            }
+        }
+        // The panels were drawn before the star moved.
+        ctx.request_repaint();
+    }
+
+    fn blocks(&mut self, listing: &Listing<'_>, lists: &Lists, depth: Depth) -> Arc<Vec<Block>> {
+        if self.query.trim().is_empty() {
+            let blocks = sections::blocks(self.section, listing.entries, lists, self.shuffle);
+            return Arc::new(blocks);
+        }
+        let key = (self.query.clone(), listing.revision);
+        if depth == Depth::Sources
+            && let Some((cached, blocks)) = &self.searched
+            && *cached == key
         {
-            let _ = store.set_setting(FAVORITES_KEY, &self.favorites);
+            return Arc::clone(blocks);
         }
+        let blocks = Arc::new(sections::search_blocks(listing.entries, &self.query, depth));
+        if depth == Depth::Sources {
+            self.searched = Some((key, Arc::clone(&blocks)));
+        }
+        blocks
     }
 
-    /// Shows the modal while it is open and returns what was asked of it this frame.
-    pub fn show(&mut self, ctx: &egui::Context, target: Option<&Target>) -> Option<Output> {
+    /// Shows the modal while it is open.
+    pub fn show(&mut self, ctx: &egui::Context, listing: Listing<'_>, host: &mut dyn Host) {
         if !self.open {
-            return None;
+            return;
         }
-        let scripts = script_catalog::scripts(ctx);
-        // Saved scripts only run on charts that take indicators, so the others list none.
-        let scripts: &[_] = match target {
-            Some(target) if !target.source.takes_indicators() => &[],
-            _ => &scripts[..],
-        };
-        let all = catalog::all(scripts);
-        let favorites = self.favorite_set();
+        let all = listing.entries;
+        let lists = self.lists(all);
+        let wording = host.wording(all.len());
         let searching = !self.query.trim().is_empty();
-        let blocks = if searching {
-            sections::search_blocks(&all, &self.query)
-        } else {
-            sections::blocks(self.section, &all, &favorites, self.shuffle)
-        };
+        let blocks = self.blocks(&listing, &lists, wording.depth);
 
-        let search_id = Id::unique("indicator_picker_search");
+        let search_id = self.search_id();
         let search_focused = ctx.memory(|memory| memory.has_focus(search_id));
         let keys = read_keys(ctx, search_focused, self.query.is_empty());
 
         let screen = ctx.content_rect().size();
-        let size = vec2(
-            SIZE.x.min(screen.x - 32.0).max(620.0),
-            SIZE.y.min(screen.y - 32.0).max(440.0),
-        );
-        // A click changes the selection, the section or the favorites after the panels were drawn
-        // for this frame; without another frame they would show the old state until the next input.
-        let state_before = (self.selected.clone(), self.section, self.favorites.clone());
-        let mut output = None;
-        let mut section_to = None;
+        let size = SIZE
+            .min(screen - vec2(32.0, 32.0))
+            .max(MIN_SIZE)
+            .min(screen - vec2(16.0, 16.0));
+        // A click changes the selection or the section after the panels were drawn for this
+        // frame; without another frame they would show the old state until the next input.
+        let state_before = (self.selected.clone(), self.section);
+        let mut asked = Asked::default();
         let mut query_changed = false;
 
-        let response = egui::Modal::new(Id::unique("indicator_picker"))
+        let response = egui::Modal::new(self.salt.with("modal"))
             .backdrop_color(Color32::from_black_alpha(110))
             .frame(
                 egui::Frame::new()
@@ -263,7 +237,7 @@ impl IndicatorPicker {
                 ui.set_height(size.y);
                 let origin = ui.min_rect().min;
                 let full = Rect::from_min_size(origin, size);
-                self.header(ui, full, search_id, &mut query_changed, all.len());
+                self.header(ui, full, &wording, &mut query_changed);
                 let body = Rect::from_min_max(
                     pos2(full.left(), full.top() + HEADER),
                     pos2(full.right(), full.bottom() - FOOTER),
@@ -273,54 +247,70 @@ impl IndicatorPicker {
                 } else {
                     0.0
                 };
-                let sidebar =
+                let sidebar_rect =
                     Rect::from_min_max(body.min, pos2(body.left() + SIDEBAR, body.bottom()));
                 let detail =
                     Rect::from_min_max(pos2(body.right() - detail_width, body.top()), body.max);
                 let grid = Rect::from_min_max(
-                    pos2(sidebar.right(), body.top()),
+                    pos2(sidebar_rect.right(), body.top()),
                     pos2(detail.left(), body.bottom()),
                 );
 
-                self.sidebar(
-                    ui,
-                    sidebar,
-                    &all,
-                    &favorites,
-                    &mut section_to,
-                    &mut output,
-                    searching,
-                );
-                let flat = sections::flatten(&blocks);
-                let selected_index = self.resolve_selection(&flat, &keys, grid.width());
-                self.grid(
-                    ui,
-                    grid,
-                    &blocks,
-                    &flat,
-                    selected_index,
-                    target,
-                    &mut output,
-                );
-                if detail_width > 0.0 {
-                    let entry = selected_index.and_then(|index| flat.get(index).copied());
-                    self.detail(ui, detail, entry, target, &mut output);
+                sidebar::Sidebar {
+                    salt: self.salt,
+                    groups: host.sidebar(),
+                    all,
+                    lists: &lists,
+                    all_title: wording.all_title,
+                    current: (!searching).then_some(self.section),
                 }
-                self.footer(ui, full, flat.len());
+                .show(ui, sidebar_rect, &mut asked);
+                let flat = sections::flatten(&blocks);
+                let selected = self.resolve_selection(&flat, &keys, grid.width());
+                let shown = grid::Shown {
+                    blocks: &blocks,
+                    flat: &flat,
+                    selected,
+                    favorites: &lists.favorites,
+                };
+                self.grid(ui, grid, &shown, host, &mut asked);
+                if detail_width > 0.0 {
+                    let entry = selected
+                        .and_then(|index| flat.get(index))
+                        .map(|entry| (*entry, lists.favorites.contains(&entry.key)));
+                    self.detail(ui, detail, entry, host, &mut asked);
+                }
+                footer::show(ui, full, &wording, flat.len(), host, &mut asked);
                 let hairline = Stroke::new(1.0, theme::separator());
                 let painter = ui.painter();
                 painter.hline(full.x_range(), full.top() + HEADER, hairline);
                 painter.hline(full.x_range(), full.bottom() - FOOTER, hairline);
-                painter.vline(sidebar.right(), body.y_range(), hairline);
+                painter.vline(sidebar_rect.right(), body.y_range(), hairline);
                 if detail_width > 0.0 {
                     painter.vline(detail.left(), body.y_range(), hairline);
                 }
-                selected_index.and_then(|index| flat.get(index).map(|entry| (*entry).clone()))
+                selected.and_then(|index| flat.get(index).map(|entry| entry.key.clone()))
             });
 
-        let close_requested = response.should_close();
-        let picked = response.inner;
-        if let Some(section) = section_to {
+        // Escape or a click on the backdrop closes it, unless a card's menu is up: those are the
+        // menu's then.
+        if !response.any_popup_open && response.should_close() {
+            asked.close = true;
+        }
+        // Nothing under the picker may act on the same Escape (the editor's find bar).
+        ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
+        // A key acts on what was selected when the frame was drawn.
+        if let Some(key) = response.inner {
+            if keys.favorite {
+                asked.favorite = Some(key.clone());
+            }
+            if keys.shift_enter {
+                asked.chosen = Some((key, Activation::ShiftReturn));
+            } else if keys.enter {
+                asked.chosen = Some((key, Activation::Return));
+            }
+        }
+        if let Some(section) = asked.section {
             self.section = section;
             self.query.clear();
             self.selected = None;
@@ -328,41 +318,28 @@ impl IndicatorPicker {
         if query_changed {
             self.selected = None;
         }
-        if let Some(entry) = &picked {
-            // `resolve_selection` already kept the selection; a click this frame may have moved it.
-            let status = availability(entry, target);
-            if keys.favorite {
-                self.toggle_favorite(&entry.key);
-            }
-            let wanted = if keys.shift_enter || keys.enter {
-                // Return never takes an indicator off: that is the button's job.
-                action_for(entry, status).filter(|_| status != Availability::Remove)
-            } else {
-                None
-            };
-            if let Some(action) = wanted {
-                output = Some(Output::Apply {
-                    action,
-                    keep_open: keys.shift_enter,
-                });
-            }
+        let find = |key: &EntryKey| all.iter().find(|entry| entry.key == *key);
+        if let Some(entry) = asked.favorite.as_ref().and_then(find) {
+            self.toggle_favorite(ctx, entry, host);
         }
-        if close_requested {
+        if let Some((key, how)) = &asked.chosen
+            && let Some(entry) = find(key)
+            && host.look(entry).blocked.is_none()
+            && host.activate(entry, *how) == Then::Close
+        {
+            asked.close = true;
+        }
+        if asked.sidebar_action && host.sidebar_action() == Then::Close {
+            asked.close = true;
+        }
+        if asked.close {
             self.open = false;
-        }
-        match &output {
-            Some(Output::Apply {
-                keep_open: false, ..
-            })
-            | Some(Output::OpenPineStudio) => {
-                self.open = false;
-            }
-            _ => {}
-        }
-        if state_before != (self.selected.clone(), self.section, self.favorites.clone()) {
+            // The frame that follows is the one without the modal.
             ctx.request_repaint();
         }
-        output
+        if state_before != (self.selected.clone(), self.section) {
+            ctx.request_repaint();
+        }
     }
 
     /// Moves the selection for this frame's keys and returns the selected index in `flat`.
@@ -402,18 +379,11 @@ impl IndicatorPicker {
         Some(next)
     }
 
-    fn header(
-        &mut self,
-        ui: &mut Ui,
-        full: Rect,
-        search_id: Id,
-        query_changed: &mut bool,
-        total: usize,
-    ) {
+    fn header(&mut self, ui: &mut Ui, full: Rect, wording: &Wording, query_changed: &mut bool) {
         let bar = Rect::from_min_size(full.min, vec2(full.width(), HEADER));
         let title = kit::galley(
             ui,
-            tr!("Indicators"),
+            wording.title,
             size::TITLE2,
             SEMIBOLD,
             theme::text_primary(),
@@ -430,15 +400,12 @@ impl IndicatorPicker {
         );
         let mut field_ui = ui.new_child(egui::UiBuilder::new().max_rect(field));
         let before = self.query.clone();
-        let prompt = tr!(
-            "Search {total} indicators, concepts or aliases",
-            total = total
-        );
+        let search_id = self.search_id();
         let response = kit::search_field(
             &mut field_ui,
             search_id,
             &mut self.query,
-            &prompt,
+            &wording.search_prompt,
             field.width(),
         );
         if self.focus_frames < FOCUS_FRAMES {
@@ -446,354 +413,6 @@ impl IndicatorPicker {
             response.request_focus();
         }
         *query_changed = before != self.query;
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn sidebar(
-        &mut self,
-        ui: &mut Ui,
-        rect: Rect,
-        all: &[CatalogEntry],
-        favorites: &HashSet<String>,
-        section_to: &mut Option<Section>,
-        output: &mut Option<Output>,
-        searching: bool,
-    ) {
-        let mut child =
-            ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(10.0, 8.0))));
-        child.set_clip_rect(rect);
-        egui::ScrollArea::vertical()
-            .id_salt("indicator_picker_sidebar")
-            .auto_shrink([false, false])
-            .min_scrolled_height(0.0)
-            .show(&mut child, |ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                let width = ui.available_width();
-                let mut group = |ui: &mut Ui, heading: &str, list: &[Section]| {
-                    sidebar_heading(ui, heading);
-                    for section in list {
-                        let selected = !searching && self.section == *section;
-                        let count = sections::count(*section, all, favorites);
-                        if sidebar_row(ui, width, section.icon(), section.title(), count, selected)
-                            .clicked()
-                        {
-                            *section_to = Some(*section);
-                        }
-                    }
-                };
-                group(ui, tr!("Yours"), &sections::YOURS);
-                if sidebar_row(
-                    ui,
-                    width,
-                    Icon::AngleBrackets,
-                    tr!("Open Pine Studio"),
-                    None,
-                    false,
-                )
-                .clicked()
-                {
-                    *output = Some(Output::OpenPineStudio);
-                }
-                group(ui, tr!("Built-in"), &sections::BUILT_IN);
-                group(ui, tr!("Library"), &sections::LIBRARY);
-                let families: Vec<Section> = Family::ALL.into_iter().map(Section::Family).collect();
-                group(ui, tr!("Families"), &families);
-            });
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn grid(
-        &mut self,
-        ui: &mut Ui,
-        rect: Rect,
-        blocks: &[Block],
-        flat: &[&CatalogEntry],
-        selected_index: Option<usize>,
-        target: Option<&Target>,
-        output: &mut Option<Output>,
-    ) {
-        let mut child =
-            ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(16.0, 12.0))));
-        child.set_clip_rect(rect);
-        let scroll = std::mem::take(&mut self.scroll_to_selected);
-        let mut toggled = None;
-        let mut clicked = None;
-        egui::ScrollArea::vertical()
-            .id_salt("indicator_picker_grid")
-            .auto_shrink([false, false])
-            .min_scrolled_height(0.0)
-            .show(&mut child, |ui| {
-                ui.spacing_mut().item_spacing = vec2(GAP, GAP);
-                if flat.is_empty() {
-                    let message = if self.query.trim().is_empty() {
-                        self.section.empty_message().to_owned()
-                    } else {
-                        tr!("No indicators match “{query}”.", query = self.query.trim())
-                    };
-                    ui.add_space(40.0);
-                    ui.vertical_centered(|ui| {
-                        ui.label(kit::text(
-                            message,
-                            size::BODY,
-                            kit::REGULAR,
-                            theme::text_tertiary(),
-                        ));
-                    });
-                    return;
-                }
-                let columns = columns_for(rect.width());
-                let width = ui.available_width();
-                let card_width = (width - GAP * (columns as f32 - 1.0)) / columns as f32;
-                let mut index = 0;
-                for block in blocks {
-                    if block.entries.is_empty() {
-                        continue;
-                    }
-                    if let Some(heading) = block.heading {
-                        let row = block_heading(ui, heading);
-                        if heading == tr!("More to explore") && row.shuffle {
-                            self.shuffle = self.shuffle.wrapping_add(1);
-                        }
-                    }
-                    for chunk in block.entries.chunks(columns) {
-                        let (row, _) =
-                            ui.allocate_exact_size(vec2(width, CARD_HEIGHT), Sense::hover());
-                        for (column, entry) in chunk.iter().enumerate() {
-                            let card = Rect::from_min_size(
-                                pos2(row.left() + column as f32 * (card_width + GAP), row.top()),
-                                vec2(card_width, CARD_HEIGHT),
-                            );
-                            let is_selected = selected_index == Some(index);
-                            let status = availability(entry, target);
-                            let on_chart = target.is_some_and(|target| target.has(entry));
-                            let favorite = self.is_favorite(&entry.key);
-                            let preview = self.previews.get(ui.ctx(), entry);
-                            let missing = self.previews.is_missing(entry);
-                            let outcome = card_ui(
-                                ui,
-                                card,
-                                entry,
-                                &CardLook {
-                                    selected: is_selected,
-                                    on_chart,
-                                    favorite,
-                                    blocked: matches!(status, Availability::Blocked(_)),
-                                    missing,
-                                },
-                                preview.as_deref(),
-                            );
-                            if is_selected && scroll {
-                                ui.scroll_to_rect(card, None);
-                            }
-                            if outcome.star {
-                                toggled = Some(entry.key.clone());
-                            } else if outcome.clicked {
-                                clicked = Some((entry.key.clone(), outcome.double));
-                            }
-                            index += 1;
-                        }
-                    }
-                    ui.add_space(4.0);
-                }
-            });
-        if let Some(key) = toggled {
-            self.toggle_favorite(&key);
-        }
-        if let Some((key, double)) = clicked {
-            self.selected = Some(key.clone());
-            if double && let Some(entry) = flat.iter().find(|entry| entry.key == key) {
-                let status = availability(entry, target);
-                if status != Availability::Remove
-                    && let Some(action) = action_for(entry, status)
-                {
-                    *output = Some(Output::Apply {
-                        action,
-                        keep_open: false,
-                    });
-                }
-            }
-        }
-    }
-
-    fn detail(
-        &mut self,
-        ui: &mut Ui,
-        rect: Rect,
-        entry: Option<&CatalogEntry>,
-        target: Option<&Target>,
-        output: &mut Option<Output>,
-    ) {
-        let inner = rect.shrink(20.0);
-        let Some(entry) = entry else {
-            let text = kit::galley(
-                ui,
-                tr!("Select an indicator"),
-                size::BODY,
-                kit::REGULAR,
-                theme::text_tertiary(),
-                inner.width(),
-            );
-            ui.painter().galley(
-                pos2(inner.left(), inner.top()),
-                text,
-                theme::text_tertiary(),
-            );
-            return;
-        };
-        let status = availability(entry, target);
-        let favorite = self.is_favorite(&entry.key);
-        let ctx = ui.ctx().clone();
-        let preview = self.previews.get(&ctx, entry);
-        let missing = self.previews.is_missing(entry);
-
-        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
-        let ui = &mut child;
-        // The buttons stay at the bottom; the text above them scrolls when it is long.
-        let buttons_height = 32.0 + 20.0;
-        let text_rect = Rect::from_min_max(
-            inner.min,
-            pos2(inner.right(), inner.bottom() - buttons_height),
-        );
-        let mut text_ui = ui.new_child(egui::UiBuilder::new().max_rect(text_rect));
-        egui::ScrollArea::vertical()
-            .id_salt("indicator_picker_detail")
-            .auto_shrink([false, false])
-            .min_scrolled_height(0.0)
-            .show(&mut text_ui, |ui| {
-                let width = ui.available_width();
-                let (art, _) = ui.allocate_exact_size(vec2(width, 150.0), Sense::hover());
-                kit::paint_well(ui, art, 8.0);
-                if missing || matches!(entry.key, EntryKey::Script(_)) {
-                    icons::paint(
-                        ui.painter(),
-                        Rect::from_center_size(art.center(), vec2(32.0, 32.0)),
-                        glyph_for(entry),
-                        theme::text_tertiary(),
-                    );
-                } else {
-                    preview::paint(&ui.painter().with_clip_rect(art), art, preview.as_deref());
-                }
-                ui.add_space(12.0);
-                ui.label(kit::text(
-                    meta_line(entry),
-                    size::SUBHEADLINE,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ));
-                ui.add_space(2.0);
-                ui.label(kit::text(
-                    &entry.title,
-                    size::TITLE2 + 3.0,
-                    SEMIBOLD,
-                    theme::text_primary(),
-                ));
-                ui.add_space(10.0);
-                ui.add(
-                    egui::Label::new(kit::text(
-                        &entry.description,
-                        size::BODY,
-                        kit::REGULAR,
-                        theme::text_secondary(),
-                    ))
-                    .wrap(),
-                );
-                if entry.origin != Origin::Script {
-                    ui.add_space(10.0);
-                    ui.label(kit::text(
-                        tr!(
-                            "By {author} · {license}",
-                            author = entry.author,
-                            license = entry.license
-                        ),
-                        size::CAPTION + 0.5,
-                        kit::REGULAR,
-                        theme::text_tertiary(),
-                    ));
-                }
-                if let Availability::Blocked(reason) = status {
-                    ui.add_space(10.0);
-                    ui.add(
-                        egui::Label::new(kit::text(
-                            reason,
-                            size::SUBHEADLINE,
-                            kit::REGULAR,
-                            theme::text_tertiary(),
-                        ))
-                        .wrap(),
-                    );
-                }
-            });
-
-        let buttons = Rect::from_min_max(pos2(inner.left(), inner.bottom() - 32.0), inner.max);
-        let mut button_ui = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(buttons)
-                .layout(egui::Layout::left_to_right(egui::Align::Center)),
-        );
-        button_ui.spacing_mut().item_spacing.x = 8.0;
-        let blocked = matches!(status, Availability::Blocked(_));
-        let label = match status {
-            Availability::Remove => tr!("Remove from chart"),
-            Availability::AddAnother => tr!("Add another copy"),
-            _ => tr!("Add to chart"),
-        };
-        if kit::large_prominent_button(&mut button_ui, label, !blocked, buttons.width() - 40.0)
-            .clicked()
-            && let Some(action) = action_for(entry, status)
-        {
-            *output = Some(Output::Apply {
-                action,
-                keep_open: false,
-            });
-        }
-        if star_button(&mut button_ui, favorite).clicked() {
-            self.toggle_favorite(&entry.key);
-        }
-    }
-
-    fn footer(&mut self, ui: &mut Ui, full: Rect, shown: usize) {
-        let bar = Rect::from_min_max(pos2(full.left(), full.bottom() - FOOTER), full.max);
-        let mut footer = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(bar.shrink2(vec2(24.0, 0.0)))
-                .layout(egui::Layout::left_to_right(egui::Align::Center)),
-        );
-        footer.spacing_mut().item_spacing.x = 6.0;
-        let hint = |ui: &mut Ui, keys: &[&str], label: &str| {
-            for key in keys {
-                crate::ui::kit::keycap::keycap(ui, key);
-            }
-            ui.label(kit::text(
-                label,
-                size::SUBHEADLINE,
-                kit::REGULAR,
-                theme::text_secondary(),
-            ));
-            ui.add_space(10.0);
-        };
-        hint(&mut footer, &["\u{2191}", "\u{2193}"], tr!("Browse"));
-        hint(&mut footer, &["\u{21b5}"], tr!("Add"));
-        hint(
-            &mut footer,
-            &["\u{21e7}", "\u{21b5}"],
-            tr!("Add, keep open"),
-        );
-        hint(&mut footer, &["F"], tr!("Favorite"));
-        hint(&mut footer, &["Esc"], tr!("Close"));
-        let mut done = false;
-        footer.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            done = kit::sheet_button(ui, tr!("Done"), true, true).clicked();
-            ui.add_space(8.0);
-            ui.label(kit::text(
-                tr_n!(shown, "{count} shown", "{count} shown"),
-                size::SUBHEADLINE,
-                kit::REGULAR,
-                theme::text_tertiary(),
-            ));
-        });
-        if done {
-            self.open = false;
-        }
     }
 }
 
@@ -824,318 +443,6 @@ fn columns_for(width: f32) -> usize {
     } else {
         1
     }
-}
-
-fn glyph_for(entry: &CatalogEntry) -> Icon {
-    match &entry.key {
-        EntryKey::Native(kind) => kind.icon(),
-        EntryKey::Bundled(_) if entry.overlay => Icon::ChartUptrend,
-        EntryKey::Bundled(_) => Icon::Waveform,
-        EntryKey::Script(_) => Icon::ChartLine,
-    }
-}
-
-/// `Momentum · Separate pane`, `Trend · Overlay`, `Your script`.
-fn meta_line(entry: &CatalogEntry) -> String {
-    match (entry.family, entry.overlay) {
-        (Some(family), true) => tr!("{family} · Overlay", family = family.title()),
-        (Some(family), false) => tr!("{family} · Separate pane", family = family.title()),
-        (None, _) => tr!("Your script").to_owned(),
-    }
-}
-
-struct CardLook {
-    selected: bool,
-    on_chart: bool,
-    favorite: bool,
-    blocked: bool,
-    missing: bool,
-}
-
-#[derive(Default)]
-struct CardOutcome {
-    clicked: bool,
-    double: bool,
-    star: bool,
-}
-
-fn card_ui(
-    ui: &mut Ui,
-    rect: Rect,
-    entry: &CatalogEntry,
-    look: &CardLook,
-    preview: Option<&preview::Preview>,
-) -> CardOutcome {
-    let id = Id::unique(("indicator_card", entry.key.stored()));
-    let response = ui.interact(rect, id, Sense::click());
-    let star_rect = Rect::from_min_size(
-        pos2(rect.right() - 34.0, rect.top() + 8.0),
-        vec2(26.0, 26.0),
-    );
-    let star = ui.interact(star_rect, id.with("star"), Sense::click());
-    let hovered = response.hovered() || star.hovered();
-    let painter = ui.painter();
-    let fill = if look.selected {
-        theme::selected_tint(hovered)
-    } else {
-        theme::card_fill(hovered)
-    };
-    painter.rect_filled(rect, kit::CARD_RADIUS, fill);
-    painter.rect_stroke(
-        rect,
-        kit::CARD_RADIUS,
-        if look.selected {
-            Stroke::new(1.5, theme::selected_stroke().color)
-        } else {
-            Stroke::new(1.0, theme::card_border(hovered))
-        },
-        StrokeKind::Inside,
-    );
-    let art = Rect::from_min_size(
-        rect.min + vec2(6.0, 6.0),
-        vec2(rect.width() - 12.0, PREVIEW_HEIGHT),
-    );
-    painter.rect_filled(art, 7.0, theme::well_fill());
-    if look.missing || matches!(entry.key, EntryKey::Script(_)) {
-        icons::paint(
-            painter,
-            Rect::from_center_size(art.center(), vec2(30.0, 30.0)),
-            glyph_for(entry),
-            theme::text_tertiary(),
-        );
-    } else if preview.is_some() || matches!(entry.key, EntryKey::Native(_)) {
-        preview::paint(painter, art, preview);
-    } else {
-        // A bundled script's run is still on its way: candles only.
-        preview::paint(painter, art, None);
-    }
-    let alpha = if look.blocked { 0.5 } else { 1.0 };
-    let title = kit::galley(
-        ui,
-        &entry.title,
-        size::BODY,
-        SEMIBOLD,
-        theme::with_alpha(theme::text_primary(), alpha),
-        rect.width() - 24.0,
-    );
-    let sub = kit::galley(
-        ui,
-        &meta_line(entry),
-        size::CAPTION + 0.5,
-        kit::REGULAR,
-        theme::text_secondary(),
-        rect.width() - 24.0,
-    );
-    let painter = ui.painter();
-    painter.galley(
-        pos2(rect.left() + 12.0, art.bottom() + 10.0),
-        title,
-        theme::text_primary(),
-    );
-    painter.galley(
-        pos2(rect.left() + 12.0, art.bottom() + 30.0),
-        sub,
-        theme::text_secondary(),
-    );
-    if look.on_chart {
-        let tag = kit::galley(
-            ui,
-            tr!("On chart"),
-            size::CAPTION,
-            MEDIUM,
-            theme::text_secondary(),
-            80.0,
-        );
-        let size = tag.size() + vec2(12.0, 4.0);
-        let tag_rect = Rect::from_min_size(
-            pos2(rect.right() - 12.0 - size.x, art.bottom() + 12.0),
-            size,
-        );
-        let painter = ui.painter();
-        painter.rect_filled(tag_rect, 4.0, kit::primary(0.08));
-        painter.galley(tag_rect.min + vec2(6.0, 2.0), tag, theme::text_secondary());
-    }
-    // The star sits on the preview; it brightens with the favorite state or the pointer.
-    let painter = ui.painter();
-    if hovered || look.favorite {
-        painter.rect_filled(
-            star_rect,
-            6.0,
-            theme::with_alpha(theme::chrome(), if star.hovered() { 0.95 } else { 0.75 }),
-        );
-        icons::paint(
-            painter,
-            star_rect.shrink(6.0),
-            if look.favorite {
-                Icon::StarFill
-            } else {
-                Icon::Star
-            },
-            if look.favorite {
-                theme::text_primary()
-            } else {
-                theme::text_secondary()
-            },
-        );
-    }
-    CardOutcome {
-        clicked: response.clicked() || star.clicked(),
-        double: response.double_clicked(),
-        star: star.clicked(),
-    }
-}
-
-/// A square star button beside the add button: filled while the indicator is a favorite.
-fn star_button(ui: &mut Ui, favorite: bool) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
-    let painter = ui.painter();
-    painter.rect_filled(rect, 8.0, theme::card_fill(response.hovered()));
-    painter.rect_stroke(
-        rect,
-        8.0,
-        Stroke::new(1.0, theme::card_border(response.hovered())),
-        StrokeKind::Inside,
-    );
-    icons::paint(
-        painter,
-        Rect::from_center_size(rect.center(), vec2(15.0, 15.0)),
-        if favorite { Icon::StarFill } else { Icon::Star },
-        theme::text_primary(),
-    );
-    response.on_hover_text(if favorite {
-        tr!("Remove from favorites")
-    } else {
-        tr!("Add to favorites")
-    })
-}
-
-fn sidebar_heading(ui: &mut Ui, text: &str) {
-    ui.add_space(10.0);
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 18.0), Sense::hover());
-    let label = kit::galley(
-        ui,
-        &text.to_uppercase(),
-        size::CAPTION,
-        SEMIBOLD,
-        theme::text_tertiary(),
-        rect.width() - 12.0,
-    );
-    ui.painter().galley(
-        pos2(rect.left() + 10.0, rect.center().y - label.size().y / 2.0),
-        label,
-        theme::text_tertiary(),
-    );
-}
-
-fn sidebar_row(
-    ui: &mut Ui,
-    width: f32,
-    icon: Icon,
-    title: &str,
-    count: Option<usize>,
-    selected: bool,
-) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(width, 30.0), Sense::click());
-    let painter = ui.painter();
-    if selected {
-        painter.rect_filled(rect, 6.0, theme::selected_tint(response.hovered()));
-    } else if response.hovered() {
-        painter.rect_filled(rect, 6.0, kit::primary(0.06));
-    }
-    icons::paint(
-        painter,
-        Rect::from_center_size(pos2(rect.left() + 20.0, rect.center().y), vec2(14.0, 14.0)),
-        icon,
-        theme::text_primary(),
-    );
-    let label = kit::galley(
-        ui,
-        title,
-        size::BODY,
-        if selected { SEMIBOLD } else { kit::REGULAR },
-        theme::text_primary(),
-        rect.width() - 80.0,
-    );
-    ui.painter().galley(
-        pos2(rect.left() + 38.0, rect.center().y - label.size().y / 2.0),
-        label,
-        theme::text_primary(),
-    );
-    if let Some(count) = count {
-        let number = kit::galley(
-            ui,
-            &count.to_string(),
-            size::SUBHEADLINE,
-            kit::REGULAR,
-            theme::text_tertiary(),
-            40.0,
-        );
-        ui.painter().galley(
-            pos2(
-                rect.right() - 10.0 - number.size().x,
-                rect.center().y - number.size().y / 2.0,
-            ),
-            number,
-            theme::text_tertiary(),
-        );
-    }
-    response
-}
-
-struct HeadingRow {
-    shuffle: bool,
-}
-
-/// A block heading; "More to explore" carries a Shuffle button at its right edge.
-fn block_heading(ui: &mut Ui, text: &str) -> HeadingRow {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
-    let label = kit::galley(
-        ui,
-        text,
-        size::HEADLINE + 1.0,
-        SEMIBOLD,
-        theme::text_primary(),
-        rect.width() - 100.0,
-    );
-    ui.painter().galley(
-        pos2(rect.left(), rect.center().y - label.size().y / 2.0),
-        label,
-        theme::text_primary(),
-    );
-    let mut shuffle = false;
-    if text == tr!("More to explore") {
-        let button = Rect::from_min_max(pos2(rect.right() - 84.0, rect.top()), rect.max);
-        let response = ui.interact(
-            button,
-            Id::unique("indicator_picker_shuffle"),
-            Sense::click(),
-        );
-        let color = if response.hovered() {
-            theme::text_primary()
-        } else {
-            theme::text_secondary()
-        };
-        icons::paint(
-            ui.painter(),
-            Rect::from_center_size(
-                pos2(button.left() + 8.0, button.center().y),
-                vec2(13.0, 13.0),
-            ),
-            Icon::Repeat,
-            color,
-        );
-        let label = kit::galley(ui, tr!("Shuffle"), size::BODY, kit::REGULAR, color, 60.0);
-        ui.painter().galley(
-            pos2(
-                button.left() + 22.0,
-                button.center().y - label.size().y / 2.0,
-            ),
-            label,
-            color,
-        );
-        shuffle = response.clicked();
-    }
-    HeadingRow { shuffle }
 }
 
 #[cfg(test)]

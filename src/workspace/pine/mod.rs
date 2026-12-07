@@ -10,6 +10,7 @@ use super::chart::Chart;
 use super::undo::Snapshot;
 use crate::host::pine::subscription::{ChartFeed, ChartRun};
 use crate::model::alert::pine::ChartKey;
+use crate::model::indicators::catalog::EntryKey;
 use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
 use crate::model::pine::logs_view::SourceTarget;
@@ -263,15 +264,22 @@ impl ChartWorkspace {
         Ok(RemoveOutcome::Removed)
     }
 
+    /// Puts what a person just added first among the indicator picker's recents.
+    pub(in crate::workspace) fn used_indicator(&self, key: &EntryKey) {
+        if let Ok(store) = self.store.lock() {
+            let _ = store.record_recent_indicator(key);
+        }
+    }
+
     /// The chart the indicator picker adds to: the focused market chart, with what is already on
     /// it. `None` when the focused chart is a portfolio card.
-    pub fn indicator_target(&self) -> Option<ui::indicator_picker::Target> {
+    pub fn indicator_target(&self) -> Option<ui::chart::indicator_host::Target> {
         let id = self.resolved_focused_id()?;
         let chart = self
             .charts
             .iter()
             .find(|chart| chart.id == id && chart.is_market())?;
-        Some(ui::indicator_picker::Target {
+        Some(ui::chart::indicator_host::Target {
             config: chart.indicators,
             source: chart.source,
             on_chart: chart
@@ -301,8 +309,12 @@ impl ChartWorkspace {
             .is_some_and(Chart::takes_indicators);
         match action {
             Action::Add(kind) => {
-                takes_indicators
-                    && self.edit_built_ins(chart_id, |config| kind.set_applied(config, true))
+                let added = takes_indicators
+                    && self.edit_built_ins(chart_id, |config| kind.set_applied(config, true));
+                if added {
+                    self.used_indicator(&EntryKey::Native(*kind));
+                }
+                added
             }
             Action::Remove(kind) => {
                 self.edit_built_ins(chart_id, |config| kind.set_applied(config, false))
@@ -1080,6 +1092,39 @@ mod tests {
         };
         assert!(of(a).show_bollinger);
         assert!(!of(b).show_bollinger);
+    }
+
+    #[test]
+    fn only_what_a_person_added_counts_as_recently_used() {
+        use crate::model::indicators::catalog::EntryKey;
+        use crate::ui::chart::indicator_action::Action;
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(9);
+        let chart = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .chart_id;
+        let macd = crate::model::pine::bundled::find("macd").unwrap();
+        let recents =
+            |workspace: &ChartWorkspace| workspace.store.lock().unwrap().recent_indicators();
+
+        // The calls the MCP tools make, and an add that is refused.
+        workspace
+            .apply_indicator(chart, BuiltIn::Bollinger, None)
+            .unwrap();
+        workspace.insert_script(
+            chart,
+            NewScript::new(Some("s1".into()), "One", "indicator(\"One\")\nplot(close)"),
+        );
+        assert!(!workspace.apply_indicator_action(999, &Action::AddBundled(macd)));
+        assert!(!workspace.apply_indicator_action(999, &Action::Add(BuiltIn::Ema)));
+        assert_eq!(recents(&workspace), []);
+
+        assert!(workspace.apply_indicator_action(chart, &Action::AddBundled(macd)));
+        assert!(workspace.apply_indicator_action(chart, &Action::Add(BuiltIn::Ema)));
+        assert_eq!(
+            recents(&workspace),
+            [EntryKey::Native(BuiltIn::Ema), EntryKey::Bundled("macd")]
+        );
     }
 
     #[test]

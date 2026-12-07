@@ -270,6 +270,10 @@ msgid "A Pine indicator from your Scripts folder."
 msgstr ""
 
 #: src/model/indicators/catalog.rs
+msgid "A Pine library from your Scripts folder."
+msgstr ""
+
+#: src/model/indicators/catalog.rs
 msgid "A Pine strategy from your Scripts folder."
 msgstr ""
 
@@ -704,7 +708,7 @@ msgid "Activity log cleared"
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 #: src/ui/drawing/content/sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Add"
@@ -828,7 +832,7 @@ msgstr ""
 msgid "Add an input for the length"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 msgid "Add another copy"
 msgstr ""
 
@@ -959,11 +963,11 @@ msgstr ""
 msgid "Add to Watchlist"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 msgid "Add to chart"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/card.rs
 #: src/ui/kit/star.rs
 msgid "Add to favorites"
 msgstr ""
@@ -1060,7 +1064,7 @@ msgstr ""
 msgid "Add {token} to the message"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 msgid "Add, keep open"
 msgstr ""
 
@@ -1244,12 +1248,17 @@ msgstr ""
 msgid "All clients"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/chart/indicator_host.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "All indicators"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "All outcomes"
+msgstr ""
+
+#: src/pine_studio/library/picker.rs
+msgid "All scripts"
 msgstr ""
 
 #: src/ui/drawing/properties/visibility.rs
@@ -2533,7 +2542,7 @@ msgstr ""
 msgid "Brokers settings"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/footer.rs
 msgid "Browse"
 msgstr ""
 
@@ -2577,7 +2586,8 @@ msgid ""
 "Built in: JetBrains Mono. Or any monospaced font installed on this computer."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/pine_studio/library/picker.rs
+#: src/ui/chart/indicator_host.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Built-in"
@@ -2677,7 +2687,7 @@ msgstr ""
 msgid "By year"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/detail.rs
 msgid "By {author} · {license}"
 msgstr ""
 
@@ -3645,8 +3655,8 @@ msgstr ""
 
 #: src/pine_studio/editor/diff_view.rs
 #: src/pine_studio/editor/find.rs
-#: src/ui/chart/indicator_picker/mod.rs
 #: src/ui/chart/symbol_picker/footer.rs
+#: src/ui/indicator_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
 #: src/ui/paper/tables.rs
 #: src/ui/setup/mod.rs
@@ -5647,7 +5657,7 @@ msgstr ""
 msgid "Disconnected. The key was removed from this computer."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "Discover"
 msgstr ""
 
@@ -5741,9 +5751,9 @@ msgstr ""
 msgid "Donchian Channels"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
 #: src/ui/chart/settings/mod.rs
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/indicator_picker/footer.rs
 #: src/ui/mcp/activity.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/sheets.rs
@@ -6198,6 +6208,10 @@ msgstr ""
 
 #: src/ui/webhook/editor.rs
 msgid "Edit Webhook"
+msgstr ""
+
+#: src/pine_studio/library/picker.rs
+msgid "Edit a copy"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -6887,7 +6901,8 @@ msgstr ""
 msgid "Falls {percent}"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/pine_studio/library/picker.rs
+#: src/ui/chart/indicator_host.rs
 msgid "Families"
 msgstr ""
 
@@ -6904,7 +6919,7 @@ msgid "Fast minus slow average of the bar midpoint."
 msgstr ""
 
 #: src/pine_studio/library/script_actions.rs
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/footer.rs
 msgid "Favorite"
 msgstr ""
 
@@ -6912,8 +6927,7 @@ msgstr ""
 msgid "Favorite {name}"
 msgstr ""
 
-#: src/pine_studio/library/picker.rs
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/indicator_picker/sections.rs
 #: src/ui/workspace/empty_state/tabs.rs
 msgid "Favorites"
 msgstr ""
@@ -8540,6 +8554,10 @@ msgstr ""
 msgid "In Pine Studio"
 msgstr ""
 
+#: src/pine_studio/library/picker.rs
+msgid "In editor"
+msgstr ""
+
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "In profit"
 msgstr ""
@@ -8647,10 +8665,10 @@ msgid "Indicator values"
 msgstr ""
 
 #: src/model/chart/object_tree/mod.rs
-#: src/pine_studio/library/picker.rs
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 #: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/mod.rs
+#: src/ui/indicator_picker/sections.rs
 #: src/ui/snapshot_studio/window/toolbar.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Indicators"
@@ -9332,7 +9350,7 @@ msgstr ""
 msgid "Liabilities to assets"
 msgstr ""
 
-#: src/pine_studio/library/picker.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "Libraries"
 msgstr ""
 
@@ -9342,7 +9360,8 @@ msgid "Libraries export functions — they don't draw on a chart."
 msgstr ""
 
 #: src/model/pine/script.rs
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/pine_studio/library/picker.rs
+#: src/ui/chart/indicator_host.rs
 msgid "Library"
 msgstr ""
 
@@ -10430,8 +10449,7 @@ msgstr ""
 msgid "More text and notes"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "More to explore"
 msgstr ""
 
@@ -10555,7 +10573,7 @@ msgstr ""
 msgid "My Template"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "My scripts"
 msgstr ""
 
@@ -11086,7 +11104,7 @@ msgstr ""
 msgid "No executable market price is available."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "No favorites yet. Star an indicator to keep it here."
 msgstr ""
 
@@ -11119,7 +11137,7 @@ msgstr ""
 msgid "No index or portfolio view matches “{query}”."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 msgid "No indicators match “{query}”."
 msgstr ""
 
@@ -11180,7 +11198,6 @@ msgid "No markets found"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
-#: src/pine_studio/library/picker.rs
 #: src/ui/chart/object_tree/mod.rs
 msgid "No matches"
 msgstr ""
@@ -11293,7 +11310,7 @@ msgstr ""
 msgid "No results"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "No saved scripts yet. Open Pine Studio to write one."
 msgstr ""
 
@@ -11310,7 +11327,7 @@ msgid "No script open"
 msgstr ""
 
 #: src/pine_studio/library/picker.rs
-msgid "No script's name or source contains that text."
+msgid "No script's name or code contains “{query}”."
 msgstr ""
 
 #: src/ui/chart/settings/scripts/mod.rs
@@ -11614,7 +11631,7 @@ msgstr ""
 msgid "Nothing held yet."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "Nothing here."
 msgstr ""
 
@@ -11734,6 +11751,10 @@ msgstr ""
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Nothing to reset"
+msgstr ""
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Nothing used yet. What you use shows up here."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -11924,7 +11945,7 @@ msgstr ""
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "On chart"
 msgstr ""
@@ -12088,6 +12109,7 @@ msgstr ""
 msgid "Opacity percent"
 msgstr ""
 
+#: src/pine_studio/library/picker.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/tradingview/done.rs
 msgid "Open"
@@ -12120,7 +12142,7 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 #: src/ui/alert/script_list.rs
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Open Pine Studio"
 msgstr ""
@@ -12155,7 +12177,7 @@ msgid ""
 "Open a chart first: a script alert watches one chart's market and timeframe."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 msgid "Open a chart to add indicators to it."
 msgstr ""
 
@@ -12238,6 +12260,10 @@ msgstr ""
 
 #: src/ui/workspace/empty_state/tiles.rs
 msgid "Open watchlist"
+msgstr ""
+
+#: src/pine_studio/library/picker.rs
+msgid "Open your copy"
 msgstr ""
 
 #: src/ui/workspace/empty_state/tiles.rs
@@ -12434,7 +12460,7 @@ msgstr ""
 msgid "Over {period}"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "Overlays"
 msgstr ""
 
@@ -13066,8 +13092,8 @@ msgstr ""
 msgid "Polyline"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/sections.rs
 #: src/ui/chart/symbol_picker/mod.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "Popular"
 msgstr ""
 
@@ -13878,6 +13904,10 @@ msgstr ""
 msgid "Recent color {hex}"
 msgstr ""
 
+#: src/ui/indicator_picker/sections.rs
+msgid "Recents"
+msgstr ""
+
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Recession"
 msgstr ""
@@ -14121,11 +14151,11 @@ msgid "Remove from Watchlist"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 msgid "Remove from chart"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/card.rs
 #: src/ui/kit/star.rs
 msgid "Remove from favorites"
 msgstr ""
@@ -14680,7 +14710,7 @@ msgstr ""
 msgid "Result: {result} ({code})"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "Results"
 msgstr ""
 
@@ -15308,6 +15338,7 @@ msgid "Script stopped with an error"
 msgstr ""
 
 #: src/pine_studio/bar.rs
+#: src/pine_studio/library/picker.rs
 #: src/ui/alert/center.rs
 #: src/ui/chart/settings/mod.rs
 #: src/ui/chart/settings/scripts/mod.rs
@@ -15417,10 +15448,6 @@ msgstr ""
 msgid "Search matches"
 msgstr ""
 
-#: src/pine_studio/library/picker.rs
-msgid "Search name or source"
-msgstr ""
-
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Search scripts"
 msgstr ""
@@ -15449,8 +15476,12 @@ msgstr ""
 msgid "Search tool, id or error code"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 msgid "Search {total} indicators, concepts or aliases"
+msgstr ""
+
+#: src/pine_studio/library/picker.rs
+msgid "Search {total} scripts, names and code"
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
@@ -15561,7 +15592,7 @@ msgstr ""
 msgid "Select all"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/detail.rs
 msgid "Select an indicator"
 msgstr ""
 
@@ -15764,7 +15795,7 @@ msgid ""
 "CoinMarketCap. They work without a key; a free one raises the request limits."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "Separate pane"
 msgstr ""
 
@@ -16213,7 +16244,7 @@ msgid_plural "Shows {count} decimal places on the price axis."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/grid.rs
 msgid "Shuffle"
 msgstr ""
 
@@ -16853,7 +16884,7 @@ msgstr ""
 msgid "Stored in your Mac's Keychain, never in a file."
 msgstr ""
 
-#: src/pine_studio/library/picker.rs
+#: src/ui/indicator_picker/sections.rs
 msgid "Strategies"
 msgstr ""
 
@@ -18671,7 +18702,7 @@ msgstr ""
 msgid "This chart has no market to trade."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/chart/indicator_host.rs
 msgid "This chart takes no indicators."
 msgstr ""
 
@@ -20822,6 +20853,10 @@ msgid ""
 "pasted into them."
 msgstr ""
 
+#: src/ui/indicator_picker/card.rs
+msgid "Your library"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid "Your lists and their sections, matched to markets here."
 msgstr ""
@@ -20839,6 +20874,10 @@ msgid "Your saved Pine indicator."
 msgstr ""
 
 #: src/model/indicators/catalog.rs
+msgid "Your saved Pine library."
+msgstr ""
+
+#: src/model/indicators/catalog.rs
 msgid "Your saved Pine strategy."
 msgstr ""
 
@@ -20846,7 +20885,7 @@ msgstr ""
 msgid "Your saved access token is sent with it."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/card.rs
 msgid "Your script"
 msgstr ""
 
@@ -20858,6 +20897,10 @@ msgstr ""
 msgid "Your scripts"
 msgstr ""
 
+#: src/ui/indicator_picker/card.rs
+msgid "Your strategy"
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "Your {provider} plan does not include this data"
 msgstr ""
@@ -20866,7 +20909,8 @@ msgstr ""
 msgid "Your {provider} plan does not include this data."
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/pine_studio/library/picker.rs
+#: src/ui/chart/indicator_host.rs
 msgid "Yours"
 msgstr ""
 
@@ -22192,7 +22236,6 @@ msgid_plural "{count} rows dropped while the app was busy"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/pine_studio/library/picker.rs
 #: src/ui/settings/sync.rs
 #: src/ui/tradingview/words.rs
 msgid "{count} script"
@@ -22238,7 +22281,7 @@ msgid_plural "{count} set up"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/footer.rs
 msgid "{count} shown"
 msgid_plural "{count} shown"
 msgstr[0] ""
@@ -22513,11 +22556,11 @@ msgstr ""
 msgid "{family} (default)"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/card.rs
 msgid "{family} · Overlay"
 msgstr ""
 
-#: src/ui/chart/indicator_picker/mod.rs
+#: src/ui/indicator_picker/card.rs
 msgid "{family} · Separate pane"
 msgstr ""
 

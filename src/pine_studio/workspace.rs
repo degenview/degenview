@@ -63,7 +63,7 @@ impl PineStudio {
         }
     }
 
-    /// Scripts exist but none is open: say so and offer the picker, which is under the bar.
+    /// Scripts exist but none is open: say so and offer the picker.
     fn no_script_open(&mut self, ui: &mut Ui) {
         centered(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;

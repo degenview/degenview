@@ -16,10 +16,10 @@ timeframe dropdown and favorite timeframes (the same
 [picker](#timeframe-picker) and buttons as the chart toolbar's; the warning line looks at the
 preview chart's source) | script button (a document glyph, the open script's name or
 "Scripts", a chevron; `keep_label`, so the name stays when the bar narrows). The script button
-opens the script picker (`library::picker`, ⌃⌘S / Ctrl+B), the only way to list, open, rename or
-delete scripts: the sidebar that held them is gone. The picker is not egui's popup slot
-(`Popup::open(true)` over its own `Picker` state), because a row's right-click menu takes that slot
-and would close it. The market and timeframe act on the preview chart and are disabled with no open
+opens the script picker (⌃⌘S / Ctrl+B), the only way to list, open, rename or
+delete scripts: the sidebar that held them is gone. It is the chart tab's
+[indicator picker](indicator-picker.md#in-pine-studio) with Pine Studio's host
+(`library::picker`). The market and timeframe act on the preview chart and are disabled with no open
 script or a hidden chart; the script button is always enabled. The right run is empty. The market and timeframe used to sit in a
 52 pt strip over the preview chart; that strip is gone.
 

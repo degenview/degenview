@@ -1,9 +1,25 @@
+//! The picker driven the way the chart shows it, so keys, clicks and what they ask for are
+//! tested end to end.
+
 use super::*;
-use crate::model::BuiltIn;
+use crate::model::indicators::catalog;
+use crate::model::pine::bundled;
 use crate::model::pine::script::ScriptType;
-use crate::ui::pine::script_catalog::sample;
+use crate::model::{BuiltIn, IndicatorConfig};
+use crate::ui::chart::indicator_action::Action;
+use crate::ui::chart::indicator_host::{
+    self, Availability, Output, Target, action_for, availability,
+};
+use crate::ui::pine::script_catalog::{self, sample};
 use crate::ui::render_tests::{Screen, gallery_dir};
+use degenview_market_core::DataSource;
 use std::sync::{Arc, Mutex};
+
+fn store() -> SharedStore {
+    Arc::new(Mutex::new(
+        crate::store::Store::open_in_memory().expect("open"),
+    ))
+}
 
 fn press(key: Key, modifiers: Modifiers) -> egui::Event {
     egui::Event::Key {
@@ -25,6 +41,7 @@ fn target(source: DataSource) -> Target {
 
 struct Rig {
     screen: Screen,
+    store: SharedStore,
     picker: IndicatorPicker,
     target: Option<Target>,
 }
@@ -39,10 +56,12 @@ impl Rig {
                 sample("b", "Beta Strategy", ScriptType::Strategy),
             ],
         );
-        let mut picker = IndicatorPicker::new(None);
+        let store = store();
+        let mut picker = IndicatorPicker::new(store.clone(), Id::unique("test_picker"));
         picker.open();
         let mut rig = Self {
             screen,
+            store,
             picker,
             target: Some(target(DataSource::Binance)),
         };
@@ -58,7 +77,7 @@ impl Rig {
         let picker = &mut self.picker;
         let target = self.target.as_ref();
         self.screen.run(events, |ui| {
-            if let Some(found) = picker.show(ui.ctx(), target) {
+            if let Some(found) = indicator_host::show(picker, ui.ctx(), target) {
                 output = Some(found);
             }
         });
@@ -73,11 +92,15 @@ impl Rig {
         let picker = &mut self.picker;
         let target = self.target.as_ref();
         let output = self.screen.run(events, |ui| {
-            if let Some(output) = picker.show(ui.ctx(), target) {
+            if let Some(output) = indicator_host::show(picker, ui.ctx(), target) {
                 found = Some(output);
             }
         });
         (found, output)
+    }
+
+    fn favorites(&self) -> Vec<EntryKey> {
+        self.store.lock().unwrap().indicator_favorites()
     }
 
     fn key(&mut self, key: Key, modifiers: Modifiers) -> Option<Output> {
@@ -183,7 +206,7 @@ fn down_moves_one_row_and_up_moves_back() {
     let columns = columns_for(1040.0 - SIDEBAR - DETAIL);
     rig.key(Key::ArrowDown, Modifiers::NONE);
     let catalog = catalog::all(&[]);
-    let blocks = sections::blocks(Section::Discover, &catalog, &HashSet::new(), 1);
+    let blocks = sections::blocks(Section::Discover, &catalog, &Lists::default(), 1);
     let expected = blocks[0].entries[columns].clone();
     assert_eq!(rig.picker.selected, Some(expected.key.clone()));
     rig.key(Key::ArrowUp, Modifiers::NONE);
@@ -274,58 +297,61 @@ fn f_stars_the_selected_indicator_only_when_not_typing() {
     let mut rig = Rig::new(1100.0);
     // The search field has the focus, so F is a letter.
     rig.key(Key::F, Modifiers::NONE);
-    assert!(rig.picker.favorites.is_empty());
+    assert!(rig.favorites().is_empty());
+    let search = rig.picker.search_id();
     rig.screen
         .ctx
-        .memory_mut(|memory| memory.surrender_focus(Id::unique("indicator_picker_search")));
+        .memory_mut(|memory| memory.surrender_focus(search));
     rig.key(Key::F, Modifiers::NONE);
-    assert_eq!(rig.picker.favorites, ["bundled:rsi"]);
+    assert_eq!(rig.favorites(), [EntryKey::Bundled("rsi")]);
     rig.key(Key::F, Modifiers::NONE);
-    assert!(rig.picker.favorites.is_empty(), "a second F takes it off");
+    assert!(rig.favorites().is_empty(), "a second F takes it off");
 }
 
 #[test]
-fn favorites_are_kept_in_the_store_and_come_back() {
-    let store: SharedStore = Arc::new(Mutex::new(
-        crate::store::Store::open_in_memory().expect("open"),
-    ));
-    let mut picker = IndicatorPicker::new(Some(store.clone()));
-    picker.toggle_favorite(&EntryKey::Bundled("macd"));
-    picker.toggle_favorite(&EntryKey::Native(BuiltIn::Ema));
-    picker.toggle_favorite(&EntryKey::Native(BuiltIn::Ema));
-    let again = IndicatorPicker::new(Some(store));
-    assert_eq!(again.favorites, ["bundled:macd"]);
-    assert!(again.is_favorite(&EntryKey::Bundled("macd")));
+fn f_on_a_saved_script_stars_the_script_itself() {
+    let mut rig = Rig::new(1100.0);
+    rig.type_text("alpha");
+    let search = rig.picker.search_id();
+    rig.screen
+        .ctx
+        .memory_mut(|memory| memory.surrender_focus(search));
+    rig.key(Key::F, Modifiers::NONE);
+    let starred: Vec<_> = script_catalog::scripts(&rig.screen.ctx)
+        .iter()
+        .filter(|script| script.is_favorite)
+        .map(|script| script.name.clone())
+        .collect();
+    assert_eq!(starred, ["Alpha Script"]);
+    assert!(rig.favorites().is_empty(), "not a second list of its own");
 }
 
 #[test]
-fn favorites_stored_under_an_old_key_come_back_under_the_one_the_catalog_uses() {
-    use super::sections::{self, Section};
-    let store: SharedStore = Arc::new(Mutex::new(
-        crate::store::Store::open_in_memory().expect("open"),
-    ));
-    // RSI was `native:rsi` before it became the bundled indicator; a list written then (or by an
-    // older build on another Mac) can hold both spellings.
-    store
+fn recents_are_listed_as_they_were_when_the_picker_opened() {
+    let mut rig = Rig::new(1100.0);
+    let used = |key| {
+        rig.store
+            .lock()
+            .unwrap()
+            .record_recent_indicator(&key)
+            .unwrap()
+    };
+    used(EntryKey::Bundled("macd"));
+    used(EntryKey::Native(BuiltIn::Bollinger));
+    rig.picker.open_on(Section::Recents, None);
+    for _ in 0..4 {
+        rig.frame(Vec::new());
+    }
+    // Newest first; using another does not move the cards while the picker is up.
+    rig.store
         .lock()
         .unwrap()
-        .set_setting(
-            FAVORITES_KEY,
-            &["native:rsi", "bundled:macd", "bundled:rsi", "bundled:gone"],
-        )
-        .expect("saved");
-    let picker = IndicatorPicker::new(Some(store));
-    assert_eq!(picker.favorites, ["bundled:rsi", "bundled:macd"]);
-    assert!(picker.is_favorite(&EntryKey::Bundled("rsi")));
-
-    let all = catalog::all(&[]);
-    let blocks = sections::blocks(Section::Favorites, &all, &picker.favorite_set(), 1);
-    let listed: Vec<_> = blocks
-        .iter()
-        .flat_map(|block| block.entries.iter().map(|entry| entry.title.as_str()))
-        .collect();
-    assert!(listed.contains(&"RSI"), "{listed:?}");
-    assert_eq!(listed.len(), 2, "{listed:?}");
+        .record_recent_indicator(&EntryKey::Bundled("atr"))
+        .unwrap();
+    assert_eq!(
+        rig.key(Key::Enter, Modifiers::NONE),
+        apply(Action::Add(BuiltIn::Bollinger), false)
+    );
 }
 
 #[test]
@@ -343,7 +369,7 @@ fn a_narrow_window_drops_the_detail_panel_and_still_draws() {
 fn a_click_on_a_card_selects_it_and_asks_for_another_frame() {
     let mut rig = Rig::new(1100.0);
     let catalog = catalog::all(&[]);
-    let blocks = sections::blocks(Section::Discover, &catalog, &HashSet::new(), 1);
+    let blocks = sections::blocks(Section::Discover, &catalog, &Lists::default(), 1);
     let second = blocks[0].entries[1].key.clone();
     assert_ne!(rig.picker.selected.as_ref(), Some(&second));
 
@@ -475,6 +501,22 @@ fn gallery_of_the_picker() {
             false,
         ),
         (
+            "picker-recents",
+            1100.0,
+            "",
+            Section::Recents,
+            DataSource::Binance,
+            false,
+        ),
+        (
+            "picker-smallest",
+            620.0,
+            "",
+            Section::Discover,
+            DataSource::Binance,
+            false,
+        ),
+        (
             "picker-line-chart",
             1100.0,
             "",
@@ -486,7 +528,19 @@ fn gallery_of_the_picker() {
         let mut rig = Rig::new(width);
         rig.target = Some(target(source));
         if favorite {
-            rig.picker.toggle_favorite(&EntryKey::Bundled("macd"));
+            rig.store
+                .lock()
+                .unwrap()
+                .toggle_indicator_favorite(&EntryKey::Bundled("macd"))
+                .unwrap();
+        }
+        if section == Section::Recents {
+            let store = rig.store.lock().unwrap();
+            for key in [EntryKey::Bundled("macd"), EntryKey::Script("a".to_owned())] {
+                store.record_recent_indicator(&key).unwrap();
+            }
+            drop(store);
+            rig.picker.open();
         }
         rig.picker.section = section;
         if !query.is_empty() {
@@ -497,15 +551,11 @@ fn gallery_of_the_picker() {
             std::thread::sleep(std::time::Duration::from_millis(20));
             rig.frame(Vec::new());
         }
-        let size = rig.screen.size;
-        let mut last = None;
         let picker = &mut rig.picker;
         let target = rig.target.as_ref();
-        last = Some(rig.screen.run(Vec::new(), |ui| {
-            let _ = picker.show(ui.ctx(), target);
-        }))
-        .or(last);
-        let _ = size;
-        rig.screen.save(name, last.expect("a frame"));
+        let last = rig.screen.run(Vec::new(), |ui| {
+            let _ = indicator_host::show(picker, ui.ctx(), target);
+        });
+        rig.screen.save(name, last);
     }
 }
