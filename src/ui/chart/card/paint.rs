@@ -473,7 +473,7 @@ impl ChartCard {
         painter.galley(chip.center() - letter.size() / 2.0, letter, ink);
     }
 
-    /// The dotted line of a pre or post market price, in the session's colour. Returns the tag
+    /// The dotted line of an extended-hours price, in the session's colour. Returns the tag
     /// it wants on the axis, which is placed with the others ([`Self::paint_overlay_tags`]).
     pub(super) fn draw_extended_line(
         &self,
@@ -504,6 +504,7 @@ impl ChartCard {
             name: match extended.session {
                 ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
                 ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
+                ExtendedSession::Overnight => tr_c!("overnight price tag", "Night"),
             },
         })
     }

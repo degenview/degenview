@@ -484,15 +484,19 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
 
 pub const YELLOW: Color32 = Color32::from_rgb(255, 214, 10);
 pub const ORANGE: Color32 = Color32::from_rgb(255, 159, 10);
-/// The pre market (TradingView's orange) and the post market (TradingView's blue: data colour, the one place blue is used).
+/// The pre market (TradingView's orange) and the post market (TradingView's blue: data colour,
+/// the one place blue is used).
 pub const PRE_MARKET: Color32 = ORANGE;
 pub const POST_MARKET: Color32 = Color32::from_rgb(41, 98, 255);
+/// The night session.
+pub const OVERNIGHT: Color32 = Color32::from_rgb(149, 117, 205);
 
 /// The colour of a price traded outside the regular session.
 pub fn extended_session(session: ExtendedSession) -> Color32 {
     match session {
         ExtendedSession::Pre => PRE_MARKET,
         ExtendedSession::Post => POST_MARKET,
+        ExtendedSession::Overnight => OVERNIGHT,
     }
 }
 pub const WIN: Color32 = Color32::from_rgb(0x26, 0xA6, 0x9A);

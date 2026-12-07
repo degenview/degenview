@@ -23923,9 +23923,17 @@ msgstr "Данные SEC доходят до {reached}. Отчёта {form}, п�
 msgid "Post-market"
 msgstr "Постмаркет"
 
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr "Ночные торги"
+
 #: src/ui/watchlist/rows.rs
 msgid "Post-market {price} ({percent})"
 msgstr "Постмаркет {price} ({percent})"
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
+msgstr "Ночные торги {price} ({percent})"
 
 #: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
 msgid "Pre-market"
@@ -23939,6 +23947,11 @@ msgstr "Премаркет {price} ({percent})"
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr "Пост"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Night"
+msgstr "Ночь"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "pre-market price tag"

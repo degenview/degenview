@@ -564,7 +564,7 @@ pub(super) struct TagBand {
     pub bottom: f32,
 }
 
-/// The tag of a pre or post market price, and the word that stands beside it.
+/// The tag of an extended-hours price, and the word that stands beside it.
 pub(super) struct SessionTag {
     pub y: f32,
     pub color: Color32,

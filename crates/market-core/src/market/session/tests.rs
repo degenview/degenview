@@ -247,6 +247,33 @@ fn a_trade_before_the_open_is_pre_market_and_one_from_the_close_on_post_market()
 }
 
 #[test]
+fn a_night_trade_belongs_to_the_day_it_leads_into() {
+    use crate::calendar::{days_from_civil, parse_iso8601};
+    use crate::market::quote::ExtendedSession::{Overnight, Post, Pre};
+    let at = |text: &str| parse_iso8601(text).unwrap();
+    let session = |text: &str| extended_session(at(text));
+    // Monday 7 December 2026: New York is five hours behind UTC.
+    assert_eq!(session("2026-12-08T01:00:00Z"), Some(Post), "20:00");
+    assert_eq!(session("2026-12-08T01:00:01Z"), Some(Overnight));
+    assert_eq!(session("2026-12-08T08:59:59Z"), Some(Overnight), "03:59");
+    assert_eq!(session("2026-12-08T09:00:00Z"), Some(Pre), "04:00");
+    assert_eq!(
+        trade_date(at("2026-12-08T03:00:00Z")),
+        days_from_civil(2026, 12, 8),
+        "Monday 22:00 counts for Tuesday"
+    );
+    // The week starts on Sunday evening and ends with Friday's post market.
+    assert_eq!(session("2026-12-07T02:30:00Z"), Some(Overnight), "Sunday");
+    assert_eq!(session("2026-12-12T02:00:00Z"), None, "Friday 21:00");
+    assert_eq!(session("2026-12-12T06:00:00Z"), None, "Saturday 01:00");
+    // No night leads into a holiday; the one after it leads into the half day.
+    assert_eq!(session("2026-11-26T03:00:00Z"), None, "Thanksgiving's eve");
+    assert_eq!(session("2026-11-27T03:00:00Z"), Some(Overnight));
+    // In summer 20:00 New York is midnight UTC.
+    assert_eq!(session("2027-07-13T00:00:01Z"), Some(Overnight));
+}
+
+#[test]
 fn an_extended_price_holds_until_the_next_session_opens() {
     use crate::calendar::parse_iso8601;
     use crate::market::quote::{ExtendedQuote, ExtendedSession};

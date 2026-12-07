@@ -21985,9 +21985,17 @@ msgstr "SEC 的数据截至 {reached}。{date} 提交的 {form} 尚未包含在�
 msgid "Post-market"
 msgstr "盘后"
 
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr "夜盘"
+
 #: src/ui/watchlist/rows.rs
 msgid "Post-market {price} ({percent})"
 msgstr "盘后 {price} ({percent})"
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
+msgstr "夜盘 {price} ({percent})"
 
 #: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
 msgid "Pre-market"
@@ -22001,6 +22009,11 @@ msgstr "盘前 {price} ({percent})"
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr "盘后"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Night"
+msgstr "夜盘"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "pre-market price tag"

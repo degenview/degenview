@@ -28,6 +28,10 @@ pub const OPEN_MS: i64 = 9 * HOUR_MS + HOUR_MS / 2;
 pub const CLOSE_MS: i64 = 16 * HOUR_MS;
 /// A half day closes this far into the New York day: 13:00.
 pub const EARLY_CLOSE_MS: i64 = 13 * HOUR_MS;
+/// The pre market begins this far into the New York day: 04:00.
+const PRE_MARKET_MS: i64 = 4 * HOUR_MS;
+/// The post market ends this far into the New York day, and the next day's night begins: 20:00.
+const NIGHT_MS: i64 = 20 * HOUR_MS;
 
 /// Cboe starts calculating `^VIX` this far into the New York day: 03:15.
 pub const CBOE_OPEN_MS: i64 = 3 * HOUR_MS + HOUR_MS / 4;
@@ -240,15 +244,25 @@ pub fn is_open(t_ms: i64) -> bool {
     is_weekday(day) && (open_ms(day)..close_ms(day)).contains(&t_ms)
 }
 
-/// Which side of a session a trade at `t_ms` was made on: before the open or from the close on of
-/// a trading day. `None` inside the session, and on a day without one.
-pub fn extended_session(t_ms: i64) -> Option<ExtendedSession> {
+/// The day a trade at `t_ms` counts for (days since the epoch): its New York day, or the next one
+/// after 20:00, where the exchanges' night session and their trade date begin. 20:00 itself is
+/// still the post market's last instant.
+pub fn trade_date(t_ms: i64) -> i64 {
     let day = local_day(t_ms);
-    if !is_trading_day(day) {
+    day + i64::from(t_ms > local_instant(day, NIGHT_MS))
+}
+
+/// Which extended session a trade at `t_ms` was made in: the night, the pre market or the post
+/// market of its [`trade_date`]. `None` inside the regular session, and where that date has none.
+pub fn extended_session(t_ms: i64) -> Option<ExtendedSession> {
+    let date = trade_date(t_ms);
+    if !is_trading_day(date) {
         None
-    } else if t_ms < open_ms(day) {
+    } else if t_ms < local_instant(date, PRE_MARKET_MS) {
+        Some(ExtendedSession::Overnight)
+    } else if t_ms < open_ms(date) {
         Some(ExtendedSession::Pre)
-    } else if t_ms >= close_ms(day) {
+    } else if t_ms >= close_ms(date) {
         Some(ExtendedSession::Post)
     } else {
         None

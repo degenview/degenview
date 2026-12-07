@@ -47,7 +47,7 @@ pub struct ChartParts {
     /// The time the forming bar had left when the capture began; every picture and preview made
     /// from these parts shows that, however long they take to draw.
     pub countdown: Option<Countdown>,
-    /// The pre or post market price when the capture began.
+    /// The extended-hours price when the capture began.
     pub extended: Option<ExtendedQuote>,
     /// Draw the paper-trading orders and positions, if the chart shows them.
     pub include_trading: bool,

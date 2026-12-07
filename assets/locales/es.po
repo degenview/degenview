@@ -22190,9 +22190,17 @@ msgstr "Las cifras de la SEC llegan hasta el {reached}. Aún no incluyen el {for
 msgid "Post-market"
 msgstr "Postmercado"
 
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr "Nocturno"
+
 #: src/ui/watchlist/rows.rs
 msgid "Post-market {price} ({percent})"
 msgstr "Postmercado {price} ({percent})"
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
+msgstr "Nocturno {price} ({percent})"
 
 #: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
 msgid "Pre-market"
@@ -22206,6 +22214,11 @@ msgstr "Premercado {price} ({percent})"
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr "Post"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Night"
+msgstr "Noche"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "pre-market price tag"

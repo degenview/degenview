@@ -35,7 +35,7 @@ pub struct SnapshotInput<'a> {
     pub replay_active: bool,
     /// The time the forming bar had left when the picture was taken, frozen with it.
     pub countdown: Option<Countdown>,
-    /// The pre or post market price when the picture was taken.
+    /// The extended-hours price when the picture was taken.
     pub extended: Option<ExtendedQuote>,
     /// Draw the paper-trading orders and positions, if the chart shows them.
     pub include_trading: bool,

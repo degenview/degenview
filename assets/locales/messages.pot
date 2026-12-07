@@ -11278,6 +11278,10 @@ msgid ""
 msgstr ""
 
 #: src/model/watchlist/text.rs
+msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
+msgstr ""
+
+#: src/model/watchlist/text.rs
 msgid ""
 "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't "
 "supported)"
@@ -12238,6 +12242,15 @@ msgstr ""
 
 #: src/ui/chart/indicator_picker/sections.rs
 msgid "Overlays"
+msgstr ""
+
+#: src/ui/chart/card/header.rs
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr ""
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
 msgstr ""
 
 #: src/ui/fundamentals/financials/mod.rs
@@ -23705,6 +23718,11 @@ msgid "StopLimit"
 msgstr ""
 
 #: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Night"
+msgstr ""
+
+#: src/ui/chart/card/paint.rs
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr ""
@@ -23949,8 +23967,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/model/watchlist/text.rs
-msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
 msgstr ""

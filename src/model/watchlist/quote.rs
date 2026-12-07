@@ -96,7 +96,7 @@ pub struct WatchlistQuote {
     pub freshness: Freshness,
     /// Why a quote is missing, when the provider said ("Add your Alpaca API key in Settings").
     pub note: Option<String>,
-    /// The pre or post market price, while a stock's regular session is shut. `last` stays the
+    /// The extended-hours price, while a stock's regular session is shut. `last` stays the
     /// latest trade the source gave; what a watchlist shows beside this is [`Self::shown`].
     pub extended: Option<ExtendedQuote>,
 }

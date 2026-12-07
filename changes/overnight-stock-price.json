@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "US stocks (Alpaca) show their night price, marked Overnight, since the exchanges began trading around the clock on weekdays.",
+      "de": "US-Aktien (Alpaca) zeigen ihren Nachtkurs, als Nachthandel gekennzeichnet, seit die Börsen werktags fast rund um die Uhr handeln.",
+      "es": "Las acciones de EE. UU. (Alpaca) muestran su precio nocturno, marcado como Nocturno, ahora que las bolsas operan casi las 24 horas entre semana.",
+      "ru": "Акции США (Alpaca) показывают ночную цену с пометкой «Ночные торги»: биржи теперь торгуют почти круглосуточно по будням.",
+      "zh": "交易所现已在工作日几乎全天交易，美股（Alpaca）会显示夜间价格，并标记为夜盘。"
+    }
+  }
+]

@@ -1,4 +1,4 @@
-//! The pre or post market price of the workspace's stock charts, from the watchlist quote book.
+//! The extended-hours price of the workspace's stock charts, from the watchlist quote book.
 
 use super::super::*;
 use degenview_market_core::market::quote::ExtendedQuote;
