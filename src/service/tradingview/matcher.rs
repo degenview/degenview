@@ -163,7 +163,9 @@ impl Resolution {
                     .find(|result| result.full_symbol.eq_ignore_ascii_case(&request.name))
                     .map(market_of);
                 self.found = market.map(|market| match request.role {
-                    Role::Own => Match::Exact(market),
+                    // A figure TradingView computes another way is the nearest market, not the same.
+                    Role::Own if symbol::is_the_same_market(request.source) => Match::Exact(market),
+                    Role::Own => Match::Substitute(market),
                     Role::SameStock => Match::OtherProvider {
                         market,
                         needs_key: self.needs_key,
@@ -258,10 +260,11 @@ mod tests {
     }
 
     #[test]
-    fn a_crypto_market_cap_matches_its_own_listing_exactly() {
+    fn a_crypto_market_cap_matches_its_own_listing_as_a_substitute_not_as_the_same() {
         for (text, name) in [("CRYPTOCAP:BTC.D", "BTC.D"), ("CRYPTOCAP:TOTAL", "TOTAL")] {
-            let Match::Exact(market) = resolve_text(text) else {
-                panic!("{text} not matched");
+            // TradingView's are made of its top 125 coins, CoinMarketCap's of the whole market.
+            let Match::Substitute(market) = resolve_text(text) else {
+                panic!("{text} not matched as a substitute");
             };
             assert_eq!(
                 (market.source, market.symbol.as_str()),

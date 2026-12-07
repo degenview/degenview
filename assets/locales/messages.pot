@@ -4936,6 +4936,13 @@ msgstr ""
 msgid "Crypto market cap"
 msgstr ""
 
+#: src/ui/tradingview/choose/symbols.rs
+msgid ""
+"Crypto market caps are CoinMarketCap’s whole market, close to "
+"TradingView’s top 125 coins but not the same: levels, and drawings placed on"
+" them, can land a little differently."
+msgstr ""
+
 #: src/model/watchlist/text.rs
 msgid ""
 "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
@@ -11632,6 +11639,10 @@ msgstr ""
 
 #: src/ui/webhook/settings.rs
 msgid "Not tested"
+msgstr ""
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs

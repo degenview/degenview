@@ -23038,3 +23038,11 @@ msgstr "Krypto-Marktkapitalisierung"
 #: src/model/labels.rs
 msgid "CoinMarketCap website data (unofficial)"
 msgstr "Website-Daten von CoinMarketCap (inoffiziell)"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
+msgstr "Nicht dieselbe Größe"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Crypto market caps are CoinMarketCap’s whole market, close to TradingView’s top 125 coins but not the same: levels, and drawings placed on them, can land a little differently."
+msgstr "Die Krypto-Marktkapitalisierungen sind die des gesamten CoinMarketCap-Marktes, nah an denen der Top 125 Coins von TradingView, aber nicht dieselben: Kurse und darauf gezeichnete Zeichnungen können etwas anders liegen."

@@ -150,6 +150,15 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     }
 }
 
+/// Whether the market `source` names for a TradingView symbol of its own exchange is the same as
+/// TradingView's. Not the crypto market caps: TradingView's `CRYPTOCAP:TOTAL`, `TOTAL2`, `TOTAL3`
+/// and the dominances are made of its top 125 coins, ours of CoinMarketCap's whole market, so the
+/// levels differ a little and a drawing placed on one lands a little off on the other. They are the
+/// nearest market there is, offered as a substitute, not as the same.
+pub fn is_the_same_market(source: DataSource) -> bool {
+    source != DataSource::CryptoCap
+}
+
 /// The name Yahoo Finance, which needs no key, gives a US stock whose own provider is Alpaca: the
 /// same ticker, with a share class after a hyphen (`BRK.B` is `BRK-B` there).
 pub fn keyless_stock_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
@@ -273,6 +282,17 @@ mod tests {
         ] {
             assert_eq!(symbol(text).source(), Some(DataSource::CryptoCap));
             assert_eq!(native_name(&symbol(text)), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn only_the_crypto_market_caps_are_not_the_same_figure_as_tradingviews() {
+        for source in DataSource::ALL {
+            assert_eq!(
+                is_the_same_market(source),
+                source != DataSource::CryptoCap,
+                "{source:?}"
+            );
         }
     }
 

@@ -219,6 +219,11 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   (`work_queue`), so charts of these markets refresh slowly like CoinGecko's. Prices for a watchlist
   come from the same kept readings (`QuoteSource`: the newest reading and the one a day before it,
   `ChangeBasis::Rolling24h`), one round pricing every index.
+- **Close to TradingView's, not the same.** TradingView computes `TOTAL`, `TOTAL2`, `TOTAL3`, `OTHERS`
+  and the dominances from its top 125 coins
+  ([its note](https://www.tradingview.com/support/solutions/43000550480-where-do-i-find-crypto-market-capitalization-and-dominance/));
+  ours are CoinMarketCap's whole market. A TradingView import therefore matches them as a
+  substitute, not exactly ([TradingView import](../tradingview-import.md)).
 - **Not fixed:** inside `request.security`, `syminfo.*` still describes the chart's symbol, as for every
   market ([Pine](pine.md#symbols-a-script-names)).
 - Live check: `cargo test -p degenview --lib service::wiring::live_tests::live_crypto_cap -- --ignored --nocapture`
