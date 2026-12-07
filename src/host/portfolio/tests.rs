@@ -1063,6 +1063,10 @@ fn a_refused_key_replaced_after_a_restart_wakes_what_waited_for_it() {
 /// Whether the lookup of the test below has been made, and the thread that made it.
 static LOOKED_UP: AtomicBool = AtomicBool::new(false);
 static LOOKED_UP_BY: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);
+/// Lets the lookup answer. `follow_marks` starts the worker and then reads what is known again in
+/// the same call, so a worker that answers at once (it does on a fast machine) would be seen by
+/// that very frame, and the frame before the answer would never be observed.
+static LOOKUP_MAY_ANSWER: AtomicBool = AtomicBool::new(false);
 
 fn known_once_looked_up(source: DataSource) -> Option<KeyStamp> {
     (source == DataSource::Alpaca).then(|| KeyStamp {
@@ -1073,6 +1077,10 @@ fn known_once_looked_up(source: DataSource) -> Option<KeyStamp> {
 }
 
 fn look_up(_: DataSource) -> Option<KeyState> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while !LOOKUP_MAY_ANSWER.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
     *degenview_market_core::lock::lock(&LOOKED_UP_BY) = Some(std::thread::current().id());
     LOOKED_UP.store(true, Ordering::SeqCst);
     Some(KeyState {
@@ -1099,6 +1107,7 @@ fn a_key_nobody_has_looked_at_is_looked_up_off_the_frame_and_wakes_nothing_befor
         "not known yet, so nothing is decided"
     );
     let lookup = host.sampling.take().expect("a worker was asked");
+    LOOKUP_MAY_ANSWER.store(true, Ordering::SeqCst);
     assert!(lookup.wait().is_some());
     assert_ne!(
         *degenview_market_core::lock::lock(&LOOKED_UP_BY),
