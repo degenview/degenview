@@ -19,6 +19,9 @@ pub const WINDOW_POINTS: i64 = 2_000;
 /// The most windows one chart asks for.
 pub const MAX_WINDOWS: usize = 4;
 
+/// The most windows the fine readings of a candle that is still open are read from.
+const OPEN_BUCKET_WINDOWS: usize = 2;
+
 /// How long after a window ends its readings can still be revised.
 const SETTLE_MS: i64 = DAY_MS;
 
@@ -66,6 +69,20 @@ impl Interval {
             Self::Hour1 => 3_600_000,
             Self::Day1 => DAY_MS,
         }
+    }
+
+    /// The spacing finer than this one whose readings from `start_ms` to `now_ms` (a candle that is
+    /// still open) fit in at most two windows, with those windows: five minutes for a candle of up
+    /// to a week, hours for one of up to eleven weeks. `None` where no finer reading
+    /// reaches that far back, or this is the finest spacing.
+    pub fn finer_over(self, start_ms: i64, now_ms: i64) -> Option<(Self, Vec<Window>)> {
+        [Self::Minutes5, Self::Hour1]
+            .into_iter()
+            .filter(|finer| finer.spacing_ms() < self.spacing_ms())
+            .find_map(|finer| {
+                let windows = finer.windows(start_ms, now_ms);
+                (windows.len() <= OPEN_BUCKET_WINDOWS).then_some((finer, windows))
+            })
     }
 
     /// The windows covering `[from_ms, to_ms]`, oldest first: never earlier than the history
@@ -127,6 +144,32 @@ mod tests {
         for timeframe in ["5m", "10m", "15m", "30m", "90m"] {
             assert_eq!(interval(timeframe), Some(Interval::Minutes5), "{timeframe}");
         }
+    }
+
+    #[test]
+    fn a_candle_still_open_is_read_at_the_finest_spacing_that_reaches_its_start_in_two_windows() {
+        let now = 1_795_245_000_000;
+        let day = 86_400_000;
+        let fine = |coarse: Interval, days: i64| {
+            coarse
+                .finer_over(now - days * day, now)
+                .map(|(finer, windows)| (finer, windows.len() <= 2))
+        };
+        for days in [0, 1, 6] {
+            assert_eq!(fine(Interval::Day1, days), Some((Interval::Minutes5, true)));
+            assert_eq!(
+                fine(Interval::Hour1, days),
+                Some((Interval::Minutes5, true))
+            );
+        }
+        // A candle of a month or a quarter is read in hours; a year is more than they reach.
+        for days in [30, 60, 80] {
+            assert_eq!(fine(Interval::Day1, days), Some((Interval::Hour1, true)));
+        }
+        assert_eq!(fine(Interval::Day1, 365), None);
+        // Hours have nothing finer than five minutes, and five minutes nothing.
+        assert_eq!(fine(Interval::Hour1, 30), None);
+        assert_eq!(fine(Interval::Minutes5, 0), None);
     }
 
     #[test]

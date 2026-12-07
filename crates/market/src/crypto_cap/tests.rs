@@ -8,11 +8,13 @@ use crate::venue::quotes::QuoteRequest;
 use crate::venue::search::{Cut, NAME_SEPARATOR, Order};
 use degenview_market_core::calendar::iso8601;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::bucket::bucket_start_ms;
 use degenview_market_core::market::crypto_cap::{CRYPTO_CAPS, TetherCap, Unit};
 use std::time::Duration;
 
 const NOW: i64 = Rig::NOON;
 const DAY_MS: i64 = 86_400_000;
+const HOUR_MS: i64 = 3_600_000;
 
 fn symbol(text: &str) -> VenueSymbol {
     VenueSymbol::new(DataSource::CryptoCap, text)
@@ -177,7 +179,13 @@ fn body_of(rows: &[String]) -> String {
 
 /// The market's cap at `time_ms`: one reading apart is a million dollars more.
 fn total_at(time_ms: i64) -> f64 {
-    1e12 + (time_ms / 300_000) as f64 * 1e6
+    // A spike at 03:00 UTC of every day, which only a reading taken then can show.
+    let spike = if time_ms.rem_euclid(DAY_MS) == 3 * HOUR_MS {
+        50e9
+    } else {
+        0.0
+    };
+    1e12 + (time_ms / 300_000) as f64 * 1e6 + spike
 }
 
 /// When in the day the daily reading is taken: 10:10 UTC (stamped so on 2026-11-18 to 20).
@@ -208,20 +216,11 @@ fn serve(rig: &Rig, interval: Interval, from_ms: i64, until_ms: i64) {
     }
 }
 
-/// Records the answer to the request for the newest readings.
-fn serve_newest(rig: &Rig, until_ms: i64) {
-    let start = (until_ms - 30 * 60_000) / 1_000;
-    let window = Window {
-        index: 0,
-        start_ms: until_ms - 30 * 60_000,
-        end_ms: until_ms,
-    };
-    let rows: Vec<String> = (window.start_ms..=until_ms)
-        .step_by(300_000)
-        .map(|time| row(time, total_at(time)))
-        .collect();
-    rig.http
-        .on(&format!("interval=5m&timeStart={start}&"), &body_of(&rows));
+/// Records the answers to the requests for the fine readings of the candle of `timeframe` that is
+/// still open at `until_ms`: the five-minute windows from where its bucket began.
+fn serve_open(rig: &Rig, timeframe: &str, until_ms: i64) {
+    let open = bucket_start_ms(Timeframe::parse(timeframe).unwrap(), until_ms);
+    serve(rig, Interval::Minutes5, open, until_ms);
 }
 
 fn fetch(
@@ -299,92 +298,150 @@ fn a_dominance_is_a_percent() {
     }
 }
 
-#[test]
-fn an_hourly_chart_follows_the_hourly_readings_with_the_newest_five_minutes() {
+/// A rig whose clock stands `minutes` past noon, and the time it says.
+fn rig_at(minutes: i64) -> (Rig, i64) {
     let rig = Rig::new();
-    // Hourly readings stop where the last hour ended; the five-minute ones that follow are asked
-    // for by a short range of their own.
-    let hourly_until = NOW - 3_600_000;
-    let from = NOW - 100 * 3_600_000;
-    serve(&rig, Interval::Hour1, from, hourly_until);
-    serve_newest(&rig, NOW);
+    rig.clock.advance(Duration::from_secs(minutes as u64 * 60));
+    (rig, NOW + minutes * 60_000)
+}
+
+fn five_minute_windows(from_ms: i64, to_ms: i64) -> Vec<Window> {
+    Interval::Minutes5.windows(from_ms, to_ms)
+}
+
+#[test]
+fn an_hourly_chart_closes_its_hours_on_hourly_readings_and_builds_the_open_one_from_five_minutes() {
+    // 12:20: the hours up to the 12:00 reading are closed, and 12:00 to 12:20 is the hour open.
+    let (rig, now) = rig_at(20);
+    let from = now - 100 * HOUR_MS;
+    serve(&rig, Interval::Hour1, from, NOW);
+    serve_open(&rig, "1h", now);
     let candles = fetch(&rig, "TOTAL", "1h", 100).expect("candles");
     let urls = rig.http.urls();
-    let windows = Interval::Hour1.windows(from, NOW).len();
+    let windows = Interval::Hour1.windows(from, now).len();
     assert_eq!(urls.len(), windows + 1);
     assert!(
         urls[..windows]
             .iter()
             .all(|url| url.contains("interval=1h&"))
     );
-    let newest = urls.last().unwrap();
-    assert!(newest.contains(&format!(
-        "interval=5m&timeStart={}&timeEnd={}",
-        (NOW - 30 * 60_000) / 1_000,
-        NOW / 1_000 - 1
+    // One window of five-minute readings, the one holding the open hour, from where it began.
+    let fine = five_minute_windows(NOW, now);
+    assert_eq!(fine.len(), 1);
+    assert!(urls[windows].contains(&format!(
+        "interval=5m&timeStart={}&",
+        fine[0].query_seconds().0
     )));
-    // The hour that is still going moves with the market, not a reading an hour old.
-    let last = candles.last().unwrap();
-    assert_eq!(last.open_time, NOW - 3_600_000);
-    assert_eq!(last.close, total_at(NOW));
+    // The hour that closed at 12:00 is the hourly reading's.
+    let closed = &candles[candles.len() - 2];
+    assert_eq!(closed.open_time, NOW - HOUR_MS);
+    assert_eq!(closed.close, total_at(NOW));
+    // The open one runs from the reading that closed it to the newest, every reading between.
+    let open = candles.last().unwrap();
+    assert_eq!(open.open_time, NOW);
+    assert_eq!(open.open, total_at(NOW));
+    assert_eq!(open.close, total_at(now));
     assert_eq!(candles.len(), 100);
 }
 
 #[test]
-fn a_daily_chart_has_todays_candle_though_the_daily_reading_is_hours_late() {
-    let rig = Rig::new();
-    // NOON is 12:00; the daily reading of the day is taken at 10:10 UTC, later than the history
-    // holds at this hour, so the last daily reading is yesterday's.
-    let day_start = NOW - NOW.rem_euclid(DAY_MS);
-    let from = NOW - 30 * DAY_MS;
-    serve(&rig, Interval::Day1, from, day_start - DAY_MS + 36_600_000);
-    serve_newest(&rig, NOW);
-    let candles = fetch(&rig, "TOTAL", "1D", 30).expect("candles");
-    let last = candles.last().unwrap();
-    assert_eq!(last.open_time, day_start, "today has a candle");
-    assert_eq!(last.close, total_at(NOW));
-    assert_eq!(candles[candles.len() - 2].open_time, day_start - DAY_MS);
-
-    // Without the newest readings the chart is a day behind.
-    let rig = Rig::new();
-    serve(&rig, Interval::Day1, from, day_start - DAY_MS + 36_600_000);
-    rig.http.fail("interval=5m", http::Error::Status(500));
-    let behind = fetch(&rig, "TOTAL", "1D", 30).expect("candles");
-    assert_eq!(behind.last().unwrap().open_time, day_start - DAY_MS);
-}
-
-fn reading(time_ms: i64) -> Reading {
-    Reading {
-        time_ms,
-        total_cap: 2e12,
-        altcoin_cap: 8e11,
-        btc_dominance: 60.0,
-        eth_dominance: 10.0,
-        tether_cap: None,
+fn a_closed_candle_never_changes_as_the_next_one_goes_on() {
+    // Day D is the day noon is in. Its candle is closed by the daily readings alone, however the
+    // five-minute readings of the next day come and go: at 00:10, at 00:45 and at 03:00.
+    let day = NOW - NOW.rem_euclid(DAY_MS);
+    let candle_of_the_day = |minutes_into_the_next_day: i64| {
+        let now = day + DAY_MS + minutes_into_the_next_day * 60_000;
+        let rig = Rig::new();
+        rig.clock.advance(Duration::from_millis((now - NOW) as u64));
+        serve(&rig, Interval::Day1, now - 30 * DAY_MS, now);
+        serve_open(&rig, "1D", now);
+        let candles = fetch(&rig, "TOTAL", "1D", 30).expect("candles");
+        let closed = candles.iter().find(|candle| candle.open_time == day);
+        (
+            closed.cloned().expect("the day's candle"),
+            candles.last().cloned().unwrap(),
+        )
+    };
+    let (at_10, open_at_10) = candle_of_the_day(10);
+    let (at_45, open_at_45) = candle_of_the_day(45);
+    let (at_3h, open_at_3h) = candle_of_the_day(180);
+    assert_eq!(at_10, at_45);
+    assert_eq!(at_10, at_3h);
+    // Its close is the day's own daily reading, not the midnight reading that follows it.
+    assert_eq!(at_10.close, total_at(day + DAILY_AT_MS));
+    // The next candle opens where it closed, and goes on with the readings since midnight.
+    for (open, minutes) in [(open_at_10, 10), (open_at_45, 45), (open_at_3h, 180)] {
+        assert_eq!(open.open_time, day + DAY_MS);
+        assert_eq!(open.open, at_10.close);
+        assert_eq!(open.close, total_at(day + DAY_MS + minutes * 60_000));
     }
 }
 
 #[test]
-fn only_readings_after_the_last_are_added_and_five_minute_charts_need_none() {
-    let coarse = vec![reading(NOW - 600_000)];
-    let newest: Vec<Reading> = (0..4).map(|n| reading(NOW - n * 300_000)).rev().collect();
-    // The readings at or before the last one are the series' own.
-    let readings = with_newest(coarse.clone(), Interval::Hour1, || newest.clone());
-    assert_eq!(
-        readings
+fn the_candle_of_today_covers_every_reading_since_midnight() {
+    // Noon: the spike of the 03:00 reading is in today's high, and its low is where it opened.
+    let rig = Rig::new();
+    let day = NOW - NOW.rem_euclid(DAY_MS);
+    serve(&rig, Interval::Day1, NOW - 30 * DAY_MS, NOW);
+    serve_open(&rig, "1D", NOW);
+    let candles = fetch(&rig, "TOTAL", "1D", 30).expect("candles");
+    let today = candles.last().unwrap();
+    assert_eq!(today.open_time, day);
+    assert_eq!(today.high, total_at(day + 3 * HOUR_MS));
+    assert_eq!(today.close, total_at(NOW));
+    assert_eq!(today.low, today.open);
+    // No daily reading of today's own is in it: it is made of the fine ones alone.
+    assert_eq!(candles[candles.len() - 2].open_time, day - DAY_MS);
+}
+
+#[test]
+fn a_candle_of_a_week_is_open_from_monday_and_made_of_five_minutes() {
+    // Thursday noon, three days into the week of Monday 2026-11-16.
+    let (rig, now) = rig_at(3 * 24 * 60);
+    let monday = bucket_start_ms(Timeframe::parse("1W").unwrap(), now);
+    assert_eq!(monday, NOW - NOW.rem_euclid(DAY_MS));
+    serve(&rig, Interval::Day1, now - 30 * DAY_MS, now);
+    serve_open(&rig, "1W", now);
+    let candles = fetch(&rig, "TOTAL", "1W", 4).expect("candles");
+    let week = candles.last().unwrap();
+    assert_eq!(week.open_time, monday);
+    assert_eq!(week.close, total_at(now));
+    // The highest reading since Monday: the spike of Thursday's 03:00 reading.
+    assert_eq!(week.high, total_at(monday + 3 * DAY_MS + 3 * HOUR_MS));
+    // The week before is the daily readings', whole.
+    assert_eq!(candles[candles.len() - 2].open_time, monday - 7 * DAY_MS);
+}
+
+#[test]
+fn when_the_fine_readings_fail_the_open_candle_is_the_coarse_ones_and_nothing_is_an_error() {
+    let day = NOW - NOW.rem_euclid(DAY_MS);
+    let from = NOW - 30 * DAY_MS;
+    let rig = Rig::new();
+    serve(&rig, Interval::Day1, from, day - DAY_MS + DAILY_AT_MS);
+    rig.http.fail("interval=5m", http::Error::Status(500));
+    let behind = fetch(&rig, "TOTAL", "1D", 30).expect("candles");
+    assert_eq!(behind.last().unwrap().open_time, day - DAY_MS);
+    // A reply that is no readings at all is the same.
+    let rig = Rig::new();
+    serve(&rig, Interval::Day1, from, day - DAY_MS + DAILY_AT_MS);
+    rig.http.on("interval=5m", &body_of(&[]));
+    let behind = fetch(&rig, "TOTAL", "1D", 30).expect("candles");
+    assert_eq!(behind.last().unwrap().open_time, day - DAY_MS);
+}
+
+#[test]
+fn a_candle_open_for_longer_than_two_windows_hold_is_built_from_the_coarse_readings() {
+    let rig = Rig::new();
+    serve(&rig, Interval::Day1, NOW - 3 * 366 * DAY_MS, NOW);
+    let candles = fetch(&rig, "TOTAL", "1Y", 3).expect("candles");
+    assert!(!candles.is_empty());
+    assert!(
+        rig.http
+            .urls()
             .iter()
-            .map(|reading| reading.time_ms)
-            .collect::<Vec<_>>(),
-        [NOW - 600_000, NOW - 300_000, NOW]
-    );
-    let untouched = with_newest(coarse.clone(), Interval::Minutes5, || {
-        panic!("a five-minute series is the finest spacing")
-    });
-    assert_eq!(untouched, coarse);
-    // Nothing in the series: the newest readings are all there is.
-    assert_eq!(
-        with_newest(Vec::new(), Interval::Day1, || newest.clone()),
-        newest
+            .all(|url| url.contains("interval=1d&")),
+        "{:?}",
+        rig.http.urls()
     );
 }
 
@@ -429,7 +486,7 @@ fn a_long_span_is_asked_for_in_a_few_windows_never_over_the_cap() {
     let rig = Rig::new();
     let from = NOW - 500 * 12 * 3_600_000;
     serve(&rig, Interval::Hour1, from, NOW);
-    serve_newest(&rig, NOW);
+    serve_open(&rig, "12h", NOW);
     let candles = fetch(&rig, "TOTAL", "12h", 500).expect("candles");
     let sent = rig.http.sent();
     // 500 candles of 12 hours are 6,000 hourly readings: three windows, four when the grid cuts
@@ -508,7 +565,7 @@ fn a_window_that_is_over_is_asked_once() {
         "the older windows are long over"
     );
     serve(&rig, Interval::Day1, from, until);
-    serve_newest(&rig, NOW);
+    serve_open(&rig, "1D", NOW);
     fetch(&rig, "TOTAL", "1D", count as usize).unwrap();
     assert_eq!(rig.http.urls().len(), 4);
     // Two hours on, the open window and the newest readings are asked again, the settled window
@@ -516,7 +573,7 @@ fn a_window_that_is_over_is_asked_once() {
     rig.clock.advance(Duration::from_secs(7_200));
     let now = NOW + 7_200_000;
     serve(&rig, Interval::Day1, from, now);
-    serve_newest(&rig, now);
+    serve_open(&rig, "1D", now);
     fetch(&rig, "TOTAL", "1D", count as usize).unwrap();
     let urls = rig.http.urls();
     assert_eq!(urls.len(), 6, "{urls:?}");
@@ -527,11 +584,11 @@ fn a_window_that_is_over_is_asked_once() {
 }
 
 #[test]
-fn the_newest_readings_are_kept_for_a_minute_and_a_failure_adds_nothing() {
-    let rig = Rig::new();
-    let from = NOW - 100 * 3_600_000;
-    serve(&rig, Interval::Hour1, from, NOW - 3_600_000);
-    serve_newest(&rig, NOW);
+fn the_fine_readings_of_the_open_candle_are_kept_for_a_minute_and_a_failure_keeps_what_was_read() {
+    let (rig, now) = rig_at(20);
+    let from = now - 100 * HOUR_MS;
+    serve(&rig, Interval::Hour1, from, NOW);
+    serve_open(&rig, "1h", now);
     let first = fetch(&rig, "TOTAL", "1h", 100).unwrap();
     let five_minute_requests = || {
         rig.http
@@ -544,13 +601,12 @@ fn the_newest_readings_are_kept_for_a_minute_and_a_failure_adds_nothing() {
     rig.clock.advance(Duration::from_secs(30));
     assert_eq!(fetch(&rig, "TOTAL", "1h", 100).unwrap(), first);
     assert_eq!(five_minute_requests(), 1);
-    // The newest readings failing is no reason to fail the chart, and no stale reading is offered.
+    // Once their minute is up they are asked again; a failing request is no reason to fail the
+    // chart, and the readings kept of the same window stand.
     rig.clock.advance(Duration::from_secs(120));
     rig.http.fail("interval=5m", http::Error::Status(500));
-    let behind = fetch(&rig, "TOTAL", "1h", 100).unwrap();
+    assert_eq!(fetch(&rig, "TOTAL", "1h", 100).unwrap(), first);
     assert_eq!(five_minute_requests(), 2);
-    assert_eq!(behind.last().unwrap().open_time, NOW - 2 * 3_600_000);
-    assert_eq!(first.last().unwrap().open_time, NOW - 3_600_000);
 }
 
 #[test]
@@ -716,8 +772,6 @@ fn the_units_of_the_list_are_what_the_figures_are() {
 
 // ---- Tether's dominance ----------------------------------------------------------------------
 
-const HOUR_MS: i64 = 3_600_000;
-
 /// Tether's cap in the hour that ends at hour `hour` of the epoch.
 fn tether_in_hour(hour: i64) -> f64 {
     160e9 + hour as f64 * 1e6
@@ -840,8 +894,8 @@ fn tethers_history_fails_as_the_global_one_does() {
 fn tethers_dominance_is_its_cap_over_the_whole_markets_held_across_the_hour() {
     let rig = Rig::new();
     let from = NOW - 100 * HOUR_MS;
-    serve(&rig, Interval::Hour1, from, NOW - HOUR_MS);
-    serve_newest(&rig, NOW);
+    serve(&rig, Interval::Hour1, from, NOW);
+    serve_open(&rig, "1h", NOW);
     serve_tether(&rig, from, NOW);
     let candles = fetch(&rig, "usdt.d", "1h", 100).expect("candles");
     let last = candles.last().unwrap();
@@ -898,7 +952,7 @@ fn a_daily_chart_of_it_reads_tethers_daily_history() {
     let day_start = NOW - NOW.rem_euclid(DAY_MS);
     let from = NOW - 30 * DAY_MS;
     serve(&rig, Interval::Day1, from, day_start - DAY_MS + DAILY_AT_MS);
-    serve_newest(&rig, NOW);
+    serve_open(&rig, "1D", NOW);
     for window in Interval::Day1.windows(from - DAY_MS, NOW) {
         let (start, _) = window.query_seconds();
         let rows: Vec<String> = (window.start_ms / DAY_MS..NOW / DAY_MS)
@@ -973,8 +1027,8 @@ fn readings_from_before_tethers_history_have_no_dominance_and_none_at_all_is_no_
 fn tethers_history_is_kept_apart_and_a_failure_of_it_is_the_charts() {
     let rig = Rig::new();
     let from = NOW - 100 * HOUR_MS;
-    serve(&rig, Interval::Hour1, from, NOW - HOUR_MS);
-    serve_newest(&rig, NOW);
+    serve(&rig, Interval::Hour1, from, NOW);
+    serve_open(&rig, "1h", NOW);
     rig.http.on(
         "id=825&convertId=2781",
         &error_body("500", "The system is busy, please try again later!"),
@@ -992,9 +1046,9 @@ fn tethers_history_is_kept_apart_and_a_failure_of_it_is_the_charts() {
         .fail("id=825&convertId=2781", http::Error::Status(503));
     rig.http.fail("interval=1h", http::Error::Status(503));
     rig.http.fail("interval=5m", http::Error::Status(503));
-    // Nothing newer than what was kept: the hour the newest readings made is not there.
+    // The failing requests fell back on what was kept, however old.
     let again = fetch(&rig, "USDT.D", "1h", 100).expect("candles");
-    assert_eq!(again.last(), first.get(first.len() - 2));
+    assert_eq!(again, first);
 }
 
 #[test]

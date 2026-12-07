@@ -5,9 +5,17 @@
 //! charts never read the Pro API key the gauges of [`crate::cmc`] use. Its readings are price
 //! samples, folded into candles the way CoinGecko's are
 //! ([`degenview_market_core::market::samples`]): five-minute readings serve candles of a whole
-//! number of five minutes, hourly readings whole hours, daily readings whole days, the newest
-//! five-minute readings following the last of the coarser ones. There is no older-history paging:
-//! a chart asks for as many candles as it shows. Tether's dominance also reads Tether's own cap
+//! number of five minutes, hourly readings whole hours, daily readings whole days. There is no
+//! older-history paging: a chart asks for as many candles as it shows.
+//!
+//! **One model for what a candle is made of.** A candle that has closed is built from the coarse
+//! readings alone (a closed daily candle is CoinMarketCap's daily snapshot reading or readings in
+//! that UTC day, so the open, high, low and close of a closed day come from few samples), and so it
+//! never changes again. The candle still open, the one that holds now, is built from fine readings
+//! from the start of its bucket to now (`with_open_bucket`: five-minute readings for a bucket of up
+//! to a week, hourly up to eleven weeks, through the same kept windows as any reading), and the
+//! coarse readings inside it are dropped so that it is not a mixture. When the fine readings cannot
+//! be read, the open candle is built from the coarse ones. Tether's dominance also reads Tether's own cap
 //! from the same website, hourly or daily, held across the readings between its points; its
 //! history is asked for only when that index is.
 //!
@@ -34,6 +42,7 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
+use degenview_market_core::market::bucket::bucket_start_ms;
 use degenview_market_core::market::crypto_cap::{self, CryptoCap as Index, Reading, with_tether};
 use degenview_market_core::market::samples;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
@@ -103,17 +112,49 @@ impl NewestCandles for CryptoCap {
             windows::readings(&*self.cache, interval, &windows, now, |interval, window| {
                 rest::fetch_window(&*self.http, interval, window)
             })?;
-        let readings = with_newest(readings, interval, || {
-            windows::newest(&*self.cache, now, |interval, window| {
-                rest::fetch_window(&*self.http, interval, window)
-            })
-        });
+        let readings =
+            self.with_open_bucket(readings, interval, bucket_start_ms(timeframe, now), now);
         let readings = self.with_tether_of(index, interval, from, now, readings)?;
         candles(index, timeframe, count, &windows, &readings)
     }
 }
 
 impl CryptoCap {
+    /// `readings` of the coarse `interval`, with the candle still open (the bucket that began at
+    /// `open_ms` and holds `now_ms`) made of fine readings instead: those after `open_ms`, which
+    /// replace the coarse ones there. A reading on `open_ms` closes the candle before it, which is
+    /// the coarse readings' to say. Without fine readings (none finer than `interval`, a bucket
+    /// that reaches back further than two windows hold, or a request that failed) the coarse
+    /// readings stand, and a failure is no error: they are a series of their own.
+    fn with_open_bucket(
+        &self,
+        mut readings: Vec<Reading>,
+        interval: Interval,
+        open_ms: i64,
+        now_ms: i64,
+    ) -> Vec<Reading> {
+        let Some((fine, windows)) = interval.finer_over(open_ms, now_ms) else {
+            return readings;
+        };
+        let Ok(fine_readings) =
+            windows::readings(&*self.cache, fine, &windows, now_ms, |interval, window| {
+                rest::fetch_window(&*self.http, interval, window)
+            })
+        else {
+            return readings;
+        };
+        let open: Vec<Reading> = fine_readings
+            .into_iter()
+            .filter(|reading| reading.time_ms > open_ms)
+            .collect();
+        if open.is_empty() {
+            return readings;
+        }
+        readings.retain(|reading| reading.time_ms <= open_ms);
+        readings.extend(open);
+        readings
+    }
+
     /// `readings`, with the cap of Tether each is made at when `index` is Tether's dominance, which
     /// the global history has no figure of: its own history is asked for then, and for no other
     /// index. Tether's points are hourly or daily, so one is held across the readings after it;
@@ -146,28 +187,6 @@ impl CryptoCap {
 pub(crate) fn index_of(symbol: &VenueSymbol) -> Result<&'static Index, ProviderError> {
     crypto_cap::find(symbol.as_str())
         .ok_or_else(|| ProviderError::new(DataSource::CryptoCap, ErrorKind::UnknownSymbol))
-}
-
-/// The readings of a spacing coarser than five minutes trail the clock by up to a spacing: the
-/// day's reading is taken hours into the day (stamped 10:10 UTC on 2026-11-18 to 20) and a day's
-/// candle sits still from then until the next, today's missing until then. So the newest readings
-/// at the finest spacing, those after the last one, follow them and the candle moves with the
-/// market.
-fn with_newest(
-    mut readings: Vec<Reading>,
-    interval: Interval,
-    newest: impl FnOnce() -> Vec<Reading>,
-) -> Vec<Reading> {
-    if interval == Interval::Minutes5 {
-        return readings;
-    }
-    let after = readings.last().map_or(i64::MIN, |reading| reading.time_ms);
-    readings.extend(
-        newest()
-            .into_iter()
-            .filter(|reading| reading.time_ms > after),
-    );
-    readings
 }
 
 /// The newest `count` candles of `index` the readings of `windows` make. A candle opens where the

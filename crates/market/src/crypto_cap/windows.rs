@@ -101,44 +101,6 @@ fn open_window_ttl(interval: Interval) -> Duration {
     }
 }
 
-/// How far back the newest readings reach: more than the few a request can be late by.
-const NEWEST_SPAN_MS: i64 = 30 * 60_000;
-
-/// How long the newest readings are used before the network is asked again: one reading's time at
-/// the finest spacing is five minutes, so a chart that refreshes every few seconds asks about once a
-/// minute.
-const NEWEST_TTL: Duration = Duration::from_secs(60);
-
-const NEWEST_NAMESPACE: &str = "crypto_cap_newest";
-
-/// The readings of the last half hour at the finest spacing, kept for a minute under one key
-/// (rewritten, never piling up). A failed request is no readings: they only add to a series that
-/// stands without them, and an old copy would put a stale reading beside a newer one.
-pub(super) fn newest(
-    cache: &dyn CacheStore,
-    now_ms: i64,
-    fetch: impl Fn(Interval, &Window) -> Result<Vec<Reading>, ProviderError>,
-) -> Vec<Reading> {
-    let kept = cache.get::<Vec<Reading>>(NEWEST_NAMESPACE, "5m", Duration::ZERO);
-    if let Some(hit) = kept
-        && hit.age < NEWEST_TTL
-    {
-        return hit.value;
-    }
-    let window = Window {
-        index: 0,
-        start_ms: now_ms - NEWEST_SPAN_MS,
-        end_ms: now_ms,
-    };
-    match fetch(Interval::Minutes5, &window) {
-        Ok(readings) => {
-            cache.put(NEWEST_NAMESPACE, "5m", &readings);
-            readings
-        }
-        Err(_) => Vec::new(),
-    }
-}
-
 /// One namespace per spacing, so keeping a window rewrites only the readings of its own spacing.
 /// Never renamed: that would discard users' kept readings.
 fn namespace(interval: Interval) -> &'static str {
