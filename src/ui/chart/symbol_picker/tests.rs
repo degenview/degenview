@@ -848,7 +848,7 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Crypto market cap, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
         "{shown:?}"
     );
     assert!(
@@ -1392,6 +1392,32 @@ fn dashboards_rig(with_portfolios: bool) -> Rig {
 }
 
 #[test]
+fn the_empty_indices_tab_lists_the_us_indices_then_the_crypto_market_caps() {
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker.set_scope(Scope::Indices);
+    rig.settle();
+    assert_eq!(rig.heads(), ["US indices", "Crypto market cap"]);
+    let names = rig.names();
+    assert_eq!(names.len(), 11 + 5, "{names:?}");
+    assert_eq!(names[11], "TOTAL — Crypto Total Market Cap");
+    assert!(names.contains(&"BTC.D — Bitcoin Dominance".to_owned()));
+    // The caps are one provider's: narrowed to it, they stand alone under their own caption.
+    rig.picker.set_venue(Some(DataSource::CryptoCap));
+    assert_eq!(rig.heads(), ["Crypto market cap"]);
+    assert_eq!(rig.names().len(), 5);
+    // Neither the crypto tab nor the stock tab lists them.
+    rig.picker.set_venue(None);
+    for scope in [Scope::Crypto, Scope::Stocks] {
+        rig.picker.set_scope(scope);
+        rig.settle();
+        assert!(
+            !rig.names().iter().any(|name| name.starts_with("TOTAL")),
+            "{scope:?}"
+        );
+    }
+}
+
+#[test]
 fn the_dashboards_tab_lists_the_indices_then_the_portfolio_views() {
     let mut rig = dashboards_rig(true);
     let names = rig.names();
@@ -1719,7 +1745,7 @@ fn a_venue_nothing_serves_is_named_and_the_symbol_searched_everywhere() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Crypto market cap, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
         "{shown:?}"
     );
     assert!(
@@ -1736,7 +1762,7 @@ fn a_plain_miss_lists_the_venues_that_were_searched() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Crypto market cap, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
         "{shown:?}"
     );
     rig.picker.set_venue(Some(DataSource::Coinbase));

@@ -26,6 +26,16 @@ pub enum Unit {
     Percent,
 }
 
+/// What stands for an index where a logo goes. No company or coin stands behind a market cap; a
+/// dominance is a share of one coin.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Art {
+    /// A few letters on a disc ([`emblem`](super::emblem)).
+    Mark(&'static str),
+    /// The artwork of this coin, by its ticker.
+    Coin(&'static str),
+}
+
 /// How an index is read out of a [`Reading`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Measure {
@@ -62,6 +72,7 @@ pub struct CryptoCap {
     /// Other tickers people type for it.
     pub aliases: &'static [&'static str],
     pub unit: Unit,
+    pub art: Art,
     measure: Measure,
 }
 
@@ -70,6 +81,7 @@ const fn cap(
     name: &'static str,
     aliases: &'static [&'static str],
     unit: Unit,
+    art: Art,
     measure: Measure,
 ) -> CryptoCap {
     CryptoCap {
@@ -77,6 +89,7 @@ const fn cap(
         name,
         aliases,
         unit,
+        art,
         measure,
     }
 }
@@ -87,6 +100,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 5] = [
         "Crypto Total Market Cap",
         &["TOTALCAP"],
         Unit::Dollars,
+        Art::Mark("T"),
         Measure::Total,
     ),
     cap(
@@ -94,6 +108,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 5] = [
         "Crypto Total Market Cap Excluding BTC",
         &[],
         Unit::Dollars,
+        Art::Mark("T2"),
         Measure::Altcoins,
     ),
     cap(
@@ -101,6 +116,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 5] = [
         "Crypto Total Market Cap Excluding BTC and ETH",
         &[],
         Unit::Dollars,
+        Art::Mark("T3"),
         Measure::OtherAltcoins,
     ),
     cap(
@@ -108,6 +124,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 5] = [
         "Bitcoin Dominance",
         &["BTCD"],
         Unit::Percent,
+        Art::Coin("BTC"),
         Measure::BitcoinShare,
     ),
     cap(
@@ -115,6 +132,7 @@ pub const CRYPTO_CAPS: [CryptoCap; 5] = [
         "Ethereum Dominance",
         &["ETHD"],
         Unit::Percent,
+        Art::Coin("ETH"),
         Measure::EtherShare,
     ),
 ];
@@ -231,6 +249,22 @@ mod tests {
         };
         let gap = value("TOTAL3", &early) / value("TOTAL2", &early) - 1.0;
         assert!(gap.abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_dominance_wears_its_coin_and_a_cap_a_mark_of_its_own() {
+        for cap in &CRYPTO_CAPS {
+            match cap.art {
+                Art::Coin(coin) => {
+                    assert_eq!(cap.unit, Unit::Percent, "{}", cap.symbol);
+                    assert_eq!(cap.symbol, format!("{coin}.D"));
+                }
+                Art::Mark(text) => {
+                    assert_eq!(cap.unit, Unit::Dollars, "{}", cap.symbol);
+                    assert!(text.chars().count() <= 2, "{text}");
+                }
+            }
+        }
     }
 
     #[test]

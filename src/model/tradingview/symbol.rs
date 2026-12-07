@@ -4,6 +4,7 @@
 
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::grammar;
 use degenview_market_core::market::venue;
 use std::fmt;
@@ -136,6 +137,12 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     }
     match source {
         DataSource::Alpaca => Some((source, symbol.ticker().to_owned())),
+        // TradingView's own exchange for them: the list is TradingView's tickers, so a name it
+        // has and this list lacks (`USDT.D`) is no market here.
+        DataSource::CryptoCap => {
+            let cap = crypto_cap::find(symbol.ticker())?;
+            Some((source, cap.symbol.to_owned()))
+        }
         _ => {
             let (base, quote) = symbol.pair()?;
             Some((source, pair_on(source, base, quote)?))
@@ -236,6 +243,35 @@ mod tests {
                 Some((source, name.to_owned())),
                 "{tv}"
             );
+        }
+    }
+
+    #[test]
+    fn the_crypto_market_caps_are_served_under_tradingviews_exchange_for_them() {
+        for (tv, name) in [
+            ("CRYPTOCAP:TOTAL", "TOTAL"),
+            ("cryptocap:total2", "TOTAL2"),
+            ("CRYPTOCAP:TOTAL3", "TOTAL3"),
+            ("CRYPTOCAP:BTC.D", "BTC.D"),
+            ("CRYPTOCAP:ETH.D", "ETH.D"),
+        ] {
+            let symbol = symbol(tv);
+            assert_eq!(symbol.source(), Some(DataSource::CryptoCap), "{tv}");
+            assert!(!symbol.is_derivative() && !symbol.is_expression(), "{tv}");
+            assert_eq!(
+                native_name(&symbol),
+                Some((DataSource::CryptoCap, name.to_owned())),
+                "{tv}"
+            );
+        }
+        // Dominances of other coins and the indices TradingView has more of are not in the list.
+        for text in [
+            "CRYPTOCAP:USDT.D",
+            "CRYPTOCAP:TOTALDEFI",
+            "CRYPTOCAP:OTHERS",
+        ] {
+            assert_eq!(symbol(text).source(), Some(DataSource::CryptoCap));
+            assert_eq!(native_name(&symbol(text)), None, "{text}");
         }
     }
 

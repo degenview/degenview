@@ -22757,3 +22757,7 @@ msgstr "加密市值写作 TOTAL、TOTAL2、TOTAL3、BTC.D 或 ETH.D"
 #: src/trading/paper/backend.rs
 msgid "Crypto market caps have no tradable price, so paper trading skips them."
 msgstr "加密市值没有可交易的价格，模拟交易会跳过它们。"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "加密市值"

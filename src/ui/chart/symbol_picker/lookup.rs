@@ -169,6 +169,25 @@ mod tests {
     }
 
     #[test]
+    fn tradingviews_exchange_for_the_market_caps_searches_them_where_they_are_listed() {
+        for (text, scope) in [
+            ("CRYPTOCAP:TOTAL", Scope::All),
+            ("cryptocap: btc.d", Scope::Indices),
+        ] {
+            let lookup = of(text, scope);
+            assert_eq!(lookup.venue, Some(DataSource::CryptoCap), "{text}");
+            assert_eq!(lookup.unsupported, None, "{text}");
+            assert!(lookup.outside(scope).is_none(), "{text}");
+        }
+        assert_eq!(of("CRYPTOCAP:TOTAL", Scope::All).query, "TOTAL");
+        // The crypto tab does not list them.
+        assert_eq!(
+            of("CRYPTOCAP:TOTAL", Scope::Crypto).outside(Scope::Crypto),
+            Some(DataSource::CryptoCap)
+        );
+    }
+
+    #[test]
     fn a_builders_market_keeps_its_own_colon_after_the_venue() {
         let lookup = of("HYPERLIQUID:xyz:SP500", Scope::All);
         assert_eq!(
@@ -307,6 +326,7 @@ mod tests {
                 "Hyperliquid",
                 "DEXScreener",
                 "CoinGecko",
+                "Crypto market cap",
                 "Alpaca",
                 "Yahoo Finance",
                 "Tiingo",

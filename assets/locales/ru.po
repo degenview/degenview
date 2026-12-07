@@ -24705,3 +24705,7 @@ msgstr "Капитализация крипторынка записываетс
 #: src/trading/paper/backend.rs
 msgid "Crypto market caps have no tradable price, so paper trading skips them."
 msgstr "У капитализации крипторынка нет торгуемой цены, поэтому демо-торговля её пропускает."
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "Капитализация крипторынка"

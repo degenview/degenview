@@ -4928,6 +4928,10 @@ msgstr ""
 msgid "Crypto exchanges"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr ""
+
 #: src/model/watchlist/text.rs
 msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D"
 msgstr ""

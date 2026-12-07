@@ -29,6 +29,25 @@ fn main_quote_comes_first(source: DataSource, body: &str, expected: [&str; 4], u
 }
 
 #[test]
+fn the_crypto_market_caps_are_found_by_ticker_alias_and_name_and_ask_nobody() {
+    let rig = Rig::new();
+    let venues = Venues::new(&rig.context());
+    let cap = DataSource::CryptoCap;
+    assert_eq!(
+        shown(&venues, cap, "total"),
+        [
+            "TOTAL — Crypto Total Market Cap",
+            "TOTAL2 — Crypto Total Market Cap Excluding BTC",
+            "TOTAL3 — Crypto Total Market Cap Excluding BTC and ETH",
+        ]
+    );
+    assert_eq!(shown(&venues, cap, "btcd"), ["BTC.D — Bitcoin Dominance"]);
+    assert_eq!(shown(&venues, cap, "dominance").len(), 2);
+    assert!(shown(&venues, cap, "AAPL").is_empty());
+    assert!(rig.http.urls().is_empty());
+}
+
+#[test]
 fn okx_ranks_usdt_first() {
     main_quote_comes_first(
         DataSource::Okx,

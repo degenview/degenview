@@ -230,6 +230,7 @@ mod tests {
         let listed: &[&str] = match source {
             DataSource::Binance => &["BTCUSDT", "BTCUSDTX", "ETHUSDT.P"],
             DataSource::Coinbase => &["ETH-USD"],
+            DataSource::CryptoCap => &["TOTAL", "TOTAL3", "BTC.D"],
             _ => &[],
         };
         Ok(listed
@@ -252,6 +253,25 @@ mod tests {
         // One Binance does not list is not found, not replaced by a spot pair.
         assert_eq!(
             resolve_text("BINANCE:BTCUSDT.P"),
+            Match::Unmatched(Unmatched::NotFound)
+        );
+    }
+
+    #[test]
+    fn a_crypto_market_cap_matches_its_own_listing_exactly() {
+        for (text, name) in [("CRYPTOCAP:BTC.D", "BTC.D"), ("CRYPTOCAP:TOTAL", "TOTAL")] {
+            let Match::Exact(market) = resolve_text(text) else {
+                panic!("{text} not matched");
+            };
+            assert_eq!(
+                (market.source, market.symbol.as_str()),
+                (DataSource::CryptoCap, name),
+                "{text}"
+            );
+        }
+        // A name TradingView has and the list lacks is not found, and its exchange is served.
+        assert_eq!(
+            resolve_text("CRYPTOCAP:USDT.D"),
             Match::Unmatched(Unmatched::NotFound)
         );
     }

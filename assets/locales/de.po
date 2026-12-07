@@ -23030,3 +23030,7 @@ msgstr "Krypto-Marktkapitalisierungen heißen TOTAL, TOTAL2, TOTAL3, BTC.D oder 
 #: src/trading/paper/backend.rs
 msgid "Crypto market caps have no tradable price, so paper trading skips them."
 msgstr "Krypto-Marktkapitalisierungen haben keinen handelbaren Preis, daher lässt Paper-Trading sie aus."
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "Krypto-Marktkapitalisierung"

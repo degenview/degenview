@@ -15,9 +15,13 @@ impl SymbolGrammar for Grammar {
         self.id(symbol)
     }
 
-    /// The index is the asset: `BTC.D` is no pair, and not the coin `BTC`.
+    /// The index is the asset: `BTC.D` is no pair, and not the coin `BTC`. A search hit's label
+    /// (`TOTAL — Crypto Total Market Cap`) is read as its ticker.
     fn base_asset(&self, symbol: &str) -> String {
-        self.id(symbol)
+        let ticker = symbol
+            .split_once(" — ")
+            .map_or(symbol, |(ticker, _)| ticker);
+        self.id(ticker.trim())
     }
 
     /// No index is a pair, whatever its name ends in.
@@ -49,6 +53,14 @@ mod tests {
                     assert_eq!(SOURCE.base_asset(&text), cap.symbol);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_search_labels_asset_is_its_ticker() {
+        for cap in &CRYPTO_CAPS {
+            let label = format!("{} — {}", cap.symbol, cap.name);
+            assert_eq!(SOURCE.base_asset(&label), cap.symbol);
         }
     }
 

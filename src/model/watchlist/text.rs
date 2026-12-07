@@ -949,6 +949,45 @@ mod tests {
     }
 
     #[test]
+    fn a_crypto_market_cap_is_a_row_under_tradingviews_exchange_for_it() {
+        let parsed = parse("CRYPTOCAP:TOTAL\ncryptocap: btc.d\nCRYPTOCAP:TOTAL4");
+        let rows: Vec<(String, String)> = parsed
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Instrument(item) => Some((item.instrument.key(), item.name.clone())),
+                Row::Section(_) => None,
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (
+                    "CRYPTOCAP:TOTAL".to_owned(),
+                    "Crypto Total Market Cap".to_owned()
+                ),
+                ("CRYPTOCAP:BTC.D".to_owned(), "Bitcoin Dominance".to_owned()),
+            ]
+        );
+        assert_eq!(
+            parsed
+                .skipped
+                .iter()
+                .map(|skipped| skipped.reason.as_str())
+                .collect::<Vec<_>>(),
+            ["Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D"]
+        );
+        // A list holding them is written back as it was read.
+        let mut list = Watchlist::new("L");
+        import_into(&mut list, &parse("CRYPTOCAP:TOTAL\nCRYPTOCAP:btc.d")).unwrap();
+        assert_eq!(export(&list), "CRYPTOCAP:TOTAL\nCRYPTOCAP:BTC.D");
+        assert_eq!(
+            validate_market(DataSource::CryptoCap, "etH.d").unwrap(),
+            InstrumentId::new(DataSource::CryptoCap, "ETH.D")
+        );
+    }
+
+    #[test]
     fn validate_market_refuses_what_symbols_alone_cannot_chart() {
         assert!(validate_market(DataSource::Polymarket, "0xabc").is_err());
         assert!(validate_market(DataSource::Kalshi, "SERIES/MARKET").is_err());

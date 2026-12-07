@@ -150,10 +150,12 @@ impl Key {
 }
 
 /// Whether `result` is a stock or index whose ticker is `needle`, where the ticker is not also a
-/// well-known coin's.
+/// well-known coin's. A crypto market cap (`TOTAL`) is one: it is no coin's market, whatever
+/// markets carry its name.
 fn is_named_stock(result: &SearchResult, needle: &str) -> bool {
-    result.source.trades_us_session()
-        && (normalize(result.ticker()) == needle || is_index_ticker(result, needle))
+    let named = result.source.trades_us_session()
+        && (normalize(result.ticker()) == needle || is_index_ticker(result, needle));
+    (named || is_crypto_cap_ticker(result, needle))
         && !COINS.iter().any(|coin| normalize(coin.ticker) == needle)
 }
 
@@ -201,6 +203,15 @@ fn is_index_ticker(result: &SearchResult, needle: &str) -> bool {
             .source
             .contract(&result.full_symbol)
             .is_some_and(|contract| contract.is_ticker(needle))
+        || is_crypto_cap_ticker(result, needle)
+}
+
+/// Whether `needle` is one of the tickers the crypto market cap `result` is, if it is one.
+fn is_crypto_cap_ticker(result: &SearchResult, needle: &str) -> bool {
+    result
+        .source
+        .crypto_cap(&result.full_symbol)
+        .is_some_and(|cap| cap.is_ticker(needle))
 }
 
 fn tier(result: &SearchResult, needle: &str) -> u8 {
@@ -261,6 +272,48 @@ mod tests {
             .iter()
             .map(|result| result.symbol.as_str())
             .collect()
+    }
+
+    #[test]
+    fn a_crypto_market_cap_typed_by_its_ticker_leads_the_markets_that_carry_the_name() {
+        let cap = |symbol: &str, name: &str| {
+            SearchResult::new(
+                DataSource::CryptoCap,
+                format!("{symbol} — {name}"),
+                symbol.to_owned(),
+            )
+        };
+        // A perpetual that carries the name is no spot pair of a coin.
+        let perpetual =
+            SearchResult::new(Binance, "TOTALUSDT.P", "TOTALUSDT.P").pair("TOTAL", "USDT");
+        let hits = || {
+            vec![
+                vec![perpetual.clone()],
+                vec![
+                    cap("TOTAL2", "Crypto Total Market Cap Excluding BTC"),
+                    cap("TOTAL", "Crypto Total Market Cap"),
+                ],
+            ]
+        };
+        let results = merge_ranked(hits(), "total");
+        assert_eq!(results[0].full_symbol, "TOTAL");
+        assert_eq!(results[0].source, DataSource::CryptoCap);
+        // Its other tickers lead too, and a longer ticker follows the exact one.
+        assert_eq!(
+            rank_results(vec![cap("TOTAL2", "x"), cap("TOTAL", "y")], "total")[0].full_symbol,
+            "TOTAL"
+        );
+        let dominance = cap("BTC.D", "Bitcoin Dominance");
+        for query in ["btc.d", "BTCD", "btc d"] {
+            let results = merge_ranked(
+                vec![vec![binance("BTC", "USDT")], vec![dominance.clone()]],
+                query,
+            );
+            assert_eq!(results[0].full_symbol, "BTC.D", "{query}");
+        }
+        // Typing the coin finds its dollar markets first, then the dominance.
+        let results = merge_ranked(vec![vec![binance("BTC", "USDT")], vec![dominance]], "btc");
+        assert_eq!(results[0].full_symbol, "BTCUSDT");
     }
 
     #[test]
