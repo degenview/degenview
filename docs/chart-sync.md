@@ -254,7 +254,8 @@ every chart where it is. Changing a switch resets the hub, so a stale event is n
 
 The **Link charts** column of the toolbar's chart grid menu (`ui/workspace/grid/menu.rs`), beside the
 grid presets, drawn only while the layout holds two or more market charts. Three switches, each a
-full-width row with its description. Rows take the keyboard (Tab, Space or Enter) and show a focus
+full-width row with its title and a "?" whose tooltip says what it does; the column is as wide as its
+longest row. Rows take the keyboard (Tab, Space or Enter) and show a focus
 ring, carry checkbox accessibility info, and use the app's theme colors. Nothing outside the menu
 says whether charts are linked.
 
