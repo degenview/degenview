@@ -82,7 +82,7 @@
   `tab_bar::HEIGHT` (40); recenter macOS traffic lights in it each frame. Settings/Alerts keep
   native title bars.
 - Linux tab windows round their own corners (`ui::window::corners`; macOS uses AppKit's; Windows 11 uses
-  DWM's corner preference, set each frame by `native_bridge::round_window_corners` on the thread's
+  DWM's corner preference, set once per window by `native_bridge::round_window_corners` on the thread's
   undecorated windows; Windows 10 stays square). egui only blends, so windows are transparent
   (`window_chrome::rounded_corners` on the root viewport, setting the shared surface's alpha mode,
   and each tab window; `App::clear_color` clear) and `show_window` finishes with a paint callback

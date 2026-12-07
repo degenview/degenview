@@ -975,8 +975,8 @@ fn top_left_frame(frame: [f64; 4], primary_height: f64) -> [f32; 4] {
 }
 
 /// Asks Windows 11 to round the corners of the app's undecorated windows (the tab windows), as
-/// macOS and the Linux corner pass do for theirs; a no-op elsewhere. Runs every frame and writes
-/// only what differs, since a window is created after the app starts.
+/// macOS and the Linux corner pass do for theirs; a no-op elsewhere. Runs every frame, since a
+/// window is created after the app starts, and touches each window once.
 pub fn round_window_corners() {
     #[cfg(windows)]
     round_corners::apply();
@@ -985,10 +985,14 @@ pub fn round_window_corners() {
 /// DWM draws a window's rounded corners, antialiased and square again when maximized or
 /// fullscreen, so unlike Linux nothing is painted by the app. winit gives an undecorated window
 /// square ones, and egui has no hook for a deferred viewport's handle, so the app's windows are
-/// found by their thread. Windows 10 does not know the attribute and keeps square corners, as
-/// every window there has.
+/// found by their thread. The preference is write-only (`DwmGetWindowAttribute` fails with
+/// `E_INVALIDARG` for it), so the windows already handled are remembered here instead of read
+/// back. Windows 10 does not know the attribute: setting it fails, and its windows keep the
+/// square corners every window there has.
 #[cfg(windows)]
 mod round_corners {
+    use std::cell::RefCell;
+    use std::collections::HashSet;
     use std::ffi::c_void;
 
     type Hwnd = *mut c_void;
@@ -1009,6 +1013,7 @@ mod round_corners {
             data: isize,
         ) -> i32;
         fn GetWindowLongW(window: Hwnd, index: i32) -> i32;
+        fn IsWindow(window: Hwnd) -> i32;
     }
 
     #[link(name = "kernel32")]
@@ -1018,12 +1023,6 @@ mod round_corners {
 
     #[link(name = "dwmapi")]
     unsafe extern "system" {
-        fn DwmGetWindowAttribute(
-            window: Hwnd,
-            attribute: u32,
-            value: *mut c_void,
-            size: u32,
-        ) -> i32;
         fn DwmSetWindowAttribute(
             window: Hwnd,
             attribute: u32,
@@ -1032,38 +1031,77 @@ mod round_corners {
         ) -> i32;
     }
 
-    /// Rounds every undecorated window this thread owns that is not rounded yet.
-    pub fn apply() {
-        // SAFETY: the callback only reads the windows it is handed, during the call.
-        unsafe { EnumThreadWindows(GetCurrentThreadId(), round_if_undecorated, 0) };
+    thread_local! {
+        /// The windows (as handle values) already asked to round, whether or not the system
+        /// could: a failure on Windows 10 would only repeat.
+        static HANDLED: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
     }
 
-    unsafe extern "system" fn round_if_undecorated(window: Hwnd, _data: isize) -> i32 {
-        // SAFETY: `window` is a live handle for the duration of the enumeration; every call
-        // below reads or sets one attribute with a pointer to a local of the stated size.
+    /// Whether a window with this style and handling state still needs the preference: it has
+    /// no native title bar, and has not been handled.
+    pub(super) fn needs_rounding(style: u32, handled: bool) -> bool {
+        style & WS_CAPTION != WS_CAPTION && !handled
+    }
+
+    /// Rounds every undecorated window this thread owns that has not been handled yet.
+    pub fn apply() {
+        HANDLED.with(|handled| {
+            let mut handled = handled.borrow_mut();
+            // A closed window's handle value can be reused by a later window.
+            // SAFETY: `IsWindow` accepts any handle value, live or not.
+            handled.retain(|window| unsafe { IsWindow(*window as Hwnd) } != 0);
+            let data = std::ptr::from_mut(&mut *handled) as isize;
+            // SAFETY: `data` points at the set borrowed for this call, which outlives the
+            // synchronous enumeration; the callback is its only user meanwhile.
+            unsafe { EnumThreadWindows(GetCurrentThreadId(), round_if_undecorated, data) };
+        });
+    }
+
+    unsafe extern "system" fn round_if_undecorated(window: Hwnd, data: isize) -> i32 {
+        // SAFETY: `data` is the `HashSet<isize>` `apply` passed, alive and not aliased during the
+        // enumeration; `window` is a live handle for it; the attribute is set from a pointer to
+        // a local of the stated size.
         unsafe {
+            let handled = &mut *(data as *mut HashSet<isize>);
             let style = GetWindowLongW(window, GWL_STYLE) as u32;
-            if style & WS_CAPTION != WS_CAPTION {
-                let mut current = 0u32;
-                let read = DwmGetWindowAttribute(
+            if needs_rounding(style, handled.contains(&(window as isize))) {
+                let round = ROUND;
+                // The result is not used: Windows 10 refuses the attribute and stays square.
+                DwmSetWindowAttribute(
                     window,
                     WINDOW_CORNER_PREFERENCE,
-                    (&mut current as *mut u32).cast(),
+                    (&raw const round).cast(),
                     size_of::<u32>() as u32,
                 );
-                // A failed read is Windows 10, which has no such attribute: leave it square.
-                if read >= 0 && current != ROUND {
-                    let round = ROUND;
-                    DwmSetWindowAttribute(
-                        window,
-                        WINDOW_CORNER_PREFERENCE,
-                        (&round as *const u32).cast(),
-                        size_of::<u32>() as u32,
-                    );
-                }
+                handled.insert(window as isize);
             }
         }
         1
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn an_undecorated_window_is_rounded_once() {
+            // WS_POPUP | WS_VISIBLE, no caption.
+            let style = 0x9000_0000;
+            assert!(needs_rounding(style, false));
+            assert!(!needs_rounding(style, true));
+        }
+
+        #[test]
+        fn a_window_with_a_title_bar_is_left_to_the_system() {
+            // WS_OVERLAPPEDWINDOW | WS_VISIBLE.
+            assert!(!needs_rounding(0x10CF_0000, false));
+        }
+
+        #[test]
+        fn the_corner_preference_is_the_documented_attribute() {
+            // dwmapi.h: DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2.
+            assert_eq!((WINDOW_CORNER_PREFERENCE, ROUND), (33, 2));
+        }
     }
 }
 
