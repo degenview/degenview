@@ -969,19 +969,23 @@ mod tests {
     #[test]
     fn older_candles_on_another_price_basis_are_not_put_before_the_held_ones() {
         let key = series_key(3_600.0, SeriesDepth::Chart);
-        let hourly = held(1_000 * HOUR, HOUR, 500);
-        let chart = minutes(800 * HOUR, 1_500 * HOUR);
-        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, |_| {
-            Ok(held(500 * HOUR, HOUR, 501)
+        // Candles that traded in a range, at a third of the price in the older request.
+        let priced = |candles: Vec<Kline>, price: f64| -> Vec<Kline> {
+            candles
                 .into_iter()
                 .map(|c| Kline {
-                    open: c.open / 3.0,
-                    high: c.high / 3.0,
-                    low: c.low / 3.0,
-                    close: c.close / 3.0,
+                    open: price,
+                    high: price * 2.0,
+                    low: price / 2.0,
+                    close: price,
                     ..c
                 })
-                .collect())
+                .collect()
+        };
+        let hourly = priced(held(1_000 * HOUR, HOUR, 500), 3.0);
+        let chart = minutes(800 * HOUR, 1_500 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, |_| {
+            Ok(priced(held(500 * HOUR, HOUR, 501), 1.0))
         });
         assert_eq!(reach, Reach::Whole);
     }

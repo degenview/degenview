@@ -138,26 +138,31 @@ pub fn prepend(held: &mut Vec<Kline>, mut page: Vec<Kline>) -> usize {
 /// The oldest candles both have decide, as a split reaches back from its date and anything newer
 /// may already be on the new basis. All four prices of a candle must differ by one factor, which a
 /// provider's correction of a print does not do. Of the three oldest, the first that is scaled as a
-/// whole says the factor, and another that is must agree with it. The newest candle held may still
-/// be forming and says nothing. Both are in ascending order.
+/// whole says the factor, and another that is must agree with it; alone, it needs a high above its
+/// low, as a flat candle is a single price. The newest candle held may still be forming and says
+/// nothing. Both are in ascending order.
 pub fn rebased(held: &[Kline], fresh: &[Kline]) -> bool {
     let Some((_, settled)) = held.split_last() else {
         return false;
     };
-    let factors: Vec<f64> = settled
+    let scaled: Vec<(&Kline, f64)> = settled
         .iter()
         .filter_map(|old| {
             let at = fresh
                 .binary_search_by_key(&old.open_time, |new| new.open_time)
                 .ok()?;
-            Some(price_factor(old, &fresh[at]))
+            Some((old, price_factor(old, &fresh[at])))
         })
         .take(3)
-        .flatten()
+        .filter_map(|(old, factor)| Some((old, factor?)))
         .collect();
-    factors.split_first().is_some_and(|(&factor, newer)| {
-        (factor - 1.0).abs() > LEAST_REBASE
-            && (newer.is_empty() || newer.iter().any(|&other| same_factor(other, factor)))
+    scaled.split_first().is_some_and(|(&(old, factor), newer)| {
+        let agreed = if newer.is_empty() {
+            old.high > old.low
+        } else {
+            newer.iter().any(|&(_, other)| same_factor(other, factor))
+        };
+        (factor - 1.0).abs() > LEAST_REBASE && agreed
     })
 }
 

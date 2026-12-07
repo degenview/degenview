@@ -310,10 +310,22 @@ fn a_correction_is_not_another_price_basis() {
 
     assert!(!rebased(&held, &split(bars(20..30), 2.0)), "none shared");
     assert!(!rebased(&[], &held));
+
+    let flat = |bar: Kline| Kline {
+        open: bar.close,
+        high: bar.close,
+        low: bar.close,
+        ..bar
+    };
+    let lone: Vec<Kline> = bars(8..10).into_iter().map(flat).collect();
+    assert!(
+        !rebased(&lone, &split(lone.clone(), 2.0)),
+        "one flat candle is one price"
+    );
 }
 
 #[test]
-fn a_split_is_seen_in_rounded_prices_and_in_a_single_shared_candle() {
+fn a_split_is_seen_in_rounded_prices() {
     let candle = |open_time, price: f64| Kline {
         open_time,
         close_time: open_time,
@@ -327,5 +339,9 @@ fn a_split_is_seen_in_rounded_prices_and_in_a_single_shared_candle() {
     let held = [candle(0, 0.1139), candle(1, 0.1131), candle(2, 0.1108)];
     let fresh = [candle(0, 2.5058), candle(1, 2.4882), candle(2, 2.4387)];
     assert!(rebased(&held, &fresh));
-    assert!(rebased(&held, &fresh[1..2]));
+}
+
+#[test]
+fn a_split_is_seen_in_a_single_shared_candle_with_a_range() {
+    assert!(rebased(&bars(0..3), &split(bars(1..2), 2.0)));
 }

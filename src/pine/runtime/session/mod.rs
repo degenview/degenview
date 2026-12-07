@@ -82,6 +82,9 @@ pub struct Session {
     pub linkage: LibraryLinkage,
     pub security_data: Option<Box<dyn SecurityDataProvider>>,
     pub security_series: HashMap<super::support::SecurityKey, SeriesAnswer>,
+    /// A series came back at other prices than the run read before (a stock split), so what the
+    /// run worked out from it is to be worked out again.
+    pub(crate) requests_rebased: bool,
     /// How long a series the provider did not give is not asked for again (see [`SeriesAnswer`]).
     pub security_retry_after: Duration,
     /// How old a series the provider gave may be before a realtime tick asks for it again, so a
@@ -319,6 +322,7 @@ impl Session {
         }
         self.restart_state();
         self.security_series.clear();
+        self.requests_rebased = false;
         if let Some(provider) = &self.security_data {
             provider.replay_started();
         }

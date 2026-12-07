@@ -534,9 +534,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   request still turns the count into a start time.
 - A series is fetched whole **once**. `host::pine::security_cache::SeriesCache` holds it per series,
   chart start and chart bar length, and every later ask (the 30 s live refresh, a new chart bar, a
-  rebuilt session) fetches from the candle before the newest held one, or before the first that may
+  rebuilt session) fetches from two candles before the newest held one, or before the first that may
   have changed if that is older, and splices that in, so the older candles keep their places. The
-  unchanged candle that comes again says whether the price basis still holds ([Splits](#splits)). A history of tens of thousands of candles is many pages (20,000 one-minute
+  unchanged candles that come again say whether the price basis still holds ([Splits](#splits)). A history of tens of thousands of candles is many pages (20,000 one-minute
   candles of OKX: 25 s), and the script waits for every one of them.
 - The chart's start only says how far back its answer reaches, never which series it is. A start
   nothing is held for (older history paged in, another chart timeframe) is answered from a series
@@ -666,12 +666,16 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - <a id="splits"></a>**Splits.** A stock source answers every candle before a split at the new price
   (Alpaca asks `adjustment=split`), so candles held from before the date must not be joined to a
   later answer. `market::history::rebased` is the one rule, for every source: of the oldest candles
-  both have, all four prices differ by one factor. It is asked wherever two answers are joined: the
+  both have, all four prices differ by one factor, on two candles or on one that traded in a range. It is asked wherever two answers are joined: the
   chart's refresh (`history::refreshed`), the candle cache's tail (`cache::patched`), and
   `request.security`'s newer (`security_cache::splice`) and older candles
-  (`KlineSecurityDataProvider::reach`). Each then takes the series again from the source. A page of
-  older candles put before a chart's (`history::prepend`) shares none with it; the next refresh
-  replaces both. A factor within 1% of one is read as a correction.
+  (`KlineSecurityDataProvider::reach`). Each then takes the series again from the source. A script
+  replays when a series it requested comes back rebased (`Session::requests_rebased`), and asks for
+  its requests again when its chart does. A source can list a split after candles at the new price
+  are out, which no tail shows, so the cache fetches a stock's series whole every hour
+  (`MAX_STOCK_PATCHING`). A page of older candles put before a chart's (`history::prepend`) shares
+  none with it and is replaced only if the next refresh finds the held ones at the old price. A
+  factor within 1% of one is read as a correction.
 - `service::cache::fetch`: a failed tail refresh falls back to the whole fetch, except a rate limit,
   which is returned.
 - Visible watchlists share one ticker socket per source whose venue has a `QuoteStream` (Coinbase: last

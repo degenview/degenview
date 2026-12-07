@@ -25,6 +25,7 @@ use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::time;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::history::rebased;
 
 /// How many `request.*` expressions may contain one another.
 const SECURITY_NESTING_LIMIT: usize = 3;
@@ -766,6 +767,11 @@ impl Session {
             *deadline += asked.elapsed();
         }
         let failed = answer.is_none();
+        if let (Some(candles), Some((before, _))) = (&answer, &previous)
+            && rebased(before, candles)
+        {
+            self.requests_rebased = true;
+        }
         let (answer, reaches) = match (answer, previous) {
             (Some(candles), _) => (Some(candles), self.last_bar_time),
             (None, Some((kept, reaches))) => (Some(kept), reaches),

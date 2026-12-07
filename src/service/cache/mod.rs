@@ -14,6 +14,7 @@ use crate::service::for_source;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::TAIL_LIMIT;
 use degenview_market::venue::info::Caching;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::history::rebased;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe};
 use std::collections::HashMap;
@@ -24,6 +25,9 @@ use std::time::{Duration, Instant};
 const MAX_ENTRIES: usize = 64;
 /// A series older than this is fetched whole again rather than patched.
 const MAX_PATCH_AGE: Duration = Duration::from_secs(600);
+/// A stock's series is fetched whole this long after the last time, however current its patches: a
+/// source can list a split after candles at the new price are out, and no tail shows that.
+const MAX_STOCK_PATCHING: Duration = Duration::from_secs(3_600);
 
 /// How one source's candles are cached.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -49,6 +53,8 @@ pub fn policy(listing: impl Into<Listing>, timeframe: Timeframe) -> Option<Polic
 
 struct Entry {
     fetched: Instant,
+    /// When the series was last fetched whole.
+    whole: Instant,
     /// The `limit` the series was fetched for: a request for more cannot be answered from it.
     requested: u32,
     candles: Vec<Kline>,
@@ -103,6 +109,12 @@ fn patched(candles: &[Kline], tail: &[Kline]) -> Option<Vec<Kline>> {
     Some(merged)
 }
 
+/// Whether a held series may be brought up to date from its tail: `idle` since it was last
+/// fetched at all, `since_whole` since it was fetched whole.
+fn patchable(grid: Grid, idle: Duration, since_whole: Duration) -> bool {
+    idle < MAX_PATCH_AGE && (grid != Grid::UsEquities || since_whole < MAX_STOCK_PATCHING)
+}
+
 /// Candles for `source`/`symbol`/`timeframe` through `fetch`, which asks the provider for a `limit`.
 ///
 /// Fresh candles are served as they are; older ones are patched with `fetch(TAIL_LIMIT)`; anything
@@ -142,20 +154,21 @@ pub fn fetch(
             .map(|entry| {
                 (
                     entry.fetched.elapsed(),
+                    entry.whole,
                     entry.requested,
                     entry.candles.clone(),
                 )
             })
     };
-    if let Some((age, requested, candles)) = current {
+    if let Some((age, whole, requested, candles)) = current {
         if age < policy.fresh {
             return Ok(newest(&candles, limit));
         }
-        if age < MAX_PATCH_AGE {
+        if patchable(source.market_grid(symbol), age, whole.elapsed()) {
             match fetch(TAIL_LIMIT) {
                 Ok(tail) => {
                     if let Some(merged) = patched(&candles, &tail) {
-                        return Ok(store(&key, requested, merged, limit));
+                        return Ok(store(&key, requested, merged, limit, whole));
                     }
                 }
                 // Asking again whole would only spend the limit that was just refused.
@@ -167,11 +180,17 @@ pub fn fetch(
         }
     }
     let candles = fetch(limit)?;
-    Ok(store(&key, limit, candles, limit))
+    Ok(store(&key, limit, candles, limit, Instant::now()))
 }
 
 /// Keeps `candles` and returns the newest `limit` of them.
-fn store(key: &str, requested: u32, mut candles: Vec<Kline>, limit: u32) -> Vec<Kline> {
+fn store(
+    key: &str,
+    requested: u32,
+    mut candles: Vec<Kline>,
+    limit: u32,
+    whole: Instant,
+) -> Vec<Kline> {
     // A series stays as long as it was asked for, however many buckets arrived since.
     if candles.len() > requested as usize {
         candles.drain(..candles.len() - requested as usize);
@@ -192,6 +211,7 @@ fn store(key: &str, requested: u32, mut candles: Vec<Kline>, limit: u32) -> Vec<
             key.to_owned(),
             Entry {
                 fetched: Instant::now(),
+                whole,
                 requested,
                 candles,
             },
@@ -263,6 +283,15 @@ mod tests {
         );
         assert!(patched(&[], &tail).is_none());
         assert!(patched(&held, &[]).is_none());
+    }
+
+    #[test]
+    fn a_stocks_series_is_not_patched_for_ever() {
+        let seconds = Duration::from_secs;
+        assert!(patchable(Grid::UsEquities, seconds(5), seconds(3_599)));
+        assert!(!patchable(Grid::UsEquities, seconds(5), seconds(3_600)));
+        assert!(patchable(Grid::Utc, seconds(5), seconds(86_400)));
+        assert!(!patchable(Grid::Utc, seconds(600), seconds(600)));
     }
 
     #[test]
