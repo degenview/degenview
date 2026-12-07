@@ -20,7 +20,7 @@ use crate::model::pine::bundled;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{Drawing, IndicatorConfig};
-use crate::service::{self, preload};
+use crate::service::{self};
 use crate::ui::ReplayGap;
 use crate::ui::{ChartCard, SeriesLine};
 use degenview_market::error::{ErrorKind, ProviderError};
@@ -62,7 +62,7 @@ pub(super) struct Chart {
     pub(super) loading: bool,
     pub(super) error: Option<ProviderError>,
     pub(super) last_fetch: Instant,
-    pub(super) inbox: Option<FetchRequest>,
+    pub(super) inbox: Option<Receiver<Result<Fetched, ProviderError>>>,
     /// What is known of the history behind the oldest candle, and the request for it, if any.
     pub(super) older: OlderHistory,
     pub(super) older_inbox: Option<OlderRequest>,
@@ -435,58 +435,9 @@ impl Chart {
             repaint.request_repaint();
         });
 
-        self.inbox = Some(FetchRequest {
-            receiver,
-            source: self.source,
-            symbol: self.symbol.clone(),
-            timeframe,
-            generation,
-        });
+        self.inbox = Some(receiver);
         self.loading = true;
         self.last_fetch = Instant::now();
-        // A preloaded favorite seeds the chart at once, through the same path a fetched answer
-        // goes through, so its candles draw while the provider's answer is still on its way.
-        if self.candles.is_empty()
-            && self.pm_series.is_empty()
-            && let Some(live) = preload::shared().lookup(self.source, &self.symbol, timeframe)
-        {
-            self.apply_fetched(
-                timeframe,
-                Fetched {
-                    candles: live.candles,
-                    bars: live.bars,
-                    series: Vec::new(),
-                },
-            );
-        }
-    }
-
-    /// Puts a fetched answer on the chart: the live fold merges it with what the chart already
-    /// holds, so a live tick that arrived meanwhile still wins. A preloaded series goes through
-    /// here too — the refresh that is already out replaces it, and when that refresh fails,
-    /// these stay visible.
-    fn apply_fetched(&mut self, timeframe: Timeframe, fetched: Fetched) {
-        let live_open = self.live.and_then(|mark| mark.guard_for(self.last_fetch));
-        let fresh = self.live_fold.merge_fetched(
-            self.source.market_grid(&self.symbol),
-            timeframe,
-            fetched.candles,
-            fetched.bars,
-            &self.candles,
-            live_open,
-            CANDLE_LIMIT as usize,
-        );
-        let refreshed = market::history::refreshed(self.source, &self.candles, fresh);
-        if refreshed.restarted {
-            self.reset_history();
-        }
-        self.candles = refreshed.candles;
-        if !self.pm_series.is_empty() {
-            self.chart
-                .set_series(SeriesLine::build(&self.pm_series, fetched.series));
-        }
-        self.error = None;
-        self.note_arrival(timeframe, crate::clock::now_ms());
     }
 
     /// How long after a fetch began the next one is due at `now_ms`.
@@ -711,22 +662,10 @@ impl Chart {
     }
 
     pub(super) fn receive_fetch(&mut self, timeframe: Timeframe) {
-        let Some(request) = &self.inbox else {
+        let Some(receiver) = &self.inbox else {
             return;
         };
-        // An answer for a market, timeframe or fetch the chart has left is dropped: switching
-        // quickly from one market to another must never apply the first one's late result to the
-        // second.
-        let stale = request.source != self.source
-            || request.symbol != self.symbol
-            || request.timeframe != timeframe
-            || request.generation != self.fetch_generation.load(Ordering::Acquire);
-        if stale {
-            self.inbox = None;
-            self.loading = false;
-            return;
-        }
-        let result = match request.receiver.try_recv() {
+        let result = match receiver.try_recv() {
             Ok(result) => result,
             Err(mpsc::TryRecvError::Empty) => return,
             Err(mpsc::TryRecvError::Disconnected) => Err(ProviderError::interrupted(self.source)),
@@ -735,20 +674,32 @@ impl Chart {
         self.loading = false;
         self.inbox = None;
         match result {
-            Ok(fetched) => self.apply_fetched(timeframe, fetched),
+            Ok(fetched) => {
+                let live_open = self.live.and_then(|mark| mark.guard_for(self.last_fetch));
+                let fresh = self.live_fold.merge_fetched(
+                    self.source.market_grid(&self.symbol),
+                    timeframe,
+                    fetched.candles,
+                    fetched.bars,
+                    &self.candles,
+                    live_open,
+                    CANDLE_LIMIT as usize,
+                );
+                let refreshed = market::history::refreshed(self.source, &self.candles, fresh);
+                if refreshed.restarted {
+                    self.reset_history();
+                }
+                self.candles = refreshed.candles;
+                if !self.pm_series.is_empty() {
+                    self.chart
+                        .set_series(SeriesLine::build(&self.pm_series, fetched.series));
+                }
+                self.error = None;
+                self.note_arrival(timeframe, crate::clock::now_ms());
+            }
             Err(error) => self.error = Some(error),
         }
     }
-}
-
-/// A fetch in flight, with what it was asked for: an answer for a market, timeframe or generation
-/// the chart has left is dropped (see [`Chart::receive_fetch`]).
-pub(super) struct FetchRequest {
-    pub(super) receiver: Receiver<Result<Fetched, ProviderError>>,
-    pub(super) source: DataSource,
-    pub(super) symbol: String,
-    pub(super) timeframe: Timeframe,
-    pub(super) generation: u64,
 }
 
 /// A request for the candles before the oldest one, with what it was asked for: an answer for a
@@ -773,7 +724,7 @@ mod tests {
     use super::*;
     use crate::pine::compiler::NoLibraries;
     use crate::pine::runtime::execution::ExecutionController;
-    use crate::workspace::test_support::{candle, inbox_of};
+    use crate::workspace::test_support::candle;
 
     /// A chart holding `times`, with a request for older candles outstanding that answers `page`.
     fn chart_awaiting_older(times: &[i64], page: Result<Vec<Kline>, ProviderError>) -> Chart {
@@ -932,7 +883,7 @@ mod tests {
         let (sender, receiver) = mpsc::channel();
         let unsupported = ProviderError::unsupported(DataSource::CoinGecko, Timeframe::MINUTE_1);
         sender.send(Err(unsupported.clone())).unwrap();
-        chart.inbox = Some(inbox_of(&chart, Timeframe::HOUR_1, receiver));
+        chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
         // The chart says why, in the slot every error uses.
         assert_eq!(chart.error, Some(unsupported));
@@ -989,7 +940,7 @@ mod tests {
                 series: Vec::new(),
             }))
             .unwrap();
-        chart.inbox = Some(inbox_of(chart, Timeframe::HOUR_1, receiver));
+        chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
     }
 
@@ -1073,7 +1024,7 @@ mod tests {
                 series: Vec::new(),
             }))
             .unwrap();
-        chart.inbox = Some(inbox_of(&chart, Timeframe::HOUR_1, receiver));
+        chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
         chart
     }
@@ -1138,7 +1089,7 @@ mod tests {
             ErrorKind::UnknownSymbol,
         ));
         let (_sender, receiver) = mpsc::channel();
-        chart.inbox = Some(inbox_of(&chart, Timeframe::HOUR_1, receiver));
+        chart.inbox = Some(receiver);
         chart.loading = true;
 
         chart.replace_market(&WatchlistInstrument::from_market(
@@ -1264,219 +1215,6 @@ mod tests {
         assert_eq!(decoded.title, None);
         assert!(decoded.pm_series.is_empty());
         assert_eq!(decoded.image_url, None);
-    }
-
-    // MARK: Preloaded favorites
-
-    use crate::service::LiveCandles;
-    use crate::service::preload;
-    use crate::workspace::ChartWorkspace;
-    use crate::workspace::test_support::empty_workspace;
-    use degenview_market_core::InstrumentId;
-
-    /// A preloaded series of hourly bars for a test market.
-    fn preloaded(symbol: &str, count: usize) -> (InstrumentId, LiveCandles) {
-        let instrument = InstrumentId::new(DataSource::Binance, symbol);
-        let live = LiveCandles {
-            candles: (0..count)
-                .map(|index| candle(index as i64 * 3_600_000, 100.0 + index as f64))
-                .collect(),
-            bars: Vec::new(),
-        };
-        (instrument, live)
-    }
-
-    fn favorite_item(symbol: &str) -> WatchlistInstrument {
-        WatchlistInstrument::from_market(DataSource::Binance, symbol, symbol)
-    }
-
-    /// A workspace on 1h whose focused chart shows ETHUSDT, with `chart_id` on it.
-    fn workspace_on_eth(id: u64) -> (ChartWorkspace, u64, egui::Context) {
-        let ctx = egui::Context::default();
-        let mut workspace = empty_workspace(id);
-        workspace.shared_timeframe = Timeframe::HOUR_1;
-        let chart_id = workspace
-            .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx)
-            .chart_id;
-        (workspace, chart_id, ctx)
-    }
-
-    #[test]
-    fn a_warm_switch_seeds_the_chart_while_the_provider_response_is_pending() {
-        let (instrument, live) = preloaded("WARMUSDT", 120);
-        preload::shared().testing_store(&instrument, Timeframe::HOUR_1, live.clone());
-        let (mut workspace, chart_id, ctx) = workspace_on_eth(21);
-
-        assert!(workspace.switch_chart(chart_id, &favorite_item("WARMUSDT"), &ctx));
-        let chart = workspace
-            .charts
-            .iter()
-            .find(|chart| chart.id == chart_id)
-            .unwrap();
-        assert_eq!(
-            chart.candles, live.candles,
-            "the preloaded OHLCV renders at once, through the normal market-switch path"
-        );
-        assert!(
-            chart.inbox.is_some() && chart.loading,
-            "the provider response is still pending"
-        );
-        assert_eq!(chart.data_timeframe, Some(Timeframe::HOUR_1));
-        assert_eq!(chart.error, None);
-    }
-
-    #[test]
-    fn a_cold_switch_uses_the_existing_loading_flow() {
-        let (mut workspace, chart_id, ctx) = workspace_on_eth(22);
-        assert!(
-            preload::shared()
-                .lookup(DataSource::Binance, "COLDUSDT", Timeframe::HOUR_1)
-                .is_none()
-        );
-
-        assert!(workspace.switch_chart(chart_id, &favorite_item("COLDUSDT"), &ctx));
-        let chart = workspace
-            .charts
-            .iter()
-            .find(|chart| chart.id == chart_id)
-            .unwrap();
-        assert!(chart.candles.is_empty(), "nothing to seed from: it waits");
-        assert!(chart.inbox.is_some() && chart.loading);
-
-        // The provider answers, as the frame's receive does.
-        let (sender, receiver) = mpsc::channel();
-        sender
-            .send(Ok(Fetched {
-                candles: vec![candle(1, 1.0), candle(2, 2.0)],
-                bars: Vec::new(),
-                series: Vec::new(),
-            }))
-            .unwrap();
-        let request = inbox_of(chart, Timeframe::HOUR_1, receiver);
-        let chart = workspace
-            .charts
-            .iter_mut()
-            .find(|chart| chart.id == chart_id)
-            .unwrap();
-        chart.inbox = Some(request);
-        chart.receive_fetch(Timeframe::HOUR_1);
-        assert_eq!(open_times(chart), vec![1, 2]);
-        assert!(!chart.loading);
-    }
-
-    #[test]
-    fn a_failed_refresh_keeps_the_seeded_candles_visible() {
-        let (instrument, live) = preloaded("FAILUSDT", 60);
-        preload::shared().testing_store(&instrument, Timeframe::HOUR_1, live.clone());
-        let (mut workspace, chart_id, ctx) = workspace_on_eth(23);
-        assert!(workspace.switch_chart(chart_id, &favorite_item("FAILUSDT"), &ctx));
-
-        // The refresh that went out with the switch comes back with an error.
-        let (sender, receiver) = mpsc::channel();
-        sender
-            .send(Err(ProviderError::interrupted(DataSource::Binance)))
-            .unwrap();
-        let chart = workspace
-            .charts
-            .iter_mut()
-            .find(|chart| chart.id == chart_id)
-            .unwrap();
-        let request = inbox_of(chart, Timeframe::HOUR_1, receiver);
-        chart.inbox = Some(request);
-        chart.receive_fetch(Timeframe::HOUR_1);
-
-        assert_eq!(chart.candles, live.candles, "the cached candles stay");
-        assert!(chart.error.is_some());
-        assert!(!chart.loading);
-    }
-
-    #[test]
-    fn a_late_result_for_another_market_timeframe_or_fetch_is_never_applied() {
-        let (instrument, live) = preloaded("LATEUSDT", 30);
-        preload::shared().testing_store(&instrument, Timeframe::HOUR_1, live.clone());
-        let (mut workspace, chart_id, ctx) = workspace_on_eth(24);
-        assert!(workspace.switch_chart(chart_id, &favorite_item("LATEUSDT"), &ctx));
-
-        let answer = || {
-            let (sender, receiver) = mpsc::channel();
-            sender
-                .send(Ok(Fetched {
-                    candles: vec![candle(1, 9.0), candle(2, 9.0)],
-                    bars: Vec::new(),
-                    series: Vec::new(),
-                }))
-                .unwrap();
-            receiver
-        };
-        // A result for another market, arriving on the chart that switched to LATEUSDT.
-        let chart = workspace
-            .charts
-            .iter_mut()
-            .find(|chart| chart.id == chart_id)
-            .unwrap();
-        let mut request = inbox_of(chart, Timeframe::HOUR_1, answer());
-        request.symbol = "ETHUSDT".into();
-        chart.inbox = Some(request);
-        chart.receive_fetch(Timeframe::HOUR_1);
-        assert_eq!(
-            chart.candles, live.candles,
-            "A's late result is not applied to B"
-        );
-        assert!(chart.inbox.is_none());
-
-        // A result for another timeframe.
-        let chart = workspace
-            .charts
-            .iter_mut()
-            .find(|chart| chart.id == chart_id)
-            .unwrap();
-        let mut request = inbox_of(chart, Timeframe::HOUR_1, answer());
-        request.timeframe = Timeframe::DAY_1;
-        chart.inbox = Some(request);
-        chart.receive_fetch(Timeframe::HOUR_1);
-        assert_eq!(
-            chart.candles, live.candles,
-            "another timeframe's result is dropped"
-        );
-
-        // A result from an older fetch of the same market (the generation moved on).
-        let chart = workspace
-            .charts
-            .iter_mut()
-            .find(|chart| chart.id == chart_id)
-            .unwrap();
-        let mut request = inbox_of(chart, Timeframe::HOUR_1, answer());
-        request.generation = chart.fetch_generation.load(Ordering::Acquire) + 100;
-        chart.inbox = Some(request);
-        chart.receive_fetch(Timeframe::HOUR_1);
-        assert_eq!(
-            chart.candles, live.candles,
-            "a stale generation's result is dropped"
-        );
-        assert!(chart.inbox.is_none());
-    }
-
-    #[test]
-    fn two_windows_switching_to_one_favorite_share_the_one_preloaded_series() {
-        let (instrument, live) = preloaded("DUPUSDT", 40);
-        preload::shared().testing_store(&instrument, Timeframe::HOUR_1, live.clone());
-        let (mut first, first_chart, ctx) = workspace_on_eth(25);
-        let (mut second, second_chart, _) = workspace_on_eth(26);
-
-        // The same market, spelled two ways the provider takes as one.
-        assert!(first.switch_chart(first_chart, &favorite_item("DUPUSDT"), &ctx));
-        assert!(second.switch_chart(second_chart, &favorite_item("dup"), &ctx));
-        let seeded = |workspace: &ChartWorkspace, id: u64| {
-            workspace
-                .charts
-                .iter()
-                .find(|chart| chart.id == id)
-                .unwrap()
-                .candles
-                .clone()
-        };
-        assert_eq!(seeded(&first, first_chart), live.candles);
-        assert_eq!(seeded(&second, second_chart), live.candles);
     }
 
     /// The history a chart first loads covers days on a short timeframe and years on a long one:
