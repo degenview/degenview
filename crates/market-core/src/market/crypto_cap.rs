@@ -78,19 +78,36 @@ pub struct TetherCap {
     pub market_cap: f64,
 }
 
-/// `readings` (oldest first) with the newest of `caps` (oldest first) at or before each one's time:
-/// Tether's cap moves slowly, so a reading between two of its points holds the earlier. A reading
-/// before the first cap has none to hold and is left out.
-pub fn with_tether(readings: &[Reading], caps: &[TetherCap]) -> Vec<Reading> {
-    let mut held = None;
-    let mut next = caps.iter().peekable();
+/// `readings` (oldest first) with the cap of Tether each is made at: the newest hourly point at
+/// or before its time where there is one, else the newest daily point (both oldest first), so the
+/// finest series that covers a reading says its cap and a reading is paired the same way wherever
+/// it is read. Tether's cap moves slowly, so a reading between two points holds the earlier. A
+/// reading before the first point of both has none to hold and is left out.
+pub fn with_tether(
+    readings: &[Reading],
+    hourly: &[TetherCap],
+    daily: &[TetherCap],
+) -> Vec<Reading> {
+    let held_by = |caps: &[TetherCap]| {
+        let mut held = None;
+        let mut next = caps.iter().peekable();
+        // The cap at or before each reading, in the readings' own order.
+        readings
+            .iter()
+            .map(|reading| {
+                while let Some(cap) = next.next_if(|cap| cap.time_ms <= reading.time_ms) {
+                    held = Some(cap.market_cap);
+                }
+                held
+            })
+            .collect::<Vec<_>>()
+    };
+    let (hourly, daily) = (held_by(hourly), held_by(daily));
     readings
         .iter()
-        .filter_map(|reading| {
-            while let Some(cap) = next.next_if(|cap| cap.time_ms <= reading.time_ms) {
-                held = Some(cap.market_cap);
-            }
-            held.map(|market_cap| Reading {
+        .zip(hourly.into_iter().zip(daily))
+        .filter_map(|(reading, (hourly, daily))| {
+            hourly.or(daily).map(|market_cap| Reading {
                 tether_cap: Some(market_cap),
                 ..*reading
             })
@@ -331,7 +348,7 @@ mod tests {
             cap_at(2_000, 20.0),
             cap_at(3_000, 30.0),
         ];
-        let held: Vec<(i64, Option<f64>)> = with_tether(&readings, &caps)
+        let held: Vec<(i64, Option<f64>)> = with_tether(&readings, &caps, &[])
             .iter()
             .map(|reading| (reading.time_ms, reading.tether_cap))
             .collect();
@@ -349,10 +366,25 @@ mod tests {
     }
 
     #[test]
+    fn the_hourly_cap_is_held_where_there_is_one_and_the_daily_before_it() {
+        let at = |time_ms| Reading { time_ms, ..READING };
+        let readings = [at(500), at(1_500), at(2_500), at(3_500)];
+        let hourly = [cap_at(2_000, 20.0), cap_at(3_000, 30.0)];
+        let daily = [cap_at(0, 1.0), cap_at(1_000, 2.0)];
+        let held: Vec<Option<f64>> = with_tether(&readings, &hourly, &daily)
+            .iter()
+            .map(|reading| reading.tether_cap)
+            .collect();
+        // Before the first hourly point the daily one is held, after it the hourly one is, though
+        // a daily point is newer than the hourly one it could be (1,000 against none).
+        assert_eq!(held, [Some(1.0), Some(2.0), Some(20.0), Some(30.0)]);
+    }
+
+    #[test]
     fn with_no_caps_there_is_no_reading_and_the_rest_of_a_reading_is_kept() {
-        assert!(with_tether(&[READING], &[]).is_empty());
-        assert!(with_tether(&[], &[cap_at(0, 1.0)]).is_empty());
-        let held = with_tether(&[READING], &[cap_at(READING.time_ms - 1, 5.0)]);
+        assert!(with_tether(&[READING], &[], &[]).is_empty());
+        assert!(with_tether(&[], &[cap_at(0, 1.0)], &[cap_at(0, 1.0)]).is_empty());
+        let held = with_tether(&[READING], &[cap_at(READING.time_ms - 1, 5.0)], &[]);
         assert_eq!(
             held,
             [Reading {

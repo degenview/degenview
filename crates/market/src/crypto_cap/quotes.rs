@@ -45,9 +45,8 @@ impl QuoteSource for CryptoCap {
                 continue;
             };
             let found = if index.needs_tether() {
-                let held = tethered.get_or_insert_with(|| {
-                    self.with_tether_of(index, Interval::Minutes5, from, now, readings.clone())
-                });
+                let held = tethered
+                    .get_or_insert_with(|| self.with_tether_of(index, from, now, readings.clone()));
                 match held {
                     Ok(held) => quote(held, index),
                     Err(error) => {

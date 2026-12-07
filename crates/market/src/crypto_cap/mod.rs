@@ -8,23 +8,28 @@
 //! number of five minutes, hourly readings whole hours, daily readings whole days. There is no
 //! older-history paging: a chart asks for as many candles as it shows.
 //!
-//! **One model for what a candle is made of.** A candle that has closed is built from the coarse
-//! readings alone (a closed daily candle is CoinMarketCap's daily snapshot reading or readings in
-//! that UTC day, so the open, high, low and close of a closed day come from few samples), and so it
-//! never changes again. The candle still open, the one that holds now, is built from fine readings
-//! from the start of its bucket to now (`with_open_bucket`: five-minute readings for a bucket of up
-//! to a week, hourly up to eleven weeks, through the same kept windows as any reading), and the
-//! coarse readings inside it are dropped so that it is not a mixture. When the fine readings cannot
-//! be read, the open candle is built from the coarse ones. Tether's dominance also reads Tether's own cap
-//! from the same website, hourly or daily, held across the readings between its points; its
-//! history is asked for only when that index is.
+//! **One model for what a candle is made of** (`plan`): the finest readings that cover it, never
+//! two spacings in one candle, open or closed. The series is cut at fixed candle starts into a
+//! stretch of five-minute readings (the newest), one of hourly readings and, for a chart of days,
+//! the daily readings before them. A cut is the first candle start inside the two newest windows
+//! of its spacing's grid, so it moves only when a window begins, and a candle keeps the spacing it
+//! was made of for at least a window (a week at five minutes, eleven weeks at one hour), through
+//! its close and a restart of the app. A closed day is therefore not CoinMarketCap's daily
+//! snapshot alone until it is old: its high and low are those of the five-minute readings that
+//! made it while it was open. A stretch that cannot be read is left to the next coarser spacing,
+//! whole. Tether's dominance also reads Tether's own cap from the same website, one pairing rule
+//! for every reading (`with_tether`: the newest hourly point at or before it, else the daily one),
+//! so a chart and a watchlist price say the same of one reading; its history is asked for only
+//! when that index is.
 //!
 //! Its concerns are beside this file: `interval` (the spacings and the windows of a request),
-//! `rest` and `parse` (one window's request and answer), `windows` (what is kept of each), `quotes`
+//! `plan` (which spacing makes which candle), `rest` and `parse` (one window's request and answer),
+//! `windows` (what is kept of each), `quotes`
 //! (watchlist prices) and `search` (the fixed list of indices).
 
 mod interval;
 mod parse;
+mod plan;
 mod quotes;
 mod rest;
 mod search;
@@ -42,11 +47,11 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
-use degenview_market_core::market::bucket::bucket_start_ms;
 use degenview_market_core::market::crypto_cap::{self, CryptoCap as Index, Reading, with_tether};
 use degenview_market_core::market::samples;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
-use interval::{HISTORY_START_MS, Interval, Window};
+use interval::{HISTORY_START_MS, Interval};
+use plan::Span;
 use std::sync::Arc;
 
 pub struct CryptoCap {
@@ -103,66 +108,72 @@ impl NewestCandles for CryptoCap {
         count: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
         let index = index_of(symbol)?;
-        let interval = Interval::for_timeframe(timeframe)
+        let coarse = Interval::for_timeframe(timeframe)
             .ok_or_else(|| ProviderError::unsupported(DataSource::CryptoCap, timeframe))?;
         let now = self.clock.now_ms();
         let from = now - count as i64 * timeframe.nominal_ms();
-        let windows = interval.windows(from, now);
-        let readings =
-            windows::readings(&*self.cache, interval, &windows, now, |interval, window| {
-                rest::fetch_window(&*self.http, interval, window)
-            })?;
-        let readings =
-            self.with_open_bucket(readings, interval, bucket_start_ms(timeframe, now), now);
-        let readings = self.with_tether_of(index, interval, from, now, readings)?;
-        candles(index, timeframe, count, &windows, &readings)
+        let (readings, first_window) =
+            self.read_spans(plan::plan(coarse, timeframe, from, now), from, now)?;
+        let readings = self.with_tether_of(index, from, now, readings)?;
+        candles(index, timeframe, count, first_window, &readings)
     }
 }
 
 impl CryptoCap {
-    /// `readings` of the coarse `interval`, with the candle still open (the bucket that began at
-    /// `open_ms` and holds `now_ms`) made of fine readings instead: those after `open_ms`, which
-    /// replace the coarse ones there. A reading on `open_ms` closes the candle before it, which is
-    /// the coarse readings' to say. Without fine readings (none finer than `interval`, a bucket
-    /// that reaches back further than two windows hold, or a request that failed) the coarse
-    /// readings stand, and a failure is no error: they are a series of their own.
-    fn with_open_bucket(
+    /// The readings of `spans`, oldest first, each span's own, and where the first window begins.
+    /// A span that cannot be read (a request that failed with nothing kept, or an answer with no
+    /// readings) is left to the span before it, which then reads on past its own end, so no candle
+    /// is made of two spacings; the oldest span failing is the chart's error.
+    fn read_spans(
         &self,
-        mut readings: Vec<Reading>,
-        interval: Interval,
-        open_ms: i64,
+        mut spans: Vec<Span>,
+        from_ms: i64,
         now_ms: i64,
-    ) -> Vec<Reading> {
-        let Some((fine, windows)) = interval.finer_over(open_ms, now_ms) else {
-            return readings;
-        };
-        let Ok(fine_readings) =
-            windows::readings(&*self.cache, fine, &windows, now_ms, |interval, window| {
-                rest::fetch_window(&*self.http, interval, window)
-            })
-        else {
-            return readings;
-        };
-        let open: Vec<Reading> = fine_readings
-            .into_iter()
-            .filter(|reading| reading.time_ms > open_ms)
-            .collect();
-        if open.is_empty() {
-            return readings;
+    ) -> Result<(Vec<Reading>, Option<i64>), ProviderError> {
+        let mut taken: Vec<Vec<Reading>> = Vec::new();
+        let mut index = spans.len();
+        while index > 0 {
+            index -= 1;
+            let span = spans[index].clone();
+            let read = windows::readings(
+                &*self.cache,
+                span.interval,
+                &span.windows,
+                now_ms,
+                |interval, window| rest::fetch_window(&*self.http, interval, window),
+            );
+            match read {
+                Ok(readings) if index == 0 || !readings.is_empty() => {
+                    taken.push(
+                        readings
+                            .into_iter()
+                            .filter(|r| span.takes(r.time_ms))
+                            .collect(),
+                    );
+                }
+                Err(error) if index == 0 => return Err(error),
+                _ => {
+                    spans[index - 1] = spans[index - 1].absorbing(&span, from_ms, now_ms);
+                }
+            }
         }
-        readings.retain(|reading| reading.time_ms <= open_ms);
-        readings.extend(open);
-        readings
+        taken.reverse();
+        let first_window = spans
+            .first()
+            .and_then(|span| span.windows.first())
+            .map(|window| window.start_ms);
+        Ok((taken.concat(), first_window))
     }
 
     /// `readings`, with the cap of Tether each is made at when `index` is Tether's dominance, which
     /// the global history has no figure of: its own history is asked for then, and for no other
-    /// index. Tether's points are hourly or daily, so one is held across the readings after it;
-    /// the history is read from a point before `from_ms`, so that the first reading has one to hold.
+    /// index. A reading is paired by one rule wherever it is read (`with_tether`): the newest hourly
+    /// point at or before it where hourly points were read, else the newest daily one. Hourly points
+    /// are read from the newest two windows of their grid, or from just before the chart begins;
+    /// daily ones only when the chart begins before the hourly ones do.
     fn with_tether_of(
         &self,
         index: &Index,
-        interval: Interval,
         from_ms: i64,
         now_ms: i64,
         readings: Vec<Reading>,
@@ -170,16 +181,27 @@ impl CryptoCap {
         if !index.needs_tether() {
             return Ok(readings);
         }
-        let tether = interval.tether();
-        let windows = tether.windows(from_ms - tether.spacing_ms(), now_ms);
-        let caps = windows::tether_caps(
+        let hourly_from =
+            plan::region_start(Interval::Hour1, now_ms).max(from_ms - Interval::Hour1.spacing_ms());
+        let hourly = windows::tether_caps(
             &*self.cache,
-            tether,
-            &windows,
+            Interval::Hour1,
+            &Interval::Hour1.windows(hourly_from, now_ms),
             now_ms,
             |interval, window| rest::fetch_tether_window(&*self.http, interval, window),
         )?;
-        Ok(with_tether(&readings, &caps))
+        let daily = if from_ms - Interval::Hour1.spacing_ms() < hourly_from {
+            windows::tether_caps(
+                &*self.cache,
+                Interval::Day1,
+                &Interval::Day1.windows(from_ms - Interval::Day1.spacing_ms(), hourly_from),
+                now_ms,
+                |interval, window| rest::fetch_tether_window(&*self.http, interval, window),
+            )?
+        } else {
+            Vec::new()
+        };
+        Ok(with_tether(&readings, &hourly, &daily))
     }
 }
 
@@ -197,16 +219,14 @@ fn candles(
     index: &Index,
     timeframe: Timeframe,
     count: usize,
-    windows: &[Window],
+    first_window_start: Option<i64>,
     readings: &[Reading],
 ) -> Result<Vec<Kline>, ProviderError> {
     let candles = samples::fold_samples(&index.samples(readings), timeframe);
     if candles.is_empty() {
         return Err(ProviderError::new(DataSource::CryptoCap, ErrorKind::NoData));
     }
-    let reaches_start = windows
-        .first()
-        .is_some_and(|window| window.start_ms <= HISTORY_START_MS);
+    let reaches_start = first_window_start.is_some_and(|start| start <= HISTORY_START_MS);
     let unanchored = usize::from(!reaches_start && candles.len() > 1);
     let start = candles.len().saturating_sub(count).max(unanchored);
     Ok(candles[start..].to_vec())

@@ -176,26 +176,34 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   its `altcoinMarketCap`, `TOTAL3` the total times one minus both dominances, `BTC.D` and `ETH.D` the
   dominances. Measured 2026-11-21 to 2026-12-07: the daily reading is stamped at some hour of the
   day (10:10 UTC on 11-18 to 20, 00:55 on 11-30).
-- **What a candle is made of: one rule.** A candle that has **closed** is built from the coarse
-  readings (the ones of the chart's interval) alone, so it never changes again: a closed daily candle
-  is CoinMarketCap's daily snapshot reading or readings in that UTC day, which is few samples for an
-  open, a high, a low and a close. The candle still **open**, the one that holds now, is built from
-  fine readings from the start of its bucket to now, and the coarse readings inside it are dropped so
-  that it is not a mixture (`CryptoCap::with_open_bucket`): five-minute readings for a bucket of up to
-  a week, hourly up to eleven weeks (`Interval::finer_over`: the finest spacing whose readings from
-  the bucket's start fit in two windows), read through the same grid-cached windows as any reading,
-  never a sliding span. A request for them that fails, or a bucket longer than that, leaves the coarse
-  readings standing: no error. So today's high and low cover every reading since 00:00, and
-  yesterday's candle is the same at 00:10, 00:45 and 03:00. When a candle closes it takes the coarse
-  reading's values for its own (a day's candle can differ from the open candle it was a moment before):
-  a script alert that committed that open candle's close at the bucket's end saw the other.
+- **What a candle is made of: one rule** (`crypto_cap/plan.rs`). Every candle, open or closed, is built
+  from the finest readings that cover it, and never from two spacings. The series is cut at fixed candle
+  starts into a stretch of five-minute readings (the newest), a stretch of hourly ones and, for a chart
+  of days or more, the daily readings before them (a chart of hours never reads days). A cut is the
+  first candle start at or after the start of the window before the one that holds now, on the
+  grid of its spacing (`plan::region_start`), so it **moves only when a window begins** (every 6.9 days
+  for five minutes, 83 days for hours) and never with each refresh. A candle therefore keeps the
+  spacing it was built from for at least a window after it starts: a week at five minutes, eleven
+  weeks at one hour, through its close and a restart of the app. Resolution changes once, at that far
+  boundary, and only for a candle that is a week or more old; until then a closed day is the five-minute
+  readings' (its high and low include the 03:00 reading the day's daily snapshot never saw), and
+  once its readings are past the five-minute stretch the hourly ones'. After eleven weeks a day is
+  CoinMarketCap's daily snapshot reading or readings in that UTC day: few samples for an open, high, low
+  and close. A stretch whose readings cannot be read (a failed request with nothing kept, an answer with
+  no readings) is left to the next coarser spacing, whole, with no error; the oldest stretch failing is
+  the chart's error. A candle open for longer than the newest windows reach (a year) is the coarse
+  readings' whole.
 - **`USDT.D`** is Tether's market cap over the whole market's. The global reading has no figure of
   Tether, so its own history is read from the same website, `/data-api/v3/cryptocurrency/historical?id=825&convertId=2781`
   (hourly or daily points only: five minutes answers an error; the `v3.1` path ignores the time
   range), whose point carries `quote.marketCap` at `quote.timestamp`. Each global reading holds the
-  newest Tether point at or before its time (`crypto_cap::with_tether`: Tether's cap moves slowly, so
-  five-minute readings use the hourly one), and a reading before the first point is left out. That
-  history is asked for only when `USDT.D` is, kept in its own namespaces and on the same lane.
+  newest Tether point at or before its time, **one rule everywhere** (`crypto_cap::with_tether`): the
+  newest hourly point where hourly points were read (the newest two windows of the hourly grid, or from
+  an hour before the chart begins), else the newest daily one (read only when the chart begins before the
+  hourly points do). Tether's cap moves slowly, so five-minute readings use the hourly one; a reading
+  before the first point of both is left out. A chart's forming candle and a watchlist quote therefore
+  say the same of one global reading. That history is asked for only when `USDT.D` is, kept in its own
+  namespaces and on the same lane.
 - **Candles** are folded from the readings with `samples::fold_samples` (CoinGecko's fold: a sample on a
   boundary closes the candle that ends there; a candle opens at the previous close; no volume). A
   length is served when it is a whole number of five minutes (`DataSource::serves`), from the coarsest of
