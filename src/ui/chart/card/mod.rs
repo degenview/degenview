@@ -13,7 +13,7 @@ use crate::i18n::tr;
 use crate::model::IndicatorKey;
 use crate::model::chart;
 use crate::model::chart::canvas::{PaneSpec, Window};
-use crate::model::chart::countdown::{self, Countdown};
+use crate::model::chart::countdown::Countdown;
 use crate::model::chart::kind::{ChartStyle, ChartType, DataClass};
 use crate::model::chart::look::Palette;
 use crate::model::chart::price_scale::PriceScaleMode;
