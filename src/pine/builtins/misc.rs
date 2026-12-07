@@ -4,12 +4,15 @@
 
 use super::number_format;
 use super::strings;
+use crate::model::chart::session_choice;
+use crate::model::chart::synthetic::ticker;
 use crate::pine::logs::LogLevel;
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::ast::Argument;
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
+use degenview_market_core::market::session::SessionMode;
 
 /// `request.*` functions that return a series from a feed the app has no access to.
 pub const UNAVAILABLE_FEEDS: [&str; 8] = [
@@ -102,24 +105,8 @@ impl Session {
                 }
                 RuntimeValue::Void
             }
-            "ticker.new" => {
-                let text = |value: &RuntimeValue| value.text_value().unwrap_or_default().to_owned();
-                let prefix = text(&self.arg_value(arguments, 0, Some("prefix"), context)?);
-                let ticker = text(&self.arg_value(arguments, 1, Some("ticker"), context)?);
-                RuntimeValue::String(if prefix.is_empty() {
-                    ticker
-                } else {
-                    format!("{prefix}:{ticker}")
-                })
-            }
-            "ticker.standard" | "ticker.modify" | "ticker.inherit" => {
-                // The modifiers (session, adjustment) are not modelled: the symbol stays as given,
-                // for `inherit` the one that takes the modifiers.
-                let index = usize::from(name == "ticker.inherit");
-                self.eval_all(arguments, context)?
-                    .get(index)
-                    .cloned()
-                    .unwrap_or(RuntimeValue::Na)
+            "ticker.new" | "ticker.standard" | "ticker.modify" | "ticker.inherit" => {
+                self.session_ticker(name, arguments, context)?
             }
             "ticker.heikinashi" | "ticker.renko" | "ticker.kagi" | "ticker.linebreak"
             | "ticker.pointfigure" => self.chart_type_ticker(name, arguments, context)?,
@@ -150,6 +137,63 @@ impl Session {
     /// symbol with the construction attached, for `request.security()` to serve through the same
     /// provider as any other symbol. An argument the builder cannot use gives `na`, the way
     /// TradingView's own ticker builders refuse one.
+    /// `ticker.new`, `ticker.modify`, `ticker.inherit` and `ticker.standard`. Of the modifiers only
+    /// the session is modelled: it travels with the symbol ([`session_choice`]), and
+    /// `request.security` reads those hours. `adjustment` and the rest are dropped.
+    fn session_ticker(
+        &mut self,
+        name: &str,
+        arguments: &[Argument],
+        context: &mut RuntimeContext,
+    ) -> Result<RuntimeValue, Diagnostic> {
+        let text = |value: RuntimeValue| value.text_value().map(str::to_owned);
+        let session_of = |value: RuntimeValue| match value.text_value() {
+            Some("extended") => Some(SessionMode::Extended),
+            Some("regular") => Some(SessionMode::Regular),
+            _ => None,
+        };
+        let (symbol, session) = match name {
+            "ticker.new" => {
+                let prefix = text(self.arg_value(arguments, 0, Some("prefix"), context)?);
+                let ticker = text(self.arg_value(arguments, 1, Some("ticker"), context)?);
+                let session = session_of(self.arg_value(arguments, 2, Some("session"), context)?);
+                let ticker = ticker.unwrap_or_default();
+                let symbol = match prefix.filter(|prefix| !prefix.is_empty()) {
+                    Some(prefix) => format!("{prefix}:{ticker}"),
+                    None => ticker,
+                };
+                (Some(symbol), session)
+            }
+            "ticker.modify" => {
+                let symbol = text(self.arg_value(arguments, 0, Some("tickerid"), context)?);
+                let session = session_of(self.arg_value(arguments, 1, Some("session"), context)?);
+                (symbol, session)
+            }
+            "ticker.inherit" => {
+                let from = text(self.arg_value(arguments, 0, Some("from_tickerid"), context)?);
+                let symbol = text(self.arg_value(arguments, 1, Some("symbol"), context)?);
+                let session = from.map(|from| session_choice::split(ticker::split(&from).0).1);
+                (symbol, session)
+            }
+            _ => (
+                text(self.arg_value(arguments, 0, Some("symbol"), context)?),
+                Some(SessionMode::Regular),
+            ),
+        };
+        let Some(symbol) = symbol else {
+            return Ok(RuntimeValue::Na);
+        };
+        let Some(session) = session else {
+            return Ok(RuntimeValue::String(symbol));
+        };
+        let (plain, construction) = ticker::split(&symbol);
+        let plain = session_choice::encode(plain, session);
+        Ok(RuntimeValue::String(match construction {
+            Some(construction) => ticker::encode(&plain, &construction),
+            None => plain,
+        }))
+    }
+
     fn chart_type_ticker(
         &mut self,
         name: &str,
@@ -157,7 +201,7 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
         use crate::model::chart::kind::{ConstructionSource, SizeRule};
-        use crate::model::chart::synthetic::ticker::{self, TickerModifier};
+        use crate::model::chart::synthetic::ticker::TickerModifier;
 
         let symbol = match self.arg_value(arguments, 0, Some("symbol"), context)? {
             RuntimeValue::String(symbol) => symbol,

@@ -313,3 +313,70 @@ impl SecurityDataProvider for Quarter {
         self.1
     }
 }
+
+/// One day of 04:00 to 20:00 New York in hours, from Tuesday.
+fn extended_day() -> Vec<Kline> {
+    (0..16)
+        .map(|hour| candle(TUESDAY + 9 * HOUR + hour * HOUR, HOUR))
+        .collect()
+}
+
+fn extended_stock() -> SymbolInfo {
+    SymbolInfo {
+        ticker_id: "NASDAQ:AAPL@extended".to_owned(),
+        grid: Grid::UsExtended,
+        ..stock()
+    }
+}
+
+#[test]
+fn an_extended_chart_says_so_and_its_day_runs_from_the_pre_market_to_the_post() {
+    let marked = |condition: &str| {
+        let source = format!("//@version=6\nindicator(\"T\")\nplot({condition} ? 1 : na)");
+        indices(&plotted(
+            extended_stock(),
+            &source,
+            &extended_day(),
+            3_600.0,
+            None,
+        ))
+    };
+    assert_eq!(marked("syminfo.session == session.extended").len(), 16);
+    assert_eq!(marked("session.isfirstbar"), [0]);
+    assert_eq!(marked("session.islastbar"), [15]);
+    // The bar that opens at 09:00 is still the pre market's.
+    assert_eq!(marked("session.ispremarket"), [0, 1, 2, 3, 4, 5]);
+    assert_eq!(marked("session.ispostmarket"), [12, 13, 14, 15]);
+}
+
+#[test]
+fn the_ticker_functions_set_and_clear_the_session() {
+    let holds = |condition: &str| {
+        let source = format!("//@version=6\nindicator(\"T\")\nplot({condition} ? 1 : na)");
+        indices(&plotted(
+            extended_stock(),
+            &source,
+            &extended_day()[..1],
+            3_600.0,
+            None,
+        )) == [0]
+    };
+    assert!(holds(
+        r#"ticker.new("NASDAQ", "AAPL", session.extended) == syminfo.tickerid"#
+    ));
+    assert!(holds(r#"ticker.new("NASDAQ", "AAPL") == "NASDAQ:AAPL""#));
+    assert!(holds(
+        r#"ticker.modify(syminfo.tickerid, session.regular) == "NASDAQ:AAPL""#
+    ));
+    assert!(holds(
+        r#"ticker.modify("NASDAQ:AAPL", session = session.extended) == syminfo.tickerid"#
+    ));
+    assert!(holds(r#"ticker.standard(syminfo.tickerid) == "NASDAQ:AAPL""#));
+    assert!(holds(
+        r#"ticker.inherit(syminfo.tickerid, "NASDAQ:MSFT") == "NASDAQ:MSFT@extended""#
+    ));
+    // The session stays in front of a chart construction.
+    assert!(holds(
+        r#"ticker.modify(ticker.heikinashi("NASDAQ:AAPL"), session.extended) == "NASDAQ:AAPL@extended@heikinashi""#
+    ));
+}

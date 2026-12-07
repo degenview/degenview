@@ -40,6 +40,15 @@ impl VenueSymbol {
         self
     }
 
+    /// What a series of `timeframe` is asked as: from a day up the regular session's candles,
+    /// whatever hours the market was named with.
+    pub fn for_timeframe(mut self, timeframe: Timeframe) -> Self {
+        self.session = self
+            .source
+            .session_shown(&self.id, timeframe, self.session);
+        self
+    }
+
     pub fn session(&self) -> SessionMode {
         self.session
     }

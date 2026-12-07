@@ -12,6 +12,7 @@ use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::time;
 use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 
@@ -57,8 +58,11 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
         "syminfo.timezone" => Some(RuntimeValue::String(
             MarketSessions::of(context.symbol).zone().to_owned(),
         )),
-        // The app's charts show the regular session.
-        "syminfo.session" => crate::pine::builtins::constant("session.regular"),
+        "syminfo.session" => crate::pine::builtins::constant(if is_extended(context.symbol) {
+            "session.extended"
+        } else {
+            "session.regular"
+        }),
         "syminfo.main_tickerid" => Some(RuntimeValue::String(context.symbol.ticker_id.clone())),
         // Neither crypto pairs nor stocks are futures contracts.
         "syminfo.current_contract" | "syminfo.expiration_date" => Some(RuntimeValue::Na),
@@ -114,26 +118,42 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
     }
 }
 
-/// The `session.*` flags of the bar being run. The app's charts show the regular session, so
-/// `session.isfirstbar` and `islastbar` mean the same as their `_regular` forms. A bar of a day or
-/// more is a whole session of its own.
+/// Whether the bars run over show hours outside the regular session.
+fn is_extended(symbol: &SymbolInfo) -> bool {
+    matches!(symbol.grid, Grid::UsExtended | Grid::Us24h | Grid::Us23h)
+}
+
+/// The `session.*` flags of the bar being run. On a chart of the regular session
+/// `session.isfirstbar` and `islastbar` mean the same as their `_regular` forms; on one of extended
+/// hours they mark the ends of the whole day shown. A bar of a day or more is a whole session of
+/// its own.
 fn session_flag(name: &str, context: &MarketContext) -> bool {
     let sessions = MarketSessions::of(context.symbol);
     let open = context.bar.open_time;
     let length = (context.bar_seconds * 1_000.0).round() as i64;
     let intraday = context.bar_seconds > 0.0 && context.bar_seconds < 86_400.0;
+    let previous = || {
+        context
+            .state
+            .histories
+            .get("time")
+            .and_then(|times| times.last())
+            .and_then(RuntimeValue::int_value)
+    };
+    let grid = context.symbol.grid;
+    let extended = intraday && is_extended(context.symbol);
     match name {
         "session.ismarket" => !intraday || sessions.is_regular(open),
         "session.ispremarket" => intraday && sessions.is_premarket(open),
         "session.ispostmarket" => intraday && sessions.is_postmarket(open),
+        "session.isfirstbar" if extended => {
+            previous().is_none_or(|before| grid.session_day(before) != grid.session_day(open))
+        }
+        "session.islastbar" if extended => {
+            open + length >= grid.day_close_ms(grid.session_day(open))
+        }
         "session.isfirstbar" | "session.isfirstbar_regular" => {
-            let previous = context
-                .state
-                .histories
-                .get("time")
-                .and_then(|times| times.last())
-                .and_then(RuntimeValue::int_value);
-            !intraday || sessions.starts_regular_session(open, previous)
+            !intraday || sessions.starts_regular_session(open, previous())
         }
         _ => !intraday || sessions.ends_regular_session(open, length),
     }

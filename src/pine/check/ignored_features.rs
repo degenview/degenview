@@ -267,26 +267,28 @@ fn stubbed_functions() -> Vec<(&'static str, &'static str)> {
         "table.cell_set_text_formatting",
         "Cell text is never drawn bold or italic.",
     ));
-    table.push((
-        "ticker.modify",
-        "Session and adjustment modifiers are not applied; the symbol is used as given.",
-    ));
-    table.push((
-        "ticker.inherit",
-        "Modifiers are not modelled; the new symbol is used as given.",
-    ));
     table
 }
 
 /// Functions that work, with a limit the script's author should know: what is different, by exact
 /// name. The warning reads "only partly supported", as an argument with a limit does.
-fn partly_supported_functions() -> [(&'static str, &'static str); 1] {
-    [(
-        "request.footprint",
-        "It is built from 1-minute or longer intrabar candles (no tick data), so it is coarser than \
-         TradingView's. It is `na` on charts of 1 minute or less, on price-based charts, and for a bar \
-         that would need more than 1000 rows (use a larger `ticks_per_row`).",
-    )]
+fn partly_supported_functions() -> [(&'static str, &'static str); 3] {
+    [
+        (
+            "request.footprint",
+            "It is built from 1-minute or longer intrabar candles (no tick data), so it is coarser than \
+             TradingView's. It is `na` on charts of 1 minute or less, on price-based charts, and for a \
+             bar that would need more than 1000 rows (use a larger `ticks_per_row`).",
+        ),
+        (
+            "ticker.modify",
+            "Only the session is applied: adjustment and the other modifiers are not.",
+        ),
+        (
+            "ticker.inherit",
+            "Only the session is inherited: adjustment and the other modifiers are not.",
+        ),
+    ]
 }
 
 /// Argument values that make the engine draw something else, keyed function → argument → constant.
@@ -446,18 +448,11 @@ pub fn validate(
         }
     });
     for_each_identifier(statements, &mut |name, range| {
-        if (crate::pine::compiler::symbol_catalog::is_unimplemented_variable(name)
-            || name == "session.extended")
+        if crate::pine::compiler::symbol_catalog::is_unimplemented_variable(name)
             && !own.contains(name)
         {
-            let message = if name == "session.extended" {
-                format!(
-                    "`{name}` is only partly supported. Extended hours are not modelled, so the \
-                     chart's session is always the regular one."
-                )
-            } else {
-                format!("`{name}` is not supported. It is not modelled here, so it is always `na`.")
-            };
+            let message =
+                format!("`{name}` is not supported. It is not modelled here, so it is always `na`.");
             diagnostics.push(warning("PINE7003", message, spanning(name, range)));
         }
     });

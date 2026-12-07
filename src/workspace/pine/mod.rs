@@ -455,6 +455,10 @@ impl ChartWorkspace {
                     // Only the building of a price-based type's bars reads it.
                     chart.source.market_time_ms(&chart.symbol, now_ms),
                 );
+                let run = ChartRun {
+                    session: chart.shown_session,
+                    ..run
+                };
                 ChartFeed {
                     on: self.chart_key(chart.id),
                     symbol_key: InstrumentId::new(chart.source, &chart.symbol).key(),

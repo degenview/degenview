@@ -9,6 +9,7 @@
 //! script again, or a replay that gets through, brings the alert back by itself.
 
 use crate::host::pine::KlineSecurityDataProvider;
+use crate::model::chart::session_choice;
 use crate::model::alert::pine::{
     ChartKey, PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure,
 };
@@ -22,6 +23,7 @@ use crate::pine::syntax::token::Limits;
 use crate::pine::time::bucket::seconds_of;
 use crate::store::Store;
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::{Kline, Timeframe};
@@ -209,6 +211,8 @@ pub struct ChartRun {
     pub construction: Option<Construction>,
     pub bar_seconds: Option<f64>,
     pub timeframe: Option<Timeframe>,
+    /// The hours the chart's candles cover: the script reads them as its own session.
+    pub session: SessionMode,
 }
 
 impl ChartRun {
@@ -237,18 +241,20 @@ impl ChartRun {
                 construction: Some(construction),
                 bar_seconds: Some(seconds_of(timeframe)),
                 timeframe: Some(timeframe),
+                session: SessionMode::Regular,
             },
         )
     }
 
     fn symbol(&self, symbol_key: &str) -> SymbolInfo {
+        let symbol_key = session_choice::encode(symbol_key, self.session);
         SymbolInfo {
             chart: self
                 .construction
                 .map_or(crate::model::ChartKind::Standard, |construction| {
                     construction.chart_type().kind()
                 }),
-            ..symbol_info(symbol_key)
+            ..symbol_info(&symbol_key)
         }
     }
 }
@@ -557,10 +563,11 @@ fn source_of(symbol_key: &str) -> Option<DataSource> {
 /// Builds the `SymbolInfo` a subscription's `"<source>:<ticker>"` key implies. Ticker id is the
 /// full key; the base currency is left `None` (the runtime treats it as a non-pair).
 pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
-    let ticker = symbol_key
+    let (plain, session) = session_choice::split(symbol_key);
+    let ticker = plain
         .split_once(':')
         .map(|(_, symbol)| symbol)
-        .unwrap_or(symbol_key);
+        .unwrap_or(plain);
     let source = source_of(symbol_key);
     SymbolInfo {
         ticker: ticker.to_owned(),
@@ -570,7 +577,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
             .map_or("crypto", |source| source.syminfo_kind(ticker))
             .to_owned(),
         base_currency: None,
-        grid: source.map_or(Grid::Utc, |source| source.market_grid(ticker)),
+        grid: source.map_or(Grid::Utc, |source| source.session_grid(ticker, session)),
         data_delay_ms: source
             .and_then(|source| source.data_delay(ticker))
             .map_or(0, |delay| delay.as_millis() as i64),
@@ -1288,6 +1295,7 @@ mod tests {
             wicks: false,
         };
         let chart = ChartRun {
+            session: Default::default(),
             construction: Some(construction),
             bar_seconds: Some(3_600.0),
             timeframe: Some(Timeframe::HOUR_1),
@@ -1477,6 +1485,7 @@ mod tests {
         let mut host = PineSubscriptionHost::load(&store);
         let applied = [instance(source)];
         let chart = ChartRun {
+            session: Default::default(),
             construction: Some(Construction::LineBreak { lines: 3 }),
             bar_seconds: Some(3_600.0),
             timeframe: Some(Timeframe::HOUR_1),

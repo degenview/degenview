@@ -11,6 +11,7 @@ mod security_cache;
 pub mod subscription;
 
 use crate::clock::now_ms;
+use crate::model::chart::session_choice;
 use crate::model::chart::synthetic::ticker;
 use crate::pine::compiler;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
@@ -100,12 +101,13 @@ impl KlineSecurityDataProvider {
             return Ok(None);
         };
         let (plain, _) = ticker::split(&key.symbol);
-        let Some((source, symbol)) = resolve_symbol(plain) else {
+        let Some(venue_symbol) = resolve_symbol(plain).map(|named| named.for_timeframe(target))
+        else {
             return Ok(None);
         };
         // The candles the source itself has that `target` folds from, so a length it serves only
         // by folding (30 s on Gate.io, from its 10 s) is asked for in a length it can answer.
-        let Some(plan) = VenueSymbol::new(source, symbol.as_str()).plan(target) else {
+        let Some(plan) = venue_symbol.plan(target) else {
             return Ok(None);
         };
         let base_ms = plan.base().nominal_ms();
@@ -129,7 +131,6 @@ impl KlineSecurityDataProvider {
                 (0, max.min(MAX_SERIES_CANDLES))
             }
         };
-        let venue_symbol = degenview_market_core::VenueSymbol::new(source, &symbol);
         let candles = while_transient(&INTRABAR_RETRY_DELAYS, || {
             crate::service::fetch_candles(
                 &degenview_market::venue::candles::CandleRequest::between(
@@ -164,17 +165,17 @@ impl KlineSecurityDataProvider {
             |candles: &[Kline]| candles.partition_point(|candle| candle.open_time < chart.end_ms);
         let count = before_end(held);
         let (plain, _) = ticker::split(&key.symbol);
-        let (Some((source, symbol)), Some(timeframe)) =
-            (resolve_symbol(plain), timeframe_of(key.interval))
+        let (Some(named), Some(timeframe)) = (resolve_symbol(plain), timeframe_of(key.interval))
         else {
             return Reach::Whole;
         };
+        let venue_symbol = named.for_timeframe(timeframe);
         if count == 0 {
             return Reach::Whole;
         }
-        let fold = VenueSymbol::new(source, symbol.as_str()).plan(timeframe);
+        let fold = venue_symbol.plan(timeframe);
         let per_candle = fold.as_ref().map_or(1, |plan| plan.per_target());
-        let limit = crate::service::request_reach(source);
+        let limit = crate::service::request_reach(venue_symbol.source());
         // Whether one request reaches `candles` of the series, and the one a fold may drop.
         let fits = |candles: usize| {
             limit.is_none_or(|limit| candles.saturating_add(1).saturating_mul(per_candle) <= limit)
@@ -211,8 +212,7 @@ impl KlineSecurityDataProvider {
                 let missing = (first.open_time - start) / timeframe.shortest_ms().max(1);
                 let expected = count.saturating_add(usize::try_from(missing).unwrap_or(usize::MAX));
                 let wanted = Older {
-                    source,
-                    symbol,
+                    symbol: venue_symbol,
                     timeframe: plan.base(),
                     span: start..overlap,
                     count: MAX_SERIES_CANDLES,
@@ -229,8 +229,7 @@ impl KlineSecurityDataProvider {
                     return cut(count - asked);
                 }
                 let wanted = Older {
-                    source,
-                    symbol,
+                    symbol: venue_symbol,
                     timeframe,
                     span: 0..overlap,
                     count: asked - count + usize::from(reread),
@@ -277,14 +276,14 @@ impl KlineSecurityDataProvider {
         // A `ticker.renko()` and its kin carry the construction with the symbol: the real candles
         // are fetched and the chart's own builders make the bars.
         let (plain, _) = ticker::split(&key.symbol);
-        let (source, symbol) = resolve_symbol(plain)?;
         let timeframe = timeframe_of(key.interval)?;
+        let venue_symbol = resolve_symbol(plain)?.for_timeframe(timeframe);
         let end_ms = chart.map_or_else(|| now_ms() + 1, |chart| chart.end_ms);
         let (start_ms, count) = match since {
             Some(since) => (since, candles_between(timeframe, since, end_ms)),
             None => (0, series_count(key.depth, timeframe, chart)),
         };
-        newest_before(source, &symbol, timeframe, start_ms..end_ms, count)
+        newest_before(&venue_symbol, timeframe, start_ms..end_ms, count)
     }
 }
 
@@ -325,19 +324,17 @@ fn series_count(depth: SeriesDepth, timeframe: Timeframe, chart: Option<ChartSpa
 /// source's time range where it has one, else its newest candles. Fewer than `count` is the start
 /// of the market's history or a cap of the source, not a failure.
 fn newest_before(
-    source: DataSource,
-    symbol: &str,
+    venue_symbol: &VenueSymbol,
     timeframe: Timeframe,
     span: std::ops::Range<i64>,
     count: usize,
 ) -> Option<Vec<Kline>> {
-    let venue_symbol = degenview_market_core::VenueSymbol::new(source, symbol);
     ranged_or_newest(
         || {
             while_transient(&INTRABAR_RETRY_DELAYS, || {
                 crate::service::fetch_candles(
                     &degenview_market::venue::candles::CandleRequest::between(
-                        &venue_symbol,
+                        venue_symbol,
                         timeframe,
                         span.start,
                         span.end,
@@ -347,8 +344,11 @@ fn newest_before(
             })
         },
         || {
-            let limit = u32::try_from(count).unwrap_or(u32::MAX);
-            crate::service::fetch_klines(source, symbol, timeframe, limit)
+            crate::service::fetch_candles(&degenview_market::venue::candles::CandleRequest::latest(
+                venue_symbol,
+                timeframe,
+                count,
+            ))
         },
     )
 }
@@ -378,13 +378,13 @@ fn ranged_or_newest(
 impl SecurityDataProvider for KlineSecurityDataProvider {
     fn grid(&self, symbol: &str) -> Grid {
         let (plain, _) = ticker::split(symbol);
-        resolve_symbol(plain).map_or(Grid::Utc, |(source, symbol)| source.market_grid(&symbol))
+        resolve_symbol(plain).map_or(Grid::Utc, |venue_symbol| venue_symbol.grid())
     }
 
     fn data_delay_ms(&self, symbol: &str) -> i64 {
         let (plain, _) = ticker::split(symbol);
         resolve_symbol(plain)
-            .and_then(|(source, symbol)| source.data_delay(&symbol))
+            .and_then(|market| market.source().data_delay(market.as_str()))
             .map_or(0, |delay| delay.as_millis() as i64)
     }
 
@@ -408,12 +408,11 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
 /// Whether `key`'s candles are folded from finer ones of its venue.
 fn folds(key: &SecurityKey) -> bool {
     let (plain, _) = ticker::split(&key.symbol);
-    let (Some((source, symbol)), Some(timeframe)) =
-        (resolve_symbol(plain), timeframe_of(key.interval))
-    else {
+    let (Some(named), Some(timeframe)) = (resolve_symbol(plain), timeframe_of(key.interval)) else {
         return false;
     };
-    VenueSymbol::new(source, symbol.as_str())
+    named
+        .for_timeframe(timeframe)
         .plan(timeframe)
         .is_some_and(|plan| !plan.is_native())
 }
@@ -421,18 +420,16 @@ fn folds(key: &SecurityKey) -> bool {
 /// Candles to be put before those held: the newest `count` that open in `span`.
 #[derive(Debug, PartialEq)]
 struct Older {
-    source: DataSource,
-    symbol: String,
+    symbol: VenueSymbol,
     timeframe: Timeframe,
     span: std::ops::Range<i64>,
     count: usize,
 }
 
 fn fetch_older(older: &Older) -> Result<Vec<Kline>, ProviderError> {
-    let venue_symbol = VenueSymbol::new(older.source, older.symbol.as_str());
     while_transient(&INTRABAR_RETRY_DELAYS, || {
         crate::service::fetch_candles(&degenview_market::venue::candles::CandleRequest::between(
-            &venue_symbol,
+            &older.symbol,
             older.timeframe,
             older.span.start,
             older.span.end,
@@ -486,11 +483,12 @@ fn intrabars_or_series(
 /// takes to be done with a candle, on top of what a late market's data is behind by.
 fn settle_ms_of(symbol: &str) -> Option<i64> {
     let (plain, _) = ticker::split(symbol);
-    let (source, symbol) = resolve_symbol(plain)?;
-    let late = source
-        .data_delay(&symbol)
+    let market = resolve_symbol(plain)?;
+    let late = market
+        .source()
+        .data_delay(market.as_str())
         .map_or(0, |delay| delay.as_millis() as i64);
-    Some(source.settle_delay_ms()? + late)
+    Some(market.source().settle_delay_ms()? + late)
 }
 
 /// The bars the construction `symbol` carries builds from the real `candles`, or the candles
@@ -501,19 +499,21 @@ fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
     let Some(modifier) = modifier else {
         return candles;
     };
-    let market_ms = resolve_symbol(plain).map_or(now_ms, |(source, symbol)| {
-        source.market_time_ms(&symbol, now_ms)
+    let market_ms = resolve_symbol(plain).map_or(now_ms, |market| {
+        market.source().market_time_ms(market.as_str(), now_ms)
     });
     ticker::apply(&modifier, &candles, market_ms)
 }
 
 /// `SOURCE:SYMBOL` resolves to that source; a bare symbol defaults to Binance, the chart's default
-/// source.
-fn resolve_symbol(symbol: &str) -> Option<(DataSource, String)> {
-    if let Some((prefix, rest)) = symbol.split_once(':') {
-        return Some((source_for_slug(prefix)?, rest.to_owned()));
-    }
-    Some((DataSource::Binance, symbol.to_owned()))
+/// source. A session the ticker names ([`session_choice`]) is carried with the market.
+fn resolve_symbol(symbol: &str) -> Option<VenueSymbol> {
+    let (symbol, session) = session_choice::split(symbol);
+    let (source, rest) = match symbol.split_once(':') {
+        Some((prefix, rest)) => (source_for_slug(prefix)?, rest),
+        None => (DataSource::Binance, symbol),
+    };
+    Some(VenueSymbol::new(source, rest).in_session(session))
 }
 
 fn source_for_slug(slug: &str) -> Option<DataSource> {
@@ -608,13 +608,24 @@ fn run_holding(
 mod tests {
     #[test]
     fn a_script_can_ask_for_a_yahoo_stock_by_its_slug() {
+        // A ticker that names extended hours asks for them below a day, and not from a day up.
+        let named = resolve_symbol("yahoo:MSFT@extended").unwrap();
+        assert_eq!(named.grid(), Grid::UsExtended);
+        assert_eq!(
+            named.clone().for_timeframe(Timeframe::DAY_1),
+            VenueSymbol::new(DataSource::Yahoo, "MSFT")
+        );
+        assert_eq!(
+            resolve_symbol("BINANCE:BTCUSDT@extended"),
+            Some(VenueSymbol::new(DataSource::Binance, "BTCUSDT"))
+        );
         assert_eq!(
             resolve_symbol("yahoo:MSFT"),
-            Some((DataSource::Yahoo, "MSFT".to_owned()))
+            Some(VenueSymbol::new(DataSource::Yahoo, "MSFT"))
         );
         assert_eq!(
             resolve_symbol("ALPACA:MSFT"),
-            Some((DataSource::Alpaca, "MSFT".to_owned()))
+            Some(VenueSymbol::new(DataSource::Alpaca, "MSFT"))
         );
     }
 
@@ -1215,15 +1226,15 @@ mod tests {
     fn security_symbols_resolve_to_a_source() {
         assert_eq!(
             resolve_symbol("ETHUSDT"),
-            Some((DataSource::Binance, "ETHUSDT".to_owned()))
+            Some(VenueSymbol::new(DataSource::Binance, "ETHUSDT"))
         );
         assert_eq!(
             resolve_symbol("BINANCE:ETHUSDT"),
-            Some((DataSource::Binance, "ETHUSDT".to_owned()))
+            Some(VenueSymbol::new(DataSource::Binance, "ETHUSDT"))
         );
         assert_eq!(
             resolve_symbol("COINBASE:BTC-USD"),
-            Some((DataSource::Coinbase, "BTC-USD".to_owned()))
+            Some(VenueSymbol::new(DataSource::Coinbase, "BTC-USD"))
         );
         assert_eq!(resolve_symbol("NOPE:ETHUSDT"), None);
     }
