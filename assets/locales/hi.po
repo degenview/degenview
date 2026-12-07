@@ -10609,10 +10609,6 @@ msgstr "कोई स्क्रिप्ट लागू नहीं"
 msgid "No script open"
 msgstr "कोई स्क्रिप्ट खुली नहीं"
 
-#: src/pine_studio/library/picker.rs
-msgid "No script's name or source contains that text."
-msgstr "किसी भी स्क्रिप्ट के नाम या सोर्स में यह टेक्स्ट नहीं है।"
-
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts match “{query}”"
 msgstr "“{query}” से कोई स्क्रिप्ट मेल नहीं खाती"
@@ -14446,10 +14442,6 @@ msgstr "मार्केट खोजें (जैसे Bitcoin, Fed, चु
 #: src/model/editor_theme/roles.rs
 msgid "Search matches"
 msgstr "खोज परिणाम"
-
-#: src/pine_studio/library/picker.rs
-msgid "Search name or source"
-msgstr "नाम या सोर्स में खोजें"
 
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Search scripts"
@@ -22821,3 +22813,51 @@ msgstr "क्षेत्र"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "मिनिमाइज़ करें"
+
+#: src/model/indicators/catalog.rs
+msgid "A Pine library from your Scripts folder."
+msgstr "आपके Scripts फ़ोल्डर की एक Pine लाइब्रेरी।"
+
+#: src/pine_studio/library/picker.rs
+msgid "All scripts"
+msgstr "सभी स्क्रिप्ट"
+
+#: src/pine_studio/library/picker.rs
+msgid "Edit a copy"
+msgstr "कॉपी संपादित करें"
+
+#: src/pine_studio/library/picker.rs
+msgid "In editor"
+msgstr "एडिटर में"
+
+#: src/pine_studio/library/picker.rs
+msgid "No script's name or code contains “{query}”."
+msgstr "किसी भी स्क्रिप्ट के नाम या कोड में “{query}” नहीं है।"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Nothing used yet. What you use shows up here."
+msgstr "अभी तक कुछ इस्तेमाल नहीं हुआ। आप जो इस्तेमाल करेंगे, वह यहाँ दिखेगा।"
+
+#: src/pine_studio/library/picker.rs
+msgid "Open your copy"
+msgstr "अपनी कॉपी खोलें"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Recents"
+msgstr "हाल के"
+
+#: src/pine_studio/library/picker.rs
+msgid "Search {total} scripts, names and code"
+msgstr "{total} स्क्रिप्ट के नाम और कोड में खोजें"
+
+#: src/ui/indicator_picker/card.rs
+msgid "Your library"
+msgstr "आपकी लाइब्रेरी"
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved Pine library."
+msgstr "आपकी सहेजी हुई Pine लाइब्रेरी।"
+
+#: src/ui/indicator_picker/card.rs
+msgid "Your strategy"
+msgstr "आपकी स्ट्रैटेजी"
