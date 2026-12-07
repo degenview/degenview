@@ -163,9 +163,12 @@ fn oanda_ranks_the_dollar_first() {
         r#"{"instruments":[{"name":"GBP_EUR"},{"name":"EUR_GBP"},{"name":"EUR_USD"}]}"#,
     );
     let venues = Venues::new(&rig.context());
+    // The pairs it trades, then the `*_EUR` index CFDs it only quotes: after their own market.
     assert_eq!(
         shown(&venues, DataSource::Oanda, "eur"),
-        ["EUR_USD", "EUR_GBP", "GBP_EUR"]
+        [
+            "EUR_USD", "EUR_GBP", "GBP_EUR", "DE30_EUR", "EU50_EUR", "FR40_EUR"
+        ]
     );
 }
 

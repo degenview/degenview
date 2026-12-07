@@ -127,6 +127,9 @@ pub struct Session {
     /// `strategy.closedtrades[1]`) that `commit_histories` does not record on its own. Each is read at
     /// the end of every confirmed bar and kept like a variable. Empty for most scripts.
     history_builtins: Vec<String>,
+    /// The builtin functions' names that a function of the script or a library has: a bare call of
+    /// one is the builtin. Empty for most scripts.
+    pub(crate) builtin_named: HashSet<String>,
     /// Tests only: ignore every call's `route` and `target`, so a run can be compared with the
     /// chain's, which finds functions and methods by name.
     #[cfg(any(test, feature = "corpus"))]
@@ -141,8 +144,11 @@ pub struct Session {
     ///
     /// With a live bar after the history it is the moment of the load when `now_ms` is known, which
     /// lies inside that bar: the series a request reads split into history and realtime there, not
-    /// where the chart's bars do.
+    /// where the chart's bars do. That moment is the chart market's own time; a requested market
+    /// published later or sooner splits at its own ([`Session::history_end_for`]).
     pub history_end: Option<i64>,
+    /// Where the history's last bar closes, and the clock at the load if a live bar followed it.
+    history_close: Option<(i64, Option<i64>)>,
     /// The wall-clock time of the run (the app's update), when known. Not reset with the history.
     pub now_ms: Option<i64>,
     pub visible_range: Option<(i64, i64)>,
@@ -262,6 +268,18 @@ impl From<Diagnostic> for RunError {
 }
 
 impl Session {
+    /// Where the loaded history ends for a market published `delay_ms` late
+    /// ([`Session::history_end`]): with a live bar, as far as its data had got at the load. A
+    /// market no later than the chart's had got at least to the chart's last closed bar; a later
+    /// one may not have.
+    pub(crate) fn history_end_for(&self, delay_ms: i64) -> Option<i64> {
+        self.history_close.map(|(end, at)| match at {
+            None => end,
+            Some(at) if delay_ms > self.symbol.data_delay_ms => at.saturating_sub(delay_ms),
+            Some(at) => end.max(at.saturating_sub(delay_ms)),
+        })
+    }
+
     /// Where `bar` ends, exclusive. A time-based bar ends where its own close says: a month of 31
     /// days, the bucket a day cuts short (the last of a `59s` day lasts 24 s) and a bar a provider
     /// stamps at its own offset all differ from `bar_seconds`. A price-based chart's bars have no
@@ -287,6 +305,9 @@ impl Session {
         }
         self.restart_state();
         self.security_series.clear();
+        if let Some(provider) = &self.security_data {
+            provider.replay_started();
+        }
         self.logs.restart();
         self.bar_seconds = self.known_bar_seconds().unwrap_or(0.0);
         self.last_bar_index = -1;
@@ -295,6 +316,7 @@ impl Session {
         self.known_bars = None;
         self.bar_opens.clear();
         self.history_end = None;
+        self.history_close = None;
         self.mintick = self.supplied_mintick.unwrap_or(DEFAULT_MINTICK);
         self.deadline_at = None;
     }

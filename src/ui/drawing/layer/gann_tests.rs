@@ -443,18 +443,18 @@ fn a_fixed_gann_square_is_placed_and_edited_as_a_square_on_the_screen() {
     // Placing: the second corner is held on the diagonal from the first, without Shift.
     let first = pos2(100.0, 100.0);
     assert_eq!(
-        constrained(
+        held(
             Tool::GannSquareFixed,
             Some(first),
             pos2(300.0, 160.0),
             false
         ),
-        pos2(300.0, 300.0)
+        Some(pos2(300.0, 300.0))
     );
     // The standard square is free.
     assert_eq!(
-        constrained(Tool::GannSquare, Some(first), pos2(300.0, 160.0), false),
-        pos2(300.0, 160.0)
+        held(Tool::GannSquare, Some(first), pos2(300.0, 160.0), false),
+        None
     );
     // Editing: dragging a corner keeps it square against the other.
     let data = bars(&[100.0; 10]);

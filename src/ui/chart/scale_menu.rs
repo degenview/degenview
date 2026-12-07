@@ -22,7 +22,7 @@ const MIN_CELL: f32 = 18.0;
 
 /// The id of a chart's button, which the menu it opens hangs from.
 pub fn id(chart_id: u64) -> Id {
-    Id::new(("scale-menu", chart_id))
+    Id::unique(("scale-menu", chart_id))
 }
 
 /// The menu's own id: what egui derives from the button's response (`Popup::default_response_id`).
@@ -305,7 +305,7 @@ mod tests {
             let mut picked = None;
             let cell = corner(plot(), main()).unwrap();
             let mut output = self.ctx.run_ui(input, |ui| {
-                picked = picked.or(show(ui, Id::new("scale"), cell, state));
+                picked = picked.or(show(ui, Id::unique("scale"), cell, state));
             });
             output.textures_delta.clear();
             picked

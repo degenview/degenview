@@ -38,7 +38,7 @@ impl Error {
     }
 }
 
-/// A host with a schedule of its own: its requests keep a minimum gap, whoever asks.
+/// A host with a schedule of its own, which its requests keep to whoever asks.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Pace {
     CoinGecko,
@@ -46,6 +46,20 @@ pub enum Pace {
     Kraken,
     /// Tiingo's free plan: 50 requests an hour, 1,000 a day.
     Tiingo,
+    /// Alpaca's budget of requests a minute: they go at once while there is room. `waits` is
+    /// whether this one may be held back until there is (where its thread can be held; the
+    /// adapter's say); one that does not is only counted.
+    Alpaca {
+        waits: bool,
+    },
+}
+
+impl Pace {
+    /// Whether the host takes one request at a time with a gap between, so that it is asked less
+    /// often and from one worker. A budget a minute is neither.
+    pub fn spaces_requests(self) -> bool {
+        !matches!(self, Self::Alpaca { .. })
+    }
 }
 
 /// A request's address and the terms it is made on. Its `Debug` names the headers and leaves their values out:

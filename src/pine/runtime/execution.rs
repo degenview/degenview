@@ -113,7 +113,8 @@ impl ExecutionController {
         self
     }
 
-    /// Says how long the feed may still be changing a bar after its close, see
+    /// Says how long the feed may still be changing a bar after its close, on top of the delay its
+    /// market is published late by ([`SymbolInfo::data_delay_ms`]), see
     /// [`DataSource::settle_delay_ms`](degenview_market_core::DataSource::settle_delay_ms). Without it a bar
     /// closes by the clock, on the values it has then.
     pub fn with_settle_delay(mut self, delay_ms: Option<i64>) -> Self {
@@ -318,6 +319,10 @@ impl ExecutionController {
                 }
             }
         }
+        // An interrupted replay is run again, so it has not yet said what the script reads.
+        if takes_ticks && let Some(provider) = &self.session.security_data {
+            provider.replay_finished();
+        }
         self.live_open_time = live.map(|bar| bar.open_time).filter(|_| takes_ticks);
         self.bars = bars.to_vec();
         self.last_error = error.clone();
@@ -328,13 +333,16 @@ impl ExecutionController {
     /// has not closed is not one: a price-based chart's bars built from the forming candle close at
     /// no set time, and can be taken back.
     fn may_still_change(&self, bar: &Kline, now_ms: i64) -> bool {
-        bar.close_time <= now_ms && self.settle_delay_ms.is_some() && !self.has_settled(bar, now_ms)
+        bar.close_time <= self.session.symbol.market_time_ms(now_ms)
+            && self.settle_delay_ms.is_some()
+            && !self.has_settled(bar, now_ms)
     }
 
     /// Whether the newest bar, with nothing newer to go by, is finished.
     fn has_settled(&self, bar: &Kline, now_ms: i64) -> bool {
+        let market_ms = self.session.symbol.market_time_ms(now_ms);
         self.settle_delay_ms
-            .is_some_and(|delay| bar.close_time.saturating_add(delay) <= now_ms)
+            .is_some_and(|delay| bar.close_time.saturating_add(delay) <= market_ms)
     }
 
     fn can_apply_incrementally(&self, next: &[Kline], now_ms: i64) -> bool {
@@ -510,6 +518,35 @@ mod tests {
         (0..count)
             .map(|i| bar(i * 60_000, 10.0 + i as f64))
             .collect()
+    }
+
+    /// Ten minutes after the clock passed a late market's bar its values are still coming: it is
+    /// a tick, not a closed bar, until the quarter hour is over.
+    #[test]
+    fn a_late_markets_bar_closes_when_its_data_gets_there() {
+        let mut controller = ExecutionController::new(
+            "//@version=6\nindicator(\"T\")\nplot(barstate.isconfirmed ? 1 : 0)",
+            HashMap::new(),
+            SymbolInfo {
+                data_delay_ms: 900_000,
+                ..SymbolInfo::default()
+            },
+            None,
+            Limits::default(),
+            &NoLibraries,
+            None,
+            None,
+        )
+        .expect("valid controller");
+        let confirmed = |update: &ExecutionUpdate| update.output.plots[0].values.last().copied();
+
+        let loaded = controller.update(&[bar(0, 10.0)], None, 660_000);
+        assert_eq!(confirmed(&loaded), Some(Some(0.0)), "still forming");
+        let later = controller.update(&[bar(0, 11.0)], None, 670_000);
+        assert!(!later.rebuilt, "a tick, not another history");
+        assert_eq!(confirmed(&later), Some(Some(0.0)));
+        let done = controller.update(&[bar(0, 11.0)], None, 960_000);
+        assert_eq!(confirmed(&done), Some(Some(1.0)));
     }
 
     /// A feed that corrects bars for a while after they closed: the script keeps what it saw,
@@ -1417,5 +1454,41 @@ mod tests {
             stepped("60", Box::new(NewestThree)),
             [Some(10.0), Some(11.0), Some(12.0), Some(13.0), Some(14.0)]
         );
+    }
+
+    /// Says when a replay starts and ends, and what is asked for between.
+    struct Telling(Arc<std::sync::Mutex<Vec<&'static str>>>);
+    impl crate::pine::runtime::support::SecurityDataProvider for Telling {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            self.0.lock().unwrap().push("ask");
+            Some(hours(20))
+        }
+
+        fn replay_started(&self) {
+            self.0.lock().unwrap().push("started");
+        }
+
+        fn replay_finished(&self) {
+            self.0.lock().unwrap().push("finished");
+        }
+    }
+
+    #[test]
+    fn a_replay_tells_the_provider_what_it_reads_and_a_tick_does_not() {
+        let said = Arc::default();
+        let provider = Box::new(Telling(Arc::clone(&said)));
+        let (mut controller, _) = stepping("60", provider);
+        let heard = std::mem::take(&mut *said.lock().unwrap());
+        assert_eq!(heard.first(), Some(&"started"));
+        let finished = heard.iter().position(|word| *word == "finished");
+        let finished = finished.expect("the first run is a replay");
+        assert!(heard[..finished].contains(&"ask"));
+        assert!(heard[finished + 1..].iter().all(|word| *word == "ask"));
+
+        // Older history: the run starts over.
+        said.lock().unwrap().clear();
+        controller.update(&hours(18)[2..], None, AFTER);
+        let heard = said.lock().unwrap().clone();
+        assert_eq!(heard, ["started", "ask", "finished"]);
     }
 }

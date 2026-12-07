@@ -345,9 +345,9 @@ fn the_corner_resizes_the_whole_table_and_the_top_left_moves_it() {
         .find(|h| h.part == Part::Anchor(0))
         .unwrap()
         .pos;
-    rig.drag(corner, corner + vec2(30.0, 20.0));
+    rig.drag(corner, corner + vec2(100.0, 20.0));
     let moved = rig.px(table_of(&rig).at) - rig.px(before.at);
-    assert!((moved - vec2(30.0, 20.0)).length() < 1.5, "{moved:?}");
+    assert!((moved - vec2(100.0, 20.0)).length() < 1.5, "{moved:?}");
     assert_eq!(table_of(&rig).size(), after.size());
 }
 

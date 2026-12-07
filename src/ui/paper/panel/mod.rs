@@ -491,7 +491,7 @@ impl PaperPanel {
                         dismissed = crate::ui::kit::hover_button(
                             ui,
                             rect,
-                            egui::Id::new("paper-notice-dismiss"),
+                            egui::Id::unique("paper-notice-dismiss"),
                             Icon::Xmark,
                             tr!("Dismiss"),
                             true,

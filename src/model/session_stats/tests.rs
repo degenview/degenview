@@ -339,7 +339,7 @@ fn a_us_stock_session_is_the_regular_hours_in_new_york() {
         bars.push(bar(ms(2024, 1, 2, hour, 0), HOUR, 10.0, 11.0, 9.0, 10.5));
     }
     bars.push(bar(ms(2024, 1, 2, 21, 0), HOUR, 1.0, 60.0, 0.1, 1.0));
-    let days = sessions(&bars, HOUR, MarketHours::UsStock, true);
+    let days = sessions(&bars, MarketHours::UsStock, true);
     assert_eq!(days.len(), 1);
     let day = days[0];
     assert_eq!(day.date, (2024, 1, 2));
@@ -358,9 +358,21 @@ fn a_us_stock_session_follows_daylight_saving() {
         bar(ms(2024, 7, 2, 12, 0), HOUR, 1.0, 2.0, 0.5, 1.0),
         bar(ms(2024, 7, 2, 13, 0), HOUR, 10.0, 11.0, 9.0, 10.5),
     ];
-    let days = sessions(&bars, HOUR, MarketHours::UsStock, true);
+    let days = sessions(&bars, MarketHours::UsStock, true);
     assert_eq!(days.len(), 1);
     assert_eq!(days[0].start, 1);
+}
+
+/// `^VIX`'s 09:15 hourly bar is cut at the stock open: it holds nothing of the session, though a
+/// whole hour from its open would reach into it.
+#[test]
+fn a_bar_cut_short_at_the_open_is_no_part_of_the_session() {
+    // 2 January 2024, New York five hours behind UTC: 09:15 and 09:30.
+    let before = bar(ms(2024, 1, 2, 14, 15), HOUR / 4, 1.0, 50.0, 0.5, 1.0);
+    let open = bar(ms(2024, 1, 2, 14, 30), HOUR, 10.0, 11.0, 9.0, 10.5);
+    let days = sessions(&[before, open], MarketHours::UsStock, true);
+    assert_eq!(days.len(), 1);
+    assert_eq!((days[0].start, days[0].open, days[0].high), (1, 10.0, 11.0));
 }
 
 #[test]
@@ -505,6 +517,55 @@ fn names_slugs_and_descriptions_round_trip() {
     for outcome in Outcome::ALL {
         assert!(!outcome.hit_when().is_empty());
     }
+}
+
+#[test]
+fn a_yahoo_future_or_currency_pair_keeps_trading_days_where_its_stocks_keep_the_session() {
+    use degenview_market_core::DataSource;
+    for (symbol, hours) in [
+        ("AAPL", MarketHours::UsStock),
+        ("^GSPC", MarketHours::UsStock),
+        ("GC=F", MarketHours::TradingDay),
+        ("EURUSD=X", MarketHours::TradingDay),
+    ] {
+        assert_eq!(
+            MarketHours::for_market(DataSource::Yahoo, symbol),
+            hours,
+            "{symbol}"
+        );
+    }
+    assert_eq!(
+        MarketHours::for_market(DataSource::Binance, "GC=F"),
+        MarketHours::Continuous
+    );
+}
+
+/// New York is on EST: the trading day opens Sunday 29 November at 22:00 UTC and is Monday's.
+#[test]
+fn bars_before_and_after_the_rollover_belong_to_the_trading_days_they_are_cut_by() {
+    let half_hour = HOUR / 2;
+    let monday_open = ms(2026, 11, 29, 22, 0);
+    let bars: Vec<Kline> = [
+        monday_open,
+        monday_open + half_hour,
+        // Monday 21:30 UTC, the last half hour before the rollover, then the rollover itself.
+        monday_open + 47 * half_hour,
+        monday_open + 48 * half_hour,
+    ]
+    .iter()
+    .map(|open| bar(*open, half_hour, 100.0, 101.0, 99.0, 100.5))
+    .collect();
+    let days = sessions(&bars, MarketHours::TradingDay, true);
+    assert_eq!(
+        days.iter()
+            .map(|day| (day.date, day.end - day.start))
+            .collect::<Vec<_>>(),
+        [((2026, 11, 30), 3), ((2026, 12, 1), 1)]
+    );
+    // Cut on the UTC date instead, the same bars split at midnight.
+    let utc = sessions(&bars, MarketHours::Continuous, true);
+    assert_eq!(utc.len(), 2);
+    assert_eq!(utc[0].end - utc[0].start, 2);
 }
 
 #[test]

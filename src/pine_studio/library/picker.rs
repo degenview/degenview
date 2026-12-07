@@ -221,7 +221,7 @@ pub(in crate::pine_studio) fn show(
     }
     // Not egui's single popup slot: a row's menu opens through it and must not close this.
     let popup = egui::Popup::from_response(button)
-        .id(Id::new("script-picker"))
+        .id(Id::unique("script-picker"))
         .open(true)
         .anchor(egui::PopupAnchor::ParentRect(button.rect))
         .align(egui::RectAlign::BOTTOM_START)
@@ -296,7 +296,7 @@ fn search_field(
     let width = ui.available_width();
     let response = kit::search_field(
         ui,
-        Id::new("script-picker-search"),
+        Id::unique("script-picker-search"),
         &mut picker.search,
         tr!("Search name or source"),
         width,
@@ -449,7 +449,7 @@ fn row(
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
     let response = crate::ui::accessibility::label(response, &script.name);
-    let id = Id::new(("script-row", group.key(), &script.id));
+    let id = Id::unique(("script-row", group.key(), &script.id));
     let hovered = response.hovered();
     if selected {
         ui.painter()

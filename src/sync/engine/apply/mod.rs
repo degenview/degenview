@@ -6,7 +6,8 @@
 //!   kept in the inbox, not dropped.
 //! * Before writing, the entity is recorded as "the cloud holds exactly this", so the write is
 //!   not mistaken for a local edit and echoed back. Only what a merge added on top is uploaded.
-//! * An edit beats a delete, and a Mac's Favorites list is never deleted by another Mac.
+//! * An edit beats a delete, whether the delete was fetched or is still queued here, and a Mac's
+//!   Favorites list is never deleted by another Mac.
 //! * Nothing is acknowledged to the core until the whole batch committed.
 //!
 //! This file holds the batch, the working copy of the tables, the dispatch by kind and the delete
@@ -101,7 +102,7 @@ pub fn apply_batch(
     batch: &RemoteBatch,
     ctx: &ApplyCtx,
 ) -> Result<ApplyReport, SyncError> {
-    store.in_savepoint("apply_remote", || {
+    store.in_transaction(|| {
         let mut work = Work::new(store, scripts, ctx);
         let mut records: Vec<&RemoteRecord> = batch.records.iter().collect();
         // Drawings in id order, so a fresh Mac stacks them in the order they were drawn.
@@ -373,6 +374,9 @@ impl<'a> Work<'a> {
         if self.disabled.contains(&category_of(name.kind, &name.id)) {
             return self.keep(record, "category_off");
         }
+        if self.queued_delete_stands(record)? {
+            return Ok(());
+        }
         match record.record.name.kind {
             EntityKind::Watchlist
             | EntityKind::ChartTemplate
@@ -389,6 +393,46 @@ impl<'a> Work<'a> {
             EntityKind::Script => self.apply_script(record),
             EntityKind::PaperAccount => self.apply_paper(record),
         }
+    }
+
+    /// A fetched record meets a delete queued here. As this Mac last saw it, nobody has edited
+    /// it and the delete stands; changed, the edit wins and the delete is withdrawn.
+    fn queued_delete_stands(&mut self, record: &RemoteRecord) -> Result<bool, SyncError> {
+        let name = &record.record.name;
+        if !self.store.delete_queued(name.kind, &name.id)? {
+            return Ok(false);
+        }
+        // What a drawing or a transaction was deleted along with: its layout or portfolio.
+        let parent = match name.kind {
+            EntityKind::LayoutDrawing => name
+                .layout_drawing_parts()
+                .map(|(layout, ..)| (EntityKind::Layout, layout.to_string())),
+            EntityKind::PortfolioTransaction => record
+                .value
+                .get("portfolio_id")
+                .and_then(Value::as_u64)
+                .map(|portfolio| (EntityKind::Portfolio, portfolio.to_string())),
+            _ => None,
+        };
+        if let Some((kind, id)) = parent {
+            // Alone it cannot bring back what it was deleted with.
+            if self.store.delete_queued(kind, &id)? {
+                return Ok(true);
+            }
+            if kind == EntityKind::Portfolio && self.store.revived_portfolios().contains(&id) {
+                self.store.withdraw_delete(name.kind, &name.id)?;
+                return Ok(false);
+            }
+        }
+        let seen = self
+            .store
+            .entity_meta(name.kind, &name.id)?
+            .and_then(|meta| meta.synced_hash);
+        if seen == Some(sha256_hex(&canonical_json(&record.value))) {
+            return Ok(true);
+        }
+        self.store.withdraw_delete(name.kind, &name.id)?;
+        Ok(false)
     }
 
     /// What an entity should become when the cloud's version meets this Mac's, in the shared

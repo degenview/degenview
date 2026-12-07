@@ -315,7 +315,7 @@ pub fn show(
 ) -> Vec<CmcImportAction> {
     let mut actions = Vec::new();
     let preview = input.preview;
-    sheet::show(ctx, Id::new("portfolio-cmc-import"), SIZE.x, |ui| {
+    sheet::show(ctx, Id::unique("portfolio-cmc-import"), SIZE.x, |ui| {
         ui.set_height(SIZE.y);
         let top = ui.cursor().top();
         ui.add_space(HEADER_PADDING);
@@ -491,7 +491,7 @@ fn token_row(
     let caption = tr_n!(count, "{count} transaction", "{count} transactions");
     let clicked = matching::row(
         ui,
-        Id::new(("cmc-row", symbol)),
+        Id::unique(("cmc-row", symbol)),
         &matching::Row {
             name: symbol,
             caption: &caption,
@@ -622,7 +622,7 @@ fn fee_section(ui: &mut Ui, state: &mut CmcImportState, preview: &CmcPreview) {
                 let middle = row.center().y;
                 let (left, clicked) = matching::bordered_button(
                     ui,
-                    Id::new(("cmc-fee-skip", &id)),
+                    Id::unique(("cmc-fee-skip", &id)),
                     row.right(),
                     middle,
                     tr!("Skip Item"),

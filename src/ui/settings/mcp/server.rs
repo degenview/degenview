@@ -112,7 +112,7 @@ fn port_control(
     port: u16,
     actions: &mut Vec<McpAction>,
 ) {
-    let id = Id::new("mcp-port");
+    let id = Id::unique("mcp-port");
     let editing = ui.memory(|memory| memory.has_focus(id));
     if !editing && state.port_synced != Some(port) {
         state.port_text = port.to_string();

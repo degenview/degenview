@@ -75,6 +75,13 @@ fn compile_internal(
     let (mut statements, parse_diagnostics) = parser.parse();
     diagnostics.extend(parse_diagnostics);
 
+    // Before anything reads a call by its spelling.
+    let overload_calls = if diagnostics.iter().any(is_early_error) {
+        HashMap::new()
+    } else {
+        super::check::builtin_overloads::mark(&mut statements, !import_aliases.is_empty())
+    };
+
     let linked = link_imports(&scanned.declarations, libraries, limits, import_stack);
     diagnostics.extend(linked.diagnostics);
     diagnostics.extend(validate_usage(&statements, &linked.imports));
@@ -123,12 +130,7 @@ fn compile_internal(
     ));
     diagnostics.extend(super::builtins::alert::call::validate(&statements));
     diagnostics.extend(super::logs::call::validate(&statements));
-    let has_early_error = diagnostics.iter().any(|d| {
-        matches!(
-            d.category,
-            DiagnosticCategory::Lexical | DiagnosticCategory::Syntax
-        )
-    });
+    let has_early_error = diagnostics.iter().any(is_early_error);
     let mut resolutions = HashMap::new();
     let mut constant_fills = HashSet::new();
     let mut blanks = HashMap::new();
@@ -147,6 +149,7 @@ fn compile_internal(
         diagnostics.extend(super::check::ignored_features::validate(
             &statements,
             &checked.builtin_methods,
+            &checked.fill_forms,
         ));
         diagnostics.extend(super::check::execution_model::validate(
             &statements,
@@ -183,6 +186,7 @@ fn compile_internal(
         diagnostics,
         method_names,
         resolutions,
+        overload_calls,
         constant_fills,
         request_blanks,
         exported_names: parser.exported_names().clone(),
@@ -233,6 +237,14 @@ fn declared_version(source: &str, diagnostics: &mut Vec<Diagnostic>) -> Option<S
             Some(version)
         }
     }
+}
+
+/// Whether the source did not read, so that its tree cannot be trusted to be checked.
+fn is_early_error(diagnostic: &Diagnostic) -> bool {
+    matches!(
+        diagnostic.category,
+        DiagnosticCategory::Lexical | DiagnosticCategory::Syntax
+    )
 }
 
 // MARK: Declaration

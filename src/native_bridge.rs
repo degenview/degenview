@@ -974,6 +974,114 @@ fn top_left_frame(frame: [f64; 4], primary_height: f64) -> [f32; 4] {
     ]
 }
 
+/// Asks Windows 11 to round the corners of the app's windows, as macOS and the Linux corner pass
+/// do for theirs; a no-op elsewhere. Runs every frame, since a
+/// window is created after the app starts, and touches each window once.
+pub fn round_window_corners() {
+    #[cfg(windows)]
+    round_corners::apply();
+}
+
+/// DWM draws a window's rounded corners, antialiased and square again when maximized or
+/// fullscreen, so unlike Linux nothing is painted by the app. A tab window hides its native frame
+/// (winit keeps the overlapped-window style, `WS_CAPTION` included, and draws no frame) and comes
+/// out square, and egui has no hook for a deferred viewport's handle, so the app's windows are
+/// found by their thread. Every one is asked, including those with a native title bar, which
+/// DWM rounds anyway. The preference is write-only (`DwmGetWindowAttribute` fails with
+/// `E_INVALIDARG` for it), so the windows already handled are remembered here instead of read
+/// back. Windows 10 does not know the attribute: setting it fails, and its windows keep the
+/// square corners every window there has.
+#[cfg(windows)]
+mod round_corners {
+    use std::cell::RefCell;
+    use std::collections::HashSet;
+    use std::ffi::c_void;
+
+    type Hwnd = *mut c_void;
+
+    /// `DWMWA_WINDOW_CORNER_PREFERENCE`.
+    const WINDOW_CORNER_PREFERENCE: u32 = 33;
+    /// `DWMWCP_ROUND`: round, whatever the window's style.
+    const ROUND: u32 = 2;
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn EnumThreadWindows(
+            thread: u32,
+            callback: unsafe extern "system" fn(Hwnd, isize) -> i32,
+            data: isize,
+        ) -> i32;
+        fn IsWindow(window: Hwnd) -> i32;
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThreadId() -> u32;
+    }
+
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmSetWindowAttribute(
+            window: Hwnd,
+            attribute: u32,
+            value: *const c_void,
+            size: u32,
+        ) -> i32;
+    }
+
+    thread_local! {
+        /// The windows (as handle values) already asked to round, whether or not the system
+        /// could: a failure on Windows 10 would only repeat.
+        static HANDLED: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
+    }
+
+    /// Rounds every window this thread owns that has not been handled yet.
+    pub fn apply() {
+        HANDLED.with(|handled| {
+            let mut handled = handled.borrow_mut();
+            // A closed window's handle value can be reused by a later window.
+            // SAFETY: `IsWindow` accepts any handle value, live or not.
+            handled.retain(|window| unsafe { IsWindow(*window as Hwnd) } != 0);
+            let data = std::ptr::from_mut(&mut *handled) as isize;
+            // SAFETY: `data` points at the set borrowed for this call, which outlives the
+            // synchronous enumeration; the callback is its only user meanwhile.
+            unsafe { EnumThreadWindows(GetCurrentThreadId(), round_unhandled, data) };
+        });
+    }
+
+    unsafe extern "system" fn round_unhandled(window: Hwnd, data: isize) -> i32 {
+        // SAFETY: `data` is the `HashSet<isize>` `apply` passed, alive and not aliased during the
+        // enumeration; `window` is a live handle for it; the attribute is set from a pointer to
+        // a local of the stated size.
+        unsafe {
+            let handled = &mut *(data as *mut HashSet<isize>);
+            // `insert` is false for a window seen before.
+            if handled.insert(window as isize) {
+                let round = ROUND;
+                // The result is not used: Windows 10 refuses the attribute and stays square.
+                DwmSetWindowAttribute(
+                    window,
+                    WINDOW_CORNER_PREFERENCE,
+                    (&raw const round).cast(),
+                    size_of::<u32>() as u32,
+                );
+            }
+        }
+        1
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn the_corner_preference_is_the_documented_attribute() {
+            // dwmapi.h: DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_ROUND = 2.
+            assert_eq!((WINDOW_CORNER_PREFERENCE, ROUND), (33, 2));
+        }
+    }
+}
+
 /// Keeps the macOS window buttons centred in a title bar `height` points tall (see
 /// `platform::center_traffic_lights`); nothing to do elsewhere.
 pub fn center_traffic_lights(height: f32) {

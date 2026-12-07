@@ -42,7 +42,7 @@ impl ChartWorkspace {
     }
 
     fn favorites_bar_id(&self) -> Id {
-        Id::new(("favorites-bar", self.id))
+        Id::unique(("favorites-bar", self.id))
     }
 
     /// An open menu of the bar takes Escape before the charts do: the key must close it and

@@ -201,7 +201,7 @@ pub fn show(ui: &mut Ui, layout: &Layout, right: f32, top: f32, height: f32) -> 
     } else {
         Sense::hover()
     };
-    let response = ui.interact(rect, egui::Id::new("update-indicator"), sense);
+    let response = ui.interact(rect, egui::Id::unique("update-indicator"), sense);
     let response = crate::ui::accessibility::label(response, &look.tooltip)
         .on_hover_text(&look.tooltip)
         .on_hover_cursor(if look.clickable {
@@ -331,7 +331,7 @@ fn paint_pulse(ui: &Ui, rect: Rect, label: &str, tint: Color32) {
     let ctx = ui.ctx();
     let now = ui.input(|input| input.time);
     // Keyed on the label so a new phase (Update, then Restart) gets its own pulse.
-    let id = egui::Id::new(("update-indicator-seen", label));
+    let id = egui::Id::unique(("update-indicator-seen", label));
     let began = ctx.data_mut(|data| *data.get_temp_mut_or_insert_with(id, || now));
     let elapsed = now - began;
     if elapsed >= PULSE_PERIOD * PULSE_COUNT {
@@ -346,7 +346,7 @@ fn paint_pulse(ui: &Ui, rect: Rect, label: &str, tint: Color32) {
         Stroke::new(1.5, theme::with_alpha(tint, 0.5 * fade)),
         StrokeKind::Outside,
     );
-    ctx.request_repaint_after(std::time::Duration::from_millis(16));
+    ctx.request_repaint();
 }
 
 /// A bar with corners of `radius`: a faint track in `tint` with the done part filled. Settings ▸
@@ -442,6 +442,27 @@ mod tests {
         .unwrap();
         assert_eq!(failed.tint, kit::RED);
         assert!(failed.tooltip.starts_with("Checksum mismatch."));
+    }
+
+    /// egui waits out the whole delay of `request_repaint_after`, so an animation that asks for
+    /// "16 ms" runs below the display's rate: it asks for the next frame.
+    #[test]
+    fn the_pulse_asks_for_every_frame() {
+        let ctx = egui::Context::default();
+        let mut delay = Duration::MAX;
+        // The first frames are egui's own settling ones, which repaint whatever is drawn.
+        for frame in 0..5 {
+            let input = egui::RawInput {
+                time: Some(f64::from(frame) / 60.0),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                paint_pulse(ui, ui.max_rect(), "Update", kit::RED);
+            });
+            output.textures_delta.clear();
+            delay = output.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
+        }
+        assert_eq!(delay, Duration::ZERO);
     }
 
     #[test]

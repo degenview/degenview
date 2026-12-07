@@ -93,6 +93,19 @@ impl Session {
             }
         }
         let declared_builtins = declared_builtin_names(&program.statements);
+        // A library's functions are keyed `"<library>::<name>"`.
+        let builtin_named = functions
+            .keys()
+            .map(String::as_str)
+            .chain(
+                linkage
+                    .functions
+                    .keys()
+                    .map(|key| key.rsplit("::").next().unwrap_or(key)),
+            )
+            .filter(|name| crate::pine::compiler::symbol_catalog::is_function(name))
+            .map(str::to_owned)
+            .collect();
         // Over the script's types and the imported ones, which are keyed `"<library>::<Name>"` here
         // and on the objects built from them.
         let varip_fields: Vec<(String, Vec<String>)> = types
@@ -141,6 +154,7 @@ impl Session {
             limits,
             symbol,
             callables,
+            builtin_named,
             functions: functions
                 .into_iter()
                 .chain(linkage.functions.clone())
@@ -208,6 +222,7 @@ impl Session {
             last_bar_time: None,
             first_bar_time: None,
             history_end: None,
+            history_close: None,
             now_ms: None,
             visible_range,
             last_committed_open_time: None,
@@ -251,9 +266,8 @@ impl Session {
                 .unwrap_or_default(),
         );
         // The trading days the risk rules count are the exchange's.
-        broker.zone = Some(
-            crate::pine::time::trading_session::MarketSessions::for_kind(&self.symbol.kind).zone(),
-        );
+        broker.zone =
+            Some(crate::pine::time::trading_session::MarketSessions::of(&self.symbol).zone());
         RuntimeState {
             broker,
             ..RuntimeState::before_first_bar()

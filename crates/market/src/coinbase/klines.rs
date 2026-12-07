@@ -30,6 +30,10 @@ impl Coinbase {
 }
 
 impl CandleSource for Coinbase {
+    fn request_reach(&self) -> Option<usize> {
+        Some(MAX_CANDLES)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let CandleRequest {
             symbol,

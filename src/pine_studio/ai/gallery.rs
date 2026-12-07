@@ -526,7 +526,7 @@ fn shoot_the_assistant(suffix: &str) {
             let chip = scene
                 .screen
                 .ctx
-                .data(|data| data.get_temp::<egui::Rect>(egui::Id::new("ai-model-chip")));
+                .data(|data| data.get_temp::<egui::Rect>(egui::Id::unique("ai-model-chip")));
             if let Some(chip) = chip {
                 scene.click(chip.center());
                 scene.save("model-menu");

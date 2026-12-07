@@ -90,7 +90,7 @@ pub fn show(ui: &mut Ui, rect: Rect, state: &mut FindState, count: usize) -> Fin
     );
     inner.spacing_mut().item_spacing.x = 6.0;
     icons::inline(&mut inner, Icon::Magnifier, 13.0, theme::text_secondary());
-    let id = Id::new("script-find-field");
+    let id = Id::unique("script-find-field");
     let field = inner.add(
         egui::TextEdit::singleline(&mut state.query)
             .id(id)

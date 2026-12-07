@@ -444,7 +444,7 @@ fn every_tool_s_sheet_is_as_wide_as_its_tab_bar_and_its_window() {
             }
             let window = screen
                 .ctx
-                .memory(|memory| memory.area_rect(Id::new(("drawing-properties", 1_u64))))
+                .memory(|memory| memory.area_rect(Id::unique(("drawing-properties", 1_u64))))
                 .expect("the dialog is shown");
             assert!(
                 // The frame's hairline is one point either side.
@@ -648,7 +648,7 @@ fn escape_in_the_text_box_leaves_the_box_before_the_dialog() {
     let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
     dialog.tab = Tab::Text;
 
-    type_into(&ctx, Id::new("drawing-text"), Some("note"), |events| {
+    type_into(&ctx, Id::unique("drawing-text"), Some("note"), |events| {
         frame(&ctx, &mut dialog, &mut store, events);
     });
     let escape = vec![key(Key::Escape)];
@@ -664,7 +664,7 @@ fn escape_in_a_number_field_leaves_the_field_before_the_dialog() {
     let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
     dialog.tab = Tab::Coordinates;
     let before = dialog.draft.anchors()[0].price;
-    let edit = Id::new(("drawing-price", dialog.draft.id(), 0_usize)).with("edit");
+    let edit = Id::unique(("drawing-price", dialog.draft.id(), 0_usize)).with("edit");
 
     type_into(&ctx, edit, Some("5"), |events| {
         frame(&ctx, &mut dialog, &mut store, events);

@@ -6,6 +6,7 @@ pub(in crate::workspace) mod drawing_sets;
 pub(in crate::workspace) mod extended;
 pub(in crate::workspace) mod listing;
 pub(in crate::workspace) mod live;
+pub(in crate::workspace) mod market_state;
 pub(in crate::workspace) mod settings;
 pub(in crate::workspace) mod snapshot;
 pub(in crate::workspace) mod symbol_picker;
@@ -79,6 +80,9 @@ pub(super) struct Chart {
     /// The timeframe the candles held were fetched for. A timeframe chosen since is not theirs
     /// until its answer arrives, and nothing counts down a bar of a length the candles are not.
     data_timeframe: Option<Timeframe>,
+    /// Whether the provider's latest quote says the market is trading, asked for the sources
+    /// whose countdown needs it ([`market_state`]).
+    said_open: bool,
     /// The newest bar the live feed delivered: a refresh begun before it keeps it.
     pub(super) live: Option<LiveMark>,
     /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
@@ -171,6 +175,7 @@ impl Chart {
             last_paper_quote: None,
             last_data_ms: None,
             data_timeframe: None,
+            said_open: false,
             live: None,
             live_fold: LiveFold::default(),
             pm_series: Vec::new(),
@@ -236,7 +241,8 @@ impl Chart {
             | DataSource::Alpaca
             | DataSource::Yahoo
             | DataSource::Oanda
-            | DataSource::Tiingo => self.source.display_symbol(&self.symbol),
+            | DataSource::Tiingo
+            | DataSource::Biquote => self.source.display_symbol(&self.symbol),
             DataSource::Hyperliquid if !self.source.is_opaque(&self.symbol) => {
                 self.source.display_symbol(&self.symbol)
             }
@@ -311,15 +317,25 @@ impl Chart {
         current
     }
 
+    /// Drops the candles held and all that came of asking for them: they answer a market or
+    /// timeframe the chart is leaving, and so do the error shown and the request still out. The
+    /// caller fetches.
+    pub(super) fn forget_candles(&mut self) {
+        self.candles.clear();
+        self.error = None;
+        self.inbox = None;
+        self.loading = false;
+        self.forget_live();
+        self.reset_history();
+    }
+
     fn clear_market_data(&mut self) {
         self.chart.set_series(Vec::new());
         self.pm_series.clear();
         self.last_paper_quote = None;
         self.last_data_ms = None;
         self.data_timeframe = None;
-        self.forget_live();
-        self.candles.clear();
-        self.reset_history();
+        self.forget_candles();
     }
 
     pub(super) fn restored(
@@ -387,6 +403,8 @@ impl Chart {
         let (sender, receiver) = mpsc::channel();
         let symbol = self.symbol.clone();
         let source = self.source;
+        self.chart
+            .set_market_volume(source.provides_volume(&symbol, timeframe));
         let choices = self.pm_series.clone();
         let repaint = ctx.clone();
 
@@ -434,7 +452,7 @@ impl Chart {
                 cadence
             };
         }
-        if self.source.bars_are_settled(now_ms) {
+        if self.source.bars_are_settled(&self.symbol, now_ms) {
             cadence.max(SETTLED_POLL)
         } else {
             cadence
@@ -475,14 +493,16 @@ impl Chart {
             return None;
         }
         Countdown::resolve(&CountdownInput {
-            chart_type: appearance.style.effective_type(self.source),
+            chart_type: self.chart.effective_chart_type(self.source),
             source: self.source,
+            symbol: &self.symbol,
             timeframe,
             newest: self.candles.last(),
             now_ms,
             data_age_ms: self.last_data_ms.map(|at| now_ms - at),
             refresh_ms: self.refresh_cadence().as_millis() as i64,
             replay,
+            said_open: self.said_open,
         })
     }
 
@@ -520,8 +540,10 @@ impl Chart {
         let gap = (oldest - cut).max(0) / timeframe.nominal_ms();
         // A market with closing hours trades a part of the clock, so it needs that much less:
         // US equities six and a half hours of five days in seven, currencies five days in seven.
-        let (trading, clock) = match self.source.grid() {
+        let (trading, clock) = match self.source.market_grid(&self.symbol) {
             Grid::UsEquities if timeframe.is_intraday() => (13 * 5, 48 * 7),
+            // `^VIX` trades thirteen hours of its five days.
+            Grid::CboeFull if timeframe.is_intraday() => (13 * 5, 24 * 7),
             Grid::Utc => (1, 1),
             _ => (5, 7),
         };
@@ -657,7 +679,7 @@ impl Chart {
             Ok(fetched) => {
                 let live_open = self.live.and_then(|mark| mark.guard_for(self.last_fetch));
                 let fresh = self.live_fold.merge_fetched(
-                    self.source.grid(),
+                    self.source.market_grid(&self.symbol),
                     timeframe,
                     fetched.candles,
                     fetched.bars,
@@ -1059,6 +1081,28 @@ mod tests {
         chart.receive_older(Timeframe::HOUR_1);
         chart.reset_history();
         assert!(chart.older.should_request(true, true, 2, Instant::now()));
+    }
+
+    #[test]
+    fn a_new_market_is_not_told_what_the_old_one_answered() {
+        let mut chart = Chart::blank(1, "GONE", DataSource::Binance);
+        chart.error = Some(ProviderError::new(
+            DataSource::Binance,
+            ErrorKind::UnknownSymbol,
+        ));
+        let (_sender, receiver) = mpsc::channel();
+        chart.inbox = Some(receiver);
+        chart.loading = true;
+
+        chart.replace_market(&WatchlistInstrument::from_market(
+            DataSource::Binance,
+            "BTCUSDT",
+            "BTCUSDT",
+        ));
+
+        assert_eq!(chart.error, None);
+        assert!(!chart.is_unlisted(), "the new market is streamed at once");
+        assert!(chart.inbox.is_none() && !chart.loading);
     }
 
     #[test]

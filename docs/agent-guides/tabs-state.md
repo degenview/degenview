@@ -68,10 +68,12 @@
 
 - Every tab kind's top bar is the shared `ui::kit::bar` (44 pt, `theme::chrome()`); see [Workspace toolbar](../workspace-toolbar.md). macOS's View menu (between Edit and Window) opens the Pine Studio and Portfolio tabs.
 - Tabs are app-owned on every OS; native automatic tabbing off. Each deferred viewport renders one
-  `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden. On
-  Wayland a window cannot be hidden, so the root is built hidden and the `degenview-eframe` crate
-  (eframe plus a Wayland fix, see its README) never presents it: it never maps, so its passes (which create and remove every other window) never
-  wait on a frame callback the compositor may withhold while it is minimized or on another desktop.
+  `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden: the
+  root is built hidden and the `degenview-eframe` crate (eframe plus window fixes, see its README)
+  never presents a viewport the app hid, on any platform. On Wayland it never maps, so its passes
+  (which create and remove every other window) never wait on a frame callback the compositor may
+  withhold while it is minimized or on another desktop. On Windows a hidden root that presented every
+  heartbeat queued behind the mouse-driven frames of the visible windows and made the cursor feel stuck.
 - macOS: transparent full-size content, traffic-light `leading_inset` (zero fullscreen).
   Windows/Linux: undecorated, `trailing_inset` for controls; the app draws the resize borders on
   both (`handle_resize_edges`, called last in the frame). A press on a border is taken out
@@ -81,8 +83,10 @@
   `TabBarOutput::strip` excludes both. Empty strip drags; double-click maximizes. Strip height
   `tab_bar::HEIGHT` (40); recenter macOS traffic lights in it each frame. Settings/Alerts keep
   native title bars.
-- Linux tab windows round their own corners (`ui::window::corners`; macOS uses AppKit's; Windows not
-  done, needs DWM's corner preference). egui only blends, so windows are transparent
+- Linux tab windows round their own corners (`ui::window::corners`; macOS uses AppKit's; Windows 11 uses
+  DWM's corner preference, set once per window by `native_bridge::round_window_corners` on every window of the
+  main thread (winit keeps `WS_CAPTION` on a tab window, so the style cannot tell them apart; the
+  attribute is write-only); Windows 10 stays square). egui only blends, so windows are transparent
   (`window_chrome::rounded_corners` on the root viewport, setting the shared surface's alpha mode,
   and each tab window; `App::clear_color` clear) and `show_window` finishes with a paint callback
   erasing outside a corner arc (`dst * (1 - a)`, antialiased). Decided at startup: Wayland, or X11
