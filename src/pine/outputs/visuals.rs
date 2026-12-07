@@ -380,11 +380,56 @@ fn plot_arrow(
     Ok(RuntimeValue::Void)
 }
 
+/// The three forms of `fill()` (Pine v6 reference, `fill`), by what follows the two handles:
+///
+/// - `fill(hline1, hline2, color, title, editable, fillgaps, display)`
+/// - `fill(plot1, plot2, color, title, editable, show_last, fillgaps, display)`
+/// - `fill(plot1, plot2, top_value, bottom_value, top_color, bottom_color, title, display,
+///   fillgaps, editable)`, and the same between two hlines
+const FLAT_HLINE_FILL: &[&str] = &["color", "title", "editable", "fillgaps", "display"];
+const FLAT_PLOT_FILL: &[&str] = &[
+    "color",
+    "title",
+    "editable",
+    "show_last",
+    "fillgaps",
+    "display",
+];
+const GRADIENT_FILL: &[&str] = &[
+    "top_value",
+    "bottom_value",
+    "top_color",
+    "bottom_color",
+    "title",
+    "display",
+    "fillgaps",
+    "editable",
+];
+
+/// Whether a call is the gradient form: it names one of its parameters, or gives a number where
+/// the flat form has the colour (the next one is then `bottom_value`, never the title, which a
+/// flat form writes as a string).
+fn is_gradient_fill(args: &[Arg]) -> bool {
+    let named = |name: &str| args.iter().any(|arg| arg.name.as_deref() == Some(name));
+    if ["top_value", "bottom_value", "top_color", "bottom_color"]
+        .into_iter()
+        .any(named)
+    {
+        return true;
+    }
+    let mut positional = args.iter().filter(|arg| arg.name.is_none());
+    match positional.nth(2).map(|arg| &arg.value) {
+        Some(RuntimeValue::Int(_) | RuntimeValue::Float(_)) => true,
+        Some(RuntimeValue::Na) => !matches!(
+            positional.next().map(|arg| &arg.value),
+            None | Some(RuntimeValue::String(_))
+        ),
+        _ => false,
+    }
+}
+
 fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeValue, Diagnostic> {
-    let is_gradient = args
-        .iter()
-        .any(|arg| arg.name.as_deref() == Some("top_value"))
-        || args.iter().filter(|arg| arg.name.is_none()).count() >= 5;
+    let is_gradient = is_gradient_fill(args);
     // `fill(plot1, plot2, …)` or `fill(hline1, hline2, …)`: the two forms name their handles
     // differently and lay out the rest alike.
     let hlines = args.iter().any(|arg| {
@@ -396,16 +441,10 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
     } else {
         ["plot1", "plot2"]
     };
-    let rest: &[&str] = if is_gradient {
-        &[
-            "top_value",
-            "bottom_value",
-            "top_color",
-            "bottom_color",
-            "title",
-        ]
-    } else {
-        &["color", "title"]
+    let rest = match (is_gradient, hlines) {
+        (true, _) => GRADIENT_FILL,
+        (false, true) => FLAT_HLINE_FILL,
+        (false, false) => FLAT_PLOT_FILL,
     };
     let b = bind(args, &[&handles[..], rest].concat());
     // One of each is a compile error (the type checker's), so it draws nothing here.
@@ -428,6 +467,7 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         title: text(&b, "title"),
         gradients: Vec::new(),
         fill_gaps: flag(b.get("fillgaps")),
+        gap_index: None,
     });
     if is_gradient {
         output.colors.push(None);
@@ -863,6 +903,113 @@ mod tests {
         assert!(!gaps(0, vec![]), "off unless asked for");
         assert!(gaps(1, vec![named("fillgaps", Bool(true))]));
         assert!(!gaps(2, vec![named("fillgaps", Bool(false))]));
+    }
+
+    #[test]
+    fn fill_binds_the_overloads_by_position() {
+        let mut state = RuntimeState::default();
+        let p1 = run(&mut state, "plot", 0, &[arg(Float(1.0))]).unwrap();
+        let p2 = run(&mut state, "plot", 1, &[arg(Float(2.0))]).unwrap();
+        let h1 = run(&mut state, "hline", 2, &[arg(Float(1.0))]).unwrap();
+        let h2 = run(&mut state, "hline", 3, &[arg(Float(2.0))]).unwrap();
+        let red = RuntimeValue::Color(0xFF00_00FF);
+        let blue = RuntimeValue::Color(0x0000_FFFF);
+        let string = |text: &str| arg(RuntimeValue::String(text.to_owned()));
+        // fill(plot1, plot2, color, title, editable, show_last, fillgaps): seven positional
+        // arguments are a flat fill, not a gradient, and the seventh is `fillgaps`.
+        run(
+            &mut state,
+            "fill",
+            10,
+            &[
+                arg(p1.clone()),
+                arg(p2.clone()),
+                arg(red.clone()),
+                string("Band"),
+                arg(Bool(true)),
+                arg(RuntimeValue::Int(100)),
+                arg(Bool(true)),
+            ],
+        )
+        .unwrap();
+        let fill = &state.fills[&10];
+        assert!(fill.fill_gaps);
+        assert_eq!(fill.colors, [Some(0xFF00_00FF)]);
+        assert!(fill.gradients.is_empty());
+        assert_eq!(fill.title.as_deref(), Some("Band"));
+        // Five positional arguments: still flat, and `fillgaps` is not given.
+        run(
+            &mut state,
+            "fill",
+            11,
+            &[
+                arg(p1.clone()),
+                arg(p2.clone()),
+                arg(red.clone()),
+                string("Band"),
+                arg(Bool(true)),
+            ],
+        )
+        .unwrap();
+        assert!(!state.fills[&11].fill_gaps);
+        assert_eq!(state.fills[&11].colors, [Some(0xFF00_00FF)]);
+        // fill(hline1, hline2, color, title, editable, fillgaps)
+        run(
+            &mut state,
+            "fill",
+            12,
+            &[
+                arg(h1.clone()),
+                arg(h2.clone()),
+                arg(red.clone()),
+                string("Band"),
+                arg(Bool(true)),
+                arg(Bool(true)),
+            ],
+        )
+        .unwrap();
+        assert!(state.fills[&12].fill_gaps);
+        // fill(plot1, plot2, top_value, bottom_value, top_color, bottom_color, title, display,
+        // fillgaps): a gradient, whose ninth argument is `fillgaps`.
+        run(
+            &mut state,
+            "fill",
+            13,
+            &[
+                arg(p1.clone()),
+                arg(p2.clone()),
+                arg(Float(2.0)),
+                arg(Float(1.0)),
+                arg(red.clone()),
+                arg(blue.clone()),
+                string("Gradient"),
+                arg(RuntimeValue::Int(1)),
+                arg(Bool(true)),
+            ],
+        )
+        .unwrap();
+        let gradient = &state.fills[&13];
+        assert!(gradient.fill_gaps);
+        assert_eq!(gradient.gradients[0].unwrap().top_color, 0xFF00_00FF);
+        assert_eq!(gradient.gradients[0].unwrap().bottom_color, 0x0000_FFFF);
+        assert_eq!(gradient.title.as_deref(), Some("Gradient"));
+        // A gradient whose `top_value` is `na` is still a gradient.
+        run(
+            &mut state,
+            "fill",
+            14,
+            &[
+                arg(p1),
+                arg(p2),
+                arg(Na),
+                arg(Float(1.0)),
+                arg(red),
+                arg(blue),
+            ],
+        )
+        .unwrap();
+        assert!(state.fills[&14].colors[0].is_none());
+        assert!(state.fills[&14].gradients[0].is_none());
     }
 
     #[test]

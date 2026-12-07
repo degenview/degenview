@@ -296,6 +296,24 @@ pub struct VisualOutput {
 }
 
 impl VisualOutput {
+    /// Indexes what lies past the view of each `fillgaps` fill (see
+    /// [`fill_gaps`](crate::pine::outputs::fill_gaps)), so drawing it does not look through the
+    /// bars again on every frame. Done on the output as it is drawn: after the style choices
+    /// and the chart's bars have been laid on it.
+    pub fn index_fill_gaps(mut self) -> Self {
+        let plots = &self.plots;
+        for fill in self.fills.iter_mut().filter(|fill| fill.fill_gaps) {
+            let FillAnchors::Plots(a, b) = fill.anchors else {
+                continue;
+            };
+            let plot = |id| plots.iter().find(|plot| plot.id == id);
+            if let (Some(a), Some(b)) = (plot(a), plot(b)) {
+                fill.gap_index = Some(std::sync::Arc::new(fill.index_gaps(&a.values, &b.values)));
+            }
+        }
+        self
+    }
+
     /// Where the script draws (its own pane or the main chart, behind the candles or over them)
     /// and nothing it drew: what stands in for its output while a run over other bars is going.
     pub fn placement(&self) -> Self {
@@ -513,6 +531,7 @@ mod tests {
             title: None,
             gradients: Vec::new(),
             fill_gaps: false,
+            gap_index: None,
         };
         let candle = CandleOutput {
             id: 2,

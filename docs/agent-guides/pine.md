@@ -75,10 +75,16 @@
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
-  is such an end. The rules and what was measured are in `pine::outputs::fill_gaps`. It runs in the
-  renderer (`PineLayer::bridged_fill`) on what is in view, not in the engine, because the closing
-  depends on the view; the engine only records the flag (`FillOutput::fill_gaps`). Unmeasured:
-  gradient fills, which are assumed to follow the same rules.
+  is such an end. The rules and what was measured are in `pine::outputs::fill_gaps`. The engine only
+  records the flag (`FillOutput::fill_gaps`); the bridging runs on what is in view (`FillOutput::bridged`,
+  for the renderer and for the pane's autoscale, which has to reach the bridged values), because the
+  closing depends on the view. It interpolates in screen y, so an edge is straight on a logarithmic
+  scale. What lies past the view comes from `GapIndex`, built once per output by
+  `VisualOutput::index_fill_gaps` (after the style choices and the chart's bars are laid on it, in
+  `host::pine::chart`): never walk the bars per frame. `fill()` binds its three overloads by
+  position (`FLAT_PLOT_FILL`, `FLAT_HLINE_FILL`, `GRADIENT_FILL`), so a positional `fillgaps` works.
+  Unmeasured: gradient fills, which are assumed to follow the same rules, and a logarithmic scale
+  (assumed straight on the screen).
 - `ta.*` and a missing (`na`) source value: each function has its own rule, measured on TradingView
   and tabled in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Read it
   before changing a window; skipping is not the default (`ta.dev`, `ta.cci` and `ta.cog` are

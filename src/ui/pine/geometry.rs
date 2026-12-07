@@ -9,9 +9,9 @@ use crate::model::chart::viewport::MIN_VISIBLE;
 use crate::pine::compiler::program::VisualOutput;
 pub use crate::pine::outputs::series_index;
 use crate::pine::outputs::{
-    DISPLAY_PANE, FontFamily, Horizontal, LabelStyle, LineExtend, LineOutput, LineStyle,
-    MarkerLocation, MarkerOutput, MarkerShape, PlotStyle, Size, TableCell, TableOutput,
-    TablePosition, TextAlign, Vertical, YLocation, index_is_known,
+    DISPLAY_PANE, FillAnchors, FontFamily, Horizontal, LabelStyle, LineExtend, LineOutput,
+    LineStyle, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size, TableCell,
+    TableOutput, TablePosition, TextAlign, Vertical, YLocation, index_is_known,
 };
 use degenview_market_core::Kline;
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2};
@@ -1235,6 +1235,36 @@ fn hidden_fill_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
     values
 }
 
+/// What a `fillgaps = true` fill is drawn between on the bars in view: where a plot has no value
+/// the fill runs on to the values past the gap, which may be off screen, so the scale has to reach
+/// them. A plot that a script scale does not hold (see [`hidden_fill_values`]) does not count.
+fn bridged_fill_values(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> {
+    let counts = |plot: &PlotOutput| {
+        plot.display & DISPLAY_PANE != 0 || pine.on_price_scale() || !plot.force_overlay
+    };
+    let mut values = Vec::new();
+    for fill in pine.fills.iter().filter(|fill| fill.fill_gaps) {
+        let FillAnchors::Plots(a, b) = fill.anchors else {
+            continue;
+        };
+        let plot = |id| pine.plots.iter().find(|plot| plot.id == id);
+        let (Some(a), Some(b)) = (plot(a), plot(b)) else {
+            continue;
+        };
+        if !counts(a) || !counts(b) {
+            continue;
+        }
+        let bridged = fill.bridged(&a.values, &b.values, visible.count, visible.tail, &|v| v);
+        values.extend(
+            bridged
+                .into_iter()
+                .flatten()
+                .flat_map(|(top, bottom)| [top, bottom]),
+        );
+    }
+    values
+}
+
 /// A line's extension by position on the chart, `left` toward older bars. As written it follows
 /// the line's own direction (see [`extended_line`]): a line written from right to left swaps
 /// sides, and an upright one runs up or down, over no further bars. A box's sides are already by
@@ -1553,6 +1583,7 @@ fn series_values_in_pane(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> 
     }
     values.extend(absolute_marker_values(pine, visible));
     values.extend(hidden_fill_values(pine, visible));
+    values.extend(bridged_fill_values(pine, visible));
     values
 }
 
@@ -3061,6 +3092,41 @@ mod tests {
     }
 
     #[test]
+    fn a_pane_scrolled_into_a_gap_of_a_fillgaps_fill_is_scaled_to_the_bridge() {
+        // Both plots are 100 on the first bar and 200 on the last, and `na` between. The two bars
+        // in view lie in the gap: the fill on them is 140 and 160, which the scale has to reach.
+        let series = vec![Some(100.0), None, None, None, None, Some(200.0)];
+        let mut pane = visual(6);
+        let mut top = plot(series.clone(), PlotStyle::Line);
+        top.id = 1;
+        let mut bottom = plot(series, PlotStyle::Line);
+        bottom.id = 2;
+        pane.plots.extend([top, bottom]);
+        pane.fills.push(FillOutput {
+            id: 0,
+            anchors: FillAnchors::Plots(1, 2),
+            constant: false,
+            colors: vec![Some(0x00FF_0040); 6],
+            title: None,
+            gradients: Vec::new(),
+            fill_gaps: false,
+            gap_index: None,
+        });
+        let in_gap = scrolled(2, 2);
+        assert_eq!(
+            pane_value_range(&pane, in_gap, 0.0),
+            (0.0, 1.0),
+            "no gaps filled"
+        );
+        pane.fills[0].fill_gaps = true;
+        assert_eq!(pane_value_range(&pane, in_gap, 0.0), (140.0, 160.0));
+        // Indexed, as the chart's output is, it reaches the same.
+        let pane = pane.index_fill_gaps();
+        assert!(pane.fills[0].gap_index.is_some());
+        assert_eq!(pane_value_range(&pane, in_gap, 0.0), (140.0, 160.0));
+    }
+
+    #[test]
     fn the_price_axis_reaches_an_overlays_absolute_markers_and_hidden_fills() {
         let mut overlay = visual(3);
         overlay.markers.push(MarkerOutput {
@@ -3104,6 +3170,7 @@ mod tests {
             title: None,
             gradients: Vec::new(),
             fill_gaps: false,
+            gap_index: None,
         });
         assert_eq!(reach(&overlay), [100.0, 200.0, 900.0]);
     }
@@ -3160,6 +3227,7 @@ mod tests {
             title: None,
             gradients: Vec::new(),
             fill_gaps: false,
+            gap_index: None,
         };
         let mut pane = VisualOutput {
             overlay: false,

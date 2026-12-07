@@ -17,7 +17,7 @@ use crate::pine::compiler::program::VisualOutput;
 use crate::pine::outputs::{
     DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
     LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
-    TableOutput, TextAlign, YLocation, fill_gaps, series_value,
+    TableOutput, TextAlign, YLocation,
 };
 use crate::pine::strategy::StrategyReport;
 use crate::ui::chart::canvas;
@@ -667,10 +667,13 @@ impl PineLayer<'_> {
             return;
         };
         if fill.fill_gaps {
-            let bridged = self.bridged_fill(fill, &a.values, &b.values);
+            // Bridged on the screen, so an edge between two bars is straight whatever the scale.
+            let bridged = fill.bridged(&a.values, &b.values, self.count(), self.tail, &|price| {
+                f64::from(self.y(price))
+            });
             let pair = |i: usize| -> Option<(f32, f32, f32)> {
                 let (top, bottom) = bridged.get(i).copied().flatten()?;
-                Some((self.x_at(i), self.y(top), self.y(bottom)))
+                Some((self.x_at(i), top as f32, bottom as f32))
             };
             return self.draw_fill_strips(painter, fill, &pair);
         }
@@ -680,31 +683,6 @@ impl PineLayer<'_> {
             Some((self.x_at(i), self.y(top), self.y(bottom)))
         };
         self.draw_fill_strips(painter, fill, &pair);
-    }
-
-    /// The two plots of a `fillgaps = true` fill on each candle in view, a bar where one has no
-    /// value taking the value on the line to its neighbours' (see [`fill_gaps`]).
-    fn bridged_fill(
-        &self,
-        fill: &FillOutput,
-        top: &[Option<f64>],
-        bottom: &[Option<f64>],
-    ) -> Vec<Option<(f64, f64)>> {
-        let span = self.count() + self.tail;
-        // What the fill is made of where it is drawn: a colour, or any gradient.
-        let run = |bar: isize| {
-            if fill.gradients.is_empty() {
-                series_value(&fill.colors, span, bar).map(u64::from)
-            } else {
-                series_value(&fill.gradients, span, bar).map(|_| 0)
-            }
-        };
-        fill_gaps::bridge(&fill_gaps::Fill {
-            count: self.count(),
-            top: &|bar| series_value(top, span, bar),
-            bottom: &|bar| series_value(bottom, span, bar),
-            run: &run,
-        })
     }
 
     /// The band between two levels. With `const` colours it belongs to no bar and spans the plot,
@@ -3116,6 +3094,7 @@ mod tests {
             title: None,
             gradients: Vec::new(),
             fill_gaps: false,
+            gap_index: None,
         });
         let layer = layer(&output, &candles, &x, &y);
         // Bars 0-1 form a run; bar 2 has no second plot; bar 3 alone is too short to fill.
@@ -3153,6 +3132,7 @@ mod tests {
             title: None,
             gradients: Vec::new(),
             fill_gaps: false,
+            gap_index: None,
         });
         let span = |output: &VisualOutput| {
             let layer = layer(output, &candles, &x, &y);
@@ -3201,6 +3181,7 @@ mod tests {
             title: None,
             gradients: Vec::new(),
             fill_gaps: true,
+            gap_index: None,
         });
         let layer = layer(&output, &candles, &x, &y);
         let bounds = shapes_of(|painter| layer.draw_fills(painter))
@@ -3215,6 +3196,52 @@ mod tests {
         assert_eq!((bounds.min.x, bounds.max.x), (x_of(0), x_of(2)));
         assert!((bounds.min.y - y_of(112.0)).abs() < 1e-3, "{bounds:?}");
         assert_eq!(bounds.max.y, y_of(100.0));
+    }
+
+    #[test]
+    fn fillgaps_edges_are_straight_on_the_screen_of_a_logarithmic_scale() {
+        // 100 on the first bar and 10 000 on the last, nothing between: on a logarithmic axis the
+        // middle of the edge is 1 000 (halfway up the screen), not 5 050.
+        fn y_log(price: f64) -> f32 {
+            (200.0 - 40.0 * price.log10()) as f32
+        }
+        let candles = candles(5);
+        let (x, y) = (x_of as fn(i64) -> f32, y_log as fn(f64) -> f32);
+        let mut output = VisualOutput {
+            bar_count: 5,
+            ..empty()
+        };
+        let mut a = plot_output(
+            vec![Some(100.0), None, None, None, Some(10_000.0)],
+            PlotStyle::Line,
+        );
+        a.id = 1;
+        let mut b = plot_output(vec![Some(1.0); 5], PlotStyle::Line);
+        b.id = 2;
+        output.plots.extend([a, b]);
+        output.fills.push(FillOutput {
+            id: 0,
+            anchors: FillAnchors::Plots(1, 2),
+            constant: true,
+            colors: vec![Some(0x00FF_0040); 5],
+            title: None,
+            gradients: Vec::new(),
+            fill_gaps: true,
+            gap_index: None,
+        });
+        let layer = layer(&output, &candles, &x, &y);
+        let middle = x_of(2);
+        let top = shapes_of(|painter| layer.draw_fills(painter))
+            .iter()
+            .flat_map(|shape| match shape {
+                Shape::Mesh(mesh) => mesh.vertices.clone(),
+                other => panic!("a mesh, got {other:?}"),
+            })
+            .filter(|vertex| vertex.pos.x == middle)
+            .map(|vertex| vertex.pos.y)
+            .reduce(f32::min)
+            .expect("a vertex on the middle bar");
+        assert!((top - y_log(1_000.0)).abs() < 1e-3, "{top}");
     }
 
     /// Pictures of `fillgaps = true` fills made by running scripts: the same scripts were put on
@@ -3343,6 +3370,7 @@ mod tests {
             title: None,
             gradients: Vec::new(),
             fill_gaps: false,
+            gap_index: None,
         });
         let width = |output: &VisualOutput| {
             let layer = layer(output, &candles, &x, &y);
