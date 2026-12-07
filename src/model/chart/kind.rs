@@ -92,6 +92,12 @@ impl ChartKind {
     pub const fn is_standard(self) -> bool {
         matches!(self, Self::Standard)
     }
+
+    /// Whether the bars are built out of price moves, with times that follow no clock: several can
+    /// come out of one candle.
+    pub const fn is_price_based(self) -> bool {
+        !matches!(self, Self::Standard | Self::HeikinAshi)
+    }
 }
 
 impl ChartType {
