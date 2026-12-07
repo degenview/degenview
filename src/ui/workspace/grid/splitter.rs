@@ -53,6 +53,8 @@ impl Edge {
 /// rounding never builds up over a slow drag.
 #[derive(Clone, Debug)]
 pub struct EdgeDrag {
+    /// The edge's widget, which egui holds for as long as the drag lasts.
+    id: Id,
     edge: Edge,
     size: Vec2,
     columns: Vec<ChartColumn>,
@@ -66,12 +68,21 @@ impl EdgeDrag {
     }
 }
 
-/// Esc gives up the drag, and the press is spent on that. Ask before the cards are drawn, or a
-/// chart takes the key first.
-pub fn cancel_on_escape(ctx: &egui::Context, drag: &mut Option<EdgeDrag>) {
-    if drag.is_some() && crate::ui::kit::focus::take_escape(ctx) {
+/// Ends a drag that should be over before the grid is drawn from it.
+///
+/// Esc gives it up, and the press is spent on that: ask before the cards are drawn, or a chart
+/// takes the key first. And a drag egui no longer holds is dropped: its release came while this
+/// grid was not on screen (another tab turned to by keyboard), so no edge ever heard it.
+pub fn settle(ctx: &egui::Context, drag: &mut Option<EdgeDrag>) {
+    let Some(held) = drag else {
+        return;
+    };
+    let id = held.id;
+    if crate::ui::kit::focus::take_escape(ctx) {
         *drag = None;
         ctx.stop_dragging();
+    } else if !ctx.is_being_dragged(id) && ctx.drag_stopped_id() != Some(id) {
+        *drag = None;
     }
 }
 
@@ -163,6 +174,7 @@ fn follow(
     }
     if response.drag_started() {
         *drag = Some(EdgeDrag {
+            id: response.id,
             edge,
             size: area.size(),
             columns: columns.to_vec(),

@@ -9,7 +9,7 @@ use crate::workspace::chart::snapshot::select_tests::{Rig, SIZE};
 use crate::workspace::test_support::{empty_workspace, rectangle};
 use degenview_chart_core::grid::{PRESETS, reading_order};
 use degenview_market_core::{DataSource, InstrumentId};
-use eframe::egui::{Pos2, pos2, vec2};
+use eframe::egui::{PointerButton, Pos2, pos2, vec2};
 
 /// A drawn grid that a screen reader can be asked about.
 fn rig(symbols: &[&str]) -> Rig {
@@ -145,6 +145,24 @@ fn a_press_on_an_edge_draws_nothing_with_a_tool_in_hand() {
 
     assert_eq!((rig.drawings_of(0), rig.drawings_of(1)), (0, 0));
     assert!(rig.workspace.is_dirty(), "the edge took the drag");
+}
+
+#[test]
+fn a_release_the_grid_never_saw_leaves_no_preview() {
+    let mut rig = rig(&["BTCUSDT", "ETHUSDT"]);
+    let from = column_edge(&rig);
+    let before = rig.frame_of(0);
+    rig.press(from);
+    rig.drag_to(from, pos2(from.x + 150.0, from.y));
+    assert!(rig.frame_of(0).width() > before.width());
+
+    // Another tab is on screen while the button comes up.
+    let up = rig.button(from, PointerButton::Primary, false);
+    rig.away(vec![up]);
+    rig.settle();
+
+    assert_eq!(rig.frame_of(0), before);
+    assert!(!rig.workspace.is_dirty());
 }
 
 #[test]

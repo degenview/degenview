@@ -86,8 +86,8 @@ impl ChartWorkspace {
         // The next visit to the empty page starts from fresh data.
         self.empty_page.reset();
 
-        // Before the cards are drawn, or a chart takes the key.
-        splitter::cancel_on_escape(ui.ctx(), &mut self.grid_resize);
+        // Before the cards are drawn, or a chart takes the Escape that ends the drag.
+        splitter::settle(ui.ctx(), &mut self.grid_resize);
         // What is drawn: the grid, with the sizes of an edge being dragged.
         let mut plan = self.columns.clone();
         if let Some(held) = &self.grid_resize {
@@ -229,6 +229,7 @@ impl ChartWorkspace {
         let mut widths = grid::column_shares(&plan);
         if previewed.is_some() {
             widths.push(grid::average_share(&widths));
+            widths = grid::widen_narrow(grid_rect.width(), &widths);
         }
         let column_total = widths.len();
         let widths = grid::spans(grid_rect.width(), &widths);
@@ -699,7 +700,9 @@ impl ChartWorkspace {
                     to_column,
                     before,
                 } => self.move_chart(chart_id, to_column, before),
-                ChartCommand::NewColumn(chart_id) => self.move_to_new_trailing_column(chart_id),
+                ChartCommand::NewColumn(chart_id) => {
+                    self.move_to_new_trailing_column(chart_id, grid_rect.width());
+                }
             }
         }
 

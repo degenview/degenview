@@ -14,7 +14,7 @@ pub use drop::drop_row;
 pub use preset::{PRESETS, Plan, Preset, reading_order};
 pub use sizes::{
     ColumnSizes, MIN_COLUMN_WIDTH, MIN_ROW_HEIGHT, average_share, can_add_column, column_shares,
-    drag_edge, set_row_heights, set_widths, sizes, spans,
+    drag_edge, set_row_heights, set_widths, sizes, spans, widen_narrow,
 };
 
 #[cfg(test)]

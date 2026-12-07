@@ -1,7 +1,7 @@
 //! One column of the grid, and every way its cards come and go. Membership changes only through
 //! here, so a card's height can never drift from its card.
 
-use super::sizes::{average_share, normalize};
+use super::sizes::{average_share, column_shares, normalize, set_widths, widen_narrow};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -155,18 +155,27 @@ pub fn move_chart(columns: &mut Vec<ChartColumn>, chart: u64, to_column: u64, be
     normalize(columns);
 }
 
-/// Moves `chart` into a column of its own at the right edge.
-pub fn move_to_new_column(columns: &mut Vec<ChartColumn>, chart: u64, next_id: &mut u64) {
+/// Moves `chart` into a column of its own at the right edge of a grid `total` points wide. A card
+/// alone in its column takes the column, and its width, with it.
+pub fn move_to_new_column(
+    columns: &mut Vec<ChartColumn>,
+    chart: u64,
+    next_id: &mut u64,
+    total: f32,
+) {
     let Some((from, row)) = find(columns, chart) else {
         return;
     };
-    if from + 1 == columns.len() && columns[from].chart_ids.len() == 1 {
+    if columns[from].chart_ids.len() == 1 {
+        let column = columns.remove(from);
+        columns.push(column);
         return;
     }
     columns[from].take(row);
-    columns.retain(|column| !column.chart_ids.is_empty());
     push_column(columns, fresh(next_id), chart);
     normalize(columns);
+    let widths = widen_narrow(total, &column_shares(columns));
+    set_widths(columns, &widths);
 }
 
 /// Takes `chart` out of the grid, and its column with it if that was the last card there.
