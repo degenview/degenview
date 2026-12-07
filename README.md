@@ -30,7 +30,8 @@ No account. No subscription.
 
 ### Markets
 
-- **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko and on-chain DEX pairs, searchable side by side, and the crypto market-cap indices (`TOTAL`, `BTC.D`, …).
+- **Crypto** from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko and on-chain DEX pairs, searchable side by side.
+- **Crypto market caps**: `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D` as candle charts, named as on TradingView (`CRYPTOCAP:TOTAL`), from CoinMarketCap's website data with no key. In search, watchlists, alerts, indicators and Pine.
 - **Binance, Bybit and Bitget perpetual futures** (USDⓈ-M, linear and USDT-margined) next to spot, written `BTCUSDT.P`, with their own history and live candles, and on Binance and Bybit their order book.
 - **US stocks and ETFs** through Yahoo Finance with no key, or through Alpaca with a free key for its feed and longer intraday history.
 - **Forex, metals and index CFDs** through Oanda, in charts, symbol search and watchlists. Needs your Oanda account ID and access token, of a live or a practice account.
@@ -53,6 +54,7 @@ No account. No subscription.
 
 Write TradingView-style Pine Script v6 and run it locally. Nothing is uploaded.
 
+- **Other markets by TradingView-style names**: `request.security` reads `CRYPTOCAP:TOTAL`, `NASDAQ:AAPL` or `BINANCE:ETHUSDT`.
 - **Pine Studio** with a script library, a smart editor and a live preview chart.
 - **Step debugger** and **profiler** to find bugs and slow lines fast.
 - **20 bundled Pine indicators** such as Ichimoku Cloud, MACD, VWAP and Stochastic.
