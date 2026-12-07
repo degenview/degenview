@@ -343,11 +343,11 @@ impl DataSource {
     }
 
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
-    /// provider, so this is what everything outside this crate asks. Yahoo's futures and currency
-    /// pairs keep the forex trading day, and `^VIX` hours of its own.
+    /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
+    /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
-        if self.contract(symbol).is_some() {
-            return Grid::Forex;
+        if let Some(contract) = self.contract(symbol) {
+            return contract.grid;
         }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
@@ -356,11 +356,14 @@ impl DataSource {
     }
 
     /// How late the prices of `symbol` are published; `None` where they are current. A provider
-    /// has a default and a market may say otherwise (a listed index's entry is authoritative, as
-    /// for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
+    /// has a default and a market may say otherwise (the entry of a listed index, future or
+    /// currency pair is authoritative, as for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
     /// last close can price an order, which Alpaca's daily bars cannot on a free plan. The app
     /// marks no delay for those, not knowing the plan.
     pub fn data_delay(self, symbol: &str) -> Option<Duration> {
+        if let Some(contract) = self.contract(symbol) {
+            return contract.delay;
+        }
         match self.index(symbol) {
             Some(index) => index.delay,
             None => self.default_delay(),
@@ -448,6 +451,14 @@ impl DataSource {
     pub fn trades_at(self, symbol: &str, t_ms: i64) -> bool {
         self.contract(symbol)
             .is_none_or(|contract| contract.trades_at(t_ms))
+    }
+
+    /// Where trading stops in the bar of the market `symbol` names that opens at `opened_ms` and is
+    /// followed by the one that opens at `next_ms`: where the market shuts, when it does within the
+    /// bar (a future's week ends on Friday and a grain's hour at 14:20), else `next_ms`.
+    pub fn bar_end_ms(self, symbol: &str, opened_ms: i64, next_ms: i64) -> i64 {
+        self.contract(symbol)
+            .map_or(next_ms, |contract| contract.bar_end_ms(opened_ms, next_ms))
     }
 
     /// Whether a countdown needs the provider to answer that the market is trading: biquote

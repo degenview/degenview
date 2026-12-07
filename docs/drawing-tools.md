@@ -460,8 +460,10 @@ step; a batch that changes nothing, or only the transient ruler, is none. Restyl
 a burst (dragging a colour picker) merge into one step (800 ms, same drawing). The properties
 dialog edits a copy shown live and commits once.
 
-A drawing edit does not mark a saved layout as unsaved, but an Autosave layout writes it
-(`ChartWorkspace::drawings_dirty`); the session saves drawings every 10 s.
+A change to a chart's own drawings marks the saved layout unsaved, like any other layout edit:
+opening another layout asks first, and an Autosave layout writes it. Unsaved means different from
+what is saved (`ChartWorkspace::is_dirty`), so undoing back to that clears it. Shared drawings are
+stored as they are made and never mark a layout. The session saves drawings every 10 s.
 
 ### Shared drawings
 

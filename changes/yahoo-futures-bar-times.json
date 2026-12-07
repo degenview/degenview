@@ -1,0 +1,24 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "Yahoo futures: 2, 3 and 4 hour candles now start when the market opens, as on TradingView.",
+      "de": "Yahoo-Futures: 2-, 3- und 4-Stunden-Kerzen beginnen jetzt mit der Markteröffnung, wie bei TradingView.",
+      "es": "Futuros de Yahoo: las velas de 2, 3 y 4 horas empiezan ahora con la apertura del mercado, como en TradingView.",
+      "ru": "Фьючерсы Yahoo: 2-, 3- и 4-часовые свечи теперь начинаются с открытия рынка, как в TradingView.",
+      "zh": "Yahoo 期货：2、3、4 小时 K 线现在从开盘时刻开始，与 TradingView 一致。"
+    }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "Yahoo futures: after a new session opens, the day before no longer shows a copy of an earlier day's volume.",
+      "de": "Yahoo-Futures: Nach Beginn einer neuen Sitzung zeigt der Vortag nicht mehr das kopierte Volumen eines früheren Tages.",
+      "es": "Futuros de Yahoo: al abrir una nueva sesión, el día anterior ya no muestra una copia del volumen de otro día.",
+      "ru": "Фьючерсы Yahoo: после открытия новой сессии предыдущий день больше не показывает скопированный объём более раннего дня.",
+      "zh": "Yahoo 期货：新交易时段开盘后，前一交易日不再显示复制自更早一天的成交量。"
+    }
+  }
+]
