@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts on forex, metal and index CFD charts now read the same market type, New York time zone and trading sessions as on TradingView.",
+      "de": "Pine-Skripte in Forex-, Metall- und Index-CFD-Charts lesen jetzt denselben Markttyp, die Zeitzone New York und dieselben Handelssitzungen wie auf TradingView.",
+      "es": "Los scripts de Pine en gráficos de divisas, metales y CFD de índices leen ahora el mismo tipo de mercado, la zona horaria de Nueva York y las mismas sesiones que en TradingView.",
+      "ru": "Скрипты Pine на графиках форекса, металлов и CFD на индексы теперь читают тот же тип рынка, часовой пояс Нью-Йорка и торговые сессии, что и в TradingView.",
+      "zh": "在外汇、贵金属和指数差价合约图表上，Pine 脚本现在读取与 TradingView 相同的市场类型、纽约时区和交易时段。"
+    }
+  }
+]

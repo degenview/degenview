@@ -1,3 +1,4 @@
+use crate::market::bucket::Grid;
 use crate::market::contract::{self, Contract, ContractKind};
 use crate::market::grammar;
 use crate::market::grammar::biquote;
@@ -8,6 +9,20 @@ use serde::{Deserialize, Serialize};
 /// OANDA's index CFDs named without a number: the Spain 35 and the China H Shares (TradingView
 /// types both as indices and quotes them to one decimal, read 2026-12-04).
 const LETTERED_INDEX_CFDS: [&str; 2] = ["ESPIX", "CHINAH"];
+
+/// The coins a currency dealer quotes.
+const DEALT_COINS: [&str; 4] = ["BCH", "BTC", "ETH", "LTC"];
+
+/// What a currency dealer (Oanda, Tiingo) quotes, apart as TradingView types and times them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Dealt {
+    Pair,
+    Coin,
+    Index,
+    Bond,
+    /// A metal, oil, gas or crop.
+    Commodity,
+}
 
 /// A market data provider. The symbol alone never identifies a market: `BTCUSDT`
 /// on Binance, Bybit and Bitget (the same name on all three: they are still three markets), `BTC-USD` on Coinbase, `BTC-USDT` on OKX and `BTC/USD` on Kraken `BTC_USDT` on Gate.io, `BTCUSDT` on MEXC, `BTC-EUR` on Bitvavo and `BTC` on Hyperliquid are different
@@ -255,6 +270,39 @@ impl DataSource {
                 && !base.ends_with("YB"))
     }
 
+    /// What `symbol` is on a currency dealer; `None` for every other source.
+    fn dealt(self, symbol: &str) -> Option<Dealt> {
+        if !self.is_forex() {
+            return None;
+        }
+        let base = self.base_asset(symbol).to_uppercase();
+        let base = base.as_str();
+        Some(if self.is_index_cfd(symbol) {
+            Dealt::Index
+        } else if base.bytes().any(|byte| byte.is_ascii_digit()) {
+            Dealt::Bond
+        } else if DEALT_COINS.contains(&base) {
+            Dealt::Coin
+        } else if biquote::CURRENCIES.contains(&base) {
+            Dealt::Pair
+        } else {
+            Dealt::Commodity
+        })
+    }
+
+    /// The sessions of the forex trading day `symbol` trades in, as TradingView keeps them
+    /// (measured 2026-12-07): [`Grid::Forex`], 17:00 to 17:00 New York, for a currency pair of any
+    /// source and a dealer's coins; [`Grid::Globex`], from 18:00 after an hour's break, for a
+    /// dealer's metals, commodities, indices and bonds. `None` for a market of other hours. Not
+    /// where its candles are cut ([`Self::market_grid`]).
+    pub fn trading_day_hours(self, symbol: &str) -> Option<Grid> {
+        match self.dealt(symbol) {
+            Some(Dealt::Pair | Dealt::Coin) => Some(Grid::Forex),
+            Some(Dealt::Index | Dealt::Bond | Dealt::Commodity) => Some(Grid::Globex),
+            None => (self.syminfo_kind(symbol) == "forex").then_some(Grid::Forex),
+        }
+    }
+
     /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
     /// reports a volume, and it is not an index with none of its own in bars of that length, nor a
     /// currency pair, nor a grain in bars of days or longer.
@@ -325,6 +373,14 @@ impl DataSource {
             "forex"
         } else if class == Some(biquote::Class::Stock) || self.trades_us_session() {
             "stock"
+        } else if let Some(dealt) = self.dealt(symbol) {
+            match dealt {
+                Dealt::Pair => "forex",
+                Dealt::Coin => "crypto",
+                Dealt::Index => "index",
+                Dealt::Bond => "bond",
+                Dealt::Commodity => "cfd",
+            }
         } else {
             "crypto"
         }
@@ -673,5 +729,34 @@ mod tests {
                 .iter()
                 .all(|source| source.has_extended_hours("AAPL"))
         );
+    }
+
+    /// TradingView's types and sessions of what a dealer quotes (`OANDA:`, measured 2026-12-07).
+    #[test]
+    fn a_dealers_markets_are_typed_and_timed_by_what_they_are() {
+        use DataSource::{Biquote, Oanda, Tiingo, Yahoo};
+        let pair = Some(Grid::Forex);
+        let day = Some(Grid::Globex);
+        for (source, symbol, kind, hours) in [
+            (Oanda, "EUR_USD", "forex", pair),
+            (Oanda, "USD_THB", "forex", pair),
+            (Oanda, "BTC_USD", "crypto", pair),
+            (Oanda, "XAU_USD", "cfd", day),
+            (Oanda, "WTICO_USD", "cfd", day),
+            (Oanda, "SPX500_USD", "index", day),
+            (Oanda, "USB10Y_USD", "bond", day),
+            (Oanda, "DE10YB_EUR", "bond", day),
+            (Tiingo, "eurusd", "forex", pair),
+            (Tiingo, "xauusd", "cfd", day),
+            (Tiingo, "us30usd", "index", day),
+            (Yahoo, "EURUSD=X", "forex", pair),
+            (Biquote, "EURUSD", "forex", pair),
+            (Yahoo, "GC=F", "futures", None),
+            (Yahoo, "AAPL", "stock", None),
+            (DataSource::Binance, "BTCUSDT", "crypto", None),
+        ] {
+            assert_eq!(source.syminfo_kind(symbol), kind, "{symbol}");
+            assert_eq!(source.trading_day_hours(symbol), hours, "{symbol}");
+        }
     }
 }

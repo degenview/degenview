@@ -562,14 +562,16 @@
   starts from the requested symbol. `SecurityDataProvider::symbol_info` says what a requested
   symbol is; its tick size is inferred from its candles, as the chart's is from its bars.
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
-  UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
+  UTC day); a currency pair, and what a dealer quotes (`DataSource::trading_day_hours`), the forex
+  trading day in `America/New_York`: pairs 17:00 to 17:00, a dealer's metals, commodities, indices
+  and bonds from 18:00 after an hour's break, none at the weekend (TradingView `OANDA:`,
+  2026-12-07; its exchange-bound CFDs such as `DE30EUR` keep hours not modelled here); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
   `session::is_early_close`, regular to 13:00 and post- to 17:00). Charts show the
   regular session, so `isfirstbar`/`islastbar` equal their `_regular` forms; a bar of a day or more
   is a whole session (`ismarket` true, pre/post false). First/last bar from the neighbouring bar's
   open time (`histories["time"]`), stateless. Known gap: `hour`, `dayofweek`, `time(..., session)` and
   other calendar parts default to UTC, not the exchange zone, so stocks differ from TradingView;
-  `syminfo.timezone` and `session.*` use the exchange zone. Forex pairs read as 24x7 `Etc/UTC`;
-  TradingView has them in `America/New_York`, a session opening at 17:00.
+  `syminfo.timezone` and `session.*` use the exchange zone. Futures still read as 24x7 `Etc/UTC`.
 - Time zone names are TradingView's (`time::timezone::resolve`, probed 2026-12-04): IANA ids in
   their own letter case without `EST`, `MST`, `HST`, `ROC`, `Factory` and `Etc/Unknown`; `Z`; `UTC`,
   `GMT` or `UT` with `+h`, `+hh`, `+hmm`, `+hhmm`, `+hhmmss`, `+h:mm`, `+hh:mm` or `+hh:mm:ss` up

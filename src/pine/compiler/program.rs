@@ -210,6 +210,9 @@ pub struct SymbolInfo {
     /// Where the market cuts its buckets: a stock's intraday candles follow its session, so a
     /// higher timeframe of it closes where the session does.
     pub grid: degenview_market_core::market::bucket::Grid,
+    /// The sessions of the forex trading day a dealer's market trades in
+    /// (`DataSource::trading_day_hours`), which `session.*` reads. None to go by `kind`.
+    pub trading_day_hours: Option<degenview_market_core::market::bucket::Grid>,
     /// How late the market's prices are published, 0 where they are current: the newest bar is
     /// still filling this long after the clock passed its close.
     pub data_delay_ms: i64,
@@ -251,6 +254,7 @@ impl Default for SymbolInfo {
             base_currency: None,
             chart: crate::model::ChartKind::Standard,
             grid: degenview_market_core::market::bucket::Grid::Utc,
+            trading_day_hours: None,
             data_delay_ms: 0,
         }
     }
