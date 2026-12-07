@@ -28,6 +28,8 @@ use degenview_market_core::market;
 use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::live::{LiveFold, LiveMark};
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe, VenueSymbol};
 use eframe::egui;
 use std::collections::HashMap;
@@ -56,16 +58,14 @@ pub(super) trait OverlayBackend: Send + Sync + 'static {
     /// folds them.
     fn klines(
         &self,
-        source: DataSource,
-        symbol: &str,
+        market: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<LiveCandles, ProviderError>;
     /// A page of candles ending before `end_ms`.
     fn page(
         &self,
-        source: DataSource,
-        symbol: &str,
+        market: &VenueSymbol,
         timeframe: Timeframe,
         end_ms: i64,
     ) -> Result<Vec<Kline>, ProviderError>;
@@ -80,23 +80,21 @@ impl OverlayBackend for ServiceBackend {
 
     fn klines(
         &self,
-        source: DataSource,
-        symbol: &str,
+        market: &VenueSymbol,
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<LiveCandles, ProviderError> {
-        service::fetch_klines_live(source, symbol, timeframe, limit)
+        service::fetch_klines_live(market, timeframe, limit)
     }
 
     fn page(
         &self,
-        source: DataSource,
-        symbol: &str,
+        market: &VenueSymbol,
         timeframe: Timeframe,
         end_ms: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
         service::fetch_candles(&degenview_market::venue::candles::CandleRequest::between(
-            &degenview_market_core::VenueSymbol::new(source, symbol),
+            market,
             timeframe,
             0,
             end_ms,
@@ -105,11 +103,39 @@ impl OverlayBackend for ServiceBackend {
     }
 }
 
+/// The bars a chart's compared markets are fetched as: its timeframe and the hours it shows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct Cut {
+    pub timeframe: Timeframe,
+    pub session: SessionMode,
+}
+
+impl From<Timeframe> for Cut {
+    fn from(timeframe: Timeframe) -> Self {
+        Self {
+            timeframe,
+            session: SessionMode::Regular,
+        }
+    }
+}
+
+impl Cut {
+    /// What `instrument`'s series is filed under: it keeps the regular session where it has no
+    /// such hours as the chart shows.
+    fn key(self, instrument: &InstrumentId) -> SeriesKey {
+        let session =
+            instrument
+                .source
+                .session_shown(&instrument.symbol, self.timeframe, self.session);
+        (instrument.key(), self.timeframe, session)
+    }
+}
+
 /// What one chart holds of the hub, kept to tell whether it changed without allocating.
 #[derive(Default)]
 struct Holding {
-    /// The chart's timeframe, which its compared markets are fetched for.
-    timeframe: Option<Timeframe>,
+    /// The chart's bars, which its compared markets are fetched for.
+    cut: Option<Cut>,
     entries: Vec<(OverlayId, InstrumentId, bool)>,
     /// The oldest candle the chart itself holds: overlays page back toward it, no further.
     main_first_ms: Option<i64>,
@@ -117,10 +143,10 @@ struct Holding {
 
 impl Holding {
     fn keys(&self) -> impl Iterator<Item = SeriesKey> + '_ {
-        self.timeframe.into_iter().flat_map(|timeframe| {
+        self.cut.into_iter().flat_map(|cut| {
             self.entries
                 .iter()
-                .map(move |(_, instrument, _)| (instrument.key(), timeframe))
+                .map(move |(_, instrument, _)| cut.key(instrument))
         })
     }
 }
@@ -132,12 +158,13 @@ struct Holder {
     main_first_ms: Option<i64>,
 }
 
-/// A market on a timeframe.
-type SeriesKey = (String, Timeframe);
+/// A market on a timeframe, over the hours its candles cover.
+type SeriesKey = (String, Timeframe, SessionMode);
 
 struct Series {
     instrument: InstrumentId,
     timeframe: Timeframe,
+    session: SessionMode,
     holders: HashMap<u64, Holder>,
     candles: Arc<Vec<Kline>>,
     revision: u64,
@@ -165,13 +192,14 @@ impl Series {
             && self
                 .instrument
                 .source
-                .bars_are_settled(&self.instrument.symbol, now_ms)
+                .bars_are_settled(&self.instrument.symbol, self.session, now_ms)
     }
 
-    fn new(instrument: InstrumentId, timeframe: Timeframe) -> Self {
+    fn new(instrument: InstrumentId, timeframe: Timeframe, session: SessionMode) -> Self {
         Self {
             instrument,
             timeframe,
+            session,
             holders: HashMap::new(),
             candles: Arc::new(Vec::new()),
             revision: 0,
@@ -216,6 +244,16 @@ impl Series {
             revision: self.revision,
             status: self.status.clone(),
         }
+    }
+
+    fn venue_symbol(&self) -> VenueSymbol {
+        self.instrument.venue_symbol().in_session(self.session)
+    }
+
+    fn grid(&self) -> Grid {
+        self.instrument
+            .source
+            .session_grid(&self.instrument.symbol, self.session)
     }
 
     /// Takes `new` as the candles; `false` (and no revision) when they are what is held.
@@ -298,28 +336,29 @@ impl OverlayHub {
         self.series.values().filter(|series| series.busy()).count()
     }
 
-    /// The data of `instrument` on `timeframe`, if any overlay holds it.
+    /// The data of `instrument` in the bars of `cut`, if any overlay holds it.
     pub(super) fn feed(
         &self,
         instrument: &InstrumentId,
-        timeframe: Timeframe,
+        cut: impl Into<Cut>,
     ) -> Option<OverlayFeed> {
         self.series
-            .get(&(instrument.key(), timeframe))
+            .get(&cut.into().key(instrument))
             .map(Series::feed)
     }
 
-    /// Makes the hub hold exactly the markets `overlays` names for `chart_id`, on the chart's
-    /// `timeframe`. Cheap when nothing changed: a comparison, no allocation.
+    /// Makes the hub hold exactly the markets `overlays` names for `chart_id`, in the chart's
+    /// bars. Cheap when nothing changed: a comparison, no allocation.
     pub(super) fn sync_chart(
         &mut self,
         chart_id: u64,
         overlays: &OverlayList,
-        timeframe: Timeframe,
+        cut: impl Into<Cut>,
         main_first_ms: Option<i64>,
     ) {
+        let cut = cut.into();
         if let Some(held) = self.held.get(&chart_id)
-            && held.timeframe == Some(timeframe)
+            && held.cut == Some(cut)
             && held.main_first_ms == main_first_ms
             && held.entries.len() == overlays.len()
             && held.entries.iter().zip(overlays).all(|(held, now)| {
@@ -335,10 +374,11 @@ impl OverlayHub {
         let mut entries = Vec::with_capacity(overlays.len());
         for overlay in overlays {
             entries.push((overlay.id, overlay.instrument.clone(), overlay.visible));
-            let series = self
-                .series
-                .entry((overlay.instrument.key(), timeframe))
-                .or_insert_with(|| Series::new(overlay.instrument.clone(), timeframe));
+            let key = cut.key(&overlay.instrument);
+            let session = key.2;
+            let series = self.series.entry(key).or_insert_with(|| {
+                Series::new(overlay.instrument.clone(), cut.timeframe, session)
+            });
             let holder = series.holders.entry(chart_id).or_insert(Holder {
                 visible: 0,
                 main_first_ms,
@@ -348,7 +388,7 @@ impl OverlayHub {
         self.held.insert(
             chart_id,
             Holding {
-                timeframe: Some(timeframe),
+                cut: Some(cut),
                 entries,
                 main_first_ms,
             },
@@ -486,8 +526,9 @@ impl OverlayHub {
                 continue;
             }
             let mut candles = (*series.candles).clone();
+            let grid = series.grid();
             let Some(open_time) = series.live_fold.apply(
-                source.market_grid(symbol),
+                grid,
                 series.timeframe,
                 base,
                 &mut candles,
@@ -522,7 +563,7 @@ impl OverlayHub {
                 continue;
             }
             let mut candles = (*series.candles).clone();
-            let grid = source.market_grid(symbol);
+            let grid = series.grid();
             if market::live::extend_live(grid, series.timeframe, &mut candles, seen).is_some()
                 && series.set_candles(candles)
             {
@@ -561,12 +602,12 @@ impl super::ChartWorkspace {
         for chart in &self.charts {
             if chart.is_market() {
                 let first = chart.candles.first().map(|candle| candle.open_time);
-                self.overlay_hub.sync_chart(
-                    chart.id,
-                    &chart.overlays,
-                    chart.timeframe_in(shared),
-                    first,
-                );
+                let cut = Cut {
+                    timeframe: chart.timeframe_in(shared),
+                    session: chart.shown_session,
+                };
+                self.overlay_hub
+                    .sync_chart(chart.id, &chart.overlays, cut, first);
             }
         }
         self.overlay_hub.poll(ctx, Instant::now());
@@ -592,7 +633,13 @@ impl super::ChartWorkspace {
                 .map(|overlay| {
                     let mut feed = self
                         .overlay_hub
-                        .feed(&overlay.instrument, chart.timeframe_in(shared))
+                        .feed(
+                            &overlay.instrument,
+                            Cut {
+                                timeframe: chart.timeframe_in(shared),
+                                session: chart.shown_session,
+                            },
+                        )
                         .unwrap_or_else(|| OverlayFeed::empty(OverlayStatus::Queued));
                     if overlay.instrument.key() == main {
                         feed.status =
@@ -634,6 +681,7 @@ fn request_newest(
 ) {
     let (sender, receiver) = mpsc::channel();
     let instrument = series.instrument.clone();
+    let market = series.venue_symbol();
     let generation = series.generation.fetch_add(1, Ordering::AcqRel) + 1;
     let current: Weak<AtomicU64> = Arc::downgrade(&series.generation);
     let (worker, repaint) = (backend.clone(), ctx.clone());
@@ -646,12 +694,7 @@ fn request_newest(
             {
                 return;
             }
-            let result = worker.klines(
-                instrument.source,
-                &instrument.symbol,
-                timeframe,
-                CANDLE_LIMIT,
-            );
+            let result = worker.klines(&market, timeframe, CANDLE_LIMIT);
             let _ = sender.send(result);
             repaint.request_repaint();
         }),
@@ -670,12 +713,12 @@ fn request_older(
         return;
     };
     let (sender, receiver) = mpsc::channel();
-    let instrument = series.instrument.clone();
+    let market = series.venue_symbol();
     let (worker, repaint) = (backend.clone(), ctx.clone());
     backend.submit(
-        instrument.source,
+        series.instrument.source,
         Box::new(move || {
-            let page = worker.page(instrument.source, &instrument.symbol, timeframe, end);
+            let page = worker.page(&market, timeframe, end);
             let _ = sender.send(page);
             repaint.request_repaint();
         }),
@@ -702,11 +745,9 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 .live
                 .zip(series.last_fetch)
                 .and_then(|(mark, begun)| mark.guard_for(begun));
+            let grid = series.grid();
             let merged = series.live_fold.merge_fetched(
-                series
-                    .instrument
-                    .source
-                    .market_grid(&series.instrument.symbol),
+                grid,
                 timeframe,
                 fresh.candles,
                 fresh.bars,

@@ -39,7 +39,9 @@ pub const NIGHT_MS: i64 = 20 * HOUR_MS;
 
 /// Which hours of a US stock an intraday chart shows, as TradingView's session menu lists them.
 /// A day, week or month is the regular session's whatever is chosen.
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize,
+)]
 pub enum SessionMode {
     /// 09:30 to 16:00 New York.
     #[default]

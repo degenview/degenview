@@ -1,6 +1,7 @@
 //! The chart area: the preview chart itself, its empty and loading messages, and the stale and
 //! error banners over it.
 
+use degenview_market_core::market::session::SessionMode;
 use super::{PreviewState, REFRESH_INTERVAL};
 use crate::i18n::tr;
 use crate::model::IndicatorConfig;
@@ -66,7 +67,11 @@ pub fn chart(
                 && preview
                     .market
                     .source
-                    .bars_are_settled(preview.market.ticker.as_str(), crate::clock::now_ms());
+                    .bars_are_settled(
+                        preview.market.ticker.as_str(),
+                        SessionMode::Regular,
+                        crate::clock::now_ms(),
+                    );
             at.elapsed()
                 >= if settled {
                     SETTLED_POLL

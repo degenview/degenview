@@ -15,6 +15,7 @@ mod painted_text;
 pub mod picker_kit;
 pub(in crate::ui) mod price_text;
 pub mod scale_menu;
+pub mod session_menu;
 pub(in crate::ui) mod series;
 pub mod session_stats_view;
 pub mod settings;

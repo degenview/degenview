@@ -5,6 +5,7 @@
 //! scale, so the menu agrees with the labels, the crosshair and the drawings. Nothing is
 //! recomputed later: the request is a plain value the workspace keeps while the menu is open.
 
+use degenview_market_core::market::session::SessionMode;
 use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
@@ -183,6 +184,11 @@ impl ChartCard {
     /// The mode picked from the corner menu since the last call.
     pub fn take_scale_request(&mut self) -> Option<PriceScaleMode> {
         self.scale_request.take()
+    }
+
+    /// The session picked from the corner menu since the last call.
+    pub fn take_session_request(&mut self) -> Option<SessionMode> {
+        self.session_request.take()
     }
 
     /// The alert tags dropped on a new level since the last call.

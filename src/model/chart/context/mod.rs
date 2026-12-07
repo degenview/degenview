@@ -7,12 +7,14 @@
 //! mutation, [`check`]s the snapshot against what is live before it acts. The price and time of
 //! the click are captured once, so moving the pointer to an entry never changes them.
 
+use degenview_market_core::market::session::SessionMode;
 use crate::i18n::{tr, tr_n};
 use crate::model::PriceFormat;
 use crate::model::alert::{AlertId, AlertState};
 use crate::model::broker::chart::Unavailable as LiveUnavailable;
 use crate::model::chart::canvas::{ChartCanvas, StatusItem};
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::session_choice;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorKey};
@@ -184,6 +186,10 @@ pub struct Facts {
     pub stats_open: bool,
     /// The chart's price-scale mode, which the price-axis menu marks.
     pub scale_mode: PriceScaleMode,
+    /// The hours the chart shows.
+    pub session: SessionMode,
+    /// The hours its market offers at its timeframe, empty where there is no choice.
+    pub sessions: &'static [SessionMode],
     /// Whether the chart's last-price tag carries the countdown to the bar's close.
     pub bar_countdown: bool,
     /// Whether the chart has bars that close on a clock (see `countdown::eligible`); the menu
@@ -222,6 +228,8 @@ impl Default for Facts {
             tree_open: false,
             stats_open: false,
             scale_mode: PriceScaleMode::Regular,
+            session: SessionMode::Regular,
+            sessions: &[],
             bar_countdown: true,
             bar_countdown_eligible: true,
             templates: Vec::new(),
@@ -269,6 +277,7 @@ pub enum Command {
     OpenSettings,
     ResetPriceScale,
     SetScaleMode(PriceScaleMode),
+    SetSession(SessionMode),
     ToggleBarCountdown,
     /// Show the stock's financials window.
     OpenFinancials,
@@ -583,7 +592,7 @@ pub fn menu(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     match &context.target {
         Target::Background => background(context, facts),
         Target::PriceAxis => price_axis(facts),
-        Target::TimeAxis => time_axis(),
+        Target::TimeAxis => time_axis(facts),
         Target::Pane { instance } => pane(*instance, facts),
         Target::Indicator { key } => indicator(*key, facts),
         Target::StatusLine => status_line(facts),
@@ -940,6 +949,7 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         template_submenu(facts),
     ]);
     utilities.extend(financials);
+    utilities.extend(session_submenu(facts));
 
     let cleanup = vec![
         Item::new(
@@ -1035,8 +1045,29 @@ fn reset_chart_view() -> Item {
     Item::new(Command::ResetChartView, tr!("Reset chart view")).hint(Hint::ResetView)
 }
 
-fn time_axis() -> Vec<Entry> {
-    grouped(vec![vec![reset_chart_view()]])
+fn time_axis(facts: &Facts) -> Vec<Entry> {
+    grouped(vec![
+        vec![reset_chart_view()],
+        session_submenu(facts).into_iter().collect(),
+    ])
+}
+
+/// The hours of the day to show, on an intraday chart of a market with a choice.
+fn session_submenu(facts: &Facts) -> Option<Item> {
+    if facts.sessions.is_empty() {
+        return None;
+    }
+    let rows = facts
+        .sessions
+        .iter()
+        .map(|&session| {
+            Entry::Item(
+                Item::new(Command::SetSession(session), session_choice::label(session))
+                    .checked(facts.session == session),
+            )
+        })
+        .collect();
+    Some(Item::submenu(tr!("Trading session"), rows))
 }
 
 fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {

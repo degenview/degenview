@@ -153,11 +153,14 @@ impl ChartCard {
     /// The markers of the events in view, at the foot of `plot`.
     pub(super) fn event_markers(&self, data: &FrameData, view: &View, plot: Rect) -> Vec<Placed> {
         // The candles' own clock, whatever is drawn from them.
-        let (Some(timeframe), Some(grid)) = (self.timeframe, data.source.bar_clock(data.symbol))
+        let (Some(timeframe), Some(_)) = (self.timeframe, data.source.bar_clock(data.symbol))
         else {
             return Vec::new();
         };
-        let calendar = Calendar { grid, timeframe };
+        let calendar = Calendar {
+            grid: self.grid(data.symbol, data.source),
+            timeframe,
+        };
         // A type that closes its bars by price movement has bars of its own and no slot for a
         // date. Every other type, Heikin Ashi included, has one bar per candle.
         let by_price = data

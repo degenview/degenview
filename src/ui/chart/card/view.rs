@@ -236,7 +236,8 @@ impl ChartCard {
         (symbol, source): (&str, DataSource),
     ) -> Option<Calendar> {
         let timeframe = self.timeframe?;
-        let grid = source.bar_clock(symbol)?;
+        source.bar_clock(symbol)?;
+        let grid = self.grid(symbol, source);
         chart_type
             .is_time_based()
             .then_some(Calendar { grid, timeframe })

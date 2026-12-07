@@ -14,6 +14,7 @@ pub mod object_tree;
 pub(in crate::model) mod persisted;
 pub mod price_format;
 pub mod price_scale;
+pub mod session_choice;
 pub(in crate::model) mod replay;
 pub(in crate::model) mod saved_view;
 pub mod snapshot;

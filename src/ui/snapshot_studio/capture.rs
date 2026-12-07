@@ -17,6 +17,7 @@ use crate::ui::chart::card::{
     ChartCard, FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotInput,
 };
 use crate::ui::chart::snapshot_scene::Images;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::emblem::{self, Emblem, Mark};
 use degenview_market_core::market::quote::ExtendedQuote;
 use degenview_market_core::{DataSource, Kline, Timeframe};
@@ -84,6 +85,8 @@ pub struct ChartCapture {
     /// Boxed: a layout holds several of these, a single capture one, and the data is large.
     parts: Box<ChartParts>,
     outputs: FrozenOutputs,
+    /// The hours the frozen candles cover.
+    session: SessionMode,
     /// The capture's size in points: the chart's own, or the selection's.
     size: Vec2,
     base: Base,
@@ -144,6 +147,7 @@ impl ChartCapture {
         Ok(Self {
             parts: Box::new(parts),
             outputs,
+            session: card.session(),
             size,
             base,
         })
@@ -190,6 +194,10 @@ impl ChartCapture {
 
     pub fn timeframe(&self) -> Timeframe {
         self.parts.timeframe
+    }
+
+    pub fn session(&self) -> SessionMode {
+        self.session
     }
 
     pub fn logo(&self) -> Option<&Logo> {

@@ -323,9 +323,15 @@ impl ChartCard {
                     }
                 }
             }
+            // A stock's corner holds the session button beside the scale's.
+            let corner = self
+                .session_button(data.symbol, data.source)
+                .map_or(0.0, |button| {
+                    session_menu::width(painter, &button) + session_menu::BESIDE
+                });
             chart::canvas::axis_width(
                 widest,
-                style.min_axis_width(PRICE_AXIS_WIDTH),
+                style.min_axis_width(PRICE_AXIS_WIDTH).max(corner),
                 148.0 * (style.price_size / 10.0).max(1.0),
             )
         };
@@ -353,7 +359,7 @@ impl ChartCard {
             bar_color_outputs,
             maximized,
             main_visible,
-            grid: data.source.market_grid(data.symbol),
+            grid: self.grid(data.symbol, data.source),
         }
     }
 
@@ -451,10 +457,22 @@ impl ChartCard {
             .collect();
 
         // The time labels, and the vertical grid that stands on them.
-        let grid = data.source.market_grid(data.symbol);
+        let grid = self.grid(data.symbol, data.source);
         let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
         let time_labels = self.time_labels(painter, style, bars, view, plot, calendar, grid);
         let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
+        let areas: Vec<Rect> = main_visible
+            .then_some(plot)
+            .into_iter()
+            .chain(layout.pane_rects.iter().map(|pane| {
+                Rect::from_x_y_ranges(plot.x_range(), pane.y_range())
+            }))
+            .collect();
+        let column = |index: usize| {
+            let half = width_for(index) / 2.0;
+            (x_for(index) - half, x_for(index) + half)
+        };
+        self.paint_session_shade(painter, &areas, shown, &column);
         self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
         canvas::paint_scale_lines(
             painter,
@@ -475,7 +493,7 @@ impl ChartCard {
                 Some(timeframe) => tr!(
                     "{timeframe} · {source}",
                     timeframe = timeframe.label(),
-                    source = data.source.chart_feed_label(timeframe)
+                    source = data.source.chart_feed_label(timeframe, self.session)
                 ),
                 None => data.source.display_name().to_owned(),
             };

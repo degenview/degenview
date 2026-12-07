@@ -121,7 +121,7 @@ impl ReplayState {
     /// even a chart on the same timeframe is not cut by open time.
     pub(super) fn cut_for(&self, chart: &Chart, shared: Timeframe) -> Option<i64> {
         let ms = self.cut_ms()?;
-        let grid = chart.source.market_grid(&chart.symbol);
+        let grid = chart.grid();
         let cut_as = (chart.timeframe_in(shared), grid);
         match (self.source, self.end_ms()) {
             // The chart stepped through, on the bars it is stepped by.
@@ -193,7 +193,7 @@ impl ChartWorkspace {
         Some(ReplaySource {
             chart_id: Some(chart.id),
             timeframe: chart.timeframe_in(self.shared_timeframe),
-            grid: chart.source.market_grid(&chart.symbol),
+            grid: chart.grid(),
         })
     }
 
@@ -332,7 +332,7 @@ impl ChartWorkspace {
             .zip(source)
             .map(|(ms, source)| source.grid.session_end_ms(source.timeframe, ms));
         let target = over
-            .map(|over| newest_over_by(over, timeframe, chart.source.market_grid(&chart.symbol)));
+            .map(|over| newest_over_by(over, timeframe, chart.grid()));
         // A reload brings the newest candles only: wait for the older ones to reach the moment,
         // or the replay would be carried forward to where they begin.
         if chart.replay_gap(timeframe, target) == Some(ReplayGap::Loading) {

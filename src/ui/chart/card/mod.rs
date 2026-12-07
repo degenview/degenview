@@ -37,6 +37,7 @@ use crate::ui::chart::canvas::{self, CanvasStyle};
 use crate::ui::chart::indicator_action;
 use crate::ui::chart::price_text;
 use crate::ui::chart::scale_menu;
+use crate::ui::chart::session_menu;
 use crate::ui::chart::series::{self, SeriesFrame};
 use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Projection, TextMeasure};
 use crate::ui::drawing::render::TimeIndex;
@@ -47,7 +48,9 @@ use crate::ui::replay::overlay::{self, ReplayChartFrame};
 use crate::ui::theme;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::StockListing;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Vec2,
@@ -506,6 +509,10 @@ pub struct ChartCard {
     /// picked from it since the workspace last took it.
     scale_menu: bool,
     scale_request: Option<PriceScaleMode>,
+    /// The hours the candles drawn cover, which the workspace sets with each fetch, and the ones
+    /// picked from the corner menu since it last took them.
+    session: SessionMode,
+    session_request: Option<SessionMode>,
 }
 
 /// The bars a price-based type built, with what they were built from.
@@ -615,6 +622,8 @@ impl Default for ChartCard {
             alert_deletes: Vec::new(),
             scale_menu: true,
             scale_request: None,
+            session: SessionMode::Regular,
+            session_request: None,
         }
     }
 }
@@ -678,6 +687,37 @@ impl ChartCard {
 
     pub fn set_timeframe(&mut self, timeframe: Timeframe) {
         self.timeframe = Some(timeframe);
+    }
+
+    /// The hours of the day the candles drawn cover.
+    pub fn set_session(&mut self, session: SessionMode) {
+        self.session = session;
+    }
+
+    pub fn session(&self) -> SessionMode {
+        self.session
+    }
+
+    /// Where the candles drawn are cut.
+    pub(super) fn grid(&self, symbol: &str, source: DataSource) -> Grid {
+        source.session_grid(symbol, self.session)
+    }
+
+    /// The corner's session button: only on an intraday chart of a market with a choice of hours.
+    pub(super) fn session_button(
+        &self,
+        symbol: &str,
+        source: DataSource,
+    ) -> Option<session_menu::SessionButton> {
+        let offered = source.sessions(symbol);
+        let intraday = self.timeframe.is_some_and(Timeframe::is_intraday);
+        (self.scale_menu && intraday && !offered.is_empty()).then_some(
+            session_menu::SessionButton {
+                shown: self.session,
+                offered,
+                source,
+            },
+        )
     }
 
     /// The time the forming bar has left, or `None` where there is nothing to promise (see
@@ -832,7 +872,7 @@ impl ChartCard {
         symbol: &str,
         source: DataSource,
     ) -> crate::pine::compiler::program::SymbolInfo {
-        body::symbol_info(symbol, source, ChartType::Candles)
+        body::symbol_info(symbol, source, ChartType::Candles, SessionMode::Regular)
     }
 
     /// How the chart builds its bars for `source`: the construction of a price-based type, `None`
@@ -1052,6 +1092,7 @@ mod plot_map;
 mod points;
 mod price_scale;
 mod scripts;
+mod session_shade;
 mod snapshot;
 mod snapshot_select;
 mod sync;
