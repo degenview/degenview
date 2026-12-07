@@ -975,10 +975,29 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
         &["degenview-market-core", "serde", "serde_json"],
     ),
     (
+        "data-core",
+        // jiff: the time zone database, pure Rust and built in, so it works in a browser too.
+        &[
+            "degenview-market-core",
+            "jiff",
+            "serde",
+            "serde_json",
+            "thiserror",
+        ],
+    ),
+    (
         "market",
         &["degenview-market-core", "serde", "serde_json", "thiserror"],
     ),
     ("market-core", &["serde", "serde_json", "thiserror"]),
+];
+
+/// The crates written to run anywhere, a browser included, and what they may not name besides:
+/// threads do not start there and `Instant::now` panics. The host runs the work and says the time.
+const PORTABLE_CRATES: &[&str] = &["data-core"];
+const PORTABLE_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[
+    (&["std", "thread"], "the host to run the work"),
+    (&["std", "time", "Instant"], "the caller for the time"),
 ];
 
 /// The directories under `crates/`, each a crate of the workspace, so a crate added there is
@@ -1059,6 +1078,26 @@ fn the_market_crates_reach_the_world_only_through_ports() {
          (docs/agent-guides/market-data.md):\n{}",
         offenders.join("\n")
     );
+}
+
+#[test]
+fn the_portable_crates_start_no_threads_and_read_no_clock() {
+    let mut offenders = Vec::new();
+    for name in PORTABLE_CRATES {
+        for (file, text) in crate_sources(name) {
+            for path in survey_with_tests(&text, &module_of(&file)).named {
+                for (forbidden, instead) in PORTABLE_CRATES_NEVER_NAME {
+                    if reaches(&path, forbidden) {
+                        offenders.push(format!(
+                            "crates/{name}/src/{file} names `{}`: ask {instead}",
+                            forbidden.join("::")
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(offenders.is_empty(), "{}", offenders.join("\n"));
 }
 
 #[test]

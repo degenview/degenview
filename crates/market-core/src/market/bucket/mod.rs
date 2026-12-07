@@ -25,10 +25,12 @@ use crate::{Kline, TimeUnit, Timeframe};
 mod calendar;
 mod grid;
 mod plan;
+mod zoned;
 
 pub use calendar::Calendar;
 pub use grid::Grid;
 pub use plan::FoldPlan;
+pub use zoned::ZoneRules;
 
 const DAY_MS: i64 = 86_400_000;
 /// Day 0 (1970-01-01) was a Thursday: Monday 1969-12-29 is three days before it.

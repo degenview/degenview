@@ -398,6 +398,7 @@ impl<'a> TimeAxis<'a> {
                     day += 1;
                 }
             }
+            Some(Grid::Zoned(zone)) => day = zone.local_ms(open).div_euclid(DAY_MS),
             Some(Grid::Utc) | None => {}
         }
         day
@@ -436,6 +437,7 @@ impl<'a> TimeAxis<'a> {
                 opens: match self.calendar.map(|calendar| calendar.grid) {
                     Some(grid @ (Grid::UsEquities | Grid::CboeFull)) => grid.day_open_ms(day),
                     Some(Grid::Forex | Grid::Globex | Grid::Grains) => forex::day_open_ms(day),
+                    Some(Grid::Zoned(zone)) => zone.utc_ms(day.saturating_mul(DAY_MS)),
                     Some(Grid::Utc) | None => from,
                 },
             });

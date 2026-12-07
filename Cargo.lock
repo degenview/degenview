@@ -1224,6 +1224,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "degenview-data-core"
+version = "0.0.0"
+dependencies = [
+ "degenview-market-core",
+ "jiff",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "degenview-eframe"
 version = "0.37.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

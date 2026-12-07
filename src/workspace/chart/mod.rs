@@ -553,7 +553,7 @@ impl Chart {
             Grid::UsEquities if timeframe.is_intraday() => (13 * 5, 48 * 7),
             // `^VIX` trades thirteen hours of its five days.
             Grid::CboeFull if timeframe.is_intraday() => (13 * 5, 24 * 7),
-            Grid::Utc => (1, 1),
+            Grid::Utc | Grid::Zoned(_) => (1, 1),
             grid if grid.is_forex_day() && timeframe.is_intraday() => {
                 (grid.open_week_ms() / 60_000, 7 * 24 * 60)
             }

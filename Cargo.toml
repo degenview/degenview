@@ -3,8 +3,8 @@
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market", "crates/chart-core"]
-default-members = [".", "crates/market-core", "crates/market", "crates/chart-core"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core"]
 
 [workspace.package]
 edition = "2024"
@@ -20,6 +20,9 @@ serde_json = { version = "1.0.151", features = ["float_roundtrip"] }
 # Error enums derive their messages (`#[error("...")]`) instead of hand-written Display and Error
 # impls. Already in the tree through rustls, rmcp and others; derive only, no runtime.
 thiserror = "2.0.21"
+# The IANA time zone database for Pine's zone names (`pine::time::timezone`), compiled in so that
+# every platform reads the same zones. Only offsets are asked of it.
+jiff = { version = "1.0.3", default-features = false, features = ["std", "tzdb-bundle-always"] }
 # The market code: the pure types of a market and the venues that supply them (docs/architecture.md).
 # Path dependencies inside this workspace only. The version is the crate's own, which never changes
 # (`publish = false`): without one, `cargo deny` counts a path dependency as a wildcard.
@@ -27,6 +30,8 @@ degenview-market-core = { path = "crates/market-core", version = "0.0.0" }
 degenview-market = { path = "crates/market", version = "0.0.0" }
 # The chart axes: which times and prices a chart labels and which labels are bold (docs/chart-canvas.md).
 degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
+# Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
+degenview-data-core = { path = "crates/data-core", version = "0.0.0" }
 
 [package]
 name = "degenview"
@@ -117,9 +122,7 @@ icu_time = "2.4.0"
 icu_list = "2.4.0"
 # The trait ICU4X's pattern formatter writes through (a calendar's narrow weekday names).
 writeable = "0.6"
-# The IANA time zone database for Pine's zone names (`pine::time::timezone`), compiled in so that
-# every platform reads the same zones. Only offsets are asked of it.
-jiff = { version = "1.0.3", default-features = false, features = ["std", "tzdb-bundle-always"] }
+jiff.workspace = true
 # Script names that differ only in how an accent is spelt are one file on APFS (`script_name::key`).
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 hmac = "0.12.1"

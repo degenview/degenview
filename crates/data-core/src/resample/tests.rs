@@ -1,0 +1,257 @@
+use super::*;
+use crate::code::SymbolCode;
+use crate::definition::Availability;
+use crate::store::MemoryStore;
+
+const MINUTE: i64 = 60_000;
+const HOUR: i64 = 60 * MINUTE;
+const DAY: i64 = 24 * HOUR;
+
+fn definition(kind: DataKind) -> SymbolDefinition {
+    let mut definition = SymbolDefinition::new(SymbolCode::parse("S").unwrap(), "test", kind);
+    if kind == DataKind::Values {
+        definition.fields = vec![field("score"), field("count")];
+    }
+    if kind == DataKind::Candles {
+        definition.resolution = Some(Timeframe::HOUR_1);
+    }
+    definition
+}
+
+fn field(name: &str) -> FieldName {
+    FieldName::parse(name).unwrap()
+}
+
+fn tick(at: i64, price: f64) -> Observation {
+    Observation::at(at, Values::Tick { price })
+}
+
+fn score(period: i64, published: i64, value: f64) -> Observation {
+    Observation {
+        available_ms: published,
+        ..Observation::at(period, Values::Fields(vec![(field("score"), value)]))
+    }
+}
+
+fn ohlc(bar: &Kline) -> [f64; 5] {
+    [bar.open, bar.high, bar.low, bar.close, bar.volume]
+}
+
+fn store_of(definition: &SymbolDefinition, observations: &[Observation]) -> MemoryStore {
+    let store = MemoryStore::new();
+    store.write(&definition.code, observations).unwrap();
+    store
+}
+
+fn query(definition: &SymbolDefinition, timeframe: Timeframe) -> CandleQuery<'_> {
+    CandleQuery {
+        definition,
+        field: None,
+        timeframe,
+        until_ms: None,
+        from_ms: None,
+        count: 500,
+    }
+}
+
+#[test]
+fn points_make_bars_of_their_own_values_and_gaps_stay_gaps() {
+    let definition = definition(DataKind::Ticks);
+    let ticks = [
+        tick(0, 5.0),
+        tick(10_000, 9.0),
+        tick(20_000, 4.0),
+        tick(30_000, 6.0),
+        tick(5 * MINUTE, 7.0),
+    ];
+    let bars = resample(&ticks, &definition, None, Timeframe::MINUTE_1);
+    assert_eq!(bars.len(), 2);
+    assert_eq!(ohlc(&bars[0]), [5.0, 9.0, 4.0, 6.0, 0.0]);
+    assert_eq!((bars[0].open_time, bars[0].close_time), (0, MINUTE - 1));
+    assert_eq!(bars[1].open_time, 5 * MINUTE);
+}
+
+#[test]
+fn traded_sizes_are_the_volume() {
+    let definition = definition(DataKind::Trades);
+    let trade = |at, price, size| Observation::at(at, Values::Trade { price, size });
+    let trades = [trade(0, 1.0, Some(2.0)), trade(1, 2.0, None)];
+    let bars = resample(&trades, &definition, None, Timeframe::MINUTE_1);
+    assert_eq!(ohlc(&bars[0]), [1.0, 2.0, 1.0, 2.0, 2.0]);
+}
+
+#[test]
+fn candles_join_into_longer_ones_and_never_split() {
+    let definition = definition(DataKind::Candles);
+    assert!(serves(&definition, Timeframe::HOUR_1));
+    assert!(serves(&definition, Timeframe::HOUR_4));
+    assert!(serves(&definition, Timeframe::DAY_1));
+    assert!(serves(&definition, Timeframe::WEEK_1));
+    assert!(!serves(&definition, Timeframe::MINUTE_30));
+    let bar = |at, open: f64, close: f64| {
+        Observation::at(
+            at,
+            Values::Bar {
+                open,
+                high: open.max(close) + 1.0,
+                low: open.min(close) - 1.0,
+                close,
+                volume: Some(10.0),
+            },
+        )
+    };
+    let hours = [
+        bar(0, 1.0, 2.0),
+        bar(HOUR, 2.0, 5.0),
+        bar(4 * HOUR, 5.0, 3.0),
+    ];
+    let bars = resample(&hours, &definition, None, Timeframe::HOUR_4);
+    assert_eq!(ohlc(&bars[0]), [1.0, 6.0, 0.0, 5.0, 20.0]);
+    assert_eq!(ohlc(&bars[1]), [5.0, 6.0, 2.0, 3.0, 10.0]);
+    let store = store_of(&definition, &hours);
+    assert_eq!(
+        candles(&store, query(&definition, Timeframe::MINUTE_5)),
+        Err(ReadError::Timeframe)
+    );
+}
+
+#[test]
+fn each_field_of_a_series_is_its_own() {
+    let definition = definition(DataKind::Values);
+    let both = Observation::at(
+        0,
+        Values::Fields(vec![(field("score"), 0.5), (field("count"), 12.0)]),
+    );
+    let one = score(MINUTE, MINUTE, 0.9);
+    let read = [both, one];
+    let default = resample(&read, &definition, None, Timeframe::MINUTE_1);
+    assert_eq!(
+        default.iter().map(|bar| bar.close).collect::<Vec<_>>(),
+        [0.5, 0.9]
+    );
+    // The second observation says nothing of the count: it makes no bar of it.
+    let count = resample(
+        &read,
+        &definition,
+        Some(&field("count")),
+        Timeframe::MINUTE_1,
+    );
+    assert_eq!(count.len(), 1);
+    assert_eq!(count[0].close, 12.0);
+    let store = store_of(&definition, &read);
+    assert_eq!(
+        latest_value(&store, &definition, Some(&field("count")), None),
+        Ok(Some((0, 12.0)))
+    );
+}
+
+#[test]
+fn a_quote_series_reads_its_sides_only_where_it_has_them() {
+    let definition = definition(DataKind::Quotes);
+    let quote = |at, bid, ask| {
+        Observation::at(
+            at,
+            Values::Quote {
+                bid,
+                ask,
+                bid_size: None,
+                ask_size: None,
+            },
+        )
+    };
+    let read = [
+        quote(0, Some(99.0), Some(101.0)),
+        quote(MINUTE, Some(98.0), None),
+    ];
+    let closes = |name: Option<&str>| {
+        let name = name.map(field);
+        resample(&read, &definition, name.as_ref(), Timeframe::MINUTE_1)
+            .iter()
+            .map(|bar| bar.close)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(closes(None), [100.0]);
+    assert_eq!(closes(Some("bid")), [99.0, 98.0]);
+    assert_eq!(closes(Some("ask")), [101.0]);
+    assert_eq!(closes(Some("spread")), [2.0]);
+}
+
+#[test]
+fn a_figure_appears_when_published_and_not_before() {
+    let mut definition = definition(DataKind::Values);
+    definition.availability = Availability::Published;
+    // January's figure comes out on day 40, February's on day 70, January's revision on day 80.
+    let store = store_of(
+        &definition,
+        &[
+            score(0, 40 * DAY, 100.0),
+            score(31 * DAY, 70 * DAY, 200.0),
+            score(0, 80 * DAY, 150.0),
+        ],
+    );
+    let read = |until_ms| {
+        let query = CandleQuery {
+            until_ms,
+            ..query(&definition, Timeframe::DAY_1)
+        };
+        candles(&store, query)
+            .unwrap()
+            .iter()
+            .map(|bar| (bar.open_time / DAY, bar.close))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(read(Some(40 * DAY)), []);
+    assert_eq!(read(Some(41 * DAY)), [(40, 100.0)]);
+    assert_eq!(read(None), [(40, 100.0), (70, 200.0)]);
+    assert_eq!(
+        latest_value(&store, &definition, None, Some(50 * DAY)),
+        Ok(Some((40 * DAY, 100.0)))
+    );
+}
+
+#[test]
+fn a_page_holds_only_whole_bars_however_many_points_make_one() {
+    let definition = definition(DataKind::Ticks);
+    // Three hours of one tick a second: more per bar than the first read holds for 2 bars.
+    let ticks: Vec<_> = (0..3 * 3_600)
+        .map(|second| tick(second * 1_000, second as f64))
+        .collect();
+    let store = store_of(&definition, &ticks);
+    let query = CandleQuery {
+        count: 2,
+        ..query(&definition, Timeframe::HOUR_1)
+    };
+    let bars = candles(&store, query).unwrap();
+    assert_eq!(bars.len(), 2);
+    assert_eq!(ohlc(&bars[0]), [3_600.0, 7_199.0, 3_600.0, 7_199.0, 0.0]);
+    assert_eq!(bars[1].open, 7_200.0);
+}
+
+#[test]
+fn history_before_1970_is_history() {
+    let definition = definition(DataKind::Ticks);
+    let store = store_of(&definition, &[tick(-3 * DAY, 1.0), tick(2 * DAY, 2.0)]);
+    let bars = candles(&store, query(&definition, Timeframe::DAY_1)).unwrap();
+    assert_eq!(
+        bars.iter().map(|bar| bar.open_time).collect::<Vec<_>>(),
+        [-3 * DAY, 2 * DAY]
+    );
+}
+
+#[test]
+fn a_span_holds_the_candles_that_open_in_it() {
+    let definition = definition(DataKind::Ticks);
+    let ticks: Vec<_> = (0..10).map(|minute| tick(minute * MINUTE, 1.0)).collect();
+    let store = store_of(&definition, &ticks);
+    let query = CandleQuery {
+        from_ms: Some(3 * MINUTE),
+        until_ms: Some(6 * MINUTE),
+        ..query(&definition, Timeframe::MINUTE_1)
+    };
+    let opens: Vec<_> = candles(&store, query)
+        .unwrap()
+        .iter()
+        .map(|bar| bar.open_time / MINUTE)
+        .collect();
+    assert_eq!(opens, [3, 4, 5]);
+}

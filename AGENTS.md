@@ -145,8 +145,8 @@ Nothing reaches a release that was not reviewed, pinned and built from a signed 
 When touching `.github/`, `tools/`, `packaging/`, `build.rs`, `Cargo.toml`/`Cargo.lock` or the
 updater (`src/service/update/`): pin every `uses:` to a commit,
 keep job permissions minimal, never run third-party code on a macOS release job after the signing
-certificate is imported, use `--locked`, add no git or non-crates.io dependency (the three workspace crates, `degenview-market-core`,
-`degenview-market` and `degenview-chart-core`, are path dependencies with `publish = false`; the dependencies they share
+certificate is imported, use `--locked`, add no git or non-crates.io dependency (the workspace crates under `crates/`, `degenview-market-core`,
+`degenview-market`, `degenview-chart-core` and `degenview-data-core`, are path dependencies with `publish = false`; the dependencies they share
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate
@@ -180,7 +180,7 @@ version is a fresh tag.
 
 ## Running tests
 
-- `cargo test` runs the default suite for all three workspace packages. CI passes `--workspace`
+- `cargo test` runs the default suite for every workspace package. CI passes `--workspace`
   explicitly. Use `-p degenview`, `-p degenview-market` or `-p degenview-market-core` to test one.
 - `cargo test --features corpus` includes the slow Pine corpus (`src/pine/tests/corpus.rs`, about
   295 scripts).
