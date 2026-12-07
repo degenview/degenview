@@ -974,6 +974,99 @@ fn top_left_frame(frame: [f64; 4], primary_height: f64) -> [f32; 4] {
     ]
 }
 
+/// Asks Windows 11 to round the corners of the app's undecorated windows (the tab windows), as
+/// macOS and the Linux corner pass do for theirs; a no-op elsewhere. Runs every frame and writes
+/// only what differs, since a window is created after the app starts.
+pub fn round_window_corners() {
+    #[cfg(windows)]
+    round_corners::apply();
+}
+
+/// DWM draws a window's rounded corners, antialiased and square again when maximized or
+/// fullscreen, so unlike Linux nothing is painted by the app. winit gives an undecorated window
+/// square ones, and egui has no hook for a deferred viewport's handle, so the app's windows are
+/// found by their thread. Windows 10 does not know the attribute and keeps square corners, as
+/// every window there has.
+#[cfg(windows)]
+mod round_corners {
+    use std::ffi::c_void;
+
+    type Hwnd = *mut c_void;
+
+    /// `DWMWA_WINDOW_CORNER_PREFERENCE`.
+    const WINDOW_CORNER_PREFERENCE: u32 = 33;
+    /// `DWMWCP_ROUND`: round, whatever the window's style.
+    const ROUND: u32 = 2;
+    const GWL_STYLE: i32 = -16;
+    /// `WS_CAPTION`: a window with its native title bar, which DWM already rounds.
+    const WS_CAPTION: u32 = 0x00C0_0000;
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn EnumThreadWindows(
+            thread: u32,
+            callback: unsafe extern "system" fn(Hwnd, isize) -> i32,
+            data: isize,
+        ) -> i32;
+        fn GetWindowLongW(window: Hwnd, index: i32) -> i32;
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThreadId() -> u32;
+    }
+
+    #[link(name = "dwmapi")]
+    unsafe extern "system" {
+        fn DwmGetWindowAttribute(
+            window: Hwnd,
+            attribute: u32,
+            value: *mut c_void,
+            size: u32,
+        ) -> i32;
+        fn DwmSetWindowAttribute(
+            window: Hwnd,
+            attribute: u32,
+            value: *const c_void,
+            size: u32,
+        ) -> i32;
+    }
+
+    /// Rounds every undecorated window this thread owns that is not rounded yet.
+    pub fn apply() {
+        // SAFETY: the callback only reads the windows it is handed, during the call.
+        unsafe { EnumThreadWindows(GetCurrentThreadId(), round_if_undecorated, 0) };
+    }
+
+    unsafe extern "system" fn round_if_undecorated(window: Hwnd, _data: isize) -> i32 {
+        // SAFETY: `window` is a live handle for the duration of the enumeration; every call
+        // below reads or sets one attribute with a pointer to a local of the stated size.
+        unsafe {
+            let style = GetWindowLongW(window, GWL_STYLE) as u32;
+            if style & WS_CAPTION != WS_CAPTION {
+                let mut current = 0u32;
+                let read = DwmGetWindowAttribute(
+                    window,
+                    WINDOW_CORNER_PREFERENCE,
+                    (&mut current as *mut u32).cast(),
+                    size_of::<u32>() as u32,
+                );
+                // A failed read is Windows 10, which has no such attribute: leave it square.
+                if read >= 0 && current != ROUND {
+                    let round = ROUND;
+                    DwmSetWindowAttribute(
+                        window,
+                        WINDOW_CORNER_PREFERENCE,
+                        (&round as *const u32).cast(),
+                        size_of::<u32>() as u32,
+                    );
+                }
+            }
+        }
+        1
+    }
+}
+
 /// Keeps the macOS window buttons centred in a title bar `height` points tall (see
 /// `platform::center_traffic_lights`); nothing to do elsewhere.
 pub fn center_traffic_lights(height: f32) {
