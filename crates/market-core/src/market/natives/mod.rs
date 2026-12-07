@@ -9,6 +9,7 @@ use super::bucket::{FoldPlan, Grid};
 use super::samples;
 use super::source::DataSource;
 use crate::market::index::IndexHours;
+use crate::market::session::SessionMode;
 use crate::{TimeUnit, Timeframe};
 use std::time::Duration;
 
@@ -440,6 +441,45 @@ impl DataSource {
     /// calculated in the session.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
         self.market_grid(symbol) == Grid::UsEquities && self.index(symbol).is_none()
+    }
+
+    /// The hours an intraday chart of `symbol` can be switched between, TradingView's order. None
+    /// where there is no choice: no stock, or a provider with the regular session alone. Yahoo
+    /// has no night.
+    pub fn sessions(self, symbol: &str) -> &'static [SessionMode] {
+        use SessionMode::{Extended, Hours23, Hours24, Regular};
+        if !self.has_extended_hours(symbol) {
+            return &[];
+        }
+        match self {
+            Self::Alpaca => &[Regular, Extended, Hours24, Hours23],
+            Self::Yahoo => &[Regular, Extended],
+            _ => &[],
+        }
+    }
+
+    /// The hours a chart of `symbol` at `timeframe` shows when `wanted` is chosen for it: the
+    /// regular session where the market has no such hours, and from a day up.
+    pub fn session_shown(
+        self,
+        symbol: &str,
+        timeframe: Timeframe,
+        wanted: SessionMode,
+    ) -> SessionMode {
+        if timeframe.is_intraday() && self.sessions(symbol).contains(&wanted) {
+            wanted
+        } else {
+            SessionMode::Regular
+        }
+    }
+
+    /// [`Self::market_grid`] for a series that shows `session`.
+    pub fn session_grid(self, symbol: &str, session: SessionMode) -> Grid {
+        if !session.is_regular() && self.sessions(symbol).contains(&session) {
+            session.grid()
+        } else {
+            self.market_grid(symbol)
+        }
     }
 
     /// The grid the opening times of the bars of `symbol` can be counted on past the data held.

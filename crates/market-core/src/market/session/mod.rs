@@ -6,12 +6,16 @@
 //! [`is_open`] and Pine's `session.*` count a holiday as a weekday; what must know when trading
 //! really stopped, or how many bars lie between two moments, asks [`is_trading_day`].
 //!
+//! A chart may show more of a stock's day than the regular session ([`SessionMode`]).
+//!
 //! The forex trading day, which rolls over at 17:00 New York on the same clock, is [`forex`].
 
 pub mod forex;
 
 use crate::calendar::{civil_from_days, days_from_civil};
 use crate::market::quote::ExtendedSession;
+use crate::market::bucket::Grid;
+use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
 const HOUR_MS: i64 = 3_600_000;
@@ -29,9 +33,40 @@ pub const CLOSE_MS: i64 = 16 * HOUR_MS;
 /// A half day closes this far into the New York day: 13:00.
 pub const EARLY_CLOSE_MS: i64 = 13 * HOUR_MS;
 /// The pre market begins this far into the New York day: 04:00.
-const PRE_MARKET_MS: i64 = 4 * HOUR_MS;
+pub const PRE_MARKET_MS: i64 = 4 * HOUR_MS;
 /// The post market ends this far into the New York day, and the next day's night begins: 20:00.
-const NIGHT_MS: i64 = 20 * HOUR_MS;
+pub const NIGHT_MS: i64 = 20 * HOUR_MS;
+
+/// Which hours of a US stock an intraday chart shows, as TradingView's session menu lists them.
+/// A day, week or month is the regular session's whatever is chosen.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
+pub enum SessionMode {
+    /// 09:30 to 16:00 New York.
+    #[default]
+    Regular,
+    /// 04:00 to 20:00: the pre and post market too.
+    Extended,
+    /// 20:00 to 20:00: the night as well, the off-exchange venues' included.
+    Hours24,
+    /// 21:00 to 20:00: the night the exchanges themselves trade.
+    Hours23,
+}
+
+impl SessionMode {
+    pub fn is_regular(&self) -> bool {
+        *self == Self::Regular
+    }
+
+    /// Where a stock's intraday buckets are cut when its chart shows these hours.
+    pub fn grid(self) -> Grid {
+        match self {
+            Self::Regular => Grid::UsEquities,
+            Self::Extended => Grid::UsExtended,
+            Self::Hours24 => Grid::Us24h,
+            Self::Hours23 => Grid::Us23h,
+        }
+    }
+}
 
 /// Cboe starts calculating `^VIX` this far into the New York day: 03:15.
 pub const CBOE_OPEN_MS: i64 = 3 * HOUR_MS + HOUR_MS / 4;
@@ -283,9 +318,10 @@ pub fn next_open_ms(t_ms: i64) -> i64 {
     open_ms(day)
 }
 
-/// UTC milliseconds of the New York wall-clock time `ms_of_day` on `day`. The offset is the one in
-/// force at noon that day: a clock change happens at 02:00, never during the session.
-fn local_instant(day: i64, ms_of_day: i64) -> i64 {
+/// UTC milliseconds of the New York wall-clock time `ms_of_day` on `day`; a negative one is that
+/// long before the day's midnight, the evening a night session opens on. The offset is the one in
+/// force at noon that day: a clock change happens at 02:00 on a Sunday, which opens no session.
+pub fn local_instant(day: i64, ms_of_day: i64) -> i64 {
     let noon_utc = day * DAY_MS + 17 * HOUR_MS;
     day * DAY_MS + ms_of_day - eastern_offset_ms(noon_utc)
 }

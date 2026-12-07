@@ -3,6 +3,7 @@
 use super::of;
 use crate::exchange::Market;
 use crate::market::bucket::{FoldPlan, Grid};
+use crate::market::session::SessionMode;
 use crate::{DataSource, Listing, Timeframe};
 
 /// What a venue is asked for: the market's id in its venue's grammar (`BTC`, `btcusdt` and
@@ -15,6 +16,8 @@ use crate::{DataSource, Listing, Timeframe};
 pub struct VenueSymbol {
     source: DataSource,
     id: String,
+    /// Which hours of its day are asked for.
+    session: SessionMode,
 }
 
 impl VenueSymbol {
@@ -22,7 +25,23 @@ impl VenueSymbol {
         Self {
             source,
             id: of(source).id(text.trim()),
+            session: SessionMode::Regular,
         }
+    }
+
+    /// The same market's candles over `session`'s hours. A market with no such hours keeps the
+    /// ones it has ([`DataSource::session_grid`]).
+    pub fn in_session(mut self, session: SessionMode) -> Self {
+        self.session = if self.source.sessions(&self.id).contains(&session) {
+            session
+        } else {
+            SessionMode::Regular
+        };
+        self
+    }
+
+    pub fn session(&self) -> SessionMode {
+        self.session
     }
 
     pub fn as_str(&self) -> &str {
@@ -44,7 +63,7 @@ impl VenueSymbol {
 
     /// Where this market's candles are cut ([`DataSource::market_grid`]).
     pub fn grid(&self) -> Grid {
-        self.source.market_grid(&self.id)
+        self.source.session_grid(&self.id, self.session)
     }
 
     /// How `timeframe` is made from this market's candles: the lengths its [`Listing`] serves, cut

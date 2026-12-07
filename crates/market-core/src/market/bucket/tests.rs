@@ -1701,3 +1701,93 @@ fn a_future_waits_for_its_open_on_the_sunday_the_clocks_change() {
     assert!(Grid::Grains.trades_at(sunday + 3 * 3_600_000));
     assert!(Grid::Forex.trades_at(sunday));
 }
+
+/// New York wall time in December 2026 (UTC-5).
+fn ny(date: i64, hour: i64, minute: i64) -> i64 {
+    at(2026, 12, date, hour + 5, minute)
+}
+
+/// The opens of the buckets from the one holding `from`, following the grid's own candles.
+fn walked(grid: Grid, timeframe: Timeframe, from: i64, count: usize) -> Vec<i64> {
+    let mut out = vec![grid.bucket_start_ms(timeframe, from)];
+    // Past a session's close the next candle is the next session's, so walk the clock to it.
+    let mut t = out[0];
+    while out.len() < count {
+        t += 5 * MINUTE_MS;
+        let open = grid.bucket_start_ms(timeframe, t);
+        if grid.is_traded(timeframe, t) && out.last() != Some(&open) {
+            out.push(open);
+        }
+    }
+    out
+}
+
+/// TradingView, `NASDAQ:AAPL`, 7 Dec 2026: the 4h candles of each session around a weekend.
+#[test]
+fn a_stocks_other_sessions_anchor_their_candles_at_their_own_open() {
+    let four = Timeframe::HOUR_4;
+    assert_eq!(
+        walked(Grid::UsExtended, four, ny(4, 12, 0), 4),
+        [ny(4, 12, 0), ny(4, 16, 0), ny(7, 4, 0), ny(7, 8, 0)]
+    );
+    assert_eq!(
+        walked(Grid::Us24h, four, ny(4, 16, 0), 4),
+        [ny(4, 16, 0), ny(6, 20, 0), ny(7, 0, 0), ny(7, 4, 0)]
+    );
+    assert_eq!(
+        walked(Grid::Us23h, four, ny(4, 17, 0), 4),
+        [ny(4, 17, 0), ny(6, 21, 0), ny(7, 1, 0), ny(7, 5, 0)]
+    );
+}
+
+#[test]
+fn a_stocks_extended_candles_are_cut_at_the_session_close() {
+    let three_quarters = tf(45, TimeUnit::Minute);
+    assert_eq!(
+        walked(Grid::UsExtended, three_quarters, ny(3, 19, 0), 3),
+        [ny(3, 19, 0), ny(3, 19, 45), ny(4, 4, 0)]
+    );
+    assert_eq!(
+        Grid::UsExtended.next_bucket_start_ms(three_quarters, ny(3, 19, 45)),
+        ny(3, 20, 0)
+    );
+    // 27 Nov 2026 is a half day: the post market ends at 17:00.
+    let close = at(2026, 11, 27, 22, 0);
+    assert!(Grid::UsExtended.is_open(close - 1));
+    assert!(!Grid::UsExtended.is_open(close));
+}
+
+#[test]
+fn only_the_hours_of_its_session_hold_candles() {
+    let hour = Timeframe::HOUR_1;
+    for (grid, traded, shut) in [
+        (Grid::UsExtended, ny(7, 4, 0), ny(7, 3, 0)),
+        (Grid::Us24h, ny(6, 20, 0), ny(6, 19, 0)),
+        (Grid::Us23h, ny(6, 21, 0), ny(6, 20, 0)),
+        (Grid::Us23h, ny(7, 19, 0), ny(7, 20, 0)),
+    ] {
+        assert!(grid.is_traded(hour, traded), "{grid:?}");
+        assert!(!grid.is_traded(hour, shut), "{grid:?}");
+    }
+    // Friday's day ends at 20:00 and nothing opens until Sunday evening.
+    assert!(!Grid::Us24h.is_traded(hour, ny(4, 20, 0)));
+}
+
+/// A provider's own hours fit these sessions, which open on the hour: only the regular one needs
+/// its hours made from half hours.
+#[test]
+fn an_extended_hour_is_the_providers_own() {
+    let natives = [Timeframe::MINUTE_30, Timeframe::HOUR_1];
+    for grid in [Grid::UsExtended, Grid::Us24h, Grid::Us23h] {
+        assert_eq!(
+            grid.fold_base(Timeframe::HOUR_1, &natives),
+            Some(Timeframe::HOUR_1),
+            "{grid:?}"
+        );
+        assert_eq!(grid.fetch_slack(Timeframe::MINUTE_30), 1, "{grid:?}");
+    }
+    assert_eq!(
+        Grid::UsEquities.fold_base(Timeframe::HOUR_1, &natives),
+        Some(Timeframe::MINUTE_30)
+    );
+}
