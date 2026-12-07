@@ -3,8 +3,8 @@
 
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
 use crate::pine::runtime::rewind::Log;
+use crate::pine::time::trading_session::DayClock;
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Grid;
 
 pub const EPSILON: f64 = 1e-12;
 const MAX_FILLS_PER_SEGMENT: usize = 64;
@@ -164,10 +164,8 @@ pub struct Broker {
     halt: Halt,
     day: Option<Day>,
     consecutive_loss_days: usize,
-    /// The time zone the trading days are counted in (the exchange's).
-    pub zone: Option<&'static str>,
-    /// Where the chart's candles are cut: a stock's day with a night begins the evening before.
-    pub grid: Grid,
+    /// How the trading days the risk rules count are told apart (the exchange's).
+    pub day_clock: DayClock,
 }
 
 impl Broker {
@@ -187,8 +185,7 @@ impl Broker {
             halt: Halt::Running,
             day: None,
             consecutive_loss_days: 0,
-            zone: None,
-            grid: Grid::Utc,
+            day_clock: DayClock::default(),
         }
     }
 
@@ -301,20 +298,10 @@ impl Broker {
 
     // MARK: Risk rules
 
-    /// The number of the trading day `millis` falls in: a stock's session day, else the date in
-    /// the broker's zone.
-    fn local_day(&self, millis: i64) -> i64 {
-        if self.grid.is_us_session() {
-            return self.grid.session_day(millis);
-        }
-        let offset = crate::pine::time::zone_offset_secs(self.zone, millis);
-        (millis + offset * 1_000).div_euclid(86_400_000)
-    }
-
     /// Starts a new trading day when the bar opens in one: the last day's result counts towards the
     /// run of losing days, and a halt that lasted the day is lifted.
     fn roll_day(&mut self, open_time: i64) {
-        let number = self.local_day(open_time);
+        let number = self.day_clock.day(open_time);
         if self.day.is_some_and(|day| day.number == number) {
             return;
         }
@@ -1112,11 +1099,17 @@ mod tests {
     #[test]
     fn a_stocks_night_counts_for_the_day_it_leads_into() {
         let mut broker = Broker::new(settings());
-        broker.grid = Grid::Us24h;
+        broker.day_clock = DayClock::Session(degenview_market_core::market::bucket::Grid::Us24h);
         // 8 December 2026, New York is five hours behind UTC.
         let at = |day: i64, hour: i64| (20_795 + day) * 86_400_000 + (hour + 5) * 3_600_000;
-        assert_eq!(broker.local_day(at(0, 21)), broker.local_day(at(1, 10)));
-        assert_ne!(broker.local_day(at(0, 19)), broker.local_day(at(0, 21)));
+        assert_eq!(
+            broker.day_clock.day(at(0, 21)),
+            broker.day_clock.day(at(1, 10))
+        );
+        assert_ne!(
+            broker.day_clock.day(at(0, 19)),
+            broker.day_clock.day(at(0, 21))
+        );
     }
 
     #[test]
@@ -1572,6 +1565,52 @@ mod tests {
         step(&mut broker, day_bar(1, 100.0), 2);
         broker.place(order(OrderKind::Entry, "L3", true, Some(1.0)));
         assert_eq!(broker.orders.len(), 1, "a new day, a new count");
+    }
+
+    /// A forex market's trading day rolls over at 17:00 New York, not at midnight: the order limit
+    /// of a day lifts at 22:00 UTC (standard time), and not at 00:00 UTC.
+    #[test]
+    fn a_forex_markets_risk_day_rolls_over_at_five_new_york_time() {
+        let hour_bar = |date: i64, hour: i64, price: f64| {
+            // 8 December 2026 is day 20_795; New York is five hours behind UTC.
+            let open = (20_795 + date) * DAY_MS + (hour + 5) * 3_600_000;
+            Kline {
+                open_time: open,
+                close_time: open + 3_599_999,
+                ..bar(price, price, price, price)
+            }
+        };
+        let mut broker = Broker::new(settings());
+        broker.day_clock = DayClock::Forex;
+        broker.risk.max_intraday_filled_orders = Some(2);
+        broker.place(order(OrderKind::Entry, "L", true, Some(1.0)));
+        step(&mut broker, hour_bar(0, 10, 100.0), 0);
+        broker.place(order(OrderKind::CloseAll, "close", true, None));
+        step(&mut broker, hour_bar(0, 11, 100.0), 1); // two filled orders: the limit
+        broker.place(order(OrderKind::Entry, "L2", true, Some(1.0)));
+        assert!(broker.orders.is_empty(), "stopped for the day");
+        // 16:00 is the same trading day.
+        step(&mut broker, hour_bar(0, 16, 100.0), 2);
+        broker.place(order(OrderKind::Entry, "L3", true, Some(1.0)));
+        assert!(broker.orders.is_empty(), "still the same day at 16:00");
+        // 17:00 opens the next one, which midnight (and 16:00 after it) belongs to as well.
+        step(&mut broker, hour_bar(0, 17, 100.0), 3);
+        broker.place(order(OrderKind::Entry, "L4", true, Some(1.0)));
+        assert_eq!(broker.orders.len(), 1, "a new day");
+        // The UTC day rolls at 19:00 New York, so 17:00 is still the day of 10:00.
+        let mut utc = Broker::new(settings());
+        utc.risk.max_intraday_filled_orders = Some(1);
+        utc.place(order(OrderKind::Entry, "L", true, Some(1.0)));
+        step(&mut utc, hour_bar(0, 10, 100.0), 0);
+        step(&mut utc, hour_bar(0, 17, 100.0), 1);
+        utc.place(order(OrderKind::Entry, "L2", true, Some(1.0)));
+        assert!(
+            utc.orders.is_empty(),
+            "the UTC day has not rolled at 17:00 New York"
+        );
+        step(&mut utc, hour_bar(0, 19, 100.0), 2);
+        utc.place(order(OrderKind::Entry, "L3", true, Some(1.0)));
+        assert_eq!(utc.orders.len(), 1, "it rolls at 19:00");
     }
 
     #[test]

@@ -112,6 +112,45 @@ struct HalfDay {
     postmarket: Option<TradingSession>,
 }
 
+/// How a market's trading days are told apart.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DayClock {
+    /// Midnight to midnight UTC.
+    #[default]
+    Utc,
+    /// Midnight to midnight in a zone.
+    Zone(&'static str),
+    /// A stock's session day on its grid: one with a night begins the evening before
+    /// ([`Grid::session_day`]).
+    Session(Grid),
+    /// The forex trading day, which rolls over at 17:00 New York.
+    Forex,
+}
+
+impl DayClock {
+    /// How the trading days of the market `symbol` names are told apart.
+    pub fn of(symbol: &SymbolInfo) -> Self {
+        let sessions = MarketSessions::of(symbol);
+        if sessions.trading_day.is_none() && symbol.grid.is_us_session() {
+            Self::Session(symbol.grid)
+        } else {
+            sessions.day_clock()
+        }
+    }
+
+    /// The number of the trading day `millis` falls in.
+    pub fn day(self, millis: i64) -> i64 {
+        let zone = match self {
+            Self::Forex => return session::forex::trading_day(millis),
+            Self::Session(grid) => return grid.session_day(millis),
+            Self::Zone(zone) => Some(zone),
+            Self::Utc => None,
+        };
+        let offset = super::zone_offset_secs(zone, millis);
+        (millis + offset * 1_000).div_euclid(86_400_000)
+    }
+}
+
 /// When a market trades, which is what `session.*` reads: the regular session, the extended hours
 /// around it and the zone they are kept in. Known for the kinds of symbol the app lists: crypto
 /// trades round the clock on UTC, US stocks keep New York's hours, shorter on the exchanges' half
@@ -173,6 +212,7 @@ impl MarketSessions {
             premarket: None,
             postmarket: None,
             half_day: None,
+            exchanges: Exchanges::UnitedStates,
             trading_day: Some(grid),
         }
     }
@@ -234,6 +274,14 @@ impl MarketSessions {
         }
     }
 
+    /// How the market's trading days are told apart.
+    pub fn day_clock(&self) -> DayClock {
+        match self.trading_day {
+            Some(_) => DayClock::Forex,
+            None => DayClock::Zone(self.zone),
+        }
+    }
+
     /// The zone the sessions are kept in, as `syminfo.timezone` names it.
     pub fn zone(&self) -> &'static str {
         self.zone
@@ -271,7 +319,7 @@ impl MarketSessions {
     /// or the trading day) and the window of that day's hours.
     fn regular_run(&self, millis: i64) -> Option<(i64, usize)> {
         if let Some(grid) = self.trading_day {
-            return grid.session_day(millis).map(|day| (day, 0));
+            return grid.trading_day_at(millis).map(|day| (day, 0));
         }
         let local = self.local(millis);
         let hours = self
@@ -463,6 +511,10 @@ mod tests {
         assert!(pair.ends_regular_session(december(4, 16), HOUR));
         assert!(!pair.is_regular(december(4, 17)) && !pair.is_regular(december(5, 12)));
         assert!(pair.starts_regular_session(december(6, 17), Some(december(4, 16))));
+        // A strategy's days are the same ones.
+        let days = pair.day_clock();
+        assert_ne!(days.day(december(3, 16)), days.day(december(3, 17)));
+        assert_eq!(days.day(december(3, 17)), days.day(december(4, 16)));
     }
 
     /// TradingView, `OANDA:XAUUSD` and `OANDA:SPX500USD` (2026-12-07): first bar 18:00, last 16:00.
@@ -478,6 +530,30 @@ mod tests {
         assert!(!metal.is_regular(december(3, 17)));
         assert!(metal.starts_regular_session(december(3, 18), Some(december(3, 16))));
         assert!(!metal.ends_regular_session(december(3, 23), HOUR));
+    }
+
+    /// How a strategy's trading days are told apart on each kind of market.
+    #[test]
+    fn a_markets_trading_days_follow_its_hours() {
+        let of = |kind: &str, grid: Grid, hours: Option<Grid>| {
+            DayClock::of(&SymbolInfo {
+                kind: kind.to_owned(),
+                grid,
+                trading_day_hours: hours,
+                ..SymbolInfo::default()
+            })
+        };
+        assert_eq!(of("forex", Grid::Utc, Some(Grid::Forex)), DayClock::Forex);
+        assert_eq!(of("cfd", Grid::Utc, Some(Grid::Globex)), DayClock::Forex);
+        assert_eq!(of("crypto", Grid::Utc, None), DayClock::Zone("Etc/UTC"));
+        assert_eq!(
+            of("stock", Grid::UsEquities, None),
+            DayClock::Session(Grid::UsEquities)
+        );
+        // A stock's night belongs to the day it leads into.
+        let night = of("stock", Grid::Us24h, None);
+        assert_eq!(night.day(december(2, 21)), night.day(december(3, 10)));
+        assert_ne!(night.day(december(2, 19)), night.day(december(2, 21)));
     }
 
     #[test]

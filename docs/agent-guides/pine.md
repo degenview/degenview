@@ -595,7 +595,9 @@ workers that fetch candles.
   UTC day); a currency pair, and what a dealer quotes (`DataSource::trading_day_hours`), the forex
   trading day in `America/New_York`: pairs 17:00 to 17:00, a dealer's metals, commodities, indices
   and bonds from 18:00 after an hour's break, none at the weekend (TradingView `OANDA:`,
-  2026-12-07; its exchange-bound CFDs such as `DE30EUR` keep hours not modelled here); `stock` New
+  2026-12-07; its exchange-bound CFDs such as `DE30EUR` keep hours not modelled here), whose days
+  a strategy's risk rules count too (`DayClock`; `max_intraday_filled_orders` measured on
+  `OANDA:EURUSD` and `XAUUSD` 2026-12-13, `tests/forex_session.rs`); `stock` New
   York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
   `session::is_early_close`, regular to 13:00 and post- to 17:00). On a regular chart
   `isfirstbar`/`islastbar` equal their `_regular` forms, on an extended or 24 hour one they mark the

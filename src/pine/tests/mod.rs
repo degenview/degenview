@@ -13,6 +13,8 @@ pub(in crate::pine) mod configured_timeframe;
 #[cfg(feature = "corpus")]
 pub(in crate::pine) mod corpus;
 #[cfg(test)]
+mod forex_session;
+#[cfg(test)]
 pub(in crate::pine) mod language;
 #[cfg(test)]
 mod loop_values;

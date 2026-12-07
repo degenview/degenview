@@ -167,7 +167,7 @@ impl Grid {
     }
 
     /// The trading day whose session is trading at `t_ms` ([`Grid::trades_at`]).
-    pub fn session_day(self, t_ms: i64) -> Option<i64> {
+    pub fn trading_day_at(self, t_ms: i64) -> Option<i64> {
         self.trades_at(t_ms).then(|| self.session_at(t_ms).0)
     }
 
