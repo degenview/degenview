@@ -188,7 +188,7 @@ fn option(ui: &mut Ui, width: f32, switch: &Switch, on: &mut bool) {
     let color = if mark.hovered() {
         theme::text_primary()
     } else {
-        theme::text_tertiary()
+        theme::text_secondary()
     };
     let question = kit::galley(ui, "?", size::SUBHEADLINE, SEMIBOLD, color, HELP);
     ui.painter()
