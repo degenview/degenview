@@ -63,10 +63,18 @@ fn folder_of(scratch: &Scratch, documents: Vec<parse::Fetched>) -> PathBuf {
     folder
 }
 
+/// The providers as they answer without an Alpaca key: Yahoo Finance lists the stocks.
 fn search() -> Arc<Search> {
     Arc::new(|source, query| {
         use degenview_market_core::DataSource;
         let listed: &[&str] = match source {
+            DataSource::Alpaca => {
+                return Err(ProviderError::new(
+                    source,
+                    degenview_market::error::ErrorKind::MissingKey,
+                ));
+            }
+            DataSource::Yahoo => &["AAPL"],
             DataSource::Binance => &["BTCUSDT"],
             DataSource::Okx => &["ETH-USDT"],
             DataSource::Coinbase => &["ETH-USD"],
@@ -860,4 +868,108 @@ fn a_search_that_dies_leaves_the_symbol_unmatched_not_waiting() {
         mappings.status(&wanted[0]),
         &Match::Unmatched(Unmatched::Unreachable)
     );
+}
+
+#[test]
+fn a_stock_without_an_alpaca_key_is_matched_on_yahoo() {
+    let mut matching = Matching::new(search());
+    let ctx = egui::Context::default();
+    let mut mappings = Mappings::default();
+    let wanted = [tv("NASDAQ:AAPL")];
+    wait_until("never matched", || {
+        let answered = mappings.has_answer(&wanted[0]);
+        if !answered {
+            matching.poll(&wanted, &mut mappings, &ctx);
+        }
+        answered
+    });
+    let Match::OtherProvider { market, needs_key } = mappings.status(&wanted[0]) else {
+        panic!("{:?}", mappings.status(&wanted[0]));
+    };
+    assert_eq!(
+        (market.source, market.symbol.as_str()),
+        (degenview_market_core::DataSource::Yahoo, "AAPL")
+    );
+    assert!(needs_key);
+}
+
+/// The import's own matching, through the app's providers, for a layout's worth of US stocks:
+/// without an Alpaca key every one is found on Yahoo Finance, share classes included, and four
+/// searches at a time are not refused.
+#[test]
+#[ignore = "needs the network"]
+fn live_us_stocks_without_an_alpaca_key_match_on_yahoo() {
+    const TICKERS: [&str; 40] = [
+        "NASDAQ:AAPL",
+        "NASDAQ:MSFT",
+        "NASDAQ:NVDA",
+        "NASDAQ:AMZN",
+        "NASDAQ:META",
+        "NASDAQ:GOOGL",
+        "NASDAQ:GOOG",
+        "NASDAQ:TSLA",
+        "NASDAQ:AVGO",
+        "NASDAQ:AMD",
+        "NASDAQ:NFLX",
+        "NASDAQ:COST",
+        "NASDAQ:ADBE",
+        "NASDAQ:INTC",
+        "NASDAQ:QQQ",
+        "NASDAQ:COIN",
+        "NASDAQ:MSTR",
+        "NASDAQ:PLTR",
+        "NASDAQ:HOOD",
+        "NASDAQ:MARA",
+        "NYSE:BRK.B",
+        "NYSE:BF.B",
+        "NYSE:JPM",
+        "NYSE:V",
+        "NYSE:MA",
+        "NYSE:WMT",
+        "NYSE:XOM",
+        "NYSE:KO",
+        "NYSE:DIS",
+        "NYSE:BA",
+        "NYSE:GS",
+        "NYSE:UNH",
+        "NYSE:ORCL",
+        "NYSE:CRM",
+        "NYSE:UBER",
+        "AMEX:SPY",
+        "AMEX:GLD",
+        "AMEX:IWM",
+        "AMEX:XLF",
+        "AMEX:DIA",
+    ];
+    let mut matching = Matching::new(Arc::new(crate::service::search));
+    let ctx = egui::Context::default();
+    let mut mappings = Mappings::default();
+    let wanted: Vec<TvSymbol> = TICKERS.iter().map(|text| tv(text)).collect();
+    let started = std::time::Instant::now();
+    while !wanted.iter().all(|symbol| mappings.has_answer(symbol)) {
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(120),
+            "still searching"
+        );
+        matching.poll(&wanted, &mut mappings, &ctx);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    println!("{} stocks in {:?}", wanted.len(), started.elapsed());
+    let unmatched: Vec<_> = wanted
+        .iter()
+        .filter(|symbol| {
+            !matches!(
+                mappings.status(symbol),
+                Match::OtherProvider { .. } | Match::Exact(_)
+            )
+        })
+        .map(|symbol| (symbol.as_str(), mappings.status(symbol).clone()))
+        .collect();
+    assert!(unmatched.is_empty(), "{unmatched:#?}");
+    for (text, name) in [("NYSE:BRK.B", "BRK-B"), ("NYSE:BF.B", "BF-B")] {
+        let market = mappings.market(&tv(text)).expect(text);
+        if market.source == degenview_market_core::DataSource::Yahoo {
+            assert_eq!(market.symbol, name);
+        }
+    }
 }

@@ -22672,6 +22672,10 @@ msgstr "Ни одному из его символов не сопоставле
 msgid "Not found on any exchange"
 msgstr "Не найден ни на одной бирже"
 
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try an Alpaca key"
+msgstr "Нет на Yahoo; попробуйте Alpaca"
+
 #: src/ui/tradingview/result.rs
 msgid "Nothing Was Added"
 msgstr "Ничего не добавлено"
@@ -22691,6 +22695,14 @@ msgstr "Открыть макет"
 #: src/ui/tradingview/choose.rs
 msgid "Other exchange"
 msgstr "Другая биржа"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Other provider"
+msgstr "Другой поставщик"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
+msgstr "Без ключа Alpaca акции США сопоставляются с Yahoo Finance, которому ключ не нужен. Добавьте ключ Alpaca в настройках, чтобы строить их графики по собственному потоку Alpaca."
 
 #: src/ui/tradingview/words.rs
 msgid "This perpetual or future isn’t available"
@@ -22723,10 +22735,6 @@ msgstr "Искать снова"
 #: src/ui/tradingview/result.rs
 msgid "Some things couldn’t be added"
 msgstr "Кое-что не удалось добавить"
-
-#: src/ui/tradingview/words.rs
-msgid "Stocks need an Alpaca key (Settings)"
-msgstr "Для акций нужен ключ Alpaca (в настройках)"
 
 #: src/ui/tradingview/words.rs
 msgid "Text of {count} drawing is shortened"

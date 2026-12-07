@@ -114,6 +114,11 @@ most of its drawings were made on.
   stays unmatched, with Search Again. A match the search made can be changed or skipped, one the
   user made changed or reset (`ui::kit::matching` draws these rows and the CoinMarketCap import's).
   Nothing is dropped for being unreadable: every stored chart keeps its grid place.
+  A US stock (`NASDAQ:AAPL`, `NYSE:BRK.B`) goes to Alpaca first; when Alpaca has no key, or does not
+  list the ticker, the same ticker is asked of Yahoo Finance (badge "Other provider"; a share class is
+  written with a hyphen there, `BRK.B` is `BRK-B`: `symbol::keyless_stock_name`). Alpaca not
+  answering (a key that is saved but the network fails) is not replaced: the symbol is unreachable.
+  Only when Yahoo does not list it either, and Alpaca had no key, does the row read "Not on Yahoo Finance; try an Alpaca key" (`Unmatched::NeedsKey`). The list says once that stocks were matched on Yahoo for want of a key.
 - **Grids** (`model::tradingview::grid`): the web app's own arrangement table; `h` is side by side,
   `v` stacked. DegenView grids are columns, so a chart spanning columns sits in the first. Every
   column fills the grid's height, and an import starts with equal widths and heights.
@@ -188,6 +193,12 @@ most of its drawings were made on.
 Everything left out is listed per item in the preview (`LeftOut`). So are drawings that come over
 but are not on the screen when the layout opens: those hidden in TradingView (`visible: false`) and
 those it limits to other intervals than the chart's.
+
+## Not built
+
+- Stocks on non-US exchanges (`XETR:SAP`, `LSE:VOD`) are not matched to Yahoo's suffixed tickers
+  (`SAP.DE`, `VOD.L`): the Yahoo venue keeps only US stocks and ETFs (`wire::is_us_stock`; other
+  currencies and trading grids are dropped), so such a ticker would never be listed.
 
 ## Layering
 

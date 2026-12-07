@@ -76,7 +76,7 @@ pub fn unmatched(why: Unmatched) -> &'static str {
         Unmatched::Venue => tr!("No exchange here lists it"),
         Unmatched::NotFound => tr!("Not found on any exchange"),
         Unmatched::Expression => tr!("A formula, not a single market"),
-        Unmatched::NeedsKey => tr!("Stocks need an Alpaca key (Settings)"),
+        Unmatched::NeedsKey => tr!("Not on Yahoo Finance; try an Alpaca key"),
         Unmatched::Unreachable => tr!("Couldn\u{2019}t reach the exchanges"),
     }
 }

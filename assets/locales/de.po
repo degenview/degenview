@@ -21025,6 +21025,10 @@ msgstr "Keinem der Charts ist ein Markt zugeordnet, daher wird das Layout nicht 
 msgid "Not found on any exchange"
 msgstr "An keiner Börse gefunden"
 
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try an Alpaca key"
+msgstr "Nicht bei Yahoo; Alpaca probieren"
+
 #: src/ui/tradingview/result.rs
 msgid "Nothing Was Added"
 msgstr "Nichts hinzugefügt"
@@ -21044,6 +21048,14 @@ msgstr "Layout öffnen"
 #: src/ui/tradingview/choose.rs
 msgid "Other exchange"
 msgstr "Andere Börse"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Other provider"
+msgstr "Anderer Anbieter"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
+msgstr "Ohne Alpaca-Schlüssel werden US-Aktien bei Yahoo Finance zugeordnet, das keinen braucht. Füge in den Einstellungen einen Alpaca-Schlüssel hinzu, um sie stattdessen mit Alpacas eigenem Feed darzustellen."
 
 #: src/ui/tradingview/words.rs
 msgid "This perpetual or future isn’t available"
@@ -21076,10 +21088,6 @@ msgstr "Erneut suchen"
 #: src/ui/tradingview/result.rs
 msgid "Some things couldn’t be added"
 msgstr "Manches konnte nicht hinzugefügt werden"
-
-#: src/ui/tradingview/words.rs
-msgid "Stocks need an Alpaca key (Settings)"
-msgstr "Aktien benötigen einen Alpaca-Schlüssel (Einstellungen)"
 
 #: src/ui/tradingview/words.rs
 msgid "Text of {count} drawing is shortened"

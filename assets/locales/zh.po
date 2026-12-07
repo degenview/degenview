@@ -20822,6 +20822,9 @@ msgstr "其中没有任何图表匹配到市场，因此不导入"
 msgid "Not found on any exchange"
 msgstr "所有交易所均未找到"
 
+msgid "Not on Yahoo Finance; try an Alpaca key"
+msgstr "Yahoo Finance 上没有；试试 Alpaca 密钥"
+
 msgid "Nothing Was Added"
 msgstr "未添加任何内容"
 
@@ -20836,6 +20839,12 @@ msgstr "打开布局"
 
 msgid "Other exchange"
 msgstr "其他交易所"
+
+msgid "Other provider"
+msgstr "其他数据源"
+
+msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
+msgstr "没有 Alpaca 密钥时，美国股票会匹配到无需密钥的 Yahoo Finance。在设置中添加 Alpaca 密钥，即可改用 Alpaca 自己的数据源绘制图表。"
 
 msgid "This perpetual or future isn’t available"
 msgstr "不支持该永续合约或期货"
@@ -20860,9 +20869,6 @@ msgstr "重新搜索"
 
 msgid "Some things couldn’t be added"
 msgstr "部分内容无法添加"
-
-msgid "Stocks need an Alpaca key (Settings)"
-msgstr "股票需要 Alpaca 密钥（设置）"
 
 msgid "Text of {count} drawing is shortened"
 msgid_plural "Text of {count} drawings is shortened"
