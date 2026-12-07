@@ -142,6 +142,10 @@ pub struct PersistedWorkspace {
     pub charts: Vec<PersistedChart>,
     pub columns: Vec<ChartColumn>,
     pub focused: Option<u64>,
+    /// The id the tab's next chart or column gets. Saved because a removed chart's id is gone from
+    /// `charts` but not from what refers to it. Rows from before this field have 0.
+    #[serde(default)]
+    pub next_id: u64,
     /// Which parts of horizontal navigation the charts share. Rows from before linked charts
     /// have none and open linked, the default.
     #[serde(default)]
@@ -478,6 +482,7 @@ impl ChartWorkspace {
             charts,
             columns,
             focused,
+            next_id,
             sync,
             active_view,
             custom_title,
@@ -516,13 +521,17 @@ impl ChartWorkspace {
             .into_iter()
             .map(|saved| Chart::restored(saved, timeframe, ctx))
             .collect();
-        workspace.next_id = workspace
-            .charts
-            .iter()
-            .map(|chart| chart.id)
-            .max()
-            .map_or(1, |max| max + 1);
         let chart_ids: Vec<u64> = workspace.charts.iter().map(|chart| chart.id).collect();
+        // A row from before the counter was saved has only its charts to go by, and the script
+        // alerts still bound to one that was removed.
+        let alerted: Vec<u64> = lock(&workspace.store)
+            .pine_subscriptions()
+            .iter()
+            .filter(|alert| alert.workspace_id == Some(id))
+            .map(|alert| alert.chart_id)
+            .collect();
+        workspace.reserve_ids(next_id.checked_sub(1));
+        workspace.reserve_ids(chart_ids.iter().copied().chain(alerted));
         workspace.columns = resolved_columns(Some(&columns), &chart_ids, &mut workspace.next_id);
         if workspace
             .focused
@@ -1193,6 +1202,7 @@ mod tests {
             ],
             columns: vec![ChartColumn::new(10, vec![1]), ChartColumn::new(11, vec![2])],
             focused: Some(2),
+            next_id: 5,
             sync: ChartSyncSettings {
                 timeframe: true,
                 relinked: false,

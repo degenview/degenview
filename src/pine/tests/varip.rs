@@ -60,7 +60,7 @@ pub(super) fn live_run(
     )
     .expect("valid script")
     // As the chart does: candles with gaps do not tell their own length.
-    .with_timeframe_seconds(60.0);
+    .with_timeframe(degenview_market_core::Timeframe::MINUTE_1);
     let last = |update: &crate::pine::runtime::execution::ExecutionUpdate| -> Vec<f64> {
         assert!(update.error.is_none(), "{:?}", update.error);
         update

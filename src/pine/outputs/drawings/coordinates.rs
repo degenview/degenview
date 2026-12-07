@@ -9,6 +9,7 @@ use crate::pine::outputs::{MISSING_INDEX, index_is_known, price_is_known};
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
+use degenview_market_core::market::bucket::Calendar;
 
 pub(super) fn is_time_anchored(bound: &HashMap<String, RuntimeValue>) -> bool {
     bound.get("xloc").and_then(RuntimeValue::text_value) == Some("xloc.bar_time")
@@ -32,45 +33,55 @@ pub(super) fn y_value(value: &RuntimeValue) -> f64 {
     value.number().unwrap_or(f64::NAN)
 }
 
-/// The newest bar of a run, closed or still forming.
-#[derive(Clone, Copy)]
-struct Newest {
-    index: i64,
-    open: i64,
-    /// The first millisecond after it, as `time_close` reads.
-    end: i64,
+/// The bars of a run as a time is placed on them: TradingView puts it on the first bar that opens
+/// at or after it. Past the data the bars are the market's, counted on its calendar, so a stock's
+/// nights, weekends and holidays are none.
+struct TimeAxis<'a> {
+    /// The open times of the closed bars, oldest first.
+    closed: &'a [RuntimeValue],
+    /// The index and open time of the newest bar, closed or still forming.
+    newest: (i64, i64),
+    /// `None` for bars that follow no calendar, a price-based chart's or those of a length that is
+    /// no timeframe: ahead of the data they follow on from each other.
+    calendar: Option<Calendar>,
+    bar_seconds: f64,
 }
 
-/// The bar index `millis` falls on, given the open times of the closed bars, oldest first, and the
-/// newest bar. A time before the first bar or after the newest one ends is counted on from there in
-/// bar lengths.
-fn index_for_time(
-    millis: i64,
-    closed: &[RuntimeValue],
-    newest: Option<Newest>,
-    bar_seconds: f64,
-) -> i64 {
-    let step = (bar_seconds * 1000.0).round() as i64;
-    if let Some(newest) = newest
-        && millis >= newest.open
-    {
-        if millis < newest.end || step <= 0 {
-            return newest.index;
+impl TimeAxis<'_> {
+    /// When the bar stamped `open` starts to trade.
+    fn opens_at(&self, open: i64) -> i64 {
+        self.calendar
+            .map_or(open, |calendar| calendar.opens_at(open))
+    }
+
+    /// Bars from the one stamped `open` to the first that opens at or after `millis`.
+    fn bars_to_reach(&self, open: i64, millis: i64) -> i64 {
+        match self.calendar {
+            Some(calendar) => calendar.bars_to_reach(open, millis),
+            None => {
+                let step = ((self.bar_seconds * 1000.0).round() as i64).max(1);
+                let ahead = millis.saturating_sub(open);
+                ahead.div_euclid(step) + i64::from(ahead.rem_euclid(step) > 0)
+            }
         }
-        return newest.index + 1 + (millis - newest.end) / step;
     }
-    let started =
-        closed.partition_point(|time| time.int_value().is_some_and(|time| time <= millis));
-    if started > 0 {
-        return started as i64 - 1;
-    }
-    let first = closed
-        .first()
-        .and_then(RuntimeValue::int_value)
-        .or_else(|| newest.map(|newest| newest.open));
-    match first {
-        Some(first) if step > 0 => -(((first - millis) as f64 / step as f64).ceil() as i64),
-        _ => 0,
+
+    /// The bar index `millis` falls on.
+    fn index(&self, millis: i64) -> i64 {
+        let (newest, open) = self.newest;
+        if millis > self.opens_at(open) {
+            return newest.saturating_add(self.bars_to_reach(open, millis));
+        }
+        let earlier = self.closed.partition_point(|bar| {
+            bar.int_value()
+                .is_some_and(|bar| self.opens_at(bar) < millis)
+        });
+        if earlier > 0 {
+            return earlier as i64;
+        }
+        // At or before the first bar's open: counted back from it.
+        let first = self.closed.first().and_then(RuntimeValue::int_value);
+        self.bars_to_reach(first.unwrap_or(open), millis)
     }
 }
 
@@ -79,33 +90,35 @@ fn index_for_time(
 /// draws an output reads bar indexes. Done as the output is read, so a time that was ahead of the
 /// script when it drew lands on its bar once that bar is there.
 ///
-/// `forming` is the open and end of a bar that has not closed: no history has it yet.
+/// `forming` is the open of a bar that has not closed: no history has it yet.
 pub fn place_by_time(
     output: &mut VisualOutput,
     state: &RuntimeState,
-    forming: Option<(i64, i64)>,
+    forming: Option<i64>,
+    calendar: Option<Calendar>,
     bar_seconds: f64,
 ) {
-    let times = state.histories.get("time").map_or(&[][..], |times| times);
-    let last = |name: &str| state.histories.get(name)?.last()?.int_value();
-    let closed = times.len() as i64;
+    let closed = state.histories.get("time").map_or(&[][..], |times| times);
     let newest = match forming {
-        Some((open, end)) => Some(Newest {
-            index: closed,
-            open,
-            end,
-        }),
-        None => last("time")
-            .zip(last("time_close"))
-            .map(|(open, end)| Newest {
-                index: closed - 1,
-                open,
-                end,
-            }),
+        Some(open) => Some((closed.len() as i64, open)),
+        None => closed
+            .last()
+            .and_then(RuntimeValue::int_value)
+            .map(|open| (closed.len() as i64 - 1, open)),
+    };
+    // A run with no bar has nothing to place a time on.
+    let Some(newest) = newest else {
+        return;
+    };
+    let axis = TimeAxis {
+        closed,
+        newest,
+        calendar,
+        bar_seconds,
     };
     let place = |x: &mut i64| {
         if index_is_known(*x) {
-            *x = index_for_time(*x, times, newest, bar_seconds);
+            *x = axis.index(*x);
         }
     };
     for line in output.lines.iter_mut().filter(|line| line.time_anchored) {
