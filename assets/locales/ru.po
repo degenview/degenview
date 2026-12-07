@@ -24135,42 +24135,10 @@ msgstr "Торговые дни"
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr "День — это торговый день: с 17:00 до 17:00 по времени Нью-Йорка."
 
-#: src/ui/workspace/toolbar.rs
-msgid "1 chart"
-msgstr "1 график"
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize charts"
+msgstr "Изменить размер графиков"
 
-#: src/ui/workspace/toolbar.rs
-msgid "2 charts"
-msgstr "2 графика"
-
-#: src/ui/workspace/toolbar.rs
-msgid "3 charts"
-msgstr "3 графика"
-
-#: src/ui/workspace/toolbar.rs
-msgid "4 charts"
-msgstr "4 графика"
-
-#: src/ui/workspace/toolbar.rs
-msgid "5 charts"
-msgstr "5 графиков"
-
-#: src/ui/workspace/toolbar.rs
-msgid "6 charts"
-msgstr "6 графиков"
-
-#: src/model/chart/context/mod.rs
-msgid "Close chart"
-msgstr "Закрыть график"
-
-#: src/model/chart/context/mod.rs
-msgid "Duplicate chart"
-msgstr "Дублировать график"
-
-#: src/ui/workspace/toolbar.rs
-msgid "Select grid layout"
-msgstr "Выбрать сетку графиков"
-
-#: src/ui/workspace/toolbar.rs
-msgid "Sync Symbol"
-msgstr "Синхр. символ"
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize columns"
+msgstr "Изменить ширину столбцов"

@@ -10,7 +10,9 @@
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
   per tab/window.
 - Layout dirty state is a `LayoutSnapshot` fingerprint, not a flag: timeframe, chart configs,
-  columns; not zoom, drawings, replay, market data. Autosave layouts also write on drawing-only
+  columns and the sizes someone dragged (empty for an even grid, so drawing a tab never changes it);
+  not zoom, drawings, replay, market data. With one layout open in two tabs the later save wins,
+  sizes included. Autosave layouts also write on drawing-only
   edits (`ChartWorkspace::drawings_dirty`) so drawings reach iCloud Sync; the toolbar's unsaved
   state ignores them. `store::chart::saved_view` owns the library, the workspace the active layout. Named
   layouts autosave after two seconds and flush before switch/quit; Unnamed never autosaves.

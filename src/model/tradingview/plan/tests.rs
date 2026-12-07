@@ -196,7 +196,7 @@ fn a_chart_left_out_leaves_no_hole_in_the_grid() {
     mappings.skip(&symbol("BINANCE:BTCUSDT"));
     let layout = built(&mappings).layouts.remove(0);
     assert_eq!(layout.columns.len(), 1);
-    assert_eq!(layout.columns[0].chart_ids, [layout.charts[0].id]);
+    assert_eq!(layout.columns[0].chart_ids(), [layout.charts[0].id]);
 }
 
 #[test]

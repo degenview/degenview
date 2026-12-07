@@ -34,9 +34,6 @@ fn view(id: u64, unlinked: bool) -> SavedView {
         last_opened_at_ms: None,
         autosave: None,
         sync,
-        sync_symbol: false,
-        column_weights: None,
-        row_weights: None,
     }
 }
 

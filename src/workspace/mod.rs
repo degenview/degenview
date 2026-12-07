@@ -10,7 +10,7 @@ use crate::model::drawings::synced::SyncedDrawing;
 use crate::model::tab::link::LinkColor;
 use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{ChartColumn, ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
+use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
@@ -27,6 +27,7 @@ use alerts::AlertUi;
 use chart::context::ContextState;
 use chart::snapshot::SnapshotState;
 use chart::{Chart, displayed_candles};
+use degenview_chart_core::grid::{ChartColumn, resolved as resolved_columns};
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
 use drawing::is_lockable;
@@ -145,19 +146,6 @@ pub struct PersistedWorkspace {
     /// have none and open linked, the default.
     #[serde(default)]
     pub sync: ChartSyncSettings,
-    /// Whether changing the market on one chart switches all other market charts in this tab.
-    #[serde(default)]
-    pub sync_symbol: bool,
-    /// Normalized column width weights (sum = 1.0).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub column_weights: Vec<f32>,
-    /// Normalized row height weights per column id.
-    #[serde(
-        default,
-        skip_serializing_if = "HashMap::is_empty",
-        deserialize_with = "deserialize_row_weights"
-    )]
-    pub row_weights: HashMap<u64, Vec<f32>>,
     /// The saved layout this tab has open, so a restart shows its name again instead of
     /// "Unnamed". Rows from before this field, and tabs on no layout, have none.
     #[serde(default)]
@@ -226,21 +214,6 @@ impl UnsavedBase {
     }
 }
 
-/// Deserializes `HashMap<u64, Vec<f32>>` via string keys, so buffered JSON (which does not
-/// always parse integer map keys) restores non-empty `row_weights`.
-fn deserialize_row_weights<'de, D>(deserializer: D) -> Result<HashMap<u64, Vec<f32>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let raw = HashMap::<String, Vec<f32>>::deserialize(deserializer)?;
-    let mut weights = HashMap::with_capacity(raw.len());
-    for (key, value) in raw {
-        let column_id = key.parse::<u64>().map_err(serde::de::Error::custom)?;
-        weights.insert(column_id, value);
-    }
-    Ok(weights)
-}
-
 impl crate::store::Document for PersistedWorkspace {
     fn document_id(&self) -> String {
         self.id.to_string()
@@ -256,11 +229,6 @@ pub struct ChartWorkspace {
     columns: Vec<ChartColumn>,
     /// Which parts of horizontal navigation the charts share. Saved with the layout.
     sync: ChartSyncSettings,
-    /// Whether changing one chart's market switches every other market chart in the tab.
-    pub(crate) sync_symbol: bool,
-    /// Normalized column width weights (sum = 1.0), and row weights per column id.
-    pub column_weights: Vec<f32>,
-    pub row_weights: HashMap<u64, Vec<f32>>,
     /// Carries one chart's navigation to the others of this workspace, and no further.
     sync_hub: SyncHub,
     focused: Option<u64>,
@@ -330,7 +298,9 @@ pub struct ChartWorkspace {
     /// The drawings this tab shares between charts.
     shared: drawing::shared::SharedDrawings,
     /// The chart drag in progress over the grid: where it would land, and the new-column preview.
-    grid_drag: ui::workspace::grid_drop::GridDrag,
+    grid_drag: ui::workspace::grid::drop::GridDrag,
+    /// The edge of the grid being dragged, if any.
+    grid_resize: Option<ui::workspace::grid::splitter::EdgeDrag>,
     /// Choosing what a content tool places: the picture that waits, the sheet, the worker.
     content: drawing::content::ContentFlow,
     /// The TradingView import, while its sheet is open.
@@ -417,9 +387,6 @@ impl ChartWorkspace {
             charts: Vec::new(),
             columns: Vec::new(),
             sync: ChartSyncSettings::default(),
-            sync_symbol: false,
-            column_weights: Vec::new(),
-            row_weights: HashMap::new(),
             sync_hub: SyncHub::default(),
             focused: None,
             next_id: 1,
@@ -459,7 +426,8 @@ impl ChartWorkspace {
             link_state: Default::default(),
             layout: LayoutSession::default(),
             shared: Default::default(),
-            grid_drag: ui::workspace::grid_drop::GridDrag::default(),
+            grid_drag: ui::workspace::grid::drop::GridDrag::default(),
+            grid_resize: None,
             content: drawing::content::ContentFlow::default(),
             tradingview: None,
         }
@@ -489,7 +457,7 @@ impl ChartWorkspace {
         let chart = workspace.new_chart(chart_id, symbol, source, ctx);
         workspace.charts.push(chart);
         let chart_ids = [chart_id];
-        workspace.columns = ChartColumn::resolved(None, &chart_ids, &mut workspace.next_id);
+        workspace.columns = resolved_columns(None, &chart_ids, &mut workspace.next_id);
         workspace.focused = Some(chart_id);
         workspace.set_baseline();
         workspace
@@ -511,9 +479,6 @@ impl ChartWorkspace {
             columns,
             focused,
             sync,
-            sync_symbol,
-            column_weights,
-            row_weights,
             active_view,
             custom_title,
             link,
@@ -541,9 +506,6 @@ impl ChartWorkspace {
         );
         workspace.watchlist_pane.set_visible(watchlist_visible);
         workspace.sync = sync;
-        workspace.sync_symbol = sync_symbol;
-        workspace.column_weights = column_weights;
-        workspace.row_weights = row_weights;
         workspace.focused = focused;
         workspace.custom_title = custom_title.filter(|title| !title.trim().is_empty());
         workspace.link = link;
@@ -561,8 +523,7 @@ impl ChartWorkspace {
             .max()
             .map_or(1, |max| max + 1);
         let chart_ids: Vec<u64> = workspace.charts.iter().map(|chart| chart.id).collect();
-        workspace.columns =
-            ChartColumn::resolved(Some(&columns), &chart_ids, &mut workspace.next_id);
+        workspace.columns = resolved_columns(Some(&columns), &chart_ids, &mut workspace.next_id);
         if workspace
             .focused
             .is_none_or(|id| !workspace.charts.iter().any(|c| c.id == id))
@@ -1238,9 +1199,6 @@ mod tests {
                 horizontal_position: true,
                 horizontal_zoom: false,
             },
-            sync_symbol: true,
-            column_weights: vec![0.65, 0.35],
-            row_weights: HashMap::new(),
             active_view: Some(42),
             custom_title: Some("Earnings".into()),
             link: Some(LinkColor::Orange),

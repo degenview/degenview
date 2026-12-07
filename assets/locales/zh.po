@@ -22191,42 +22191,10 @@ msgstr "交易日"
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr "一天指交易日，按纽约时间从 17:00 到次日 17:00。"
 
-#: src/ui/workspace/toolbar.rs
-msgid "1 chart"
-msgstr "1 个图表"
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize charts"
+msgstr "调整图表大小"
 
-#: src/ui/workspace/toolbar.rs
-msgid "2 charts"
-msgstr "2 个图表"
-
-#: src/ui/workspace/toolbar.rs
-msgid "3 charts"
-msgstr "3 个图表"
-
-#: src/ui/workspace/toolbar.rs
-msgid "4 charts"
-msgstr "4 个图表"
-
-#: src/ui/workspace/toolbar.rs
-msgid "5 charts"
-msgstr "5 个图表"
-
-#: src/ui/workspace/toolbar.rs
-msgid "6 charts"
-msgstr "6 个图表"
-
-#: src/model/chart/context/mod.rs
-msgid "Close chart"
-msgstr "关闭图表"
-
-#: src/model/chart/context/mod.rs
-msgid "Duplicate chart"
-msgstr "复制图表"
-
-#: src/ui/workspace/toolbar.rs
-msgid "Select grid layout"
-msgstr "选择网格布局"
-
-#: src/ui/workspace/toolbar.rs
-msgid "Sync Symbol"
-msgstr "同步品种"
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize columns"
+msgstr "调整列宽"

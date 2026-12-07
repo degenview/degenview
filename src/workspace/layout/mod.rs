@@ -12,8 +12,9 @@ use super::{ChartWorkspace, PersistedChart, PersistedWorkspace, UnsavedBase};
 use crate::clock::now_ms;
 use crate::model::drawings::synced::SyncedDrawing;
 use crate::model::watchlist::new_id;
-use crate::model::{ChartColumn, ChartConfig, LayoutSnapshot, SavedView};
+use crate::model::{ChartConfig, LayoutSnapshot, SavedView};
 use crate::ui::workspace::layout_prompts::{self, NameOutcome, NamePrompt, UnsavedChoice};
+use degenview_chart_core::grid;
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -50,9 +51,6 @@ impl ChartWorkspace {
             columns: self.columns.clone(),
             focused: self.focused,
             sync: self.sync,
-            sync_symbol: self.sync_symbol,
-            column_weights: self.column_weights.clone(),
-            row_weights: self.row_weights.clone(),
             active_view: self.layout.active_view_id,
             custom_title: self.custom_title.clone(),
             link: self.link,
@@ -115,12 +113,10 @@ impl ChartWorkspace {
             columns: self
                 .columns
                 .iter()
-                .map(|column| column.chart_ids.clone())
+                .map(|column| column.chart_ids().to_vec())
                 .collect(),
+            sizes: grid::sizes(&self.columns),
             sync: self.sync,
-            sync_symbol: self.sync_symbol,
-            column_weights: self.column_weights.clone(),
-            row_weights: self.row_weights.clone(),
         }
     }
 
@@ -348,17 +344,6 @@ impl ChartWorkspace {
             last_opened_at_ms,
             autosave,
             sync: persisted.sync,
-            sync_symbol: persisted.sync_symbol,
-            column_weights: if persisted.column_weights.is_empty() {
-                None
-            } else {
-                Some(persisted.column_weights)
-            },
-            row_weights: if persisted.row_weights.is_empty() {
-                None
-            } else {
-                Some(persisted.row_weights)
-            },
         }
     }
 
@@ -486,6 +471,7 @@ impl ChartWorkspace {
         self.script_popover = None;
         self.overlay_popover = None;
         self.removing_chart = None;
+        self.grid_resize = None;
     }
 
     /// Rebuilds the workspace from a saved layout; the one place a layout is applied.
@@ -503,16 +489,12 @@ impl ChartWorkspace {
             .max()
             .map_or(1, |max| max + 1);
         let chart_ids: Vec<u64> = self.charts.iter().map(|chart| chart.id).collect();
-        self.columns =
-            ChartColumn::resolved(view.columns.as_deref(), &chart_ids, &mut self.next_id);
+        self.columns = grid::resolved(view.columns.as_deref(), &chart_ids, &mut self.next_id);
         self.focused = self.charts.first().map(|chart| chart.id);
         self.replay.forget_source_chart();
         // The saved charts already carry the timeframes that go with these settings.
         self.sync = view.sync;
-        self.sync_symbol = view.sync_symbol;
         self.sync_hub.reset();
-        self.column_weights = view.column_weights.clone().unwrap_or_default();
-        self.row_weights = view.row_weights.clone().unwrap_or_default();
         self.drop_rulers();
         self.forget_replaced_charts();
         self.layout.active_view_id = Some(view.id);

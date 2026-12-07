@@ -4,7 +4,8 @@
 //! Mirrors the Swift `SavedView`, with `Decimal`→`f64`/`UUID`→`u64`/`Date`→epoch-ms. Swift's
 //! `tickers` + `tickerConfigs` collapse into one `charts` list (each chart carries its symbol).
 
-use crate::model::{ChartColumn, PersistedChart};
+use crate::model::PersistedChart;
+use degenview_chart_core::grid::ChartColumn;
 use degenview_market_core::Timeframe;
 use serde::{Deserialize, Serialize};
 
@@ -31,40 +32,6 @@ pub struct SavedView {
     /// Which parts of horizontal navigation the charts share. Older rows have none and open linked, the default.
     #[serde(default)]
     pub sync: crate::model::ChartSyncSettings,
-    /// Whether changing one chart's market switches every other market chart in the tab.
-    #[serde(default)]
-    pub sync_symbol: bool,
-    /// Normalized column width weights (sum = 1.0).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub column_weights: Option<Vec<f32>>,
-    /// Normalized row height weights per column id.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "deserialize_row_weights"
-    )]
-    pub row_weights: Option<std::collections::HashMap<u64, Vec<f32>>>,
-}
-
-/// Deserializes `Option<HashMap<u64, Vec<f32>>>` via string keys, matching
-/// `PersistedWorkspace`'s handling of integer-keyed maps.
-fn deserialize_row_weights<'de, D>(
-    deserializer: D,
-) -> Result<Option<std::collections::HashMap<u64, Vec<f32>>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let Some(raw) =
-        Option::<std::collections::HashMap<String, Vec<f32>>>::deserialize(deserializer)?
-    else {
-        return Ok(None);
-    };
-    let mut weights = std::collections::HashMap::with_capacity(raw.len());
-    for (key, value) in raw {
-        let column_id = key.parse::<u64>().map_err(serde::de::Error::custom)?;
-        weights.insert(column_id, value);
-    }
-    Ok(Some(weights))
 }
 
 #[cfg(test)]
@@ -110,9 +77,6 @@ mod tests {
                 horizontal_position: true,
                 horizontal_zoom: false,
             },
-            sync_symbol: false,
-            column_weights: None,
-            row_weights: None,
         }
     }
 

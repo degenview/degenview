@@ -129,10 +129,8 @@ mod tests {
                 overlays: Default::default(),
             }],
             columns: vec![vec![1]],
+            sizes: Vec::new(),
             sync: Default::default(),
-            sync_symbol: false,
-            column_weights: Vec::new(),
-            row_weights: Default::default(),
         }
     }
 

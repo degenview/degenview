@@ -592,7 +592,6 @@ fn pill_span(card: &ChartCard, width: f32) -> (f32, f32) {
                             &[],
                             &mut said,
                             1,
-                            false,
                         );
                     });
             });
@@ -760,7 +759,6 @@ fn stock_header_frame(
                 &[],
                 &mut ChartCardAction::default(),
                 1,
-                false,
             );
         }));
     }
@@ -837,7 +835,6 @@ fn a_forex_pairs_change_is_written_to_the_places_it_is_quoted_in() {
             &[],
             &mut ChartCardAction::default(),
             1,
-            false,
         );
     });
     let words = Screen::words(&output);
@@ -914,7 +911,6 @@ fn a_late_markets_header_always_says_so() {
                     &[],
                     &mut ChartCardAction::default(),
                     1,
-                    false,
                 );
             }));
         }
@@ -953,7 +949,6 @@ fn a_late_markets_header_words_explain_themselves() {
                 &[],
                 &mut ChartCardAction::default(),
                 1,
-                false,
             );
         })
     };
@@ -1014,7 +1009,6 @@ fn only_a_cmc_series_writes_its_value_under_the_title() {
                 &[],
                 &mut ChartCardAction::default(),
                 1,
-                false,
             );
         });
         let series = !cmc::is_latest(symbol);

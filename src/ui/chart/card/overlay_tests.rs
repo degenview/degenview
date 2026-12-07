@@ -276,7 +276,7 @@ fn crosshair_at(_chart: &Harness, x_fraction: f64) -> CrosshairInfo {
 /// Seconds between two frames while the pointer rests, so a tooltip's delay passes in a few.
 const TICK: f64 = 0.2;
 
-/// One frame of a chart in a workspace: what `workspace/grid.rs` does with the chart's answer. A
+/// One frame of a chart in a workspace: what `workspace/grid/mod.rs` does with the chart's answer. A
 /// pointer on the card freezes the crosshair where it was; a pointer the plot sees moves it; and
 /// with neither the crosshair is gone. Returns whether the card's market was named and what the
 /// chart reported.
@@ -760,7 +760,6 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
                         &[],
                         &mut said,
                         1,
-                        false,
                     );
                     let mut drawing = DrawingFrame::new(&[], crate::model::Tool::Cursor, None, 1)
                         .with_view(Timeframe::HOUR_1, false);

@@ -22460,42 +22460,10 @@ msgstr "Handelstage"
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr "Ein Tag ist der Handelstag, von 17:00 bis 17:00 Uhr in New York."
 
-#: src/ui/workspace/toolbar.rs
-msgid "1 chart"
-msgstr "1 Chart"
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize charts"
+msgstr "Charts in der Größe ändern"
 
-#: src/ui/workspace/toolbar.rs
-msgid "2 charts"
-msgstr "2 Charts"
-
-#: src/ui/workspace/toolbar.rs
-msgid "3 charts"
-msgstr "3 Charts"
-
-#: src/ui/workspace/toolbar.rs
-msgid "4 charts"
-msgstr "4 Charts"
-
-#: src/ui/workspace/toolbar.rs
-msgid "5 charts"
-msgstr "5 Charts"
-
-#: src/ui/workspace/toolbar.rs
-msgid "6 charts"
-msgstr "6 Charts"
-
-#: src/model/chart/context/mod.rs
-msgid "Close chart"
-msgstr "Chart schließen"
-
-#: src/model/chart/context/mod.rs
-msgid "Duplicate chart"
-msgstr "Chart duplizieren"
-
-#: src/ui/workspace/toolbar.rs
-msgid "Select grid layout"
-msgstr "Rasterlayout auswählen"
-
-#: src/ui/workspace/toolbar.rs
-msgid "Sync Symbol"
-msgstr "Symbol synchronisieren"
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize columns"
+msgstr "Spaltenbreite ändern"

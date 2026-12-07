@@ -102,7 +102,6 @@ impl ChartWorkspace {
                 .charts
                 .iter()
                 .any(|chart| chart.is_market() && chart.source != DataSource::CoinMarketCap),
-            sync_symbol: self.sync_symbol,
             snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu {
                 busy: self.snapshot_busy(),
                 working: self.snapshot_working(),
@@ -143,8 +142,6 @@ impl ChartWorkspace {
                 ToolbarAction::SetChartType(chart_type) => {
                     self.set_focused_chart_type(chart_type);
                 }
-                ToolbarAction::ApplyGridPreset(preset) => self.apply_grid_preset(preset, ctx),
-                ToolbarAction::ToggleSyncSymbol => self.toggle_sync_symbol(ctx),
                 ToolbarAction::OpenChartSettings => self.open_focused_chart_settings(),
                 ToolbarAction::ToggleReplay => self.toggle_replay(),
                 ToolbarAction::CreateAlert => self.create_alert_for_focused_chart(),
@@ -201,18 +198,6 @@ impl ChartWorkspace {
     fn toggle_favorite_timeframe(&self, timeframe: Timeframe) {
         if let Ok(store) = self.store.lock() {
             let _ = store.toggle_favorite_timeframe(timeframe);
-        }
-    }
-
-    /// Turns symbol sync on or off. Turning it on immediately puts every other market chart on
-    /// the focused chart's market, leaving each chart's timeframe alone.
-    fn toggle_sync_symbol(&mut self, ctx: &egui::Context) {
-        self.sync_symbol = !self.sync_symbol;
-        if self.sync_symbol
-            && let Some(chart) = self.focused_market_chart()
-        {
-            let (chart_id, item) = (chart.id, self.favorite_item(chart));
-            self.sync_other_market_charts(chart_id, &item, ctx);
         }
     }
 

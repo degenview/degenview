@@ -162,7 +162,6 @@ fn icon_for(item: &Item) -> Option<Icon> {
     Some(match item.command.as_ref()? {
         Command::CopyPrice => Icon::CopyDoc,
         Command::Paste => Icon::Clipboard,
-        Command::DuplicateChart => Icon::CopyDoc,
         Command::AddAlert => Icon::Bell,
         Command::QuickOrder(order) => match order.side {
             PaperOrderSide::Sell => Icon::ArrowDown,
@@ -189,7 +188,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::ToggleIndicator(_) => Icon::Eye,
         Command::IndicatorSettings(_) | Command::OpenStatusSettings => Icon::Sliders,
         Command::IndicatorSource(_) => Icon::Braces,
-        Command::CancelOrder(_) | Command::ClosePosition(_) | Command::CloseChart => Icon::Xmark,
+        Command::CancelOrder(_) | Command::ClosePosition(_) => Icon::Xmark,
         _ => return None,
     })
 }
