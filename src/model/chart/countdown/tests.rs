@@ -485,3 +485,57 @@ fn nothing_counts_down_while_the_market_is_shut() {
     assert_eq!(yahoo_remaining("GC=F", Timeframe::HOUR_1, break_ms), None);
     assert!(yahoo_remaining("EURUSD=X", Timeframe::HOUR_1, break_ms).is_some());
 }
+
+#[test]
+fn a_grains_bar_stops_where_its_market_shuts() {
+    // Wednesday 14 January 2026, 19:02 UTC: 14:02 in New York. Corn shuts for the afternoon at 14:20,
+    // so the hour that began at 14:00 has 18 minutes left, not 58.
+    let now = utc(2026, 1, 14, 19, 2, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, now),
+        Some(utc(2026, 1, 14, 19, 20, 0) - now)
+    );
+    // Gold trades on to the hour's end.
+    assert_eq!(
+        yahoo_remaining("GC=F", Timeframe::HOUR_1, now),
+        Some(utc(2026, 1, 14, 20, 0, 0) - now)
+    );
+    // The day's last trade is at 14:20, the week's on Friday at 14:20.
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::DAY_1, now),
+        Some(utc(2026, 1, 14, 19, 20, 0) - now)
+    );
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::WEEK_1, now),
+        Some(utc(2026, 1, 16, 19, 20, 0) - now)
+    );
+    // 09:40 in New York: the hour from 09:00 had no trading before 09:30 and runs to 10:00.
+    let morning = utc(2026, 1, 14, 14, 40, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, morning),
+        Some(utc(2026, 1, 14, 15, 0, 0) - morning)
+    );
+    // Between its sessions there is nothing to count: 15:00 in New York.
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, utc(2026, 1, 14, 20, 0, 0)),
+        None
+    );
+}
+
+#[test]
+fn a_bar_that_trades_on_after_a_pause_counts_down_to_its_own_end() {
+    // Corn rests from 08:45 to 09:30 New York. The three hour bar from 08:00 to 11:00 trades again
+    // and runs to 11:00 (16:00 UTC): at 10:00 an hour is left, not the 00:00 the pause would give.
+    let three_hours = Timeframe::new(3, TimeUnit::Hour).unwrap();
+    let now = utc(2026, 1, 14, 15, 0, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", three_hours, now),
+        Some(utc(2026, 1, 14, 16, 0, 0) - now)
+    );
+    // Before the pause the same bar still ends at 11:00, as the market is shut at 08:45 only.
+    let early = utc(2026, 1, 14, 13, 20, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", three_hours, early),
+        Some(utc(2026, 1, 14, 16, 0, 0) - early)
+    );
+}

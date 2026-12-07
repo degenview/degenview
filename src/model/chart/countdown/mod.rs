@@ -8,7 +8,6 @@
 
 use crate::i18n::tr;
 use crate::model::chart::kind::ChartType;
-use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use std::time::Duration;
 
@@ -101,13 +100,9 @@ impl Countdown {
         if forming && (newest.close_time + 1 - next_ms).abs() > CLOSE_TOLERANCE_MS {
             return None;
         }
-        // A week or month of the forex grid stops trading with its last trading day, before the
-        // next bucket opens; every other bar trades up to it.
-        let close_ms = if grid == Grid::Forex {
-            grid.session_end_ms(input.timeframe, opened)
-        } else {
-            next_ms
-        };
+        // A bar stops trading where its market shuts, which is not always where the next bucket
+        // opens: a week ends on Friday, and a grain's hour that begins at 14:00 at 14:20.
+        let close_ms = input.source.bar_end_ms(input.symbol, opened, next_ms);
         // A bar that has just opened has just under its length left, so the text of a bar of an
         // hour never reads `01:00:00` for the instant it opens in: the form a bar passes through
         // depends on its length alone.

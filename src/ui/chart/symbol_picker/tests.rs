@@ -1976,7 +1976,13 @@ fn the_futures_tab_offers_yahoos_futures_only_while_the_box_is_empty() {
     rig.picker.set_scope(Scope::Futures);
     rig.settle();
     let names = rig.names();
-    assert_eq!(names.len(), 8, "{names:?}");
+    use degenview_market_core::market::contract::{CONTRACTS, ContractKind};
+    let futures = CONTRACTS
+        .iter()
+        .filter(|contract| contract.kind == ContractKind::Future)
+        .count();
+    assert_eq!(names.len(), futures, "{names:?}");
     assert!(names.iter().any(|name| name == "GC=F — Gold"), "{names:?}");
+    assert!(names.iter().any(|name| name == "ZC=F — Corn"), "{names:?}");
     assert!(names.iter().all(|name| name.contains("=F")), "{names:?}");
 }
