@@ -210,6 +210,23 @@ pub struct SymbolInfo {
     /// Where the market cuts its buckets: a stock's intraday candles follow its session, so a
     /// higher timeframe of it closes where the session does.
     pub grid: degenview_market_core::market::bucket::Grid,
+    /// How late the market's prices are published, 0 where they are current: the newest bar is
+    /// still filling this long after the clock passed its close.
+    pub data_delay_ms: i64,
+}
+
+impl SymbolInfo {
+    /// Where the market cuts the chart's bars; `None` for a price-based chart.
+    pub fn bar_grid(&self) -> Option<degenview_market_core::market::bucket::Grid> {
+        // A price-based chart's bars are not the market's: its calendar says nothing of them.
+        (!self.chart.is_price_based()).then_some(self.grid)
+    }
+
+    /// The market time the data arriving at `now_ms` has reached: what "has this bar closed?" is
+    /// asked of. `timenow` and log times stay the clock's.
+    pub fn market_time_ms(&self, now_ms: i64) -> i64 {
+        now_ms.saturating_sub(self.data_delay_ms)
+    }
 }
 
 impl Default for SymbolInfo {
@@ -222,6 +239,7 @@ impl Default for SymbolInfo {
             base_currency: None,
             chart: crate::model::ChartKind::Standard,
             grid: degenview_market_core::market::bucket::Grid::Utc,
+            data_delay_ms: 0,
         }
     }
 }
@@ -284,6 +302,24 @@ pub struct VisualOutput {
 }
 
 impl VisualOutput {
+    /// Indexes what lies past the view of each `fillgaps` fill (see
+    /// [`fill_gaps`](crate::pine::outputs::fill_gaps)), so drawing it does not look through the
+    /// bars again on every frame. Done on the output as it is drawn: after the style choices
+    /// and the chart's bars have been laid on it.
+    pub fn index_fill_gaps(mut self) -> Self {
+        let plots = &self.plots;
+        for fill in self.fills.iter_mut().filter(|fill| fill.fill_gaps) {
+            let FillAnchors::Plots(a, b) = fill.anchors else {
+                continue;
+            };
+            let plot = |id| plots.iter().find(|plot| plot.id == id);
+            if let (Some(a), Some(b)) = (plot(a), plot(b)) {
+                fill.gap_index = Some(std::sync::Arc::new(fill.index_gaps(&a.values, &b.values)));
+            }
+        }
+        self
+    }
+
     /// Where the script draws (its own pane or the main chart, behind the candles or over them)
     /// and nothing it drew: what stands in for its output while a run over other bars is going.
     pub fn placement(&self) -> Self {
@@ -409,6 +445,16 @@ pub struct StatementEnd {
     pub end: crate::pine::SourcePosition,
 }
 
+/// What a call of a builtin function's name that is not (only) the builtin's may run.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Overload {
+    /// The declarations the type checker found the call can mean, each by the source offset where
+    /// it starts: the ones above the call, in the program that holds it.
+    pub declarations: Vec<usize>,
+    /// Whether the builtin takes the call when the values fit none of them.
+    pub or_builtin: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct CompiledProgram {
     pub source: String,
@@ -423,6 +469,9 @@ pub struct CompiledProgram {
     /// The function or method each call site was resolved to at compile time: call-site number to
     /// position among the top-level functions. A call the checker could not settle is absent.
     pub resolutions: HashMap<usize, usize>,
+    /// The calls that functions of a builtin's name take (`check::builtin_overloads`), by
+    /// call-site number. Shared, so that a run can hold one while it changes the session.
+    pub overload_calls: HashMap<usize, std::sync::Arc<Overload>>,
     /// The `fill()` call sites whose colours are all `const`.
     pub constant_fills: HashSet<usize>,
     /// What each `request.security` call of the script gives before its expression has a value, by
@@ -487,6 +536,8 @@ mod tests {
             colors: vec![Some(0)],
             title: None,
             gradients: Vec::new(),
+            fill_gaps: false,
+            gap_index: None,
         };
         let candle = CandleOutput {
             id: 2,
@@ -608,6 +659,7 @@ mod tests {
             style: LineStyle::Solid,
             width: 1,
             curved: false,
+            time_anchored: false,
             force_overlay,
         }
     }

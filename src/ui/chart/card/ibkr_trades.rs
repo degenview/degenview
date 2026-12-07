@@ -336,8 +336,10 @@ mod tests {
             outputs: &[],
             indicators: &indicators,
             scripts: None,
+            frozen_declared: None,
             countdown: None,
             extended: None,
+            delay: None,
         };
         assert_eq!(card.trade_arrows(&data, &view, plot()).len(), 1);
         card.toggle_broker_mark(crate::model::BrokerMark::Trades);

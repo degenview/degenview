@@ -154,7 +154,7 @@ impl ChartCard {
     /// dated on a bar, a release or a fill. `None` for a market whose bars are not clocked.
     pub(super) fn calendar(&self, data: &FrameData) -> Option<Calendar> {
         let timeframe = self.timeframe?;
-        let grid = data.source.bar_clock()?;
+        let grid = data.source.bar_clock(data.symbol)?;
         Some(Calendar { grid, timeframe })
     }
 
@@ -183,8 +183,7 @@ impl ChartCard {
                 Some(built) => events::constructed_bar_of(source, &built.series.bars)?,
                 None => source,
             };
-            let x =
-                plot.left() + view.slot_width * (bar as f32 - view.start as f32 + 0.5 + view.lead);
+            let x = view.slots(plot).centre(bar as f64);
             (plot.left()..=plot.right())
                 .contains(&x)
                 .then_some((x, event))
@@ -309,7 +308,7 @@ pub(super) fn pointer(
         };
         let response = ui.interact(
             placed.rect,
-            Id::new(("chart-event", chart_id, key.0, key.1.epoch_days())),
+            Id::unique(("chart-event", chart_id, key.0, key.1.epoch_days())),
             Sense::click(),
         );
         let response = accessibility::label(response, name(placed.marker.kind));
@@ -342,7 +341,7 @@ pub(super) fn pointer(
         DASH,
         DASH,
     ));
-    let id = Id::new(("chart-event-popover", chart_id));
+    let id = Id::unique(("chart-event-popover", chart_id));
     // Clear of the marker, which the popover's point would otherwise cover.
     let anchor = shown.rect.expand(2.0);
     let pinned = open.is_some();

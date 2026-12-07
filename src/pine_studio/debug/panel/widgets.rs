@@ -120,7 +120,7 @@ pub fn flat_filter(ui: &mut Ui, id: Id, value: &mut String, hint: &str, width: f
             .hint_text(hint)
             .frame(egui::Frame::NONE)
             .margin(Margin::ZERO)
-            .vertical_align(Align::Center),
+            .align(egui::Align2::LEFT_CENTER),
     );
     if kit::focus::left_by_escape(&response) {
         value.clear();
@@ -182,7 +182,7 @@ pub fn text_field(
                 egui::TextEdit::singleline(value)
                     .id(id)
                     .frame(egui::Frame::NONE)
-                    .vertical_align(egui::Align::Center)
+                    .align(egui::Align2::LEFT_CENTER)
                     .font(font)
                     .text_color(theme::text_primary())
                     .hint_text(
@@ -250,7 +250,7 @@ mod tests {
     #[test]
     fn escape_in_the_filter_clears_it() {
         let ctx = egui::Context::default();
-        let id = Id::new("filter");
+        let id = Id::unique("filter");
         let mut value = String::from("clo");
         let mut frame = |events: Vec<egui::Event>, focus: bool| {
             let raw = egui::RawInput {

@@ -586,7 +586,7 @@ fn every_drag_direction_captures_the_same_portion() {
         rig.drag(start, end);
         let capture = single(&rig);
         sizes.push(capture.size());
-        bases.push(*capture.base());
+        bases.push(capture.base().clone());
     }
     assert!(sizes.iter().all(|size| *size == sizes[0]), "{sizes:?}");
     assert!(bases.iter().all(|base| *base == bases[0]));
@@ -646,7 +646,7 @@ fn the_replays_cut_candles_are_what_the_capture_shows() {
 fn hidden_drawings_are_not_in_the_capture() {
     let mut rig = Rig::new(&["BTCUSDT"]);
     let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
-    rig.workspace.charts[index].drawings = vec![rectangle(1, 100 * HOUR)];
+    *rig.workspace.charts[index].drawings.shown_mut() = vec![rectangle(1, 100 * HOUR)];
     rig.settle();
     rig.begin();
     rig.drag(rig.at(0, (0.2, 0.2)), rig.at(0, (0.8, 0.8)));
@@ -793,7 +793,7 @@ fn a_skipped_frame_cancels() {
 fn escape_is_spent_on_the_selection_and_the_next_one_is_the_workspaces() {
     let mut rig = Rig::new(&["BTCUSDT"]);
     let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
-    rig.workspace.charts[index].drawings = vec![rectangle(1, 100 * HOUR)];
+    *rig.workspace.charts[index].drawings.shown_mut() = vec![rectangle(1, 100 * HOUR)];
     rig.workspace.tools.select(rig.ids[0], vec![1]);
     rig.begin();
     rig.escape();
@@ -815,7 +815,7 @@ fn escape_is_spent_on_the_selection_and_the_next_one_is_the_workspaces() {
 fn the_charts_stand_back_while_it_runs() {
     let mut rig = Rig::new(&["BTCUSDT"]);
     let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
-    rig.workspace.charts[index].drawings = vec![rectangle(1, 100 * HOUR)];
+    *rig.workspace.charts[index].drawings.shown_mut() = vec![rectangle(1, 100 * HOUR)];
     rig.workspace.toggle_tool(Tool::TrendLine);
     rig.settle();
     rig.begin();
@@ -832,6 +832,7 @@ fn the_charts_stand_back_while_it_runs() {
         delta: vec2(0.0, -5.0),
         phase: egui::TouchPhase::Move,
         modifiers: Modifiers::NONE,
+        source: egui::MouseWheelSource::Unknown,
     }]);
     assert_eq!(rig.view_of(0), view, "the wheel does not zoom");
     rig.release(rig.at(0, (0.8, 0.8)));
@@ -885,18 +886,18 @@ fn nothing_is_written_not_an_undo_step_not_a_save_not_a_drawing() {
 fn freezing_leaves_the_live_chart_as_it_was() {
     let mut rig = Rig::new(&["BTCUSDT"]);
     let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
-    rig.workspace.charts[index].drawings = vec![rectangle(1, 100 * HOUR)];
+    *rig.workspace.charts[index].drawings.shown_mut() = vec![rectangle(1, 100 * HOUR)];
     rig.settle();
     let (view, drawings, candles) = (
         rig.view_of(0),
-        rig.workspace.charts[index].drawings.clone(),
+        rig.workspace.charts[index].drawings.to_vec(),
         rig.workspace.charts[index].candles.clone(),
     );
     rig.begin();
     rig.drag(rig.at(0, (0.1, 0.1)), rig.at(0, (0.9, 0.9)));
     assert!(rig.captured().is_some());
     assert_eq!(rig.view_of(0), view);
-    assert_eq!(rig.workspace.charts[index].drawings, drawings);
+    assert_eq!(*rig.workspace.charts[index].drawings, drawings);
     assert_eq!(rig.workspace.charts[index].candles, candles);
     rig.settle();
     assert_eq!(rig.view_of(0), view);
@@ -957,5 +958,37 @@ fn gallery_of_the_portion_selection() {
         screen.run(vec![button(from, true)], |ui| rig.paint(ui));
         shoot(&mut rig, &mut screen, "3-across-two", vec![move_to(to)]);
         screen.run(vec![button(to, false)], |ui| rig.paint(ui));
+    }
+}
+
+#[test]
+fn a_snapshot_holds_the_measurement_on_screen_with_the_drawings_hidden_too() {
+    for hidden in [false, true] {
+        let mut rig = Rig::new(&["BTCUSDT"]);
+        if hidden {
+            rig.workspace.tools.toggle_hide_all();
+        }
+        for (at, modifiers) in [(0.3, Modifiers::SHIFT), (0.6, Modifiers::NONE)] {
+            let at = rig.at(0, (at, at));
+            rig.frame(vec![
+                Event::ModifiersChanged(modifiers),
+                Event::PointerMoved(at),
+            ]);
+            for pressed in [true, false] {
+                rig.frame(vec![Event::PointerButton {
+                    pos: at,
+                    button: PointerButton::Primary,
+                    pressed,
+                    modifiers,
+                }]);
+            }
+        }
+        rig.settle();
+        let measured = rig.card(0).measure_drawing().expect("a measurement");
+        let index = rig.workspace.chart_index(rig.ids[0]).expect("chart");
+        let parts = rig
+            .workspace
+            .chart_parts(&rig.ctx, index, false, crate::clock::now_ms());
+        assert_eq!(parts.drawings, vec![measured], "hidden: {hidden}");
     }
 }

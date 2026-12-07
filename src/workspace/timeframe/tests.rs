@@ -2,6 +2,7 @@ use super::*;
 use crate::model::portfolio::card::{CardKind, PortfolioCard};
 use crate::model::{ReplayCommand, ReplayStart};
 use crate::workspace::test_support::{candle, empty_workspace};
+use degenview_market::error::ProviderError;
 use degenview_market_core::{DataSource, InstrumentId};
 
 const HOUR: i64 = 3_600_000;
@@ -40,6 +41,17 @@ fn a_linked_pick_moves_every_chart() {
     let (mut workspace, ..) = rig(&ctx);
     workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
     assert_eq!(timeframes(&workspace), [Timeframe::DAY_1; 2]);
+}
+
+#[test]
+fn a_new_timeframe_is_not_told_what_the_old_one_answered() {
+    let ctx = egui::Context::default();
+    let (mut workspace, ..) = rig(&ctx);
+    for chart in &mut workspace.charts {
+        chart.error = Some(ProviderError::refused(chart.source, "no such bars"));
+    }
+    workspace.pick_timeframe(Timeframe::DAY_1, &ctx);
+    assert!(workspace.charts.iter().all(|chart| chart.error.is_none()));
 }
 
 #[test]

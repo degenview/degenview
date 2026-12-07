@@ -1,5 +1,5 @@
 //! The app's Settings window: a sidebar of badge-and-title rows beside the selected page —
-//! Appearance, Alpaca, Oanda, CoinMarketCap, Notifications (how alerts are delivered, and the
+//! Appearance, Graphics, Alpaca, Oanda, CoinMarketCap, Notifications (how alerts are delivered, and the
 //! background agent's health), Webhooks, Storage (the cache) and About.
 //!
 //! A pure view: it reads settings values and returns `SettingsAction`s for the host.
@@ -31,13 +31,14 @@ pub const SIDEBAR_WIDTH: f32 = 224.0;
 /// The Settings window: the sidebar and a 616-point page.
 pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 600.0);
 /// The smallest the window can be made: tall enough for every sidebar row.
-pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 510.0);
+pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 540.0);
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum SettingsSection {
     #[default]
     Appearance,
     PineStudio,
+    Graphics,
     Alpaca,
     Oanda,
     Tiingo,
@@ -56,9 +57,10 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Appearance,
         Self::PineStudio,
+        Self::Graphics,
         Self::Alpaca,
         Self::Oanda,
         Self::Tiingo,
@@ -86,6 +88,7 @@ impl SettingsSection {
     pub fn title(self) -> &'static str {
         match self {
             Self::Appearance => tr!("Appearance"),
+            Self::Graphics => tr!("Graphics"),
             Self::PineStudio => tr!("Pine Studio"),
             Self::Alpaca => "Alpaca",
             Self::Oanda => "Oanda",
@@ -109,6 +112,7 @@ impl SettingsSection {
     pub fn tint(self) -> Color32 {
         match self {
             Self::Appearance => Color32::from_rgb(94, 92, 230),
+            Self::Graphics => Color32::from_rgb(255, 149, 0),
             Self::PineStudio => Color32::from_rgb(172, 142, 104),
             Self::Alpaca => Color32::from_rgb(255, 159, 10),
             Self::Oanda => Color32::from_rgb(0, 166, 81),
@@ -132,6 +136,7 @@ impl SettingsSection {
     pub fn key(self) -> &'static str {
         match self {
             Self::Appearance => "appearance",
+            Self::Graphics => "graphics",
             Self::PineStudio => "pinestudio",
             Self::Alpaca => "alpaca",
             Self::Oanda => "oanda",
@@ -186,6 +191,8 @@ pub enum SettingsAction {
     SetSecContact(String),
     /// The Network page changed the proxy.
     Network(crate::ui::settings::network::NetworkAction),
+    /// The Graphics page changed how frames are presented or which backend to start with.
+    Graphics(crate::ui::settings::graphics::GraphicsAction),
     /// An update was swapped in and a helper will reopen the app: quit now.
     QuitForUpdate,
     /// The About page chose which releases updates offer.
@@ -202,6 +209,7 @@ pub struct SettingsInput<'a> {
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
     pub ai: crate::ui::settings::ai::AiSettingsInput<'a>,
     pub network: crate::ui::settings::network::NetworkInput<'a>,
+    pub graphics: crate::ui::settings::graphics::GraphicsInput<'a>,
     /// The saved contact address for the SEC; empty when none.
     pub sec_contact: &'a str,
     pub updates: &'a crate::host::update::UpdateHost,
@@ -224,6 +232,7 @@ pub struct SettingsState {
     pub brokers: crate::ui::settings::brokers::BrokersState,
     pub ai: crate::ui::settings::ai::AiSettingsState,
     pub network: crate::ui::settings::network::NetworkState,
+    pub graphics: crate::ui::settings::graphics::GraphicsState,
     pub sec_edgar: crate::ui::settings::sec_edgar::SecEdgarState,
     pub storage: StorageState,
     pub tiingo: TiingoState,
@@ -378,6 +387,7 @@ impl SettingsSection {
     pub(in crate::ui) fn icon(self) -> Icon {
         match self {
             Self::Appearance => Icon::Paintbrush,
+            Self::Graphics => Icon::GraphicsCard,
             Self::PineStudio => Icon::AngleBrackets,
             Self::Alpaca => Icon::AlpacaMark,
             Self::Oanda => Icon::OandaMark,
@@ -493,6 +503,23 @@ pub fn show(
                     }
                 },
             );
+        }
+        SettingsSection::Graphics => {
+            let mut graphics_actions = Vec::new();
+            page_shell(
+                &mut page,
+                section,
+                tr!("If the mouse feels sticky inside DegenView, try turning VSync off."),
+                |ui| {
+                    crate::ui::settings::graphics::body(
+                        ui,
+                        &mut state.graphics,
+                        &input.graphics,
+                        &mut graphics_actions,
+                    )
+                },
+            );
+            actions.extend(graphics_actions.into_iter().map(SettingsAction::Graphics));
         }
         SettingsSection::PineStudio => {
             crate::ui::settings::pine_studio::page(
@@ -704,7 +731,7 @@ fn ask_to_restart(
     }
     let outcome = kit::alert(
         ctx,
-        egui::Id::new("settings-language-restart"),
+        egui::Id::unique("settings-language-restart"),
         &kit::Alert {
             icon: Icon::Cycle,
             tint: kit::ORANGE,
@@ -742,7 +769,7 @@ fn sidebar(ui: &mut egui::Ui, state: &mut SettingsState) {
         let response = ui
             .interact(
                 rect,
-                egui::Id::new(("settings-section", section.key())),
+                egui::Id::unique(("settings-section", section.key())),
                 Sense::click(),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand);

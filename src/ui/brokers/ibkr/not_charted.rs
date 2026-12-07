@@ -18,7 +18,7 @@ pub(super) fn section(ui: &mut Ui, report: &ParsedPositions, open: &mut bool) {
     let rows = report.skipped.len() + report.unreadable;
     let response = disclosure::row(
         ui,
-        egui::Id::new("ibkr-not-charted"),
+        egui::Id::unique("ibkr-not-charted"),
         *open,
         tr!("Not charted"),
         &tr_n!(rows, "{count} row", "{count} rows"),

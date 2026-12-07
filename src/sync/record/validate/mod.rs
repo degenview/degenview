@@ -104,6 +104,18 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
             }
             bound_collections(object.get("drawing").ok_or("drawing is missing")?)
         }
+        EntityKind::SyncedDrawing => {
+            let object = object(value)?;
+            id_matches_number(object, id, kind)?;
+            let market = object
+                .get("market")
+                .and_then(Value::as_str)
+                .ok_or("a shared drawing names no market")?;
+            if market.is_empty() || market.chars().count() > MAX_NAME_CHARS {
+                return Err("a shared drawing's market is not one".into());
+            }
+            bound_collections(object.get("drawing").ok_or("drawing is missing")?)
+        }
         EntityKind::DrawingAsset => {
             // Held to what a picture is before anything else looks at it: the bytes are decoded
             // and hashed here, so a record whose name is not the hash of its bytes, or which is

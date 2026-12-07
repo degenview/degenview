@@ -123,7 +123,7 @@ fn chart_wording_follows_the_language() {
     follows_the_language(|| UploadError::Timeout.message("ImgBB"));
     follows_the_language(|| {
         ChartType::VolumeCandles
-            .unsupported_reason_text(DataSource::CoinGecko)
+            .unsupported_reason_text(DataSource::CoinGecko, true)
             .unwrap_or_default()
             .to_owned()
     });
@@ -134,7 +134,7 @@ fn the_names_a_chart_type_goes_by_to_tools_stay_english() {
     stays_english(|| ChartType::HollowCandles.slug().to_owned());
     stays_english(|| {
         ChartType::VolumeCandles
-            .unsupported_reason(DataSource::CoinGecko)
+            .unsupported_reason(DataSource::CoinGecko, true)
             .unwrap_or_default()
             .to_owned()
     });

@@ -86,7 +86,8 @@ pub(super) fn panel(
         let columns = tr_n!(section.columns.len(), "{count} column", "{count} columns");
         let response = kit::disclosure::row(
             ui,
-            ui.id().with(("ibkr-data-columns", section.name.as_str())),
+            ui.scope_id()
+                .with(("ibkr-data-columns", section.name.as_str())),
             open,
             &section.name,
             &rows,
@@ -248,7 +249,7 @@ fn draw_chooser(ctx: &egui::Context, state: &mut DataState, report: &Report) -> 
     let mut changed = false;
     let (_, escaped) = {
         let chooser = state.chooser.as_mut()?;
-        sheet::show_escapable(ctx, egui::Id::new("ibkr-columns-sheet"), 620.0, |ui| {
+        sheet::show_escapable(ctx, egui::Id::unique("ibkr-columns-sheet"), 620.0, |ui| {
             ui.add_space(24.0);
             sheet::inset(ui, |ui| {
                 sheet::header(
@@ -311,7 +312,7 @@ fn draw_chooser(ctx: &egui::Context, state: &mut DataState, report: &Report) -> 
                                         .cloned()
                                         .unwrap_or_else(|| choice.name.clone());
                                     let mut text = choice.title.clone().unwrap_or_default();
-                                    let id = ui.id().with((
+                                    let id = ui.scope_id().with((
                                         "ibkr-column-name",
                                         section_name.as_str(),
                                         index,

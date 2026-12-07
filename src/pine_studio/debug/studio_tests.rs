@@ -630,7 +630,7 @@ fn the_arrow_keys_walk_the_variables_and_open_and_close_rows() {
     rig.run(DebugCommand::Continue);
     rig.paused();
     rig.frame();
-    let list = egui::Id::new("script-debug-variables-list");
+    let list = egui::Id::unique("script-debug-variables-list");
     let cursor = |rig: &Rig| rig.manager.debug.ui.cursor.clone();
     // Picking a row gives the list the keyboard.
     rig.manager

@@ -5,9 +5,7 @@ use crate::i18n::tr;
 use crate::model::ChartSyncSettings;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
-use eframe::egui::{
-    self, Id, Rect, Sense, Stroke, StrokeKind, Ui, WidgetInfo, WidgetType, pos2, vec2,
-};
+use eframe::egui::{self, Id, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2};
 
 /// Width of the popover's content.
 pub const WIDTH: f32 = 288.0;
@@ -128,8 +126,7 @@ fn option(ui: &mut Ui, id: &'static str, title: &str, detail: &str, on: &mut boo
     let height = 8.0 + title_galley.size().y + 2.0 + detail_galley.size().y + 8.0;
     let (rect, response) = ui.allocate_exact_size(vec2(WIDTH, height), Sense::click());
     let (name, state) = (title.to_owned(), *on);
-    response
-        .widget_info(move || WidgetInfo::selected(WidgetType::Checkbox, true, state, name.clone()));
+    response.widget_info(move || WidgetInfo::selected(Role::CheckBox, true, state, name.clone()));
     if response.clicked() {
         *on = !*on;
     }
@@ -146,7 +143,7 @@ fn option(ui: &mut Ui, id: &'static str, title: &str, detail: &str, on: &mut boo
             StrokeKind::Inside,
         );
     }
-    let progress = ui.ctx().animate_bool(Id::new(id), *on);
+    let progress = ui.ctx().animate_bool(Id::unique(id), *on);
     let top = rect.top() + 8.0;
     let switch = Rect::from_min_size(
         pos2(

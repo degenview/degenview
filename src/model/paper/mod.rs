@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::currency::is_dollar_quote;
 pub use note::PaperNote;
 
@@ -267,14 +268,19 @@ impl PaperInstrument {
         display_name: impl Into<String>,
         source: DataSource,
     ) -> Self {
-        let asset_class = if source.is_stock() {
-            PaperAssetClass::Stock
-        } else if source.is_prediction_market() {
-            PaperAssetClass::Prediction
-        } else {
-            PaperAssetClass::Crypto
-        };
         let symbol = symbol.into();
+        let contract = source.contract(&symbol).map(|contract| contract.kind);
+        // Shares and contracts are whole; a currency pair is traded in any amount.
+        let whole_units = contract.map_or(source.trades_whole_units(&symbol), |kind| {
+            kind == ContractKind::Future
+        });
+        let asset_class = match contract {
+            Some(ContractKind::Future) => PaperAssetClass::Futures,
+            Some(ContractKind::Currency) => PaperAssetClass::Forex,
+            None if whole_units => PaperAssetClass::Stock,
+            None if source.is_prediction_market() => PaperAssetClass::Prediction,
+            None => PaperAssetClass::Crypto,
+        };
         // A market whose quoted places are known is counted in them; any other has no tick of its
         // own here, and is counted finely enough for any price.
         let tick_size = match source {
@@ -284,7 +290,7 @@ impl PaperInstrument {
                 .quoted_decimals(&symbol)
                 .map_or(0.000_000_01, |places| 1.0 / 10f64.powi(i32::from(places))),
         };
-        let (minimum_quantity, quantity_increment) = if source.is_stock() {
+        let (minimum_quantity, quantity_increment) = if whole_units {
             (1.0, 1.0)
         } else {
             (0.000_000_01, 0.000_000_01)
@@ -771,6 +777,34 @@ mod tests {
         let prediction = instrument(DataSource::Polymarket);
         assert_eq!(prediction.asset_class, PaperAssetClass::Prediction);
         assert_eq!(prediction.tick_size, 0.001);
+    }
+
+    #[test]
+    fn a_yahoo_future_is_counted_in_whole_contracts_and_a_currency_pair_in_any_amount() {
+        let chart = |symbol| PaperInstrument::chart(symbol, symbol, DataSource::Yahoo);
+        let gold = chart("GC=F");
+        assert_eq!(gold.asset_class, PaperAssetClass::Futures);
+        assert_eq!((gold.tick_size, gold.minimum_quantity), (0.01, 1.0));
+        let euro = chart("EURUSD=X");
+        assert_eq!(euro.asset_class, PaperAssetClass::Forex);
+        assert_eq!(
+            (euro.tick_size, euro.minimum_quantity),
+            (0.000_01, 0.000_000_01)
+        );
+        assert_eq!(chart("AAPL").asset_class, PaperAssetClass::Stock);
+    }
+
+    #[test]
+    fn a_biquote_share_trades_in_whole_shares_and_its_other_markets_do_not() {
+        let rules = |symbol| {
+            let market = PaperInstrument::chart(symbol, symbol, DataSource::Biquote);
+            (market.asset_class, market.quantity_increment)
+        };
+        assert_eq!(rules("AAPL"), (PaperAssetClass::Stock, 1.0));
+        for symbol in ["EURUSD", "BTCUSD", "AAPLUSDT", "US500"] {
+            assert_eq!(rules(symbol).0, PaperAssetClass::Crypto, "{symbol}");
+            assert!(rules(symbol).1 < 1.0, "{symbol}");
+        }
     }
 
     #[test]

@@ -38,7 +38,7 @@ fn a_window_is_titled_only_when_its_title_changes() {
 fn persisted_session_round_trips() {
     let session = PersistedSession {
         next_id: 3,
-        tabs: vec![PersistedTab::Chart(PersistedWorkspace {
+        tabs: vec![PersistedTab::Chart(Box::new(PersistedWorkspace {
             id: 2,
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: true,
@@ -70,7 +70,9 @@ fn persisted_session_round_trips() {
             active_view: Some(9),
             custom_title: None,
             link: None,
-        })],
+            unsaved: None,
+            shared: Vec::new(),
+        }))],
     };
     let encoded = serde_json::to_string(&session).expect("serialize session");
     let decoded: PersistedSession = serde_json::from_str(&encoded).expect("deserialize session");

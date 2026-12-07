@@ -281,7 +281,7 @@ pub fn body(
                 .map(|kind| (kind, kind.title()))
                 .collect();
             let mut selected = state.kind();
-            kit::segmented(ui, egui::Id::new("ai-provider"), &options, &mut selected);
+            kit::segmented(ui, egui::Id::unique("ai-provider"), &options, &mut selected);
             if selected != state.kind() {
                 state.select(selected);
                 state.autosave.touch();

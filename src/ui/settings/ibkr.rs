@@ -192,7 +192,7 @@ pub fn card(
         inner.spacing_mut().item_spacing.y = 0.0;
         let response = disclosure::row(
             inner,
-            egui::Id::new("ibkr-help"),
+            egui::Id::unique("ibkr-help"),
             state.help_open,
             tr!("Where do I find the query id and the token?"),
             "",

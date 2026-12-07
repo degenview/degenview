@@ -99,7 +99,7 @@ impl BrokerTab {
         let mut back = false;
         let mut refresh = false;
         let mut open_settings = false;
-        egui::Panel::top(egui::Id::new(("broker-bar", self.id)))
+        egui::Panel::top(egui::Id::unique(("broker-bar", self.id)))
             .exact_size(kit::bar::HEIGHT)
             .frame(egui::Frame::new().fill(theme::chrome()))
             .show(ui, |ui| {

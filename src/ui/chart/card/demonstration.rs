@@ -12,8 +12,6 @@ use std::time::Duration;
 
 const STROKE_WIDTH: f32 = 4.0;
 const DOT_RADIUS: f32 = 6.0;
-/// The most a repaint is asked for while marks fade, about one frame at 60 Hz.
-const FADE_REPAINT: Duration = Duration::from_millis(16);
 
 impl ChartCard {
     /// One frame of the cursor's input: Alt (Option) with a click puts a dot, a press and drag
@@ -71,7 +69,7 @@ impl ChartCard {
         // Frames only while something changes: every one while drawing or fading, one at the end
         // of the hold otherwise.
         match self.demo.next_change(now) {
-            Some(wait) if wait <= 0.0 => ui.ctx().request_repaint_after(FADE_REPAINT),
+            Some(wait) if wait <= 0.0 => ui.ctx().request_repaint(),
             Some(wait) => ui
                 .ctx()
                 .request_repaint_after(Duration::from_secs_f64(wait)),

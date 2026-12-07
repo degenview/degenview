@@ -6,14 +6,16 @@ pub(in crate::workspace) mod links;
 pub(in crate::workspace) mod tool_rail;
 pub(in crate::workspace) mod tools;
 
+pub(in crate::workspace) mod shared;
 use super::ChartWorkspace;
 use crate::i18n::{tr, tr_n};
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::{Drawing, DrawingCommand};
-use crate::store::drawing_template::DrawingTemplateStore;
+use crate::store::drawing_template::{DrawingPrefs, DrawingTemplateStore};
 use crate::ui::drawing::properties::{self, DrawingProperties};
+use crate::workspace::chart::drawing_sets::is_shared;
 use eframe::egui;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::Instant;
 use tools::LockedRemoval;
 
@@ -68,6 +70,7 @@ pub(super) fn merge_remote_markets(
     local: &MarketDrawings,
     remote: &MarketDrawings,
 ) -> MarketDrawings {
+    let local = &renumber_new(base, local, remote);
     let markets: BTreeSet<&str> = [base, local, remote]
         .into_iter()
         .flat_map(|drawings| drawings.sets().map(|(market, _)| market))
@@ -79,53 +82,54 @@ pub(super) fn merge_remote_markets(
             merge_remote_drawings(base.get(market), local.get(market), remote.get(market)),
         );
     }
-    separate_ids(merged, base, remote)
+    merged
 }
 
-/// Ids are unique per chart, not per market: a layout's sync records are keyed by chart and id, so
-/// two drawings with one id would be one record and a drawing would be lost. Markets merge on
-/// their own, so a drawing made here that takes an id a drawing of another market holds is given
-/// a fresh one; the drawing that was saved or arrived keeps its id (as the sync engine does for a
-/// saved local drawing). A drawing this version cannot read is never renumbered: it came from a row.
-fn separate_ids(
-    merged: MarketDrawings,
+/// `local` with fresh ids where a drawing made here since the last save took the id of one made
+/// elsewhere: another tab or Mac counts from the same number. Ids are unique per chart, across
+/// markets (a layout's sync records are keyed by chart and id), and the merge matches by them, so
+/// without this one of the two drawings would be dropped. The drawing that was stored keeps its
+/// id, as in the sync engine. A drawing this version cannot read came from a row and keeps its own.
+fn renumber_new(
     base: &MarketDrawings,
+    local: &MarketDrawings,
     remote: &MarketDrawings,
 ) -> MarketDrawings {
-    let mut uses: HashMap<u64, usize> = HashMap::new();
-    for id in merged.all().map(Drawing::stored_id).filter(|id| *id != 0) {
-        *uses.entry(id).or_default() += 1;
-    }
-    if uses.values().all(|count| *count == 1) {
-        return merged;
-    }
-    let mut fresh = [&merged, base, remote]
+    let saved: HashSet<(&str, u64)> = base
+        .sets()
+        .flat_map(|(market, set)| set.iter().map(move |d| (market, d.stored_id())))
+        .collect();
+    let theirs: HashMap<u64, (&str, &Drawing)> = remote
+        .sets()
+        .flat_map(|(market, set)| set.iter().map(move |d| (d.stored_id(), (market, d))))
+        .collect();
+    let mut fresh = [base, local, remote]
         .into_iter()
         .filter_map(MarketDrawings::highest_id)
         .max()
         .unwrap_or(0);
-    let mut separated = MarketDrawings::default();
-    for (market, drawings) in merged.sets() {
-        let known = |id: u64| {
-            [base, remote]
-                .into_iter()
-                .any(|saved| saved.get(market).iter().any(|d| d.stored_id() == id))
-        };
+    let mut renumbered = MarketDrawings::default();
+    for (market, drawings) in local.sets() {
         let set = drawings
             .iter()
             .map(|drawing| {
                 let id = drawing.stored_id();
-                let shared = uses.get(&id).is_some_and(|count| *count > 1);
-                if !shared || known(id) || matches!(drawing, Drawing::Unreadable(_)) {
+                let taken = id != 0
+                    && !saved.contains(&(market, id))
+                    && !matches!(drawing, Drawing::Unreadable(_))
+                    && theirs
+                        .get(&id)
+                        .is_some_and(|&(at, other)| at != market || other != drawing);
+                if !taken {
                     return drawing.clone();
                 }
                 fresh += 1;
                 drawing.clone().with_id(fresh)
             })
             .collect();
-        separated.put(market, set);
+        renumbered.put(market, set);
     }
-    separated
+    renumbered
 }
 
 /// Drawings the strip's lock and hide controls act on: everything but the transient ruler and
@@ -150,7 +154,7 @@ impl ChartWorkspace {
             .iter_mut()
             .find(|chart| chart.id == chart_id && chart.is_market())
         {
-            chart.next_drawing_id = chart.next_drawing_id.max(next_free_id);
+            chart.drawings.reserve_ids(next_free_id);
         }
         self.apply_drawing_commands(chart_id, commands);
     }
@@ -188,13 +192,20 @@ impl ChartWorkspace {
         }
     }
 
-    /// Saves the strip's options when they changed.
-    pub(super) fn save_drawing_prefs(&mut self) {
-        let prefs = self.tools.prefs;
-        if prefs != self.tools.saved_prefs {
-            self.tools.saved_prefs = prefs;
-            self.drawing_templates().set_prefs(&prefs);
-        }
+    /// Saves the strip's options this tab changed and takes up those chosen elsewhere: in
+    /// another tab, or on another Mac. The cursor stays the tab's own; the stored one is what
+    /// the next tab starts on.
+    pub(super) fn sync_drawing_prefs(&mut self) {
+        let (seen, mine) = (self.tools.saved_prefs, self.tools.prefs);
+        let now = self.drawing_templates().sync_prefs(&seen, &mine);
+        // Read again: opening the preferences for the first time also set the tab's cursor.
+        let cursor = if seen == mine {
+            self.tools.prefs.cursor
+        } else {
+            mine.cursor
+        };
+        self.tools.prefs = DrawingPrefs { cursor, ..now };
+        self.tools.saved_prefs = self.tools.prefs;
     }
 
     /// Opens the properties dialog of one drawing (replacing any other that was open).
@@ -237,7 +248,7 @@ impl ChartWorkspace {
         self.charts
             .iter()
             .filter(|chart| chart.id == chart_id)
-            .flat_map(|chart| &chart.drawings)
+            .flat_map(|chart| chart.drawings.iter())
             .filter(|drawing| drawing.locked() && drawings.contains(&drawing.id()))
             .map(Drawing::id)
             .collect()
@@ -295,19 +306,24 @@ impl ChartWorkspace {
         spec.destructive = true;
         spec.cautious = true;
         let remember = &mut removal.remember;
-        let outcome = dialog::show(ctx, egui::Id::new("remove-locked-drawings"), &spec, |ui| {
-            ui.add_space(14.0);
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                crate::ui::kit::switch(ui, remember, tr!("Don't show again"));
-                ui.label(crate::ui::kit::text(
-                    tr!("Don't show again"),
-                    crate::ui::kit::size::BODY,
-                    crate::ui::kit::REGULAR,
-                    crate::ui::theme::text_secondary(),
-                ));
-            });
-        });
+        let outcome = dialog::show(
+            ctx,
+            egui::Id::unique("remove-locked-drawings"),
+            &spec,
+            |ui| {
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    crate::ui::kit::switch(ui, remember, tr!("Don't show again"));
+                    ui.label(crate::ui::kit::text(
+                        tr!("Don't show again"),
+                        crate::ui::kit::size::BODY,
+                        crate::ui::kit::REGULAR,
+                        crate::ui::theme::text_secondary(),
+                    ));
+                });
+            },
+        );
         match outcome {
             Some(Outcome::Accepted) => self.answer_locked_removal(true),
             Some(Outcome::Leading) => self.answer_locked_removal(false),
@@ -321,25 +337,38 @@ impl ChartWorkspace {
         let Some(chart_id) = self.tools.confirm_remove else {
             return;
         };
-        let count = self
+        let (count, shared) = self
             .charts
             .iter()
             .find(|chart| chart.id == chart_id)
-            .map_or(0, |chart| {
-                chart.drawings.iter().filter(|d| is_lockable(d)).count()
+            .map_or((0, 0), |chart| {
+                let removed = || chart.drawings.iter().filter(|d| is_lockable(d));
+                (
+                    removed().count(),
+                    removed().filter(|d| is_shared(d)).count(),
+                )
             });
         if count == 0 {
             self.tools.confirm_remove = None;
             return;
         }
-        let message = tr_n!(
+        let mut message = tr_n!(
             count,
             "{count} drawing will be removed from this chart. You can undo it.",
             "{count} drawings will be removed from this chart. You can undo it."
         );
+        if shared > 0 {
+            // A paragraph of its own: shared drawings go from every chart that shows them.
+            message.push_str("\n\n");
+            message.push_str(&tr_n!(
+                shared,
+                "{count} of them is synced and goes from other charts too.",
+                "{count} of them are synced and go from other charts too."
+            ));
+        }
         let result = crate::ui::kit::confirm(
             ctx,
-            egui::Id::new("remove-drawings"),
+            egui::Id::unique("remove-drawings"),
             &crate::ui::kit::Confirm {
                 icon: crate::ui::icons::Icon::Trash,
                 title: tr!("Remove all drawings?"),
@@ -469,6 +498,9 @@ mod tests {
         };
         use crate::model::chart::kind::LineDash;
         let mut workspace = empty_workspace(9);
+        // The chart's own drawings: how far new ones are shared is another test's.
+        workspace.drawing_templates();
+        workspace.tools.prefs.sync = None;
         assert!(workspace.chart_data(404).is_none());
         let chart_id = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
         let minute = 60_000;
@@ -750,5 +782,179 @@ mod tests {
                 .map(|dialog| dialog.draft().text().to_owned()),
             Some("edited".to_owned())
         );
+    }
+
+    /// A two-chart workspace driven by pointer events, as the window drives it.
+    struct Grid {
+        ctx: egui::Context,
+        workspace: ChartWorkspace,
+        paper: std::sync::Arc<std::sync::Mutex<crate::host::paper::PaperHost>>,
+        time: f64,
+    }
+
+    impl Grid {
+        fn new() -> Self {
+            let mut workspace = empty_workspace(1);
+            for symbol in ["BTCUSDT", "ETHUSDT"] {
+                chart_with_drawings(&mut workspace, symbol, &[]);
+            }
+            for chart in &mut workspace.charts {
+                chart.candles = (0..80).map(|i| candle(i * 60_000, 1.5)).collect();
+                chart.loading = false;
+            }
+            let store = std::sync::Arc::new(std::sync::Mutex::new(
+                crate::store::Store::open_in_memory().expect("in-memory store"),
+            ));
+            let paper = std::sync::Arc::new(std::sync::Mutex::new(
+                crate::host::paper::PaperHost::load(store),
+            ));
+            let mut grid = Self {
+                ctx: egui::Context::default(),
+                workspace,
+                paper,
+                time: 0.0,
+            };
+            grid.rest();
+            grid
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) {
+            self.time += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1400.0, 900.0),
+                )),
+                time: Some(self.time),
+                events,
+                focused: true,
+                ..Default::default()
+            };
+            let (workspace, paper) = (&mut self.workspace, &self.paper);
+            let mut output = self.ctx.run_ui(input, |ui| {
+                workspace.ui(ui, paper);
+            });
+            output.textures_delta.clear();
+        }
+
+        fn rest(&mut self) {
+            for _ in 0..4 {
+                self.frame(Vec::new());
+            }
+        }
+
+        fn click(&mut self, at: egui::Pos2, modifiers: egui::Modifiers) {
+            self.frame(vec![
+                egui::Event::ModifiersChanged(modifiers),
+                egui::Event::PointerMoved(at),
+            ]);
+            self.frame(Vec::new());
+            for pressed in [true, false] {
+                self.frame(vec![egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers,
+                }]);
+            }
+            self.frame(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+            self.rest();
+        }
+
+        /// A point of chart `index`'s plot, `x` points right of its middle.
+        fn plot(&self, index: usize, x: f32) -> egui::Pos2 {
+            self.workspace.charts[index].chart.body_rect().center() + egui::vec2(x, 0.0)
+        }
+
+        fn measured(&self) -> Vec<bool> {
+            self.workspace
+                .charts
+                .iter()
+                .map(|chart| chart.chart.measure_drawing().is_some())
+                .collect()
+        }
+
+        fn measure_on(&mut self, index: usize) {
+            self.click(self.plot(index, -60.0), egui::Modifiers::SHIFT);
+            self.click(self.plot(index, 60.0), egui::Modifiers::NONE);
+        }
+    }
+
+    #[test]
+    fn one_measurement_at_a_time_across_charts_and_never_a_drawing() {
+        let mut grid = Grid::new();
+        grid.measure_on(0);
+        assert_eq!(grid.measured(), [true, false]);
+        assert!(grid.workspace.charts[0].drawings.is_empty());
+        // A click on the other chart takes it off.
+        grid.click(grid.plot(1, 0.0), egui::Modifiers::NONE);
+        assert_eq!(grid.measured(), [false, false]);
+        // So does a measurement started there.
+        grid.measure_on(0);
+        grid.measure_on(1);
+        assert_eq!(grid.measured(), [false, true]);
+    }
+
+    #[test]
+    fn any_press_on_another_chart_takes_the_measurement_off() {
+        let mut grid = Grid::new();
+        let axis = |grid: &Grid, index: usize| {
+            let card = grid.workspace.charts[index].chart.snapshot_frame();
+            egui::pos2(card.right() - 10.0, card.center().y)
+        };
+        // Its own price axis leaves it.
+        grid.measure_on(0);
+        grid.click(axis(&grid, 0), egui::Modifiers::NONE);
+        assert_eq!(grid.measured(), [true, false]);
+        // The other chart's price axis takes it off.
+        grid.click(axis(&grid, 1), egui::Modifiers::NONE);
+        assert_eq!(grid.measured(), [false, false]);
+        // So does a right-click there.
+        grid.measure_on(0);
+        let at = grid.plot(1, 0.0);
+        grid.frame(vec![egui::Event::PointerMoved(at)]);
+        grid.frame(vec![egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Secondary,
+            pressed: true,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        assert_eq!(grid.measured(), [false, false]);
+    }
+
+    #[test]
+    fn what_puts_a_ruler_measurement_away_puts_the_shift_one_away_too() {
+        let take: [fn(&mut ChartWorkspace); 3] = [
+            |workspace| workspace.arm_tool(crate::model::Tool::TrendLine),
+            |workspace| workspace.arm_zoom_in(),
+            |workspace| workspace.drop_rulers(),
+        ];
+        for (index, take) in take.into_iter().enumerate() {
+            let mut grid = Grid::new();
+            grid.measure_on(0);
+            take(&mut grid.workspace);
+            assert_eq!(grid.measured(), [false, false], "case {index}");
+        }
+    }
+
+    #[test]
+    fn escape_takes_the_measurement_before_the_selection() {
+        let mut grid = Grid::new();
+        let chart = grid.workspace.charts[0].id;
+        grid.workspace.charts[0]
+            .drawings
+            .shown_mut()
+            .push(rectangle(1, 0));
+        grid.measure_on(0);
+        grid.workspace.select_drawings(chart, vec![1]);
+        grid.frame(vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        assert_eq!(grid.measured(), [false, false]);
+        assert_eq!(grid.workspace.tools.selected_on(chart), vec![1]);
     }
 }

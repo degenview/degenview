@@ -145,7 +145,10 @@ impl ChartCard {
         index: Option<usize>,
         in_pane: bool,
     ) -> Row {
-        let declared = self.declarations.of_instance(instance.id, &instance.source);
+        let declared = data
+            .frozen_declared
+            .and_then(|frozen| frozen.get(&instance.id))
+            .map_or_else(|| self.declaration(instance), Arc::clone);
         let full_title = declared
             .title
             .clone()

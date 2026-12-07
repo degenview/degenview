@@ -168,11 +168,11 @@ impl ChartWorkspace {
         // Cues sit above the cards, on the grid's own layer.
         let painter_ui = egui::Ui::new(
             ctx.clone(),
-            egui::Id::new("grid-drop-cues"),
+            egui::Id::unique("grid-drop-cues"),
             egui::UiBuilder::new()
                 .layer_id(egui::LayerId::new(
                     egui::Order::Foreground,
-                    egui::Id::new("grid-drop-cues-layer"),
+                    egui::Id::unique("grid-drop-cues-layer"),
                 ))
                 .max_rect(grid_rect),
         );
@@ -310,6 +310,7 @@ impl ChartWorkspace {
         let mut drawing_commands: Vec<(u64, Vec<DrawingCommand>)> = Vec::new();
         let mut drawing_select: Option<(u64, Vec<u64>)> = None;
         let mut drawing_put_down = false;
+        let mut pressed_chart: Option<u64> = None;
         let picture_work = self.content.work_snapshot(self.focused);
         let mut picture_used = false;
         let mut picture_replace: Option<(u64, u64)> = None;
@@ -323,6 +324,7 @@ impl ChartWorkspace {
         let mut drawing_reveal = false;
         let mut drawing_copy = false;
         let mut drawing_removal = None;
+        let mut drawing_share = None;
         let mut drawing_alert: Option<(u64, f64)> = None;
         self.reconcile_setups();
         self.reconcile_selection();
@@ -539,7 +541,7 @@ impl ChartWorkspace {
                                                 &mut self.sync_hub,
                                                 chart_id,
                                                 sync,
-                                                chart.source,
+                                                (&chart.symbol, chart.source),
                                                 candles,
                                             );
                                         }
@@ -553,7 +555,7 @@ impl ChartWorkspace {
                                                 &mut self.link_state.hub,
                                                 chart_id,
                                                 link_view,
-                                                chart.source,
+                                                (&chart.symbol, chart.source),
                                                 candles,
                                             );
                                         }
@@ -608,8 +610,9 @@ impl ChartWorkspace {
                                                 &chart.drawings,
                                                 active_tool,
                                                 None,
-                                                chart.next_drawing_id,
+                                                chart.drawings.next_id(),
                                             )
+                                            .with_own_ids(chart.drawings.own_next_id())
                                             .with_pending_content(pending)
                                             .with_picture_work(place_now, replace_with)
                                             .with_selection(selected)
@@ -709,7 +712,11 @@ impl ChartWorkspace {
                                             {
                                                 navigated = true;
                                             }
-                                            chart.next_drawing_id = frame.next_id;
+                                            let next_drawing_id = frame.next_id;
+                                            let own_next_id = frame.own_next_id;
+                                            if let Some(request) = frame.share_requested.take() {
+                                                drawing_share = Some((chart_id, request));
+                                            }
                                             if let Some(select) = frame.select {
                                                 drawing_select = Some((chart_id, select));
                                             }
@@ -747,6 +754,9 @@ impl ChartWorkspace {
                                             if !frame_commands.is_empty() {
                                                 drawing_commands.push((chart_id, frame_commands));
                                             }
+                                            // The frame borrowed the drawings until here.
+                                            chart.drawings.reserve_ids(next_drawing_id);
+                                            chart.drawings.reserve_ids(own_next_id);
                                             if pointer.clicked {
                                                 action.focus_requested = true;
                                                 // A click that only shut a menu or popover
@@ -815,6 +825,12 @@ impl ChartWorkspace {
                                 live_actions.append(&mut self.charts[index].chart.live.actions);
                                 if let Some(side) = drawn.inner.live_trade {
                                     live_trade = Some((chart_id, side));
+                                }
+                                // Anywhere on the card: its plot, axes, panes and header.
+                                if column_ui.input(|input| input.pointer.any_pressed())
+                                    && column_ui.rect_contains_pointer(drawn.response.rect)
+                                {
+                                    pressed_chart = Some(chart_id);
                                 }
                                 zones.cards.push((column.id, chart_id, drawn.response.rect));
                             }
@@ -961,6 +977,14 @@ impl ChartWorkspace {
         if drawing_put_down {
             self.put_down_tool();
         }
+        // One measurement at a time: the next press on another chart takes it off.
+        if let Some(pressed) = pressed_chart {
+            for chart in &mut self.charts {
+                if chart.id != pressed {
+                    chart.chart.end_measure();
+                }
+            }
+        }
         // A zoom puts the tool down, is an undo step, and the chart it was made on becomes the
         // focused one, which is the one Zoom out goes back on. Every chart is asked, so none keeps
         // a stale flag.
@@ -995,6 +1019,9 @@ impl ChartWorkspace {
         }
         if drawing_copy {
             self.copy_selection(&ctx);
+        }
+        if let Some((chart_id, (ids, reach))) = drawing_share {
+            self.share_drawings(chart_id, &ids, reach);
         }
         if let Some((chart_id, ids)) = drawing_removal {
             self.remove_drawings(chart_id, ids);
@@ -1059,7 +1086,7 @@ impl ChartWorkspace {
 
     /// Where the workspace notes whether a field is being typed into.
     pub(in crate::workspace) fn typing_id(&self) -> egui::Id {
-        egui::Id::new(("typing-over-charts", self.id))
+        egui::Id::unique(("typing-over-charts", self.id))
     }
 
     /// One press of Esc that no drawing or menu took lets go of one thing, the one taken up last:
@@ -1134,7 +1161,12 @@ mod freeze_tests {
             frozen: false,
             owner_id,
             x_fraction: 0.25,
-            time: Some(1_700_000_000_000.0),
+            time: Some(crate::model::chart::sync::BarPeriod {
+                from: 1_700_000_000_000,
+                until: 1_700_003_600_000,
+                dated: false,
+                opens: 1_700_000_000_000,
+            }),
             level: Some(HoverLevel::Price(12.5)),
         }
     }
@@ -1145,11 +1177,7 @@ mod freeze_tests {
         assert!(frozen.frozen);
         assert_eq!(
             (frozen.x_fraction, frozen.time, frozen.level),
-            (
-                0.25,
-                Some(1_700_000_000_000.0),
-                Some(HoverLevel::Price(12.5))
-            )
+            (0.25, crosshair(3).time, Some(HoverLevel::Price(12.5)))
         );
         assert!(
             freeze(Some(crosshair(3)), 4).is_none(),

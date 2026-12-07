@@ -5,6 +5,7 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::viewport::SavedViewport;
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::overlay::OverlayList;
+use crate::model::pine::bundled;
 use crate::model::pine::instance::PineInstance;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::{BrokerMarks, ChartAppearance, IndicatorConfig};
@@ -78,9 +79,38 @@ impl PersistedChart {
             .unwrap_or_else(|| PriceScaleMode::from_log_flag(self.log_scale))
     }
 
-    /// The chart's scripts.
-    pub fn instances(&self) -> Vec<PineInstance> {
-        self.pine_instances.clone()
+    /// The indicators and scripts a chart opened from this row holds, with what older builds
+    /// wrote brought up to date: none on a source that takes none, and an RSI kept as a flag of
+    /// the built-in indicators (drawn as a band of the price plot) as the bundled RSI, hidden if
+    /// its eye was off. A chart that already has the bundled one (another build wrote the flag
+    /// back) keeps just that.
+    pub fn opened_studies(&self) -> (IndicatorConfig, Vec<PineInstance>) {
+        if !self.source.takes_indicators() {
+            return (IndicatorConfig::default(), Vec::new());
+        }
+        let mut indicators = self.indicators;
+        let mut scripts = self.pine_instances.clone();
+        if let Some(hidden) = indicators.take_legacy_rsi()
+            && let Some(rsi) = bundled::find("rsi")
+        {
+            let script_id = bundled::script_id(rsi);
+            if !scripts
+                .iter()
+                .any(|instance| instance.script_id.as_deref() == Some(script_id.as_str()))
+            {
+                let id = scripts
+                    .iter()
+                    .map(|instance| instance.id)
+                    .max()
+                    .unwrap_or(0)
+                    + 1;
+                let mut instance =
+                    PineInstance::new(id, Some(script_id), rsi.name.text(), rsi.source);
+                instance.visible = !hidden;
+                scripts.push(instance);
+            }
+        }
+        (indicators, scripts)
     }
 }
 

@@ -721,8 +721,10 @@ mod tests {
             outputs: &[],
             indicators,
             scripts: None,
+            frozen_declared: None,
             countdown: None,
             extended: None,
+            delay: None,
         }
     }
 

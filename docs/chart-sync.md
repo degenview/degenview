@@ -160,15 +160,42 @@ unrevealed bars cannot be shown and nothing here steps replay.
 
 ## The crosshair
 
-The crosshair stays shared by every chart of the tab, but by **time**, not by position on the plot:
-the chart under the pointer reports the time at its slot position (`TimeAxis::time_at`), and every
-other chart draws its column where `TimeAxis::x_at` puts that time on its own bars, so charts of
-different zoom, margin, interval or session gaps point at the same instant. A chart whose time is
-off its screen draws no column. Price-based types (Renko, Kagi, ...) have no time: they neither
-report one nor draw another chart's column, but still draw their own crosshair under the pointer.
-`CrosshairInfo.x_fraction` stays for that, read only by the chart that owns the crosshair. No
-setting was added; the crosshair is shared as before, just aligned. The readout's bar pick is made
-from the resulting x, as it was.
+The crosshair stays shared by every chart of the tab, but by **time**, not by position on the plot,
+and by the bar, as TradingView's: every column stands in the **middle of a slot**, the pointer's own
+chart's too (`Slots::middle_under`: it jumps from bar to bar, through empty space as well, and a
+slot cut by the plot's edge past its middle gives way to its neighbour; only the horizontal line
+follows the pointer freely). The chart under the pointer reports the **period** of the bar
+under it (`TimeAxis::bar_period`), and every other chart marks, in the middle of its slot, its own
+bar for that period (`TimeAxis::slot_of`).
+
+- A bar of a day or longer covers the calendar **day, week, month or year** its first trading date
+  is in, midnight to midnight UTC, whatever hour its provider stamps it at (UTC midnight, New York
+  midnight, the evening before); a shorter bar covers its timeframe's length from its open, or to
+  where its session or trading day ends if sooner (a stock's 15:30 hour ends at 16:00). A line's
+  points (prediction markets) reach to the next point, no longer than the spacing asked for, and
+  an overlap under a twentieth (a stamp a few seconds late) counts as none.
+- A chart of much longer bars (twice the period or more) marks the one holding the period's start:
+  a week running from January into February is January's.
+- Otherwise the other chart marks its bar that shares the **most** of that period, the first of
+  equals; where none does (a stock chart under a crypto Saturday or a holiday) its first bar after
+  it, which is Monday's. A currency pair's dates begin the evening before, so for hours its
+  Thursday evening is Friday; dates are matched with dates.
+- A chart of hours shown a bar of days or longer marks the bar holding the moment it **opens**: a
+  stock's session open, a currency day's 22:00 or 21:00 UTC the evening before, midnight for a
+  market that never closes; where none holds it, the next.
+- So over a stock's Friday a crypto chart shows Friday, an hourly stock chart that session's first
+  bar, and a month that begins on a Sunday starts with Monday's. A prediction market's point stamped
+  seconds after the hour is that hour's.
+
+These are TradingView's answers too, measured by handing its own `setExternalPosition` the time
+one chart shares (`points().roughTime`) and reading the bar the other marks (AAPL and BTCUSDT,
+days, hours and weeks around Thanksgiving, 2026-12-04; the test
+`linked_charts_mark_the_bars_tradingview_marks`).
+A chart whose bar is off its screen draws no column. Price-based types (Renko, Kagi, ...) have no
+time: they neither report one nor draw another chart's column, but still draw their own crosshair
+under the pointer. `CrosshairInfo.x_fraction` stays for that, read only by the chart that owns the
+crosshair, which turns it into a slot as it draws, so a pan or a new candle cannot leave the column
+between two bars. No setting was added. The readout's bar pick is made from the resulting x, as it was.
 
 A script pane shares the time axis, so a pointer in one reports a column like the plot does
 (`body::report_hover`). It has no place on the price scale: `CrosshairInfo.price` is `None` there,
@@ -189,7 +216,13 @@ publishes nothing.
 - With both switches on, the same applies to zoom: a follower that cannot show the leader's whole
   range yet (it has fewer bars than the range holds) shows as many as it can, and applies the
   range again when older candles load.
-- Space past the newest bar is followed in time, within the limit every chart has.
+- Space past the newest bar is followed in time, within the limit every chart has. On a series
+  with a bar calendar that time is the calendar's (`TimeAxis::counted_by`, `ChartCard::sync_axis`):
+  each empty slot is the bar still to come there, as the time axis names it, so a stock's third slot
+  past Thursday begins on Tuesday for every chart. Closed time between the newest bar's end and the first
+  bar to come is squeezed into the first hundredth of that bar's slot, so a chart led into it stands
+  just past its newest bar without counting as at it. A series without a calendar continues at its
+  last bar's length.
 - A chart with no bars is left alone, and the event it could not apply waits: it is delivered
   once bars arrive, unless a newer one has replaced it, so a pan made while a chart loads is not
   lost.
@@ -255,8 +288,8 @@ and CPU in the running app, hundreds of drawings or several Pine overlays togeth
 - Position-only linking of charts with different timeframes aligns the **right edge**. With
   different zoom the left edges differ by design.
 - Combined mode matches the time range at a **zoom**; a later pan moves the right edge and keeps
-  each chart's bar count, so across gaps (weekends) the left edges can drift a few bars until the
-  next zoom.
+  each chart's bar count, so across gaps (weekends) and over Volume Candles, whose uneven slots
+  hold more or fewer bars as they pan, the left edges can drift until the next zoom.
 - TradingView aligns charts when the option is switched on; here the first navigation does. This
   was chosen over jumping the charts under the user (the brief prefers it) and is unverified.
 - A chart drawn before the leader trails it by one frame (see above).

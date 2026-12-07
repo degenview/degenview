@@ -72,6 +72,19 @@
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
   row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
+- `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
+  each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
+  at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
+  is such an end. The rules and what was measured are in `pine::outputs::fill_gaps`. The engine only
+  records the flag (`FillOutput::fill_gaps`); the bridging runs on what is in view (`FillOutput::bridged`,
+  for the renderer and for the pane's autoscale, which has to reach the bridged values), because the
+  closing depends on the view. It interpolates in screen y, so an edge is straight on a logarithmic
+  scale. What lies past the view comes from `GapIndex`, built once per output by
+  `VisualOutput::index_fill_gaps` (after the style choices and the chart's bars are laid on it, in
+  `host::pine::chart`): never walk the bars per frame. `fill()` binds its three overloads by
+  position (`FLAT_PLOT_FILL`, `FLAT_HLINE_FILL`, `GRADIENT_FILL`), so a positional `fillgaps` works.
+  Measured on TradingView too: gradient fills follow the same rules, a logarithmic scale draws the
+  edge straight on the screen, and all three overloads take `fillgaps` by position.
 - `ta.*` and a missing (`na`) source value: each function has its own rule, measured on TradingView
   and tabled in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Read it
   before changing a window; skipping is not the default (`ta.dev`, `ta.cci` and `ta.cog` are
@@ -414,8 +427,15 @@
     algorithm, silent on others).
 - Drawing functions are exactly `drawings::{LINE,LABEL,BOX,LINEFILL,TABLE,POLYLINE}_MEMBERS` and
   `CHART_POINT_NAMES` (`handles` takes no `set_*`/`get_*`): misspelt members are compile errors;
-  editor offers these names. Drawings store bar indexes and `time_anchored`; `set_xloc` re-reads
-  coordinates and flips it. Label `yloc` stored with its price, ignored (may be `na`) above/below the
+  editor offers these names. A drawing keeps its x as the script wrote it: a bar index, or with
+  `time_anchored` a Unix ms time, which the getters return. Only `drawings::place_by_time`, as a
+  run's output is read, turns times into bar indexes: the first bar opening at or after the time,
+  past the data on `market::bucket::Calendar` (measured on TradingView; its viewport-dependent
+  choice of the earlier bar for a time in a gap far ahead on an intraday stock chart is not
+  copied). The calendar is `Session::calendar`: the chart's configured `Timeframe` (a length alone
+  would make a `30D` chart monthly), and none on a price-based chart, whose bars keep times of their
+  own (`SymbolInfo::bar_grid`). Coordinate setters and `set_xloc` store `na`; a `chart.point`'s `time` and `index` never
+  stand in for each other. Label `yloc` stored with its price, ignored (may be `na`) above/below the
   bar; `PineLayer::label_y` resolves it against the candle, price scale unaffected.
 - One table per position (`drawings::table::place_table`, measured on TradingView 2026-12-03):
   `table.new` and a `table.set_position` that moves a table delete the script's other table there,
@@ -643,6 +663,37 @@
   local shadow outside its block (`aVFtPnUh`) and unread shadows of `low`, `hl2`, `second`
   (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). TradingView's
   message text is undocumented.
+- A builtin *function's* name (`fill`, `nz`, `na`, `int`, `year`) is free for a declaration, with
+  no warning, and a variable of it leaves calls to the builtin. A function or method of it is one
+  more overload (measured 2026-12-02): it counts only after its own end (a call inside its body is
+  the builtin), runs when it takes the call, and otherwise the builtin runs. Which one a call means
+  is decided once, right after parsing (`check::builtin_overloads`): a call the script's
+  declarations take is renamed `nz#own`, and `CompiledProgram::overload_calls` lists for its
+  site the declarations the checker found and whether the builtin takes it when a value of a type the checker cannot tell
+  fits none. The run chooses among those only (`call_overload`), never again by name. Keep it that
+  way: whatever reads a call by spelling may then trust a bare builtin name, and code that looks up
+  the script's functions by a call's name goes through `builtin_overloads::split`.
+  Known gaps: which `nz` runs for `nz(source = 3)` beside a user `nz(x)` is unconfirmed, the
+  builtin here (#1091); a `na` of a type the checker cannot tell goes to the script's function
+  (#1092). `time`, `time_close`
+  and `max_bars_back` are not in the list, so a script's function of one takes every call of it,
+  where TradingView gives the builtin a call that does not fit. TradingView also warns about a
+  declaration with the builtin's own signature (`method nz(float x)`); DegenView does not.
+- A type's keyword (`int`, `float`, `string`) names a variable, a loop counter or element, a tuple
+  element, a function or a method, as on TradingView (compiler, 2026-12-04). One rule says which
+  token can name a declaration, `TokenKind::declared_name` (identifier or type keyword), and the
+  parser's loop, tuple and function paths and the editor's symbol table (`Tok::name`) all ask it. A
+  keyword in front of another name is still that name's type (`for int i = 0 to 2`,
+  `float x = 1`), and a parameter's type keyword is its name only when `,`, `)` or `=` follows it
+  and no qualifier is in front (`f(int) => int`; TradingView refuses `f(series int)`, CE10147, this parser lets it pass). The
+  editor drops type keywords from the type words of a declaration before it resolves them
+  (`without_type_keywords`): `float x` is no read of a variable called `float`. Measured on
+  TradingView 2026-12-06 (compiler, positive and negative controls): all type keywords name
+  counters, elements, tuple elements, parameters, locals, `type` fields and `enum` members (a
+  type or enum itself cannot be named so, CE10284/CE10278); `na` does too (`for na = 0 to 2`,
+  `[na, b] = f()`, `na = 1`), which is **not done** here (`na` is a literal in an expression).
+  TradingView refuses a type before a `for ... in` element or tuple name (`for int i in`,
+  `for [int i, x] in`: CE10159, CE10013), where this parser still reads one.
 - Calls that skip bars (`check/execution_model.rs`, TradingView's texts, measured 2026-11-29). Three
   separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
   (but not in the condition of a ternary written there, nor in a method's or field's receiver);
@@ -837,6 +888,23 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   - `load_history` receives the live bar's actual `live_open` for `last_bar_time`. Provider ranges
     are `[start, end)`, through the later of the last bar's calendar end and its open plus
     chart length (for off-grid stock bars). `Session::reset` clears `security_series`.
+  - **Host cache lifetime.** `host::pine::security_cache` is process-wide but owns nothing: it
+    holds `Weak` entries, and each `KlineSecurityDataProvider` keeps what it asked for in its
+    `SeriesHold` (the latest per `SecurityKey`). A series goes with its last holder.
+    `Session::reset` calls `SecurityDataProvider::replay_started` and `ExecutionController` calls
+    `replay_finished` once a replay gets through: what it did not ask for again is released. A
+    wrapping provider forwards both. A chart run that replaces another gets
+    `SeriesHold::succeeding`, so an input edit refetches nothing, a chart that came to start
+    elsewhere (older history, another timeframe) makes its series from the held ones
+    ([Market data](market-data.md)), and a market switch releases the old series after the new
+    run's first replay. An alert keeps a controller only
+    while an open chart feeds it (`PineSubscriptionHost::reconcile`). No size cap: evicting a
+    series a live script reads would refetch it every 30 s. The Studio's profiler and debugger
+    find the preview chart's series; they keep nothing between their own runs.
+- **Declarations.** `host::pine::declaration::Declarations` (one per `ChartCard`) is keyed by
+  instance id only; whatever changes `ChartCard::instances` calls `forget_absent_declarations`.
+  A script not yet on a chart is compiled with `ScriptDeclaration::of`. A frozen snapshot
+  carries its own declarations (`FrozenOutputs`) and never goes through the card's cache.
 
 - **Lookahead.** Without an offset, `lookahead_on` on a historical chart bar returns the requested
   bar as it ended, from the period's first chart bar (probe P04). `load_history` keeps the given

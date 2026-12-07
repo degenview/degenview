@@ -29,13 +29,9 @@ impl ChartWorkspace {
         let layouts = &layout_index.layouts;
         let dirty = self.is_dirty();
         let autosave_on = active_view_id.is_some_and(|id| layout_index.autosave.contains(&id));
-        // An Autosave layout also saves drawing-only edits; the toolbar's "unsaved" state does not
-        // count them, as before.
-        self.tick_autosave(
-            ctx,
-            dirty || (autosave_on && self.drawings_dirty()),
-            autosave_on,
-        );
+        self.follow_stored_layout();
+        self.follow_shared_drawings();
+        self.tick_autosave(ctx, dirty, autosave_on);
         let symbol = self
             .focused_market_chart()
             .map(super::chart::Chart::display_title);
@@ -87,6 +83,7 @@ impl ChartWorkspace {
                     id: chart.id,
                     chart_type: chart.chart.effective_chart_type(chart.source),
                     source: chart.source,
+                    has_volume: chart.chart.has_volume(chart.source),
                     chart_types: !chart.source.is_line_chart(),
                     settings: chart.source != DataSource::CoinMarketCap,
                     compare: self.can_compare(chart.id),

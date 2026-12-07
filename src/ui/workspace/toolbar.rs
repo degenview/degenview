@@ -60,6 +60,8 @@ pub struct ToolbarChart {
     pub id: u64,
     pub chart_type: ChartType,
     pub source: DataSource,
+    /// The market has volume at its timeframe, which Volume Candles needs.
+    pub has_volume: bool,
     /// The market draws types other than its own line (a line-only source does not).
     pub chart_types: bool,
     /// The market has a settings sheet (a CoinMarketCap gauge has none).
@@ -156,8 +158,13 @@ pub fn show(ui: &mut Ui, input: &ToolbarInput) -> Vec<ToolbarAction> {
         |ui, menu, response, actions| match menu {
             Menu::ChartType => {
                 if let Some(chart) = input.chart
-                    && let Some(picked) =
-                        type_menu::menu(ui, response, chart.source, chart.chart_type, chart.id)
+                    && let Some(picked) = type_menu::menu(
+                        ui,
+                        response,
+                        (chart.source, chart.has_volume),
+                        chart.chart_type,
+                        chart.id,
+                    )
                 {
                     actions.push(ToolbarAction::SetChartType(picked));
                 }
@@ -594,11 +601,11 @@ fn layout_row(ui: &mut Ui, id: u64, name: &str, current: bool) -> Option<LayoutR
         pos2(rect.right() - 26.0, rect.top() + 2.0),
         Vec2::splat(20.0),
     );
-    let row = ui.interact(rect, Id::new(("toolbar-layout-row", id)), Sense::click());
+    let row = ui.interact(rect, Id::unique(("toolbar-layout-row", id)), Sense::click());
     let delete = ui
         .interact(
             trash,
-            Id::new(("toolbar-layout-delete", id)),
+            Id::unique(("toolbar-layout-delete", id)),
             Sense::click(),
         )
         .on_hover_text(tr!("Delete this layout"));
@@ -673,6 +680,7 @@ mod tests {
             can_list_objects: focused,
             symbol: focused.then_some("BTCUSDT"),
             chart: focused.then_some(ToolbarChart {
+                has_volume: true,
                 id: 1,
                 chart_type: ChartType::Candles,
                 source: DataSource::Binance,

@@ -7,8 +7,10 @@ use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::DrawingStyle;
-use crate::model::{Caps, Drawing, DrawingCommand, Geometry, Tool};
+use crate::model::drawings::synced::Reach;
+use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
+use crate::ui::drawing::sync;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{chart::series, kit, shortcut, theme};
 use eframe::egui::{
@@ -80,6 +82,8 @@ pub(super) enum Action {
     PasteStyle,
     ToggleLock,
     Hide,
+    /// How far to share it.
+    Share(Option<Reach>),
     Forward,
     Backward,
     ToFront,
@@ -212,7 +216,7 @@ impl DrawingLayer {
         let mut action: Option<Action> = None;
         let mut restyled: Option<Drawing> = None;
 
-        egui::Area::new(Id::new("drawing-toolbar"))
+        egui::Area::new(Id::unique("drawing-toolbar"))
             .order(Order::Foreground)
             .pivot(pivot)
             .fixed_pos(anchor)
@@ -512,10 +516,10 @@ impl DrawingLayer {
         let mut chosen: Option<Action> = None;
         // The rows' widest, as the last frame drew them: a language with long words widens the
         // menu, which never starts narrower than `MENU_WIDTH`.
-        let widest_id = Id::new("drawing-menu-widest-row");
+        let widest_id = Id::unique("drawing-menu-widest-row");
         let remembered = ctx.data(|data| data.get_temp::<f32>(widest_id));
         let mut widest = 0.0;
-        let area = egui::Area::new(Id::new("drawing-menu"))
+        let area = egui::Area::new(Id::unique("drawing-menu"))
             .order(Order::Foreground)
             .fixed_pos(state.at + vec2(4.0, 4.0))
             .constrain(true)
@@ -817,6 +821,27 @@ impl DrawingLayer {
                 false,
                 Action::Hide,
             );
+            if drawings.iter().all(|drawing| drawing.filing().is_some()) {
+                kit::menu_separator(ui);
+                for reach in sync::REACHES {
+                    let current = drawings
+                        .iter()
+                        .all(|drawing| drawing.filing().and_then(|filing| filing.reach) == reach);
+                    item(
+                        ui,
+                        if current {
+                            Icon::Check
+                        } else {
+                            sync::icon(reach)
+                        },
+                        sync::label(reach),
+                        None,
+                        true,
+                        false,
+                        Action::Share(reach),
+                    );
+                }
+            }
             kit::menu_separator(ui);
             item(
                 ui,
@@ -968,8 +993,7 @@ impl DrawingLayer {
             Action::Duplicate => {
                 let mut created = Vec::new();
                 for drawing in targets.iter().filter(|d| !d.is_ruler()) {
-                    let id = frame.next_id;
-                    frame.next_id += 1;
+                    let id = frame.copy_id(drawing.id());
                     frame
                         .commands
                         .push(DrawingCommand::Add(edit::duplicate(drawing, id, proj)));
@@ -1017,6 +1041,9 @@ impl DrawingLayer {
                 }
                 frame.select = Some(Vec::new());
             }
+            Action::Share(reach) => {
+                frame.share_requested = Some((targets.iter().map(Drawing::id).collect(), reach));
+            }
             Action::Forward | Action::Backward | Action::ToFront | Action::ToBack => {
                 let step = match action {
                     Action::Forward => 1,
@@ -1041,8 +1068,11 @@ impl DrawingLayer {
                         .or_else(|| screen.outlines.first().map(|path| (path.clone(), true)));
                     if let Some((path, closed)) = path
                         && let Some(segment) = nearest_segment(&path, closed, point)
-                        && let Some(changed) =
-                            edit::with_inserted_vertex(drawing, segment, proj.anchor(point))
+                        && let Some(changed) = edit::with_inserted_vertex(
+                            drawing,
+                            segment,
+                            proj.bar_anchor(point, MagnetMode::Off).0,
+                        )
                     {
                         replace(frame, changed);
                     }

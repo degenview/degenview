@@ -137,7 +137,7 @@ impl ChartWorkspace {
             candles: displayed_candles(&chart.candles, replay_ms),
             replay_ms,
             drawings: &chart.drawings,
-            next_drawing_id: chart.next_drawing_id,
+            next_drawing_id: chart.drawings.next_id(),
         })
     }
 
@@ -147,7 +147,9 @@ impl ChartWorkspace {
     pub fn constructed_bars(&self, chart_id: u64) -> Option<Vec<Kline>> {
         let data = self.chart_data(chart_id)?;
         let chart = self.charts.iter().find(|chart| chart.id == chart_id)?;
-        chart.chart.constructed_bars(data.candles, chart.source)
+        chart
+            .chart
+            .constructed_bars(data.candles, (&chart.symbol, chart.source))
     }
 
     /// Adds a chart for `instrument` through the same path as the Add Chart sheet: an existing
@@ -247,13 +249,20 @@ impl ChartWorkspace {
         chart.own_timeframe = (timeframe != self.shared_timeframe).then_some(timeframe);
         let chosen = degenview_market_core::lock::lock(&self.store).default_chart_template_cached();
         if let Some(look) = &chosen.look {
-            let scope = crate::model::chart::template::scope_for_new_chart(look, source);
+            let has_volume = chart.chart.has_volume(source);
+            let scope =
+                crate::model::chart::template::scope_for_new_chart(look, source, has_volume);
             chart.chart.apply_template(look, scope);
         }
         chart
     }
 
-    fn add_chart_with_symbol(&mut self, symbol: &str, source: DataSource, ctx: &egui::Context) {
+    pub(in crate::workspace) fn add_chart_with_symbol(
+        &mut self,
+        symbol: &str,
+        source: DataSource,
+        ctx: &egui::Context,
+    ) {
         let id = self.fresh_id();
         let chart = self.new_chart(id, symbol, source, ctx);
         self.charts.push(chart);
@@ -331,7 +340,7 @@ impl ChartWorkspace {
         let title = tr!("Remove {chart}?", chart = chart.display_title());
         let result = crate::ui::kit::confirm(
             ctx,
-            egui::Id::new("remove-chart"),
+            egui::Id::unique("remove-chart"),
             &crate::ui::kit::Confirm {
                 icon: crate::ui::icons::Icon::Trash,
                 title: &title,
@@ -361,7 +370,8 @@ impl ChartWorkspace {
             .iter_mut()
             .find(|chart| chart.id == chart_id && chart.is_market())
             .ok_or(ChartTypeError::NoSuchChart)?;
-        if let Some(reason) = chart_type.unsupported_reason(chart.source) {
+        let has_volume = chart.chart.has_volume(chart.source);
+        if let Some(reason) = chart_type.unsupported_reason(chart.source, has_volume) {
             return Err(ChartTypeError::Unsupported(reason));
         }
         if chart.chart.effective_chart_type(chart.source) == chart_type {
@@ -442,6 +452,7 @@ impl ChartWorkspace {
     /// The chart shows another market than its candles: loads them, and forgets what refers to
     /// the old ones (the views a zoom could go back to, the series Tab Linking compares).
     pub(in crate::workspace) fn market_changed(&mut self, chart_id: u64, ctx: &egui::Context) {
+        self.follow_shared_drawings();
         let shared = self.shared_timeframe;
         if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
             let timeframe = chart.timeframe_in(shared);
@@ -490,7 +501,7 @@ impl ChartWorkspace {
         let title = chart.display_title();
         // A stock's chart is titled by its ticker; its row carries the company as a search hit does.
         let title = match crate::service::discovery::names::stock_company(&chart.symbol)
-            .filter(|_| chart.source.is_stock() && chart.chart.title().is_none())
+            .filter(|_| chart.source.trades_us_session() && chart.chart.title().is_none())
         {
             Some(company) => format!(
                 "{title}{}{company}",
@@ -826,13 +837,13 @@ mod tests {
         };
 
         // Tab reaches the plot: focused, and no text is being typed.
-        ctx.memory_mut(|memory| memory.request_focus(egui::Id::new("plot")));
+        ctx.memory_mut(|memory| memory.request_focus(egui::Id::unique("plot")));
         place(&mut workspace);
         press_option(&mut workspace, &ctx, egui::Key::R);
         assert!(autoscaled(&workspace));
 
         let mut text = String::new();
-        let field = egui::Id::new("field");
+        let field = egui::Id::unique("field");
         ctx.memory_mut(|memory| memory.request_focus(field));
         let mut output = ctx.run_ui(Default::default(), |ui| {
             ui.add(egui::TextEdit::singleline(&mut text).id(field));
@@ -846,7 +857,7 @@ mod tests {
         // The modal counts from the frame after it is first drawn.
         for _ in 0..2 {
             let mut output = ctx.run_ui(Default::default(), |ui| {
-                egui::Modal::new(egui::Id::new("dialog")).show(ui.ctx(), |ui| {
+                egui::Modal::new(egui::Id::unique("dialog")).show(ui.ctx(), |ui| {
                     ui.label("dialog");
                 });
             });

@@ -52,7 +52,7 @@ pub(super) fn page(ui: &mut Ui, snapshot: &IbkrSnapshot, id: u64) -> Option<Brok
                         }
                         let response = disclosure::link_row(
                             ui,
-                            egui::Id::new(("broker-choice", id, at)),
+                            egui::Id::unique(("broker-choice", id, at)),
                             broker.name(),
                             &summary(snapshot),
                             true,

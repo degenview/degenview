@@ -29,6 +29,8 @@ pub type QuoteLookup<'a> = &'a dyn Fn(&InstrumentId) -> Option<WatchlistQuote>;
 
 /// What a name gives up for the extended-hours dot after it.
 const MARKER_ROOM: f32 = 10.0;
+/// Between a name and the badge of a late market.
+const BADGE_GAP: f32 = 4.0;
 
 /// Strength of the hairline between two symbol rows: there to part them, not to be seen.
 const DIVIDER_ALPHA: u8 = 9;
@@ -66,7 +68,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Gate | DataSource::Oanda => {
             symbol.split('_').next().unwrap_or(symbol).to_uppercase()
         }
-        DataSource::Tiingo => DataSource::Tiingo.base_asset(symbol),
+        source @ (DataSource::Tiingo | DataSource::Biquote) => source.base_asset(symbol),
         source @ DataSource::Hyperliquid if !source.is_opaque(symbol) => source.base_asset(symbol),
         DataSource::CoinGecko | DataSource::DexScreener | DataSource::Hyperliquid => item
             .label
@@ -166,7 +168,7 @@ pub fn column_header(
         );
         let response = ui.interact(
             hit.expand2(Vec2::new(3.0, 0.0)),
-            Id::new(("wl-col", id)),
+            Id::unique(("wl-col", id)),
             if key.is_some() {
                 Sense::click()
             } else {
@@ -300,6 +302,12 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         .instrument
         .source
         .quoted_decimals(&item.instrument.symbol);
+    // A late market is marked by its name, and says so under the pointer.
+    let delay = item
+        .instrument
+        .source
+        .data_delay(&item.instrument.symbol)
+        .filter(|_| item.card.is_none());
     let change_color =
         direction_color(direction, ui.visuals().weak_text_color()).gamma_multiply(alpha);
     // Two-line rows carry the change under the price, unless it has a column of its own.
@@ -364,15 +372,12 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                 (watchlist::quote::volume_text(quote, &currency), weak)
             }
             WatchlistColumn::Exchange => (item.instrument.source.display_name().to_owned(), weak),
-            WatchlistColumn::Status => (
-                quote
-                    .map_or(watchlist::quote::Freshness::Unavailable, |quote| {
-                        quote.freshness
-                    })
-                    .label()
-                    .to_owned(),
-                weak,
-            ),
+            WatchlistColumn::Status => {
+                let freshness = quote.map_or(watchlist::quote::Freshness::Unavailable, |quote| {
+                    quote.freshness
+                });
+                (freshness.label_for(delay).to_owned(), weak)
+            }
         };
         let galley = kit::digits(ui, &text, size::BODY, kit::REGULAR, color, column_width);
         painter.galley(
@@ -398,13 +403,14 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let name_left = logo.right() + LOGO_GAP;
     let name_width = (name_right - name_left).max(24.0);
     let marker = quote.and_then(|quote| quote.extended);
+    let delay_room = delay.map_or(0.0, |_| BADGE_GAP + kit::delay_badge_size(ui).x);
     let name = kit::galley(
         ui,
         item.shown_name(),
         size::BODY + 1.0,
         kit::SEMIBOLD,
         text_color,
-        name_width - marker.map_or(0.0, |_| MARKER_ROOM),
+        name_width - marker.map_or(0.0, |_| MARKER_ROOM) - delay_room,
     );
     // A pre or post market price stands beside this one: a dot in the session's colour by the
     // name, as TradingView marks a symbol. The details card gives the price.
@@ -420,6 +426,10 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             2.5,
             theme::extended_session(extended.session).gamma_multiply(alpha),
         );
+    }
+    if delay.is_some() {
+        let after = name_end + marker.map_or(0.0, |_| MARKER_ROOM);
+        kit::paint_delay_badge(ui, &painter, after + BADGE_GAP, name_middle);
     }
     if row.display.shows_description {
         let sub = kit::galley(
@@ -451,6 +461,10 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                 item.instrument.source.watchlist_slug(),
                 item.instrument.symbol
             );
+            if let Some(delay) = delay {
+                text.push('\n');
+                text.push_str(&crate::model::labels::data_delay(delay));
+            }
             // Providers disagree on what a change is measured against, so say which.
             if let Some(extended) = quote.and_then(|quote| quote.extended) {
                 let (_, percent) = extended.change();

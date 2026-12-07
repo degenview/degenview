@@ -217,7 +217,7 @@ mod tests {
                 heights.push(
                     menu_button(
                         ui,
-                        Id::new("import"),
+                        Id::unique("import"),
                         Icon::Download,
                         "Import Transactions",
                         &["Import Transactions\u{2026}"],

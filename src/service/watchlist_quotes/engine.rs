@@ -130,6 +130,9 @@ pub struct Engine {
     /// The price a day ago the last tick of each streamed market gave, and when: instrument key ->
     /// (price, time).
     stream_references: HashMap<String, (f64, i64)>,
+    /// For markets whose ticks carry no market state: whether the last poll called each shut,
+    /// and when it answered.
+    polled_states: HashMap<String, (bool, i64)>,
     /// When each remembered market stopped being asked for (see `Config::idle_grace_ms`).
     idle_since: HashMap<String, i64>,
     last_prune_ms: i64,
@@ -152,6 +155,7 @@ impl Engine {
             stream_products: HashMap::new(),
             stream_subscribed_at: HashMap::new(),
             stream_references: HashMap::new(),
+            polled_states: HashMap::new(),
             idle_since: HashMap::new(),
             last_prune_ms: i64::MIN / 2,
             supplies: DataSource::ALL
@@ -375,6 +379,7 @@ impl Engine {
             .chain(self.rejected.keys())
             .chain(self.stream_subscribed_at.keys())
             .chain(self.stream_references.keys())
+            .chain(self.polled_states.keys())
             .chain(self.unresolved_chains.iter())
             .cloned()
             .collect();
@@ -401,6 +406,7 @@ impl Engine {
             self.rejected.remove(key);
             self.stream_subscribed_at.remove(key);
             self.stream_references.remove(key);
+            self.polled_states.remove(key);
             self.unresolved_chains.remove(key);
         }
         self.book.remove(&expired);
@@ -413,6 +419,7 @@ impl Engine {
             + self.rejected.len()
             + self.stream_subscribed_at.len()
             + self.stream_references.len()
+            + self.polled_states.len()
             + self.unresolved_chains.len()
             + self.idle_since.len()
     }
@@ -475,9 +482,9 @@ impl Engine {
         }
         match self.supply(instrument.listing()) {
             Supply::None => false,
-            // Reading what is kept costs the provider nothing, and the read is what has the venue
-            // download what it lacks: ticks don't stand in for it.
-            Supply::Streamed if instrument.source.answers_from_kept_prices() => true,
+            // Ticks don't stand in for these sources' quotes
+            // ([`DataSource::polls_beside_its_stream`]).
+            Supply::Streamed if instrument.source.polls_beside_its_stream() => true,
             Supply::Streamed => {
                 // The socket supplies prices; REST fills a product it has not answered, and
                 // refreshes one it has gone quiet on, so a thin market's price never ages.
@@ -587,14 +594,20 @@ impl Engine {
         }
 
         for (key, request) in &planned.requests {
+            // A tick may only take the state this round answers.
+            self.polled_states.remove(key);
             if let Some(quote) = outcome.quotes.get(request.symbol.as_str()) {
                 let quote = self.with_stream_reference(planned.listing, key, *quote, now);
                 updates.insert(
                     key.clone(),
-                    WatchlistQuote::from_source(source, &quote, now),
+                    WatchlistQuote::from_source((request.symbol.as_str(), source), &quote, now),
                 );
                 self.received.insert(key.clone(), now);
                 self.rejected.remove(key);
+                if source.ticks_lack_market_state() {
+                    self.polled_states
+                        .insert(key.clone(), (quote.market_closed, now));
+                }
             } else if let Some(failure) = failed.get(request.symbol.as_str()) {
                 updates.insert(
                     key.clone(),
@@ -639,7 +652,11 @@ impl Engine {
         quote: SourceQuote,
         now: i64,
     ) -> SourceQuote {
-        if quote.previous_day_price.is_some() || self.supply(listing) != Supply::Streamed {
+        if quote.previous_day_price.is_some()
+            || self.supply(listing) != Supply::Streamed
+            // Its ticks only repeat what its polls read, and may be a day older.
+            || listing.source.polls_beside_its_stream()
+        {
             return quote;
         }
         let reference = self
@@ -682,7 +699,8 @@ impl Engine {
                 continue;
             };
             let confirmed = confirmed_ms(source, quote.timestamp_ms, *confirmed);
-            if evaluate_freshness(source, confirmed, now) == Freshness::Stale {
+            let symbol = key.split_once(':').map_or("", |(_, symbol)| symbol);
+            if evaluate_freshness((symbol, source), confirmed, now) == Freshness::Stale {
                 updates.insert(key.clone(), quote.with_freshness(Freshness::Stale));
             }
         }
@@ -716,12 +734,25 @@ impl Engine {
             }) else {
                 continue;
             };
-            if let Some(reference) = tick.quote.previous_day_price {
+            let mut quote = tick.quote;
+            if tick.source.ticks_lack_market_state() {
+                // Until a recent poll says how the market stands, a tick is not shown: a price
+                // taken for an open market's may fill a paper order.
+                let Some((shut, _)) = self
+                    .polled_states
+                    .get(key)
+                    .filter(|(_, at)| now - at <= self.config.stream_refresh_ms)
+                else {
+                    continue;
+                };
+                quote.market_closed = *shut;
+            }
+            if let Some(reference) = quote.previous_day_price {
                 self.stream_references.insert(key.clone(), (reference, now));
             }
             latest.insert(
                 key.clone(),
-                WatchlistQuote::from_source(tick.source, &tick.quote, now),
+                WatchlistQuote::from_source((&tick.product_id, tick.source), &quote, now),
             );
             heard.insert(tick.source);
         }
@@ -733,6 +764,11 @@ impl Engine {
             self.known.insert(key.clone(), quote.clone());
         }
         for source in heard {
+            // Polls say how a source polled beside its socket fares: a tick is no answer to
+            // them, and ends no backoff.
+            if source.polls_beside_its_stream() {
+                continue;
+            }
             let state = self.sources.entry(source.into()).or_default();
             state.last_successful_quote_ms = Some(now);
             state.last_error = None;
@@ -1948,6 +1984,101 @@ mod tests {
             let plan = lock(&engine).plan(now);
             assert_eq!(plan.len(), 1, "at {second} s");
         }
+    }
+
+    #[test]
+    fn a_source_polled_beside_its_socket_keeps_its_backoff_when_a_tick_arrives() {
+        let (engine, _book, _provider) = setup();
+        let eurusd = id(DataSource::Biquote, "EURUSD");
+        lock(&engine).update(1, vec![eurusd], true, T0);
+        let mut planned = lock(&engine).plan(T0);
+        let refused = ProviderError::new(DataSource::Biquote, ErrorKind::RateLimited);
+        let outcome = Outcome::failing(vec!["EURUSD".to_owned()], refused);
+        lock(&engine).apply(&planned.remove(0), &outcome, T0);
+
+        let mut ticked = tick("EURUSD", 1.1, None);
+        ticked.source = DataSource::Biquote;
+        lock(&engine).receive_ticks(vec![ticked], T0 + 5_000);
+
+        assert!(lock(&engine).plan(T0 + 5_000).is_empty());
+        let health = lock(&engine).provider_health();
+        assert!(
+            health.iter().all(|health| health.last_error.is_some()),
+            "{health:?}"
+        );
+    }
+
+    #[test]
+    fn a_poll_that_says_nothing_of_a_market_takes_its_state_from_the_ticks() {
+        let refused = ProviderError::new(DataSource::Biquote, ErrorKind::RateLimited);
+        let unanswered = Outcome {
+            complete: true,
+            ..Outcome::default()
+        };
+        let rejected = Outcome {
+            complete: true,
+            rejected: ["EURUSD".to_owned()].into(),
+            ..Outcome::default()
+        };
+        let failed = Outcome::failing(vec!["EURUSD".to_owned()], refused);
+        for silent in [failed, unanswered, rejected] {
+            let (engine, book, _provider) = setup();
+            let eurusd = id(DataSource::Biquote, "EURUSD");
+            lock(&engine).update(1, vec![eurusd.clone()], true, T0);
+            let planned = lock(&engine).plan(T0).remove(0);
+            let quote = SourceQuote {
+                price: 1.2,
+                ..SourceQuote::default()
+            };
+            let open = Outcome::from_quotes([("EURUSD".to_owned(), quote)].into());
+            lock(&engine).apply(&planned, &open, T0);
+            lock(&engine).apply(&planned, &silent, T0 + 5_000);
+
+            let before = book.get(&eurusd);
+            let mut ticked = tick("EURUSD", 1.3, None);
+            ticked.source = DataSource::Biquote;
+            lock(&engine).receive_ticks(vec![ticked], T0 + 6_000);
+            assert_eq!(book.get(&eurusd), before, "{silent:?}");
+        }
+    }
+
+    #[test]
+    fn a_tick_without_market_state_waits_for_a_poll_and_takes_what_it_said() {
+        let (engine, book, _provider) = setup();
+        let eurusd = id(DataSource::Biquote, "EURUSD");
+        lock(&engine).update(1, vec![eurusd.clone()], true, T0);
+        let ticked = |price, at| {
+            let mut ticked = tick("EURUSD", price, None);
+            ticked.source = DataSource::Biquote;
+            lock(&engine).receive_ticks(vec![ticked], at);
+            book.get(&eurusd).map(|quote| (quote.last, quote.freshness))
+        };
+        // The hub sends a shut market's last quote on subscribing, maybe before any poll.
+        assert_eq!(ticked(1.1, T0), None);
+
+        let poll = |shut, at| {
+            let planned = lock(&engine).plan(at).remove(0);
+            let quote = SourceQuote {
+                price: 1.2,
+                market_closed: shut,
+                ..SourceQuote::default()
+            };
+            let outcome = Outcome::from_quotes([("EURUSD".to_owned(), quote)].into());
+            lock(&engine).apply(&planned, &outcome, at);
+        };
+        poll(true, T0 + 5_000);
+        assert_eq!(
+            ticked(1.1, T0 + 5_100),
+            Some((Some(1.1), Freshness::MarketClosed)),
+            "a tick queued before the poll does not reopen the market"
+        );
+        poll(false, T0 + 10_000);
+        assert_eq!(ticked(1.3, T0 + 10_100), Some((Some(1.3), Freshness::Live)));
+        // A poll too long ago says nothing of now.
+        assert_eq!(
+            ticked(1.4, T0 + 60_000).and_then(|(last, _)| last),
+            Some(1.3)
+        );
     }
 
     #[test]

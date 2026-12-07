@@ -63,7 +63,7 @@ impl Ibkr {
         broker: Broker,
     ) -> bool {
         if let Some(problem) = snapshot.problem.clone() {
-            egui::Panel::top(egui::Id::new(("ibkr-problem", self.id)))
+            egui::Panel::top(egui::Id::unique(("ibkr-problem", self.id)))
                 .frame(
                     egui::Frame::new()
                         .fill(theme::background())

@@ -76,7 +76,7 @@ impl FundamentalsHost {
 pub fn security(instrument: &InstrumentId) -> Option<Symbol> {
     instrument
         .source
-        .is_stock()
+        .is_stock(&instrument.symbol)
         .then(|| Symbol::new(&instrument.symbol))
         .flatten()
 }

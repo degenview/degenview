@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine drawings placed at a time ahead on a stock chart now land on the bar of that time: nights, weekends and market holidays no longer count as bars.",
+      "de": "Pine-Zeichnungen mit einem zukünftigen Zeitpunkt landen in Aktiencharts jetzt auf dem Balken dieses Zeitpunkts: Nächte, Wochenenden und Börsenfeiertage zählen nicht mehr als Balken.",
+      "es": "Los dibujos de Pine situados en una hora futura en un gráfico de acciones caen ahora en la barra de esa hora: las noches, los fines de semana y los festivos bursátiles ya no cuentan como barras.",
+      "ru": "Объекты Pine, поставленные на будущее время на графике акций, теперь попадают на бар этого времени: ночи, выходные и биржевые праздники больше не считаются барами.",
+      "zh": "在股票图表上，放置在未来时间的 Pine 绘图现在会落在该时间对应的 K 线上：夜间、周末和交易所节假日不再算作 K 线。"
+    }
+  }
+]
