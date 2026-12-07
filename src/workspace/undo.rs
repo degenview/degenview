@@ -97,16 +97,6 @@ impl Snapshot {
         }
     }
 
-    /// Whether restoring this changes what a layout stores. A view does not: it is not saved
-    /// with a layout, so undoing a zoom leaves the layout as clean as it found it.
-    fn changes_layout(&self) -> bool {
-        match self {
-            Self::View { .. } => false,
-            Self::All(parts) => parts.iter().any(Self::changes_layout),
-            _ => true,
-        }
-    }
-
     /// Puts this snapshot on `chart` and returns what the chart held, to undo the undo. `None` when
     /// it cannot be put back (a view of bars the chart no longer shows, drawings all changed
     /// elsewhere since): nothing changed.
@@ -381,7 +371,6 @@ impl ChartWorkspace {
         let market = chart.drawing_market();
         let moved = moved_by(&commands, &chart.drawings);
         if let Some(shared) = chart.drawings.apply(&market, commands) {
-            self.layout.drawings_edited();
             // A restyle that follows another of the same drawing moments ago is part of it.
             let step = if merge {
                 if let Some(drawing) = chart.drawings.iter().find(|d| Some(d.id()) == restyled) {
@@ -472,18 +461,15 @@ impl ChartWorkspace {
             };
             let mut inverse = Vec::new();
             let mut reloads = Vec::new();
-            let mut layout = false;
             for (chart_id, before) in entry.parts {
                 let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
                     continue;
                 };
-                let (changes_layout, changes_market) =
-                    (before.changes_layout(), before.changes_market());
+                let changes_market = before.changes_market();
                 let mut shared = SharedChanges::default();
                 let Some(after) = before.swap_into(chart, &mut shared) else {
                     continue;
                 };
-                layout |= changes_layout;
                 if changes_market {
                     reloads.push(chart_id);
                 }
@@ -492,9 +478,6 @@ impl ChartWorkspace {
             }
             if inverse.is_empty() {
                 continue;
-            }
-            if layout {
-                self.layout.drawings_edited();
             }
             let moved = UndoEntry {
                 chart_id: entry.chart_id,
@@ -839,7 +822,7 @@ mod tests {
     fn a_zoom_is_an_undo_step_and_redo_replays_it() {
         let mut workspace = empty_workspace(9);
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1]);
-        let version = workspace.layout.drawings_version();
+        workspace.mark_clean();
         zoomed(&mut workspace, chart, 40, 30.0);
 
         workspace.undo(&egui::Context::default());
@@ -848,9 +831,8 @@ mod tests {
         assert_eq!(chart_offset(&workspace, chart), 30.0, "zoomed again");
         workspace.undo(&egui::Context::default());
         assert_eq!(chart_offset(&workspace, chart), 0.0);
-        assert_eq!(
-            workspace.layout.drawings_version(),
-            version,
+        assert!(
+            !workspace.is_dirty(),
             "a view is not part of what a layout stores"
         );
     }

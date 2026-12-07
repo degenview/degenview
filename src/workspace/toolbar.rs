@@ -31,13 +31,7 @@ impl ChartWorkspace {
         let autosave_on = active_view_id.is_some_and(|id| layout_index.autosave.contains(&id));
         self.follow_stored_layout();
         self.follow_shared_drawings();
-        // An Autosave layout also saves drawing-only edits; the toolbar's "unsaved" state does not
-        // count them, as before.
-        self.tick_autosave(
-            ctx,
-            dirty || (autosave_on && self.drawings_dirty()),
-            autosave_on,
-        );
+        self.tick_autosave(ctx, dirty, autosave_on);
         let symbol = self
             .focused_market_chart()
             .map(super::chart::Chart::display_title);

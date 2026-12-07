@@ -18,7 +18,6 @@ use crate::model::IndicatorConfig;
 use crate::model::chart::countdown::{Countdown, CountdownInput};
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::OverlayList;
-use crate::model::pine::bundled;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::service::{self};
@@ -345,7 +344,7 @@ impl Chart {
         timeframe: Timeframe,
         ctx: &egui::Context,
     ) -> Self {
-        let instances = saved.instances();
+        let (indicators, instances) = saved.opened_studies();
         let scale_mode = saved.price_scale_mode();
         let mut chart = Self::blank(saved.id, saved.symbol, saved.source);
         chart.card = saved.card;
@@ -362,40 +361,9 @@ impl Chart {
         chart.chart.set_legend_collapsed(saved.legend_collapsed);
         chart.chart.set_visible_candles(saved.candle_count as usize);
         chart.chart.restore_viewport(saved.viewport);
-        chart.indicators = saved.indicators;
-        chart.adopt_legacy_rsi();
-        if !chart.source.takes_indicators() {
-            // A layout saved before these charts stopped taking indicators.
-            chart.indicators = IndicatorConfig::default();
-            chart.chart.set_pine_instances(Vec::new());
-        }
+        chart.indicators = indicators;
         chart.set_stored_drawings(saved.drawings);
         chart
-    }
-
-    /// A layout saved before RSI had a pane of its own holds it as a flag of the built-in
-    /// indicators, drawn as a band of the price plot. It becomes the bundled RSI, hidden if its eye
-    /// was off, so the chart keeps its RSI where an RSI belongs. A chart that already has the
-    /// bundled one (another build wrote the flag back) keeps just that.
-    fn adopt_legacy_rsi(&mut self) {
-        let Some(hidden) = self.indicators.take_legacy_rsi() else {
-            return;
-        };
-        let Some(rsi) = bundled::find("rsi") else {
-            return;
-        };
-        let script_id = bundled::script_id(rsi);
-        let has_it = self
-            .chart
-            .pine_instances()
-            .iter()
-            .any(|instance| instance.script_id.as_deref() == Some(script_id.as_str()));
-        if !has_it {
-            let id = self
-                .chart
-                .add_pine_instance(Some(script_id), rsi.name.text(), rsi.source);
-            self.chart.set_pine_visible(id, !hidden);
-        }
     }
 
     pub(super) fn fetch(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
@@ -547,6 +515,9 @@ impl Chart {
             // `^VIX` trades thirteen hours of its five days.
             Grid::CboeFull if timeframe.is_intraday() => (13 * 5, 24 * 7),
             Grid::Utc => (1, 1),
+            grid if grid.is_forex_day() && timeframe.is_intraday() => {
+                (grid.open_week_ms() / 60_000, 7 * 24 * 60)
+            }
             _ => (5, 7),
         };
         let needed = usize::try_from(gap.saturating_mul(trading) / clock).unwrap_or(usize::MAX);

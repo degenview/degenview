@@ -414,8 +414,11 @@ fn forex_candle(
     }
 }
 
-fn yahoo_remaining(symbol: &str, timeframe: Timeframe, now_ms: i64) -> Option<i64> {
-    let newest = forex_candle(DataSource::Yahoo, symbol, timeframe, now_ms);
+/// What is left of the bar `symbol` is filling when its data has reached `market_ms`: the clock of
+/// a late market is that much further on.
+fn yahoo_remaining(symbol: &str, timeframe: Timeframe, market_ms: i64) -> Option<i64> {
+    let now_ms = 2 * market_ms - DataSource::Yahoo.market_time_ms(symbol, market_ms);
+    let newest = forex_candle(DataSource::Yahoo, symbol, timeframe, market_ms);
     Countdown::resolve(&CountdownInput {
         source: DataSource::Yahoo,
         symbol,
@@ -484,4 +487,78 @@ fn nothing_counts_down_while_the_market_is_shut() {
     let break_ms = utc(2026, 1, 14, 22, 30, 0);
     assert_eq!(yahoo_remaining("GC=F", Timeframe::HOUR_1, break_ms), None);
     assert!(yahoo_remaining("EURUSD=X", Timeframe::HOUR_1, break_ms).is_some());
+}
+
+#[test]
+fn a_late_future_counts_down_the_bar_it_is_still_filling() {
+    // Wednesday 14 January 2026, 10:07 UTC. Gold's data has reached 09:57, in the hour from 09:00;
+    // the pair's is current, in the hour from 10:00.
+    let now = utc(2026, 1, 14, 10, 7, 0);
+    for (symbol, filling_since, left) in [
+        ("GC=F", utc(2026, 1, 14, 9, 0, 0), 3 * MINUTE_MS),
+        ("EURUSD=X", utc(2026, 1, 14, 10, 0, 0), 53 * MINUTE_MS),
+    ] {
+        let newest = forex_candle(DataSource::Yahoo, symbol, Timeframe::HOUR_1, filling_since);
+        let count = Countdown::resolve(&CountdownInput {
+            source: DataSource::Yahoo,
+            symbol,
+            ..input(Timeframe::HOUR_1, Some(&newest), now)
+        })
+        .expect("counts");
+        assert_eq!(count.remaining_ms, left, "{symbol}");
+    }
+}
+
+#[test]
+fn a_grains_bar_stops_where_its_market_shuts() {
+    // Wednesday 14 January 2026, 19:02 UTC: 14:02 in New York. Corn shuts for the afternoon at 14:20,
+    // so the hour that began at 14:00 has 18 minutes left, not 58.
+    let now = utc(2026, 1, 14, 19, 2, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, now),
+        Some(utc(2026, 1, 14, 19, 20, 0) - now)
+    );
+    // Gold trades on to the hour's end.
+    assert_eq!(
+        yahoo_remaining("GC=F", Timeframe::HOUR_1, now),
+        Some(utc(2026, 1, 14, 20, 0, 0) - now)
+    );
+    // The day's last trade is at 14:20, the week's on Friday at 14:20.
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::DAY_1, now),
+        Some(utc(2026, 1, 14, 19, 20, 0) - now)
+    );
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::WEEK_1, now),
+        Some(utc(2026, 1, 16, 19, 20, 0) - now)
+    );
+    // 09:40 in New York: the hour from 09:00 had no trading before 09:30 and runs to 10:00.
+    let morning = utc(2026, 1, 14, 14, 40, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, morning),
+        Some(utc(2026, 1, 14, 15, 0, 0) - morning)
+    );
+    // Between its sessions there is nothing to count: 15:00 in New York.
+    assert_eq!(
+        yahoo_remaining("ZC=F", Timeframe::HOUR_1, utc(2026, 1, 14, 20, 0, 0)),
+        None
+    );
+}
+
+#[test]
+fn a_bar_that_trades_on_after_a_pause_counts_down_to_its_own_end() {
+    // Corn rests from 08:45 to 09:30 New York. The three hour bar from 08:00 to 11:00 trades again
+    // and runs to 11:00 (16:00 UTC): at 10:00 an hour is left, not the 00:00 the pause would give.
+    let three_hours = Timeframe::new(3, TimeUnit::Hour).unwrap();
+    let now = utc(2026, 1, 14, 15, 0, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", three_hours, now),
+        Some(utc(2026, 1, 14, 16, 0, 0) - now)
+    );
+    // Before the pause the same bar still ends at 11:00, as the market is shut at 08:45 only.
+    let early = utc(2026, 1, 14, 13, 20, 0);
+    assert_eq!(
+        yahoo_remaining("ZC=F", three_hours, early),
+        Some(utc(2026, 1, 14, 16, 0, 0) - early)
+    );
 }
