@@ -794,6 +794,19 @@
   - Not covered: `Session::output` still builds the whole output after every update, and a
     collection the script grows with the chart is copied by the first tick write to it.
 
+### Symbols a script names
+
+`request.security("<symbol>", …)` and a script alert's key read their symbol with
+`degenview_market_core::market::venue::resolve`, the reading the watchlist import and the symbol
+picker use, so a script can name every market they list: `BINANCE:ETHUSDT`, `NASDAQ:AAPL` (the US
+exchanges are Alpaca's), `CRYPTOCAP:TOTAL3`, and bare `TOTAL` or `BTC.D` for the crypto market caps. Any other
+bare symbol is Binance's, as written; a prefix nothing serves resolves to nothing and the script gets
+PINE4022 (`unserved_symbol_message`). There is no table of prefixes of Pine's own: add a provider's
+slug in `DataSource::watchlist_slug` and scripts have it.
+
+Known gap, unchanged: inside a `request.security` expression `syminfo.*` still describes the chart's
+symbol, not the requested one.
+
 ### request.security slices
 
 A `request.security` expression that reads script variables (`longTrend` in

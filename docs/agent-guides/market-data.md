@@ -3,7 +3,10 @@
 ## Adding a provider
 
 1. Add `DataSource` metadata in `degenview_market_core` (display name, watchlist slug,
-   prediction flag, volume and line/candle mode).
+   prediction flag, volume and line/candle mode). A new `DataSource` is saved data (charts,
+   watchlists, alerts and synced layouts name it, `snake_case`): a build that does not know it
+   cannot read them back, so it is released as a release candidate first
+   ([Releases and updates](releases-updates.md)).
 2. Keep venue code in `crates/market/src/<venue>/`. `mod.rs` holds the venue, its `Venue` impl and
    static `VenueInfo` (id, `Caching`, optional pace). Split implemented capabilities into files such
    as `klines`, `catalog`, `search` (remote search), `quotes`, `candle_stream`, `quote_stream`,
@@ -141,8 +144,63 @@ watchlists.
   provider left alone for the back-off). A search that does not fit (Binance's two lists, Alpaca's
   company names) matches on its own and says what it looked for and keeps in the same `Found`.
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
-  (watchlist slugs plus `US_EXCHANGES`, which are Alpaca); the watchlist import and the picker both use
-  it. A new provider's slug is `DataSource::watchlist_slug`; do not add a second prefix table.
+  (watchlist slugs plus `US_EXCHANGES`, which are Alpaca); the watchlist import, the picker and Pine
+  scripts all use it. A new provider's slug is `DataSource::watchlist_slug`; do not add a second
+  prefix table. Where a symbol is written as text and the venue may be left out (a script's
+  `request.security("TOTAL", …)`, a script alert's key), `venue::resolve` is the one reading:
+  `PREFIX:REST` is `REST` on the provider the prefix names (`None` for a prefix nothing serves, never
+  guessed), a bare ticker of the crypto market caps (`TOTAL`, `BTC.D`) is that index on `CRYPTOCAP`, and
+  any other bare text is a Binance symbol as written.
+
+## Crypto market caps
+
+`DataSource::CryptoCap` (slug `CRYPTOCAP`, TradingView's exchange name, shown as "Crypto market cap")
+lists `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D`, a fixed table in
+`market-core`'s `market::crypto_cap` like Yahoo's stock indices (`CRYPTO_CAPS`: symbol, name, other
+tickers, `Unit`, artwork). Their `syminfo.type` is `index`, `DataSource::is_index` is true, they take
+indicators and alerts, and paper trading refuses them (`DataSource::has_tradable_price`). A cap is raw
+US dollars (`TOTAL` 1.73e12, never billions: scripts and alerts read what the source says; the axis
+prints the whole number), a dominance a percent with two decimals (`written_currency` is `None`).
+
+- **Unofficial data.** The venue (`crates/market/src/crypto_cap/`) reads the website data behind
+  coinmarketcap.com, `api.coinmarketcap.com/data-api/v3/global-metrics/quotes/historical?format=chart_altcoin`
+  (`interval` 5m, 1h or 1d; `timeStart`/`timeEnd` in seconds, inclusive; at most 2,200 readings a
+  request; `/data/quotes[]` with `timestamp`, `btcDominance`, `ethDominance` and `quote[0]`'s
+  `totalMarketCap` and `altcoinMarketCap`). It needs no key but a `User-Agent` (403 without one), has no
+  published allowance and no promise to stay: it answers HTTP 200 with its own `status`, whose
+  `error_code` is a **string** (`"0"` is success; 400 to 599 is read as that HTTP status, `"500"` is
+  "the system is busy"; other codes are a refusal in its own words). The chart says so
+  (`chart_feed_label`: "CoinMarketCap website data (unofficial)"). `TOTAL` is the total cap, `TOTAL2`
+  its `altcoinMarketCap`, `TOTAL3` the total times one minus both dominances, `BTC.D` and `ETH.D` the
+  dominances. Measured 2026-11-21 to 2026-12-07: the daily reading is stamped at some hour of the
+  day (10:10 UTC on 11-18 to 20, 00:55 on 11-30), so the newest five-minute readings follow a coarser
+  series (`with_newest`) and today's candle moves.
+- **`USDT.D`** is Tether's market cap over the whole market's. The global reading has no figure of
+  Tether, so its own history is read from the same website, `/data-api/v3/cryptocurrency/historical?id=825&convertId=2781`
+  (hourly or daily points only: five minutes answers an error; the `v3.1` path ignores the time
+  range), whose point carries `quote.marketCap` at `quote.timestamp`. Each global reading holds the
+  newest Tether point at or before its time (`crypto_cap::with_tether`: Tether's cap moves slowly, so
+  five-minute readings use the hourly one), and a reading before the first point is left out. That
+  history is asked for only when `USDT.D` is, kept in its own namespaces and on the same lane.
+- **Candles** are folded from the readings with `samples::fold_samples` (CoinGecko's fold: a sample on a
+  boundary closes the candle that ends there; a candle opens at the previous close; no volume). A
+  length is served when it is a whole number of five minutes (`DataSource::serves`), from the coarsest of
+  5m, 1h and 1d readings that divides it (`Interval::for_timeframe`); one minute is refused before any
+  request. Requests are windows of 2,000 readings on a grid fixed from the epoch (`interval.rs`), at
+  most the newest four per chart, so a window that is over is the same request for ever: kept per window
+  through the `CacheStore` port (namespaces `crypto_cap_5m`, `crypto_cap_1h`, `crypto_cap_1d`,
+  `crypto_cap_newest`, `crypto_cap_tether_1h`, `crypto_cap_tether_1d`; never renamed), the open window for 60 s,
+  5 and 30 minutes, a failed request served from what was kept however old. The first candle of a
+  series whose first window does not reach the start of the history (2013-04-29) is left out: the
+  window cut it. No older-history paging (`Candles::Newest`).
+- **One request a second** (`Pace::CryptoCap`, `rate_limit::crypto_cap`) on a lane of its own
+  (`work_queue`), so charts of these markets refresh slowly like CoinGecko's. Prices for a watchlist
+  come from the same kept readings (`QuoteSource`: the newest reading and the one a day before it,
+  `ChangeBasis::Rolling24h`), one round pricing every index.
+- **Not fixed:** inside `request.security`, `syminfo.*` still describes the chart's symbol, as for every
+  market ([Pine](pine.md#symbols-a-script-names)).
+- Live check: `cargo test -p degenview --lib service::wiring::live_tests::live_crypto_cap -- --ignored --nocapture`
+  (2026-12-07: `TOTAL` 1.729e12, `TOTAL2` 7.70e11, `TOTAL3` 5.92e11, `BTC.D` 55.45, `ETH.D` 10.30).
 
 ## Prices carry the market's currency
 
@@ -254,6 +312,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   | DEXScreener (GeckoTerminal) | 1m 5m 15m 1h 4h 12h 1D | 1,000 per request; empty buckets are filled flat (`bucket::fill_gaps`) before a fold |
   | CoinGecko | none: prices, `degenview_market_core::market::samples` | `/market_chart` samples are 5 minutes for 1 day, hourly to 90 days, daily to 365; a candle is built from samples so the spacing must divide the candle: `chart_days(timeframe, limit)` is the days to ask for, or `None` (1m, and any length that is not a whole number of five minutes: 7m, 22m). A sample is the price at its instant: the one on a boundary closes the candle that ends there (checked against Binance on 5 minutes, hours and days). A candle opens at the previous close, so an answer's first bucket, which has none, is left out. The last sample is the price now, so the newest candle moves until the next one starts; when that sample has passed a boundary whose own sample is not published yet (seen: over two minutes late), it stands in for it, so no candle is skipped |
   | Polymarket, Kalshi | lines: `degenview_market_core::market::line` | any timeframe: a point per timeframe (a week at most) over 60 candles, between a month and a year, at most 1,000 points (a 1m line reaches back 16 hours). Polymarket: the shortest `prices-history` window that holds the span and allows `fidelity` = the point spacing (`1w` allows 5 minutes, `1m` 10, `max` is the whole history only from 12 hours; where none holds the span and allows the fidelity the line is shorter). Kalshi: the longest of 1, 60 and 1,440 minutes that is no longer than a point, over at most 1,000 of it |
+  | Crypto market cap (`CRYPTOCAP`) | none: readings, `market::samples` | See [Crypto market caps](#crypto-market-caps). 5m, 1h and 1d readings, so any length that is a whole number of five minutes |
   | CoinMarketCap | none | ignores the timeframe |
 
 - **Hours belong to a market, not to its provider.** Ask `DataSource::market_grid(symbol)` where a

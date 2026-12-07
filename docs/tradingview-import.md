@@ -148,7 +148,9 @@ most of its drawings were made on.
 
 - **Symbols** (`service::tradingview::matcher`): the same market on its own exchange, else the same
   base **and quote** on another (badge "Other exchange"). Only an exact name matches. Binance's, Bybit's and
-  Bitget's perpetuals (`BINANCE:BTCUSDT.P`, `BYBIT:BTCUSDT.P`, `BITGET:BTCUSDT.P`) match as themselves and nothing stands in for one; other
+  Bitget's perpetuals (`BINANCE:BTCUSDT.P`, `BYBIT:BTCUSDT.P`, `BITGET:BTCUSDT.P`) match as themselves and nothing stands in for one;
+  TradingView's `CRYPTOCAP:TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D` match as the same names
+  of the `CRYPTOCAP` source (`symbol::native_name`; another of its tickers, `CRYPTOCAP:USDC.D`, is not found); other
   derivatives and formulas are never mapped. An exchange that does not answer is not replaced by another: the symbol
   stays unmatched, with Search Again. A match the search made can be changed or skipped, one the
   user made changed or reset (`ui::kit::matching` draws these rows and the CoinMarketCap import's).
