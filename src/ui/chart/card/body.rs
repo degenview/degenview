@@ -42,16 +42,8 @@ pub(super) struct OverlayResults {
 /// What a script's `syminfo.*` and `chart.is_*` read for this market and chart type.
 pub(super) fn symbol_info(symbol: &str, source: DataSource, chart_type: ChartType) -> SymbolInfo {
     SymbolInfo {
-        ticker: symbol.to_owned(),
-        ticker_id: format!("{}:{}", source.watchlist_slug(), symbol),
-        currency: source.price_currency(symbol),
-        kind: source.syminfo_kind(symbol).to_owned(),
-        base_currency: None,
         chart: chart_type.kind(),
-        grid: source.market_grid(symbol),
-        data_delay_ms: source
-            .data_delay(symbol)
-            .map_or(0, |delay| delay.as_millis() as i64),
+        ..crate::host::pine::subscription::market_symbol_info(source, symbol)
     }
 }
 

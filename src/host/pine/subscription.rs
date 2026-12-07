@@ -554,27 +554,32 @@ fn source_of(symbol_key: &str) -> Option<DataSource> {
         .and_then(|(prefix, _)| degenview_market_core::market::venue::source_for_prefix(prefix))
 }
 
-/// Builds the `SymbolInfo` a subscription's `"<source>:<ticker>"` key implies. Ticker id is the
-/// full key; the base currency is left `None` (the runtime treats it as a non-pair).
-pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
-    let ticker = symbol_key
-        .split_once(':')
-        .map(|(_, symbol)| symbol)
-        .unwrap_or(symbol_key);
-    let source = source_of(symbol_key);
+/// What a script's `syminfo.*` reads of `ticker` on `source`, on a chart of plain candles. The base
+/// currency is left `None` (the runtime treats it as a non-pair).
+pub fn market_symbol_info(source: DataSource, ticker: &str) -> SymbolInfo {
     SymbolInfo {
         ticker: ticker.to_owned(),
-        ticker_id: symbol_key.to_owned(),
-        currency: source.map_or_else(|| "USD".to_owned(), |source| source.price_currency(ticker)),
-        kind: source
-            .map_or("crypto", |source| source.syminfo_kind(ticker))
-            .to_owned(),
-        base_currency: None,
-        grid: source.map_or(Grid::Utc, |source| source.market_grid(ticker)),
+        ticker_id: format!("{}:{ticker}", source.watchlist_slug()),
+        currency: source.price_currency(ticker),
+        kind: source.syminfo_kind(ticker).to_owned(),
+        grid: source.market_grid(ticker),
         data_delay_ms: source
-            .and_then(|source| source.data_delay(ticker))
+            .data_delay(ticker)
             .map_or(0, |delay| delay.as_millis() as i64),
         ..SymbolInfo::default()
+    }
+}
+
+/// Builds the `SymbolInfo` a subscription's `"<source>:<ticker>"` key implies. Ticker id is the
+/// full key.
+pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
+    let named = SymbolInfo::of_ticker_id(symbol_key);
+    match source_of(symbol_key) {
+        Some(source) => SymbolInfo {
+            ticker_id: named.ticker_id,
+            ..market_symbol_info(source, &named.ticker)
+        },
+        None => named,
     }
 }
 

@@ -13,7 +13,7 @@ use crate::pine::time;
 use crate::pine::time::bucket;
 use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::{Grid, Sessions};
+use degenview_market_core::market::bucket::Sessions;
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 
@@ -21,9 +21,9 @@ const MILLIS_PER_DAY: i64 = 86_400_000;
 pub struct MarketContext<'a> {
     pub state: &'a RuntimeState,
     pub bar: &'a Kline,
+    /// The symbol of the series now running, which inside a request is not the chart's.
     pub symbol: &'a SymbolInfo,
-    /// The market grid of the series now running, which inside a request is not the chart's.
-    pub grid: Grid,
+    pub chart_symbol: &'a SymbolInfo,
     pub bar_seconds: f64,
     pub visible_range: Option<(i64, i64)>,
     pub first_bar_time: Option<i64>,
@@ -46,7 +46,13 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
         "time_tradingday" => {
             let open = context.bar.open_time;
             let day = context.sessions.map_or_else(
-                || context.grid.dated_ms(open).div_euclid(MILLIS_PER_DAY),
+                || {
+                    context
+                        .symbol
+                        .grid
+                        .dated_ms(open)
+                        .div_euclid(MILLIS_PER_DAY)
+                },
                 |sessions| sessions.last_day,
             );
             Some(RuntimeValue::Int(day * MILLIS_PER_DAY))
@@ -66,7 +72,9 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
         )),
         // The app's charts show the regular session.
         "syminfo.session" => crate::pine::builtins::constant("session.regular"),
-        "syminfo.main_tickerid" => Some(RuntimeValue::String(context.symbol.ticker_id.clone())),
+        "syminfo.main_tickerid" => {
+            Some(RuntimeValue::String(context.chart_symbol.ticker_id.clone()))
+        }
         // Neither crypto pairs nor stocks are futures contracts.
         "syminfo.current_contract" | "syminfo.expiration_date" => Some(RuntimeValue::Na),
         "runtime.calculation.mode" => Some(RuntimeValue::String(
@@ -87,7 +95,7 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
         | "session.ispostmarket" => Some(RuntimeValue::Bool(session_flag(name, context))),
         // Every standard chart type reports as standard: the script sees the real OHLC however
         // the chart draws it. The price-based types are their own kinds.
-        "chart.is_standard" => Some(RuntimeValue::Bool(context.symbol.chart.is_standard())),
+        "chart.is_standard" => Some(RuntimeValue::Bool(context.chart_symbol.chart.is_standard())),
         "chart.is_heikinashi" => Some(chart_is(context, ChartKind::HeikinAshi)),
         "chart.is_renko" => Some(chart_is(context, ChartKind::Renko)),
         "chart.is_kagi" => Some(chart_is(context, ChartKind::Kagi)),
@@ -148,12 +156,16 @@ fn session_flag(name: &str, context: &MarketContext) -> bool {
 fn chart_time(context: &MarketContext, open: Option<i64>) -> RuntimeValue {
     open.map_or(RuntimeValue::Na, |open| {
         let seconds = context.chart_bar_seconds;
-        RuntimeValue::Int(bucket::script_time(context.symbol.grid, open, seconds))
+        RuntimeValue::Int(bucket::script_time(
+            context.chart_symbol.grid,
+            open,
+            seconds,
+        ))
     })
 }
 
 fn chart_is(context: &MarketContext, kind: ChartKind) -> RuntimeValue {
-    RuntimeValue::Bool(context.symbol.chart == kind)
+    RuntimeValue::Bool(context.chart_symbol.chart == kind)
 }
 
 /// The chart's `close[1]`: the close of the bar before the one running, whichever calls ran on it.
@@ -228,7 +240,7 @@ mod tests {
                     state: &self.state,
                     bar: &self.bar,
                     symbol: &self.symbol,
-                    grid: self.symbol.grid,
+                    chart_symbol: &self.symbol,
                     bar_seconds: self.bar_seconds,
                     visible_range: self.visible_range,
                     first_bar_time: self.first_bar_time,

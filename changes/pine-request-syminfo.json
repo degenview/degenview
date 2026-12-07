@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Pine scripts that read another symbol with request.security now get that symbol's name, type, currency, tick size and trading session, not the chart's.",
+      "de": "Pine-Skripte, die mit request.security ein anderes Symbol lesen, erhalten jetzt dessen Namen, Typ, Währung, Tickgröße und Handelssitzung statt die des Charts.",
+      "es": "Los scripts de Pine que leen otro símbolo con request.security reciben ahora el nombre, el tipo, la divisa, el tamaño del tick y la sesión de ese símbolo, no los del gráfico.",
+      "ru": "Скрипты Pine, читающие другой символ через request.security, теперь получают название, тип, валюту, шаг цены и торговую сессию этого символа, а не графика.",
+      "zh": "使用 request.security 读取其他品种的 Pine 脚本，现在得到该品种的名称、类型、货币、最小变动价位和交易时段，而不是图表品种的。"
+    }
+  }
+]

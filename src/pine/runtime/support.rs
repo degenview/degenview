@@ -6,11 +6,10 @@ use std::collections::HashSet;
 use super::fast_hash::FastMap;
 use super::types::RuntimeFunction;
 use crate::pine::compiler::program::Overload;
-use crate::pine::compiler::program::{CompiledProgram, Import};
+use crate::pine::compiler::program::{CompiledProgram, Import, SymbolInfo};
 use crate::pine::syntax::ast::Blank;
 use crate::pine::syntax::ast::{EnumMember, Expression, Parameter, Statement, TypeField};
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Grid;
 
 /// What `Session::evaluate` returns: the output and every bar's flags.
 #[cfg(test)]
@@ -88,20 +87,11 @@ pub trait SecurityDataProvider: Send {
         self.candles(key)
     }
 
-    /// How late the prices of `symbol` are published, as [`SymbolInfo::data_delay_ms`] says of the
-    /// chart's own. On time unless said.
-    ///
-    /// [`SymbolInfo::data_delay_ms`]: crate::pine::compiler::program::SymbolInfo::data_delay_ms
-    fn data_delay_ms(&self, symbol: &str) -> i64 {
-        let _ = symbol;
-        0
-    }
-
-    /// Where `symbol`'s market cuts its buckets, so a higher timeframe of it closes where its
-    /// candles do (a stock's day at the close, not at midnight). The UTC grid unless said.
-    fn grid(&self, symbol: &str) -> Grid {
-        let _ = symbol;
-        Grid::Utc
+    /// What is known of `symbol`, a request's, as [`SymbolInfo`] says of the chart's own: what the
+    /// script reads inside the request, and where its candles close (a stock's day at the close,
+    /// not at midnight). Only the name unless said: a market round the clock on the UTC grid.
+    fn symbol_info(&self, symbol: &str) -> SymbolInfo {
+        SymbolInfo::of_ticker_id(symbol)
     }
 }
 

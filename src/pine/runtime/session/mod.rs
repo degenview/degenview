@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use super::arrays::Array;
 use super::fast_hash::FastMap;
+use super::security_call::RequestedSymbol;
 use super::state::{AlertEvent, RuntimeState};
 use super::support::{LibraryLinkage, SecurityDataProvider};
 use super::types::{Flow, RuntimeFunction};
@@ -173,10 +174,11 @@ pub struct Session {
     /// The chart variables as of a skipped bar, for the one replayed evaluation that reads them
     /// instead of the current bar's.
     pub(crate) replay_globals: Option<FastMap<String, RuntimeValue>>,
-    /// The market grid of the series a request runs on; None on the chart, whose own is
-    /// `symbol.grid`, and in a request that runs a price-based chart's own bars. Read it through
-    /// [`Session::running_grid`].
-    pub(crate) request_grid: Option<degenview_market_core::market::bucket::Grid>,
+    /// The symbol of the series a request runs on; None on the chart, and in a request that runs a
+    /// price-based chart's own bars. Read it through [`Session::running_symbol`].
+    pub(crate) request_symbol: Option<Arc<SymbolInfo>>,
+    /// What the run has learned of the symbols its requests asked for, by name.
+    pub(crate) request_symbols: FastMap<String, RequestedSymbol>,
     /// Whether `series_bars` is kept.
     keeps_series_bars: bool,
     /// When each bar of the chart opens, past and (from `load_history`) future, kept with
@@ -296,9 +298,15 @@ impl Session {
         }
     }
 
-    /// The market grid of the series now running: a request's, else the chart's.
+    /// The symbol of the series now running, which `syminfo.*` and `session.*` read: a request's,
+    /// else the chart's.
+    pub(crate) fn running_symbol(&self) -> &SymbolInfo {
+        self.request_symbol.as_deref().unwrap_or(&self.symbol)
+    }
+
+    /// The market grid of the series now running.
     pub(crate) fn running_grid(&self) -> degenview_market_core::market::bucket::Grid {
-        self.request_grid.unwrap_or(self.symbol.grid)
+        self.running_symbol().grid
     }
 
     /// The calendar the running series' bars follow: its own market's, so none for a price-based
@@ -309,8 +317,8 @@ impl Session {
             .configured_timeframe
             .filter(|timeframe| (seconds_of(*timeframe) - self.bar_seconds).abs() < 0.5)
             .or_else(|| timeframe_of(self.bar_seconds))?;
-        let grid = match self.request_grid {
-            Some(grid) => grid,
+        let grid = match &self.request_symbol {
+            Some(symbol) => symbol.grid,
             None => self.symbol.bar_grid()?,
         };
         Some(Calendar { grid, timeframe })
@@ -348,6 +356,7 @@ impl Session {
         }
         self.restart_state();
         self.security_series.clear();
+        self.request_symbols.clear();
         if let Some(provider) = &self.security_data {
             provider.replay_started();
         }
