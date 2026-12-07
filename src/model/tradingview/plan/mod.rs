@@ -18,7 +18,8 @@ use crate::model::tradingview::TvSymbol;
 use crate::model::tradingview::drawing::RawDrawing;
 use crate::model::tradingview::placement::Spot;
 use crate::model::watchlist::{MAX_NAME_CHARS, Watchlist, WatchlistInstrument};
-use crate::model::{ChartAppearance, ChartColumn, PersistedChart};
+use crate::model::{ChartAppearance, PersistedChart};
+use degenview_chart_core::grid::ChartColumn;
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 

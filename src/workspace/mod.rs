@@ -10,7 +10,7 @@ use crate::model::drawings::synced::SyncedDrawing;
 use crate::model::tab::link::LinkColor;
 use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{ChartColumn, ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
+use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
@@ -28,6 +28,7 @@ use alerts::AlertUi;
 use chart::context::ContextState;
 use chart::snapshot::SnapshotState;
 use chart::{Chart, displayed_candles};
+use degenview_chart_core::grid::{ChartColumn, resolved as resolved_columns};
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
 use drawing::is_lockable;
@@ -305,7 +306,9 @@ pub struct ChartWorkspace {
     /// The drawings this tab shares between charts.
     shared: drawing::shared::SharedDrawings,
     /// The chart drag in progress over the grid: where it would land, and the new-column preview.
-    grid_drag: ui::workspace::grid_drop::GridDrag,
+    grid_drag: ui::workspace::grid::drop::GridDrag,
+    /// The edge of the grid being dragged, if any.
+    grid_resize: Option<ui::workspace::grid::splitter::EdgeDrag>,
     /// Choosing what a content tool places: the picture that waits, the sheet, the worker.
     content: drawing::content::ContentFlow,
     /// The TradingView import, while its sheet is open.
@@ -431,7 +434,8 @@ impl ChartWorkspace {
             link_state: Default::default(),
             layout: LayoutSession::default(),
             shared: Default::default(),
-            grid_drag: ui::workspace::grid_drop::GridDrag::default(),
+            grid_drag: ui::workspace::grid::drop::GridDrag::default(),
+            grid_resize: None,
             content: drawing::content::ContentFlow::default(),
             tradingview: None,
         }
@@ -461,7 +465,7 @@ impl ChartWorkspace {
         let chart = workspace.new_chart(chart_id, symbol, source, ctx);
         workspace.charts.push(chart);
         let chart_ids = [chart_id];
-        workspace.columns = ChartColumn::resolved(None, &chart_ids, &mut workspace.next_id);
+        workspace.columns = resolved_columns(None, &chart_ids, &mut workspace.next_id);
         workspace.focused = Some(chart_id);
         workspace.set_baseline();
         workspace
@@ -536,8 +540,7 @@ impl ChartWorkspace {
             .collect();
         workspace.reserve_ids(next_id.checked_sub(1));
         workspace.reserve_ids(chart_ids.iter().copied().chain(alerted));
-        workspace.columns =
-            ChartColumn::resolved(Some(&columns), &chart_ids, &mut workspace.next_id);
+        workspace.columns = resolved_columns(Some(&columns), &chart_ids, &mut workspace.next_id);
         if workspace
             .focused
             .is_none_or(|id| !workspace.charts.iter().any(|c| c.id == id))

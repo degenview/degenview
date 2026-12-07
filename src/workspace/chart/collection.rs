@@ -11,6 +11,7 @@ use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{ChartType, Drawing, IndicatorConfig};
 use crate::service::provider_message;
 use crate::workspace::ChartWorkspace;
+use degenview_chart_core::grid;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
 use eframe::egui;
@@ -84,7 +85,7 @@ impl ChartWorkspace {
         let ordered = self
             .columns
             .iter()
-            .flat_map(|column| column.chart_ids.iter())
+            .flat_map(|column| column.chart_ids().iter())
             .filter_map(|id| self.charts.iter().find(|chart| chart.id == *id))
             .filter(|chart| chart.is_market());
         ordered
@@ -413,10 +414,7 @@ impl ChartWorkspace {
         if self.focused == Some(chart_id) {
             self.focused = None;
         }
-        for column in &mut self.columns {
-            column.chart_ids.retain(|id| *id != chart_id);
-        }
-        self.columns.retain(|column| !column.chart_ids.is_empty());
+        grid::remove(&mut self.columns, chart_id);
         // The replay moves onto another chart's bars.
         if self.replay.steps_through(chart_id) {
             self.replay.rebase_on_new_bars(None);

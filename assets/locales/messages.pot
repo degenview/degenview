@@ -10637,7 +10637,7 @@ msgstr ""
 msgid "New charts start with this template. Click to stop."
 msgstr ""
 
-#: src/ui/workspace/grid_drop.rs
+#: src/ui/workspace/grid/drop.rs
 msgid "New column"
 msgstr ""
 
@@ -11275,6 +11275,10 @@ msgstr ""
 msgid ""
 "Not a session. Write it as 0930-1600, with days after a colon "
 "(0930-1600:23456) or 24x7."
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
 msgstr ""
 
 #: src/model/watchlist/text.rs
@@ -14357,6 +14361,14 @@ msgid "Reset {count} color"
 msgid_plural "Reset {count} colors"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize charts"
+msgstr ""
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize columns"
+msgstr ""
 
 #: src/ui/drawing/properties/content.rs
 msgid "Resizing keeps the picture's proportions."
@@ -23949,8 +23961,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/model/watchlist/text.rs
-msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
 msgstr ""

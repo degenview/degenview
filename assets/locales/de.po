@@ -22463,3 +22463,11 @@ msgstr "Handelstage"
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr "Ein Tag ist der Handelstag, von 17:00 bis 17:00 Uhr in New York."
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize charts"
+msgstr "Charts in der Größe ändern"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize columns"
+msgstr "Spaltenbreite ändern"

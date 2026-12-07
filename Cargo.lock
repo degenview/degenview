@@ -1218,6 +1218,8 @@ name = "degenview-chart-core"
 version = "0.0.0"
 dependencies = [
  "degenview-market-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

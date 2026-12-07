@@ -11,53 +11,48 @@ pub const PADDING: i8 = 7;
 /// How strongly an outline's colour shows: enough to find the card, not to compete with it.
 const OUTLINE_STRENGTH: f32 = 0.45;
 
-/// Where a card sits among the columns, to know which of its edges another card or an empty
-/// stretch of the grid lies across.
+/// Where a card sits in the grid, to know which of its edges another card lies across.
 #[derive(Clone, Copy)]
-pub struct Slot<'a> {
-    /// Cards in each column, left to right, a previewed new column included.
-    pub column_lengths: &'a [usize],
+pub struct Slot {
+    /// Columns in the grid, a previewed new column included.
+    pub columns: usize,
     pub column: usize,
+    /// Cards in this card's column.
+    pub rows: usize,
     pub row: usize,
 }
 
 #[derive(Debug, Default, Eq, PartialEq)]
 struct Seams {
-    left: bool,
     right: bool,
     bottom: bool,
 }
 
-impl Slot<'_> {
-    /// Each card draws the seam to its right and below it, so none is drawn twice and none
-    /// lies on the grid's own edge. A card beside a shorter column draws that seam too, as
-    /// there is no card over there to do it.
+impl Slot {
+    /// Each card draws the seam to its right and below it, so none is drawn twice and none lies
+    /// on the grid's own edge. Every column fills the grid, so there is a card across each seam.
     fn seams(self) -> Seams {
-        let rows = self.column_lengths.iter().copied().max().unwrap_or(0);
         Seams {
-            left: self.column > 0 && self.column_lengths[self.column - 1] <= self.row,
-            right: self.column + 1 < self.column_lengths.len(),
-            bottom: self.row + 1 < rows,
+            right: self.column + 1 < self.columns,
+            bottom: self.row + 1 < self.rows,
         }
     }
 }
 
-/// Draws one card around `contents`, which gets the card's whole area. `outline` marks the card
-/// out (focus, replay).
+/// Draws one card over the whole of `ui`, with `contents` inside it. `outline` marks the card out
+/// (focus, replay).
 pub fn show<R>(
     ui: &mut Ui,
-    slot: Slot<'_>,
+    slot: Slot,
     outline: Option<Color32>,
     contents: impl FnOnce(&mut Ui) -> R,
 ) -> R {
-    let drawn = egui::Frame::new().fill(theme::surface()).show(ui, contents);
-    let card = drawn.response.rect;
+    let card = ui.max_rect();
+    ui.painter().rect_filled(card, 0.0, theme::surface());
+    let inner = contents(ui);
     let painter = ui.painter();
     let seams = slot.seams();
     let seam = |from, to| painter.rect_filled(Rect::from_min_max(from, to), 0.0, theme::border());
-    if seams.left {
-        seam(card.left_top(), pos2(card.left() + 1.0, card.bottom()));
-    }
     if seams.right {
         seam(pos2(card.right() - 1.0, card.top()), card.right_bottom());
     }
@@ -68,7 +63,7 @@ pub fn show<R>(
         let stroke = Stroke::new(1.0, color.gamma_multiply(OUTLINE_STRENGTH));
         painter.rect_stroke(card, 0.0, stroke, StrokeKind::Inside);
     }
-    drawn.inner
+    inner
 }
 
 /// Keeps a card's text and controls [`PADDING`] away from its edges.
@@ -83,10 +78,11 @@ pub fn padded<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
 mod tests {
     use super::*;
 
-    fn seams(column_lengths: &[usize], column: usize, row: usize) -> Seams {
+    fn seams(columns: usize, column: usize, rows: usize, row: usize) -> Seams {
         Slot {
-            column_lengths,
+            columns,
             column,
+            rows,
             row,
         }
         .seams()
@@ -94,23 +90,13 @@ mod tests {
 
     #[test]
     fn a_lone_card_has_no_seam_on_the_grid_edge() {
-        assert_eq!(seams(&[1], 0, 0), Seams::default());
+        assert_eq!(seams(1, 0, 1, 0), Seams::default());
     }
 
     #[test]
     fn neighbours_share_one_seam() {
-        let first = seams(&[2, 2], 0, 0);
-        assert!(first.right && first.bottom && !first.left);
-        let last = seams(&[2, 2], 1, 1);
-        assert_eq!(last, Seams::default());
-    }
-
-    #[test]
-    fn a_card_next_to_empty_space_closes_its_own_edges() {
-        // The short column's only card ends above the grid's bottom.
-        assert!(seams(&[2, 1], 1, 0).bottom);
-        // The second card of a tall right column has nothing on its left.
-        assert!(seams(&[1, 2], 1, 1).left);
-        assert!(!seams(&[1, 2], 1, 0).left);
+        let first = seams(2, 0, 2, 0);
+        assert!(first.right && first.bottom);
+        assert_eq!(seams(2, 1, 2, 1), Seams::default());
     }
 }

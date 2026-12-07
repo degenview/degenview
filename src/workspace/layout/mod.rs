@@ -13,8 +13,9 @@ use crate::clock::now_ms;
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::drawings::synced::SyncedDrawing;
 use crate::model::watchlist::new_id;
-use crate::model::{ChartColumn, ChartConfig, ChartStudies, LayoutSnapshot, SavedView};
+use crate::model::{ChartConfig, ChartStudies, LayoutSnapshot, SavedView};
 use crate::ui::workspace::layout_prompts::{self, NameOutcome, NamePrompt, UnsavedChoice};
+use degenview_chart_core::grid;
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -147,8 +148,9 @@ impl ChartWorkspace {
             columns: self
                 .columns
                 .iter()
-                .map(|column| column.chart_ids.clone())
+                .map(|column| column.chart_ids().to_vec())
                 .collect(),
+            sizes: grid::sizes(&self.columns),
             sync: self.sync,
         }
     }
@@ -504,6 +506,7 @@ impl ChartWorkspace {
         self.script_popover = None;
         self.overlay_popover = None;
         self.removing_chart = None;
+        self.grid_resize = None;
     }
 
     /// Rebuilds the workspace from a saved layout; the one place a layout is applied.
@@ -516,8 +519,7 @@ impl ChartWorkspace {
         self.shared_timeframe = view.timeframe;
         let chart_ids: Vec<u64> = self.charts.iter().map(|chart| chart.id).collect();
         self.reserve_ids(chart_ids.iter().copied());
-        self.columns =
-            ChartColumn::resolved(view.columns.as_deref(), &chart_ids, &mut self.next_id);
+        self.columns = grid::resolved(view.columns.as_deref(), &chart_ids, &mut self.next_id);
         self.focused = self.charts.first().map(|chart| chart.id);
         self.replay.forget_source_chart();
         // The saved charts already carry the timeframes that go with these settings.

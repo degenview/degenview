@@ -4,7 +4,8 @@
 //! Mirrors the Swift `SavedView`, with `Decimal`→`f64`/`UUID`→`u64`/`Date`→epoch-ms. Swift's
 //! `tickers` + `tickerConfigs` collapse into one `charts` list (each chart carries its symbol).
 
-use crate::model::{ChartColumn, PersistedChart};
+use crate::model::PersistedChart;
+use degenview_chart_core::grid::ChartColumn;
 use degenview_market_core::Timeframe;
 use serde::{Deserialize, Serialize};
 

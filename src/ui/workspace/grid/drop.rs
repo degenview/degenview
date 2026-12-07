@@ -1,12 +1,13 @@
 //! Drag-and-drop affordances for the chart grid, as the Swift app draws them. Nothing shows
-//! until a chart is being dragged; then the cards, the space under them and the grid's right
-//! edge become drop targets, each with its own cue: an accent line where the chart would land,
+//! until a chart is being dragged; then the cards' halves and the grid's right edge become drop
+//! targets, each with its own cue: an accent line where the chart would land,
 //! and a strip on the right that, held over for a moment, previews the new column.
 
 use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, SEMIBOLD, size};
 use crate::ui::theme;
+use degenview_chart_core::grid;
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Shape, Stroke, Ui, pos2, vec2};
 use std::time::{Duration, Instant};
 
@@ -29,35 +30,54 @@ pub enum DropTarget {
     NewColumn,
 }
 
+/// One column as it was drawn: where it is and where its cards are, top to bottom.
+pub struct ColumnZone {
+    pub id: u64,
+    pub rect: Rect,
+    /// Each chart with the top and bottom of its card.
+    pub cards: Vec<(u64, (f32, f32))>,
+}
+
 /// Where a drop would land for each place the pointer can be.
 #[derive(Default)]
 pub struct Zones {
-    /// `(column, chart, card rect)` in grid order.
-    pub cards: Vec<(u64, u64, Rect)>,
-    /// `(column, column rect)`.
-    pub columns: Vec<(u64, Rect)>,
+    pub columns: Vec<ColumnZone>,
     /// The right-edge strip (or, while previewed, the placeholder column).
     pub new_column: Option<Rect>,
 }
 
 impl Zones {
-    /// The strip wins over the grid beneath it, a card over its column, and a column takes
-    /// everything not on a card.
+    /// The strip wins over the grid beneath it. Within a column the upper half of a card inserts
+    /// above it and the lower half below it.
     pub fn target_at(&self, pos: Pos2) -> Option<DropTarget> {
         if self.new_column.is_some_and(|rect| rect.contains(pos)) {
             return Some(DropTarget::NewColumn);
         }
-        if let Some((column, chart, _)) = self.cards.iter().find(|(_, _, rect)| rect.contains(pos))
-        {
-            return Some(DropTarget::Before {
-                column: *column,
+        let column = self.columns.iter().find(|zone| zone.rect.contains(pos))?;
+        let spans: Vec<(f32, f32)> = column.cards.iter().map(|(_, span)| *span).collect();
+        Some(match column.cards.get(grid::drop_row(&spans, pos.y)) {
+            Some((chart, _)) => DropTarget::Before {
+                column: column.id,
                 chart: *chart,
-            });
+            },
+            None => DropTarget::Append { column: column.id },
+        })
+    }
+
+    /// Where the insert line for `target` goes: the column's sides and the boundary's height.
+    pub fn insert_line(&self, target: DropTarget) -> Option<(Rect, f32)> {
+        match target {
+            DropTarget::Before { column, chart } => {
+                let zone = self.columns.iter().find(|zone| zone.id == column)?;
+                let (_, (top, _)) = zone.cards.iter().find(|(id, _)| *id == chart)?;
+                Some((zone.rect, *top))
+            }
+            DropTarget::Append { column } => {
+                let zone = self.columns.iter().find(|zone| zone.id == column)?;
+                Some((zone.rect, zone.rect.bottom()))
+            }
+            DropTarget::NewColumn => None,
         }
-        self.columns
-            .iter()
-            .find(|(_, rect)| rect.contains(pos))
-            .map(|(column, _)| DropTarget::Append { column: *column })
     }
 }
 
@@ -110,23 +130,10 @@ impl GridDrag {
     }
 }
 
-/// The 3pt accent line that marks where the chart would be inserted, inset 8pt from the
-/// card's sides, along its top edge.
-pub fn insert_line_above(ui: &Ui, card: Rect) {
-    let y = card.top() + 1.5;
-    ui.painter().rect_filled(
-        Rect::from_min_max(
-            pos2(card.left() + 8.0, y - 1.5),
-            pos2(card.right() - 8.0, y + 1.5),
-        ),
-        CornerRadius::same(2),
-        kit::ACCENT,
-    );
-}
-
-/// The same line along the bottom of a column, for an append.
-pub fn insert_line_below(ui: &Ui, column: Rect) {
-    let y = column.bottom() - 2.5;
+/// The 3pt accent line that marks where the chart would be inserted: along the boundary at `y`,
+/// inset 8pt from the column's sides and kept inside it.
+pub fn insert_line(ui: &Ui, column: Rect, y: f32) {
+    let y = y.clamp(column.top() + 1.5, column.bottom() - 2.5);
     ui.painter().rect_filled(
         Rect::from_min_max(
             pos2(column.left() + 8.0, y - 1.5),
@@ -263,47 +270,27 @@ mod tests {
 
     fn zones() -> Zones {
         Zones {
-            cards: vec![
-                (
-                    1,
-                    10,
-                    Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 100.0)),
-                ),
-                (
-                    1,
-                    11,
-                    Rect::from_min_max(pos2(0.0, 110.0), pos2(100.0, 210.0)),
-                ),
-            ],
-            columns: vec![(1, Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 400.0)))],
+            columns: vec![ColumnZone {
+                id: 1,
+                rect: Rect::from_min_max(pos2(0.0, 0.0), pos2(100.0, 400.0)),
+                cards: vec![(10, (0.0, 200.0)), (11, (200.0, 400.0))],
+            }],
             new_column: Some(Rect::from_min_max(pos2(300.0, 0.0), pos2(356.0, 400.0))),
         }
     }
 
+    fn before(chart: u64) -> Option<DropTarget> {
+        Some(DropTarget::Before { column: 1, chart })
+    }
+
     #[test]
-    fn a_card_inserts_before_itself_and_the_rest_of_the_column_appends() {
+    fn a_cards_upper_half_inserts_above_it_and_its_lower_half_below() {
         let zones = zones();
+        assert_eq!(zones.target_at(pos2(50.0, 50.0)), before(10));
+        assert_eq!(zones.target_at(pos2(50.0, 150.0)), before(11));
+        assert_eq!(zones.target_at(pos2(50.0, 250.0)), before(11));
         assert_eq!(
-            zones.target_at(pos2(50.0, 50.0)),
-            Some(DropTarget::Before {
-                column: 1,
-                chart: 10
-            })
-        );
-        assert_eq!(
-            zones.target_at(pos2(50.0, 150.0)),
-            Some(DropTarget::Before {
-                column: 1,
-                chart: 11
-            })
-        );
-        // The space between two zones is the column's.
-        assert_eq!(
-            zones.target_at(pos2(50.0, 106.0)),
-            Some(DropTarget::Append { column: 1 })
-        );
-        assert_eq!(
-            zones.target_at(pos2(50.0, 300.0)),
+            zones.target_at(pos2(50.0, 350.0)),
             Some(DropTarget::Append { column: 1 })
         );
         assert_eq!(zones.target_at(pos2(200.0, 50.0)), None);
@@ -312,16 +299,13 @@ mod tests {
     #[test]
     fn the_strip_wins_over_the_grid_beneath_it() {
         let mut zones = zones();
-        zones.columns[0].1 = Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 400.0));
+        zones.columns[0].rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 400.0));
         assert_eq!(
             zones.target_at(pos2(320.0, 100.0)),
             Some(DropTarget::NewColumn)
         );
         zones.new_column = None;
-        assert_eq!(
-            zones.target_at(pos2(320.0, 100.0)),
-            Some(DropTarget::Append { column: 1 })
-        );
+        assert_eq!(zones.target_at(pos2(320.0, 50.0)), before(10));
     }
 
     #[test]
