@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Memory no longer keeps growing while you edit drawings and scripts. Undo now keeps the last 200 steps.",
+      "de": "Der Speicherverbrauch wächst beim Bearbeiten von Zeichnungen und Skripten nicht mehr immer weiter. Rückgängig merkt sich jetzt die letzten 200 Schritte.",
+      "hi": "ड्रॉइंग और स्क्रिप्ट बदलते समय मेमोरी का इस्तेमाल अब लगातार नहीं बढ़ता। अनडू अब पिछले 200 कदम रखता है।",
+      "es": "La memoria ya no crece sin parar mientras editas dibujos y scripts. Deshacer conserva ahora los últimos 200 pasos.",
+      "ru": "Память больше не растёт без остановки, пока вы редактируете рисунки и скрипты. Отмена теперь хранит последние 200 шагов.",
+      "zh": "编辑绘图和脚本时，内存占用不再持续增长。撤销现在保留最近 200 步。"
+    }
+  }
+]
