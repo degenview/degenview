@@ -974,8 +974,8 @@ fn top_left_frame(frame: [f64; 4], primary_height: f64) -> [f32; 4] {
     ]
 }
 
-/// Asks Windows 11 to round the corners of the app's undecorated windows (the tab windows), as
-/// macOS and the Linux corner pass do for theirs; a no-op elsewhere. Runs every frame, since a
+/// Asks Windows 11 to round the corners of the app's windows, as macOS and the Linux corner pass
+/// do for theirs; a no-op elsewhere. Runs every frame, since a
 /// window is created after the app starts, and touches each window once.
 pub fn round_window_corners() {
     #[cfg(windows)]
@@ -983,9 +983,11 @@ pub fn round_window_corners() {
 }
 
 /// DWM draws a window's rounded corners, antialiased and square again when maximized or
-/// fullscreen, so unlike Linux nothing is painted by the app. winit gives an undecorated window
-/// square ones, and egui has no hook for a deferred viewport's handle, so the app's windows are
-/// found by their thread. The preference is write-only (`DwmGetWindowAttribute` fails with
+/// fullscreen, so unlike Linux nothing is painted by the app. A tab window hides its native frame
+/// (winit keeps the overlapped-window style, `WS_CAPTION` included, and draws no frame) and comes
+/// out square, and egui has no hook for a deferred viewport's handle, so the app's windows are
+/// found by their thread. Every one is asked, including those with a native title bar, which
+/// DWM rounds anyway. The preference is write-only (`DwmGetWindowAttribute` fails with
 /// `E_INVALIDARG` for it), so the windows already handled are remembered here instead of read
 /// back. Windows 10 does not know the attribute: setting it fails, and its windows keep the
 /// square corners every window there has.
@@ -1001,9 +1003,6 @@ mod round_corners {
     const WINDOW_CORNER_PREFERENCE: u32 = 33;
     /// `DWMWCP_ROUND`: round, whatever the window's style.
     const ROUND: u32 = 2;
-    const GWL_STYLE: i32 = -16;
-    /// `WS_CAPTION`: a window with its native title bar, which DWM already rounds.
-    const WS_CAPTION: u32 = 0x00C0_0000;
 
     #[link(name = "user32")]
     unsafe extern "system" {
@@ -1012,7 +1011,6 @@ mod round_corners {
             callback: unsafe extern "system" fn(Hwnd, isize) -> i32,
             data: isize,
         ) -> i32;
-        fn GetWindowLongW(window: Hwnd, index: i32) -> i32;
         fn IsWindow(window: Hwnd) -> i32;
     }
 
@@ -1037,13 +1035,7 @@ mod round_corners {
         static HANDLED: RefCell<HashSet<isize>> = RefCell::new(HashSet::new());
     }
 
-    /// Whether a window with this style and handling state still needs the preference: it has
-    /// no native title bar, and has not been handled.
-    pub(super) fn needs_rounding(style: u32, handled: bool) -> bool {
-        style & WS_CAPTION != WS_CAPTION && !handled
-    }
-
-    /// Rounds every undecorated window this thread owns that has not been handled yet.
+    /// Rounds every window this thread owns that has not been handled yet.
     pub fn apply() {
         HANDLED.with(|handled| {
             let mut handled = handled.borrow_mut();
@@ -1053,18 +1045,18 @@ mod round_corners {
             let data = std::ptr::from_mut(&mut *handled) as isize;
             // SAFETY: `data` points at the set borrowed for this call, which outlives the
             // synchronous enumeration; the callback is its only user meanwhile.
-            unsafe { EnumThreadWindows(GetCurrentThreadId(), round_if_undecorated, data) };
+            unsafe { EnumThreadWindows(GetCurrentThreadId(), round_unhandled, data) };
         });
     }
 
-    unsafe extern "system" fn round_if_undecorated(window: Hwnd, data: isize) -> i32 {
+    unsafe extern "system" fn round_unhandled(window: Hwnd, data: isize) -> i32 {
         // SAFETY: `data` is the `HashSet<isize>` `apply` passed, alive and not aliased during the
         // enumeration; `window` is a live handle for it; the attribute is set from a pointer to
         // a local of the stated size.
         unsafe {
             let handled = &mut *(data as *mut HashSet<isize>);
-            let style = GetWindowLongW(window, GWL_STYLE) as u32;
-            if needs_rounding(style, handled.contains(&(window as isize))) {
+            // `insert` is false for a window seen before.
+            if handled.insert(window as isize) {
                 let round = ROUND;
                 // The result is not used: Windows 10 refuses the attribute and stays square.
                 DwmSetWindowAttribute(
@@ -1073,7 +1065,6 @@ mod round_corners {
                     (&raw const round).cast(),
                     size_of::<u32>() as u32,
                 );
-                handled.insert(window as isize);
             }
         }
         1
@@ -1082,20 +1073,6 @@ mod round_corners {
     #[cfg(test)]
     mod tests {
         use super::*;
-
-        #[test]
-        fn an_undecorated_window_is_rounded_once() {
-            // WS_POPUP | WS_VISIBLE, no caption.
-            let style = 0x9000_0000;
-            assert!(needs_rounding(style, false));
-            assert!(!needs_rounding(style, true));
-        }
-
-        #[test]
-        fn a_window_with_a_title_bar_is_left_to_the_system() {
-            // WS_OVERLAPPEDWINDOW | WS_VISIBLE.
-            assert!(!needs_rounding(0x10CF_0000, false));
-        }
 
         #[test]
         fn the_corner_preference_is_the_documented_attribute() {
