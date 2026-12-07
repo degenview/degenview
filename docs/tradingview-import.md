@@ -118,8 +118,7 @@ most of its drawings were made on.
   list the ticker, the same ticker is asked of Yahoo Finance (badge "Other provider"; a share class is
   written with a hyphen there, `BRK.B` is `BRK-B`: `symbol::keyless_stock_name`). Alpaca not
   answering (a key that is saved but the network fails) is not replaced: the symbol is unreachable.
-  Only when Yahoo does not list it either, and Alpaca had no key, does the row read "Not on Yahoo Finance; an
-  Alpaca key may find it" (`Unmatched::NeedsKey`). The list says once that stocks were matched on Yahoo for want of a key.
+  Only when Yahoo does not list it either, and Alpaca had no key, does the row read "Not on Yahoo Finance; try an Alpaca key" (`Unmatched::NeedsKey`). The list says once that stocks were matched on Yahoo for want of a key.
 - **Grids** (`model::tradingview::grid`): the web app's own arrangement table; `h` is side by side,
   `v` stacked. DegenView grids are columns, so a chart spanning columns sits in the first, and its
   cards are one height in every column: a chart TradingView draws full height beside two stacked ones

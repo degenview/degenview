@@ -11353,7 +11353,7 @@ msgid "Not meaningful"
 msgstr ""
 
 #: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; an Alpaca key may find it (Settings)"
+msgid "Not on Yahoo Finance; try an Alpaca key"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs

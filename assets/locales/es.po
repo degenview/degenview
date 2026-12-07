@@ -21012,8 +21012,8 @@ msgstr "Ninguno de sus gráficos tiene mercado, así que no se importa"
 msgid "Not found on any exchange"
 msgstr "No se encontró en ningún exchange"
 
-msgid "Not on Yahoo Finance; an Alpaca key may find it (Settings)"
-msgstr "No está en Yahoo Finance; una clave de Alpaca puede encontrarla (Ajustes)"
+msgid "Not on Yahoo Finance; try an Alpaca key"
+msgstr "No está en Yahoo; prueba Alpaca"
 
 msgid "Nothing Was Added"
 msgstr "No se añadió nada"

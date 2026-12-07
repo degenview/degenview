@@ -21038,8 +21038,8 @@ msgid "Not found on any exchange"
 msgstr "An keiner Börse gefunden"
 
 #: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; an Alpaca key may find it (Settings)"
-msgstr "Nicht bei Yahoo Finance; ein Alpaca-Schlüssel findet es vielleicht (Einstellungen)"
+msgid "Not on Yahoo Finance; try an Alpaca key"
+msgstr "Nicht bei Yahoo; Alpaca probieren"
 
 #: src/ui/tradingview/result.rs
 msgid "Nothing Was Added"

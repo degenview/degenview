@@ -20834,8 +20834,8 @@ msgstr "其中没有任何图表匹配到市场，因此不导入"
 msgid "Not found on any exchange"
 msgstr "所有交易所均未找到"
 
-msgid "Not on Yahoo Finance; an Alpaca key may find it (Settings)"
-msgstr "Yahoo Finance 上没有；Alpaca 密钥或许能找到（设置）"
+msgid "Not on Yahoo Finance; try an Alpaca key"
+msgstr "Yahoo Finance 上没有；试试 Alpaca 密钥"
 
 msgid "Nothing Was Added"
 msgstr "未添加任何内容"
