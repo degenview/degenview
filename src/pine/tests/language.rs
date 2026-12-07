@@ -4339,8 +4339,8 @@ fn a_time_on_the_forming_bar_after_a_gap_is_on_that_bar() {
     data[2].open_time = 600_000;
     // A provider's close time is the bar's last millisecond.
     data[2].close_time = 659_999;
-    // The chart's timeframe, as the app passes it (`with_timeframe_seconds`).
-    session.configured_bar_seconds = Some(60.0);
+    // The chart's timeframe, as the app passes it (`with_timeframe`).
+    session.configured_timeframe = Some(degenview_market_core::Timeframe::MINUTE_1);
     session
         .load_history(&data[..2], Some(&data[2]), Some(60.0))
         .expect("history");
@@ -4439,7 +4439,8 @@ fn a_drawing_at_a_short_bars_time_close_stays_put_when_the_bar_closes() {
     data[0].close_time = 86_375_999;
     data[1].open_time = 86_376_000;
     data[1].close_time = 86_399_999;
-    session.configured_bar_seconds = Some(59.0);
+    session.configured_timeframe =
+        degenview_market_core::Timeframe::new(59, degenview_market_core::TimeUnit::Second).ok();
     session
         .load_history(&data[..1], Some(&data[1]), Some(59.0))
         .expect("history");
@@ -4454,6 +4455,90 @@ fn a_drawing_at_a_short_bars_time_close_stays_put_when_the_bar_closes() {
     let forming = label_after(BarPhase::RealtimeTick { is_new: true });
     let closed = label_after(BarPhase::RealtimeClose { is_new: false });
     assert_eq!((forming, closed), (2, 2));
+}
+
+/// Runs `script` over `data`, a chart of `symbol` whose bars are `seconds` long, and returns where
+/// its labels stand.
+fn label_places(
+    script: &str,
+    symbol: SymbolInfo,
+    data: &[Kline],
+    set_length: impl FnOnce(&mut Session),
+) -> Vec<i64> {
+    let program = compiler::compile(script, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        symbol,
+        None,
+        None,
+    );
+    set_length(&mut session);
+    session.evaluate(data).expect("runs");
+    session
+        .output()
+        .labels
+        .iter()
+        .map(|label| label.x)
+        .collect()
+}
+
+/// A price-based chart builds several bars from one candle, a millisecond apart: each is its own
+/// time, whatever the market's calendar makes of the date.
+#[test]
+fn a_time_on_a_price_based_stock_chart_is_on_its_own_bar() {
+    let symbol = SymbolInfo {
+        kind: "stock".to_owned(),
+        grid: degenview_market_core::market::bucket::Grid::UsEquities,
+        chart: crate::model::ChartKind::Renko,
+        ..SymbolInfo::default()
+    };
+    // Three bricks out of Wednesday 2 December 2026's candle.
+    let day = crate::pine::time::calendar::make(2026, 12, 2, 0, 0, 0, 0).unwrap();
+    let data: Vec<Kline> = bars(3)
+        .into_iter()
+        .enumerate()
+        .map(|(brick, bar)| Kline {
+            open_time: day + brick as i64,
+            close_time: day + brick as i64,
+            ..bar
+        })
+        .collect();
+    let places = label_places(
+        "//@version=6\nindicator(\"T\")\nlabel.new(time, close, \"\", xloc.bar_time)",
+        symbol,
+        &data,
+        |session| session.fixed_bar_seconds = Some(86_400.0),
+    );
+    assert_eq!(places, [0, 1, 2]);
+}
+
+/// A `30D` chart is as long as Pine states a month to be, and is not one: its next bar opens 30
+/// days on.
+#[test]
+fn a_time_ahead_of_a_thirty_day_chart_counts_thirty_day_bars() {
+    let open = crate::pine::time::calendar::make(2027, 2, 1, 0, 0, 0, 0).unwrap();
+    let thirty = 30 * 86_400_000;
+    let data = [Kline {
+        open_time: open,
+        close_time: open + thirty - 1,
+        ..bars(1)[0].clone()
+    }];
+    let places = label_places(
+        "//@version=6\nindicator(\"T\")\n\
+         label.new(time + 30 * 86400000, close, \"\", xloc.bar_time)",
+        SymbolInfo::default(),
+        &data,
+        |session| {
+            session.configured_timeframe =
+                degenview_market_core::Timeframe::new(30, degenview_market_core::TimeUnit::Day)
+                    .ok();
+        },
+    );
+    assert_eq!(places, [1]);
 }
 
 /// Measured on TradingView: it takes `bar_index - 5 / 2` and draws 3 bars back.

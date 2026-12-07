@@ -19,7 +19,7 @@ use crate::pine::compiler::program::{ChartTheme, InputValue, SymbolInfo};
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::support::SecurityDataProvider;
 use crate::pine::{Diagnostic, DiagnosticCategory, Limits, SourceRange};
-use degenview_market_core::Kline;
+use degenview_market_core::{Kline, Timeframe};
 
 use super::clock::{ClockSource, monotonic};
 use super::report::{Completeness, Interruption, ProfileReport};
@@ -38,7 +38,7 @@ pub struct ProfileConfig {
     pub theme: Option<ChartTheme>,
     pub bar_seconds: Option<f64>,
     /// The length of the timeframe the chart is set to, which the bars' gaps may misstate.
-    pub timeframe_seconds: Option<f64>,
+    pub timeframe: Option<Timeframe>,
     pub libraries: Box<dyn LibraryResolver + Send>,
     pub security_data: Option<Box<dyn SecurityDataProvider>>,
     /// What the run and its fetches are timed on.
@@ -68,7 +68,7 @@ impl ProfileConfig {
             limits: Limits::default(),
             theme: None,
             bar_seconds: None,
-            timeframe_seconds: None,
+            timeframe: None,
             libraries: Box::new(NoLibraries),
             security_data: None,
             clock: monotonic(),
@@ -252,8 +252,8 @@ fn run(config: ProfileConfig, cancel: Arc<AtomicBool>, progress: Arc<AtomicU64>)
     if let Some(theme) = config.theme {
         controller = controller.with_theme(theme);
     }
-    if let Some(seconds) = config.timeframe_seconds {
-        controller = controller.with_timeframe_seconds(seconds);
+    if let Some(timeframe) = config.timeframe {
+        controller = controller.with_timeframe(timeframe);
     }
     if let Some(seconds) = config.bar_seconds {
         controller = controller.with_bar_seconds(seconds);

@@ -509,7 +509,7 @@ impl Session {
         let forming = self
             .last_open_time
             .filter(|_| (w.bar_index + 1) as usize > recorded);
-        drawings::place_by_time(&mut output, w, forming, self.symbol.grid, self.bar_seconds);
+        drawings::place_by_time(&mut output, w, forming, self.calendar(), self.bar_seconds);
         output
     }
 }

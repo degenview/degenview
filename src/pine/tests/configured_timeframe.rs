@@ -96,7 +96,7 @@ fn plot(update: &crate::pine::runtime::execution::ExecutionUpdate, index: usize)
 
 #[test]
 fn a_cut_short_bucket_does_not_shorten_the_charts_length_or_halt_the_script() {
-    let mut chart = controller().with_timeframe_seconds(59.0);
+    let mut chart = controller().with_timeframe(seconds_59());
     let update = chart.update(&bars(), None, DAY + 200_000);
     assert!(update.error.is_none(), "{:?}", update.error);
     assert_eq!(plot(&update, 0), vec![59.0; 6]);
@@ -104,7 +104,7 @@ fn a_cut_short_bucket_does_not_shorten_the_charts_length_or_halt_the_script() {
 
 #[test]
 fn a_cut_short_bucket_takes_only_its_own_intrabars() {
-    let mut chart = controller_for(COUNT_SOURCE).with_timeframe_seconds(59.0);
+    let mut chart = controller_for(COUNT_SOURCE).with_timeframe(seconds_59());
     let update = chart.update(&bars(), None, DAY + 200_000);
     let sizes = plot(&update, 1);
     // The 24 s bucket holds the candles opening at 86,376, 86,384 and 86,392 s; the ones at
@@ -127,8 +127,13 @@ fn without_a_configured_length_the_gap_between_bars_halts_the_script() {
 #[test]
 fn a_price_based_charts_candle_length_comes_before_the_timeframe() {
     let mut chart = controller()
-        .with_timeframe_seconds(59.0)
+        .with_timeframe(seconds_59())
         .with_bar_seconds(3_600.0);
     let update = chart.update(&bars(), None, DAY + 200_000);
     assert_eq!(plot(&update, 0), vec![3_600.0; 6]);
+}
+
+fn seconds_59() -> degenview_market_core::Timeframe {
+    degenview_market_core::Timeframe::new(59, degenview_market_core::TimeUnit::Second)
+        .expect("a timeframe")
 }

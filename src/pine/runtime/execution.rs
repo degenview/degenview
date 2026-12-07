@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, atomic::AtomicBool};
 
-use degenview_market_core::Kline;
+use degenview_market_core::{Kline, Timeframe};
 
 use super::session::{RunError, Session};
 use super::state::AlertEvent;
@@ -178,12 +178,12 @@ impl ExecutionController {
         self
     }
 
-    /// Tells the script the length of the chart's timeframe (`timeframe.in_seconds()`), so it is
+    /// Tells the script the chart's timeframe (`timeframe.in_seconds()`), so its length is
     /// not read off the gap between bars: a bucket cut short by midnight, a session's first bar
     /// after a night or a weekend would give a length the chart does not have. A price-based chart's
     /// [`with_bar_seconds`](Self::with_bar_seconds) takes precedence.
-    pub fn with_timeframe_seconds(mut self, seconds: f64) -> Self {
-        self.session.configured_bar_seconds = (seconds > 0.0).then_some(seconds);
+    pub fn with_timeframe(mut self, timeframe: Timeframe) -> Self {
+        self.session.configured_timeframe = Some(timeframe);
         self
     }
 

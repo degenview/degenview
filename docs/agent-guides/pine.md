@@ -432,7 +432,9 @@
   run's output is read, turns times into bar indexes: the first bar opening at or after the time,
   past the data on `market::bucket::Calendar` (measured on TradingView; its viewport-dependent
   choice of the earlier bar for a time in a gap far ahead on an intraday stock chart is not
-  copied). Coordinate setters and `set_xloc` store `na`; a `chart.point`'s `time` and `index` never
+  copied). The calendar is `Session::calendar`: the chart's configured `Timeframe` (a length alone
+  would make a `30D` chart monthly), and none on a price-based chart, whose bars keep times of their
+  own (`SymbolInfo::bar_grid`). Coordinate setters and `set_xloc` store `na`; a `chart.point`'s `time` and `index` never
   stand in for each other. Label `yloc` stored with its price, ignored (may be `na`) above/below the
   bar; `PineLayer::label_y` resolves it against the candle, price scale unaffected.
 - One table per position (`drawings::table::place_table`, measured on TradingView 2026-12-03):

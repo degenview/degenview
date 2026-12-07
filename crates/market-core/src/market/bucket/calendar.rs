@@ -83,6 +83,9 @@ impl Calendar {
         );
         if self.stock() && by_the_day && open == session::midnight_ms(open.div_euclid(DAY_MS)) {
             Stamp::NewYorkMidnight
+        } else if self.grid.is_forex_day() && by_the_day && open.rem_euclid(DAY_MS) == 0 {
+            // Yahoo's days of a future or a pair ([`Grid::dated_ms`]).
+            Stamp::TradingDate
         } else {
             Stamp::After(open - self.grid.bucket_start_ms(self.timeframe, open))
         }
@@ -507,6 +510,9 @@ enum Stamp {
     After(i64),
     /// At New York midnight, which is another UTC hour in winter than in summer.
     NewYorkMidnight,
+    /// At the UTC midnight of the trading date: hours after the day opened, one more or less of
+    /// them once New York changes its clocks.
+    TradingDate,
 }
 
 impl Stamp {
@@ -515,6 +521,7 @@ impl Stamp {
         match self {
             Self::After(phase) => t - phase,
             Self::NewYorkMidnight => t + session::eastern_offset_ms(t),
+            Self::TradingDate => forex::day_open_ms(t.div_euclid(DAY_MS)) + t.rem_euclid(DAY_MS),
         }
     }
 
@@ -524,6 +531,10 @@ impl Stamp {
             Self::After(phase) => t + phase,
             Self::NewYorkMidnight => {
                 session::midnight_ms(t.div_euclid(DAY_MS)) + t.rem_euclid(DAY_MS)
+            }
+            Self::TradingDate => {
+                let day = forex::trading_day(t);
+                day * DAY_MS + (t - forex::day_open_ms(day))
             }
         }
     }
@@ -1263,6 +1274,25 @@ mod tests {
             (utc(2026, 11, 28, 17, 0), -4),
         ] {
             assert_eq!(daily.bars_to_reach(last, to), bars, "{to}");
+        }
+    }
+
+    /// Yahoo writes a future's or a pair's day at the UTC midnight of its trading date, hours after
+    /// it opened, and those hours are one more or less once New York changes its clocks.
+    #[test]
+    fn a_day_written_by_its_trading_date_keeps_that_stamp_across_a_clock_change() {
+        for grid in [Grid::Globex, Grid::Forex] {
+            let daily = calendar(grid, Timeframe::DAY_1);
+            // New York moved its clocks on 14 March and on 7 November 2027.
+            for (friday, monday) in [
+                (utc(2027, 3, 12, 0, 0), utc(2027, 3, 15, 0, 0)),
+                (utc(2027, 11, 5, 0, 0), utc(2027, 11, 8, 0, 0)),
+            ] {
+                assert_eq!(daily.after(friday, 1.0), monday, "{grid:?}");
+                assert_eq!(daily.after(monday, -1.0), friday, "{grid:?}");
+                assert_eq!(daily.steps(friday, monday), 1.0, "{grid:?}");
+                assert_eq!(daily.bars_to_reach(friday, monday), 1, "{grid:?}");
+            }
         }
     }
 }

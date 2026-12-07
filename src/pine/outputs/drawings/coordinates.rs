@@ -9,8 +9,7 @@ use crate::pine::outputs::{MISSING_INDEX, index_is_known, price_is_known};
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
-use crate::pine::time::bucket::timeframe_of;
-use degenview_market_core::market::bucket::{Calendar, Grid};
+use degenview_market_core::market::bucket::Calendar;
 
 pub(super) fn is_time_anchored(bound: &HashMap<String, RuntimeValue>) -> bool {
     bound.get("xloc").and_then(RuntimeValue::text_value) == Some("xloc.bar_time")
@@ -42,7 +41,8 @@ struct TimeAxis<'a> {
     closed: &'a [RuntimeValue],
     /// The index and open time of the newest bar, closed or still forming.
     newest: (i64, i64),
-    /// `None` for a bar length that is no timeframe, whose bars follow on from each other.
+    /// `None` for bars that follow no calendar, a price-based chart's or those of a length that is
+    /// no timeframe: ahead of the data they follow on from each other.
     calendar: Option<Calendar>,
     bar_seconds: f64,
 }
@@ -95,7 +95,7 @@ pub fn place_by_time(
     output: &mut VisualOutput,
     state: &RuntimeState,
     forming: Option<i64>,
-    grid: Grid,
+    calendar: Option<Calendar>,
     bar_seconds: f64,
 ) {
     let closed = state.histories.get("time").map_or(&[][..], |times| times);
@@ -113,7 +113,7 @@ pub fn place_by_time(
     let axis = TimeAxis {
         closed,
         newest,
-        calendar: timeframe_of(bar_seconds).map(|timeframe| Calendar { grid, timeframe }),
+        calendar,
         bar_seconds,
     };
     let place = |x: &mut i64| {
