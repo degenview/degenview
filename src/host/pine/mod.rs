@@ -24,6 +24,7 @@ use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
+use degenview_market_core::market::history::rebased;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 pub use security_cache::SeriesHold;
 use security_cache::{Reach, SeriesCache, is_finer};
@@ -256,6 +257,10 @@ impl KlineSecurityDataProvider {
             // The source does not serve older candles by themselves.
             Err(_) => return Reach::Whole,
         };
+        // Older candles on another price basis than the held ones cannot go before them.
+        if rebased(held, &candles) {
+            return Reach::Whole;
+        }
         candles.retain(|candle| candle.open_time < overlap);
         let read = candles.last().map(|candle| candle.open_time);
         let rest = held
@@ -958,6 +963,27 @@ mod tests {
                 .all(|w| w[1].open_time - w[0].open_time == HOUR)
         );
         assert_eq!(made.last(), hourly.last());
+    }
+
+    /// After a split the older candles come at another price than the ones held.
+    #[test]
+    fn older_candles_on_another_price_basis_are_not_put_before_the_held_ones() {
+        let key = series_key(3_600.0, SeriesDepth::Chart);
+        let hourly = held(1_000 * HOUR, HOUR, 500);
+        let chart = minutes(800 * HOUR, 1_500 * HOUR);
+        let reach = KlineSecurityDataProvider::reach(&key, chart, &hourly, |_| {
+            Ok(held(500 * HOUR, HOUR, 501)
+                .into_iter()
+                .map(|c| Kline {
+                    open: c.open / 3.0,
+                    high: c.high / 3.0,
+                    low: c.low / 3.0,
+                    close: c.close / 3.0,
+                    ..c
+                })
+                .collect())
+        });
+        assert_eq!(reach, Reach::Whole);
     }
 
     /// A replay stopped inside the held series' first candle has it half formed: an older request

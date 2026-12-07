@@ -249,3 +249,83 @@ fn a_chart_with_a_script_pages_back_until_it_holds_what_scripts_run_over() {
     paging.arrived(0);
     assert!(!paging.should_request(true, true, 500, now));
 }
+
+/// `bars` as a provider answers them once their shares were split `ratio` for one.
+fn split(bars: Vec<Kline>, ratio: f64) -> Vec<Kline> {
+    bars.into_iter()
+        .map(|bar| Kline {
+            open: bar.open / ratio,
+            high: bar.high / ratio,
+            low: bar.low / ratio,
+            close: bar.close / ratio,
+            volume: bar.volume * ratio,
+            ..bar
+        })
+        .collect()
+}
+
+#[test]
+fn candles_from_before_a_split_are_not_joined_to_ones_answered_after_it() {
+    for ratio in [3.0, 1.0 / 20.0, 1.1] {
+        let fresh = split(bars(80..120), ratio);
+        let merged = refresh(&bars(50..120), fresh.clone());
+        assert_eq!(merged.candles, fresh, "{ratio}");
+        assert!(merged.restarted, "{ratio}");
+    }
+}
+
+#[test]
+fn a_split_is_seen_with_the_newest_candles_already_on_the_new_basis() {
+    // A live feed added the day's candles before the first refresh after the split.
+    let mut held = bars(50..110);
+    held.extend(split(bars(110..120), 5.0));
+    let fresh = split(bars(80..121), 5.0);
+    let merged = refresh(&held, fresh.clone());
+    assert_eq!(merged.candles, fresh);
+    assert!(merged.restarted);
+}
+
+#[test]
+fn a_correction_is_not_another_price_basis() {
+    let held = bars(0..10);
+    assert!(!rebased(&held, &bars(5..12)), "the same candles");
+
+    let mut late_print = bars(5..12);
+    late_print[0].high = 2.4;
+    late_print[1].close = 1.8;
+    assert!(!rebased(&held, &late_print), "one price of a candle");
+
+    let mut one = bars(5..12);
+    one.splice(1..2, split(bars(6..7), 2.0));
+    assert!(!rebased(&held, &one), "one candle of three");
+
+    assert!(
+        !rebased(&held, &split(bars(5..12), 1.005)),
+        "too little to tell from rounding"
+    );
+
+    let mut forming = bars(9..12);
+    forming.splice(0..1, split(bars(9..10), 2.0));
+    assert!(!rebased(&held, &forming), "the newest held may still move");
+
+    assert!(!rebased(&held, &split(bars(20..30), 2.0)), "none shared");
+    assert!(!rebased(&[], &held));
+}
+
+#[test]
+fn a_split_is_seen_in_rounded_prices_and_in_a_single_shared_candle() {
+    let candle = |open_time, price: f64| Kline {
+        open_time,
+        close_time: open_time,
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        volume: 1.0,
+    };
+    // 1 for 22, as a provider rounds it to four places.
+    let held = [candle(0, 0.1139), candle(1, 0.1131), candle(2, 0.1108)];
+    let fresh = [candle(0, 2.5058), candle(1, 2.4882), candle(2, 2.4387)];
+    assert!(rebased(&held, &fresh));
+    assert!(rebased(&held, &fresh[1..2]));
+}

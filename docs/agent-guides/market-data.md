@@ -534,8 +534,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   request still turns the count into a start time.
 - A series is fetched whole **once**. `host::pine::security_cache::SeriesCache` holds it per series,
   chart start and chart bar length, and every later ask (the 30 s live refresh, a new chart bar, a
-  rebuilt session) fetches from the newest held candle on, or from the first that may have changed if
-  that is older, and splices that in, so the older candles keep their places. A history of tens of thousands of candles is many pages (20,000 one-minute
+  rebuilt session) fetches from the candle before the newest held one, or before the first that may
+  have changed if that is older, and splices that in, so the older candles keep their places. The
+  unchanged candle that comes again says whether the price basis still holds ([Splits](#splits)). A history of tens of thousands of candles is many pages (20,000 one-minute
   candles of OKX: 25 s), and the script waits for every one of them.
 - The chart's start only says how far back its answer reaches, never which series it is. A start
   nothing is held for (older history paged in, another chart timeframe) is answered from a series
@@ -562,7 +563,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   comes meanwhile waits and takes its answer, or its failure. Another start of the same series never
   waits, so a short ask (the alerts ask on the UI thread) is not behind a long one.
 - The whole series is fetched again
-  only when the newer candles leave a hole, nothing held the series any more
+  only when the newer candles leave a hole or are on another price basis, nothing held the series any more
   (see [Pine](pine.md#requestsecurity-slices), host cache lifetime), or the app restarts. A candle is
   final once it was fetched `DataSource::settle_delay_ms` after its close and no ask's end cut it off
   (a source that folds finer candles gives that one half formed); a source's correction later than
@@ -660,8 +661,17 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   refreshed again (`Chart::refresh_due`) until its market or the timeframe changes, which fetch at
   once. An overlay market becomes `OverlayStatus::Blocked(text)` and is not retried either.
 - `service::cache::patched` merges a tail into a held series by open time: the tail's copy of a candle
-  wins and a held candle the tail skips stays. A tail that does not reach back to the series is
-  fetched whole.
+  wins and a held candle the tail skips stays. A tail that does not reach back to the series, or is on
+  another price basis ([Splits](#splits)), is fetched whole.
+- <a id="splits"></a>**Splits.** A stock source answers every candle before a split at the new price
+  (Alpaca asks `adjustment=split`), so candles held from before the date must not be joined to a
+  later answer. `market::history::rebased` is the one rule, for every source: of the oldest candles
+  both have, all four prices differ by one factor. It is asked wherever two answers are joined: the
+  chart's refresh (`history::refreshed`), the candle cache's tail (`cache::patched`), and
+  `request.security`'s newer (`security_cache::splice`) and older candles
+  (`KlineSecurityDataProvider::reach`). Each then takes the series again from the source. A page of
+  older candles put before a chart's (`history::prepend`) shares none with it; the next refresh
+  replaces both. A factor within 1% of one is read as a correction.
 - `service::cache::fetch`: a failed tail refresh falls back to the whole fetch, except a rate limit,
   which is returned.
 - Visible watchlists share one ticker socket per source whose venue has a `QuoteStream` (Coinbase: last

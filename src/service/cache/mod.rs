@@ -14,6 +14,7 @@ use crate::service::for_source;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::TAIL_LIMIT;
 use degenview_market::venue::info::Caching;
+use degenview_market_core::market::history::rebased;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -75,14 +76,18 @@ fn newest(candles: &[Kline], limit: u32) -> Vec<Kline> {
 }
 
 /// `candles` brought up to date with `tail`, a fetch of its end. `None` when the tail does not
-/// reach back to the series (the gap between them is unknown), so it must be fetched whole.
+/// reach back to the series (the gap between them is unknown) or is on another price basis
+/// ([`rebased`]), so the series must be fetched whole.
 ///
 /// Across the overlap the tail's copy of a candle wins, and a candle the series holds that the tail
 /// lacks stays: a tail with a gap in it does not erase what is already known.
 fn patched(candles: &[Kline], tail: &[Kline]) -> Option<Vec<Kline>> {
     let (last, first) = (candles.last()?, tail.first()?);
     // The tail must start inside the series and not end before it does.
-    if first.open_time > last.open_time || tail.last()?.open_time < last.open_time {
+    if first.open_time > last.open_time
+        || tail.last()?.open_time < last.open_time
+        || rebased(candles, tail)
+    {
         return None;
     }
     let keep = candles.partition_point(|candle| candle.open_time < first.open_time);
@@ -258,6 +263,45 @@ mod tests {
         );
         assert!(patched(&[], &tail).is_none());
         assert!(patched(&held, &[]).is_none());
+    }
+
+    #[test]
+    fn a_tail_answered_after_a_split_is_followed_by_a_whole_fetch() {
+        let asked = Mutex::new(Vec::new());
+        let provider = |limit: u32| {
+            let first = asked.lock().unwrap().is_empty();
+            asked.lock().unwrap().push(limit);
+            let candles = if limit == TAIL_LIMIT {
+                series(8..12)
+            } else {
+                series(2..12)
+            };
+            // A third of the price from the second answer on: 3 shares for one.
+            let ratio = if first { 1.0 } else { 3.0 };
+            Ok(candles
+                .iter()
+                .map(|c| candle(c.open_time, c.close / ratio))
+                .collect())
+        };
+        let ask = || {
+            fetch(
+                DataSource::Alpaca,
+                "split-test",
+                Timeframe::DAY_1,
+                10,
+                STALE,
+                provider,
+            )
+            .unwrap()
+        };
+        ask();
+        let after = ask();
+        assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT, 10]);
+        assert_eq!(
+            after[0],
+            candle(20, 2.0 / 3.0),
+            "no candle of the old price"
+        );
     }
 
     #[test]
