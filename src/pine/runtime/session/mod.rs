@@ -174,7 +174,8 @@ pub struct Session {
     /// instead of the current bar's.
     pub(crate) replay_globals: Option<FastMap<String, RuntimeValue>>,
     /// The market grid of the series a request runs on; None on the chart, whose own is
-    /// `symbol.grid`.
+    /// `symbol.grid`, and in a request that runs a price-based chart's own bars. Read it through
+    /// [`Session::running_grid`].
     pub(crate) request_grid: Option<degenview_market_core::market::bucket::Grid>,
     /// Whether `series_bars` is kept.
     keeps_series_bars: bool,
@@ -290,19 +291,28 @@ impl Session {
         if self.fixed_bar_seconds.is_none() && bar.close_time > bar.open_time {
             bar.close_time + 1
         } else {
-            crate::pine::time::bucket::close_time(self.symbol.grid, bar.open_time, self.bar_seconds)
+            let grid = self.running_grid();
+            crate::pine::time::bucket::close_time(grid, bar.open_time, self.bar_seconds)
         }
     }
 
-    /// The calendar the running series' bars follow: none on a price-based chart, or for a length
-    /// that is no timeframe.
+    /// The market grid of the series now running: a request's, else the chart's.
+    pub(crate) fn running_grid(&self) -> degenview_market_core::market::bucket::Grid {
+        self.request_grid.unwrap_or(self.symbol.grid)
+    }
+
+    /// The calendar the running series' bars follow: its own market's, so none for a price-based
+    /// chart's own bars, and none for a length that is no timeframe.
     pub(crate) fn calendar(&self) -> Option<Calendar> {
         // The configured timeframe where it is what runs: a request runs another length.
         let timeframe = self
             .configured_timeframe
             .filter(|timeframe| (seconds_of(*timeframe) - self.bar_seconds).abs() < 0.5)
             .or_else(|| timeframe_of(self.bar_seconds))?;
-        let grid = self.symbol.bar_grid()?;
+        let grid = match self.request_grid {
+            Some(grid) => grid,
+            None => self.symbol.bar_grid()?,
+        };
         Some(Calendar { grid, timeframe })
     }
 

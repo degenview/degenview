@@ -371,6 +371,7 @@ impl Session {
                         state: &self.working,
                         bar: &context.bar,
                         symbol: &self.symbol,
+                        grid: self.running_grid(),
                         bar_seconds: self.bar_seconds,
                         visible_range: self.visible_range,
                         first_bar_time: self.first_bar_time,

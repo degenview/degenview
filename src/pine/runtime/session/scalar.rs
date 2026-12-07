@@ -61,11 +61,6 @@ fn unknown_zone(function: &str, name: &str, range: SourceRange) -> Diagnostic {
 }
 
 impl Session {
-    /// The market grid of the series now running: a request's, else the chart's.
-    fn running_grid(&self) -> Grid {
-        self.request_grid.unwrap_or(self.symbol.grid)
-    }
-
     /// Names the period of `seconds` that holds the bar opening at `bar`, for comparing periods: the
     /// start of its bucket on a 24/7 market. A market with closing hours has no bar at the start of
     /// a day, week or month, so there it is the first bar the series has in the bucket: a day and
@@ -314,7 +309,7 @@ impl Session {
                     start = if seconds == self.bar_seconds {
                         self.script_time(start)
                     } else {
-                        let grid = self.symbol.grid;
+                        let grid = self.running_grid();
                         let opens = crate::pine::time::bucket::start(grid, start, seconds);
                         crate::pine::time::bucket::script_time(grid, opens, seconds)
                     };
@@ -363,7 +358,7 @@ impl Session {
                         range,
                     ));
                 };
-                let grid = self.symbol.grid;
+                let grid = self.running_grid();
                 let start = crate::pine::time::bucket::start(grid, context.bar.open_time, seconds);
                 let end = crate::pine::time::bucket::sessions(grid, start, seconds).map_or_else(
                     || crate::pine::time::bucket::end(grid, start, seconds),

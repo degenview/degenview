@@ -13,7 +13,7 @@ use crate::pine::time;
 use crate::pine::time::bucket;
 use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
-use degenview_market_core::market::bucket::Sessions;
+use degenview_market_core::market::bucket::{Grid, Sessions};
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 
@@ -22,6 +22,8 @@ pub struct MarketContext<'a> {
     pub state: &'a RuntimeState,
     pub bar: &'a Kline,
     pub symbol: &'a SymbolInfo,
+    /// The market grid of the series now running, which inside a request is not the chart's.
+    pub grid: Grid,
     pub bar_seconds: f64,
     pub visible_range: Option<(i64, i64)>,
     pub first_bar_time: Option<i64>,
@@ -44,13 +46,7 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
         "time_tradingday" => {
             let open = context.bar.open_time;
             let day = context.sessions.map_or_else(
-                || {
-                    context
-                        .symbol
-                        .grid
-                        .dated_ms(open)
-                        .div_euclid(MILLIS_PER_DAY)
-                },
+                || context.grid.dated_ms(open).div_euclid(MILLIS_PER_DAY),
                 |sessions| sessions.last_day,
             );
             Some(RuntimeValue::Int(day * MILLIS_PER_DAY))
@@ -232,6 +228,7 @@ mod tests {
                     state: &self.state,
                     bar: &self.bar,
                     symbol: &self.symbol,
+                    grid: self.symbol.grid,
                     bar_seconds: self.bar_seconds,
                     visible_range: self.visible_range,
                     first_bar_time: self.first_bar_time,

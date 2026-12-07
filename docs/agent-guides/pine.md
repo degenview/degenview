@@ -554,6 +554,9 @@
   history, calendar parts, `time()`, trade and `chart.point.now` times, `{{time}}`). Bar keys
   (ticks, alert events, logs, requests) stay the stamps. A new way of handing a script a bar's time
   goes through `script_time`.
+- Inside a request every one of these is read by the requested market, never the chart's
+  (`Session::running_grid`; TradingView: `BINANCE:BTCUSDT` asked from an `AAPL` chart keeps its
+  midnights). Read a grid for a script's time through it, not `symbol.grid`.
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
   UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
   `session::is_early_close`, regular to 13:00 and post- to 17:00). Charts show the
