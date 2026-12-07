@@ -134,6 +134,7 @@ fn syminfo_and_the_tick_size_are_the_requested_symbols() {
         asked("syminfo.prefix") + " == \"OANDA\"",
         asked("syminfo.type") + " == \"forex\"",
         asked("syminfo.currency") + " == \"USD\"",
+        asked("syminfo.timezone") + " == \"America/New_York\"",
         "request.security(\"alpaca:AAPL\", \"60\", syminfo.timezone) == \"America/New_York\""
             .to_owned(),
         "syminfo.timezone == \"Etc/UTC\"".to_owned(),

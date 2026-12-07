@@ -4,6 +4,7 @@
 
 use super::calendar::Components;
 use crate::pine::compiler::program::SymbolInfo;
+use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session;
 use std::collections::BTreeSet;
@@ -111,6 +112,31 @@ struct HalfDay {
     postmarket: Option<TradingSession>,
 }
 
+/// How a market's trading days are told apart.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum DayClock {
+    /// Midnight to midnight UTC.
+    #[default]
+    Utc,
+    /// Midnight to midnight in a zone.
+    Zone(&'static str),
+    /// The forex trading day, which rolls over at 17:00 New York.
+    Forex,
+}
+
+impl DayClock {
+    /// The number of the trading day `millis` falls in.
+    pub fn day(self, millis: i64) -> i64 {
+        let zone = match self {
+            Self::Forex => return session::forex::trading_day(millis),
+            Self::Zone(zone) => Some(zone),
+            Self::Utc => None,
+        };
+        let offset = super::zone_offset_secs(zone, millis);
+        (millis + offset * 1_000).div_euclid(86_400_000)
+    }
+}
+
 /// When a market trades, which is what `session.*` reads: the regular session, the extended hours
 /// around it and the zone they are kept in. Known for the kinds of symbol the app lists: crypto
 /// trades round the clock on UTC, US stocks keep New York's hours, shorter on the exchanges' half
@@ -122,16 +148,35 @@ pub struct MarketSessions {
     premarket: Option<TradingSession>,
     postmarket: Option<TradingSession>,
     half_day: Option<HalfDay>,
+    /// A market of the forex trading day: its sessions are this grid's, in place of the hours
+    /// above.
+    trading_day: Option<Grid>,
 }
 
 impl MarketSessions {
-    /// The sessions of a market: its grid's where that has hours of its own, else those of its
-    /// `syminfo.type`.
+    /// The sessions of a market: a dealer's or its grid's where those say hours of their own, else
+    /// those of its `syminfo.type`.
     pub fn of(symbol: &SymbolInfo) -> Self {
-        if symbol.grid == Grid::CboeFull {
+        if let Some(grid) = symbol.trading_day_hours {
+            Self::of_trading_day(grid)
+        } else if symbol.grid == Grid::CboeFull {
             Self::cboe_full()
         } else {
             Self::for_kind(&symbol.kind)
+        }
+    }
+
+    /// The sessions of `grid`'s forex trading day, on New York's clock, TradingView's zone for
+    /// `OANDA:EURUSD`: one a trading day, so the first and last bars are those that open and end
+    /// it, and none at the weekend.
+    fn of_trading_day(grid: Grid) -> Self {
+        Self {
+            zone: "America/New_York",
+            regular: TradingSession::parse("24x7").expect("a constant session parses"),
+            premarket: None,
+            postmarket: None,
+            half_day: None,
+            trading_day: Some(grid),
         }
     }
 
@@ -151,13 +196,17 @@ impl MarketSessions {
                 regular: parse("0215-0826:23456,0830-1215:23456"),
                 postmarket: None,
             }),
+            trading_day: None,
         }
     }
 
     /// The sessions of a `syminfo.type`: `"stock"` is a US stock and `"index"` a US index, which
-    /// has no extended hours; anything else is taken to trade all day on UTC like the crypto the
-    /// app mostly lists.
+    /// has no extended hours; `"forex"` keeps the forex trading day; anything else is taken to
+    /// trade all day on UTC like the crypto the app mostly lists.
     pub fn for_kind(kind: &str) -> Self {
+        if kind == "forex" {
+            return Self::of_trading_day(Grid::Forex);
+        }
         let parse = |text: &str| TradingSession::parse(text).expect("a constant session parses");
         if matches!(kind, "stock" | "index") {
             let extended = kind == "stock";
@@ -170,6 +219,7 @@ impl MarketSessions {
                     regular: parse("0930-1300:23456"),
                     postmarket: extended.then(|| parse("1300-1700:23456")),
                 }),
+                trading_day: None,
             }
         } else {
             Self {
@@ -178,7 +228,16 @@ impl MarketSessions {
                 premarket: None,
                 postmarket: None,
                 half_day: None,
+                trading_day: None,
             }
+        }
+    }
+
+    /// How the market's trading days are told apart.
+    pub fn day_clock(&self) -> DayClock {
+        match self.trading_day {
+            Some(_) => DayClock::Forex,
+            None => DayClock::Zone(self.zone),
         }
     }
 
@@ -200,9 +259,7 @@ impl MarketSessions {
 
     /// Whether the bar that opens at `millis` is part of the regular session.
     pub fn is_regular(&self, millis: i64) -> bool {
-        self.half_day(millis)
-            .map_or(&self.regular, |half| &half.regular)
-            .contains(&self.local(millis))
+        self.regular_run(millis).is_some()
     }
 
     pub fn is_premarket(&self, millis: i64) -> bool {
@@ -217,15 +274,19 @@ impl MarketSessions {
             .is_some_and(|session| session.contains(&self.local(millis)))
     }
 
-    /// Which run of a regular session the bar opening at `millis` is in: its local day and the
-    /// window of that day's hours.
-    fn regular_run(&self, millis: i64) -> Option<((i64, i64, i64), usize)> {
+    /// Which run of a regular session the bar opening at `millis` is in: its day (the local date,
+    /// or the trading day) and the window of that day's hours.
+    fn regular_run(&self, millis: i64) -> Option<(i64, usize)> {
+        if let Some(grid) = self.trading_day {
+            return grid.session_day(millis).map(|day| (day, 0));
+        }
         let local = self.local(millis);
         let hours = self
             .half_day(millis)
             .map_or(&self.regular, |half| &half.regular);
         let window = hours.window_at(&local)?;
-        Some(((local.year, local.month, local.day), window))
+        let day = days_from_civil(local.year, local.month, local.day);
+        Some((day, window))
     }
 
     /// Whether the bar opening at `millis` starts a regular session: it is in one and the bar
@@ -374,6 +435,48 @@ mod tests {
         // Saturday: nothing trades.
         let saturday = crate::pine::time::calendar::make(2024, 3, 9, 15, 0, 0, 0).unwrap();
         assert!(!stock.is_regular(saturday) && !stock.is_premarket(saturday));
+    }
+
+    /// A New York wall-clock time of December 2026 (UTC-5), in UTC ms.
+    fn december(date: i64, hour: i64) -> i64 {
+        crate::pine::time::calendar::make(2026, 12, date, hour + 5, 0, 0, 0).unwrap()
+    }
+
+    /// TradingView, `OANDA:EURUSD` on 60 minutes (2026-12-07): every day's first bar opens 17:00
+    /// New York and its last 16:00, the week's from Sunday evening to Friday.
+    #[test]
+    fn a_currency_pairs_sessions_roll_over_at_five_new_york_time() {
+        let pair = MarketSessions::for_kind("forex");
+        assert_eq!(pair.zone(), "America/New_York");
+        // Thursday 3 December rolls into Friday's session.
+        assert!(pair.ends_regular_session(december(3, 16), HOUR));
+        assert!(pair.starts_regular_session(december(3, 17), Some(december(3, 16))));
+        // Not at midnight, though the date changes.
+        assert!(!pair.ends_regular_session(december(3, 23), HOUR));
+        assert!(!pair.starts_regular_session(december(4, 0), Some(december(3, 23))));
+        // Friday's close ends the week; Sunday evening opens Monday's.
+        assert!(pair.ends_regular_session(december(4, 16), HOUR));
+        assert!(!pair.is_regular(december(4, 17)) && !pair.is_regular(december(5, 12)));
+        assert!(pair.starts_regular_session(december(6, 17), Some(december(4, 16))));
+        // A strategy's days are the same ones.
+        let days = pair.day_clock();
+        assert_ne!(days.day(december(3, 16)), days.day(december(3, 17)));
+        assert_eq!(days.day(december(3, 17)), days.day(december(4, 16)));
+    }
+
+    /// TradingView, `OANDA:XAUUSD` and `OANDA:SPX500USD` (2026-12-07): first bar 18:00, last 16:00.
+    #[test]
+    fn a_dealers_metal_rests_for_an_hour_after_five() {
+        let metal = MarketSessions::of(&SymbolInfo {
+            kind: "cfd".to_owned(),
+            trading_day_hours: Some(Grid::Globex),
+            ..SymbolInfo::default()
+        });
+        assert_eq!(metal.zone(), "America/New_York");
+        assert!(metal.ends_regular_session(december(3, 16), HOUR));
+        assert!(!metal.is_regular(december(3, 17)));
+        assert!(metal.starts_regular_session(december(3, 18), Some(december(3, 16))));
+        assert!(!metal.ends_regular_session(december(3, 23), HOUR));
     }
 
     #[test]

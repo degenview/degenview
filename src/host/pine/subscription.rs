@@ -562,6 +562,7 @@ pub fn market_symbol_info(source: DataSource, ticker: &str) -> SymbolInfo {
         currency: source.price_currency(ticker),
         kind: source.syminfo_kind(ticker).to_owned(),
         grid: source.market_grid(ticker),
+        trading_day_hours: source.trading_day_hours(ticker),
         data_delay_ms: source
             .data_delay(ticker)
             .map_or(0, |delay| delay.as_millis() as i64),
@@ -1518,8 +1519,17 @@ mod symbol_info_tests {
             ("ALPACA:AAPL", "stock"),
             ("YAHOO:^GSPC", "index"),
             ("BINANCE:BTCUSDT", "crypto"),
+            ("OANDA:EUR_USD", "forex"),
+            ("OANDA:XAU_USD", "cfd"),
+            ("TIINGO:eurusd", "forex"),
+            ("YAHOO:EURUSD=X", "forex"),
         ] {
             assert_eq!(symbol_info(key).kind, kind, "{key}");
         }
+        use degenview_market_core::market::bucket::Grid;
+        let hours = |key| symbol_info(key).trading_day_hours;
+        assert_eq!(hours("OANDA:EUR_USD"), Some(Grid::Forex));
+        assert_eq!(hours("TIINGO:xauusd"), Some(Grid::Globex));
+        assert_eq!(hours("BINANCE:BTCUSDT"), None);
     }
 }
