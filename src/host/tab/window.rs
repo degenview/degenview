@@ -279,7 +279,7 @@ impl State {
         hover_slot(&candidates, &self.focus, cursor)
     }
 
-    /// The window to switch into its mode now: it has drawn as an ordinary window and was not sent
+    /// The window to switch into its mode now: it has drawn, is not there yet and was not sent
     /// there yet.
     fn entering(&mut self, now: u64) -> Option<(WindowId, WindowMode)> {
         let opening = self.opening.as_mut()?;
