@@ -9,5 +9,16 @@
       "ru": "Окно, которое DegenView открывает развёрнутым или на весь экран, больше не возвращается к прежнему размеру, когда вы перетаскиваете или прикрепляете его, выходя из этого режима, а в Linux с Wayland восстанавливается полноэкранный режим.",
       "zh": "DegenView 以最大化或全屏方式重新打开的窗口，在你拖动或贴靠使其退出该模式时不再弹回原来的大小；在使用 Wayland 的 Linux 上，全屏状态也会恢复。"
     }
+  },
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "On macOS, DegenView notices when you zoom or unzoom a window yourself, so it reopens the way you left it.",
+      "de": "Unter macOS bemerkt DegenView, wenn du ein Fenster selbst zoomst oder den Zoom aufhebst, und öffnet es wieder so, wie du es verlassen hast.",
+      "es": "En macOS, DegenView detecta cuando amplías o reduces una ventana tú mismo, así que la vuelve a abrir tal como la dejaste.",
+      "ru": "В macOS DegenView замечает, когда вы сами разворачиваете окно или уменьшаете его обратно, и открывает его таким, каким вы его оставили.",
+      "zh": "在 macOS 上，DegenView 现在能察觉你自己缩放窗口或取消缩放，因此重新打开时会保持你离开时的样子。"
+    }
   }
 ]
