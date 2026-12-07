@@ -983,7 +983,7 @@ fn row_ui(
         } else {
             Sense::hover()
         };
-        let button = ui.interact(slot, response.id.with(*kind), sense);
+        let button = ui.interact(slot, kit::child_button_id(response.id, *kind), sense);
         let button = accessibility::label(button, tip).on_hover_text(tip);
         let hot = enabled && button.hovered();
         if hot {
