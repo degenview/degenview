@@ -23,7 +23,7 @@ Three things hold for all of them:
 
 Provenance, as in [Drawing tools](drawing-tools.md): **doc** is stated by a TradingView help page,
 **lib** by the Charting Library's drawing overrides, and **inferred** is chosen here because nothing
-found says. Nothing was compared pixel for pixel against TradingView (no access).
+found says. Nothing was compared pixel for pixel against TradingView.
 
 ## Tools
 
@@ -65,10 +65,33 @@ The formulas are TradingView's published ones ("How to use long and short positi
   side is a loss and is shown as one. Nothing is NaN or infinite.
 - **Ticks** are steps of the last place the chart prints the price to (`PriceFormat::tick_size`: `1` for 67,432,
   `0.01` for 12.34). This build has no market's real tick size, so these are not an exchange's.
-- **How it stood**: the first bar after the entry bar to reach the stop or the target decides (a bar that
+- **How it stood**: a bar is within the drawing's time span when it opened within it, which is where
+  the chart draws it; a time between two bars is not rounded to either. Entry is the first such bar
+  whose low/high contains the entry price. A span that starts before the first loaded bar says
+  nothing (`P&L: —`) until older history is loaded, as the entry could be there. Before entry,
+  no outcome or progress is shown: earlier TP/SL touches do not count.
+  The first bar from the entry bar on to reach the stop or the target decides (a bar that
   reaches both counts as the stop, **inferred**: the bars cannot say which came first). Reached, the
-  middle shows `Closed P&L` in the success or failure colour; otherwise `Open P&L` to the last close.
+  middle shows `Closed P&L` in the success or failure colour; otherwise `Open P&L` to the last close
+  within the drawing's time span.
   Only bars the chart has are read, so a replay knows only what it has shown.
+  OHLC cannot order the touches within the entry bar, so it is read cautiously: a stop it reached
+  counts even if it may have traded before the entry, while its target counts only when the bar
+  shows it traded after, having opened across the entry from it or closed at or past it
+  (**inferred**). No win is stated that may not have happened; the cost is that some stops are
+  counted that traded before the entry. A gap over the entry is not a traded entry.
+  Seen on a live TradingView chart (BTCUSDT 1h and NVDA 1D, December 2026): progress starts on the
+  first bar to trade the entry, an earlier bar's stop touch is ignored, open P&L reads the close at
+  the right edge, and a gap over the entry does not fill it. TradingView counts the whole entry bar,
+  stop or target, also where minute bars show the touch came before the entry; it differs from this
+  build there for a target only. It also still shows an open P&L for a position whose entry never
+  traded.
+- The rectangle from the candle that first touches entry to the current outcome is shaded again
+  in the profit or stop colour, with a dashed line starting on that candle at the entry price.
+  The original target/stop zones keep their drawn bounds. Progress ends at the first TP/SL hit,
+  or the last available close
+  within the drawing's time span; a trade that ends on its entry bar has no width to shade. Replay
+  uses only revealed bars. TradingView draws the same; pixel parity has not been verified.
 - A new position is sized from what is on screen: the target a tenth of the plot's height from the
   click, the stop half that on the other side, the right edge a fifth of the plot's width on
   (**inferred**: TradingView does not say how it sizes one). The target and the stop share the right edge, which
@@ -213,7 +236,7 @@ move a position's stop and draw another ghost run (each uploads one record), and
 
 ## Not done, approximate or unverified
 
-- **Nothing was compared with TradingView**; every visual (label plates, zone and candle colours, arrow heads, the profile's
+- **Beyond the position outcome rules above, nothing was compared with TradingView**; every visual (label plates, zone and candle colours, arrow heads, the profile's
   look) is chosen here or taken from the Charting Library's defaults.
 - **Inferred**: the Bars pattern's placement clicks and its mirror and flip; the Ghost feed's candle model; the Sector's construction;
   the Position forecast's success rule; how a new position is sized; a double-hit bar counting as the stop; the value area
@@ -226,9 +249,10 @@ move a position's stop and draw another ghost run (each uploads one record), and
   opens the alert editor without saving).
 - **No contract specifications**: no tick size, lot size, multiplier or quote currency is known for any market, so a
   position's point value is one and its amounts carry no currency.
-- **Not offered**: a position's reverse action, its alerts, "Open P&L" of a position drawn in the future in TradingView's sense
-  (here: to the last close), the volume profile's developing lines and value labels, anchored VWAP's other band modes, a measurer's
-  extend flags, creating or editing these over MCP.
+- **Not offered**: a position's reverse action, its alerts, "Open P&L" for a position whose entry no bar
+  has traded, one drawn in the future included (TradingView shows one; here `P&L: —`), the volume
+  profile's developing lines and value labels, anchored VWAP's other band modes, a measurer's extend
+  flags, creating or editing these over MCP.
 
 ## Tests
 
