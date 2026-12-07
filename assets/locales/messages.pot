@@ -11827,6 +11827,13 @@ msgstr ""
 msgid "Oanda refused your access token. Check it in Settings"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid ""
+"Oanda's API is only available with accounts from the US, Canada, the UK, "
+"Australia, Singapore and Japan, practice accounts included. Oanda's EU and "
+"Global Markets accounts don't have it: use Tiingo instead."
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid ""
 "Oanda's markets need an account ID and an access token. A practice account "
@@ -20627,7 +20634,7 @@ msgid "Working orders rest here until they fill or are cancelled."
 msgstr ""
 
 #: src/ui/setup/words.rs
-msgid "Works with a free practice account"
+msgid "Works with practice and live accounts"
 msgstr ""
 
 #: src/ui/portfolio/overview/summary.rs

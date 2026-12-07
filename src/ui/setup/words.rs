@@ -120,7 +120,7 @@ pub fn benefits(step: StepKey) -> Vec<&'static str> {
         ],
         StepKey::Oanda => vec![
             tr!("Forex pairs, metals and index CFDs from Oanda"),
-            tr!("Works with a free practice account"),
+            tr!("Works with practice and live accounts"),
         ],
         StepKey::Tiingo => vec![
             tr!("Forex pairs, metals and index CFDs, live and with history"),

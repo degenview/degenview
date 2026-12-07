@@ -316,8 +316,8 @@ msgid "What you get"
 msgstr "Что вы получите"
 
 #: src/ui/setup/words.rs
-msgid "Works with a free practice account"
-msgstr "Работает с бесплатным демо-счётом"
+msgid "Works with practice and live accounts"
+msgstr "Работает с демо- и реальными счетами"
 
 #: src/ui/setup/finish_page.rs
 msgid "You’re All Set"
@@ -24406,6 +24406,10 @@ msgstr "Alpaca показывает секретный ключ только о�
 #: src/ui/settings/api_keys.rs
 msgid "Copy the account ID and the token here."
 msgstr "Скопируйте сюда ID аккаунта и токен."
+
+#: src/ui/settings/api_keys.rs
+msgid "Oanda's API is only available with accounts from the US, Canada, the UK, Australia, Singapore and Japan, practice accounts included. Oanda's EU and Global Markets accounts don't have it: use Tiingo instead."
+msgstr "API Oanda доступен только для счетов из США, Канады, Великобритании, Австралии, Сингапура и Японии, включая демо-счета. У счетов Oanda в ЕС и в Global Markets его нет: используйте Tiingo."
 
 #: src/ui/settings/api_keys.rs
 msgid "Oanda only shows the token once."

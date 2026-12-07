@@ -413,7 +413,9 @@ pub(in crate::ui) fn how_to(ui: &mut egui::Ui, page: KeyPage) {
             kit::steps(
                 ui,
                 &[
-                    Step::new(tr!("Create an Oanda account.")),
+                    Step::new(tr!("Create an Oanda account.")).detail(tr!(
+                        "Oanda's API is only available with accounts from the US, Canada, the UK, Australia, Singapore and Japan, practice accounts included. Oanda's EU and Global Markets accounts don't have it: use Tiingo instead."
+                    )),
                     Step::new(tr!(
                         "In Account Management, open Personal Access Tokens and generate a token."
                     )),

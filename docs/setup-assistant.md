@@ -180,8 +180,10 @@ A page arrives with a 0.18 s fade and a 12 point slide in the direction of trave
   4. **What you get**, a card of two or three rows with a bare check icon;
   5. **how to get it** (`api_keys::how_to`, drawn with `kit::steps`): numbered steps and a button
      that opens the page they start on. It comes before the form, so the person reads where the key
-     comes from before being asked for it. Settings keeps the form first. SEC EDGAR has none: there
-     is nothing to get;
+     comes from before being asked for it. Settings keeps the form first. Oanda's first step says
+     where its API is available (the US, Canada, the UK, Australia, Singapore and Japan; not the
+     EU or OANDA Global Markets, practice accounts included) and points to Tiingo otherwise, so the
+     person knows before signing up. SEC EDGAR has none: there is nothing to get;
   6. **the Settings page's own form piece**, drawn from the shared forms (`api_keys::credentials`,
      `sec_edgar::contact_section`, `sync::setup`). The link to get a key is the button under the
      steps, so the form has no "Get API Key" of its own.
