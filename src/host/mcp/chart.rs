@@ -380,6 +380,7 @@ pub fn chart_candles(
         instrument: data.instrument,
         timeframe: data.timeframe.label(),
         chart_type: data.chart_type,
+        session: data.session,
         replay_ms: data.replay_ms,
         now_ms: now_ms(),
     };

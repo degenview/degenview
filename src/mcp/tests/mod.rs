@@ -857,6 +857,7 @@ fn stub_app(
             stub_chart_known(workspace_id, chart_id)?;
             let chart = stub.chart.lock().unwrap();
             let meta = crate::mcp::chart::data::CandleMeta {
+                session: Default::default(),
                 workspace_id,
                 chart_id,
                 instrument: InstrumentId::new(

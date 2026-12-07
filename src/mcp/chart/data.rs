@@ -13,10 +13,12 @@ use crate::mcp::types::{
     CandleRange, CandleRow, CandleSummary, CandlesResult, DrawingAnchorInfo, DrawingInfo,
     DrawingStyleInfo, DrawingSync, DrawingsResult,
 };
+use crate::model::chart::session_choice;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::{END_ID, FIRST_ID, Reach};
 use crate::model::{Anchor, ChartType, Drawing, DrawingCommand, Tool};
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::Timeframe;
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::{InstrumentId, Kline};
@@ -55,6 +57,8 @@ pub struct CandleMeta {
     /// This chart's timeframe label (`1D`).
     pub timeframe: String,
     pub chart_type: ChartType,
+    /// The hours of the day the candles cover.
+    pub session: SessionMode,
     /// Whether the market can serve older history than the chart holds.
     pub older_supported: bool,
     /// The replay position, when replay hides the bars after it.
@@ -147,6 +151,18 @@ pub fn candles_result(
     }
     if end == candles.len() && candles.is_empty() {
         notes.push("The chart has no candles yet; it may still be loading.".to_owned());
+    }
+    if !meta.session.is_regular() {
+        notes.push(format!(
+            "The chart shows the {} session ({} New York), so bars include trading outside regular \
+             hours.",
+            match meta.session {
+                SessionMode::Hours24 => "24 hour",
+                SessionMode::Hours23 => "23 hour",
+                _ => "extended",
+            },
+            session_choice::hours(meta.session),
+        ));
     }
     CandlesResult {
         workspace_id: meta.workspace_id.to_string(),
@@ -599,6 +615,7 @@ mod tests {
 
     fn meta(source: DataSource, chart_type: ChartType) -> CandleMeta {
         CandleMeta {
+            session: SessionMode::Regular,
             workspace_id: 1,
             chart_id: 2,
             instrument: InstrumentId::new(source, "BTCUSDT"),
