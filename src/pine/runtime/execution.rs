@@ -6,7 +6,6 @@
 use std::collections::HashMap;
 use std::sync::{Arc, atomic::AtomicBool};
 
-use degenview_market_core::market::history::rebased;
 use degenview_market_core::{Kline, Timeframe};
 
 use super::session::{RunError, Session};
@@ -203,13 +202,7 @@ impl ExecutionController {
         self.session.now_ms = Some(now_ms);
         let live_bar_has_closed = self.live_open_time.is_some()
             && bars.last().is_some_and(|bar| self.has_settled(bar, now_ms));
-        // A requested series changed its price basis on an earlier run: only a replay is whole.
-        let requests_rebased = std::mem::take(&mut self.session.requests_rebased);
-        if self.bars == bars
-            && self.visible_range == visible_range
-            && !live_bar_has_closed
-            && !requests_rebased
-        {
+        if self.bars == bars && self.visible_range == visible_range && !live_bar_has_closed {
             let standing = self.last_error.clone();
             return self.result(Vec::new(), standing, false);
         }
@@ -226,18 +219,12 @@ impl ExecutionController {
         // A stopped script runs nothing, so what a live feed does to its newest bars (finishing
         // one after its close, adding the next) is no reason to replay and start it again.
         let stays_stopped = self.session.is_halted() && has_same_history(&self.bars, bars);
-        let must_rebuild = requests_rebased
-            || self.bars.is_empty()
+        let must_rebuild = self.bars.is_empty()
             || self.visible_range != visible_range
             || !(stays_stopped || self.can_apply_incrementally(bars, now_ms));
         self.visible_range = visible_range;
         self.session.visible_range = visible_range;
         if must_rebuild {
-            // The chart is at other prices than before (a stock split): what the run holds of
-            // its requests is at the old ones, so they are asked for again.
-            if rebased(&self.bars, bars) {
-                self.session.security_series.clear();
-            }
             return self.rebuild(bars, now_ms);
         }
 
@@ -1073,74 +1060,6 @@ mod tests {
                     .collect(),
             )
         }
-    }
-
-    /// Hourly candles of another market, at half the price from the second ask on.
-    struct Splitting(std::sync::atomic::AtomicUsize);
-    impl crate::pine::runtime::support::SecurityDataProvider for Splitting {
-        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
-            let asked = self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            let price = if asked == 0 { 4.0 } else { 2.0 };
-            Some(priced_hours(price))
-        }
-    }
-
-    /// The running sum of five closes of 2.
-    const SUMMED_AT_TWO: [Option<f64>; 5] =
-        [Some(2.0), Some(4.0), Some(6.0), Some(8.0), Some(10.0)];
-
-    /// Five hourly candles at `price`.
-    fn priced_hours(price: f64) -> Vec<Kline> {
-        (0..5)
-            .map(|h| Kline {
-                close_time: h * HOUR + HOUR - 1,
-                ..bar(h * HOUR, price)
-            })
-            .collect()
-    }
-
-    fn reading_another_market() -> ExecutionController {
-        ExecutionController::new(
-            "//@version=6\nindicator(\"T\")\n\
-             plot(request.security(\"OTHER\", \"60\", ta.cum(close)))",
-            HashMap::new(),
-            SymbolInfo::default(),
-            None,
-            Limits::default(),
-            &NoLibraries,
-            Some(Box::new(Splitting(std::sync::atomic::AtomicUsize::new(0)))),
-            None,
-        )
-        .expect("valid controller")
-        .with_bar_seconds(3600.0)
-    }
-
-    #[test]
-    fn a_requested_series_that_split_replays_the_script() {
-        let mut controller = reading_another_market();
-        let mut bars = priced_hours(10.0);
-        let now = 4 * HOUR + 40 * 60_000;
-        controller.update(&bars, None, now);
-        controller.session.security_live_refresh = std::time::Duration::ZERO;
-        bars[4].close = 11.0;
-        controller.update(&bars, None, now + 60_000);
-        // Nothing more happens to the chart: the run that read the new prices is done over.
-        let update = controller.update(&bars, None, now + 61_000);
-        assert!(update.rebuilt);
-        assert_eq!(
-            update.output.plots[0].values, SUMMED_AT_TWO,
-            "no value from the old prices is left"
-        );
-    }
-
-    #[test]
-    fn a_chart_that_split_asks_for_its_requests_again() {
-        let mut controller = reading_another_market();
-        let now = 4 * HOUR + 40 * 60_000;
-        controller.update(&priced_hours(10.0), None, now);
-        let update = controller.update(&priced_hours(5.0), None, now + 60_000);
-        assert!(update.rebuilt);
-        assert_eq!(update.output.plots[0].values, SUMMED_AT_TWO);
     }
 
     #[test]

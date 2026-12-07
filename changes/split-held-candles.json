@@ -3,11 +3,11 @@
     "kind": "fixed",
     "rank": 4,
     "text": {
-      "en": "A stock split that takes effect while DegenView is open no longer leaves a chart or script with a false price jump: the candles are loaded again at the new price.",
-      "de": "Ein Aktiensplit, der bei geöffnetem DegenView wirksam wird, hinterlässt in Charts und Skripten keinen falschen Kurssprung mehr: Die Kerzen werden zum neuen Kurs neu geladen.",
-      "es": "Un split que entra en vigor con DegenView abierto ya no deja un salto de precio falso en un gráfico o script: las velas se vuelven a cargar al nuevo precio.",
-      "ru": "Дробление или консолидация акций, вступившие в силу при открытом DegenView, больше не оставляют на графике или в скрипте ложный скачок цены: свечи загружаются заново по новой цене.",
-      "zh": "在 DegenView 运行期间生效的股票拆分不再在图表或脚本中留下虚假的价格跳空：K 线会按新价格重新加载。"
+      "en": "A stock split that takes effect while DegenView is open no longer leaves a chart with a false price jump: the candles are loaded again at the new price.",
+      "de": "Ein Aktiensplit, der bei geöffnetem DegenView wirksam wird, hinterlässt in Charts keinen falschen Kurssprung mehr: Die Kerzen werden zum neuen Kurs neu geladen.",
+      "es": "Un split que entra en vigor con DegenView abierto ya no deja un salto de precio falso en un gráfico: las velas se vuelven a cargar al nuevo precio.",
+      "ru": "Дробление или консолидация акций, вступившие в силу при открытом DegenView, больше не оставляют на графике ложный скачок цены: свечи загружаются заново по новой цене.",
+      "zh": "在 DegenView 运行期间生效的股票拆分不再在图表中留下虚假的价格跳空：K 线会按新价格重新加载。"
     }
   }
 ]

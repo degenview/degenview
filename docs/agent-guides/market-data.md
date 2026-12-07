@@ -670,8 +670,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   chart's refresh (`history::refreshed`), the candle cache's tail (`cache::patched`), and
   `request.security`'s newer (`security_cache::splice`) and older candles
   (`KlineSecurityDataProvider::reach`). Each then takes the series again from the source. A script
-  replays when a series it requested comes back rebased (`Session::requests_rebased`), and asks for
-  its requests again when its chart does. A source can list a split after candles at the new price
+  on a rebased chart replays, and the replay asks for its requests again. A requested series of
+  another market that splits is refetched, but what the script worked out from it before stays until
+  the next replay. A source can list a split after candles at the new price
   are out, which no tail shows, so the cache fetches a stock's series whole every hour
   (`MAX_STOCK_PATCHING`). A page of older candles put before a chart's (`history::prepend`) shares
   none with it and is replaced only if the next refresh finds the held ones at the old price. A

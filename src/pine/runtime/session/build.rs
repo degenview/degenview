@@ -194,7 +194,6 @@ impl Session {
             linkage,
             security_data,
             security_series: HashMap::new(),
-            requests_rebased: false,
             security_retry_after: super::SECURITY_RETRY_AFTER,
             security_live_refresh: super::SECURITY_LIVE_REFRESH,
             library_constants: FastMap::default(),
