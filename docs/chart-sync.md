@@ -6,7 +6,7 @@ implements is the "Linked Chart Zoom and Horizontal Position" document; this fil
 built, what is verified, and what is not.
 
 Code: `model::chart::sync` (pure model and tests), `ui/chart/card/sync.rs` (a chart's side),
-`ui/workspace/link_charts.rs` (the popover), the tool-strip tile in `ui/workspace/tool_sidebar.rs`, and the loop in
+`ui/workspace/link_charts.rs` (the switches), `ui/workspace/grid/menu.rs` (the menu that holds them), and the loop in
 `workspace::ChartWorkspace::render_grid`. Tests: `model/chart/sync/tests.rs` and
 `ui/chart/card/sync_tests.rs` (several charts through egui's real pointer pipeline).
 
@@ -28,7 +28,7 @@ DegenView-specific:
 
 - Position and zoom are **two** switches, not one "date range" switch (the brief's request).
 - Different timeframes and different widths are first-class (see below).
-- Charts with price-based types opt out, and the popover says which.
+- Charts with price-based types opt out, and the menu says which.
 
 ## Timeframes
 
