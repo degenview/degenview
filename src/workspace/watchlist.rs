@@ -416,11 +416,10 @@ impl ChartWorkspace {
             return;
         }
         let instrument = &item.instrument;
-        let focused = self.focused_market_chart().map(|chart| chart.id);
         // With symbols linked the charts here move to the row's market, whether or not one of
         // them shows it already.
-        let linked = self.sync.symbol && focused.is_some();
-        if !linked
+        let linked = self.sync.symbol.then(|| self.symbol_leader()).flatten();
+        if linked.is_none()
             && let Some(existing) = self.charts.iter().position(|chart| {
                 InstrumentId::new(chart.source, &chart.symbol).is_same_market(instrument)
             })
@@ -433,8 +432,9 @@ impl ChartWorkspace {
             return;
         }
         // Only a market chart is given the market: a focused portfolio card keeps its own.
-        if let Some(focused) = focused {
-            self.replace_chart_market(focused, item, None, ctx);
+        let focused = self.focused_market_chart().map(|chart| chart.id);
+        if let Some(target) = linked.or(focused) {
+            self.replace_chart_market(target, item, None, ctx);
             self.announce_market(item);
         } else {
             self.add_chart_from_instrument(item, ctx);

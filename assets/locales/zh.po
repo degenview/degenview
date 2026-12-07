@@ -9910,8 +9910,8 @@ msgid "Not in any line"
 msgstr "不属于任何一行"
 
 #: src/ui/workspace/link_charts.rs
-msgid "Not linked: {charts}. Price-based chart types have no shared time."
-msgstr "未链接：{charts}。基于价格的图表类型没有共同的时间轴。"
+msgid "Time not linked: {charts}. Price-based chart types have no shared time."
+msgstr "时间未链接：{charts}。基于价格的图表类型没有共同的时间轴。"
 
 #: src/ui/portfolio/cmc_import.rs
 msgid "Not matched"

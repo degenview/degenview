@@ -90,7 +90,7 @@ pub fn show(
         note(
             ui,
             &tr!(
-                "Not linked: {charts}. Price-based chart types have no shared time.",
+                "Time not linked: {charts}. Price-based chart types have no shared time.",
                 charts = crate::i18n::join_list(excluded)
             ),
         );

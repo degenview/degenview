@@ -9951,8 +9951,8 @@ msgid "Not in any line"
 msgstr "In keiner Zeile"
 
 #: src/ui/workspace/link_charts.rs
-msgid "Not linked: {charts}. Price-based chart types have no shared time."
-msgstr "Nicht verknüpft: {charts}. Preisbasierte Chart-Typen haben keine gemeinsame Zeit."
+msgid "Time not linked: {charts}. Price-based chart types have no shared time."
+msgstr "Zeit nicht verknüpft: {charts}. Preisbasierte Chart-Typen haben keine gemeinsame Zeit."
 
 #: src/ui/portfolio/cmc_import.rs
 msgid "Not matched"

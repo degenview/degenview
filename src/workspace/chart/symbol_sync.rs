@@ -69,15 +69,19 @@ impl ChartWorkspace {
         before
     }
 
+    /// The chart a change of the linked symbol is made on: the focused one if it takes part,
+    /// else the first that does. Never a card or a gauge, which keep what they show.
+    pub(in crate::workspace) fn symbol_leader(&self) -> Option<u64> {
+        self.focused_market_chart()
+            .filter(|chart| chart.shares_symbol())
+            .or_else(|| self.charts.iter().find(|chart| chart.shares_symbol()))
+            .map(|chart| chart.id)
+    }
+
     /// Linking the symbols puts every chart on the focused one's market at once, so that the
     /// switch never says something the charts do not show: one undo step.
     pub(in crate::workspace) fn link_symbols(&mut self, ctx: &egui::Context) {
-        let leader = self
-            .focused_market_chart()
-            .filter(|chart| chart.shares_symbol())
-            .or_else(|| self.charts.iter().find(|chart| chart.shares_symbol()))
-            .map(|chart| chart.id);
-        let Some(leader) = leader else {
+        let Some(leader) = self.symbol_leader() else {
             return;
         };
         let followed = self.follow_symbol(leader, ctx);
@@ -219,6 +223,20 @@ mod tests {
     }
 
     #[test]
+    fn a_watchlist_row_never_overwrites_a_focused_gauge() {
+        let ctx = egui::Context::default();
+        let (mut workspace, first, _) = tab();
+        workspace.charts[0].source = DataSource::CoinMarketCap;
+        link(&mut workspace, &ctx);
+        workspace.focused = Some(first);
+        workspace.open_watchlist_instrument(&row("ETHUSDT"), &ctx);
+        workspace.open_watchlist_instrument(&row("XRPUSDT"), &ctx);
+
+        assert_eq!(workspace.charts[0].source, DataSource::CoinMarketCap);
+        assert_eq!(symbols(&workspace), ["BTCUSDT", "XRPUSDT", "XRPUSDT"]);
+    }
+
+    #[test]
     fn a_watchlist_row_never_overwrites_a_focused_card() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(1);
@@ -230,6 +248,31 @@ mod tests {
         let kept = workspace.charts.iter().find(|chart| chart.id == card_id);
         assert_eq!(kept.map(|chart| chart.symbol.clone()), Some(card.key()));
         assert_eq!(symbols(&workspace), ["BTCUSDT", "ETHUSDT"]);
+    }
+
+    fn refuse(workspace: &mut ChartWorkspace, chart: u64) {
+        let index = workspace.chart_index(chart).unwrap();
+        workspace.charts[index].inbox = None;
+        workspace.charts[index].loading = false;
+        workspace.charts[index].error = Some(ProviderError::refused(
+            DataSource::Binance,
+            "Unknown symbol",
+        ));
+    }
+
+    #[test]
+    fn removing_the_led_chart_does_not_strand_the_others_on_a_dead_market() {
+        let ctx = egui::Context::default();
+        let (mut workspace, first, second) = tab();
+        workspace.sync.symbol = true;
+        workspace.set_link(Some(LinkColor::Orange));
+        let signal = LinkSignal::Market(Box::new(row("NOPEUSDT")));
+        assert!(workspace.apply_link(1, &signal, &ctx));
+        workspace.remove_chart(second);
+        refuse(&mut workspace, first);
+        workspace.tick_link_probation(&ctx);
+
+        assert_eq!(symbols(&workspace), ["BTCUSDT", "SOLUSDT"]);
     }
 
     #[test]
@@ -244,13 +287,7 @@ mod tests {
         assert!(workspace.apply_link(1, &signal, &ctx));
         assert_eq!(symbols(&workspace), ["NOPEUSDT"; 3]);
 
-        let index = workspace.chart_index(second).unwrap();
-        workspace.charts[index].inbox = None;
-        workspace.charts[index].loading = false;
-        workspace.charts[index].error = Some(ProviderError::refused(
-            DataSource::Binance,
-            "Unknown symbol",
-        ));
+        refuse(&mut workspace, second);
         workspace.tick_link_probation(&ctx);
 
         assert_eq!(symbols(&workspace), ["BTCUSDT", "ETHUSDT", "SOLUSDT"]);

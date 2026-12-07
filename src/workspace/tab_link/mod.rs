@@ -20,12 +20,13 @@ use eframe::egui;
 /// fails with nothing on the chart, the tab goes back to what it showed and says so; the rest of
 /// the group is unaffected.
 pub(super) struct Probation {
-    chart_id: u64,
     /// The whole market (provider and symbol): `BTCUSDT` on Coinbase is not `BTCUSDT` on Binance.
     market: InstrumentId,
-    previous: WatchlistInstrument,
-    /// What the charts that followed it with linked symbols showed.
-    followers: Vec<(u64, Snapshot)>,
+    /// The name of what the chart the group addressed showed, to say the tab kept it.
+    previous: String,
+    /// Every chart given the market, the addressed one first and those that followed it with
+    /// linked symbols after, each with what it showed.
+    charts: Vec<(u64, Snapshot)>,
 }
 
 /// What a tab remembers about its link beyond its colour.
@@ -204,7 +205,8 @@ impl ChartWorkspace {
                     return false;
                 };
                 let chart_id = chart.id;
-                let previous = self.favorite_item(chart);
+                let previous = self.favorite_item(chart).name;
+                let before = Snapshot::market_of(chart);
                 let shows_it = chart.source == item.instrument.source
                     && degenview_market_core::InstrumentId::new(chart.source, &chart.symbol)
                         .is_same_market(&item.instrument);
@@ -216,11 +218,12 @@ impl ChartWorkspace {
                     for (follower, _) in &followers {
                         self.forget_steps_of_a_left_market(*follower);
                     }
+                    let mut charts = vec![(chart_id, before)];
+                    charts.extend(followers);
                     self.link_state.probation = Some(Probation {
-                        chart_id,
                         market: item.instrument.clone(),
                         previous,
-                        followers,
+                        charts,
                     });
                     true
                 }
@@ -254,52 +257,52 @@ impl ChartWorkspace {
     }
 
     /// Watches a symbol the group asked for: once it has candles it is accepted; if its first
-    /// fetch fails with none, the chart goes back to what it showed. Called every frame, after
+    /// fetch fails with none, the charts go back to what they showed. Called every frame, after
     /// the fetches were received.
     pub(super) fn tick_link_probation(&mut self, ctx: &egui::Context) {
         let Some(probation) = &self.link_state.probation else {
             return;
         };
-        let Some(chart) = self
-            .charts
-            .iter()
-            .find(|chart| chart.id == probation.chart_id)
-        else {
+        let shows_it = |id: u64| {
+            self.charts.iter().find(|chart| {
+                chart.id == id
+                    && InstrumentId::new(chart.source, &chart.symbol)
+                        .is_same_market(&probation.market)
+            })
+        };
+        // The first of them still on the market answers for all: the others asked for the same.
+        let Some(chart) = probation.charts.iter().find_map(|(id, _)| shows_it(*id)) else {
+            // The user moved on, or removed them, before it settled.
             self.link_state.probation = None;
             return;
         };
-        if !InstrumentId::new(chart.source, &chart.symbol).is_same_market(&probation.market) {
-            // The user moved on before it settled.
-            self.link_state.probation = None;
-        } else if !chart.candles.is_empty() {
+        if !chart.candles.is_empty() {
             self.link_state.probation = None;
         } else if chart.error.is_some() && !chart.loading {
             let Some(Probation {
-                chart_id,
                 market,
                 previous,
-                followers,
+                charts,
             }) = self.link_state.probation.take()
             else {
                 return;
             };
             // Not announced: this is putting back what the tab had, not a choice of the user's.
-            self.switch_chart_outside_undo(chart_id, &previous, ctx);
-            for (follower, before) in followers {
+            for (chart_id, before) in charts {
                 let still_there = self.charts.iter().any(|chart| {
-                    chart.id == follower
+                    chart.id == chart_id
                         && InstrumentId::new(chart.source, &chart.symbol).is_same_market(&market)
                 });
                 if still_there {
-                    self.put_back(follower, before, ctx);
-                    self.forget_steps_of_a_left_market(follower);
+                    self.put_back(chart_id, before, ctx);
+                    self.forget_steps_of_a_left_market(chart_id);
                 }
             }
             self.say(
                 tr!(
                     "Couldn\u{2019}t load {symbol}. This tab kept {previous}.",
                     symbol = market.symbol,
-                    previous = previous.name
+                    previous = previous
                 ),
                 true,
             );

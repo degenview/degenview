@@ -11341,7 +11341,7 @@ msgid "Not in any line"
 msgstr ""
 
 #: src/ui/workspace/link_charts.rs
-msgid "Not linked: {charts}. Price-based chart types have no shared time."
+msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr ""
 
 #: src/ui/kit/matching.rs

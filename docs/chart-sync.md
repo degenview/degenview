@@ -245,7 +245,7 @@ publishes nothing.
 A chart takes part when it is time-based: every standard type, Heikin Ashi, lines and areas, and the
 line charts of prediction markets. **Renko, Kagi, Line Break, Point & Figure and Range** neither
 lead nor follow: their slots are price moves, not elapsed time, and a time borrowed for them would
-make the charts disagree about the date. The popover lists such charts ("Not linked: …"). Portfolio
+make the charts disagree about the date. The popover lists such charts ("Time not linked: …"). Portfolio
 cards have no time axis and are ignored (the control is disabled with fewer than two market charts).
 
 ## Settings and persistence
