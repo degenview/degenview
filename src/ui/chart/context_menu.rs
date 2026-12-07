@@ -157,6 +157,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
             Glyph::Layers => Icon::Layers,
             Glyph::Pause => Icon::PauseFill,
             Glyph::Play => Icon::PlayFill,
+            Glyph::Hours => Icon::Clock,
         });
     }
     Some(match item.command.as_ref()? {

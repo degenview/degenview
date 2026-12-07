@@ -314,6 +314,7 @@ pub enum Glyph {
     Layers,
     Pause,
     Play,
+    Hours,
 }
 
 /// One row of a menu.
@@ -1067,7 +1068,7 @@ fn session_submenu(facts: &Facts) -> Option<Item> {
             )
         })
         .collect();
-    Some(Item::submenu(tr!("Trading session"), rows))
+    Some(Item::submenu(tr!("Trading session"), rows).glyph(Glyph::Hours))
 }
 
 fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
