@@ -51,6 +51,7 @@ mod drawing;
 mod empty_page;
 mod events;
 mod grid;
+mod ibkr;
 mod input;
 mod layout;
 mod market_flow;
@@ -79,6 +80,8 @@ pub use pine::PineRunView;
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkspaceAction {
     OpenPortfolio,
+    /// Open the IBKR tab: the account's positions, from a Flex statement.
+    OpenIbkr,
     /// Open the Pine Studio tab.
     OpenPineScripts,
     /// Open the Pine Studio on the source of a Pine logs message.
@@ -272,6 +275,12 @@ pub struct ChartWorkspace {
     market_flow: market_flow::MarketFlowPane,
     /// Where stock charts read their corporate events; set by the window that draws this tab.
     fundamentals: Option<FundamentalsHost>,
+    /// The IBKR positions the cost-basis line and the fill arrows are drawn from; set by the window
+    /// that draws this tab.
+    ibkr: Option<Arc<Mutex<crate::host::ibkr::IbkrHost>>>,
+    /// The statement the charts were last told about, and its marks by market: the same statement
+    /// is read once, so a frame of a window that has not refreshed it costs a pointer compare.
+    ibkr_marks: Option<(Arc<degenview_broker_core::ParsedPositions>, ibkr::Marks)>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
@@ -411,6 +420,8 @@ impl ChartWorkspace {
             watchlist_pane: WatchlistPane::default(),
             market_flow: market_flow::MarketFlowPane::default(),
             fundamentals: None,
+            ibkr: None,
+            ibkr_marks: None,
             trade: TradeSide::default(),
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
@@ -713,6 +724,7 @@ impl ChartWorkspace {
 
         self.show_broker_dialogs(&ctx);
         self.sync_context_panels();
+        self.sync_ibkr();
         if self.context.tree_chart.is_some() {
             egui::Panel::right(egui::Id::unique(("object_tree", self.id)))
                 .resizable(true)
@@ -1137,6 +1149,7 @@ mod tests {
                     title: None,
                     pm_series: Vec::new(),
                     image_url: None,
+                    broker_marks: Default::default(),
                     card: None,
                     overlays: Default::default(),
                     legend_collapsed: false,
@@ -1183,6 +1196,7 @@ mod tests {
                     title: None,
                     pm_series: Vec::new(),
                     image_url: None,
+                    broker_marks: Default::default(),
                     card: None,
                     overlays: Default::default(),
                     legend_collapsed: false,

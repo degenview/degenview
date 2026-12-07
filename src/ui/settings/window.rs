@@ -197,6 +197,8 @@ pub enum SettingsAction {
     QuitForUpdate,
     /// The About page chose which releases updates offer.
     SetUpdateChannel(crate::service::update::check::Channel),
+    /// The Brokers page changed the Flex query id or token the IBKR statement is read with.
+    Ibkr(crate::ui::settings::ibkr::IbkrSettingsAction),
 }
 
 pub struct SettingsInput<'a> {
@@ -213,6 +215,8 @@ pub struct SettingsInput<'a> {
     pub updates: &'a crate::host::update::UpdateHost,
     pub sync: &'a crate::host::sync::SyncHost,
     pub trading_hub: &'a std::sync::Arc<crate::host::trading::TradingHub>,
+    /// The IBKR statement's query id and token, as the Brokers page shows them.
+    pub ibkr: &'a crate::host::ibkr::IbkrSnapshot,
     pub editor_themes: &'a crate::host::editor_theme::EditorThemeHost,
     pub tab_title_style: crate::model::tab::title::TabTitleStyle,
     /// The language the next start uses: the saved choice.
@@ -560,22 +564,26 @@ pub fn show(
             actions.extend(tiingo_actions.into_iter().map(SettingsAction::Tiingo));
         }
         SettingsSection::Brokers => {
+            let mut ibkr_actions = Vec::new();
             page_shell(
                 &mut page,
                 section,
                 tr!(
-                    "Connect a broker to trade for real from your charts. Paper trading is separate."
+                    "Connect a broker to trade for real from your charts. Read-only broker statements and paper trading are separate."
                 ),
                 |ui| {
                     if let Some(prefs) = crate::ui::settings::brokers::body(
                         ui,
                         &mut state.brokers,
                         input.trading_hub,
+                        input.ibkr,
+                        &mut ibkr_actions,
                     ) {
                         actions.push(SettingsAction::SetPaperPrefs(prefs));
                     }
                 },
             );
+            actions.extend(ibkr_actions.into_iter().map(SettingsAction::Ibkr));
         }
         SettingsSection::CoinMarketCap => {
             let store = ApiKeyStore::cmc();

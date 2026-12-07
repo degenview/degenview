@@ -220,7 +220,7 @@ pub fn early_closes() -> &'static [i64] {
 /// The instant the session of New York day `day` opens (09:30), in UTC milliseconds. A weekend
 /// has no session, but the instant is as defined for any day.
 pub fn open_ms(day: i64) -> i64 {
-    local_instant(day, OPEN_MS)
+    at_local(day, OPEN_MS)
 }
 
 /// The instant the session of New York day `day` closes (16:00, or 13:00 on a half day), in UTC
@@ -231,7 +231,7 @@ pub fn close_ms(day: i64) -> i64 {
     } else {
         CLOSE_MS
     };
-    local_instant(day, close)
+    at_local(day, close)
 }
 
 /// Whether the regular session is open at `t_ms`.
@@ -271,7 +271,7 @@ pub fn next_open_ms(t_ms: i64) -> i64 {
 
 /// UTC milliseconds of the New York wall-clock time `ms_of_day` on `day`. The offset is the one in
 /// force at noon that day: a clock change happens at 02:00, never during the session.
-fn local_instant(day: i64, ms_of_day: i64) -> i64 {
+pub fn at_local(day: i64, ms_of_day: i64) -> i64 {
     let noon_utc = day * DAY_MS + 17 * HOUR_MS;
     day * DAY_MS + ms_of_day - eastern_offset_ms(noon_utc)
 }

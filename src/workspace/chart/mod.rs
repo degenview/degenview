@@ -355,6 +355,7 @@ impl Chart {
         chart.scale_mode = scale_mode;
         chart.chart.set_y_zoom(saved.y_zoom);
         chart.chart.set_appearance(saved.appearance);
+        chart.chart.set_broker_marks(saved.broker_marks);
         chart.chart.set_pine_instances(instances);
         chart.chart.set_legend_collapsed(saved.legend_collapsed);
         chart.chart.set_visible_candles(saved.candle_count as usize);
@@ -1168,6 +1169,7 @@ mod tests {
                 },
             ],
             image_url: Some("https://img/fed.png".into()),
+            broker_marks: Default::default(),
             overlays: Default::default(),
             legend_collapsed: false,
         };

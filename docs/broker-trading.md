@@ -38,7 +38,7 @@ price an order trades at) and [iCloud Sync](icloud-sync.md) (nothing here syncs)
 | Which venues are on | `host/trading/mod.rs::TradingHub` is the **only owner of a venue's lifecycle**: `enable`, `connect(id, credentials)` (save the key, connect, remember the venue as enabled) and `disable` (forget the choice, stop the connection, remove the key). Settings calls these, not `BrokerHost`: disconnecting only the host left a key-less broker (the sandbox) in `trading.enabled`, so it reconnected at the next start. `connect` and `disable` return a polled `Operation` (the answer of the secret store), shown as "Saving the key…" / "Removing the key…". |
 | Proxy | Live trading follows Settings ▸ Network like every other connection: `host/broker/mod.rs::production_env` gives the crate `Env::with_network(BrokerNetwork)` (`service/net/proxy/broker.rs`, see [Network proxy](network-proxy.md)). The crate asks for the route before every request and reconnects its account stream when the route changes; a loopback mock exchange stays direct. |
 | Redraws | `BrokerHost::revision()` is compared once a frame in `TabState::tick_quotes`, which repaints every tab window. |
-| Settings | Settings ▸ Brokers (`ui/settings/brokers.rs`): connect (the key is checked with reads only, then saved), permissions, Disconnect. |
+| Settings | Settings ▸ Brokers (`ui/settings/brokers.rs`): connect (the key is checked with reads only, then saved), permissions, Disconnect, and the IBKR statement's Flex query id and token (`ui/settings/ibkr.rs`). |
 
 ## Connecting
 
@@ -176,6 +176,169 @@ left alone, and the menu says why instead of trading a similar market. The rules
 * Every window showing the market draws the same lines from the same snapshot; an order placed in
   one appears in all of them, once, and a cancel updates every one.
 
+## IBKR statements (read-only)
+
+Nothing here trades. The Broker tab opens on a picker of the brokers the app can read a statement
+from — Interactive Brokers is the one so far — and picking one shows its page: the open positions and
+the fills of an Interactive Brokers **Flex statement**, which IBKR builds when asked, with the user's
+own query id and Flex Web Service token. Both are entered in **Settings ▸ Brokers**, whose card says
+where IBKR's site has both and wears the broker's own mark (`assets/broker_logos/`). Once both are
+saved the app reads the first statement by itself; the Refresh button beside Remove token, and the
+tab's bar, read it again. Removing the token forgets the statement too: the page returns to its empty
+state and charts lose the account's cost-basis lines, fill arrows and option bands, since nothing can
+be read again without it. The pages live in `ui/brokers/` (`picker.rs`, and `ibkr/` beneath it),
+which is not `ui/broker/`, the live trading panel.
+
+Above the tables the page states what the query carried: every section, its row count and the columns
+under its header, including the sections this app does not read yet. The report behind it is the
+statement as its delivery wrote it, kept beside the typed statement in the local-only settings
+`ibkr.report` and `ibkr.statement`. Any section can be shown as a plain table under the panel: its
+own column names and cells, exactly as the delivery wrote them, with a picker to switch between the
+sections the query carried. The columns can be shown or hidden, reordered and renamed; a chosen
+column the statement no longer carries is named under the table. A one-table query that concatenates
+several tables is read table by table, and a Transaction Fees table that follows Trades is kept as
+its own section by its tax columns. The page's own tables are a saved set of views: **Views** shows
+or hides each one, moves it and renames it. Options sold stays the special table built from the typed
+statement, since its break-even and days-to-expiry figures are derived from both positions and fills.
+A statement written before the report existed still reads: the typed page is unchanged, and the
+panel waits for the next refresh.
+
+Each table takes the height its rows need, so the page scrolls as one and every row the statement gave
+is there. The fills are listed newest first, sorted by their own moment: IBKR writes its Trades section
+grouped by ticker, in no time order at all, so the section's order is never taken for a timeline.
+
+The fills of the shares and those of the contracts are two tables, never one: an option fill's price is
+the premium a share of the contract went for, which is no share's price, so the two cannot share a
+column of figures. Under **Past trades** an **Option fills** table lists every option fill the section
+carried — both sides of a trade, and the ones no band is drawn from — with the contract read out of its
+symbol (`SOFI 15 Call · Jan 15, 2027`), the side, how many contracts and the premium. A statement of
+shares alone draws no such table rather than an empty one. Every fill is listed, so the rows and the
+caption that counts the fills no chart draws agree.
+
+The bonds are a third table, **Bond fills**, for the same reason: a bond is quoted as a percentage of
+its face value (`98.5156%`), which is no share's price. Its rows carry the bond's symbol, the side, the
+face value the statement traded (`10,000`) and that price. A bond fill is neither drawn on a chart nor
+counted among the rows that have no chart: the table is where it is read.
+
+Under the positions, **Options sold** lists the contracts the account is still short, one row per trade,
+soonest expiry first: the contract as the chart names it, how many days are left, the contracts, the
+premium a share, the break-even, what the trade collected (the premium over the shares the contracts
+stand for) and how far the underlying stands from the strike. That distance is the statement's own mark
+of the shares, not a live price, so a market the account holds no shares of has none; and the table
+states what the trades collected, not what buying them back would cost, since the app does not read an
+option's own price from the statement. A contract the statement has closed is not a row: it is a band on
+the chart and a fill in the table beside this one.
+
+Above the positions the page states **what the account was worth**, from the statement's Equity Summary
+in Base section: the statement's own figure in the account's currency (`€86,127.71`), and beside it,
+smaller and grey, what the app's rates make of it (`≈ $93,327.99`) — the summary carries no rate of its
+own, so the dollars are the app's own conversion at the market's rate, and are marked as an estimate
+rather than stated as a figure the account holds. Under them stand the days the two figures belong to
+(`as of Dec 2, 2026 · dollars at the Dec 2, 2026 ECB rate`) and the parts the summary splits the value
+into, in the statement's own currency (`Cash €24,915.03 · Stock €48,205.19 · Options −€5,095.92 · Bonds
+€1,230.44`). A part the summary does not split out is left out of the line rather than shown as none.
+The section lists a row per report date, so the latest day is the one stated, and a statement carrying
+several accounts is read for the one its positions are held in.
+
+The conversion is worked out once, on the worker that reads the statement, and cached with it, so the
+page waits for nothing and a rate is asked of the market once per statement. A rate that cannot be read,
+or a currency the app does not convert — the summary is in the account's base currency, whatever it
+is — costs the second figure and its caption, never the statement's own figure or the parts under it:
+nothing is drawn in their place, and no banner says so, since a missing estimate is not a problem with
+the statement. A query that does not ask for the section draws nothing here at all rather than a card
+that says nothing.
+
+| Piece | Where |
+| --- | --- |
+| Reading the CSV | `crates/broker-core` (`ibkr/flex.rs`, on `csv::parse_records`). Header-driven: every column is found by name in both spellings IBKR writes (`Cost Basis Price` and `costBasisPrice`), and a row that cannot be charted keeps its reason. Both shapes of the file read the same: several sections led by their name with `Header`/`Data` markers, and the one-section file whose first row is the column names. `parse_report` keeps every section, column and row in a `Report`; `parse` is the typed projection of it. |
+| The statement's types | `degenview_broker_core`: `statement` (the positions, the fills, the rows not charted and why) and `option` (a short option's strike, expiry and premium, what a closed one was bought back for, and so what it made). The words are the app's — `model/statement.rs` says what a reason reads as — and the statement is stored as it comes back from the crate. |
+| The account's value | `statement::Nav` holds the figure, the account's currency, what it splits into and the report date; `ibkr/flex.rs` keeps the latest day of the **Equity Summary in Base** section — or of `NAV in Base` / `NetAssetValue in Base` — for the account the positions are held in, and a row without a total is no figure at all. `host/ibkr/mod.rs` converts it to dollars with the app's own `FxRateService` on the worker and caches both with the statement (`nav_usd`), so a restart draws both figures without a fetch; `ui/brokers/ibkr/summary.rs` draws them. |
+| The fetch | `host/ibkr/mod.rs`: the query id (the local-only setting `ibkr.flexQueryId`, entered in Settings ▸ Brokers), the token (the operating system's secret store, entered there too) and the statement last read (the local-only settings `ibkr.statement` and `ibkr.report`, the second the statement as its delivery wrote it), so a restart shows what the account held without asking IBKR again while the token is still saved. Never iCloud. |
+| What a chart draws | `workspace/ibkr.rs` hands each market chart the cost basis of its holding, the fills of it and the options sold of it, gathered once per statement; `ui/chart/card/cost_basis.rs` draws the level, `ui/chart/card/ibkr_trades.rs` the arrows, `ui/chart/card/sold_options.rs` the option bands. Each kind is an eye-only row in the Object tree (**Cost basis**, **Trades**, **Options sold**) while the chart has data for it: hiding one keeps the statement's data, is per chart, and is saved with the layout. A chart shows all three until the user hides one. |
+
+A **Trades** section is read at either level of detail. At `EXECUTION` level each row is a fill: the
+price (`TradePrice`), the side (`Buy/Sell`) and the moment (`DateTime`, `yyyyMMdd;HHmmss` in New York
+time, read with the offset in force that day). At `CLOSED_LOT` level a row names the lot a sale
+closed, and its price and moment are that lot's **entry**, so it is read as the buy or the sell that
+opened it rather than the exit. A lot's `CostBasis` is never used as a fill price.
+
+A fill is an arrow that names it, `[100 x 187.40] --->` — the shares first, then the price: its head stands on the bar of the
+moment, a buy under the price and a sell over it, pointing right either way and coloured with the
+chart's up or down. On a bar shorter than a day the head sits at the fill's point inside the bar; a
+fill before the open or after the close goes at the edge of the session's first or last bar, since
+those hours are not drawn; on a daily or longer bar it goes at the middle. The price stands before
+the arrow, or after its head where another price holds that place already, and is left out only
+where neither side has room — at the plot's edges — so the arrow then marks the fill alone. A fill
+of a currency is counted and named under the table rather than drawn — a bond's is not: it is listed
+on the Broker page instead, as its price is a percentage of its face value — and a fill of a day
+the chart has no bar of — data that lags it, or a replay that has not reached it — is not drawn at
+all.
+
+An **option the account has sold** is drawn on its underlying's chart instead of being counted. The
+row is the `OPT` one whose quantity is negative, and its contract is read from the symbol
+(`AAPL  260116C00200000`: the ticker, the expiry, the right and the strike in thousandths, the tail a
+fixed width so a padded ticker and an unpadded one both read) or, where the query asks for the fields
+instead, from `Strike`, `Put/Call`, `Expiry` and `UnderlyingSymbol`. On the chart: the strike as a
+hairline, a band from the strike to where the trade breaks even — the premium on top of a call's
+strike, under a put's — from the bar it was sold on to the close of the day it expires, that day's
+hairline, and a dot at the price the shares stood at when it was sold, joined to its strike twice
+over: a dashed hairline drops straight from the dot to the level at the bar it was sold on — how far
+the trade's level lay from the shares that day — and a second, bent one runs out to the strike where
+the band ends, since the premium is given back slowly at first and quickly as the day comes. A call's
+band is drawn in the chart's up green and a put's in its down red, which is what tells the two apart
+where they cross, and the label names the contract as it is sold: `3 × 265 Call · 6.50`. The day the
+band ends is read beside that end — the option's expiry while it runs, in the language in use, and
+held at the plot's edge when the option expires past it. An option whose day is past the chart's
+newest bar ends where that day will stand, counted along the market's sessions, so the band stops at
+the option's own expiry rather than running on to the plot's edge. The premium is the statement's
+cost basis of the short, fees included, and the sale
+is the fill that opened the short the account holds now — the last sale after the last time the
+statement shows it flat, so a contract sold twice is marked at the sale that opened the second trade:
+a statement without a Trades section draws the strike, the band and the expiry, and no sale.
+
+Panning or zooming away from a trade's ends does not reshape it. The dot and the words beside it are
+drawn only where the plot holds them; the two joins from the dot are drawn wherever they cross the
+plot, so a trade sold left of the plot still drops its hairline to the level and still reaches the
+strike where its band ends, and a band sold left of the plot holds the plot's own left edge. The end
+of a band stays the trade's own — the day the option expires, or the day it was closed — even when a
+pan carries that day off the right of the plot: the fill, the level and the curve are laid out to it
+and the plot clips them, so the curve keeps its shape, leaving the plot on its way to the strike
+instead of being bent to meet the plot's edge.
+
+Nor does leaving the plot's height cost a trade its picture. The strike's own hairline, the band's
+fill and its label are the plot's to cut: a zoom that carries the strike above or below the plot
+draws none of them where the plot is not, while the dot, the hairline dropping from it and the curve
+stay — laid out to the strike where it stands, they leave the plot through its edge, so a call
+struck far above the shares still shows the curve climbing out of the top of the plot towards it.
+
+An option the account has **closed** — bought back, or left to expire — is drawn too, faint, and its
+band stops at the close of the day the trade did rather than the day the contract would have expired
+on: the shares after that owe the contract nothing. No hairline runs down the plot there: the expiry
+hairline marks a date the shares still have to meet, and the day a trade was bought back is only where
+it stopped. The positions list holds only what is still open,
+so these are rebuilt from the fills: `closed_options` in `option/mod.rs` walks each contract's fills
+in order and splits them into trades (`short_trades`) — a sale while the account is flat opens one, a
+sale while a short stands adds to it, and the buy that leaves it flat ends it — so a contract sold,
+bought back and sold again is two trades of one contract each, never one band of two. A trade still
+short with a fill of the account's own position left is the positions row's, not a second band; one
+still standing past its expiry is closed at that day's open. Both prices come from the trade's own
+fills — what its contracts were sold for, and what was paid a share to buy them back, a contract that
+lapsed standing at nothing — since a closed trade has no cost basis of its own to read. What the
+trade made is that difference over the shares its contracts stand for (a hundred a contract), and
+that is what the closed label ends on: `3 × 265 Call · 6.50 → 2.10 · +$1,320.00`. The day beside its
+band's end is the day the trade was closed, or the day it expired where it ran into its expiry; a
+trade bought back for more than it was sold for reads its loss the same way. Commissions are not in
+it: the two prices are the statement's
+`T. Price` of each fill, so the figure is the premium kept, not the broker's realized P/L.
+
+A label slides along its row to clear one already drawn there, and is left out only where neither
+side of its level has room at all; the levels it names are not. The day at the band's end is placed
+first, so the end keeps its date even where a long closed label fills the row. An option held long, and one whose
+expiry and strike the statement leaves out, are listed with the rows that have no chart.
+
+Not done: nothing is written to IBKR and its orders are not read. The page is not a live copy of the
+account: a statement is as fresh as the last refresh, and the page says how old it is.
+
 ## Trying it without an account
 
 The broker crate ships a mock exchange (the stateful fake its own tests use, built from the
@@ -205,9 +368,9 @@ Automated (all against the mock; none can place a real order): the crate's tests
 conformance suite and the two-account tests), and the app's tests of the host, the screens (confirm-then-send, edit, cancel,
 drag, Escape, the ✕), the workspace and the menu. Pictures for review are written by
 `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib gallery_of_live_trading -- --ignored` (and
-`gallery_of_chart_trading`). Not done: the screens have not been driven in a real macOS window, and
-nothing has run against a real Coinbase account. Both are needed before this ships; see the pull
-request descriptions for the checklist.
+`gallery_of_chart_trading`, and `gallery_of_sold_options` for the bands in both themes). Not done:
+the screens have not been driven in a real macOS window, and nothing has run against a real Coinbase
+account. Both are needed before this ships; see the pull request descriptions for the checklist.
 
 ## Not done yet / not verified
 

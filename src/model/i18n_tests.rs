@@ -22,10 +22,12 @@ use crate::model::mcp::activity::{McpActivityRange, McpActivityStatus};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::portfolio::card::CardKind;
 use crate::model::session_stats::{Filter, MarketHours, Note, Outcome, Side, Unavailable};
+use crate::model::statement::reason_sentence;
 use crate::model::tab::link::LinkColor;
 use crate::model::watchlist::WatchlistError;
 use crate::model::webhook::WebhookDeliveryError;
 use crate::model::webhook::policy::url_message;
+use degenview_broker_core::SkipReason;
 use degenview_brokers::OrderStatus;
 use degenview_market_core::DataSource;
 use degenview_market_core::Timeframe;
@@ -57,6 +59,19 @@ fn broker_and_order_wording_follows_the_language() {
     follows_the_language(|| status_label(OrderStatus::Open).0.to_owned());
     follows_the_language(|| PaperOrderSide::Buy.label().to_owned());
     follows_the_language(|| PaperOrderType::StopLimit.badge_text().to_owned());
+}
+
+#[test]
+fn ibkr_row_reasons_follow_the_language() {
+    for reason in [
+        SkipReason::NotAChartable,
+        SkipReason::NoSymbol,
+        SkipReason::NoCostBasis,
+        SkipReason::NoQuantity,
+        SkipReason::NoContract,
+    ] {
+        follows_the_language(|| reason_sentence(reason).to_owned());
+    }
 }
 
 #[test]

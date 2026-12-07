@@ -23,8 +23,8 @@ use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRang
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
-    Anchor, BollingerSeries, ChartAppearance, IndicatorCache, IndicatorConfig, IndicatorSeries,
-    PriceFormat,
+    Anchor, BollingerSeries, BrokerMarks, ChartAppearance, IndicatorCache, IndicatorConfig,
+    IndicatorSeries, PriceFormat, StatementMark,
 };
 use crate::pine::compiler::program::ChartTheme;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
@@ -46,6 +46,7 @@ use crate::ui::pine::chart_render::{self, HoverTarget, PineLayer};
 use crate::ui::pine::geometry::{OverlayExtent, VisibleBars, overlay_extent, overlay_future_bars};
 use crate::ui::replay::overlay::{self, ReplayChartFrame};
 use crate::ui::theme;
+use degenview_broker_core::{SoldOption, Trade};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::StockListing;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
@@ -468,6 +469,21 @@ pub struct ChartCard {
     /// The price alerts to draw as lines (the workspace fills them each frame), and the tag
     /// right-clicked since the last request was read.
     alert_lines: Vec<crate::model::alert::line::AlertLine>,
+    /// What a share of this market cost the IBKR account, from the last statement read (the
+    /// workspace fills it each frame): the level the cost-basis line is drawn at. The statement's
+    /// neutral marks carry the same level; this field stays until every kind is a mark.
+    cost_basis: Option<f64>,
+    /// The marks the statement puts on this chart, in the chart's price terms (the workspace fills
+    /// them each frame). A kind this build cannot paint is not put here.
+    statement_marks: Arc<[StatementMark]>,
+    /// The statement's fills of this market (the workspace fills it each frame): the arrows drawn
+    /// where the account traded.
+    ibkr_trades: Arc<[Trade]>,
+    /// The options the account sold of this market (the workspace fills it each frame): the bands
+    /// drawn from their strikes to where the trade breaks even.
+    sold_options: Arc<[SoldOption]>,
+    /// Which of the statement's marks this chart draws. View state, saved with the chart.
+    broker_marks: BrokerMarks,
     alert_menu: Option<lines::LineMenu>,
     /// The market the alert tags are dragged on, and the tags dropped on a new level since the
     /// workspace last took them.
@@ -590,6 +606,11 @@ impl Default for ChartCard {
             table_feed: None,
             table_stamp: 0,
             alert_lines: Vec::new(),
+            cost_basis: None,
+            statement_marks: Arc::default(),
+            ibkr_trades: Arc::from(Vec::new()),
+            sold_options: Arc::from(Vec::new()),
+            broker_marks: BrokerMarks::default(),
             alert_menu: None,
             alert_market: lines::Market::default(),
             alert_moves: Vec::new(),
@@ -1029,6 +1050,7 @@ mod bar_colors;
 mod bar_marker;
 mod body;
 mod context;
+mod cost_basis;
 mod crosshair;
 mod cursor;
 mod demonstration;
@@ -1037,9 +1059,11 @@ mod events;
 mod events_tests;
 mod frame;
 mod header;
+mod ibkr_trades;
 mod legend;
 mod legend_change;
 mod live_overlays;
+mod moment;
 mod navigation;
 mod overlay_card;
 mod overlays;
@@ -1051,6 +1075,8 @@ mod price_scale;
 mod scripts;
 mod snapshot;
 mod snapshot_select;
+mod sold_options;
+mod statement_marks;
 mod sync;
 mod table;
 mod values_line;

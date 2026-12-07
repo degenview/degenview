@@ -6,7 +6,7 @@
 //!
 //! Bank holidays are not modelled: the market trades through most of them, thinly.
 
-use super::{eastern_offset_ms, is_weekday, local_instant};
+use super::{at_local, eastern_offset_ms, is_weekday};
 
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
@@ -22,7 +22,7 @@ pub fn trading_day(t_ms: i64) -> i64 {
 
 /// The instant trading day `day` opens: 17:00 New York on the date before it, in UTC milliseconds.
 pub fn day_open_ms(day: i64) -> i64 {
-    local_instant(day - 1, ROLLOVER_MS)
+    at_local(day - 1, ROLLOVER_MS)
 }
 
 /// Whether trading day `day` holds prices: it closes on a weekday.

@@ -1,5 +1,5 @@
-//! The Object Tree's rows: the chart's symbol, the markets compared on it, its indicators and
-//! scripts, and its drawings.
+//! The Object Tree's rows: the chart's symbol, the marks an IBKR statement puts on it, the markets
+//! compared on it, its indicators and scripts, and its drawings.
 //!
 //! A view over state the chart already owns (`IndicatorConfig`, the Pine instances, the compared
 //! markets, the drawing list), rebuilt from it; nothing here is stored. Drawings are listed topmost first, the order
@@ -17,7 +17,7 @@ use crate::model::drawings::groups::{self, Item, Node, Place};
 use crate::model::drawings::synced::Reach;
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::model::pine::instance::PineInstance;
-use crate::model::{BuiltIn, IndicatorConfig, IndicatorKey, Tool};
+use crate::model::{BrokerMark, BrokerMarks, BuiltIn, IndicatorConfig, IndicatorKey, Tool};
 use std::borrow::Cow;
 use std::collections::HashSet;
 
@@ -26,6 +26,8 @@ use std::collections::HashSet;
 pub enum Key {
     Heading(Section),
     Symbol,
+    /// One of the marks the account's IBKR statement puts on this market.
+    Broker(BrokerMark),
     /// A market compared on the chart, by its id on the chart.
     Overlay(OverlayId),
     Indicator(IndicatorKey),
@@ -48,6 +50,7 @@ impl Key {
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Section {
     Symbol,
+    Broker,
     Overlays,
     Indicators,
     Drawings,
@@ -57,10 +60,20 @@ impl Section {
     fn title(self) -> &'static str {
         match self {
             Self::Symbol => tr!("Symbol"),
+            Self::Broker => tr!("Broker"),
             Self::Overlays => tr!("Compared symbols"),
             Self::Indicators => tr!("Indicators"),
             Self::Drawings => tr!("Drawings"),
         }
+    }
+}
+
+/// A broker mark's row name.
+fn broker_label(mark: BrokerMark) -> &'static str {
+    match mark {
+        BrokerMark::CostBasis => tr!("Cost basis"),
+        BrokerMark::Trades => tr!("Trades"),
+        BrokerMark::SoldOptions => tr!("Options sold"),
     }
 }
 
@@ -115,6 +128,10 @@ pub struct Inputs<'a> {
     pub source: &'a str,
     pub indicators: &'a IndicatorConfig,
     pub scripts: &'a [PineInstance],
+    /// The statement's marks the chart has data for, in the order they are listed.
+    pub broker: &'a [BrokerMark],
+    /// Which of those marks the chart draws.
+    pub broker_marks: BrokerMarks,
     /// The markets compared on the chart, in the order they are drawn.
     pub overlays: &'a OverlayList,
     pub drawings: &'a [Drawing],
@@ -138,6 +155,18 @@ pub fn every(inputs: &Inputs) -> Vec<Row> {
             ..Row::plain(Key::Symbol, inputs.title.to_owned())
         }],
     ));
+
+    // The account's marks on this market. Only the kinds the statement gave it a row: a chart
+    // with no holding, fill or sold option of a kind says nothing about it.
+    let broker: Vec<Row> = inputs
+        .broker
+        .iter()
+        .map(|mark| Row {
+            shown: Some(inputs.broker_marks.shown(*mark)),
+            ..Row::plain(Key::Broker(*mark), broker_label(*mark).to_owned())
+        })
+        .collect();
+    sections.push((Section::Broker, broker));
 
     // The compared markets, in the order the list holds them (the legend's order too).
     let overlays: Vec<Row> = inputs
@@ -686,6 +715,7 @@ fn stack_of(key: Key) -> Option<Stack> {
         Key::Indicator(IndicatorKey::Script(_)) => Some(Stack::Scripts),
         Key::Heading(_)
         | Key::Symbol
+        | Key::Broker(_)
         | Key::Drawing(_)
         | Key::Group(_)
         | Key::Indicator(IndicatorKey::BuiltIn(_)) => None,

@@ -17,7 +17,7 @@
      needed `Http`, `Clock`, `Credentials` and `CacheStore` ports as fields. Use port types
      (`http::Error`, `http::Retry`, `cache::Cached`). The crates exclude app and infrastructure
      dependencies, and `layout_tests.rs` bans `std::fs`, `std::net`, `std::process` and
-     `SystemTime`. See [The market crates](../architecture.md#the-market-crates).
+     `SystemTime`. See [The workspace crates](../architecture.md#the-workspace-crates).
    - Use `Request::get(url)` with any needed `headers`, `retry`, `max_body_bytes`, `paced` and
      `statuses` settings, then `http.fetch(venue, &request)`. A single pace constant feeds
      `INFO.pace` (worker lane) and each paced request (limiter). Requests without it are unpaced.

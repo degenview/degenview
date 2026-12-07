@@ -1,6 +1,7 @@
 pub mod alert;
 pub mod annotation;
 pub mod broker;
+pub mod broker_views;
 pub mod changelog;
 pub mod chart;
 pub mod cursor;
@@ -19,6 +20,7 @@ pub mod pattern;
 pub mod pine;
 pub mod portfolio;
 pub mod session_stats;
+pub mod statement;
 pub mod tab;
 pub mod timezone;
 pub mod tradingview;
@@ -29,6 +31,7 @@ pub mod webhook;
 mod i18n_tests;
 
 pub use chart::appearance::ChartAppearance;
+pub use chart::broker_marks::{BrokerMark, BrokerMarks};
 pub use chart::canvas::ChartCanvas;
 pub use chart::kind::{ChartKind, ChartStyle, ChartType};
 pub use chart::layout::{ChartColumn, ChartConfig, ChartLayout, ChartStudies, LayoutSnapshot};
@@ -54,3 +57,4 @@ pub use indicators::{
     SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
 };
 pub use indicators::{bollinger, ema, rsi, supertrend_flips};
+pub use statement::mark::StatementMark;

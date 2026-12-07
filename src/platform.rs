@@ -136,6 +136,19 @@ pub fn credential_saved_hint() -> &'static str {
     }
 }
 
+/// The hint under the IBKR Flex token field: where the token is kept, and that it goes to IBKR alone.
+pub fn ibkr_token_hint() -> &'static str {
+    if cfg!(target_os = "macos") {
+        tr!("Kept in the Keychain and sent to IBKR only; DegenView writes it nowhere else.")
+    } else if cfg!(windows) {
+        tr!(
+            "Kept in Windows Credential Manager and sent to IBKR only; DegenView writes it nowhere else."
+        )
+    } else {
+        tr!("Kept in secure storage and sent to IBKR only; DegenView writes it nowhere else.")
+    }
+}
+
 /// The hint under the address of an OpenAI-compatible server.
 pub fn ai_server_url_hint() -> &'static str {
     if cfg!(target_os = "macos") {

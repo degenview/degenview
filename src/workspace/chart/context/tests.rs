@@ -3,7 +3,7 @@ use crate::model::chart;
 use crate::model::chart::context::{QuickOrder, Target};
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::command::NewScript;
-use crate::model::{Anchor, IndicatorKey, Tool};
+use crate::model::{Anchor, BrokerMark, IndicatorKey, Tool};
 use degenview_market_core::Kline;
 use eframe::egui::{OutputCommand, pos2, vec2};
 
@@ -1258,6 +1258,36 @@ fn the_tree_hides_and_removes_a_compared_market_and_undo_restores_it() {
     assert_eq!(visible(&mut rig), None, "removed");
     rig.workspace.undo(&rig.ctx);
     assert_eq!(visible(&mut rig), Some(true), "and back");
+}
+
+#[test]
+fn the_tree_hides_one_statement_mark_and_keeps_its_data_and_the_other_marks() {
+    use crate::model::chart::object_tree::Key as TreeKey;
+    use crate::ui::chart::object_tree::TreeAction;
+    let (mut rig, chart) = tree_rig();
+    rig.chart_mut(chart).chart.set_cost_basis(Some(187.4));
+    let before = rig.workspace.history.steps();
+    rig.workspace.apply_tree_action(
+        &rig.ctx,
+        chart,
+        TreeAction::ToggleShown(TreeKey::Broker(BrokerMark::CostBasis)),
+    );
+    let marks = rig.chart_mut(chart).chart.broker_marks();
+    assert!(!marks.cost_basis);
+    assert!(marks.trades, "another mark is left alone");
+    assert!(marks.sold_options, "another mark is left alone");
+    assert_eq!(
+        rig.chart_mut(chart).chart.cost_basis(),
+        Some(187.4),
+        "the statement's level is kept, so the row can show it again"
+    );
+    assert_eq!(rig.workspace.history.steps(), before, "not an undo step");
+    rig.workspace.apply_tree_action(
+        &rig.ctx,
+        chart,
+        TreeAction::ToggleShown(TreeKey::Broker(BrokerMark::CostBasis)),
+    );
+    assert!(rig.chart_mut(chart).chart.broker_marks().cost_basis);
 }
 
 #[test]

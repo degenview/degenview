@@ -40,19 +40,37 @@ pub fn row(
     notes: &[String],
     ring: bool,
 ) -> Response {
+    let announced = if open {
+        tr!("{name}, expanded", name = title)
+    } else {
+        tr!("{name}, collapsed", name = title)
+    };
+    paint(ui, id, open, title, detail, notes, ring, announced)
+}
+
+/// [`row`] for one that goes somewhere instead of folding: the same chevron, title and detail, and
+/// a screen reader is told it is a button, since there is nothing under it to unfold.
+pub fn link_row(ui: &mut Ui, id: Id, title: &str, detail: &str, ring: bool) -> Response {
+    paint(ui, id, false, title, detail, &[], ring, title.to_owned())
+}
+
+/// The row itself: [`row`] and [`link_row`] differ in the chevron's state and in what a screen
+/// reader is told.
+#[allow(clippy::too_many_arguments)]
+fn paint(
+    ui: &mut Ui,
+    id: Id,
+    open: bool,
+    title: &str,
+    detail: &str,
+    notes: &[String],
+    ring: bool,
+    announced: String,
+) -> Response {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
     let response = ui.interact(rect, id, Sense::click());
-    let response = accessibility::selected_as(
-        response,
-        Role::Button,
-        if open {
-            tr!("{name}, expanded", name = title)
-        } else {
-            tr!("{name}, collapsed", name = title)
-        },
-        open,
-    )
-    .on_hover_cursor(CursorIcon::PointingHand);
+    let response = accessibility::selected_as(response, Role::Button, announced, open)
+        .on_hover_cursor(CursorIcon::PointingHand);
     if response.gained_focus() {
         response.scroll_to_me(None);
     }

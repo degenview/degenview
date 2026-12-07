@@ -31,6 +31,8 @@ fn inputs<'a>(
         source: "Binance",
         indicators: config,
         scripts,
+        broker: &[],
+        broker_marks: BrokerMarks::default(),
         overlays: NO_OVERLAYS.get_or_init(OverlayList::new),
         drawings,
         price: PriceFormat::AUTO,
@@ -145,6 +147,47 @@ fn compared_markets_are_listed_after_the_symbol_in_the_order_the_list_holds_them
     // The filter finds one by its title or its market, and drops the other sections.
     let found = super::rows(&input, "solana");
     assert_eq!(labels(&found), ["Compared symbols", "Solana"]);
+}
+
+#[test]
+fn the_statement_marks_the_chart_has_are_listed_under_the_broker_and_can_be_hidden() {
+    let config = IndicatorConfig::default();
+    let drawings = [named(1, "one")];
+    let broker = [BrokerMark::CostBasis, BrokerMark::Trades];
+    let mut marks = BrokerMarks::default();
+    marks.toggle(BrokerMark::Trades);
+    let mut input = inputs(&config, &[], &drawings);
+    input.broker = &broker;
+    input.broker_marks = marks;
+    let rows = rows(&input, "");
+    assert_eq!(
+        labels(&rows),
+        [
+            "Symbol",
+            "BTCUSDT",
+            "Broker",
+            "Cost basis",
+            "Trades",
+            "Drawings",
+            "one",
+        ]
+    );
+    let row = |key| rows.iter().find(|row| row.key == key).unwrap();
+    assert_eq!(row(Key::Broker(BrokerMark::CostBasis)).shown, Some(true));
+    assert_eq!(row(Key::Broker(BrokerMark::Trades)).shown, Some(false));
+    // A mark has no lock, no tool and no delete: it is only shown or hidden.
+    assert_eq!(row(Key::Broker(BrokerMark::Trades)).locked, None);
+    assert_eq!(row(Key::Broker(BrokerMark::Trades)).tool, None);
+    assert_eq!(row(Key::Heading(Section::Broker)).count, 2);
+    // A mark the chart has no data for is not a row at all.
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.key == Key::Broker(BrokerMark::SoldOptions))
+    );
+    // The filter finds one by name, and the section goes with it.
+    let found = super::rows(&input, "trades");
+    assert_eq!(labels(&found), ["Broker", "Trades"]);
 }
 
 #[test]

@@ -9,11 +9,13 @@ use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::{Anchor, MagnetMode, Tool};
+use crate::model::{Anchor, BrokerMark, BrokerMarks, MagnetMode, StatementMark, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
 use crate::ui::drawing::layer::Projection;
+use degenview_broker_core::{SoldOption, Trade};
 use eframe::egui::{self, Pos2, Rect};
+use std::sync::Arc;
 
 /// A right-click that is the chart menu's to answer.
 #[derive(Clone, Debug, PartialEq)]
@@ -209,6 +211,135 @@ impl ChartCard {
     pub fn set_alert_lines(&mut self, lines: Vec<crate::model::alert::line::AlertLine>) {
         if self.alert_lines != lines {
             self.alert_lines = lines;
+        }
+    }
+
+    /// Sets the IBKR cost basis this chart draws a line at. `None` leaves the chart as it was
+    /// before a statement was read, and for a market the account holds nothing in.
+    ///
+    /// The statement now hands over the same level as a [`StatementMark::Level`]; this field is
+    /// kept beside it until every kind of mark carries its own paint.
+    pub fn set_cost_basis(&mut self, price: Option<f64>) {
+        if self.cost_basis != price {
+            self.cost_basis = price;
+        }
+    }
+
+    /// Sets the neutral marks the statement puts on this chart. The workspace hands over the same
+    /// set each frame for as long as the statement it came from stands, so the frames in between
+    /// cost a slice compare.
+    pub fn set_statement_marks(&mut self, marks: Arc<[StatementMark]>) {
+        if self.statement_marks.as_ref() != marks.as_ref() {
+            self.statement_marks = marks;
+        }
+    }
+
+    /// Sets the statement's fills of this chart's market, which the chart draws arrows from. An
+    /// empty slice leaves the chart as it was before a statement was read, and for a market the
+    /// account never traded.
+    ///
+    /// The workspace hands over the same allocation each frame for as long as the statement it
+    /// came from stands, so the frames in between cost a pointer compare.
+    pub fn set_ibkr_trades(&mut self, trades: Arc<[Trade]>) {
+        if !Arc::ptr_eq(&self.ibkr_trades, &trades) {
+            self.ibkr_trades = trades;
+        }
+    }
+
+    /// The fills drawn on this chart, for tests.
+    #[cfg(test)]
+    pub fn ibkr_trades(&self) -> &[Trade] {
+        &self.ibkr_trades
+    }
+
+    /// Sets the options the account sold of this chart's market, which the chart draws bands for.
+    /// An empty slice leaves the chart as it was before a statement was read, and for a market the
+    /// account has sold nothing of.
+    ///
+    /// The workspace hands over the same allocation each frame for as long as the statement it
+    /// came from stands, so the frames in between cost a pointer compare.
+    pub fn set_sold_options(&mut self, options: Arc<[SoldOption]>) {
+        if !Arc::ptr_eq(&self.sold_options, &options) {
+            self.sold_options = options;
+        }
+    }
+
+    /// The options sold that this chart draws, for tests.
+    #[cfg(test)]
+    pub fn sold_options(&self) -> &[SoldOption] {
+        &self.sold_options
+    }
+
+    /// The cost basis drawn on this chart, for tests.
+    #[cfg(test)]
+    pub fn cost_basis(&self) -> Option<f64> {
+        self.cost_basis
+    }
+
+    /// The neutral marks the statement put on this chart, for tests.
+    #[cfg(test)]
+    pub fn statement_marks(&self) -> &[StatementMark] {
+        &self.statement_marks
+    }
+
+    /// Which of the statement's marks this chart draws.
+    pub fn broker_marks(&self) -> BrokerMarks {
+        self.broker_marks
+    }
+
+    /// Puts back the marks a saved layout kept hidden.
+    pub fn set_broker_marks(&mut self, marks: BrokerMarks) {
+        if self.broker_marks != marks {
+            self.broker_marks = marks;
+        }
+    }
+
+    /// Shows or hides one of the statement's marks.
+    pub fn toggle_broker_mark(&mut self, mark: BrokerMark) {
+        self.broker_marks.toggle(mark);
+    }
+
+    /// The statement's marks this chart has data for, in the Object tree's order. A chart with
+    /// nothing of a kind lists no row for it; hidden marks are still listed while their data stands.
+    pub fn present_broker_marks(&self) -> Vec<BrokerMark> {
+        let mut marks = Vec::new();
+        if self.cost_basis.is_some()
+            || self
+                .statement_marks
+                .iter()
+                .any(|mark| matches!(mark, StatementMark::Level { .. }))
+        {
+            marks.push(BrokerMark::CostBasis);
+        }
+        if !self.ibkr_trades.is_empty() {
+            marks.push(BrokerMark::Trades);
+        }
+        if !self.sold_options.is_empty() {
+            marks.push(BrokerMark::SoldOptions);
+        }
+        marks
+    }
+
+    /// The statement's marks to paint, hidden kinds left out, without copying them. A level from
+    /// the old field is painted as a level until the workspace fills
+    /// [`Self::set_statement_marks`] for every case.
+    pub(super) fn visible_statement_marks(&self) -> impl Iterator<Item = StatementMark> + '_ {
+        self.statement_marks
+            .iter()
+            .copied()
+            .chain(
+                self.cost_basis
+                    .filter(|_| self.statement_marks.is_empty())
+                    .map(|price| StatementMark::Level { price }),
+            )
+            .filter(|mark| self.mark_shown(mark))
+    }
+
+    /// Whether this chart draws `mark`'s kind. A level is the cost-basis switch's until points and
+    /// bands are marks too.
+    fn mark_shown(&self, mark: &StatementMark) -> bool {
+        match mark {
+            StatementMark::Level { .. } => self.broker_marks.shown(BrokerMark::CostBasis),
         }
     }
 }

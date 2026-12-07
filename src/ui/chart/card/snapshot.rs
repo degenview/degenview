@@ -149,7 +149,7 @@ struct SnapshotOverlays<'a> {
 impl Overlays for SnapshotOverlays<'_> {
     fn finish(
         &mut self,
-        _data: &FrameData,
+        data: &FrameData,
         layout: &FrameLayout,
         view: &View,
         _overlays: &OverlayFrame,
@@ -157,6 +157,26 @@ impl Overlays for SnapshotOverlays<'_> {
         _tables: &[Rect],
     ) {
         let painter = self.painter.with_clip_rect(layout.plot);
+        let bands = self.card.sold_bands(data, view, layout.plot);
+        if !bands.is_empty() {
+            sold_options::paint(&self.painter, layout.plot, &bands);
+        }
+        statement_marks::paint(
+            &painter,
+            layout.plot,
+            &view.scale,
+            self.card.visible_statement_marks(),
+            self.card.appearance.price_format(),
+        );
+        let arrows = self.card.trade_arrows(data, view, layout.plot);
+        if !arrows.is_empty() {
+            ibkr_trades::paint(
+                &painter,
+                layout.plot,
+                &arrows,
+                self.card.appearance.price_format(),
+            );
+        }
         lines::paint(
             &painter,
             layout.plot,

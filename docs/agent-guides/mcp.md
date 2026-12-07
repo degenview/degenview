@@ -56,8 +56,8 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   `set_mcp_global_permissions` or `replace_mcp_clients` for a trust change. `last_used_ms` is
   unsealed on purpose, so the usage save may use `replace_mcp_clients`.
 - New access-deciding field: add to `mcp::transport::seal::Sealed` plus a case in `every_trust_field_is_covered`.
-- Sealing is off in tests, every debug build (new code identity per rebuild = Keychain prompt every
-  launch), and `--release --features dev-unsealed-mcp` builds started with `DEGENVIEW_NO_KEYCHAIN`;
+- Sealing is off in tests, every debug build, and `--release --features dev-unsealed-mcp` builds
+  started with `DEGENVIEW_NO_KEYCHAIN`;
   other release builds ignore that variable, never rely on it there. Test with
   `McpHost::load_with_keys` and a shared `MemoryBackend`. See
   [Sealed credentials](../mcp-implementation.md#sealed-credentials).

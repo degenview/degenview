@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "The IBKR cost-basis line, the buy and sell arrows, and the sold-option bands on a chart can now be hidden from the object tree, one at a time.",
+      "de": "Die IBKR-Einstandslinie, die Pfeile für Käufe und Verkäufe und die Bänder für verkaufte Optionen lassen sich im Objektbaum jetzt einzeln ausblenden.",
+      "es": "La línea de coste de IBKR, las flechas de compra y venta y las bandas de opciones vendidas de un gráfico se pueden ocultar ahora en el árbol de objetos, una a una.",
+      "ru": "Линию себестоимости IBKR, стрелки покупок и продаж и полосы проданных опционов на графике теперь можно скрывать в дереве объектов по отдельности.",
+      "zh": "现在可以在对象树中分别隐藏图表上的 IBKR 成本线、买入和卖出箭头以及已卖出期权的区间。"
+    }
+  }
+]

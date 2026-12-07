@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::{IndicatorKey, Tool};
+use crate::model::{BrokerMark, IndicatorKey, Tool};
 use eframe::egui::{
     Event, Modifiers, MouseWheelUnit, PointerButton, Pos2, RawInput, TouchDeviceId, TouchId,
     TouchPhase,
@@ -187,6 +187,17 @@ fn a_script_row_can_be_hidden_and_removed() {
     rig.actions.clear();
     rig.click(button_slot(row, 0).center());
     assert_eq!(rig.actions, [TreeAction::Delete(key)]);
+}
+
+#[test]
+fn a_broker_mark_has_an_eye_and_nothing_else() {
+    let key = Key::Broker(BrokerMark::Trades);
+    let listed = row(key, "Trades", Some(true), None);
+    assert_eq!(row_buttons(&listed), [Btn::Show], "no delete, no lock");
+    let mut rig = Rig::with(vec![heading_row(Section::Broker, 1), listed]);
+    let rect = rig.row(key);
+    rig.click(button_slot(rect, 0).center());
+    assert_eq!(rig.actions, [TreeAction::ToggleShown(key)]);
 }
 
 #[test]

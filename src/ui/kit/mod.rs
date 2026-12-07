@@ -62,7 +62,7 @@ pub use card::{CARD_RADIUS, card_frame, divider, paint_card_badge, paint_well, p
 pub use confirm::{Alert, Confirm, ConfirmOutcome, Notice, alert, confirm, notice, notice_with};
 pub use field::{
     FIELD_HEIGHT, field, field_frame, field_hint, field_title, input_frame, plain_field,
-    search_field,
+    search_field, stored_secret_field,
 };
 pub use form::{
     Segment, StepDirection, color_well, paint_switch, segmented, segmented_filling, segments,

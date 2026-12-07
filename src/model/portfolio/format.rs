@@ -72,6 +72,15 @@ impl PortfolioCurrency {
         }
     }
 
+    /// The currency a code names, and nothing for a code this app cannot convert: a statement's
+    /// currency it does not know is not read as dollars, which would state a figure the account does
+    /// not hold.
+    pub fn from_code(code: &str) -> Option<Self> {
+        PORTFOLIO_CURRENCIES
+            .into_iter()
+            .find(|currency| currency.code().eq_ignore_ascii_case(code.trim()))
+    }
+
     fn symbol_prefix(self) -> &'static str {
         match self {
             Self::Usd => "$",
@@ -249,6 +258,22 @@ mod tests {
     fn a_negative_that_rounds_to_zero_has_no_sign() {
         assert_eq!(Usd.format(-0.001), "$0.00");
         assert_eq!(Jpy.format(-0.4), "¥0");
+    }
+
+    /// A code names its currency whatever its case, and a code the app does not convert names none:
+    /// reading an unknown one as dollars would state a figure the account does not hold.
+    #[test]
+    fn a_code_reads_back_as_the_currency_it_names() {
+        for currency in PORTFOLIO_CURRENCIES {
+            assert_eq!(
+                PortfolioCurrency::from_code(currency.code()),
+                Some(currency)
+            );
+        }
+        assert_eq!(PortfolioCurrency::from_code("eur"), Some(Eur));
+        assert_eq!(PortfolioCurrency::from_code(" Eur "), Some(Eur));
+        assert_eq!(PortfolioCurrency::from_code("SEK"), None);
+        assert_eq!(PortfolioCurrency::from_code(""), None);
     }
 
     #[test]

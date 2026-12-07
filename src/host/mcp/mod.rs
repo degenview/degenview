@@ -57,9 +57,8 @@ pub trait McpTabs {
     fn find_in_pine_studios<R>(&self, find: impl FnMut(&mut PineStudio) -> Option<R>) -> Option<R>;
 }
 
-/// Whether the credential seal is off. Tests and debug builds run without it: every rebuild
-/// has a new code identity, so the Keychain would ask for the seal key's password on each launch.
-/// A `--release` build with `dev-unsealed-mcp` (a developer's scratch HOME) also needs
+/// Whether the credential seal is off. Tests and debug builds run without it, and a `--release`
+/// build with `dev-unsealed-mcp` (a developer's scratch HOME) also needs
 /// `DEGENVIEW_NO_KEYCHAIN`. A distributed build ignores the variable, because any process that
 /// can write the database could otherwise launch the app with it set, plant a credential, and
 /// skip the seal.

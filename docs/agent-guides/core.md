@@ -43,7 +43,7 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   plus serde_json for tests. `degenview-market` adds venues and injected ports. The app depends
   on both and provides the ports and venue instances privately through `service::wiring`.
   Import types from their defining crate and keep localized labels in `model::labels`. Omit
-  secrets from `Debug`. See [Architecture](../architecture.md#the-market-crates).
+  secrets from `Debug`. See [Architecture](../architecture.md#the-workspace-crates).
 - **Views and services.** Services use `Notify` for repaint requests and stay free of egui/eframe.
   Move the image, texture, loader and snapshot-rasterizer exceptions tracked in `layout_tests.rs`
   toward `ui/`. Views in `ui/` and `pine_studio/` use hosts, public `service::` and
@@ -71,8 +71,10 @@ Finder-launchable app: `./tools/bundle.sh`, then open `target/DegenView.app`. Bi
 
 - Gate platform-only code with `cfg`. Unit tests cover engines, parsing, layout, storage and
   policy. Outside Pine Studio there has been no complete GUI pass.
-- Tests disable Keychain. Launch dev builds with `DEGENVIEW_NO_KEYCHAIN=1` to avoid signing
-  prompts. See [MCP sealing](mcp.md#sealed-trust-state) for debug and release behavior.
+- Tests disable Keychain. On macOS run a development build through `./tools/run-dev.sh`: it signs
+  the binary with a stable identity, so the Keychain's "Always Allow" survives rebuilds. Or launch
+  with `DEGENVIEW_NO_KEYCHAIN=1` to keep secrets in memory for the run. See
+  [MCP sealing](mcp.md#sealed-trust-state) for debug and release behavior.
 - Optional cache override: `DEGENVIEW_CACHE_DIR=<scratch-dir>`.
 - `DEGENVIEW_LOCALE=<tag>` names the interface language for one run (`en-XA` is the pseudo-locale that shows clipped and untranslated text); see [Localization](../localization.md).
 - Live provider tests need `DEGENVIEW_ALPACA_KEY_ID`, `DEGENVIEW_ALPACA_SECRET_KEY`, or `DEGENVIEW_CMC_API_KEY`.
