@@ -33,6 +33,14 @@ impl Side {
     }
 }
 
+/// The three prices of a position, by name: nothing has to remember an order.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Levels {
+    pub entry: f64,
+    pub stop: f64,
+    pub target: f64,
+}
+
 /// The settings a position is sized by. Account and risk are in the account's currency.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizing {
@@ -89,7 +97,7 @@ fn round_to(value: f64, places: u8) -> f64 {
     (value * scale).round() / scale
 }
 
-/// What a `side` position with these prices and `sizing` works out to.
+/// What a `side` position with these `levels` and `sizing` works out to.
 ///
 /// - Reward over risk: `(target − entry) / (entry − stop)` for a long, the same with the entry
 ///   first for a short.
@@ -100,7 +108,12 @@ fn round_to(value: f64, places: u8) -> f64 {
 ///   the two readings agree, and this one keeps the unit of a quantity.)
 /// - Profit at the target `distance × quantity × point value × lot`, the loss at the stop the same
 ///   with its distance, and the balances add them to the account.
-pub fn stats(side: Side, entry: f64, stop: f64, target: f64, sizing: &Sizing) -> Stats {
+pub fn stats(side: Side, levels: Levels, sizing: &Sizing) -> Stats {
+    let Levels {
+        entry,
+        stop,
+        target,
+    } = levels;
     let sign = side.sign();
     let target_distance = sign * (target - entry);
     let stop_distance = sign * (entry - stop);
@@ -154,81 +167,92 @@ pub fn stats(side: Side, entry: f64, stop: f64, target: f64, sizing: &Sizing) ->
     }
 }
 
-/// Where the price went after the entry.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// How a position stands.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Outcome {
-    /// Neither level has been reached by the last bar of the span: `bar` is that bar and `last`
-    /// its close, which the open profit or loss is measured to.
-    Open { bar: usize, last: f64 },
-    /// The target was reached, at this bar (an index into the bars given).
-    Target { bar: usize },
-    /// The stop was reached, at this bar.
-    Stop { bar: usize },
+    /// Neither level has been reached by the last bar of the span.
+    Open,
+    Target,
+    Stop,
 }
 
-/// The entry candle and the resulting state of a hypothetical position.
+/// Where a hypothetical position started and where it got to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Evaluation {
+    /// The bar that first traded the entry (an index into the bars given).
     pub entry_bar: usize,
+    /// The bar a level was reached on, or the last bar of the span while open.
+    pub exit_bar: usize,
+    /// The level reached, or that bar's close while open: what the profit or loss is measured to.
+    pub exit_price: f64,
     pub outcome: Outcome,
 }
 
 /// Whether the price reached the target or stop after entering within `span`, the times the
-/// drawing covers. `prices` holds entry, stop and target. A bar belongs to the span when it opened
-/// within it, which is where the chart draws it: times are never rounded to a neighbouring bar. A
-/// position starts on the first such bar whose traded range contains entry; earlier target/stop
-/// touches do not belong to this position.
+/// drawing covers. A bar belongs to the span when it opened within it, which is where the chart
+/// draws it: times are never rounded to a neighbouring bar. A position starts on the first such
+/// bar whose traded range contains the entry; earlier target/stop touches do not belong to it.
 ///
-/// A bar that reaches both is counted as hitting the stop (**inferred**: the bars cannot say which
-/// came first, and the cautious reading is the one a trader would not be surprised by). Exit
-/// evaluation starts on the bar after entry: OHLC cannot order touches within the entry bar.
-/// Only supplied bars are read, including during replay. `None` means there is nothing to say:
-/// entry has not been reached, no bar opened within the span, or the span starts before the first
-/// supplied bar, so the entry could be in history that is not loaded.
+/// The entry bar itself counts for a level only when it shows the level traded after the entry
+/// ([`traded_after_entry`]). A bar that reaches both is counted as hitting the stop (**inferred**:
+/// the bars cannot say which came first, and the cautious reading is the one a trader would not be
+/// surprised by). Only supplied bars are read, including during replay. `None` means there is
+/// nothing to say: entry has not been reached, no bar opened within the span, or the span starts
+/// before the first supplied bar, so the entry could be in history that is not loaded.
 pub fn evaluate(
     side: Side,
-    prices: [f64; 3],
+    levels: Levels,
     bars: &[Kline],
     span: RangeInclusive<i64>,
 ) -> Option<Evaluation> {
     if *span.start() < bars.first()?.open_time {
         return None;
     }
-    let [entry, stop, target] = prices;
+    let Levels {
+        entry,
+        stop,
+        target,
+    } = levels;
     let first = bars.partition_point(|bar| bar.open_time < *span.start());
     let end = bars.partition_point(|bar| bar.open_time <= *span.end());
-    let entered = bars
+    let entry_bar = first
+        + bars
+            .get(first..end)?
+            .iter()
+            .position(|bar| bar.low <= entry && entry <= bar.high)?;
+    let reached = bars[entry_bar..end]
         .iter()
-        .enumerate()
-        .take(end)
-        .skip(first)
-        .find(|(_, bar)| bar.low <= entry && entry <= bar.high)
-        .map(|(index, _)| index)?;
-    for (index, bar) in bars.iter().enumerate().take(end).skip(entered + 1) {
-        let (hit_stop, hit_target) = match side {
-            Side::Long => (bar.low <= stop, bar.high >= target),
-            Side::Short => (bar.high >= stop, bar.low <= target),
-        };
-        if hit_stop {
-            return Some(Evaluation {
-                entry_bar: entered,
-                outcome: Outcome::Stop { bar: index },
-            });
-        }
-        if hit_target {
-            return Some(Evaluation {
-                entry_bar: entered,
-                outcome: Outcome::Target { bar: index },
-            });
-        }
-    }
+        .zip(entry_bar..)
+        .find_map(|(bar, index)| {
+            let (stopped, targeted) = match side {
+                Side::Long => (bar.low <= stop, bar.high >= target),
+                Side::Short => (bar.high >= stop, bar.low <= target),
+            };
+            let counts = |level| index > entry_bar || traded_after_entry(bar, entry, level);
+            if stopped && counts(stop) {
+                Some((index, stop, Outcome::Stop))
+            } else if targeted && counts(target) {
+                Some((index, target, Outcome::Target))
+            } else {
+                None
+            }
+        });
+    let (exit_bar, exit_price, outcome) =
+        reached.unwrap_or_else(|| (end - 1, bars[end - 1].close, Outcome::Open));
     Some(Evaluation {
-        entry_bar: entered,
-        outcome: Outcome::Open {
-            bar: end - 1,
-            last: bars[end - 1].close,
-        },
+        entry_bar,
+        exit_bar,
+        exit_price,
+        outcome,
     })
+}
+
+/// Whether the bar that traded `entry` shows that `level`, which it also reached, traded after it.
+/// A bar says where it opened and closed, not in what order it made its high and low. A level
+/// across the entry from the open cannot be got to without trading the entry first; and the close
+/// comes last, so a level it ends at or beyond was passed after the entry too.
+fn traded_after_entry(bar: &Kline, entry: f64, level: f64) -> bool {
+    (bar.open - entry) * (level - entry) <= 0.0 || (bar.close - level) * (level - entry) >= 0.0
 }
 
 /// How a position forecast turned out.
@@ -316,14 +340,29 @@ mod tests {
         }
     }
 
-    /// The outcome of a position drawn from bar `from` to bar `to`, the bars a minute apart.
+    fn levels(entry: f64, stop: f64, target: f64) -> Levels {
+        Levels {
+            entry,
+            stop,
+            target,
+        }
+    }
+
+    fn candle(open: f64, high: f64, low: f64, close: f64) -> Kline {
+        Kline {
+            open,
+            ..bar(low, high, close)
+        }
+    }
+
+    /// The outcome, exit bar and exit price of a position drawn from bar `from` to bar `to`, the bars a minute apart.
     fn outcome(
         side: Side,
-        prices: [f64; 3],
+        levels: Levels,
         bars: &[Kline],
         from: i64,
         to: i64,
-    ) -> Option<Outcome> {
+    ) -> Option<(Outcome, usize, f64)> {
         let timed: Vec<_> = (0..)
             .zip(bars)
             .map(|(index, bar)| Kline {
@@ -331,8 +370,8 @@ mod tests {
                 ..*bar
             })
             .collect();
-        evaluate(side, prices, &timed, from * 60_000..=to * 60_000)
-            .map(|evaluation| evaluation.outcome)
+        evaluate(side, levels, &timed, from * 60_000..=to * 60_000)
+            .map(|found| (found.outcome, found.exit_bar, found.exit_price))
     }
 
     fn close(a: f64, b: f64) -> bool {
@@ -343,7 +382,7 @@ mod tests {
     fn a_long_with_a_two_to_one_reward_works_out_by_hand() {
         // Entry 100, stop 95 (risk 5), target 110 (reward 10). Account 1,000, risking 25 %: 250.
         // Risk quantity 250 / 5 = 50; leverage quantity 1,000 / 100 = 10: the smaller is 10.
-        let stats = stats(Side::Long, 100.0, 95.0, 110.0, &sizing());
+        let stats = stats(Side::Long, levels(100.0, 95.0, 110.0), &sizing());
         assert!(close(stats.target_distance, 10.0));
         assert!(close(stats.stop_distance, 5.0));
         assert!(close(stats.target_percent.unwrap(), 10.0));
@@ -364,7 +403,7 @@ mod tests {
         // is the smaller.
         let mut sizing = sizing();
         sizing.leverage = 10.0;
-        let stats = stats(Side::Long, 100.0, 95.0, 110.0, &sizing);
+        let stats = stats(Side::Long, levels(100.0, 95.0, 110.0), &sizing);
         assert!(close(stats.quantity.unwrap(), 50.0));
         assert!(close(stats.profit.unwrap(), 500.0));
         assert!(close(stats.loss.unwrap(), -250.0), "the whole risk, lost");
@@ -373,8 +412,8 @@ mod tests {
     #[test]
     fn a_short_is_the_mirror_of_a_long() {
         // Entry 100, stop 105, target 90: the same distances the other way.
-        let short = stats(Side::Short, 100.0, 105.0, 90.0, &sizing());
-        let long = stats(Side::Long, 100.0, 95.0, 110.0, &sizing());
+        let short = stats(Side::Short, levels(100.0, 105.0, 90.0), &sizing());
+        let long = stats(Side::Long, levels(100.0, 95.0, 110.0), &sizing());
         assert!(close(short.target_distance, 10.0));
         assert!(close(short.stop_distance, 5.0));
         assert!(close(short.risk_reward.unwrap(), 2.0));
@@ -413,13 +452,13 @@ mod tests {
         sizing.risk = 100.0;
         sizing.risk_is_percent = false;
         sizing.leverage = 100.0;
-        let plain = stats(Side::Long, 100.0, 95.0, 110.0, &sizing);
+        let plain = stats(Side::Long, levels(100.0, 95.0, 110.0), &sizing);
         assert!(close(plain.risk_size, 100.0));
         assert!(close(plain.quantity.unwrap(), 20.0));
         assert!(close(plain.loss.unwrap(), -100.0));
         sizing.lot = 0.5;
         sizing.point_value = 2.0;
-        let scaled = stats(Side::Long, 100.0, 95.0, 110.0, &sizing);
+        let scaled = stats(Side::Long, levels(100.0, 95.0, 110.0), &sizing);
         // 100 / (5 x 2) / 0.5 = 20 lots; each lot is 0.5 x 2 = 1 per point: the loss is 5 x 20.
         assert!(close(scaled.quantity.unwrap(), 20.0));
         assert!(
@@ -434,17 +473,17 @@ mod tests {
         sizing.risk = 10.0; // 100 at risk on a 3 stop: 33.33...
         sizing.leverage = 100.0;
         sizing.qty_precision = 2;
-        let two = stats(Side::Long, 100.0, 97.0, 103.0, &sizing);
+        let two = stats(Side::Long, levels(100.0, 97.0, 103.0), &sizing);
         assert_eq!(two.quantity, Some(33.33));
         sizing.qty_precision = 0;
-        let none = stats(Side::Long, 100.0, 97.0, 103.0, &sizing);
+        let none = stats(Side::Long, levels(100.0, 97.0, 103.0), &sizing);
         assert_eq!(none.quantity, Some(33.0));
     }
 
     #[test]
     fn a_stop_on_the_wrong_side_has_no_risk_to_size() {
         // A long with its stop above the entry: no reward over risk, no quantity, no money.
-        let stats = stats(Side::Long, 100.0, 105.0, 110.0, &sizing());
+        let stats = stats(Side::Long, levels(100.0, 105.0, 110.0), &sizing());
         assert!(close(stats.stop_distance, -5.0));
         assert_eq!(stats.risk_reward, None);
         assert_eq!(stats.quantity, None);
@@ -458,7 +497,7 @@ mod tests {
     fn a_target_on_the_wrong_side_is_a_loss_not_an_error() {
         // A long whose target is below the entry: reward over risk is negative and the "profit"
         // at the target is a loss.
-        let stats = stats(Side::Long, 100.0, 95.0, 90.0, &sizing());
+        let stats = stats(Side::Long, levels(100.0, 95.0, 90.0), &sizing());
         assert!(close(stats.target_distance, -10.0));
         assert!(close(stats.risk_reward.unwrap(), -2.0));
         assert!(stats.profit.unwrap() < 0.0);
@@ -476,7 +515,7 @@ mod tests {
         ];
         for (entry, stop, target) in degenerate {
             for side in [Side::Long, Side::Short] {
-                let s = stats(side, entry, stop, target, &sizing());
+                let s = stats(side, levels(entry, stop, target), &sizing());
                 for value in [
                     s.target_percent,
                     s.stop_percent,
@@ -498,7 +537,7 @@ mod tests {
 
     #[test]
     fn a_zero_distance_stop_has_no_reward_over_risk() {
-        let stats = stats(Side::Long, 100.0, 100.0, 110.0, &sizing());
+        let stats = stats(Side::Long, levels(100.0, 100.0, 110.0), &sizing());
         assert_eq!(stats.risk_reward, None);
         assert_eq!(stats.quantity, None);
     }
@@ -513,14 +552,14 @@ mod tests {
         ] {
             let mut sizing = sizing();
             change(&mut sizing);
-            let stats = stats(Side::Long, 100.0, 95.0, 110.0, &sizing);
+            let stats = stats(Side::Long, levels(100.0, 95.0, 110.0), &sizing);
             assert_eq!(stats.quantity, None);
         }
         // Zero risk is a valid setting: a quantity of nothing.
         let mut none = sizing();
         none.risk = 0.0;
         assert_eq!(
-            stats(Side::Long, 100.0, 95.0, 110.0, &none).quantity,
+            stats(Side::Long, levels(100.0, 95.0, 110.0), &none).quantity,
             Some(0.0)
         );
     }
@@ -533,35 +572,32 @@ mod tests {
                 .into_iter()
                 .map(|price| bar(mirror(price) - 1.0, mirror(price) + 1.0, mirror(price)))
                 .collect();
-            let prices = [100.0, mirror(95.0), mirror(110.0)];
+            let prices = levels(100.0, mirror(95.0), mirror(110.0));
             assert_eq!(outcome(side, prices, &bars[..2], 0, 9), None);
             assert_eq!(outcome(side, prices, &bars, 0, 1), None);
             assert_eq!(
                 outcome(side, prices, &bars[..4], 0, 9),
-                Some(Outcome::Open {
-                    bar: 3,
-                    last: mirror(104.0)
-                })
+                Some((Outcome::Open, 3, mirror(104.0)))
             );
             assert_eq!(
                 outcome(side, prices, &bars, 0, 9),
-                Some(Outcome::Target { bar: 4 })
+                Some((Outcome::Target, 4, mirror(110.0)))
             );
         }
     }
 
     #[test]
-    fn the_first_level_reached_after_the_entry_bar_decides() {
+    fn the_first_level_reached_after_the_entry_decides() {
         // A long from 100, stop 95, target 110, entered on bar 0.
         let bars = [
-            bar(99.0, 101.0, 100.0), // the entry bar: not examined even though it dips under 100
+            bar(99.0, 101.0, 100.0), // the entry bar: it reaches neither level
             bar(98.0, 104.0, 103.0),
             bar(100.0, 111.0, 110.0), // reaches the target
             bar(90.0, 100.0, 92.0),   // and later the stop: too late
         ];
         assert_eq!(
-            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 3),
-            Some(Outcome::Target { bar: 2 })
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &bars, 0, 3),
+            Some((Outcome::Target, 2, 110.0))
         );
         // The stop first when the bars say so.
         let falling = [
@@ -570,8 +606,58 @@ mod tests {
             bar(100.0, 112.0, 111.0),
         ];
         assert_eq!(
-            outcome(Side::Long, [100.0, 95.0, 110.0], &falling, 0, 2),
-            Some(Outcome::Stop { bar: 1 })
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &falling, 0, 2),
+            Some((Outcome::Stop, 1, 95.0))
+        );
+    }
+
+    #[test]
+    fn a_level_across_the_entry_from_the_open_is_reached_on_the_entry_bar() {
+        for side in [Side::Long, Side::Short] {
+            let mirror = |price: f64| 100.0 + side.sign() * (price - 100.0);
+            let prices = levels(100.0, mirror(95.0), mirror(110.0));
+            let candle = |open, high, low, close| {
+                let (high, low) = (mirror(high), mirror(low));
+                candle(mirror(open), high.max(low), high.min(low), mirror(close))
+            };
+            // Came to the entry from the winning side and went on through the stop; the target
+            // reached later is too late.
+            let through_stop = [
+                candle(104.0, 105.0, 94.0, 97.0),
+                candle(97.0, 112.0, 96.0, 111.0),
+            ];
+            assert_eq!(
+                outcome(side, prices, &through_stop, 0, 1),
+                Some((Outcome::Stop, 0, mirror(95.0)))
+            );
+            // Came from the losing side and went on to the target.
+            let through_target = [candle(97.0, 111.0, 96.0, 105.0)];
+            assert_eq!(
+                outcome(side, prices, &through_target, 0, 0),
+                Some((Outcome::Target, 0, mirror(110.0)))
+            );
+        }
+    }
+
+    #[test]
+    fn a_level_on_the_open_side_counts_on_the_entry_bar_only_if_the_close_is_past_it() {
+        // Opened above the entry: the high may have come before the entry traded.
+        let unknown = [candle(104.0, 111.0, 99.0, 103.0)];
+        assert_eq!(
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &unknown, 0, 0),
+            Some((Outcome::Open, 0, 103.0))
+        );
+        // Closing past the target, it traded there after the entry.
+        let closed_past = [candle(104.0, 112.0, 99.0, 111.0)];
+        assert_eq!(
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &closed_past, 0, 0),
+            Some((Outcome::Target, 0, 110.0))
+        );
+        // Opened beyond the stop and rose into the entry: that low came first.
+        let from_below = [candle(94.0, 101.0, 93.0, 100.5)];
+        assert_eq!(
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &from_below, 0, 0),
+            Some((Outcome::Open, 0, 100.5))
         );
     }
 
@@ -579,8 +665,8 @@ mod tests {
     fn a_bar_that_reaches_both_counts_as_the_stop() {
         let bars = [bar(99.0, 101.0, 100.0), bar(90.0, 115.0, 100.0)];
         assert_eq!(
-            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 1),
-            Some(Outcome::Stop { bar: 1 })
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &bars, 0, 1),
+            Some((Outcome::Stop, 1, 95.0))
         );
     }
 
@@ -592,13 +678,13 @@ mod tests {
             bar(89.0, 98.0, 90.0),
         ];
         assert_eq!(
-            outcome(Side::Short, [100.0, 105.0, 90.0], &bars, 0, 2),
-            Some(Outcome::Target { bar: 2 })
+            outcome(Side::Short, levels(100.0, 105.0, 90.0), &bars, 0, 2),
+            Some((Outcome::Target, 2, 90.0))
         );
         let rising = [bar(99.0, 101.0, 100.0), bar(99.0, 106.0, 105.0)];
         assert_eq!(
-            outcome(Side::Short, [100.0, 105.0, 90.0], &rising, 0, 1),
-            Some(Outcome::Stop { bar: 1 })
+            outcome(Side::Short, levels(100.0, 105.0, 90.0), &rising, 0, 1),
+            Some((Outcome::Stop, 1, 105.0))
         );
     }
 
@@ -610,11 +696,8 @@ mod tests {
             bar(98.0, 101.0, 99.0),
         ];
         assert_eq!(
-            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 1),
-            Some(Outcome::Open {
-                bar: 1,
-                last: 104.0
-            })
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &bars, 0, 1),
+            Some((Outcome::Open, 1, 104.0))
         );
     }
 
@@ -626,26 +709,23 @@ mod tests {
             bar(100.0, 106.0, 104.5),
         ];
         assert_eq!(
-            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 2),
-            Some(Outcome::Open {
-                bar: 2,
-                last: 104.5
-            })
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &bars, 0, 2),
+            Some((Outcome::Open, 2, 104.5))
         );
         // The right edge of the drawing past the last bar looks no further than the bars go.
         assert_eq!(
-            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 0, 99),
-            Some(Outcome::Open {
-                bar: 2,
-                last: 104.5
-            })
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &bars, 0, 99),
+            Some((Outcome::Open, 2, 104.5))
         );
         // A position drawn in the future has not entered.
         assert_eq!(
-            outcome(Side::Long, [100.0, 95.0, 110.0], &bars, 50, 60),
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &bars, 50, 60),
             None
         );
-        assert_eq!(outcome(Side::Long, [100.0, 95.0, 110.0], &[], 0, 5), None);
+        assert_eq!(
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &[], 0, 5),
+            None
+        );
     }
 
     #[test]
@@ -658,16 +738,15 @@ mod tests {
                 ..bar(99.0, 107.0, close)
             })
             .collect();
-        let read = |span| evaluate(Side::Long, [100.0, 95.0, 110.0], &bars, span);
+        let read = |span| evaluate(Side::Long, levels(100.0, 95.0, 110.0), &bars, span);
         // Edges between two bars take neither of the bars outside them.
         assert_eq!(
             read(96_000..=216_000),
             Some(Evaluation {
                 entry_bar: 1,
-                outcome: Outcome::Open {
-                    bar: 2,
-                    last: 103.0
-                },
+                exit_bar: 2,
+                exit_price: 103.0,
+                outcome: Outcome::Open,
             })
         );
         // No bar opened between the edges.
@@ -688,15 +767,12 @@ mod tests {
             bar(104.0, 120.0, 118.0),
         ];
         assert_eq!(
-            outcome(Side::Long, [100.0, 95.0, 110.0], &all[..3], 0, 10),
-            Some(Outcome::Open {
-                bar: 2,
-                last: 104.5
-            })
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &all[..3], 0, 10),
+            Some((Outcome::Open, 2, 104.5))
         );
         assert_eq!(
-            outcome(Side::Long, [100.0, 95.0, 110.0], &all, 0, 10),
-            Some(Outcome::Target { bar: 3 })
+            outcome(Side::Long, levels(100.0, 95.0, 110.0), &all, 0, 10),
+            Some((Outcome::Target, 3, 110.0))
         );
     }
 

@@ -352,8 +352,10 @@ fn a_position_says_how_it_ended_once_the_bars_have_reached_a_level() {
         middle.text
     );
     assert!(matches!(middle.look, LabelLook::Plate { fill, .. } if fill == options.failure));
-    // The entry bar itself is not examined, nor a bar that is not there yet.
+    // Opened above the entry, the entry bar's high may have come before the entry traded; and a
+    // bar that is not there yet is not read.
     let mut data = flat();
+    data[2].open = 101.0;
     data[2].high = 111.0;
     data[8].high = 111.0;
     let ignored = built_on(
@@ -368,6 +370,23 @@ fn a_position_says_how_it_ended_once_the_bars_have_reached_a_level() {
         "{}",
         ignored.labels[2].text
     );
+    // Its low through the stop did not: the bar fell into the entry first. Nothing is shaded, as
+    // the trade ended on the bar it started on.
+    data[2].low = 94.0;
+    let stopped = built_on(
+        Tool::LongPosition,
+        &[at(2, 100.0), at(5, 110.0), at(5, 95.0)],
+        Tool::LongPosition.default_style(),
+        &data,
+        false,
+    );
+    assert!(
+        stopped.labels[2].text.contains("Closed P&L: -50.00"),
+        "{}",
+        stopped.labels[2].text
+    );
+    assert_eq!(stopped.boxes.len(), 2);
+    assert!(stopped.styled.is_empty());
 }
 
 #[test]
