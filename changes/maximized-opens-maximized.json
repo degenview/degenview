@@ -1,6 +1,6 @@
 [
   {
-    "kind": "fixed",
+    "kind": "fixed-rc",
     "rank": 2,
     "text": {
       "en": "On Windows and macOS, a window you left maximized opens maximized right away instead of opening smaller and then growing.",
