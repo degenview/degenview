@@ -640,9 +640,15 @@ impl DegenViewApp {
     }
 
     /// Opens the Setup Assistant over the window the person last worked in, which comes forward:
-    /// from Settings ▸ About it would otherwise open behind the Settings window.
-    pub(super) fn open_setup_assistant(&self, ctx: &egui::Context) {
+    /// from Settings ▸ About it would otherwise open behind the Settings window. The assistant is
+    /// drawn in a tab window, so with none open (macOS keeps running after the last one closes)
+    /// a new tab opens one for it.
+    pub(super) fn open_setup_assistant(&mut self, ctx: &egui::Context) {
         self.setup.open(ctx);
+        if self.tabs.windows().focused_window().is_none() {
+            self.add_tab(None);
+            ctx.request_repaint();
+        }
         if let Some(window) = self.tabs.windows().focused_window() {
             raise_viewport(ctx, TabWindowHost::viewport_id(window));
         }
