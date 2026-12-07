@@ -30,6 +30,7 @@ pub enum DataSource {
     Gate,
     Mexc,
     Bitvavo,
+    Bitstamp,
     Hyperliquid,
     CoinGecko,
     DexScreener,
@@ -55,6 +56,7 @@ impl DataSource {
             Self::Gate => "Gate.io",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "Bitvavo",
+            Self::Bitstamp => "Bitstamp",
             Self::Hyperliquid => "Hyperliquid",
             Self::CoinGecko => "CoinGecko",
             Self::DexScreener => "DEXScreener",
@@ -81,6 +83,7 @@ impl DataSource {
             Self::Gate => "GATEIO",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "BITVAVO",
+            Self::Bitstamp => "BITSTAMP",
             Self::Hyperliquid => "HYPERLIQUID",
             Self::CoinGecko => "COINGECKO",
             Self::DexScreener => "DEXSCREENER",
@@ -96,7 +99,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 20] = [
+    pub const ALL: [DataSource; 21] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -106,6 +109,7 @@ impl DataSource {
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
+        DataSource::Bitstamp,
         DataSource::Hyperliquid,
         DataSource::CoinGecko,
         DataSource::DexScreener,
@@ -149,6 +153,7 @@ impl DataSource {
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
+            | Self::Bitstamp
             | Self::Hyperliquid => Some(30 * SECOND),
             Self::Alpaca
             | Self::Yahoo
@@ -283,6 +288,7 @@ impl DataSource {
                 | Self::Gate
                 | Self::Mexc
                 | Self::Bitvavo
+                | Self::Bitstamp
                 | Self::Hyperliquid
                 | Self::DexScreener
                 | Self::Alpaca

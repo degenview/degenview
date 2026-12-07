@@ -33,7 +33,7 @@ fn mapped() -> Mappings {
         Match::Exact(market(DataSource::Okx, "ETH-USDT")),
     );
     mappings.found(
-        symbol("BITSTAMP:ETHUSD"),
+        symbol("BITFINEX:ETHUSD"),
         Match::Substitute(market(DataSource::Coinbase, "ETH-USD")),
     );
     mappings.found(symbol("NOPE:XYZ"), Match::Unmatched(Unmatched::Venue));
@@ -353,7 +353,7 @@ fn a_drawing_goes_to_the_chart_that_shows_the_market_it_became() {
         serde_json::json!({}),
     );
     let mut mappings = mapped();
-    // The second chart, BITSTAMP:ETHUSD, opens on Coinbase ETH-USD; so does this symbol.
+    // The second chart, BITFINEX:ETHUSD, opens on Coinbase ETH-USD; so does this symbol.
     mappings.found(
         symbol("KRAKEN:ETHUSD"),
         Match::Substitute(market(DataSource::Coinbase, "ETH-USD")),
