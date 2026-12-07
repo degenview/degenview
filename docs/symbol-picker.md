@@ -84,11 +84,14 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     `TOTAL — Crypto Total Market Cap`, its id `TOTAL`. Typing a ticker (`TOTAL`, `BTCD`) puts the index
     first of its tier, before the markets that carry the name (`rank::is_index_ticker`), as a stock
     named by its ticker leads; `CRYPTOCAP:TOTAL` is the prefix form, read like any served prefix.
-    The market caps are asked before DEXScreener's pools and CoinGecko's coins and count as the market
-    itself for a ticker, an alias or a word of a name (`rank::is_crypto_cap_found`), so a token that
-    carries the name (a pool `TOTAL/USDC`, a coin called `tether`) comes after them; and a DEX pool is
-    no exchange's spot pair of a coin (`coin_has_a_pair`), so it cannot put a coin's ticker before an
-    index's or a share's.
+    An entry of a venue's catalog of indices (these six, Yahoo's stock indices) that the query finds
+    by a ticker, an alias or the start of a word of its name counts as the market itself
+    (`rank::is_catalog_index_found`), and then a token of anyone's (a DEXScreener pool, a CoinGecko
+    coin) comes after the other hits of its tier whichever provider was asked first
+    (`Key::behind_a_catalog_index`): a pool `DOMINANCE/USDC` or a coin called `tether` does not stand
+    before `BTC.D` or `USDT.D`; the exchanges' pairs of a coin still lead. A DEX pool is no exchange's
+    spot pair of a coin (`coin_has_a_pair`), so it cannot put a coin's ticker before an index's or a
+    share's.
     `Scope::includes` says which venues a tab asks, `Scope::shows` which of their hits it lists.
   - **Forex** lists Oanda's and Tiingo's currency pairs, metals and index CFDs and Yahoo's own list of
     currency pairs (`EURUSD=X`), from `market::contract` (found by `EURUSD` too). Yahoo's rows say

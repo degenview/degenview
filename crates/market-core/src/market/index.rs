@@ -135,7 +135,7 @@ impl StockIndex {
 
     /// Whether a search for `needle` (as [`normalize`] writes text) finds this index: the start of
     /// one of its tickers or of its name, or, from three characters, any part of its name.
-    fn is_found_by(&self, needle: &str) -> bool {
+    pub fn is_found_by(&self, needle: &str) -> bool {
         let name = normalize(self.name);
         std::iter::once(self.symbol)
             .chain(self.aliases.iter().copied())
