@@ -140,8 +140,8 @@ Linux needs glibc 2.35 or newer. On an older distro, use the Flatpak.
 <details>
 <summary>Windows notes</summary>
 
-The installer needs no admin rights and keeps your data when you remove it. It is not signed yet,
-so SmartScreen may ask you to approve the first launch.
+The installer needs no admin rights and keeps your data when you remove it. The installer and the app
+are code-signed; SmartScreen may still ask you to approve a release until it is widely downloaded.
 
 </details>
 

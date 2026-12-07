@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "The Windows installer and app are now code-signed.",
+      "de": "Der Windows-Installer und die App sind jetzt codesigniert.",
+      "es": "El instalador y la aplicación para Windows ahora están firmados digitalmente.",
+      "ru": "Установщик и приложение для Windows теперь подписаны цифровой подписью.",
+      "zh": "Windows 安装程序和应用现已进行代码签名。"
+    }
+  }
+]

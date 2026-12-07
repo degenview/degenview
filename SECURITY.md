@@ -23,9 +23,10 @@ immutable GitHub release with a build provenance attestation. Check a download w
 
     gh attestation verify <file> --repo degenview/degenview
 
-macOS builds are also signed with a Developer ID and notarized by Apple. The Windows and Linux
-builds are not code-signed; the attestation and the release's SHA-256 digest are what bind them
-to the workflow run. Details: [docs/agent-guides/releases-updates.md](docs/agent-guides/releases-updates.md).
+macOS builds are also signed with a Developer ID and notarized by Apple, and the Windows executable
+and installer are Authenticode-signed through Azure Artifact Signing. Linux builds are not
+code-signed. The attestation and the release's SHA-256 digest bind every download to the workflow
+run. Details: [docs/agent-guides/releases-updates.md](docs/agent-guides/releases-updates.md).
 
 Dependencies are checked for known vulnerabilities, yanked versions and unexpected sources on every
 pull request (`deny.toml`).

@@ -56,6 +56,12 @@ CloseApplications=yes
 RestartApplications=no
 OutputDir=..\..\dist
 OutputBaseFilename=DegenView-{#Tag}-windows-{#Arch}-setup
+#ifdef Sign
+; The command tools/windows-installer.sh passes as /Srelease signs the uninstaller this setup
+; carries, then the setup itself. degenview.exe is signed before it gets here.
+SignTool=release
+SignedUninstaller=yes
+#endif
 ShowLanguageDialog=auto
 
 [Languages]

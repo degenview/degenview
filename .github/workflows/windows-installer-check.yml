@@ -8,6 +8,7 @@ on:
     paths:
       - "packaging/windows/**"
       - "tools/windows-installer.sh"
+      - "tools/windows-sign*.ps1"
       - ".github/workflows/windows-installer-check.yml"
   workflow_dispatch:
 
@@ -24,6 +25,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The release signs on x64. This runs the setup step as far as it goes without Azure: the pinned
+  # download, its hash, signtool.
+  signing-client:
+    name: Signing client
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install the signing client
+        shell: pwsh
+        env:
+          AZURE_SIGNING_ENDPOINT: https://example.invalid
+          AZURE_SIGNING_ACCOUNT: check
+          AZURE_SIGNING_PROFILE: check
+        run: ./tools/windows-sign-setup.ps1
+
+      - name: The signing script parses
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path tools/windows-sign.ps1), [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { throw ($errors | Out-String) }
+
   installer:
     name: Build, install and uninstall (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
@@ -119,3 +147,35 @@ jobs:
           if (Test-Path -LiteralPath $key) { throw "the uninstall entry is still there" }
           if (-not (Test-Path (Join-Path $data 'keep.txt'))) { throw "uninstall deleted the user's data" }
           Write-Host "Uninstalled; user data kept"
+
+      # The release signs the uninstaller and the installer through Inno Setup. A throwaway
+      # self-signed certificate stands in for Azure and shows that both get a signature.
+      - name: The installer and uninstaller are signed
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=DegenView check' `
+            -CertStoreLocation Cert:\CurrentUser\My
+          $script = Join-Path $env:RUNNER_TEMP 'sign-check.ps1'
+          Set-Content $script @(
+            'param([string]$File)'
+            "`$cert = Get-Item Cert:\CurrentUser\My\$($cert.Thumbprint)"
+            'Set-AuthenticodeSignature -FilePath $File -Certificate $cert -HashAlgorithm SHA256 | Out-Null'
+          )
+          $env:WINDOWS_SIGN_SCRIPT = $script -replace '\\', '/'
+          $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
+          & $bash ./tools/windows-installer.sh v0.0.0-signed stub/degenview.exe $env:ARCH
+          if ($LASTEXITCODE -ne 0) { throw "the signed installer did not build" }
+
+          $setup = Get-Item "dist\DegenView-v0.0.0-signed-windows-$($env:ARCH)-setup.exe"
+          $dir = Join-Path $env:RUNNER_TEMP 'DegenViewSigned'
+          Start-Process -Wait -FilePath $setup.FullName `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir"
+          foreach ($path in @($setup.FullName, "$dir\unins000.exe")) {
+            $signer = (Get-AuthenticodeSignature -LiteralPath $path).SignerCertificate
+            if ($signer.Thumbprint -ne $cert.Thumbprint) { throw "not signed: $path" }
+            Write-Host "signed: $path"
+          }
+          Start-Process -Wait -FilePath "$dir\unins000.exe" `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'

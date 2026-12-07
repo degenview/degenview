@@ -370,29 +370,19 @@ jobs:
           rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notarize.zip" \
             "$RUNNER_TEMP/app.provisionprofile" "$RUNNER_TEMP/helper.provisionprofile"
 
-      # The in-app updater picks this zip by its `-windows-x64.zip` suffix and unpacks
-      # `degenview.exe` from its root (`update::archive::extract_exe`); keep both.
+      # Windows is only compiled here. The `windows` job signs and packages the exe, so the right to
+      # sign never exists in a job that runs the crates' build scripts.
       - name: Build Windows executable
         if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          cargo build --release --locked
-          mkdir -p dist
-          # The built-in fonts are under the SIL OFL, which wants its text to come with them.
-          7z a "dist/DegenView-${RELEASE_TAG}-${{ matrix.name }}.zip" ./target/release/degenview.exe \
-            ./assets/fonts/OFL-JetBrainsMono.txt ./assets/fonts/OFL-NotoSansSymbols2.txt ./assets/fonts/OFL-Inter.txt ./assets/fonts/OFL-NotoSansSC.txt ./assets/fonts/README.md
+        run: cargo build --release --locked
 
-      # A per-user installer around the same exe (packaging/windows/degenview.iss). Its name ends
-      # `-windows-x64-setup.exe`, so the updater, which picks `-windows-x64.zip`, never sees it.
-      - name: Build Windows installer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: runner.os == 'Windows'
-        shell: bash
-        env:
-          MATRIX_NAME: ${{ matrix.name }}
-        run: |
-          choco install innosetup --version "$INNO_SETUP_VERSION" -y --no-progress
-          # `windows-x64` / `windows-arm64`: the part after the dash is the installer's architecture.
-          ./tools/windows-installer.sh "$RELEASE_TAG" target/release/degenview.exe "${MATRIX_NAME#windows-}"
+        with:
+          # Not `DegenView-*`: the release job must never publish the unsigned exe.
+          name: unsigned-${{ matrix.name }}
+          path: target/release/degenview.exe
+          if-no-files-found: error
 
       # The in-app updater picks this tarball by its `-linux-<arch>.tar.gz` suffix and unpacks only
       # `./degenview` from its root (`update::archive::extract_tar_gz_binary`); keep both.
@@ -414,6 +404,88 @@ jobs:
           tar -czf "dist/DegenView-${RELEASE_TAG}-${{ matrix.name }}.tar.gz" -C pkg .
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: runner.os != 'Windows'
+        with:
+          name: DegenView-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  # Signs both Windows executables with Azure Artifact Signing and packages them. x64 for both,
+  # because Microsoft's signing client does not run on Windows on ARM.
+  windows:
+    name: Sign and package ${{ matrix.name }}
+    needs: [verify, build]
+    runs-on: windows-latest
+    environment: release
+    # `id-token` is how Azure knows this job: there is no stored key or password. Azure trusts only
+    # the `release` environment of this repository.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASE_SHA: ${{ needs.verify.outputs.sha }}
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [windows-x64, windows-arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: unsigned-${{ matrix.name }}
+          path: target/release
+
+      # Everything that is downloaded is installed before the Azure login below.
+      - name: Install Inno Setup
+        shell: bash
+        run: choco install innosetup --version "$INNO_SETUP_VERSION" -y --no-progress
+
+      - name: Install the signing client
+        shell: pwsh
+        env:
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+        run: ./tools/windows-sign-setup.ps1
+
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign the executable
+        shell: pwsh
+        run: ./tools/windows-sign.ps1 target/release/degenview.exe
+
+      # The in-app updater picks this zip by its `-windows-x64.zip` suffix and unpacks
+      # `degenview.exe` from its root (`update::archive::extract_exe`); keep both.
+      - name: Zip the executable
+        shell: bash
+        env:
+          MATRIX_NAME: ${{ matrix.name }}
+        run: |
+          mkdir -p dist
+          # The built-in fonts are under the SIL OFL, which wants its text to come with them.
+          7z a "dist/DegenView-${RELEASE_TAG}-${MATRIX_NAME}.zip" ./target/release/degenview.exe \
+            ./assets/fonts/OFL-JetBrainsMono.txt ./assets/fonts/OFL-NotoSansSymbols2.txt ./assets/fonts/OFL-Inter.txt ./assets/fonts/OFL-NotoSansSC.txt ./assets/fonts/README.md
+
+      # A per-user installer around the same exe (packaging/windows/degenview.iss). Its name ends
+      # `-windows-x64-setup.exe`, so the updater, which picks `-windows-x64.zip`, never sees it.
+      - name: Build the signed installer
+        shell: bash
+        env:
+          MATRIX_NAME: ${{ matrix.name }}
+          WINDOWS_SIGN_SCRIPT: tools/windows-sign.ps1
+        run: |
+          # `windows-x64` / `windows-arm64`: the part after the dash is the installer's architecture.
+          ./tools/windows-installer.sh "$RELEASE_TAG" target/release/degenview.exe "${MATRIX_NAME#windows-}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: DegenView-${{ matrix.name }}
           path: dist/*
@@ -421,7 +493,7 @@ jobs:
 
   release:
     name: Publish release
-    needs: [verify, build, flatpak]
+    needs: [verify, build, windows, flatpak]
     runs-on: ubuntu-latest
     environment: release
     # The only job that can write to the repository. `id-token` and `attestations` are for the
@@ -495,7 +567,7 @@ jobs:
             echo "| Linux (Flatpak) | x64 | [DegenView-${RELEASE_TAG}-linux-x64.flatpak](${base}/DegenView-${RELEASE_TAG}-linux-x64.flatpak) |"
             echo "| Linux (Flatpak) | arm64 | [DegenView-${RELEASE_TAG}-linux-arm64.flatpak](${base}/DegenView-${RELEASE_TAG}-linux-arm64.flatpak) |"
             echo
-            echo "The macOS builds are signed with a Developer ID and notarized by Apple. The Windows installer and executable are unsigned; Windows SmartScreen may ask you to approve them on first launch."
+            echo "The macOS builds are signed with a Developer ID and notarized by Apple. The Windows installer and executable are code-signed; Windows SmartScreen may still ask you to approve a new release until it is widely downloaded."
           } > notes.md
           cat notes.md
           # GitHub refuses a longer body, and only once the release is being published.
