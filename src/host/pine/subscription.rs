@@ -23,7 +23,6 @@ use crate::pine::time::bucket::seconds_of;
 use crate::store::Store;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::DataSource;
-use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::{Kline, Timeframe};
 use std::collections::HashMap;
 
@@ -587,6 +586,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
 mod tests {
     use super::*;
     use crate::model::alert::pine::PineAlertState;
+    use degenview_market_core::market::bucket::Grid;
 
     fn bars() -> Vec<Kline> {
         (0..5)
