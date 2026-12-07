@@ -4,7 +4,7 @@
 //! and this draws the rest.
 
 use super::{SetupAction, SetupView, words};
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::setup::StepKey;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, Tone, size};
@@ -73,7 +73,7 @@ fn chips(ui: &mut Ui, step: StepKey, done: bool) {
             kit::status_badge(ui, chip, Tone::Neutral);
         }
         if done {
-            kit::status_badge(ui, tr!("Set up"), Tone::Good);
+            kit::status_badge(ui, tr_c!("setup status", "Set up"), Tone::Good);
         }
     });
 }

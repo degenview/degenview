@@ -2,7 +2,7 @@
 //! from here.
 
 use super::{SetupAction, SetupView, rows, step_page::centered};
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::setup::StepKey;
 use crate::platform;
 use crate::ui::icons::{self, Icon};
@@ -61,7 +61,7 @@ fn row(step: StepKey, view: &SetupView) -> rows::Row {
     if view.done.contains(&step) {
         return rows::Row {
             step,
-            label: tr!("Set up"),
+            label: tr_c!("setup status", "Set up"),
             tone: Tone::Good,
             opens: false,
         };

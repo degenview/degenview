@@ -336,6 +336,11 @@ msgstr ""
 msgid "A faint market name behind the candles. Off."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"A few free keys unlock more markets and features. Every step is optional."
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "A formula, not a single market"
 msgstr ""
@@ -578,6 +583,10 @@ msgstr ""
 msgid "API key saved"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "API keys are never synced"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "API token or key"
 msgstr ""
@@ -596,6 +605,10 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "About this key"
+msgstr ""
+
+#: src/ui/setup/welcome_page.rs
+msgid "About two minutes"
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -1875,11 +1888,6 @@ msgstr ""
 msgid "Ask {size} ({worth})"
 msgstr ""
 
-#: src/ui/tradingview/welcome/mod.rs
-msgid ""
-"Asked only once. Later, choose Import from TradingView in the layout menu."
-msgstr ""
-
 #: src/ui/broker/panel.rs
 msgid "Asking the broker to cancel…"
 msgstr ""
@@ -2063,6 +2071,7 @@ msgid "BUY"
 msgstr ""
 
 #: src/ui/broker/panel.rs
+#: src/ui/setup/mod.rs
 #: src/ui/trade/order_sheet/review.rs
 #: src/ui/tradingview/preview/mod.rs
 #: src/ui/tradingview/result.rs
@@ -2483,6 +2492,10 @@ msgstr ""
 msgid "Bring forward"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Bring layouts, drawings, watchlists and scripts over"
+msgstr ""
+
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Bring to Front"
 msgstr ""
@@ -2495,6 +2508,7 @@ msgstr ""
 msgid "Bring to front"
 msgstr ""
 
+#: src/ui/setup/step_page.rs
 #: src/ui/tradingview/welcome/mod.rs
 msgid "Bring your TradingView setup with you"
 msgstr ""
@@ -3021,6 +3035,10 @@ msgstr ""
 msgid "Change any color it paints, with the editor beside you."
 msgstr ""
 
+#: src/ui/setup/welcome_page.rs
+msgid "Change anything later in Settings"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Change in ticks"
 msgstr ""
@@ -3335,6 +3353,7 @@ msgid ""
 "home folder. Press Ctrl+H to see hidden folders."
 msgstr ""
 
+#: src/ui/setup/mod.rs
 #: src/ui/tradingview/welcome/mod.rs
 msgid "Choose What to Import"
 msgstr ""
@@ -3627,6 +3646,7 @@ msgstr ""
 #: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
 #: src/ui/paper/tables.rs
+#: src/ui/setup/mod.rs
 #: src/ui/snapshot_studio/window/mod.rs
 #: src/ui/tradingview/done.rs
 #: src/ui/window/chrome.rs
@@ -3901,6 +3921,14 @@ msgid ""
 "Company filings come from the SEC, which asks for your email address first."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Company filings in the Financials window"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Company search by name, dividends and splits"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/mod.rs
 #: src/ui/chart/symbol_picker/detail/action.rs
@@ -4110,6 +4138,7 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/toolbar.rs
 #: src/ui/portfolio/tab/mod.rs
+#: src/ui/setup/mod.rs
 msgid "Continue"
 msgstr ""
 
@@ -4356,7 +4385,7 @@ msgstr ""
 msgid "Could not act on that choice: {error}"
 msgstr ""
 
-#: src/host/settings/mod.rs
+#: src/host/settings/forms.rs
 msgid "Could not clear them: {error}"
 msgstr ""
 
@@ -4501,6 +4530,7 @@ msgstr ""
 msgid "Could not save the language: {error}"
 msgstr ""
 
+#: src/host/settings/forms.rs
 #: src/host/settings/mod.rs
 msgid "Could not save the settings: {error}"
 msgstr ""
@@ -5147,10 +5177,6 @@ msgid ""
 "restart. It keeps trying in the background."
 msgstr ""
 
-#: src/ui/tradingview/welcome/mod.rs
-msgid "DegenView found it on this computer. You choose what comes over."
-msgstr ""
-
 #: src/service/update/install/mod.rs
 msgid ""
 "DegenView is missing from {target} and the previous version is in {old}. Move "
@@ -5474,6 +5500,10 @@ msgid ""
 "key."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Describe a change and the assistant edits your Pine script"
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
 msgstr ""
@@ -5704,6 +5734,7 @@ msgstr ""
 #: src/ui/portfolio/sheets.rs
 #: src/ui/settings/mcp/credentials.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
+#: src/ui/setup/mod.rs
 #: src/ui/tradingview/done.rs
 #: src/ui/watchlist/sidebar/modals.rs
 msgid "Done"
@@ -6105,6 +6136,14 @@ msgid ""
 " account or key is needed."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Earnings dates and filings"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Earnings dates for US stocks, marked on the chart"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Earnings yield"
 msgstr ""
@@ -6128,6 +6167,10 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Edit Expression"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Edit Pine scripts by describing the change"
 msgstr ""
 
 #: src/ui/alert/editor.rs
@@ -6634,6 +6677,10 @@ msgstr ""
 msgid "Everything held except {currency}, at the latest prices"
 msgstr ""
 
+#: src/ui/setup/finish_page.rs
+msgid "Everything is ready."
+msgstr ""
+
 #: src/ui/fundamentals/event_popover.rs
 #: src/ui/fundamentals/financials/dividends.rs
 #: src/ui/fundamentals/financials/overview.rs
@@ -6866,6 +6913,10 @@ msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Fear"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Fear and Greed and Altcoin Season charts"
 msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
@@ -7185,6 +7236,15 @@ msgstr ""
 msgid "Fine-tune how frames are queued. Most people can leave these alone."
 msgstr ""
 
+#: src/platform.rs
+msgid ""
+"Finish the rest any time from Help ▸ Setup Assistant… or in Settings."
+msgstr ""
+
+#: src/platform.rs
+msgid "Finish the rest any time from Settings ▸ About."
+msgstr ""
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Finished — the script ran to the end of the bars"
 msgstr ""
@@ -7372,6 +7432,22 @@ msgstr ""
 msgid "Forex"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Forex history kept on this computer"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals and index CFDs from Oanda"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals and index CFDs, live and with history"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Forex, metals and index CFDs"
+msgstr ""
+
 #: src/ui/settings/snapshots.rs
 msgid "Forget"
 msgstr ""
@@ -7388,6 +7464,14 @@ msgstr ""
 msgid "Forward split"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Free Basic plan"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Free account"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Free cash flow"
 msgstr ""
@@ -7398,6 +7482,26 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Free cash flow yield"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Free plan"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Free practice account"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Free with a local server"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Free with your Apple Account"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Free, no account"
 msgstr ""
 
 #: src/ui/fundamentals/financials/dividends.rs
@@ -7528,6 +7632,10 @@ msgstr ""
 #: src/ui/settings/ai.rs
 #: src/ui/settings/api_keys.rs
 msgid "Get API Key"
+msgstr ""
+
+#: src/ui/setup/mod.rs
+msgid "Get Started"
 msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
@@ -7931,6 +8039,10 @@ msgstr ""
 msgid "High/Low"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Higher request limits with a free Basic plan key"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Highlighter"
 msgstr ""
@@ -8002,6 +8114,10 @@ msgstr ""
 
 #: src/ui/settings/tiingo.rs
 msgid "History is kept on this computer"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "History kept on this computer, within the free plan's limits"
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
@@ -8352,6 +8468,7 @@ msgstr ""
 msgid "Import from CoinMarketCap…"
 msgstr ""
 
+#: src/ui/setup/words.rs
 #: src/ui/tradingview/mod.rs
 msgid "Import from TradingView"
 msgstr ""
@@ -8893,6 +9010,18 @@ msgstr ""
 msgid "Keys saved"
 msgstr ""
 
+#: src/platform.rs
+msgid "Keys stay in Windows Credential Manager"
+msgstr ""
+
+#: src/platform.rs
+msgid "Keys stay in secure storage"
+msgstr ""
+
+#: src/platform.rs
+msgid "Keys stay in your Keychain"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "Keywords"
 msgstr ""
@@ -9086,6 +9215,7 @@ msgstr ""
 msgid "Layouts"
 msgstr ""
 
+#: src/ui/setup/words.rs
 #: src/ui/tradingview/mod.rs
 #: src/ui/tradingview/welcome/mod.rs
 msgid ""
@@ -9494,6 +9624,12 @@ msgstr ""
 #: src/ui/portfolio/empty.rs
 #: src/ui/portfolio/tab/mod.rs
 msgid "Live market value"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"Live quotes and candles for US stocks and ETFs from an official feed, with "
+"years of intraday history"
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -9947,6 +10083,10 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Market orders, changing an order and Cancel all always ask."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Market sentiment charts"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -10800,10 +10940,6 @@ msgstr ""
 msgid "No Symbols"
 msgstr ""
 
-#: src/ui/tradingview/welcome/mod.rs
-msgid "No Thanks"
-msgstr ""
-
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
@@ -11256,6 +11392,7 @@ msgid "None saved yet"
 msgstr ""
 
 #: src/ui/settings/sync.rs
+#: src/ui/setup/mod.rs
 msgid "Not Now"
 msgstr ""
 
@@ -11348,8 +11485,8 @@ msgstr ""
 msgid "Not meaningful"
 msgstr ""
 
-#: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; try an Alpaca key"
+#: src/ui/setup/finish_page.rs
+msgid "Not now"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -11516,6 +11653,7 @@ msgstr ""
 msgid "Nothing profiled yet"
 msgstr ""
 
+#: src/ui/setup/step_page.rs
 #: src/ui/tradingview/welcome/mod.rs
 msgid "Nothing replaced"
 msgstr ""
@@ -11663,6 +11801,12 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Oanda refused your access token. Check it in Settings"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"Oanda's markets need an account ID and an access token. A practice account "
+"works."
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -12061,6 +12205,10 @@ msgid ""
 "else the last one."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "OpenAI, Anthropic or a server of your own"
+msgstr ""
+
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
 msgstr ""
@@ -12075,6 +12223,10 @@ msgstr ""
 msgid ""
 "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
 "server on this computer."
+msgstr ""
+
+#: src/ui/settings/about.rs
+msgid "Open…"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -12094,6 +12246,7 @@ msgid "Operators"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
+#: src/ui/setup/words.rs
 #: src/ui/trade/order_sheet/form.rs
 #: src/ui/webhook/editor.rs
 msgid "Optional"
@@ -12211,10 +12364,6 @@ msgstr ""
 msgid "Other exchange"
 msgstr ""
 
-#: src/ui/tradingview/choose/symbols.rs
-msgid "Other provider"
-msgstr ""
-
 #: src/ui/alert/script_list.rs
 msgid "Other symbol on chart"
 msgstr ""
@@ -12323,6 +12472,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Page {page} of {pages}"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Paid usage"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -12698,6 +12851,12 @@ msgstr ""
 msgid "Pine Studio"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"Pine Studio's assistant uses a model you choose, with your own key. OpenAI and"
+" Anthropic bill your usage; a local OpenAI-compatible server is free."
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"
@@ -12935,6 +13094,10 @@ msgstr ""
 msgid "Portfolio · {scope}"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Portfolios and paper-trading accounts too"
+msgstr ""
+
 #: src/model/chart/snapshot/studio.rs
 msgid "Portion"
 msgstr ""
@@ -13070,6 +13233,8 @@ msgstr ""
 msgid "Preview Chart"
 msgstr ""
 
+#: src/ui/setup/step_page.rs
+#: src/ui/setup/words.rs
 #: src/ui/tradingview/welcome/mod.rs
 msgid "Preview first"
 msgstr ""
@@ -13563,6 +13728,7 @@ msgstr[1] ""
 msgid "Read {name}'s instructions"
 msgstr ""
 
+#: src/ui/setup/step_page.rs
 #: src/ui/tradingview/result.rs
 #: src/ui/tradingview/welcome/mod.rs
 msgid "Reading TradingView’s data…"
@@ -14609,6 +14775,10 @@ msgstr ""
 msgid "Review changes"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Review what is set up and finish the rest. Every step is optional."
+msgstr ""
+
 #: src/ui/portfolio/import_preview.rs
 msgid "Review what will be added to your portfolio."
 msgstr ""
@@ -14941,7 +15111,7 @@ msgstr ""
 msgid "Saved"
 msgstr ""
 
-#: src/host/settings/mod.rs
+#: src/host/settings/forms.rs
 msgid "Saved conversations cleared."
 msgstr ""
 
@@ -15549,6 +15719,12 @@ msgstr ""
 msgid "Sent to {provider}  ·  {context}"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"Sentiment charts such as Fear and Greed and Altcoin Season come from "
+"CoinMarketCap. They work without a key; a free one raises the request limits."
+msgstr ""
+
 #: src/ui/chart/indicator_picker/sections.rs
 msgid "Separate pane"
 msgstr ""
@@ -15583,6 +15759,10 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Set Flag"
+msgstr ""
+
+#: src/ui/setup/mod.rs
+msgid "Set Up Later"
 msgstr ""
 
 #: src/ui/alert/editor.rs
@@ -15657,6 +15837,15 @@ msgstr ""
 #: src/ui/chart/settings/scripts/rows.rs
 #: src/ui/drawing/layer/menu.rs
 msgid "Settings…"
+msgstr ""
+
+#: src/ui/settings/about.rs
+#: src/ui/setup/words.rs
+msgid "Setup Assistant"
+msgstr ""
+
+#: src/native_bridge.rs
+msgid "Setup Assistant…"
 msgstr ""
 
 #: src/ui/settings/provider_card.rs
@@ -16034,6 +16223,10 @@ msgstr ""
 msgid "Simulation"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Since you last went through setup, DegenView added these."
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Sine line"
 msgstr ""
@@ -16067,6 +16260,7 @@ msgid "Size in price units"
 msgstr ""
 
 #: src/ui/kit/matching.rs
+#: src/ui/setup/mod.rs
 msgid "Skip"
 msgstr ""
 
@@ -16079,6 +16273,7 @@ msgid "Skip the proxy"
 msgstr ""
 
 #: src/ui/kit/matching.rs
+#: src/ui/setup/finish_page.rs
 #: src/ui/watchlist/sidebar/modals.rs
 msgid "Skipped"
 msgstr ""
@@ -16155,6 +16350,10 @@ msgstr ""
 
 #: src/ui/market_flow/flow.rs
 msgid "Some venues were not connected for all of it."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Something New to Set Up"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -16438,6 +16637,10 @@ msgstr ""
 msgid "Step over: run this statement and stop at the next one"
 msgstr ""
 
+#: src/ui/setup/progress.rs
+msgid "Step {at} of {of}"
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Step {number} of {count}"
 msgstr ""
@@ -16485,6 +16688,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Stocks could not be searched"
+msgstr ""
+
+#: src/ui/tradingview/words.rs
+msgid "Stocks need an Alpaca key (Settings)"
 msgstr ""
 
 #: src/ui/drawing/layer/forecast_shapes.rs
@@ -16691,6 +16898,10 @@ msgstr ""
 #: src/ui/portfolio/asset_picker.rs
 #: src/ui/workspace/empty_state/tabs.rs
 msgid "Suggestions"
+msgstr ""
+
+#: src/ui/setup/progress.rs
+msgid "Summary"
 msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
@@ -17186,6 +17397,12 @@ msgstr ""
 msgid ""
 "The Keychain key was replaced but the saved MCP state could not be cleared. "
 "Choose Reset MCP Access again."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"The SEC asks automated requests to say who to write to. Your email goes to "
+"sec.gov and nowhere else."
 msgstr ""
 
 #: src/ui/fundamentals/message.rs
@@ -17957,6 +18174,10 @@ msgstr ""
 msgid "The same prices, written the way this chart will show them."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "The same setup on every Mac"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "The same size, different candles."
 msgstr ""
@@ -18714,6 +18935,13 @@ msgstr ""
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView keeps "
+"the history it downloads on this computer, so it stays within the plan's "
+"limits."
+msgstr ""
+
 #: src/model/chart/table.rs
 #: src/pine_studio/debug/panel/bar_break.rs
 #: src/pine_studio/profiler/marks.rs
@@ -18983,6 +19211,7 @@ msgstr ""
 msgid "Trading settings"
 msgstr ""
 
+#: src/ui/setup/step_page.rs
 #: src/ui/tradingview/welcome/mod.rs
 msgid "TradingView unchanged"
 msgstr ""
@@ -19248,8 +19477,18 @@ msgstr ""
 msgid "US regular hours"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca, which asks every app for an API key. A free "
+"account is enough. Without one, stock charts use Yahoo Finance."
+msgstr ""
+
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "US stocks and ETFs"
 msgstr ""
 
 #: src/model/session_stats/mod.rs
@@ -20027,6 +20266,11 @@ msgid ""
 " paper-trading accounts and preferences."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"Watchlists, layouts, drawings, templates and scripts, the same on every Mac"
+msgstr ""
+
 #: src/ui/chart/settings/canvas.rs
 msgid "Watermark"
 msgstr ""
@@ -20135,6 +20379,10 @@ msgid ""
 "needs volume."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Welcome to DegenView"
+msgstr ""
+
 #: src/ui/settings/appearance.rs
 msgid ""
 "What a chart tab shows. The layout name and the price follow the tab's focused"
@@ -20197,6 +20445,10 @@ msgstr ""
 
 #: src/ui/webhook/editor.rs
 msgid "What will be requested, with the secret hidden"
+msgstr ""
+
+#: src/ui/setup/step_page.rs
+msgid "What you get"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -20328,13 +20580,6 @@ msgstr ""
 msgid "Win rate"
 msgstr ""
 
-#: src/ui/tradingview/choose/symbols.rs
-msgid ""
-"Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs "
-"none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed "
-"instead."
-msgstr ""
-
 #: src/ui/portfolio/cmc_import.rs
 msgid "Won’t be imported"
 msgstr ""
@@ -20350,6 +20595,10 @@ msgstr ""
 #: src/ui/trade/order_sheet/open_orders.rs
 #: src/ui/trade/tables.rs
 msgid "Working orders rest here until they fill or are cancelled."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Works with a free practice account"
 msgstr ""
 
 #: src/ui/portfolio/overview/summary.rs
@@ -20569,6 +20818,10 @@ msgstr ""
 msgid "Yours"
 msgstr ""
 
+#: src/ui/setup/finish_page.rs
+msgid "You’re All Set"
+msgstr ""
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Zero takes it from the two anchors."
 msgstr ""
@@ -20777,6 +21030,12 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "iCloud Sync isn't available"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"iCloud Sync uses your Apple Account and your own iCloud storage, so there is "
+"nothing else to sign up for."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -21921,6 +22180,12 @@ msgid_plural "{count} sells"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/setup/progress.rs
+msgid "{count} set up"
+msgid_plural "{count} set up"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "{count} shown"
 msgid_plural "{count} shown"
@@ -22907,6 +23172,18 @@ msgstr ""
 msgid "{standing}, Qty: {quantity}"
 msgstr ""
 
+#: src/ui/setup/progress.rs
+msgid "{step}: not set up"
+msgstr ""
+
+#: src/ui/setup/progress.rs
+msgid "{step}: set up"
+msgstr ""
+
+#: src/ui/setup/progress.rs
+msgid "{step}: skipped"
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "{stored} The script is sent to the provider you pick."
 msgstr ""
@@ -23868,6 +24145,13 @@ msgstr ""
 #: src/pine_studio/ai/review_view.rs
 msgctxt "select changes"
 msgid "None"
+msgstr ""
+
+#: src/ui/setup/finish_page.rs
+#: src/ui/setup/step_page.rs
+#: src/ui/setup/welcome_page.rs
+msgctxt "setup status"
+msgid "Set up"
 msgstr ""
 
 #: src/model/broker/ticket.rs

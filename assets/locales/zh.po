@@ -87,6 +87,246 @@ msgstr "Tiingo 品种的写法如 EURUSD 或 XAUUSD"
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
 msgstr "biquote 市场的写法如 EURUSD、US500 或 AAPL"
 
+#: src/ui/setup/words.rs
+msgid "A few free keys unlock more markets and features. Every step is optional."
+msgstr "几个免费密钥即可解锁更多市场和功能。每一步都是可选的。"
+
+#: src/ui/setup/words.rs
+msgid "API keys are never synced"
+msgstr "API 密钥绝不会被同步"
+
+#: src/ui/setup/welcome_page.rs
+msgid "About two minutes"
+msgstr "大约两分钟"
+
+#: src/ui/setup/words.rs
+msgid "Bring layouts, drawings, watchlists and scripts over"
+msgstr "带入布局、绘图、自选列表和脚本"
+
+#: src/ui/setup/welcome_page.rs
+msgid "Change anything later in Settings"
+msgstr "之后都能在设置中更改"
+
+#: src/ui/setup/words.rs
+msgid "Company filings in the Financials window"
+msgstr "公司申报文件显示在“财务数据”窗口中"
+
+#: src/ui/setup/words.rs
+msgid "Company search by name, dividends and splits"
+msgstr "按名称搜索公司，查看股息和拆股"
+
+#: src/ui/setup/words.rs
+msgid "Describe a change and the assistant edits your Pine script"
+msgstr "描述想要的更改，助手就会编辑你的 Pine 脚本"
+
+#: src/ui/setup/words.rs
+msgid "Earnings dates and filings"
+msgstr "财报日期和申报文件"
+
+#: src/ui/setup/words.rs
+msgid "Earnings dates for US stocks, marked on the chart"
+msgstr "美股财报日期会标注在图表上"
+
+#: src/ui/setup/words.rs
+msgid "Edit Pine scripts by describing the change"
+msgstr "通过描述更改来编辑 Pine 脚本"
+
+#: src/ui/setup/finish_page.rs
+msgid "Everything is ready."
+msgstr "一切就绪。"
+
+#: src/ui/setup/words.rs
+msgid "Fear and Greed and Altcoin Season charts"
+msgstr "恐惧与贪婪指数和山寨币季图表"
+
+#: src/platform.rs
+msgid "Finish the rest any time from Help ▸ Setup Assistant… or in Settings."
+msgstr "其余步骤可随时通过“帮助 ▸ 设置助手…”或在设置中完成。"
+
+#: src/platform.rs
+msgid "Finish the rest any time from Settings ▸ About."
+msgstr "其余步骤可随时在“设置 ▸ 关于”中完成。"
+
+#: src/ui/setup/words.rs
+msgid "Forex history kept on this computer"
+msgstr "外汇历史数据保存在这台电脑上"
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals and index CFDs from Oanda"
+msgstr "来自 Oanda 的货币对、金属和指数差价合约"
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals and index CFDs, live and with history"
+msgstr "货币对、金属和指数差价合约，含实时行情和历史数据"
+
+#: src/ui/setup/words.rs
+msgid "Forex, metals and index CFDs"
+msgstr "外汇、金属和指数差价合约"
+
+#: src/ui/setup/words.rs
+msgid "Free Basic plan"
+msgstr "免费 Basic 套餐"
+
+#: src/ui/setup/words.rs
+msgid "Free account"
+msgstr "免费账户"
+
+#: src/ui/setup/words.rs
+msgid "Free plan"
+msgstr "免费套餐"
+
+#: src/ui/setup/words.rs
+msgid "Free practice account"
+msgstr "免费模拟账户"
+
+#: src/ui/setup/words.rs
+msgid "Free with a local server"
+msgstr "使用本地服务器则免费"
+
+#: src/ui/setup/words.rs
+msgid "Free with your Apple Account"
+msgstr "使用你的 Apple 账户即可免费"
+
+#: src/ui/setup/words.rs
+msgid "Free, no account"
+msgstr "免费，无需账户"
+
+#: src/ui/setup/mod.rs
+msgid "Get Started"
+msgstr "开始"
+
+#: src/ui/setup/words.rs
+msgid "Higher request limits with a free Basic plan key"
+msgstr "使用免费 Basic 套餐的密钥可获得更高的请求限额"
+
+#: src/ui/setup/words.rs
+msgid "History kept on this computer, within the free plan's limits"
+msgstr "历史数据保存在这台电脑上，不超出免费套餐的限额"
+
+#: src/platform.rs
+msgid "Keys stay in Windows Credential Manager"
+msgstr "密钥保存在 Windows 凭据管理器中"
+
+#: src/platform.rs
+msgid "Keys stay in secure storage"
+msgstr "密钥保存在安全存储中"
+
+#: src/platform.rs
+msgid "Keys stay in your Keychain"
+msgstr "密钥保存在你的钥匙串中"
+
+#: src/ui/setup/words.rs
+msgid "Live quotes and candles for US stocks and ETFs from an official feed, with years of intraday history"
+msgstr "来自官方数据源的美股和 ETF 实时报价与 K 线，附带多年日内历史数据"
+
+#: src/ui/setup/words.rs
+msgid "Market sentiment charts"
+msgstr "市场情绪图表"
+
+#: src/ui/setup/finish_page.rs
+msgid "Not now"
+msgstr "暂不"
+
+#: src/ui/setup/words.rs
+msgid "Oanda's markets need an account ID and an access token. A practice account works."
+msgstr "Oanda 的市场需要账户 ID 和访问令牌。模拟账户即可。"
+
+#: src/ui/setup/words.rs
+msgid "OpenAI, Anthropic or a server of your own"
+msgstr "OpenAI、Anthropic，或你自己的服务器"
+
+#: src/ui/settings/about.rs
+msgid "Open…"
+msgstr "打开…"
+
+#: src/ui/setup/words.rs
+msgid "Paid usage"
+msgstr "按用量付费"
+
+#: src/ui/setup/words.rs
+msgid "Pine Studio's assistant uses a model you choose, with your own key. OpenAI and Anthropic bill your usage; a local OpenAI-compatible server is free."
+msgstr "Pine Studio 的助手使用你选择的模型和你自己的密钥。OpenAI 和 Anthropic 按用量计费；本地的 OpenAI 兼容服务器则免费。"
+
+#: src/ui/setup/words.rs
+msgid "Portfolios and paper-trading accounts too"
+msgstr "投资组合和模拟交易账户也会同步"
+
+#: src/ui/setup/words.rs
+msgid "Review what is set up and finish the rest. Every step is optional."
+msgstr "查看已设置的内容，并完成其余步骤。每一步都是可选的。"
+
+#: src/ui/setup/words.rs
+msgid "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
+msgstr "恐惧与贪婪指数、山寨币季等情绪图表来自 CoinMarketCap。无需密钥也能使用；免费密钥可提高请求限额。"
+
+#: src/ui/setup/mod.rs
+msgid "Set Up Later"
+msgstr "稍后设置"
+
+#: src/ui/settings/about.rs src/ui/setup/words.rs
+msgid "Setup Assistant"
+msgstr "设置助手"
+
+#: src/native_bridge.rs
+msgid "Setup Assistant…"
+msgstr "设置助手…"
+
+#: src/ui/setup/words.rs
+msgid "Since you last went through setup, DegenView added these."
+msgstr "自你上次完成设置后，DegenView 新增了这些内容。"
+
+#: src/ui/setup/words.rs
+msgid "Something New to Set Up"
+msgstr "有新内容可设置"
+
+#: src/ui/setup/progress.rs
+msgid "Step {at} of {of}"
+msgstr "第 {at} 步，共 {of} 步"
+
+#: src/ui/setup/progress.rs
+msgid "Summary"
+msgstr "概览"
+
+#: src/ui/setup/words.rs
+msgid "The SEC asks automated requests to say who to write to. Your email goes to sec.gov and nowhere else."
+msgstr "美国证监会要求自动化请求注明联系方式。你的邮箱只会发送给 sec.gov，不会发给其他任何地方。"
+
+#: src/ui/setup/words.rs
+msgid "The same setup on every Mac"
+msgstr "每台 Mac 上的设置保持一致"
+
+#: src/ui/setup/words.rs
+msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView keeps the history it downloads on this computer, so it stays within the plan's limits."
+msgstr "Tiingo 的免费套餐涵盖货币对、金属和指数差价合约。DegenView 会把下载的历史数据保存在这台电脑上，因此不会超出套餐的限额。"
+
+#: src/ui/setup/words.rs
+msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
+msgstr "美股数据来自 Alpaca，它要求每个应用提供 API 密钥。免费账户即可。没有密钥时，股票图表会使用 Yahoo Finance。"
+
+#: src/ui/setup/words.rs
+msgid "US stocks and ETFs"
+msgstr "美股和 ETF"
+
+#: src/ui/setup/words.rs
+msgid "Watchlists, layouts, drawings, templates and scripts, the same on every Mac"
+msgstr "自选列表、布局、绘图、模板和脚本在每台 Mac 上保持一致"
+
+#: src/ui/setup/words.rs
+msgid "Welcome to DegenView"
+msgstr "欢迎使用 DegenView"
+
+#: src/ui/setup/step_page.rs
+msgid "What you get"
+msgstr "你将获得"
+
+#: src/ui/setup/words.rs
+msgid "Works with a free practice account"
+msgstr "免费模拟账户即可使用"
+
+#: src/ui/setup/finish_page.rs
+msgid "You’re All Set"
+msgstr "设置完成"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "“fontFamily”不是可用的字体名称。"
@@ -1690,10 +1930,6 @@ msgstr "卖价 {price}"
 #: src/ui/market_flow/book/ladder.rs
 msgid "Ask {size} ({worth})"
 msgstr "卖价挂单 {size}（{worth}）"
-
-#: src/ui/tradingview/offer/mod.rs
-msgid "Asked only once. Later, choose Import from TradingView in the layout menu."
-msgstr "此提示只出现一次。以后可在布局菜单中选择“从 TradingView 导入”。"
 
 #: src/ui/broker/panel.rs
 msgid "Asking the broker to cancel…"
@@ -4558,10 +4794,6 @@ msgstr "DegenView 找不到可用于缓存的文件夹，因此两次启动之�
 #: src/app/window.rs
 msgid "DegenView couldn’t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."
 msgstr "DegenView 无法保存当前打开的标签页，重新启动后它们可能不会重新打开。DegenView 会在后台继续尝试。"
-
-#: src/ui/tradingview/offer/mod.rs
-msgid "DegenView found it on this computer. You choose what comes over."
-msgstr "DegenView 在此电脑上找到了它。导入内容由您选择。"
 
 #: src/service/update/install/mod.rs
 msgid "DegenView is missing from {target} and the previous version is in {old}. Move it back, then try the update again."
@@ -7846,6 +8078,10 @@ msgstr "布局名称"
 msgid "Layout name only"
 msgstr "仅布局名称"
 
+#: src/ui/setup/words.rs
+msgid "iCloud Sync uses your Apple Account and your own iCloud storage, so there is nothing else to sign up for."
+msgstr "iCloud 同步使用你的 Apple 账户和你自己的 iCloud 存储空间，无需再注册其他任何服务。"
+
 #: src/model/tab/title.rs
 msgid "stale"
 msgstr "已过时"
@@ -9379,10 +9615,6 @@ msgstr "无分组"
 #: src/ui/watchlist/sidebar/content.rs
 msgid "No Symbols"
 msgstr "没有标的"
-
-#: src/ui/tradingview/offer.rs
-msgid "No Thanks"
-msgstr "不用了"
 
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
@@ -13558,6 +13790,11 @@ msgstr "设置价位以创建提醒。"
 #: src/model/alert/pine.rs
 msgid "Set by script"
 msgstr "由脚本设定"
+
+#: src/ui/setup/finish_page.rs src/ui/setup/step_page.rs src/ui/setup/welcome_page.rs
+msgctxt "setup status"
+msgid "Set up"
+msgstr "已设置"
 
 #: src/ui/settings/brokers.rs src/ui/settings/provider_card.rs
 msgid "Set up"
@@ -18941,6 +19178,11 @@ msgid "{count} sell"
 msgid_plural "{count} sells"
 msgstr[0] "{count} 笔卖出"
 
+#: src/ui/setup/progress.rs
+msgid "{count} set up"
+msgid_plural "{count} set up"
+msgstr[0] "已设置 {count} 项"
+
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "{count} shown"
 msgid_plural "{count} shown"
@@ -19799,6 +20041,18 @@ msgstr "已达到 {source} 的速率限制 · 显示上次结果"
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "{standing}, Qty: {quantity}"
 msgstr "{standing}，数量：{quantity}"
+
+#: src/ui/setup/progress.rs
+msgid "{step}: not set up"
+msgstr "{step}：未设置"
+
+#: src/ui/setup/progress.rs
+msgid "{step}: set up"
+msgstr "{step}：已设置"
+
+#: src/ui/setup/progress.rs
+msgid "{step}: skipped"
+msgstr "{step}：已跳过"
 
 #: src/pine_studio/ai/panel.rs
 msgid "{stored} The script is sent to the provider you pick."

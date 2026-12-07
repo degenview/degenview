@@ -87,6 +87,246 @@ msgstr "Los instrumentos de Tiingo se escriben como EURUSD o XAUUSD"
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
 msgstr "Los mercados de biquote se escriben como EURUSD, US500 o AAPL"
 
+#: src/ui/setup/words.rs
+msgid "A few free keys unlock more markets and features. Every step is optional."
+msgstr "Unas pocas claves gratuitas desbloquean más mercados y funciones. Todos los pasos son opcionales."
+
+#: src/ui/setup/words.rs
+msgid "API keys are never synced"
+msgstr "Las claves de API nunca se sincronizan"
+
+#: src/ui/setup/welcome_page.rs
+msgid "About two minutes"
+msgstr "Unos dos minutos"
+
+#: src/ui/setup/words.rs
+msgid "Bring layouts, drawings, watchlists and scripts over"
+msgstr "Trae tus diseños, dibujos, listas de seguimiento y scripts"
+
+#: src/ui/setup/welcome_page.rs
+msgid "Change anything later in Settings"
+msgstr "Todo se puede cambiar después en Ajustes"
+
+#: src/ui/setup/words.rs
+msgid "Company filings in the Financials window"
+msgstr "Documentos de las empresas en la ventana de datos financieros"
+
+#: src/ui/setup/words.rs
+msgid "Company search by name, dividends and splits"
+msgstr "Búsqueda de empresas por nombre, dividendos y desdoblamientos"
+
+#: src/ui/setup/words.rs
+msgid "Describe a change and the assistant edits your Pine script"
+msgstr "Describe un cambio y el asistente edita tu script de Pine"
+
+#: src/ui/setup/words.rs
+msgid "Earnings dates and filings"
+msgstr "Fechas de resultados y documentos presentados"
+
+#: src/ui/setup/words.rs
+msgid "Earnings dates for US stocks, marked on the chart"
+msgstr "Fechas de resultados de acciones de EE. UU., marcadas en el gráfico"
+
+#: src/ui/setup/words.rs
+msgid "Edit Pine scripts by describing the change"
+msgstr "Edita scripts de Pine describiendo el cambio"
+
+#: src/ui/setup/finish_page.rs
+msgid "Everything is ready."
+msgstr "Todo está listo."
+
+#: src/ui/setup/words.rs
+msgid "Fear and Greed and Altcoin Season charts"
+msgstr "Gráficos de Miedo y codicia y de Temporada de altcoins"
+
+#: src/platform.rs
+msgid "Finish the rest any time from Help ▸ Setup Assistant… or in Settings."
+msgstr "Puedes terminar el resto cuando quieras desde Ayuda ▸ Asistente de configuración… o en Ajustes."
+
+#: src/platform.rs
+msgid "Finish the rest any time from Settings ▸ About."
+msgstr "Puedes terminar el resto cuando quieras desde Ajustes ▸ Acerca de."
+
+#: src/ui/setup/words.rs
+msgid "Forex history kept on this computer"
+msgstr "Historial de divisas guardado en este ordenador"
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals and index CFDs from Oanda"
+msgstr "Pares de divisas, metales y CFD sobre índices de Oanda"
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals and index CFDs, live and with history"
+msgstr "Pares de divisas, metales y CFD sobre índices, en directo y con historial"
+
+#: src/ui/setup/words.rs
+msgid "Forex, metals and index CFDs"
+msgstr "Divisas, metales y CFD sobre índices"
+
+#: src/ui/setup/words.rs
+msgid "Free Basic plan"
+msgstr "Plan Basic gratuito"
+
+#: src/ui/setup/words.rs
+msgid "Free account"
+msgstr "Cuenta gratuita"
+
+#: src/ui/setup/words.rs
+msgid "Free plan"
+msgstr "Plan gratuito"
+
+#: src/ui/setup/words.rs
+msgid "Free practice account"
+msgstr "Cuenta demo gratuita"
+
+#: src/ui/setup/words.rs
+msgid "Free with a local server"
+msgstr "Gratis con un servidor local"
+
+#: src/ui/setup/words.rs
+msgid "Free with your Apple Account"
+msgstr "Gratis con tu cuenta de Apple"
+
+#: src/ui/setup/words.rs
+msgid "Free, no account"
+msgstr "Gratis, sin cuenta"
+
+#: src/ui/setup/mod.rs
+msgid "Get Started"
+msgstr "Empezar"
+
+#: src/ui/setup/words.rs
+msgid "Higher request limits with a free Basic plan key"
+msgstr "Límites de solicitudes más altos con una clave del plan Basic gratuito"
+
+#: src/ui/setup/words.rs
+msgid "History kept on this computer, within the free plan's limits"
+msgstr "Historial guardado en este ordenador, dentro de los límites del plan gratuito"
+
+#: src/platform.rs
+msgid "Keys stay in Windows Credential Manager"
+msgstr "Las claves se quedan en el Administrador de credenciales de Windows"
+
+#: src/platform.rs
+msgid "Keys stay in secure storage"
+msgstr "Las claves se quedan en el almacenamiento seguro"
+
+#: src/platform.rs
+msgid "Keys stay in your Keychain"
+msgstr "Las claves se quedan en tu Llavero"
+
+#: src/ui/setup/words.rs
+msgid "Live quotes and candles for US stocks and ETFs from an official feed, with years of intraday history"
+msgstr "Cotizaciones y velas en directo de acciones y ETF de EE. UU. desde un feed oficial, con años de historial intradía"
+
+#: src/ui/setup/words.rs
+msgid "Market sentiment charts"
+msgstr "Gráficos de sentimiento del mercado"
+
+#: src/ui/setup/finish_page.rs
+msgid "Not now"
+msgstr "Ahora no"
+
+#: src/ui/setup/words.rs
+msgid "Oanda's markets need an account ID and an access token. A practice account works."
+msgstr "Los mercados de Oanda necesitan un ID de cuenta y un token de acceso. Sirve una cuenta demo."
+
+#: src/ui/setup/words.rs
+msgid "OpenAI, Anthropic or a server of your own"
+msgstr "OpenAI, Anthropic o un servidor propio"
+
+#: src/ui/settings/about.rs
+msgid "Open…"
+msgstr "Abrir…"
+
+#: src/ui/setup/words.rs
+msgid "Paid usage"
+msgstr "Uso de pago"
+
+#: src/ui/setup/words.rs
+msgid "Pine Studio's assistant uses a model you choose, with your own key. OpenAI and Anthropic bill your usage; a local OpenAI-compatible server is free."
+msgstr "El asistente de Pine Studio usa un modelo que tú eliges, con tu propia clave. OpenAI y Anthropic cobran por tu uso; un servidor local compatible con OpenAI es gratuito."
+
+#: src/ui/setup/words.rs
+msgid "Portfolios and paper-trading accounts too"
+msgstr "También las carteras y las cuentas de trading simulado"
+
+#: src/ui/setup/words.rs
+msgid "Review what is set up and finish the rest. Every step is optional."
+msgstr "Revisa lo que ya está configurado y termina el resto. Todos los pasos son opcionales."
+
+#: src/ui/setup/words.rs
+msgid "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
+msgstr "Los gráficos de sentimiento, como Miedo y codicia o Temporada de altcoins, vienen de CoinMarketCap. Funcionan sin clave; una gratuita eleva los límites de solicitudes."
+
+#: src/ui/setup/mod.rs
+msgid "Set Up Later"
+msgstr "Configurar más tarde"
+
+#: src/ui/settings/about.rs src/ui/setup/words.rs
+msgid "Setup Assistant"
+msgstr "Asistente de configuración"
+
+#: src/native_bridge.rs
+msgid "Setup Assistant…"
+msgstr "Asistente de configuración…"
+
+#: src/ui/setup/words.rs
+msgid "Since you last went through setup, DegenView added these."
+msgstr "Desde la última vez que configuraste la app, DegenView ha añadido esto."
+
+#: src/ui/setup/words.rs
+msgid "Something New to Set Up"
+msgstr "Hay novedades por configurar"
+
+#: src/ui/setup/progress.rs
+msgid "Step {at} of {of}"
+msgstr "Paso {at} de {of}"
+
+#: src/ui/setup/progress.rs
+msgid "Summary"
+msgstr "Resumen"
+
+#: src/ui/setup/words.rs
+msgid "The SEC asks automated requests to say who to write to. Your email goes to sec.gov and nowhere else."
+msgstr "La SEC pide que las solicitudes automatizadas indiquen a quién escribir. Tu correo electrónico solo se envía a sec.gov y a ningún otro sitio."
+
+#: src/ui/setup/words.rs
+msgid "The same setup on every Mac"
+msgstr "La misma configuración en todos tus Mac"
+
+#: src/ui/setup/words.rs
+msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView keeps the history it downloads on this computer, so it stays within the plan's limits."
+msgstr "El plan gratuito de Tiingo incluye pares de divisas, metales y CFD sobre índices. DegenView guarda en este ordenador el historial que descarga, así que se mantiene dentro de los límites del plan."
+
+#: src/ui/setup/words.rs
+msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
+msgstr "Los datos de acciones de EE. UU. vienen de Alpaca, que pide una clave de API a cada app. Basta con una cuenta gratuita. Sin ella, los gráficos de acciones usan Yahoo Finance."
+
+#: src/ui/setup/words.rs
+msgid "US stocks and ETFs"
+msgstr "Acciones y ETF de EE. UU."
+
+#: src/ui/setup/words.rs
+msgid "Watchlists, layouts, drawings, templates and scripts, the same on every Mac"
+msgstr "Listas de seguimiento, diseños, dibujos, plantillas y scripts, iguales en todos tus Mac"
+
+#: src/ui/setup/words.rs
+msgid "Welcome to DegenView"
+msgstr "Te damos la bienvenida a DegenView"
+
+#: src/ui/setup/step_page.rs
+msgid "What you get"
+msgstr "Qué obtienes"
+
+#: src/ui/setup/words.rs
+msgid "Works with a free practice account"
+msgstr "Funciona con una cuenta demo gratuita"
+
+#: src/ui/setup/finish_page.rs
+msgid "You’re All Set"
+msgstr "Todo listo"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "\"fontFamily\" no es un nombre de fuente utilizable."
@@ -1704,10 +1944,6 @@ msgstr "Ask {price}"
 #: src/ui/market_flow/book/ladder.rs
 msgid "Ask {size} ({worth})"
 msgstr "Ask {size} ({worth})"
-
-#: src/ui/tradingview/offer/mod.rs
-msgid "Asked only once. Later, choose Import from TradingView in the layout menu."
-msgstr "Solo se pregunta una vez. Más adelante, elige «Importar desde TradingView» en el menú de diseños."
 
 #: src/ui/broker/panel.rs
 msgid "Asking the broker to cancel…"
@@ -4590,10 +4826,6 @@ msgstr "DegenView no encontró ninguna carpeta para la caché, así que no se gu
 #: src/app/window.rs
 msgid "DegenView couldn’t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."
 msgstr "DegenView no ha podido guardar qué pestañas están abiertas, así que puede que no se reabran tras reiniciar. Sigue intentándolo en segundo plano."
-
-#: src/ui/tradingview/offer/mod.rs
-msgid "DegenView found it on this computer. You choose what comes over."
-msgstr "DegenView la ha encontrado en este ordenador. Tú eliges qué se importa."
 
 #: src/service/update/install/mod.rs
 msgid "DegenView is missing from {target} and the previous version is in {old}. Move it back, then try the update again."
@@ -7882,6 +8114,10 @@ msgstr "Nombre del diseño"
 msgid "Layout name only"
 msgstr "Solo el nombre del diseño"
 
+#: src/ui/setup/words.rs
+msgid "iCloud Sync uses your Apple Account and your own iCloud storage, so there is nothing else to sign up for."
+msgstr "La sincronización con iCloud usa tu cuenta de Apple y tu propio almacenamiento de iCloud, así que no hay que registrarse en nada más."
+
 #: src/model/tab/title.rs
 msgid "stale"
 msgstr "desactualizado"
@@ -9415,10 +9651,6 @@ msgstr "Sin sección"
 #: src/ui/watchlist/sidebar/content.rs
 msgid "No Symbols"
 msgstr "Sin símbolos"
-
-#: src/ui/tradingview/offer.rs
-msgid "No Thanks"
-msgstr "No, gracias"
 
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
@@ -13610,6 +13842,11 @@ msgstr "Fija un nivel para crear la alerta."
 #: src/model/alert/pine.rs
 msgid "Set by script"
 msgstr "Definido por el script"
+
+#: src/ui/setup/finish_page.rs src/ui/setup/step_page.rs src/ui/setup/welcome_page.rs
+msgctxt "setup status"
+msgid "Set up"
+msgstr "Configurado"
 
 #: src/ui/settings/brokers.rs src/ui/settings/provider_card.rs
 msgid "Set up"
@@ -19088,6 +19325,12 @@ msgid_plural "{count} sells"
 msgstr[0] "{count} venta"
 msgstr[1] "{count} ventas"
 
+#: src/ui/setup/progress.rs
+msgid "{count} set up"
+msgid_plural "{count} set up"
+msgstr[0] "{count} configurado"
+msgstr[1] "{count} configurados"
+
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "{count} shown"
 msgid_plural "{count} shown"
@@ -19972,6 +20215,18 @@ msgstr "Límite de peticiones de {source} alcanzado · se muestra el último res
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "{standing}, Qty: {quantity}"
 msgstr "{standing}, Cant.: {quantity}"
+
+#: src/ui/setup/progress.rs
+msgid "{step}: not set up"
+msgstr "{step}: sin configurar"
+
+#: src/ui/setup/progress.rs
+msgid "{step}: set up"
+msgstr "{step}: configurado"
+
+#: src/ui/setup/progress.rs
+msgid "{step}: skipped"
+msgstr "{step}: omitido"
 
 #: src/pine_studio/ai/panel.rs
 msgid "{stored} The script is sent to the provider you pick."

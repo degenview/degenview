@@ -1,8 +1,8 @@
 # Import from TradingView
 
 Brings layouts, drawings, watchlists and the user's own Pine scripts over from the TradingView
-**desktop app** on the same computer. Entry points: the toolbar's layout menu, the new-tab page, and
-File ▸ Import from TradingView on macOS.
+**desktop app** on the same computer. Entry points: the toolbar's layout menu, the new-tab page,
+File ▸ Import from TradingView on macOS, and the last step of the Setup Assistant.
 
 ## The welcome
 
@@ -11,21 +11,31 @@ kind that was found (how many, how much is in them, the first names), and what t
 does (`kit::promises`). "Choose What to Import" leads on to choosing. The data is read and its symbols matched behind
 it. When there is nothing to read, the page that says why takes its place.
 
-## The offer at launch
+## The Setup Assistant's last step
 
-The first launch that finds something to bring over shows the welcome unasked, once, as an offer
-(`host::tradingview::offer`). Taking it opens the import over the focused chart tab, past the
-welcome (`Start::Choose`).
+The import is the last step of the [Setup Assistant](setup-assistant.md) (`StepKey::TradingView`,
+saved as `tradingview`). It is how the app offers the import at launch.
 
-- It counts as made as soon as it is on screen: the `tradingview.offered` setting, local to this
-  computer. Opening the import by hand first sets it too.
-- While there is nothing to offer, each launch looks again.
+- It is available only when TradingView's data was found and holds something to bring over
+  (`host::setup::Survey`: layouts, watchlists, scripts or drawings with a name). Without it the step
+  is not in the list at all.
 - The look runs off the frame and keeps only names and counts, in memory.
 - Unasked, no folder is opened that the system guards with a question of its own: on macOS the App
   Store build's container is left alone (`locate::unguarded_data_folders`). A Flatpak cannot see
-  TradingView's folder at all. Neither gets the offer; the menu still works.
-- It appears unasked, so Enter does nothing until a button is reached with Tab, and a click beside
-  it does nothing. Esc declines.
+  TradingView's folder at all. Neither gets the step; the menu still works.
+- The page is the import's welcome (the moving picture, the cards of what was found, the promises).
+  **Choose What to Import** closes the assistant and opens the import over the focused chart tab,
+  past the welcome (`Outcome::ImportTradingView`, `AppAction::ChooseTradingViewImport`,
+  `Start::Choose`). **Not Now** goes on to the summary.
+- The step is an action, never "done", so it is always worth a page when it is available and unseen.
+  Like every step of a sheet it counts as seen once the sheet is on screen (the local setting
+  `setup.seen`), so closing the assistant never asks again.
+- Opening the import by hand (File ▸ Import from TradingView, the toolbar's layout menu, the new-tab
+  page) marks the step seen and puts away an open assistant (`SetupAssistant::step_aside`).
+- Like the rest of the assistant it appears unasked, so Enter does nothing until a button is reached
+  with Tab, and a click beside it does nothing. Esc closes it.
+- There is no separate offer sheet and no setting of its own for it: a person who had already seen
+  the old offer sees this step once.
 
 ## Choosing
 

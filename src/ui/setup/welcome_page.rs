@@ -2,7 +2,7 @@
 //! picture above it is the page's header (`mod.rs`).
 
 use super::{SetupAction, SetupView, rows, step_page::centered, words};
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::setup::StepKey;
 use crate::platform;
 use crate::ui::icons::Icon;
@@ -64,7 +64,7 @@ fn row(step: StepKey, view: &SetupView) -> rows::Row {
     rows::Row {
         step,
         label: if set_up {
-            tr!("Set up")
+            tr_c!("setup status", "Set up")
         } else {
             words::chips(step).first().copied().unwrap_or_default()
         },

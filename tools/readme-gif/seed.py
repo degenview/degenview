@@ -21,6 +21,8 @@ PERMISSIONS = [
     "charts.candles.read", "charts.view.write", "charts.snapshot.read",
     "drawings.read", "drawings.write", "markets.read", "pine.scripts.list", "pine.scripts.read",
 ]
+# The saved name of every Setup Assistant step (`StepKey::key`); a step added later goes here too.
+SETUP_STEPS = ["alpaca", "oanda", "tiingo", "coinmarketcap", "sec-edgar", "ai", "icloud-sync", "tradingview"]
 chart = {
     "id": 1, "symbol": "BTCUSDT", "source": "binance", "y_zoom": 1.0,
     "indicators": {"show_volume": False, "show_rsi": False, "show_ema": False, "ema_period": 20,
@@ -41,6 +43,8 @@ db.execute("insert or replace into mcp_client(id, position, payload) values(?, 0
 for key, value in (
     ("mcp.settings", {"enabled": True, "port": port, "require_confirmation": False}),
     ("mcp.permissions", PERMISSIONS),
+    # Every Setup Assistant step counts as shown, so the recording never opens the assistant.
+    ("setup.seen", SETUP_STEPS),
 ):
     db.execute("insert or replace into setting(key, value) values(?, ?)", (key, json.dumps(value)))
 db.commit()
