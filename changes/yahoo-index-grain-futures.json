@@ -3,11 +3,11 @@
     "kind": "new",
     "rank": 6,
     "text": {
-      "en": "Yahoo Finance now also charts stock index futures (ES=F, NQ=F, YM=F, RTY=F) and grain futures (corn, wheat, soybeans, soybean meal and oil) under Futures. Grains rest through the afternoon and show no volume on daily bars.",
-      "de": "Yahoo Finance zeigt jetzt auch Aktienindex-Futures (ES=F, NQ=F, YM=F, RTY=F) und Getreide-Futures (Mais, Weizen, Sojabohnen, Sojaschrot und Sojaöl) unter Futures. Getreide ruht am Nachmittag und zeigt in Tagesbalken kein Volumen.",
-      "es": "Yahoo Finance ahora también muestra futuros de índices bursátiles (ES=F, NQ=F, YM=F, RTY=F) y de cereales (maíz, trigo, soja, harina y aceite de soja) en Futuros. Los cereales descansan por la tarde y sus velas diarias no muestran volumen.",
-      "ru": "Yahoo Finance теперь показывает также фьючерсы на фондовые индексы (ES=F, NQ=F, YM=F, RTY=F) и на зерно (кукуруза, пшеница, соя, соевые шрот и масло) в разделе «Фьючерсы». Зерновые отдыхают во второй половине дня, а на дневных свечах у них нет объёма.",
-      "zh": "Yahoo Finance 现在还可显示股指期货（ES=F、NQ=F、YM=F、RTY=F）和谷物期货（玉米、小麦、大豆、豆粕和豆油），位于“期货”。谷物午后休市，日线不显示成交量。"
+      "en": "Yahoo Finance now also charts stock index futures (ES=F, NQ=F, YM=F, RTY=F), US Treasury futures and grain futures (corn, wheat, soybeans, soybean meal and oil) under Futures, and every pair of the eight major currencies under Forex. Grains rest through the afternoon and show no volume on daily bars.",
+      "de": "Yahoo Finance zeigt jetzt auch Aktienindex-Futures (ES=F, NQ=F, YM=F, RTY=F), Futures auf US-Staatsanleihen und Getreide-Futures (Mais, Weizen, Sojabohnen, Sojaschrot und Sojaöl) unter Futures sowie alle Paare der acht Hauptwährungen unter Forex. Getreide ruht am Nachmittag und zeigt in Tagesbalken kein Volumen.",
+      "es": "Yahoo Finance ahora también muestra en Futuros los futuros de índices bursátiles (ES=F, NQ=F, YM=F, RTY=F), de bonos del Tesoro de EE. UU. y de cereales (maíz, trigo, soja, harina y aceite de soja), y en Forex todos los pares de las ocho divisas principales. Los cereales descansan por la tarde y sus velas diarias no muestran volumen.",
+      "ru": "Yahoo Finance теперь показывает также фьючерсы на фондовые индексы (ES=F, NQ=F, YM=F, RTY=F), на казначейские облигации США и на зерно (кукуруза, пшеница, соя, соевые шрот и масло) в разделе «Фьючерсы», а в разделе Forex — все пары восьми основных валют. Зерновые отдыхают во второй половине дня, а на дневных свечах у них нет объёма.",
+      "zh": "Yahoo Finance 现在还可在“期货”中显示股指期货（ES=F、NQ=F、YM=F、RTY=F）、美国国债期货和谷物期货（玉米、小麦、大豆、豆粕和豆油），并在“外汇”中显示八种主要货币的所有货币对。谷物午后休市，日线不显示成交量。"
     }
   }
 ]

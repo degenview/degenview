@@ -6,7 +6,7 @@
 //! All trade from Sunday evening to Friday evening and name a trading day by the date it closes
 //! on, opening it the evening before, so their days, weeks and months are the forex ones. Where
 //! intraday bars are cut and when each trades is its [`Grid`]: a pair's from 17:00 New York, a
-//! metal's, energy or index future's from 18:00, a grain's from 20:00 with most of the afternoon
+//! metal's, energy, index or Treasury future's from 18:00, a grain's from 20:00 with most of the afternoon
 //! shut. Yahoo lists many more (`ZO=F`, `LE=F`, `DX-Y.NYB`); those keep other hours or are too
 //! thin to chart and are not here.
 
@@ -119,10 +119,10 @@ const fn pair(
     }
 }
 
-/// Measured 2026-12-06: each answers a chart with its `instrumentType` and `currency` as above,
+/// Measured 2026-12-06, the Treasuries and the crosses 2026-12-07: each answers a chart with its `instrumentType` and `currency` as above,
 /// bars of 1 minute to a day from Sunday 18:00 New York to Friday 17:00 (futures send an empty row
 /// for the hour of the break, which no bar is made of), and a quote.
-pub const CONTRACTS: [Contract; 27] = [
+pub const CONTRACTS: [Contract; 50] = [
     future("GC=F", "Gold", &["GC", "GOLD"], 2),
     future("SI=F", "Silver", &["SI", "SILVER"], 3),
     future("CL=F", "WTI Crude Oil", &["CL", "WTI", "USOIL"], 2),
@@ -135,6 +135,12 @@ pub const CONTRACTS: [Contract; 27] = [
     future("NQ=F", "E-mini Nasdaq 100", &["NQ"], 2),
     future("YM=F", "E-mini Dow", &["YM"], 0),
     future("RTY=F", "E-mini Russell 2000", &["RTY"], 1),
+    // Treasuries trade in thirty-seconds of a point and parts of one (an eighth for the two year, a
+    // quarter for the five, a half for the ten): the places write each step exactly.
+    future("ZT=F", "2-Year Treasury Note", &["ZT"], 8),
+    future("ZF=F", "5-Year Treasury Note", &["ZF"], 7),
+    future("ZN=F", "10-Year Treasury Note", &["ZN"], 6),
+    future("ZB=F", "30-Year Treasury Bond", &["ZB"], 5),
     grain("ZC=F", "Corn", &["ZC", "CORN"], "USX", 2),
     grain("ZW=F", "Chicago Wheat", &["ZW", "WHEAT"], "USX", 2),
     grain("KE=F", "KC Hard Red Wheat", &["KE", "KCWHEAT"], "USX", 2),
@@ -165,6 +171,95 @@ pub const CONTRACTS: [Contract; 27] = [
     pair("USDCHF=X", "US Dollar / Swiss Franc", &["USDCHF"], "CHF"),
     pair("EURGBP=X", "Euro / British Pound", &["EURGBP"], "GBP"),
     pair("EURJPY=X", "Euro / Japanese Yen", &["EURJPY"], "JPY"),
+    pair("EURCHF=X", "Euro / Swiss Franc", &["EURCHF"], "CHF"),
+    pair("EURAUD=X", "Euro / Australian Dollar", &["EURAUD"], "AUD"),
+    pair("EURCAD=X", "Euro / Canadian Dollar", &["EURCAD"], "CAD"),
+    pair("EURNZD=X", "Euro / New Zealand Dollar", &["EURNZD"], "NZD"),
+    pair(
+        "GBPJPY=X",
+        "British Pound / Japanese Yen",
+        &["GBPJPY"],
+        "JPY",
+    ),
+    pair(
+        "GBPCHF=X",
+        "British Pound / Swiss Franc",
+        &["GBPCHF"],
+        "CHF",
+    ),
+    pair(
+        "GBPAUD=X",
+        "British Pound / Australian Dollar",
+        &["GBPAUD"],
+        "AUD",
+    ),
+    pair(
+        "GBPCAD=X",
+        "British Pound / Canadian Dollar",
+        &["GBPCAD"],
+        "CAD",
+    ),
+    pair(
+        "GBPNZD=X",
+        "British Pound / New Zealand Dollar",
+        &["GBPNZD"],
+        "NZD",
+    ),
+    pair(
+        "AUDJPY=X",
+        "Australian Dollar / Japanese Yen",
+        &["AUDJPY"],
+        "JPY",
+    ),
+    pair(
+        "AUDCHF=X",
+        "Australian Dollar / Swiss Franc",
+        &["AUDCHF"],
+        "CHF",
+    ),
+    pair(
+        "AUDCAD=X",
+        "Australian Dollar / Canadian Dollar",
+        &["AUDCAD"],
+        "CAD",
+    ),
+    pair(
+        "AUDNZD=X",
+        "Australian Dollar / New Zealand Dollar",
+        &["AUDNZD"],
+        "NZD",
+    ),
+    pair(
+        "NZDJPY=X",
+        "New Zealand Dollar / Japanese Yen",
+        &["NZDJPY"],
+        "JPY",
+    ),
+    pair(
+        "NZDCHF=X",
+        "New Zealand Dollar / Swiss Franc",
+        &["NZDCHF"],
+        "CHF",
+    ),
+    pair(
+        "NZDCAD=X",
+        "New Zealand Dollar / Canadian Dollar",
+        &["NZDCAD"],
+        "CAD",
+    ),
+    pair(
+        "CADJPY=X",
+        "Canadian Dollar / Japanese Yen",
+        &["CADJPY"],
+        "JPY",
+    ),
+    pair(
+        "CADCHF=X",
+        "Canadian Dollar / Swiss Franc",
+        &["CADCHF"],
+        "CHF",
+    ),
+    pair("CHFJPY=X", "Swiss Franc / Japanese Yen", &["CHFJPY"], "JPY"),
 ];
 
 /// The contract Yahoo calls `symbol`, in any case.
@@ -268,7 +363,11 @@ mod tests {
         assert_eq!(found("brent"), ["BZ=F"]);
         assert_eq!(found("eurusd"), ["EURUSD=X"]);
         assert_eq!(found("eurusd=x"), ["EURUSD=X"]);
-        assert_eq!(found("yen"), ["USDJPY=X", "EURJPY=X"]);
+        let yen = [
+            "USDJPY=X", "EURJPY=X", "GBPJPY=X", "AUDJPY=X", "NZDJPY=X", "CADJPY=X", "CHFJPY=X",
+        ];
+        assert_eq!(found("yen"), yen);
+        assert_eq!(found("treasury"), ["ZT=F", "ZF=F", "ZN=F", "ZB=F"]);
         assert_eq!(found("crude"), ["CL=F", "BZ=F"]);
         assert!(found("").is_empty());
         assert!(found("AAPL").is_empty());
@@ -307,6 +406,48 @@ mod tests {
         assert_eq!(places("USDJPY=X"), Some(3));
         assert_eq!(places("EURJPY=X"), Some(3));
         assert_eq!(places("GC=F"), Some(2));
+    }
+
+    #[test]
+    fn every_two_of_the_eight_major_currencies_are_listed_once() {
+        const MAJORS: [&str; 8] = ["USD", "EUR", "GBP", "JPY", "CHF", "AUD", "NZD", "CAD"];
+        let pairs: Vec<&Contract> = CONTRACTS
+            .iter()
+            .filter(|contract| contract.kind == ContractKind::Currency)
+            .collect();
+        assert_eq!(pairs.len(), MAJORS.len() * (MAJORS.len() - 1) / 2);
+        for (place, first) in MAJORS.iter().enumerate() {
+            for second in &MAJORS[place + 1..] {
+                let names = [format!("{first}{second}=X"), format!("{second}{first}=X")];
+                let listed = names.iter().filter(|symbol| find(symbol).is_some()).count();
+                assert_eq!(listed, 1, "{names:?}");
+            }
+        }
+        for contract in pairs {
+            // Priced in the second currency, under the ticker people type.
+            assert_eq!(
+                contract.currency,
+                &contract.symbol[3..6],
+                "{}",
+                contract.symbol
+            );
+            assert_eq!(contract.aliases, [&contract.symbol[..6]]);
+        }
+    }
+
+    #[test]
+    fn a_treasury_is_quoted_in_the_places_of_its_step() {
+        for (symbol, step) in [
+            ("ZT=F", 1.0 / 256.0),
+            ("ZF=F", 1.0 / 128.0),
+            ("ZN=F", 1.0 / 64.0),
+            ("ZB=F", 1.0 / 32.0),
+        ] {
+            let places = i32::from(find(symbol).expect(symbol).decimals);
+            let scaled: f64 = step * 10_f64.powi(places);
+            assert_eq!(scaled.fract(), 0.0, "{symbol}");
+            assert_ne!((step * 10_f64.powi(places - 1)).fract(), 0.0, "{symbol}");
+        }
     }
 
     #[test]
