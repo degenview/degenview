@@ -313,7 +313,7 @@ pub fn evaluate_freshness(
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
     // between sessions.
     let shut = match source.contract(symbol) {
-        Some(_) => !source.trades_at(symbol, now_ms),
+        Some(_) => !source.trades_at(symbol, market_ms),
         None => kept && !forex::is_open(now_ms),
     };
     if (grid.is_us_session() && !grid.is_open(market_ms)) || shut {
@@ -762,6 +762,8 @@ mod tests {
         // Wednesday 2 December 2026: New York is five hours behind UTC.
         let at = |text: &str| parse_iso8601(&format!("2026-12-02T{text}:00Z")).unwrap();
         for (time, symbol, freshness) in [
+            // A future is 10 minutes late, so at 17:05 its prices are from before the close.
+            ("22:05", "GC=F", Freshness::Live),
             // 17:30: the break of CME Globex.
             ("22:30", "GC=F", Freshness::MarketClosed),
             ("22:30", "ES=F", Freshness::MarketClosed),
@@ -771,7 +773,7 @@ mod tests {
             ("20:05", "ZC=F", Freshness::MarketClosed),
             ("20:05", "ES=F", Freshness::Live),
             ("15:00", "ZC=F", Freshness::Live),
-            ("13:50", "ZC=F", Freshness::MarketClosed),
+            ("14:05", "ZC=F", Freshness::MarketClosed),
         ] {
             let now = at(time);
             assert_eq!(
@@ -787,9 +789,9 @@ mod tests {
     #[test]
     fn a_future_or_a_currency_pair_rests_at_the_weekend_not_after_the_stock_close() {
         // 2026-12-02 21:05 UTC, a Wednesday after the stock close; Saturday 2026-12-05 12:00 UTC;
-        // Sunday 2026-12-06 23:00 UTC, an hour after the week opens.
+        // Sunday 2026-12-06 23:30 UTC, after the week opens.
         let (after_close, saturday, sunday_evening) =
-            (1_796_245_500_000, 1_796_472_000_000, 1_796_598_000_000);
+            (1_796_245_500_000, 1_796_472_000_000, 1_796_599_800_000);
         for (at, symbol, freshness) in [
             (after_close, "GC=F", Freshness::Live),
             (after_close, "EURUSD=X", Freshness::Live),

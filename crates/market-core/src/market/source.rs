@@ -600,7 +600,8 @@ mod tests {
             for timeframe in [Timeframe::MINUTE_30, Timeframe::DAY_1, Timeframe::WEEK_1] {
                 assert_eq!(yahoo.provides_volume(symbol, timeframe), volume, "{symbol}");
             }
-            assert_eq!(yahoo.data_delay(symbol), None, "{symbol}");
+            let late = (kind == "futures").then(|| std::time::Duration::from_secs(600));
+            assert_eq!(yahoo.data_delay(symbol), late, "{symbol}");
         }
         // Stocks keep theirs, and the list is Yahoo's.
         assert_eq!(yahoo.market_grid("AAPL"), Grid::UsEquities);
@@ -643,7 +644,7 @@ mod tests {
         assert_eq!(DataSource::Binance.data_delay("^VIX"), None);
         // Settled bars must still be asked for until the late ones have arrived.
         for source in DataSource::ALL {
-            for symbol in ["^VIX", "^RUT", "AAPL"] {
+            for symbol in ["^VIX", "^RUT", "AAPL", "GC=F", "ZC=F"] {
                 let delay = source.data_delay(symbol).unwrap_or_default();
                 assert!(delay.as_secs() < 20 * 60, "{source:?} {symbol}");
             }
