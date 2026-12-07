@@ -70,7 +70,7 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ),
     (
         "fill",
-        "plot1, plot2, color, title, editable, fillgaps, display",
+        "plot1, plot2, color, title, editable, show_last, fillgaps, display",
         "",
     ),
     ("alert", "message, freq", ""),

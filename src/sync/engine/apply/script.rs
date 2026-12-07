@@ -125,9 +125,7 @@ impl Work<'_> {
                 }
             }
             _ => {
-                // New to this Mac. If it was deleted here and not yet uploaded, the edit made
-                // elsewhere wins over that delete.
-                self.store.cancel_outbox(EntityKind::Script, &id)?;
+                // New to this Mac.
                 if let Ok(Some(taken)) = self.scripts.find_by_name(&name)
                     && taken.id != id
                     && taken.pristine_demo

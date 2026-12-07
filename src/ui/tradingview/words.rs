@@ -181,6 +181,26 @@ pub fn left_out(entry: &LeftOut) -> String {
             symbol = symbol.as_str(),
             exchange = source.display_name()
         ),
+        LeftOut::SyncedInLayout(count) => tr_n!(
+            *count,
+            "{count} drawing is synced in the layout, as in TradingView: every chart of its market shows it",
+            "{count} drawings are synced in the layout, as in TradingView: every chart of their market shows them"
+        ),
+        LeftOut::AlreadyHere(count) => tr_n!(
+            *count,
+            "{count} drawing was imported before and isn\u{2019}t added again",
+            "{count} drawings were imported before and aren\u{2019}t added again"
+        ),
+        LeftOut::HiddenDrawings(count) => tr_n!(
+            *count,
+            "{count} drawing is hidden, as in TradingView: show it from the Object tree",
+            "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+        ),
+        LeftOut::HiddenOnInterval(count) => tr_n!(
+            *count,
+            "{count} drawing isn\u{2019}t shown on its chart\u{2019}s interval, as in TradingView",
+            "{count} drawings aren\u{2019}t shown on their chart\u{2019}s interval, as in TradingView"
+        ),
         LeftOut::Pinned(count) => tr_n!(
             *count,
             "{count} drawing pinned to the screen can\u{2019}t be brought over",

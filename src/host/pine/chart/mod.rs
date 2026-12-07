@@ -245,7 +245,8 @@ impl Run {
             (Some(computed), Some(map)) => Arc::new(
                 StyleOverrides::new(overrides.clone())
                     .apply(&computed.output)
-                    .on_bars(map),
+                    .on_bars(map)
+                    .index_fill_gaps(),
             ),
             _ => self
                 .declared

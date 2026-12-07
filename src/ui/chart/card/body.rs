@@ -624,6 +624,7 @@ impl ChartCard {
             return pointer;
         };
         self.near_oldest = view.start <= self.viewport.horizontal.visible * NEAR_OLDEST_SCREENS;
+        self.drawn = Some(view.geometry(plot, bars.len()));
         #[cfg(test)]
         {
             self.probe = Some(Probe {

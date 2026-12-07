@@ -1,6 +1,7 @@
 //! The whole import: a folder read, symbols matched, previewed and written into real stores.
 
 use super::*;
+use crate::model::drawings::synced::Scope;
 use crate::model::tradingview::fixtures;
 use crate::model::tradingview::parse::{self, Document};
 use crate::model::tradingview::plan::{LeftOut, Unmatched};
@@ -30,6 +31,13 @@ fn folder_of(scratch: &Scratch, documents: Vec<parse::Fetched>) -> PathBuf {
                 format!(
                     "https://charts-storage.tradingview.com/charts-storage/get/layout/{layout}\
                      /sources?n={index}"
+                ),
+                json,
+            ),
+            Document::GlobalSources { json } => (
+                format!(
+                    "https://charts-storage.tradingview.com/charts-storage/get/user/sources\
+                     ?n={index}"
                 ),
                 json,
             ),
@@ -260,6 +268,34 @@ fn groups_and_drawing_names_arrive_in_the_saved_layout() {
 }
 
 #[test]
+fn synced_drawings_are_written_for_the_new_layout_and_a_global_one_only_once() {
+    let scratch = Scratch::new();
+    let targets = targets(&scratch);
+    let ctx = egui::Context::default();
+    let folder = folder_of(&scratch, fixtures::documents_in_every_mode());
+    for _ in 0..2 {
+        let mut import = open(&targets, folder.clone(), &ctx);
+        settle(&mut import, &ctx, matched);
+        preview(&mut import, &ctx);
+        write(&mut import, &ctx);
+    }
+    let store = targets.store.lock().unwrap();
+    let views = store.saved_views();
+    let rows = store.synced_drawings().unwrap();
+    assert_eq!(rows.len(), 3);
+    for view in &views {
+        let own = rows
+            .iter()
+            .filter(|row| row.scope == Scope::Layout(view.id));
+        assert_eq!(own.count(), 1, "{}", view.name);
+    }
+    assert_eq!(
+        rows.iter().filter(|row| row.scope == Scope::Global).count(),
+        1
+    );
+}
+
+#[test]
 fn importing_again_adds_beside_what_is_there() {
     let scratch = Scratch::new();
     let targets = targets(&scratch);
@@ -441,7 +477,7 @@ fn everything_imported_is_accepted_by_sync() {
 
     let long = "é".repeat(2_000);
     let huge = "x".repeat(30_000);
-    let mut library = parse::library(fixtures::documents());
+    let mut library = parse::library(fixtures::documents_in_every_mode());
     let layout = &mut library.layouts[0];
     layout.name = Some(long.clone());
     let many: Vec<(i64, f64)> = (0..5_000).map(|i| (i, 100.0)).collect();
@@ -497,7 +533,7 @@ fn everything_imported_is_accepted_by_sync() {
         &Taken::default(),
         &Default::default(),
     );
-    assert_eq!(plan.drawing_count(), 6, "{:?}", plan.layouts[0].left_out);
+    assert_eq!(plan.drawing_count(), 9, "{:?}", plan.layouts[0].left_out);
 
     let scratch = Scratch::new();
     let targets = targets(&scratch);
@@ -510,6 +546,16 @@ fn everything_imported_is_accepted_by_sync() {
         projected.extend(project::project_row(
             "saved_view",
             &view.id.to_string(),
+            &payload,
+        ));
+    }
+    let rows = targets.store.lock().unwrap().synced_drawings().unwrap();
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        let payload = serde_json::to_string(&row).unwrap();
+        projected.extend(project::project_row(
+            "synced_drawing",
+            &row.id.to_string(),
             &payload,
         ));
     }

@@ -131,14 +131,15 @@ same text.
 ### Storage and sync
 
 - **Drawings belong to a market.** A chart keeps a separate set for every market it has shown
-  (`Chart::drawings` is the set of the market on screen, `Chart::parked_drawings` the others, by
-  `InstrumentId::key()`; `workspace/chart/drawing_sets.rs`). Changing the chart's symbol swaps the
+  (`Chart::drawings`, a `ChartDrawings`, reads as the set of the market on screen and holds the
+  others by `InstrumentId::key()`; `workspace/chart/drawing_sets.rs`, which has every method that
+  writes them). Changing the chart's symbol swaps the
   set and changing back restores it; two charts of one market keep their own. A ruler is not kept:
   it measures the market it was drawn on. Saved, a chart's drawings are still one flat array
   (`model::drawings::market::MarketDrawings`): each drawing's body names its `market` and carries
   `"since": 2` (`DRAWING_FORMAT`), so the layout's drawing records, their keys and ids are as before.
   A drawing that names no market (saved by a build before this one) is dropped when read. Ids stay
-  unique per chart across markets, and `next_drawing_id` is one counter; when another Mac's layout is
+  unique per chart across markets, and one counter (`ChartDrawings::next_id`) serves them all; when another Mac's layout is
   merged into an open tab, a drawing made here that takes an id of another market is renumbered.
   Changing the symbol also drops what is in progress on the old market (`DrawingLayer::abandon`: a
   gesture, an inline text draft, a table cell, the open menu).
@@ -451,13 +452,64 @@ and saved layouts; new fields default. A chart's drawings decode one by one
 stays in the list as `Drawing::Unreadable` and is written back byte for byte, instead of costing
 the whole tab or layout. Geometry with a non-finite number or too few points is treated the same.
 
-Undo is the workspace's existing stack of per-chart drawing lists. One batch of commands is one
+Undo is the workspace's stack of steps. A drawing step holds what a batch did drawing by drawing
+(`model::drawings::patch`): taking it back restores a drawing only while it is still as the step
+left it, so a change from another tab or Mac is never undone, and merging one in keeps the steps.
+The stacking order goes back only if nobody else restacked. One batch of commands is one
 step; a batch that changes nothing, or only the transient ruler, is none. Restyles that arrive in
 a burst (dragging a colour picker) merge into one step (800 ms, same drawing). The properties
 dialog edits a copy shown live and commits once.
 
 A drawing edit does not mark a saved layout as unsaved, but an Autosave layout writes it
 (`ChartWorkspace::drawings_dirty`); the session saves drawings every 10 s.
+
+### Shared drawings
+
+A drawing is either the chart's own or shared: a row of its own (`model::drawings::synced`) that
+every chart of its market shows, in one layout or everywhere. As on TradingView, whose three
+modes these are:
+
+| Mode | Shows on | `Reach` |
+| --- | --- | --- |
+| No sync | the chart it was drawn on | `None` |
+| Sync in layout | every chart of the market in the layout | `Layout` |
+| Sync globally | every chart of the market: other layouts and Macs too | `Global` |
+
+The market includes the exchange, so spot and perpetual stay apart.
+
+* **Choosing.** The tool strip's globe sets the mode new drawings take (`DrawingPrefs::sync`,
+  synced between Macs; Sync in layout unless chosen otherwise). A drawing's own mode is changed
+  from its menu on the chart or in the Object tree, which marks shared drawings.
+* **One set of options.** The default mode, the magnet and the strip's other options are the
+  app's, not a tab's: every tab takes up a change when it next draws
+  (`ChartWorkspace::sync_drawing_prefs`) and writes only what it changed itself.
+* **Moving between own and shared** gives the drawing a new id (`DrawingCommand::Share`): the two
+  are numbered apart. Taking a drawing out of sync leaves it on the chart it was changed on.
+* **A group has one mode.** Changing a member changes the group; grouping drawings of different
+  modes shares them all as far as the furthest, so none leaves a chart.
+* **Copies** (duplicate, paste) are shared as the original is.
+* **Remove all drawings** removes shared ones from every chart; its question says how many.
+  Hide all is a view setting and Lock all locks what the tab shows.
+
+* **In memory** a shared drawing says how far in `Filing::reach`, which is not written: its row's
+  scope is. So a copy, a menu or an undo need nothing else.
+* **One list.** `ChartDrawings` derefs to the chart's own and the shared drawings merged, so the
+  renderer, Object tree, snapshot and MCP see one list. Edits go through `apply`, which says what
+  to write to the shared rows. An id from `FIRST_ID` (2^32) up is a shared drawing.
+* **Stacking.** One order for both. A shared row carries a number (`z`); an own drawing carries one
+  (`filing.z`) only where its place among the shared ones needs it, so a chart that shares nothing
+  is written as before (`model::drawings::layers`). A shared row's number is read by every chart,
+  so an edit changes as few as it can, and undo puts back those it changed. A group is where its
+  lowest drawing is: the numbers of the others say only their order within it.
+* **Published at once**, autosave on or off. Every tab reads the rows again when the store's
+  `synced_revision` moves (`workspace::drawing::shared`), which iCloud's changes move too.
+* **Undo** takes a shared drawing back like an own one: the same patch, written to its row. A
+  chart remembers how far a drawing is shared (`Reach`), not which layout, so a step undone after
+  a save or a layout's deletion lands in the layout the tab is on now.
+* **Unsaved tab.** What is shared within a layout stays in the tab (`PersistedWorkspace::shared`)
+  until the first save names one. Saving a copy of a layout copies its shared drawings under new
+  ids; deleting the open layout leaves them to the tab. A tab whose layout was deleted elsewhere
+  (another tab, another Mac) becomes unsaved too, and keeps copies under new ids.
 
 ## Replay, synthetic charts, panes
 
