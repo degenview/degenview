@@ -11508,6 +11508,10 @@ msgstr ""
 msgid "Not now"
 msgstr ""
 
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try an Alpaca key"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Not on this timeframe"
 msgstr ""
@@ -12400,6 +12404,10 @@ msgstr ""
 
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other exchange"
+msgstr ""
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Other provider"
 msgstr ""
 
 #: src/ui/alert/script_list.rs
@@ -16726,10 +16734,6 @@ msgstr ""
 msgid "Stocks could not be searched"
 msgstr ""
 
-#: src/ui/tradingview/words.rs
-msgid "Stocks need an Alpaca key (Settings)"
-msgstr ""
-
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -20613,6 +20617,13 @@ msgstr ""
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Win rate"
+msgstr ""
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid ""
+"Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs "
+"none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed "
+"instead."
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
