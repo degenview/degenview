@@ -3169,6 +3169,10 @@ msgstr ""
 msgid "Chart every choice together"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "Chart grid"
+msgstr ""
+
 #: src/ui/alert/script_list.rs
 msgid "Chart not open"
 msgstr ""
@@ -5965,6 +5969,10 @@ msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Duplicate Transaction"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -10621,7 +10629,7 @@ msgstr ""
 msgid "New charts start with this template. Click to stop."
 msgstr ""
 
-#: src/ui/workspace/grid_drop.rs
+#: src/ui/workspace/grid/drop.rs
 msgid "New column"
 msgstr ""
 
@@ -11259,6 +11267,10 @@ msgstr ""
 msgid ""
 "Not a session. Write it as 0930-1600, with days after a colon "
 "(0930-1600:23456) or 24x7."
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
 msgstr ""
 
 #: src/model/watchlist/text.rs
@@ -13784,6 +13796,7 @@ msgstr ""
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/overlay_popover.rs
 #: src/workspace/chart/collection.rs
+#: src/workspace/grid/preset.rs
 msgid "Remove"
 msgstr ""
 
@@ -13803,9 +13816,8 @@ msgstr ""
 msgid "Remove Breakpoint"
 msgstr ""
 
-#: src/ui/chart/card/header.rs
+#: src/ui/chart/card/corner.rs
 #: src/ui/chart/settings/mod.rs
-#: src/ui/portfolio/cards/mod.rs
 msgid "Remove Chart"
 msgstr ""
 
@@ -13865,6 +13877,10 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Remove breakpoint"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Remove chart"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -13965,6 +13981,12 @@ msgstr ""
 #: src/workspace/chart/collection.rs
 msgid "Remove {chart}?"
 msgstr ""
+
+#: src/workspace/grid/preset.rs
+msgid "Remove {count} chart?"
+msgid_plural "Remove {count} charts?"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/model/chart/context/mod.rs
 msgid "Remove {count} drawing"
@@ -14341,6 +14363,14 @@ msgid "Reset {count} color"
 msgid_plural "Reset {count} colors"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize charts"
+msgstr ""
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize columns"
+msgstr ""
 
 #: src/ui/drawing/properties/content.rs
 msgid "Resizing keeps the picture's proportions."
@@ -18247,6 +18277,11 @@ msgstr ""
 msgid "These Transactions Can't Be Valued"
 msgstr ""
 
+#: src/workspace/grid/preset.rs
+msgid ""
+"These leave this tab: {charts}. You can add them again from the symbol search."
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid ""
 "These would have left a portfolio with more sold than bought, so they wait "
@@ -21282,6 +21317,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/tradingview/words.rs
+#: src/ui/workspace/grid/menu.rs
 msgid "{count} chart"
 msgid_plural "{count} charts"
 msgstr[0] ""
@@ -23934,33 +23970,3 @@ msgstr ""
 msgctxt "window button"
 msgid "Minimize"
 msgstr ""
-
-#: src/ui/workspace/grid/splitter.rs
-msgid "Resize charts"
-msgstr ""
-
-#: src/ui/workspace/grid/splitter.rs
-msgid "Resize columns"
-msgstr ""
-
-#: src/ui/workspace/toolbar.rs
-msgid "Chart grid"
-msgstr ""
-
-#: src/model/chart/context/mod.rs
-msgid "Duplicate chart"
-msgstr ""
-
-#: src/model/chart/context/mod.rs
-msgid "Remove chart"
-msgstr ""
-
-#: src/workspace/grid/preset.rs
-msgid "These leave this tab: {charts}. You can add them again from the symbol search."
-msgstr ""
-
-#: src/workspace/grid/preset.rs
-msgid "Remove {count} chart?"
-msgid_plural "Remove {count} charts?"
-msgstr[0] ""
-msgstr[1] ""

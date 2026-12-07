@@ -14131,6 +14131,10 @@ msgstr "Gastar una cantidad de {unit}"
 msgid "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
 msgstr "No es un símbolo de {exchange} como BTCUSDT o BTCUSDT.P (no se admiten futuros con vencimiento)"
 
+#: src/model/watchlist/text.rs
+msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
+msgstr "No es un símbolo al contado de {exchange} (no se admiten perpetuos ni futuros)"
+
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
 msgstr "Perpetuo"
