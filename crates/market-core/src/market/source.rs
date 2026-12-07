@@ -256,14 +256,16 @@ impl DataSource {
     }
 
     /// Whether the volume bars have anything to draw for `symbol` at `timeframe`: its source
-    /// reports a volume, and it is not an index with none of its own in bars of that length, nor
-    /// a currency pair.
+    /// reports a volume, and it is not an index with none of its own in bars of that length, nor a
+    /// currency pair, nor a grain in bars of days or longer.
     pub fn provides_volume(self, symbol: &str, timeframe: Timeframe) -> bool {
         self.reports_volume()
             && self
                 .index(symbol)
                 .is_none_or(|index| index.has_volume(timeframe.is_intraday()))
-            && self.contract(symbol).is_none_or(Contract::has_volume)
+            && self
+                .contract(symbol)
+                .is_none_or(|contract| contract.has_volume(timeframe.is_intraday()))
     }
 
     /// Whether this source reports a volume per candle at all: turnover, or for Oanda and most of
@@ -590,7 +592,7 @@ mod tests {
             assert!(!yahoo.is_stock(symbol), "{symbol}");
             assert!(!yahoo.has_extended_hours(symbol), "{symbol}");
             assert!(!yahoo.is_index(symbol), "{symbol}");
-            assert_eq!(yahoo.market_grid(symbol), Grid::Forex, "{symbol}");
+            assert!(yahoo.market_grid(symbol).is_forex_day(), "{symbol}");
             assert_eq!(yahoo.syminfo_kind(symbol), kind, "{symbol}");
             assert_eq!(yahoo.price_currency(symbol), currency, "{symbol}");
             assert_eq!(yahoo.written_currency(symbol).as_deref(), Some(currency));

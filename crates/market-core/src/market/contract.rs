@@ -3,16 +3,16 @@
 //! it is no share) comes from the symbol alone, with no request.
 //!
 //! Yahoo's `GC=F` is the front month of COMEX gold, rolled by Yahoo, and `EURUSD=X` a spot rate.
-//! Both trade from Sunday evening to Friday evening and open their trading day at 17:00 New York:
-//! the futures' break is that hour, and a currency pair's day rolls over then, so both are cut on
-//! the forex grid ([`Grid::Forex`](crate::market::bucket::Grid::Forex)). Yahoo lists many more
-//! (`ES=F`, `ZC=F`, `DX-Y.NYB`); those keep other hours and are not here.
+//! All trade from Sunday evening to Friday evening and name a trading day by the date it closes
+//! on, opening it the evening before, so their days, weeks and months are the forex ones. Where
+//! intraday bars are cut and when each trades is its [`Grid`]: a pair's from 17:00 New York, a
+//! metal's, energy or index future's from 18:00, a grain's from 20:00 with most of the afternoon
+//! shut. Yahoo lists many more (`ZO=F`, `LE=F`, `DX-Y.NYB`); those keep other hours or are too
+//! thin to chart and are not here.
 
+use super::bucket::Grid;
 use super::search_text::normalize;
-use super::session::{self, forex};
-
-const HOUR_MS: i64 = 3_600_000;
-const DAY_MS: i64 = 86_400_000;
+use super::session::forex;
 
 /// What a contract is.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -36,6 +36,12 @@ pub struct Contract {
     pub currency: &'static str,
     /// The decimal places its price is quoted in.
     pub decimals: u8,
+    /// Where its bars are cut, which says when it trades: [`Grid::Forex`] for a currency pair,
+    /// [`Grid::Globex`] or [`Grid::Grains`] for a future.
+    pub grid: Grid,
+    /// Whether its daily volume is the day's. Yahoo's is not for the grains: a day holds a few
+    /// thousand contracts, where its half hours add up to more than a hundred thousand.
+    pub has_daily_volume: bool,
 }
 
 const fn future(
@@ -51,6 +57,29 @@ const fn future(
         kind: ContractKind::Future,
         currency: "USD",
         decimals,
+        grid: Grid::Globex,
+        has_daily_volume: true,
+    }
+}
+
+/// A CBOT grain or oilseed, priced in `currency`: US cents (Yahoo's `USX`) for most, dollars for
+/// meal.
+const fn grain(
+    symbol: &'static str,
+    name: &'static str,
+    aliases: &'static [&'static str],
+    currency: &'static str,
+    decimals: u8,
+) -> Contract {
+    Contract {
+        symbol,
+        name,
+        aliases,
+        kind: ContractKind::Future,
+        currency,
+        decimals,
+        grid: Grid::Grains,
+        has_daily_volume: false,
     }
 }
 
@@ -73,13 +102,15 @@ const fn pair(
         } else {
             5
         },
+        grid: Grid::Forex,
+        has_daily_volume: false,
     }
 }
 
 /// Measured 2026-12-06: each answers a chart with its `instrumentType` and `currency` as above,
 /// bars of 1 minute to a day from Sunday 18:00 New York to Friday 17:00 (futures send an empty row
 /// for the hour of the break, which no bar is made of), and a quote.
-pub const CONTRACTS: [Contract; 17] = [
+pub const CONTRACTS: [Contract; 27] = [
     future("GC=F", "Gold", &["GC", "GOLD"], 2),
     future("SI=F", "Silver", &["SI", "SILVER"], 3),
     future("CL=F", "WTI Crude Oil", &["CL", "WTI", "USOIL"], 2),
@@ -88,6 +119,16 @@ pub const CONTRACTS: [Contract; 17] = [
     future("HG=F", "Copper", &["HG", "COPPER"], 4),
     future("PL=F", "Platinum", &["PL", "PLATINUM"], 2),
     future("PA=F", "Palladium", &["PA", "PALLADIUM"], 2),
+    future("ES=F", "E-mini S&P 500", &["ES"], 2),
+    future("NQ=F", "E-mini Nasdaq 100", &["NQ"], 2),
+    future("YM=F", "E-mini Dow", &["YM"], 0),
+    future("RTY=F", "E-mini Russell 2000", &["RTY"], 1),
+    grain("ZC=F", "Corn", &["ZC", "CORN"], "USX", 2),
+    grain("ZW=F", "Chicago Wheat", &["ZW", "WHEAT"], "USX", 2),
+    grain("KE=F", "KC Hard Red Wheat", &["KE", "KCWHEAT"], "USX", 2),
+    grain("ZS=F", "Soybeans", &["ZS", "SOYBEANS"], "USX", 2),
+    grain("ZM=F", "Soybean Meal", &["ZM", "SOYMEAL"], "USD", 1),
+    grain("ZL=F", "Soybean Oil", &["ZL", "SOYOIL"], "USX", 2),
     pair("EURUSD=X", "Euro / US Dollar", &["EURUSD"], "USD"),
     pair("GBPUSD=X", "British Pound / US Dollar", &["GBPUSD"], "USD"),
     pair(
@@ -133,23 +174,40 @@ impl Contract {
         kind_matches && currency == Some(self.currency)
     }
 
-    /// Whether bars shorter than a day (`intraday`), or of days, carry turnover. A currency pair
-    /// has none: it trades between banks, and Yahoo sends zero.
-    pub fn has_volume(&self) -> bool {
-        self.kind == ContractKind::Future
+    /// Whether bars of a length (`intraday` when shorter than a day) carry turnover. A currency
+    /// pair has none: it trades between banks, and Yahoo sends zero. A grain's days have none that
+    /// can be shown ([`Self::has_daily_volume`]), and nor have the weeks and months made of them.
+    pub fn has_volume(&self, intraday: bool) -> bool {
+        self.kind == ContractKind::Future && (intraday || self.has_daily_volume)
     }
 
-    /// Whether the market trades at `t_ms`. A pair trades from Sunday 17:00 to Friday 17:00 New
-    /// York; a future the same, minus the hour from 17:00 to 18:00 that shuts it every day. Holidays
-    /// are not known here, as for [`forex`].
+    /// Whether the market trades at `t_ms` ([`Grid::trades_at`]).
     pub fn trades_at(&self, t_ms: i64) -> bool {
-        if !forex::is_open(t_ms) {
-            return false;
+        self.grid.trades_at(t_ms)
+    }
+
+    /// Where trading stops in the bar that opens at `opened_ms` and is followed by the one that
+    /// opens at `next_ms`: `next_ms` where the market trades up to it, else the last moment in
+    /// between at which the market shuts. A grain's hour that begins at 14:00 ends at 14:20, a
+    /// day's last trade is at 14:20, and a week's is Friday's; none of them has a bar that runs
+    /// to its bucket's end.
+    pub fn bar_end_ms(&self, opened_ms: i64, next_ms: i64) -> i64 {
+        // A market that trades up to the bucket's end, whatever it did before, has a bar to it.
+        if self.trades_at(next_ms - 1) {
+            return next_ms;
         }
-        let break_start = forex::ROLLOVER_MS;
-        let time_of_day = (t_ms + session::eastern_offset_ms(t_ms)).rem_euclid(DAY_MS);
-        self.kind == ContractKind::Currency
-            || !(break_start..break_start + HOUR_MS).contains(&time_of_day)
+        // The latest close is within the last week of the bar: every market rests at the weekend.
+        let last_day = forex::trading_day(next_ms);
+        let first_day = forex::trading_day(opened_ms).max(last_day - 8) - 1;
+        (first_day..=last_day)
+            .rev()
+            .flat_map(|day| self.grid.session_stops_ms(day).rev())
+            .find(|stop| {
+                (opened_ms < *stop && *stop <= next_ms)
+                    && self.trades_at(stop - 1)
+                    && !self.trades_at(*stop)
+            })
+            .unwrap_or(next_ms)
     }
 
     /// Whether `needle` (as [`normalize`] writes text) is a ticker of this contract.
@@ -183,6 +241,10 @@ pub fn matching(query: &str) -> impl Iterator<Item = &'static Contract> {
 mod tests {
     use super::*;
 
+    const MINUTE_MS: i64 = 60_000;
+    const HOUR_MS: i64 = 3_600_000;
+    const DAY_MS: i64 = 86_400_000;
+
     fn found(query: &str) -> Vec<&'static str> {
         matching(query).map(|contract| contract.symbol).collect()
     }
@@ -203,7 +265,7 @@ mod tests {
     #[test]
     fn only_a_listed_symbol_is_a_contract() {
         assert_eq!(find(" gc=f ").map(|contract| contract.name), Some("Gold"));
-        assert_eq!(find("ES=F"), None);
+        assert_eq!(find("LE=F"), None);
         assert_eq!(find("GOLD"), None);
         assert_eq!(find("EURUSD"), None);
     }
@@ -278,7 +340,101 @@ mod tests {
 
     #[test]
     fn only_futures_have_volume() {
-        assert!(find("GC=F").is_some_and(Contract::has_volume));
-        assert!(!find("EURUSD=X").is_some_and(Contract::has_volume));
+        let volume = |symbol, intraday| find(symbol).is_some_and(|c| c.has_volume(intraday));
+        assert!(volume("GC=F", true) && volume("GC=F", false));
+        assert!(volume("ES=F", false));
+        assert!(!volume("EURUSD=X", true));
+        // Yahoo's daily volume of a grain is a sliver of the day's.
+        assert!(volume("ZC=F", true) && !volume("ZC=F", false));
+    }
+
+    #[test]
+    fn a_grain_trades_in_two_sessions_a_day_and_not_through_the_afternoon() {
+        use crate::calendar::days_from_civil;
+        // January: New York is UTC-5.
+        let at = |day: i64, hour: i64, minute: i64| {
+            days_from_civil(2026, 1, day) * DAY_MS + hour * HOUR_MS + minute * 60_000
+        };
+        let corn = find("ZC=F").expect("corn");
+        // Wednesday 14 January: the night session ends at 08:45 New York, the day session runs
+        // from 09:30 to 14:20.
+        assert!(corn.trades_at(at(14, 13, 44)));
+        assert!(!corn.trades_at(at(14, 13, 45)));
+        assert!(!corn.trades_at(at(14, 14, 29)));
+        assert!(corn.trades_at(at(14, 14, 30)));
+        assert!(corn.trades_at(at(14, 19, 19)));
+        assert!(!corn.trades_at(at(14, 19, 20)));
+        assert!(!corn.trades_at(at(15, 0, 59)));
+        assert!(corn.trades_at(at(15, 1, 0)));
+        // Sunday 18 January: the week opens at 20:00 New York, three hours after a currency pair's.
+        assert!(!corn.trades_at(at(18, 22, 0)));
+        assert!(!corn.trades_at(at(19, 0, 59)));
+        assert!(corn.trades_at(at(19, 1, 0)));
+        // Friday 16 January shuts at 14:20 and nothing trades until Sunday evening.
+        assert!(corn.trades_at(at(16, 19, 19)));
+        assert!(!corn.trades_at(at(16, 19, 20)));
+        assert!(!corn.trades_at(at(16, 21, 59)));
+        // Meal is a grain too.
+        assert!(!find("ZM=F").expect("meal").trades_at(at(14, 20, 0)));
+    }
+
+    #[test]
+    fn a_bar_ends_where_its_market_last_shuts_within_it() {
+        use crate::calendar::days_from_civil;
+        let at = |day: i64, hour: i64, minute: i64| {
+            days_from_civil(2026, 1, day) * DAY_MS + hour * HOUR_MS + minute * 60_000
+        };
+        let end = |symbol: &str, opened: i64, next: i64| {
+            find(symbol).expect(symbol).bar_end_ms(opened, next)
+        };
+        let (corn, gold, euro) = ("ZC=F", "GC=F", "EURUSD=X");
+        // Wednesday 14 January. The hour from 14:00 New York (19:00 UTC) ends at 14:20, the hour
+        // from 08:00 at 08:45, and the one from 09:00, which opens at 09:30, at 10:00.
+        assert_eq!(end(corn, at(14, 19, 0), at(14, 20, 0)), at(14, 19, 20));
+        assert_eq!(end(corn, at(14, 13, 0), at(14, 14, 0)), at(14, 13, 45));
+        assert_eq!(end(corn, at(14, 14, 0), at(14, 15, 0)), at(14, 15, 0));
+        // A four hour bar from 13:00 to 17:00 New York ends at 14:20 as well.
+        assert_eq!(end(corn, at(14, 18, 0), at(14, 22, 0)), at(14, 19, 20));
+        assert_eq!(end(gold, at(14, 18, 0), at(14, 22, 0)), at(14, 22, 0));
+        // A day, from 17:00 New York to 17:00, ends at the close of its market's last session.
+        assert_eq!(end(corn, at(13, 22, 0), at(14, 22, 0)), at(14, 19, 20));
+        assert_eq!(end(gold, at(13, 22, 0), at(14, 22, 0)), at(14, 22, 0));
+        // A bar that opens at the instant the market shuts does not end there.
+        assert_eq!(end(gold, at(14, 22, 0), at(15, 2, 0)), at(15, 2, 0));
+        // A week, from Sunday 17:00 to the next, ends on Friday.
+        assert_eq!(end(euro, at(11, 22, 0), at(18, 22, 0)), at(16, 22, 0));
+        assert_eq!(end(gold, at(11, 22, 0), at(18, 22, 0)), at(16, 22, 0));
+        assert_eq!(end(corn, at(11, 22, 0), at(18, 22, 0)), at(16, 19, 20));
+        // The pair trades through the afternoon and the evening.
+        assert_eq!(end(euro, at(14, 19, 0), at(14, 20, 0)), at(14, 20, 0));
+        // A three hour bar from 08:00 to 11:00 New York trades again from 09:30 and runs to its
+        // end, though the market shut at 08:45 inside it.
+        assert_eq!(end(corn, at(14, 13, 0), at(14, 16, 0)), at(14, 16, 0));
+        // One from 11:00 to 14:00 trades to its end too; one from 14:00 to 17:00 shuts at 14:20.
+        assert_eq!(end(corn, at(14, 16, 0), at(14, 19, 0)), at(14, 19, 0));
+        assert_eq!(end(corn, at(14, 19, 0), at(14, 22, 0)), at(14, 19, 20));
+    }
+
+    #[test]
+    fn a_market_trades_the_share_of_the_week_its_hours_say() {
+        let hours = |symbol: &str| find(symbol).expect(symbol).grid.open_week_ms();
+        // Five days of twenty-four hours.
+        assert_eq!(hours("EURUSD=X"), 120 * HOUR_MS);
+        // The same less the hour of the break on each of the five days it falls in.
+        assert_eq!(hours("GC=F"), 115 * HOUR_MS);
+        // Five sessions of 12h45m and 4h50m.
+        assert_eq!(hours("ZC=F"), 5 * (17 * HOUR_MS + 35 * MINUTE_MS));
+    }
+
+    #[test]
+    fn a_grains_price_is_in_cents_but_meal_is_in_dollars() {
+        let currency = |symbol| find(symbol).map(|contract| contract.currency);
+        assert_eq!(currency("ZC=F"), Some("USX"));
+        assert_eq!(currency("ZL=F"), Some("USX"));
+        assert_eq!(currency("ZM=F"), Some("USD"));
+        assert_eq!(currency("ES=F"), Some("USD"));
+        let corn = find("ZC=F").expect("corn");
+        assert!(corn.is_described_by(Some("FUTURE"), Some("USX")));
+        assert!(!corn.is_described_by(Some("FUTURE"), Some("USD")));
     }
 }
