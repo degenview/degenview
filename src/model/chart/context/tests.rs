@@ -190,6 +190,14 @@ fn a_chart_alone_in_its_tab_can_be_copied_but_not_removed() {
 }
 
 #[test]
+fn what_a_tab_holds_one_of_is_not_offered_a_copy() {
+    let mut facts = facts();
+    facts.can_duplicate = false;
+    let menu = menu(&context(Some(1.0)), &facts);
+    assert!(find(&menu, &Command::DuplicateChart).is_none());
+}
+
+#[test]
 fn a_missing_price_disables_what_needs_one() {
     let menu = menu(&context(None), &facts());
     for command in [Command::CopyPrice, Command::AddAlert, Command::AddOrder] {

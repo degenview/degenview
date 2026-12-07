@@ -273,7 +273,7 @@ impl ChartWorkspace {
 
     /// A second chart like `chart_id`, with its drawings, indicators, scripts and view, under an
     /// id of its own. Not yet in the grid. Alerts watch the chart they were made on, so a copy has
-    /// none. `None` for a card: a portfolio has one card of each kind.
+    /// none. `None` for what a tab holds one of ([`Chart::can_copy`]).
     pub(in crate::workspace) fn copy_chart(
         &mut self,
         chart_id: u64,
@@ -282,9 +282,10 @@ impl ChartWorkspace {
         let mut saved = self
             .charts
             .iter()
-            .find(|chart| chart.id == chart_id && chart.is_market())?
+            .find(|chart| chart.id == chart_id && chart.can_copy())?
             .persisted();
         saved.id = self.fresh_id();
+        saved.drawings.regroup();
         let id = saved.id;
         self.charts
             .push(Chart::restored(saved, self.shared_timeframe, ctx));

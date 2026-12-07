@@ -3,6 +3,7 @@
 
 use crate::model::Tool;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::drawings::filing::GroupTag;
 use crate::model::portfolio::card::{CardKind, PortfolioCard};
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::snapshot::select_tests::{Rig, SIZE};
@@ -222,6 +223,66 @@ fn the_preset_the_grid_is_in_moves_nothing() {
     rig.workspace.pick_preset(PRESETS[1], &ctx);
 
     assert_eq!(rig.workspace.columns, before);
+}
+
+#[test]
+fn a_gauge_is_never_multiplied() {
+    let gauge = InstrumentId::new(DataSource::CoinMarketCap, "fear-greed");
+    let ctx = eframe::egui::Context::default();
+
+    let mut rig = Rig::new(&["BTCUSDT"]);
+    let id = rig.workspace.add_chart_for(&gauge, &ctx).chart_id;
+    rig.workspace.focus_chart(id);
+    rig.workspace.pick_preset(PRESETS[3], &ctx);
+    let gauges = |workspace: &ChartWorkspace| {
+        workspace
+            .charts
+            .iter()
+            .filter(|chart| chart.source == DataSource::CoinMarketCap)
+            .count()
+    };
+    assert_eq!(rig.workspace.chart_count(), 4);
+    assert_eq!(gauges(&rig.workspace), 1);
+
+    let mut alone = empty_workspace(1);
+    let id = alone.add_chart_for(&gauge, &ctx).chart_id;
+    alone.pick_preset(PRESETS[1], &ctx);
+    alone.duplicate_chart(id, &ctx);
+    assert_eq!(alone.chart_count(), 1);
+}
+
+#[test]
+fn a_copied_charts_groups_are_its_own() {
+    let mut rig = Rig::new(&["BTCUSDT"]);
+    let ctx = rig.ctx.clone();
+    let source = rig.ids[0];
+    let index = rig.workspace.chart_index(source).expect("chart");
+    let mut grouped = vec![rectangle(1, 0), rectangle(2, 5)];
+    for drawing in &mut grouped {
+        drawing.filing_mut().expect("filed").groups = vec![GroupTag {
+            id: 7,
+            name: "Zone".into(),
+            rev: 0,
+        }];
+    }
+    *rig.workspace.charts[index].drawings.shown_mut() = grouped;
+    rig.workspace.duplicate_chart(source, &ctx);
+
+    let groups = |chart: u64| -> Vec<u64> {
+        let index = rig.workspace.chart_index(chart).expect("chart");
+        rig.workspace.charts[index]
+            .drawings
+            .iter()
+            .flat_map(|drawing| drawing.filing().expect("filed").groups.iter())
+            .map(|tag| tag.id)
+            .collect()
+    };
+    let copy = rig.workspace.focused.expect("the copy");
+    assert_eq!(groups(source), [7, 7]);
+    let copied = groups(copy);
+    assert_eq!(copied.len(), 2);
+    assert_eq!(copied[0], copied[1], "still one group");
+    assert_ne!(copied[0], 7);
 }
 
 #[test]

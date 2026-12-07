@@ -198,6 +198,12 @@ impl Chart {
         self.card.is_none()
     }
 
+    /// Whether a tab may hold a second one: a market chart. A portfolio card and a CoinMarketCap
+    /// gauge show one thing there is only one of.
+    pub(super) fn can_copy(&self) -> bool {
+        self.is_market() && self.source != DataSource::CoinMarketCap
+    }
+
     /// Whether the source answered that it lists no such market: nothing to stream, and some
     /// venues close the whole connection that asks.
     pub(super) fn is_unlisted(&self) -> bool {

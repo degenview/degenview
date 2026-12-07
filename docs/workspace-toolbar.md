@@ -151,7 +151,8 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
 - **Chart grid** offers one shape for each count from 1 to 6 (`degenview_chart_core::grid::PRESETS`),
   TradingView's own; 3 and 5 give the first column 65% of the width. The focused chart takes the first
   place, the others follow down each column. Places left over are filled with copies of the focused
-  market chart (a tab of portfolio cards alone cannot grow); charts left over are named and removed
+  market chart. Portfolio cards and CoinMarketCap gauges are never copied (`Chart::can_copy`), so a tab
+  of those alone cannot grow, and a copy's drawing groups get ids of their own; charts left over are named and removed
   only once confirmed, since removing a chart has no Undo. The preset the grid is in is checked and
   picking it again changes nothing. Known limit: chart ids can be reused after a restart, so a Pine
   alert left behind by a removed chart could arm itself on a later copy that gets its number.

@@ -198,6 +198,8 @@ pub struct Facts {
     pub order: Option<OrderFacts>,
     /// The tab has other charts, so this one may be removed.
     pub can_remove: bool,
+    /// A tab may hold a second one of this chart (not of a card or a CoinMarketCap gauge).
+    pub can_duplicate: bool,
 }
 
 impl Default for Facts {
@@ -229,6 +231,7 @@ impl Default for Facts {
             alert: None,
             order: None,
             can_remove: false,
+            can_duplicate: true,
         }
     }
 }
@@ -923,7 +926,10 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     let financials = facts
         .financials
         .then(|| Item::new(Command::OpenFinancials, tr!("Financials…")));
-    let mut utilities = vec![Item::new(Command::DuplicateChart, tr!("Duplicate chart"))];
+    let mut utilities = Vec::new();
+    if facts.can_duplicate {
+        utilities.push(Item::new(Command::DuplicateChart, tr!("Duplicate chart")));
+    }
     if facts.can_remove {
         utilities.push(Item::new(Command::RemoveChart, tr!("Remove chart")));
     }

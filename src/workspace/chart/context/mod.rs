@@ -304,6 +304,7 @@ impl ChartWorkspace {
                 &chart.symbol,
             ),
             can_remove: self.charts.len() > 1,
+            can_duplicate: chart.can_copy(),
             ..Facts::default()
         };
         match &context.target {

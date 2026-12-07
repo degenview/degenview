@@ -16,7 +16,7 @@ impl ChartWorkspace {
     }
 
     /// The most charts a preset can ask for here: short of charts, it copies one, and a tab of
-    /// cards alone has none to copy.
+    /// cards and gauges alone has none to copy.
     pub(in crate::workspace) fn most_preset_charts(&self) -> usize {
         match self.preset_source() {
             Some(_) => usize::MAX,
@@ -30,7 +30,7 @@ impl ChartWorkspace {
         let market = |id: Option<u64>| {
             self.charts
                 .iter()
-                .find(|chart| chart.is_market() && id.is_none_or(|id| chart.id == id))
+                .find(|chart| chart.can_copy() && id.is_none_or(|id| chart.id == id))
                 .map(|chart| chart.id)
         };
         focused
