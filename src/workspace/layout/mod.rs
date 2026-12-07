@@ -23,6 +23,7 @@ impl ChartWorkspace {
             id: self.id,
             timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
+            watchlist_shows_detail: self.watchlist_pane.shows_detail(),
             charts: self
                 .charts
                 .iter()
@@ -1230,6 +1231,30 @@ mod tests {
         let market = workspace.charts[0].drawing_market();
         assert_eq!(reopened.charts[0].drawings.count(), 3);
         assert!(reopened.charts[0].drawings.get(&market)[1].locked());
+    }
+
+    #[test]
+    fn watchlist_shows_detail_defaults_to_visible_for_old_tabs() {
+        let workspace = empty_workspace(42);
+        let row = r#"{"id":42,"timeframe":"Hour","watchlist_visible":true,"charts":[],"columns":[],"focused":null}"#;
+
+        let restored = reopen(&workspace, row);
+
+        assert!(restored.watchlist_pane.shows_detail());
+    }
+
+    #[test]
+    fn watchlist_shows_detail_persists_across_restart() {
+        for shows_detail in [true, false] {
+            let mut workspace = empty_workspace(42);
+            workspace.watchlist_pane.set_visible(true);
+            workspace.watchlist_pane.set_shows_detail(shows_detail);
+
+            let restored = restart(&workspace);
+
+            assert_eq!(restored.watchlist_pane.shows_detail(), shows_detail);
+            assert!(restored.watchlist_pane.is_visible());
+        }
     }
 }
 
