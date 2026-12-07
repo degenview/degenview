@@ -143,6 +143,15 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     }
 }
 
+/// The name Yahoo Finance, which needs no key, gives a US stock whose own provider is Alpaca: the
+/// same ticker, with a share class after a hyphen (`BRK.B` is `BRK-B` there).
+pub fn keyless_stock_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
+    if symbol.source() != Some(DataSource::Alpaca) || symbol.is_derivative() {
+        return None;
+    }
+    Some((DataSource::Yahoo, symbol.ticker().replace('.', "-")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +181,20 @@ mod tests {
                 Some((source, name.to_owned())),
                 "{tv}"
             );
+        }
+    }
+
+    #[test]
+    fn a_us_stock_is_also_named_as_yahoo_writes_it() {
+        for (tv, name) in [("NASDAQ:AAPL", "AAPL"), ("NYSE:BRK.B", "BRK-B")] {
+            assert_eq!(
+                keyless_stock_name(&symbol(tv)),
+                Some((DataSource::Yahoo, name.to_owned())),
+                "{tv}"
+            );
+        }
+        for text in ["BINANCE:BTCUSDT", "XETR:SAP", "CME_MINI:ES1!"] {
+            assert_eq!(keyless_stock_name(&symbol(text)), None, "{text}");
         }
     }
 

@@ -68,6 +68,8 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 ; Inno Setup ships no Chinese file, so this one is ours (a translation of its own message list).
 Name: "zh"; MessagesFile: "ChineseSimplified.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
+; Inno Setup ships no Hindi file either.
+Name: "hi"; MessagesFile: "Hindi.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -80,6 +82,7 @@ Source: "..\..\assets\fonts\OFL-JetBrainsMono.txt"; DestDir: "{app}\licenses"; F
 Source: "..\..\assets\fonts\OFL-NotoSansSymbols2.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\..\assets\fonts\OFL-Inter.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\..\assets\fonts\OFL-NotoSansSC.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "..\..\assets\fonts\OFL-NotoSansDevanagari.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\..\assets\fonts\README.md"; DestDir: "{app}\licenses"; DestName: "FONTS.md"; Flags: ignoreversion
 
 [Icons]

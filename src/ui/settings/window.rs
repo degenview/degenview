@@ -11,12 +11,11 @@ use crate::model::alert::{
 use crate::model::labels;
 use crate::model::mcp::McpAction;
 use crate::platform;
-use crate::service::keychain::api_keys::{
-    AlpacaCredentialsStore, ApiKeyStore, OandaCredentialsStore,
-};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{Tone, time_text::relative_time};
-use crate::ui::settings::api_keys::{self, ApiKeysState};
+use crate::ui::settings::ai::AiSettingsInput;
+use crate::ui::settings::api_keys;
+use crate::ui::settings::forms::{FormAction, FormInputs, KeyForms};
 use crate::ui::settings::mcp::{self, McpSettingsInput, McpSettingsState};
 use crate::ui::settings::storage::{self, StorageAction, StorageState};
 use crate::ui::settings::tiingo::{self, TiingoAction, TiingoState};
@@ -185,16 +184,16 @@ pub enum SettingsAction {
     Snapshots(crate::ui::settings::snapshots::SnapshotsAction),
     /// The MCP Server page asked the MCP host to change something.
     Mcp(McpAction),
-    /// The AI Assistant page changed the provider or model.
-    Ai(crate::ui::settings::ai::AiAction),
-    /// The SEC EDGAR page's contact address, empty to remove it.
-    SetSecContact(String),
+    /// A key or address form (AI Assistant, SEC EDGAR) asked for something.
+    Form(FormAction),
     /// The Network page changed the proxy.
     Network(crate::ui::settings::network::NetworkAction),
     /// The Graphics page changed how frames are presented or which backend to start with.
     Graphics(crate::ui::settings::graphics::GraphicsAction),
     /// An update was swapped in and a helper will reopen the app: quit now.
     QuitForUpdate,
+    /// The About page's Setup Assistant row: open the assistant.
+    OpenSetupAssistant,
     /// The About page chose which releases updates offer.
     SetUpdateChannel(crate::service::update::check::Channel),
 }
@@ -205,11 +204,8 @@ pub struct SettingsInput<'a> {
     pub webhooks: WebhookSettingsInput<'a>,
     pub mcp: McpSettingsInput<'a>,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
-    pub ai: crate::ui::settings::ai::AiSettingsInput<'a>,
     pub network: crate::ui::settings::network::NetworkInput<'a>,
     pub graphics: crate::ui::settings::graphics::GraphicsInput<'a>,
-    /// The saved contact address for the SEC; empty when none.
-    pub sec_contact: &'a str,
     pub updates: &'a crate::host::update::UpdateHost,
     pub sync: &'a crate::host::sync::SyncHost,
     pub trading_hub: &'a std::sync::Arc<crate::host::trading::TradingHub>,
@@ -224,12 +220,9 @@ pub struct SettingsInput<'a> {
 pub struct SettingsState {
     pub section: SettingsSection,
     pub webhooks: WebhookSettingsState,
-    pub api_keys: ApiKeysState,
     pub brokers: crate::ui::settings::brokers::BrokersState,
-    pub ai: crate::ui::settings::ai::AiSettingsState,
     pub network: crate::ui::settings::network::NetworkState,
     pub graphics: crate::ui::settings::graphics::GraphicsState,
-    pub sec_edgar: crate::ui::settings::sec_edgar::SecEdgarState,
     pub storage: StorageState,
     pub tiingo: TiingoState,
     pub mcp: McpSettingsState,
@@ -389,8 +382,8 @@ impl SettingsSection {
             Self::Oanda => Icon::OandaMark,
             Self::Tiingo => Icon::TiingoMark,
             Self::Brokers => Icon::ArrowLeftRight,
-            Self::CoinMarketCap => Icon::Gauge,
-            Self::SecEdgar => Icon::DocText,
+            Self::CoinMarketCap => Icon::CoinMarketCapMark,
+            Self::SecEdgar => Icon::SecEdgarMark,
             Self::Ai => Icon::Sparkles,
             Self::Notifications => Icon::BellBadge,
             Self::Webhooks => Icon::ArrowUpRightSquare,
@@ -434,7 +427,9 @@ pub(in crate::ui) fn status_message(ui: &mut egui::Ui, text: &str, is_error: boo
 pub fn show(
     ui: &mut egui::Ui,
     state: &mut SettingsState,
+    forms: &mut KeyForms,
     input: &SettingsInput,
+    form_inputs: &FormInputs,
 ) -> Vec<SettingsAction> {
     let mut actions = Vec::new();
     let full = ui.ctx().content_rect();
@@ -526,25 +521,22 @@ pub fn show(
             );
         }
         SettingsSection::Alpaca => {
-            let store = AlpacaCredentialsStore::shared();
             page_shell(
                 &mut page,
                 section,
                 tr!("Connect Alpaca to chart US stocks and ETFs in DegenView."),
-                |ui| api_keys::alpaca_body(ui, &mut state.api_keys, store),
+                |ui| api_keys::alpaca_body(ui, &mut forms.api_keys),
             );
         }
         SettingsSection::Oanda => {
-            let store = OandaCredentialsStore::shared();
             page_shell(
                 &mut page,
                 section,
                 tr!("Connect Oanda to chart forex, metals and index CFDs in DegenView."),
-                |ui| api_keys::oanda_body(ui, &mut state.api_keys, store),
+                |ui| api_keys::oanda_body(ui, &mut forms.api_keys),
             );
         }
         SettingsSection::Tiingo => {
-            let store = ApiKeyStore::tiingo();
             let mut tiingo_actions = Vec::new();
             page_shell(
                 &mut page,
@@ -553,7 +545,7 @@ pub fn show(
                     "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
                 ),
                 |ui| {
-                    api_keys::tiingo_body(ui, &mut state.api_keys, store);
+                    api_keys::tiingo_body(ui, &mut forms.api_keys);
                     tiingo::history_body(ui, &mut state.tiingo, &mut tiingo_actions);
                 },
             );
@@ -578,12 +570,11 @@ pub fn show(
             );
         }
         SettingsSection::CoinMarketCap => {
-            let store = ApiKeyStore::cmc();
             page_shell(
                 &mut page,
                 section,
                 tr!("Market sentiment charts, with optional higher API rate limits."),
-                |ui| api_keys::coinmarketcap_body(ui, &mut state.api_keys, store),
+                |ui| api_keys::coinmarketcap_body(ui, &mut forms.api_keys),
             );
         }
         SettingsSection::Ai => {
@@ -594,9 +585,22 @@ pub fn show(
                 tr!(
                     "Describe a change and an AI model edits your Pine script, using your own API key."
                 ),
-                |ui| crate::ui::settings::ai::body(ui, &mut state.ai, &input.ai, &mut ai_actions),
+                |ui| {
+                    crate::ui::settings::ai::body(
+                        ui,
+                        &mut forms.ai,
+                        &AiSettingsInput {
+                            prefs: &form_inputs.ai_prefs,
+                        },
+                        &mut ai_actions,
+                    )
+                },
             );
-            actions.extend(ai_actions.into_iter().map(SettingsAction::Ai));
+            actions.extend(
+                ai_actions
+                    .into_iter()
+                    .map(|action| SettingsAction::Form(FormAction::Ai(action))),
+            );
         }
         SettingsSection::SecEdgar => {
             page_shell(
@@ -606,10 +610,10 @@ pub fn show(
                 |ui| {
                     if let Some(contact) = crate::ui::settings::sec_edgar::body(
                         ui,
-                        &mut state.sec_edgar,
-                        input.sec_contact,
+                        &mut forms.sec_edgar,
+                        &form_inputs.sec_contact,
                     ) {
-                        actions.push(SettingsAction::SetSecContact(contact));
+                        actions.push(SettingsAction::Form(FormAction::SetSecContact(contact)));
                     }
                 },
             );
@@ -682,6 +686,9 @@ pub fn show(
             }
             if let Some(channel) = about.channel {
                 actions.push(SettingsAction::SetUpdateChannel(channel));
+            }
+            if about.open_setup {
+                actions.push(SettingsAction::OpenSetupAssistant);
             }
         }
         SettingsSection::Sync => {

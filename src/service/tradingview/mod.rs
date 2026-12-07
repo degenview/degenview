@@ -1,8 +1,9 @@
 //! Reads what the TradingView desktop app has on this computer. It is read-only, offline and
 //! narrow: of the app's HTTP cache only the responses with layouts, drawings, watchlists and the
 //! account's own scripts are opened. Cookies and sign-in data are never touched, and addresses
-//! (which carry access tokens) go no further than this module. See
-//! `docs/tradingview-import.md`.
+//! (which carry access tokens) go no further than this module. Nothing is read unless the person
+//! asked for the import (`scan`); at launch only [`installed`] runs, and it checks that a folder
+//! exists. See `docs/tradingview-import.md`.
 
 pub mod cache;
 pub mod locate;
@@ -92,11 +93,12 @@ pub fn scan(chosen: Option<&Path>) -> Result<Scan, ScanError> {
     read(folders, chosen.is_some())
 }
 
-/// What there is to import, looked for without anyone having asked: only where the system lets
-/// an app look without a question of its own. `None` when there is nothing.
-pub fn discover() -> Option<Library> {
-    let folders = locate::unguarded_data_folders(&locate::Environment::current());
-    read(folders, false).ok().map(|scan| scan.library)
+/// Whether the TradingView desktop app has a data folder on this computer. Only the folder's
+/// existence is checked: nothing in it is opened or listed, so the app can ask at launch without
+/// reading anything of TradingView's. The cache is read by [`scan`] and by nothing else, once the
+/// person has asked for the import. Why, and the rules for this check: [`locate::installed`].
+pub fn installed() -> bool {
+    locate::installed(&locate::Environment::current())
 }
 
 /// Reads what `folders` hold; `chosen` when the person named the folder.

@@ -1,31 +1,70 @@
 # Import from TradingView
 
 Brings layouts, drawings, watchlists and the user's own Pine scripts over from the TradingView
-**desktop app** on the same computer. Entry points: the toolbar's layout menu, the new-tab page, and
-File ▸ Import from TradingView on macOS.
+**desktop app** on the same computer, when the person asks. Entry points: the toolbar's layout menu, the new-tab page,
+File ▸ Import from TradingView on macOS, and the last step of the Setup Assistant.
 
 ## The welcome
 
 The import's first page (`ui::tradingview::welcome`): a moving picture of the move, one card per
 kind that was found (how many, how much is in them, the first names), and what the import never
-does. "Choose What to Import" leads on to choosing. The data is read and its symbols matched behind
+does (`kit::promises`). "Choose What to Import" leads on to choosing. The data is read and its symbols matched behind
 it. When there is nothing to read, the page that says why takes its place.
 
-## The offer at launch
+## When the data is read
 
-The first launch that finds something to bring over shows the welcome unasked, once, as an offer
-(`host::tradingview::offer`). Taking it opens the import over the focused chart tab, past the
-welcome (`Start::Choose`).
+**Only after the person asked for the import, and never at launch.** Antivirus software flags a
+program that opens files in another app's Chromium cache (`Cache/Cache_Data`) unasked: it looks like
+what credential and session stealers do. So the app reads TradingView's data (`service::tradingview::scan`,
+the only reader; `cache::read` is reached through it) in exactly one place: a `TradingViewImport`
+opening, which a click causes (`host::tradingview`, `read`):
 
-- It counts as made as soon as it is on screen: the `tradingview.offered` setting, local to this
-  computer. Opening the import by hand first sets it too.
-- While there is nothing to offer, each launch looks again.
-- The look runs off the frame and keeps only names and counts, in memory.
-- Unasked, no folder is opened that the system guards with a question of its own: on macOS the App
-  Store build's container is left alone (`locate::unguarded_data_folders`). A Flatpak cannot see
-  TradingView's folder at all. Neither gets the offer; the menu still works.
-- It appears unasked, so Enter does nothing until a button is reached with Tab, and a click beside
-  it does nothing. Esc declines.
+| Click | Import starts |
+| --- | --- |
+| File ▸ Import from TradingView… (macOS), the toolbar's layout menu, the new-tab page's link | `Start::Welcome` (reads behind the welcome) |
+| Setup Assistant ▸ Choose What to Import | `Start::Choose` (reads behind the waiting page) |
+| Reload, Choose Folder… on the import itself | reads again |
+
+Nothing else reads: not the launch, not a timer, not showing the new-tab page or the layout menu
+(they only offer the entry), not the Setup Assistant's survey.
+
+What the app may do on its own is `service::tradingview::installed()`: whether a TradingView data
+folder exists on this computer, from one metadata check per candidate path (`Path::is_dir`). It
+opens no file and lists no folder (the one listing is on Windows, which has to name the entries of
+`%LOCALAPPDATA%\Packages` to find the packaged app's folder, and never looks inside TradingView's).
+The check goes through the same candidate list as the import, minus the folders the system guards
+with a question of its own. Keep it that way: anything new that wants to know what TradingView
+holds belongs behind a click. `host::setup::survey` has a test that it names nothing of the service
+but `installed`.
+
+## The Setup Assistant's last step
+
+The import is the last step of the [Setup Assistant](setup-assistant.md) (`StepKey::TradingView`,
+saved as `tradingview`). It is how the app offers the import at launch.
+
+- It is available when TradingView's app is on this computer (`host::setup::Survey`:
+  `tradingview::installed()`, a data folder that exists). Nothing is read, so the page cannot say
+  what there is to bring over, and an installed app with nothing cached still gets the step; the
+  import says so once it has read (the page that says why). Without the app the step is not in the
+  list at all.
+- Unasked, no folder is checked that the system guards with a question of its own: on macOS the App
+  Store build's container is left alone (`locate::guarded`). A Flatpak cannot see
+  TradingView's folder at all. Neither gets the step; the menu still works.
+- The page is the import's moving picture, the headline, a card of the three kinds that come over
+  (layouts and drawings, watchlists, scripts) with no numbers, a line saying DegenView reads
+  TradingView's data only when you choose to import, and the promises. **Choose What to Import**
+  closes the assistant and opens the import over the focused chart tab, past the welcome
+  (`Outcome::ImportTradingView`, `AppAction::ChooseTradingViewImport`, `Start::Choose`): the import
+  reads then, behind its waiting page. **Not Now** goes on to the summary.
+- The step is an action, never "done", so it is always worth a page when it is available and unseen.
+  Like every step of a sheet it counts as seen once the sheet is on screen (the local setting
+  `setup.seen`), so closing the assistant never asks again.
+- Opening the import by hand (File ▸ Import from TradingView, the toolbar's layout menu, the new-tab
+  page) marks the step seen and puts away an open assistant (`SetupAssistant::step_aside`).
+- Like the rest of the assistant it appears unasked, so Enter does nothing until a button is reached
+  with Tab, and a click beside it does nothing. Esc closes it.
+- There is no separate offer sheet and no setting of its own for it: a person who had already seen
+  the old offer sees this step once.
 
 ## Choosing
 
@@ -114,10 +153,14 @@ most of its drawings were made on.
   stays unmatched, with Search Again. A match the search made can be changed or skipped, one the
   user made changed or reset (`ui::kit::matching` draws these rows and the CoinMarketCap import's).
   Nothing is dropped for being unreadable: every stored chart keeps its grid place.
+  A US stock (`NASDAQ:AAPL`, `NYSE:BRK.B`) goes to Alpaca first; when Alpaca has no key, or does not
+  list the ticker, the same ticker is asked of Yahoo Finance (badge "Other provider"; a share class is
+  written with a hyphen there, `BRK.B` is `BRK-B`: `symbol::keyless_stock_name`). Alpaca not
+  answering (a key that is saved but the network fails) is not replaced: the symbol is unreachable.
+  Only when Yahoo does not list it either, and Alpaca had no key, does the row read "Not on Yahoo Finance; try an Alpaca key" (`Unmatched::NeedsKey`). The list says once that stocks were matched on Yahoo for want of a key.
 - **Grids** (`model::tradingview::grid`): the web app's own arrangement table; `h` is side by side,
-  `v` stacked. DegenView grids are columns, so a chart spanning columns sits in the first, and its
-  cards are one height in every column: a chart TradingView draws full height beside two stacked ones
-  is half height here.
+  `v` stacked. DegenView grids are columns, so a chart spanning columns sits in the first. Every
+  column fills the grid's height, and an import starts with equal widths and heights.
 - **Layouts** become saved layouts. Each chart opens on its TradingView interval: the first chart's
   is the layout's shared timeframe, a chart on another holds its own, and the layout then comes with
   **Sync timeframe** off ([linked charts](chart-sync.md#timeframes)). An interval with no timeframe
@@ -189,6 +232,12 @@ most of its drawings were made on.
 Everything left out is listed per item in the preview (`LeftOut`). So are drawings that come over
 but are not on the screen when the layout opens: those hidden in TradingView (`visible: false`) and
 those it limits to other intervals than the chart's.
+
+## Not built
+
+- Stocks on non-US exchanges (`XETR:SAP`, `LSE:VOD`) are not matched to Yahoo's suffixed tickers
+  (`SAP.DE`, `VOD.L`): the Yahoo venue keeps only US stocks and ETFs (`wire::is_us_stock`; other
+  currencies and trading grids are dropped), so such a ticker would never be listed.
 
 ## Layering
 

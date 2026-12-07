@@ -1261,7 +1261,7 @@ fn start_options(ui: &mut egui::Ui, actions: &mut Vec<ReplayBarAction>, armed: b
         let response = primary_button(
             ui,
             Glyph::Play,
-            tr!("Start"),
+            tr_c!("replay button", "Start"),
             true,
             tr!("Choose where the replay starts"),
             false,

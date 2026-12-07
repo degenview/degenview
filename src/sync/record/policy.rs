@@ -349,8 +349,9 @@ mod tests {
             "alert.rejectedCommands",
             "alerts.lastSeenAt",
             "session.next_id",
-            // About the TradingView data on this computer.
-            "tradingview.offered",
+            // Which Setup Assistant steps were shown here. Keys and accounts are per computer, so
+            // a step shown on one Mac says nothing about another.
+            "setup.seen",
             // What the animation costs depends on this computer's graphics.
             "newTab.animationPaused",
             "pineStudio.layout",
@@ -367,6 +368,11 @@ mod tests {
             "scriptPreview.market",
             "scripts.demosSeeded",
             "addTicker.recentMarkets",
+            // What was used here lately; a list two Macs both write all the time would only
+            // overwrite itself.
+            "indicatorPicker.recents",
+            "indicatorPicker.chartSection",
+            "indicatorPicker.editorSection",
             "paper.selectedAccountID",
             // Whether this Mac plays a sound on a paper fill.
             "paper.prefs",

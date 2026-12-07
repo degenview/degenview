@@ -1117,7 +1117,10 @@ mod tests {
             host.reconcile(&charts, &store);
             assert_eq!(host.rearm_block(1), block);
             let expected = match (block, charts.first()) {
-                (None, Some(chart)) => (PineAlertState::Active, chart.instances[0].source.clone()),
+                (None, Some(chart)) => (
+                    PineAlertState::Active,
+                    chart.instances[0].source.to_string(),
+                ),
                 _ => (PineAlertState::Paused, SAYS_OLD.to_owned()),
             };
             host.rearm(1, &store);
@@ -1231,7 +1234,7 @@ mod tests {
             Some(&StoredInput::Int(9))
         );
 
-        applied.source.push_str("\nplot(open)");
+        applied.source = format!("{}\nplot(open)", applied.source).into();
         host.reconcile(&[chart(1, &[applied])], &store);
         assert_eq!(
             store.pine_subscriptions()[0].state,

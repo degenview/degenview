@@ -15,13 +15,15 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use icu_calendar::Date;
+use icu_calendar::{Date, Gregorian};
 use icu_datetime::DateTimeFormatter;
 use icu_datetime::fieldsets::{E, M, MD, MDE, MDT, YM, YMD, YMDE};
 use icu_datetime::options::TimePrecision;
+use icu_datetime::pattern::{DateTimePattern, FixedCalendarDateTimeNames, WeekdayNameLength};
 use icu_locale_core::Locale as IcuLocale;
 use icu_locale_core::extensions::unicode::{key, value};
 use icu_time::{DateTime, Time};
+use writeable::TryWriteable;
 
 use super::{Locale, current};
 
@@ -292,14 +294,29 @@ pub fn weekday_short(day: usize) -> String {
     })
 }
 
-/// "M" for Monday … "S" for Sunday: the column heads of a calendar. The first letter of the
-/// language's short name, capitalised.
+/// "M" for Monday … "S" for Sunday: the column heads of a calendar. CLDR's narrow stand-alone name:
+/// the first letter of a longer name is not one ("周一" … "周日" all start alike, and a Devanagari
+/// name loses its vowel sign).
 pub fn weekday_initial(day: usize) -> String {
-    weekday_short(day)
-        .chars()
-        .next()
-        .map(|first| first.to_uppercase().collect())
-        .unwrap_or_default()
+    let Some(date) = weekday_date(day) else {
+        return String::new();
+    };
+    let locale = formatting_locale(current().icu(), Clock::Day24);
+    let Ok(mut names) = FixedCalendarDateTimeNames::<Gregorian, E>::try_new((&locale).into())
+    else {
+        return String::new();
+    };
+    let (Ok(_), Ok(pattern)) = (
+        names.include_weekday_names(WeekdayNameLength::StandaloneNarrow),
+        "ccccc".parse::<DateTimePattern>(),
+    ) else {
+        return String::new();
+    };
+    names
+        .with_pattern_unchecked(&pattern)
+        .format(&date.to_calendar(Gregorian))
+        .try_write_to_string()
+        .map_or_else(|_| String::new(), |name| name.into_owned())
 }
 
 #[cfg(test)]
@@ -371,6 +388,17 @@ mod tests {
             "Mon Tue Wed Thu Fri Sat Sun"
         );
         assert_eq!(weekday_name(9), "Sunday");
+    }
+
+    #[test]
+    fn calendar_heads_tell_the_days_apart_in_every_script() {
+        let heads = |tag: &str| {
+            with_locale(Locale::from_tag(tag).expect("a catalog"), || {
+                (0..7).map(weekday_initial).collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(heads("zh"), ["一", "二", "三", "四", "五", "六", "日"]);
+        assert_eq!(heads("hi"), ["सो", "मं", "बु", "गु", "शु", "श", "र"]);
     }
 
     #[test]

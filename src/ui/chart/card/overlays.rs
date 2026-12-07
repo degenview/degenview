@@ -479,6 +479,13 @@ impl ChartCard {
             axis.push((session.y, session.color, session.price.clone()));
         }
         for (y, fill, text) in spread(axis, half, plot, last_price_tag) {
+            let tag = price_text::axis_tag(
+                axis_painter,
+                (plot.right(), rect.right()),
+                (y - half, y + half),
+                &[&text],
+                &style.price_font(),
+            );
             // "Pre" or "Post" beside the session's tag, wherever it was placed.
             if let Some(session) = session
                 .as_ref()
@@ -488,16 +495,12 @@ impl ChartCard {
                 let name =
                     axis_painter.layout_no_wrap(session.name.to_owned(), style.price_font(), ink);
                 let chip = Rect::from_min_max(
-                    Pos2::new(plot.right() - name.size().x - 7.0, y - half),
-                    Pos2::new(plot.right() + 1.0, y + half),
+                    Pos2::new(tag.left() - name.size().x - 10.0, y - half),
+                    Pos2::new(tag.left() - 2.0, y + half),
                 );
                 axis_painter.rect_filled(chip, 3.0, fill);
                 axis_painter.galley(chip.center() - name.size() / 2.0, name, ink);
             }
-            let tag = Rect::from_min_max(
-                Pos2::new(plot.right() + 3.0, y - half),
-                Pos2::new(rect.right() - 3.0, y + half),
-            );
             axis_painter.rect_filled(tag, 3.0, fill);
             price_text::paint(
                 axis_painter,
@@ -508,8 +511,11 @@ impl ChartCard {
                 on_color(fill),
             );
         }
-        // A late market's "D" stands inside the plot, where these tags are.
-        for (y, fill, text) in spread(inside, half, plot, delayed_tag) {
+        // A late market's "D" stands inside the plot, where these tags are, and so does a last
+        // price's tag too long for the axis.
+        let in_the_way =
+            delayed_tag.or_else(|| last_price_tag.filter(|tag| tag.left < plot.right()));
+        for (y, fill, text) in spread(inside, half, plot, in_the_way) {
             let galley =
                 plot_painter.layout_no_wrap(text.clone(), style.price_font(), Color32::WHITE);
             let width = galley.size().x + 10.0;
@@ -556,12 +562,13 @@ impl ChartCard {
     }
 }
 
-/// Where the last price's tag stands on the axis, top to bottom: one row of the price, or two
-/// with the countdown under it.
+/// Where the last price's tag stands on the axis, top to bottom (one row of the price, or two
+/// with the countdown under it) and how far left it reaches.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct TagBand {
     pub top: f32,
     pub bottom: f32,
+    pub left: f32,
 }
 
 /// The tag of a pre or post market price, and the word that stands beside it.

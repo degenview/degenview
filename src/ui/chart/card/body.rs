@@ -254,7 +254,7 @@ impl ChartCard {
         if let Some(view) = &view {
             let format = self.price_format();
             let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
-            let projection = view.projection(plot, bars, format, calendar, ui.ctx());
+            let projection = view.projection(plot, bars, data.candles, format, calendar, ui.ctx());
             let allowed = !picking
                 && !replay.selecting
                 && !held
@@ -290,6 +290,7 @@ impl ChartCard {
                     &view.projection(
                         plot,
                         bars,
+                        data.candles,
                         self.price_format(),
                         self.bar_calendar(data.chart_type, (data.symbol, data.source)),
                         ui.ctx(),
@@ -315,6 +316,7 @@ impl ChartCard {
                 &view.projection(
                     plot,
                     bars,
+                    data.candles,
                     self.price_format(),
                     self.bar_calendar(data.chart_type, (data.symbol, data.source)),
                     ui.ctx(),
@@ -638,7 +640,7 @@ impl ChartCard {
         }
         let format = self.price_format();
         let calendar = self.bar_calendar(chart_type, (symbol, source));
-        let projection = view.projection(plot, bars, format, calendar, ui.ctx());
+        let projection = view.projection(plot, bars, candles, format, calendar, ui.ctx());
         pointer.context = self.context_request(
             &response,
             &regions,

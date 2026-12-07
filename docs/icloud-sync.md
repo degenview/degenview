@@ -43,7 +43,7 @@ against SQLite, and every sync problem leaves the app fully usable.
 Never synced: market and icon caches, portfolio valuation history, which paper account or
 portfolio is selected, live paper quotes, webhook endpoints and their Keychain secrets, API keys, **live trading** (broker credentials, orders sent and not yet confirmed, and how to trade: a Mac must never act on another Mac's live orders, and a trading credential never leaves the Mac it was entered on), MCP clients/tokens/port and the MCP activity log, Pine alert subscriptions
 (they bind device-local chart ids), the open tabs and windows, alert runtime state and history,
-snapshot consent and the snapshot providers' API keys and tokens, `content.prefs` (whether a Post card may fetch a preview from X), and `drawing.favoritesBar` (where the favorite tools' bar sits and whether it is hidden: it suits one screen), and `chart.keptTimeframes` (this Mac's record of unlinked chart timeframes, against older builds). Every document table and `setting` key is classified in
+snapshot consent and the snapshot providers' API keys and tokens, `content.prefs` (whether a Post card may fetch a preview from X), `drawing.favoritesBar` (where the favorite tools' bar sits and whether it is hidden: it suits one screen), `chart.keptTimeframes` (this Mac's record of unlinked chart timeframes, against older builds), `indicatorPicker.recents` (what was used last on this computer), `indicatorPicker.chartSection` and `indicatorPicker.editorSection` (the sidebar section each picker was left on), and `setup.seen` (which [Setup Assistant](setup-assistant.md) steps were shown on this Mac: a key or an account belongs to one computer). Every document table and `setting` key is classified in
 `src/sync/record/policy.rs`, and a test fails when one is added without a decision; unclassified means
 local.
 
@@ -240,6 +240,11 @@ A chart's compared markets (`overlays` in the layout's chart rows, [chart overla
 are the same: no marker, dropped by an older build that re-saves the layout, which makes a "conflict
 from" copy. The field is left out of a row while it is empty, so a layout that compares nothing is
 unchanged for older builds.
+
+So are the chart grid's sizes (`sizes` in a layout, `width` and `heights` in a column): an even grid
+writes none, and an older build that re-saves a resized layout makes it even again.
+
+Sync symbol (`sync.symbol`, written only while on) is dropped the same way.
 
 A chart's own timeframe (`timeframe` in a chart row, `sync.timeframe` false) is also dropped by an
 older build. The newer build that wrote it restores it, in what the app reads, from its local

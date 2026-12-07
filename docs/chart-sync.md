@@ -1,12 +1,12 @@
 # Linked charts
 
-What the charts of a workspace share: the timeframe, and how panning and zooming one carries over
-to the others. The brief this
+What the charts of a workspace share: the market, the timeframe, and how panning and zooming one
+carries over to the others. The brief this
 implements is the "Linked Chart Zoom and Horizontal Position" document; this file records what was
 built, what is verified, and what is not.
 
 Code: `model::chart::sync` (pure model and tests), `ui/chart/card/sync.rs` (a chart's side),
-`ui/workspace/link_charts.rs` (the popover), the tool-strip tile in `ui/workspace/tool_sidebar.rs`, and the loop in
+`ui/workspace/link_charts.rs` (the switches), `ui/workspace/grid/menu.rs` (the menu that holds them), and the loop in
 `workspace::ChartWorkspace::render_grid`. Tests: `model/chart/sync/tests.rs` and
 `ui/chart/card/sync_tests.rs` (several charts through egui's real pointer pipeline).
 
@@ -28,7 +28,22 @@ DegenView-specific:
 
 - Position and zoom are **two** switches, not one "date range" switch (the brief's request).
 - Different timeframes and different widths are first-class (see below).
-- Charts with price-based types opt out, and the popover says which.
+- Charts with price-based types opt out, and the menu says which.
+
+## Symbol
+
+Off by default. On, the market given to one chart is given to the others (`workspace/chart/symbol_sync.rs`):
+by the symbol picker, a watchlist row, a [Tab Linking](tab-linking.md) delivery, or turning the
+switch on, which puts every chart on the focused one's market at once. A chart *added* keeps the
+market it was added with. Portfolio cards and CoinMarketCap's gauges neither lead nor follow: a row or
+delivery arriving while one is focused moves the linked charts instead (`linked_target`), and a gauge's
+own row is opened as without the link.
+
+A follower takes the market as a replaced chart does: its drawings are the new market's, indicators
+and scripts stay unless the market takes none, and prediction choices come along. The focus does not
+move. One change is **one Undo** for every chart it touched (`UndoEntry::parts`); removing a chart
+leaves the others their part. A watchlist row moves the whole tab even when one chart already shows
+it, where without the link that chart is only focused.
 
 ## Timeframes
 
@@ -232,13 +247,13 @@ publishes nothing.
 A chart takes part when it is time-based: every standard type, Heikin Ashi, lines and areas, and the
 line charts of prediction markets. **Renko, Kagi, Line Break, Point & Figure and Range** neither
 lead nor follow: their slots are price moves, not elapsed time, and a time borrowed for them would
-make the charts disagree about the date. The popover lists such charts ("Not linked: …"). Portfolio
-cards have no time axis and are ignored (the control is disabled with fewer than two market charts).
+make the charts disagree about the date. The menu lists such charts ("Time not linked: …"). Portfolio
+cards have no time axis and are ignored (the switches are not shown with fewer than two market charts).
 
 ## Settings and persistence
 
-`ChartSyncSettings { timeframe, horizontal_position, horizontal_zoom }`, all **on** by default,
-lives in
+`ChartSyncSettings { symbol, timeframe, horizontal_position, horizontal_zoom }`, all but `symbol`
+**on** by default, lives in
 `PersistedWorkspace.sync`, `SavedView.sync` and `LayoutSnapshot.sync` (all `#[serde(default)]`, so
 rows saved before linking open linked and nothing is migrated; a saved choice, including
 `ChartSyncSettings::UNLINKED`, is kept). The brief asked for both off so that existing layouts keep
@@ -247,16 +262,17 @@ together from the first pan or zoom. Linking is part of the layout fingerprint, 
 named layout with Autosave saves it and an unnamed one shows "(unsaved)". The session saves it with
 the tab. The settings are kept while the layout holds one chart.
 
-Turning a switch on moves nothing: it takes effect on the next navigation. Turning one off leaves
+Turning a navigation switch on moves nothing: it takes effect on the next navigation. Turning one off leaves
 every chart where it is. Changing a switch resets the hub, so a stale event is never replayed.
 
 ## UI
 
-A tile on the left tool strip, under the hide-all-drawings eye behind its own separator: a chain on a
-grey wash (never the blue accent) while anything is linked, a broken chain while nothing is, and not drawn at all while
-the layout holds a single chart (or on a window too short for the options). It opens a popover to
-the right of the strip with three switches, each a full-width row with its description. Rows take the keyboard (Tab, Space or
-Enter) and show a focus ring, carry checkbox accessibility info, and use the app's theme colors.
+The **Link charts** column of the toolbar's chart grid menu (`ui/workspace/grid/menu.rs`), beside the
+grid presets, drawn only while the layout holds two or more market charts. Four switches, each a
+full-width row with its title and a "?" whose tooltip says what it does; the column is as wide as its
+longest row. Rows take the keyboard (Tab, Space or Enter) and show a focus
+ring, carry checkbox accessibility info, and use the app's theme colors. Nothing outside the menu
+says whether charts are linked.
 
 ## Measurements
 
@@ -277,10 +293,8 @@ and CPU in the running app, hundreds of drawings or several Pine overlays togeth
 
 ## Not verified, not done
 
-- **Not run in the real app.** Nothing here was driven with a physical mouse, and the strip
-  tile and popover were not looked at on screen (only drawn headlessly by a test): the
-  behaviours above were exercised through egui's input pipeline. Check the icon, the popover's
-  spacing in light and dark, and the keyboard focus ring by eye.
+- Panning and zooming linked charts were exercised through egui's input pipeline, not with a
+  physical mouse, and the keyboard focus ring of the switches was not looked at on screen.
 - Trackpad pinch does not zoom a chart in this app (only the wheel and a vertical swipe do), so
   there is nothing to link; it would work once added, as it would edit the same viewport.
 - The one keyboard shortcut that navigates a chart is Reset chart view (Alt+R / ⌥R). It links as
