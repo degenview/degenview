@@ -954,8 +954,7 @@ msgstr ""
 msgid "Add to Watches"
 msgstr ""
 
-#: src/ui/chart/card/header.rs
-#: src/ui/portfolio/cards/mod.rs
+#: src/ui/chart/card/header_buttons.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Add to Watchlist"
 msgstr ""
@@ -14022,7 +14021,7 @@ msgstr ""
 msgid "Remove Breakpoint"
 msgstr ""
 
-#: src/ui/chart/card/corner.rs
+#: src/ui/chart/card/header_buttons.rs
 #: src/ui/chart/settings/mod.rs
 msgid "Remove Chart"
 msgstr ""
