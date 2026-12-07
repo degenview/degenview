@@ -497,7 +497,7 @@ jobs:
             echo
             echo "The macOS builds are signed with a Developer ID and notarized by Apple. The Windows installer and executable are unsigned; Windows SmartScreen may ask you to approve them on first launch."
             echo
-            echo "[Code signing policy](https://github.com/${{ github.repository }}/blob/main/CODE_SIGNING.md) · [Privacy policy](https://github.com/${{ github.repository }}/blob/main/PRIVACY.md)"
+            echo "[Code signing policy](https://github.com/${{ github.repository }}/blob/main/CODE_SIGNING.md) · [Privacy policy](https://degenview.app/privacy-policy/)"
           } > notes.md
           cat notes.md
           # GitHub refuses a longer body, and only once the release is being published.

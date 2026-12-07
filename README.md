@@ -151,7 +151,7 @@ Want to build it yourself? See [BUILDING.md](BUILDING.md).
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
 [SignPath Foundation](https://signpath.org). The application is pending, so Windows releases are not
-signed yet. [Code signing policy](CODE_SIGNING.md) · [Privacy policy](PRIVACY.md)
+signed yet. [Code signing policy](CODE_SIGNING.md) · [Privacy policy](https://degenview.app/privacy-policy/)
 
 ## Learn more
 
