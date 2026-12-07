@@ -265,13 +265,13 @@ impl ChartWorkspace {
 
     /// The chart the indicator picker adds to: the focused market chart, with what is already on
     /// it. `None` when the focused chart is a portfolio card.
-    pub fn indicator_target(&self) -> Option<ui::chart::indicator_picker::Target> {
+    pub fn indicator_target(&self) -> Option<ui::indicator_picker::Target> {
         let id = self.resolved_focused_id()?;
         let chart = self
             .charts
             .iter()
             .find(|chart| chart.id == id && chart.is_market())?;
-        Some(ui::chart::indicator_picker::Target {
+        Some(ui::indicator_picker::Target {
             config: chart.indicators,
             source: chart.source,
             on_chart: chart

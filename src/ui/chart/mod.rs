@@ -6,7 +6,6 @@ pub(in crate::ui) mod card;
 pub(in crate::ui) mod cmc_gauge;
 pub mod context_menu;
 pub mod indicator_action;
-pub mod indicator_picker;
 pub(in crate::ui) mod legend;
 pub mod notice;
 pub mod object_tree;

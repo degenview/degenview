@@ -16,7 +16,7 @@ use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordin
 use crate::store::SharedStore;
 use crate::store::watchlist::WatchlistStore;
 use crate::ui::alert::editor;
-use crate::ui::chart::indicator_picker::{self, IndicatorPicker};
+use crate::ui::indicator_picker::{self, IndicatorPicker};
 use crate::ui::chart::settings::overlay_popover::OverlaySettingsPopover;
 use crate::ui::chart::settings::{self as chart_settings, ChartSettingsState};
 use crate::ui::chart::symbol_picker::SymbolPicker;
