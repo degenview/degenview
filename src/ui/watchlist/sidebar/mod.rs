@@ -303,6 +303,16 @@ impl WatchlistSidebarState {
         }
     }
 
+    /// Whether the detail card under the watchlist rows is shown.
+    pub fn shows_detail(&self) -> bool {
+        self.shows_detail
+    }
+
+    /// Sets whether the detail card under the watchlist rows is shown.
+    pub fn set_shows_detail(&mut self, shows: bool) {
+        self.shows_detail = shows;
+    }
+
     #[cfg(test)]
     pub fn selected_list_id(&self) -> Option<EntryId> {
         self.selected_list

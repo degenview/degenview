@@ -138,6 +138,8 @@ pub struct PersistedWorkspace {
     pub id: u64,
     pub timeframe: Timeframe,
     pub watchlist_visible: bool,
+    #[serde(default)]
+    pub watchlist_shows_detail: bool,
     pub charts: Vec<PersistedChart>,
     pub columns: Vec<ChartColumn>,
     pub focused: Option<u64>,
@@ -471,6 +473,7 @@ impl ChartWorkspace {
             id,
             timeframe,
             watchlist_visible,
+            watchlist_shows_detail,
             charts,
             columns,
             focused,
@@ -501,6 +504,7 @@ impl ChartWorkspace {
             store,
         );
         workspace.watchlist_pane.set_visible(watchlist_visible);
+        workspace.watchlist_pane.set_shows_detail(watchlist_shows_detail);
         workspace.sync = sync;
         workspace.focused = focused;
         workspace.custom_title = custom_title.filter(|title| !title.trim().is_empty());
@@ -1119,6 +1123,7 @@ mod tests {
             id: 7,
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: false,
+            watchlist_shows_detail: false,
             charts: vec![
                 PersistedChart {
                     timeframe: None,
