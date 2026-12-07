@@ -2,9 +2,12 @@
 //! ported from `Pine/Model/*.swift`.
 
 pub mod drawings;
+pub mod fill_gaps;
 pub mod rebase;
 pub mod style_overrides;
 pub mod visuals;
+
+use std::sync::Arc;
 
 // `display.*`: where a plot is shown, as a bit mask.
 pub const DISPLAY_PANE: u32 = 1;
@@ -31,6 +34,16 @@ pub fn price_is_known(price: f64) -> bool {
 pub fn series_index(series_len: usize, candle_count: usize, candle_index: usize) -> Option<usize> {
     let index = series_len as isize - candle_count as isize + candle_index as isize;
     (index >= 0 && (index as usize) < series_len).then_some(index as usize)
+}
+
+/// The value of a per-bar series on a bar numbered from the first candle in view, as
+/// [`series_index`] places it: `None` before the series starts and past its end, and where it has
+/// no value. `bar` may be negative (before the view) or `candle_count` and up (past it).
+pub fn series_value<T: Copy>(series: &[Option<T>], candle_count: usize, bar: isize) -> Option<T> {
+    let index = series.len() as isize - candle_count as isize + bar;
+    usize::try_from(index)
+        .ok()
+        .and_then(|index| series.get(index).copied().flatten())
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -637,6 +650,63 @@ pub struct FillOutput {
     pub colors: Vec<Option<u32>>,
     pub title: Option<String>,
     pub gradients: Vec<Option<FillGradient>>,
+    /// `fillgaps = true`: a bar where a plot is `na` is filled as if the plot ran straight from
+    /// the bar before to the bar after (see [`fill_gaps`]). Otherwise only bars where both plots
+    /// have a value are filled.
+    pub fill_gaps: bool,
+    /// What lies past the view of a `fillgaps` fill, indexed once the output is laid on the
+    /// chart's bars ([`VisualOutput::index_fill_gaps`]); without it the drawing builds one itself.
+    pub gap_index: Option<Arc<fill_gaps::GapIndex>>,
+}
+
+impl FillOutput {
+    /// The run each bar's segment is in: its colour, or just that it has a gradient.
+    fn run_keys(&self) -> Vec<Option<u64>> {
+        if self.gradients.is_empty() {
+            self.colors
+                .iter()
+                .map(|color| color.map(u64::from))
+                .collect()
+        } else {
+            self.gradients
+                .iter()
+                .map(|gradient| gradient.map(|_| 0))
+                .collect()
+        }
+    }
+
+    /// The index of a `fillgaps` fill between plots with these values.
+    pub fn index_gaps(&self, top: &[Option<f64>], bottom: &[Option<f64>]) -> fill_gaps::GapIndex {
+        fill_gaps::GapIndex::new(top, bottom, &self.run_keys())
+    }
+
+    /// The two plots of a `fillgaps = true` fill on each of the `count` bars in view, with `tail`
+    /// more bars after them, as [`fill_gaps::bridge`] makes them in the coordinate `axis` gives.
+    pub fn bridged(
+        &self,
+        top: &[Option<f64>],
+        bottom: &[Option<f64>],
+        count: usize,
+        tail: usize,
+        axis: &dyn Fn(f64) -> f64,
+    ) -> Vec<Option<(f64, f64)>> {
+        let built;
+        let index = match &self.gap_index {
+            Some(index) => index.as_ref(),
+            None => {
+                built = self.index_gaps(top, bottom);
+                &built
+            }
+        };
+        fill_gaps::bridge(&fill_gaps::Fill {
+            count,
+            span: count + tail,
+            top,
+            bottom,
+            index,
+            axis,
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

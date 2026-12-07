@@ -149,6 +149,7 @@ fn compile_internal(
         diagnostics.extend(super::check::ignored_features::validate(
             &statements,
             &checked.builtin_methods,
+            &checked.fill_forms,
         ));
         diagnostics.extend(super::check::execution_model::validate(
             &statements,
