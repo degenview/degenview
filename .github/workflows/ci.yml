@@ -291,6 +291,17 @@ jobs:
         shell: bash
         run: cargo build --release --locked
 
+      # SignPath signs only an executable that names its product and version.
+      - name: It says what it is
+        shell: pwsh
+        run: |
+          $info = (Get-Item 'target\release\degenview.exe').VersionInfo
+          Write-Host "product '$($info.ProductName)', version '$($info.ProductVersion)'"
+          if ($info.ProductName -cne 'DegenView') { throw 'wrong product name' }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' |
+            Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($info.ProductVersion -cne $version) { throw "version is not $version" }
+
       - name: Launch it and wait for a window
         shell: pwsh
         run: |

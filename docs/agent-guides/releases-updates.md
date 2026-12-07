@@ -302,9 +302,8 @@ installs the ARM64 installer over it (same `AppId`) or unzips the ARM64 zip. Ass
 ### Windows
 
 - **Trust**: signed tag, immutable release, GitHub SHA-256 (macOS's root). The exe is Authenticode
-  signed ([Windows signing](#windows-signing)) but the updater does not check it yet. Follow-up: a
-  signer pin like macOS's Team ID, on the certificate profile's own EKU (`1.3.6.1.4.1.311.97.…`),
-  never a thumbprint: certificates are renewed daily.
+  signed ([Windows signing](#windows-signing)) but the updater does not check it. A publisher pin
+  would be weak: SignPath Foundation's certificate is shared by all its projects.
 - **Unpack**: `zip` crate in-process (inflate only), no `ditto`. `precheck` bounds the directory;
   `extract_exe` takes only root `degenview.exe`, fixed output name, `MAX_UNPACKED_BYTES` cap; all else
   ignored. `check_exe` requires a PE image for the running CPU.
@@ -333,7 +332,8 @@ installs the ARM64 installer over it (same `AppId`) or unzips the ARM64 zip. Ass
   `release.yml`; `ci.yml`'s `test-windows` runs there too, so `ring` (rustls), bundled SQLite (`cc`),
   `winresource` and the windowing stack build for `aarch64-pc-windows-msvc` on every PR. If `ring`
   needs a missing tool, fix the workflow (install LLVM, set `CC`), not the code.
-- **Not done**: signature check in the updater, winget/Scoop manifests (Homebrew: see above).
+- **Not done**: signature check in the updater, signed uninstaller, winget/Scoop manifests
+  (Homebrew: see above).
 
 ### Linux
 
@@ -441,8 +441,8 @@ before a panic or window (observed with Intel UHD in rc.33; GL/DX12 worked).
 `DegenView-<tag>-windows-x64-setup.exe` / `-windows-arm64-setup.exe` via
 `tools/windows-installer.sh <tag> <exe> [x64|arm64]` from `packaging/windows/degenview.iss` (`Arch`
 define), Inno Setup pinned in `release.yml` and `windows-installer-check.yml` (change both).
-Signed in a release, unsigned without `WINDOWS_SIGN_SCRIPT` (local build). The zip
-(`-windows-x64.zip` / `-windows-arm64.zip`) stays as the updater asset; `-setup.exe`
+A release signs the setup; the uninstaller inside is unsigned (Inno Setup signs it only with a local
+signing tool). The zip (`-windows-x64.zip` / `-windows-arm64.zip`) stays as the updater asset; `-setup.exe`
 names never match it (test-pinned, both CPUs).
 
 - **Two installers, one product.** x64 is `x64os` (**not** Windows on ARM; `x64compatible` would
@@ -458,7 +458,7 @@ names never match it (test-pinned, both CPUs).
 - **Installed apps version.** Self-update swaps the exe, not the entry, so `sync_installed_version`
   (startup, beside `cleanup_stale`) rewrites `DisplayVersion`, only when Inno's `App Path` is this
   exe's folder (portable copies never touch an install's entry). Missing key = portable, ignored.
-- **Installs** `degenview.exe` (always, `ignoreversion`: no version resource), OFL font licences in
+- **Installs** `degenview.exe` (always, `ignoreversion`), OFL font licences in
   `licenses\`, Start menu shortcut, optional desktop one (off), GPL licence page, launch-after-install
   box (not in silent installs). `CloseApplications` asks a running DegenView to close.
 - **Uninstall** removes the app folder (incl. `.DegenView-update`) and shortcuts; **keeps** user data
@@ -472,31 +472,24 @@ names never match it (test-pinned, both CPUs).
 
 ## Windows signing
 
-Azure Artifact Signing. `release.yml`'s `build` job only compiles `degenview.exe` and uploads it as
-`unsigned-<name>`; the `windows` job signs it, zips it and builds the installer, whose uninstaller
-and setup Inno Setup signs through the same `tools/windows-sign.ps1`.
+SignPath Foundation (free for open source). `release.yml`'s `build` job only compiles `degenview.exe`
+and uploads it as `unsigned-<name>`; the `windows` job has both executables signed, zips them, builds
+the installers and has those signed. Public promises: [CODE_SIGNING.md](../../CODE_SIGNING.md).
 
-- **x64 job for both CPUs**: Microsoft's signing client does not support Windows on ARM.
-- **No stored key.** `azure/login` trades the job's GitHub OIDC token for an Azure one. Only this job
-  has `id-token: write`, and everything it downloads is installed before the login. The client is
-  Microsoft's NuGet package, pinned by SHA-512 in `tools/windows-sign-setup.ps1`.
-- **Timestamp required**: certificates live three days; `windows-sign.ps1` fails without one.
-- **No fallback to unsigned.** A signing failure fails the release.
-- **Azure setup**: a paid subscription; an Artifact Signing account (Basic); identity validation
-  (public trust); a public-trust certificate profile; an Entra app registration holding the role
-  *Artifact Signing Certificate Profile Signer* on the account, with one federated credential:
-  issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange`,
-  subject `repo:degenview@319947050/degenview@1412869635:environment:release`. The subject carries
-  GitHub's numeric ids (immutable subject claims); the form without them does not match.
-- **Variables of the `release` environment** (identifiers, not secrets): `AZURE_CLIENT_ID`,
-  `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_SIGNING_ENDPOINT` (the account's region, e.g.
-  `https://weu.codesigning.azure.net`), `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE`.
-- **The environment must deploy only from `v*` tags** (repository settings above): without that rule
-  a workflow on any branch could name the environment and sign. A manual `workflow_dispatch` run then
-  has to be started from the tag.
-- **CI**: `windows-installer-check.yml` runs the client setup and signs a stub installer with a
-  self-signed certificate. **Not verified** until a release candidate runs: the Azure login, the
-  signing itself, and an x64 signtool signing the ARM64 exe.
+- **Two signing requests per release, each approved by hand** in SignPath by an approver. The job
+  waits two hours for each; after that it fails, with the signed tag left without a release.
+- **No fallback to unsigned.** The job checks all four signatures before anything is published.
+- **Metadata is enforced**: product name `DegenView` and the release's version, on the executables
+  (`build.rs`) and the setups (`degenview.iss`). CI checks both.
+- **Artifact configurations** `executables` and `installers`:
+  `packaging/windows/signpath/*.xml`. SignPath holds the copy it uses; change both.
+- **In the `release` environment**: secret `SIGNPATH_API_TOKEN`; variables
+  `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`. The environment
+  must deploy only from `v*` tags (repository settings above).
+- **In SignPath**: the predefined trusted build system *GitHub.com* linked to the project; MFA for
+  everyone on the team. Everything before a signing request must run on GitHub-hosted runners.
+- **Not verified** until SignPath accepts the project and a release candidate runs: the whole signing
+  exchange.
 
 ## iCloud entitlements
 

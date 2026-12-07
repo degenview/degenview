@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The SignPath artifact configuration with the slug `installers`. SignPath holds the copy it
+     signs by: paste a change here into the project there. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="DegenView-v${version}-windows-x64-setup.exe" product-name="DegenView" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="DegenView-v${version}-windows-arm64-setup.exe" product-name="DegenView" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

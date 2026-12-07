@@ -5,6 +5,12 @@
 #ifndef AppVersion
   #error Pass /DAppVersion=<Cargo version>, for example 0.6.0-rc.12
 #endif
+; The setup's own version resource takes numbers only; the full version goes in its text field.
+#if Pos("-", AppVersion) > 0
+  #define NumericVersion Copy(AppVersion, 1, Pos("-", AppVersion) - 1)
+#else
+  #define NumericVersion AppVersion
+#endif
 #ifndef Tag
   #error Pass /DTag=<release tag>, for example v0.6.0-rc.12
 #endif
@@ -34,6 +40,10 @@
 AppId={{79717C79-2D1E-4206-B25A-F3E626438640}
 AppName=DegenView
 AppVersion={#AppVersion}
+; Code signing checks both on the setup too (packaging/windows/signpath/installers.xml).
+VersionInfoVersion={#NumericVersion}
+VersionInfoProductName=DegenView
+VersionInfoProductTextVersion={#AppVersion}
 AppPublisher=Nico Oelgart
 AppPublisherURL=https://github.com/degenview/degenview
 AppSupportURL=https://github.com/degenview/degenview/issues
@@ -56,12 +66,6 @@ CloseApplications=yes
 RestartApplications=no
 OutputDir=..\..\dist
 OutputBaseFilename=DegenView-{#Tag}-windows-{#Arch}-setup
-#ifdef Sign
-; The command tools/windows-installer.sh passes as /Srelease signs the uninstaller this setup
-; carries, then the setup itself. degenview.exe is signed before it gets here.
-SignTool=release
-SignedUninstaller=yes
-#endif
 ShowLanguageDialog=auto
 
 [Languages]
@@ -79,7 +83,7 @@ Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-; The exe carries no version resource, so Inno cannot compare versions: install what this setup holds.
+; Install what this setup holds, without comparing it with the exe already there.
 Source: "{#ExePath}"; DestDir: "{app}"; DestName: "degenview.exe"; Flags: ignoreversion
 ; The fonts built into the app are under the SIL OFL, which wants its text to come with them.
 Source: "..\..\assets\fonts\OFL-JetBrainsMono.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion

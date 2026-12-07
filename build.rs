@@ -7,6 +7,10 @@ fn main() {
         println!("cargo:rerun-if-changed=assets/brand/DegenView.ico");
         winresource::WindowsResource::new()
             .set_icon("assets/brand/DegenView.ico")
+            // Code signing checks both: SignPath signs only files naming this product and version
+            // (packaging/windows/signpath/). The version is Cargo's, set by default.
+            .set("ProductName", "DegenView")
+            .set("FileDescription", "DegenView")
             .compile()
             .expect("embed Windows icon");
     }

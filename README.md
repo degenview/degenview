@@ -141,11 +141,17 @@ Linux needs glibc 2.35 or newer. On an older distro, use the Flatpak.
 <summary>Windows notes</summary>
 
 The installer needs no admin rights and keeps your data when you remove it. The installer and the app
-are code-signed; SmartScreen may still ask you to approve a release until it is widely downloaded.
+are signed by SignPath Foundation; SmartScreen may still ask you to approve a release until it is
+widely downloaded.
 
 </details>
 
 Want to build it yourself? See [BUILDING.md](BUILDING.md).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). [Code signing policy](CODE_SIGNING.md) · [Privacy policy](PRIVACY.md)
 
 ## Learn more
 

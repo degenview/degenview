@@ -7,10 +7,6 @@
 # for, which decides what Windows the installer accepts). Runs in Git Bash on a Windows runner with Inno
 # Setup installed (`choco install innosetup`); the release workflow and the installer check share it
 # so they cannot drift.
-#
-# With WINDOWS_SIGN_SCRIPT naming a PowerShell script that signs the file it is given
-# (tools/windows-sign.ps1), Inno Setup runs it on the uninstaller and the installer. Without it both
-# are unsigned, as in a local build.
 set -euo pipefail
 
 usage="usage: windows-installer.sh <tag> <path-to-degenview.exe> [x64|arm64]"
@@ -37,13 +33,7 @@ done
 export MSYS2_ARG_CONV_EXCL='*'
 out="dist/DegenView-${tag}-windows-${arch}-setup.exe"
 rm -f "$out"
-sign=()
-if [ -n "${WINDOWS_SIGN_SCRIPT:-}" ]; then
-  [ -f "$WINDOWS_SIGN_SCRIPT" ] || { echo "error: $WINDOWS_SIGN_SCRIPT does not exist" >&2; exit 1; }
-  # `$q` is Inno Setup's quote and `$f` the quoted file to sign: for ISCC to expand, not the shell.
-  sign=(/DSign "/Srelease=pwsh -NoProfile -File "'$q'"$(cygpath -w "$(realpath "$WINDOWS_SIGN_SCRIPT")")"'$q $f')
-fi
-"$iscc" /Q ${sign[@]+"${sign[@]}"} "/DAppVersion=${version}" "/DTag=${tag}" "/DArch=${arch}" \
+"$iscc" /Q "/DAppVersion=${version}" "/DTag=${tag}" "/DArch=${arch}" \
   "/DExePath=$(cygpath -w "$(realpath "$exe")")" \
   "$(cygpath -w packaging/windows/degenview.iss)"
 

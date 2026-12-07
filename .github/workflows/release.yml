@@ -410,24 +410,20 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  # Signs both Windows executables with Azure Artifact Signing and packages them. x64 for both,
-  # because Microsoft's signing client does not run on Windows on ARM.
+  # Signs the Windows executables and installers through SignPath Foundation, and packages them. One
+  # job for both CPUs, so a release is two signing requests, not four. Each is approved by hand in
+  # SignPath, and the job waits for it.
   windows:
-    name: Sign and package ${{ matrix.name }}
+    name: Sign and package Windows
     needs: [verify, build]
     runs-on: windows-latest
     environment: release
-    # `id-token` is how Azure knows this job: there is no stored key or password. Azure trusts only
-    # the `release` environment of this repository.
     permissions:
       contents: read
-      id-token: write
+      # SignPath's action reads this run's artifacts.
+      actions: read
     env:
       RELEASE_SHA: ${{ needs.verify.outputs.sha }}
-    strategy:
-      fail-fast: false
-      matrix:
-        name: [windows-x64, windows-arm64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -436,58 +432,99 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: unsigned-${{ matrix.name }}
-          path: target/release
+          name: unsigned-windows-x64
+          path: unsigned/x64
 
-      # Everything that is downloaded is installed before the Azure login below.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: unsigned-windows-arm64
+          path: unsigned/arm64
+
       - name: Install Inno Setup
         shell: bash
         run: choco install innosetup --version "$INNO_SETUP_VERSION" -y --no-progress
 
-      - name: Install the signing client
-        shell: pwsh
-        env:
-          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
-          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
-          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
-        run: ./tools/windows-sign-setup.ps1
-
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-
-      - name: Sign the executable
-        shell: pwsh
-        run: ./tools/windows-sign.ps1 target/release/degenview.exe
-
-      # The in-app updater picks this zip by its `-windows-x64.zip` suffix and unpacks
-      # `degenview.exe` from its root (`update::archive::extract_exe`); keep both.
-      - name: Zip the executable
+      - name: The version SignPath checks the files against
+        id: version
         shell: bash
-        env:
-          MATRIX_NAME: ${{ matrix.name }}
+        run: echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: unsigned-executables
+        with:
+          name: unsigned-executables
+          path: unsigned
+          if-no-files-found: error
+
+      # Waits up to two hours for the approval: both waits must fit in a job's six.
+      - name: Sign the executables
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: executables
+          github-artifact-id: ${{ steps.unsigned-executables.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed
+
+      # The in-app updater picks the zip by its `-windows-x64.zip` suffix and unpacks
+      # `degenview.exe` from its root (`update::archive::extract_exe`); keep both. The installer's
+      # name ends `-windows-x64-setup.exe`, so the updater never sees it.
+      - name: Zip the executables and build the installers
+        shell: bash
         run: |
           mkdir -p dist
-          # The built-in fonts are under the SIL OFL, which wants its text to come with them.
-          7z a "dist/DegenView-${RELEASE_TAG}-${MATRIX_NAME}.zip" ./target/release/degenview.exe \
-            ./assets/fonts/OFL-JetBrainsMono.txt ./assets/fonts/OFL-NotoSansSymbols2.txt ./assets/fonts/OFL-Inter.txt ./assets/fonts/OFL-NotoSansSC.txt ./assets/fonts/README.md
+          for arch in x64 arm64; do
+            exe="signed/${arch}/degenview.exe"
+            # The built-in fonts are under the SIL OFL, which wants its text to come with them.
+            7z a "dist/DegenView-${RELEASE_TAG}-windows-${arch}.zip" "./${exe}" \
+              ./assets/fonts/OFL-JetBrainsMono.txt ./assets/fonts/OFL-NotoSansSymbols2.txt ./assets/fonts/OFL-Inter.txt ./assets/fonts/OFL-NotoSansSC.txt ./assets/fonts/README.md
+            ./tools/windows-installer.sh "$RELEASE_TAG" "$exe" "$arch"
+          done
 
-      # A per-user installer around the same exe (packaging/windows/degenview.iss). Its name ends
-      # `-windows-x64-setup.exe`, so the updater, which picks `-windows-x64.zip`, never sees it.
-      - name: Build the signed installer
-        shell: bash
-        env:
-          MATRIX_NAME: ${{ matrix.name }}
-          WINDOWS_SIGN_SCRIPT: tools/windows-sign.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: unsigned-installers
+        with:
+          name: unsigned-installers
+          path: dist/*-setup.exe
+          if-no-files-found: error
+
+      - name: Sign the installers
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: installers
+          github-artifact-id: ${{ steps.unsigned-installers.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: signed-installers
+
+      # The release is immutable: nothing unsigned may reach it.
+      - name: Everything is signed
+        shell: pwsh
         run: |
-          # `windows-x64` / `windows-arm64`: the part after the dash is the installer's architecture.
-          ./tools/windows-installer.sh "$RELEASE_TAG" target/release/degenview.exe "${MATRIX_NAME#windows-}"
+          $ErrorActionPreference = 'Stop'
+          Copy-Item signed-installers\*-setup.exe dist\ -Force
+          $files = @(Get-Item signed\x64\degenview.exe, signed\arm64\degenview.exe) +
+            @(Get-ChildItem dist\*-setup.exe)
+          if ($files.Count -ne 4) { throw "expected 4 files to check, found $($files.Count)" }
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            if ($signature.Status -ne 'Valid') { throw "$($file.FullName): $($signature.Status)" }
+            Write-Host "$($file.Name): $($signature.SignerCertificate.Subject)"
+          }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: DegenView-${{ matrix.name }}
+          name: DegenView-windows
           path: dist/*
           if-no-files-found: error
 
@@ -567,7 +604,9 @@ jobs:
             echo "| Linux (Flatpak) | x64 | [DegenView-${RELEASE_TAG}-linux-x64.flatpak](${base}/DegenView-${RELEASE_TAG}-linux-x64.flatpak) |"
             echo "| Linux (Flatpak) | arm64 | [DegenView-${RELEASE_TAG}-linux-arm64.flatpak](${base}/DegenView-${RELEASE_TAG}-linux-arm64.flatpak) |"
             echo
-            echo "The macOS builds are signed with a Developer ID and notarized by Apple. The Windows installer and executable are code-signed; Windows SmartScreen may still ask you to approve a new release until it is widely downloaded."
+            echo "The macOS builds are signed with a Developer ID and notarized by Apple. The Windows installers and executables are signed by SignPath Foundation; Windows SmartScreen may still ask you to approve a new release until it is widely downloaded."
+            echo
+            echo "[Code signing policy](https://github.com/${{ github.repository }}/blob/main/CODE_SIGNING.md) · [Privacy policy](https://github.com/${{ github.repository }}/blob/main/PRIVACY.md)"
           } > notes.md
           cat notes.md
           # GitHub refuses a longer body, and only once the release is being published.
