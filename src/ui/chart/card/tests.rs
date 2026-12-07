@@ -1060,3 +1060,66 @@ fn a_cmc_gauge_stays_clear_of_the_header() {
         }
     }
 }
+
+#[test]
+fn the_headers_handle_name_and_corner_buttons_stand_on_one_line() {
+    use crate::ui::render_tests::Screen;
+    let _restore = theme::RestoreDefaultTheme;
+    let bar = candle(64_000.0, 64_348.0);
+    let mut card = ChartCard::default();
+    card.set_closable(true);
+    card.bar_change = BarChange::new(&bar, Some(64_000.0), theme::UP);
+    let candles = [bar];
+    // A wide card's header is one row; a narrow one wraps the change under the name.
+    for (width, rows) in [(500.0, 1), (230.0, 2)] {
+        let mut screen = Screen::new(egui::vec2(width, 60.0));
+        let mut output = None;
+        for _ in 0..4 {
+            let height = card.header_height();
+            output = Some(screen.run(Vec::new(), |ui| {
+                theme::sync(ui.ctx());
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE)
+                    .show(ui, |ui| {
+                        ui.allocate_ui(egui::vec2(width, height), |ui| {
+                            card.header(
+                                ui,
+                                "BTC-USD",
+                                DataSource::Coinbase,
+                                &candles,
+                                false,
+                                false,
+                                &[],
+                                &mut ChartCardAction::default(),
+                                1,
+                            );
+                        });
+                    });
+            }));
+        }
+        assert_eq!(card.header_wraps.get(), rows == 2, "at {width}");
+        let (mut handle, mut name, mut buttons) = (Vec::new(), None, Vec::new());
+        for clipped in output.expect("ran").shapes {
+            let rect = clipped.shape.visual_bounding_rect();
+            match &clipped.shape {
+                egui::Shape::Circle(circle) if circle.radius == 1.0 => handle.push(rect.center().y),
+                egui::Shape::Text(text) if text.galley.text() == "BTC-USD" => {
+                    name = Some(text.pos.y + text.galley.size().y / 2.0);
+                }
+                egui::Shape::Path(_) => buttons.push(rect.center().y),
+                _ => {}
+            }
+        }
+        // The handle's two columns of three dots, centred on the middle pair.
+        let handle = handle.iter().sum::<f32>() / handle.len() as f32;
+        for (what, at) in [("handle", handle), ("name", name.expect("a name"))]
+            .into_iter()
+            .chain(buttons.into_iter().map(|at| ("button", at)))
+        {
+            assert!(
+                (at - corner::TITLE_LINE).abs() < 0.6,
+                "the {what} is at {at} at {width}"
+            );
+        }
+    }
+}
