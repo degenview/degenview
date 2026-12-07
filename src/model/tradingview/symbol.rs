@@ -138,7 +138,7 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     match source {
         DataSource::Alpaca => Some((source, symbol.ticker().to_owned())),
         // TradingView's own exchange for them: the list is TradingView's tickers, so a name it
-        // has and this list lacks (`USDT.D`) is no market here.
+        // has and this list lacks (`USDC.D`) is no market here.
         DataSource::CryptoCap => {
             let cap = crypto_cap::find(symbol.ticker())?;
             Some((source, cap.symbol.to_owned()))
@@ -254,6 +254,7 @@ mod tests {
             ("CRYPTOCAP:TOTAL3", "TOTAL3"),
             ("CRYPTOCAP:BTC.D", "BTC.D"),
             ("CRYPTOCAP:ETH.D", "ETH.D"),
+            ("CRYPTOCAP:USDT.D", "USDT.D"),
         ] {
             let symbol = symbol(tv);
             assert_eq!(symbol.source(), Some(DataSource::CryptoCap), "{tv}");
@@ -266,7 +267,7 @@ mod tests {
         }
         // Dominances of other coins and the indices TradingView has more of are not in the list.
         for text in [
-            "CRYPTOCAP:USDT.D",
+            "CRYPTOCAP:USDC.D",
             "CRYPTOCAP:TOTALDEFI",
             "CRYPTOCAP:OTHERS",
         ] {

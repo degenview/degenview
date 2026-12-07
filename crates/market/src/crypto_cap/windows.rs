@@ -1,5 +1,5 @@
-//! The readings of each window, kept on disk through the `CacheStore` port (so Settings ▸ Storage
-//! clears them).
+//! The readings of each window (and Tether's caps, for its dominance), kept on disk through the
+//! `CacheStore` port (so Settings ▸ Storage clears them).
 //!
 //! A window that is over is kept for good; the one still filling is asked again after a while; and
 //! when a request fails the kept readings are used however old, so an outage or a "system is busy"
@@ -8,7 +8,9 @@
 use super::interval::{Interval, Window};
 use crate::error::ProviderError;
 use crate::ports::cache::CacheStore;
-use degenview_market_core::market::crypto_cap::Reading;
+use degenview_market_core::market::crypto_cap::{Reading, TetherCap};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use std::time::Duration;
 
 /// The readings of every window, oldest first. `fetch` asks the network for one window.
@@ -19,23 +21,55 @@ pub(super) fn readings(
     now_ms: i64,
     fetch: impl Fn(Interval, &Window) -> Result<Vec<Reading>, ProviderError>,
 ) -> Result<Vec<Reading>, ProviderError> {
-    let mut readings = Vec::new();
-    for window in windows {
-        readings.extend(window_readings(cache, interval, window, now_ms, &fetch)?);
-    }
-    Ok(readings)
+    kept(cache, namespace(interval), interval, windows, now_ms, fetch)
 }
 
-fn window_readings(
+/// Tether's market caps of every window, oldest first, kept as the readings are, apart from them.
+pub(super) fn tether_caps(
     cache: &dyn CacheStore,
+    interval: Interval,
+    windows: &[Window],
+    now_ms: i64,
+    fetch: impl Fn(Interval, &Window) -> Result<Vec<TetherCap>, ProviderError>,
+) -> Result<Vec<TetherCap>, ProviderError> {
+    kept(
+        cache,
+        tether_namespace(interval),
+        interval,
+        windows,
+        now_ms,
+        fetch,
+    )
+}
+
+/// The points of every window, each kept under `namespace`.
+fn kept<T: Serialize + DeserializeOwned + Clone>(
+    cache: &dyn CacheStore,
+    namespace: &'static str,
+    interval: Interval,
+    windows: &[Window],
+    now_ms: i64,
+    fetch: impl Fn(Interval, &Window) -> Result<Vec<T>, ProviderError>,
+) -> Result<Vec<T>, ProviderError> {
+    let mut points = Vec::new();
+    for window in windows {
+        points.extend(window_points(
+            cache, namespace, interval, window, now_ms, &fetch,
+        )?);
+    }
+    Ok(points)
+}
+
+fn window_points<T: Serialize + DeserializeOwned + Clone>(
+    cache: &dyn CacheStore,
+    namespace: &'static str,
     interval: Interval,
     window: &Window,
     now_ms: i64,
-    fetch: &impl Fn(Interval, &Window) -> Result<Vec<Reading>, ProviderError>,
-) -> Result<Vec<Reading>, ProviderError> {
-    let namespace = namespace(interval);
+    fetch: &impl Fn(Interval, &Window) -> Result<Vec<T>, ProviderError>,
+) -> Result<Vec<T>, ProviderError> {
     let key = window.index.to_string();
-    let kept = cache.get::<Vec<Reading>>(namespace, &key, Duration::ZERO);
+    let kept = cache.get::<Vec<T>>(namespace, &key, Duration::ZERO);
     if let Some(hit) = &kept
         && is_current(window, interval, hit.age, now_ms)
     {
@@ -112,5 +146,13 @@ fn namespace(interval: Interval) -> &'static str {
         Interval::Minutes5 => "crypto_cap_5m",
         Interval::Hour1 => "crypto_cap_1h",
         Interval::Day1 => "crypto_cap_1d",
+    }
+}
+
+/// The same for Tether's history, which has no five-minute points. Never renamed either.
+fn tether_namespace(interval: Interval) -> &'static str {
+    match interval {
+        Interval::Minutes5 | Interval::Hour1 => "crypto_cap_tether_1h",
+        Interval::Day1 => "crypto_cap_tether_1d",
     }
 }

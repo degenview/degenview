@@ -8,7 +8,7 @@ use crate::venue::quotes::QuoteRequest;
 use crate::venue::search::{Cut, NAME_SEPARATOR, Order};
 use degenview_market_core::calendar::iso8601;
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::crypto_cap::{CRYPTO_CAPS, Unit};
+use degenview_market_core::market::crypto_cap::{CRYPTO_CAPS, TetherCap, Unit};
 use std::time::Duration;
 
 const NOW: i64 = Rig::NOON;
@@ -360,6 +360,7 @@ fn reading(time_ms: i64) -> Reading {
         altcoin_cap: 8e11,
         btc_dominance: 60.0,
         eth_dominance: 10.0,
+        tether_cap: None,
     }
 }
 
@@ -707,7 +708,352 @@ fn the_units_of_the_list_are_what_the_figures_are() {
             Unit::Dollars,
             Unit::Dollars,
             Unit::Percent,
+            Unit::Percent,
             Unit::Percent
         ]
     );
+}
+
+// ---- Tether's dominance ----------------------------------------------------------------------
+
+const HOUR_MS: i64 = 3_600_000;
+
+/// Tether's cap in the hour that ends at hour `hour` of the epoch.
+fn tether_in_hour(hour: i64) -> f64 {
+    160e9 + hour as f64 * 1e6
+}
+
+/// Tether's hourly history as the website answers it: the point of an hour is stamped at its end.
+fn tether_body(from_ms: i64, until_ms: i64) -> String {
+    let first = from_ms.div_euclid(HOUR_MS);
+    let rows: Vec<String> = (first..)
+        .take_while(|hour| (hour + 1) * HOUR_MS - 1 <= until_ms)
+        .map(|hour| {
+            format!(
+                r#"{{"timeOpen":"{}","timeClose":"{}","quote":{{"name":"2781","close":0.999,"marketCap":{},"timestamp":"{}"}}}}"#,
+                iso8601(hour * HOUR_MS),
+                iso8601((hour + 1) * HOUR_MS - 1),
+                tether_in_hour(hour),
+                iso8601((hour + 1) * HOUR_MS - 1),
+            )
+        })
+        .collect();
+    format!(
+        r#"{{"data":{{"id":825,"symbol":"USDT","quotes":[{}]}},"status":{{"error_code":"0"}}}}"#,
+        rows.join(",")
+    )
+}
+
+/// Records the answers to the requests for Tether's hourly history behind a chart whose readings
+/// run from `from_ms` to `until_ms`.
+fn serve_tether(rig: &Rig, from_ms: i64, until_ms: i64) {
+    let tether = Interval::Hour1;
+    for window in tether.windows(from_ms - tether.spacing_ms(), until_ms) {
+        let (start, _) = window.query_seconds();
+        rig.http.on(
+            &format!("cryptocurrency/historical?id=825&convertId=2781&timeStart={start}&"),
+            &tether_body(window.start_ms, until_ms),
+        );
+    }
+}
+
+fn tether_urls(rig: &Rig) -> Vec<String> {
+    rig.http
+        .urls()
+        .into_iter()
+        .filter(|url| url.contains("cryptocurrency/historical"))
+        .collect()
+}
+
+#[test]
+fn tethers_history_is_read_by_its_coin_hourly_or_daily_and_never_by_five_minutes() {
+    for interval in [Interval::Hour1, Interval::Day1] {
+        let window = interval.windows(NOW, NOW)[0];
+        let url = rest::tether_url(interval, &window);
+        let (from, to) = window.query_seconds();
+        assert_eq!(
+            url,
+            format!(
+                "https://api.coinmarketcap.com/data-api/v3/cryptocurrency/historical?id=825&convertId=2781&timeStart={from}&timeEnd={to}&interval={}",
+                interval.query()
+            )
+        );
+        assert!(!url.contains("v3.1"), "that path ignores the time range");
+    }
+    assert!(
+        Interval::ALL
+            .map(Interval::tether)
+            .iter()
+            .all(|tether| *tether != Interval::Minutes5)
+    );
+}
+
+#[test]
+fn tethers_points_are_read_oldest_first_by_the_time_they_were_made() {
+    let body = r#"{"data":{"quotes":[
+      {"timeOpen":"2026-12-06T19:00:00.000Z","timeClose":"2026-12-06T19:59:59.999Z","quote":{"marketCap":172527875771.02,"timestamp":"2026-12-06T19:59:59.999Z"}},
+      {"timeOpen":"2026-12-06T18:00:00.000Z","timeClose":"2026-12-06T18:59:59.999Z","quote":{"marketCap":172536756941.31,"timestamp":"2026-12-06T18:59:59.999Z"}},
+      {"timeOpen":"2026-12-06T20:00:00.000Z","timeClose":"2026-12-06T20:59:59.999Z","quote":{"marketCap":172529773611.97}},
+      {"timeOpen":"2026-12-06T21:00:00.000Z","timeClose":"2026-12-06T21:59:59.999Z","quote":{"marketCap":null,"timestamp":"2026-12-06T21:59:59.999Z"}},
+      {"timeOpen":"2026-12-06T22:00:00.000Z","timeClose":"2026-12-06T22:59:59.999Z","quote":{"marketCap":0,"timestamp":"2026-12-06T22:59:59.999Z"}},
+      {"timeOpen":"2026-12-06T23:00:00.000Z","timeClose":"2026-12-06T23:59:59.999Z","quote":{"marketCap":172e9,"timestamp":"not a time"}}
+    ]},"status":{"error_code":"0"}}"#;
+    let caps = parse::tether_caps(body).unwrap();
+    let times: Vec<i64> = caps.iter().map(|cap| cap.time_ms).collect();
+    assert_eq!(
+        times,
+        [
+            1_796_583_599_999,
+            1_796_587_199_999,
+            // No `timestamp`: the point's own close stands for it.
+            1_796_590_799_999
+        ]
+    );
+    assert_eq!(caps[0].market_cap, 172_536_756_941.31);
+}
+
+#[test]
+fn tethers_history_fails_as_the_global_one_does() {
+    // Asked for five minutes it answers an error in its body, with no `data` at all.
+    let error = parse::tether_caps(&error_body(
+        "500",
+        "The system is busy, please try again later!",
+    ))
+    .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
+    assert!(
+        parse::tether_caps(&error_body("429", "Too many requests"))
+            .unwrap_err()
+            .is_rate_limited()
+    );
+    for body in ["", "<html></html>", r#"{"data":{}}"#] {
+        let error = parse::tether_caps(body).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::Malformed(_)), "{body}");
+    }
+    assert_eq!(
+        parse::tether_caps(r#"{"data":{"quotes":[]},"status":{"error_code":"0"}}"#),
+        Ok(Vec::<TetherCap>::new())
+    );
+}
+
+#[test]
+fn tethers_dominance_is_its_cap_over_the_whole_markets_held_across_the_hour() {
+    let rig = Rig::new();
+    let from = NOW - 100 * HOUR_MS;
+    serve(&rig, Interval::Hour1, from, NOW - HOUR_MS);
+    serve_newest(&rig, NOW);
+    serve_tether(&rig, from, NOW);
+    let candles = fetch(&rig, "usdt.d", "1h", 100).expect("candles");
+    let last = candles.last().unwrap();
+    assert_eq!(last.open_time, NOW - HOUR_MS);
+    // The newest reading, at noon, holds the cap of the hour that ended at noon.
+    let hour = NOW / HOUR_MS;
+    let expected = tether_in_hour(hour - 1) / total_at(NOW) * 100.0;
+    assert!(
+        (last.close - expected).abs() < 1e-9,
+        "{} {expected}",
+        last.close
+    );
+    // Its share is a percent of the market, not a dollar sum.
+    assert!(candles.iter().all(|candle| candle.close < 100.0));
+    for request in rig.http.sent() {
+        assert_eq!(request.pace, Some(Pace::CryptoCap));
+        assert_eq!(request.retry, Retry::Never);
+    }
+    assert!(
+        tether_urls(&rig)
+            .iter()
+            .all(|url| url.ends_with("&interval=1h"))
+    );
+}
+
+#[test]
+fn a_five_minute_chart_of_it_holds_the_hourly_cap_across_the_readings_of_the_hour() {
+    let rig = Rig::new();
+    let from = NOW - 50 * 300_000;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_tether(&rig, from, NOW);
+    let candles = fetch(&rig, "USDT.D", "5m", 50).expect("candles");
+    assert!(
+        tether_urls(&rig)
+            .iter()
+            .all(|url| url.contains("interval=1h"))
+    );
+    // Noon opens the hour: the readings of 11:05 to 12:00 hold the cap that closed at 11:00.
+    for candle in &candles {
+        let reading_at = candle.close_time + 1;
+        let hour = reading_at.div_euclid(HOUR_MS);
+        let expected = tether_in_hour(hour - 1) / total_at(reading_at) * 100.0;
+        assert!(
+            (candle.close - expected).abs() < 1e-9,
+            "{reading_at}: {} {expected}",
+            candle.close
+        );
+    }
+}
+
+#[test]
+fn a_daily_chart_of_it_reads_tethers_daily_history() {
+    let rig = Rig::new();
+    let day_start = NOW - NOW.rem_euclid(DAY_MS);
+    let from = NOW - 30 * DAY_MS;
+    serve(&rig, Interval::Day1, from, day_start - DAY_MS + DAILY_AT_MS);
+    serve_newest(&rig, NOW);
+    for window in Interval::Day1.windows(from - DAY_MS, NOW) {
+        let (start, _) = window.query_seconds();
+        let rows: Vec<String> = (window.start_ms / DAY_MS..NOW / DAY_MS)
+            .map(|day| {
+                let close = iso8601((day + 1) * DAY_MS - 1);
+                format!(
+                    r#"{{"timeOpen":"{}","timeClose":"{close}","quote":{{"marketCap":170e9,"timestamp":"{close}"}}}}"#,
+                    iso8601(day * DAY_MS)
+                )
+            })
+            .collect();
+        rig.http.on(
+            &format!("id=825&convertId=2781&timeStart={start}&"),
+            &body_of(&rows),
+        );
+    }
+    let candles = fetch(&rig, "USDT.D", "1D", 30).expect("candles");
+    assert!(
+        tether_urls(&rig)
+            .iter()
+            .all(|url| url.ends_with("&interval=1d"))
+    );
+    let last = candles.last().unwrap();
+    assert_eq!(last.open_time, day_start);
+    assert!((last.close - 170e9 / total_at(NOW) * 100.0).abs() < 1e-9);
+}
+
+#[test]
+fn only_tethers_dominance_asks_for_tethers_history() {
+    let rig = Rig::new();
+    let from = NOW - 24 * 300_000;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve(&rig, Interval::Minutes5, from, NOW);
+    for text in ["TOTAL", "BTC.D", "ETH.D"] {
+        fetch(&rig, text, "5m", 24).expect(text);
+    }
+    assert!(tether_urls(&rig).is_empty());
+}
+
+#[test]
+fn readings_from_before_tethers_history_have_no_dominance_and_none_at_all_is_no_data() {
+    let rig = Rig::new();
+    let from = NOW - 50 * 300_000;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    // Tether's history begins after the newest reading: nothing to hold.
+    for window in Interval::Hour1.windows(from - HOUR_MS, NOW) {
+        let (start, _) = window.query_seconds();
+        rig.http.on(
+            &format!("id=825&convertId=2781&timeStart={start}&"),
+            &tether_body(NOW + HOUR_MS, NOW + 3 * HOUR_MS),
+        );
+    }
+    let error = fetch(&rig, "USDT.D", "5m", 50).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::NoData);
+    // Starting midway, the readings before its first point are left out, not held from nothing.
+    let rig = Rig::new();
+    serve(&rig, Interval::Minutes5, from, NOW);
+    for window in Interval::Hour1.windows(from - HOUR_MS, NOW) {
+        let (start, _) = window.query_seconds();
+        rig.http.on(
+            &format!("id=825&convertId=2781&timeStart={start}&"),
+            &tether_body(NOW - 2 * HOUR_MS, NOW),
+        );
+    }
+    let candles = fetch(&rig, "USDT.D", "5m", 50).expect("candles");
+    assert!(candles.len() < 50);
+    assert!(candles[0].open_time >= NOW - 2 * HOUR_MS - 300_000);
+}
+
+#[test]
+fn tethers_history_is_kept_apart_and_a_failure_of_it_is_the_charts() {
+    let rig = Rig::new();
+    let from = NOW - 100 * HOUR_MS;
+    serve(&rig, Interval::Hour1, from, NOW - HOUR_MS);
+    serve_newest(&rig, NOW);
+    rig.http.on(
+        "id=825&convertId=2781",
+        &error_body("500", "The system is busy, please try again later!"),
+    );
+    let error = fetch(&rig, "USDT.D", "1h", 100).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
+    // The global readings it read are kept for the other indices; nothing of Tether's is.
+    let candles = fetch(&rig, "TOTAL", "1h", 100).expect("candles");
+    assert_eq!(candles.last().unwrap().close, total_at(NOW));
+    // Once it answers, a later failure falls back on what was kept, however old.
+    serve_tether(&rig, from, NOW);
+    let first = fetch(&rig, "USDT.D", "1h", 100).expect("candles");
+    rig.clock.advance(Duration::from_secs(7_200));
+    rig.http
+        .fail("id=825&convertId=2781", http::Error::Status(503));
+    rig.http.fail("interval=1h", http::Error::Status(503));
+    rig.http.fail("interval=5m", http::Error::Status(503));
+    // Nothing newer than what was kept: the hour the newest readings made is not there.
+    let again = fetch(&rig, "USDT.D", "1h", 100).expect("candles");
+    assert_eq!(again.last(), first.get(first.len() - 2));
+}
+
+#[test]
+fn a_watchlist_prices_tethers_dominance_from_the_same_round() {
+    let rig = Rig::new();
+    let from = NOW - (DAY_MS + 7_200_000);
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_tether(&rig, from, NOW);
+    let requests: Vec<_> = ["USDT.D", "TOTAL"]
+        .map(|text| QuoteRequest::plain(DataSource::CryptoCap, text))
+        .to_vec();
+    let venue = venue(&rig);
+    let outcome = venue
+        .quotes()
+        .expect("quotes")
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes")
+        .outcome;
+    let usdt = outcome.quotes["USDT.D"];
+    let expected = |at: i64| tether_in_hour(at.div_euclid(HOUR_MS) - 1) / total_at(at) * 100.0;
+    assert!((usdt.price - expected(NOW)).abs() < 1e-9);
+    assert!((usdt.previous_day_price.unwrap() - expected(NOW - DAY_MS)).abs() < 1e-9);
+    assert!(outcome.quotes.contains_key("TOTAL"));
+    assert_eq!(
+        tether_urls(&rig).len(),
+        Interval::Hour1.windows(from - HOUR_MS, NOW).len()
+    );
+
+    // A round with no dominance of Tether's asks nothing of its history.
+    let rig = Rig::new();
+    serve(&rig, Interval::Minutes5, from, NOW);
+    let venue = self::venue(&rig);
+    venue
+        .quotes()
+        .unwrap()
+        .fetch_quotes(Market::Spot, &requests[1..])
+        .expect("quotes");
+    assert!(tether_urls(&rig).is_empty());
+}
+
+#[test]
+fn a_failure_of_tethers_history_fails_its_dominance_and_not_the_other_prices() {
+    let rig = Rig::new();
+    let from = NOW - (DAY_MS + 7_200_000);
+    serve(&rig, Interval::Minutes5, from, NOW);
+    rig.http
+        .fail("id=825&convertId=2781", http::Error::Status(429));
+    let requests: Vec<_> = ["USDT.D", "BTC.D"]
+        .map(|text| QuoteRequest::plain(DataSource::CryptoCap, text))
+        .to_vec();
+    let outcome = venue(&rig)
+        .quotes()
+        .unwrap()
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes")
+        .outcome;
+    assert!(outcome.quotes.contains_key("BTC.D"));
+    assert!(!outcome.quotes.contains_key("USDT.D"));
+    assert_eq!(outcome.failed.len(), 1);
+    assert_eq!(outcome.failed[0].0, ["USDT.D"]);
+    assert!(outcome.failed[0].1.is_rate_limited());
 }

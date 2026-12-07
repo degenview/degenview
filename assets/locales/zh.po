@@ -22751,8 +22751,8 @@ msgid "Other session on chart"
 msgstr "图表上是其他交易时段"
 
 #: src/model/watchlist/text.rs
-msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D"
-msgstr "加密市值写作 TOTAL、TOTAL2、TOTAL3、BTC.D 或 ETH.D"
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr "加密市值写作 TOTAL、TOTAL2、TOTAL3、BTC.D、ETH.D 或 USDT.D"
 
 #: src/trading/paper/backend.rs
 msgid "Crypto market caps have no tradable price, so paper trading skips them."

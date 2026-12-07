@@ -1,10 +1,11 @@
 //! The crypto market-cap indices TradingView lists under `CRYPTOCAP`: `TOTAL`, `TOTAL2`, `TOTAL3`,
-//! `BTC.D` and `ETH.D`. A fixed list, so that every answer about one (its name, its unit, whether
-//! it is a market at all) comes from the symbol alone, with no request.
+//! `BTC.D`, `ETH.D` and `USDT.D`. A fixed list, so that every answer about one (its name, its unit,
+//! whether it is a market at all) comes from the symbol alone, with no request.
 //!
 //! Each is a figure derived from one reading of the whole crypto market, which the venue
-//! (`degenview-market`'s `crypto_cap`) downloads from CoinMarketCap's website data. Market caps are
-//! in US dollars as the reading has them, dominances are a percent.
+//! (`degenview-market`'s `crypto_cap`) downloads from CoinMarketCap's website data; Tether's
+//! dominance also needs Tether's own market cap, which that data has apart ([`TetherCap`]). Market
+//! caps are in US dollars as the reading has them, dominances are a percent.
 
 use super::search_text::normalize;
 use serde::{Deserialize, Serialize};
@@ -47,6 +48,8 @@ enum Measure {
     OtherAltcoins,
     BitcoinShare,
     EtherShare,
+    /// Tether's cap as a share of the whole: the global reading has no figure of it.
+    TetherShare,
 }
 
 /// One reading of the whole crypto market.
@@ -61,6 +64,38 @@ pub struct Reading {
     pub btc_dominance: f64,
     /// Ether's share of `total_cap`, in percent; zero before Ether existed.
     pub eth_dominance: f64,
+    /// Tether's market cap in dollars when this reading was made, where it was asked for
+    /// ([`with_tether`]); the global history does not say.
+    #[serde(default)]
+    pub tether_cap: Option<f64>,
+}
+
+/// Tether's market cap at one instant, from the history of the coin itself.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub struct TetherCap {
+    pub time_ms: i64,
+    /// In dollars.
+    pub market_cap: f64,
+}
+
+/// `readings` (oldest first) with the newest of `caps` (oldest first) at or before each one's time:
+/// Tether's cap moves slowly, so a reading between two of its points holds the earlier. A reading
+/// before the first cap has none to hold and is left out.
+pub fn with_tether(readings: &[Reading], caps: &[TetherCap]) -> Vec<Reading> {
+    let mut held = None;
+    let mut next = caps.iter().peekable();
+    readings
+        .iter()
+        .filter_map(|reading| {
+            while let Some(cap) = next.next_if(|cap| cap.time_ms <= reading.time_ms) {
+                held = Some(cap.market_cap);
+            }
+            held.map(|market_cap| Reading {
+                tether_cap: Some(market_cap),
+                ..*reading
+            })
+        })
+        .collect()
 }
 
 /// One index, as TradingView names it.
@@ -94,7 +129,7 @@ const fn cap(
     }
 }
 
-pub const CRYPTO_CAPS: [CryptoCap; 5] = [
+pub const CRYPTO_CAPS: [CryptoCap; 6] = [
     cap(
         "TOTAL",
         "Crypto Total Market Cap",
@@ -135,6 +170,14 @@ pub const CRYPTO_CAPS: [CryptoCap; 5] = [
         Art::Coin("ETH"),
         Measure::EtherShare,
     ),
+    cap(
+        "USDT.D",
+        "Tether Dominance",
+        &["USDTD"],
+        Unit::Percent,
+        Art::Coin("USDT"),
+        Measure::TetherShare,
+    ),
 ];
 
 /// The index `text` names by its ticker or one of its other tickers, in any case.
@@ -168,9 +211,16 @@ impl CryptoCap {
             || (needle.len() >= 3 && name.contains(needle))
     }
 
-    /// The index at `reading`: dollars, or a percent for a dominance.
-    pub fn value(&self, reading: &Reading) -> f64 {
-        match self.measure {
+    /// Whether the readings need Tether's own market cap ([`with_tether`]) before this index can
+    /// be read out of them.
+    pub fn needs_tether(&self) -> bool {
+        self.measure == Measure::TetherShare
+    }
+
+    /// The index at `reading`: dollars, or a percent for a dominance. `None` where the reading
+    /// lacks what it is made of (Tether's cap, or a whole market of nothing).
+    pub fn value(&self, reading: &Reading) -> Option<f64> {
+        Some(match self.measure {
             Measure::Total => reading.total_cap,
             Measure::Altcoins => reading.altcoin_cap,
             Measure::OtherAltcoins => {
@@ -178,14 +228,19 @@ impl CryptoCap {
             }
             Measure::BitcoinShare => reading.btc_dominance,
             Measure::EtherShare => reading.eth_dominance,
-        }
+            Measure::TetherShare => {
+                let tether = reading.tether_cap?;
+                (reading.total_cap > 0.0).then_some(tether / reading.total_cap * 100.0)?
+            }
+        })
     }
 
-    /// The readings as the `(time, value)` samples candles are folded from.
+    /// The readings as the `(time, value)` samples candles are folded from; a reading that has no
+    /// value is left out.
     pub fn samples(&self, readings: &[Reading]) -> Vec<(i64, f64)> {
         readings
             .iter()
-            .map(|reading| (reading.time_ms, self.value(reading)))
+            .filter_map(|reading| Some((reading.time_ms, self.value(reading)?)))
             .collect()
     }
 }
@@ -209,10 +264,11 @@ mod tests {
         altcoin_cap: 831_413_723_206.62,
         btc_dominance: 58.4893,
         eth_dominance: 9.9848,
+        tether_cap: None,
     };
 
     fn value(symbol: &str, reading: &Reading) -> f64 {
-        find(symbol).unwrap().value(reading)
+        find(symbol).unwrap().value(reading).unwrap()
     }
 
     fn found(query: &str) -> Vec<&'static str> {
@@ -220,13 +276,87 @@ mod tests {
     }
 
     #[test]
-    fn the_five_indices_are_derived_from_one_reading() {
+    fn the_indices_are_derived_from_one_reading() {
         assert!((value("TOTAL", &READING) - 2_002_891_524_988.97).abs() < 1e-3);
         assert!((value("TOTAL2", &READING) - 831_413_723_206.62).abs() < 1e-3);
         assert!((value("BTC.D", &READING) - 58.4893).abs() < 1e-12);
         assert!((value("ETH.D", &READING) - 9.9848).abs() < 1e-12);
         // 2,002.89 bn without Bitcoin's 58.4893 % and Ether's 9.9848 %.
         assert!((value("TOTAL3", &READING) / 1e9 - 631.43).abs() < 0.01);
+    }
+
+    fn cap_at(time_ms: i64, market_cap: f64) -> TetherCap {
+        TetherCap {
+            time_ms,
+            market_cap,
+        }
+    }
+
+    #[test]
+    fn tethers_dominance_is_its_cap_over_the_whole_markets() {
+        let usdt = find("USDT.D").unwrap();
+        assert!(usdt.needs_tether());
+        assert!(CRYPTO_CAPS.iter().filter(|cap| cap.needs_tether()).count() == 1);
+        // A reading with no cap of Tether's has no dominance of it.
+        assert_eq!(usdt.value(&READING), None);
+        let held = Reading {
+            tether_cap: Some(160e9),
+            ..READING
+        };
+        assert!((usdt.value(&held).unwrap() - 160e9 / 2_002_891_524_988.97 * 100.0).abs() < 1e-9);
+        let empty = Reading {
+            total_cap: 0.0,
+            ..held
+        };
+        assert_eq!(usdt.value(&empty), None);
+        assert_eq!(usdt.samples(&[READING, held]).len(), 1);
+    }
+
+    #[test]
+    fn a_reading_holds_the_newest_cap_of_tether_at_or_before_it() {
+        let at = |time_ms| Reading { time_ms, ..READING };
+        let readings = [
+            at(900),
+            at(1_000),
+            at(1_500),
+            at(2_000),
+            at(2_999),
+            at(3_000),
+        ];
+        let caps = [
+            cap_at(1_000, 10.0),
+            cap_at(2_000, 20.0),
+            cap_at(3_000, 30.0),
+        ];
+        let held: Vec<(i64, Option<f64>)> = with_tether(&readings, &caps)
+            .iter()
+            .map(|reading| (reading.time_ms, reading.tether_cap))
+            .collect();
+        assert_eq!(
+            held,
+            [
+                // 900 is before the first cap: nothing to hold, so it is left out.
+                (1_000, Some(10.0)),
+                (1_500, Some(10.0)),
+                (2_000, Some(20.0)),
+                (2_999, Some(20.0)),
+                (3_000, Some(30.0)),
+            ]
+        );
+    }
+
+    #[test]
+    fn with_no_caps_there_is_no_reading_and_the_rest_of_a_reading_is_kept() {
+        assert!(with_tether(&[READING], &[]).is_empty());
+        assert!(with_tether(&[], &[cap_at(0, 1.0)]).is_empty());
+        let held = with_tether(&[READING], &[cap_at(READING.time_ms - 1, 5.0)]);
+        assert_eq!(
+            held,
+            [Reading {
+                tether_cap: Some(5.0),
+                ..READING
+            }]
+        );
     }
 
     #[test]
@@ -293,7 +423,8 @@ mod tests {
         assert_eq!(found("total"), ["TOTAL", "TOTAL2", "TOTAL3"]);
         assert_eq!(found("total2"), ["TOTAL2"]);
         assert_eq!(found("btc.d"), ["BTC.D"]);
-        assert_eq!(found("dominance"), ["BTC.D", "ETH.D"]);
+        assert_eq!(found("dominance"), ["BTC.D", "ETH.D", "USDT.D"]);
+        assert_eq!(found("tether"), ["USDT.D"]);
         assert_eq!(found("ethereum dominance"), ["ETH.D"]);
         assert_eq!(found("market cap").len(), 3);
         assert!(found("").is_empty());

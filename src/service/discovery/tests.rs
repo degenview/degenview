@@ -42,7 +42,8 @@ fn the_crypto_market_caps_are_found_by_ticker_alias_and_name_and_ask_nobody() {
         ]
     );
     assert_eq!(shown(&venues, cap, "btcd"), ["BTC.D — Bitcoin Dominance"]);
-    assert_eq!(shown(&venues, cap, "dominance").len(), 2);
+    assert_eq!(shown(&venues, cap, "dominance").len(), 3);
+    assert_eq!(shown(&venues, cap, "usdtd"), ["USDT.D — Tether Dominance"]);
     assert!(shown(&venues, cap, "AAPL").is_empty());
     assert!(rig.http.urls().is_empty());
 }

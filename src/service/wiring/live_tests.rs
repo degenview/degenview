@@ -1917,8 +1917,8 @@ fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
             assert_eq!(last.volume, 0.0);
             newest.push(last.close);
         }
-        let [total, total2, total3, bitcoin, ether] = newest[..] else {
-            panic!("five indices");
+        let [total, total2, total3, bitcoin, ether, tether] = newest[..] else {
+            panic!("six indices");
         };
         assert!(
             total > total2 && total2 > total3 && total3 > 0.0,
@@ -1926,6 +1926,7 @@ fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
         );
         assert!((30.0..80.0).contains(&bitcoin), "BTC.D {bitcoin}");
         assert!((1.0..30.0).contains(&ether), "ETH.D {ether}");
+        assert!((1.0..20.0).contains(&tether), "USDT.D {tether}");
     }
     // One minute is finer than any reading.
     let error = venues()
@@ -1943,12 +1944,13 @@ fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
     let quotes = crypto_cap
         .fetch_quotes(
             Market::Spot,
-            &["TOTAL", "BTC.D"].map(|id| QuoteRequest::plain(source, id)),
+            &["TOTAL", "BTC.D", "USDT.D"].map(|id| QuoteRequest::plain(source, id)),
         )
         .expect("quotes")
         .outcome
         .quotes;
     println!("quotes: {quotes:?}");
-    assert_eq!(quotes.len(), 2);
+    assert_eq!(quotes.len(), 3);
     assert!(quotes["TOTAL"].previous_day_price.is_some());
+    assert!(quotes["USDT.D"].previous_day_price.is_some());
 }

@@ -1398,13 +1398,13 @@ fn the_empty_indices_tab_lists_the_us_indices_then_the_crypto_market_caps() {
     rig.settle();
     assert_eq!(rig.heads(), ["US indices", "Crypto market cap"]);
     let names = rig.names();
-    assert_eq!(names.len(), 11 + 5, "{names:?}");
+    assert_eq!(names.len(), 11 + 6, "{names:?}");
     assert_eq!(names[11], "TOTAL — Crypto Total Market Cap");
     assert!(names.contains(&"BTC.D — Bitcoin Dominance".to_owned()));
     // The caps are one provider's: narrowed to it, they stand alone under their own caption.
     rig.picker.set_venue(Some(DataSource::CryptoCap));
     assert_eq!(rig.heads(), ["Crypto market cap"]);
-    assert_eq!(rig.names().len(), 5);
+    assert_eq!(rig.names().len(), 6);
     // Neither the crypto tab nor the stock tab lists them.
     rig.picker.set_venue(None);
     for scope in [Scope::Crypto, Scope::Stocks] {

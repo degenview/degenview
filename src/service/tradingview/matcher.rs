@@ -271,7 +271,7 @@ mod tests {
         }
         // A name TradingView has and the list lacks is not found, and its exchange is served.
         assert_eq!(
-            resolve_text("CRYPTOCAP:USDT.D"),
+            resolve_text("CRYPTOCAP:USDC.D"),
             Match::Unmatched(Unmatched::NotFound)
         );
     }

@@ -23050,13 +23050,9 @@ msgid "Other session on chart"
 msgstr "चार्ट पर दूसरा सत्र"
 
 #: src/model/watchlist/text.rs
-msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D"
-msgstr "क्रिप्टो मार्केट कैप इस तरह लिखे जाते हैं: TOTAL, TOTAL2, TOTAL3, BTC.D या ETH.D"
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr "क्रिप्टो मार्केट कैप इस तरह लिखे जाते हैं: TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D या USDT.D"
 
 #: src/trading/paper/backend.rs
 msgid "Crypto market caps have no tradable price, so paper trading skips them."
 msgstr "क्रिप्टो मार्केट कैप की कोई ट्रेड करने योग्य कीमत नहीं होती, इसलिए पेपर ट्रेडिंग उन्हें छोड़ देती है।"
-
-#: src/ui/chart/symbol_picker/mod.rs
-msgid "Crypto market cap"
-msgstr "क्रिप्टो मार्केट कैप"

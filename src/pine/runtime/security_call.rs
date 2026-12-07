@@ -1801,7 +1801,7 @@ fn unserved_symbol_message(name: &str) -> String {
         format!(
             "No data is available for symbol '{name}'. A symbol without a source is read from \
              Binance exactly as written (but for the crypto market caps TOTAL, TOTAL2, TOTAL3, \
-             BTC.D and ETH.D), so give the full pair, such as \"BINANCE:ETHUSDT\" or \
+             BTC.D, ETH.D and USDT.D), so give the full pair, such as \"BINANCE:ETHUSDT\" or \
              \"COINBASE:ETH-USD\"."
         )
     }

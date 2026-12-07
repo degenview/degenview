@@ -24699,8 +24699,8 @@ msgid "Other session on chart"
 msgstr "На графике другая сессия"
 
 #: src/model/watchlist/text.rs
-msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D"
-msgstr "Капитализация крипторынка записывается как TOTAL, TOTAL2, TOTAL3, BTC.D или ETH.D"
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr "Капитализация крипторынка записывается как TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D или USDT.D"
 
 #: src/trading/paper/backend.rs
 msgid "Crypto market caps have no tradable price, so paper trading skips them."

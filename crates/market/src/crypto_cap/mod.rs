@@ -1,4 +1,4 @@
-//! `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D` and `ETH.D`: TradingView's `CRYPTOCAP` indices, read from
+//! `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D`: TradingView's `CRYPTOCAP` indices, read from
 //! the global-metrics history behind CoinMarketCap's website (`api.coinmarketcap.com/data-api`).
 //!
 //! That API is unofficial and undocumented, so it can change or go away, and it takes no key: these
@@ -7,7 +7,9 @@
 //! ([`degenview_market_core::market::samples`]): five-minute readings serve candles of a whole
 //! number of five minutes, hourly readings whole hours, daily readings whole days, the newest
 //! five-minute readings following the last of the coarser ones. There is no older-history paging:
-//! a chart asks for as many candles as it shows.
+//! a chart asks for as many candles as it shows. Tether's dominance also reads Tether's own cap
+//! from the same website, hourly or daily, held across the readings between its points; its
+//! history is asked for only when that index is.
 //!
 //! Its concerns are beside this file: `interval` (the spacings and the windows of a request),
 //! `rest` and `parse` (one window's request and answer), `windows` (what is kept of each), `quotes`
@@ -32,7 +34,7 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use crate::error::{ErrorKind, ProviderError};
-use degenview_market_core::market::crypto_cap::{self, CryptoCap as Index, Reading};
+use degenview_market_core::market::crypto_cap::{self, CryptoCap as Index, Reading, with_tether};
 use degenview_market_core::market::samples;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use interval::{HISTORY_START_MS, Interval, Window};
@@ -106,7 +108,37 @@ impl NewestCandles for CryptoCap {
                 rest::fetch_window(&*self.http, interval, window)
             })
         });
+        let readings = self.with_tether_of(index, interval, from, now, readings)?;
         candles(index, timeframe, count, &windows, &readings)
+    }
+}
+
+impl CryptoCap {
+    /// `readings`, with the cap of Tether each is made at when `index` is Tether's dominance, which
+    /// the global history has no figure of: its own history is asked for then, and for no other
+    /// index. Tether's points are hourly or daily, so one is held across the readings after it;
+    /// the history is read from a point before `from_ms`, so that the first reading has one to hold.
+    fn with_tether_of(
+        &self,
+        index: &Index,
+        interval: Interval,
+        from_ms: i64,
+        now_ms: i64,
+        readings: Vec<Reading>,
+    ) -> Result<Vec<Reading>, ProviderError> {
+        if !index.needs_tether() {
+            return Ok(readings);
+        }
+        let tether = interval.tether();
+        let windows = tether.windows(from_ms - tether.spacing_ms(), now_ms);
+        let caps = windows::tether_caps(
+            &*self.cache,
+            tether,
+            &windows,
+            now_ms,
+            |interval, window| rest::fetch_tether_window(&*self.http, interval, window),
+        )?;
+        Ok(with_tether(&readings, &caps))
     }
 }
 

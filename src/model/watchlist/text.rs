@@ -417,7 +417,7 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
         DataSource::CryptoCap => crypto_cap::find(&rest)
             .map(|cap| item(source, cap.symbol, cap.name, cap.symbol))
             .ok_or_else(|| {
-                tr!("Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D")
+                tr!("Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D")
                     .to_owned()
             }),
         DataSource::CoinMarketCap => Err("CoinMarketCap index charts aren't markets".to_owned()),
@@ -975,7 +975,7 @@ mod tests {
                 .iter()
                 .map(|skipped| skipped.reason.as_str())
                 .collect::<Vec<_>>(),
-            ["Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D"]
+            ["Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"]
         );
         // A list holding them is written back as it was read.
         let mut list = Watchlist::new("L");

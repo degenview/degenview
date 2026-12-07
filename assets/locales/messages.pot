@@ -4933,7 +4933,8 @@ msgid "Crypto market cap"
 msgstr ""
 
 #: src/model/watchlist/text.rs
-msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D or ETH.D"
+msgid ""
+"Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
 msgstr ""
 
 #: src/trading/paper/backend.rs

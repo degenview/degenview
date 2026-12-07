@@ -42,6 +42,15 @@ impl Interval {
             .find(|interval| samples::divides(timeframe, interval.spacing_ms()))
     }
 
+    /// The spacing of Tether's own history that serves readings of this one: it has no five-minute
+    /// points, so the hourly ones are held across them.
+    pub const fn tether(self) -> Self {
+        match self {
+            Self::Minutes5 | Self::Hour1 => Self::Hour1,
+            Self::Day1 => Self::Day1,
+        }
+    }
+
     /// The `interval` query parameter.
     pub const fn query(self) -> &'static str {
         match self {
@@ -118,6 +127,13 @@ mod tests {
         for timeframe in ["5m", "10m", "15m", "30m", "90m"] {
             assert_eq!(interval(timeframe), Some(Interval::Minutes5), "{timeframe}");
         }
+    }
+
+    #[test]
+    fn tethers_history_is_hourly_or_daily_whatever_the_readings_are() {
+        assert_eq!(Interval::Minutes5.tether(), Interval::Hour1);
+        assert_eq!(Interval::Hour1.tether(), Interval::Hour1);
+        assert_eq!(Interval::Day1.tether(), Interval::Day1);
     }
 
     #[test]
