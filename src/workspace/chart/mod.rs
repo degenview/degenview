@@ -1,5 +1,6 @@
 //! One chart's market data: what it holds, how it fetches, and how older history is paged in.
 
+pub(in crate::workspace) mod cached;
 pub(in crate::workspace) mod collection;
 pub(in crate::workspace) mod context;
 pub(in crate::workspace) mod drawing_sets;
@@ -20,7 +21,7 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::OverlayList;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
-use crate::service::{self};
+use crate::service::{self, CANDLE_LIMIT, is_rationed};
 use crate::ui::ReplayGap;
 use crate::ui::{ChartCard, SeriesLine};
 use degenview_market::error::{ErrorKind, ProviderError};
@@ -37,17 +38,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
-pub(super) const CANDLE_LIMIT: u32 = 500;
 pub(super) const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 /// How often a rate-limited provider (one request every few seconds) is asked again, and how long
 /// it is left alone after an error rather than spending the limiter on retries.
 const SLOW_REFRESH_INTERVAL: Duration = Duration::from_secs(15);
 const SLOW_RETRY_INTERVAL: Duration = Duration::from_secs(45);
-
-/// Whether `source` gives few requests, so that a failure is not asked again at once.
-pub(super) fn is_rationed(source: DataSource) -> bool {
-    service::is_paced(source) || source.metered_poll(None).is_some()
-}
 
 /// A replay that leaves a chart fewer bars than this has it fetch older ones.
 const REPLAY_CONTEXT: usize = 200;
@@ -100,6 +95,8 @@ pub(super) struct Chart {
     /// The card's own price demand and feeds, made the first frame it is drawn with an app that
     /// has portfolios (`ChartWorkspace::set_card_env`). Dropping it releases the demand.
     pub(super) card_runtime: Option<CardRuntime>,
+    /// What it carries to and from the cache of lately seen candles ([`cached`]).
+    pub(super) cached: cached::CachedCandles,
 }
 
 /// The market a chart shows, as undo puts it back: what names it and how it is titled, never the
@@ -191,6 +188,7 @@ impl Chart {
             image_url: None,
             card: None,
             card_runtime: None,
+            cached: Default::default(),
         }
     }
 
@@ -294,6 +292,7 @@ impl Chart {
     /// Replaces the market-specific state while preserving this card's presentation settings.
     /// A market that takes no indicators leaves the chart without the ones it had.
     pub(super) fn replace_market(&mut self, item: &WatchlistInstrument) {
+        self.set_aside_candles();
         let from = self.drawing_market();
         self.symbol = item.instrument.symbol.clone();
         self.source = item.instrument.source;
@@ -321,6 +320,7 @@ impl Chart {
     /// chart showed. The caller reloads the candles.
     pub(super) fn swap_market(&mut self, state: MarketState) -> MarketState {
         let current = self.market_state();
+        self.set_aside_candles();
         let from = self.drawing_market();
         self.symbol = state.symbol;
         self.source = state.source;
@@ -342,6 +342,7 @@ impl Chart {
         self.loading = false;
         self.forget_live();
         self.reset_history();
+        self.forget_cached();
     }
 
     fn clear_market_data(&mut self) {
@@ -447,6 +448,8 @@ impl Chart {
         self.inbox = Some(receiver);
         self.loading = true;
         self.last_fetch = Instant::now();
+        // A frame for the cached candles to show on while the request is out.
+        ctx.request_repaint();
     }
 
     /// How long after a fetch began the next one is due at `now_ms`.
@@ -710,8 +713,12 @@ impl Chart {
                 }
                 self.error = None;
                 self.note_arrival(timeframe, crate::clock::now_ms());
+                self.note_answer();
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => {
+                self.error = Some(error);
+                self.note_failure();
+            }
         }
     }
 }

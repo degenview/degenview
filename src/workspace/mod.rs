@@ -247,6 +247,8 @@ pub struct ChartWorkspace {
     symbol_picker: SymbolPicker,
     /// How portfolio cards reach the app's portfolios; set by the window that draws this tab.
     card_env: Option<PortfolioCardEnv>,
+    /// Candles lately seen, shared by the app's tabs ([`Self::set_series_cache`]).
+    series_cache: crate::service::preload::SeriesCache,
     /// The live candle streams, by listing and the candle length streamed.
     live_feeds: HashMap<(Listing, Timeframe), LiveFeed>,
     /// The candles of every overlay market on this workspace's charts, fetched once per market.
@@ -409,6 +411,7 @@ impl ChartWorkspace {
             ),
             symbol_picker: SymbolPicker::new(store.clone()),
             card_env: None,
+            series_cache: Default::default(),
             live_feeds: HashMap::new(),
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,

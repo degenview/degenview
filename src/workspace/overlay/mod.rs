@@ -17,12 +17,11 @@
 
 pub(in crate::workspace) mod actions;
 
-use super::chart::{CANDLE_LIMIT, is_rationed};
 use crate::i18n::tr;
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::service::provider_message;
-use crate::service::{self, LiveCandles};
+use crate::service::{self, CANDLE_LIMIT, LiveCandles, is_rationed};
 use degenview_market::error::ProviderError;
 use degenview_market_core::market;
 use degenview_market_core::market::feed::SETTLED_POLL;

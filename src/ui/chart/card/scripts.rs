@@ -281,6 +281,11 @@ impl ChartCard {
         }
     }
 
+    /// Runs the scripts again from the start, over the bars of the next frame.
+    pub fn restart_scripts(&mut self) {
+        self.pine.restart();
+    }
+
     /// The visible instances' outputs in order, from the runs the host keeps for them: this frame
     /// hands them the bars it draws, so a run starts again when what the script reads changed.
     pub(super) fn pine_outputs(

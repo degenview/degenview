@@ -3,11 +3,12 @@
     "kind": "new",
     "rank": 5,
     "text": {
-      "en": "Candles appear faster when you select a market from Favorites because the app preloads them at the chart’s timeframe.",
-      "de": "Wenn du einen Markt aus den Favoriten auswählst, erscheinen die Kerzen schneller, weil die App sie in der Zeiteinheit des Charts vorab lädt.",
-      "es": "Al elegir un mercado de Favoritos, las velas aparecen antes porque la aplicación las carga de antemano en el marco temporal del gráfico.",
-      "ru": "При выборе рынка из «Избранного» свечи появляются быстрее, потому что приложение заранее загружает их для таймфрейма графика.",
-      "zh": "从收藏中选择市场时，蜡烛图会更快显示，因为应用会按当前图表周期预加载数据。"
+      "en": "A market you switch back to, or pick from Favorites, shows its candles at once while fresh ones load.",
+      "de": "Ein Markt, zu dem du zurückwechselst oder den du aus den Favoriten wählst, zeigt seine Kerzen sofort, während neue geladen werden.",
+      "es": "Un mercado al que vuelves, o que eliges en Favoritos, muestra sus velas al instante mientras se cargan las nuevas.",
+      "hi": "जिस बाज़ार पर आप वापस जाते हैं या जिसे पसंदीदा से चुनते हैं, उसकी कैंडल तुरंत दिखती हैं, जबकि नई कैंडल लोड होती रहती हैं।",
+      "ru": "Рынок, к которому вы возвращаетесь или который выбираете из «Избранного», сразу показывает свечи, пока загружаются свежие.",
+      "zh": "切换回某个市场或从收藏中选择市场时，会立即显示其蜡烛图，同时加载最新数据。"
     }
   }
 ]

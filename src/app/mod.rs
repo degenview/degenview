@@ -7,6 +7,7 @@ mod commands;
 mod financials;
 mod mcp;
 mod pine;
+mod preload;
 mod session;
 mod tabs;
 mod window;
@@ -46,13 +47,12 @@ use crate::pine_studio::PineStudio;
 use crate::service::alert::macos_notifications::{self, Notifier};
 use crate::service::fx::FxRateService;
 use crate::service::portfolio::quotes::PortfolioQuoteFeed;
-use crate::service::preload;
+use crate::service::preload::{Preloader, SeriesCache};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::watchlist::WatchlistStore;
 use crate::ui::portfolio::tab::PortfolioTab;
 use crate::workspace::ChartWorkspace;
-use degenview_market_core::InstrumentId;
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
 use eframe::egui;
@@ -63,31 +63,6 @@ fn open_system_settings(pane: &str) {
     let _ = std::process::Command::new("/usr/bin/open")
         .arg(format!("x-apple.systempreferences:{pane}"))
         .spawn();
-}
-
-/// The Favorites list's markets in watchlist order (cards hold no market data, so they are left
-/// out): the candidates background preloading takes.
-fn favorites_instruments(watchlist: &Arc<Mutex<WatchlistStore>>) -> Vec<InstrumentId> {
-    let store = lock(watchlist);
-    store
-        .lists()
-        .iter()
-        .find(|list| list.is_favorites)
-        .map(|list| {
-            list.instruments()
-                .filter(|item| item.card.is_none())
-                .map(|item| item.instrument.clone())
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-/// Keeps the Favorites preload cache filled for the active chart timeframe — the focused chart
-/// tab's, followed as focus or interval changes — so selecting a favorite shows its candles at
-/// once. Runs on startup (the refill) and every frame.
-fn preload_favorites(watchlist: &Arc<Mutex<WatchlistStore>>, tabs: &TabState) {
-    let timeframe = tabs.active_chart_timeframe().unwrap_or(Timeframe::DAY_1);
-    preload::shared().set_demand(&favorites_instruments(watchlist), timeframe);
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -182,6 +157,8 @@ pub struct DegenViewApp {
     portfolio_quotes: PortfolioQuoteFeed,
     /// How portfolio cards on chart grids reach the portfolios.
     card_env: PortfolioCardEnv,
+    preloader: Preloader,
+    series_cache: SeriesCache,
     portfolio: Arc<Mutex<PortfolioHost>>,
     paper: Arc<Mutex<PaperHost>>,
     /// Live broker connections, shared by every window (never reachable from MCP or scripts).
@@ -473,9 +450,6 @@ impl DegenViewApp {
         if let Some(saved) = saved_window {
             tabs.windows().seed_saved(saved);
         }
-        // The Favorites preload cache is refilled on startup; each frame keeps it at the active
-        // chart's timeframe after that.
-        preload_favorites(&watchlist, &tabs);
         let sec_contact = lock(&store)
             .setting::<String>(crate::service::fundamentals::CONTACT_KEY)
             .unwrap_or_default();
@@ -488,6 +462,8 @@ impl DegenViewApp {
             quote_book,
             quote_coordinator,
             card_env: PortfolioCardEnv::new(Arc::clone(&portfolio), portfolio_quotes.clone()),
+            preloader: Preloader::default(),
+            series_cache: SeriesCache::default(),
             portfolio_quotes,
             portfolio,
             paper,
@@ -569,7 +545,7 @@ impl eframe::App for DegenViewApp {
         self.tick_paper_sound();
         self.broker_host.tick_quotes();
         self.tabs.tick_links(ctx);
-        preload_favorites(&self.watchlist, &self.tabs);
+        self.tick_preload(ctx);
         self.tabs.windows().restore_frames(
             ctx,
             native_bridge::screen_layout(),

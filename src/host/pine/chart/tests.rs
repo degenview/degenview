@@ -209,6 +209,24 @@ fn a_restart_is_a_new_epoch_and_keeps_the_last_valid_output_up() {
 }
 
 #[test]
+fn restart_starts_a_new_run_of_the_same_script_and_keeps_its_output_up() {
+    let symbol = symbol();
+    let mut runs = ChartRuns::default();
+    let bars = hourly(30);
+    let instances = vec![PineInstance::new(1, None, "Plain", PLAIN)];
+    wait(&mut runs, &frame(&bars, &symbol), &instances, 1);
+    let epoch = runs.logs(1).unwrap().epoch;
+    runs.restart();
+    let ctx = egui::Context::default();
+    let shown = runs.update(&ctx, &frame(&bars, &symbol), &instances);
+    assert_eq!(shown.len(), 1);
+    let restarted = runs.logs(1).unwrap().epoch;
+    assert!(restarted > epoch);
+    runs.update(&ctx, &frame(&bars, &symbol), &instances);
+    assert_eq!(runs.logs(1).unwrap().epoch, restarted, "once");
+}
+
+#[test]
 fn output_of_another_timeframe_is_never_shown_over_the_new_bars() {
     let ctx = egui::Context::default();
     let symbol = symbol();

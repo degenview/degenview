@@ -17,6 +17,7 @@ use crate::ui::window::tab_bar::TabView;
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
 use degenview_market_core::InstrumentId;
 use degenview_market_core::Timeframe;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -97,6 +98,7 @@ pub(super) fn show_tab(
             env.alert_fx
                 .with(|rates| workspace.set_alert_fx_rates(rates));
             workspace.set_card_env(&env.card_env);
+            workspace.set_series_cache(&env.series_cache);
             workspace.set_trading_hub(&env.trading_hub);
             workspace.set_snapshots(&env.snapshots);
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
@@ -382,25 +384,16 @@ impl TabState {
         self.shared.focused_tab()
     }
 
-    /// The timeframe of the chart tab that is active: the focused window's tab when it is a chart
-    /// tab, else the first chart tab. The one background preloading of Favorites follows, as focus
-    /// and interval change.
+    /// The timeframe of the focused tab when it is a chart tab, else of the first chart tab.
     pub(super) fn active_chart_timeframe(&self) -> Option<Timeframe> {
-        let focused = self.focused_tab();
-        let mut ids = Vec::with_capacity(self.slots.len() + 1);
-        if focused != 0 {
-            ids.push(focused);
-        }
-        ids.extend(self.slots.iter().map(|slot| slot.id()));
-        for id in ids {
-            if let Some(content) = self.shared.content(id)
-                && let Ok(content) = content.lock()
-                && let TabContent::Chart(workspace) = &*content
-            {
-                return Some(workspace.timeframe());
+        let mut ids = std::iter::once(self.focused_tab()).chain(self.slots.iter().map(TabSlot::id));
+        ids.find_map(|id| {
+            let content = self.shared.content(id)?;
+            match &*lock(&content) {
+                TabContent::Chart(workspace) => Some(workspace.timeframe()),
+                _ => None,
             }
-        }
-        None
+        })
     }
 
     /// Every open tab, in the order they were opened.
