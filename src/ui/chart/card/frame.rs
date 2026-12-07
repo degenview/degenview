@@ -284,16 +284,6 @@ impl ChartCard {
             };
             let measure = |text: &str| measure_as(text, false);
             let mut widest = 0.0f32;
-            // The countdown's width comes from what the chart could show, not from what it shows
-            // now, so the axis keeps its width as the digits change and as the countdown comes
-            // and goes with the connection.
-            if let Some(timeframe) = self.timeframe.filter(|_| {
-                style.bar_countdown && countdown::eligible(chart_type, data.source, data.symbol)
-            }) {
-                for text in countdown::widest_texts(timeframe) {
-                    widest = widest.max(measure(&text));
-                }
-            }
             if let Some(view) = self.view(
                 framing,
                 bars,
@@ -307,13 +297,11 @@ impl ChartCard {
                 for (price, bold) in prices.iter().zip(&bold) {
                     widest = widest.max(measure_as(&scale.tick_label(format, *price, step), *bold));
                 }
-                // The tags: the range's ends bound the crosshair's price, and the last closes
-                // sit in the range or off it, but are written in full wherever they are.
-                let tagged = [scale.minimum, scale.maximum]
-                    .into_iter()
-                    .chain(bars.last().map(|bar| bar.close))
-                    .chain(candles.last().map(|bar| bar.close));
-                for price in tagged {
+                // The tags that stay: the last closes, in the range or off it, written in full
+                // wherever they are. What follows the pointer takes the room it needs when it
+                // is drawn (`price_text::axis_tag`).
+                let tagged = bars.last().into_iter().chain(candles.last());
+                for price in tagged.map(|bar| bar.close) {
                     widest = widest.max(measure(&scale.tag_label(format, price)));
                 }
                 // And the last values of the lines compared on this scale, which read as a price
@@ -332,20 +320,6 @@ impl ChartCard {
                         style,
                     ) {
                         widest = widest.max(measure_as(&label, bold));
-                    }
-                    // The crosshair's tag has more places than a tick, and is longest at an end of
-                    // the range. Only widths matter, so the provisional plot serves.
-                    if let Some(scale) = readable_pane_scale(
-                        pine,
-                        view.visible,
-                        &bars[view.start..view.end],
-                        provisional,
-                        *pane_rect,
-                        view.slot_width,
-                    ) {
-                        for value in [scale.minimum, scale.maximum] {
-                            widest = widest.max(measure(&pane_tag_label(pine, &scale, value)));
-                        }
                     }
                 }
             }
@@ -649,8 +623,8 @@ impl ChartCard {
         let session_tag = self.draw_extended_line(&main_painter, plot, scale, data.extended);
         // The band of a late market's price, which its "D" stands beside.
         let delayed_tag = last_price_tag.filter(|_| data.delay.is_some());
-        if let (Some(_), Some(last)) = (delayed_tag, candles.last()) {
-            Self::paint_delay_chip(&main_painter, plot, scale.y(last.close), style);
+        if let (Some(tag), Some(last)) = (delayed_tag, candles.last()) {
+            Self::paint_delay_chip(&main_painter, tag, scale.y(last.close), style);
         }
         self.paint_overlay_tags(
             &main_painter,

@@ -1,5 +1,6 @@
 //! Venues that write base and quote together, `BTCUSDT`: where the quote ends an id, and which
-//! assets only look like pairs. Binance and Bybit share one list of quotes, MEXC has its own.
+//! assets only look like pairs. Binance and Bybit share one list of quotes, MEXC and Bitstamp have
+//! their own.
 
 /// Quote assets Binance and Bybit pairs end in. The first that ends an id decides, so a longer
 /// quote stands before a shorter one inside it (`BTCFDUSD` is BTC/FDUSD, not BTCFD/USD). One that
@@ -19,6 +20,16 @@ const IDR_PAIRS_ENDING_IN_BIDR: [&str; 2] = ["ARBIDR", "BNBIDR"];
 const MEXC_QUOTES: [&str; 9] = [
     "USDT", "USDC", "USD1", "USDE", "USDF", "EUR", "BRL", "ETH", "BTC",
 ];
+
+/// Quote assets Bitstamp's spot markets end in (checked against the 252 it lists on 2026-12-07),
+/// the longer ones first so `XRPRLUSD` is XRP/RLUSD and not XRPRL/USD.
+const BITSTAMP_QUOTES: [&str; 10] = [
+    "EURCV", "RLUSD", "USDT", "USDC", "EURC", "USD", "EUR", "GBP", "BTC", "ETH",
+];
+
+/// The asset Bitstamp lists whose name ends like a quote. Binance's list does not serve: `SUSD`
+/// is Bitstamp's S/USD market.
+const BITSTAMP_ASSETS_READING_AS_PAIRS: [&str; 1] = ["PYUSD"];
 
 /// Quotes before which a one-letter base is a real asset (`SUSDT` is S/USDT, `STRY` S/TRY):
 /// dollar stablecoins and fiat currencies. Before any other it is part of the asset's own name:
@@ -77,10 +88,15 @@ const ASSETS_READING_AS_PAIRS: [&str; 42] = [
     "ZHIPU",
 ];
 
-/// Splits an upper-case id that writes base and quote together. The first of `quotes` that ends
-/// it decides: a shorter quote inside it (`USD` in `BUSD`) is never tried.
-fn split_joined<'a>(symbol: &'a str, quotes: &[&'static str]) -> Option<(&'a str, &'static str)> {
-    if ASSETS_READING_AS_PAIRS.contains(&symbol) {
+/// Splits an upper-case id that writes base and quote together, unless it is one of the venue's
+/// `assets` that only reads as a pair. The first of `quotes` that ends it decides: a shorter
+/// quote inside it (`USD` in `BUSD`) is never tried.
+fn split_joined<'a>(
+    symbol: &'a str,
+    quotes: &[&'static str],
+    assets: &[&str],
+) -> Option<(&'a str, &'static str)> {
+    if assets.contains(&symbol) {
         return None;
     }
     let (base, quote) = quotes
@@ -96,13 +112,19 @@ pub(super) fn split_binance_pair(symbol: &str) -> Option<(&str, &'static str)> {
     if IDR_PAIRS_ENDING_IN_BIDR.contains(&symbol) {
         return symbol.strip_suffix("IDR").map(|base| (base, "IDR"));
     }
-    split_joined(symbol, &BINANCE_QUOTES)
+    split_joined(symbol, &BINANCE_QUOTES, &ASSETS_READING_AS_PAIRS)
 }
 
 /// Splits an upper-case MEXC id like `BTCUSD1` into `("BTC", "USD1")`, or `None` when it names
 /// no pair of its catalog (a bare asset such as `SOL` or `WBTC`).
 pub(super) fn split_mexc_pair(symbol: &str) -> Option<(&str, &'static str)> {
-    split_joined(symbol, &MEXC_QUOTES)
+    split_joined(symbol, &MEXC_QUOTES, &ASSETS_READING_AS_PAIRS)
+}
+
+/// Splits an upper-case Bitstamp id like `BTCEUR` into `("BTC", "EUR")`, or `None` when it names
+/// no pair (a bare asset such as `SOL` or `PYUSD`).
+pub(super) fn split_bitstamp_pair(symbol: &str) -> Option<(&str, &'static str)> {
+    split_joined(symbol, &BITSTAMP_QUOTES, &BITSTAMP_ASSETS_READING_AS_PAIRS)
 }
 
 /// `pair` as Binance and Bybit write it: a bare asset is quoted in USDT.

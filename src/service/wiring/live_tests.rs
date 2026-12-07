@@ -1587,3 +1587,63 @@ fn live_biquote_searches_charts_and_quotes_every_kind_of_market() {
         assert!(quote.previous_day_price.is_some(), "{id}");
     }
 }
+
+#[test]
+#[ignore = "needs the network"]
+fn live_bitstamp_serves_candles_pairs_quotes_and_every_native() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+
+    let bitstamp = &venues().bitstamp;
+    let hits = search(bitstamp, "btc/usd").expect("search");
+    assert_eq!(hits[0].symbol, "BTCUSD");
+    assert_eq!(hits[0].quote.as_deref(), Some("USD"));
+    let market = symbol(DataSource::Bitstamp, "BTCUSD");
+    let now = crate::clock::now_ms();
+    for native in DataSource::Bitstamp.natives() {
+        // More than one page, so the cursor is exercised.
+        let candles = bitstamp
+            .fetch_candles(&CandleRequest::latest(&market, *native, 1_500))
+            .unwrap_or_else(|error| panic!("{native}: {error:?}"));
+        assert_eq!(candles.len(), 1_500, "{native}");
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[1].open_time - pair[0].open_time == native.nominal_ms()),
+            "{native} has a gap or a repeat"
+        );
+        let newest = candles.last().expect("a candle");
+        assert!(newest.close_time >= now, "{native} lacks the forming bar");
+    }
+    // The first years of the exchange.
+    let first = bitstamp
+        .fetch_candles(&CandleRequest::between(
+            &market,
+            Timeframe::DAY_1,
+            0,
+            1_340_000_000_000,
+            1_000,
+        ))
+        .expect("the oldest days");
+    assert!(first.first().expect("a day").open_time < 1_320_000_000_000);
+    let quotes = bitstamp
+        .fetch_quotes(
+            degenview_market_core::exchange::Market::Spot,
+            &["BTCUSD", "BTCEUR"].map(|id| QuoteRequest {
+                symbol: symbol(DataSource::Bitstamp, id),
+                chain: None,
+            }),
+        )
+        .expect("quotes")
+        .outcome
+        .quotes;
+    assert_eq!(quotes.len(), 2);
+    assert!(quotes["BTCUSD"].previous_day_price.is_some());
+    let error = bitstamp
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::Bitstamp, "NOPEUSD"),
+            Timeframe::HOUR_1,
+            10,
+        ))
+        .expect_err("unknown market");
+    assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+}

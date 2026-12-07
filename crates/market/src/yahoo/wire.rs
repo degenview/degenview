@@ -89,7 +89,14 @@ pub(super) fn path_segment(symbol: &str) -> String {
 /// A price of `symbol` as Yahoo means it. Its numbers are single-precision (`351.114990234375`
 /// for 351.115), so each is rounded to the places the market is quoted in: an index's two
 /// (`7406.41015625` is 7406.41), else four, as no stock is quoted finer than a hundredth of a cent.
+/// A Treasury's is first put on its step ([`Contract::on_step`]), so that its quote, which Yahoo
+/// cuts short, reads as its candles do.
+///
+/// [`Contract::on_step`]: degenview_market_core::market::contract::Contract::on_step
 pub(super) fn price(symbol: &str, value: f64) -> f64 {
+    let value = DataSource::Yahoo
+        .contract(symbol)
+        .map_or(value, |contract| contract.on_step(value));
     let places = DataSource::Yahoo.quoted_decimals(symbol).unwrap_or(4);
     let scale = 10f64.powi(i32::from(places));
     (value * scale).round() / scale
@@ -155,6 +162,13 @@ mod tests {
         for text in ["", "A B", "A/B", "..", "A?x=1", "A&B", "%41", "---"] {
             assert!(!is_symbol(text), "{text}");
         }
+    }
+
+    #[test]
+    fn a_treasurys_quote_and_candle_read_alike() {
+        assert_eq!(price("ZN=F", 105.859), price("ZN=F", 105.859_375));
+        assert_eq!(price("ZT=F", 101.80078), price("ZT=F", 101.800_781_25));
+        assert_eq!(price("ZN=F", 105.859), 105.85938);
     }
 
     #[test]

@@ -8194,22 +8194,6 @@ msgstr "链接标签页"
 msgid "Link charts"
 msgstr "链接图表"
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr "链接图表：位置"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr "链接图表：位置和缩放"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr "链接图表：周期相互独立"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr "链接图表：缩放"
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr "已链接的标签页：{color}（{synced}）"
@@ -9910,8 +9894,8 @@ msgid "Not in any line"
 msgstr "不属于任何一行"
 
 #: src/ui/workspace/link_charts.rs
-msgid "Not linked: {charts}. Price-based chart types have no shared time."
-msgstr "未链接：{charts}。基于价格的图表类型没有共同的时间轴。"
+msgid "Time not linked: {charts}. Price-based chart types have no shared time."
+msgstr "时间未链接：{charts}。基于价格的图表类型没有共同的时间轴。"
 
 #: src/ui/portfolio/cmc_import.rs
 msgid "Not matched"
@@ -14092,6 +14076,10 @@ msgstr "按 {unit} 金额下单"
 #: src/model/watchlist/text.rs
 msgid "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
 msgstr "不是 BTCUSDT 或 BTCUSDT.P 这样的 {exchange} 代码（不支持交割合约）"
+
+#: src/model/watchlist/text.rs
+msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
+msgstr "不是 {exchange} 现货代码（不支持永续合约和期货）"
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
@@ -22196,3 +22184,40 @@ msgstr "交易日"
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr "一天指交易日，按纽约时间从 17:00 到次日 17:00。"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize charts"
+msgstr "调整图表大小"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize columns"
+msgstr "调整列宽"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Chart grid"
+msgstr "图表网格"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "复制图表"
+
+#: src/model/chart/context/mod.rs
+msgid "Remove chart"
+msgstr "移除图表"
+
+#: src/workspace/grid/preset.rs
+msgid "These leave this tab: {charts}. You can add them again from the symbol search."
+msgstr "以下图表将从此标签页移除：{charts}。你可以通过标的搜索重新添加。"
+
+#: src/workspace/grid/preset.rs
+msgid "Remove {count} chart?"
+msgid_plural "Remove {count} charts?"
+msgstr[0] "移除 {count} 个图表？"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync symbol"
+msgstr "同步标的"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Changing the market of one chart changes the others."
+msgstr "更改一个图表的市场时，其他图表一起更改。"

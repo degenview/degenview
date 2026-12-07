@@ -3,7 +3,7 @@ name = "degenview-chart-core"
 version = "0.0.0"
 edition.workspace = true
 rust-version.workspace = true
-description = "The axes of a chart as pure arithmetic: which times and prices are labelled, and which labels are bold"
+description = "Chart logic as pure arithmetic: the axes labels, and the grid a tab arranges its charts in"
 license.workspace = true
 publish = false
 
@@ -11,6 +11,12 @@ publish = false
 # come in from the caller, so the crate builds for any target, a browser's included.
 [dependencies]
 degenview-market-core.workspace = true
+# The grid is saved with a layout, in the one format every build reads.
+serde.workspace = true
+
+# Only its tests read and write the saved JSON.
+[dev-dependencies]
+serde_json.workspace = true
 
 [lib]
 doctest = false

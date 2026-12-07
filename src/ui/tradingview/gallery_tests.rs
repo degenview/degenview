@@ -70,7 +70,7 @@ fn tradingview_gallery() {
         Match::Unmatched(Unmatched::Unreachable),
     );
     mappings.found(
-        symbol("BITSTAMP:ETHUSD"),
+        symbol("BITFINEX:ETHUSD"),
         Match::Substitute(market(DataSource::Coinbase, "ETH-USD")),
     );
     mappings.found(

@@ -74,7 +74,7 @@ impl ProfileTool {
         config.inputs = feed.inputs.clone();
         config.visible_range = feed.visible_range;
         config.theme = Some(feed.theme);
-        config.timeframe_seconds = feed.timeframe_seconds;
+        config.timeframe = feed.timeframe;
         config.libraries = Box::new(LibraryRegistry);
         config.security_data = Some(Box::new(KlineSecurityDataProvider::default()));
         let mut session = match ProfileSession::start(config, std::sync::Arc::new(|| {})) {
@@ -297,7 +297,7 @@ mod tests {
             inputs: HashMap::new(),
             visible_range: None,
             theme: ChartTheme::DARK,
-            timeframe_seconds: Some(60.0),
+            timeframe: Some(degenview_market_core::Timeframe::MINUTE_1),
             label: "TEST \u{b7} 1m".to_owned(),
         }
     }

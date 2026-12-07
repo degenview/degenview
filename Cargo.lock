@@ -1218,13 +1218,15 @@ name = "degenview-chart-core"
 version = "0.0.0"
 dependencies = [
  "degenview-market-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
 name = "degenview-eframe"
-version = "0.37.2"
+version = "0.37.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7005d7c44ee5ab18577c656a229d85ed10ce3b5c963073a2acd6938c11cad8e"
+checksum = "051865a738081ceb9f66988811acbe4a8a16889aca20966dbe0bd2cf739bc7ca"
 dependencies = [
  "ahash",
  "bytemuck",

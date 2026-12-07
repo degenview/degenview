@@ -4,6 +4,7 @@ use super::alpaca::Alpaca;
 use super::binance::Binance;
 use super::biquote::Biquote;
 use super::bitget::Bitget;
+use super::bitstamp::Bitstamp;
 use super::bitvavo::Bitvavo;
 use super::bybit::Bybit;
 use super::cmc::CoinMarketCap;
@@ -31,6 +32,7 @@ pub struct Venues {
     pub binance: Binance,
     pub biquote: Biquote,
     pub bitget: Bitget,
+    pub bitstamp: Bitstamp,
     pub bitvavo: Bitvavo,
     pub bybit: Bybit,
     pub cmc: CoinMarketCap,
@@ -58,6 +60,7 @@ impl Venues {
             binance: Binance::new(context),
             biquote: Biquote::new(context),
             bitget: Bitget::new(context),
+            bitstamp: Bitstamp::new(context),
             bitvavo: Bitvavo::new(context),
             bybit: Bybit::new(context),
             cmc: CoinMarketCap::new(context),
@@ -98,6 +101,7 @@ impl Venues {
             DataSource::Binance => &self.binance,
             DataSource::Biquote => &self.biquote,
             DataSource::Bitget => &self.bitget,
+            DataSource::Bitstamp => &self.bitstamp,
             DataSource::Bitvavo => &self.bitvavo,
             DataSource::Bybit => &self.bybit,
             DataSource::CoinGecko => &self.coingecko,

@@ -205,14 +205,11 @@ impl ChartWorkspace {
             }
             item.image_url = event.image_url.clone();
         }
-        self.replace_chart_market(chart_id, &item, ctx);
-        if result
+        let choices = result
             .event
             .as_ref()
-            .is_some_and(|event| event.series.len() > 1)
-        {
-            self.title_prediction(chart_id, result, ctx);
-        }
+            .is_some_and(|event| event.series.len() > 1);
+        self.replace_chart_market(chart_id, &item, choices.then_some(result), ctx);
         self.announce_market(&item);
     }
 }

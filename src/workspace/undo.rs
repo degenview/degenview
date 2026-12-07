@@ -10,14 +10,27 @@ use crate::model::overlay::OverlayId;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{Drawing, DrawingCommand, IndicatorConfig};
 use crate::ui::{ViewMove, ViewStep};
+use degenview_market::venue::search::SearchResult;
 use eframe::egui;
 use std::time::{Duration, Instant};
 
-/// A reversible change to one chart: what it held before, so undo can restore it. The stack is
-/// the workspace's, in the order things happened, whatever they changed.
+/// A reversible change: what each chart it touched held before, so undo can restore them together.
+/// The stack is the workspace's, in the order things happened, whatever they changed.
 pub(super) struct UndoEntry {
+    /// The chart the change was made on. Linked symbols change others with it, and linking them
+    /// changes only the others.
     pub(super) chart_id: u64,
-    pub(super) before: Snapshot,
+    /// Never empty.
+    pub(super) parts: Vec<(u64, Snapshot)>,
+}
+
+impl UndoEntry {
+    fn of(chart_id: u64, before: Snapshot) -> Self {
+        Self {
+            chart_id,
+            parts: vec![(chart_id, before)],
+        }
+    }
 }
 
 /// The part of a chart an undoable change touched.
@@ -47,6 +60,34 @@ pub(super) enum Snapshot {
 }
 
 impl Snapshot {
+    /// The market `chart` shows, with the indicators a new one may take from it.
+    pub(super) fn market_of(chart: &Chart) -> Self {
+        Self::All(vec![
+            Self::Market(chart.market_state()),
+            Self::built_ins_of(chart),
+            Self::scripts_of(chart),
+        ])
+    }
+
+    /// What of a [`Self::market_of`] snapshot puts a chart back from a market of `failed` that
+    /// never loaded. Where both markets take indicators, those stayed on the chart with whatever
+    /// was done to them since, so the market alone; otherwise all of it, which also takes off
+    /// what the old market cannot hold.
+    pub(super) fn returning_from(self, failed: degenview_market_core::DataSource) -> Self {
+        let Self::All(parts) = self else {
+            return self;
+        };
+        let stayed = failed.takes_indicators()
+            && parts
+                .iter()
+                .any(|part| matches!(part, Self::Market(was) if was.takes_indicators()));
+        Self::All(if stayed {
+            parts.into_iter().filter(Self::changes_market).collect()
+        } else {
+            parts
+        })
+    }
+
     /// The built-in indicators `chart` has now.
     pub(super) fn built_ins_of(chart: &Chart) -> Self {
         Self::BuiltIns(chart.indicators)
@@ -168,7 +209,16 @@ impl UndoHistory {
     /// Takes a new step: what `chart_id` held before the change. It ends the redo line and any
     /// run of restyles.
     pub(super) fn record(&mut self, chart_id: u64, before: Snapshot) {
-        self.undo.push(UndoEntry { chart_id, before });
+        self.record_change(chart_id, vec![(chart_id, before)]);
+    }
+
+    /// [`Self::record`] for one change that touched several charts, made on `chart_id`. A change
+    /// that touched none is no step.
+    pub(super) fn record_change(&mut self, chart_id: u64, parts: Vec<(u64, Snapshot)>) {
+        if parts.is_empty() {
+            return;
+        }
+        self.undo.push(UndoEntry { chart_id, parts });
         self.redo.clear();
         self.last_restyle = None;
     }
@@ -194,29 +244,32 @@ impl UndoHistory {
     }
 
     /// Forgets every step of a chart that is gone: pressing Undo would find nothing to put back.
+    /// A step that touched other charts too keeps theirs.
     pub(super) fn forget_chart(&mut self, chart_id: u64) {
-        self.forget(|entry| entry.chart_id == chart_id);
+        self.forget(|id, _| id == chart_id);
     }
 
     /// Forgets what a chart's market, changed without an undo step, makes wrong to put back: the
     /// drawing steps taken on the market it left, and on a market that takes no indicators the
     /// steps that would put them on it.
     pub(super) fn forget_for_new_market(&mut self, chart_id: u64, takes_indicators: bool) {
-        self.forget(|entry| {
-            entry.chart_id == chart_id
-                && (matches!(entry.before, Snapshot::Drawings(_))
-                    || (!takes_indicators
-                        && !entry.before.changes_market()
-                        && entry.before.holds_indicators()))
+        self.forget(|id, before| {
+            id == chart_id
+                && (matches!(before, Snapshot::Drawings(_))
+                    || (!takes_indicators && !before.changes_market() && before.holds_indicators()))
         });
     }
 
-    /// Drops the steps, undoable or redoable, that `gone` matches. A run of restyles ends too: its
-    /// step may be among them.
-    fn forget(&mut self, gone: impl Fn(&UndoEntry) -> bool) {
+    /// Drops what `gone` matches of the steps, undoable or redoable, and the steps left with
+    /// nothing. A run of restyles ends too: its step may be among them.
+    fn forget(&mut self, gone: impl Fn(u64, &Snapshot) -> bool) {
         self.last_restyle = None;
-        self.undo.retain(|entry| !gone(entry));
-        self.redo.retain(|entry| !gone(entry));
+        for stack in [&mut self.undo, &mut self.redo] {
+            stack.retain_mut(|entry| {
+                entry.parts.retain(|(chart, before)| !gone(*chart, before));
+                !entry.parts.is_empty()
+            });
+        }
     }
 
     /// Takes a drawing edit: `before` is the step to push, `None` when the edit continues the last
@@ -229,7 +282,7 @@ impl UndoHistory {
         restyle: Option<(u64, Instant)>,
     ) {
         if let Some(before) = before {
-            self.undo.push(UndoEntry { chart_id, before });
+            self.undo.push(UndoEntry::of(chart_id, before));
         }
         self.redo.clear();
         self.last_restyle = restyle.map(|(drawing, at)| (chart_id, drawing, at));
@@ -237,10 +290,10 @@ impl UndoHistory {
 
     /// Takes a restyle that continues the last one into its step.
     fn extend_restyle(&mut self, drawing: &Drawing) {
-        if let Some(UndoEntry {
-            before: Snapshot::Drawings(step),
-            ..
-        }) = self.undo.last_mut()
+        if let Some((_, Snapshot::Drawings(step))) = self
+            .undo
+            .last_mut()
+            .and_then(|entry| entry.parts.first_mut())
         {
             step.then_restyled(drawing);
         }
@@ -368,9 +421,8 @@ impl ChartWorkspace {
     /// Forgets the views `chart_id` could be put back to (all charts when `None`): they were
     /// positions in a series that is no longer there.
     pub(super) fn forget_views(&mut self, chart_id: Option<u64>) {
-        let gone = |entry: &UndoEntry| {
-            matches!(entry.before, Snapshot::View { .. })
-                && chart_id.is_none_or(|id| entry.chart_id == id)
+        let gone = |chart: u64, before: &Snapshot| {
+            matches!(before, Snapshot::View { .. }) && chart_id.is_none_or(|id| chart == id)
         };
         self.history.forget(gone);
     }
@@ -384,26 +436,36 @@ impl ChartWorkspace {
     }
 
     /// Shows `item` on `chart_id` as one undo step: the market it had comes back, with the
-    /// indicators a market that takes none removes. Returns whether the chart changed.
+    /// indicators a market that takes none removes. `prediction` is the pick of a prediction
+    /// event's choices. With symbols linked the other charts follow, in the same step. Returns
+    /// whether anything changed.
     pub(super) fn replace_chart_market(
         &mut self,
         chart_id: u64,
         item: &WatchlistInstrument,
+        prediction: Option<&SearchResult>,
         ctx: &egui::Context,
     ) -> bool {
         let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
             return false;
         };
-        let before = Snapshot::All(vec![
-            Snapshot::Market(chart.market_state()),
-            Snapshot::built_ins_of(chart),
-            Snapshot::scripts_of(chart),
-        ]);
-        if !self.switch_chart(chart_id, item, ctx) {
-            return false;
+        let (market, before) = (chart.market_state(), Snapshot::market_of(chart));
+        self.switch_chart(chart_id, item, ctx);
+        if let Some(result) = prediction {
+            self.title_prediction(chart_id, result, ctx);
         }
-        self.history.record(chart_id, before);
-        true
+        let mut parts = Vec::new();
+        if self
+            .charts
+            .iter()
+            .any(|chart| chart.id == chart_id && !chart.shows(&market))
+        {
+            parts.push((chart_id, before));
+        }
+        parts.extend(self.follow_symbol(chart_id, ctx));
+        let changed = !parts.is_empty();
+        self.history.record_change(chart_id, parts);
+        changed
     }
 
     /// One press of Undo (or Redo): the newest step moves from one stack to the other. A view of
@@ -413,29 +475,40 @@ impl ChartWorkspace {
         self.history.end_restyle_run();
         self.follow_shared_drawings();
         loop {
-            let entry = self.history.pop(undoing);
-            let Some(entry) = entry else {
+            let Some(entry) = self.history.pop(undoing) else {
                 return;
             };
-            let Some(chart) = self
-                .charts
-                .iter_mut()
-                .find(|chart| chart.id == entry.chart_id)
-            else {
-                return;
-            };
-            let reloads = entry.before.changes_market();
-            let mut shared = SharedChanges::default();
-            let Some(after) = entry.before.swap_into(chart, &mut shared) else {
+            let mut inverse = Vec::new();
+            let mut reloads = Vec::new();
+            for (chart_id, before) in entry.parts {
+                let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
+                    continue;
+                };
+                let changes_market = before.changes_market();
+                let mut shared = SharedChanges::default();
+                let Some(after) = before.swap_into(chart, &mut shared) else {
+                    continue;
+                };
+                if changes_market {
+                    reloads.push(chart_id);
+                }
+                inverse.push((chart_id, after));
+                self.publish_shared(shared);
+            }
+            if inverse.is_empty() {
                 continue;
-            };
+            }
             let moved = UndoEntry {
                 chart_id: entry.chart_id,
-                before: after,
+                parts: inverse,
             };
             self.history.push_inverse(undoing, moved);
-            self.publish_shared(shared);
-            if reloads {
+            // The chart the change was made on is turned to and told to linked tabs; those that
+            // followed it only load.
+            for &chart_id in reloads.iter().filter(|&&id| id != entry.chart_id) {
+                self.reload_market(chart_id, ctx);
+            }
+            if reloads.contains(&entry.chart_id) {
                 self.market_changed(entry.chart_id, ctx);
                 if let Some(chart) = self.charts.iter().find(|chart| chart.id == entry.chart_id) {
                     let item = self.favorite_item(chart);
@@ -443,6 +516,19 @@ impl ChartWorkspace {
                 }
             }
             return;
+        }
+    }
+
+    /// Puts `before` back on a chart outside the undo stacks.
+    pub(super) fn put_back(&mut self, chart_id: u64, before: Snapshot, ctx: &egui::Context) {
+        if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
+            let mut shared = SharedChanges::default();
+            let reloads = before.changes_market();
+            before.swap_into(chart, &mut shared);
+            self.publish_shared(shared);
+            if reloads {
+                self.reload_market(chart_id, ctx);
+            }
         }
     }
 
@@ -908,8 +994,8 @@ mod tests {
         workspace.forget_views(None);
         assert_eq!(workspace.history.undo.len(), 1);
         assert!(matches!(
-            workspace.history.undo[0].before,
-            Snapshot::Drawings(_)
+            workspace.history.undo[0].parts[..],
+            [(_, Snapshot::Drawings(_))]
         ));
     }
 
@@ -921,7 +1007,7 @@ mod tests {
         ctx: &egui::Context,
     ) -> bool {
         let item = WatchlistInstrument::from_market(source, symbol, symbol);
-        workspace.replace_chart_market(chart, &item, ctx)
+        workspace.replace_chart_market(chart, &item, None, ctx)
     }
 
     fn market(workspace: &ChartWorkspace) -> (degenview_market_core::DataSource, String) {

@@ -241,6 +241,11 @@ are the same: no marker, dropped by an older build that re-saves the layout, whi
 from" copy. The field is left out of a row while it is empty, so a layout that compares nothing is
 unchanged for older builds.
 
+So are the chart grid's sizes (`sizes` in a layout, `width` and `heights` in a column): an even grid
+writes none, and an older build that re-saves a resized layout makes it even again.
+
+Sync symbol (`sync.symbol`, written only while on) is dropped the same way.
+
 A chart's own timeframe (`timeframe` in a chart row, `sync.timeframe` false) is also dropped by an
 older build. The newer build that wrote it restores it, in what the app reads, from its local
 `chart.keptTimeframes` record, also when the stripped copy arrived from another Mac. The stored and

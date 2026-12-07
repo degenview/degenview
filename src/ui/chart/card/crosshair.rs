@@ -471,10 +471,8 @@ pub(super) fn paint_value_tag(
     style: &CanvasStyle,
 ) {
     let half = style.tag_half_height();
-    let tag = Rect::from_min_max(
-        Pos2::new(axis.0 + 3.0, y - half),
-        Pos2::new(axis.1 - 3.0, y + half),
-    );
+    let ends = (y - half, y + half);
+    let tag = price_text::axis_tag(painter, axis, ends, &[label], &style.price_font());
     painter.rect_filled(tag, 3.0, Color32::from_gray(79));
     price_text::paint(
         painter,

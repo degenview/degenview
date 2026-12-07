@@ -4,6 +4,7 @@ use crate::venue::socket::{Frame, Session};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Turns one message of a venue's candle stream into the `(symbol, kline)` updates it carries:
@@ -30,6 +31,37 @@ impl CandleSockets {
             }),
         }
     }
+}
+
+/// Takes a price into what a feed of prices has seen of its market's bar, the one that opens and
+/// closes at `bar`: the kline as it stands, which a [`CandleStream::partial`] feed sends, or
+/// `None` for a price of an earlier bar than the one held.
+pub(crate) fn see_price(
+    seen: &mut HashMap<String, Kline>,
+    symbol: String,
+    (open_time, close_time): (i64, i64),
+    price: f64,
+) -> Option<(String, Kline)> {
+    let bar = match seen.get(&symbol) {
+        Some(bar) if bar.open_time > open_time => return None,
+        Some(bar) if bar.open_time == open_time => Kline {
+            high: bar.high.max(price),
+            low: bar.low.min(price),
+            close: price,
+            ..bar.clone()
+        },
+        _ => Kline {
+            open_time,
+            close_time,
+            open: price,
+            high: price,
+            low: price,
+            close: price,
+            volume: 0.0,
+        },
+    };
+    seen.insert(symbol.clone(), bar.clone());
+    Some((symbol, bar))
 }
 
 /// A venue whose chart takes its forming candle from a socket instead of waiting for the next

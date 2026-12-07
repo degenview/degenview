@@ -162,21 +162,3 @@ pub fn next_repaint(remaining_ms: i64) -> Duration {
     };
     Duration::from_millis(until.max(1) as u64)
 }
-
-/// The texts [`format`] gives at their widest for a bar of `timeframe`, which the axis is measured
-/// with so its width does not change as the digits do. A bar always has less than its length left
-/// ([`Countdown::resolve`]), so a bar of an hour reads `59:59` at most, one of a day `23:59:59`,
-/// and a longer one `6d 23h` as well.
-pub fn widest_texts(timeframe: Timeframe) -> Vec<String> {
-    let nominal = timeframe.nominal_ms();
-    if nominal > DAY_MS {
-        vec![
-            format(DAY_MS - 1),
-            format((nominal / DAY_MS - 1) * DAY_MS + 23 * HOUR_MS),
-        ]
-    } else if nominal > HOUR_MS {
-        vec![format(DAY_MS - 1)]
-    } else {
-        vec![format(HOUR_MS - 1)]
-    }
-}

@@ -8230,22 +8230,6 @@ msgstr "Vincular pestañas"
 msgid "Link charts"
 msgstr "Vincular gráficos"
 
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr "Vincular gráficos: posición"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr "Vincular gráficos: posición y zoom"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: separate timeframes"
-msgstr "Vincular gráficos: marcos temporales separados"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr "Vincular gráficos: zoom"
-
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr "Pestaña vinculada: {color} ({synced})"
@@ -9951,8 +9935,8 @@ msgid "Not in any line"
 msgstr "En ninguna línea"
 
 #: src/ui/workspace/link_charts.rs
-msgid "Not linked: {charts}. Price-based chart types have no shared time."
-msgstr "No vinculados: {charts}. Los tipos de gráfico basados en precio no comparten tiempo."
+msgid "Time not linked: {charts}. Price-based chart types have no shared time."
+msgstr "Tiempo no vinculado: {charts}. Los tipos de gráfico basados en precio no comparten tiempo."
 
 #: src/ui/portfolio/cmc_import.rs
 msgid "Not matched"
@@ -14146,6 +14130,10 @@ msgstr "Gastar una cantidad de {unit}"
 #: src/model/watchlist/text.rs
 msgid "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
 msgstr "No es un símbolo de {exchange} como BTCUSDT o BTCUSDT.P (no se admiten futuros con vencimiento)"
+
+#: src/model/watchlist/text.rs
+msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
+msgstr "No es un símbolo al contado de {exchange} (no se admiten perpetuos ni futuros)"
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
@@ -22404,3 +22392,41 @@ msgstr "Días de negociación"
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr "Un día es la jornada de negociación, de 17:00 a 17:00 en Nueva York."
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize charts"
+msgstr "Cambiar el tamaño de los gráficos"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize columns"
+msgstr "Cambiar el ancho de las columnas"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Chart grid"
+msgstr "Cuadrícula de gráficos"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "Duplicar gráfico"
+
+#: src/model/chart/context/mod.rs
+msgid "Remove chart"
+msgstr "Quitar gráfico"
+
+#: src/workspace/grid/preset.rs
+msgid "These leave this tab: {charts}. You can add them again from the symbol search."
+msgstr "Salen de esta pestaña: {charts}. Puedes volver a añadirlos desde la búsqueda de símbolos."
+
+#: src/workspace/grid/preset.rs
+msgid "Remove {count} chart?"
+msgid_plural "Remove {count} charts?"
+msgstr[0] "¿Quitar {count} gráfico?"
+msgstr[1] "¿Quitar {count} gráficos?"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync symbol"
+msgstr "Sincronizar símbolo"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Changing the market of one chart changes the others."
+msgstr "Cambiar el mercado de un gráfico cambia los demás."
