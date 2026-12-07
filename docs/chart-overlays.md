@@ -95,7 +95,7 @@ not fit are counted ("+N more").
 
 The card takes the pointer, so a press on it does not pan the chart, and the plot under it sees no
 hover. While the pointer is on the card the chart keeps a *frozen* crosshair (`CrosshairInfo::frozen`,
-set by `freeze` in `workspace/grid.rs` from `ChartPointer::on_overlay_card`): the values line, the rings and
+set by `freeze` in `workspace/grid/mod.rs` from `ChartPointer::on_overlay_card`): the values line, the rings and
 the card stay on the bar the pointer left, and the lines and the price and time tags go. The card also
 remembers, per chart, the bar and the place it was last drawn at (`Memo` in `overlay_card.rs`, in egui
 temp memory), which keeps it up while a market's settings popover is open with the pointer elsewhere.

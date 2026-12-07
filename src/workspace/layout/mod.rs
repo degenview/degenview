@@ -8,13 +8,14 @@ use super::drawing::merge_remote_markets;
 use super::layout::autosave::AutosaveState;
 use crate::i18n::tr;
 
-use super::{ChartWorkspace, PersistedChart, PersistedWorkspace, UnsavedBase};
+use super::{ChartWorkspace, PersistedWorkspace, UnsavedBase};
 use crate::clock::now_ms;
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::drawings::synced::SyncedDrawing;
 use crate::model::watchlist::new_id;
-use crate::model::{ChartColumn, ChartConfig, ChartStudies, LayoutSnapshot, SavedView};
+use crate::model::{ChartConfig, ChartStudies, LayoutSnapshot, SavedView};
 use crate::ui::workspace::layout_prompts::{self, NameOutcome, NamePrompt, UnsavedChoice};
+use degenview_chart_core::grid;
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -23,33 +24,11 @@ impl ChartWorkspace {
             id: self.id,
             timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
-            charts: self
-                .charts
-                .iter()
-                .map(|chart| PersistedChart {
-                    id: chart.id,
-                    symbol: chart.symbol.clone(),
-                    source: chart.source,
-                    timeframe: chart.own_timeframe,
-                    log_scale: chart.scale_mode.is_logarithmic(),
-                    scale_mode: Some(chart.scale_mode),
-                    y_zoom: chart.chart.y_zoom(),
-                    indicators: chart.indicators,
-                    appearance: chart.chart.appearance(),
-                    drawings: chart.stored_drawings(),
-                    pine_instances: chart.chart.pine_instances().to_vec(),
-                    candle_count: chart.chart.visible_candles() as i64,
-                    viewport: chart.chart.saved_viewport(),
-                    title: chart.chart.title().map(str::to_owned),
-                    pm_series: chart.pm_series.clone(),
-                    image_url: chart.image_url.clone(),
-                    card: chart.card,
-                    overlays: chart.overlays.clone(),
-                    legend_collapsed: chart.chart.legend_collapsed(),
-                })
-                .collect(),
+            watchlist_shows_detail: self.watchlist_pane.shows_detail(),
+            charts: self.charts.iter().map(Chart::persisted).collect(),
             columns: self.columns.clone(),
             focused: self.focused,
+            next_id: self.next_id,
             sync: self.sync,
             active_view: self.layout.active_view_id,
             custom_title: self.custom_title.clone(),
@@ -145,8 +124,9 @@ impl ChartWorkspace {
             columns: self
                 .columns
                 .iter()
-                .map(|column| column.chart_ids.clone())
+                .map(|column| column.chart_ids().to_vec())
                 .collect(),
+            sizes: grid::sizes(&self.columns),
             sync: self.sync,
         }
     }
@@ -502,6 +482,8 @@ impl ChartWorkspace {
         self.script_popover = None;
         self.overlay_popover = None;
         self.removing_chart = None;
+        self.applying_preset = None;
+        self.grid_resize = None;
     }
 
     /// Rebuilds the workspace from a saved layout; the one place a layout is applied.
@@ -512,15 +494,9 @@ impl ChartWorkspace {
                 .push(Chart::restored(saved.clone(), view.timeframe, ctx));
         }
         self.shared_timeframe = view.timeframe;
-        self.next_id = self
-            .charts
-            .iter()
-            .map(|chart| chart.id)
-            .max()
-            .map_or(1, |max| max + 1);
         let chart_ids: Vec<u64> = self.charts.iter().map(|chart| chart.id).collect();
-        self.columns =
-            ChartColumn::resolved(view.columns.as_deref(), &chart_ids, &mut self.next_id);
+        self.reserve_ids(chart_ids.iter().copied());
+        self.columns = grid::resolved(view.columns.as_deref(), &chart_ids, &mut self.next_id);
         self.focused = self.charts.first().map(|chart| chart.id);
         self.replay.forget_source_chart();
         // The saved charts already carry the timeframes that go with these settings.
@@ -611,10 +587,12 @@ impl ChartWorkspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::alert::pine::PineAlertSubscription;
     use crate::model::{Drawing, DrawingCommand};
     use crate::workspace::test_support::{
         chart_with_drawings, drawing_ids, empty_workspace, rectangle, unreadable,
     };
+    use degenview_market_core::lock::lock;
     use degenview_market_core::{DataSource, InstrumentId};
 
     /// What another Mac's edit looks like once iCloud Sync has stored it: the saved layout's
@@ -741,6 +719,64 @@ mod tests {
             .map(Drawing::id)
             .collect();
         assert_eq!(ids, [1, 3, 7]);
+    }
+
+    fn chart_on(workspace: &mut ChartWorkspace, symbol: &str) -> u64 {
+        let market = InstrumentId::new(DataSource::Binance, symbol);
+        workspace
+            .add_chart_for(&market, &eframe::egui::Context::default())
+            .chart_id
+    }
+
+    /// A tab with a chart removed: the id it had.
+    fn tab_with_a_removed_chart() -> (ChartWorkspace, u64) {
+        let mut workspace = empty_workspace(8);
+        chart_on(&mut workspace, "BTCUSDT");
+        let removed = chart_on(&mut workspace, "ETHUSDT");
+        workspace.remove_chart(removed);
+        (workspace, removed)
+    }
+
+    #[test]
+    fn a_restart_does_not_hand_out_a_removed_charts_id_again() {
+        let (workspace, removed) = tab_with_a_removed_chart();
+
+        let mut restored = restart(&workspace);
+
+        assert!(chart_on(&mut restored, "SOLUSDT") > removed);
+    }
+
+    #[test]
+    fn an_old_tab_row_does_not_hand_out_an_id_a_script_alert_still_names() {
+        let (workspace, removed) = tab_with_a_removed_chart();
+        let alert: PineAlertSubscription = serde_json::from_value(serde_json::json!({
+            "id": 1, "workspace_id": 8, "chart_id": removed, "instance_id": 1,
+            "script_name": "S", "symbol_key": "binance:ETHUSDT", "timeframe": "1h",
+            "source_hash": "h", "created_at_ms": 0,
+        }))
+        .expect("an alert");
+        lock(&workspace.store)
+            .replace_pine_subscriptions(&[alert])
+            .expect("stored");
+        let mut row = serde_json::to_value(workspace.persisted()).expect("encode");
+        row.as_object_mut().expect("a tab row").remove("next_id");
+
+        let mut restored = reopen(&workspace, &row.to_string());
+
+        assert!(chart_on(&mut restored, "SOLUSDT") > removed);
+    }
+
+    #[test]
+    fn opening_a_layout_does_not_hand_out_an_id_the_tab_has_used() {
+        let mut workspace = empty_workspace(8);
+        chart_on(&mut workspace, "BTCUSDT");
+        assert!(workspace.save_named("One".to_owned(), None));
+        let layout = workspace.load_saved_views()[0].clone();
+        let removed = chart_on(&mut workspace, "ETHUSDT");
+
+        workspace.apply_saved_view(&layout, &eframe::egui::Context::default());
+
+        assert!(chart_on(&mut workspace, "SOLUSDT") > removed);
     }
 
     /// What a restart does: the tab row is written, read back and restored over the same store.
@@ -1230,6 +1266,30 @@ mod tests {
         let market = workspace.charts[0].drawing_market();
         assert_eq!(reopened.charts[0].drawings.count(), 3);
         assert!(reopened.charts[0].drawings.get(&market)[1].locked());
+    }
+
+    #[test]
+    fn watchlist_shows_detail_defaults_to_visible_for_old_tabs() {
+        let workspace = empty_workspace(42);
+        let row = r#"{"id":42,"timeframe":"Hour","watchlist_visible":true,"charts":[],"columns":[],"focused":null}"#;
+
+        let restored = reopen(&workspace, row);
+
+        assert!(restored.watchlist_pane.shows_detail());
+    }
+
+    #[test]
+    fn watchlist_shows_detail_persists_across_restart() {
+        for shows_detail in [true, false] {
+            let mut workspace = empty_workspace(42);
+            workspace.watchlist_pane.set_visible(true);
+            workspace.watchlist_pane.set_shows_detail(shows_detail);
+
+            let restored = restart(&workspace);
+
+            assert_eq!(restored.watchlist_pane.shows_detail(), shows_detail);
+            assert!(restored.watchlist_pane.is_visible());
+        }
     }
 }
 

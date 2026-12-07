@@ -50,3 +50,12 @@ fn a_body_over_the_limit_is_refused() {
     );
     server.join().expect("server");
 }
+
+#[test]
+fn only_an_email_address_counts_as_a_contact_in_the_environment() {
+    assert!(super::contact_valid(Some("name@example.com")));
+    assert!(super::contact_valid(Some("  name@example.com ")));
+    assert!(!super::contact_valid(Some("not an address")));
+    assert!(!super::contact_valid(Some("")));
+    assert!(!super::contact_valid(None));
+}

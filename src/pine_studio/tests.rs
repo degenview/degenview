@@ -1,6 +1,7 @@
 use super::migrate_swift::parse_swift_index;
 use super::*;
 use crate::store::Store;
+use crate::store::indicator_picker::PickerPlace;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use eframe::egui::{Event, pos2, vec2};
 use library::prefs::{ChartPosition, DrawerTab};
@@ -25,7 +26,7 @@ fn edited(tag: &str) -> (PineStudio, PathBuf, ScriptId) {
     (manager, root, id)
 }
 
-/// Frames of the whole window with the script picker up, so the popup is seen under its button.
+/// Frames of the whole window with the script picker up.
 fn picker_frames(
     manager: &mut PineStudio,
     screen: &mut Screen,
@@ -41,12 +42,22 @@ fn picker_frames(
     last.expect("a frame")
 }
 
+fn press(pos: egui::Pos2, button: egui::PointerButton, pressed: bool) -> Event {
+    Event::PointerButton {
+        pos,
+        button,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
 /// With `DEGENVIEW_GALLERY_DIR` set, the script picker is written as pictures in both themes: the
-/// list with the open script lit, a row under the pointer, every group at once, a search that
-/// finds nothing, and the short form of an empty library.
+/// scripts with the open one badged, a card's menu, the recents, the bundled indicators, a search
+/// that finds nothing, and the smallest window.
 #[test]
 #[ignore = "writes images for a person to look at"]
 fn the_picker_gallery() {
+    use crate::ui::indicator_picker::Section;
     use crate::ui::theme::{self, AppTheme};
     if gallery_dir().is_none() {
         return;
@@ -62,33 +73,201 @@ fn the_picker_gallery() {
         Ok(())
     });
     manager.refresh();
+    manager.used_script(&favorite);
     manager.open_script(&first);
+    manager.used_script(&first);
     for (tag, appearance) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-        let mut screen = Screen::new(vec2(1000.0, 760.0));
+        let mut screen = Screen::new(vec2(1100.0, 760.0));
         theme::apply(&screen.ctx, appearance);
-        manager.picker.open();
+        manager.picker.open(Some(&first));
         let output = picker_frames(&mut manager, &mut screen, Vec::new());
-        screen.save(&format!("picker-{tag}-list"), output);
-        let hover = Event::PointerMoved(pos2(520.0, 250.0));
-        let output = picker_frames(&mut manager, &mut screen, vec![hover]);
-        screen.save(&format!("picker-{tag}-hover"), output);
-        // A right-click on a row: its menu hangs beside the popup, which stays.
-        let click = |pressed| Event::PointerButton {
-            pos: pos2(520.0, 250.0),
-            button: egui::PointerButton::Secondary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        };
-        picker_frames(&mut manager, &mut screen, vec![click(true)]);
-        let output = picker_frames(&mut manager, &mut screen, vec![click(false)]);
-        screen.save(&format!("picker-{tag}-row-menu"), output);
-        assert!(manager.picker.is_open());
-        manager.picker.open();
+        screen.save(&format!("script-picker-{tag}-scripts"), output);
+        // A right-click on the first card.
+        let at = pos2(380.0, 210.0);
+        picker_frames(&mut manager, &mut screen, vec![Event::PointerMoved(at)]);
+        screen.run(
+            vec![press(at, egui::PointerButton::Secondary, true)],
+            |ui| {
+                manager.ui(ui, None);
+            },
+        );
+        let output = picker_frames(
+            &mut manager,
+            &mut screen,
+            vec![press(at, egui::PointerButton::Secondary, false)],
+        );
+        screen.save(&format!("script-picker-{tag}-menu"), output);
+        for (name, section) in [("recents", Section::Recents), ("all", Section::Discover)] {
+            manager.picker.close();
+            manager.picker.open_section(section);
+            // The previews of the bundled indicators run on a worker.
+            for _ in 0..40 {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                picker_frames(&mut manager, &mut screen, Vec::new());
+            }
+            let output = picker_frames(&mut manager, &mut screen, Vec::new());
+            screen.save(&format!("script-picker-{tag}-{name}"), output);
+        }
+        manager.picker.open(None);
         picker_frames(&mut manager, &mut screen, Vec::new());
         let typed = Event::Text("zzzz".to_owned());
-        let output = picker_frames(&mut manager, &mut screen, vec![typed]);
-        screen.save(&format!("picker-{tag}-no-matches"), output);
+        screen.run(vec![typed], |ui| {
+            manager.ui(ui, None);
+        });
+        let output = picker_frames(&mut manager, &mut screen, Vec::new());
+        screen.save(&format!("script-picker-{tag}-no-matches"), output);
+
+        let mut small = Screen::new(vec2(620.0, 420.0));
+        theme::apply(&small.ctx, appearance);
+        manager.picker.open(Some(&first));
+        let output = picker_frames(&mut manager, &mut small, Vec::new());
+        small.save(&format!("script-picker-{tag}-smallest"), output);
+        manager.picker.close();
     }
+    // Longer text than English: the pseudo-locale and Russian, large and smallest.
+    let russian = crate::i18n::Locale::from_tag("ru").expect("a Russian catalog");
+    for (tag, locale) in [("pseudo", crate::i18n::Locale::PSEUDO), ("ru", russian)] {
+        crate::i18n::with_locale(locale, || {
+            for (name, size) in [
+                ("large", vec2(1100.0, 760.0)),
+                ("smallest", vec2(620.0, 420.0)),
+            ] {
+                let mut screen = Screen::new(size);
+                theme::apply(&screen.ctx, AppTheme::Dark);
+                manager.picker.open(Some(&first));
+                let output = picker_frames(&mut manager, &mut screen, Vec::new());
+                screen.save(&format!("script-picker-{tag}-{name}"), output);
+                manager.picker.close();
+            }
+        });
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn recents(manager: &PineStudio) -> Vec<EntryKey> {
+    manager.shared.lock().unwrap().recent_indicators()
+}
+
+#[test]
+fn a_bundled_indicator_opens_as_a_copy_which_is_opened_again_until_it_is_changed() {
+    let (mut manager, root) = manager("bundled-copy");
+    manager.first_load();
+    let ctx = egui::Context::default();
+    let atr = crate::model::pine::bundled::find("atr").unwrap();
+    let before = manager.scripts.len();
+
+    manager.run(Cmd::OpenBundled(atr), &ctx);
+    assert_eq!(manager.scripts.len(), before + 1);
+    let copy = manager.open.as_ref().unwrap().id.clone();
+    assert_eq!(recents(&manager), [EntryKey::Script(copy.clone())]);
+
+    manager.close_script();
+    manager.run(Cmd::OpenBundled(atr), &ctx);
+    assert_eq!(manager.scripts.len(), before + 1, "no second copy");
+    assert_eq!(manager.open.as_ref().unwrap().id, copy);
+
+    manager.with_store(|store| store.save(&copy, "indicator(\"mine\")\nplot(close)\n"));
+    manager.refresh();
+    manager.run(Cmd::OpenBundled(atr), &ctx);
+    assert_eq!(
+        manager.scripts.len(),
+        before + 2,
+        "the changed one is theirs"
+    );
+    assert_ne!(manager.open.as_ref().unwrap().id, copy);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn reopening_the_last_script_at_startup_is_not_a_use() {
+    let (mut manager, root) = manager("reopen-no-use");
+    manager.first_load();
+    let id = manager.scripts[0].id.clone();
+    manager.loaded = false;
+    manager.prefs.selected_script_id = Some(id.clone());
+    manager.first_load();
+    assert_eq!(manager.open.as_ref().unwrap().id, id);
+    assert!(recents(&manager).is_empty());
+
+    manager.run(Cmd::Select(id.clone()), &egui::Context::default());
+    assert_eq!(recents(&manager), [EntryKey::Script(id)]);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn return_in_the_picker_opens_the_script_it_searched_for() {
+    let (mut manager, root) = manager("picker-return");
+    manager.first_load();
+    let wanted = manager
+        .scripts
+        .iter()
+        .find(|script| script.name == "RSI Zones")
+        .unwrap()
+        .id
+        .clone();
+    let mut screen = Screen::new(vec2(620.0, 420.0));
+    manager.picker.open(None);
+    picker_frames(&mut manager, &mut screen, Vec::new());
+    screen.run(vec![Event::Text("rsi".to_owned())], |ui| {
+        manager.ui(ui, None);
+    });
+    picker_frames(&mut manager, &mut screen, Vec::new());
+    screen.run(vec![key_event(egui::Key::Enter, false)], |ui| {
+        manager.ui(ui, None);
+    });
+    picker_frames(&mut manager, &mut screen, Vec::new());
+    assert!(!manager.picker.is_open());
+    assert_eq!(manager.open.as_ref().unwrap().id, wanted);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_script_picker_reopens_on_the_section_it_was_left_on() {
+    use crate::ui::indicator_picker::Section;
+    let (mut manager, root) = manager("picker-section");
+    manager.first_load();
+    manager
+        .shared
+        .lock()
+        .unwrap()
+        .set_picker_section(PickerPlace::Editor, &Section::Recents)
+        .unwrap();
+    let mut screen = Screen::new(vec2(1100.0, 760.0));
+    manager.picker.open(None);
+    let output = picker_frames(&mut manager, &mut screen, Vec::new());
+    assert!(
+        Screen::words(&output)
+            .iter()
+            .any(|word| word == Section::Recents.empty_message()),
+        "Recents is up, still empty"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_picker_opens_with_the_open_script_in_view() {
+    let (mut manager, root) = manager("picker-in-view");
+    manager.first_load();
+    // The oldest script is listed last: below the fold of the smallest window.
+    let oldest = manager
+        .scripts
+        .iter()
+        .min_by_key(|script| script.modified_at_ms)
+        .expect("the examples")
+        .clone();
+    let size = vec2(620.0, 420.0);
+    let mut screen = Screen::new(size);
+    manager.picker.open(Some(&oldest.id));
+    let output = (0..8)
+        .map(|_| picker_frames(&mut manager, &mut screen, Vec::new()))
+        .last()
+        .expect("frames");
+    let at = Screen::position_of(&output, &oldest.name);
+    assert!(
+        at.is_some_and(|at| at.y > 60.0 && at.y < size.y - 60.0),
+        "{} is at {at:?}",
+        oldest.name
+    );
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -801,10 +980,39 @@ fn escape_that_closes_a_menu_or_the_picker_leaves_the_find_bar_open() {
     );
     assert!(window.find_open(), "and the find bar stayed");
 
-    window.manager.picker.open();
+    window.manager.picker.open(None);
     window.frames(Vec::new());
     window.frames(vec![key_event(egui::Key::Escape, false)]);
     assert!(!window.manager.picker.is_open(), "the picker closed");
+    assert!(window.find_open(), "and the find bar stayed");
+}
+
+#[test]
+fn escape_with_a_cards_menu_up_closes_only_the_menu() {
+    let mut window = EditorWindow::new("card-menu-escape");
+    window.screen = Screen::new(vec2(1100.0, 760.0));
+    window.manager.edit_command(editor::EditAction::Find);
+    window.frames(Vec::new());
+    window.manager.picker.open(None);
+    window.frames(Vec::new());
+    // The first card.
+    let at = pos2(380.0, 210.0);
+    window.frames(vec![Event::PointerMoved(at)]);
+    window.frames(vec![press(at, egui::PointerButton::Secondary, true)]);
+    window.frames(vec![press(at, egui::PointerButton::Secondary, false)]);
+    assert!(
+        egui::Popup::is_any_open(&window.screen.ctx),
+        "the menu is up"
+    );
+
+    window.frames(vec![key_event(egui::Key::Escape, false)]);
+    assert!(
+        !egui::Popup::is_any_open(&window.screen.ctx),
+        "the menu closed"
+    );
+    assert!(window.manager.picker.is_open(), "the picker stayed");
+    window.frames(vec![key_event(egui::Key::Escape, false)]);
+    assert!(!window.manager.picker.is_open(), "then it closed");
     assert!(window.find_open(), "and the find bar stayed");
 }
 
@@ -1358,7 +1566,7 @@ plot(show ? ta.sma(src, length) : na)
             if gallery_dir().is_some() {
                 screen.save(&format!("pseudo-inputs-tab-{theme_name}"), output);
             }
-            rig.manager.picker.open();
+            rig.manager.picker.open(None);
             let output = picker_frames(&mut rig.manager, &mut screen, Vec::new());
             let texts = drawn_texts(&output);
             assert!(

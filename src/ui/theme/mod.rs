@@ -1,3 +1,4 @@
+mod baseline;
 mod cjk;
 #[cfg(test)]
 mod coverage;
@@ -589,7 +590,8 @@ pub const SYSTEM_ACCENT: Color32 = Color32::from_rgb(10, 132, 255);
 /// fallbacks, and a machine without SF Mono simply keeps them. STIX Two Math and Apple Symbols go last
 /// in both families so characters the others lack — "𝓑𝓾𝔂" and other math alphanumerics, arrows,
 /// geometric shapes — draw instead of showing tofu squares. A language written in Han characters adds
-/// the system's font for them, and the languages' own names have a bundled one (`cjk`).
+/// the system's font for them, and the languages' own names have a bundled one (`cjk`). Devanagari
+/// (Hindi) has a bundled font, whatever the language, so a name typed in it draws too.
 fn base_fonts() -> egui::FontDefinitions {
     let mut fonts = egui::FontDefinitions::default();
     fonts
@@ -645,6 +647,7 @@ fn base_fonts() -> egui::FontDefinitions {
         }
     }
     add_language_names_fallback(&mut fonts);
+    add_devanagari_fallback(&mut fonts);
     add_symbol_fallback(&mut fonts);
     fonts
 }
@@ -758,6 +761,30 @@ fn add_language_names_fallback(fonts: &mut egui::FontDefinitions) {
             .entry(family)
             .or_default()
             .push("language-names".to_owned());
+    }
+}
+
+/// Noto Sans Devanagari (`assets/fonts`, SIL OFL 1.1) in both families. It is whole and bundled: it
+/// is small, the same on every platform, and its conjunct and vowel-sign rules are what egui's shaper
+/// needs. Unhinted like Inter, and moved onto Inter's baseline.
+fn add_devanagari_fallback(fonts: &mut egui::FontDefinitions) {
+    const DEVANAGARI: &[u8] =
+        include_bytes!("../../../assets/fonts/NotoSansDevanagari-Regular.ttf");
+    let y_offset_factor = baseline::baseline_offset(DEVANAGARI, 0, INTER).unwrap_or_default();
+    let data = egui::FontData::from_static(DEVANAGARI).tweak(egui::FontTweak {
+        hinting: Some(false),
+        y_offset_factor,
+        ..Default::default()
+    });
+    fonts
+        .font_data
+        .insert("devanagari".to_owned(), std::sync::Arc::new(data));
+    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .push("devanagari".to_owned());
     }
 }
 

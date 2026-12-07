@@ -303,6 +303,8 @@ impl ChartWorkspace {
                 chart.source,
                 &chart.symbol,
             ),
+            can_remove: self.charts.len() > 1,
+            can_duplicate: chart.can_copy(),
             ..Facts::default()
         };
         match &context.target {
@@ -522,6 +524,8 @@ impl ChartWorkspace {
                 }
             }
             Command::Paste => self.paste(ctx, &context),
+            Command::DuplicateChart => self.duplicate_chart(chart_id, ctx),
+            Command::RemoveChart => self.removing_chart = Some(chart_id),
             Command::AddAlert => self.start_alert(&context, host),
             Command::QuickOrder(order) => {
                 if let Some(price) = context.price() {

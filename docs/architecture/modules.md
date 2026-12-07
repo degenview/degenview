@@ -60,7 +60,8 @@ part. The children are grouped by domain, like `model/` and `ui/`:
 | `pine/` | Scripts and indicators on a chart, and the views the app and MCP take (`mod.rs`); the Pine Logs pane (`logs/`) |
 | `tab_link/` | A tab's side of Tab Linking |
 | `empty_page/` | The new-tab page's slow reads (recents, layouts, Alpaca key) and the week of closes behind its sparklines (a `service::discovery::trend` loader) |
-| root | `grid` (the column grid), `undo` (drawing and indicator edits as steps), `replay`, `alerts`, `watchlist`, `toolbar`, `input` (shortcuts), `test_support` (test fixtures) |
+| `grid/` | The chart grid: the cards at their places (`mod.rs`), the moves (`arrange`) and a card being dragged (`drag`). Where a card lies, its size and the drop rules are `degenview_chart_core::grid`; the frame, drop cues and resize edges are `ui/workspace/grid/` |
+| root | `undo` (drawing and indicator edits as steps), `replay`, `alerts`, `watchlist`, `toolbar`, `input` (shortcuts), `test_support` (test fixtures) |
 
 ## Feature directories
 
@@ -94,6 +95,7 @@ name: `model::paper::engine`, not `model::paper_engine`. The domain's own types 
 | `drawings/`, `annotation/`, `pattern/`, `fib/`, `forecast/` | Drawings and their tools: the shared model and styles, text/image/post/table content, patterns and Elliott waves, Fibonacci and Gann, positions and measurers |
 | `indicators/`, `overlay/`, `pine/` | Built-in indicators and the catalog, markets compared on a chart, Pine instances and logs on a chart, script value types (`script`) and the Pine indicators bundled with the app (`bundled/`) |
 | `mcp/`, `tab/`, `session_stats/`, `editor_theme/` | MCP activity, tabs, windows and Tab Linking, session statistics, editor themes |
+| `setup/` | The Setup Assistant's rules: the steps (`StepKey`, with their stable saved names), which of them a person has been shown (`Seen`), when it opens by itself (`on_launch`, `opened`) and the pages of one run (`Plan`). Pure; the words are `ui/setup/` ([Setup assistant](../setup-assistant.md)) |
 | `labels.rs` | The words for the market types in the language in use (a listing's and an exchange market's name, a candle length's description, Oanda's environments, the liquidation size filters), so the market crates import no `i18n` |
 | `chart/events/` | Where corporate events sit on a chart: the bar a date belongs to (`bar_of`), `EventMarkers` (what a chart marks) and how close markers share a place (`arrange`). Pure |
 | `changelog/` | The release notes the update sheet shows: `ReleaseNotes::read` reads a release's notes file (`DegenView-<tag>-notes.json`, bounded) into one `Group` of ranked, translated `Change`s per version, folding candidates into the stable release for a stable build; `Version` is the SemVer tag type the updater shares. `body.rs` (tests only) is the parser of apps up to 0.6.0-rc.41; `tools/changelog.sh` writes the file and the release page |
@@ -163,7 +165,7 @@ mistakes, on an import that points up a layer, and on drawing code outside the v
 beside it: `alert/` (with `runtime`), `broker/`, `depth/` (the order-book feeds), `editor_theme/`, `lease_map/` (the lease and entry bookkeeping that `taker_flow` and `depth` share: one feed, record and lease per key), `memo/` (one value kept while its key holds, for their per-frame snapshots), `mcp/` (with `confirmation`), `paper/`,
 `pine/` (with `chart/`, the runs of a chart's scripts and their workers; `batch`, scripts run once
 each; `subscription`), `portfolio/` (with `card` and `import_flow`), `settings/` (the Settings
-window's controller: it builds the page's input and applies its actions), `snapshot/`, `sync/` (with
+window's controller: it builds the page's input and applies its actions; `forms`: the one instance of the key and address forms that Settings and the Setup Assistant both draw), `setup/` (the Setup Assistant: its launch look and states, `survey` for what is set up, on a worker and live), `snapshot/`, `sync/` (with
 `scripts`, the script sink over the file store), `tab/` (`window`, `title`, `link`), `trading/` (the
 hub), `update/`. Hosts draw nothing: the views that sit on them live in `ui/` (`ui::portfolio::tab`,
 `ui::paper::panel`), and views run nothing: the chart card hands its bars to `host::pine::chart` and
@@ -279,8 +281,9 @@ picture test sits beside it (`broker/panel_gallery.rs`). A helper used by severa
 | `paper/`, `broker/`, `trade/` | Paper trading screens (the panel under a chart in `panel/`), live trading screens, and what both share (the order sheet and its fields) |
 | `portfolio/`, `watchlist/`, `replay/` | The Portfolio tab (`tab/`: its bar, pages and import sheets), its Overview (`overview/`) and Statistics (`statistics/`) pages and the blocks both draw with (`blocks`), and its cards; the watchlist sidebar (`sidebar/`: `header`, `content`, `detail`, `menus`, `modals`); the replay bar, date sheet and overlay |
 | `pine/` | Pine output on a chart, report, style view, settings popover, Pine Logs (`logs_view/`) and the script catalog |
-| `settings/` | The Settings window (`window`, run by `host::settings`) and one file per page, a directory for a large one (`mcp/`: `server`, `security`, `credentials`, `clients`, `permissions_sheet`, `controls`); the Pine Studio page owns the font picker and theme editor |
-| `workspace/`, `window/` | Workspace chrome (toolbar, tool rail, layouts, the new-tab page in `empty_state/`, chart linking, snapshot menu) and window chrome (tab strip in `tab_bar/`: `geometry`, `menu`, `rename`, `paint`; tab-link menu, update indicator and the sheet it opens) |
+| `settings/` | The Settings window (`window`, run by `host::settings`) and one file per page, a directory for a large one (`mcp/`: `server`, `security`, `credentials`, `clients`, `permissions_sheet`, `controls`); the Pine Studio page owns the font picker and theme editor; `forms` holds the key and address forms Settings and the Setup Assistant share (`KeyForms`, `FormAction`, `FormInputs`), and the pages expose their form as `pub(in crate::ui)` pieces (`api_keys::credentials`, `api_keys::how_to`, `sec_edgar::contact_section`, `sync::setup`) |
+| `setup/` | The Setup Assistant's sheet, run by `host::setup`: `welcome_page`, `step_page`, `finish_page`, `progress` (the strip), `rows`, `art` and `words` (every step's copy), over Settings' own form pieces |
+| `workspace/`, `window/` | Workspace chrome (toolbar, tool rail, layouts, the new-tab page in `empty_state/`, chart linking, snapshot menu, the grid's card frame, drop cues and resize edges in `grid/`) and window chrome (tab strip in `tab_bar/`: `geometry`, `menu`, `rename`, `paint`; tab-link menu, update indicator and the sheet it opens) |
 | `snapshot_studio/` | The Screenshot Studio: `capture` (a chart or layout frozen at the moment of capture, with its base view) and `compose/` (the one paint function the preview and the export share: `background`, `surround` for the shadow and rounded corners, `styled` for the title block and mark, `layout`, `chart`), `window/` (the Studio's modal: `toolbar`, `swatches`, `preview`, `footer`; immediate mode, answers with actions) and `previews/` (the picture pipeline: generations, one raster job in flight, one reused texture) |
 | `kit/`, `theme/` | Shared widgets, one file per family and all re-exported from `kit` (`kit::push_button`, not `kit::button::push_button`): `text` (type scale, galleys), `palette`, `pill`, `ticker_icon` (market logos, monograms), `outline` (the look segmented controls, tab bars and pickers share), `tab_bar`, `menu/` (rows, `fit`, `picker`), `button`, `field`, `form` (switch, segmented, `segments` with tooltips and disabled choices, stepper, colour well), `card` (frame, divider), `page` (empty state, footer bar, notice card), `confirm`, `autosave`; plus the modules called by path: `bar` (the flat top bar every tab kind shares, and `show_column`, its vertical icon-only form), `dialog`, `sheet`, `popover`, `ruler` (a dial of sliding ticks), `icon_tabs`, `color_picker`, `date_picker`, `split`, `source_logo`, `sparkline`, `time_text`, `art`, ... And colours and fonts (`theme`) |
 | root | `mod.rs` and the three single-file foundations: `icons`, `shortcut`, `accessibility` (plus `editor_appearance/`) |
@@ -293,4 +296,8 @@ A new screen goes in its domain's directory; a new domain gets a directory and a
 - UI renders supplied state; it does not own network or persistence.
 - `service/` performs external I/O; `store/` alone owns SQLite details.
 - Hosts in `host/` are the stateful seams. Do not bypass them from workers or views.
+- **Lock order** where two hosts share state: the Setup Assistant's state, then the store, then the
+  key forms (`SharedForms`); Settings takes the store, then the forms. `SharedForms::with` never
+  takes the store, so a view drawing under the store's lock can draw a form. See
+  [Setup assistant](../setup-assistant.md#shared-forms).
 - `tools/bundle.sh` builds the macOS app; `tools/pine-corpus/` holds the optional corpus runner.

@@ -11,8 +11,13 @@ pub(super) const SEARCH_URL: &str = "https://query2.finance.yahoo.com/v1/finance
 pub(super) const QUOTE_URL: &str = "https://query1.finance.yahoo.com/v7/finance/quote";
 
 /// The US exchanges of Yahoo's `exchange` codes: Nasdaq (`NMS` Global Select, `NGM` Global, `NCM`
-/// Capital), NYSE (`NYQ`), NYSE American (`ASE`), NYSE Arca (`PCX`) and Cboe BZX (`BTS`).
-const US_EXCHANGES: [&str; 7] = ["NMS", "NGM", "NCM", "NYQ", "ASE", "PCX", "BTS"];
+/// Capital), NYSE (`NYQ`), NYSE American (`ASE`), NYSE Arca (`PCX`) and Cboe BZX (`BTS`). Some of
+/// Yahoo's search servers write Nasdaq and NYSE as `NAS` and `NYSE` instead: the same search,
+/// repeated, answered `COST` with `NMS` and then `NAS` (measured 2026-12-07, about one answer in
+/// ten when four run at once).
+const US_EXCHANGES: [&str; 9] = [
+    "NMS", "NGM", "NCM", "NAS", "NYQ", "NYSE", "ASE", "PCX", "BTS",
+];
 
 /// Whether the market Yahoo describes as `symbol`'s is one this venue charts: one of the indices
 /// of [`index`], which must say it is an index in dollars, one of the futures and currency pairs of
@@ -52,8 +57,8 @@ pub(super) fn is_us_stock(
 /// American are both "AMEX" there, as for Alpaca.
 pub(super) fn exchange_name(code: &str) -> &'static str {
     match code {
-        "NMS" | "NGM" | "NCM" => "NASDAQ",
-        "NYQ" => "NYSE",
+        "NMS" | "NGM" | "NCM" | "NAS" => "NASDAQ",
+        "NYQ" | "NYSE" => "NYSE",
         "ASE" | "PCX" => "AMEX",
         _ => "BATS",
     }
@@ -131,6 +136,23 @@ pub(super) fn api_error(error: &Value) -> ProviderError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn either_way_yahoo_writes_nasdaq_and_the_nyse_is_a_us_exchange() {
+        for (code, name) in [
+            ("NMS", "NASDAQ"),
+            ("NAS", "NASDAQ"),
+            ("NYQ", "NYSE"),
+            ("NYSE", "NYSE"),
+        ] {
+            assert!(
+                is_us_stock(Some(code), Some("EQUITY"), Some("USD")),
+                "{code}"
+            );
+            assert_eq!(exchange_name(code), name);
+        }
+        assert!(!is_us_stock(Some("MEX"), Some("EQUITY"), Some("USD")));
+    }
 
     #[test]
     fn only_a_ticker_is_a_symbol() {

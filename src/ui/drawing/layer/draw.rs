@@ -1132,18 +1132,22 @@ pub(super) fn paint_tag(
     match tag {
         Tag::Price { y, price, color } => {
             let half = style.tag_half_height();
-            let area = Rect::from_min_max(
-                Pos2::new(plot.right() + 3.0, y - half),
-                Pos2::new(rect.right() - 3.0, y + half),
+            // On the axis it reads as the axis does (a change in Percent), while the line stays
+            // anchored to the real price.
+            let label = proj.scale.tag_label(proj.format, price);
+            let area = price_text::axis_tag(
+                painter,
+                (plot.right(), rect.right()),
+                (y - half, y + half),
+                &[&label],
+                &style.price_font(),
             );
             painter.rect_filled(area, 3.0, series::color(color).to_opaque());
             price_text::paint(
                 painter,
                 area.center(),
                 Align2::CENTER_CENTER,
-                // On the axis it reads as the axis does (a change in Percent), while the line
-                // stays anchored to the real price.
-                &proj.scale.tag_label(proj.format, price),
+                &label,
                 style.price_font(),
                 Color32::WHITE,
             );

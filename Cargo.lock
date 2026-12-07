@@ -1193,6 +1193,7 @@ dependencies = [
  "windows-sys 0.61.2",
  "winit",
  "winresource",
+ "writeable",
  "x11rb 0.14.0",
  "zip",
 ]
@@ -1218,6 +1219,8 @@ name = "degenview-chart-core"
 version = "0.0.0"
 dependencies = [
  "degenview-market-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

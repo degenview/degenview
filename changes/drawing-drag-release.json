@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "A dragged drawing no longer flashes back to its old place when you release the mouse.",
+      "de": "Eine gezogene Zeichnung springt beim Loslassen der Maustaste nicht mehr kurz an ihren alten Platz zurück.",
+      "es": "Un dibujo arrastrado ya no vuelve por un instante a su sitio anterior al soltar el ratón.",
+      "ru": "Перетаскиваемый рисунок больше не мелькает на старом месте, когда вы отпускаете кнопку мыши.",
+      "zh": "拖动绘图后松开鼠标时，它不会再闪回原来的位置。",
+      "hi": "खींची गई ड्रॉइंग अब माउस छोड़ने पर पल भर के लिए पुरानी जगह पर नहीं लौटती।"
+    }
+  }
+]

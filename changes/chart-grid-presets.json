@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "A new toolbar menu lays a tab out as 1 to 6 charts and holds the Link charts switches, and a chart can be duplicated or removed from its right-click menu.",
+      "de": "Ein neues Menü in der Werkzeugleiste ordnet einen Tab als 1 bis 6 Charts an und enthält die Schalter zum Verknüpfen der Charts, und ein Chart lässt sich über sein Kontextmenü duplizieren oder entfernen.",
+      "es": "Un nuevo menú de la barra de herramientas organiza una pestaña en 1 a 6 gráficos y reúne los interruptores para vincularlos, y cada gráfico se puede duplicar o quitar desde su menú contextual.",
+      "ru": "Новое меню на панели инструментов раскладывает вкладку на 1–6 графиков и содержит переключатели связи графиков, а график можно дублировать или удалить из его контекстного меню.",
+      "zh": "工具栏新增菜单，可将标签页布局为 1 到 6 个图表，链接图表的开关也在其中；图表还可以通过右键菜单复制或移除。",
+      "hi": "टूलबार का नया मेन्यू टैब को 1 से 6 चार्ट में बाँटता है और इसमें “चार्ट लिंक करें” के स्विच हैं। किसी चार्ट की राइट-क्लिक मेन्यू से उसकी नक़ल बनाई या उसे हटाया जा सकता है।"
+    }
+  }
+]

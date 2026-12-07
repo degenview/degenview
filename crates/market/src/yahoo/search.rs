@@ -176,6 +176,25 @@ mod tests {
     }
 
     #[test]
+    fn a_stock_is_a_hit_whichever_code_yahoo_gives_its_exchange() {
+        // As some of Yahoo's servers answer: Nasdaq as `NAS`, the NYSE as `NYSE`.
+        let body = r#"{"quotes":[
+            {"exchange":"NAS","shortname":"Costco Wholesale Corp","quoteType":"EQUITY","symbol":"COST","longname":"Costco Wholesale Corporation"},
+            {"exchange":"NYSE","shortname":"Costamare Inc","quoteType":"EQUITY","symbol":"CMRE"},
+            {"exchange":"MEX","shortname":"Costco Wholesale Corp","quoteType":"EQUITY","symbol":"COST.MX"}]}"#;
+        let hits: Vec<_> = parse_hits(body)
+            .expect("hits")
+            .into_iter()
+            .map(|hit| hit.full_symbol)
+            .collect();
+        assert_eq!(hits, ["COST", "CMRE"]);
+        let listing = parse_listing(body, "COST")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.exchange.as_deref(), Some("NASDAQ"));
+    }
+
+    #[test]
     fn a_search_is_one_request_with_the_text_escaped_and_ranked_by_the_app() {
         let rig = Rig::new();
         rig.http.on("/v1/finance/search?", SEARCH);

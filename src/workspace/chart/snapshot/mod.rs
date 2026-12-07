@@ -28,7 +28,7 @@ mod select;
 mod studio;
 
 #[cfg(test)]
-mod select_tests;
+pub(in crate::workspace) mod select_tests;
 
 /// The PNG of a picture made for an agent, or why it could not be made.
 pub type PngReceiver = Receiver<Result<Vec<u8>, String>>;

@@ -45,6 +45,28 @@ pub fn scripts(ctx: &egui::Context) -> Scripts {
     }
 }
 
+/// Stars the script `id`, or takes its star away, and shows it in the list at once.
+pub fn set_favorite(ctx: &egui::Context, id: &str, favorite: bool) {
+    // A test's scripts are only the published ones, never the folder.
+    if !cfg!(test)
+        && let Some(mut store) = ScriptStore::default_location()
+        && store.set_favorite(id, favorite).is_err()
+    {
+        return;
+    }
+    let all = scripts(ctx)
+        .iter()
+        .map(|script| {
+            let mut script = LocalScript::clone(script);
+            if script.id == id {
+                script.is_favorite = favorite;
+            }
+            script
+        })
+        .collect();
+    publish(ctx, all);
+}
+
 /// Makes `all` the list [`scripts`] returns until the next read. Libraries are dropped and the
 /// rest sorted by lowercase name.
 pub fn publish(ctx: &egui::Context, all: Vec<LocalScript>) -> Scripts {

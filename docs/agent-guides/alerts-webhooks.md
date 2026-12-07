@@ -57,6 +57,10 @@
 
 - A chart id alone names no chart (every tab starts at 1): anything keyed by a chart across tabs
   takes `model::alert::pine::ChartKey`.
+- A tab never hands out a chart id twice, so an alert of a removed chart cannot land on a new one:
+  the counter is saved in the tab row (`PersistedWorkspace::next_id`) and only moves up
+  (`ChartWorkspace::reserve_ids`), also when a saved layout is opened. A layout brings its own ids
+  with it: the same id in the layout is the same chart.
 
 ## Webhooks
 

@@ -10,23 +10,27 @@ use crate::model::drawings::synced::SyncedDrawing;
 use crate::model::tab::link::LinkColor;
 use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
-use crate::model::{ChartColumn, ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
+use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
+use crate::store::indicator_picker::PickerPlace;
 use crate::store::watchlist::WatchlistStore;
 use crate::ui::alert::editor;
-use crate::ui::chart::indicator_picker::{self, IndicatorPicker};
+use crate::ui::chart::indicator_host;
 use crate::ui::chart::settings::overlay_popover::OverlaySettingsPopover;
 use crate::ui::chart::settings::{self as chart_settings, ChartSettingsState};
 use crate::ui::chart::symbol_picker::SymbolPicker;
+use crate::ui::indicator_picker::IndicatorPicker;
 use crate::ui::paper::chart_trading::PaperOverlayAction;
 use crate::ui::pine::settings_popover::PineSettingsPopover;
+use crate::ui::watchlist::sidebar::WatchlistSidebarState;
 use crate::ui::{self, CrosshairInfo, replay::bar, workspace::tool_sidebar};
 use alerts::AlertUi;
 use chart::context::ContextState;
 use chart::snapshot::SnapshotState;
 use chart::{Chart, displayed_candles};
+use degenview_chart_core::grid::{ChartColumn, resolved as resolved_columns};
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
 use drawing::is_lockable;
@@ -138,9 +142,16 @@ pub struct PersistedWorkspace {
     pub id: u64,
     pub timeframe: Timeframe,
     pub watchlist_visible: bool,
+    /// Tabs saved before this preference was persisted showed the detail card.
+    #[serde(default = "WatchlistSidebarState::default_shows_detail")]
+    pub watchlist_shows_detail: bool,
     pub charts: Vec<PersistedChart>,
     pub columns: Vec<ChartColumn>,
     pub focused: Option<u64>,
+    /// The id the tab's next chart or column gets. Saved because a removed chart's id is gone from
+    /// `charts` but not from what refers to it. Rows from before this field have 0.
+    #[serde(default)]
+    pub next_id: u64,
     /// Which parts of horizontal navigation the charts share. Rows from before linked charts
     /// have none and open linked, the default.
     #[serde(default)]
@@ -255,6 +266,8 @@ pub struct ChartWorkspace {
     tools: DrawingTools,
     /// The chart a header ✕ asked to remove, awaiting confirmation.
     removing_chart: Option<u64>,
+    /// A grid preset that closes charts; waiting for the confirmation.
+    applying_preset: Option<degenview_chart_core::grid::Preset>,
     settings_state: ChartSettingsState,
     crosshair: Option<CrosshairInfo>,
     /// Drawing, indicator, market and view edits as undoable steps.
@@ -297,7 +310,9 @@ pub struct ChartWorkspace {
     /// The drawings this tab shares between charts.
     shared: drawing::shared::SharedDrawings,
     /// The chart drag in progress over the grid: where it would land, and the new-column preview.
-    grid_drag: ui::workspace::grid_drop::GridDrag,
+    grid_drag: ui::workspace::grid::drop::GridDrag,
+    /// The edge of the grid being dragged, if any.
+    grid_resize: Option<ui::workspace::grid::splitter::EdgeDrag>,
     /// Choosing what a content tool places: the picture that waits, the sheet, the worker.
     content: drawing::content::ContentFlow,
     /// The TradingView import, while its sheet is open.
@@ -387,7 +402,11 @@ impl ChartWorkspace {
             sync_hub: SyncHub::default(),
             focused: None,
             next_id: 1,
-            indicator_picker: IndicatorPicker::new(Some(store.clone())),
+            indicator_picker: IndicatorPicker::new(
+                store.clone(),
+                PickerPlace::Chart,
+                egui::Id::unique(("indicator_picker", id)),
+            ),
             symbol_picker: SymbolPicker::new(store.clone()),
             card_env: None,
             live_feeds: HashMap::new(),
@@ -400,6 +419,7 @@ impl ChartWorkspace {
             overlay_popover: None,
             tools: DrawingTools::default(),
             removing_chart: None,
+            applying_preset: None,
             settings_state: ChartSettingsState::default(),
             crosshair: None,
             history: UndoHistory::default(),
@@ -423,7 +443,8 @@ impl ChartWorkspace {
             link_state: Default::default(),
             layout: LayoutSession::default(),
             shared: Default::default(),
-            grid_drag: ui::workspace::grid_drop::GridDrag::default(),
+            grid_drag: ui::workspace::grid::drop::GridDrag::default(),
+            grid_resize: None,
             content: drawing::content::ContentFlow::default(),
             tradingview: None,
         }
@@ -453,7 +474,7 @@ impl ChartWorkspace {
         let chart = workspace.new_chart(chart_id, symbol, source, ctx);
         workspace.charts.push(chart);
         let chart_ids = [chart_id];
-        workspace.columns = ChartColumn::resolved(None, &chart_ids, &mut workspace.next_id);
+        workspace.columns = resolved_columns(None, &chart_ids, &mut workspace.next_id);
         workspace.focused = Some(chart_id);
         workspace.set_baseline();
         workspace
@@ -471,9 +492,11 @@ impl ChartWorkspace {
             id,
             timeframe,
             watchlist_visible,
+            watchlist_shows_detail,
             charts,
             columns,
             focused,
+            next_id,
             sync,
             active_view,
             custom_title,
@@ -501,6 +524,9 @@ impl ChartWorkspace {
             store,
         );
         workspace.watchlist_pane.set_visible(watchlist_visible);
+        workspace
+            .watchlist_pane
+            .set_shows_detail(watchlist_shows_detail);
         workspace.sync = sync;
         workspace.focused = focused;
         workspace.custom_title = custom_title.filter(|title| !title.trim().is_empty());
@@ -512,15 +538,18 @@ impl ChartWorkspace {
             .into_iter()
             .map(|saved| Chart::restored(saved, timeframe, ctx))
             .collect();
-        workspace.next_id = workspace
-            .charts
-            .iter()
-            .map(|chart| chart.id)
-            .max()
-            .map_or(1, |max| max + 1);
         let chart_ids: Vec<u64> = workspace.charts.iter().map(|chart| chart.id).collect();
-        workspace.columns =
-            ChartColumn::resolved(Some(&columns), &chart_ids, &mut workspace.next_id);
+        // A row from before the counter was saved has only its charts to go by, and the script
+        // alerts still bound to one that was removed.
+        let alerted: Vec<u64> = lock(&workspace.store)
+            .pine_subscriptions()
+            .iter()
+            .filter(|alert| alert.workspace_id == Some(id))
+            .map(|alert| alert.chart_id)
+            .collect();
+        workspace.reserve_ids(next_id.checked_sub(1));
+        workspace.reserve_ids(chart_ids.iter().copied().chain(alerted));
+        workspace.columns = resolved_columns(Some(&columns), &chart_ids, &mut workspace.next_id);
         if workspace
             .focused
             .is_none_or(|id| !workspace.charts.iter().any(|c| c.id == id))
@@ -775,13 +804,13 @@ impl ChartWorkspace {
         self.show_tradingview_import(&ctx, &mut actions);
         if self.indicator_picker.is_open() {
             let target = self.indicator_target();
-            match self.indicator_picker.show(&ctx, target.as_ref()) {
-                Some(indicator_picker::Output::Apply { action, .. }) => {
+            match indicator_host::show(&mut self.indicator_picker, &ctx, target.as_ref()) {
+                Some(indicator_host::Output::Apply { action, .. }) => {
                     if let Some(chart_id) = self.resolved_focused_id() {
                         self.apply_indicator_action(chart_id, &action);
                     }
                 }
-                Some(indicator_picker::Output::OpenPineStudio) => {
+                Some(indicator_host::Output::OpenPineStudio) => {
                     actions.push(WorkspaceAction::OpenPineScripts);
                 }
                 None => {}
@@ -798,6 +827,9 @@ impl ChartWorkspace {
         }
         if let Some(chart_id) = self.removing_chart {
             self.confirm_chart_removal(&ctx, chart_id);
+        }
+        if let Some(preset) = self.applying_preset {
+            self.confirm_preset(&ctx, preset);
         }
         self.show_setup_dialog(&ctx);
         actions.extend(self.show_alert_editor(&ctx));
@@ -1119,6 +1151,7 @@ mod tests {
             id: 7,
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: false,
+            watchlist_shows_detail: false,
             charts: vec![
                 PersistedChart {
                     timeframe: None,
@@ -1190,11 +1223,13 @@ mod tests {
             ],
             columns: vec![ChartColumn::new(10, vec![1]), ChartColumn::new(11, vec![2])],
             focused: Some(2),
+            next_id: 5,
             sync: ChartSyncSettings {
                 timeframe: true,
                 relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: false,
+                symbol: false,
             },
             active_view: Some(42),
             custom_title: Some("Earnings".into()),
@@ -1334,6 +1369,7 @@ mod tests {
             relinked: false,
             horizontal_position: true,
             horizontal_zoom: true,
+            symbol: false,
         };
         assert_eq!(workspace.sync, both, "new tabs start linked both ways");
         workspace.mark_clean();
@@ -1452,6 +1488,7 @@ mod tests {
                 relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: false,
+                symbol: false,
             },
             &egui::Context::default(),
         );

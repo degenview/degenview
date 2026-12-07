@@ -7,6 +7,7 @@
   <summary xml:lang="es">Panel de mercados con un motor local de Pine Script</summary>
   <summary xml:lang="zh_CN">内置本地 Pine Script 引擎的行情看板</summary>
   <summary xml:lang="ru">Рыночная панель с локальным движком Pine Script</summary>
+  <summary xml:lang="hi">स्थानीय Pine Script इंजन वाला मार्केट डैशबोर्ड</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
   <developer id="es.nico">
@@ -32,6 +33,9 @@
       DegenView отслеживает криптовалюты, акции, рынки предсказаний и индексы CoinMarketCap на
       настраиваемых связанных графиках.
     </p>
+    <p xml:lang="hi">
+      DegenView क्रिप्टो, स्टॉक, प्रेडिक्शन मार्केट और CoinMarketCap इंडेक्स को ज़रूरत के अनुसार ढलने वाले, आपस में जुड़े चार्ट में दिखाता है।
+    </p>
     <p>
       Its headline feature is a Pine Script v6 engine that runs on your own machine: write
       TradingView-style indicators and strategies and keep every line of source on your device.
@@ -51,27 +55,34 @@
       Ключевая особенность — локальный движок Pine Script v6 на вашем устройстве: пишите индикаторы и
       стратегии в стиле TradingView и храните весь исходный код у себя.
     </p>
+    <p xml:lang="hi">
+      इसकी सबसे बड़ी खूबी आपके अपने कंप्यूटर पर चलने वाला Pine Script v6 इंजन है: TradingView जैसी शैली में इंडिकेटर और स्ट्रैटेजी लिखें और सोर्स कोड की हर पंक्ति अपने डिवाइस पर रखें।
+    </p>
     <ul>
       <li>Crypto from Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko and DEX pairs, US stocks through Alpaca</li>
       <li xml:lang="de">Kryptowährungen von Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko und DEX-Paaren sowie US-Aktien über Alpaca</li>
       <li xml:lang="es">Criptomonedas de Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko y pares DEX, y acciones de EE. UU. a través de Alpaca</li>
       <li xml:lang="zh_CN">来自 Binance、Coinbase、OKX、Kraken、Bybit、Gate.io、MEXC、Bitvavo、Bitstamp、Hyperliquid、CoinGecko 的加密货币和 DEX 交易对，以及通过 Alpaca 提供的美股</li>
       <li xml:lang="ru">Криптовалюты с Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko, пары DEX и акции США через Alpaca</li>
+      <li xml:lang="hi">Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko और DEX पेयर से क्रिप्टो, तथा Alpaca के ज़रिए अमेरिकी स्टॉक</li>
       <li>Polymarket and Kalshi events charted as probabilities</li>
       <li xml:lang="de">Ereignisse von Polymarket und Kalshi als Wahrscheinlichkeiten im Chart</li>
       <li xml:lang="es">Eventos de Polymarket y Kalshi representados como probabilidades</li>
       <li xml:lang="zh_CN">以概率图表呈现的 Polymarket 和 Kalshi 事件</li>
       <li xml:lang="ru">События Polymarket и Kalshi в виде графиков вероятностей</li>
+      <li xml:lang="hi">Polymarket और Kalshi के इवेंट, संभावनाओं के चार्ट के रूप में</li>
       <li>Drawing tools, price alerts with webhooks, and portfolio tracking</li>
       <li xml:lang="de">Zeichenwerkzeuge, Preisalarme mit Webhooks und Portfolio-Verfolgung</li>
       <li xml:lang="es">Herramientas de dibujo, alertas de precio con webhooks y seguimiento de carteras</li>
       <li xml:lang="zh_CN">绘图工具、支持 Webhook 的价格提醒和投资组合追踪</li>
       <li xml:lang="ru">Инструменты рисования, ценовые алерты с вебхуками и учёт портфеля</li>
+      <li xml:lang="hi">ड्रॉइंग टूल, Webhook वाले प्राइस अलर्ट और पोर्टफ़ोलियो ट्रैकिंग</li>
       <li>An optional local MCP server so AI assistants can inspect and drive the app</li>
       <li xml:lang="de">Ein optionaler lokaler MCP-Server, mit dem KI-Assistenten die App einsehen und steuern können</li>
       <li xml:lang="es">Un servidor MCP local opcional para que los asistentes de IA puedan inspeccionar y manejar la aplicación</li>
       <li xml:lang="zh_CN">可选的本地 MCP 服务器，让 AI 助手可以查看并操作应用</li>
       <li xml:lang="ru">Опциональный локальный MCP-сервер для просмотра и управления приложением через ИИ-ассистентов</li>
+      <li xml:lang="hi">एक वैकल्पिक स्थानीय MCP सर्वर, ताकि AI सहायक ऐप को देख और चला सकें</li>
     </ul>
   </description>
   <launchable type="desktop-id">es.nico.degenview.desktop</launchable>
@@ -84,6 +95,7 @@
       <caption xml:lang="es">Un gráfico de velas con volumen, RSI, EMA, una superposición de Pine y un panel de MACD</caption>
       <caption xml:lang="zh_CN">带成交量、RSI、EMA、Pine 叠加指标和 MACD 窗格的蜡烛图</caption>
       <caption xml:lang="ru">Свечной график с объёмом, RSI, EMA, наложением Pine и панелью MACD</caption>
+      <caption xml:lang="hi">वॉल्यूम, RSI, EMA, Pine ओवरले और MACD पैनल वाला कैंडलस्टिक चार्ट</caption>
       <image>https://raw.githubusercontent.com/degenview/degenview/main/assets/screenshots/hero.png</image>
     </screenshot>
   </screenshots>

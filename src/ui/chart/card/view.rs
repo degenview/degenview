@@ -187,7 +187,8 @@ impl View {
     pub(super) fn projection<'a>(
         &'a self,
         plot: Rect,
-        candles: &'a [Kline],
+        bars: &'a [Kline],
+        market: &'a [Kline],
         format: PriceFormat,
         calendar: Option<Calendar>,
         ctx: &egui::Context,
@@ -199,7 +200,8 @@ impl View {
             measure: TextMeasure::new(ctx),
             format,
             scale: &self.scale,
-            times: TimeIndex::new(candles, calendar),
+            times: TimeIndex::new(bars, calendar),
+            market,
             start: self.start,
             slot_width: self.slot_width,
             lead: self.lead,
@@ -238,6 +240,11 @@ impl ChartCard {
         chart_type
             .is_time_based()
             .then_some(Calendar { grid, timeframe })
+    }
+
+    /// Whether the header has a cross that asks to remove the chart.
+    pub fn set_closable(&mut self, closable: bool) {
+        self.closable = closable;
     }
 
     /// Tells the card how much of the plot's top the header covers (zero when there is none). The

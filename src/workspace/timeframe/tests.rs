@@ -11,6 +11,7 @@ const UNLINKED: ChartSyncSettings = ChartSyncSettings {
     relinked: false,
     horizontal_position: true,
     horizontal_zoom: true,
+    symbol: false,
 };
 
 /// Two charts on the one-hour timeframe, the first focused.

@@ -37,7 +37,8 @@ use degenview_market_core::{Kline, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// What the charts of a workspace share: the timeframe and the parts of horizontal navigation.
+/// What the charts of a workspace share: the market, the timeframe and the parts of horizontal
+/// navigation.
 /// Saved with the layout.
 ///
 /// Charts are linked in both ways unless the user unlinks them: a layout saved before this
@@ -46,6 +47,10 @@ use std::collections::HashMap;
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ChartSyncSettings {
+    /// Changing the market of one chart changes the others'. Written only while on, so a layout
+    /// that never used it is the row older builds write.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub symbol: bool,
     /// Every chart is on the same timeframe. Off, each chart can be given its own. Written only
     /// while off, so a layout that never used it is the row older builds write.
     #[serde(skip_serializing_if = "Clone::clone")]
@@ -66,10 +71,12 @@ pub struct ChartSyncSettings {
 impl PartialEq for ChartSyncSettings {
     fn eq(&self, other: &Self) -> bool {
         (
+            self.symbol,
             self.timeframe,
             self.horizontal_position,
             self.horizontal_zoom,
         ) == (
+            other.symbol,
             other.timeframe,
             other.horizontal_position,
             other.horizontal_zoom,
@@ -82,6 +89,7 @@ impl Eq for ChartSyncSettings {}
 impl Default for ChartSyncSettings {
     fn default() -> Self {
         Self {
+            symbol: false,
             timeframe: true,
             relinked: false,
             horizontal_position: true,
@@ -94,6 +102,7 @@ impl ChartSyncSettings {
     /// Every chart navigates alone, on the tab's one timeframe.
     #[cfg(test)]
     pub const UNLINKED: Self = Self {
+        symbol: false,
         timeframe: true,
         relinked: false,
         horizontal_position: false,

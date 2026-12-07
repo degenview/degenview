@@ -137,7 +137,7 @@ fn app_icon() -> egui::ImageSource<'static> {
 }
 
 /// Faint chart paper behind everything, its top corners those of the sheet it heads.
-fn grid(painter: &Painter, rect: Rect) {
+pub(in crate::ui) fn grid(painter: &Painter, rect: Rect) {
     let corners = CornerRadius {
         nw: SHEET_RADIUS,
         ne: SHEET_RADIUS,

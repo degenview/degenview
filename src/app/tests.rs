@@ -1,9 +1,9 @@
 use super::session::PersistedSession;
 use super::window::set_window_title;
 use super::*;
-use crate::model::ChartColumn;
 use crate::workspace::PersistedChart;
 use crate::workspace::PersistedWorkspace;
+use degenview_chart_core::grid::{self, ChartColumn};
 use degenview_market_core::DataSource;
 
 fn title_commands(ctx: &egui::Context, title: &str) -> usize {
@@ -42,6 +42,7 @@ fn persisted_session_round_trips() {
             id: 2,
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: true,
+            watchlist_shows_detail: true,
             charts: vec![PersistedChart {
                 timeframe: None,
                 id: 1,
@@ -65,6 +66,7 @@ fn persisted_session_round_trips() {
             }],
             columns: vec![ChartColumn::new(10, vec![1])],
             focused: Some(1),
+            next_id: 3,
             sync: Default::default(),
             active_view: Some(9),
             custom_title: None,
@@ -76,6 +78,30 @@ fn persisted_session_round_trips() {
     let encoded = serde_json::to_string(&session).expect("serialize session");
     let decoded: PersistedSession = serde_json::from_str(&encoded).expect("deserialize session");
     assert_eq!(decoded, session);
+}
+
+#[test]
+fn a_tab_row_with_a_resized_grid_decodes_as_a_chart_tab() {
+    // The row is untagged: a column field it cannot read would make the whole tab fail.
+    let mut columns = vec![
+        ChartColumn::new(10, vec![1, 2]),
+        ChartColumn::new(11, vec![3]),
+    ];
+    grid::set_widths(&mut columns, &[3, 1]);
+    grid::set_row_heights(&mut columns, 10, &[1, 4]);
+    let row = serde_json::json!({
+        "id": 2,
+        "timeframe": "Hour",
+        "watchlist_visible": false,
+        "charts": [],
+        "columns": columns,
+        "focused": null
+    });
+
+    let PersistedTab::Chart(tab) = serde_json::from_value(row).expect("resized tab") else {
+        panic!("a chart tab");
+    };
+    assert_eq!(tab.columns, columns);
 }
 
 #[test]
