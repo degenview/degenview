@@ -23056,3 +23056,7 @@ msgstr "क्रिप्टो मार्केट कैप इस तर�
 #: src/trading/paper/backend.rs
 msgid "Crypto market caps have no tradable price, so paper trading skips them."
 msgstr "क्रिप्टो मार्केट कैप की कोई ट्रेड करने योग्य कीमत नहीं होती, इसलिए पेपर ट्रेडिंग उन्हें छोड़ देती है।"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "क्रिप्टो मार्केट कैप"
