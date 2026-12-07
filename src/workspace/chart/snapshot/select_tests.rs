@@ -125,6 +125,20 @@ impl Rig {
         self.cursor = output.platform_output.cursor_icon;
     }
 
+    /// A frame with another tab on screen: this workspace is not drawn at all.
+    pub(in crate::workspace) fn away(&mut self, events: Vec<Event>) {
+        self.time += 0.016;
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, SIZE)),
+            time: Some(self.time),
+            events,
+            focused: self.focused,
+            ..Default::default()
+        };
+        let mut output = self.ctx.run_ui(input, |_| {});
+        output.textures_delta.clear();
+    }
+
     /// One frame of the grid, in the central panel the app puts it in.
     pub(in crate::workspace) fn paint(&mut self, ui: &mut egui::Ui) {
         let (workspace, paper) = (&mut self.workspace, &mut self.paper);
