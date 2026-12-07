@@ -289,6 +289,61 @@ pub enum Icon {
 /// Stroke width on the 16 grid.
 const W: f32 = 1.35;
 
+/// Fills `outline` with a soft edge one pixel wide. epaint feathers its own shapes but draws a
+/// mesh as it is given, which leaves a small glyph jagged and drops its sharp tips on a 1x display.
+/// `triangles` cover the inside: indices below `outline.len()` are its points, and `2 * len` is
+/// `hub`, if there is one.
+fn fill_outline(
+    painter: &Painter,
+    outline: &[Pos2],
+    hub: Option<Pos2>,
+    triangles: impl Iterator<Item = [u32; 3]>,
+    color: Color32,
+) {
+    let n = outline.len();
+    let half = 0.5 / painter.pixels_per_point();
+    // Which way round the points go decides which side of an edge is outside.
+    let area: f32 = (0..n)
+        .map(|i| {
+            let (a, b) = (outline[i], outline[(i + 1) % n]);
+            a.x * b.y - b.x * a.y
+        })
+        .sum();
+    let outward = |from: Pos2, to: Pos2| {
+        let edge = (to - from).normalized();
+        vec2(edge.y, -edge.x) * area.signum()
+    };
+    let offsets: Vec<Vec2> = (0..n)
+        .map(|i| {
+            let before = outward(outline[(i + n - 1) % n], outline[i]);
+            let after = outward(outline[i], outline[(i + 1) % n]);
+            let miter = (before + after) / (1.0 + before.dot(after)).max(0.1);
+            // A sharp tip's miter would reach far past it.
+            miter * half * (2.0 / miter.length().max(2.0))
+        })
+        .collect();
+    let mut mesh = Mesh::default();
+    for (point, offset) in outline.iter().zip(&offsets) {
+        mesh.colored_vertex(*point - *offset, color);
+    }
+    for (point, offset) in outline.iter().zip(&offsets) {
+        mesh.colored_vertex(*point + *offset, Color32::TRANSPARENT);
+    }
+    if let Some(hub) = hub {
+        mesh.colored_vertex(hub, color);
+    }
+    for [a, b, c] in triangles {
+        mesh.add_triangle(a, b, c);
+    }
+    let n = n as u32;
+    for i in 0..n {
+        let next = (i + 1) % n;
+        mesh.add_triangle(i, next, n + i);
+        mesh.add_triangle(next, n + next, n + i);
+    }
+    painter.add(Shape::mesh(mesh));
+}
+
 /// Draws `icon` centred in `rect`.
 pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
     let side = rect.width().min(rect.height());
@@ -305,17 +360,9 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
     let fill_poly = |points: Vec<Pos2>| {
         // Fan from the centroid so concave star-shaped polygons fill without artifacts.
         let centre = points.iter().fold(Vec2::ZERO, |a, p| a + p.to_vec2()) / points.len() as f32;
-        let centre = centre.to_pos2();
-        let mut mesh = Mesh::default();
-        mesh.colored_vertex(centre, color);
-        for point in &points {
-            mesh.colored_vertex(*point, color);
-        }
         let n = points.len() as u32;
-        for i in 0..n {
-            mesh.add_triangle(0, 1 + i, 1 + (i + 1) % n);
-        }
-        painter.add(Shape::mesh(mesh));
+        let fan = (0..n).map(|i| [2 * n, i, (i + 1) % n]);
+        fill_outline(painter, &points, Some(centre.to_pos2()), fan, color);
     };
     let round = |r: f32| CornerRadius::same((r * scale).round().clamp(0.0, 255.0) as u8);
     let rect_of = |a: Pos2, b: Pos2| Rect::from_two_pos(a, b);
@@ -1472,17 +1519,17 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 let a = (from + (to - from) * k as f32 / 24.0).to_radians();
                 p(cx + r * a.cos(), cy + r * a.sin())
             };
-            let mut mesh = Mesh::default();
-            for k in 0..=24 {
-                mesh.colored_vertex(along(8.0, 8.0, 6.3, 6.9, 263.1, k), color);
-                mesh.colored_vertex(along(11.2, 4.8, 5.0, 52.3, 217.6, k), color);
-                if k > 0 {
-                    let i = 2 * k as u32;
-                    mesh.add_triangle(i - 2, i - 1, i);
-                    mesh.add_triangle(i - 1, i, i + 1);
-                }
-            }
-            painter.add(Shape::mesh(mesh));
+            // Down the outer arc, back up the inner one; the horns are shared by both.
+            let mut outline: Vec<Pos2> = (0..=24)
+                .map(|k| along(8.0, 8.0, 6.3, 6.9, 263.1, k))
+                .collect();
+            outline.extend((1..24).rev().map(|k| along(11.2, 4.8, 5.0, 52.3, 217.6, k)));
+            let n = outline.len() as u32;
+            // Outer point `k` stands across from inner point `n - k`.
+            let across = move |k: u32| if k == 0 || k == 24 { k } else { n - k };
+            let strip = (1..=24_u32)
+                .flat_map(|k| [[k - 1, across(k - 1), k], [across(k - 1), k, across(k)]]);
+            fill_outline(painter, &outline, None, strip, color);
         }
         Icon::CircleLeftHalfFill => {
             circle(p(8.0, 8.0), 6.6, false);
@@ -2527,6 +2574,45 @@ pub fn inline(ui: &mut Ui, icon: Icon, size: f32, color: Color32) -> Response {
 mod tests {
     use super::*;
     use eframe::egui::{self, pos2};
+
+    #[test]
+    fn filled_icons_have_a_soft_edge() {
+        let ctx = egui::Context::default();
+        for icon in [Icon::StarFill, Icon::PlayFill, Icon::MoonFill] {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let rect = Rect::from_min_size(pos2(10.0, 10.0), Vec2::splat(14.0));
+                paint(ui.painter(), rect, icon, Color32::WHITE);
+            });
+            output.textures_delta.clear();
+            let mesh = output
+                .shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    Shape::Mesh(mesh) => Some(mesh),
+                    _ => None,
+                })
+                .expect("a filled icon is a mesh");
+            let solid = mesh.vertices.iter().filter(|v| v.color == Color32::WHITE);
+            let faded = mesh
+                .vertices
+                .iter()
+                .filter(|v| v.color == Color32::TRANSPARENT);
+            assert!(faded.clone().count() > 2, "{icon:?} has a hard edge");
+            // The fade lies outside the solid part, a pixel further on each side.
+            let top = |vertices: &mut dyn Iterator<Item = &egui::epaint::Vertex>| {
+                vertices.map(|v| v.pos.y).fold(f32::MAX, f32::min)
+            };
+            assert!(
+                top(&mut faded.clone()) < top(&mut solid.clone()),
+                "{icon:?}"
+            );
+            let indices = mesh
+                .indices
+                .iter()
+                .all(|&i| (i as usize) < mesh.vertices.len());
+            assert!(indices, "{icon:?} points past its vertices");
+        }
+    }
 
     #[test]
     fn every_icon_paints_shapes() {
