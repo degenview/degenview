@@ -19,6 +19,7 @@ use crate::model::portfolio::card::{CardData, CardKind, PortfolioCard};
 use crate::model::portfolio::format::Tone;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::ui::accessibility;
+use crate::ui::chart::card::corner;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
@@ -89,7 +90,7 @@ pub fn header(
 ) {
     let width = ui.available_width();
     // Handle, badge, star and remove button take this much; the rest is the title.
-    let title_width = (width - 10.0 - 28.0 - 27.0 * 2.0 - 24.0).max(60.0);
+    let title_width = (width - 10.0 - 28.0 - corner::reach(true) - 24.0).max(60.0);
     ui.allocate_ui_with_layout(
         Vec2::new(width, HEADER_HEIGHT),
         egui::Layout::left_to_right(egui::Align::Center),
@@ -135,18 +136,6 @@ pub fn header(
             });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if icons::button(
-                    ui,
-                    Icon::Xmark,
-                    27.0,
-                    theme::text_secondary(),
-                    tr!("Remove Chart"),
-                )
-                .clicked()
-                {
-                    action.remove_requested = true;
-                }
-                ui.spacing_mut().item_spacing.x = 4.0;
                 let (star, color, tip) = if is_favorite {
                     (
                         Icon::StarFill,
@@ -156,7 +145,10 @@ pub fn header(
                 } else {
                     (Icon::Star, theme::text_secondary(), tr!("Add to Favorites"))
                 };
-                let favorite = icons::button(ui, star, 27.0, color, tip);
+                let (favorite, remove) = corner::show(ui, true, (star, color, tip));
+                if remove {
+                    action.remove_requested = true;
+                }
                 favorite.context_menu(|ui| {
                     ui.label(egui::RichText::new(tr!("Add to Watchlist")).small().weak());
                     for list in watchlists {
