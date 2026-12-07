@@ -386,26 +386,25 @@ fn ranged_or_newest(
 }
 
 impl SecurityDataProvider for KlineSecurityDataProvider {
-    fn grid(&self, symbol: &str) -> Grid {
+    /// What a chart of the symbol would read. A ticker with a modifier keeps its name whole, so a
+    /// request inside the request reads the same series.
+    fn symbol_info(&self, symbol: &str) -> SymbolInfo {
         let (plain, _) = ticker::split(symbol);
-        resolve_symbol(plain).map_or(Grid::Utc, |venue_symbol| venue_symbol.grid())
-    }
-
-    fn point_in_time(&self, symbol: &str) -> bool {
-        let (plain, _) = ticker::split(symbol);
-        resolve_symbol(plain)
-            .is_some_and(|market| market.source().is_point_in_time(market.as_str()))
-    }
-
-    fn data_delay_ms(&self, symbol: &str) -> i64 {
-        let (plain, _) = ticker::split(symbol);
-        resolve_symbol(plain)
-            .and_then(|market| {
-                market
-                    .source()
-                    .bars_delay(market.as_str(), market.session())
-            })
-            .map_or(0, |delay| delay.as_millis() as i64)
+        let Some(market) = resolve_symbol(plain) else {
+            return SymbolInfo::of_ticker_id(symbol);
+        };
+        let info = SymbolInfo::of_market(market.source(), market.as_str(), market.session());
+        let info = SymbolInfo {
+            ticker_id: session_choice::encode(&info.ticker_id, market.session()),
+            ..info
+        };
+        if plain == symbol {
+            return info;
+        }
+        SymbolInfo {
+            ticker_id: symbol.to_owned(),
+            ..info
+        }
     }
 
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
@@ -1325,13 +1324,26 @@ mod grid_tests {
     }
 
     #[test]
-    fn the_provider_says_which_grid_a_symbols_market_cuts() {
+    fn the_provider_says_what_a_chart_of_a_requested_symbol_would_read() {
         let provider = KlineSecurityDataProvider::default();
-        assert_eq!(provider.grid("ALPACA:AAPL"), Grid::UsEquities);
-        assert_eq!(provider.grid("BINANCE:BTCUSDT"), Grid::Utc);
-        assert_eq!(provider.grid("COINBASE:ETH-USD"), Grid::Utc);
-        // A symbol that names no market the host knows is not a stock.
-        assert_eq!(provider.grid("NOWHERE:XYZ"), Grid::Utc);
+        let stock = provider.symbol_info("ALPACA:AAPL");
+        assert_eq!(
+            (stock.ticker.as_str(), stock.kind.as_str(), stock.grid),
+            ("AAPL", "stock", Grid::UsEquities)
+        );
+        assert_eq!(stock, subscription::symbol_info(&stock.ticker_id));
+        // A bare ticker is Binance's, as its candles are.
+        let coin = provider.symbol_info("BTCUSDT");
+        assert_eq!(coin, provider.symbol_info("BINANCE:BTCUSDT"));
+        assert_eq!(
+            (coin.ticker.as_str(), coin.currency.as_str(), coin.grid),
+            ("BTCUSDT", "USDT", Grid::Utc)
+        );
+        // A symbol that names no market the host knows is only its name.
+        assert_eq!(
+            provider.symbol_info("NOWHERE:XYZ"),
+            SymbolInfo::of_ticker_id("NOWHERE:XYZ")
+        );
     }
 }
 

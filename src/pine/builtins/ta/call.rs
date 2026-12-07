@@ -213,7 +213,7 @@ impl Session {
         let key = usize::MAX - slot;
         // The state leaves the map while it reads the committed history out of `working`.
         let mut state = self.working.ta_states.remove(&key).unwrap_or_default();
-        let grid = self.request_grid.unwrap_or(self.symbol.grid);
+        let grid = self.running_grid();
         let value = extra::cumulative(variable, &context.bar, grid, &self.working, &mut state);
         self.working.ta_states.insert(key, state);
         Some(value)
