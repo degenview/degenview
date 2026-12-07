@@ -4,8 +4,12 @@
 //! Volume, VWAP and every volume-based script. SIP carries every US venue, 15 minutes late on the
 //! free (Basic) plan. The delay is invisible on a daily bar, so bars of a day and longer come from
 //! SIP and intraday bars stay on IEX. The app does not know the account's plan.
+//!
+//! IEX holds almost nothing outside the regular session, so a chart that shows more of the day
+//! ([`SessionMode`]) takes all of its bars from SIP, which has the exchanges' night too. The
+//! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
-use crate::market::session;
+use crate::market::session::{self, SessionMode};
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
 
@@ -33,12 +37,15 @@ const METERED_QUIET_POLL: Duration = Duration::from_secs(15);
 pub enum AlpacaFeed {
     Iex,
     Sip,
+    /// Blue Ocean ATS: 20:00 to 04:00 New York, 15 minutes late on Basic.
+    Boats,
 }
 
 impl AlpacaFeed {
-    /// The feed bars of `bar` (the length asked of Alpaca, not a folded one) come from.
-    pub const fn for_bars(bar: Timeframe) -> Self {
-        if bar.is_intraday() {
+    /// The feed bars of `bar` (the length asked of Alpaca, not a folded one) of a series showing
+    /// `session` come from.
+    pub const fn for_bars(bar: Timeframe, session: SessionMode) -> Self {
+        if bar.is_intraday() && matches!(session, SessionMode::Regular) {
             Self::Iex
         } else {
             Self::Sip
@@ -50,7 +57,13 @@ impl AlpacaFeed {
         match self {
             Self::Iex => "iex",
             Self::Sip => "sip",
+            Self::Boats => "boats",
         }
+    }
+
+    /// Whether the free plan serves this feed 15 minutes late.
+    pub const fn is_delayed(self) -> bool {
+        matches!(self, Self::Sip | Self::Boats)
     }
 }
 
@@ -58,22 +71,22 @@ impl DataSource {
     /// How a chart of `timeframe` names where its bars come from: the exchange, and for Alpaca
     /// the feed that carries the timeframe. [`DataSource::display_name`] stays the venue's stable
     /// name; portfolio and paper keys are built from it.
-    pub fn chart_feed_label(self, timeframe: Timeframe) -> &'static str {
-        match (self, AlpacaFeed::for_bars(timeframe)) {
+    pub fn chart_feed_label(self, timeframe: Timeframe, session: SessionMode) -> &'static str {
+        match (self, AlpacaFeed::for_bars(timeframe, session)) {
             (Self::Alpaca, AlpacaFeed::Sip) => "Alpaca (SIP · 15 min delay on Basic)",
             (source, _) => source.display_name(),
         }
     }
 
     /// Whether no bar of `symbol` is expected to change at `now_ms`: a market that trades in sessions, from
-    /// shortly after a close to the next open. Its candles cover the regular session only, so
-    /// asking for them as often as inside it spends the account's requests on the same answer.
-    pub fn bars_are_settled(self, symbol: &str, now_ms: i64) -> bool {
-        let grid = self.market_grid(symbol);
+    /// shortly after a close to the next open of the hours `shown`. Asking then as often as inside
+    /// them spends the account's requests on the same answer.
+    pub fn bars_are_settled(self, symbol: &str, shown: SessionMode, now_ms: i64) -> bool {
+        let grid = self.session_grid(symbol, shown);
         if !grid.is_us_session() {
             return false;
         }
-        let day = session::local_day(now_ms);
+        let day = grid.session_day(now_ms);
         let moving = grid.day_open_ms(day)..grid.day_close_ms(day) + SETTLING_MS;
         !(session::is_trading_day(day) && moving.contains(&now_ms))
     }
@@ -129,10 +142,10 @@ impl DataSource {
     /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, for
     /// bars read from what is kept, which may end long ago, and for biquote, whose shut markets
     /// answer with their last bars and say so only beside a quote.
-    pub fn bars_are_real_time(self, timeframe: Timeframe) -> bool {
+    pub fn bars_are_real_time(self, timeframe: Timeframe, session: SessionMode) -> bool {
         !(self.answers_from_kept_prices()
             || self == Self::Biquote
-            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
+            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe, session).is_delayed())
     }
 }
 

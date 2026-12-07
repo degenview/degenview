@@ -1,12 +1,12 @@
 //! Alpaca candles: `{"bars": [{"t": ISO, "o", "h", "l", "c", "v", "vw"}], "next_page_token"}`,
 //! newest first, between a `start` and an `end`. A page can end well short of its `limit` (about
 //! five weeks of intraday bars on IEX, measured 2026-12-05), so only an answer without a token
-//! has reached the `start`. The free plan serves SIP data 15 minutes late, which decides the
-//! requests worth making.
+//! has reached the `start`. The free plan serves SIP and Blue Ocean data 15 minutes late, which
+//! decides the requests worth making.
 
 use super::wire::bars_statuses;
 use super::{Alpaca, BARS_URL};
-use crate::candles::plan;
+use crate::candles::market_plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::ports::http::{Pace, Request};
 use crate::url::encode_component;
@@ -14,7 +14,8 @@ use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::bucket;
 use degenview_market_core::market::feed::AlpacaFeed;
-use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
+use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe, VenueSymbol};
 use serde_json::Value;
 
 /// Prices are adjusted for splits only, as TradingView shows a stock unless told otherwise.
@@ -97,12 +98,12 @@ impl CandleSource for Alpaca {
             timeframe,
             span,
         } = *request;
-        let plan = plan(DataSource::Alpaca, timeframe)?;
+        let plan = market_plan(symbol, timeframe)?;
         let requested = plan.base_count(span.count()).min(MAX_BARS);
         match span {
             Span::Latest(_) => {
                 let since = lookback_start_ms(plan.base(), requested as i64, self.clock.now_ms());
-                let bars = self.fetch_bars(symbol.as_str(), plan.base(), since, None, requested)?;
+                let bars = self.fetch_series(symbol, plan.base(), since, None, requested)?;
                 Ok(plan.shape_since(bars, requested, since, span.count()))
             }
             Span::Between {
@@ -113,7 +114,7 @@ impl CandleSource for Alpaca {
                 // Alpaca's data starts in the 2010s; an earlier start only costs it a refusal.
                 let start = start_ms.max(EARLIEST_MS);
                 let bars: Vec<Kline> = self
-                    .fetch_bars(symbol.as_str(), plan.base(), start, Some(end_ms), requested)?
+                    .fetch_series(symbol, plan.base(), start, Some(end_ms), requested)?
                     .into_iter()
                     .filter(|bar| bar.open_time < end_ms)
                     .collect();
@@ -131,9 +132,9 @@ const EARLIEST_MS: i64 = 946_684_800_000;
 /// inside the free plan's delay.
 ///
 /// Alpaca refuses a SIP `start` that recent on the free plan (403, with or without an `end`,
-/// measured on `1Day` and `1Min`). SIP only serves bars of a day and longer, and such a bar opens
-/// at the session start, so a bar opening at or after a `start` in the last minutes does not exist
-/// yet on any plan: skipping the request loses nothing.
+/// measured on `1Day` and `1Min`), so none is asked. A paid account loses nothing by it: the
+/// newest candles are asked from days back, and a refresh takes them from there. The same holds
+/// for Blue Ocean's feed.
 ///
 /// A SIP `end` inside the free plan's delay is refused (403), so it is left out and Alpaca applies
 /// the account's own entitlement: real time on a paid plan, cut at the delay on Basic. Capping the
@@ -148,29 +149,63 @@ fn bars_window(
     if end_ms.is_some_and(|end| end <= start_ms) {
         return None;
     }
-    if feed == AlpacaFeed::Sip && start_ms > now_ms - SIP_DELAY_MS {
+    if feed.is_delayed() && start_ms > now_ms - SIP_DELAY_MS {
         return None;
     }
-    let end = match (feed, end_ms) {
-        (AlpacaFeed::Sip, Some(end)) if end > now_ms - SIP_DELAY_MS => None,
-        (_, end) => end,
-    };
+    let end = end_ms.filter(|&end| !(feed.is_delayed() && end > now_ms - SIP_DELAY_MS));
     Some((start_ms, end))
 }
 
 impl Alpaca {
-    /// The newest `limit` bars of `bar` that open from `start_ms` to `end_ms` (or now), oldest
-    /// first.
-    fn fetch_bars(
+    /// The newest `limit` bars of `bar` of the hours `symbol` is asked for, that open from
+    /// `start_ms` to `end_ms` (or now), oldest first.
+    fn fetch_series(
         &self,
-        symbol: &str,
+        symbol: &VenueSymbol,
         bar: Timeframe,
         start_ms: i64,
         end_ms: Option<i64>,
         limit: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
+        let session = if bar.is_intraday() {
+            symbol.session()
+        } else {
+            SessionMode::Regular
+        };
+        let feed = AlpacaFeed::for_bars(bar, session);
+        let name = symbol.as_str();
+        let mut bars = self.fetch_bars(name, bar, feed, start_ms, end_ms, limit)?;
+        if session == SessionMode::Hours24 {
+            let night = self.fetch_bars(name, bar, AlpacaFeed::Boats, start_ms, end_ms, limit)?;
+            bars = merged(bars, night);
+            // Both answers are their newest bars, so the newest of the two together are whole.
+            bars.drain(..bars.len().saturating_sub(limit));
+        }
+        // The newest page of a market with no bars at all is an error; an older page with none is
+        // the start of its history.
+        if bars.is_empty() && end_ms.is_none() {
+            return Err(ProviderError::new(
+                DataSource::Alpaca,
+                ErrorKind::NotOnFeed {
+                    symbol: name.to_owned(),
+                    feed: feed.query().to_uppercase(),
+                },
+            ));
+        }
+        Ok(bars)
+    }
+
+    /// The newest `limit` bars of `feed`, oldest first.
+    fn fetch_bars(
+        &self,
+        symbol: &str,
+        bar: Timeframe,
+        feed: AlpacaFeed,
+        start_ms: i64,
+        end_ms: Option<i64>,
+        limit: usize,
+    ) -> Result<Vec<Kline>, ProviderError> {
         let (key, secret) = self.keys()?;
-        let feed = AlpacaFeed::for_bars(bar);
         let Some((start, end)) = bars_window(feed, start_ms, end_ms, self.clock.now_ms()) else {
             return Ok(Vec::new());
         };
@@ -220,20 +255,29 @@ impl Alpaca {
             }
         }
         bars.truncate(limit);
-        // The newest page of a market with no bars at all is an error; an older page with none is
-        // the start of its history.
-        if bars.is_empty() && end_ms.is_none() {
-            return Err(ProviderError::new(
-                DataSource::Alpaca,
-                ErrorKind::NotOnFeed {
-                    symbol: symbol.to_owned(),
-                    feed: feed.query().to_uppercase(),
-                },
-            ));
-        }
         bars.sort_by_key(|candle| candle.open_time);
         Ok(bars)
     }
+}
+
+/// The bars of two feeds as one series. Where both have a bar of a time (the night's exchanges
+/// and Blue Ocean), the busier one says where it opened and closed.
+fn merged(mut bars: Vec<Kline>, other: Vec<Kline>) -> Vec<Kline> {
+    bars.extend(other);
+    bars.sort_by_key(|bar| bar.open_time);
+    bars.dedup_by(|later, kept| {
+        if later.open_time != kept.open_time {
+            return false;
+        }
+        if later.volume > kept.volume {
+            (kept.open, kept.close) = (later.open, later.close);
+        }
+        kept.high = kept.high.max(later.high);
+        kept.low = kept.low.min(later.low);
+        kept.volume += later.volume;
+        true
+    });
+    bars
 }
 
 /// One answer of the bars endpoint.
@@ -849,5 +893,68 @@ mod tests {
             ),
             None
         );
+    }
+
+    /// Bars of Monday 16 Nov 2026 stamped at these UTC hours, newest first: `(hour, close, volume)`.
+    fn hours_of_the_16th(bars: &[(u32, f64, f64)]) -> String {
+        let bars: Vec<String> = bars
+            .iter()
+            .map(|(hour, close, volume)| {
+                format!(
+                    r#"{{"t":"2026-11-16T{hour:02}:00:00Z","o":10,"h":12,"l":9,"c":{close},"v":{volume}}}"#
+                )
+            })
+            .collect();
+        format!(r#"{{"bars":[{}]}}"#, bars.join(","))
+    }
+
+    #[test]
+    fn a_chart_of_the_extended_hours_takes_the_consolidated_tape() {
+        let rig = Rig::new();
+        // 09:00 UTC is 04:00 in New York, 11:00 UTC still before the open.
+        rig.http.on(
+            "feed=sip",
+            &hours_of_the_16th(&[(11, 11.0, 5.0), (9, 10.5, 3.0)]),
+        );
+        let extended = symbol("AAPL").in_session(SessionMode::Extended);
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&extended, Timeframe::HOUR_1, 2))
+            .expect("bars");
+        assert_eq!(bars.len(), 2);
+        let urls = rig.http.urls();
+        assert_eq!(urls.len(), 1);
+        // The hour is Alpaca's own: it opens with this session, unlike the regular one's.
+        assert!(urls[0].contains("timeframe=1Hour"), "{}", urls[0]);
+    }
+
+    #[test]
+    fn the_24_hour_session_adds_blue_oceans_night_to_the_exchanges() {
+        let rig = Rig::new();
+        rig.http.on(
+            "feed=sip",
+            &hours_of_the_16th(&[(11, 11.0, 5.0), (8, 10.2, 1.0)]),
+        );
+        rig.http.on(
+            "feed=boats",
+            &hours_of_the_16th(&[(8, 10.8, 7.0), (6, 10.1, 2.0)]),
+        );
+        let around = symbol("AAPL").in_session(SessionMode::Hours24);
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&around, Timeframe::HOUR_1, 10))
+            .expect("bars");
+        let shown: Vec<(f64, f64)> = bars.iter().map(|bar| (bar.close, bar.volume)).collect();
+        // 08:00 UTC is in both: their volumes add and the busier one closes the bar.
+        assert_eq!(shown, [(10.1, 2.0), (10.8, 8.0), (11.0, 5.0)]);
+    }
+
+    #[test]
+    fn a_day_is_the_same_whatever_hours_the_chart_shows() {
+        let rig = Rig::new();
+        rig.http.on("feed=sip", DAYS);
+        let around = symbol("AAPL").in_session(SessionMode::Hours24);
+        venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&around, Timeframe::DAY_1, 3))
+            .expect("bars");
+        assert_eq!(rig.http.urls().len(), 1);
     }
 }
