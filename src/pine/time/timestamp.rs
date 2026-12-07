@@ -24,22 +24,44 @@ const MONTH_NAMES: [&str; 12] = [
 const ORDER: [&str; 6] = ["year", "month", "day", "hour", "minute", "second"];
 
 /// `timestamp(dateString)`, `timestamp(y, m, d[, h, mi, s])` and
-/// `timestamp(timezone, y, m, d[, h, mi, s])`, positional or named.
-pub fn evaluate(positional: &[RuntimeValue], named: &HashMap<String, RuntimeValue>) -> Option<i64> {
-    let mut values = positional.to_vec();
-    let mut zone = 0i64;
-    let mut named_zone = None;
-    if let Some(RuntimeValue::String(text)) = values.first() {
-        if values.len() == 1 && named.is_empty() {
-            return parse(text);
-        }
-        match offset(text) {
-            Some(minutes) => zone = minutes,
-            // `America/New_York`: the offset depends on the date, so it is found after the fields.
-            None => named_zone = Some(super::timezone::resolve(text)?),
-        }
-        values.remove(0);
+/// `timestamp(timezone, y, m, d[, h, mi, s])`, positional or named. `Ok(None)` is `na`; `Err` is
+/// a `timezone` that names no zone.
+pub fn evaluate(
+    positional: &[RuntimeValue],
+    named: &HashMap<String, RuntimeValue>,
+) -> Result<Option<i64>, String> {
+    let mut values = positional;
+    if let [RuntimeValue::String(text)] = values
+        && named.is_empty()
+    {
+        return Ok(parse(text));
     }
+    let zone_argument = match named.get("timezone") {
+        Some(value) => Some(value),
+        None => match values.split_first() {
+            Some((first @ RuntimeValue::String(_), rest)) => {
+                values = rest;
+                Some(first)
+            }
+            _ => None,
+        },
+    };
+    let zone = match zone_argument {
+        Some(value) => {
+            let name = value.text_value().unwrap_or("");
+            Some(super::timezone::resolve(name).ok_or_else(|| name.to_owned())?)
+        }
+        None => None,
+    };
+    Ok(wall_clock(values, named).map(|local| match zone {
+        // `America/New_York`: the offset depends on the date, so it is found after the fields.
+        Some(zone) => local - zone.offset_for_local(local) * 1_000,
+        None => local,
+    }))
+}
+
+/// The date and time fields of `timestamp()`, written as if they were UTC.
+fn wall_clock(values: &[RuntimeValue], named: &HashMap<String, RuntimeValue>) -> Option<i64> {
     let mut fields: [Option<i64>; 6] = [None; 6];
     for (i, value) in values.iter().take(ORDER.len()).enumerate() {
         fields[i] = integer(value);
@@ -54,19 +76,15 @@ pub fn evaluate(positional: &[RuntimeValue], named: &HashMap<String, RuntimeValu
     if values.contains(&RuntimeValue::Na) {
         return None;
     }
-    let wall_clock = calendar::make(
+    calendar::make(
         year,
         month,
         day,
         fields[3].unwrap_or(0),
         fields[4].unwrap_or(0),
         fields[5].unwrap_or(0),
-        zone,
-    )?;
-    Some(match named_zone {
-        Some(zone) => wall_clock - zone.offset_for_local(wall_clock) * 1_000,
-        None => wall_clock,
-    })
+        0,
+    )
 }
 
 fn integer(value: &RuntimeValue) -> Option<i64> {
@@ -212,17 +230,42 @@ mod tests {
                 &HashMap::new(),
             )
         };
+        let ok = |when: Option<i64>| Ok::<_, String>(when);
         // 09:30 in New York is 14:30 UTC in January and 13:30 UTC in July.
         assert_eq!(
             at("America/New_York", 1, 9),
-            calendar::make(2024, 1, 15, 14, 30, 0, 0)
+            ok(calendar::make(2024, 1, 15, 14, 30, 0, 0))
         );
         assert_eq!(
             at("America/New_York", 7, 9),
-            calendar::make(2024, 7, 15, 13, 30, 0, 0)
+            ok(calendar::make(2024, 7, 15, 13, 30, 0, 0))
         );
-        assert_eq!(at("UTC+2", 1, 9), calendar::make(2024, 1, 15, 7, 30, 0, 0));
-        assert_eq!(at("Mars/Olympus", 1, 9), None, "an unknown zone gives na");
+        assert_eq!(
+            at("UTC+2", 1, 9),
+            ok(calendar::make(2024, 1, 15, 7, 30, 0, 0))
+        );
+        for name in ["Mars/Olympus", "+0200", "est", ""] {
+            assert_eq!(at(name, 1, 9), Err(name.to_owned()));
+        }
+    }
+
+    #[test]
+    fn a_named_timezone_argument_is_read_and_checked() {
+        let fields = |zone: RuntimeValue| {
+            let named = [
+                ("timezone", zone),
+                ("year", RuntimeValue::Int(2024)),
+                ("month", RuntimeValue::Int(1)),
+                ("day", RuntimeValue::Int(15)),
+            ]
+            .map(|(name, value)| (name.to_owned(), value));
+            evaluate(&[], &HashMap::from(named))
+        };
+        assert_eq!(
+            fields(RuntimeValue::String("UTC+2".to_owned())),
+            Ok(calendar::make(2024, 1, 14, 22, 0, 0, 0))
+        );
+        assert_eq!(fields(RuntimeValue::Na), Err(String::new()));
     }
 
     #[test]
@@ -265,7 +308,7 @@ mod tests {
         ];
         assert_eq!(
             evaluate(&values, &HashMap::new()),
-            calendar::make(2023, 11, 14, 0, 0, 0, 0)
+            Ok(calendar::make(2023, 11, 14, 0, 0, 0, 0))
         );
     }
 }

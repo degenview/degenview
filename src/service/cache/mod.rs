@@ -65,7 +65,7 @@ fn held() -> &'static Mutex<Held> {
 }
 
 fn key(source: DataSource, symbol: &str, timeframe: Timeframe) -> String {
-    format!("{source:?}:{}:{timeframe}", symbol.to_lowercase())
+    format!("{source:?}:{}:{timeframe}", source.id_key(symbol))
 }
 
 /// The newest `limit` candles of `candles`.
@@ -500,13 +500,19 @@ mod tests {
             (DataSource::Okx, Some(0)),
             (DataSource::Kraken, None),
             (DataSource::Bybit, None),
+            (DataSource::Bitget, None),
             (DataSource::Gate, None),
             (DataSource::Mexc, None),
             (DataSource::Bitvavo, None),
+            (DataSource::Bitstamp, None),
+            (DataSource::Hyperliquid, Some(0)),
             (DataSource::CoinGecko, Some(120)),
             (DataSource::DexScreener, Some(30)),
             (DataSource::Alpaca, Some(0)),
+            (DataSource::Yahoo, Some(0)),
             (DataSource::Oanda, None),
+            (DataSource::Tiingo, Some(1)),
+            (DataSource::Biquote, None),
             (DataSource::Polymarket, None),
             (DataSource::Kalshi, None),
             (DataSource::CoinMarketCap, None),

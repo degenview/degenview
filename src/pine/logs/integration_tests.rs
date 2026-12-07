@@ -431,3 +431,50 @@ fn requested_data_writes_each_bar_once_and_says_where_it_came_from() {
     assert_eq!(times.len(), total, "a requested bar logged twice");
     assert!(times.iter().all(|time| time % (5 * MINUTE) == 0));
 }
+
+#[test]
+fn an_array_argument_is_written_out_in_brackets() {
+    let events = history_of(
+        "if bar_index == 0\n    log.info(\"{0} {1} {2}\", array.from(1, 2), array.new_float(0), array.from(1.0 / 3.0))\n\
+         \x20   log.info(str.tostring(array.from(\"a\")))",
+        1,
+    );
+    assert_eq!(messages(&events), ["[1, 2] [] [0.3333333333333333]", "[a]"]);
+}
+
+/// TradingView stops the script there; a run nobody reads the logs of stops too.
+#[test]
+fn a_number_style_on_an_array_stops_the_script() {
+    for body in [
+        "log.info(\"{0,number,#.##}\", array.from(1.23456, 2.0))",
+        "log.info(\"{0,number,#'{USD}'}\", \"x\")",
+    ] {
+        stops_with_a_format_error(body);
+    }
+}
+
+fn stops_with_a_format_error(body: &str) {
+    let source = script(body);
+    for logs in [true, false] {
+        let mut controller = ExecutionController::new(
+            &source,
+            HashMap::new(),
+            SymbolInfo::default(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            None,
+            None,
+        )
+        .unwrap();
+        if logs {
+            controller = controller.with_logs();
+        }
+        let error = controller.update(&bars(3), None, after(3)).error;
+        assert_eq!(
+            error.map(|diagnostic| diagnostic.code),
+            Some("PINE4042".to_owned()),
+            "{body}, logs: {logs}"
+        );
+    }
+}

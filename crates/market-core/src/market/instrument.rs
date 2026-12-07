@@ -73,8 +73,8 @@ impl InstrumentId {
     /// asset (`BTC`) is quoted in USDT, Coinbase ids are `BASE-QUOTE` (a bare asset is quoted in
     /// USD) and so are OKX's (in USDT); Kraken's are `BASE/QUOTE` (USD) in the common tickers,
     /// never the legacy `XBT`; Alpaca's and Oanda's are in capitals and CoinGecko's in lower case.
-    /// It is what the provider's API takes, except for a Binance perpetual (`BTCUSDT.P`), whose
-    /// suffix the Binance adapter takes off (`grammar::binance::split_market`).
+    /// It is what the provider's API takes, except for a perpetual (`BTCUSDT.P`), whose
+    /// suffix the venue's adapter takes off (`grammar::perpetual::split_market`).
     pub fn canonical_symbol(&self) -> String {
         self.venue_symbol().as_str().to_owned()
     }
@@ -84,23 +84,29 @@ impl InstrumentId {
     pub fn is_same_market(&self, other: &InstrumentId) -> bool {
         self.source == other.source
             && self
-                .canonical_symbol()
-                .eq_ignore_ascii_case(&other.canonical_symbol())
+                .source
+                .same_id(&self.canonical_symbol(), &other.canonical_symbol())
     }
 
     /// The key of the market a stored `key()` string names, spelled the way `key()` spells
     /// it now; `None` for a string that is not a key. Flags saved before aliases shared a
-    /// key (`BINANCE:BTC`) are moved to the key of the market they were set on.
+    /// key (`BINANCE:BTC`), or under a pair an older build quoted again ([`Self::current_key`]),
+    /// are moved to the key of the market they were set on.
     pub fn rekey(key: &str) -> Option<String> {
+        if let Some(current) = Self::current_key(key) {
+            return Some(current);
+        }
         let (slug, symbol) = key.split_once(':')?;
         let source = DataSource::from_watchlist_slug(slug)?;
         Some(Self::new(source, symbol).key())
     }
 
-    /// `key` as it is spelled now, when it is a stored key releases up to 0.6.0-rc.37 made for a
-    /// market by quoting its pair in USDT again (`BINANCE:SUSDTUSDT` for `SUSDT`): they did not
-    /// read the pair and took it for a bare asset. Drawings and script alerts are filed by key,
-    /// and read theirs through this.
+    /// `key` as it is spelled now, when it is a stored key an older build made for a market by
+    /// quoting its pair in USDT again: it did not read the pair and took it for a bare asset.
+    /// Releases up to 0.6.0-rc.37 did so to some pairs (`BINANCE:SUSDTUSDT` for `SUSDT`), and
+    /// builds without a venue's perpetuals do it to those (`BYBIT:BTCUSDT.PUSDT` for
+    /// `BTCUSDT.P`), also to keys that sync brings them. Drawings and script alerts are filed by
+    /// key, and read theirs through this. `None` on a venue those builds never saved keys of.
     pub fn current_key(key: &str) -> Option<String> {
         let (slug, symbol) = key.split_once(':')?;
         let source = DataSource::from_watchlist_slug(slug)?;
@@ -140,6 +146,20 @@ mod tests {
         }
         assert_eq!(InstrumentId::current_key("COINBASE:SUSDTUSDT"), None);
         assert_eq!(InstrumentId::current_key("nonsense"), None);
+    }
+
+    #[test]
+    fn a_key_of_a_venue_no_release_requoted_stays_the_markets() {
+        // Listed Bitget pairs that read as a requoted one: BGSOL/USDT, RMU/USDT and S/USDT.
+        for key in [
+            "BITGET:BGSOLUSDT",
+            "BITGET:RMUUSDT",
+            "BITGET:SUSDTUSDT",
+            "BITGET:BGSOLUSDT.P",
+        ] {
+            assert_eq!(InstrumentId::current_key(key), None, "{key}");
+            assert_eq!(InstrumentId::rekey(key).as_deref(), Some(key), "{key}");
+        }
     }
 
     #[test]
@@ -226,6 +246,19 @@ mod tests {
             key(DataSource::DexScreener, "abc")
         );
         assert_eq!(key(DataSource::Alpaca, "aapl"), "ALPACA:AAPL");
+    }
+
+    #[test]
+    fn a_perpetuals_key_a_build_without_perpetuals_quoted_again_is_read_as_the_perpetuals() {
+        for (stored, current) in [
+            ("BYBIT:BTCUSDT.PUSDT", "BYBIT:BTCUSDT.P"),
+            ("BYBIT:BTCUSDC.PUSDT", "BYBIT:BTCUSDC.P"),
+            ("BINANCE:BTCUSDT.PUSDT", "BINANCE:BTCUSDT.P"),
+        ] {
+            assert_eq!(InstrumentId::current_key(stored).as_deref(), Some(current));
+            assert_eq!(InstrumentId::rekey(stored).as_deref(), Some(current));
+            assert_eq!(InstrumentId::rekey(current).as_deref(), Some(current));
+        }
     }
 
     #[test]

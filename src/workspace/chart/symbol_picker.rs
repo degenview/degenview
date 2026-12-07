@@ -120,6 +120,7 @@ impl ChartWorkspace {
             }
             Some(Output::OpenAlpacaSettings) => actions.push(WorkspaceAction::OpenAlpacaSettings),
             Some(Output::OpenOandaSettings) => actions.push(WorkspaceAction::OpenOandaSettings),
+            Some(Output::OpenTiingoSettings) => actions.push(WorkspaceAction::OpenTiingoSettings),
             None => {}
         }
         if !self.symbol_picker.is_open() {
@@ -173,8 +174,10 @@ impl ChartWorkspace {
             return;
         };
         let instrument = InstrumentId::new(result.source, &result.full_symbol);
-        // A DEX pair is named by its pair, not the address it is fetched by.
-        let title = (result.source == degenview_market_core::DataSource::DexScreener)
+        // A pair is named by its pair, not the address or number it is fetched by.
+        let title = result
+            .source
+            .is_opaque(&result.full_symbol)
             .then(|| result.symbol.clone());
         self.add_overlay(chart_id, instrument, title);
     }

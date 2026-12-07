@@ -3,14 +3,17 @@
 //! `/market/kline` answers up to 1,000 rows newest first, `[start ms, open, high, low, close,
 //! volume, turnover]`, and pages back with an `end` cursor.
 
-use super::wire::result_of;
+use super::wire::{category, listing, result_of};
 use super::{BASE_URL, Bybit};
 use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
-use crate::paging::Paging;
+use crate::paging::{HistoryStart, Paging};
+use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource};
+use degenview_market_core::exchange::Market;
 use degenview_market_core::market::bucket::next_bucket_start_ms;
-use degenview_market_core::{DataSource, Kline, Timeframe};
+use degenview_market_core::market::grammar::perpetual::split_market;
+use degenview_market_core::{DataSource, Kline, Listing, Timeframe};
 use serde_json::Value;
 use std::time::Duration;
 
@@ -20,6 +23,7 @@ const PAGING: Paging = Paging {
     page: 1_000,
     max_candles: 60_000,
     pause: Duration::ZERO,
+    history_start: HistoryStart::ShortPage,
 };
 
 /// Bybit's `interval` for a candle length it serves itself: minutes (`"1"`, `"60"`, `"720"`), or
@@ -57,6 +61,10 @@ impl KlineEndpoint for Bybit {
 }
 
 impl CandleSource for Bybit {
+    fn request_reach(&self) -> Option<usize> {
+        Some(PAGING.max_candles)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         kline_endpoint::candles(self, self.clock.now_ms(), request)
     }
@@ -70,46 +78,50 @@ impl Bybit {
         limit: usize,
         end_ms: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError> {
+        let (pair, market) = split_market(id);
         let interval =
-            interval(base).ok_or_else(|| ProviderError::unsupported(DataSource::Bybit, base))?;
-        let mut url =
-            format!("{BASE_URL}/kline?category=spot&symbol={id}&interval={interval}&limit={limit}");
+            interval(base).ok_or_else(|| ProviderError::unsupported(listing(market), base))?;
+        let category = category(market);
+        let pair = encode_component(pair);
+        let mut url = format!(
+            "{BASE_URL}/kline?category={category}&symbol={pair}&interval={interval}&limit={limit}"
+        );
         if let Some(end_ms) = end_ms {
             url.push_str(&format!("&end={end_ms}"));
         }
-        parse_candles(&self.get(&url)?, base)
+        parse_candles(market, &self.get(market, &url)?, base)
     }
 }
 
 /// Candles of length `base`, oldest first.
-fn parse_candles(body: &str, base: Timeframe) -> Result<Vec<Kline>, ProviderError> {
-    let result = result_of(body)?;
+fn parse_candles(market: Market, body: &str, base: Timeframe) -> Result<Vec<Kline>, ProviderError> {
+    let result = result_of(market, body)?;
     let mut candles = result
         .get("list")
         .and_then(Value::as_array)
-        .ok_or_else(|| ProviderError::malformed(DataSource::Bybit, "expected a candle list"))?
+        .ok_or_else(|| ProviderError::malformed(listing(market), "expected a candle list"))?
         .iter()
-        .map(|row| parse_row(row, base))
+        .map(|row| parse_row(listing(market), row, base))
         .collect::<Result<Vec<_>, _>>()?;
     candles.sort_by_key(|candle| candle.open_time);
     Ok(candles)
 }
 
 /// One kline of a push (`start`, `open`, …) is the same row as an object: see `candle_stream.rs`.
-fn parse_row(row: &Value, base: Timeframe) -> Result<Kline, ProviderError> {
+fn parse_row(venue: Listing, row: &Value, base: Timeframe) -> Result<Kline, ProviderError> {
     let text = |index: usize| -> Result<&str, ProviderError> {
-        row.get(index).and_then(Value::as_str).ok_or_else(|| {
-            ProviderError::malformed(DataSource::Bybit, format!("invalid field {index}"))
-        })
+        row.get(index)
+            .and_then(Value::as_str)
+            .ok_or_else(|| ProviderError::malformed(venue, format!("invalid field {index}")))
     };
     let number = |index: usize| -> Result<f64, ProviderError> {
-        text(index)?.parse().map_err(|_| {
-            ProviderError::malformed(DataSource::Bybit, format!("invalid field {index}"))
-        })
+        text(index)?
+            .parse()
+            .map_err(|_| ProviderError::malformed(venue, format!("invalid field {index}")))
     };
     let open_time: i64 = text(0)?
         .parse()
-        .map_err(|_| ProviderError::malformed(DataSource::Bybit, "invalid timestamp"))?;
+        .map_err(|_| ProviderError::malformed(venue, "invalid timestamp"))?;
     Ok(Kline {
         open_time,
         close_time: next_bucket_start_ms(base, open_time) - 1,
@@ -203,7 +215,7 @@ mod tests {
 
     #[test]
     fn rows_come_newest_first_and_leave_oldest_first_with_the_close_of_their_bucket() {
-        let candles = parse_candles(ROWS, Timeframe::HOUR_1).expect("valid response");
+        let candles = parse_candles(Market::Spot, ROWS, Timeframe::HOUR_1).expect("valid response");
         assert_eq!(candles.len(), 2);
         assert_eq!(
             candles[0],
@@ -224,15 +236,22 @@ mod tests {
     fn a_row_that_is_not_numbers_is_malformed() {
         let bad_field =
             r#"{"retCode":0,"result":{"list":[["1700000000000","x","1","1","1","1","1"]]}}"#;
-        assert!(parse_candles(bad_field, Timeframe::HOUR_1).is_err());
-        assert!(parse_candles(r#"{"retCode":0,"result":{}}"#, Timeframe::HOUR_1).is_err());
+        assert!(parse_candles(Market::Spot, bad_field, Timeframe::HOUR_1).is_err());
+        assert!(
+            parse_candles(
+                Market::Spot,
+                r#"{"retCode":0,"result":{}}"#,
+                Timeframe::HOUR_1
+            )
+            .is_err()
+        );
     }
 
     #[test]
     fn a_month_closes_when_the_next_calendar_month_opens() {
         // 2026-02-01 00:00 UTC.
         let row = serde_json::json!(["1769904000000", "1", "2", "0.5", "1.5", "3", "4"]);
-        let candle = parse_row(&row, Timeframe::MONTH_1).expect("row");
+        let candle = parse_row(listing(Market::Spot), &row, Timeframe::MONTH_1).expect("row");
         assert_eq!(candle.close_time, 1_772_323_200_000 - 1);
     }
 
@@ -291,6 +310,25 @@ mod tests {
         assert_eq!(candles.len(), 1_500);
         assert_eq!(candles[0].open_time, end - 1_500 * MINUTE);
         assert_eq!(candles[1_499].open_time, end - MINUTE);
+    }
+
+    #[test]
+    fn a_perpetual_is_asked_of_the_linear_category_without_its_suffix() {
+        let rig = Rig::new();
+        rig.http.on("/kline?", ROWS);
+        venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("btc.p"),
+                Timeframe::HOUR_1,
+                2,
+            ))
+            .expect("candles");
+        assert_eq!(
+            rig.http.urls(),
+            [
+                "https://api.bybit.com/v5/market/kline?category=linear&symbol=BTCUSDT&interval=60&limit=2"
+            ]
+        );
     }
 
     #[test]

@@ -124,7 +124,7 @@ impl Tabs {
                             &mut tab.hub,
                             1,
                             settings,
-                            DataSource::Binance,
+                            ("X", DataSource::Binance),
                             &tab.candles,
                         );
                     }
@@ -227,6 +227,7 @@ impl Tabs {
             delta,
             phase: egui::TouchPhase::Move,
             modifiers: Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         }]);
         self.frames(6);
     }

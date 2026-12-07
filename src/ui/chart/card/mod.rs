@@ -8,20 +8,23 @@ use crate::format;
 use crate::host::pine::chart::{
     ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
 };
-use crate::host::pine::declaration::Declarations;
+use crate::host::pine::declaration::{Declarations, ScriptDeclaration};
 use crate::i18n::tr;
+use crate::model::IndicatorKey;
 use crate::model::chart;
 use crate::model::chart::canvas::{PaneSpec, Window};
 use crate::model::chart::countdown::{self, Countdown};
 use crate::model::chart::kind::{ChartStyle, ChartType, DataClass};
 use crate::model::chart::look::Palette;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
-use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
+use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
-    Anchor, BollingerSeries, ChartAppearance, IndicatorConfig, IndicatorSeries, PriceFormat,
+    Anchor, BollingerSeries, ChartAppearance, IndicatorCache, IndicatorConfig, IndicatorSeries,
+    PriceFormat,
 };
 use crate::pine::compiler::program::ChartTheme;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
@@ -31,7 +34,7 @@ use crate::service::provider_message;
 use crate::ui::alert::lines;
 use crate::ui::chart::buttons::{self, PaneAction};
 use crate::ui::chart::canvas::{self, CanvasStyle};
-use crate::ui::chart::indicator_strip;
+use crate::ui::chart::indicator_action;
 use crate::ui::chart::price_text;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::series::{self, SeriesFrame};
@@ -56,9 +59,11 @@ use std::time::Instant;
 
 /// The least the price axis is wide, for a chart whose labels are short.
 const PRICE_AXIS_WIDTH: f32 = 44.0;
-/// The header row's height. The header is drawn over the top of the plot (`set_top_inset`), which
-/// reaches the card's top edge.
-pub const HEADER_HEIGHT: f32 = 45.0;
+/// The header's height: one row, the name and what follows it. The header is drawn over the top of
+/// the plot (`set_top_inset`), which reaches the card's top edge.
+pub const HEADER_HEIGHT: f32 = 30.0;
+/// Its height with a second row: the bar's change, where the title's row has no room for it.
+const HEADER_TWO_ROWS: f32 = 45.0;
 /// A plot shorter than this is not drawn: only the time axis stays.
 const MIN_PLOT_HEIGHT: f32 = 16.0;
 /// How many screens from the oldest bar held the view asks for an older page.
@@ -78,9 +83,15 @@ fn visible_price_move(
     visible_count: usize,
     right_offset: f64,
     reserved: usize,
+    widths: Option<&BarWidths>,
 ) -> Option<(f64, f64)> {
-    let window =
-        chart::canvas::visible_window(candles.len(), visible_count, right_offset, reserved);
+    let window = chart::canvas::visible_window_of(
+        candles.len(),
+        visible_count,
+        right_offset,
+        reserved,
+        widths,
+    );
     let visible = candles.get(window.start..window.end)?;
     let (Some(first), Some(last)) = (visible.first(), visible.last()) else {
         return None;
@@ -101,7 +112,6 @@ pub struct ChartCardAction {
     pub settings_requested: bool,
     /// CoinMarketCap charts have no settings sheet, so removal lives in the header.
     pub remove_requested: bool,
-    pub indicator_action: Option<indicator_strip::Action>,
     /// A header SELL / BUY pill was clicked: open the order ticket on that side.
     pub quick_trade: Option<PaperOrderSide>,
     /// A live SELL / BUY pill was pressed: open the live ticket on that side.
@@ -124,12 +134,12 @@ pub struct CrosshairInfo {
     /// readouts are drawn (no lines, no tags).
     pub frozen: bool,
     pub owner_id: u64,
-    /// Where the pointer is on the owner's plot, as a share of its width. Only the owner reads
-    /// it: another chart's plot has other bars under that share.
+    /// Where the pointer is on the owner's plot, as a share of its width; the column stands in
+    /// the middle of the slot under it. Only the owner reads it: another chart's plot has other bars under that share.
     pub x_fraction: f64,
-    /// The time (ms) under the pointer, when the owner's slots have one. A price-based chart's
-    /// do not, and then no other chart has a column to draw.
-    pub time: Option<f64>,
+    /// The period of the bar under the pointer, when the owner's slots are time. A price-based
+    /// chart's are not, and then no other chart has a column to draw.
+    pub time: Option<BarPeriod>,
     /// What the pointer is level with on the owner: the horizontal line and its tag.
     pub level: Option<HoverLevel>,
 }
@@ -147,8 +157,10 @@ pub enum HoverLevel {
 use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
+use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
+pub use plot_map::PlotMap;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
@@ -169,16 +181,16 @@ pub struct ChartPointer {
     /// Where the pointer is across the plot's width: on the price plot or a script pane under it.
     pub hover_x_fraction: Option<f64>,
     /// The time (ms) under the pointer, on a chart whose slots are time.
-    pub hover_time: Option<f64>,
+    pub hover_time: Option<BarPeriod>,
     /// What the pointer is level with: on the price plot, or in a script pane that has a scale.
     pub hover_level: Option<HoverLevel>,
     /// The time and price under the pointer on the price plot, through the chart's own projection.
     pub hover_anchor: Option<Anchor>,
     /// The chart's plot area, once allocated.
     pub rect: Option<Rect>,
-    /// What a control on the overlay card asked for.
-    pub overlay_action: Option<indicator_strip::Action>,
-    /// The pointer is on the overlay card, which takes it from the plot.
+    /// What a control on the overlay card or the indicator legend asked for.
+    pub overlay_action: Option<indicator_action::Action>,
+    /// The pointer is on the overlay card or the legend, which take it from the plot.
     pub on_overlay_card: bool,
 }
 
@@ -287,7 +299,18 @@ impl SeriesLine {
     }
 }
 
+/// A replay that starts before all the candles a chart holds.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReplayGap {
+    /// Older candles are being fetched.
+    Loading,
+    /// The market or the chart's history does not reach that far.
+    Unavailable,
+}
+
 pub struct ChartCard {
+    /// The places the market last drawn is quoted in (`DataSource::quoted_decimals`).
+    quoted_decimals: Option<u8>,
     appearance: ChartAppearance,
     /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
     /// size of, and what Select portion maps a selection from.
@@ -295,15 +318,25 @@ pub struct ChartCard {
     /// How wide the price axis was at the last frame, in points (0 while no plot is drawn): the
     /// header, drawn after the body over the plot, keeps its trade pills left of the axis.
     axis_width: f32,
+    /// The change the header names beside the title, set by the live frame alone: a snapshot
+    /// paints through the same painter and must leave it be.
+    bar_change: Option<BarChange>,
     /// How much of the plot's top the header covers: the price scale starts below it, and what
     /// anchors to the plot's top (readouts, tags) sits under it. A snapshot has no header.
     top_inset: f32,
+    /// Whether the header last drawn needed a second row.
+    header_wraps: std::cell::Cell<bool>,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
     series: Vec<SeriesLine>,
     /// During replay, the last time the lines may reach.
     series_cutoff: Option<i64>,
+    /// During replay, when the replayed bar is over: compared markets show nothing that had not
+    /// happened by then.
+    replay_end: Option<i64>,
+    /// Why a replay leaves the plot with nothing, to say so in its place.
+    replay_gap: Option<ReplayGap>,
     /// The dividends and splits of the stock shown, handed in by the workspace.
     actions: Option<Arc<degenview_fundamentals::CorporateActions>>,
     /// The stock's company and filings, and the results releases worked out from them once.
@@ -336,6 +369,8 @@ pub struct ChartCard {
     sync_baseline: Option<crate::model::chart::viewport::HorizontalViewport>,
     /// What the user's navigation changed this frame, for the workspace to hand to linked charts.
     sync_change: Option<crate::model::chart::sync::HorizontalChange>,
+    /// Where the plot last drawn lay, for [`Self::plot_map`].
+    drawn: Option<ViewGeometry>,
     /// What the last frame drew, for the tests that drive the chart by pointer.
     #[cfg(test)]
     probe: Option<Probe>,
@@ -362,8 +397,17 @@ pub struct ChartCard {
     constructed: Option<Arc<ConstructedSeries>>,
     /// The workspace's timeframe, for the watermark.
     timeframe: Option<Timeframe>,
+    /// Whether the market has volume at the timeframe asked for
+    /// ([`DataSource::provides_volume`]), told by the fetch that asks.
+    market_volume: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
+    /// The width table of the bars measured last (Volume Candles), shared by every pass that
+    /// measures them.
+    width_cache: width_cache::WidthCache,
+    /// The built-in indicators of the bars last painted. Behind a lock for painting, which only
+    /// reads the card.
+    indicator_cache: std::sync::Mutex<IndicatorCache>,
     /// The time the forming bar has left, which the workspace works out each frame from the
     /// chart's data and the clock. The card draws it and never looks at either.
     countdown: Option<Countdown>,
@@ -435,9 +479,18 @@ pub struct ChartCard {
     setup: SetupView,
     setup_events: Vec<SetupEvent>,
     declarations: Declarations,
+    /// The indicator legend: folded away by its toggle, where it took the pointer last frame, the
+    /// indicator menu it asked for, and the script whose settings are up.
+    legend_collapsed: bool,
+    legend_covered: Vec<Rect>,
+    #[cfg(test)]
+    legend_toggle: Option<Rect>,
+    /// The menu a row asked for: an indicator's, or the status line's.
+    indicator_menu: Option<(Option<IndicatorKey>, Pos2)>,
+    configuring: Option<u64>,
     /// The highest instance id this card has given out.
     last_instance_id: u64,
-    selected_indicator: Option<indicator_strip::Kind>,
+    selected_indicator: Option<IndicatorKey>,
     /// The script whose points show.
     marked: Option<u64>,
     marker_drag: Option<points::MarkerDrag>,
@@ -469,13 +522,18 @@ pub const PREVIEW_INSTANCE: u64 = 0;
 impl Default for ChartCard {
     fn default() -> Self {
         Self {
+            quoted_decimals: None,
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,
+            bar_change: Default::default(),
             top_inset: 0.0,
+            header_wraps: Default::default(),
             title: None,
             series: Vec::new(),
             series_cutoff: None,
+            replay_end: None,
+            replay_gap: None,
             actions: None,
             company: None,
             results: Vec::new(),
@@ -490,6 +548,7 @@ impl Default for ChartCard {
             near_oldest: false,
             sync_baseline: None,
             sync_change: None,
+            drawn: None,
             #[cfg(test)]
             probe: None,
             script_extent: OverlayExtent::default(),
@@ -502,7 +561,10 @@ impl Default for ChartCard {
             pick_kind: overlay::PickKind::default(),
             constructed: None,
             timeframe: None,
+            market_volume: true,
             time_axis: Default::default(),
+            width_cache: Default::default(),
+            indicator_cache: Default::default(),
             countdown: None,
             extended: None,
             listing: None,
@@ -535,6 +597,12 @@ impl Default for ChartCard {
             setup: SetupView::default(),
             setup_events: Vec::new(),
             declarations: Declarations::default(),
+            legend_collapsed: false,
+            legend_covered: Vec::new(),
+            #[cfg(test)]
+            legend_toggle: None,
+            indicator_menu: None,
+            configuring: None,
             last_instance_id: 0,
             selected_indicator: None,
             marked: None,
@@ -552,6 +620,16 @@ impl Default for ChartCard {
 impl ChartCard {
     pub fn appearance(&self) -> ChartAppearance {
         self.appearance
+    }
+
+    /// How this chart prints its market's prices: the places the person pinned, else the places
+    /// the market is quoted in, else by the price's size.
+    pub fn price_format(&self) -> PriceFormat {
+        let pinned = self.appearance.price_format();
+        PriceFormat {
+            decimals: pinned.decimals.or(self.quoted_decimals),
+            ..pinned
+        }
     }
 
     pub fn appearance_mut(&mut self) -> &mut ChartAppearance {
@@ -621,7 +699,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source == DataSource::Alpaca => listing.company.clone(),
+            (None, Some(listing)) if source.trades_us_session() => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -640,7 +718,7 @@ impl ChartCard {
             .listing
             .as_ref()
             .and_then(|listing| listing.exchange.as_deref())
-            .filter(|_| source == DataSource::Alpaca);
+            .filter(|_| source.trades_us_session());
         let mut contexts = Vec::new();
         if let Some(exchange) = exchange {
             contexts.push(tr!(
@@ -651,6 +729,14 @@ impl ChartCard {
         }
         contexts.push(timeframe);
         contexts
+    }
+
+    /// How late the newest price of `symbol` is, to be marked on its chart; `None` for a market
+    /// published as it trades, and while a replay cuts the series.
+    pub fn shown_delay(&self, symbol: &str, source: DataSource) -> Option<std::time::Duration> {
+        source
+            .data_delay(symbol)
+            .filter(|_| self.series_cutoff.is_none())
     }
 
     /// What of the extended price this chart shows: nothing while a replay cuts the series.
@@ -670,7 +756,13 @@ impl ChartCard {
             self.viewport.horizontal.visible,
             self.viewport.horizontal.right_offset,
             self.reserved_slots(),
+            self.bar_widths(candles).as_deref(),
         )
+    }
+
+    /// What a horizontal limit or move of this chart over `bars` is measured against.
+    fn bar_axis<'a>(&self, bars: usize, widths: Option<&'a BarWidths>) -> BarAxis<'a> {
+        BarAxis::new(bars, self.reserved_slots(), widths)
     }
 
     /// The slots past the newest bar the plot keeps free: the right margin, or more where an
@@ -701,10 +793,22 @@ impl ChartCard {
         }
     }
 
-    /// The chart type drawn for `source`: the selected one, else candles when the source cannot
+    /// Says whether the market has volume at the timeframe now asked for.
+    pub fn set_market_volume(&mut self, has_volume: bool) {
+        self.market_volume = has_volume;
+    }
+
+    /// Whether the chart's market, of `source`, has volume to draw.
+    pub fn has_volume(&self, source: DataSource) -> bool {
+        source.reports_volume() && self.market_volume
+    }
+
+    /// The chart type drawn for `source`: the selected one, else candles when the market cannot
     /// show it.
     pub fn effective_chart_type(&self, source: DataSource) -> ChartType {
-        self.appearance.style.effective_type(source)
+        self.appearance
+            .style
+            .effective_type(source, self.has_volume(source))
     }
 
     /// The type the plot is drawn as for `source`: a line chart offers no choice of one.
@@ -748,8 +852,9 @@ impl ChartCard {
         &mut self,
         candles: &[Kline],
         chart_type: ChartType,
+        market: (&str, DataSource),
     ) -> Option<Arc<ConstructedSeries>> {
-        let built = self.constructed_for(candles, chart_type);
+        let built = self.constructed_for(candles, chart_type, market);
         self.constructed.clone_from(&built);
         built
     }
@@ -757,12 +862,16 @@ impl ChartCard {
     /// The bars the chart draws and its scripts and indicators read when its type builds its own
     /// (Heikin Ashi, Renko, Kagi, Line Break, Point & Figure, Range) out of `candles`; `None`
     /// when it draws the candles themselves. Built by the code the renderer uses.
-    pub fn constructed_bars(&self, candles: &[Kline], source: DataSource) -> Option<Vec<Kline>> {
+    pub fn constructed_bars(
+        &self,
+        candles: &[Kline],
+        (symbol, source): (&str, DataSource),
+    ) -> Option<Vec<Kline>> {
         if source.is_line_chart() {
             return None;
         }
-        let chart_type = self.appearance.style.effective_type(source);
-        self.constructed_for(candles, chart_type)
+        let chart_type = self.effective_chart_type(source);
+        self.constructed_for(candles, chart_type, (symbol, source))
             .map(|built| built.klines.clone())
     }
 
@@ -771,9 +880,11 @@ impl ChartCard {
         &self,
         candles: &[Kline],
         chart_type: ChartType,
+        (symbol, source): (&str, DataSource),
     ) -> Option<Arc<ConstructedSeries>> {
         let construction = self.construction_of(chart_type)?;
-        let now_ms = current_time_ms();
+        // The market's own time: a late market's last candle is still filling after its close.
+        let now_ms = source.market_time_ms(symbol, current_time_ms());
         let revision = RunRevision::of(candles, None, now_ms);
         if let Some(built) = &self.constructed
             && built.construction == construction
@@ -807,6 +918,14 @@ impl ChartCard {
         self.series_cutoff = cutoff;
     }
 
+    pub fn set_replay_end(&mut self, end_ms: Option<i64>) {
+        self.replay_end = end_ms;
+    }
+
+    pub fn set_replay_gap(&mut self, gap: Option<ReplayGap>) {
+        self.replay_gap = gap;
+    }
+
     /// The name in the header: the explicit title, else the market's own symbol.
     fn display_title(&self, symbol: &str, source: DataSource) -> String {
         self.title
@@ -822,16 +941,13 @@ impl ChartCard {
             .take_while(move |candle| cutoff.is_none_or(|cutoff| candle.open_time <= cutoff))
     }
 
-    /// The choice with the highest probability right now, for the header's readout.
-    fn leading_choice(&self) -> Option<(&str, f64)> {
+    /// The line of the choice with the highest probability right now and its newest point: what
+    /// the header's change is of.
+    fn leading_line(&self) -> Option<(&SeriesLine, &Kline)> {
         self.series
             .iter()
-            .filter_map(|line| {
-                self.series_points(line)
-                    .last()
-                    .map(|candle| (line.label.as_str(), candle.close))
-            })
-            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .filter_map(|line| self.series_points(line).last().map(|last| (line, last)))
+            .max_by(|a, b| a.1.close.total_cmp(&b.1.close))
     }
 
     pub fn set_y_zoom(&mut self, y_zoom: f64) {
@@ -881,15 +997,31 @@ pub fn supports_alerts(source: DataSource) -> bool {
 /// is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves them alone.
 pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
     ctx.data_mut(|data| {
-        data.remove_temp::<bool>(egui::Id::new(crate::ui::drawing::layer::TABLE_CELL_FLAG))
+        data.remove_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
             .unwrap_or(false)
     })
 }
 
 impl ChartCard {
+    /// Takes off a measurement made with Shift from the cursor.
+    pub fn end_measure(&mut self) {
+        self.layer.end_measure();
+    }
+
+    /// The measurement made with Shift that is on the chart, as the Ruler drawing it looks like:
+    /// a snapshot shows what the chart does. It is not one of the chart's drawings.
+    pub fn measure_drawing(&self) -> Option<crate::model::Drawing> {
+        self.layer.measure_drawing()
+    }
+
     /// The drawings whose note is open (a pin's), so a snapshot can show them as they stand.
     pub fn open_notes(&self) -> Vec<u64> {
         self.layer.open_notes()
+    }
+
+    /// Duplicates the drawings `ids` as the chart's own Duplicate does, when it is next drawn.
+    pub fn clone_drawings(&mut self, ids: Vec<u64>) {
+        self.layer.request_clone(ids);
     }
 }
 
@@ -905,12 +1037,15 @@ mod events;
 mod events_tests;
 mod frame;
 mod header;
+mod legend;
+mod legend_change;
 mod live_overlays;
 mod navigation;
 mod overlay_card;
 mod overlays;
 mod paint;
 mod pane_divider;
+mod plot_map;
 mod points;
 mod price_scale;
 mod scripts;
@@ -918,8 +1053,10 @@ mod snapshot;
 mod snapshot_select;
 mod sync;
 mod table;
+mod values_line;
 mod values_tooltip;
 mod view;
+mod width_cache;
 mod zoom_rect;
 pub use bar_marker::Scrolled;
 pub use zoom_rect::{ViewMove, ViewStep};
@@ -933,6 +1070,8 @@ mod canvas_tests;
 mod countdown_tests;
 #[cfg(test)]
 mod overlay_tests;
+#[cfg(test)]
+mod values_line_tests;
 #[cfg(test)]
 mod values_tooltip_tests;
 
@@ -957,6 +1096,8 @@ mod drawing_tests;
 #[cfg(test)]
 mod price_scale_tests;
 
+#[cfg(test)]
+mod legend_tests;
 #[cfg(test)]
 mod market_switch_tests;
 

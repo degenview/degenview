@@ -2,6 +2,7 @@
 
 use crate::model::SavedView;
 use crate::store::{Document, Store};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 impl Document for SavedView {
@@ -24,6 +25,13 @@ impl Store {
         self.documents("saved_view")
     }
 
+    /// Whether the layout `id` is stored. A row this build cannot read still counts.
+    pub fn has_saved_view(&self, id: u64) -> rusqlite::Result<bool> {
+        self.connection
+            .prepare_cached("SELECT EXISTS(SELECT 1 FROM saved_view WHERE id = ?1)")?
+            .query_row([id.to_string()], |row| row.get(0))
+    }
+
     /// The saved layouts' index, rebuilt only after a write to the database: the toolbar asks
     /// every frame, and parsing every layout each time kept the UI thread busy.
     pub fn layout_index(&self) -> Arc<LayoutIndex> {
@@ -44,8 +52,21 @@ impl Store {
         })
     }
 
+    /// Replaces the saved layouts. What is shared within a layout that is not among them any more
+    /// goes with it.
     pub fn replace_saved_views(&self, views: &[SavedView]) -> rusqlite::Result<()> {
-        self.replace_documents("saved_view", views)
+        self.in_transaction(|| {
+            let mut statement = self.connection.prepare("SELECT id FROM saved_view")?;
+            let mut gone = statement
+                .query_map([], |row| row.get::<_, String>(0))?
+                .filter_map(|id| id.map(|id| id.parse::<u64>().ok()).transpose())
+                .collect::<rusqlite::Result<HashSet<u64>>>()?;
+            for view in views {
+                gone.remove(&view.id);
+            }
+            self.replace_documents("saved_view", views)?;
+            self.remove_synced_of_layouts(&gone)
+        })
     }
 }
 
@@ -83,10 +104,7 @@ mod tests {
                     .filter(|body| body.get("since").is_none())
                 {
                     body.insert("market".into(), MARKET.into());
-                    body.insert(
-                        "since".into(),
-                        crate::model::drawings::DRAWING_FORMAT.into(),
-                    );
+                    body.insert("since".into(), crate::model::drawings::MARKET_FORMAT.into());
                 }
                 drawing
             })

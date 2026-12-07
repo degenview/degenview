@@ -297,6 +297,10 @@ mod tests {
     use crate::model::chart::snapshot::SELF_HOSTED;
     use crate::service::keychain::api_keys::MemoryBackend;
     use crate::service::snapshot::providers::{imgbb, self_hosted};
+    use crate::service::work_queue::JOB_DEADLINE;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::mpsc::{Receiver, RecvTimeoutError};
+    use std::thread::ThreadId;
 
     fn store_with_env(env: &'static [(&'static str, &'static str)]) -> SnapshotSecrets {
         SnapshotSecrets::with(
@@ -397,18 +401,47 @@ mod tests {
     }
 
     /// A secure storage whose `exists` (not only its read) waits to be let go, and counts asks.
+    /// The thread that makes it is the window's, which may not ask it anything.
     struct Slow {
+        window: ThreadId,
         release: Mutex<std::sync::mpsc::Receiver<()>>,
-        asked: Arc<std::sync::atomic::AtomicUsize>,
+        asked: Arc<AtomicUsize>,
+        /// Set when nobody let it go in time: whoever was to do that was waiting for the answer.
+        gave_up: Arc<AtomicBool>,
+    }
+
+    impl Slow {
+        fn new(release: Receiver<()>) -> Self {
+            Self {
+                window: std::thread::current().id(),
+                release: Mutex::new(release),
+                asked: Arc::default(),
+                gave_up: Arc::default(),
+            }
+        }
+
+        fn keep_off_the_window_thread(&self) {
+            assert_ne!(
+                std::thread::current().id(),
+                self.window,
+                "the window's thread asked the storage"
+            );
+        }
     }
 
     impl KeyBackend for Slow {
         fn read(&self, _: Scope, _: &str) -> Option<String> {
+            self.keep_off_the_window_thread();
             Some("secret".to_owned())
         }
         fn exists(&self, _: Scope, _: &str) -> bool {
-            self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            let _ = self.release.lock().unwrap().recv();
+            self.keep_off_the_window_thread();
+            self.asked.fetch_add(1, Ordering::SeqCst);
+            if self.release.lock().unwrap().recv_timeout(JOB_DEADLINE)
+                == Err(RecvTimeoutError::Timeout)
+            {
+                self.gave_up.store(true, Ordering::SeqCst);
+            }
             true
         }
         fn write(&self, _: Scope, _: &str, _: &str) -> Result<(), SecretStoreError> {
@@ -421,56 +454,48 @@ mod tests {
 
     #[test]
     fn asking_whether_a_secret_is_saved_never_makes_the_window_wait() {
-        // A secure storage that takes ten seconds to answer (a keyring service starting up) is
-        // asked on a thread of its own; the window, which asks every frame, gets "checking".
+        // A secure storage that is slow to answer (a keyring service starting up) is asked on a
+        // thread of its own; the window, which asks every frame, gets "checking". It does not
+        // answer until this test lets it, so every call before that returned without it.
         let (release, released) = std::sync::mpsc::channel();
-        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let store = SnapshotSecrets::asynchronous(
-            Box::new(Slow {
-                release: Mutex::new(released),
-                asked: Arc::clone(&asked),
-            }),
-            Box::new(|_| None),
-        );
+        let slow = Slow::new(released);
+        let (asked, gave_up) = (Arc::clone(&slow.asked), Arc::clone(&slow.gave_up));
+        let store = SnapshotSecrets::asynchronous(Box::new(slow), Box::new(|_| None));
         let (ready, answered) = std::sync::mpsc::channel();
         store.set_on_ready(Arc::new(move || {
             let _ = ready.send(());
         }));
         let key = imgbb_key();
-        let started = std::time::Instant::now();
         for _ in 0..50 {
-            assert_eq!(store.state("imgbb", key), SecretState::Checking);
+            let state = store.state("imgbb", key);
+            assert!(
+                !gave_up.load(Ordering::SeqCst),
+                "the window waited for the storage"
+            );
+            assert_eq!(state, SecretState::Checking);
         }
         let presence = store.presence(&imgbb::IMGBB);
         assert!(presence.is_pending() && !presence.has("key"));
-        assert!(
-            started.elapsed() < std::time::Duration::from_secs(2),
-            "the window did not wait for the storage"
-        );
-        assert_eq!(
-            asked.load(std::sync::atomic::Ordering::SeqCst).min(1),
-            asked.load(std::sync::atomic::Ordering::SeqCst),
-            "asked once, however many frames asked meanwhile"
-        );
         // The answer arrives: the window is told to draw again, and then it reads the answer.
         release.send(()).unwrap();
         answered
-            .recv_timeout(std::time::Duration::from_secs(5))
+            .recv_timeout(JOB_DEADLINE)
             .expect("told when the answer arrived");
         assert_eq!(store.state("imgbb", key), SecretState::Saved);
         let presence = store.presence(&imgbb::IMGBB);
         assert!(!presence.is_pending() && presence.has("key"));
-        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(
+            asked.load(Ordering::SeqCst),
+            1,
+            "asked once, however many frames asked meanwhile"
+        );
     }
 
     #[test]
     fn an_environment_variable_needs_no_answer_from_the_storage() {
         let (_release, released) = std::sync::mpsc::channel();
         let store = SnapshotSecrets::asynchronous(
-            Box::new(Slow {
-                release: Mutex::new(released),
-                asked: Arc::default(),
-            }),
+            Box::new(Slow::new(released)),
             Box::new(|name| (name == imgbb::KEY_ENV).then(|| "from-env".to_owned())),
         );
         assert_eq!(
@@ -522,7 +547,7 @@ mod tests {
             std::thread::spawn(move || store.value("imgbb", imgbb_key()))
         };
         was_asked
-            .recv_timeout(std::time::Duration::from_secs(5))
+            .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
             .expect("the worker reached the prompt");
         let (done, finished) = std::sync::mpsc::channel();
         let ui = {
@@ -533,7 +558,7 @@ mod tests {
                 let _ = done.send((state, presence));
             })
         };
-        let answered = finished.recv_timeout(std::time::Duration::from_secs(2));
+        let answered = finished.recv_timeout(crate::service::work_queue::JOB_DEADLINE);
         release.send(()).unwrap();
         assert_eq!(worker.join().unwrap().as_deref(), Some("secret"));
         ui.join().unwrap();

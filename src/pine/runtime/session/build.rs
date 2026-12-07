@@ -2,6 +2,7 @@
 //! builtin names the script declares itself, and the state before the first bar.
 
 use std::collections::{HashMap, HashSet};
+use std::time::Instant;
 
 use super::{DEFAULT_MINTICK, STRATEGY_SERIES, Session};
 use crate::pine::Limits;
@@ -14,8 +15,9 @@ use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::support::{LibraryLinkage, SecurityDataProvider};
 use crate::pine::runtime::types::RuntimeFunction;
 use crate::pine::strategy::broker::Broker;
-use crate::pine::syntax::ast::{Expression, Statement};
+use crate::pine::syntax::ast::{DeclarationMode, Expression, Statement};
 use crate::pine::syntax::rename;
+use crate::pine::syntax::traversal::for_each_statement_mut;
 use degenview_market_core::market::bucket::Grid;
 
 impl Session {
@@ -41,6 +43,8 @@ impl Session {
             max_boxes: program.declaration.max_boxes_count,
             max_polylines: program.declaration.max_polylines_count,
         };
+        let mut loop_initialized = FastMap::default();
+        loop_initializers(&mut program, &mut loop_initialized);
         let mut functions = FastMap::default();
         let mut callables = Vec::new();
         let mut methods: FastMap<String, Vec<RuntimeFunction>> = FastMap::default();
@@ -60,9 +64,10 @@ impl Session {
                     name,
                     parameters,
                     body,
+                    blank,
                     ..
                 } => {
-                    let function = RuntimeFunction::new(
+                    let mut function = RuntimeFunction::new(
                         parameters
                             .iter()
                             .map(|p| linkage.canonical(p, "", &HashSet::new()))
@@ -70,6 +75,7 @@ impl Session {
                         body.clone(),
                         statement.range().start.offset,
                     );
+                    function.blank = *blank;
                     callables.push(function.clone());
                     if let Some(previous) = functions.insert(name.clone(), function.clone()) {
                         let known: &mut Vec<RuntimeFunction> =
@@ -86,7 +92,20 @@ impl Session {
                 _ => {}
             }
         }
-        let shadowing_builtins = declared_builtin_names(&program.statements);
+        let declared_builtins = declared_builtin_names(&program.statements);
+        // A library's functions are keyed `"<library>::<name>"`.
+        let builtin_named = functions
+            .keys()
+            .map(String::as_str)
+            .chain(
+                linkage
+                    .functions
+                    .keys()
+                    .map(|key| key.rsplit("::").next().unwrap_or(key)),
+            )
+            .filter(|name| crate::pine::compiler::symbol_catalog::is_function(name))
+            .map(str::to_owned)
+            .collect();
         // Over the script's types and the imported ones, which are keyed `"<library>::<Name>"` here
         // and on the objects built from them.
         let varip_fields: Vec<(String, Vec<String>)> = types
@@ -102,7 +121,7 @@ impl Session {
             })
             .collect();
         let history_builtins =
-            history_builtin_names(&program.statements, &linkage, &shadowing_builtins);
+            history_builtin_names(&program.statements, &linkage, &declared_builtins);
         let security_slices = security_slice::build(&program.statements);
         let reclaim = Reclaimer::new(&program);
         // A call a script skips is replayed from the log (`request.security`), and a stock's periods
@@ -135,6 +154,7 @@ impl Session {
             limits,
             symbol,
             callables,
+            builtin_named,
             functions: functions
                 .into_iter()
                 .chain(linkage.functions.clone())
@@ -183,7 +203,10 @@ impl Session {
             reclaim,
             intrabar: FastMap::default(),
             intrabar_objects: Vec::new(),
+            request_carried: FastMap::default(),
+            request_path: Vec::new(),
             intrabar_key: String::new(),
+            slice_claims: Default::default(),
             halted: None,
             bulk_replay: false,
             varip_fields,
@@ -192,7 +215,6 @@ impl Session {
             security_slices,
             theme: crate::pine::compiler::program::ChartTheme::DARK,
             security_depth: 0,
-            shadowing_builtins,
             history_builtins,
             #[cfg(any(test, feature = "corpus"))]
             ignore_routes: false,
@@ -200,6 +222,7 @@ impl Session {
             last_bar_time: None,
             first_bar_time: None,
             history_end: None,
+            history_close: None,
             now_ms: None,
             visible_range,
             last_committed_open_time: None,
@@ -219,11 +242,15 @@ impl Session {
             chart_bar_seconds: None,
             alert_mode: false,
             fixed_bar_seconds: None,
-            configured_bar_seconds: None,
+            configured_timeframe: None,
             drawing_limits,
             supplied_mintick,
             deadline_at: None,
+            clock: Instant::now,
             cancellation: None,
+            leaving: None,
+            first_pass: None,
+            loop_initialized,
             hooks: None,
         };
         session.working = session.fresh_state();
@@ -239,9 +266,8 @@ impl Session {
                 .unwrap_or_default(),
         );
         // The trading days the risk rules count are the exchange's.
-        broker.zone = Some(
-            crate::pine::time::trading_session::MarketSessions::for_kind(&self.symbol.kind).zone(),
-        );
+        broker.zone =
+            Some(crate::pine::time::trading_session::MarketSessions::of(&self.symbol).zone());
         RuntimeState {
             broker,
             ..RuntimeState::before_first_bar()
@@ -289,6 +315,32 @@ fn input_variables(statements: &[Statement], sites: &HashSet<usize>) -> HashSet<
     variables
 }
 
+/// Collects the names of `program` and its libraries that `var x = for …` (or `while`, `for … in`)
+/// declares, with where each such loop starts.
+fn loop_initializers(program: &mut CompiledProgram, found: &mut FastMap<String, Vec<usize>>) {
+    for_each_statement_mut(&mut program.statements, &mut |statement| {
+        if let Statement::Declaration {
+            name,
+            mode,
+            value: Expression::Statement(held, _),
+            ..
+        } = statement
+            && *mode != DeclarationMode::Ordinary
+            && held.is_loop()
+        {
+            found
+                .entry(name.clone())
+                .or_default()
+                .push(held.range().start.offset);
+        }
+    });
+    for import in &mut program.imports {
+        if let Some(library) = &mut import.library {
+            loop_initializers(library, found);
+        }
+    }
+}
+
 /// The builtin variable names (`low`, `time`) that `statements` declare anew anywhere: a global, a
 /// local, a loop counter or a tuple element.
 fn declared_builtin_names(statements: &[Statement]) -> Vec<String> {
@@ -314,7 +366,7 @@ fn declared_builtin_names(statements: &[Statement]) -> Vec<String> {
                     found.push(name.to_owned());
                 }
             }
-            for block in crate::pine::syntax::traversal::nested_blocks(statement) {
+            for block in crate::pine::syntax::traversal::blocks_within(statement) {
                 visit(block, found);
             }
         }

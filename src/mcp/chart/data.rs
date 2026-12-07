@@ -11,11 +11,13 @@ use crate::mcp::chart::drawings::{
 };
 use crate::mcp::types::{
     CandleRange, CandleRow, CandleSummary, CandlesResult, DrawingAnchorInfo, DrawingInfo,
-    DrawingStyleInfo, DrawingsResult,
+    DrawingStyleInfo, DrawingSync, DrawingsResult,
 };
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::DrawingStyle;
+use crate::model::drawings::synced::{END_ID, FIRST_ID, Reach};
 use crate::model::{Anchor, ChartType, Drawing, DrawingCommand, Tool};
+use degenview_market_core::Timeframe;
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::{InstrumentId, Kline};
 
@@ -50,7 +52,7 @@ pub struct CandleMeta {
     pub workspace_id: u64,
     pub chart_id: u64,
     pub instrument: InstrumentId,
-    /// The workspace timeframe's label (`1D`).
+    /// This chart's timeframe label (`1D`).
     pub timeframe: String,
     pub chart_type: ChartType,
     /// Whether the market can serve older history than the chart holds.
@@ -58,6 +60,16 @@ pub struct CandleMeta {
     /// The replay position, when replay hides the bars after it.
     pub replay_ms: Option<i64>,
     pub now_ms: i64,
+}
+
+impl CandleMeta {
+    /// The market time the candles have reached by `now_ms`
+    /// ([`DataSource::market_time_ms`](degenview_market_core::DataSource::market_time_ms)).
+    pub fn market_time_ms(&self) -> i64 {
+        self.instrument
+            .source
+            .market_time_ms(&self.instrument.symbol, self.now_ms)
+    }
 }
 
 /// Whether the chart draws bars built from the candles (Heikin Ashi, Renko, …) rather than the
@@ -88,7 +100,12 @@ pub fn candles_result(
     });
     let start = end.saturating_sub(limit);
     let page = &candles[start..end];
-    let provides_volume = meta.instrument.source.provides_volume();
+    // The label is the app's own; one that does not read as a timeframe is taken for days.
+    let timeframe = Timeframe::parse(&meta.timeframe).unwrap_or(Timeframe::DAY_1);
+    let provides_volume = meta
+        .instrument
+        .source
+        .provides_volume(&meta.instrument.symbol, timeframe);
     let bars: Vec<CandleRow> = page
         .iter()
         .map(|bar| {
@@ -151,7 +168,9 @@ pub fn candles_result(
         has_older_loaded: start > 0,
         older_history_available: meta.older_supported,
         last_bar_forming: end == candles.len()
-            && page.last().is_some_and(|bar| bar.close_time > meta.now_ms),
+            && page
+                .last()
+                .is_some_and(|bar| bar.close_time > meta.market_time_ms()),
         notes,
         bars,
     }
@@ -227,6 +246,11 @@ pub fn drawing_info(drawing: &Drawing) -> Option<DrawingInfo> {
             .map(str::to_owned),
         locked: drawing.locked(),
         hidden: drawing.hidden(),
+        sync: match drawing.filing().and_then(|filing| filing.reach) {
+            None => DrawingSync::NoSync,
+            Some(Reach::Layout) => DrawingSync::Layout,
+            Some(Reach::Global) => DrawingSync::Global,
+        },
         editable: mcp_tool(Some(tool)).is_some() && !drawing.locked(),
     })
 }
@@ -375,10 +399,18 @@ fn check_extent(tool: McpDrawingTool, points: &[Anchor]) -> Result<(), McpError>
 /// The id a new drawing takes: the chart's counter, or past the highest id already stored
 /// (rows this version cannot read included), whichever is larger. The counter normally leads, but
 /// an id must never repeat, so the drawings are the final word.
+///
+/// Shared drawings are numbered apart and at random: a counter in their range is a fresh one, and
+/// their ids say nothing about the chart's own.
 pub fn next_free_id(drawings: &[Drawing], counter: u64) -> u64 {
+    if (FIRST_ID..END_ID).contains(&counter) {
+        return counter;
+    }
     drawings
         .iter()
-        .map(|drawing| drawing.stored_id().saturating_add(1))
+        .map(Drawing::stored_id)
+        .filter(|id| !(FIRST_ID..END_ID).contains(id))
+        .map(|id| id.saturating_add(1))
         .fold(counter.max(1), u64::max)
 }
 
@@ -654,6 +686,20 @@ mod tests {
         assert_eq!(candles_result(&m, &data, 0, None).count, 1);
     }
 
+    /// Ten minutes after a late market's bar closed by the clock, its values are still coming.
+    #[test]
+    fn a_late_markets_last_bar_is_still_forming_after_its_close() {
+        let data = bars(4);
+        let closed = data.last().expect("a bar").close_time;
+        let after = |symbol: &str| CandleMeta {
+            instrument: InstrumentId::new(DataSource::Yahoo, symbol),
+            now_ms: closed + 600_000,
+            ..meta(DataSource::Yahoo, ChartType::Candles)
+        };
+        assert!(candles_result(&after("^VIX"), &data, 10, None).last_bar_forming);
+        assert!(!candles_result(&after("^GSPC"), &data, 10, None).last_bar_forming);
+    }
+
     #[test]
     fn the_forming_bar_is_only_flagged_on_the_newest_page() {
         let mut data = bars(4);
@@ -918,6 +964,11 @@ mod tests {
         // The counter has fallen behind the stored ids: the drawings win.
         assert_eq!(next_free_id(&drawings, 2), 13);
         assert_eq!(next_free_id(&drawings, 40), 40);
+        // A shared drawing on the chart says nothing about the chart's own ids, and a counter
+        // among the shared ids is a fresh one.
+        let drawings = vec![line(7, false), line(FIRST_ID + 5, false)];
+        assert_eq!(next_free_id(&drawings, 2), 8);
+        assert_eq!(next_free_id(&drawings, FIRST_ID + 90), FIRST_ID + 90);
     }
 
     #[test]

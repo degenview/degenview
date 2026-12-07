@@ -4,9 +4,13 @@
 //! reach outside the settings it owns (notifications, login items, alert reference bookkeeping) are
 //! handed back to the caller.
 
+pub mod graphics;
+
+use crate::graphics::prefs::{BackendChoice, GraphicsPrefs};
 use crate::i18n::tr;
 use crate::model::alert::{AlertNotificationSettings, AlertRuntimeHealth};
 use crate::model::webhook::{EndpointId, WebhookDeliveryResult, WebhookEndpoint};
+use crate::service::archive;
 use crate::service::cache::control;
 use crate::service::cache::disk::{CacheStats, ClearOutcome};
 use crate::service::fundamentals;
@@ -19,9 +23,11 @@ use crate::service::work_queue::{self, Pending};
 use crate::store::Store;
 use crate::store::frame_cache::ChangeCached;
 use crate::ui::settings::card::StatusMessage;
+use crate::ui::settings::graphics::GraphicsAction;
 use crate::ui::settings::network::NetworkAction;
 use crate::ui::settings::snapshots::SnapshotsAction;
 use crate::ui::settings::storage::StorageAction;
+use crate::ui::settings::tiingo::{History, TiingoAction};
 use crate::ui::settings::window::{SettingsAction, SettingsInput, SettingsState};
 use crate::ui::webhook::settings::{WebhookSettingsAction, WebhookSettingsInput};
 use eframe::egui;
@@ -43,12 +49,27 @@ pub enum SettingsHostAction {
     QuitForUpdate,
     /// Quit and open the app again, for a choice that only applies at startup (the language).
     Restart,
+    /// Graphics prefs were saved; the app applies the surface on its next frame.
+    ApplyGraphics(GraphicsPrefs),
 }
 
 /// What the Storage page's background work reports back, on the UI thread's next frame.
 enum StorageEvent {
     Stats(CacheStats),
     Cleared(ClearOutcome),
+}
+
+/// How deleting Tiingo's history ended, for the UI thread's next frame.
+struct TiingoDeletion {
+    sender: mpsc::Sender<Result<(), archive::DeleteError>>,
+    receiver: Receiver<Result<(), archive::DeleteError>>,
+}
+
+impl Default for TiingoDeletion {
+    fn default() -> Self {
+        let (sender, receiver) = mpsc::channel();
+        Self { sender, receiver }
+    }
 }
 
 struct StorageEvents {
@@ -81,10 +102,17 @@ pub struct SettingsHost {
     network_config: ChangeCached<ProxyConfig>,
     /// The saved SEC contact address, read again only after a write.
     sec_contact: ChangeCached<String>,
+    /// The `graphics.prefs` setting the Graphics page shows, read again only after a write.
+    graphics_prefs: ChangeCached<GraphicsPrefs>,
+    /// The GPU and API this launch runs on, and the API choice it started with (set by the app).
+    graphics_adapter: String,
+    graphics_active_backend: String,
+    graphics_started_with: BackendChoice,
     /// When the snapshot choices were last read again, for what iCloud Sync applied meanwhile.
     snapshots_read_at: Option<std::time::Instant>,
     state: SettingsState,
     storage_events: StorageEvents,
+    tiingo_deletion: TiingoDeletion,
     /// Shared with the jobs that run Test, so a slow endpoint never blocks the UI.
     secrets: Arc<KeychainWebhookSecretStore>,
     transport: Arc<UreqTransport>,
@@ -105,6 +133,19 @@ impl SettingsHost {
             tab_titles,
             ..Self::default()
         }
+    }
+
+    /// Fills the Graphics page's "This computer" lines from the adapter chosen at start, and
+    /// records which API choice this launch started with (the page says when a change needs a restart).
+    pub fn set_graphics_info(
+        &mut self,
+        adapter: impl Into<String>,
+        active_backend: impl Into<String>,
+        started_with: BackendChoice,
+    ) {
+        self.graphics_adapter = adapter.into();
+        self.graphics_active_backend = active_backend.into();
+        self.graphics_started_with = started_with;
     }
 
     pub fn is_open(&self) -> bool {
@@ -130,6 +171,12 @@ impl SettingsHost {
     /// Opens Settings on the Oanda page (the symbol picker's "Set up Oanda" notice).
     pub fn open_oanda(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Oanda;
+        self.open = true;
+    }
+
+    /// Opens Settings on the Tiingo page (the symbol picker's "Set up Tiingo" notice).
+    pub fn open_tiingo(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::Tiingo;
         self.open = true;
     }
 
@@ -188,6 +235,7 @@ impl SettingsHost {
         }
         self.collect_test_results(ctx);
         self.collect_storage_events();
+        self.collect_tiingo_deletion(store);
         let mut out = Vec::new();
         // The page fills the native Settings window itself: no egui window inside it, which
         // drew a second title bar and let the page be dragged around within its own window.
@@ -219,6 +267,9 @@ impl SettingsHost {
                 .setting::<String>(fundamentals::CONTACT_KEY)
                 .unwrap_or_default()
         });
+        let graphics_prefs = *self
+            .graphics_prefs
+            .get(store.change_stamp(), || graphics::load(store));
         let proxy_status = proxy::status();
         self.collect_network();
         let input = SettingsInput {
@@ -241,6 +292,12 @@ impl SettingsHost {
                 config: &network_config,
                 status: &proxy_status,
             },
+            graphics: crate::ui::settings::graphics::GraphicsInput {
+                prefs: graphics_prefs,
+                adapter: &self.graphics_adapter,
+                active_backend: &self.graphics_active_backend,
+                started_with: self.graphics_started_with,
+            },
             sec_contact: &sec_contact,
             updates,
             sync,
@@ -256,8 +313,10 @@ impl SettingsHost {
                     self.apply_webhook(action, store, &endpoints, now_ms, &mut out);
                 }
                 SettingsAction::Storage(action) => self.apply_storage(action, ctx),
+                SettingsAction::Tiingo(action) => self.apply_tiingo(action, store, ctx),
                 SettingsAction::Snapshots(action) => self.apply_snapshots(action, store),
                 SettingsAction::Network(action) => self.apply_network(action, store, ctx),
+                SettingsAction::Graphics(action) => self.apply_graphics(action, store, &mut out),
                 SettingsAction::SetSecContact(contact) => {
                     self.state.sec_edgar.status =
                         match store.set_setting(fundamentals::CONTACT_KEY, &contact) {
@@ -337,6 +396,26 @@ impl SettingsHost {
             }
         }
         out
+    }
+
+    /// Saves graphics prefs and asks the app to apply the surface on its next frame.
+    fn apply_graphics(
+        &mut self,
+        action: GraphicsAction,
+        store: &Store,
+        out: &mut Vec<SettingsHostAction>,
+    ) {
+        let GraphicsAction::Save(prefs) = action;
+        if let Err(error) = graphics::save(store, prefs) {
+            self.state.graphics.status = Some(StatusMessage::error(tr!(
+                "Could not save the settings: {error}",
+                error = error
+            )));
+            return;
+        }
+        self.state.graphics.status = None;
+        self.graphics_prefs = ChangeCached::default();
+        out.push(SettingsHostAction::ApplyGraphics(prefs));
     }
 
     /// Saves the proxy setting and hands it to the proxy worker, which applies it whether or not
@@ -490,6 +569,56 @@ impl SettingsHost {
                 repaint.request_repaint();
             }),
         }
+    }
+
+    fn collect_tiingo_deletion(&mut self, store: &Store) {
+        while let Ok(result) = self.tiingo_deletion.receiver.try_recv() {
+            self.state.tiingo.deleting = false;
+            self.state.tiingo.error = result.err().map(|error| match error {
+                archive::DeleteError::Delete(error) => {
+                    tr!("The history could not be deleted: {error}", error = error)
+                }
+                archive::DeleteError::Compact(error) => tr!(
+                    "The history was deleted, but its file could not be made smaller: {error}",
+                    error = error
+                ),
+            });
+            self.read_tiingo_history(store);
+        }
+    }
+
+    fn apply_tiingo(&mut self, action: TiingoAction, store: &Store, ctx: &egui::Context) {
+        match action {
+            TiingoAction::Refresh => {}
+            TiingoAction::SetBackground(on) => {
+                // The switch shows what is read back, so a write that failed puts it back.
+                if let Err(error) = store.set_setting(archive::SETTING_KEY, &on) {
+                    eprintln!("DegenView: could not save the Tiingo download switch: {error}");
+                } else {
+                    archive::set_enabled(on);
+                }
+            }
+            TiingoAction::Delete => {
+                // Rewriting a large file takes a while: off the UI thread.
+                let sender = self.tiingo_deletion.sender.clone();
+                let repaint = ctx.clone();
+                archive::delete_history_in_background(move |result| {
+                    let _ = sender.send(result);
+                    repaint.request_repaint();
+                });
+            }
+        }
+        self.read_tiingo_history(store);
+    }
+
+    fn read_tiingo_history(&mut self, store: &Store) {
+        self.state.tiingo.history = Some(History {
+            background: store.setting(archive::SETTING_KEY).unwrap_or(false),
+            location: crate::service::candle_archive_path()
+                .map(|path| path.display().to_string())
+                .unwrap_or_default(),
+            bytes: archive::bytes_on_disk(),
+        });
     }
 
     fn apply_webhook(

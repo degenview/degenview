@@ -1,3 +1,5 @@
+use crate::model::indicators::IndicatorConfig;
+use crate::model::pine::instance::PineInstance;
 use degenview_market_core::{DataSource, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -80,11 +82,14 @@ impl ChartColumn {
 }
 
 /// The per-chart configuration that participates in a layout fingerprint.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct ChartConfig {
     pub id: u64,
     pub symbol: String,
     pub source: DataSource,
+    /// The chart's own timeframe while the layout's are unlinked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeframe: Option<Timeframe>,
     #[serde(default)]
     pub scale_mode: crate::model::chart::price_scale::PriceScaleMode,
     #[serde(default)]
@@ -98,11 +103,39 @@ pub struct ChartConfig {
         skip_serializing_if = "crate::model::overlay::OverlayList::is_empty"
     )]
     pub overlays: crate::model::overlay::OverlayList,
+    /// The indicators and scripts on the chart. Every fingerprint a tab takes has them; `None`
+    /// only in a base the session stored with a build that did not compare them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub studies: Option<ChartStudies>,
+}
+
+/// The built-in indicators and Pine scripts on a chart, as a layout's fingerprint compares them.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct ChartStudies {
+    /// The built-in indicators and which of them are hidden.
+    pub indicators: IndicatorConfig,
+    /// The scripts in their draw order, without their pane layouts
+    /// ([`PineInstance::without_pane_layout`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scripts: Vec<PineInstance>,
+}
+
+impl ChartStudies {
+    pub fn new(indicators: IndicatorConfig, scripts: &[PineInstance]) -> Self {
+        Self {
+            indicators,
+            scripts: scripts
+                .iter()
+                .map(PineInstance::without_pane_layout)
+                .collect(),
+        }
+    }
 }
 
 /// The part of a workspace a saved layout owns, reduced to what decides
-/// "has this changed?". Zoom, focus, and watchlist edits are excluded.
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+/// "has this changed?". Zoom, pane heights and folding, focus, and watchlist edits are excluded;
+/// drawings are compared apart, chart by chart.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct LayoutSnapshot {
     pub timeframe: Timeframe,
     pub configs: Vec<ChartConfig>,
@@ -189,23 +222,29 @@ mod tests {
                     id: 1,
                     symbol: "BTCUSDT".into(),
                     source: DataSource::Binance,
+                    timeframe: None,
                     scale_mode: Default::default(),
                     appearance: crate::model::ChartAppearance::default(),
                     card: None,
                     overlays: Default::default(),
+                    studies: None,
                 },
                 ChartConfig {
                     id: 2,
                     symbol: "ETHUSDT".into(),
                     source: DataSource::Binance,
+                    timeframe: None,
                     scale_mode: crate::model::chart::price_scale::PriceScaleMode::Logarithmic,
                     appearance: crate::model::ChartAppearance::default(),
                     card: None,
                     overlays: Default::default(),
+                    studies: None,
                 },
             ],
             columns: vec![vec![1], vec![2]],
             sync: crate::model::ChartSyncSettings {
+                timeframe: true,
+                relinked: false,
                 horizontal_position: true,
                 horizontal_zoom: true,
             },
@@ -223,10 +262,12 @@ mod tests {
                 id: 1,
                 symbol: "BTCUSDT".into(),
                 source: DataSource::Binance,
+                timeframe: None,
                 scale_mode: Default::default(),
                 appearance: crate::model::ChartAppearance::default(),
                 card: None,
                 overlays: Default::default(),
+                studies: None,
             }],
             columns: vec![vec![1]],
             sync: Default::default(),

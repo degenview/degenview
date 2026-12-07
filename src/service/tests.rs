@@ -6,8 +6,8 @@ use crate::service::{
     supports_trending, trending, venues,
 };
 use DataSource::{
-    Alpaca, Binance, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase, DexScreener, Gate, Kalshi,
-    Kraken, Mexc, Oanda, Okx, Polymarket,
+    Alpaca, Binance, Bitget, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase,
+    DexScreener, Gate, Hyperliquid, Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo, Yahoo,
 };
 use degenview_market::error::ErrorKind;
 use degenview_market::venue::Venue;
@@ -64,11 +64,25 @@ fn a_listing_streams_its_candles_only_where_its_venue_follows_that_market() {
 
 #[test]
 fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_hand() {
-    // The hand list: every exchange, Kraken once (it holds 720 candles), and GeckoTerminal's
+    // The hand list: every exchange and Tiingo's archive, Kraken once (it holds 720 candles), and GeckoTerminal's
     // pools while a page of the base candles is short of its 180 days (from 1m up to the 8h
     // folded from 4h; no seconds, and 12h and longer are first-fetch cap); no line chart.
     let exchanges = [
-        Binance, Coinbase, Okx, Kraken, Bybit, Gate, Mexc, Bitvavo, Alpaca, Oanda,
+        Binance,
+        Coinbase,
+        Okx,
+        Kraken,
+        Bybit,
+        Bitget,
+        Gate,
+        Mexc,
+        Bitvavo,
+        Bitstamp,
+        Hyperliquid,
+        Alpaca,
+        Yahoo,
+        Oanda,
+        Tiingo,
     ];
     let pools = [
         Timeframe::MINUTE_1,

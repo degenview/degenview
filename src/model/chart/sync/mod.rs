@@ -30,28 +30,60 @@
 //!
 //! Vertical state is not described by a [`HorizontalChange`], so it cannot be carried over.
 
-use crate::model::chart::viewport::HorizontalViewport;
-use degenview_market_core::Kline;
+use crate::model::chart::viewport::{BarAxis, BarWidths, HorizontalViewport};
+use degenview_market_core::market::bucket::{Calendar, Grid};
+use degenview_market_core::market::session::{self, forex};
+use degenview_market_core::{Kline, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// Which parts of horizontal navigation the charts of a workspace share. Saved with the layout.
+/// What the charts of a workspace share: the timeframe and the parts of horizontal navigation.
+/// Saved with the layout.
 ///
 /// Charts are linked in both ways unless the user unlinks them: a layout saved before this
 /// existed, or one that never chose, opens linked. A chart is only ever moved by navigating
 /// another one, so linking costs nothing until the user pans or zooms.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ChartSyncSettings {
+    /// Every chart is on the same timeframe. Off, each chart can be given its own. Written only
+    /// while off, so a layout that never used it is the row older builds write.
+    #[serde(skip_serializing_if = "Clone::clone")]
+    pub timeframe: bool,
+    /// The timeframes were unlinked once and linked again. It tells a row linked on purpose from
+    /// one an older build stripped (`store::chart::kept_timeframes`); no part of equality.
+    #[serde(
+        rename = "timeframe_relinked",
+        skip_serializing_if = "std::ops::Not::not"
+    )]
+    pub relinked: bool,
     /// Panning one chart moves the others to the same point in time.
     pub horizontal_position: bool,
     /// Zooming one chart adjusts the others.
     pub horizontal_zoom: bool,
 }
 
+impl PartialEq for ChartSyncSettings {
+    fn eq(&self, other: &Self) -> bool {
+        (
+            self.timeframe,
+            self.horizontal_position,
+            self.horizontal_zoom,
+        ) == (
+            other.timeframe,
+            other.horizontal_position,
+            other.horizontal_zoom,
+        )
+    }
+}
+
+impl Eq for ChartSyncSettings {}
+
 impl Default for ChartSyncSettings {
     fn default() -> Self {
         Self {
+            timeframe: true,
+            relinked: false,
             horizontal_position: true,
             horizontal_zoom: true,
         }
@@ -59,20 +91,62 @@ impl Default for ChartSyncSettings {
 }
 
 impl ChartSyncSettings {
-    /// Every chart navigates alone.
+    /// Every chart navigates alone, on the tab's one timeframe.
     #[cfg(test)]
     pub const UNLINKED: Self = Self {
+        timeframe: true,
+        relinked: false,
         horizontal_position: false,
         horizontal_zoom: false,
     };
 
-    /// Whether anything is linked.
+    /// Whether any navigation is linked.
     pub fn is_linked(&self) -> bool {
         self.horizontal_position || self.horizontal_zoom
     }
 }
 
 // MARK: Time
+
+/// The share of the first slot past the newest bar that holds the closed time before it.
+const SHUT: f64 = 0.01;
+
+/// Slots past the newest bar that are counted bar by bar: more than any chart can show. Further
+/// out, where only a broken time lies, slots last as long as the newest bar.
+const FARTHEST: f64 = 100_000.0;
+
+/// The time a bar covers, in milliseconds since the epoch: what a pointer on one chart shares with
+/// the others. A bar of a day or longer covers the calendar day, week, month or year its first
+/// trading date is in, midnight to midnight UTC, whatever hour its provider stamps it at; a shorter
+/// one the length of its timeframe from its open, cut where its session ends or the next bar opens.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarPeriod {
+    pub from: i64,
+    pub until: i64,
+    /// Whether these are dates (a bar of a day or longer) and not hours: a chart of dates matches
+    /// dates, whatever hour its own days begin.
+    pub dated: bool,
+    /// When the bar first trades: a stock's session open, a currency day's the evening before,
+    /// else `from`. A chart of hours marks the bar it has there.
+    pub opens: i64,
+}
+
+impl BarPeriod {
+    /// How much of `self` lies within `other`, in milliseconds.
+    fn shared_with(self, other: Self) -> i64 {
+        self.until
+            .min(other.until)
+            .saturating_sub(self.from.max(other.from))
+            .max(0)
+    }
+}
+
+const DAY_MS: i64 = 86_400_000;
+
+/// A bar of a day or longer is stamped anywhere from the evening before its first date (a currency
+/// day opens at 17:00 New York) to that date's session open: this much later, every stamp is on
+/// the date.
+const STAMP_TO_DATE_MS: i64 = 7 * 3_600_000;
 
 /// A chart's bars as a time scale.
 ///
@@ -82,17 +156,108 @@ impl ChartSyncSettings {
 /// at the length of the first or last bar, which is what empty space on a chart means: no bars
 /// are invented, only a position in time.
 ///
+/// Past the newest bar a series with a calendar ([`Self::counted_by`]) continues on it instead,
+/// as the time axis names those slots: each is the bar still to come there, and reaches to the one
+/// after it, as it will once both are in. The newest bar's own end stays where it is, so charts of
+/// any timeframe agree on "now". Closed time from there to the first bar to come is squeezed into
+/// the first [`SHUT`] of that bar's slot: it takes no room to speak of, yet a time in it is a place
+/// of its own, past the newest bar and not at it.
+///
 /// A bar lasts from its open to its close. Providers whose bars are points (a prediction market's
 /// price, a raw pool trade) close the instant they open; such a bar lasts as long as the spacing
 /// to its neighbour, so empty space past either end is not a millisecond per slot.
 #[derive(Clone, Copy, Debug)]
 pub struct TimeAxis<'a> {
     bars: &'a [Kline],
+    calendar: Option<Calendar>,
+    /// The bars' length, where they are candles of one.
+    timeframe: Option<Timeframe>,
+    /// The longest a line's point lasts: the spacing it was asked for.
+    step: Option<i64>,
+    /// Uneven slots (Volume Candles): how many bars a viewport's slot widths hold.
+    widths: Option<&'a BarWidths>,
+    /// The free slots the chart keeps past the newest bar. Over uneven slots, which bars they
+    /// lie on once scrolled back decides where the bars in view end.
+    reserved: usize,
 }
 
 impl<'a> TimeAxis<'a> {
     pub fn new(bars: &'a [Kline]) -> Self {
-        Self { bars }
+        Self {
+            bars,
+            calendar: None,
+            timeframe: None,
+            step: None,
+            widths: None,
+            reserved: 0,
+        }
+    }
+
+    /// The same scale, drawn in slots as wide as `widths` says, `reserved` of them kept free
+    /// past the newest bar.
+    pub fn weighted(self, widths: Option<&'a BarWidths>, reserved: usize) -> Self {
+        Self {
+            widths,
+            reserved,
+            ..self
+        }
+    }
+
+    /// The bars a viewport of this chart looks at.
+    fn bar_axis(&self) -> BarAxis<'a> {
+        BarAxis::new(self.bars.len(), self.reserved, self.widths)
+    }
+
+    /// The slot coordinates `view`'s bars lie between: the plot, less the free slots' width at
+    /// its right.
+    fn slots_of(&self, view: &HorizontalViewport) -> (f64, f64) {
+        if self.widths.is_none() {
+            let right = self.bars.len() as f64 - view.right_offset;
+            return (right - view.visible as f64, right);
+        }
+        let axis = self.bar_axis();
+        let right = axis.right_edge(view.right_offset) - axis.reserved as f64;
+        (
+            axis.slot_at(right - view.visible as f64),
+            axis.slot_at(right),
+        )
+    }
+
+    /// The offset that puts the slot coordinate `right` where [`Self::slots_of`] ends.
+    fn offset_showing(&self, right: f64) -> f64 {
+        if self.widths.is_none() {
+            return self.bars.len() as f64 - right;
+        }
+        let axis = self.bar_axis();
+        axis.offset_at(axis.units_at(right) + axis.reserved as f64)
+    }
+
+    /// The same scale, for candles of this length. Not for a line whose points merely follow a
+    /// timeframe (a prediction market): see [`Self::of_points`].
+    pub fn of_length(self, timeframe: Option<Timeframe>) -> Self {
+        Self { timeframe, ..self }
+    }
+
+    /// The same scale, for a line whose points were asked for `every` so often: stamped when they
+    /// were taken and not on a boundary, and none lasting longer than that, so a gap in the line
+    /// is not read as one long point.
+    pub fn of_points(self, every: Option<Timeframe>) -> Self {
+        Self {
+            step: every.map(Timeframe::nominal_ms),
+            ..self
+        }
+    }
+
+    /// The same scale, with the bars to come counted by the series' calendar.
+    pub fn counted_by(self, calendar: Option<Calendar>) -> Self {
+        let timeframe = self
+            .timeframe
+            .or(calendar.map(|calendar| calendar.timeframe));
+        Self {
+            calendar,
+            timeframe,
+            ..self
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -104,7 +269,15 @@ impl<'a> TimeAxis<'a> {
         match self.bars.get(index) {
             Some(bar) => bar.open_time as f64,
             None => self.bars.len().checked_sub(1).map_or(0.0, |last| {
-                self.bars[last].open_time as f64 + self.span(last)
+                let bar = &self.bars[last];
+                match self.calendar {
+                    // A bar that closes as it opens still lasts one bar of its calendar: the
+                    // spacing from the bar before may be a whole weekend.
+                    Some(calendar) if bar.close_time <= bar.open_time => {
+                        calendar.after(bar.open_time, 1.0) as f64
+                    }
+                    _ => bar.open_time as f64 + self.span(last),
+                }
             }),
         }
     }
@@ -126,6 +299,282 @@ impl<'a> TimeAxis<'a> {
         spacing.max(1) as f64
     }
 
+    /// Where the slot `ahead` places past the newest bar begins, by the series' calendar: the open
+    /// of the bar to come there.
+    fn coming(&self, calendar: Calendar, ahead: f64) -> f64 {
+        let newest = self.bars[self.bars.len() - 1].open_time;
+        (calendar.after(newest, ahead + 1.0) as f64).max(self.edge(self.bars.len()))
+    }
+
+    /// The time `ahead` slots past the end of the newest bar, by the calendar.
+    fn time_ahead(&self, calendar: Calendar, ahead: f64) -> f64 {
+        if ahead > FARTHEST {
+            let past = (ahead - FARTHEST) * self.span(self.bars.len() - 1);
+            return self.coming(calendar, FARTHEST) + past;
+        }
+        let slot = ahead.floor();
+        let (from, to) = (
+            self.coming(calendar, slot),
+            self.coming(calendar, slot + 1.0),
+        );
+        let end = self.edge(self.bars.len());
+        if slot > 0.0 {
+            from + (to - from) * (ahead - slot)
+        } else if from <= end {
+            end + (to - end) * ahead
+        } else if ahead <= SHUT {
+            end + (from - end) * (ahead / SHUT)
+        } else {
+            from + (to - from) * ((ahead - SHUT) / (1.0 - SHUT))
+        }
+    }
+
+    /// The inverse of [`Self::time_ahead`], for a `time` past the newest bar's end.
+    fn slots_ahead(&self, calendar: Calendar, time: f64) -> f64 {
+        let newest = self.bars[self.bars.len() - 1].open_time;
+        let end = self.edge(self.bars.len());
+        // No slot is shorter than half the timeframe's own length, so a time nearer than this is
+        // within the counted slots without asking where they stop.
+        if time - end > FARTHEST * calendar.timeframe.nominal_ms() as f64 / 2.0 {
+            let far = self.coming(calendar, FARTHEST);
+            if time >= far {
+                return FARTHEST + (time - far) / self.span(self.bars.len() - 1);
+            }
+        }
+        let (open, next) = (self.coming(calendar, 0.0), self.coming(calendar, 1.0));
+        if time < open {
+            return SHUT * (time - end) / (open - end);
+        }
+        if time < next {
+            return if open <= end {
+                (time - end) / (next - end)
+            } else {
+                SHUT + (1.0 - SHUT) * (time - open) / (next - open)
+            };
+        }
+        // The count by the calendar, where closed time counts as the bar that follows it, is at
+        // most a slot or two past the one that holds `time`.
+        let mut slot = (calendar.steps(newest, time as i64).floor() - 1.0).clamp(1.0, FARTHEST);
+        while slot > 1.0 && self.coming(calendar, slot) > time {
+            slot -= 1.0;
+        }
+        while slot < FARTHEST && self.coming(calendar, slot + 1.0) <= time {
+            slot += 1.0;
+        }
+        let (from, to) = (
+            self.coming(calendar, slot),
+            self.coming(calendar, slot + 1.0),
+        );
+        slot + (time - from) / (to - from)
+    }
+
+    /// Whether the bars are dates (a day or longer) and not spans of hours.
+    fn dated(&self) -> bool {
+        self.timeframe
+            .is_some_and(|timeframe| !timeframe.is_intraday())
+    }
+
+    /// The first trading date (days since the epoch) of the bar of a day or longer that opens at
+    /// `open`.
+    fn date_of(&self, open: i64) -> i64 {
+        let mut day = open.saturating_add(STAMP_TO_DATE_MS).div_euclid(DAY_MS);
+        match self.calendar.map(|calendar| calendar.grid) {
+            Some(Grid::UsEquities | Grid::CboeFull) => {
+                while !session::is_trading_day(day) {
+                    day += 1;
+                }
+            }
+            Some(Grid::Forex | Grid::Globex | Grid::Grains) => {
+                while !forex::is_trading_day(day) {
+                    day += 1;
+                }
+            }
+            Some(Grid::Utc) | None => {}
+        }
+        day
+    }
+
+    /// The open of the bar in `slot`, counted from the oldest: in the data, before it or still to
+    /// come by the calendar, or where the scale runs on without one.
+    fn open_of(&self, slot: i64) -> Option<i64> {
+        let len = self.bars.len() as i64;
+        if let Some(bar) = usize::try_from(slot).ok().and_then(|i| self.bars.get(i)) {
+            return Some(bar.open_time);
+        }
+        match self.calendar {
+            Some(calendar) if slot >= len && ((slot - len) as f64) < FARTHEST => {
+                let newest = self.bars.last()?.open_time;
+                Some(calendar.after(newest, (slot - len + 1) as f64))
+            }
+            Some(calendar) if slot < 0 && (slot as f64) > -FARTHEST => {
+                Some(calendar.after(self.bars.first()?.open_time, slot as f64))
+            }
+            _ => self.time_at(slot as f64).map(|time| time as i64),
+        }
+    }
+
+    /// What the bar in `slot` is shared as.
+    fn period_of(&self, slot: i64) -> Option<BarPeriod> {
+        let open = self.open_of(slot)?;
+        if let Some(timeframe) = self.timeframe.filter(|_| self.dated()) {
+            let day = self.date_of(open);
+            let date = day.saturating_mul(DAY_MS);
+            let from = Grid::Utc.bucket_start_ms(timeframe, date);
+            return Some(BarPeriod {
+                from,
+                until: Grid::Utc.next_bucket_start_ms(timeframe, date),
+                dated: true,
+                opens: match self.calendar.map(|calendar| calendar.grid) {
+                    Some(grid @ (Grid::UsEquities | Grid::CboeFull)) => grid.day_open_ms(day),
+                    Some(Grid::Forex | Grid::Globex | Grid::Grains) => forex::day_open_ms(day),
+                    Some(Grid::Utc) | None => from,
+                },
+            });
+        }
+        let next = self.open_of(slot.saturating_add(1))?;
+        let length = match self.timeframe {
+            Some(timeframe) => timeframe.nominal_ms(),
+            // A line's points last as long as they say, or to the next one.
+            None => usize::try_from(slot)
+                .ok()
+                .and_then(|i| self.bars.get(i))
+                .map(|bar| bar.close_time - bar.open_time + 1)
+                .filter(|length| *length > 1)
+                .unwrap_or_else(|| next.saturating_sub(open))
+                .min(self.step.unwrap_or(i64::MAX)),
+        };
+        let mut until = open.saturating_add(length.max(1));
+        // The calendar's own bar ends where its session does, short of its length if need be.
+        // A bar stamped off the grid is not one of those buckets.
+        if let Some(Calendar { grid, timeframe }) = self.calendar
+            && grid.bucket_start_ms(timeframe, open) == open
+        {
+            until = until.min(grid.next_bucket_start_ms(timeframe, open));
+        }
+        if next > open {
+            until = until.min(next);
+        }
+        Some(BarPeriod {
+            from: open,
+            until,
+            dated: false,
+            opens: open,
+        })
+    }
+
+    /// The time the bar in `slot` trades in, which other charts' periods are matched against: its
+    /// period, except that a currency pair's dates begin the evening before.
+    fn span_of(&self, slot: i64) -> Option<BarPeriod> {
+        let period = self.period_of(slot)?;
+        let currency = self
+            .calendar
+            .is_some_and(|calendar| calendar.grid.is_forex_day());
+        Some(if currency && self.dated() {
+            let opens = |midnight: i64| forex::day_open_ms(midnight.div_euclid(DAY_MS));
+            BarPeriod {
+                from: opens(period.from),
+                until: opens(period.until),
+                dated: false,
+                opens: opens(period.from),
+            }
+        } else {
+            period
+        })
+    }
+
+    /// What a pointer at slot position `x` shares with the other charts: the period of the bar
+    /// there, not a place between two bars.
+    pub fn bar_period(&self, x: f64) -> Option<BarPeriod> {
+        self.bars.first()?;
+        if !x.is_finite() || x.abs() > self.bars.len() as f64 + FARTHEST {
+            return None;
+        }
+        self.period_of(x.floor() as i64)
+    }
+
+    /// The slot of this chart's bar for another chart's `shared` period. A chart of hours shown a
+    /// bar of days marks the one holding its open. A chart of much longer
+    /// bars marks the one holding its start; otherwise the bar that shares the most of that time,
+    /// the first of equals, and where none does (a weekend, a holiday) the first after it, as
+    /// TradingView.
+    pub fn slot_of(&self, shared: BarPeriod) -> Option<f64> {
+        // A bar of dates on a chart of hours is the moment it opens: the bar holding that, or the
+        // next, as TradingView. A line's point may be stamped a little after it.
+        let shared = if shared.dated && !self.dated() {
+            let length = match self.timeframe {
+                Some(_) => 1,
+                None => self.step.unwrap_or(1),
+            };
+            BarPeriod {
+                from: shared.opens,
+                until: shared.opens.saturating_add(length),
+                dated: false,
+                opens: shared.opens,
+            }
+        } else {
+            shared
+        };
+        let from = shared.from;
+        let first = self.bars.first()?.open_time;
+        let guess = match self.calendar {
+            // Before the data the scale runs at a bar's length, nights and weekends included.
+            Some(calendar) if from < first => calendar.steps(first, from).max(-FARTHEST),
+            _ => self.x_at(from as f64)?,
+        };
+        if guess.abs() > self.bars.len() as f64 + FARTHEST {
+            return Some(guess.floor());
+        }
+        // Dates are matched with dates; hours with the hours each bar trades in, where a currency
+        // pair's day begins the evening before.
+        let span_of = |slot: i64| match shared.dated {
+            true => self.period_of(slot),
+            false => self.span_of(slot),
+        };
+        // The last bar to have begun by `from`, a few bars at most from the guess by opens.
+        let begins = |slot: i64| span_of(slot).map(|span| span.from);
+        let mut slot = guess.floor() as i64;
+        for _ in 0..16 {
+            if begins(slot)? <= from {
+                break;
+            }
+            slot -= 1;
+        }
+        for _ in 0..16 {
+            if begins(slot + 1)? > from {
+                break;
+            }
+            slot += 1;
+        }
+        // A bar of a far coarser chart holds the whole of what is shared, or its start: that
+        // one, as TradingView's, though a week may run on into the next month.
+        let holder = span_of(slot)?;
+        let length = |period: BarPeriod| period.until.saturating_sub(period.from);
+        if from < holder.until && length(holder) / 2 >= length(shared) {
+            return Some(slot as f64);
+        }
+        let (mut best, mut most) = (slot, 0);
+        for candidate in slot..slot + 64 {
+            let span = span_of(candidate)?;
+            if span.from >= shared.until {
+                break;
+            }
+            let share = span.shared_with(shared);
+            // A few seconds of a stamp running late are no time in common.
+            if share > most && share >= length(span).min(length(shared)) / 20 {
+                (best, most) = (candidate, share);
+            }
+            // A bar wholly within: no later one of its length shares more.
+            if share > 0 && share == span.until.saturating_sub(span.from) {
+                break;
+            }
+        }
+        // Nothing trades in that time: the next bar, not the one already over.
+        if most == 0 && span_of(slot)?.from <= from {
+            best = slot + 1;
+        }
+        Some(best as f64)
+    }
+
     /// The timestamp (ms) at slot position `x`, `None` for an empty chart or a number no chart
     /// can place.
     pub fn time_at(&self, x: f64) -> Option<f64> {
@@ -136,6 +585,10 @@ impl<'a> TimeAxis<'a> {
         }
         Some(if x <= 0.0 {
             self.edge(0) + x * self.span(0)
+        } else if x > len
+            && let Some(calendar) = self.calendar
+        {
+            self.time_ahead(calendar, x - len)
         } else if x >= len {
             self.edge(self.bars.len()) + (x - len) * self.span(self.bars.len() - 1)
         } else {
@@ -155,6 +608,10 @@ impl<'a> TimeAxis<'a> {
         let (start, end) = (self.edge(0), self.edge(len));
         Some(if time <= start {
             (time - start) / self.span(0)
+        } else if time > end
+            && let Some(calendar) = self.calendar
+        {
+            len as f64 + self.slots_ahead(calendar, time)
         } else if time >= end {
             len as f64 + (time - end) / self.span(len - 1)
         } else {
@@ -174,9 +631,9 @@ impl<'a> TimeAxis<'a> {
 
     /// The time range a viewport shows, `None` for an empty chart.
     pub fn range_of(&self, view: &HorizontalViewport) -> Option<TimeRange> {
-        let right = self.bars.len() as f64 - view.right_offset;
+        let (left, right) = self.slots_of(view);
         Some(TimeRange {
-            left: self.time_at(right - view.visible as f64)?,
+            left: self.time_at(left)?,
             right: self.time_at(right)?,
         })
     }
@@ -267,6 +724,7 @@ pub fn follow(
     current: &HorizontalViewport,
 ) -> Followed {
     let total = axis.len();
+    let bars = axis.bar_axis();
     let mut next = *current;
     let unchanged = Followed {
         viewport: next,
@@ -302,34 +760,34 @@ pub fn follow(
         } else {
             edge
         };
-        let span = edge - left;
+        let span = bars.units_at(edge) - bars.units_at(left);
         if span > 0.0 {
             let wanted = (span.round() as usize).max(1);
-            next.set_visible(wanted, total);
+            next.set_visible(wanted, bars);
             // A chart with less history cannot show all of it yet; older bars may still load.
             reached = next.visible >= wanted;
-            wanted_offset = Some(total as f64 - right);
+            wanted_offset = Some(axis.offset_showing(right));
         }
     } else if zooms && let Some(zoom) = zoom {
         // Only zoom linked: the same factor about the follower's own right edge.
         let wanted = (zoom.start_visible as f64 * zoom.factor).round();
         if wanted.is_finite() && wanted >= 1.0 {
-            next.set_visible(wanted as usize, total);
+            next.set_visible(wanted as usize, bars);
         }
     }
     if moves && wanted_offset.is_none() {
-        wanted_offset = right.map(|right| total as f64 - right);
+        wanted_offset = right.map(|right| axis.offset_showing(right));
     }
 
     if let Some(offset) = wanted_offset.filter(|offset| offset.is_finite()) {
         next.right_offset = offset;
-        let (low, high) = next.offset_limits(total);
+        let (low, high) = next.offset_limits(bars);
         // Only the older end is worth another try: older bars may still load. Space past the
         // newest bar is bounded for every chart alike.
         reached &= offset <= high + 1e-6;
         next.right_offset = offset.clamp(low, high);
     }
-    next.clamp(total);
+    next.clamp(bars);
     Followed {
         viewport: next,
         reached,
@@ -401,6 +859,15 @@ impl SyncHub {
             }
             None => self.zoom = None,
         }
+    }
+
+    /// The user moved chart `id` by itself: what is queued for it is older, and is not applied
+    /// over that.
+    pub fn supersede(&mut self, id: u64) {
+        if let Some(event) = self.event {
+            self.seen.insert(id, event.sequence);
+        }
+        self.behind.retain(|other| *other != id);
     }
 
     /// The newest event, for tests.

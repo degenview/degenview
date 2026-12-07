@@ -36,8 +36,9 @@ handling in `type_checker.rs`, `user_methods.rs`, or `Session::invoke_with`.
      `this.items`), `Type.new`, `array.new_<T>`/`from`/`copy`/`slice`, element reads (`get`, `first`,
      `last`, `pop`, `shift`, `remove`), `for … in` elements, and the value of each user function's last
      statement.
-   - A call through a variable (`x.name(…)`, `x` in scope or a builtin series such as `close`) is a
-     method call on `x`'s type; so is a call on a builtin value of a namespace (`color.red.name()`)
+   - A call through a variable (`x.name(…)`, `x` in scope or a builtin variable such as `close` or
+     `table.all`) is a method call on `x`'s type (`builtin_types::collection` types `line.all` and its
+     likes, so their array and element methods resolve); so is a call on a builtin value of a namespace (`color.red.name()`)
      unless the whole name is a registered builtin function (`strategy.closedtrades.exit_price`,
      `timeframe.change(timeframe)` with a parameter named `timeframe`).
    - Result: `CompiledProgram::resolutions` (call-site number to callable id) and the diagnostics below.
@@ -48,6 +49,9 @@ handling in `type_checker.rs`, `user_methods.rs`, or `Session::invoke_with`.
    `Session::callables[target]` directly. A dotted name's path is the receiver, read once with
    `resolve_identifier` and passed as the first parameter (`Supplied::Expressions { receiver, .. }`);
    no hidden variables, no name lookup. A call without a target finds its function by name (below).
+   A dotted call that no builtin, constructor or library answers (`levels.push(x)`) is bound
+   `Route::Receiver`: the run reads the receiver straight away instead of first asking every builtin
+   family whether the dotted name is one of theirs (`Session::receiver_call`).
 
 ## Diagnostics
 
@@ -61,7 +65,13 @@ handling in `type_checker.rs`, `user_methods.rs`, or `Session::invoke_with`.
 | `PINE3068` | two overloads fit equally well and every argument's type is known |
 
 A user method wins over a builtin of the same name only when it takes the call as written
-(TradingView's `fill` example); otherwise the builtin runs.
+(TradingView's `fill` example); otherwise the builtin runs. A plain call of a builtin function's
+name (`nz(x)` where the script declares `nz`) follows the same rule among the declarations above the
+call (`check::builtin_overloads`; see [Pine and scripts](agent-guides/pine.md)).
+
+Which builtin functions are methods is one rule, `registry::is_method`: a function of the type's
+namespace that takes a value of it, never a constructor. The checker asks it; the run, which has
+its handlers to say what exists, asks `registry::is_constructor`.
 
 ## Calls the checker cannot settle
 

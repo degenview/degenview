@@ -4,6 +4,7 @@
 use super::cursor_menu::{self, CursorMenuAction};
 use crate::i18n::{tr, tr_n};
 use crate::model::drawings::favorites::Favorite;
+use crate::model::drawings::synced::Reach;
 use crate::model::{ChartSyncSettings, CursorMode, MagnetMode, Tool, ToolGroup};
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, shortcut, theme};
@@ -47,6 +48,8 @@ pub struct ToolSidebarInput {
     pub fib_tool: Tool,
     pub magnet: MagnetMode,
     pub keep_drawing: bool,
+    /// How far a new drawing is shared.
+    pub drawing_sync: Option<Reach>,
     pub hide_all: bool,
     /// Every drawing on the tab is locked (and there is at least one).
     pub all_locked: bool,
@@ -77,6 +80,8 @@ pub enum ToolSidebarAction {
     ZoomOut,
     SetMagnet(MagnetMode),
     ToggleKeepDrawing,
+    /// How far new drawings are shared from now on.
+    SetDrawingSync(Option<Reach>),
     ToggleLockAll,
     ToggleHideAll,
     TogglePaper,
@@ -497,6 +502,30 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
         ),
         (
             toggle(
+                Icon::Globe,
+                tr!("Sync new drawings"),
+                match input.drawing_sync {
+                    None => tr!("New drawings: no sync"),
+                    Some(Reach::Layout) => tr!("New drawings: sync in layout"),
+                    Some(Reach::Global) => tr!("New drawings: sync globally"),
+                },
+                "sync",
+                input.drawing_sync.is_some(),
+                true,
+                match input.drawing_sync {
+                    None => None,
+                    Some(Reach::Layout) => Some("L"),
+                    Some(Reach::Global) => Some("G"),
+                },
+            ),
+            ToolSidebarAction::SetDrawingSync(match input.drawing_sync {
+                None => Some(Reach::Layout),
+                Some(Reach::Layout) => Some(Reach::Global),
+                Some(Reach::Global) => None,
+            }),
+        ),
+        (
+            toggle(
                 if input.all_locked {
                     Icon::LockFill
                 } else {
@@ -651,7 +680,7 @@ fn link_tile(
     strip_right: f32,
     actions: &mut Vec<ToolSidebarAction>,
 ) {
-    let linked = input.sync.is_linked();
+    let linked = input.sync.timeframe || input.sync.is_linked();
     let tip = crate::ui::workspace::link_charts::summary(input.sync);
     let response = tile_button(
         ui,
@@ -693,7 +722,7 @@ const FLYOUT_CORNER: f32 = 16.0;
 
 /// The id of the tile that has `key` (a tile whose tooltip changes with its state names itself).
 fn tile_id(key: &str) -> Id {
-    Id::new(("tool-sidebar", key))
+    Id::unique(("tool-sidebar", key))
 }
 
 /// The key of the cursor tile, the one tile with a menu that is not a `Menu`.
@@ -902,7 +931,7 @@ fn tool_menu(
     ui.set_max_height(max_height);
     ui.set_min_height(max_height);
     let mut first = true;
-    let seen = Id::new(("tool-sidebar-menu-focused", menu.key()));
+    let seen = Id::unique(("tool-sidebar-menu-focused", menu.key()));
     egui::ScrollArea::vertical()
         .max_height(max_height)
         .auto_shrink([false, true])
@@ -978,7 +1007,7 @@ fn menu_row(
     let star = kit::star_button(
         ui,
         row_star_target(rect),
-        Id::new(("tool-sidebar-star", tool)),
+        Id::unique(("tool-sidebar-star", tool)),
         tool.label(),
         favorite,
     );
@@ -1059,7 +1088,7 @@ pub(super) fn row_star_target(rect: Rect) -> Rect {
 /// The tile every strip control shares: glyph, hover wash, press feedback, active styles, the
 /// red count badge and the label that slides out beside the strip.
 fn tile_button(ui: &mut Ui, rect: Rect, tile: &Tile, strip_right: f32) -> egui::Response {
-    let id = Id::new((
+    let id = Id::unique((
         "tool-sidebar",
         if tile.key.is_empty() {
             tile.tooltip
@@ -1304,6 +1333,7 @@ mod tests {
                 fib_tool: Tool::FibRetracement,
                 magnet: MagnetMode::Weak,
                 keep_drawing: true,
+                drawing_sync: None,
                 hide_all: false,
                 all_locked: false,
                 has_drawings: true,
@@ -1311,6 +1341,8 @@ mod tests {
                 has_market: market,
                 unseen_alerts: unseen,
                 sync: ChartSyncSettings {
+                    timeframe: false,
+                    relinked: false,
                     horizontal_position: replay,
                     horizontal_zoom: false,
                 },
@@ -1345,6 +1377,7 @@ mod tests {
             fib_tool: Tool::FibRetracement,
             magnet: MagnetMode::Off,
             keep_drawing: true,
+            drawing_sync: None,
             hide_all: false,
             all_locked: false,
             has_drawings: true,
@@ -2396,7 +2429,7 @@ mod tests {
             favorites_bar::show(
                 ui.ctx(),
                 &FavoritesBarInput {
-                    id: Id::new("test-favorites-bar"),
+                    id: Id::unique("test-favorites-bar"),
                     items: &items,
                     active_tool: Tool::Cursor,
                     cursor: CursorMode::Cross,
@@ -2477,7 +2510,7 @@ mod tests {
         let top = ctx.layer_id_at(star).expect("something is under the star");
         assert_ne!(
             top.id,
-            Id::new("test-favorites-bar"),
+            Id::unique("test-favorites-bar"),
             "the bar is above the open menu"
         );
         let actions = click(&mut |events| run(&ctx, events, &starred, prefs), star);

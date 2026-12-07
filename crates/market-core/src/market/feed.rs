@@ -5,7 +5,6 @@
 //! free (Basic) plan. The delay is invisible on a daily bar, so bars of a day and longer come from
 //! SIP and intraday bars stay on IEX. The app does not know the account's plan.
 
-use crate::market::bucket::Grid;
 use crate::market::session;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
@@ -18,6 +17,16 @@ const SETTLING_MS: i64 = 20 * 60_000;
 /// under the 30 seconds after which paper trading refuses an order's price, the strictest of the
 /// ages a stock's data is held to.
 pub const SETTLED_POLL: Duration = Duration::from_secs(20);
+
+/// How long after a socket delivered a bar it still stands in for asking again.
+const STREAM_FRESH: Duration = Duration::from_secs(10);
+
+/// How often a [`DataSource::metered_poll`] source is asked while its socket delivers: the
+/// answer only mends what the socket missed.
+const METERED_STREAMING_POLL: Duration = Duration::from_secs(60);
+
+/// And while it does not: well under the 30 seconds after which paper trading refuses a price.
+const METERED_QUIET_POLL: Duration = Duration::from_secs(15);
 
 /// An Alpaca stock data feed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -56,22 +65,74 @@ impl DataSource {
         }
     }
 
-    /// Whether no bar is expected to change at `now_ms`: a market that trades in sessions, from
+    /// Whether no bar of `symbol` is expected to change at `now_ms`: a market that trades in sessions, from
     /// shortly after a close to the next open. Its candles cover the regular session only, so
     /// asking for them as often as inside it spends the account's requests on the same answer.
-    pub fn bars_are_settled(self, now_ms: i64) -> bool {
-        if self.grid() != Grid::UsEquities {
+    pub fn bars_are_settled(self, symbol: &str, now_ms: i64) -> bool {
+        let grid = self.market_grid(symbol);
+        if !grid.is_us_session() {
             return false;
         }
         let day = session::local_day(now_ms);
-        let moving = session::open_ms(day)..session::close_ms(day) + SETTLING_MS;
+        let moving = grid.day_open_ms(day)..grid.day_close_ms(day) + SETTLING_MS;
         !(session::is_trading_day(day) && moving.contains(&now_ms))
     }
 
+    /// How often candles are asked of a source that weighs every request against one small
+    /// allowance per address (Hyperliquid: 1,200 a minute, 20 or more a request): seldom while
+    /// its socket brings the bar, oftener while it does not. `since_push` is how long ago the
+    /// socket last delivered one of the series. `None` for a source with no such allowance.
+    pub fn metered_poll(self, since_push: Option<Duration>) -> Option<Duration> {
+        (self == Self::Hyperliquid).then(|| {
+            if since_push.is_some_and(|age| age < STREAM_FRESH) {
+                METERED_STREAMING_POLL
+            } else {
+                METERED_QUIET_POLL
+            }
+        })
+    }
+
+    /// Whether this source answers from what is kept on this computer (Tiingo's archive): the
+    /// answer arriving says nothing of how old its price is, only the price's own time does.
+    pub fn answers_from_kept_prices(self) -> bool {
+        self == Self::Tiingo
+    }
+
+    /// Whether a watchlist polls this source's quotes although its socket carries its prices:
+    /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
+    /// whether a market is open nor what its day's change is measured from, and Bitstamp's
+    /// carries trades alone.
+    pub fn polls_beside_its_stream(self) -> bool {
+        self.answers_from_kept_prices() || matches!(self, Self::Biquote | Self::Bitstamp)
+    }
+
+    /// Whether a tick of this source's socket is a trade and nothing else: the day's figures
+    /// beside it are the last poll's.
+    pub fn ticks_are_bare_trades(self) -> bool {
+        self == Self::Bitstamp
+    }
+
+    /// Whether a tick of this source's socket does not say whether its market is open, so only
+    /// what a recent poll answered does: biquote's, which also sends a shut market's last quote.
+    pub fn ticks_lack_market_state(self) -> bool {
+        self == Self::Biquote
+    }
+
+    /// Whether a quote of this source is only as new as the tick it carries: Tiingo's kept prices,
+    /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
+    /// ages such a quote from its tick, not from when it was read.
+    pub fn prices_age_from_their_tick(self) -> bool {
+        self.answers_from_kept_prices() || self == Self::Biquote
+    }
+
     /// Whether the last close of a chart of `timeframe` is a price of this moment on every
-    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late.
+    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, for
+    /// bars read from what is kept, which may end long ago, and for biquote, whose shut markets
+    /// answer with their last bars and say so only beside a quote.
     pub fn bars_are_real_time(self, timeframe: Timeframe) -> bool {
-        !(self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
+        !(self.answers_from_kept_prices()
+            || self == Self::Biquote
+            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
     }
 }
 
@@ -83,7 +144,7 @@ mod tests {
     #[test]
     fn a_stocks_bars_are_settled_outside_the_session_and_its_late_data() {
         let settled =
-            |text: &str| DataSource::Alpaca.bars_are_settled(parse_iso8601(text).unwrap());
+            |text: &str| DataSource::Alpaca.bars_are_settled("AAPL", parse_iso8601(text).unwrap());
         // Monday 30 November 2026: the session is 14:30 to 21:00 UTC.
         assert!(settled("2026-11-30T14:29:59Z"));
         assert!(!settled("2026-11-30T14:30:00Z"));
@@ -110,8 +171,18 @@ mod tests {
             DataSource::Oanda,
             DataSource::Polymarket,
         ] {
-            assert!(!source.bars_are_settled(saturday), "{source:?}");
+            assert!(!source.bars_are_settled("X", saturday), "{source:?}");
         }
+    }
+
+    #[test]
+    fn a_metered_source_is_asked_seldom_only_while_its_socket_delivers() {
+        let poll =
+            |age: Option<u64>| DataSource::Hyperliquid.metered_poll(age.map(Duration::from_secs));
+        assert_eq!(poll(None), Some(METERED_QUIET_POLL));
+        assert_eq!(poll(Some(1)), Some(METERED_STREAMING_POLL));
+        assert_eq!(poll(Some(10)), Some(METERED_QUIET_POLL));
+        assert_eq!(DataSource::Binance.metered_poll(None), None);
     }
 
     #[test]
@@ -167,5 +238,21 @@ mod tests {
         assert!(DataSource::Alpaca.bars_are_real_time(Timeframe::HOUR_1));
         assert!(!DataSource::Alpaca.bars_are_real_time(Timeframe::DAY_1));
         assert!(DataSource::Binance.bars_are_real_time(Timeframe::DAY_1));
+        assert!(!DataSource::Tiingo.bars_are_real_time(Timeframe::HOUR_1));
+    }
+
+    /// At 06:00 New York `^VIX` is being calculated and a stock is not; its candles settle twenty
+    /// minutes after 16:15.
+    #[test]
+    fn vix_bars_move_on_its_own_hours() {
+        let settled = |symbol, text: &str| {
+            DataSource::Yahoo.bars_are_settled(symbol, parse_iso8601(text).unwrap())
+        };
+        // Wednesday 2 December 2026, New York five hours behind UTC.
+        assert!(!settled("^VIX", "2026-12-02T11:00:00Z"));
+        assert!(settled("^GSPC", "2026-12-02T11:00:00Z"));
+        assert!(settled("^VIX", "2026-12-02T08:14:59Z"));
+        assert!(!settled("^VIX", "2026-12-02T21:34:59Z"));
+        assert!(settled("^VIX", "2026-12-02T21:35:00Z"));
     }
 }

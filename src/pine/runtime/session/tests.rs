@@ -830,6 +830,19 @@ fn lengths(output: &VisualOutput) -> [usize; 4] {
     ]
 }
 
+/// A clock on which every reading takes a millisecond: what a run costs then follows from how
+/// often the engine looks at the time, not from how fast or busy the machine is.
+fn ticking_clock() -> Instant {
+    thread_local! {
+        static NOW: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+    }
+    NOW.with(|now| {
+        let next = now.get().unwrap_or_else(Instant::now) + Duration::from_millis(1);
+        now.set(Some(next));
+        next
+    })
+}
+
 #[test]
 fn getting_a_failed_replay_back_is_not_held_to_the_deadline_again() {
     // Two hundred bars of work, then a failure: all of it far longer than one bar takes.
@@ -853,17 +866,53 @@ fn getting_a_failed_replay_back_is_not_held_to_the_deadline_again() {
         None,
         None,
     );
+    session.clock = ticking_clock;
     let bars: Vec<Kline> = (0..201).map(|hour| hourly(hour * 3_600_000)).collect();
     session
         .load_history(&bars, None, None)
         .expect_err("the script stops");
 
-    // Settle it again with a deadline one bar meets many times over and all of them cannot.
-    session.limits.deadline_seconds = 0.15;
+    // Settle it again as `load_history` does, with the evaluation's deadline already spent, and
+    // with a limit one bar meets many times over and all of them cannot.
+    session.limits.deadline_seconds = 0.1;
+    session.deadline_at = Some(ticking_clock());
+    let started = ticking_clock();
     session.settle_failed_replay(&bars, 200, false);
 
+    assert!(
+        ticking_clock() - started > Duration::from_millis(100),
+        "the second run as a whole outlasts the limit"
+    );
     assert_eq!(session.output().bar_count, 200);
     assert_eq!(session.output().plots[0].values.len(), 200);
+}
+
+/// A copy a slice came apart onto can be as long as the array, so a tick keeps only one it wrote.
+#[test]
+fn a_tick_keeps_no_copy_of_a_detached_array_it_did_not_write() {
+    for (write, kept) in [("", 0), ("u.set(0, close)\n", 1)] {
+        let mut session = run_over(
+            &format!(
+                "//@version=6\nindicator(\"T\")\nvar a = array.new_float(3, 1.0)\n\
+                 var s = a.slice(0, 2)\nvar u = a.slice(0, 2)\n{write}plot(u.get(0))"
+            ),
+            &[hourly(0), hourly(3_600_000)],
+        );
+        // The first tick, then one that finds what the first kept.
+        for is_new in [true, false] {
+            session
+                .execute(
+                    BarEvent {
+                        candle: hourly(7_200_000),
+                        phase: BarPhase::RealtimeTick { is_new },
+                    },
+                    true,
+                    None,
+                )
+                .unwrap();
+            assert_eq!(session.intrabar_objects.len(), kept, "{write:?}");
+        }
+    }
 }
 
 #[test]

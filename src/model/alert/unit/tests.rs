@@ -25,6 +25,16 @@ const IN_DOLLARS: PriceUnit = PriceUnit::Converted(AlertCurrency::Usd);
 const IN_EUROS: PriceUnit = PriceUnit::Converted(AlertCurrency::Eur);
 
 #[test]
+fn a_currency_pair_is_written_at_the_places_it_is_quoted_in() {
+    let pair = asset(DataSource::Tiingo, "eurusd");
+    let quote = PriceUnit::Quote;
+    assert_eq!(quote.format_price(&pair, 1.081_45), "$1.08145");
+    assert_eq!(quote.plain_price_text(&pair, 1.081_45), "1.08145");
+    // The yen's own three places, which `152.345 JPY` above already had by its size.
+    assert_eq!(quote.format_price(&yen_market(), 152.0), "152.000 JPY");
+}
+
+#[test]
 fn the_quote_is_written_in_the_markets_currency() {
     let quote = PriceUnit::Quote;
     assert_eq!(quote.format_price(&euro_market(), 55_994.0), "€55,994.00");
@@ -104,4 +114,19 @@ fn units_round_trip_through_storage() {
         let stored = serde_json::to_string(&unit).unwrap();
         assert_eq!(serde_json::from_str::<PriceUnit>(&stored).unwrap(), unit);
     }
+}
+
+/// An index's level is points: no sign before it, and no sum to convert.
+#[test]
+fn an_index_is_stated_in_points() {
+    let index = asset(DataSource::Yahoo, "^GSPC");
+    assert_eq!(PriceUnit::Quote.format_price(&index, 7_405.9), "7,405.90");
+    assert_eq!(PriceUnit::Quote.glyph(&index), "");
+    assert_eq!(PriceUnit::choices(&index), [PriceUnit::Quote]);
+    assert_eq!(PriceUnit::of(AlertCurrency::Eur, &index), None);
+    assert_eq!(PriceUnit::of(AlertCurrency::Usd, &index), None);
+    assert_eq!(PriceUnit::Quote.code(&index), "points");
+    assert_eq!(PriceUnit::Quote.menu_label(&index), "Points");
+    let stock = asset(DataSource::Yahoo, "AAPL");
+    assert_eq!(PriceUnit::Quote.format_price(&stock, 190.5), "$190.50");
 }

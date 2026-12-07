@@ -1,13 +1,11 @@
-//! The "Link charts" popover: which parts of horizontal navigation the charts of a workspace
-//! share. The toolbar owns the button; this draws what opens from it.
+//! The "Link charts" popover: what the charts of a workspace share, the timeframe and the parts
+//! of horizontal navigation. The toolbar owns the button; this draws what opens from it.
 
 use crate::i18n::tr;
 use crate::model::ChartSyncSettings;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, size};
 use crate::ui::theme;
-use eframe::egui::{
-    self, Id, Rect, Sense, Stroke, StrokeKind, Ui, WidgetInfo, WidgetType, pos2, vec2,
-};
+use eframe::egui::{self, Id, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2};
 
 /// Width of the popover's content.
 pub const WIDTH: f32 = 288.0;
@@ -16,6 +14,9 @@ const PADDING: f32 = 10.0;
 
 /// What the toolbar button says, for its tooltip and its accessibility name.
 pub fn summary(settings: ChartSyncSettings) -> &'static str {
+    if !settings.timeframe {
+        return tr!("Link charts: separate timeframes");
+    }
     match (settings.horizontal_position, settings.horizontal_zoom) {
         (false, false) => tr!("Link charts"),
         (true, false) => tr!("Link charts: position"),
@@ -47,6 +48,13 @@ pub fn show(
         ));
     });
     ui.add_space(4.0);
+    option(
+        ui,
+        "link-timeframe",
+        tr!("Sync timeframe"),
+        tr!("Off, the timeframe you pick applies to the selected chart only."),
+        &mut next.timeframe,
+    );
     option(
         ui,
         "link-position",
@@ -118,8 +126,7 @@ fn option(ui: &mut Ui, id: &'static str, title: &str, detail: &str, on: &mut boo
     let height = 8.0 + title_galley.size().y + 2.0 + detail_galley.size().y + 8.0;
     let (rect, response) = ui.allocate_exact_size(vec2(WIDTH, height), Sense::click());
     let (name, state) = (title.to_owned(), *on);
-    response
-        .widget_info(move || WidgetInfo::selected(WidgetType::Checkbox, true, state, name.clone()));
+    response.widget_info(move || WidgetInfo::selected(Role::CheckBox, true, state, name.clone()));
     if response.clicked() {
         *on = !*on;
     }
@@ -136,7 +143,7 @@ fn option(ui: &mut Ui, id: &'static str, title: &str, detail: &str, on: &mut boo
             StrokeKind::Inside,
         );
     }
-    let progress = ui.ctx().animate_bool(Id::new(id), *on);
+    let progress = ui.ctx().animate_bool(Id::unique(id), *on);
     let top = rect.top() + 8.0;
     let switch = Rect::from_min_size(
         pos2(

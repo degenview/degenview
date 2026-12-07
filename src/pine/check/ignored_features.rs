@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use crate::pine::compiler::signatures;
 use crate::pine::outputs::drawings;
+use crate::pine::outputs::visuals::FillForm;
 use crate::pine::syntax::ast::{Argument, Expression, Literal, Statement};
 use crate::pine::syntax::traversal::{
     for_each_call_site, for_each_identifier, for_each_string_literal,
@@ -53,9 +54,6 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
     table.insert("strategy.close_all", close());
     table.insert("plot", plot());
     table.insert("plotarrow", plotarrow());
-    for function in std::iter::once("input").chain(crate::pine::inputs::arguments::FUNCTIONS) {
-        table.insert(function, input());
-    }
     for rule in [
         "strategy.risk.max_drawdown",
         "strategy.risk.max_intraday_loss",
@@ -163,13 +161,6 @@ fn plot() -> HashMap<&'static str, &'static str> {
     ])
 }
 
-fn input() -> HashMap<&'static str, &'static str> {
-    HashMap::from([(
-        "display",
-        "The input is not listed in the status line or the Data Window.",
-    )])
-}
-
 fn plotarrow() -> HashMap<&'static str, &'static str> {
     HashMap::from([
         (
@@ -186,13 +177,7 @@ fn plotarrow() -> HashMap<&'static str, &'static str> {
 }
 
 fn hline() -> HashMap<&'static str, &'static str> {
-    HashMap::from([
-        (
-            "linewidth",
-            "The line is always drawn at the default width.",
-        ),
-        ("editable", "The line cannot be edited from the chart."),
-    ])
+    HashMap::from([("editable", "The line cannot be edited from the chart.")])
 }
 
 fn color_series() -> HashMap<&'static str, &'static str> {
@@ -201,7 +186,6 @@ fn color_series() -> HashMap<&'static str, &'static str> {
 
 fn fill() -> HashMap<&'static str, &'static str> {
     HashMap::from([
-        ("fillgaps", "Gaps in the plots are not bridged."),
         ("editable", "The fill cannot be edited from the chart."),
         (
             "show_last",
@@ -335,8 +319,13 @@ fn argument_names<'a>(
     function: &str,
     arguments: &'a [Argument],
     receiver_before: bool,
+    fill_form: Option<FillForm>,
 ) -> Vec<Option<&'a str>> {
-    let mut parameters = signatures::parameters(function).unwrap_or_default();
+    // `fill` has three parameter lists, which the checker told apart by the types it saw.
+    let mut parameters = match fill_form {
+        Some(form) => form.parameters(),
+        None => signatures::parameters(function).unwrap_or_default(),
+    };
     // A constructor given `chart.point`s takes their parameter list, not the coordinates'.
     let first_positional = arguments.iter().find(|argument| argument.name.is_none());
     if let Some(Argument {
@@ -366,6 +355,7 @@ fn argument_names<'a>(
 pub fn validate(
     statements: &[Statement],
     builtin_methods: &HashMap<usize, String>,
+    fill_forms: &HashMap<usize, FillForm>,
 ) -> Vec<Diagnostic> {
     let own: std::collections::HashSet<&str> = statements
         .iter()
@@ -413,7 +403,10 @@ pub fn validate(
         if !arguments.contains_key(name) && !values.contains_key(name) {
             return;
         }
-        let names = argument_names(name, call.arguments, resolved.is_some());
+        let fill_form = (name == "fill")
+            .then(|| fill_forms.get(&call.site).copied())
+            .flatten();
+        let names = argument_names(name, call.arguments, resolved.is_some(), fill_form);
         for (argument, argument_name) in call.arguments.iter().zip(names) {
             let Some(argument_name) = argument_name else {
                 continue;
@@ -457,16 +450,18 @@ pub fn validate(
             || name == "session.extended")
             && !own.contains(name)
         {
-            diagnostics.push(warning(
-                "PINE7003",
+            let message = if name == "session.extended" {
                 format!(
-                    "`{name}` is not supported. It is not modelled here, so it is always `na`."
-                ),
-                spanning(name, range),
-            ));
+                    "`{name}` is only partly supported. Extended hours are not modelled, so the \
+                     chart's session is always the regular one."
+                )
+            } else {
+                format!("`{name}` is not supported. It is not modelled here, so it is always `na`.")
+            };
+            diagnostics.push(warning("PINE7003", message, spanning(name, range)));
         }
     });
-    // A zone the built-in table lacks reads as UTC, which moves every session and calendar part.
+    // A name no zone has stops the script at the time function that takes it.
     for_each_string_literal(statements, &mut |text, range| {
         if crate::pine::time::timezone::looks_like_iana(text)
             && crate::pine::time::timezone::resolve(text).is_none()
@@ -474,7 +469,7 @@ pub fn validate(
             diagnostics.push(warning(
                 "PINE7007",
                 format!(
-                    "Time zone '{text}' is not in the built-in table, so it is read as UTC. Use a UTC offset such as UTC-5."
+                    "Time zone '{text}' is not a known time zone: a time function that takes it stops the script. Use an IANA name such as America/New_York or a UTC offset such as UTC-5."
                 ),
                 range,
             ));

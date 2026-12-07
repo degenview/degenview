@@ -3,11 +3,22 @@
 //! Production reads the operating system's monotonic clock; tests install a clock they control, so
 //! that the invariants of the timing model are asserted exactly instead of within a tolerance.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 /// A monotonic clock in nanoseconds since an origin of its own.
 pub trait Clock: Send {
     fn now_ns(&mut self) -> u64;
+}
+
+/// Makes the clocks of one session. Whatever times the same run (the recorder, and the
+/// [`WaitMeter`](super::WaitMeter) whose waits it takes out) reads clocks from one source, so a
+/// test can make a fetch take as long as it says without any real time passing.
+pub type ClockSource = Arc<dyn Fn() -> Box<dyn Clock> + Send + Sync>;
+
+/// The source production uses: [`MonotonicClock`]s.
+pub fn monotonic() -> ClockSource {
+    Arc::new(|| Box::new(MonotonicClock::new()))
 }
 
 /// `std::time::Instant`: monotonic, unaffected by changes to the wall clock.

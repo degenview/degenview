@@ -41,7 +41,7 @@ pub fn show(
     let types: Vec<ChartType> = ChartGroup::ALL
         .into_iter()
         .flat_map(ChartType::in_group)
-        .filter(|kind| kind.supported_by(source))
+        .filter(|kind| kind.supported_by(source, card.has_volume(source)))
         .collect();
     let labels: Vec<String> = types.iter().map(|kind| kind.label().to_owned()).collect();
     let selected = types.iter().position(|kind| *kind == current).unwrap_or(0);
@@ -884,7 +884,7 @@ mod tests {
         for _ in 0..2 {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 let start = ui.cursor().top();
-                show(ui, card, source, Id::new("test-chart"), |_, _| {});
+                show(ui, card, source, Id::unique("test-chart"), |_, _| {});
                 height = ui.cursor().top() - start;
             });
             output.textures_delta.clear();
@@ -899,7 +899,7 @@ mod tests {
         for _ in 0..2 {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 ui.horizontal(|ui| {
-                    number_field(ui, Id::new("n"), 3.0, 1.0, 0.0..=9.0, 0);
+                    number_field(ui, Id::unique("n"), 3.0, 1.0, 0.0..=9.0, 0);
                     field = ui.min_rect().height();
                 });
                 ui.horizontal(|ui| {
@@ -925,9 +925,9 @@ mod tests {
     #[test]
     fn return_keeps_a_typed_number_and_escape_drops_it() {
         let type_then_press = |key| {
-            let edit = Id::new("n").with("edit");
+            let edit = Id::unique("n").with("edit");
             kit::focus::testing::type_then_press(edit, Some("7"), key, |ui| {
-                number_field(ui, Id::new("n"), 3.0, 1.0, 0.0..=9.0, 0)
+                number_field(ui, Id::unique("n"), 3.0, 1.0, 0.0..=9.0, 0)
             })
         };
         assert_eq!(type_then_press(egui::Key::Enter), (vec![7.0], false));

@@ -268,8 +268,8 @@ impl ChartWorkspace {
 
 #[cfg(test)]
 mod tests {
+    use crate::service::work_queue::wait_until;
     use std::sync::{Mutex, OnceLock};
-    use std::time::{Duration, Instant};
 
     use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
     use degenview_brokers::{
@@ -323,15 +323,9 @@ mod tests {
         (pair, turn)
     }
 
-    fn wait(what: &str, mut ready: impl FnMut() -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(8);
-        while Instant::now() < deadline {
-            if ready() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        panic!("timed out waiting for {what}");
+    #[track_caller]
+    fn wait(what: &str, ready: impl FnMut() -> bool) {
+        wait_until(&format!("timed out waiting for {what}"), ready);
     }
 
     fn limit(side: Side, price: &str) -> OrderDraft {
@@ -429,7 +423,7 @@ mod tests {
         assert_eq!(workspace.trade.sheet.draft.side, Side::Buy);
         assert_eq!(workspace.trade.sheet.draft.class, OrderClass::Market);
 
-        workspace.replay.start(1, "BTC-USD", vec![1, 2, 3]);
+        workspace.replay.start(1, "BTC-USD", vec![1, 2, 3], None);
         assert!(workspace.replay.is_active());
         workspace.configure_broker_cards();
         assert_eq!(

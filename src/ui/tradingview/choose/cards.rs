@@ -166,7 +166,7 @@ fn section_heading(
         let response = ui
             .interact(
                 link.expand(4.0),
-                Id::new(("tradingview-all", group)),
+                Id::unique(("tradingview-all", group)),
                 Sense::click(),
             )
             .on_hover_cursor(CursorIcon::PointingHand);
@@ -291,7 +291,7 @@ fn words_at(ui: &Ui, line: Rect, left: f32, text: &str, color: Color32) -> f32 {
 /// The mark of `symbol`: its market's logo once it has one, its initials until then.
 fn logo(ui: &mut Ui, rect: Rect, symbol: &TvSymbol, mappings: &Mappings) {
     match mappings.market(symbol) {
-        Some(market) => ticker_icon(ui, rect, &market.name, market.source),
+        Some(market) => ticker_icon(ui, rect, &market.symbol, &market.name, market.source),
         None => matching::placeholder_icon(ui, rect, symbol.ticker()),
     }
 }
@@ -350,7 +350,7 @@ fn layout_card(ui: &mut Ui, layout: &TvLayout, mappings: &Mappings, on: bool) ->
     let title = layout.display_name();
     card(
         ui,
-        Id::new(("tradingview-layout", &layout.id)),
+        Id::unique(("tradingview-layout", &layout.id)),
         &title,
         on,
         |ui, rect| pictures::grid(ui, rect, layout),
@@ -411,7 +411,7 @@ fn watchlist_card(ui: &mut Ui, list: &TvWatchlist, mappings: &Mappings, on: bool
     let marks = distinct_assets(&symbols, mappings);
     card(
         ui,
-        Id::new(("tradingview-watchlist", &list.id)),
+        Id::unique(("tradingview-watchlist", &list.id)),
         &list.name,
         on,
         |ui, rect| {
@@ -447,7 +447,7 @@ fn watchlist_card(ui: &mut Ui, list: &TvWatchlist, mappings: &Mappings, on: bool
 fn script_card(ui: &mut Ui, script: &Script, on: bool) -> bool {
     card(
         ui,
-        Id::new(("tradingview-script", &script.id)),
+        Id::unique(("tradingview-script", &script.id)),
         &script.name,
         on,
         |ui, rect| pictures::source(ui, rect, &script.source),

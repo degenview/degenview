@@ -3,6 +3,10 @@
 //! pane. Whether each group shows is the canvas' Buttons setting; hiding a group hides only the
 //! buttons, since the wheel, the trackpad, the drag and the keyboard drive the same viewport.
 //!
+//! A group gives way to a script's tables: Pine pins them to the plot's corners at the same inset,
+//! so each group slides along its edge to the first place clear of them (see [`clear_place`]).
+//! A pane's group keeps clear of the pane's title as well.
+//!
 //! These functions only draw and report a click. The chart card applies the action to its own
 //! viewport and Pine instance list, so there is one zoom/scroll state and one pane order.
 
@@ -11,6 +15,7 @@ use crate::i18n::tr;
 use crate::model::chart::canvas::ButtonVisibility;
 use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
+use crate::ui::shortcut;
 use crate::ui::theme;
 use eframe::egui::{self, CursorIcon, Id, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, vec2};
 
@@ -18,6 +23,12 @@ const BUTTON: f32 = 20.0;
 const GAP: f32 = 2.0;
 const PADDING: f32 = 2.0;
 const INSET: f32 = 10.0;
+/// The gap a sliding group keeps from a script table or a pane's title.
+const CLEARANCE: f32 = 6.0;
+/// What a pane's group sits in from the right of its pane.
+const PANE_RIGHT: f32 = 6.0;
+/// The least room a pane needs for a title beside its buttons.
+const PANE_TITLE: f32 = 80.0;
 /// How long a group takes to fade in or out.
 const FADE: f32 = 0.12;
 /// Clicks are taken once a fading group is this opaque.
@@ -146,36 +157,75 @@ fn group_width(count: usize) -> f32 {
     count as f32 * BUTTON + count.saturating_sub(1) as f32 * GAP + 2.0 * PADDING
 }
 
-/// The group's pill and the rect of each button, bottom-left of `plot`.
-pub fn navigation_rects(plot: Rect) -> (Rect, [Rect; 5]) {
+/// The group's pill and the rect of each button, bottom-left of `plot`, or further right along
+/// its foot where a script table (`tables`) stands in the corner.
+pub fn navigation_rects(plot: Rect, tables: &[Rect]) -> (Rect, [Rect; 5]) {
     let size = vec2(group_width(NavAction::ALL.len()), BUTTON + 2.0 * PADDING);
-    let pill = Rect::from_min_size(
-        Pos2::new(plot.left() + INSET, plot.bottom() - INSET - size.y),
-        size,
+    let lane = Rect::from_x_y_ranges(
+        plot.left() + INSET..=plot.right() - INSET,
+        plot.bottom() - INSET - size.y..=plot.bottom() - INSET,
     );
-    let buttons = std::array::from_fn(|index| {
-        Rect::from_min_size(
-            Pos2::new(
-                pill.left() + PADDING + index as f32 * (BUTTON + GAP),
-                pill.top() + PADDING,
-            ),
-            Vec2::splat(BUTTON),
-        )
-    });
-    (pill, buttons)
+    let pill = clear_place(lane, size.x, Edge::Left, tables);
+    (pill, button_rects(pill))
 }
 
-/// The group's pill and button rects, along the top-right of `pane` (left of `right`).
-pub fn pane_rects(pane: Rect, right: f32) -> (Rect, [Rect; 5]) {
+/// The group's pill and button rects, along the top-right of `pane` (left of `right`), or further
+/// left where a script table stands in that corner. It never slides over the pane's `title`.
+pub fn pane_rects(pane: Rect, right: f32, title: Rect, tables: &[Rect]) -> (Rect, [Rect; 5]) {
     let size = vec2(group_width(5), BUTTON + 2.0 * PADDING);
-    let pill = Rect::from_min_size(
-        Pos2::new(
-            right - 6.0 - size.x,
-            pane.top() + (4.0f32).min((pane.height() - size.y).max(0.0) / 2.0),
+    let top = pane.top() + (4.0f32).min((pane.height() - size.y).max(0.0) / 2.0);
+    let lane = Rect::from_x_y_ranges(pane.left()..=right - PANE_RIGHT, top..=top + size.y);
+    let taken: Vec<Rect> = tables.iter().copied().chain([title]).collect();
+    let pill = clear_place(lane, size.x, Edge::Right, &taken);
+    (pill, button_rects(pill))
+}
+
+/// The end of a lane a group starts from.
+#[derive(Clone, Copy)]
+enum Edge {
+    Left,
+    Right,
+}
+
+/// Where a group `width` wide stands in `lane`: at its `home` end when nothing `taken` is in
+/// the way, else just past the nearest of it, towards the other end. With no clear place it stays
+/// home: a script never takes a chart's controls away, and a maximized pane's buttons are the only
+/// way back.
+fn clear_place(lane: Rect, width: f32, home: Edge, taken: &[Rect]) -> Rect {
+    let at = |left: f32| Rect::from_x_y_ranges(left..=left + width, lane.y_range());
+    let blocked = |place: Rect| {
+        taken.iter().any(|other| {
+            let other = other.expand(CLEARANCE);
+            place.left() < other.right()
+                && other.left() < place.right()
+                && place.top() < other.bottom()
+                && other.top() < place.bottom()
+        })
+    };
+    let (start, mut lefts): (f32, Vec<f32>) = match home {
+        Edge::Left => (
+            lane.left(),
+            taken.iter().map(|t| t.right() + CLEARANCE).collect(),
         ),
-        size,
-    );
-    let buttons = std::array::from_fn(|index| {
+        Edge::Right => (
+            lane.right() - width,
+            taken.iter().map(|t| t.left() - CLEARANCE - width).collect(),
+        ),
+    };
+    lefts.retain(|left| (lane.left()..=lane.right() - width).contains(left));
+    match home {
+        Edge::Left => lefts.sort_by(f32::total_cmp),
+        Edge::Right => lefts.sort_by(|a, b| b.total_cmp(a)),
+    }
+    std::iter::once(start)
+        .chain(lefts)
+        .map(at)
+        .find(|place| !blocked(*place))
+        .unwrap_or_else(|| at(start))
+}
+
+fn button_rects(pill: Rect) -> [Rect; 5] {
+    std::array::from_fn(|index| {
         Rect::from_min_size(
             Pos2::new(
                 pill.left() + PADDING + index as f32 * (BUTTON + GAP),
@@ -183,13 +233,12 @@ pub fn pane_rects(pane: Rect, right: f32) -> (Rect, [Rect; 5]) {
             ),
             Vec2::splat(BUTTON),
         )
-    });
-    (pill, buttons)
+    })
 }
 
 /// Whether a pane is tall and wide enough for its buttons beside a title.
 pub fn pane_fits(pane: Rect, right: f32) -> bool {
-    pane.height() >= BUTTON + 2.0 * PADDING && right - pane.left() >= group_width(5) + 80.0
+    pane.height() >= BUTTON + 2.0 * PADDING && right - pane.left() >= group_width(5) + PANE_TITLE
 }
 
 // MARK: Drawing
@@ -243,19 +292,20 @@ fn paint_button(ui: &Ui, rect: Rect, icon: Icon, hovered: bool, enabled: bool, o
     );
 }
 
-/// The navigation group over `plot`. `hovered` is whether the pointer is over the chart.
-/// Returns the button clicked this frame.
+/// The navigation group over `plot`, clear of the script `tables` drawn there. `hovered` is
+/// whether the pointer is over the chart. Returns the button clicked this frame.
 pub fn navigation(
     ui: &mut Ui,
     id: Id,
     plot: Rect,
+    tables: &[Rect],
     style: &CanvasStyle,
     hovered: bool,
 ) -> Option<NavAction> {
     if !navigation_fits(plot) {
         return None;
     }
-    let (pill, rects) = navigation_rects(plot);
+    let (pill, rects) = navigation_rects(plot, tables);
     // The group counts as hovered while the pointer is over it too, so it never vanishes under
     // the pointer however the chart's own hover state resolves.
     let over_group = ui.rect_contains_pointer(pill.expand(4.0));
@@ -269,7 +319,10 @@ pub fn navigation(
         let response = ui
             .interact(rect, id.with(action), Sense::click())
             .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text(action.label());
+            .on_hover_text(match action {
+                NavAction::Reset => shortcut::RESET_VIEW.hint(action.label()),
+                _ => action.label().to_owned(),
+            });
         let response = accessibility::label(response, action.label());
         paint_button(ui, rect, action.icon(), response.hovered(), true, opacity);
         if response.clicked() && opacity >= CLICKABLE {
@@ -279,13 +332,17 @@ pub fn navigation(
     clicked
 }
 
-/// One script pane's buttons along its top-right. `hovered` is whether the pointer is over the
-/// pane. Returns the button clicked this frame.
+/// One script pane's buttons along its top-right, clear of the script `tables` drawn in it and of
+/// the pane's `title`. `hovered` is whether the pointer is over the pane. Returns the button
+/// clicked this frame.
+#[allow(clippy::too_many_arguments)]
 pub fn pane(
     ui: &mut Ui,
     id: Id,
     pane: Rect,
     right: f32,
+    title: Rect,
+    tables: &[Rect],
     style: &CanvasStyle,
     state: PaneState,
     hovered: bool,
@@ -293,7 +350,7 @@ pub fn pane(
     if !pane_fits(pane, right) {
         return None;
     }
-    let (pill, rects) = pane_rects(pane, right);
+    let (pill, rects) = pane_rects(pane, right, title, tables);
     let over_group = ui.rect_contains_pointer(pill.expand(4.0));
     // A collapsed or maximized pane keeps its buttons: they are the only way back.
     let visibility = if state.collapsed || state.maximized {
@@ -341,7 +398,7 @@ mod tests {
 
     #[test]
     fn navigation_sits_at_the_bottom_left_inside_the_plot() {
-        let (pill, buttons) = navigation_rects(plot());
+        let (pill, buttons) = navigation_rects(plot(), &[]);
         assert!(plot().contains_rect(pill));
         assert_eq!(pill.left(), plot().left() + INSET);
         assert_eq!(pill.bottom(), plot().bottom() - INSET);
@@ -374,7 +431,7 @@ mod tests {
         let pane_rect = Rect::from_min_size(Pos2::new(20.0, 400.0), vec2(600.0, 90.0));
         let right = 520.0;
         assert!(pane_fits(pane_rect, right));
-        let (pill, buttons) = pane_rects(pane_rect, right);
+        let (pill, buttons) = pane_rects(pane_rect, right, title_in(pane_rect, 60.0), &[]);
         assert!(pane_rect.contains_rect(pill));
         assert!(pill.right() < right);
         assert!(pill.top() >= pane_rect.top());
@@ -385,12 +442,123 @@ mod tests {
             vec2(600.0, crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT),
         );
         assert!(pane_fits(strip, right));
-        let (strip_pill, _) = pane_rects(strip, right);
+        let (strip_pill, _) = pane_rects(strip, right, title_in(strip, 60.0), &[]);
         assert!(strip.contains_rect(strip_pill) || strip_pill.height() <= strip.height() + 6.0);
         assert!(!pane_fits(
             Rect::from_min_size(Pos2::ZERO, vec2(100.0, 90.0)),
             100.0
         ));
+    }
+
+    /// A pane title `width` wide, where a pane sets it.
+    fn title_in(pane: Rect, width: f32) -> Rect {
+        Rect::from_min_size(pane.min + vec2(8.0, 6.0), vec2(width, 13.0))
+    }
+
+    /// A table as Pine pins it: `size` at a corner of `area`, `TABLE_MARGIN` in from its edges.
+    fn table_at_bottom_left(area: Rect, size: Vec2) -> Rect {
+        let margin = crate::ui::pine::geometry::TABLE_MARGIN;
+        Rect::from_min_size(
+            Pos2::new(area.left() + margin, area.bottom() - margin - size.y),
+            size,
+        )
+    }
+
+    fn table_at_top_right(area: Rect, size: Vec2) -> Rect {
+        let margin = crate::ui::pine::geometry::TABLE_MARGIN;
+        Rect::from_min_size(
+            Pos2::new(area.right() - margin - size.x, area.top() + margin),
+            size,
+        )
+    }
+
+    fn clear_of(pill: Rect, tables: &[Rect]) -> bool {
+        tables
+            .iter()
+            .all(|table| !table.intersects(pill) && !table.contains_rect(pill))
+    }
+
+    #[test]
+    fn a_bottom_left_table_keeps_the_navigation_group_beside_it() {
+        // Pine pins a bottom-left table at the same inset the group stands at.
+        let table = table_at_bottom_left(plot(), vec2(90.0, 30.0));
+        assert!(table.intersects(navigation_rects(plot(), &[]).0));
+        let (pill, buttons) = navigation_rects(plot(), &[table]);
+        assert!(clear_of(pill, &[table]), "{pill:?} covers {table:?}");
+        assert_eq!(pill.left(), table.right() + CLEARANCE);
+        assert_eq!(pill.bottom(), plot().bottom() - INSET);
+        assert!(pill.contains_rect(buttons[0]) && pill.contains_rect(buttons[4]));
+    }
+
+    #[test]
+    fn the_navigation_group_slides_past_every_table_on_the_plots_foot() {
+        let left = table_at_bottom_left(plot(), vec2(90.0, 30.0));
+        // A bottom-centre table that leaves no room between the two.
+        let centre = Rect::from_center_size(
+            Pos2::new(left.right() + 60.0, left.center().y),
+            vec2(80.0, 30.0),
+        );
+        let (pill, _) = navigation_rects(plot(), &[centre, left]);
+        assert!(clear_of(pill, &[left, centre]));
+        assert_eq!(pill.left(), centre.right() + CLEARANCE);
+        assert!(plot().contains_rect(pill));
+    }
+
+    #[test]
+    fn a_table_away_from_the_corner_leaves_the_navigation_group_home() {
+        let home = navigation_rects(plot(), &[]).0;
+        let top_right = table_at_top_right(plot(), vec2(90.0, 30.0));
+        assert_eq!(navigation_rects(plot(), &[top_right]).0, home);
+    }
+
+    #[test]
+    fn with_no_clear_place_the_navigation_group_stays_home() {
+        // A table across the whole foot: the controls are never taken away by a script.
+        let wide = table_at_bottom_left(plot(), vec2(plot().width() - 20.0, 30.0));
+        assert_eq!(
+            navigation_rects(plot(), &[wide]).0,
+            navigation_rects(plot(), &[]).0
+        );
+    }
+
+    /// A script pane, its right edge and the area its script draws in: the pane's plot runs under
+    /// the price chart's, 8 points into the pane.
+    fn script_pane() -> (Rect, f32, Rect) {
+        let pane = Rect::from_min_size(Pos2::new(20.0, 400.0), vec2(600.0, 90.0));
+        let right = 520.0;
+        let plot =
+            Rect::from_x_y_ranges(pane.left()..=right, pane.top() + 8.0..=pane.bottom() - 8.0);
+        (pane, right, plot)
+    }
+
+    #[test]
+    fn a_top_right_table_keeps_a_panes_buttons_beside_it() {
+        let (pane_rect, right, pane_plot) = script_pane();
+        let title = title_in(pane_rect, 60.0);
+        let home = pane_rects(pane_rect, right, title, &[]).0;
+        let table = table_at_top_right(pane_plot, vec2(90.0, 30.0));
+        assert!(table.intersects(home));
+        let (pill, _) = pane_rects(pane_rect, right, title, &[table]);
+        assert!(clear_of(pill, &[table, title]), "{pill:?} covers {table:?}");
+        assert_eq!(pill.right(), table.left() - CLEARANCE);
+        // A table as wide as the pane leaves them home, the only way back from a maximized pane.
+        let wide = table_at_top_right(pane_plot, vec2(pane_plot.width() - 20.0, 30.0));
+        assert_eq!(pane_rects(pane_rect, right, title, &[wide]).0, home);
+    }
+
+    #[test]
+    fn a_panes_buttons_never_slide_over_its_title() {
+        let (pane_rect, right, pane_plot) = script_pane();
+        let table = table_at_top_right(pane_plot, vec2(200.0, 30.0));
+        // A short title leaves room left of the table.
+        let short = title_in(pane_rect, 25.0);
+        let (pill, _) = pane_rects(pane_rect, right, short, &[table]);
+        assert!(clear_of(pill, &[table, short]));
+        // A long one does not: the buttons stay home rather than cover it.
+        let long = title_in(pane_rect, 212.0);
+        let (pill, _) = pane_rects(pane_rect, right, long, &[table]);
+        assert!(clear_of(pill, &[long]), "{pill:?} covers {long:?}");
+        assert_eq!(pill, pane_rects(pane_rect, right, long, &[]).0);
     }
 
     #[test]
@@ -469,12 +637,12 @@ mod tests {
             let mut canvas = ChartCanvas::default();
             canvas.buttons.navigation = visibility;
             let style = CanvasStyle::resolve(&canvas);
-            let (_, buttons) = navigation_rects(plot());
+            let (_, buttons) = navigation_rects(plot(), &[]);
             let ctx = egui::Context::default();
             let mut clicked = None;
             click_at(&ctx, buttons[1].center(), |ui| {
                 // The pointer is over the chart, as it is when it reaches a button.
-                if let Some(action) = navigation(ui, Id::new("nav"), plot(), &style, true) {
+                if let Some(action) = navigation(ui, Id::unique("nav"), plot(), &[], &style, true) {
                     clicked = Some(action);
                 }
             });
@@ -488,7 +656,7 @@ mod tests {
         let ctx = egui::Context::default();
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0));
         let other = ViewportId::from_hash_of("other window");
-        let id = Id::new(("nav-buttons", 1_u64));
+        let id = Id::unique(("nav-buttons", 1_u64));
         let frame = |viewport, time, hovered| {
             let mut opacity = 0.0;
             let input = RawInput {
@@ -526,11 +694,11 @@ mod tests {
     fn a_group_that_is_hover_only_stays_hidden_while_the_pointer_is_away() {
         use crate::model::chart::canvas::ChartCanvas;
         let style = CanvasStyle::resolve(&ChartCanvas::default());
-        let (_, buttons) = navigation_rects(plot());
+        let (_, buttons) = navigation_rects(plot(), &[]);
         let ctx = egui::Context::default();
         let mut clicked = None;
         click_at(&ctx, buttons[0].center(), |ui| {
-            if let Some(action) = navigation(ui, Id::new("nav"), plot(), &style, false) {
+            if let Some(action) = navigation(ui, Id::unique("nav"), plot(), &[], &style, false) {
                 clicked = Some(action);
             }
         });

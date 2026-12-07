@@ -13,7 +13,8 @@ use super::members::{
     returns_reference,
 };
 use super::reads::Reads;
-use crate::pine::compiler::is_builtin_namespace;
+use crate::pine::check::builtin_overloads;
+use crate::pine::compiler::{is_builtin_namespace, symbol_catalog};
 use crate::pine::syntax::ast::{Argument, DeclarationMode, Expression, Parameter, Statement};
 use crate::pine::syntax::scopes::{Binding, Bindings, LocalId, head};
 use crate::pine::syntax::traversal;
@@ -155,7 +156,11 @@ impl<'a> Functions<'a> {
     fn callees<'s>(&'s self, name: &str, target: &'s Option<usize>) -> &'s [usize] {
         match target {
             Some(id) => std::slice::from_ref(id),
-            None => self.named(name),
+            // A bare builtin name is the builtin, whatever the script also declares.
+            None => match builtin_overloads::split(name) {
+                (written, false) if symbol_catalog::is_function(written) => &[],
+                (written, _) => self.named(written),
+            },
         }
     }
 }
@@ -164,7 +169,7 @@ impl<'a> Functions<'a> {
 /// collection, for which any method that is not read-only counts as a change.
 ///
 /// A local that is a plain copy of another name (`alias = samples`) stands for what it was copied
-/// from, so changing it changes that. What a local was copied from (`sources`) changes as the walk
+/// from, so changing it changes that; so does one holding a slice of it. What a local was copied from (`sources`) changes as the walk
 /// goes: a reassignment (`alias := other`) adds a source. One in a block counts for the rest of the
 /// block and, once the statement the block belongs to is done, for the enclosing one, never for a
 /// sibling block.
@@ -182,6 +187,8 @@ pub(super) struct Walker<'w, 'a> {
     pub effects: Vec<Effect<'a>>,
     /// Where the statement being walked starts.
     current: usize,
+    /// The `var` and `varip` names declared globally so far.
+    lasting: HashSet<&'a str>,
     /// Where in `effects` the effects of each statement of a block are. Kept when asked for.
     pub spans: Option<HashMap<*const Statement, Range<usize>>>,
 }
@@ -201,6 +208,7 @@ impl<'w, 'a> Walker<'w, 'a> {
             pending: Vec::new(),
             effects: Vec::new(),
             current: 0,
+            lasting: HashSet::new(),
             spans: None,
         }
     }
@@ -236,14 +244,25 @@ impl<'w, 'a> Walker<'w, 'a> {
                         self.effects.push(Effect::Assigned(name));
                     }
                 }
+                if let Statement::Declaration { mode, value, .. } = statement
+                    && *mode != DeclarationMode::Ordinary
+                {
+                    if let Some(Binding::Global(name)) = self.bindings.declaration(statement) {
+                        self.lasting.insert(name);
+                    }
+                    self.claim(value);
+                }
             }
-            Statement::Assignment { .. } => {
+            Statement::Assignment { value, .. } => {
                 if let Some(Binding::Global(name)) = self.bindings.target(statement) {
                     self.effects.push(Effect::Assigned(name));
+                    if self.lasting.contains(name) {
+                        self.claim(value);
+                    }
                 }
             }
             Statement::FieldAssignment { target, .. } => {
-                if let Some(root) = self.bindings.root(target) {
+                if let Some(root) = written_root(self.bindings, target) {
                     self.mutate(root);
                 }
             }
@@ -284,6 +303,17 @@ impl<'w, 'a> Walker<'w, 'a> {
         }
     }
 
+    /// A `var` or `varip` name taking a slice claims the array under it: what other slices of it
+    /// show from then on depends on that statement having run (`runtime::session::slice_claims`),
+    /// so it counts as a change to the array. Only a slice written there is seen.
+    fn claim(&mut self, value: &'a Expression) {
+        if is_slice_call(value)
+            && let Some(root) = written_root(self.bindings, value)
+        {
+            self.mutate(root);
+        }
+    }
+
     fn add(&mut self, local: LocalId, origin: Origin<'a>) {
         if !self.sources[local].contains(&origin) {
             self.sources[local].push(origin);
@@ -319,16 +349,12 @@ impl<'w, 'a> Walker<'w, 'a> {
 
     /// The outer names `value` stands for when it is copied: itself, or what a local it names was
     /// copied from.
-    fn copied_from(&self, value: &Expression) -> Vec<Origin<'a>> {
-        match (value, self.bindings.occurrence(value)) {
-            (Expression::Identifier(name, _), Some(binding)) if !name.contains('.') => {
-                match binding {
-                    Binding::Local(id) => self.sources[id].clone(),
-                    Binding::Parameter { position, .. } => vec![Origin::Parameter(position)],
-                    Binding::Global(name) | Binding::Free(name) => vec![Origin::Name(name)],
-                }
-            }
-            _ => Vec::new(),
+    fn copied_from(&self, value: &'a Expression) -> Vec<Origin<'a>> {
+        match shared_with(self.bindings, value) {
+            Some(Binding::Local(id)) => self.sources[id].clone(),
+            Some(Binding::Parameter { position, .. }) => vec![Origin::Parameter(position)],
+            Some(Binding::Global(name) | Binding::Free(name)) => vec![Origin::Name(name)],
+            None => Vec::new(),
         }
     }
 
@@ -370,7 +396,7 @@ impl<'w, 'a> Walker<'w, 'a> {
                 target,
                 ..
             } => {
-                let root = self.bindings.root(receiver);
+                let root = written_root(self.bindings, receiver);
                 // A method the type checker resolved to the script's own definition has that
                 // definition's effects, whatever it is called.
                 if target.is_none()
@@ -408,7 +434,7 @@ impl<'w, 'a> Walker<'w, 'a> {
             Some(namespace) if COLLECTION_NAMESPACES.contains(&namespace) => {
                 if changes
                     && let Some(collection) = collection_argument(arguments)
-                    && let Some(root) = self.bindings.root(collection)
+                    && let Some(root) = written_root(self.bindings, collection)
                 {
                     self.mutate(root);
                 }
@@ -463,7 +489,7 @@ impl<'w, 'a> Walker<'w, 'a> {
                     }
                 };
                 if index.is_some_and(|index| changed.contains(&index))
-                    && let Some(root) = self.bindings.root(&argument.value)
+                    && let Some(root) = written_root(self.bindings, &argument.value)
                 {
                     self.mutate(root);
                 }
@@ -472,7 +498,81 @@ impl<'w, 'a> Walker<'w, 'a> {
     }
 }
 
-/// One copy of a script global into another: `into = from` or `into := from`.
+/// The variable a write to `value` changes: the one `value` starts at, looking through slices,
+/// since what is written to a slice is written to its array. `Bindings::root` does not see past
+/// `array.slice(samples, …)`, whose name begins with the namespace and not the array.
+fn written_root<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
+    match value {
+        Expression::Member { base, .. } | Expression::History { base, .. } => {
+            written_root(bindings, base)
+        }
+        Expression::MethodCall { receiver, .. } => written_root(bindings, receiver),
+        Expression::Call {
+            name,
+            arguments,
+            target: None,
+            ..
+        } if name == "array.slice" => written_root(bindings, collection_argument(arguments)?),
+        _ => bindings.root(value),
+    }
+}
+
+/// `array.slice(samples, …)` or `samples.slice(…)`.
+fn is_slice_call(value: &Expression) -> bool {
+    match value {
+        Expression::Call {
+            name, target: None, ..
+        } => name.ends_with(".slice"),
+        Expression::MethodCall {
+            name, target: None, ..
+        } => name == "slice",
+        _ => false,
+    }
+}
+
+/// The name whose elements `value` shares when it is kept under another: a plain name itself, or
+/// what a slice looks into (`samples.slice(0, 2)`, `array.slice(samples, 0, 2)`, and the object of
+/// a slice of its field, `holder.items.slice(0, 2)`).
+fn shared_with<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
+    match value {
+        Expression::Identifier(name, _) if !name.contains('.') => bindings.occurrence(value),
+        // A call the type checker resolved to the script's own `slice` is no window.
+        Expression::Call {
+            name,
+            arguments,
+            target: None,
+            ..
+        } => match name.rsplit_once('.')? {
+            ("array", "slice") => sliced(bindings, collection_argument(arguments)?),
+            // The call's binding is that of the variable its receiver starts at.
+            (receiver, "slice") if !is_builtin_namespace(head(receiver)) => {
+                bindings.occurrence(value)
+            }
+            _ => None,
+        },
+        Expression::MethodCall {
+            receiver,
+            name,
+            target: None,
+            ..
+        } if name == "slice" => sliced(bindings, receiver),
+        _ => None,
+    }
+}
+
+/// What a slice of `value` shares its elements with: what `value` itself shares, or the variable it
+/// reads the array out of (`holder.items`, `holders.get(0).items`).
+fn sliced<'a>(bindings: &Bindings<'a>, value: &'a Expression) -> Option<Binding<'a>> {
+    shared_with(bindings, value).or_else(|| match value {
+        Expression::Identifier(..) | Expression::Member { .. } | Expression::History { .. } => {
+            bindings.root(value)
+        }
+        _ => None,
+    })
+}
+
+/// One copy of a script global into another: `into = from` or `into := from`, `from` itself or a
+/// slice of it.
 struct Copy<'a> {
     into: &'a str,
     from: &'a str,
@@ -542,10 +642,8 @@ fn copies_in<'a>(bindings: &Bindings<'a>, statements: &'a [Statement], found: &m
             _ => (None, None),
         };
         if let Some(value) = value
-            && let Expression::Identifier(other, _) = value
-            && !other.contains('.')
             && let Some(Binding::Global(into)) = target
-            && let Some(Binding::Global(from)) = bindings.occurrence(value)
+            && let Some(Binding::Global(from)) = shared_with(bindings, value)
         {
             found.push(Copy {
                 into,

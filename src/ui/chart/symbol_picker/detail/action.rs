@@ -86,10 +86,10 @@ pub fn show(ui: &mut Ui, rect: Rect, actions: &Actions) -> Option<PickKind> {
     } else {
         Sense::hover()
     };
-    let response = ui.interact(main, Id::new("symbol_picker_action"), sense);
+    let response = ui.interact(main, Id::unique("symbol_picker_action"), sense);
     let response = crate::ui::accessibility::label(response, actions.main.label);
     let more = (chevron_width > 0.0).then(|| {
-        let more = ui.interact(chevron, Id::new("symbol_picker_more"), Sense::click());
+        let more = ui.interact(chevron, Id::unique("symbol_picker_more"), Sense::click());
         crate::ui::accessibility::label(more, tr!("More actions"))
     });
 

@@ -33,6 +33,7 @@ fn frame(name: &str, view: &View<'_>) {
             delta: egui::vec2(0.0, -2_000.0),
             phase: egui::TouchPhase::Move,
             modifiers: egui::Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         });
         let pointer = egui::Event::PointerMoved(egui::pos2(300.0, 400.0));
         for step in 0..120 {
@@ -69,7 +70,7 @@ fn tradingview_gallery() {
         Match::Unmatched(Unmatched::Unreachable),
     );
     mappings.found(
-        symbol("BITSTAMP:ETHUSD"),
+        symbol("BITFINEX:ETHUSD"),
         Match::Substitute(market(DataSource::Coinbase, "ETH-USD")),
     );
     mappings.found(symbol("NOPE:XYZ"), Match::Unmatched(Unmatched::Venue));

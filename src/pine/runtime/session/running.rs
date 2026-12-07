@@ -3,6 +3,7 @@
 
 use super::{Hooks, RunError, Session};
 use crate::pine::compiler::program::{BarEvent, BarPhase, ScriptType, VisualOutput};
+use crate::pine::outputs::drawings;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::AlertEvent;
 #[cfg(test)]
@@ -68,19 +69,13 @@ impl Session {
         self.known_bars = self
             .keeps_known_bars
             .then(|| std::sync::Arc::new(bars.iter().chain(live).cloned().collect()));
-        let seconds = self.bar_seconds;
-        self.history_end = bars.last().map(|bar| {
-            let grid = self.symbol.grid;
-            let end = crate::pine::time::bucket::end(
-                grid,
-                crate::pine::time::bucket::start(grid, bar.open_time, seconds),
-                seconds,
-            );
-            match self.now_ms {
-                Some(now) if precedes_live_bar => end.max(now),
-                _ => end,
-            }
+        self.history_close = bars.last().map(|bar| {
+            (
+                self.bucket_end_of(bar.open_time),
+                self.now_ms.filter(|_| precedes_live_bar),
+            )
         });
+        self.history_end = self.history_end_for(self.symbol.data_delay_ms);
         self.bulk_replay = true;
         let mut failed_bar = 0;
         let result = self.replay_history(bars, bars.len(), precedes_live_bar, &mut failed_bar);
@@ -93,6 +88,16 @@ impl Session {
         }
         self.deadline_at = None;
         result
+    }
+
+    /// Where the chart bar opening at `open_time` ends, as the chart's buckets are cut.
+    fn bucket_end_of(&self, open_time: i64) -> i64 {
+        let (grid, seconds) = (self.symbol.grid, self.bar_seconds);
+        crate::pine::time::bucket::end(
+            grid,
+            crate::pine::time::bucket::start(grid, open_time, seconds),
+            seconds,
+        )
     }
 
     /// Runs the first `upto` of `bars` as history. `failed_bar` ends up as the index of the bar that
@@ -286,15 +291,19 @@ impl Session {
             self.uncommitted = true;
         }
         self.working.bar_index += 1;
-        for name in &self.shadowing_builtins {
-            self.working.variables.remove(name);
-        }
         if self.keeps_series_bars && self.bar_opens.last().is_none_or(|last| open_time > *last) {
             self.bar_opens.push(open_time);
         }
         if self.working.bar_index >= self.last_bar_index {
             self.last_bar_index = self.working.bar_index;
             self.last_bar_time = Some(open_time);
+        }
+        // A history bar that arrives after the load (a bar replay step) is history too: the loaded
+        // history now ends where it does. `load_history` has already set where its own bars end.
+        if replaying && !self.bulk_replay {
+            let end = self.bucket_end_of(open_time);
+            self.history_close = self.history_close.map(|(loaded, at)| (loaded.max(end), at));
+            self.history_end = self.history_end_for(self.symbol.data_delay_ms);
         }
         self.working.instructions = 0;
         self.logs
@@ -303,11 +312,14 @@ impl Session {
         if let Some(Hooks::Debug(debug)) = self.hooks.as_deref_mut() {
             debug.begin_bar(chart_bar_index);
         }
+        // The last handle of the confirmed bars: what is numbered after it, this bar made.
+        self.slice_claims.enter_bar(self.working.next_reference);
         if !is_new {
             for (key, value) in self.intrabar.clone() {
                 self.working.variables.insert(key, value);
             }
             self.restore_intrabar_objects();
+            self.slice_claims.resumed(self.working.next_reference);
         }
         let flags = BarFlags {
             is_first: self.working.bar_index == 0,
@@ -347,6 +359,7 @@ impl Session {
             self.finish_strategy_bar(candle.clone());
         }
         if !confirmed {
+            self.mark_parted_slices();
             self.capture_intrabar_objects();
         }
         if confirmed {
@@ -367,6 +380,7 @@ impl Session {
             self.reclaim.collect(&mut self.working);
             self.intrabar.clear();
             self.intrabar_objects.clear();
+            self.drop_closed_carried(open_time);
             self.last_committed_open_time = Some(open_time);
         }
         self.last_open_time = Some(open_time);
@@ -428,7 +442,7 @@ impl Session {
             .cloned()
             .collect();
         let bar_count = (w.bar_index + 1) as usize;
-        VisualOutput {
+        let mut output = VisualOutput {
             overlay: self.program.declaration.overlay,
             bar_count,
             plots: sorted_by_id(&w.plots)
@@ -487,7 +501,16 @@ impl Session {
             behind_chart: self.program.declaration.overlay
                 && self.program.declaration.behind_chart.unwrap_or(false),
             scale_none: self.program.declaration.scale_none,
-        }
+            format: self.program.declaration.format.clone(),
+            precision: self.program.declaration.precision,
+        };
+        // A bar that has not closed is in no history yet.
+        let recorded = w.histories.get("time").map_or(0, |times| times.len());
+        let forming = self
+            .last_open_time
+            .filter(|_| (w.bar_index + 1) as usize > recorded);
+        drawings::place_by_time(&mut output, w, forming, self.calendar(), self.bar_seconds);
+        output
     }
 }
 

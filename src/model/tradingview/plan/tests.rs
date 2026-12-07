@@ -1,5 +1,7 @@
 use super::*;
 use crate::model::BuiltIn;
+use crate::model::drawings::synced::{FIRST_ID, Reach};
+use crate::model::tradingview::drawing::RawDrawing;
 use crate::model::tradingview::{fixtures, parse};
 use degenview_market_core::{DataSource, InstrumentId};
 
@@ -31,7 +33,7 @@ fn mapped() -> Mappings {
         Match::Exact(market(DataSource::Okx, "ETH-USDT")),
     );
     mappings.found(
-        symbol("BITSTAMP:ETHUSD"),
+        symbol("BITFINEX:ETHUSD"),
         Match::Substitute(market(DataSource::Coinbase, "ETH-USD")),
     );
     mappings.found(symbol("NOPE:XYZ"), Match::Unmatched(Unmatched::Venue));
@@ -58,7 +60,14 @@ fn a_layout_becomes_charts_in_its_grid_with_their_drawings() {
     assert_eq!(layout.charts.len(), 2);
     assert_eq!(layout.columns.len(), 2);
     assert_eq!(layout.timeframe, Timeframe::MINUTE_5);
-    assert_eq!(layout.timeframes, [Timeframe::MINUTE_5, Timeframe::HOUR_1]);
+    assert_eq!(layout.intervals(), [Timeframe::MINUTE_5, Timeframe::HOUR_1]);
+    // Each chart keeps its interval: the first is the shared one, the second its own.
+    assert_eq!(layout.charts[0].timeframe, None);
+    assert_eq!(layout.charts[1].timeframe, Some(Timeframe::HOUR_1));
+    assert!(
+        !layout.sync().timeframe,
+        "linking would put them back on one"
+    );
     assert!(layout.left_out.contains(&LeftOut::HiddenCharts(1)));
     let btc = &layout.charts[0];
     assert_eq!(btc.source, DataSource::Binance);
@@ -102,6 +111,7 @@ fn watchlists_keep_sections_and_count_what_has_no_market() {
 fn names_in_use_are_never_taken_over() {
     let library = library();
     let taken = Taken {
+        drawings: Default::default(),
         layouts: vec!["majors".into()],
         watchlists: vec!["Coins".into(), "Coins 2".into()],
         scripts: vec!["My bands".into()],
@@ -130,6 +140,7 @@ fn a_script_is_numbered_past_a_name_spelt_another_way() {
     second.name = "Cafe\u{301}".into();
     library.scripts.push(second);
     let taken = Taken {
+        drawings: Default::default(),
         scripts: vec!["cafe\u{301}".into()],
         ..Taken::default()
     };
@@ -342,7 +353,7 @@ fn a_drawing_goes_to_the_chart_that_shows_the_market_it_became() {
         serde_json::json!({}),
     );
     let mut mappings = mapped();
-    // The second chart, BITSTAMP:ETHUSD, opens on Coinbase ETH-USD; so does this symbol.
+    // The second chart, BITFINEX:ETHUSD, opens on Coinbase ETH-USD; so does this symbol.
     mappings.found(
         symbol("KRAKEN:ETHUSD"),
         Match::Substitute(market(DataSource::Coinbase, "ETH-USD")),
@@ -358,4 +369,335 @@ fn a_drawing_goes_to_the_chart_that_shows_the_market_it_became() {
         "{:?}",
         layout.left_out
     );
+}
+
+#[test]
+fn charts_on_one_interval_import_linked() {
+    let mut library = library();
+    for chart in &mut library.layouts[0].charts {
+        chart.interval = "60".into();
+    }
+    let plan = plan(
+        &library,
+        &Selection::all(&library),
+        &mapped(),
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    );
+    let layout = &plan.layouts[0];
+    assert_eq!(layout.timeframe, Timeframe::HOUR_1);
+    assert!(layout.charts.iter().all(|chart| chart.timeframe.is_none()));
+    assert!(layout.sync().timeframe);
+}
+
+#[test]
+fn a_chart_on_an_interval_there_is_no_timeframe_for_takes_the_shared_one() {
+    let mut library = library();
+    library.layouts[0].charts[0].interval = "bogus".into();
+    let plan = plan(
+        &library,
+        &Selection::all(&library),
+        &mapped(),
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    );
+    let layout = &plan.layouts[0];
+    assert!(layout.left_out.contains(&LeftOut::Interval("bogus".into())));
+    assert_eq!(layout.timeframe, Timeframe::HOUR_1);
+    assert!(layout.charts.iter().all(|chart| chart.timeframe.is_none()));
+}
+
+/// A stock mapped to Alpaca, which has no seconds candles, beside a crypto chart.
+fn seconds_on_a_stock(other_interval: &str, picked: Option<Timeframe>) -> Plan {
+    let mut library = library();
+    library.layouts[0].charts[0].interval = "30S".into();
+    library.layouts[0].charts[1].interval = other_interval.into();
+    let mut mappings = mapped();
+    mappings.found(
+        symbol("BINANCE:BTCUSDT"),
+        Match::Substitute(market(DataSource::Alpaca, "AAPL")),
+    );
+    let mut selection = Selection::all(&library);
+    if let Some(timeframe) = picked {
+        let id = library.layouts[0].id.clone();
+        selection.fallbacks.insert(id, timeframe);
+    }
+    plan(
+        &library,
+        &selection,
+        &mappings,
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    )
+}
+
+#[test]
+fn an_interval_the_mapped_market_has_no_candles_for_is_flagged_and_replaced() {
+    let layout = seconds_on_a_stock("60", None).layouts.remove(0);
+    assert!(layout.left_out.contains(&LeftOut::Unserved {
+        source: DataSource::Alpaca,
+        timeframe: Timeframe::parse("30s").unwrap(),
+    }));
+    assert_eq!(
+        layout.fallback,
+        Some(Fallback {
+            timeframe: Timeframe::HOUR_1,
+            choices: vec![Timeframe::HOUR_1, Timeframe::DAY_1],
+        })
+    );
+    assert_eq!(layout.intervals(), [Timeframe::HOUR_1]);
+}
+
+#[test]
+fn the_person_picks_what_a_replaced_interval_becomes() {
+    let layout = seconds_on_a_stock("60", Some(Timeframe::DAY_1))
+        .layouts
+        .remove(0);
+    assert_eq!(layout.timeframe, Timeframe::DAY_1);
+    assert_eq!(layout.charts[0].timeframe, None);
+    assert_eq!(layout.charts[1].timeframe, Some(Timeframe::HOUR_1));
+}
+
+/// A day is on offer because every market has it.
+#[test]
+fn every_market_serves_the_last_resort_interval() {
+    for source in DataSource::ALL {
+        assert!(source.serves(Timeframe::DAY_1), "{source:?}");
+    }
+    assert!(degenview_market_core::Listing::BINANCE_PERPETUAL.serves(Timeframe::DAY_1));
+}
+
+/// Two charts of one symbol on their own intervals: a drawing shown on minutes only goes to the
+/// minute chart, not to the first.
+#[test]
+fn a_drawing_limited_to_some_intervals_goes_to_a_chart_that_shows_it() {
+    let mut library = library();
+    let charts = &mut library.layouts[0].charts;
+    charts[0].interval = "1D".into();
+    charts[1].interval = "15".into();
+    charts[1].symbol = charts[0].symbol.clone();
+    let line = fixtures::drawing(
+        "minutes",
+        "LineToolTrendLine",
+        "BINANCE:BTCUSDT",
+        serde_json::json!({"intervalsVisibilities": {"days": false}}),
+        &[(0, 100.0), (1, 120.0)],
+    );
+    library.layouts[0].drawings = vec![RawDrawing::read("minutes", &line).unwrap()];
+    let plan = plan(
+        &library,
+        &Selection::all(&library),
+        &mapped(),
+        &Default::default(),
+        &Taken::default(),
+        &ChartAppearance::default(),
+    );
+    let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+    let charts = &plan.layouts[0].charts;
+    assert_eq!(charts[0].drawings.get(&key).len(), 0);
+    assert_eq!(charts[1].drawings.get(&key).len(), 1);
+}
+
+/// A drawing that comes over but is not on the screen is said to be so, once: hidden in the
+/// Object tree, or limited to intervals other than the one its chart opens on.
+#[test]
+fn drawings_that_will_not_show_are_counted() {
+    let mut library = library();
+    library.layouts[0].charts[0].interval = "1D".into();
+    let on = library.layouts[0].charts[0].symbol.clone();
+    library.layouts[0].drawings = [
+        ("shown", serde_json::json!({})),
+        ("hidden", serde_json::json!({"visible": false})),
+        (
+            "minutes",
+            serde_json::json!({"intervalsVisibilities": {"days": false}}),
+        ),
+        (
+            "both",
+            serde_json::json!({"visible": false, "intervalsVisibilities": {"days": false}}),
+        ),
+    ]
+    .into_iter()
+    .map(|(id, props)| {
+        let line = fixtures::drawing(
+            id,
+            "LineToolTrendLine",
+            on.as_str(),
+            props,
+            &[(0, 100.0), (1, 120.0)],
+        );
+        RawDrawing::read(id, &line).unwrap()
+    })
+    .collect();
+
+    let layout = first_layout(&library, &mapped());
+
+    let entry = |wanted: LeftOut| layout.left_out.contains(&wanted);
+    assert!(entry(LeftOut::HiddenDrawings(2)), "{:?}", layout.left_out);
+    assert!(entry(LeftOut::HiddenOnInterval(1)), "{:?}", layout.left_out);
+}
+
+/// TradingView's groups as its sources responses give them: a drawing names its innermost group,
+/// a group the one it is in.
+#[test]
+fn groups_and_names_come_over_as_they_were_in_the_object_tree() {
+    use crate::model::drawings::groups::{self, Node};
+    use serde_json::json;
+
+    let drawing = |id: &str, group: Option<&str>, z: i64, title: &str| {
+        let mut source = fixtures::drawing(
+            id,
+            "LineToolTrendLine",
+            "BINANCE:BTCUSDT",
+            json!({ "title": title }),
+            &[(0, 1.0), (1, 2.0)],
+        );
+        if let Some(group) = group {
+            source["groupId"] = json!(group);
+        }
+        source["state"]["zorder"] = json!(z);
+        source
+    };
+    let fetched = vec![
+        fixtures::layout_page("Ab", 1),
+        fixtures::grouped_sources(
+            "Ab",
+            2,
+            &[
+                drawing("top", None, 50, "Loose"),
+                drawing("inner", Some("sub"), 40, ""),
+                // Stacked between its group's drawings, but not one of them: the group is
+                // kept together where its lowest drawing is.
+                drawing("between", None, 30, "Between"),
+                drawing("outer", Some("lv"), 20, "High"),
+                drawing("unknown", Some("zz"), 10, ""),
+                drawing("moved", Some("gone"), 5, "Moved"),
+            ],
+            json!({
+                "lv": {"id": "lv", "name": "Levels", "symbol": "BINANCE:BTCUSDT"},
+                "sub": {"id": "sub", "name": "Weekly", "parentId": "lv"},
+                "gone": {"id": "gone", "name": "Old"},
+            }),
+        ),
+        // A later delta: a group deleted and its drawing taken out of it.
+        fixtures::grouped_sources(
+            "Ab",
+            3,
+            &[drawing("moved", None, 5, "Moved")],
+            json!({"gone": null}),
+        ),
+    ];
+    let library = parse::library(fetched);
+    let layout = first_layout(&library, &mapped());
+
+    fn shape(nodes: &[Node]) -> String {
+        nodes
+            .iter()
+            .map(|node| match node {
+                Node::Drawing(drawing) => {
+                    let name = &drawing.filing().unwrap().name;
+                    if name.is_empty() {
+                        "-".to_owned()
+                    } else {
+                        name.clone()
+                    }
+                }
+                Node::Group(group) => format!("{}[{}]", group.name, shape(&group.children)),
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+    let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+    let set = layout.charts[0].drawings.get(&key);
+    assert_eq!(
+        shape(&groups::build(set)),
+        "Loose Between Levels[Weekly[-] High] - Moved",
+        "the drawing naming an unknown group is in none"
+    );
+}
+
+fn in_every_mode(taken: &Taken, selection: impl FnOnce(&Library) -> Selection) -> Plan {
+    let library = parse::library(fixtures::documents_in_every_mode());
+    plan(
+        &library,
+        &selection(&library),
+        &mapped(),
+        &Default::default(),
+        taken,
+        &ChartAppearance::default(),
+    )
+}
+
+#[test]
+fn each_drawing_stays_synced_as_it_was_in_tradingview() {
+    let plan = in_every_mode(&Taken::default(), Selection::all);
+    let layout = &plan.layouts[0];
+    let key = InstrumentId::new(DataSource::Binance, "BTCUSDT").key();
+    // The two of the fixtures and the one not synced are the chart's own.
+    assert_eq!(layout.charts[0].drawings.get(&key).len(), 3);
+    assert_eq!((layout.shared.len(), plan.global.drawings.len()), (1, 1));
+    assert_eq!((layout.drawings, plan.drawing_count()), (4, 5));
+    assert!(layout.left_out.contains(&LeftOut::SyncedInLayout(1)));
+    assert_eq!(layout.drawings_on(&layout.charts[0]), 4);
+    assert_eq!(layout.drawings_on(&layout.charts[1]), 0);
+    for shared in layout.shared.iter().chain(&plan.global.drawings) {
+        assert_eq!(shared.market, key);
+        assert!(shared.drawing.stored_id() >= FIRST_ID);
+    }
+    // The chart's own drawings say where they stack among the shared ones.
+    for own in layout.charts[0].drawings.get(&key) {
+        let z = own.filing().and_then(|filing| filing.z);
+        assert_eq!(z, Some(layout.shared[0].z));
+    }
+}
+
+#[test]
+fn a_globally_synced_drawing_is_added_once() {
+    let first = in_every_mode(&Taken::default(), Selection::all);
+    let id = first.global.drawings[0].drawing.stored_id();
+    let again = in_every_mode(&Taken::default(), Selection::all);
+    assert_eq!(again.global.drawings[0].drawing.stored_id(), id);
+    assert_ne!(
+        again.layouts[0].shared[0].drawing.stored_id(),
+        first.layouts[0].shared[0].drawing.stored_id(),
+        "the layout is a new one, with drawings of its own"
+    );
+
+    let taken = Taken {
+        drawings: [id].into(),
+        ..Taken::default()
+    };
+    let here = in_every_mode(&taken, Selection::all);
+    assert!(here.global.drawings.is_empty());
+    assert_eq!(here.global.left_out, [LeftOut::AlreadyHere(1)]);
+}
+
+#[test]
+fn globally_synced_drawings_come_with_a_layout() {
+    let none = in_every_mode(&Taken::default(), |library| Selection {
+        layouts: Default::default(),
+        ..Selection::all(library)
+    });
+    assert_eq!(none.global, PlannedGlobal::default());
+}
+
+#[test]
+fn a_drawing_that_changed_mode_is_where_it_was_seen_last() {
+    let line = |mode| fixtures::sharing(fixtures::trend_line("moved"), mode);
+    let found = parse::library(vec![
+        fixtures::sources("Ab", 1, &[line(1)]),
+        fixtures::global_sources(2, &[line(2)]),
+    ]);
+    assert_eq!(found.global.drawings.len(), 1);
+    assert!(found.layouts.is_empty(), "nothing left in the layout");
+
+    let back = parse::library(vec![
+        fixtures::global_sources(1, &[line(2)]),
+        fixtures::sources("Ab", 2, &[line(1)]),
+    ]);
+    assert!(back.global.drawings.is_empty());
+    assert_eq!(back.layouts[0].drawings[0].reach, Some(Reach::Layout));
 }

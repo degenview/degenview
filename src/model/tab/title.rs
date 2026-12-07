@@ -130,7 +130,11 @@ pub struct Segments {
 }
 
 /// The price block for a quote, or `None` when there is nothing true to show.
-pub fn price_block(source: DataSource, quote: Option<&WatchlistQuote>) -> Option<PriceBlock> {
+pub fn price_block(
+    source: DataSource,
+    symbol: &str,
+    quote: Option<&WatchlistQuote>,
+) -> Option<PriceBlock> {
     if !wants_quote(source) {
         return None;
     }
@@ -155,7 +159,11 @@ pub fn price_block(source: DataSource, quote: Option<&WatchlistQuote>) -> Option
         });
     Some(PriceBlock {
         direction,
-        price: watchlist::quote::last_text(Some(quote), Some(source)),
+        price: watchlist::quote::last_text(
+            Some(quote),
+            Some(source),
+            source.quoted_decimals(symbol),
+        ),
         change,
         stale: quote.freshness == Freshness::Stale,
     })
@@ -199,7 +207,7 @@ pub fn compose(
         TabTitleStyle::Full => Segments {
             text: chart.title.clone(),
             price: (detail >= Detail::Price)
-                .then(|| price_block(chart.source, quote))
+                .then(|| price_block(chart.source, &chart.symbol, quote))
                 .flatten()
                 .map(|mut block| {
                     if detail < Detail::Change {
@@ -221,7 +229,7 @@ pub fn tooltip(chart: &TabChart, quote: Option<&WatchlistQuote>, timeframe: &str
         chart.title,
         chart.source.display_name()
     )];
-    if let Some(block) = price_block(chart.source, quote) {
+    if let Some(block) = price_block(chart.source, &chart.symbol, quote) {
         let mut line = block.price;
         if let Some(change) = block.change {
             line.push_str(&format!("  {change}"));
@@ -230,9 +238,12 @@ pub fn tooltip(chart: &TabChart, quote: Option<&WatchlistQuote>, timeframe: &str
             line.push_str(&format!("  ({})", basis.label().to_lowercase()));
         }
         if block.stale {
-            line.push_str(&format!("  · {}", crate::i18n::tr!("delayed")));
+            line.push_str(&format!("  · {}", crate::i18n::tr!("stale")));
         }
         lines.push(line);
+    }
+    if let Some(delay) = chart.source.data_delay(&chart.symbol) {
+        lines.push(crate::model::labels::data_delay(delay));
     }
     if let Some(layout) = chart.layout.as_deref() {
         lines.push(crate::i18n::tr!("Layout: {name}", name = layout));
@@ -261,7 +272,7 @@ mod tests {
 
     fn quote(price: f64, previous: Option<f64>) -> WatchlistQuote {
         WatchlistQuote::from_source(
-            DataSource::Alpaca,
+            ("X", DataSource::Alpaca),
             &SourceQuote {
                 price,
                 previous_day_price: previous,
@@ -273,58 +284,66 @@ mod tests {
 
     #[test]
     fn up_down_and_flat_read_from_the_quote() {
-        let up = price_block(DataSource::Alpaca, Some(&quote(142.92, Some(141.56)))).unwrap();
+        let up = price_block(DataSource::Alpaca, "", Some(&quote(142.92, Some(141.56)))).unwrap();
         assert_eq!(up.direction, Direction::Up);
         assert_eq!(up.price, "142.92");
         assert_eq!(up.change.as_deref(), Some("+0.96%"));
 
-        let down = price_block(DataSource::Alpaca, Some(&quote(141.2, Some(142.89)))).unwrap();
+        let down = price_block(DataSource::Alpaca, "", Some(&quote(141.2, Some(142.89)))).unwrap();
         assert_eq!(down.direction, Direction::Down);
         assert_eq!(down.change.as_deref(), Some("-1.18%"));
 
-        let flat = price_block(DataSource::Alpaca, Some(&quote(100.0, Some(100.0)))).unwrap();
+        let flat = price_block(DataSource::Alpaca, "", Some(&quote(100.0, Some(100.0)))).unwrap();
         assert_eq!(flat.direction, Direction::Flat);
         assert_eq!(flat.change.as_deref(), Some("0.00%"));
     }
 
     #[test]
     fn a_missing_reference_shows_the_price_without_a_change() {
-        let block = price_block(DataSource::Alpaca, Some(&quote(142.92, None))).unwrap();
+        let block = price_block(DataSource::Alpaca, "", Some(&quote(142.92, None))).unwrap();
         assert_eq!(block.price, "142.92");
         assert_eq!(block.change, None);
         assert_eq!(block.direction, Direction::Flat);
         // A zero or invalid reference is no reference.
-        let zero = price_block(DataSource::Alpaca, Some(&quote(142.92, Some(0.0)))).unwrap();
+        let zero = price_block(DataSource::Alpaca, "", Some(&quote(142.92, Some(0.0)))).unwrap();
         assert_eq!(zero.change, None);
-        let nan = price_block(DataSource::Alpaca, Some(&quote(142.92, Some(f64::NAN)))).unwrap();
+        let nan =
+            price_block(DataSource::Alpaca, "", Some(&quote(142.92, Some(f64::NAN)))).unwrap();
         assert_eq!(nan.change, None);
     }
 
     #[test]
     fn no_quote_no_price_no_invention() {
-        assert_eq!(price_block(DataSource::Alpaca, None), None);
+        assert_eq!(price_block(DataSource::Alpaca, "", None), None);
         assert_eq!(
-            price_block(DataSource::Alpaca, Some(&WatchlistQuote::default())),
+            price_block(DataSource::Alpaca, "", Some(&WatchlistQuote::default())),
             None
         );
         let mut no_last = quote(1.0, Some(1.0));
         no_last.last = None;
-        assert_eq!(price_block(DataSource::Alpaca, Some(&no_last)), None);
+        assert_eq!(price_block(DataSource::Alpaca, "", Some(&no_last)), None);
         let mut infinite = quote(1.0, Some(1.0));
         infinite.last = Some(f64::INFINITY);
-        assert_eq!(price_block(DataSource::Alpaca, Some(&infinite)), None);
+        assert_eq!(price_block(DataSource::Alpaca, "", Some(&infinite)), None);
         let unsupported = WatchlistQuote::unsupported(None);
-        assert_eq!(price_block(DataSource::Alpaca, Some(&unsupported)), None);
+        assert_eq!(
+            price_block(DataSource::Alpaca, "", Some(&unsupported)),
+            None
+        );
     }
 
     #[test]
     fn stale_dims_and_closed_market_does_not() {
         let live = quote(10.0, Some(9.0));
         let stale = live.with_freshness(Freshness::Stale);
-        assert!(price_block(DataSource::Alpaca, Some(&stale)).unwrap().stale);
+        assert!(
+            price_block(DataSource::Alpaca, "", Some(&stale))
+                .unwrap()
+                .stale
+        );
         let closed = live.with_freshness(Freshness::MarketClosed);
         assert!(
-            !price_block(DataSource::Alpaca, Some(&closed))
+            !price_block(DataSource::Alpaca, "", Some(&closed))
                 .unwrap()
                 .stale
         );
@@ -333,8 +352,11 @@ mod tests {
     #[test]
     fn markets_without_quotes_never_get_a_price() {
         let live = quote(0.66, Some(0.6));
-        assert_eq!(price_block(DataSource::Polymarket, Some(&live)), None);
-        assert_eq!(price_block(DataSource::CoinMarketCap, Some(&live)), None);
+        assert_eq!(price_block(DataSource::Polymarket, "", Some(&live)), None);
+        assert_eq!(
+            price_block(DataSource::CoinMarketCap, "", Some(&live)),
+            None
+        );
         assert!(!wants_quote(DataSource::Kalshi));
         assert!(wants_quote(DataSource::Binance));
     }
@@ -342,7 +364,7 @@ mod tests {
     #[test]
     fn price_precision_follows_the_shared_format() {
         let btc = WatchlistQuote::from_source(
-            DataSource::Binance,
+            ("X", DataSource::Binance),
             &SourceQuote {
                 price: 68421.5,
                 previous_day_price: Some(67000.0),
@@ -350,8 +372,11 @@ mod tests {
             },
             0,
         );
-        let block = price_block(DataSource::Binance, Some(&btc)).unwrap();
-        assert_eq!(block.price, watchlist::quote::last_text(Some(&btc), None));
+        let block = price_block(DataSource::Binance, "", Some(&btc)).unwrap();
+        assert_eq!(
+            block.price,
+            watchlist::quote::last_text(Some(&btc), None, None)
+        );
         // Large prices lose their decimals under the shared rule; the tab says what it says.
         assert!(block.price.starts_with("68,42"), "{}", block.price);
         assert_eq!(btc.change_basis, Some(ChangeBasis::Rolling24h));
@@ -466,6 +491,33 @@ mod tests {
         assert!(text.contains("+0.96%"));
         assert!(text.contains("Layout: Layout 1"));
         assert!(text.contains("previous close"));
+    }
+
+    /// A late market's tooltip says how late; a quote that stopped refreshing is "stale", which
+    /// is another thing.
+    #[test]
+    fn the_tooltip_says_how_late_a_market_is_and_calls_an_old_quote_stale() {
+        let mut vix = chart();
+        vix.source = DataSource::Yahoo;
+        vix.symbol = "^VIX".into();
+        let live = quote(20.82, Some(20.5));
+        let text = tooltip(&vix, Some(&live), "1D");
+        assert!(text.contains("15 min delayed"), "{text}");
+        assert!(!text.contains("stale"), "{text}");
+        let old = tooltip(&vix, Some(&live.with_freshness(Freshness::Stale)), "1D");
+        assert!(old.contains("· stale"), "{old}");
+        assert!(!tooltip(&chart(), Some(&live), "1D").contains("delayed"));
+    }
+
+    /// The watchlist's status says "Delayed" only where it would have said "Live".
+    #[test]
+    fn a_late_markets_live_status_reads_delayed() {
+        let late = Some(std::time::Duration::from_secs(900));
+        assert_eq!(Freshness::Live.label_for(late), "Delayed");
+        assert_eq!(Freshness::Live.label_for(None), Freshness::Live.label());
+        for other in [Freshness::MarketClosed, Freshness::Stale] {
+            assert_eq!(other.label_for(late), other.label());
+        }
     }
 
     #[test]

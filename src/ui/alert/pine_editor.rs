@@ -138,7 +138,7 @@ pub fn show(
     input: &PineAlertEditorInput,
 ) -> Option<PineAlertEditorOutcome> {
     let mut outcome = None;
-    sheet::show(ctx, Id::new("pine-alert-editor"), WIDTH, |ui| {
+    sheet::show(ctx, Id::unique("pine-alert-editor"), WIDTH, |ui| {
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         egui::ScrollArea::vertical()
             .id_salt("pine-alert-form")
@@ -234,7 +234,7 @@ fn form(ui: &mut Ui, state: &mut PineAlertEditorState, input: &PineAlertEditorIn
 
     let open_settings = picker::send_section(
         ui,
-        Id::new("pine-alert-webhooks"),
+        Id::unique("pine-alert-webhooks"),
         &mut state.sends_to_webhooks,
         &mut state.webhook_ids,
         input.endpoints,
@@ -488,7 +488,7 @@ fn row_card(
 }
 
 fn note_field(ui: &mut Ui, state: &mut PineAlertEditorState) {
-    let id = Id::new("pine-alert-note");
+    let id = Id::unique("pine-alert-note");
     let focused = ui.memory(|memory| memory.has_focus(id));
     kit::field_frame(focused).show(ui, |ui| {
         ui.horizontal(|ui| {
@@ -592,7 +592,7 @@ pub fn show_webhooks(
     endpoints: &[WebhookEndpoint],
 ) -> Option<PineAlertWebhooksOutcome> {
     let mut outcome = None;
-    sheet::show(ctx, Id::new("pine-alert-webhooks"), 440.0, |ui| {
+    sheet::show(ctx, Id::unique("pine-alert-webhooks"), 440.0, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             sheet::header(
@@ -605,7 +605,7 @@ pub fn show_webhooks(
             ui.add_space(GAP);
             if picker::endpoint_picker(
                 ui,
-                Id::new("pine-alert-webhook-list"),
+                Id::unique("pine-alert-webhook-list"),
                 &mut state.selection,
                 endpoints,
             ) {

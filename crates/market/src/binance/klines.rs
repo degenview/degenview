@@ -7,7 +7,7 @@ use crate::error::ProviderError;
 use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::FoldPlan;
-use degenview_market_core::market::grammar::binance::split_market;
+use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::{DataSource, Kline, Listing, VenueSymbol};
 use serde_json::Value;
 
@@ -34,6 +34,10 @@ impl Target {
 }
 
 impl CandleSource for Binance {
+    fn request_reach(&self) -> Option<usize> {
+        Some(usize::MAX)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let CandleRequest {
             symbol,

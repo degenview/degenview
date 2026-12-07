@@ -8,7 +8,7 @@ use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, focus, size};
 use crate::ui::theme;
-use eframe::egui::{self, CursorIcon, Id, Rect, Response, Sense, Ui, WidgetType, vec2};
+use eframe::egui::{self, CursorIcon, Id, Rect, Response, Role, Sense, Ui, vec2};
 
 /// How tall a row is.
 pub const ROW_HEIGHT: f32 = 40.0;
@@ -44,7 +44,7 @@ pub fn row(
     let response = ui.interact(rect, id, Sense::click());
     let response = accessibility::selected_as(
         response,
-        WidgetType::CollapsingHeader,
+        Role::Button,
         if open {
             tr!("{name}, expanded", name = title)
         } else {

@@ -139,11 +139,18 @@ impl DegenViewApp {
                 AppAction::OpenOandaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_oanda);
                 }
+                AppAction::OpenTiingoSettings => {
+                    self.open_settings_page(ctx, SettingsHost::open_tiingo);
+                }
                 AppAction::OpenBrokerSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_brokers);
                 }
                 AppAction::OpenAiSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_ai);
+                }
+                AppAction::ApplyGraphics(prefs) => {
+                    self.graphics_prefs = prefs;
+                    ctx.request_repaint();
                 }
                 AppAction::OpenSnapshotSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_snapshots);

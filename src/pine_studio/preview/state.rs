@@ -91,7 +91,6 @@ impl PreviewState {
             picked_bar: None,
             picking_range: false,
             picked_range: None,
-            pending_settings: false,
         }
     }
 
@@ -212,7 +211,12 @@ impl PreviewState {
         self.timeframe.label().hash(&mut market);
         RunIdentity {
             candles: self.candles_fingerprint,
-            last_is_closed: crate::host::pine::chart::last_candle_is_closed(&self.candles, now_ms),
+            last_is_closed: crate::host::pine::chart::last_candle_is_closed(
+                &self.candles,
+                self.market
+                    .source
+                    .market_time_ms(&self.market.ticker, now_ms),
+            ),
             market: market.finish(),
             light,
             inputs: inputs_fingerprint(&self.input_values),
@@ -248,7 +252,7 @@ impl PreviewState {
             } else {
                 crate::pine::compiler::program::ChartTheme::DARK
             },
-            timeframe_seconds: Some(crate::pine::time::bucket::seconds_of(self.timeframe)),
+            timeframe: Some(self.timeframe),
             label: format!("{} · {}", self.market.ticker, self.timeframe.label()),
         })
     }

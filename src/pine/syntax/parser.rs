@@ -416,6 +416,7 @@ impl Parser {
             when_false,
             else_if,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -427,6 +428,7 @@ impl Parser {
             condition,
             body,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -477,6 +479,7 @@ impl Parser {
             subject,
             arms,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -513,22 +516,22 @@ impl Parser {
             collection,
             body,
             range: start,
+            blank: Default::default(),
         })
     }
 
     /// A loop counter or element name, with the optional type in front of it
-    /// (`for int i = …`, `for Zone z in zones`).
+    /// (`for int i = …`, `for Zone z in zones`). A type is there only when another name follows,
+    /// so `for int = 0 to 2` and `for float in values` name the counter or element `int`/`float`.
     fn loop_variable(&mut self) -> Option<String> {
-        let typed_by_keyword = matches!(self.current().kind, TokenKind::TypeKeyword(_));
-        let typed_by_name = matches!(self.current().kind, TokenKind::Identifier(_))
-            && matches!(
-                self.peek(1).map(|token| &token.kind),
-                Some(TokenKind::Identifier(next)) if next != "in"
-            );
-        if typed_by_keyword || typed_by_name {
+        let typed = declared_name(self.current()).is_some()
+            && self
+                .peek(1)
+                .is_some_and(|next| declared_name(next).is_some_and(|name| name != "in"));
+        if typed {
             self.advance();
         }
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        let Some(name) = declared_name(self.current()) else {
             self.error(
                 "PINE2009",
                 "Expected a loop variable.",
@@ -536,7 +539,6 @@ impl Parser {
             );
             return None;
         };
-        let name = name.clone();
         self.advance();
         Some(name)
     }
@@ -564,6 +566,7 @@ impl Parser {
             step,
             body,
             range: start,
+            blank: Default::default(),
         })
     }
 
@@ -575,7 +578,7 @@ impl Parser {
         let mut expect_name = true;
         while i < self.tokens.len() {
             match &self.tokens[i].kind {
-                TokenKind::Identifier(_) if expect_name => expect_name = false,
+                _ if expect_name && declared_name(&self.tokens[i]).is_some() => expect_name = false,
                 TokenKind::Comma if !expect_name => expect_name = true,
                 TokenKind::RightBracket => {
                     return !expect_name
@@ -593,8 +596,8 @@ impl Parser {
         let range = self.current().range;
         self.advance();
         let mut names = Vec::new();
-        while let TokenKind::Identifier(name) = &self.current().kind {
-            names.push(name.clone());
+        while let Some(name) = declared_name(self.current()) {
+            names.push(name);
             self.advance();
             if !self.take(TokenKind::Comma) {
                 break;
@@ -611,7 +614,7 @@ impl Parser {
     }
 
     fn is_function_definition(&self) -> bool {
-        if !matches!(&self.current().kind, TokenKind::Identifier(_)) {
+        if function_name(self.current()).is_none() {
             return false;
         }
         if self.peek(1).is_none_or(|t| t.kind != TokenKind::LeftParen) {
@@ -638,10 +641,7 @@ impl Parser {
     }
 
     fn function_definition(&mut self, kind: FunctionKind) -> Option<Statement> {
-        let TokenKind::Identifier(name) = &self.current().kind else {
-            return None;
-        };
-        let name = name.clone();
+        let name = function_name(self.current())?;
         let range = self.current().range;
         self.advance();
         self.expect(TokenKind::LeftParen, "Expected '('.");
@@ -664,6 +664,7 @@ impl Parser {
             parameters,
             body,
             range,
+            blank: Default::default(),
         })
     }
 
@@ -682,8 +683,23 @@ impl Parser {
 
     fn function_parameter(&mut self) -> Option<Parameter> {
         let qualifier = self.skip_qualifier();
-        let type_ref = self.annotated_type_ref();
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        // A type keyword with nothing after it but the end of the parameter is the name
+        // (`f(int) => int`). Behind a qualifier it is a type that lacks its name, which TradingView
+        // refuses (CE10147, measured 2026-12-06) and this parser, as it always did, lets pass.
+        let named_by_keyword = qualifier.is_none()
+            && matches!(self.current().kind, TokenKind::TypeKeyword(_))
+            && self.peek(1).is_some_and(|next| {
+                matches!(
+                    next.kind,
+                    TokenKind::Comma | TokenKind::RightParen | TokenKind::Assign
+                )
+            });
+        let type_ref = if named_by_keyword {
+            None
+        } else {
+            self.annotated_type_ref()
+        };
+        let Some(name) = declared_name(self.current()) else {
             self.error(
                 "PINE2011",
                 "Expected a parameter name.",
@@ -691,7 +707,6 @@ impl Parser {
             );
             return None;
         };
-        let name = name.clone();
         self.advance();
         let mut default_value = None;
         if self.take(TokenKind::Assign) {
@@ -714,12 +729,16 @@ impl Parser {
         }
         let token = self.current().clone();
         self.advance();
-        if token.kind == TokenKind::If || token.kind == TokenKind::Switch {
-            let block = if token.kind == TokenKind::If {
-                self.if_statement()
-            } else {
-                self.switch_statement()
-            }?;
+        // A structure used for its value: `x = if …`, `x = for …`.
+        let held = match token.kind {
+            TokenKind::If => Some(self.if_statement()),
+            TokenKind::Switch => Some(self.switch_statement()),
+            TokenKind::For => Some(self.for_statement()),
+            TokenKind::While => Some(self.while_statement()),
+            _ => None,
+        };
+        if let Some(held) = held {
+            let block = held?;
             self.record_end(&block);
             return Some(Expression::Statement(Box::new(block), token.range));
         }
@@ -851,10 +870,9 @@ impl Parser {
     }
 
     fn member_access(&mut self, lhs: Expression) -> Extension {
-        let member = match &self.current().kind {
-            TokenKind::Identifier(value) => value.clone(),
-            TokenKind::TypeKeyword(kind) => value_type_name(*kind).to_owned(),
-            _ => {
+        let member = match function_name(self.current()) {
+            Some(member) => member,
+            None => {
                 self.error("PINE2004", "Expected member name.", self.current().range);
                 return Extension::Finished(lhs);
             }
@@ -911,23 +929,51 @@ impl Parser {
             return Extension::Finished(lhs);
         }
         let mut call = self.call_suffix(lhs);
-        if let (Extension::Extended(Expression::Call { map_types, .. }), Some(key), Some(value)) =
-            (&mut call, key, value)
+        if let (
+            Extension::Extended(Expression::Call { type_arguments, .. }),
+            Some(key),
+            Some(value),
+        ) = (&mut call, key, value)
         {
-            *map_types = Some(Box::new([key, value]));
+            *type_arguments = Some(Box::new([key, value]));
         }
         call
     }
 
     fn generic_matrix_constructor(&mut self, lhs: Expression) -> Extension {
         self.advance();
-        let _ = self.type_argument();
+        let element = self.template_argument();
         self.expect(TokenKind::Greater, "Expected '>'.");
         if !self.take(TokenKind::LeftParen) {
             self.error("PINE2008", "Expected '('.", self.current().range);
             return Extension::Finished(lhs);
         }
-        self.call_suffix(lhs)
+        let range = lhs.range();
+        let mut call = self.call_suffix(lhs);
+        let is_bool = element
+            .as_ref()
+            .is_some_and(|element| element.kind == ValueType::Bool);
+        if let (Extension::Extended(Expression::Call { type_arguments, .. }), Some(element)) =
+            (&mut call, element)
+        {
+            *type_arguments = Some(Box::new([element]));
+        }
+        // A bool matrix nothing was put in holds `false`, so it is built as if given that: v6 has
+        // no `na` bool.
+        if is_bool && let Extension::Extended(Expression::Call { arguments, .. }) = &mut call {
+            let positional = arguments.iter().filter(|a| a.name.is_none()).count();
+            let named = arguments
+                .iter()
+                .any(|a| a.name.as_deref() == Some("initial_value"));
+            if positional < 3 && !named {
+                arguments.push(Argument {
+                    name: Some("initial_value".to_owned()),
+                    value: Expression::Literal(Literal::Bool(false), range),
+                    name_range: None,
+                });
+            }
+        }
+        call
     }
 
     fn call_suffix(&mut self, lhs: Expression) -> Extension {
@@ -950,7 +996,7 @@ impl Parser {
                 Extension::Extended(Expression::Call {
                     name,
                     arguments,
-                    map_types: None,
+                    type_arguments: None,
                     site: self.call_site,
                     range,
                     route: None,
@@ -1179,7 +1225,8 @@ impl Parser {
             _ => return None,
         }
         let next = self.peek(1)?;
-        if matches!(&next.kind, TokenKind::Identifier(_)) {
+        // A type, then the name it types (`float x`, `int int`).
+        if next.kind.declared_name().is_some() {
             self.advance();
             return Some(kind);
         }
@@ -1430,7 +1477,7 @@ impl Parser {
     }
 
     fn enum_member(&mut self) -> Option<EnumMember> {
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        let Some(name) = declared_name(self.current()) else {
             self.error(
                 "PINE2015",
                 "Expected an enum member name.",
@@ -1438,7 +1485,6 @@ impl Parser {
             );
             return None;
         };
-        let name = name.clone();
         let range = self.current().range;
         self.advance();
         if !self.take(TokenKind::Assign) {
@@ -1522,11 +1568,10 @@ impl Parser {
         let persistent = self.take(TokenKind::Varip);
         self.skip_qualifier();
         let type_ref = self.annotated_type_ref();
-        let TokenKind::Identifier(name) = &self.current().kind else {
+        let Some(name) = declared_name(self.current()) else {
             self.error("PINE2015", "Expected a field name.", self.current().range);
             return None;
         };
-        let name = name.clone();
         let range = self.current().range;
         self.advance();
         let mut default_value = None;
@@ -1542,15 +1587,13 @@ impl Parser {
         })
     }
 
+    /// Whether the line assigns to a field: what stands before the operator ends in `.name`, or the
+    /// line begins with a dotted name.
     fn is_field_assignment(&self) -> bool {
-        if !matches!(&self.current().kind, TokenKind::Identifier(_)) {
-            return false;
-        }
-        if self.peek(1).is_none_or(|t| t.kind != TokenKind::Dot) {
-            return false;
-        }
+        let starts_dotted = matches!(&self.current().kind, TokenKind::Identifier(_))
+            && self.peek(1).is_some_and(|t| t.kind == TokenKind::Dot);
         let mut depth = 0;
-        for token in &self.tokens[self.index..] {
+        for (past, token) in self.tokens[self.index..].iter().enumerate() {
             match &token.kind {
                 TokenKind::LeftParen | TokenKind::LeftBracket => depth += 1,
                 TokenKind::RightParen | TokenKind::RightBracket => depth -= 1,
@@ -1560,7 +1603,9 @@ impl Parser {
                 TokenKind::Comma if depth == 0 => return false,
                 _ => {
                     if depth == 0 && assignment_operator_from_token(&token.kind).is_some() {
-                        return true;
+                        return starts_dotted
+                            || past >= 2
+                                && self.tokens[self.index + past - 2].kind == TokenKind::Dot;
                     }
                 }
             }
@@ -1580,20 +1625,29 @@ impl Parser {
             return None;
         };
         self.advance();
-        let valid = match &target {
-            Expression::Identifier(name, _) => name.contains('.'),
-            Expression::Member { .. } => true,
-            _ => false,
-        };
-        if !valid {
-            self.error(
-                "PINE2016",
-                "Only a variable or a field can be assigned to.",
-                target.range(),
-            );
-            return None;
-        }
         let value = self.expression(0)?;
+        let target = match field_path(&target) {
+            // Parentheses around a part of the path say nothing: one name, as written without.
+            Some(path) if path.contains('.') => Expression::Identifier(path, target.range()),
+            // A field of what a call, a conditional or a history read gives.
+            None if matches!(target, Expression::Member { .. }) => {
+                self.error(
+                    "CE10137",
+                    "Unable to determine the object for the field assignment. Try putting the \
+                     object into a separate variable before assigning values to its fields.",
+                    target.range(),
+                );
+                return None;
+            }
+            _ => {
+                self.error(
+                    "PINE2016",
+                    "Only a variable or a field can be assigned to.",
+                    target.range(),
+                );
+                return None;
+            }
+        };
         Some(Statement::FieldAssignment {
             target,
             op,
@@ -1607,13 +1661,36 @@ impl Parser {
             return false;
         };
         matches!(&self.current().kind, TokenKind::Identifier(word) if word == "method")
-            && matches!(&name.kind, TokenKind::Identifier(_))
+            && function_name(name).is_some()
             && self.peek(2).is_some_and(|t| t.kind == TokenKind::LeftParen)
     }
 
     fn method_definition(&mut self) -> Option<Statement> {
         self.advance();
         self.function_definition(FunctionKind::Method)
+    }
+}
+
+/// The name `token` declares, see `TokenKind::declared_name`.
+fn declared_name(token: &Token) -> Option<String> {
+    token.kind.declared_name().map(str::to_owned)
+}
+
+/// The name `token` gives a function or method, where one is declared or named after a dot: a
+/// declared name, or `na`, which is a builtin function's name too (`na(x) => …`).
+fn function_name(token: &Token) -> Option<String> {
+    match &token.kind {
+        TokenKind::Na => Some("na".to_owned()),
+        _ => declared_name(token),
+    }
+}
+
+/// The dotted name a chain of names and fields spells, `None` where anything else is in it.
+fn field_path(expression: &Expression) -> Option<String> {
+    match expression {
+        Expression::Identifier(name, _) => Some(name.clone()),
+        Expression::Member { base, name, .. } => Some(format!("{}.{name}", field_path(base)?)),
+        _ => None,
     }
 }
 
@@ -1744,6 +1821,128 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// TradingView's compiler takes a type's keyword for the name of a counter, an element and a
+    /// tuple element (2026-12-04); a keyword in front of another name is still that name's type.
+    #[test]
+    fn a_type_keyword_can_name_a_loop_variable_or_tuple_element() {
+        fn loop_names(statement: &Statement) -> (Option<&str>, &str) {
+            match statement {
+                Statement::ForRange { variable, .. } => (None, variable),
+                Statement::ForIn { index, value, .. } => (index.as_deref(), value),
+                other => panic!("not a loop: {other:?}"),
+            }
+        }
+        for (source, expected) in [
+            ("for int = 0 to 2\n    x = 1\n", (None, "int")),
+            ("for int i = 0 to 2\n    x = 1\n", (None, "i")),
+            ("for int int = 0 to 2\n    x = 1\n", (None, "int")),
+            ("for float in a\n    x = 1\n", (None, "float")),
+            ("for float f in a\n    x = 1\n", (None, "f")),
+            // TradingView refuses a type before an element (CE10159, 2026-12-06); here it is
+            // still read, as it always was, and never taken for the name.
+            ("for Zone z in a\n    x = 1\n", (None, "z")),
+            ("for [int, b] in a\n    x = 1\n", (Some("int"), "b")),
+            ("for [i, string] in a\n    x = 1\n", (Some("i"), "string")),
+            ("for [int i, float f] in a\n    x = 1\n", (Some("i"), "f")),
+        ] {
+            let (statements, diagnostics) = parse(source);
+            assert!(diagnostics.is_empty(), "{source:?}: {diagnostics:?}");
+            assert_eq!(loop_names(&statements[0]), expected, "{source:?}");
+        }
+        for (source, expected) in [
+            ("[int, b] = f()\n", ["int", "b"]),
+            ("[a, bool] = f()\n", ["a", "bool"]),
+            ("[color, string] = f()\n", ["color", "string"]),
+        ] {
+            let (statements, diagnostics) = parse(source);
+            assert!(diagnostics.is_empty(), "{source:?}: {diagnostics:?}");
+            assert!(
+                matches!(
+                    statements.as_slice(),
+                    [Statement::TupleDeclaration { names, .. }] if names == &expected
+                ),
+                "{source:?}: {statements:?}"
+            );
+        }
+        for (source, expected) in [
+            ("f(int) => 1\n", vec!["int"]),
+            ("f(int int) => 1\n", vec!["int"]),
+            ("f(int = 3, float x) => 1\n", vec!["int", "x"]),
+            ("f(float x, int) => 1\n", vec!["x", "int"]),
+            ("f(series int int) => 1\n", vec!["int"]),
+            ("f(array<int> string) => 1\n", vec!["string"]),
+            ("f(float x, string y = \"\") => 1\n", vec!["x", "y"]),
+        ] {
+            let (statements, diagnostics) = parse(source);
+            assert!(diagnostics.is_empty(), "{source:?}: {diagnostics:?}");
+            let [Statement::Function { parameters, .. }] = statements.as_slice() else {
+                panic!("{source:?}: {statements:?}");
+            };
+            let names: Vec<&str> = parameters.iter().map(|p| p.name.as_str()).collect();
+            assert_eq!(names, expected, "{source:?}");
+        }
+        // Not a name: a keyword that is not a type's, or a literal.
+        for source in ["for if = 0 to 2\n    x = 1\n", "[1, b] = f()\n"] {
+            let (_, diagnostics) = parse(source);
+            assert!(!diagnostics.is_empty(), "{source:?}");
+        }
+    }
+
+    /// What TradingView's compiler takes as the object of a field assignment (v6, 2026-12-04).
+    #[test]
+    fn a_field_assignment_target_is_one_path_of_names() {
+        for (line, path) in [
+            ("h.inner.v := 2", "h.inner.v"),
+            ("(h).inner.v := 2", "h.inner.v"),
+            ("(h.inner).v := 2", "h.inner.v"),
+            ("((h).inner).v += 2", "h.inner.v"),
+        ] {
+            let (statements, diagnostics) = parse(&format!("{line}\n"));
+            assert!(diagnostics.is_empty(), "{line}: {diagnostics:?}");
+            assert!(
+                matches!(
+                    statements.as_slice(),
+                    [Statement::FieldAssignment {
+                        target: Expression::Identifier(name, _),
+                        ..
+                    }] if name == path
+                ),
+                "{line}: {statements:?}"
+            );
+        }
+    }
+
+    /// TradingView, CE10137: a call, a conditional or a history read anywhere in the object.
+    #[test]
+    fn a_field_of_anything_else_cannot_be_assigned() {
+        for line in [
+            "a.get(0).v := 2",
+            "array.get(a, 0).v := 2",
+            "a.first().v += 2",
+            "P.new(1).v := 2",
+            "hs.get(0).inner.v := 2",
+            "h.inner.copy().v := 2",
+            "f().v := 2",
+            "(a.get(0)).v := 2",
+            "(hs.get(0)).inner.v := 2",
+            "(close > open ? h : h).inner.v := 2",
+            "(h[1]).inner.v := 2",
+            "(h.inner[1]).v := 2",
+        ] {
+            let (_, diagnostics) = parse(&format!("{line}\nx = 1\n"));
+            let codes: Vec<&str> = diagnostics.iter().map(|d| d.code.as_str()).collect();
+            assert_eq!(codes, ["CE10137"], "{line}: {diagnostics:?}");
+        }
+    }
+
+    #[test]
+    fn a_parenthesized_target_as_a_whole_is_not_a_field_assignment() {
+        for line in ["(h.inner.v) := 2", "(x) := 2", "array.get(a, 0) := 2"] {
+            let (statements, diagnostics) = parse(&format!("{line}\n"));
+            assert!(!diagnostics.is_empty(), "{line}: {statements:?}");
+        }
     }
 
     #[test]

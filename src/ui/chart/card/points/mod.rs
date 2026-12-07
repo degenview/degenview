@@ -54,11 +54,11 @@ pub enum SetupEvent {
 
 impl ChartCard {
     /// The indicator the legend shows as selected.
-    pub fn set_selected_indicator(&mut self, selected: Option<indicator_strip::Kind>) {
+    pub fn set_selected_indicator(&mut self, selected: Option<IndicatorKey>) {
         self.selected_indicator = selected;
     }
 
-    pub(in crate::ui) fn selected_indicator(&self) -> Option<indicator_strip::Kind> {
+    pub(in crate::ui) fn selected_indicator(&self) -> Option<IndicatorKey> {
         self.selected_indicator
     }
 
@@ -70,15 +70,12 @@ impl ChartCard {
         std::mem::take(&mut self.setup_events)
     }
 
-    pub(in crate::ui) fn pending_scripts(&self) -> &[PendingScript] {
-        &self.setup.pending
-    }
-
     pub(super) fn pending_script(&self, id: u64) -> Option<&PendingScript> {
         self.setup.pending.iter().find(|pending| pending.id == id)
     }
 
     /// The name of a script on the card, applied or waiting.
+    #[cfg(test)]
     pub(super) fn script_name(&self, id: u64) -> &str {
         self.instances
             .iter()
@@ -88,9 +85,9 @@ impl ChartCard {
             .unwrap_or_default()
     }
 
-    /// What the script of `source` declares.
-    pub fn declaration(&self, source: &str) -> Arc<ScriptDeclaration> {
-        self.declarations.of(source)
+    /// What an applied script declares.
+    pub fn declaration(&self, instance: &PineInstance) -> Arc<ScriptDeclaration> {
+        self.declarations.of_instance(instance.id, &instance.source)
     }
 
     /// Whether an applied script has points "Reset points" can ask for again.
@@ -98,6 +95,6 @@ impl ChartCard {
         self.instances
             .iter()
             .find(|instance| instance.id == id)
-            .is_some_and(|instance| !self.declaration(&instance.source).points.is_empty())
+            .is_some_and(|instance| !self.declaration(instance).points.is_empty())
     }
 }

@@ -3,9 +3,10 @@
 ## Startup and windows
 
 `main` opens `Store`, builds `eframe::NativeOptions`, and starts `DegenViewApp` in a hidden root
-viewport (on Wayland, which cannot hide a window, the `degenview-eframe` crate never presents it, so it
-never maps and its passes never wait on frame callbacks the compositor may withhold; see its
-README). Each visible deferred viewport renders one `TabWindows` entry: the app-owned tab strip and
+viewport (the `degenview-eframe` crate never presents a viewport the app hid: on Wayland it never maps, so its
+passes never wait on frame callbacks the compositor may withhold, and on Windows it no longer queues
+behind the visible windows' frames; it also shows every other window only after its first painted
+frame; see its README). Each visible deferred viewport renders one `TabWindows` entry: the app-owned tab strip and
 its active `ChartWorkspace`, `PortfolioTab`, or `PineStudio`. `TabWindowHost` owns grouping and
 dragging; the app's `TabState` owns the `TabSlot`s, and `DegenViewApp` routes Settings/Alerts window
 actions to shared hosts.

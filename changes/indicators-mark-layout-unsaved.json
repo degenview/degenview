@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 9,
+    "text": {
+      "en": "Adding, changing or removing an indicator or Pine script on a saved layout now marks it unsaved, so DegenView asks before another layout opens, and Autosave writes the change.",
+      "de": "Das Hinzufügen, Ändern oder Entfernen eines Indikators oder Pine-Skripts in einem gespeicherten Layout markiert es jetzt als ungespeichert: DegenView fragt nach, bevor ein anderes Layout geöffnet wird, und Autosave speichert die Änderung.",
+      "es": "Añadir, cambiar o quitar un indicador o un script de Pine en un diseño guardado ahora lo marca como sin guardar, así que DegenView pregunta antes de abrir otro diseño y Autoguardado guarda el cambio.",
+      "ru": "Добавление, изменение или удаление индикатора или скрипта Pine в сохранённом макете теперь помечает его как несохранённый: DegenView спрашивает перед открытием другого макета, а автосохранение записывает изменение.",
+      "zh": "在已保存的布局上添加、更改或移除指标或 Pine 脚本，现在会将布局标记为未保存：打开其他布局前 DegenView 会先询问，自动保存也会写入该更改。"
+    }
+  }
+]

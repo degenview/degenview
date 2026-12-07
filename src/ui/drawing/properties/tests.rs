@@ -444,7 +444,7 @@ fn every_tool_s_sheet_is_as_wide_as_its_tab_bar_and_its_window() {
             }
             let window = screen
                 .ctx
-                .memory(|memory| memory.area_rect(Id::new(("drawing-properties", 1_u64))))
+                .memory(|memory| memory.area_rect(Id::unique(("drawing-properties", 1_u64))))
                 .expect("the dialog is shown");
             assert!(
                 // The frame's hairline is one point either side.
@@ -648,7 +648,7 @@ fn escape_in_the_text_box_leaves_the_box_before_the_dialog() {
     let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
     dialog.tab = Tab::Text;
 
-    type_into(&ctx, Id::new("drawing-text"), Some("note"), |events| {
+    type_into(&ctx, Id::unique("drawing-text"), Some("note"), |events| {
         frame(&ctx, &mut dialog, &mut store, events);
     });
     let escape = vec![key(Key::Escape)];
@@ -664,7 +664,7 @@ fn escape_in_a_number_field_leaves_the_field_before_the_dialog() {
     let mut dialog = DrawingProperties::new(3, &drawing(Tool::Rectangle)).expect("dialog");
     dialog.tab = Tab::Coordinates;
     let before = dialog.draft.anchors()[0].price;
-    let edit = Id::new(("drawing-price", dialog.draft.id(), 0_usize)).with("edit");
+    let edit = Id::unique(("drawing-price", dialog.draft.id(), 0_usize)).with("edit");
 
     type_into(&ctx, edit, Some("5"), |events| {
         frame(&ctx, &mut dialog, &mut store, events);
@@ -705,4 +705,34 @@ fn escape_closes_an_open_popup_before_the_dialog() {
     assert!(!screen.popup_open(), "Esc closes the picker");
     screen.frame(vec![key(Key::Escape)], &mut body);
     assert_eq!(outcomes, [Outcome::Cancel], "only the second Esc cancels");
+}
+
+#[test]
+fn only_a_look_chosen_in_the_dialog_is_new() {
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    dialog.draft.set_text("edited");
+    assert!(!dialog.has_new_look(), "text is no look");
+    let mut style = dialog.style();
+    style.stroke.width = 4.0;
+    dialog.set_style(style);
+    assert!(dialog.has_new_look());
+}
+
+#[test]
+fn forgetting_the_default_is_not_undone_by_ok() {
+    let mut store = templates();
+    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
+    let mut style = dialog.style();
+    style.stroke.width = 4.0;
+    dialog.set_style(style);
+    store.set_default(Tool::Rectangle, &style).expect("set");
+
+    dialog.forget_default(&mut store).expect("forget");
+    assert!(store.defaults().is_empty());
+    assert!(!dialog.has_new_look(), "OK must not bring it back");
+
+    // A look chosen after forgetting is a new choice.
+    style.stroke.width = 3.0;
+    dialog.set_style(style);
+    assert!(dialog.has_new_look());
 }

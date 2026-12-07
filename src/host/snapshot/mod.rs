@@ -710,7 +710,7 @@ mod tests {
         );
         release.send(()).unwrap();
         answered
-            .recv_timeout(std::time::Duration::from_secs(5))
+            .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
             .expect("the answer arrives");
         assert!(matches!(host.hosting(), Hosting::Ready(_)));
     }

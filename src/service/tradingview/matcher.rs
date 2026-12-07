@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn an_unserved_exchange_gets_the_same_pair_elsewhere() {
-        let Match::Substitute(market) = resolve_text("BITSTAMP:ETHUSD") else {
+        let Match::Substitute(market) = resolve_text("BITFINEX:ETHUSD") else {
             panic!();
         };
         assert_eq!(
@@ -241,7 +241,7 @@ mod tests {
     #[test]
     fn a_different_quote_is_never_substituted() {
         assert_eq!(
-            resolve_text("BITSTAMP:ETHEUR"),
+            resolve_text("BITFINEX:ETHEUR"),
             Match::Unmatched(Unmatched::Venue)
         );
         assert_eq!(
@@ -249,7 +249,7 @@ mod tests {
             Match::Unmatched(Unmatched::NotFound)
         );
         assert_eq!(
-            resolve_text("BYBIT:BTCUSDT.P"),
+            resolve_text("OKX:BTCUSDT.P"),
             Match::Unmatched(Unmatched::Derivative)
         );
     }

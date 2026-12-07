@@ -3,11 +3,12 @@
 //! the card.
 
 use super::canvas_tests::{Drawn, Harness, gather, wait_for_run};
-use super::snapshot::SnapshotGeometry;
+use super::snapshot::{SnapshotFrame, SnapshotGeometry};
 use super::snapshot_tests::{dumped, everything_on, input, settled};
 use super::*;
 use crate::model::ChartCanvas;
 use crate::model::chart::canvas::visible_window;
+use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::snapshot::{SnapshotDimensions, SnapshotScale};
 use crate::model::chart::viewport::zoom::Selection;
 use crate::model::chart::viewport::{HorizontalViewport, VerticalViewport};
@@ -118,6 +119,60 @@ fn busy_harness() -> (Harness, u64) {
     settled(&mut harness);
     assert_eq!(harness.card.pane_count(), 1, "the script has its pane");
     (harness, id)
+}
+
+// MARK: Delayed markets
+
+/// Whether the chart of `symbol` on Yahoo carries the "D" mark: as drawn live, and in a picture.
+fn marked(harness: &mut Harness, symbol: &str) -> (bool, bool) {
+    use crate::ui::render_tests::Screen;
+    let mut screen = Screen::new(harness.card.snapshot_size());
+    let candles = harness.candles.clone();
+    let mut live = Vec::new();
+    for _ in 0..3 {
+        let output = screen.run(Vec::new(), |ui| {
+            let mut drawing = DrawingFrame::new(&[], crate::model::Tool::Cursor, None, 1);
+            let mut replay = ReplayChartFrame {
+                selecting: false,
+                active: false,
+                picked_ms: None,
+                picked_range: None,
+            };
+            harness.card.body(
+                ui,
+                symbol,
+                &candles,
+                false,
+                None,
+                PriceScaleMode::Regular,
+                DataSource::Yahoo,
+                &harness.indicators,
+                None,
+                1,
+                &mut drawing,
+                &mut replay,
+            );
+        });
+        live = Screen::words(&output);
+    }
+    let mut picture = input(harness, false);
+    picture.symbol = symbol;
+    picture.source = DataSource::Yahoo;
+    let pictured = gather(&painted(harness, &picture))
+        .texts
+        .iter()
+        .any(|(_, text, _)| text == "D");
+    (live.iter().any(|word| word == "D"), pictured)
+}
+
+#[test]
+fn a_late_markets_price_is_marked_live_and_in_its_picture_but_not_in_replay() {
+    let mut harness = settled_harness();
+    assert_eq!(marked(&mut harness, "^VIX"), (true, true));
+    assert_eq!(marked(&mut harness, "^GSPC"), (false, false));
+    let cut = harness.candles[harness.candles.len() / 2].open_time;
+    harness.card.set_series_cutoff(Some(cut));
+    assert_eq!(marked(&mut harness, "^VIX"), (false, false));
 }
 
 // MARK: Bars and prices
@@ -845,6 +900,25 @@ fn frozen_outputs_are_drawn_whatever_the_scripts_do_afterwards() {
     kept.frame.outputs = Some(&frozen);
     assert_eq!(dumped(&painted(&harness, &kept)), before);
     assert_eq!(geometry(&harness, &kept), tall);
+    // The picture brings its own declarations: painting it puts nothing back on the card.
+    assert_eq!(
+        harness.card.declarations.len(),
+        harness.card.pine_instances().len()
+    );
+}
+
+#[test]
+fn a_frozen_pane_keeps_its_plot_when_the_live_script_is_hidden() {
+    let (mut harness, id) = busy_harness();
+    let frozen = harness.card.snapshot_outputs(&input(&harness, false));
+    let before = dumped(&painted(&harness, &input(&harness, false)));
+
+    harness.card.set_pine_visible(id, false);
+    settled(&mut harness);
+
+    let mut kept = input(&harness, false);
+    kept.frame.outputs = Some(&frozen);
+    assert_eq!(dumped(&painted(&harness, &kept)), before);
 }
 
 // MARK: Restyle
@@ -1197,5 +1271,38 @@ plot({forced}, color = color.fuchsia, force_overlay = true)
                     .all(|(point, bar)| (point.y - y(bar.close)).abs() < 1.0)
         }),
         "no path follows the closes"
+    );
+}
+
+#[test]
+fn the_studios_starting_view_of_volume_sized_slots_is_the_charts() {
+    use crate::model::chart::kind::ChartType;
+    use crate::model::chart::snapshot::framing::Framing;
+    let mut harness = Harness::new(ChartCanvas::default());
+    let bars = harness.candles.len();
+    for (index, bar) in harness.candles.iter_mut().enumerate() {
+        bar.volume = if index < bars / 2 { 1000.0 } else { 10.0 };
+    }
+    harness.card.set_chart_type(ChartType::VolumeCandles);
+    harness.card.set_market_volume(true);
+    // Scrolled back to where wide and narrow slots meet.
+    harness.card.viewport.horizontal.right_offset = bars as f64 / 2.0 - 40.0;
+    settled(&mut harness);
+    let live = geometry(&harness, &input(&harness, false));
+    let base = Base {
+        reserved: live.view.reserved,
+        ..live.view.framing_base()
+    };
+    assert!(base.widths.is_some(), "the slots are uneven");
+
+    let mut framed = input(&harness, false);
+    framed.frame = SnapshotFrame::exactly(Framing::default().viewport(&base, base.plot));
+    let picture = geometry(&harness, &framed).view;
+    assert_eq!(picture.start, live.view.start);
+    assert!(
+        (picture.lead - live.view.lead).abs() < 0.6,
+        "{} != {}",
+        picture.lead,
+        live.view.lead
     );
 }

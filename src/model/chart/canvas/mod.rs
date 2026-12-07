@@ -19,6 +19,7 @@
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::events::EventMarkers;
 use crate::model::chart::kind::{LineDash, Rgba};
+use crate::model::chart::viewport::BarWidths;
 use crate::model::pine::instance::PaneLayout;
 use serde::{Deserialize, Serialize};
 
@@ -328,6 +329,95 @@ pub struct ChartCanvas {
     /// same reason.
     #[serde(skip_serializing_if = "is_default_events")]
     pub events: EventMarkers,
+    /// What the status line and the indicator legend write. Written only when changed.
+    #[serde(skip_serializing_if = "StatusLine::is_default")]
+    pub status_line: StatusLine,
+}
+
+/// TradingView's status-line switches, beside "Chart values" (`ohlc_readout`).
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default)]
+pub struct StatusLine {
+    /// The bar's change beside the chart's title.
+    pub bar_change: bool,
+    /// The indicators' names in the legend, and with them their inputs ([`StatusItem::parent`]).
+    pub titles: bool,
+    pub inputs: bool,
+    pub values: bool,
+}
+
+impl Default for StatusLine {
+    fn default() -> Self {
+        Self {
+            bar_change: true,
+            titles: true,
+            inputs: true,
+            values: true,
+        }
+    }
+}
+
+impl StatusLine {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// One status-line switch.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StatusItem {
+    ChartValues,
+    BarChange,
+    Titles,
+    Inputs,
+    Values,
+}
+
+impl StatusItem {
+    /// The switch this one is nested under: as on TradingView, inputs go with the names.
+    pub fn parent(self) -> Option<StatusItem> {
+        match self {
+            StatusItem::Inputs => Some(StatusItem::Titles),
+            StatusItem::ChartValues
+            | StatusItem::BarChange
+            | StatusItem::Titles
+            | StatusItem::Values => None,
+        }
+    }
+}
+
+impl ChartCanvas {
+    /// Whether `item` can have an effect: a nested switch needs the one above it on.
+    pub fn applies(&self, item: StatusItem) -> bool {
+        item.parent().is_none_or(|parent| self.writes(parent))
+    }
+
+    /// Whether the legend writes `item`: its switch is on and it applies.
+    pub fn writes(&self, item: StatusItem) -> bool {
+        self.shows(item) && self.applies(item)
+    }
+
+    /// Whether `item` is on.
+    pub fn shows(&self, item: StatusItem) -> bool {
+        match item {
+            StatusItem::ChartValues => self.ohlc_readout,
+            StatusItem::BarChange => self.status_line.bar_change,
+            StatusItem::Titles => self.status_line.titles,
+            StatusItem::Inputs => self.status_line.inputs,
+            StatusItem::Values => self.status_line.values,
+        }
+    }
+
+    pub fn toggle(&mut self, item: StatusItem) {
+        let switch = match item {
+            StatusItem::ChartValues => &mut self.ohlc_readout,
+            StatusItem::BarChange => &mut self.status_line.bar_change,
+            StatusItem::Titles => &mut self.status_line.titles,
+            StatusItem::Inputs => &mut self.status_line.inputs,
+            StatusItem::Values => &mut self.status_line.values,
+        };
+        *switch = !*switch;
+    }
 }
 
 fn is_default_events(events: &EventMarkers) -> bool {
@@ -354,6 +444,7 @@ impl Default for ChartCanvas {
             ohlc_readout: true,
             bar_countdown: true,
             events: EventMarkers::default(),
+            status_line: StatusLine::default(),
         }
     }
 }
@@ -484,6 +575,8 @@ pub struct Window {
     pub lead: f32,
     /// All the slots of the plot.
     pub slots: usize,
+    /// Empty slots past the newest bar that reach into the plot, a partly shown one included.
+    pub ahead: usize,
 }
 
 impl Window {
@@ -498,7 +591,22 @@ fn snapped(value: f64) -> f64 {
     (value * 1e6).round() / 1e6
 }
 
+/// [`visible_window_of`] over even slots.
+#[cfg(test)]
 pub fn visible_window(len: usize, visible: usize, right_offset: f64, reserved: usize) -> Window {
+    visible_window_of(len, visible, right_offset, reserved, None)
+}
+
+/// The bars a plot of `visible + reserved` slots shows, scrolled `right_offset` back. Over slots
+/// that may be uneven the plot holds that many units, however many bars that is. `lead` stays in
+/// slot coordinates, so `start - lead` is the coordinate on the plot's left edge either way.
+pub fn visible_window_of(
+    len: usize,
+    visible: usize,
+    right_offset: f64,
+    reserved: usize,
+    widths: Option<&BarWidths>,
+) -> Window {
     let slots = visible.saturating_add(reserved).max(1);
     let offset = if right_offset.is_finite() {
         right_offset
@@ -507,7 +615,10 @@ pub fn visible_window(len: usize, visible: usize, right_offset: f64, reserved: u
     };
     // The slot edge the plot's right side lies on, in bars from the first.
     let edge = snapped((len as f64) + reserved as f64 - offset).max(0.0);
-    let first = snapped(edge - slots as f64);
+    let first = match widths {
+        None => snapped(edge - slots as f64),
+        Some(widths) => snapped(widths.slot_at(widths.units_at(edge) - slots as f64)),
+    };
     let start = (first.floor().max(0.0) as usize).min(len);
     let end = (edge.ceil() as usize).min(len).max(start);
     Window {
@@ -515,6 +626,8 @@ pub fn visible_window(len: usize, visible: usize, right_offset: f64, reserved: u
         end,
         lead: (start as f64 - first) as f32,
         slots,
+        // A sliver of a slot (float noise from the offset) is not a slot.
+        ahead: (edge - len as f64 - 1e-3).ceil().max(0.0) as usize,
     }
 }
 

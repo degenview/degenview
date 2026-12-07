@@ -71,7 +71,7 @@ Consequences, which the sheet says in words:
 ### Privacy
 
 `service::tradingview` opens only responses whose address `route()` accepts: chart pages, a layout's
-drawing sources, the account's own watchlists, its own Pine sources and the saved-script list.
+drawing sources, the globally synced drawings, the account's own watchlists, its own Pine sources and the saved-script list.
 Cookies, tokens, profile and billing responses are never opened. Addresses carry a JWT in their
 query: they are not logged, stored or shown. `route()` is tested both ways; widen it with care.
 
@@ -93,7 +93,8 @@ a sandboxed (Flatpak) DegenView gets access: through the portal, and the sheet s
 | Response | Gives |
 | --- | --- |
 | Chart page (`/chart/` or `/chart/<id>/`) | `initData.uid` (layout id: Windows opens `/chart/` with none in the address) and `initData.content`: name, grid, per chart symbol, interval, style, price step, comparisons, indicators |
-| `charts-storage …/layout/<id>/sources` | Drawings, as deltas: `null` deletes. Applied oldest first |
+| `charts-storage …/layout/<id>/sources` | Drawings (`sources`) and their Object Tree groups (`drawing_groups`), as deltas: `null` deletes. Applied oldest first |
+| `charts-storage …/get/user/sources` | Globally synced drawings, same shape |
 | `/api/v1/symbols_list/{all,custom,active}` | Watchlists (`###` entries are sections). Colour-flag lists are skipped |
 | `pine-facade/get/USER;…`, `…/list?filter=saved` | Script sources (newest version) and saved names |
 
@@ -107,8 +108,8 @@ most of its drawings were made on.
 ## How it maps
 
 - **Symbols** (`service::tradingview::matcher`): the same market on its own exchange, else the same
-  base **and quote** on another (badge "Other exchange"). Only an exact name matches. Binance's USDⓈ-M
-  perpetuals (`BINANCE:BTCUSDT.P`) match as themselves and nothing stands in for one; other
+  base **and quote** on another (badge "Other exchange"). Only an exact name matches. Binance's, Bybit's and
+  Bitget's perpetuals (`BINANCE:BTCUSDT.P`, `BYBIT:BTCUSDT.P`, `BITGET:BTCUSDT.P`) match as themselves and nothing stands in for one; other
   derivatives and formulas are never mapped. An exchange that does not answer is not replaced by another: the symbol
   stays unmatched, with Search Again. A match the search made can be changed or skipped, one the
   user made changed or reset (`ui::kit::matching` draws these rows and the CoinMarketCap import's).
@@ -117,14 +118,36 @@ most of its drawings were made on.
   `v` stacked. DegenView grids are columns, so a chart spanning columns sits in the first, and its
   cards are one height in every column: a chart TradingView draws full height beside two stacked ones
   is half height here.
-- **Layouts** become saved layouts. A DegenView layout has one timeframe, TradingView one per chart:
-  the first chart's is used and the preview offers the others. Charts TradingView keeps but its grid
-  hides are not imported.
+- **Layouts** become saved layouts. Each chart opens on its TradingView interval: the first chart's
+  is the layout's shared timeframe, a chart on another holds its own, and the layout then comes with
+  **Sync timeframe** off ([linked charts](chart-sync.md#timeframes)). An interval with no timeframe
+  here, or none the mapped market serves (`Listing::serves`: Alpaca has no seconds candles), is
+  listed and replaced: by one of the layout's other intervals those markets all serve, or a day.
+  The preview offers the choice. Position and zoom stay linked, DegenView's
+  default; TradingView's own sync switches are not read. Charts TradingView keeps but its grid hides
+  are not imported.
 - **Drawings**: `model::tradingview::convert::TOOLS` is the one table. TradingView stores placement
-  points, which our tools are built from. A time is `time_t + offset × bar`. A drawing belongs to a
-  layout and a symbol there, to a chart and a market here: it goes to the first chart showing its
-  symbol, else the first opening on that market, else to the first chart under its own market, and
-  the preview says that it shows once the chart is switched there.
+  points, which our tools are built from. A time is `time_t + offset × bar`.
+- **Sync modes** (`state.sharingMode`: 0 not synced, 1 in the layout, 2 globally) are kept
+  ([shared drawings](drawing-tools.md#shared-drawings)):
+  - **In the layout** becomes a synced row of the new layout and the matched market.
+  - **Globally** becomes a global row. They come along when any layout is imported. Their id is made
+    of TradingView's drawing id and symbol (`plan::drawings::global_id`), and an id that is here, or
+    was deleted while iCloud Sync was on, is not added again. Layout-synced and unsynced drawings
+    are added with every import.
+  - **Not synced** goes to a chart: the first showing its symbol (of several, the first whose
+    interval shows it), else the first opening on that market, else the first chart, under its own
+    market.
+  - A drawing found both in a layout and globally is where the newer response has it.
+  - Stacking: TradingView's `zorder` gives each its place (`z`), the same across layouts and global.
+  - The preview says when drawings are on a market no chart opens on.
+- **Groups and names**: a drawing's source names its innermost group (`groupId`, beside `state`);
+  `drawing_groups` maps an id to `{name, parentId?, symbol}`. They become DegenView groups, nested
+  as they were, each with an id of our own. A `groupId` no `drawing_groups` entry describes (a
+  deleted group a drawing still names) is no group, as in TradingView.
+  Groups are kept together in the stack even where TradingView's stacking numbers separate them. A
+  drawing's name (`title`) is kept. Format read from the web app's code, its save requests and the
+  `get/layout/<id>/sources` load responses (December 2026).
 - **Settings** (`convert/style.rs`) carried over beyond colour, width and text: line and box labels'
   side (TradingView's `vertLabelsAlign` names the edge of the words that meets the line, so `bottom`
   is *above* it), line and arrow measurements, parallel channel lines (`level1`…`level7`) and label,
@@ -163,7 +186,9 @@ most of its drawings were made on.
   user's own script, with default settings.
 - **Nothing is replaced.** A taken name gets a number.
 
-Everything left out is listed per item in the preview (`LeftOut`).
+Everything left out is listed per item in the preview (`LeftOut`). So are drawings that come over
+but are not on the screen when the layout opens: those hidden in TradingView (`visible: false`) and
+those it limits to other intervals than the chart's.
 
 ## Layering
 
@@ -171,6 +196,10 @@ Everything left out is listed per item in the preview (`LeftOut`).
 ← `host::tradingview` (flow, apply) → `ui::tradingview` (sheets, returns `Action`s).
 
 ## Verified and not
+
+Seen on TradingView (December 2026, Basic plan): the three `sharingMode` values, `get/user/sources`
+and its shape, and that switching a drawing to global deletes it from the layout (`null`) and writes
+it to the user's sources. A real import of a globally synced drawing was not made.
 
 Verified on real data: macOS (31 of 32 cached drawings; the one left out is an emoji) and Windows 11
 ARM64 with the MSIX app 3.5.1 signed in.
@@ -199,6 +228,8 @@ document parsers and drawing conversion found no panic.
 
 **Not verified** — check against a real drawing before trusting:
 
+- Nested groups from a real account: TradingView's Basic plan cannot make them, so `parentId` is
+  taken from the web app's code.
 - Picking a folder in the macOS panel.
 
 - How each tool's stored points and settings map, for tools never seen in real data. Seen:

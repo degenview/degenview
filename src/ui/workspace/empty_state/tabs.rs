@@ -99,7 +99,7 @@ fn recent(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
             let response = tiles::market_row(
                 ui,
                 rect,
-                Id::new(("empty-recent", index)),
+                Id::unique(("empty-recent", index)),
                 Market {
                     icon_symbol: &market.symbol,
                     canonical_symbol: &market.full_symbol,
@@ -153,13 +153,13 @@ fn favorites(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
             if tiles::market_tile(
                 ui,
                 rect,
-                Id::new(("empty-favorite", item.id)),
+                Id::unique(("empty-favorite", item.id)),
                 Market {
                     icon_symbol: &item.label,
                     canonical_symbol: &item.instrument.canonical_symbol(),
                     source: item.instrument.source,
                     title: &item.label,
-                    subtitle: Some(&item.name),
+                    subtitle: Some(item.shown_name()),
                     badged: true,
                 },
                 frame,
@@ -177,7 +177,13 @@ fn suggestions(ui: &mut Ui, frame: &mut Frame) {
     starters(ui, &coins, DataSource::Binance, "empty-crypto", frame);
     tiles::separator(ui);
     let stocks = well_known::STOCKS.map(|stock| (stock.ticker, stock.name));
-    starters(ui, &stocks, DataSource::Alpaca, "empty-stock", frame);
+    starters(
+        ui,
+        &stocks,
+        crate::service::keychain::api_keys::stock_source(),
+        "empty-stock",
+        frame,
+    );
 }
 
 /// A grid of starter markets from one provider: crypto is quoted in USDT, stocks by ticker.
@@ -209,7 +215,7 @@ fn starters(
             if tiles::market_tile(
                 ui,
                 rect,
-                Id::new((id, ticker)),
+                Id::unique((id, ticker)),
                 Market {
                     icon_symbol: ticker,
                     canonical_symbol: &symbol,
@@ -273,6 +279,7 @@ mod tests {
             display_name: None,
             image_url: None,
             card: None,
+            resolved_name: None,
         }
     }
 
@@ -292,7 +299,7 @@ mod tests {
             id: 1,
             name: "Majors".into(),
             chart_count: 2,
-            timeframe: Timeframe::DAY_1,
+            timeframe: Timeframe::DAY_1.label(),
             previews: Vec::new(),
         }
     }
@@ -313,6 +320,7 @@ mod tests {
             recents: &recents,
             layouts: &layouts,
             trends: &HashMap::new(),
+            animation_paused: false,
         })
     }
 

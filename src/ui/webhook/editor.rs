@@ -307,7 +307,7 @@ pub fn show(ctx: &egui::Context, state: &mut WebhookEditorState) -> Option<Webho
     } else {
         tr!("Edit Webhook")
     };
-    sheet::show(ctx, Id::new("webhook-editor"), FORM_WIDTH, |ui| {
+    sheet::show(ctx, Id::unique("webhook-editor"), FORM_WIDTH, |ui| {
         ui.add_space(24.0);
         sheet::inset(ui, |ui| {
             // No badge in the corner: the title leads.
@@ -365,7 +365,7 @@ fn form(ui: &mut egui::Ui, state: &mut WebhookEditorState) {
 
     section_title(ui, tr!("Name"));
     ui.add_space(8.0);
-    let name_id = Id::new("webhook-name");
+    let name_id = Id::unique("webhook-name");
     field(ui, name_id, false, |ui| {
         icons::inline(ui, Icon::Tag, FIELD_ICON, theme::text_secondary());
         let width = ui.available_width();
@@ -409,7 +409,7 @@ fn form(ui: &mut egui::Ui, state: &mut WebhookEditorState) {
 
     section_title(ui, tr!("Description"));
     ui.add_space(8.0);
-    let description_id = Id::new("webhook-description");
+    let description_id = Id::unique("webhook-description");
     field(ui, description_id, false, |ui| {
         icons::inline(ui, Icon::List, FIELD_ICON, theme::text_secondary());
         let width = ui.available_width();
@@ -602,7 +602,7 @@ fn link_button(ui: &mut egui::Ui, icon: Icon, label: &str, enabled: bool) -> egu
 fn url_section(ui: &mut egui::Ui, state: &mut WebhookEditorState) {
     section_title(ui, tr!("Webhook URL"));
     ui.add_space(8.0);
-    let url_id = Id::new("webhook-url");
+    let url_id = Id::unique("webhook-url");
     let invalid = state.visible_url_problem().is_some();
     field(ui, url_id, invalid, |ui| {
         method_menu(ui, &mut state.method);
@@ -739,7 +739,7 @@ fn secret_section(ui: &mut egui::Ui, state: &mut WebhookEditorState) {
     ui.add_space(8.0);
 
     let status = state.secret_status();
-    let secret_id = Id::new("webhook-secret");
+    let secret_id = Id::unique("webhook-secret");
     let invalid = matches!(status, SecretStatus::Problem(_));
     field(ui, secret_id, invalid, |ui| {
         icons::inline(ui, Icon::LockFill, 12.0, theme::text_secondary());
@@ -850,7 +850,7 @@ fn headers_section(ui: &mut egui::Ui, state: &mut WebhookEditorState) {
     let toggle = ui
         .interact(
             toggle.rect,
-            Id::new("webhook-headers-toggle"),
+            Id::unique("webhook-headers-toggle"),
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -884,8 +884,8 @@ fn headers_section(ui: &mut egui::Ui, state: &mut WebhookEditorState) {
             .map(|(_, error)| *error);
         let name_error = error.is_some_and(is_name_error);
         let value_error = error.is_some() && !name_error;
-        let name_id = Id::new(("webhook-header-name", header.id));
-        let value_id = Id::new(("webhook-header-value", header.id));
+        let name_id = Id::unique(("webhook-header-name", header.id));
+        let value_id = Id::unique(("webhook-header-value", header.id));
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             // Both fields are one height and start at the row's top, the buttons centred on them.

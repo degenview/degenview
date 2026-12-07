@@ -64,6 +64,13 @@ pub fn keys_reach(ui: &egui::Ui) -> bool {
         && ui.memory(|memory| memory.allows_interaction(ui.layer_id()))
 }
 
+/// [`keys_reach`] for a shortcut held with a modifier. Only a text field has a use for those
+/// (Option and a letter types a character on a Mac), so a focused button or chart does not keep
+/// them.
+pub fn chords_reach(ui: &egui::Ui) -> bool {
+    !ui.ctx().text_edit_focused() && ui.memory(|memory| memory.allows_interaction(ui.layer_id()))
+}
+
 /// Whether Esc was pressed for what lies under any popup. While one is open the press is its
 /// own. Whatever reads Esc before the popups are drawn must ask this: [`crate::ui::kit::show_popup`]
 /// spends the press only once its popup is drawn.

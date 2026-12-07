@@ -124,6 +124,16 @@ impl WatchlistPane {
     pub(super) fn take_new_tab_request(&mut self) -> Option<WatchlistInstrument> {
         self.open_in_new_tab.take()
     }
+
+    /// Whether the detail card under the watchlist rows is shown.
+    pub(super) fn shows_detail(&self) -> bool {
+        self.sidebar.shows_detail()
+    }
+
+    /// Sets whether the detail card under the watchlist rows is shown.
+    pub(super) fn set_shows_detail(&mut self, shows: bool) {
+        self.sidebar.set_shows_detail(shows);
+    }
 }
 
 impl ChartWorkspace {
@@ -260,7 +270,7 @@ impl ChartWorkspace {
                             item.instrument.clone(),
                             item.instrument
                                 .short_name(&crate::ui::watchlist::rows::icon_base_symbol(&item)),
-                            item.name.clone(),
+                            item.shown_name().to_owned(),
                         )));
                     }
                     WatchlistAction::CreateList { name, with } => {
@@ -528,7 +538,7 @@ mod tests {
         add(&workspace);
         let select = |ctx: &egui::Context, workspace: &mut ChartWorkspace| {
             frame(ctx, workspace, &paper, Vec::new());
-            workspace.watchlist_pane.sidebar.selected_entry = Some(entry);
+            workspace.watchlist_pane.sidebar.select_entry(entry);
             frame(ctx, workspace, &paper, Vec::new());
         };
 

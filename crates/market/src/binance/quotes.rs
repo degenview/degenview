@@ -8,7 +8,7 @@ use crate::url::encode_component;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{DOLLAR_QUOTES, json, number};
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::grammar::binance::split_market;
+use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::quote::{SourceQuote, VolumeKind};
 use degenview_market_core::{DataSource, Listing, VenueSymbol};
 use serde_json::Value;
@@ -321,8 +321,8 @@ mod tests {
                 headers: Vec::new(),
                 retry: Retry::Never,
                 max_body_bytes: None,
-                pace: None,
-            }]
+                pace: None, body: None,
+}]
         );
     }
 

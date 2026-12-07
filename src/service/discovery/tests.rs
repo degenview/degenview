@@ -163,9 +163,12 @@ fn oanda_ranks_the_dollar_first() {
         r#"{"instruments":[{"name":"GBP_EUR"},{"name":"EUR_GBP"},{"name":"EUR_USD"}]}"#,
     );
     let venues = Venues::new(&rig.context());
+    // The pairs it trades, then the `*_EUR` index CFDs it only quotes: after their own market.
     assert_eq!(
         shown(&venues, DataSource::Oanda, "eur"),
-        ["EUR_USD", "EUR_GBP", "GBP_EUR"]
+        [
+            "EUR_USD", "EUR_GBP", "GBP_EUR", "DE30_EUR", "EU50_EUR", "FR40_EUR"
+        ]
     );
 }
 
@@ -227,4 +230,27 @@ fn coingecko_keeps_its_own_order_and_the_first_twenty_coins() {
     assert_eq!(shown.len(), 20);
     assert_eq!(shown[..2], ["C0", "C1"]);
     assert_eq!(shown[19], "C19");
+}
+
+#[test]
+fn hyperliquids_perpetual_ranks_as_its_assets_main_market() {
+    let rig = Rig::new();
+    rig.http
+        .on(
+            "/info",
+            r#"{"universe":[{"name":"HYPER"},{"name":"HYPE"}]}"#,
+        )
+        .on("/info", "[null]")
+        .on(
+            "/info",
+            r#"{"tokens":[{"name":"USDC","index":0},{"name":"HYPE","index":150},
+                    {"name":"USDE","index":235}],
+                "universe":[{"name":"@255","tokens":[150,235]},
+                    {"name":"@107","tokens":[150,0]}]}"#,
+        );
+    let venues = Venues::new(&rig.context());
+    assert_eq!(
+        shown(&venues, DataSource::Hyperliquid, "hype"),
+        ["HYPE/USDC", "HYPE", "HYPE/USDE", "HYPER"]
+    );
 }

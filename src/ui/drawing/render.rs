@@ -228,7 +228,7 @@ pub fn duration(secs: i64) -> String {
 
 /// Maps candle open times to a continuous index and back. Between candles it
 /// interpolates linearly; outside the data it counts the bars the series' calendar
-/// has there (so a stock's future skips its nights and weekends), so a drawing
+/// has there (so a stock's future skips its nights, weekends and holidays), so a drawing
 /// anchored in the future or before the first bar still has a position. A series
 /// whose bars follow no clock (a price-based chart) extrapolates at the average
 /// interval.

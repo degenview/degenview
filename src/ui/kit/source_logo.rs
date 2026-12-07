@@ -11,15 +11,23 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Okx => egui::include_image!("../../../assets/source_logos/okx.svg"),
         DataSource::Kraken => egui::include_image!("../../../assets/source_logos/kraken.svg"),
         DataSource::Bybit => egui::include_image!("../../../assets/source_logos/bybit.svg"),
+        DataSource::Bitget => egui::include_image!("../../../assets/source_logos/bitget.svg"),
         DataSource::Gate => egui::include_image!("../../../assets/source_logos/gateio.svg"),
         DataSource::Mexc => egui::include_image!("../../../assets/source_logos/mexc.svg"),
         DataSource::Bitvavo => egui::include_image!("../../../assets/source_logos/bitvavo.svg"),
+        DataSource::Bitstamp => egui::include_image!("../../../assets/source_logos/bitstamp.svg"),
+        DataSource::Hyperliquid => {
+            egui::include_image!("../../../assets/source_logos/hyperliquid.svg")
+        }
         DataSource::CoinGecko => egui::include_image!("../../../assets/source_logos/coingecko.png"),
         DataSource::DexScreener => {
             egui::include_image!("../../../assets/source_logos/dexscreener.png")
         }
         DataSource::Alpaca => egui::include_image!("../../../assets/source_logos/alpaca.png"),
+        DataSource::Yahoo => egui::include_image!("../../../assets/source_logos/yahoo.svg"),
         DataSource::Oanda => egui::include_image!("../../../assets/source_logos/oanda.svg"),
+        DataSource::Tiingo => egui::include_image!("../../../assets/source_logos/tiingo.svg"),
+        DataSource::Biquote => egui::include_image!("../../../assets/source_logos/biquote.svg"),
         DataSource::Polymarket => {
             egui::include_image!("../../../assets/source_logos/polymarket.png")
         }

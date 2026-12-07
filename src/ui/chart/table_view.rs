@@ -261,7 +261,7 @@ fn header(
         let title = feed.title(*column);
         let response = ui.interact(
             cell,
-            ui.id().with(("table-header", title.as_str())),
+            ui.scope_id().with(("table-header", title.as_str())),
             if sortable {
                 Sense::click()
             } else {
@@ -416,11 +416,7 @@ fn paint_row(
         }
     }
     response.widget_info(|| {
-        egui::WidgetInfo::labeled(
-            egui::WidgetType::Label,
-            true,
-            crate::i18n::join_list(&summary),
-        )
+        egui::WidgetInfo::labeled(egui::Role::Label, true, crate::i18n::join_list(&summary))
     });
 }
 
@@ -465,6 +461,7 @@ mod tests {
             volume: true,
             seconds: false,
             timeframe: None,
+            grid: degenview_market_core::market::bucket::Grid::Utc,
             bars: vec![Kline {
                 open_time: 0,
                 close_time: 1,

@@ -281,7 +281,7 @@ pub fn body(
                 .map(|kind| (kind, kind.title()))
                 .collect();
             let mut selected = state.kind();
-            kit::segmented(ui, egui::Id::new("ai-provider"), &options, &mut selected);
+            kit::segmented(ui, egui::Id::unique("ai-provider"), &options, &mut selected);
             if selected != state.kind() {
                 state.select(selected);
                 state.autosave.touch();
@@ -446,7 +446,7 @@ mod tests {
     use super::*;
     use crate::service::keychain::api_keys::MemoryBackend;
     use crate::service::llm::mock::MockProvider;
-    use std::time::{Duration, Instant};
+    use crate::service::work_queue::wait_until;
 
     fn store() -> AiKeyStore {
         AiKeyStore::with_backend(Box::new(MemoryBackend::default()))
@@ -459,12 +459,10 @@ mod tests {
     }
 
     fn wait_for_test(state: &mut AiSettingsState) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while state.is_testing() {
-            assert!(Instant::now() < deadline, "the test never finished");
+        wait_until("the test never finished", || {
             state.poll_test();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            !state.is_testing()
+        });
     }
 
     #[test]

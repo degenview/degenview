@@ -2,11 +2,15 @@
 //! and symbol values, operators and `[]` history.
 
 use super::{INTERNAL_PREFIX, Session, VARIABLE_NAMESPACES};
+use crate::pine::check::builtin_overloads;
+use crate::pine::compiler::registry;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
-use crate::pine::runtime::types::RuntimeContext;
+use crate::pine::runtime::types::{Flow, RuntimeContext};
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
-use crate::pine::syntax::ast::{BinaryOperator, Expression, Literal, UnaryOperator, history_bars};
+use crate::pine::syntax::ast::{
+    BinaryOperator, Blank, Expression, Literal, Statement, UnaryOperator, history_bars,
+};
 use crate::pine::syntax::rename;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::{builtins::array, builtins::market_values, strategy::builtins};
@@ -104,33 +108,39 @@ impl Session {
                 let value = self.eval(base, context)?;
                 self.read_field(name, value, *range)
             }
-            Expression::Statement(statement, _) => {
-                let (_, value) = self.run(std::slice::from_ref(statement.as_ref()), context)?;
-                Ok(if value == RuntimeValue::Void {
-                    RuntimeValue::Na
-                } else {
-                    value
-                })
+            Expression::Statement(statement, range) => {
+                let (flow, value) = self.run(std::slice::from_ref(statement.as_ref()), context)?;
+                if flow != Flow::Normal {
+                    return Err(self.leave_value(flow, *range));
+                }
+                let blocks = std::slice::from_ref(statement.as_ref());
+                Ok(self.finish_empty(value, statement.blank(), blocks))
             }
             Expression::Call {
                 name,
                 arguments,
-                map_types,
+                type_arguments,
                 site,
                 range,
                 route,
                 target,
             } => {
-                if let Some(types) = map_types {
+                if let Some([key, value]) = type_arguments.as_deref() {
                     return Ok(crate::pine::builtins::map::construct(
                         &mut self.working,
-                        [types[0].kind, types[1].kind],
+                        [key.kind, value.kind],
                     ));
                 }
                 #[cfg(any(test, feature = "corpus"))]
                 let target = if self.ignore_routes { &None } else { target };
                 if let Some(id) = target {
                     return self.call_target(*id, name, arguments, *site, *range, context);
+                }
+                if route.is_none()
+                    && builtin_overloads::split(name).1
+                    && let Some(overload) = self.overload_at(*site, context)
+                {
+                    return self.call_overload(&overload, name, arguments, *site, *range, context);
                 }
                 self.call(name, arguments, *route, *site, *range, context)
             }
@@ -270,6 +280,53 @@ impl Session {
             value = self.read_field(field, value, range)?;
         }
         Ok(Some(value))
+    }
+
+    /// What a structure or a function gives: `value`, or where that is nothing, what `blank` says.
+    /// For a last line the checker could not type, the names that end `blocks` say: a bool among
+    /// them, as it is now, makes it a bool.
+    pub(crate) fn finish_empty(
+        &self,
+        value: RuntimeValue,
+        blank: Blank,
+        blocks: &[Statement],
+    ) -> RuntimeValue {
+        if matches!(blank, Blank::Dynamic { .. })
+            && matches!(value, RuntimeValue::Void | RuntimeValue::Na)
+            && self.names_hold_bool(blocks)
+        {
+            return RuntimeValue::Bool(false);
+        }
+        value.or_blank(blank)
+    }
+
+    /// Whether a name that ends `statements`, or a block of a structure that does, holds a bool.
+    fn names_hold_bool(&self, statements: &[Statement]) -> bool {
+        let named = |name: &String| {
+            matches!(
+                self.working.variables.get(name),
+                Some(RuntimeValue::Bool(_))
+            )
+        };
+        match statements.last() {
+            Some(Statement::Expression(Expression::Identifier(name, _)))
+            | Some(Statement::Declaration { name, .. })
+            | Some(Statement::Assignment { name, .. }) => named(name),
+            Some(Statement::Conditional {
+                when_true,
+                when_false,
+                ..
+            }) => self.names_hold_bool(when_true) || self.names_hold_bool(when_false),
+            Some(Statement::Switch { arms, .. }) => {
+                arms.iter().any(|arm| self.names_hold_bool(&arm.body))
+            }
+            Some(
+                Statement::ForRange { body, .. }
+                | Statement::ForIn { body, .. }
+                | Statement::WhileLoop { body, .. },
+            ) => self.names_hold_bool(body),
+            _ => false,
+        }
     }
 
     pub(crate) fn market(&self, name: &str, context: &RuntimeContext) -> Option<RuntimeValue> {
@@ -484,8 +541,32 @@ impl Session {
             }
         };
         let i = i as usize;
-        Ok(match self.working.histories.get(&key) {
+        let past = match self.working.histories.get(&key) {
             Some(history) if i <= history.len() => history[history.len() - i].clone(),
+            _ => RuntimeValue::Na,
+        };
+        if past != RuntimeValue::Na {
+            return Ok(past);
+        }
+        // Where a bool has no history it reads `false`: v6 has no `na` bool. What it holds now
+        // says whether it is one.
+        let now = match base {
+            // Looked at, never worked out: a name not declared yet, or a field of an `na`
+            // object, would fail where a history does not.
+            Expression::Identifier(name, _) => match self.working.variables.get(name) {
+                Some(value) => value.clone(),
+                None if registry::is_value(name) => self.eval(base, context)?,
+                None => RuntimeValue::Na,
+            },
+            _ => self
+                .working
+                .expression_values
+                .get(&key)
+                .cloned()
+                .unwrap_or(RuntimeValue::Na),
+        };
+        Ok(match now {
+            RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
             _ => RuntimeValue::Na,
         })
     }

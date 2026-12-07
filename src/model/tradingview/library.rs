@@ -3,6 +3,7 @@
 use super::TvSymbol;
 use super::drawing::RawDrawing;
 use super::grid::Grid;
+use std::collections::BTreeMap;
 
 /// Everything found, newest first within each list.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -10,6 +11,16 @@ pub struct Library {
     pub layouts: Vec<Layout>,
     pub watchlists: Vec<TvWatchlist>,
     pub scripts: Vec<Script>,
+    pub global: GlobalDrawings,
+}
+
+/// The drawings synced globally: they belong to the account, not to a layout.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GlobalDrawings {
+    pub drawings: Vec<RawDrawing>,
+    pub groups: BTreeMap<String, TvGroup>,
+    /// Drawings whose newest state could not be read.
+    pub unreadable: usize,
 }
 
 impl Library {
@@ -23,7 +34,11 @@ impl Library {
         let scripts = &self.scripts;
         Contents {
             layouts: layouts.iter().map(Layout::display_name).collect(),
-            drawings: layouts.iter().map(|layout| layout.drawings.len()).sum(),
+            drawings: layouts
+                .iter()
+                .map(|layout| layout.drawings.len())
+                .sum::<usize>()
+                + self.global.drawings.len(),
             watchlists: watchlists.iter().map(|list| list.name.clone()).collect(),
             markets: watchlists.iter().map(|list| list.symbols().count()).sum(),
             scripts: scripts.iter().map(|script| script.name.clone()).collect(),
@@ -49,6 +64,14 @@ pub struct Contents {
     pub lines: usize,
 }
 
+/// A group of drawings. Its drawings say they are in it ([`RawDrawing::group`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TvGroup {
+    pub name: String,
+    /// The group it is in.
+    pub parent: Option<String>,
+}
+
 /// A saved chart layout.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layout {
@@ -60,6 +83,8 @@ pub struct Layout {
     /// Every chart the layout stores, the shown ones first. Never empty.
     pub charts: Vec<LayoutChart>,
     pub drawings: Vec<RawDrawing>,
+    /// The Object Tree's groups of drawings, by TradingView's id.
+    pub groups: BTreeMap<String, TvGroup>,
     /// Drawings whose newest state could not be read.
     pub unreadable: usize,
     /// When TradingView last fetched any of it, in epoch milliseconds.

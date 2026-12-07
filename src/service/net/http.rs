@@ -1,4 +1,4 @@
-//! Shared transport for idempotent market-data GETs. Provider parsing and rate limits
+//! Shared transport for idempotent market-data requests (GETs, and queries a host takes as POSTs). Provider parsing and rate limits
 //! remain at their call sites; this only bounds network work and classifies failures.
 
 use super::agent::FollowingAgent;
@@ -113,6 +113,90 @@ pub fn get_text_with_limit(
         max_body_bytes,
         std::thread::sleep,
     )
+}
+
+/// An answer of any status: what [`get_raw`] gives back.
+pub struct Raw {
+    pub status: u16,
+    pub body: String,
+    /// Every `Set-Cookie` of the final answer (redirects are followed, only the last one counts).
+    pub set_cookies: Vec<String>,
+}
+
+/// One GET whose answer is returned whatever its status, with its cookies. No retry: the caller
+/// reads the status. A body that cannot be read in full is an `Err` for a 2xx answer only; an
+/// error page that breaks off is an empty body, its status and cookies still being the answer.
+pub fn get_raw(url: &str, headers: &[(&str, &str)], max_body_bytes: u64) -> Result<Raw, Error> {
+    raw_with(&*AGENT, url, headers, max_body_bytes)
+}
+
+fn raw_with(
+    agent: &impl Get,
+    url: &str,
+    headers: &[(&str, &str)],
+    max_body_bytes: u64,
+) -> Result<Raw, Error> {
+    raw_answer(agent.get_url(url, headers), max_body_bytes)
+}
+
+/// One POST of the JSON document `body`, its answer returned whatever its status, as [`get_raw`].
+/// For a read-only query a host takes as a POST. A redirect is the answer: it is not followed.
+pub fn post_json_raw(
+    url: &str,
+    headers: &[(&str, &str)],
+    body: &str,
+    max_body_bytes: u64,
+) -> Result<Raw, Error> {
+    post_json_with(&AGENT.get_for(url), url, headers, body, max_body_bytes)
+}
+
+fn post_json_with(
+    agent: &ureq::Agent,
+    url: &str,
+    headers: &[(&str, &str)],
+    body: &str,
+    max_body_bytes: u64,
+) -> Result<Raw, Error> {
+    let mut request = agent.post(url).header("Content-Type", "application/json");
+    for &(name, value) in headers {
+        request = request.header(name, value);
+    }
+    raw_answer(request.send(body), max_body_bytes)
+}
+
+fn raw_answer(
+    answer: Result<Response<ureq::Body>, ureq::Error>,
+    max_body_bytes: u64,
+) -> Result<Raw, Error> {
+    let mut response = match answer {
+        Ok(response) => response,
+        Err(ureq::Error::StatusCode(code)) => return Err(Error::Status(code)),
+        Err(error) => return Err(Error::Network(error.to_string())),
+    };
+    let status = response.status().as_u16();
+    let set_cookies = response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .map(str::to_owned)
+        .collect();
+    let body = match response
+        .body_mut()
+        .with_config()
+        .limit(max_body_bytes)
+        .read_to_string()
+    {
+        Ok(body) => body,
+        Err(ureq::Error::BodyExceedsLimit(limit)) => return Err(Error::BodyTooLarge(limit)),
+        Err(_) if status >= 300 => String::new(),
+        Err(error) => return Err(Error::Network(error.to_string())),
+    };
+    Ok(Raw {
+        status,
+        body,
+        set_cookies,
+    })
 }
 
 fn retry_delay(retry_after: Option<&str>, attempt: usize, random: u32) -> Duration {
@@ -236,6 +320,58 @@ mod tests {
         );
         thread.join().unwrap();
         assert_eq!(count.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn an_error_answer_comes_back_with_its_cookies() {
+        let (url, count, thread) = serve(&[(
+            404,
+            "Set-Cookie: A3=one; Path=/; HttpOnly\r\nSet-Cookie: B=two\r\n",
+        )]);
+        let agent = ureq::Agent::new_with_config(
+            ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .build(),
+        );
+        let raw = raw_with(&agent, &url, &[], MAX_BODY_BYTES).unwrap();
+        thread.join().unwrap();
+        assert_eq!(raw.status, 404);
+        assert_eq!(raw.body, "error");
+        assert_eq!(raw.set_cookies, ["A3=one; Path=/; HttpOnly", "B=two"]);
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn a_posted_query_sends_its_body_and_keeps_a_refusals_answer() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut received = Vec::new();
+            let mut chunk = [0_u8; 1024];
+            while !received.ends_with(b"{\"type\":\"meta\"}") {
+                let read = stream.read(&mut chunk).unwrap();
+                assert!(read > 0, "the request ended without its body");
+                received.extend_from_slice(&chunk[..read]);
+            }
+            let _ = stream.write_all(
+                b"HTTP/1.1 500 test\r\nContent-Length: 4\r\nConnection: close\r\n\r\nnull",
+            );
+            String::from_utf8(received).unwrap()
+        });
+        let agent = ureq::Agent::new_with_config(
+            ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .build(),
+        );
+        let raw = post_json_with(&agent, &url, &[], r#"{"type":"meta"}"#, MAX_BODY_BYTES).unwrap();
+        let request = server.join().unwrap().to_lowercase();
+        assert_eq!((raw.status, raw.body.as_str()), (500, "null"));
+        assert!(request.starts_with("post / "), "{request}");
+        assert!(
+            request.contains("content-type: application/json"),
+            "{request}"
+        );
     }
 
     #[test]

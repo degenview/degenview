@@ -29,6 +29,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | Pine language/runtime, Pine Studio, editor behavior, or example scripts | [Pine and scripts](docs/agent-guides/pine.md) |
 | Recording a tutorial or demo video: screen capture, voice-over, subtitles | [Tutorial videos](tools/tutorial-video/README.md) |
 | Adding an indicator to a chart: the toolbar's Indicators button, the indicator catalog, or the Pine indicators bundled with the app | [Indicator catalog](docs/indicator-picker.md) |
+| The indicator legend on a chart and its panes: rows, values, the row buttons and menu, folding, the chart values line | [Indicator legend](docs/indicator-legend.md) |
 | Inputs set by clicking the chart (`confirm = true`, "Reset points…", Confirm Inputs, script points) | [Interactive inputs](docs/interactive-inputs.md) |
 | User-defined functions or methods, overloads, call resolution, or the Pine type checker | [User-defined methods](docs/pine-user-methods.md) |
 | Editor colours, syntax roles, editor themes or fonts | [Editor themes](docs/editor-themes.md) |
@@ -88,6 +89,24 @@ surrounding code, remove dead paths and update docs as needed. Add a regression 
 cause. Avoid symptom-only branches and temporary workarounds. Ask if you cannot resolve the
 cause, or if resolving it requires a user decision.
 
+## Adding a market
+
+A new market source is done when all of these hold; read [Market data](docs/agent-guides/market-data.md)
+first.
+
+- **Stream** rather than poll wherever the provider has a socket; polling is the fallback and the
+  history.
+- **Logos** load in the symbol picker and in watchlists, for every kind of market it lists.
+- **Volume**: check whether the provider gives it, and load it if so.
+- **History**: load as much as the provider has. Check whether results are paginated, and read
+  every page.
+- **Countdown** to the candle's close shows under the price on its charts
+  (`DataSource::counts_down_bars`; where the provider publishes no market hours,
+  `counts_down_only_while_said_open`), and not over a shut market.
+- **Compare with TradingView** once it works: check its candles against the live chart there.
+- **Picker tabs**: its results appear under the right one (Crypto, Stocks, Indices, Forex and so
+  on); see [Symbol picker](docs/symbol-picker.md).
+
 ## Changelog
 
 A pull request with a change a person using the app would notice and care about adds
@@ -123,7 +142,7 @@ certificate is imported, use `--locked`, add no git or non-crates.io dependency 
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate
-`degenview-eframe` on crates.io (eframe 0.36.2 plus a Wayland fix, repository `degenview/eframe`),
+`degenview-eframe` on crates.io (eframe 0.37 plus window fixes, repository `degenview/eframe`),
 pinned like `degenview-brokers`; go back to upstream `eframe` once egui ships the fix. Never ask for,
 store or use a GitHub token with `admin:ssh_signing_key`,
 `admin:*` or `delete_repo` scope; never push a tag. Details:
