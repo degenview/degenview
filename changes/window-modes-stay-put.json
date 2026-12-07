@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "A window DegenView reopens maximized or full screen is no longer pulled back to its old size when you move or snap it out of that mode, and full screen is restored on Linux with Wayland.",
+      "de": "Ein Fenster, das DegenView maximiert oder im Vollbild wieder öffnet, springt nicht mehr auf seine alte Größe zurück, wenn du es aus diesem Modus herausziehst oder andockst, und unter Linux mit Wayland wird der Vollbildmodus wiederhergestellt.",
+      "es": "Una ventana que DegenView vuelve a abrir maximizada o a pantalla completa ya no recupera su tamaño anterior cuando la mueves o la acoplas para sacarla de ese modo, y en Linux con Wayland se restaura la pantalla completa.",
+      "ru": "Окно, которое DegenView открывает развёрнутым или на весь экран, больше не возвращается к прежнему размеру, когда вы перетаскиваете или прикрепляете его, выходя из этого режима, а в Linux с Wayland восстанавливается полноэкранный режим.",
+      "zh": "DegenView 以最大化或全屏方式重新打开的窗口，在你拖动或贴靠使其退出该模式时不再弹回原来的大小；在使用 Wayland 的 Linux 上，全屏状态也会恢复。"
+    }
+  }
+]

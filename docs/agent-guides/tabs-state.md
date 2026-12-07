@@ -134,11 +134,12 @@
   when `native_bridge::screen_layout` equals the one saved; otherwise size and mode are kept,
   clamped to the work area and centered. Without a layout (Windows/Linux) only size and mode return.
   Where the platform hides the position (Wayland) it is saved as `null` and only size and mode
-  return (`publish_view` reports the window without it). A window that opens maximized or
-  fullscreen is created ordinary at its saved place (fullscreen from creation opens on the main
-  display on macOS, whatever the position), then switched into the mode after its first frame
-  (`Opening`), and sent back to the stored frame when the user leaves it: the OS would leave it
-  at screen size. Each window keeps its own last ordinary frame; Quit samples the windows again
+  return (`publish_view` reports the window without it). A window left fullscreen is created
+  ordinary at its saved place (fullscreen from creation opens on the main display on macOS,
+  whatever the position), then switched into the mode after its first frame (`Opening`); so is a
+  maximized one the window manager showed ordinary. The mode is read from `publish_view`, which
+  Wayland reports too. When the user leaves that mode the stored frame is sent only if the window
+  neither moved nor changed size: a snap, a drag or the frame the OS kept stays. Each window keeps its own last ordinary frame; Quit samples the windows again
   (`note_views`). Restore keeps the size on unchanged displays and leaves the tab's minimum to
   the window's `min_inner_size`. Verified live on macOS, Fedora (Wayland) and
   Windows 11; GNOME auto-maximizes windows near a small screen's size. Only one window is
