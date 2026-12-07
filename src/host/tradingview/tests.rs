@@ -63,10 +63,18 @@ fn folder_of(scratch: &Scratch, documents: Vec<parse::Fetched>) -> PathBuf {
     folder
 }
 
+/// The providers as they answer without an Alpaca key: Yahoo Finance lists the stocks.
 fn search() -> Arc<Search> {
     Arc::new(|source, query| {
         use degenview_market_core::DataSource;
         let listed: &[&str] = match source {
+            DataSource::Alpaca => {
+                return Err(ProviderError::new(
+                    source,
+                    degenview_market::error::ErrorKind::MissingKey,
+                ));
+            }
+            DataSource::Yahoo => &["AAPL"],
             DataSource::Binance => &["BTCUSDT"],
             DataSource::Okx => &["ETH-USDT"],
             DataSource::Coinbase => &["ETH-USD"],

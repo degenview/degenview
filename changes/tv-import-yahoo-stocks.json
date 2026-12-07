@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Importing from TradingView now matches US stocks on Yahoo Finance when no Alpaca key is saved, instead of leaving them unmatched.",
+      "de": "Der Import aus TradingView ordnet US-Aktien jetzt Yahoo Finance zu, wenn kein Alpaca-Schlüssel gespeichert ist, statt sie ohne Zuordnung zu lassen.",
+      "es": "La importación desde TradingView ahora asocia las acciones de EE. UU. con Yahoo Finance cuando no hay una clave de Alpaca guardada, en lugar de dejarlas sin asociar.",
+      "ru": "Импорт из TradingView теперь сопоставляет акции США с Yahoo Finance, если ключ Alpaca не сохранён, вместо того чтобы оставлять их без соответствия.",
+      "zh": "从 TradingView 导入时，如果没有保存 Alpaca 密钥，现在会将美国股票匹配到 Yahoo Finance，而不是留作未匹配。"
+    }
+  }
+]

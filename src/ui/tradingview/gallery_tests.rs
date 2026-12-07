@@ -73,6 +73,13 @@ fn tradingview_gallery() {
         symbol("BITSTAMP:ETHUSD"),
         Match::Substitute(market(DataSource::Coinbase, "ETH-USD")),
     );
+    mappings.found(
+        symbol("NASDAQ:AAPL"),
+        Match::OtherProvider {
+            market: market(DataSource::Yahoo, "AAPL"),
+            needs_key: true,
+        },
+    );
     mappings.found(symbol("NOPE:XYZ"), Match::Unmatched(Unmatched::Venue));
     let built = plan::plan(
         &library,
