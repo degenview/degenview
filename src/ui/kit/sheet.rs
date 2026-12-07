@@ -226,7 +226,7 @@ mod tests {
         };
         let mut escaped = false;
         let mut output = ctx.run_ui(input, |ui| {
-            escaped |= show_escapable(ui.ctx(), Id::new(SHEET), 200.0, &mut body).1;
+            escaped |= show_escapable(ui.ctx(), Id::unique(SHEET), 200.0, &mut body).1;
         });
         output.textures_delta.clear();
         escaped

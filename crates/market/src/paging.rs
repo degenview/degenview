@@ -7,6 +7,19 @@ use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::FoldPlan;
 use std::time::Duration;
 
+/// What a page says about the history behind it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum HistoryStart {
+    /// A page holds every row it was asked for unless the history starts inside it.
+    ShortPage,
+    /// The exchange keeps the newest rows only, so a short page ends what can be read without
+    /// saying when the market began: the oldest candle folded from it may be a fragment.
+    Rolling,
+    /// A page holds what lies in a window of its own, however many rows were asked, so a short
+    /// one says nothing. Only a page of the full size that holds nothing older ends the history.
+    EmptyPage,
+}
+
 /// How an exchange's history is paged.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Paging {
@@ -17,6 +30,8 @@ pub(crate) struct Paging {
     pub max_candles: usize,
     /// Between pages, for an exchange that limits how fast they may be asked.
     pub pause: Duration,
+    /// How the start of the market's history shows.
+    pub history_start: HistoryStart,
 }
 
 impl Paging {
@@ -31,7 +46,7 @@ impl Paging {
 
     /// The newest `requested` candles that open in `[start_ms, end_ms)`, oldest first, paged back
     /// from `end_ms`. `fetch(after, wanted)` answers up to `wanted` candles older than `after`,
-    /// oldest first; a short page is the start of the market's history.
+    /// oldest first; [`Self::history_start`] says which answer ends the market's history.
     pub fn back(
         self,
         start_ms: i64,
@@ -41,27 +56,43 @@ impl Paging {
     ) -> Result<Vec<Kline>, ProviderError> {
         let mut candles: Vec<Kline> = Vec::new();
         let mut after = end_ms;
-        for page in 0..self.max_candles.div_ceil(self.page) {
-            if candles.len() >= requested || after <= start_ms {
-                break;
-            }
-            if page > 0 && !self.pause.is_zero() {
+        let mut pages = 0;
+        // Whether pages are now asked at their full size, not at what is still missing.
+        let mut full = false;
+        while candles.len() < requested && after > start_ms {
+            if pages > 0 && !self.pause.is_zero() {
                 std::thread::sleep(self.pause);
             }
-            let wanted = (requested - candles.len()).min(self.page);
+            pages += 1;
+            let missing = (requested - candles.len()).min(self.page);
+            let wanted = if full { self.page } else { missing };
             let batch = fetch(after, wanted)?;
-            let exhausted = batch.len() < wanted;
+            let short = batch.len() < wanted;
+            let past_start = batch.iter().any(|candle| candle.open_time < start_ms);
             let batch: Vec<Kline> = batch
                 .into_iter()
                 .filter(|candle| candle.open_time >= start_ms && candle.open_time < after)
                 .collect();
-            let Some(oldest) = batch.first().map(|candle| candle.open_time) else {
-                break;
-            };
-            after = oldest;
-            candles.splice(0..0, batch);
-            if exhausted {
-                break;
+            let oldest = batch.first().map(|candle| candle.open_time);
+            if let Some(oldest) = oldest {
+                after = oldest;
+                candles.splice(0..0, batch);
+            }
+            match self.history_start {
+                HistoryStart::ShortPage | HistoryStart::Rolling => {
+                    if oldest.is_none() || short || pages >= self.max_candles.div_ceil(self.page) {
+                        break;
+                    }
+                }
+                // A small request reads a small window: ask the same again at the full size
+                // before taking an empty one for the start.
+                HistoryStart::EmptyPage => {
+                    if past_start || (oldest.is_none() && wanted >= self.page) {
+                        break;
+                    }
+                    // Every further page of a market that came short is asked at the full size.
+                    full |= short || oldest.is_none();
+                }
             }
         }
         if candles.len() > requested {
@@ -81,6 +112,7 @@ mod tests {
         page: 300,
         max_candles: 36_000,
         pause: Duration::ZERO,
+        history_start: HistoryStart::ShortPage,
     };
 
     fn candle(open_time: i64) -> Kline {
@@ -127,6 +159,84 @@ mod tests {
         let candles = PAGING.back(0, 1_000 * 60, 900, history(99 * 60)).unwrap();
         assert_eq!(candles.len(), 100);
         assert_eq!(candles[0].open_time, 0);
+    }
+
+    const WINDOWED: Paging = Paging {
+        history_start: HistoryStart::EmptyPage,
+        ..PAGING
+    };
+
+    /// A market with a candle at each of `opens`, behind an endpoint that reads only the `wanted`
+    /// + 50 candle lengths before `after`: gaps leave its pages short, or empty.
+    fn windowed<'a>(
+        opens: &'a [i64],
+        asked: &'a mut Vec<(i64, usize)>,
+    ) -> impl FnMut(i64, usize) -> Result<Vec<Kline>, ProviderError> + 'a {
+        move |after, wanted| {
+            asked.push((after, wanted));
+            let from = after - (wanted as i64 + 50) * 60;
+            let mut rows: Vec<Kline> = opens
+                .iter()
+                .rev()
+                .filter(|open| **open < after && **open >= from)
+                .take(wanted)
+                .map(|open| candle(*open))
+                .collect();
+            rows.reverse();
+            Ok(rows)
+        }
+    }
+
+    /// Candles at every other minute from 0, so a window holds about half of what was asked.
+    fn every_other_minute(count: i64) -> Vec<i64> {
+        (0..count).map(|index| index * 120).collect()
+    }
+
+    #[test]
+    fn a_short_page_of_a_windowed_endpoint_is_not_the_start_of_history() {
+        let opens = every_other_minute(2_000);
+        let mut asked = Vec::new();
+        let candles = WINDOWED
+            .back(0, 2_000 * 120, 600, windowed(&opens, &mut asked))
+            .unwrap();
+        assert_eq!(candles.len(), 600);
+        assert_eq!(candles[0].open_time, 1_400 * 120);
+        assert_eq!(candles.last().unwrap().open_time, 1_999 * 120);
+        // Short pages are asked on at the full size: the widest window there is.
+        let wanted: Vec<usize> = asked.iter().map(|(_, wanted)| *wanted).collect();
+        assert_eq!(wanted, [300, 300, 300, 300]);
+    }
+
+    #[test]
+    fn a_small_empty_page_of_a_windowed_endpoint_is_asked_again_at_the_full_size() {
+        // Nothing traded for 200 minutes: more than the window of a request for four candles.
+        let opens: Vec<i64> = (0..100).map(|index| index * 60).collect();
+        let mut asked = Vec::new();
+        let now = 300 * 60;
+        let candles = WINDOWED
+            .back(0, now, 4, windowed(&opens, &mut asked))
+            .unwrap();
+        assert_eq!(candles.len(), 4);
+        assert_eq!(asked, [(now, 4), (now, 300)]);
+    }
+
+    #[test]
+    fn a_windowed_endpoint_ends_at_an_empty_page_of_the_full_size_or_at_the_start() {
+        let opens = every_other_minute(100);
+        let mut asked = Vec::new();
+        let candles = WINDOWED
+            .back(0, 100 * 120, 500, windowed(&opens, &mut asked))
+            .unwrap();
+        assert_eq!(candles.len(), 100);
+        assert_eq!(asked, [(100 * 120, 300)]);
+
+        // Without a start to stop at, one more page says there is nothing older.
+        let mut asked = Vec::new();
+        let candles = WINDOWED
+            .back(-600_000, 100 * 120, 500, windowed(&opens, &mut asked))
+            .unwrap();
+        assert_eq!(candles.len(), 100);
+        assert_eq!(asked, [(100 * 120, 300), (0, 300)]);
     }
 
     #[test]

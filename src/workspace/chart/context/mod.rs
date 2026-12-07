@@ -101,7 +101,7 @@ impl ContextState {
 
 /// Where the copied drawings wait: shared by every tab and window of the app.
 fn clip_id() -> Id {
-    Id::new("degenview-drawing-clip")
+    Id::unique("degenview-drawing-clip")
 }
 
 /// How far above its place a paste lands where it is placed by the screen, in points, so it does
@@ -217,7 +217,7 @@ impl ChartWorkspace {
         ctx.request_repaint_after(Duration::from_millis(500));
         ui::chart::notice::show(
             ctx,
-            Id::new(("chart-notice", self.id)),
+            Id::unique(("chart-notice", self.id)),
             &notice.text,
             notice.error,
         );
@@ -299,8 +299,9 @@ impl ChartWorkspace {
             bar_countdown: appearance.canvas.bar_countdown,
             status: appearance.canvas,
             bar_countdown_eligible: chart::countdown::eligible(
-                appearance.style.effective_type(chart.source),
+                chart.chart.effective_chart_type(chart.source),
                 chart.source,
+                &chart.symbol,
             ),
             ..Facts::default()
         };
@@ -398,7 +399,7 @@ impl ChartWorkspace {
                 None => {}
                 Some(facts) => {
                     let entries = chart::context::menu(&open.context, &facts);
-                    let id = Id::new(("chart-context-menu", self.id, open.serial));
+                    let id = Id::unique(("chart-context-menu", self.id, open.serial));
                     let outcome = context_menu::show(
                         ctx,
                         id,
@@ -460,7 +461,7 @@ impl ChartWorkspace {
                         has_source: false,
                     });
                 };
-                let overlay = chart.chart.declaration(&instance.source).overlay;
+                let overlay = chart.chart.declaration(instance).overlay;
                 Some(IndicatorFacts {
                     visible: instance.visible,
                     pending: false,
@@ -900,9 +901,10 @@ impl ChartWorkspace {
     /// What a chart's plot showed when it was last drawn.
     fn plot_map(&self, chart: &Chart) -> Option<PlotMap> {
         let cut = self.replay.cut_for(chart, self.shared_timeframe);
-        chart
-            .chart
-            .plot_map(displayed_candles(&chart.candles, cut), chart.source)
+        chart.chart.plot_map(
+            displayed_candles(&chart.candles, cut),
+            (&chart.symbol, chart.source),
+        )
     }
 
     /// Adds a copy of `clip` to a chart as one undoable step, placed as TradingView places a
@@ -1173,7 +1175,10 @@ impl ChartWorkspace {
         };
         let timeframe = self.charts[index].timeframe_in(self.shared_timeframe);
         let title = format!("{} {}", self.charts[index].symbol, timeframe.label());
-        let hours = session_stats::MarketHours::for_source(self.charts[index].source);
+        let hours = session_stats::MarketHours::for_market(
+            self.charts[index].source,
+            &self.charts[index].symbol,
+        );
         let bar_ms = timeframe.nominal_ms();
         // The chart data borrows the workspace, so the panel's state is lent out for the frame.
         let mut state = std::mem::take(&mut self.context.stats);
@@ -1486,7 +1491,7 @@ impl ChartWorkspace {
         };
         let result = ui::kit::confirm(
             ctx,
-            Id::new(("remove-indicators", self.id)),
+            Id::unique(("remove-indicators", self.id)),
             &ui::kit::Confirm {
                 icon: ui::icons::Icon::Trash,
                 title: tr!("Remove all indicators?"),

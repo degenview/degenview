@@ -30,7 +30,7 @@ degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.43"
+version = "0.6.0-rc.46"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
@@ -60,13 +60,36 @@ dev-unsealed-mcp = []
 dev-mock-broker = ["degenview-brokers/testing"]
 
 [dependencies]
-# The patched eframe 0.36.2 in our own crate (a Wayland fix, issue #622): AGENTS.md "Supply chain".
+# The patched eframe 0.37 in our own crate (a hidden viewport is never presented, windows show after
+# their first painted frame; issue #622 and #733): AGENTS.md "Supply chain".
 # The library is still called `eframe`, so `use eframe::...` is unchanged.
-eframe = { package = "degenview-eframe", version = "=0.36.2", features = ["persistence"] }
+# Its default features are listed, all but `system_fonts` (on-demand system font fallback, new in 0.37):
+# the app picks its own fonts (`ui::theme`).
+eframe = { package = "degenview-eframe", version = "=0.37.2", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "default_fonts",
+    "links",
+    "persistence",
+    "wayland",
+    "web_screen_reader",
+    "wgpu",
+    "x11",
+] }
+# Only for two features eframe does not forward; used through `eframe::egui`. The emoji fonts egui
+# moved behind a feature in 0.37 (signposts and market names need them), and `experimental`, which
+# only makes the widget theme API public (`ui::theme::text_fields`).
+egui = { version = "0.37.0", default-features = false, features = [
+    "experimental",
+    "monochrome_emoji_fonts",
+] }
+# Only for winit's default features (Wayland loaded at run time, client-side decorations), which
+# eframe's own defaults turn on and the list above cannot name. Not used from code.
+winit = "0.30.13"
 # Reads the name and post tables of installed fonts to list the monospaced families (the same
 # version egui already builds).
 ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
-egui_extras = { version = "0.36.2", features = ["all_loaders"] }
+egui_extras = { version = "0.37.0", features = ["all_loaders"] }
 # egui_extras builds `image` without JPEG; CoinGecko serves many coin icons as .jpg. PNG is how
 # chart snapshots are saved and uploaded.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }

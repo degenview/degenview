@@ -21,9 +21,7 @@ use crate::model::session_stats::{
 use crate::ui::icons::{self, Icon};
 use crate::ui::{accessibility, kit, theme};
 use degenview_market_core::Kline;
-use eframe::egui::{
-    self, Align, Layout, Rect, Sense, Stroke, Ui, WidgetInfo, WidgetType, pos2, vec2,
-};
+use eframe::egui::{self, Align, Layout, Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
 use parts::{centered_row, label_column, link, paragraph, section_header, section_label};
 use std::sync::Arc;
 use std::time::Duration;
@@ -331,7 +329,7 @@ fn conditions(ui: &mut Ui, state: &mut StatsViewState) {
     control_row(ui, labels[0], label_width, |ui, width| {
         kit::segmented_filling(
             ui,
-            egui::Id::new("session-stats-gap"),
+            egui::Id::unique("session-stats-gap"),
             &[
                 (Side::Any, tr!("Any")),
                 (Side::Up, tr!("Up")),
@@ -390,7 +388,7 @@ fn conditions(ui: &mut Ui, state: &mut StatsViewState) {
     control_row(ui, labels[2], label_width, |ui, width| {
         kit::segmented_filling(
             ui,
-            egui::Id::new("session-stats-prior"),
+            egui::Id::unique("session-stats-prior"),
             &[
                 (Side::Any, tr!("Any")),
                 (Side::Up, tr!("Up")),
@@ -441,12 +439,12 @@ fn weekday_strip(ui: &mut Ui, set: &mut WeekdaySet) {
         let response = ui
             .interact(
                 rect,
-                ui.id().with(("session-stats-day", day)),
+                ui.scope_id().with(("session-stats-day", day)),
                 Sense::click(),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text(&name);
-        response.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, &name));
+        response.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, on, &name));
         let painter = ui.painter();
         let fill = if on {
             theme::selected_tint(response.hovered())
@@ -494,7 +492,7 @@ fn percent_field(
     (hint, name): (&str, &str),
     width: f32,
 ) {
-    let field_id = egui::Id::new(id);
+    let field_id = egui::Id::unique(id);
     let focused = ui.memory(|memory| memory.has_focus(field_id));
     let invalid = StatsViewState::gap_text_invalid(value);
     let mut frame = kit::field_frame(focused)

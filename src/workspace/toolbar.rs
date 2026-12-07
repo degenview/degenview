@@ -83,6 +83,7 @@ impl ChartWorkspace {
                     id: chart.id,
                     chart_type: chart.chart.effective_chart_type(chart.source),
                     source: chart.source,
+                    has_volume: chart.chart.has_volume(chart.source),
                     chart_types: !chart.source.is_line_chart(),
                     settings: chart.source != DataSource::CoinMarketCap,
                     compare: self.can_compare(chart.id),

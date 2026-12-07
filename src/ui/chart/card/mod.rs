@@ -8,7 +8,7 @@ use crate::format;
 use crate::host::pine::chart::{
     ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
 };
-use crate::host::pine::declaration::Declarations;
+use crate::host::pine::declaration::{Declarations, ScriptDeclaration};
 use crate::i18n::tr;
 use crate::model::IndicatorKey;
 use crate::model::chart;
@@ -17,8 +17,9 @@ use crate::model::chart::countdown::{self, Countdown};
 use crate::model::chart::kind::{ChartStyle, ChartType, DataClass};
 use crate::model::chart::look::Palette;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
-use crate::model::chart::viewport::{ChartViewport, PriceRange, SavedViewport};
+use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport};
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
@@ -82,9 +83,15 @@ fn visible_price_move(
     visible_count: usize,
     right_offset: f64,
     reserved: usize,
+    widths: Option<&BarWidths>,
 ) -> Option<(f64, f64)> {
-    let window =
-        chart::canvas::visible_window(candles.len(), visible_count, right_offset, reserved);
+    let window = chart::canvas::visible_window_of(
+        candles.len(),
+        visible_count,
+        right_offset,
+        reserved,
+        widths,
+    );
     let visible = candles.get(window.start..window.end)?;
     let (Some(first), Some(last)) = (visible.first(), visible.last()) else {
         return None;
@@ -127,12 +134,12 @@ pub struct CrosshairInfo {
     /// readouts are drawn (no lines, no tags).
     pub frozen: bool,
     pub owner_id: u64,
-    /// Where the pointer is on the owner's plot, as a share of its width. Only the owner reads
-    /// it: another chart's plot has other bars under that share.
+    /// Where the pointer is on the owner's plot, as a share of its width; the column stands in
+    /// the middle of the slot under it. Only the owner reads it: another chart's plot has other bars under that share.
     pub x_fraction: f64,
-    /// The time (ms) under the pointer, when the owner's slots have one. A price-based chart's
-    /// do not, and then no other chart has a column to draw.
-    pub time: Option<f64>,
+    /// The period of the bar under the pointer, when the owner's slots are time. A price-based
+    /// chart's are not, and then no other chart has a column to draw.
+    pub time: Option<BarPeriod>,
     /// What the pointer is level with on the owner: the horizontal line and its tag.
     pub level: Option<HoverLevel>,
 }
@@ -174,7 +181,7 @@ pub struct ChartPointer {
     /// Where the pointer is across the plot's width: on the price plot or a script pane under it.
     pub hover_x_fraction: Option<f64>,
     /// The time (ms) under the pointer, on a chart whose slots are time.
-    pub hover_time: Option<f64>,
+    pub hover_time: Option<BarPeriod>,
     /// What the pointer is level with: on the price plot, or in a script pane that has a scale.
     pub hover_level: Option<HoverLevel>,
     /// The time and price under the pointer on the price plot, through the chart's own projection.
@@ -390,8 +397,14 @@ pub struct ChartCard {
     constructed: Option<Arc<ConstructedSeries>>,
     /// The workspace's timeframe, for the watermark.
     timeframe: Option<Timeframe>,
+    /// Whether the market has volume at the timeframe asked for
+    /// ([`DataSource::provides_volume`]), told by the fetch that asks.
+    market_volume: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
+    /// The width table of the bars measured last (Volume Candles), shared by every pass that
+    /// measures them.
+    width_cache: width_cache::WidthCache,
     /// The built-in indicators of the bars last painted. Behind a lock for painting, which only
     /// reads the card.
     indicator_cache: std::sync::Mutex<IndicatorCache>,
@@ -548,7 +561,9 @@ impl Default for ChartCard {
             pick_kind: overlay::PickKind::default(),
             constructed: None,
             timeframe: None,
+            market_volume: true,
             time_axis: Default::default(),
+            width_cache: Default::default(),
             indicator_cache: Default::default(),
             countdown: None,
             extended: None,
@@ -684,7 +699,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.is_stock() => listing.company.clone(),
+            (None, Some(listing)) if source.trades_us_session() => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -703,7 +718,7 @@ impl ChartCard {
             .listing
             .as_ref()
             .and_then(|listing| listing.exchange.as_deref())
-            .filter(|_| source.is_stock());
+            .filter(|_| source.trades_us_session());
         let mut contexts = Vec::new();
         if let Some(exchange) = exchange {
             contexts.push(tr!(
@@ -714,6 +729,14 @@ impl ChartCard {
         }
         contexts.push(timeframe);
         contexts
+    }
+
+    /// How late the newest price of `symbol` is, to be marked on its chart; `None` for a market
+    /// published as it trades, and while a replay cuts the series.
+    pub fn shown_delay(&self, symbol: &str, source: DataSource) -> Option<std::time::Duration> {
+        source
+            .data_delay(symbol)
+            .filter(|_| self.series_cutoff.is_none())
     }
 
     /// What of the extended price this chart shows: nothing while a replay cuts the series.
@@ -733,7 +756,13 @@ impl ChartCard {
             self.viewport.horizontal.visible,
             self.viewport.horizontal.right_offset,
             self.reserved_slots(),
+            self.bar_widths(candles).as_deref(),
         )
+    }
+
+    /// What a horizontal limit or move of this chart over `bars` is measured against.
+    fn bar_axis<'a>(&self, bars: usize, widths: Option<&'a BarWidths>) -> BarAxis<'a> {
+        BarAxis::new(bars, self.reserved_slots(), widths)
     }
 
     /// The slots past the newest bar the plot keeps free: the right margin, or more where an
@@ -764,10 +793,22 @@ impl ChartCard {
         }
     }
 
-    /// The chart type drawn for `source`: the selected one, else candles when the source cannot
+    /// Says whether the market has volume at the timeframe now asked for.
+    pub fn set_market_volume(&mut self, has_volume: bool) {
+        self.market_volume = has_volume;
+    }
+
+    /// Whether the chart's market, of `source`, has volume to draw.
+    pub fn has_volume(&self, source: DataSource) -> bool {
+        source.reports_volume() && self.market_volume
+    }
+
+    /// The chart type drawn for `source`: the selected one, else candles when the market cannot
     /// show it.
     pub fn effective_chart_type(&self, source: DataSource) -> ChartType {
-        self.appearance.style.effective_type(source)
+        self.appearance
+            .style
+            .effective_type(source, self.has_volume(source))
     }
 
     /// The type the plot is drawn as for `source`: a line chart offers no choice of one.
@@ -811,8 +852,9 @@ impl ChartCard {
         &mut self,
         candles: &[Kline],
         chart_type: ChartType,
+        market: (&str, DataSource),
     ) -> Option<Arc<ConstructedSeries>> {
-        let built = self.constructed_for(candles, chart_type);
+        let built = self.constructed_for(candles, chart_type, market);
         self.constructed.clone_from(&built);
         built
     }
@@ -820,12 +862,16 @@ impl ChartCard {
     /// The bars the chart draws and its scripts and indicators read when its type builds its own
     /// (Heikin Ashi, Renko, Kagi, Line Break, Point & Figure, Range) out of `candles`; `None`
     /// when it draws the candles themselves. Built by the code the renderer uses.
-    pub fn constructed_bars(&self, candles: &[Kline], source: DataSource) -> Option<Vec<Kline>> {
+    pub fn constructed_bars(
+        &self,
+        candles: &[Kline],
+        (symbol, source): (&str, DataSource),
+    ) -> Option<Vec<Kline>> {
         if source.is_line_chart() {
             return None;
         }
-        let chart_type = self.appearance.style.effective_type(source);
-        self.constructed_for(candles, chart_type)
+        let chart_type = self.effective_chart_type(source);
+        self.constructed_for(candles, chart_type, (symbol, source))
             .map(|built| built.klines.clone())
     }
 
@@ -834,9 +880,11 @@ impl ChartCard {
         &self,
         candles: &[Kline],
         chart_type: ChartType,
+        (symbol, source): (&str, DataSource),
     ) -> Option<Arc<ConstructedSeries>> {
         let construction = self.construction_of(chart_type)?;
-        let now_ms = current_time_ms();
+        // The market's own time: a late market's last candle is still filling after its close.
+        let now_ms = source.market_time_ms(symbol, current_time_ms());
         let revision = RunRevision::of(candles, None, now_ms);
         if let Some(built) = &self.constructed
             && built.construction == construction
@@ -949,12 +997,23 @@ pub fn supports_alerts(source: DataSource) -> bool {
 /// is, the keyboard's Copy, Cut and Paste are the cell's and the workspace leaves them alone.
 pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
     ctx.data_mut(|data| {
-        data.remove_temp::<bool>(egui::Id::new(crate::ui::drawing::layer::TABLE_CELL_FLAG))
+        data.remove_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
             .unwrap_or(false)
     })
 }
 
 impl ChartCard {
+    /// Takes off a measurement made with Shift from the cursor.
+    pub fn end_measure(&mut self) {
+        self.layer.end_measure();
+    }
+
+    /// The measurement made with Shift that is on the chart, as the Ruler drawing it looks like:
+    /// a snapshot shows what the chart does. It is not one of the chart's drawings.
+    pub fn measure_drawing(&self) -> Option<crate::model::Drawing> {
+        self.layer.measure_drawing()
+    }
+
     /// The drawings whose note is open (a pin's), so a snapshot can show them as they stand.
     pub fn open_notes(&self) -> Vec<u64> {
         self.layer.open_notes()
@@ -997,6 +1056,7 @@ mod table;
 mod values_line;
 mod values_tooltip;
 mod view;
+mod width_cache;
 mod zoom_rect;
 pub use bar_marker::Scrolled;
 pub use zoom_rect::{ViewMove, ViewStep};

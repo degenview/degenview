@@ -23,6 +23,12 @@ fn share_new_ones(workspace: &mut ChartWorkspace, reach: Option<Reach>) {
     workspace.tools.prefs.sync = reach;
 }
 
+/// Changes the mode of new drawings, and lets a frame pass.
+fn draw_from_now(workspace: &mut ChartWorkspace, reach: Option<Reach>) {
+    share_new_ones(workspace, reach);
+    workspace.follow_shared_drawings();
+}
+
 /// Draws as the pointer does: under the id the chart hands out.
 fn draw(workspace: &mut ChartWorkspace, chart: u64, left: i64) -> u64 {
     let id = workspace.chart_data(chart).unwrap().next_drawing_id;
@@ -158,6 +164,122 @@ fn the_stacking_order_is_one_across_own_and_shared_drawings() {
         }],
     );
     assert_eq!(order(&restart(&workspace)), [shared, 2, 1]);
+}
+
+#[test]
+fn a_drawing_made_on_one_chart_leaves_the_shared_ones_their_place() {
+    let (mut workspace, chart) = sharing(Reach::Global, &[]);
+    let second = another_chart(&mut workspace);
+    draw_from_now(&mut workspace, None);
+    let own = draw(&mut workspace, second, 100);
+    draw_from_now(&mut workspace, Some(Reach::Global));
+    let shared = draw(&mut workspace, chart, 300);
+    assert_eq!(ids(&workspace, second), [own, shared]);
+    let number = stored(&workspace)[0].z;
+
+    draw_from_now(&mut workspace, None);
+    draw(&mut workspace, chart, 500);
+    draw(&mut workspace, chart, 700);
+
+    assert_eq!(stored(&workspace)[0].z, number);
+    assert_eq!(ids(&workspace, second), [own, shared]);
+}
+
+#[test]
+fn undoing_a_send_to_back_restores_the_order_on_every_chart() {
+    let (mut workspace, chart) = sharing(Reach::Global, &[]);
+    let second = another_chart(&mut workspace);
+    let first = draw(&mut workspace, chart, 100);
+    draw_from_now(&mut workspace, None);
+    let own = draw(&mut workspace, second, 200);
+    draw_from_now(&mut workspace, Some(Reach::Global));
+    let last = draw(&mut workspace, chart, 300);
+    assert_eq!(ids(&workspace, second), [first, own, last]);
+
+    workspace.apply_drawing_commands(
+        chart,
+        vec![DrawingCommand::Reorder {
+            ids: vec![last],
+            step: -2,
+        }],
+    );
+    assert_eq!(ids(&workspace, second), [last, first, own]);
+    workspace.undo(&egui::Context::default());
+
+    assert_eq!(ids(&workspace, second), [first, own, last]);
+}
+
+/// Another tab on the same store, with no charts yet.
+fn empty_tab(first: &ChartWorkspace) -> ChartWorkspace {
+    ChartWorkspace::empty(
+        first.id + 1,
+        first.timeframe(),
+        first.watchlist.clone(),
+        first.quote_book.clone(),
+        first.quote_coordinator.clone(),
+        first.store.clone(),
+    )
+}
+
+#[test]
+fn a_group_made_where_a_drawing_between_its_members_does_not_show_leaves_numbers_alone() {
+    let (mut first, chart) = sharing(Reach::Global, &[]);
+    let low = draw(&mut first, chart, 100);
+    draw_from_now(&mut first, Some(Reach::Layout));
+    let middle = draw(&mut first, chart, 200);
+    draw_from_now(&mut first, Some(Reach::Global));
+    let high = draw(&mut first, chart, 300);
+    // The other tab shows no drawing of this tab's unsaved layout: the two are neighbours there,
+    // and grouping them changes no number.
+    let mut second = empty_tab(&first);
+    let there = another_chart(&mut second);
+    second.apply_drawing_commands(
+        there,
+        vec![DrawingCommand::Group {
+            items: vec![Item::Drawing(low), Item::Drawing(high)],
+            id: 5000,
+            name: "g".into(),
+        }],
+    );
+    first.follow_shared_drawings();
+    assert_eq!(ids(&first, chart), [low, high, middle]);
+    let numbers = |workspace: &ChartWorkspace| {
+        let mut rows: Vec<(u64, i64)> = stored(workspace).iter().map(|r| (r.id, r.z)).collect();
+        rows.sort_unstable();
+        rows
+    };
+    let before = numbers(&first);
+
+    draw_from_now(&mut first, None);
+    draw(&mut first, chart, 400);
+
+    assert_eq!(numbers(&first), before);
+}
+
+#[test]
+fn a_layout_deleted_in_another_tab_leaves_each_tab_drawings_of_its_own() {
+    let (mut first, chart) = sharing(Reach::Layout, &[]);
+    assert!(first.save_named("One".to_owned(), None));
+    let layout = first.layout.active_view_id().unwrap();
+    let drawn = draw(&mut first, chart, 300);
+    let mut second = empty_tab(&first);
+    second.request_open_saved_view(layout, &egui::Context::default());
+    second.follow_shared_drawings();
+
+    second.delete_saved_view(layout);
+    first.follow_shared_drawings();
+
+    assert_eq!(first.layout.active_view_id(), None);
+    assert!(stored(&first).is_empty(), "no row of a layout that is gone");
+    assert_eq!(ids(&second, chart), [drawn]);
+    let kept = ids(&first, chart);
+    assert_eq!(kept.len(), 1);
+    assert_ne!(kept[0], drawn, "the other tab has that one");
+
+    // What it draws now is its own tab's, until it saves a layout.
+    draw(&mut first, chart, 500);
+    assert!(stored(&first).is_empty());
+    assert_eq!(first.persisted().shared.len(), 2);
 }
 
 #[test]

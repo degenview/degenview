@@ -395,7 +395,7 @@ impl SymbolPicker {
         if !self.open {
             return None;
         }
-        let search_id = Id::new("symbol_picker_search");
+        let search_id = Id::unique("symbol_picker_search");
         self.claim_keys(ctx, search_id);
         self.caches.names.poll(ctx, self.backend);
         let keys = Keys::read(ctx);
@@ -429,7 +429,7 @@ impl SymbolPicker {
             .cloned()
             .and_then(|result| self.search.related(ctx, &result));
         let mut picked: Option<(Pick, PickKind)> = None;
-        let modal = egui::Modal::new(Id::new("symbol_picker"))
+        let modal = egui::Modal::new(Id::unique("symbol_picker"))
             .backdrop_color(Color32::from_black_alpha(110))
             .frame(
                 egui::Frame::new()
@@ -572,8 +572,7 @@ impl SymbolPicker {
     fn rows(&self, listing: &Listing) -> Rows {
         let lookup = self.lookup();
         let in_scope = |result: &SearchResult| {
-            self.scope.includes(result.source)
-                && lookup.venue.is_none_or(|venue| venue == result.source)
+            self.scope.shows(result) && lookup.venue.is_none_or(|venue| venue == result.source)
         };
         match self.scope {
             Scope::Watchlists => {
@@ -622,7 +621,12 @@ impl SymbolPicker {
                 });
                 return Rows::of_items(items, head.as_deref());
             }
-            Scope::All | Scope::Stocks | Scope::Crypto | Scope::Forex => {}
+            Scope::All
+            | Scope::Stocks
+            | Scope::Indices
+            | Scope::Crypto
+            | Scope::Forex
+            | Scope::Futures => {}
         }
         if !lookup.is_empty() {
             let head = lookup.unread_prefix(&listing.results).map(|prefix| {
@@ -633,13 +637,35 @@ impl SymbolPicker {
             });
             return Rows::of(listing.results.clone(), head.as_deref());
         }
+        // The indices are few and all known: their tab lists them, not only the recent ones.
+        if self.scope == Scope::Indices {
+            return Rows::of(
+                search::us_indices().into_iter().filter(in_scope).collect(),
+                Some(tr!("US indices")),
+            );
+        }
         let recent: Vec<SearchResult> = self
             .recents
             .iter()
             .map(RecentMarket::result)
             .filter(in_scope)
             .collect();
-        if recent.is_empty() {
+        if recent.is_empty() && matches!(self.scope, Scope::Forex | Scope::Futures) {
+            // The popular markets are crypto and stocks: these tabs offer the markets Yahoo
+            // lists, which are few and all known.
+            let head = if self.scope == Scope::Futures {
+                tr!("Futures")
+            } else {
+                tr!("Currency pairs")
+            };
+            Rows::of(
+                search::yahoo_contracts()
+                    .into_iter()
+                    .filter(in_scope)
+                    .collect(),
+                Some(head),
+            )
+        } else if recent.is_empty() {
             Rows::of(
                 search::popular().into_iter().filter(in_scope).collect(),
                 Some(tr!("Popular")),

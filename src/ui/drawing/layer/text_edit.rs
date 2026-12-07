@@ -3,6 +3,9 @@
 //! has, opens a small editor on that spot. Return (or leaving the field) keeps the text,
 //! Shift+Return adds a line, Escape drops the edit.
 //!
+//! One text is edited at a time. Starting another keeps the open one first: the click that starts
+//! it is handled before the field is shown again and could see that it was left.
+//!
 //! The text lives in the drawing, so the edit is one `Replace` of that drawing when it ends: one
 //! undo step however many keys were pressed, and nothing is written while typing. The field is
 //! an ordinary egui text field, so selection, the clipboard and input methods work as in any
@@ -109,6 +112,9 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) -> bool {
+        if self.is_editing(id, None) {
+            return true;
+        }
         let Some(drawing) = frame
             .drawings
             .iter()
@@ -127,7 +133,7 @@ impl DrawingLayer {
         {
             self.open_notes.insert(id);
         }
-        self.text_edit = Some(TextEditing {
+        let editing = TextEditing {
             id,
             cell: None,
             draft: None,
@@ -136,16 +142,22 @@ impl DrawingLayer {
             anchor,
             width,
             focused: false,
-        });
+        };
+        self.open_text_edit(editing, frame);
         frame.select = Some(vec![id]);
         true
     }
 
     /// Starts the text of a drawing that is not on the chart yet. It is added, with the text,
     /// when the edit is kept.
-    pub(super) fn begin_draft_text_edit(&mut self, drawing: Drawing, proj: &Projection) {
+    pub(super) fn begin_draft_text_edit(
+        &mut self,
+        drawing: Drawing,
+        frame: &mut DrawingFrame,
+        proj: &Projection,
+    ) {
         let (anchor, width) = self.edit_place(&drawing, proj);
-        self.text_edit = Some(TextEditing {
+        let editing = TextEditing {
             id: drawing.id(),
             cell: None,
             buffer: String::new(),
@@ -154,7 +166,22 @@ impl DrawingLayer {
             anchor,
             width,
             focused: false,
-        });
+        };
+        self.open_text_edit(editing, frame);
+    }
+
+    /// Whether this drawing's text, or this cell of it, is the one being edited.
+    fn is_editing(&self, id: u64, cell: Option<(usize, usize)>) -> bool {
+        self.text_edit
+            .as_ref()
+            .is_some_and(|editing| editing.id == id && editing.cell == cell)
+    }
+
+    /// Opens an edit, keeping what the open one holds. Every edit starts here.
+    fn open_text_edit(&mut self, editing: TextEditing, frame: &mut DrawingFrame) {
+        if let Some(open) = self.text_edit.replace(editing) {
+            keep_text(open, frame);
+        }
     }
 
     /// Where the editor of `drawing` sits and how wide it is: on the text where it was last laid
@@ -182,6 +209,9 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) -> bool {
+        if self.is_editing(id, Some((row, column))) {
+            return true;
+        }
         let Some(drawing) = frame
             .drawings
             .iter()
@@ -205,8 +235,7 @@ impl DrawingLayer {
         };
         let mut buffer = original.clone();
         buffer.push_str(typed.unwrap_or(""));
-        self.table_cell = Some((id, row, column));
-        self.text_edit = Some(TextEditing {
+        let editing = TextEditing {
             id,
             cell: Some((row, column)),
             draft: None,
@@ -217,7 +246,9 @@ impl DrawingLayer {
                 .width()
                 .clamp(TABLE_EDITOR_WIDTH.0, TABLE_EDITOR_WIDTH.1),
             focused: false,
-        });
+        };
+        self.open_text_edit(editing, frame);
+        self.table_cell = Some((id, row, column));
         frame.select = Some(vec![id]);
         true
     }
@@ -451,14 +482,7 @@ impl DrawingLayer {
         let Some(mut editing) = self.text_edit.take() else {
             return;
         };
-        let stored = frame
-            .drawings
-            .iter()
-            .find(|drawing| drawing.id() == editing.id)
-            .filter(|drawing| !drawing.locked() && frame.shows(drawing))
-            .cloned();
-        let on_chart = stored.is_some();
-        let Some(mut drawing) = stored.or_else(|| editing.draft.clone()) else {
+        let Some((drawing, _)) = edited_drawing(&editing, frame) else {
             // Deleted, locked or hidden (undone, or by another Mac) since the edit began.
             return;
         };
@@ -500,7 +524,7 @@ impl DrawingLayer {
             });
             (keep, tab, input.key_pressed(Key::Escape))
         });
-        let field = Id::new(("drawing-text-field", editing.id));
+        let field = Id::unique(("drawing-text-field", editing.id));
         let mut left = false;
         // A field that starts with text in it has the caret after it, to add to it.
         if !editing.focused {
@@ -523,7 +547,7 @@ impl DrawingLayer {
             HorizontalAlign::Center => Align::Center,
             HorizontalAlign::Right => Align::RIGHT,
         };
-        egui::Area::new(Id::new("drawing-text-editor"))
+        egui::Area::new(Id::unique("drawing-text-editor"))
             .order(Order::Foreground)
             .pivot(Align2::CENTER_CENTER)
             .fixed_pos(editing.anchor)
@@ -547,7 +571,7 @@ impl DrawingLayer {
                                 .id(field)
                                 .font(FontId::proportional(style.size))
                                 .text_color(series::color(style.color).to_opaque())
-                                .horizontal_align(halign)
+                                .align(egui::Align2([halign, egui::Align::TOP]))
                                 .layouter(&mut layouter)
                                 .desired_width(editing.width)
                                 .desired_rows(1)
@@ -570,18 +594,12 @@ impl DrawingLayer {
             return;
         }
         if keep || left || tab.is_some() {
-            let kept = editing.buffer.trim_end();
-            if let Some((row, column)) = editing.cell {
-                // A cell is one edit of the table: one undo step, and only if it changed.
-                if kept != editing.original && drawing.set_table_cell(row, column, kept) {
-                    frame.commands.push(DrawingCommand::Replace {
-                        id: editing.id,
-                        drawing,
-                    });
-                }
-                self.table_cell = Some((editing.id, row, column));
+            let (id, cell) = (editing.id, editing.cell);
+            keep_text(editing, frame);
+            if let Some((row, column)) = cell {
+                self.table_cell = Some((id, row, column));
                 if let Some(backwards) = tab
-                    && let Some(Geometry::Table(table)) = stored_table(frame, editing.id)
+                    && let Some(Geometry::Table(table)) = stored_table(frame, id)
                 {
                     let (next_row, next_column) = neighbour_cell(
                         row,
@@ -590,25 +608,52 @@ impl DrawingLayer {
                         table.column_count(),
                         backwards,
                     );
-                    self.begin_cell_edit(editing.id, next_row, next_column, None, frame, proj);
+                    self.begin_cell_edit(id, next_row, next_column, None, frame, proj);
                 }
-            } else if !on_chart {
-                // A draft is added with its text, or not at all.
-                if !kept.trim().is_empty() {
-                    drawing.set_text(kept);
-                    frame.select = Some(vec![editing.id]);
-                    frame.commands.push(DrawingCommand::Add(drawing));
-                }
-            } else if kept != editing.original {
-                drawing.set_text(kept);
-                frame.commands.push(DrawingCommand::Replace {
-                    id: editing.id,
-                    drawing,
-                });
             }
             return;
         }
         self.text_edit = Some(editing);
+    }
+}
+
+/// The drawing an edit writes to, and whether it is on the chart yet. `None` once it was deleted,
+/// locked or hidden.
+fn edited_drawing(editing: &TextEditing, frame: &DrawingFrame) -> Option<(Drawing, bool)> {
+    let stored = frame
+        .drawings
+        .iter()
+        .find(|drawing| drawing.id() == editing.id)
+        .filter(|drawing| !drawing.locked() && frame.shows(drawing))
+        .cloned();
+    match stored {
+        Some(drawing) => Some((drawing, true)),
+        None => editing.draft.clone().map(|draft| (draft, false)),
+    }
+}
+
+/// Writes what was typed to its drawing, as one command. A draft is added with its text, or not
+/// at all.
+fn keep_text(editing: TextEditing, frame: &mut DrawingFrame) {
+    let Some((mut drawing, on_chart)) = edited_drawing(&editing, frame) else {
+        return;
+    };
+    let id = editing.id;
+    let kept = editing.buffer.trim_end();
+    if let Some((row, column)) = editing.cell {
+        // A cell is one edit of the table: one undo step, and only if it changed.
+        if kept != editing.original && drawing.set_table_cell(row, column, kept) {
+            frame.commands.push(DrawingCommand::Replace { id, drawing });
+        }
+    } else if !on_chart {
+        if !kept.trim().is_empty() {
+            drawing.set_text(kept);
+            frame.select = Some(vec![id]);
+            frame.commands.push(DrawingCommand::Add(drawing));
+        }
+    } else if kept != editing.original {
+        drawing.set_text(kept);
+        frame.commands.push(DrawingCommand::Replace { id, drawing });
     }
 }
 

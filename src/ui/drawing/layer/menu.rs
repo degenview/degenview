@@ -8,7 +8,7 @@ use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::Reach;
-use crate::model::{Caps, Drawing, DrawingCommand, Geometry, Tool};
+use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::sync;
 use crate::ui::icons::{self, Icon};
@@ -216,7 +216,7 @@ impl DrawingLayer {
         let mut action: Option<Action> = None;
         let mut restyled: Option<Drawing> = None;
 
-        egui::Area::new(Id::new("drawing-toolbar"))
+        egui::Area::new(Id::unique("drawing-toolbar"))
             .order(Order::Foreground)
             .pivot(pivot)
             .fixed_pos(anchor)
@@ -516,10 +516,10 @@ impl DrawingLayer {
         let mut chosen: Option<Action> = None;
         // The rows' widest, as the last frame drew them: a language with long words widens the
         // menu, which never starts narrower than `MENU_WIDTH`.
-        let widest_id = Id::new("drawing-menu-widest-row");
+        let widest_id = Id::unique("drawing-menu-widest-row");
         let remembered = ctx.data(|data| data.get_temp::<f32>(widest_id));
         let mut widest = 0.0;
-        let area = egui::Area::new(Id::new("drawing-menu"))
+        let area = egui::Area::new(Id::unique("drawing-menu"))
             .order(Order::Foreground)
             .fixed_pos(state.at + vec2(4.0, 4.0))
             .constrain(true)
@@ -1068,8 +1068,11 @@ impl DrawingLayer {
                         .or_else(|| screen.outlines.first().map(|path| (path.clone(), true)));
                     if let Some((path, closed)) = path
                         && let Some(segment) = nearest_segment(&path, closed, point)
-                        && let Some(changed) =
-                            edit::with_inserted_vertex(drawing, segment, proj.anchor(point))
+                        && let Some(changed) = edit::with_inserted_vertex(
+                            drawing,
+                            segment,
+                            proj.bar_anchor(point, MagnetMode::Off).0,
+                        )
                     {
                         replace(frame, changed);
                     }

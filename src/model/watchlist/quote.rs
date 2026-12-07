@@ -2,11 +2,12 @@
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
 use crate::format::in_currency;
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
-use degenview_market_core::market::session::{self, forex};
+use degenview_market_core::market::session::forex;
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -35,7 +36,7 @@ impl ChangeBasis {
             | DataSource::DexScreener
             | DataSource::Oanda
             | DataSource::Tiingo => Self::Rolling24h,
-            DataSource::Alpaca | DataSource::Yahoo => Self::PreviousClose,
+            DataSource::Alpaca | DataSource::Yahoo | DataSource::Biquote => Self::PreviousClose,
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
         }
     }
@@ -66,6 +67,14 @@ impl Freshness {
             Self::MarketClosed => tr!("Market closed"),
             Self::Unavailable => tr!("No quote"),
             Self::Unsupported => tr!("No quotes for this market"),
+        }
+    }
+
+    /// [`Self::label`] for a market published `delay` late: its price is never called live.
+    pub fn label_for(self, delay: Option<std::time::Duration>) -> &'static str {
+        match (self, delay) {
+            (Self::Live, Some(_)) => tr_c!("watchlist status", "Delayed"),
+            _ => self.label(),
         }
     }
 
@@ -157,7 +166,11 @@ impl WatchlistQuote {
     /// A provider's answer as a row value. Change is the provider's own reference (rolling
     /// 24h, or the previous close for stocks); with no usable reference it stays `None`
     /// rather than being guessed from other data.
-    pub fn from_source(source: DataSource, quote: &SourceQuote, received_at_ms: i64) -> Self {
+    pub fn from_source(
+        (symbol, source): (&str, DataSource),
+        quote: &SourceQuote,
+        received_at_ms: i64,
+    ) -> Self {
         let (mut change, mut percent) = (None, None);
         if let Some(previous) = quote.previous_day_price
             && previous.is_finite()
@@ -181,11 +194,14 @@ impl WatchlistQuote {
             volume: quote.volume_24h,
             volume_kind: quote.volume_kind,
             timestamp_ms: quote.timestamp_ms.or(Some(received_at_ms)),
-            freshness: evaluate_freshness(
-                source,
+            freshness: match evaluate_freshness(
+                (symbol, source),
                 confirmed_ms(source, quote.timestamp_ms, received_at_ms),
                 received_at_ms,
-            ),
+            ) {
+                Freshness::Live if quote.market_closed => Freshness::MarketClosed,
+                freshness => freshness,
+            },
             note: None,
             extended: quote.extended,
         }
@@ -208,12 +224,24 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
-        | DataSource::Tiingo => 5,
+        | DataSource::Tiingo
+        | DataSource::Biquote => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
         DataSource::Bitvavo | DataSource::DexScreener | DataSource::Hyperliquid => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
         DataSource::CoinMarketCap => 0,
+    }
+}
+
+/// How old a price's own time may be when a price alert judges it. A current market's price is
+/// as old as its row may be; a market published late ([`DataSource::data_delay`]) sends prices
+/// that are the delay old when they are new, with a minute for its own pace (VIX quotes reached
+/// 912 seconds on a 900 second delay).
+pub fn maximum_price_age_secs((symbol, source): (&str, DataSource)) -> i64 {
+    match source.data_delay(symbol) {
+        Some(delay) => delay.as_secs() as i64 + 60,
+        None => maximum_age_secs(source),
     }
 }
 
@@ -232,7 +260,8 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda
-        | DataSource::Tiingo => 45,
+        | DataSource::Tiingo
+        | DataSource::Biquote => 45,
         DataSource::DexScreener | DataSource::Hyperliquid => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,
@@ -259,7 +288,11 @@ pub fn confirmed_ms(source: DataSource, price_ms: Option<i64>, received_at_ms: i
 /// `Live`. While a currency market is shut, a kept price ages only by what the market traded after
 /// it, so Friday's close stays current over the weekend and a price from before it does not. Once
 /// it trades again the price ages by the clock, and Friday's close is stale at once.
-pub fn evaluate_freshness(source: DataSource, confirmed_at_ms: i64, now_ms: i64) -> Freshness {
+pub fn evaluate_freshness(
+    (symbol, source): (&str, DataSource),
+    confirmed_at_ms: i64,
+    now_ms: i64,
+) -> Freshness {
     let kept = source.answers_from_kept_prices();
     let window = if kept {
         KEPT_PRICE_AGE_SECS
@@ -274,7 +307,13 @@ pub fn evaluate_freshness(source: DataSource, confirmed_at_ms: i64, now_ms: i64)
     if age_ms > window * 1_000 {
         return Freshness::Stale;
     }
-    if (source.is_stock() && !session::is_open(now_ms)) || (kept && !forex::is_open(now_ms)) {
+    // Whether the market was trading at the time its prices are from: a late market still shows
+    // the last close for the delay after the open, and moves for as long after the close.
+    let grid = source.market_grid(symbol);
+    let market_ms = source.market_time_ms(symbol, now_ms);
+    // A currency market, and a future on the same days, rests over the weekend.
+    let weekend = (kept || grid == Grid::Forex) && !forex::is_open(now_ms);
+    if (grid.is_us_session() && !grid.is_open(market_ms)) || weekend {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -435,6 +474,7 @@ fn trimmed(value: f64) -> String {
 mod tests {
     use super::*;
     use degenview_market_core::market::quote::ExtendedSession;
+    use degenview_market_core::market::session;
 
     // 2024-01-15 (Monday) 15:00 UTC = 10:00 EST.
     const MONDAY_10AM_EST: i64 = 1_705_330_800_000;
@@ -470,7 +510,7 @@ mod tests {
     #[test]
     fn change_is_measured_against_the_provider_reference() {
         let quote = WatchlistQuote::from_source(
-            DataSource::Binance,
+            ("X", DataSource::Binance),
             &source_quote(110.0, Some(100.0)),
             MONDAY_10AM_EST,
         );
@@ -483,7 +523,7 @@ mod tests {
     #[test]
     fn missing_reference_stays_missing_never_zero() {
         let quote = WatchlistQuote::from_source(
-            DataSource::Coinbase,
+            ("X", DataSource::Coinbase),
             &source_quote(5.0, None),
             MONDAY_10AM_EST,
         );
@@ -492,7 +532,7 @@ mod tests {
         assert_eq!(percent_text(Some(&quote), None), MISSING);
         // A zero previous price is not a usable reference either.
         let zero = WatchlistQuote::from_source(
-            DataSource::Binance,
+            ("X", DataSource::Binance),
             &source_quote(5.0, Some(0.0)),
             MONDAY_10AM_EST,
         );
@@ -502,7 +542,7 @@ mod tests {
     #[test]
     fn prediction_markets_move_in_percentage_points() {
         let quote = WatchlistQuote::from_source(
-            DataSource::Polymarket,
+            ("X", DataSource::Polymarket),
             &source_quote(0.62, Some(0.55)),
             MONDAY_10AM_EST,
         );
@@ -518,7 +558,7 @@ mod tests {
         );
         // A drop keeps its sign through the price formatter's magnitude-only rules.
         let down = WatchlistQuote::from_source(
-            DataSource::Kalshi,
+            ("X", DataSource::Kalshi),
             &source_quote(0.40, Some(0.50)),
             MONDAY_10AM_EST,
         );
@@ -541,8 +581,9 @@ mod tests {
                 volume_kind: None,
                 timestamp_ms: Some(priced_at),
                 extended: None,
+                market_closed: false,
             };
-            WatchlistQuote::from_source(source, &quote, wednesday).freshness
+            WatchlistQuote::from_source(("X", source), &quote, wednesday).freshness
         };
         let yesterday = at("2026-12-01T20:05:00Z");
         assert_eq!(read(DataSource::Tiingo, yesterday), Freshness::Stale);
@@ -555,14 +596,15 @@ mod tests {
         // Saturday: Friday's close is the price, the market is shut. An older price is not the
         // close.
         let saturday = at("2026-11-28T12:00:00Z");
-        let weekend = |priced_at| evaluate_freshness(DataSource::Tiingo, at(priced_at), saturday);
+        let weekend =
+            |priced_at| evaluate_freshness(("X", DataSource::Tiingo), at(priced_at), saturday);
         assert_eq!(weekend("2026-11-27T21:59:30Z"), Freshness::MarketClosed);
         assert_eq!(weekend("2026-11-27T20:30:00Z"), Freshness::Stale);
         assert_eq!(weekend("2026-11-23T12:00:00Z"), Freshness::Stale);
         // A minute after the Sunday open, Friday's close is no price of this market.
         assert_eq!(
             evaluate_freshness(
-                DataSource::Tiingo,
+                ("X", DataSource::Tiingo),
                 at("2026-11-27T21:59:30Z"),
                 at("2026-11-29T22:01:00Z")
             ),
@@ -574,24 +616,24 @@ mod tests {
     fn freshness_windows_and_market_hours() {
         let received = MONDAY_10AM_EST;
         assert_eq!(
-            evaluate_freshness(DataSource::Binance, received, received + 45_000),
+            evaluate_freshness(("X", DataSource::Binance), received, received + 45_000),
             Freshness::Live
         );
         assert_eq!(
-            evaluate_freshness(DataSource::Binance, received, received + 46_000),
+            evaluate_freshness(("X", DataSource::Binance), received, received + 46_000),
             Freshness::Stale
         );
         assert_eq!(
-            evaluate_freshness(DataSource::Coinbase, received, received + 90_000),
+            evaluate_freshness(("X", DataSource::Coinbase), received, received + 90_000),
             Freshness::Live
         );
         assert_eq!(
-            evaluate_freshness(DataSource::Alpaca, received, received),
+            evaluate_freshness(("X", DataSource::Alpaca), received, received),
             Freshness::Live
         );
         // Sunday 2024-01-14 15:00 UTC: closed, and a closed price is current.
         let sunday = received - 86_400_000;
-        let closed = evaluate_freshness(DataSource::Alpaca, sunday, sunday);
+        let closed = evaluate_freshness(("X", DataSource::Alpaca), sunday, sunday);
         assert_eq!(closed, Freshness::MarketClosed);
         assert!(closed.is_current());
     }
@@ -672,9 +714,10 @@ mod tests {
                 previous_close: Some(358.54),
                 regular_close_ms: 0,
             }),
+            market_closed: false,
             ..SourceQuote::default()
         };
-        let quote = WatchlistQuote::from_source(DataSource::Alpaca, &source, 0);
+        let quote = WatchlistQuote::from_source(("X", DataSource::Alpaca), &source, 0);
         // The latest trade is kept for whoever prices with it.
         assert_eq!(quote.last, Some(352.57));
         let shown = quote.shown();
@@ -684,5 +727,70 @@ mod tests {
             "-1.27%"
         );
         assert_eq!(direction(Some(&quote)), Direction::Down);
+    }
+
+    /// At 16:05 New York a stock has shut and `^VIX` has not; at 04:00 only `^VIX` trades.
+    /// For the first quarter hour of a session a late index still has yesterday's close, which no
+    /// order may fill at, and for a quarter hour after the close it is still moving.
+    #[test]
+    fn a_late_markets_session_starts_and_ends_when_its_prices_do() {
+        // Wednesday 2 December 2026, UTC: New York is five hours behind.
+        let after_open = 1_796_222_100_000; // 14:35 UTC
+        let after_close = 1_796_245_500_000; // 21:05 UTC
+        for (at, symbol, freshness) in [
+            (after_open, "^RUT", Freshness::MarketClosed),
+            (after_open, "^GSPC", Freshness::Live),
+            (after_close, "^RUT", Freshness::Live),
+            (after_close, "^GSPC", Freshness::MarketClosed),
+        ] {
+            assert_eq!(
+                evaluate_freshness((symbol, DataSource::Yahoo), at, at),
+                freshness,
+                "{symbol} at {at}"
+            );
+        }
+    }
+
+    /// A future trades through the New York afternoon, where a stock has shut, and rests with the
+    /// currency markets from Friday evening to Sunday evening.
+    #[test]
+    fn a_future_or_a_currency_pair_rests_at_the_weekend_not_after_the_stock_close() {
+        // 2026-12-02 21:05 UTC, a Wednesday after the stock close; Saturday 2026-12-05 12:00 UTC;
+        // Sunday 2026-12-06 23:00 UTC, an hour after the week opens.
+        let (after_close, saturday, sunday_evening) =
+            (1_796_245_500_000, 1_796_472_000_000, 1_796_598_000_000);
+        for (at, symbol, freshness) in [
+            (after_close, "GC=F", Freshness::Live),
+            (after_close, "EURUSD=X", Freshness::Live),
+            (saturday, "GC=F", Freshness::MarketClosed),
+            (saturday, "EURUSD=X", Freshness::MarketClosed),
+            (sunday_evening, "GC=F", Freshness::Live),
+            (sunday_evening, "EURUSD=X", Freshness::Live),
+        ] {
+            assert_eq!(
+                evaluate_freshness((symbol, DataSource::Yahoo), at, at),
+                freshness,
+                "{symbol} at {at}"
+            );
+        }
+    }
+
+    #[test]
+    fn vix_is_open_on_its_own_hours() {
+        // Wednesday 2 December 2026, UTC: New York is five hours behind.
+        let after_close = 1_796_245_500_000; // 21:05 UTC
+        let early = 1_796_202_000_000; // 09:00 UTC
+        for (at, symbol, freshness) in [
+            (after_close, "^VIX", Freshness::Live),
+            (after_close, "^GSPC", Freshness::MarketClosed),
+            (early, "^VIX", Freshness::Live),
+            (early, "AAPL", Freshness::MarketClosed),
+        ] {
+            assert_eq!(
+                evaluate_freshness((symbol, DataSource::Yahoo), at, at),
+                freshness,
+                "{symbol} at {at}"
+            );
+        }
     }
 }

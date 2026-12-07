@@ -83,6 +83,10 @@ msgstr "Der auf diesem Computer gespeicherte Kursverlauf konnte nicht gelesen od
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr "Tiingo-Instrumente werden zum Beispiel als EURUSD oder XAUUSD geschrieben"
 
+#: src/model/watchlist/text.rs
+msgid "biquote markets are written like EURUSD, US500 or AAPL"
+msgstr "biquote-Märkte werden zum Beispiel als EURUSD, US500 oder AAPL geschrieben"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "„fontFamily“ ist kein verwendbarer Schriftname."
@@ -2716,6 +2720,11 @@ msgid "Change over the last 24 hours"
 msgstr "Änderung in den letzten 24 Stunden"
 
 #: src/model/watchlist/quote.rs
+msgctxt "watchlist status"
+msgid "Delayed"
+msgstr "Verzögert"
+
+#: src/model/watchlist/quote.rs
 msgid "Change over the market's comparison window"
 msgstr "Änderung im Vergleichszeitraum des Marktes"
 
@@ -4349,6 +4358,10 @@ msgstr "Krypto und Aktien, die du zu einer Watchlist hinzufügst, erscheinen hie
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
 msgstr "Kryptobörsen"
+
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr "Krypto-Stimmung"
 
 #: src/ui/alert/editor.rs src/ui/paper/account_sheet.rs
 msgid "Currency"
@@ -6223,8 +6236,8 @@ msgid "Filter by portfolio"
 msgstr "Nach Portfolio filtern"
 
 #: src/ui/chart/symbol_picker/search.rs
-msgid "Filter indices and portfolio views"
-msgstr "Indizes und Portfolio-Ansichten filtern"
+msgid "Filter sentiment charts and portfolio views"
+msgstr "Stimmungs-Charts und Portfolio-Ansichten filtern"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Filter levels"
@@ -7425,6 +7438,10 @@ msgstr "Indikatoren: zum fokussierten Chart hinzufügen"
 msgid "Indicators: this chart takes none"
 msgstr "Indikatoren: Dieser Chart unterstützt keine"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr "Indizes"
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr "Unendlich"
@@ -7865,6 +7882,10 @@ msgstr "Layout-Name"
 msgid "Layout name only"
 msgstr "Nur Layout-Name"
 
+#: src/model/tab/title.rs
+msgid "stale"
+msgstr "veraltet"
+
 #: src/ui/workspace/toolbar.rs
 msgid "Layout: {help}"
 msgstr "Layout: {help}"
@@ -8140,6 +8161,10 @@ msgstr "Zeile {line}: Die Gebühr ist keine Zahl ab null."
 #: src/model/portfolio/csv.rs
 msgid "Line {line}: the price is not a number of zero or more."
 msgstr "Zeile {line}: Der Preis ist keine Zahl ab null."
+
+#: src/model/portfolio/csv.rs
+msgid "Line {line}: this market can't be held in a portfolio."
+msgstr "Zeile {line}: Dieser Markt kann nicht in einem Portfolio gehalten werden."
 
 #: src/model/portfolio/csv.rs
 msgid "Line {line}: total value differs from price × amount."
@@ -8648,10 +8673,6 @@ msgstr "Markt geschlossen"
 #: src/ui/settings/network/mod.rs
 msgid "Market data, live price feeds, updates, link previews, webhooks, AI requests, chart sharing and live trading."
 msgstr "Marktdaten, Live-Preisfeeds, Updates, Link-Vorschauen, Webhooks, KI-Anfragen, das Teilen von Charts und Live-Trading."
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
-msgstr "Marktindizes"
 
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Market open"
@@ -9885,6 +9906,10 @@ msgstr "Keine Session. Schreibe sie als 0930-1600, mit Tagen nach einem Doppelpu
 msgid "Not allowed"
 msgstr "Nicht erlaubt"
 
+#: src/model/watchlist/text.rs
+msgid "Not an index DegenView charts"
+msgstr "Kein Index, den DegenView darstellt"
+
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
 msgstr "Nicht automatisch angewendet: {reason}"
@@ -10894,6 +10919,14 @@ msgstr "Pause (Shift–Pfeil unten)"
 msgid "Pause a price alert"
 msgstr "Preisalarm pausieren"
 
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr "Animation anhalten"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
+msgstr "Animation abspielen"
+
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"
 msgstr "Alarm pausieren"
@@ -11217,6 +11250,10 @@ msgstr "Punkt auf der Spirale"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point {number}"
 msgstr "Punkt {number}"
+
+#: src/model/alert/unit/mod.rs
+msgid "Points"
+msgstr "Punkte"
 
 #: src/model/drawings/tool.rs
 msgid "Polyline"
@@ -12104,6 +12141,10 @@ msgstr "Aus Favoriten entfernen"
 #: src/ui/chart/card/header.rs
 msgid "Remove from watchlist"
 msgstr "Aus Watchlist entfernen"
+
+#: src/ui/chart/card/header.rs
+msgid "Data is delayed"
+msgstr "Daten sind verzögert"
 
 #: src/ui/webhook/editor.rs
 msgid "Remove header"
@@ -16104,6 +16145,15 @@ msgstr "Dieser Schlüssel kann Geld bewegen. DegenView bewegt niemals Geld und b
 msgid "This key can view but not trade."
 msgstr "Dieser Schlüssel erlaubt nur Ansehen, nicht Handeln."
 
+#: src/model/portfolio/mod.rs
+msgid "This market can't be held in a portfolio."
+msgstr "Dieser Markt kann nicht in einem Portfolio gehalten werden."
+
+#: src/model/chart/kind.rs
+#: src/ui/chart/settings/indicators.rs
+msgid "This market has no volume at this timeframe"
+msgstr "Dieser Markt hat in diesem Zeitrahmen kein Volumen"
+
 #: src/ui/settings/brokers.rs
 msgid "This key can view but not trade. You can watch balances and orders; to place orders, create a key with the Trade permission."
 msgstr "Dieser Schlüssel erlaubt Ansehen, aber kein Handeln. Du kannst Guthaben und Orders verfolgen; um Orders aufzugeben, erstelle einen Schlüssel mit der Berechtigung „Trade“."
@@ -16703,6 +16753,18 @@ msgstr "Typografie"
 #: src/model/alert/mod.rs src/model/portfolio/mod.rs
 msgid "US Dollar"
 msgstr "US-Dollar"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
+msgstr "Indizes suchen"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
+msgstr "Gib einen Indexnamen oder Ticker ein: US500, DE30, JP225."
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
+msgstr "US-Indizes"
 
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
@@ -18040,10 +18102,6 @@ msgstr "color.red, math.pi und die anderen festen Werte."
 #: src/service/update/archive.rs
 msgid "could not measure it ({error})"
 msgstr "die Größe ließ sich nicht messen ({error})"
-
-#: src/model/tab/title.rs
-msgid "delayed"
-msgstr "verzögert"
 
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"
@@ -22227,6 +22285,17 @@ msgstr "PAPER-Order für {symbol} storniert: Der Markt notiert in {quote}, was e
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "PAPER-Position von {quantity} {symbol} ohne Gewinn oder Verlust entfernt: Der Markt notiert in {quote}, was ein Konto in {currency} nicht buchen kann"
 
+#: src/model/labels.rs
+msgid "{count} min delayed"
+msgid_plural "{count} min delayed"
+msgstr[0] "{count} Min. verzögert"
+msgstr[1] "{count} Min. verzögert"
+
+#: src/model/labels.rs
+msgctxt "badge beside a delayed price"
+msgid "D"
+msgstr "D"
+
 #: src/ui/chart/legend/mod.rs
 msgid "Hide indicators legend"
 msgstr "Indikatorlegende ausblenden"
@@ -22286,3 +22355,107 @@ msgid "{count} drawing isn’t shown on its chart’s interval, as in TradingVie
 msgid_plural "{count} drawings aren’t shown on their chart’s interval, as in TradingView"
 msgstr[0] "{count} Zeichnung wird wie in TradingView im Intervall ihres Charts nicht angezeigt"
 msgstr[1] "{count} Zeichnungen werden wie in TradingView im Intervall ihres Charts nicht angezeigt"
+
+#: src/graphics/prefs.rs
+msgid "Snappy"
+msgstr "Direkt"
+
+#: src/graphics/prefs.rs
+msgid "Smoother"
+msgstr "Flüssiger"
+
+#: src/graphics/prefs.rs
+msgid "Keeps the mouse feeling immediate."
+msgstr "Die Maus reagiert ohne Verzögerung."
+
+#: src/graphics/prefs.rs
+msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
+msgstr "Kann bei ausgelasteter GPU flüssiger aussehen, aber die Maus fühlt sich träger an."
+
+#: src/ui/settings/graphics.rs
+msgid "Mouse and display"
+msgstr "Maus und Anzeige"
+
+#: src/ui/settings/graphics.rs
+msgid "VSync"
+msgstr "VSync"
+
+#: src/ui/settings/graphics.rs
+msgid "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+msgstr "An koppelt das Zeichnen an die Bildwiederholrate. Aus kann sich auf manchen Computern direkter anfühlen, kann aber Bildrisse verursachen und bei Animationen mehr Strom verbrauchen."
+
+#: src/ui/settings/graphics.rs
+msgid "Feel"
+msgstr "Gefühl"
+
+#: src/ui/settings/graphics.rs
+msgid "Fine-tune how frames are queued. Most people can leave these alone."
+msgstr "Passe an, wie Bilder in die Warteschlange gestellt werden. Die meisten müssen hier nichts ändern."
+
+#: src/ui/settings/graphics.rs
+msgid "Buffering"
+msgstr "Pufferung"
+
+#: src/ui/settings/graphics.rs
+msgid "Graphics API"
+msgstr "Grafik-API"
+
+#: src/ui/settings/graphics.rs
+msgid "Which API starts the app first. A change needs a restart; if it cannot start, the app falls back to another."
+msgstr "Welche API die App zuerst startet. Eine Änderung braucht einen Neustart; lässt sie sich nicht starten, weicht die App auf eine andere aus."
+
+#: src/ui/settings/graphics.rs
+msgid "API"
+msgstr "API"
+
+#: src/ui/settings/graphics.rs
+msgid "Only change this if the app fails to start or still feels wrong."
+msgstr "Ändere das nur, wenn die App nicht startet oder sich weiterhin falsch anfühlt."
+
+#: src/ui/settings/graphics.rs
+msgid "Restart DegenView to use the new graphics API."
+msgstr "Starte DegenView neu, um die neue Grafik-API zu verwenden."
+
+#: src/ui/settings/graphics.rs
+msgid "This computer"
+msgstr "Dieser Computer"
+
+#: src/ui/settings/graphics.rs
+msgid "GPU"
+msgstr "GPU"
+
+#: src/ui/settings/graphics.rs
+msgid "In use"
+msgstr "In Verwendung"
+
+#: src/ui/settings/window.rs
+msgid "Graphics"
+msgstr "Grafik"
+
+#: src/ui/settings/window.rs
+msgid "If the mouse feels sticky inside DegenView, try turning VSync off."
+msgstr "Wenn sich die Maus in DegenView zäh anfühlt, schalte VSync aus."
+
+#: src/graphics/prefs.rs
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Futures"
+msgstr "Futures"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Currency pairs"
+msgstr "Währungspaare"
+
+#: src/model/watchlist/text.rs
+msgid "Not a future or currency pair DegenView charts"
+msgstr "Kein Future und kein Währungspaar, das DegenView darstellt"
+
+#: src/model/session_stats/mod.rs
+msgid "Trading days"
+msgstr "Handelstage"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the trading day, from 17:00 to 17:00 in New York."
+msgstr "Ein Tag ist der Handelstag, von 17:00 bis 17:00 Uhr in New York."

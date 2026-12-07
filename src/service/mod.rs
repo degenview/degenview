@@ -44,6 +44,17 @@ pub fn for_source(source: DataSource) -> &'static dyn Venue {
     wiring::venues().venue(source)
 }
 
+/// [`CandleSource::request_reach`] of `source`; None too for a venue that serves the newest
+/// candles only.
+///
+/// [`CandleSource::request_reach`]: degenview_market::venue::candles::CandleSource::request_reach
+pub fn request_reach(source: DataSource) -> Option<usize> {
+    match for_source(source).candles() {
+        degenview_market::venue::candles::Candles::Ranged(candles) => candles.request_reach(),
+        degenview_market::venue::candles::Candles::Newest(_) => None,
+    }
+}
+
 /// The venue of `exchange`, with its order book, liquidations and trades.
 pub fn for_exchange(exchange: Exchange) -> &'static dyn ExchangeVenue {
     wiring::venues().exchange(exchange)
@@ -79,7 +90,10 @@ pub fn streams_candles(listing: Listing) -> bool {
 /// Whether the host of `source`'s provider keeps a schedule of its own for requests (one every few
 /// seconds), so its charts are asked for less often.
 pub fn is_paced(source: DataSource) -> bool {
-    for_source(source).info().pace.is_some()
+    for_source(source)
+        .info()
+        .pace
+        .is_some_and(degenview_market::ports::http::Pace::spaces_requests)
 }
 
 /// Settings ▸ Alpaca ▸ Test Connection, with the keys typed on the page.
@@ -229,7 +243,6 @@ pub fn fetch_klines_live(
     let symbol = VenueSymbol::new(source, symbol);
     let candles = fetch_candles(&CandleRequest::latest(&symbol, timeframe, limit as usize))?;
     let bars = symbol
-        .listing()
         .plan(timeframe)
         .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
         .and_then(|plan| {
@@ -281,6 +294,12 @@ pub fn search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Prov
     let hits = discovery::rank::settle(for_source(source).search().search_tickers(query)?);
     discovery::names::remember_stock_companies(&hits);
     Ok(hits)
+}
+
+/// The markets `source` knows to match `query` without asking it, best first: what to list beside
+/// the failure of a [`search`].
+pub fn known_matches(source: DataSource, query: &str) -> Vec<SearchResult> {
+    discovery::rank::settle(for_source(source).search().known_tickers(query))
 }
 
 /// What a stock source lists a US stock as, company and exchange, for a chart's header. Alpaca's

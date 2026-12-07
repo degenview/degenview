@@ -90,7 +90,9 @@ enum Codec {
         case .serverRecordChanged: return "server_record_changed"
         case .unknownItem: return "unknown_item"
         case .changeTokenExpired: return "change_token_expired"
-        case .limitExceeded, .batchRequestFailed: return "too_large"
+        case .limitExceeded: return "too_large"
+        // A custom zone saves a batch whole: this record was refused because another one was.
+        case .batchRequestFailed: return "batch_failed"
         case .permissionFailure: return "permission"
         default: return "unknown"
         }

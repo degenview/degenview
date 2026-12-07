@@ -584,7 +584,7 @@ mod inline_picker {
                     |ui| {
                         last = inline::show(
                             ui,
-                            ui.id().with("inline"),
+                            ui.scope_id().with("inline"),
                             &mut hsv,
                             &Header {
                                 font: egui::FontId::monospace(12.0),
@@ -696,7 +696,7 @@ mod inline_picker {
 #[test]
 fn a_text_field_hands_back_only_a_kept_change() {
     let leave = |typed, key| {
-        let id = Id::new("hex");
+        let id = Id::unique("hex");
         crate::ui::kit::focus::testing::type_then_press(id, typed, key, |ui| {
             text_field(ui, id, "#FF0000", 86.0, "Hex color")
         })
@@ -751,14 +751,14 @@ impl InPopover {
             let anchor = Rect::from_min_size(pos2(300.0, 40.0), vec2(20.0, 20.0));
             dismissed = crate::ui::kit::popover::show(
                 ui.ctx(),
-                Id::new("picker-popover"),
+                Id::unique("picker-popover"),
                 anchor,
                 300.0,
                 8,
                 true,
                 |ui| {
                     *origin = ui.cursor().min;
-                    *hex = ui.id().with("degenview-color-picker").with("hex");
+                    *hex = ui.scope_id().with("degenview-color-picker").with("hex");
                     show(ui, color, Alpha::Opaque);
                 },
             );

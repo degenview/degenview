@@ -24,7 +24,15 @@ pub struct DrawingPatch {
     /// The ids of the whole list before and after, which is the stacking order.
     order_before: Vec<u64>,
     order_after: Vec<u64>,
+    /// The drawings the edit moved, which the order alone cannot tell from those they passed.
+    moved: HashSet<u64>,
+    /// The stacking numbers of shared drawings the edit changed. Other charts stack by them, so
+    /// the order here alone cannot give them back.
+    renumbered: Renumbered,
 }
+
+/// The stacking numbers an edit changed: by drawing id, the one it had and the one it got.
+pub type Renumbered = HashMap<u64, (i64, i64)>;
 
 impl DrawingPatch {
     /// What turns `before` into `after`; `None` when they hold the same drawings in the same
@@ -58,8 +66,32 @@ impl DrawingPatch {
             changes,
             order_before: ids(before),
             order_after: ids(after),
+            moved: HashSet::new(),
+            renumbered: Renumbered::new(),
         };
         (!patch.changes.is_empty() || patch.reordered()).then_some(patch)
+    }
+
+    /// The step with the drawings its edit moved.
+    pub fn moving(mut self, moved: HashSet<u64>) -> Self {
+        self.moved = moved;
+        self
+    }
+
+    /// The step with the stacking numbers its edit changed.
+    pub fn renumbering(mut self, renumbered: Renumbered) -> Self {
+        self.renumbered = renumbered;
+        self
+    }
+
+    /// The stacking numbers the edit changed.
+    pub fn renumbered(&self) -> &Renumbered {
+        &self.renumbered
+    }
+
+    /// The drawings the edit moved.
+    pub fn moved(&self) -> &HashSet<u64> {
+        &self.moved
     }
 
     /// Takes the edit back on `drawings`, and returns the patch that takes that back in turn.
@@ -104,7 +136,7 @@ impl DrawingPatch {
         }
         groups::normalize(drawings);
         groups::supersede(&claims, drawings);
-        let inverse = Self::between(&start, drawings);
+        let inverse = Self::between(&start, drawings).map(|step| step.moving(self.moved.clone()));
         if inverse.is_none() {
             *drawings = start;
         }

@@ -51,6 +51,15 @@ pub enum Load {
     NotStored,
 }
 
+/// The setting saying a fetch of everything from the start is owed, as a count of the times one
+/// was asked for: records this Mac dropped have to be handed over again, or it is catching up on
+/// what was deleted while it was away. It stays until such a fetch has been applied, so quitting
+/// does not lose it.
+const SYNC_REFETCH: &str = "sync.refetch";
+/// The setting naming the portfolios (shared ids) an edit brought back while their transactions'
+/// deletes were queued. Kept until the fetch from the start has handed those over.
+const SYNC_REVIVED: &str = "sync.revived_portfolios";
+
 impl Store {
     /// Everything waiting to upload, oldest first.
     pub fn outbox(&self) -> rusqlite::Result<Vec<OutboxRow>> {
@@ -223,7 +232,7 @@ impl Store {
         system_fields: &[u8],
         now_ms: i64,
     ) -> rusqlite::Result<()> {
-        self.in_savepoint("ack_saved", || {
+        self.in_transaction(|| {
             self.connection.execute(
                 "UPDATE sync_entity SET synced_hash = ?3, system_fields = ?4, cloud_modified_ms = ?5
                  WHERE entity_type = ?1 AND sync_id = ?2",
@@ -235,16 +244,121 @@ impl Store {
         })
     }
 
-    /// The cloud confirmed a delete (or that the record was already gone).
+    /// The cloud confirmed a delete (or that the record was already gone). When the entity is no
+    /// longer deleted here, the delete was one already on its way when it came back: the cloud
+    /// has lost it, so it is uploaded again.
     pub fn ack_deleted(&self, seq: i64, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
-        self.in_savepoint("ack_deleted", || {
-            self.connection.execute(
-                "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL
-                 WHERE entity_type = ?1 AND sync_id = ?2 AND deleted = 1",
-                params![kind.prefix(), sync_id],
-            )?;
+        self.in_transaction(|| {
             self.connection
                 .execute("DELETE FROM sync_outbox WHERE seq = ?1", [seq])?;
+            match self.entity_meta(kind, sync_id)? {
+                Some(meta) if !meta.deleted => {
+                    let local_id: String = self.connection.query_row(
+                        "SELECT local_id FROM sync_entity WHERE entity_type = ?1 AND sync_id = ?2",
+                        params![kind.prefix(), sync_id],
+                        |row| row.get(0),
+                    )?;
+                    self.forget_synced(kind, sync_id)?;
+                    self.queue_entity_upsert(kind, sync_id, &local_id)?;
+                }
+                _ => {
+                    self.connection.execute(
+                        "UPDATE sync_entity SET synced_hash = NULL, system_fields = NULL
+                         WHERE entity_type = ?1 AND sync_id = ?2",
+                        params![kind.prefix(), sync_id],
+                    )?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// The newest queue position handed out so far. Whatever is queued later is above it.
+    pub fn outbox_high_water(&self) -> rusqlite::Result<i64> {
+        self.connection
+            .query_row("SELECT COALESCE(MAX(seq), 0) FROM sync_outbox", [], |row| {
+                row.get(0)
+            })
+    }
+
+    /// Whether a delete of this entity is waiting to be sent, or to be confirmed by the user.
+    pub fn delete_queued(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<bool> {
+        Ok(self
+            .outbox_entry(kind, sync_id)?
+            .is_some_and(|row| row.op == OutboxOp::Delete))
+    }
+
+    /// Another Mac edited what this one queued a delete for: the edit wins, so the delete goes.
+    ///
+    /// What was deleted along with it is gone from this Mac, so it comes back too, by fetching
+    /// everything again ([`SYNC_REFETCH`]). A layout's drawings are named by their ids and their
+    /// deletes go now; a transaction names its portfolio only inside its record, so its delete
+    /// goes when that record is fetched ([`SYNC_REVIVED`]).
+    pub fn withdraw_delete(&self, kind: EntityKind, sync_id: &str) -> rusqlite::Result<()> {
+        self.in_transaction(|| {
+            if !self.delete_queued(kind, sync_id)? {
+                return Ok(());
+            }
+            self.cancel_outbox(kind, sync_id)?;
+            let children = |prefix: &str, matching: String| {
+                self.connection.query_row(
+                    "SELECT COUNT(*) FROM sync_outbox
+                     WHERE entity_type = ?1 AND op = 'delete' AND sync_id LIKE ?2",
+                    params![prefix, matching],
+                    |row| row.get::<_, i64>(0),
+                )
+            };
+            match kind {
+                EntityKind::Layout => {
+                    let prefix = EntityKind::LayoutDrawing.prefix();
+                    let matching = format!("{sync_id}.%");
+                    if children(prefix, matching.clone())? > 0 {
+                        self.connection.execute(
+                            "DELETE FROM sync_outbox
+                             WHERE entity_type = ?1 AND op = 'delete' AND sync_id LIKE ?2",
+                            params![prefix, matching],
+                        )?;
+                        self.owe_refetch()?;
+                    }
+                }
+                EntityKind::Portfolio => {
+                    let prefix = EntityKind::PortfolioTransaction.prefix();
+                    if children(prefix, "%".into())? > 0 {
+                        let mut revived = self.revived_portfolios();
+                        revived.push(sync_id.to_string());
+                        self.set_setting(SYNC_REVIVED, &revived)?;
+                        self.owe_refetch()?;
+                    }
+                }
+                _ => {}
+            }
+            Ok(())
+        })
+    }
+
+    pub fn revived_portfolios(&self) -> Vec<String> {
+        self.setting(SYNC_REVIVED).unwrap_or_default()
+    }
+
+    /// How many times a fetch from the start has been asked for since one was last applied; zero
+    /// when none is owed.
+    pub fn refetch_owed(&self) -> u64 {
+        self.setting(SYNC_REFETCH).unwrap_or(0)
+    }
+
+    /// Asks for a fetch of everything from the start.
+    pub fn owe_refetch(&self) -> rusqlite::Result<()> {
+        self.set_setting(SYNC_REFETCH, &(self.refetch_owed() + 1))
+    }
+
+    /// A fetch from the start that covers the first `served` requests has been applied. Nothing
+    /// is cleared when more were asked for while it ran.
+    pub fn finish_refetch(&self, served: u64) -> rusqlite::Result<()> {
+        self.in_transaction(|| {
+            if self.refetch_owed() == served {
+                self.remove_setting(SYNC_REFETCH)?;
+                self.remove_setting(SYNC_REVIVED)?;
+            }
             Ok(())
         })
     }
@@ -287,6 +401,28 @@ impl Store {
         Ok(())
     }
 
+    /// Gives these entries new queue positions, keeping everything else about them. One that is
+    /// no longer queued is skipped.
+    pub fn renumber_outbox(&self, seqs: &[i64]) -> rusqlite::Result<()> {
+        if seqs.is_empty() {
+            return Ok(());
+        }
+        self.in_transaction(|| {
+            for seq in seqs {
+                // Replacing the row by its own copy: the entity is unique, so the old one goes.
+                self.connection.execute(
+                    "INSERT OR REPLACE INTO sync_outbox
+                        (entity_type, sync_id, op, state, queued_ms, attempts, next_attempt_ms,
+                         last_error)
+                     SELECT entity_type, sync_id, op, state, queued_ms, attempts, next_attempt_ms,
+                         last_error FROM sync_outbox WHERE seq = ?1",
+                    [seq],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
     /// Makes an entry due immediately without counting a failed attempt.
     /// Edits that were refused because the cloud had a newer version wait for it to be merged
     /// in; once it has been, they go out at once.
@@ -295,6 +431,16 @@ impl Store {
             "UPDATE sync_outbox SET next_attempt_ms = NULL, last_error = NULL
              WHERE last_error = ?1",
             [OUTBOX_MERGING],
+        )?;
+        Ok(())
+    }
+
+    /// Puts every blocked change back in the queue.
+    pub fn unblock_outbox(&self) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE sync_outbox SET state = 'pending', next_attempt_ms = NULL
+             WHERE state = 'blocked'",
+            [],
         )?;
         Ok(())
     }

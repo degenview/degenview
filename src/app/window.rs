@@ -53,7 +53,7 @@ pub(super) fn raise_viewport(ctx: &egui::Context, viewport: egui::ViewportId) {
 /// another frame, so sending the same title each frame kept the app repainting at the display's
 /// rate for as long as a window was open.
 pub(super) fn set_window_title(ctx: &egui::Context, title: String) {
-    let remembered = egui::Id::new(("window_title", ctx.viewport_id()));
+    let remembered = egui::Id::unique(("window_title", ctx.viewport_id()));
     let unchanged = ctx.data(|data| data.get_temp::<String>(remembered).as_ref() == Some(&title));
     if !unchanged {
         ctx.data_mut(|data| data.insert_temp(remembered, title.clone()));
@@ -108,6 +108,7 @@ fn show_window(
     };
     crate::ui::window::chrome::paint_rounded_corners(&ctx);
     native_bridge::center_traffic_lights(tab_bar::HEIGHT);
+    native_bridge::round_window_corners();
     let focused = ui.input(|input| input.viewport().focused == Some(true));
     if focused {
         env.tabs.windows().note_focused(window_id);
@@ -287,7 +288,7 @@ fn show_session_save_error(ctx: &egui::Context, error: &SessionSaveError) {
             "DegenView couldn\u{2019}t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."
         ),
     };
-    let dismissed = kit::notice_with(ctx, egui::Id::new("session-save-error"), &spec, |ui| {
+    let dismissed = kit::notice_with(ctx, egui::Id::unique("session-save-error"), &spec, |ui| {
         ui.add_space(10.0);
         ui.add(
             egui::Label::new(kit::text(
@@ -320,7 +321,7 @@ fn show_restart_prompt(ctx: &egui::Context, env: &WindowEnv, update: &UpdateView
     );
     let outcome = kit::alert(
         ctx,
-        egui::Id::new("update-restart-prompt"),
+        egui::Id::unique("update-restart-prompt"),
         &kit::Alert {
             icon: Icon::Cycle,
             tint: kit::ORANGE,
@@ -567,6 +568,14 @@ impl DegenViewApp {
                                 pending.push(AppAction::Restart);
                             }
                             ui.ctx().request_repaint();
+                        }
+                        SettingsHostAction::ApplyGraphics(prefs) => {
+                            if let Ok(mut pending) = app_actions.lock() {
+                                pending.push(AppAction::ApplyGraphics(prefs));
+                            }
+                            // The surface is applied in the root's `logic`, which Settings'
+                            // own repaint does not run.
+                            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
                         }
                         SettingsHostAction::OpenLoginItems => {
                             BackgroundAlertService::open_login_items();

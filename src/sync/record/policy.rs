@@ -351,6 +351,8 @@ mod tests {
             "session.next_id",
             // About the TradingView data on this computer.
             "tradingview.offered",
+            // What the animation costs depends on this computer's graphics.
+            "newTab.animationPaused",
             "pineStudio.layout",
             "pineLogs.prefs",
             "scriptDebug.state",
@@ -391,6 +393,8 @@ mod tests {
             "language",
             // Where the favorite drawing tools' bar sits suits this screen, not another Mac's.
             "drawing.favoritesBar",
+            // Present mode and GPU backend are this machine's GPU and display, not another Mac's.
+            "graphics.prefs",
             // The last window's frame names this Mac's displays.
             "window.frame",
         ] {

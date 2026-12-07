@@ -178,6 +178,7 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Yahoo => "yahoo",
         DataSource::Oanda => "oanda",
         DataSource::Tiingo => "tiingo",
+        DataSource::Biquote => "biquote",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
         DataSource::CoinMarketCap => "coinmarketcap",
@@ -539,7 +540,10 @@ pub fn indicator_readings(
         chart_type: data.chart_type.slug().to_owned(),
         constructed: constructed.is_some(),
         replay_ms: data.replay_ms,
-        now_ms: now_ms(),
+        market_time_ms: data
+            .instrument
+            .source
+            .market_time_ms(&data.instrument.symbol, now_ms()),
     };
     let bars = constructed.as_deref().unwrap_or(data.candles);
     Ok(indicator_values(&meta, bars, request))
@@ -561,7 +565,10 @@ pub fn session_statistics(
         instrument: data.instrument.key(),
         timeframe: data.timeframe.label(),
         bar_ms: data.timeframe.nominal_ms(),
-        hours: crate::model::session_stats::MarketHours::for_source(data.instrument.source),
+        hours: crate::model::session_stats::MarketHours::for_market(
+            data.instrument.source,
+            &data.instrument.symbol,
+        ),
     };
     crate::mcp::session_stats::session_stats(&meta, data.candles, query)
 }

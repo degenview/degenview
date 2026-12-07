@@ -162,6 +162,12 @@ pub(crate) fn whole_dollars(raw: &serde_json::Value) -> Option<u64> {
 pub trait SymbolSearch: Send + Sync {
     /// The venue's markets matching `query`.
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError>;
+
+    /// The markets matching `query` that the venue knows without asking anyone: what is still to
+    /// be listed when [`Self::search_tickers`] fails, beside the failure. Most know none.
+    fn known_tickers(&self, _query: &str) -> Found {
+        Found::none()
+    }
 }
 
 /// What a venue found for a query, and how the app is to put it in order and cut it. Which hit is
@@ -224,7 +230,8 @@ impl Order {
 pub enum Cut {
     /// All of them.
     All,
-    /// The first `n`.
+    /// The first `n` of each kind of market (a venue whose markets are all of one kind keeps
+    /// `n`).
     First(usize),
     /// The first `n` of the spot markets and the first `n` of the perpetuals, together.
     OfEachMarket(usize),

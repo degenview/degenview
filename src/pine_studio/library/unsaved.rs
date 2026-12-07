@@ -112,7 +112,7 @@ pub fn show(ctx: &egui::Context, prompt: &ExitPrompt) -> Option<UnsavedChoice> {
         },
     );
     spec.leading = Some(tr!("Don’t Save"));
-    let mut choice = dialog::show(ctx, Id::new("script-unsaved"), &spec, |ui| {
+    let mut choice = dialog::show(ctx, Id::unique("script-unsaved"), &spec, |ui| {
         ui.add_space(18.0);
         list(ui, &prompt.scripts);
     })
@@ -287,7 +287,7 @@ mod tests {
                 );
                 // Nothing paints these frames; dropping uploaded textures unhandled trips a debug assert.
                 output.textures_delta.clear();
-                ctx.memory(|memory| memory.area_rect(Id::new("script-unsaved")))
+                ctx.memory(|memory| memory.area_rect(Id::unique("script-unsaved")))
                     .map_or(0.0, |rect| rect.height())
             })
             .collect()

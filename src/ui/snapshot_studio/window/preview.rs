@@ -105,7 +105,7 @@ fn picture(
     output: &mut Output,
 ) {
     let rect = picture_rect(room, image.pixels, pixels_per_point);
-    let id = Id::new("studio-preview");
+    let id = Id::unique("studio-preview");
     let sense = if input.reframable {
         Sense::click_and_drag()
     } else {
@@ -126,7 +126,7 @@ fn picture(
     );
     let response = crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::Other,
+        egui::Role::Unknown,
         tr!("Preview. Drag to move the picture; arrow keys move it, Home resets."),
     );
     if !input.reframable {

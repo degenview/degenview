@@ -190,15 +190,13 @@ fn dragging_the_corner_resizes_the_card_within_its_limits_in_one_step() {
 fn dragging_the_body_moves_the_card_and_keeps_its_size() {
     let (mut rig, id) = placed_card(Tool::Post);
     let (_, before) = card_of(&rig);
+    let origin = rect_of(&rig).min;
     let from = rig.body(id);
-    rig.drag(from, from + vec2(60.0, 30.0));
+    rig.drag(from, from + vec2(100.0, 30.0));
     let (_, after) = card_of(&rig);
     assert_eq!(after.size, before.size);
-    let moved = rect_of(&rig);
-    assert!(
-        (moved.left() - 160.0).abs() < 2.0 && (moved.top() - 70.0).abs() < 2.0,
-        "{moved:?}"
-    );
+    let moved = rect_of(&rig).min - origin;
+    assert!((moved - vec2(100.0, 30.0)).length() < 2.0, "{moved:?}");
 }
 
 #[test]

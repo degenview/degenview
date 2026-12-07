@@ -114,7 +114,7 @@ impl PineSettingsPopover {
     }
 
     pub fn show(&mut self, ctx: &Context) -> Outcome {
-        let id = Id::new(("pine-settings-popover", self.chart_id, self.instance_id));
+        let id = Id::unique(("pine-settings-popover", self.chart_id, self.instance_id));
         let mut outcome = Outcome::Open;
         let content_width = WIDTH - 2.0 * f32::from(PADDING) - 2.0;
         let dismissed = popover::show(ctx, id, self.anchor, WIDTH, PADDING, true, |ui| {
@@ -492,7 +492,7 @@ mod tests {
         let source = "//@version=5\nindicator(\"X\")\nlen = input.int(14, \"Length\")\nplot(close)";
         let mut popover = PineSettingsPopover::open(1, &instance(source), Vec::new(), anchor());
         let input = popover.schema.inputs[0].id.clone();
-        let edit = Id::new(("input-int", &input)).with("edit");
+        let edit = Id::unique(("input-int", &input)).with("edit");
         let ctx = Context::default();
         let mut frame = |events: Vec<Event>| {
             let raw = egui::RawInput {

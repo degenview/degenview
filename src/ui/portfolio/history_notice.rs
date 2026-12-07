@@ -211,7 +211,7 @@ pub(super) fn badge(ui: &Ui, room: Rect, side: Align, unpriced: &[UnpricedAsset]
             rect
         }
     };
-    ui.interact(rect, ui.id().with("unpriced-history"), Sense::hover())
+    ui.interact(rect, ui.scope_id().with("unpriced-history"), Sense::hover())
         .on_hover_ui(|ui| {
             ui.label(lines(unpriced).join("\n"));
         });

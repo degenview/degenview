@@ -1267,6 +1267,49 @@ mod forex {
         series(start, HALF_HOUR, (hours * 2) as usize)
     }
 
+    /// Yahoo's bars: 1, 5, 15 and 30 minutes and a day dated by the trading day it belongs to.
+    #[test]
+    fn a_provider_that_dates_its_days_by_the_trading_day_gives_days_and_the_rest_fold_from_it() {
+        let natives = [
+            tf(1, TimeUnit::Minute),
+            tf(5, TimeUnit::Minute),
+            tf(15, TimeUnit::Minute),
+            tf(30, TimeUnit::Minute),
+            Timeframe::DAY_1,
+        ];
+        let base = |target| GRID.fold_base(target, &natives);
+        assert_eq!(base(Timeframe::DAY_1), Some(Timeframe::DAY_1));
+        assert_eq!(base(Timeframe::WEEK_1), Some(Timeframe::DAY_1));
+        assert_eq!(base(Timeframe::MONTH_1), Some(Timeframe::DAY_1));
+        assert_eq!(base(tf(3, TimeUnit::Day)), Some(Timeframe::DAY_1));
+        assert_eq!(base(Timeframe::HOUR_4), Some(tf(30, TimeUnit::Minute)));
+        assert_eq!(base(Timeframe::HOUR_1), Some(tf(30, TimeUnit::Minute)));
+        // Without a day of its own the days still come from half hours, as Tiingo's do.
+        assert_eq!(
+            GRID.fold_base(Timeframe::DAY_1, &natives[..4]),
+            Some(tf(30, TimeUnit::Minute))
+        );
+    }
+
+    #[test]
+    fn days_dated_by_their_trading_day_make_a_week_from_monday_to_friday() {
+        // Monday 2 to Friday 6 November 2026, then the next Monday.
+        let days: Vec<Kline> = [2, 3, 4, 5, 6, 9]
+            .iter()
+            .enumerate()
+            .map(|(index, date)| candle(at(2026, 11, *date, 0, 0), DAY_MS, 100.0 + index as f64))
+            .collect();
+        let weeks = GRID.fold(&days, Timeframe::WEEK_1, false);
+        // A week opens with its first trading day, the evening before it.
+        let dated: Vec<i64> = weeks
+            .iter()
+            .map(|week| GRID.dated_ms(week.open_time))
+            .collect();
+        assert_eq!(dated, [at(2026, 11, 2, 0, 0), at(2026, 11, 9, 0, 0)]);
+        // Friday's close (its price 104 and 1) closes the week.
+        assert_eq!((weeks[0].open, weeks[0].close), (100.0, 105.0));
+    }
+
     #[test]
     fn four_hour_candles_anchor_at_five_in_the_evening_new_york_time() {
         let four = tf(4, TimeUnit::Hour);
@@ -1415,10 +1458,17 @@ mod forex {
     }
 
     #[test]
-    fn only_half_hours_and_finer_lengths_that_divide_the_hour_fold_on_the_forex_day() {
+    fn only_a_day_and_lengths_that_divide_the_hour_fold_on_the_forex_day() {
         let thirty = tf(30, TimeUnit::Minute);
+        // A day in the provider's list is dated by the trading day: one cut on the UTC clock is
+        // left out of the list (Tiingo's), and the day then folds from half hours.
         assert_eq!(
             GRID.fold_base(Timeframe::DAY_1, &[thirty, Timeframe::DAY_1]),
+            Some(Timeframe::DAY_1)
+        );
+        assert_eq!(GRID.fold_base(Timeframe::DAY_1, &[thirty]), Some(thirty));
+        assert_eq!(
+            GRID.fold_base(Timeframe::HOUR_4, &[thirty, Timeframe::DAY_1]),
             Some(thirty)
         );
         assert_eq!(
@@ -1430,4 +1480,131 @@ mod forex {
             None
         );
     }
+}
+
+// MARK: `^VIX`'s day
+
+/// A New York wall-clock time of a day in winter, when New York is UTC-5.
+fn new_york(month: i64, date: i64, hour: i64, minute: i64) -> i64 {
+    at(2026, month, date, hour + 5, minute)
+}
+
+/// The opens, as New York minutes of the day, of the buckets quarter hours fold into.
+fn cboe_opens(month: i64, date: i64, close: (i64, i64), length: Timeframe) -> Vec<i64> {
+    let quarters: Vec<Kline> = (0..)
+        .map(|n| new_york(month, date, 3, 15) + n * 15 * MINUTE_MS)
+        .take_while(|&open| open < new_york(month, date, close.0, close.1))
+        .map(|open| Kline {
+            open_time: open,
+            close_time: open + 15 * MINUTE_MS - 1,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 0.0,
+        })
+        .collect();
+    Grid::CboeFull
+        .fold(&quarters, length, false)
+        .iter()
+        .map(|bar| (bar.open_time - new_york(month, date, 0, 0)) / MINUTE_MS)
+        .collect()
+}
+
+const fn minute(hour: i64, minute: i64) -> i64 {
+    hour * 60 + minute
+}
+
+/// TradingView `CBOE:VIX` on 2 December 2026 (read 2026-12-04): 27 bars of 30 minutes, 14 of an
+/// hour and 4 of four hours, counted from 03:15 and again from 09:30.
+#[test]
+fn vix_buckets_count_from_its_open_and_again_from_the_stock_open() {
+    let full = (16, 15);
+    let half_hours = cboe_opens(12, 2, full, Timeframe::MINUTE_30);
+    assert_eq!(half_hours.len(), 27);
+    assert_eq!(half_hours[..2], [minute(3, 15), minute(3, 45)]);
+    assert_eq!(
+        half_hours[12..15],
+        [minute(9, 15), minute(9, 30), minute(10, 0)]
+    );
+    assert_eq!(half_hours.last(), Some(&minute(16, 0)));
+    let hours = cboe_opens(12, 2, full, Timeframe::HOUR_1);
+    assert_eq!(hours.len(), 14);
+    assert_eq!(hours[6..9], [minute(9, 15), minute(9, 30), minute(10, 30)]);
+    assert_eq!(
+        cboe_opens(12, 2, full, Timeframe::HOUR_4),
+        [minute(3, 15), minute(7, 15), minute(9, 30), minute(13, 30)]
+    );
+}
+
+/// 27 November 2026, the half day after Thanksgiving: it ends at 13:15.
+#[test]
+fn a_vix_half_day_ends_a_quarter_hour_after_the_stock_close() {
+    let hours = cboe_opens(11, 27, (13, 15), Timeframe::HOUR_1);
+    assert_eq!(hours.len(), 11);
+    assert_eq!(hours.last(), Some(&minute(12, 30)));
+    assert_eq!(
+        Grid::CboeFull.next_bucket_start_ms(Timeframe::HOUR_1, new_york(11, 27, 12, 30)),
+        new_york(11, 27, 13, 15)
+    );
+}
+
+#[test]
+fn a_vix_session_runs_from_03_15_to_16_15_and_skips_holidays() {
+    let grid = Grid::CboeFull;
+    for (hour, min, open) in [
+        (3, 14, false),
+        (3, 15, true),
+        (9, 27, true),
+        (16, 14, true),
+        (16, 15, false),
+    ] {
+        assert_eq!(
+            grid.is_open(new_york(12, 2, hour, min)),
+            open,
+            "{hour}:{min}"
+        );
+    }
+    // Thanksgiving, for which Yahoo sends candles and TradingView draws none.
+    assert!(!grid.is_open(new_york(11, 26, 10, 0)));
+    assert!(!grid.is_traded(Timeframe::DAY_1, day(2026, 11, 26)));
+    assert!(grid.is_traded(Timeframe::DAY_1, day(2026, 11, 27)));
+    // A week that opens on a holiday is a week all the same.
+    assert!(grid.is_traded(Timeframe::WEEK_1, day(2026, 9, 7)));
+    // A day is final at 16:15, and the candle after Wednesday's last is Thursday's first.
+    assert_eq!(
+        grid.session_end_ms(Timeframe::DAY_1, day(2026, 12, 2)),
+        new_york(12, 2, 16, 15)
+    );
+    assert_eq!(
+        grid.following_end_ms(Timeframe::MINUTE_30, new_york(12, 2, 16, 0)),
+        new_york(12, 3, 3, 45)
+    );
+    // Over Thanksgiving.
+    assert_eq!(
+        grid.following_end_ms(Timeframe::MINUTE_30, new_york(11, 25, 16, 0)),
+        new_york(11, 27, 3, 45)
+    );
+}
+
+#[test]
+fn vix_folds_from_quarter_hours_for_half_hours_would_straddle_its_open() {
+    let yahoo = [
+        Timeframe::MINUTE_1,
+        Timeframe::MINUTE_5,
+        Timeframe::MINUTE_15,
+        Timeframe::MINUTE_30,
+        Timeframe::DAY_1,
+    ];
+    for target in [Timeframe::MINUTE_30, Timeframe::HOUR_1, Timeframe::HOUR_4] {
+        assert_eq!(
+            Grid::CboeFull.fold_base(target, &yahoo),
+            Some(Timeframe::MINUTE_15),
+            "{target}"
+        );
+    }
+    assert_eq!(
+        Grid::CboeFull.fold_base(Timeframe::WEEK_1, &yahoo),
+        Some(Timeframe::DAY_1)
+    );
 }

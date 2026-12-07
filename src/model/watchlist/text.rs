@@ -21,6 +21,7 @@ use crate::model::watchlist::{
 };
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
+use degenview_market_core::market::{contract, index};
 use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -331,6 +332,18 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
+        DataSource::Biquote => {
+            let symbol = source.display_symbol(&rest);
+            if !symbol
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_')
+            {
+                return Err(
+                    tr!("biquote markets are written like EURUSD, US500 or AAPL").to_owned(),
+                );
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Kraken => {
             let valid = rest.split_once('/').is_some_and(|(base, quote)| {
                 [base, quote]
@@ -353,6 +366,8 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             }
             Ok(item(source, &rest, &rest, &rest))
         }
+        DataSource::Yahoo if rest.starts_with('^') => stock_index(&rest),
+        DataSource::Yahoo if rest.contains('=') => yahoo_contract(&rest),
         DataSource::Alpaca | DataSource::Yahoo => stock(source, &rest),
         DataSource::CoinGecko => {
             let id = rest.to_lowercase();
@@ -435,6 +450,30 @@ fn stock(source: DataSource, symbol: &str) -> Result<WatchlistInstrument, String
         return Err("Not a US stock ticker".to_owned());
     }
     Ok(item(source, &upper, &upper, &upper))
+}
+
+/// `^GSPC`: one of the indices Yahoo charts here.
+fn stock_index(symbol: &str) -> Result<WatchlistInstrument, String> {
+    let index =
+        index::find(symbol).ok_or_else(|| tr!("Not an index DegenView charts").to_owned())?;
+    Ok(item(
+        DataSource::Yahoo,
+        index.symbol,
+        index.name,
+        index.symbol,
+    ))
+}
+
+/// `GC=F`, `EURUSD=X`: one of the futures and currency pairs Yahoo charts here.
+fn yahoo_contract(symbol: &str) -> Result<WatchlistInstrument, String> {
+    let contract = contract::find(symbol)
+        .ok_or_else(|| tr!("Not a future or currency pair DegenView charts").to_owned())?;
+    Ok(item(
+        DataSource::Yahoo,
+        contract.symbol,
+        contract.name,
+        contract.symbol,
+    ))
 }
 
 fn item(source: DataSource, symbol: &str, name: &str, label: &str) -> WatchlistInstrument {
@@ -537,6 +576,37 @@ mod tests {
                 Row::Section(_) => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn a_yahoo_index_imports_under_its_name_and_exports_as_it_came() {
+        let parsed = parse("YAHOO:^gspc\nYAHOO:^TNX\nALPACA:^GSPC");
+        assert_eq!(
+            instruments(&parsed),
+            [("YAHOO".to_owned(), "^GSPC".to_owned())]
+        );
+        assert_eq!(parsed.skipped.len(), 2, "{:?}", parsed.skipped);
+        let Row::Instrument(index) = &parsed.rows[0] else {
+            panic!("expected the index row");
+        };
+        assert_eq!(index.name, "S&P 500");
+        assert_eq!(line_for(index), "YAHOO:^GSPC");
+    }
+
+    #[test]
+    fn a_yahoo_future_or_currency_pair_imports_under_its_name_and_exports_as_it_came() {
+        let parsed = parse("YAHOO:gc=f\nYAHOO:EURUSD=X\nYAHOO:ES=F\nALPACA:GC=F");
+        assert_eq!(
+            instruments(&parsed),
+            [("YAHOO", "GC=F"), ("YAHOO", "EURUSD=X")]
+                .map(|(source, symbol)| (source.to_owned(), symbol.to_owned()))
+        );
+        assert_eq!(parsed.skipped.len(), 2, "{:?}", parsed.skipped);
+        let Row::Instrument(gold) = &parsed.rows[0] else {
+            panic!("expected the future's row");
+        };
+        assert_eq!(gold.name, "Gold");
+        assert_eq!(line_for(gold), "YAHOO:GC=F");
     }
 
     #[test]

@@ -356,7 +356,10 @@ pub(crate) fn selected_banner(ui: &mut Ui, result: &SearchResult, max_width: f32
                     } else {
                         crate::format::in_currency(
                             &crate::format::price(price),
-                            Some(&result.source.price_currency(&result.full_symbol)),
+                            result
+                                .source
+                                .written_currency(&result.full_symbol)
+                                .as_deref(),
                         )
                     };
                     ui.label(

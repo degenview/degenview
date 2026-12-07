@@ -68,7 +68,7 @@ impl Store {
     /// Writes `rows` over those of the same ids. With sync on, what changed is queued for upload
     /// in the same step.
     pub fn put_synced_drawings(&self, rows: &[SyncedDrawing]) -> rusqlite::Result<()> {
-        self.in_savepoint("put_synced_drawings", || {
+        self.in_transaction(|| {
             for row in rows {
                 let payload = serde_json::to_string(row)
                     .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
@@ -80,7 +80,7 @@ impl Store {
 
     /// Removes the drawings `ids`. With sync on, other Macs remove them too.
     pub fn remove_synced_drawings(&self, ids: &[u64]) -> rusqlite::Result<()> {
-        self.in_savepoint("remove_synced_drawings", || {
+        self.in_transaction(|| {
             for id in ids {
                 self.delete_synced_payload(&id.to_string())?;
             }

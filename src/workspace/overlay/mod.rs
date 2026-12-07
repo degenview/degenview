@@ -161,7 +161,11 @@ impl Series {
     /// Whether its candles can be asked for at the slow pace of a shut market. A failed request
     /// is not: it is retried as soon as one of an open market.
     fn settled(&self, now_ms: i64) -> bool {
-        self.retry_at.is_none() && self.instrument.source.bars_are_settled(now_ms)
+        self.retry_at.is_none()
+            && self
+                .instrument
+                .source
+                .bars_are_settled(&self.instrument.symbol, now_ms)
     }
 
     fn new(instrument: InstrumentId, timeframe: Timeframe) -> Self {
@@ -483,7 +487,7 @@ impl OverlayHub {
             }
             let mut candles = (*series.candles).clone();
             let Some(open_time) = series.live_fold.apply(
-                source.grid(),
+                source.market_grid(symbol),
                 series.timeframe,
                 base,
                 &mut candles,
@@ -493,6 +497,35 @@ impl OverlayHub {
             };
             series.live = Some(LiveMark::new(open_time, now));
             if series.set_candles(candles) {
+                self.version += 1;
+            }
+        }
+    }
+
+    /// Like [`Self::apply_live`], for what a price socket saw of a bar
+    /// (`market::live::extend_live`).
+    pub(super) fn extend_live(
+        &mut self,
+        listing: Listing,
+        base: Timeframe,
+        symbol: &str,
+        seen: &Kline,
+    ) {
+        let source = listing.source;
+        for series in self.series.values_mut() {
+            if series.instrument.source != source
+                || listing
+                    .plan(series.timeframe)
+                    .is_none_or(|plan| plan.base() != base)
+                || !source.same_id(&series.instrument.canonical_symbol(), symbol)
+            {
+                continue;
+            }
+            let mut candles = (*series.candles).clone();
+            let grid = source.market_grid(symbol);
+            if market::live::extend_live(grid, series.timeframe, &mut candles, seen).is_some()
+                && series.set_candles(candles)
+            {
                 self.version += 1;
             }
         }
@@ -670,7 +703,10 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 .zip(series.last_fetch)
                 .and_then(|(mark, begun)| mark.guard_for(begun));
             let merged = series.live_fold.merge_fetched(
-                series.instrument.source.grid(),
+                series
+                    .instrument
+                    .source
+                    .market_grid(&series.instrument.symbol),
                 timeframe,
                 fresh.candles,
                 fresh.bars,
