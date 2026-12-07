@@ -705,9 +705,9 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
 }
 
 /// The header of a chart with live SELL and BUY pills and long prices: both pills are inside the
-/// header and can be pressed, and the star stays at the right edge with the pills to its left.
+/// header and can be pressed, and the star stays by the title with the pills at the right end.
 #[test]
-fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
+fn the_live_pills_can_be_pressed_and_the_star_stays_by_the_title() {
     use crate::ui::chart::card::{ChartCard, ChartCardAction};
     use degenview_market_core::DataSource;
 
@@ -790,15 +790,16 @@ fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
     assert!(!sell.is_empty(), "SELL can be pressed");
     assert!(!buy.is_empty(), "BUY can be pressed");
     assert!(!star.is_empty(), "the star can be pressed");
-    let leftmost_star = star.iter().copied().fold(f32::MAX, f32::min);
+    let rightmost_star = star.iter().copied().fold(0.0, f32::max);
+    let leftmost_pill = sell.iter().chain(&buy).copied().fold(f32::MAX, f32::min);
+    assert!(
+        rightmost_star < leftmost_pill,
+        "the pills are right of the star: star ends {rightmost_star}, pills start {leftmost_pill}"
+    );
     let rightmost_pill = sell.iter().chain(&buy).copied().fold(0.0, f32::max);
     assert!(
-        rightmost_pill < leftmost_star,
-        "the pills are left of the star: pills end {rightmost_pill}, star starts {leftmost_star}"
-    );
-    assert!(
-        star.iter().copied().fold(0.0, f32::max) > width - 60.0,
-        "the star is at the right edge"
+        rightmost_pill > width - 40.0,
+        "the pills are at the right end, not at {rightmost_pill}"
     );
 }
 

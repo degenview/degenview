@@ -6,7 +6,9 @@ use crate::i18n::tr;
 use crate::ui::paper::chart_trading::QUICK_TRADE_HEIGHT;
 
 /// The height of the title row, so that its middle is the header's title line.
-const TITLE_ROW: f32 = 2.0 * corner::TITLE_LINE;
+const TITLE_ROW: f32 = 2.0 * header_buttons::TITLE_LINE;
+/// How far the star's own margins eat into the row's gaps, on each side of it.
+const STAR_TUCK: f32 = 3.0;
 
 impl ChartCard {
     /// How high the header stands: a second row only where the last one drawn needed it.
@@ -36,10 +38,10 @@ impl ChartCard {
         let header_width = ui.available_width();
         // The body sets the card's own copy; the header is drawn from the market it is given.
         let places = source.quoted_decimals(symbol);
-        // The right end holds the star, the cross and little else. A chart alone in its tab keeps
-        // its place there, except a CoinMarketCap gauge, which nothing else would remove.
+        // The right end holds the cross and little else. A chart alone in its tab has none, except
+        // a CoinMarketCap gauge, which nothing else would remove.
         let closable = self.closable || source == DataSource::CoinMarketCap;
-        let buttons_end = corner::reach(closable);
+        let corner_end = header_buttons::corner_reach(closable);
         let paper_price = if self.paper.trading_enabled {
             candles
                 .last()
@@ -61,11 +63,11 @@ impl ChartCard {
             } else {
                 0.0
             }
-            // The star, the cross and the gap after them.
-            + buttons_end
-            // And what the pills need beyond those to stay clear of the price axis.
+            // The corner and the gap after it.
+            + corner_end
+            // And what the pills need beyond it to stay clear of the price axis.
             + if paper_price.is_some() || live_pills {
-                (self.axis_clearance() - buttons_end).max(0.0)
+                (self.axis_clearance() - corner_end).max(0.0)
             } else {
                 0.0
             };
@@ -135,8 +137,12 @@ impl ChartCard {
                         if icon_response.settings_tip(source).clicked() {
                             action.settings_requested = source != DataSource::CoinMarketCap;
                         }
+                        // The star keeps its place however narrow the card: the words make room.
+                        let star_width =
+                            ui.spacing().item_spacing.x + header_buttons::SIZE - 2.0 * STAR_TUCK;
                         let title_max_width = (title_content_width
                             - 26.0
+                            - star_width
                             - if show_replay_badge { 72.0 } else { 0.0 }
                             - if session_badge.is_some() { 104.0 } else { 0.0 })
                         .max(20.0);
@@ -227,6 +233,14 @@ impl ChartCard {
                                     .color(theme::text_secondary()),
                             );
                         }
+                        ui.add_space(-STAR_TUCK);
+                        let tip = if is_favorite {
+                            tr!("Remove from watchlist")
+                        } else {
+                            tr!("Add to watchlist")
+                        };
+                        header_buttons::star(ui, is_favorite, tip, watchlists, action);
+                        ui.add_space(-STAR_TUCK);
                         match (fit.delay, delay) {
                             (Some(DelayMark::Words), Some((_, words, _))) => {
                                 ui.label(
@@ -331,38 +345,8 @@ impl ChartCard {
                 });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let favorite_icon = if is_favorite {
-                        Icon::StarFill
-                    } else {
-                        Icon::Star
-                    };
-                    let favorite_color = if is_favorite {
-                        theme::text_primary()
-                    } else {
-                        theme::text_secondary()
-                    };
-                    let favorite_tip = if is_favorite {
-                        tr!("Remove from watchlist")
-                    } else {
-                        tr!("Add to watchlist")
-                    };
-                    let (favorite, remove) =
-                        corner::show(ui, closable, (favorite_icon, favorite_color, favorite_tip));
-                    if remove {
+                    if header_buttons::corner(ui, closable) {
                         action.remove_requested = true;
-                    }
-                    favorite.context_menu(|ui| {
-                        ui.label(egui::RichText::new(tr!("Add to Watchlist")).small().weak());
-                        for list in watchlists {
-                            let mut included = list.contains_market;
-                            if ui.checkbox(&mut included, &list.name).changed() {
-                                action.watchlist_change = Some((list.id, included));
-                                ui.close();
-                            }
-                        }
-                    });
-                    if favorite.clicked() {
-                        action.toggle_favorite = true;
                     }
                     if paper_price.is_some() || self.live.pills_visible() {
                         // The header is drawn over the plot, so the pills would cover the price
@@ -374,7 +358,7 @@ impl ChartCard {
                         }
                     }
                     if let Some(price_text) = &paper_price
-                        && let Some(side) = pills_beside_star(
+                        && let Some(side) = pills_on_title_line(
                             ui,
                             chart_trading::quick_trade_width(ui, price_text),
                             |ui| chart_trading::quick_trade_buttons(ui, price_text),
@@ -384,7 +368,7 @@ impl ChartCard {
                     }
                     if let Some(entry) = self.live.order_entry
                         // Live pills: the broker's own bid and ask, never the chart's last price.
-                        && let Some(side) = pills_beside_star(
+                        && let Some(side) = pills_on_title_line(
                             ui,
                             crate::ui::broker::chart_trading::quick_trade_width(
                                 ui,
@@ -415,7 +399,7 @@ const AXIS_GAP: f32 = 8.0;
 
 impl ChartCard {
     /// How far from the header's right edge the trade pills must end: the price axis the header is
-    /// drawn over, and a gap. Zero before a plot has been drawn, which leaves the pills at the star.
+    /// drawn over, and a gap. Zero before a plot has been drawn, which leaves the pills at the corner.
     fn axis_clearance(&self) -> f32 {
         if self.axis_width > 0.0 {
             self.axis_width + AXIS_GAP
@@ -425,10 +409,10 @@ impl ChartCard {
     }
 }
 
-/// Draws a group of quick-trade pills in the header's right-to-left end, level with the corner
-/// buttons on the header's title line. `width` is the pills' own, so the group takes exactly its
+/// Draws a group of quick-trade pills in the header's right-to-left end, level with the header's
+/// buttons on the title line. `width` is the pills' own, so the group takes exactly its
 /// room and nothing after it is pushed.
-fn pills_beside_star<R>(
+fn pills_on_title_line<R>(
     ui: &mut egui::Ui,
     width: f32,
     pills: impl FnOnce(&mut egui::Ui) -> R,
@@ -437,7 +421,7 @@ fn pills_beside_star<R>(
         Vec2::new(width, ui.available_height()),
         egui::Layout::top_down(egui::Align::Min),
         |ui| {
-            ui.add_space(corner::TITLE_LINE - QUICK_TRADE_HEIGHT / 2.0);
+            ui.add_space(header_buttons::TITLE_LINE - QUICK_TRADE_HEIGHT / 2.0);
             pills(ui)
         },
     )

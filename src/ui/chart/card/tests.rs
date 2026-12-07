@@ -1062,7 +1062,7 @@ fn a_cmc_gauge_stays_clear_of_the_header() {
 }
 
 #[test]
-fn the_headers_handle_name_and_corner_buttons_stand_on_one_line() {
+fn the_headers_handle_name_and_buttons_stand_on_one_line() {
     use crate::ui::render_tests::Screen;
     let _restore = theme::RestoreDefaultTheme;
     let bar = candle(64_000.0, 64_348.0);
@@ -1098,15 +1098,20 @@ fn the_headers_handle_name_and_corner_buttons_stand_on_one_line() {
             }));
         }
         assert_eq!(card.header_wraps.get(), rows == 2, "at {width}");
-        let (mut handle, mut name, mut buttons) = (Vec::new(), None, Vec::new());
+        let (mut handle, mut name, mut glyphs) = (Vec::new(), None, Vec::new());
+        let (mut name_end, mut change_start) = (0.0_f32, None);
         for clipped in output.expect("ran").shapes {
             let rect = clipped.shape.visual_bounding_rect();
             match &clipped.shape {
                 egui::Shape::Circle(circle) if circle.radius == 1.0 => handle.push(rect.center().y),
                 egui::Shape::Text(text) if text.galley.text() == "BTC-USD" => {
                     name = Some(text.pos.y + text.galley.size().y / 2.0);
+                    name_end = text.pos.x + text.galley.size().x;
                 }
-                egui::Shape::Path(_) => buttons.push(rect.center().y),
+                egui::Shape::Text(text) if text.galley.text().starts_with('+') => {
+                    change_start = Some(text.pos);
+                }
+                egui::Shape::Path(_) => glyphs.push(rect),
                 _ => {}
             }
         }
@@ -1114,12 +1119,26 @@ fn the_headers_handle_name_and_corner_buttons_stand_on_one_line() {
         let handle = handle.iter().sum::<f32>() / handle.len() as f32;
         for (what, at) in [("handle", handle), ("name", name.expect("a name"))]
             .into_iter()
-            .chain(buttons.into_iter().map(|at| ("button", at)))
+            .chain(glyphs.iter().map(|rect| ("button", rect.center().y)))
         {
             assert!(
-                (at - corner::TITLE_LINE).abs() < 0.6,
+                (at - header_buttons::TITLE_LINE).abs() < 0.6,
                 "the {what} is at {at} at {width}"
             );
+        }
+        // The star follows the title; only the cross is in the corner.
+        let star = glyphs
+            .iter()
+            .min_by(|a, b| a.left().total_cmp(&b.left()))
+            .expect("a star");
+        assert!(star.left() > name_end, "{star:?} over the name at {width}");
+        assert!(
+            star.right() < width - 40.0,
+            "{star:?} in the corner at {width}"
+        );
+        if rows == 1 {
+            let change = change_start.expect("the change on the title row");
+            assert!(star.right() < change.x, "{star:?} after the change");
         }
     }
 }

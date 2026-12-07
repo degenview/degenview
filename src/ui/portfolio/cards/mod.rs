@@ -1,5 +1,5 @@
 //! Portfolio cards on the chart grid: the header (an icon badge, the title and the portfolio it
-//! covers, a star, a remove button) and a body per kind. A card paints a `CardData` it is handed
+//! covers, a star beside the title, a remove button) and a body per kind. A card paints a `CardData` it is handed
 //! and never reaches for the ledger, the network or the database, so every state (loading,
 //! empty, privacy) is a function of that value.
 //!
@@ -19,7 +19,7 @@ use crate::model::portfolio::card::{CardData, CardKind, PortfolioCard};
 use crate::model::portfolio::format::Tone;
 use crate::model::portfolio::statistics::PortfolioHistoryRange;
 use crate::ui::accessibility;
-use crate::ui::chart::card::corner;
+use crate::ui::chart::card::header_buttons;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
@@ -89,8 +89,8 @@ pub fn header(
     action: &mut ChartCardAction,
 ) {
     let width = ui.available_width();
-    // Handle, badge, star and remove button take this much; the rest is the title.
-    let title_width = (width - 10.0 - 28.0 - corner::reach(true) - 24.0).max(60.0);
+    // Handle, badge and remove button take this much; the rest is the title and its star.
+    let title_width = (width - 10.0 - 28.0 - header_buttons::corner_reach(true) - 24.0).max(60.0);
     ui.allocate_ui_with_layout(
         Vec2::new(width, HEADER_HEIGHT),
         egui::Layout::left_to_right(egui::Align::Center),
@@ -115,15 +115,27 @@ pub fn header(
             ui.vertical(|ui| {
                 ui.set_width(title_width);
                 ui.spacing_mut().item_spacing.y = 1.0;
-                ui.add(
-                    egui::Label::new(kit::text(
-                        card.kind.display_title(),
-                        13.0,
-                        kit::SEMIBOLD,
-                        theme::text_primary(),
-                    ))
-                    .truncate(),
-                );
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 3.0;
+                    ui.scope(|ui| {
+                        ui.set_max_width(title_width - 3.0 - header_buttons::SIZE);
+                        ui.add(
+                            egui::Label::new(kit::text(
+                                card.kind.display_title(),
+                                13.0,
+                                kit::SEMIBOLD,
+                                theme::text_primary(),
+                            ))
+                            .truncate(),
+                        );
+                    });
+                    let tip = if is_favorite {
+                        tr!("Remove from Favorites")
+                    } else {
+                        tr!("Add to Favorites")
+                    };
+                    header_buttons::star(ui, is_favorite, tip, watchlists, action);
+                });
                 ui.add(
                     egui::Label::new(kit::text(
                         scope,
@@ -136,31 +148,8 @@ pub fn header(
             });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let (star, color, tip) = if is_favorite {
-                    (
-                        Icon::StarFill,
-                        theme::text_primary(),
-                        tr!("Remove from Favorites"),
-                    )
-                } else {
-                    (Icon::Star, theme::text_secondary(), tr!("Add to Favorites"))
-                };
-                let (favorite, remove) = corner::show(ui, true, (star, color, tip));
-                if remove {
+                if header_buttons::corner(ui, true) {
                     action.remove_requested = true;
-                }
-                favorite.context_menu(|ui| {
-                    ui.label(egui::RichText::new(tr!("Add to Watchlist")).small().weak());
-                    for list in watchlists {
-                        let mut included = list.contains_market;
-                        if ui.checkbox(&mut included, &list.name).changed() {
-                            action.watchlist_change = Some((list.id, included));
-                            ui.close();
-                        }
-                    }
-                });
-                if favorite.clicked() {
-                    action.toggle_favorite = true;
                 }
             });
         },
