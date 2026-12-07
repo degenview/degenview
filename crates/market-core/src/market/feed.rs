@@ -106,6 +106,12 @@ impl DataSource {
         self.answers_from_kept_prices() || matches!(self, Self::Biquote | Self::Bitstamp)
     }
 
+    /// Whether a tick of this source's socket is a trade and nothing else: the day's figures
+    /// beside it are the last poll's.
+    pub fn ticks_are_bare_trades(self) -> bool {
+        self == Self::Bitstamp
+    }
+
     /// Whether a tick of this source's socket does not say whether its market is open, so only
     /// what a recent poll answered does: biquote's, which also sends a shut market's last quote.
     pub fn ticks_lack_market_state(self) -> bool {

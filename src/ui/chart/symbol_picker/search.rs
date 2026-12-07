@@ -668,6 +668,9 @@ mod tests {
         assert!(Scope::Forex.includes(DataSource::Tiingo));
         assert!(!Scope::Crypto.includes(DataSource::Tiingo));
         assert!(!Scope::Forex.includes(DataSource::Binance));
+        // Its EUR/USD and GBP/USD are listed under Crypto, as TradingView lists them.
+        assert!(Scope::Crypto.includes(DataSource::Bitstamp));
+        assert!(!Scope::Forex.includes(DataSource::Bitstamp));
         assert!(Scope::Predictions.includes(DataSource::Polymarket));
         assert!(Scope::Predictions.includes(DataSource::Kalshi));
         assert!(!Scope::Predictions.includes(DataSource::Binance));

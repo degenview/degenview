@@ -1,7 +1,8 @@
 //! Bitstamp's socket, which has no candle or ticker channel: only `live_trades_<market>`, one
 //! subscription a market on one connection (measured 2026-12-07). A chart's forming candle is
 //! extended by what the trades show of it ([`CandleStream::partial`]), and a watchlist's price is
-//! the last trade, with the day taken from the polls.
+//! the last trade, with the day taken from the polls
+//! ([`DataSource::ticks_are_bare_trades`]).
 //!
 //! A market it does not list is acknowledged and never trades. The server answers protocol pings.
 //! Before a restart it asks the client to reconnect and then closes, which the transport answers
@@ -10,7 +11,7 @@
 use super::{Bitstamp, HOST, SOCKET_URL};
 use crate::venue::socket::{Frame, Keepalive, Session};
 use crate::venue::streams::{
-    CandleSockets, CandleStream, QuoteStream, StreamTick, TickFinisher, TickParser, see_price,
+    CandleSockets, CandleStream, QuoteStream, StreamTick, TickParser, see_price,
 };
 use crate::venue::ticker::number;
 use degenview_market_core::lock::lock;
@@ -120,14 +121,6 @@ fn parse_ticks(text: &str) -> Vec<StreamTick> {
 impl QuoteStream for Bitstamp {
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
         (session(products), parse_ticks)
-    }
-
-    fn finisher(&self) -> Option<TickFinisher> {
-        let days = self.days.clone();
-        let clock = self.clock.clone();
-        Some(Arc::new(move |tick: &mut StreamTick| {
-            days.complete(&tick.product_id, &mut tick.quote, clock.now_ms());
-        }))
     }
 }
 

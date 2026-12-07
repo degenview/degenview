@@ -583,6 +583,9 @@ mod tests {
         // The list is Yahoo's: another source's market of that name is not one.
         assert!(DataSource::Alpaca.index("^GSPC").is_none());
         assert_eq!(DataSource::Binance.syminfo_kind("BTCUSDT"), "crypto");
+        // A currency pair an exchange trades is its market, not a forex one: TradingView's
+        // `BITSTAMP:EURUSD` reads `crypto` and is listed under Crypto (checked 2026-12-07).
+        assert_eq!(DataSource::Bitstamp.syminfo_kind("EURUSD"), "crypto");
     }
 
     #[test]

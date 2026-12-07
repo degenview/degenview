@@ -3,8 +3,8 @@
 //! opened) and `volume` the base asset traded since. One market's own address is not used: it
 //! answers the whole list for a name it does not know.
 //!
-//! The socket's trades say nothing of that day, so what a poll read of it is kept for them
-//! ([`Days`]).
+//! A row's `timestamp` is when it was answered. `last` says nothing of when it traded: a market
+//! with no trade in a day or more still has one (`BTC/EURCV`, measured 2026-12-07).
 
 use super::wire::LIST_STATUSES;
 use super::{BASE_URL, Bitstamp};
@@ -14,38 +14,9 @@ use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
-use degenview_market_core::lock::lock;
 use degenview_market_core::market::quote::{SourceQuote, VolumeKind};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::sync::Mutex;
-
-/// How long a poll's account of a market's day still describes it.
-const DAY_HOLDS_MS: i64 = 600_000;
-
-/// The quote each polled market had last, and when it was read.
-#[derive(Default)]
-pub(super) struct Days(Mutex<HashMap<String, (SourceQuote, i64)>>);
-
-impl Days {
-    fn keep(&self, quotes: &HashMap<String, SourceQuote>, now_ms: i64) {
-        let mut days = lock(&self.0);
-        for (id, quote) in quotes {
-            days.insert(id.clone(), (*quote, now_ms));
-        }
-    }
-
-    /// Gives `quote`, a trade's, the price a day ago and the volume a recent poll read.
-    pub(super) fn complete(&self, id: &str, quote: &mut SourceQuote, now_ms: i64) {
-        let days = lock(&self.0);
-        let Some((day, _)) = days.get(id).filter(|(_, at)| now_ms - at <= DAY_HOLDS_MS) else {
-            return;
-        };
-        quote.previous_day_price = day.previous_day_price;
-        quote.volume_24h = day.volume_24h;
-        quote.volume_kind = day.volume_kind;
-    }
-}
 
 impl QuoteSource for Bitstamp {
     fn batch_size(&self, _: Market) -> usize {
@@ -60,9 +31,7 @@ impl QuoteSource for Bitstamp {
                 .retry(Retry::Never)
                 .statuses(LIST_STATUSES),
         )?;
-        let quotes = parse(&body, requests)?;
-        self.days.keep(&quotes, self.clock.now_ms());
-        Ok(Fetched::from_quotes(quotes))
+        Ok(Fetched::from_quotes(parse(&body, requests)?))
     }
 }
 
@@ -82,6 +51,7 @@ fn ticker(row: &Value) -> Option<(String, SourceQuote)> {
         volume_24h: volume,
         volume_kind: volume.map(|_| VolumeKind::Base),
         timestamp_ms: number(row.get("timestamp")).map(|seconds| seconds as i64 * 1_000),
+        trade_time_unknown: true,
         ..SourceQuote::default()
     };
     Some((id, quote))
@@ -138,13 +108,17 @@ mod tests {
             (Some(4_121.1), Some(VolumeKind::Base))
         );
         assert_eq!(bitcoin.timestamp_ms, Some(1_796_642_146_000));
+        assert!(
+            bitcoin.trade_time_unknown,
+            "that is the answer's time, not a trade's"
+        );
         assert_eq!(quotes["NEWEUR"].previous_day_price, None);
         assert!(parse("not json", &asked).is_err());
         assert!(parse(r#"{"code":"x"}"#, &asked).is_err());
     }
 
     #[test]
-    fn a_round_is_one_request_whose_day_the_trades_then_take() {
+    fn a_round_is_one_request() {
         let rig = Rig::new();
         rig.http.on("/ticker/", TICKERS);
         let venue = Bitstamp::new(&rig.context());
@@ -162,21 +136,5 @@ mod tests {
                 body: None,
             }]
         );
-        let now = venue.clock.now_ms();
-        let trade = SourceQuote {
-            price: 47_700.0,
-            ..SourceQuote::default()
-        };
-        let mut seen = trade;
-        venue.days.complete("BTCUSD", &mut seen, now);
-        assert_eq!(
-            (seen.price, seen.previous_day_price, seen.volume_24h),
-            (47_700.0, Some(45_010.85), Some(4_121.1))
-        );
-        let mut late = trade;
-        venue
-            .days
-            .complete("BTCUSD", &mut late, now + DAY_HOLDS_MS + 1);
-        assert_eq!(late, trade, "an old poll says nothing of the day now");
     }
 }

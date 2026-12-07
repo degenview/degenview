@@ -16,7 +16,6 @@ mod streams;
 mod wire;
 
 use self::catalog::Pair;
-use self::quotes::Days;
 use super::catalog::Catalog;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
@@ -39,8 +38,6 @@ pub struct Bitstamp {
     clock: Arc<dyn Clock>,
     /// Every spot market that trades, downloaded at most once a day.
     catalog: Catalog<Pair>,
-    /// What the polls last said of each market's day, for the ticks that say nothing of it.
-    days: Arc<Days>,
 }
 
 impl Bitstamp {
@@ -53,7 +50,6 @@ impl Bitstamp {
                 "catalog_bitstamp",
                 context,
             ),
-            days: Arc::default(),
         }
     }
 }

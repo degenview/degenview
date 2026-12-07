@@ -193,7 +193,9 @@ impl WatchlistQuote {
             change_basis: Some(ChangeBasis::for_source(source)),
             volume: quote.volume_24h,
             volume_kind: quote.volume_kind,
-            timestamp_ms: quote.timestamp_ms.or(Some(received_at_ms)),
+            // When the price was last the market's; unknown stays unknown.
+            timestamp_ms: (!quote.trade_time_unknown)
+                .then(|| quote.timestamp_ms.unwrap_or(received_at_ms)),
             freshness: match evaluate_freshness(
                 (symbol, source),
                 confirmed_ms(source, quote.timestamp_ms, received_at_ms),
@@ -590,6 +592,7 @@ mod tests {
                 timestamp_ms: Some(priced_at),
                 extended: None,
                 market_closed: false,
+                trade_time_unknown: false,
             };
             WatchlistQuote::from_source(("X", source), &quote, wednesday).freshness
         };
