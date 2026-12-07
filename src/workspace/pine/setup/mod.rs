@@ -40,7 +40,7 @@ enum Target {
     /// A script not yet on its chart.
     Add(Box<PineInstance>),
     /// "Reset points" of an applied script, as long as its source stays this one.
-    Repick { instance: u64, source: String },
+    Repick { instance: u64, source: Arc<str> },
 }
 
 impl Target {

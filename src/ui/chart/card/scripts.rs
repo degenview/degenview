@@ -222,7 +222,9 @@ impl ChartCard {
     pub fn set_pine_source(&mut self, source: Option<String>) {
         match source {
             Some(source) => match self.instances.first_mut() {
-                Some(instance) if instance.id == PREVIEW_INSTANCE => instance.source = source,
+                Some(instance) if instance.id == PREVIEW_INSTANCE => {
+                    instance.source = source.into()
+                }
                 _ => {
                     let mut instance =
                         PineInstance::new(PREVIEW_INSTANCE, None, "Preview", &source);

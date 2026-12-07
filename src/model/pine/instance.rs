@@ -6,6 +6,7 @@
 use crate::pine::compiler::program::InputValue;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// An input value as persisted (the engine's `InputValue` carries no serde of its own).
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -82,7 +83,9 @@ pub struct PineInstance {
     pub script_id: Option<String>,
     /// The script's name at the time it was added.
     pub name: String,
-    pub source: String,
+    /// Shared by every copy of the instance: undo steps and saved states must not each hold their
+    /// own, however much their settings differ.
+    pub source: Arc<str>,
     /// The user's input overrides by input id; an input with no entry runs at its default.
     #[serde(default)]
     pub inputs: HashMap<String, StoredInput>,
@@ -119,7 +122,7 @@ impl PineInstance {
             id,
             script_id,
             name: name.to_owned(),
-            source: source.to_owned(),
+            source: source.into(),
             inputs: HashMap::new(),
             visible: true,
             style_overrides: HashMap::new(),
