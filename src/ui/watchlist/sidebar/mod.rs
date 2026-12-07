@@ -275,8 +275,7 @@ impl Default for WatchlistSidebarState {
             import_text: None,
             import_picker: None,
             import_error: None,
-            // The detail card under the rows is on until the user hides it.
-            shows_detail: true,
+            shows_detail: Self::default_shows_detail(),
             summary: SummaryState::default(),
             detail_demand: None,
             drag: None,
@@ -290,6 +289,11 @@ impl Default for WatchlistSidebarState {
 }
 
 impl WatchlistSidebarState {
+    /// The detail card stays visible until the user hides it.
+    pub(crate) const fn default_shows_detail() -> bool {
+        true
+    }
+
     /// The import sheet's file being chosen and read, as the host started it for
     /// [`WatchlistAction::ChooseImportFile`]; its text fills the sheet when it arrives.
     pub fn read_import_file(&mut self, job: Pending<Result<Option<String>, String>>) {

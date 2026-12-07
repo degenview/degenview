@@ -22,6 +22,7 @@ use crate::ui::chart::settings::{self as chart_settings, ChartSettingsState};
 use crate::ui::chart::symbol_picker::SymbolPicker;
 use crate::ui::paper::chart_trading::PaperOverlayAction;
 use crate::ui::pine::settings_popover::PineSettingsPopover;
+use crate::ui::watchlist::sidebar::WatchlistSidebarState;
 use crate::ui::{self, CrosshairInfo, replay::bar, workspace::tool_sidebar};
 use alerts::AlertUi;
 use chart::context::ContextState;
@@ -138,7 +139,8 @@ pub struct PersistedWorkspace {
     pub id: u64,
     pub timeframe: Timeframe,
     pub watchlist_visible: bool,
-    #[serde(default)]
+    /// Tabs saved before this preference was persisted showed the detail card.
+    #[serde(default = "WatchlistSidebarState::default_shows_detail")]
     pub watchlist_shows_detail: bool,
     pub charts: Vec<PersistedChart>,
     pub columns: Vec<ChartColumn>,
@@ -504,7 +506,9 @@ impl ChartWorkspace {
             store,
         );
         workspace.watchlist_pane.set_visible(watchlist_visible);
-        workspace.watchlist_pane.set_shows_detail(watchlist_shows_detail);
+        workspace
+            .watchlist_pane
+            .set_shows_detail(watchlist_shows_detail);
         workspace.sync = sync;
         workspace.focused = focused;
         workspace.custom_title = custom_title.filter(|title| !title.trim().is_empty());
