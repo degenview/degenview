@@ -15,8 +15,17 @@
   state ignores them. `store::chart::saved_view` owns the library, the workspace the active layout. Named
   layouts autosave after two seconds and flush before switch/quit; Unnamed never autosaves.
 - A tab saves its layout id (`PersistedWorkspace::active_view`); the name is looked up on restore,
-  a deleted layout restores as Unnamed. The dirty baseline is the restored state, so changes
-  unsaved at quit show clean after restart.
+  a deleted layout restores as Unnamed. While a tab holds unsaved edits its row also keeps what
+  they started from (`PersistedWorkspace::unsaved`), so a restart keeps them unsaved; the open
+  layout's stored drawings are then merged in three ways. Never take the stored layout as that
+  base: what it gained while the tab was closed would count as deleted here.
+- The same layout can be open in several tabs. A visible tab merges the stored drawings in after
+  any database write (`follow_stored_layout`) and every save merges first
+  (`merge_stored_layout`), so no tab writes over drawings it never saw. New drawings that took the
+  same id are both kept. Charts added or removed are still the last save's.
+- Shared drawings are not part of a layout's JSON: each is a row every workspace follows
+  (`follow_shared_drawings`: each frame, on a market change, and before saving the layout). See
+  [Drawing tools](../drawing-tools.md#shared-drawings).
 - `ChartWorkspace::title()` (focused-chart title, else layout name, else “New tab”) names the OS
   window, accessibility label and Move Tab to Window rows. The strip paints a chart tab from
   `ChartWorkspace::tab_chart()` via `model::tab::title`: logo, symbol, `▲`/`▼`, price and change,
@@ -57,10 +66,12 @@
 
 - Every tab kind's top bar is the shared `ui::kit::bar` (44 pt, `theme::chrome()`); see [Workspace toolbar](../workspace-toolbar.md). macOS's View menu (between Edit and Window) opens the Pine Studio and Portfolio tabs.
 - Tabs are app-owned on every OS; native automatic tabbing off. Each deferred viewport renders one
-  `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden. On
-  Wayland a window cannot be hidden, so the root is built hidden and the `degenview-eframe` crate
-  (eframe plus a Wayland fix, see its README) never presents it: it never maps, so its passes (which create and remove every other window) never
-  wait on a frame callback the compositor may withhold while it is minimized or on another desktop.
+  `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden: the
+  root is built hidden and the `degenview-eframe` crate (eframe plus window fixes, see its README)
+  never presents a viewport the app hid, on any platform. On Wayland it never maps, so its passes
+  (which create and remove every other window) never wait on a frame callback the compositor may
+  withhold while it is minimized or on another desktop. On Windows a hidden root that presented every
+  heartbeat queued behind the mouse-driven frames of the visible windows and made the cursor feel stuck.
 - macOS: transparent full-size content, traffic-light `leading_inset` (zero fullscreen).
   Windows/Linux: undecorated, `trailing_inset` for controls; the app draws the resize borders on
   both (`handle_resize_edges`, called last in the frame). A press on a border is taken out

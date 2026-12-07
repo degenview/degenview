@@ -69,7 +69,7 @@ pub(super) fn chart_with_drawings(
         .iter_mut()
         .find(|chart| chart.id == chart_id)
         .expect("chart");
-    chart.drawings = ids
+    *chart.drawings.shown_mut() = ids
         .iter()
         .map(|id| rectangle(*id, *id as i64 * 100))
         .collect();

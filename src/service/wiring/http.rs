@@ -1,5 +1,6 @@
 use crate::service::net::http::{self, MAX_BODY_BYTES};
 use crate::service::net::rate_limit::{self, RateLimiter};
+use crate::service::work_queue;
 use degenview_market::ports::http::{Answer, Error, Http, Pace, Request, Retry};
 
 /// `service::net::http`: its agent, proxy setting, timeout, body limit and retry, and the hosts'
@@ -8,16 +9,12 @@ pub struct NetHttp;
 
 impl Http for NetHttp {
     fn get(&self, request: &Request<'_>) -> Result<String, Error> {
-        send(
-            request,
-            |pace| limiter(pace).wait_for_slot(),
-            http::get_text_with_limit,
-        )
+        send(request, wait, http::get_text_with_limit)
     }
 
     fn get_raw(&self, request: &Request<'_>) -> Result<Answer, Error> {
         if let Some(pace) = request.pace {
-            limiter(pace).wait_for_slot();
+            wait(pace);
         }
         http::get_raw(
             request.url,
@@ -30,7 +27,7 @@ impl Http for NetHttp {
 
     fn post_json(&self, request: &Request<'_>, body: &str) -> Result<Answer, Error> {
         if let Some(pace) = request.pace {
-            limiter(pace).wait_for_slot();
+            wait(pace);
         }
         http::post_json_raw(
             request.url,
@@ -51,6 +48,24 @@ fn answer(raw: http::Raw) -> Answer {
     }
 }
 
+/// Waits for the turn of a request on `pace`, or counts it and lets it go where it is not held.
+fn wait(pace: Pace) {
+    if is_held(pace, work_queue::may_wait_for_budget()) {
+        limiter(pace).wait_for_slot();
+    } else {
+        limiter(pace).count();
+    }
+}
+
+/// Whether a request on `pace` waits for its turn, asked on a thread that `may_wait` for a budget
+/// or on one that must not.
+pub(super) fn is_held(pace: Pace, may_wait: bool) -> bool {
+    match pace {
+        Pace::Alpaca { waits } => waits && may_wait,
+        _ => true,
+    }
+}
+
 /// The schedule a host keeps for its requests, whoever asks.
 pub(super) fn limiter(pace: Pace) -> &'static RateLimiter {
     match pace {
@@ -58,6 +73,7 @@ pub(super) fn limiter(pace: Pace) -> &'static RateLimiter {
         Pace::GeckoTerminal => rate_limit::geckoterminal(),
         Pace::Kraken => rate_limit::kraken(),
         Pace::Tiingo => rate_limit::tiingo(),
+        Pace::Alpaca { .. } => rate_limit::alpaca(),
     }
 }
 

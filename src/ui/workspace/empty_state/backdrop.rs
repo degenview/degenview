@@ -164,7 +164,7 @@ impl Clock {
 pub fn show(ui: &Ui, area: Rect, paused: bool) {
     let now = ui.input(|input| input.time);
     let time = ui.data_mut(|data| {
-        data.get_temp_mut_or_default::<Clock>(Id::new("new-tab-backdrop"))
+        data.get_temp_mut_or_default::<Clock>(Id::unique("new-tab-backdrop"))
             .time(now, paused)
     });
     paint(&ui.painter().with_clip_rect(area), area, time);

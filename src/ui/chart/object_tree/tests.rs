@@ -14,6 +14,7 @@ fn row(key: Key, label: &str, shown: Option<bool>, locked: Option<bool>) -> Row 
         shown,
         locked,
         tool: None,
+        reach: None,
         count: 0,
         depth: 0,
         height: u8::from(matches!(key, Key::Group(_))),
@@ -814,11 +815,13 @@ fn the_toolbar_and_menu_offer_what_a_row_is_about() {
             .map(|group| group.into_iter().map(|e| e.label).collect::<Vec<_>>())
             .collect::<Vec<_>>()
     };
+    let sync = vec!["No sync", "Sync in layout", "Sync globally"];
     // One group: as TradingView's, with no clone or copy.
     assert_eq!(
         words(&rows[2], &[4, 3]),
         [
             vec!["Create a group of drawings", "Rename"],
+            sync.clone(),
             vec!["Lock", "Hide", "Delete"],
         ]
     );
@@ -827,6 +830,7 @@ fn the_toolbar_and_menu_offer_what_a_row_is_about() {
         words(&rows[1], &[5, 2]),
         [
             vec!["Create a group of drawings", "Duplicate", "Copy"],
+            sync,
             vec!["Lock", "Hide", "Delete"],
         ]
     );
@@ -932,7 +936,7 @@ fn the_chevron_and_buttons_work_inside_the_apps_side_panel() {
                 ..RawInput::default()
             };
             let mut out = ctx.run_ui(input, |ui| {
-                egui::Panel::right(egui::Id::new("tree"))
+                egui::Panel::right(egui::Id::unique("tree"))
                     .resizable(true)
                     .default_size(280.0)
                     .frame(egui::Frame::new())
@@ -1000,6 +1004,7 @@ impl Rig {
             delta: vec2(0.0, -points),
             phase: TouchPhase::Move,
             modifiers: Modifiers::NONE,
+            source: eframe::egui::MouseWheelSource::Unknown,
         }]);
         for _ in 0..40 {
             self.frame(Vec::new());

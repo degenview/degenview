@@ -9,7 +9,7 @@
 use super::Hyperliquid;
 use crate::candles::plan;
 use crate::error::ProviderError;
-use crate::paging::Paging;
+use crate::paging::{HistoryStart, Paging};
 use crate::venue::candles::{CandleRequest, CandleSource, Span, TAIL_LIMIT};
 use crate::venue::ticker::number;
 use degenview_market_core::exchange::Market;
@@ -27,6 +27,7 @@ const PAGING: Paging = Paging {
     page: 5_000,
     max_candles: 5_000,
     pause: Duration::ZERO,
+    history_start: HistoryStart::ShortPage,
 };
 
 /// Bars a window holds beyond those wanted, besides a sixteenth: Hyperliquid answers a flat
@@ -74,6 +75,10 @@ impl ThinMarkets {
 }
 
 impl CandleSource for Hyperliquid {
+    fn request_reach(&self) -> Option<usize> {
+        Some(PAGING.max_candles)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let CandleRequest {
             symbol,

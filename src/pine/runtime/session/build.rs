@@ -93,6 +93,19 @@ impl Session {
             }
         }
         let declared_builtins = declared_builtin_names(&program.statements);
+        // A library's functions are keyed `"<library>::<name>"`.
+        let builtin_named = functions
+            .keys()
+            .map(String::as_str)
+            .chain(
+                linkage
+                    .functions
+                    .keys()
+                    .map(|key| key.rsplit("::").next().unwrap_or(key)),
+            )
+            .filter(|name| crate::pine::compiler::symbol_catalog::is_function(name))
+            .map(str::to_owned)
+            .collect();
         // Over the script's types and the imported ones, which are keyed `"<library>::<Name>"` here
         // and on the objects built from them.
         let varip_fields: Vec<(String, Vec<String>)> = types
@@ -141,6 +154,7 @@ impl Session {
             limits,
             symbol,
             callables,
+            builtin_named,
             functions: functions
                 .into_iter()
                 .chain(linkage.functions.clone())

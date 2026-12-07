@@ -77,6 +77,7 @@ pub enum Icon {
     Percent,
     Gauge,
     GaugeHigh,
+    GraphicsCard,
     Sparkles,
     ClockArrow,
     Flame,
@@ -996,6 +997,17 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             let a = angle.to_radians();
             line(&[p(8.0, 9.0), p(8.0 + 4.3 * a.cos(), 9.0 + 4.3 * a.sin())]);
             circle(p(8.0, 9.0), 1.3, true);
+        }
+        // A processor die with its pins, and a core inside it.
+        Icon::GraphicsCard => {
+            closed(&[p(3.6, 3.6), p(12.4, 3.6), p(12.4, 12.4), p(3.6, 12.4)]);
+            circle(p(8.0, 8.0), 1.9, false);
+            for at in [6.2, 9.8] {
+                line(&[p(at, 1.2), p(at, 3.6)]);
+                line(&[p(at, 12.4), p(at, 14.8)]);
+                line(&[p(1.2, at), p(3.6, at)]);
+                line(&[p(12.4, at), p(14.8, at)]);
+            }
         }
         Icon::Sparkles => {
             sparkle(6.5, 9.5, 5.6);
@@ -2593,6 +2605,7 @@ mod tests {
             Percent,
             Gauge,
             GaugeHigh,
+            GraphicsCard,
             Sparkles,
             ClockArrow,
             Flame,
@@ -2823,6 +2836,7 @@ mod tests {
         }
         let icons = [
             Icon::AngleBrackets,
+            Icon::GraphicsCard,
             Icon::AlpacaMark,
             Icon::OandaMark,
             Icon::ArrowLeftRight,

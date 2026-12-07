@@ -54,7 +54,7 @@ pub(super) fn show(
     );
     spec.dismiss = tr!("Back");
     spec.cautious = true;
-    let outcome = dialog::show(ui.ctx(), Id::new("trade-confirm"), &spec, |ui| {
+    let outcome = dialog::show(ui.ctx(), Id::unique("trade-confirm"), &spec, |ui| {
         ui.add_space(14.0);
         for (name, value) in &lines {
             ui.horizontal(|ui| {

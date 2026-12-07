@@ -106,7 +106,7 @@ impl FrozenOutputs {
 
 /// Where a snapshot puts its parts, in points from the corner of the frame it is drawn in: what
 /// a caller needs to frame a picture of it, read the way [`ChartCard::paint_snapshot`] lays it out.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SnapshotGeometry {
     pub view: ViewGeometry,
     pub axis_width: f32,
@@ -285,7 +285,7 @@ impl ChartCard {
             IndicatorConfig::default()
         };
         let viewport = frame.viewport.as_ref().unwrap_or(&self.viewport);
-        let extent = self.extent_of(viewport, &outputs, line, bars.len(), frame.reserved);
+        let extent = self.extent_of(viewport, &outputs, line, (bars, chart_type), frame.reserved);
         let framing = Framing {
             viewport,
             extent: &extent,

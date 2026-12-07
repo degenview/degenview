@@ -52,7 +52,7 @@ pub fn icon_tabs<T: Copy + PartialEq>(
         let response = ui
             .interact(
                 segment,
-                ui.id().with(("segmented_tab", title)),
+                ui.scope_id().with(("segmented_tab", title)),
                 Sense::click(),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand);

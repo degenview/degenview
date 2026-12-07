@@ -37,7 +37,7 @@ pub const fn corners_wanted(rounded: bool, maximized: bool, fullscreen: bool) ->
 
 /// Queues the erase pass for the window being drawn, over everything else in it.
 pub fn erase(ctx: &egui::Context, radius_points: f32) {
-    let painter = ctx.layer_painter(LayerId::new(Order::Debug, Id::new("window-corners")));
+    let painter = ctx.layer_painter(LayerId::new(Order::Debug, Id::unique("window-corners")));
     painter.add(egui_wgpu::Callback::new_paint_callback(
         ctx.content_rect(),
         CornerErase { radius_points },

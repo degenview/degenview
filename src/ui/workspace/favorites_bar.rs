@@ -286,7 +286,7 @@ fn bar_body(
         let active = is_lit(item, input);
         let response = crate::ui::accessibility::selected_as(
             response,
-            egui::WidgetType::Button,
+            egui::Role::Button,
             label(item),
             active,
         );
@@ -392,7 +392,7 @@ mod tests {
 
     fn input(prefs: BarPrefs, active_tool: Tool) -> FavoritesBarInput<'static> {
         FavoritesBarInput {
-            id: Id::new("test-bar"),
+            id: Id::unique("test-bar"),
             items: &TOOLS,
             active_tool,
             cursor: CursorMode::Cross,
@@ -729,7 +729,7 @@ mod tests {
         /// Where the bar's area is now.
         fn bar_at(&self) -> Pos2 {
             self.ctx
-                .memory(|memory| memory.area_rect(Id::new("test-bar")))
+                .memory(|memory| memory.area_rect(Id::unique("test-bar")))
                 .expect("drawn")
                 .min
         }
@@ -806,7 +806,7 @@ mod tests {
         let mut rig = Rig::new();
         rig.settle(&shown);
         // A drag whose end was lost: left in memory with no button held.
-        keep_drag(&rig.ctx, Id::new("test-bar").with("drag"), at);
+        keep_drag(&rig.ctx, Id::unique("test-bar").with("drag"), at);
         let mut actions = Vec::new();
         for step in 1..=4 {
             let wander = at + vec2(40.0, 30.0) * step as f32;
@@ -977,7 +977,7 @@ mod tests {
         ] {
             let mut screen = Screen::new(vec2(700.0, 200.0));
             let input = FavoritesBarInput {
-                id: Id::new("gallery-bar"),
+                id: Id::unique("gallery-bar"),
                 items,
                 active_tool: active,
                 cursor: CursorMode::Dot,

@@ -139,11 +139,8 @@ pub fn show(
 
     // Saturation and brightness.
     let square = ui.interact(layout.square, id.with("square"), Sense::click_and_drag());
-    let square = accessibility::label_as(
-        square,
-        egui::WidgetType::Slider,
-        tr!("Saturation and brightness"),
-    );
+    let square =
+        accessibility::label_as(square, egui::Role::Slider, tr!("Saturation and brightness"));
     square.widget_info(|| {
         egui::WidgetInfo::slider(
             true,
@@ -365,7 +362,7 @@ fn strip(
     name: &str,
 ) -> Moved {
     let response = ui.interact(rect, id, Sense::click_and_drag());
-    let response = accessibility::label_as(response, egui::WidgetType::Slider, name);
+    let response = accessibility::label_as(response, egui::Role::Slider, name);
     let scale = match direction {
         Direction::OpaqueAtTop => 100.0,
         Direction::HueDown => 360.0,

@@ -80,7 +80,7 @@ fn top_holding_row(
     let response = ui
         .interact(
             row,
-            egui::Id::new(("portfolio-top-holding", &holding.asset.key)),
+            egui::Id::unique(("portfolio-top-holding", &holding.asset.key)),
             Sense::click(),
         )
         .on_hover_text(tr!("Shows this asset's transactions"))
@@ -167,5 +167,5 @@ fn top_holding_row(
         value = holding.current_value.map_or("—".to_owned(), |v| f.money(v)),
         share = f.percent(holding.allocation, 1),
     );
-    accessibility::label_as(response, egui::WidgetType::Button, spoken);
+    accessibility::label_as(response, egui::Role::Button, spoken);
 }

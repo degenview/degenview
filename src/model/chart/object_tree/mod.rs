@@ -14,6 +14,7 @@ use crate::model::PriceFormat;
 use crate::model::drawings::Drawing;
 use crate::model::drawings::filing::MAX_GROUP_DEPTH;
 use crate::model::drawings::groups::{self, Item, Node, Place};
+use crate::model::drawings::synced::Reach;
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::model::pine::instance::PineInstance;
 use crate::model::{BuiltIn, IndicatorConfig, IndicatorKey, Tool};
@@ -77,6 +78,8 @@ pub struct Row {
     pub locked: Option<bool>,
     /// The tool that drew a drawing, for its icon.
     pub tool: Option<Tool>,
+    /// How far a drawing, or the drawings of a group, are shared.
+    pub reach: Option<Reach>,
     /// On a heading, how many objects its section holds (before any filter).
     pub count: usize,
     /// How many groups the row is inside.
@@ -97,6 +100,7 @@ impl Row {
             shown: None,
             locked: None,
             tool: None,
+            reach: None,
             count: 0,
             depth: 0,
             height: 0,
@@ -299,6 +303,7 @@ impl Writer {
             shown: Some(!drawing.hidden()),
             locked: Some(drawing.locked()),
             tool: Some(tool),
+            reach: drawing.filing().and_then(|filing| filing.reach),
             depth,
             members: vec![drawing.id()],
             ..Row::plain(Key::Drawing(drawing.id()), label)
@@ -368,6 +373,8 @@ struct Held {
     locked: bool,
     /// How many groups one inside another.
     height: u8,
+    /// How far the furthest of them is shared: a group's are shared alike.
+    reach: Option<Reach>,
 }
 
 /// Appends the rows of `nodes` to `out`, each group's before what it holds.
@@ -378,6 +385,7 @@ fn drawing_rows(nodes: &[Node], writer: &Writer, depth: u8, out: &mut Vec<Row>) 
         shown: false,
         locked: true,
         height: 0,
+        reach: None,
     };
     for node in nodes {
         match node {
@@ -390,6 +398,7 @@ fn drawing_rows(nodes: &[Node], writer: &Writer, depth: u8, out: &mut Vec<Row>) 
                     held.members.extend(&row.members);
                     held.shown |= row.shown == Some(true);
                     held.locked &= row.locked == Some(true);
+                    held.reach = held.reach.max(row.reach);
                 }
                 out.push(row);
             }
@@ -406,6 +415,7 @@ fn drawing_rows(nodes: &[Node], writer: &Writer, depth: u8, out: &mut Vec<Row>) 
                 held.shown |= inner.shown;
                 held.locked &= inner.locked;
                 held.height = held.height.max(inner.height + 1);
+                held.reach = held.reach.max(inner.reach);
                 let header = &mut out[at];
                 // As on TradingView: hidden or locked only when all of it is.
                 header.shown = Some(inner.shown);
@@ -413,6 +423,7 @@ fn drawing_rows(nodes: &[Node], writer: &Writer, depth: u8, out: &mut Vec<Row>) 
                 header.count = inner.total;
                 header.height = inner.height + 1;
                 header.members = inner.members;
+                header.reach = inner.reach;
             }
         }
     }

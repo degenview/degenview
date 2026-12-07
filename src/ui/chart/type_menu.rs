@@ -27,7 +27,7 @@ pub fn menu(
 ) -> Option<ChartType> {
     let popup_id = egui::Popup::default_response_id(response);
     let open = egui::Popup::is_id_open(ui.ctx(), popup_id);
-    let query_id = Id::new(("chart-type-filter", chart_id));
+    let query_id = Id::unique(("chart-type-filter", chart_id));
     if !open {
         ui.data_mut(|data| data.remove::<String>(query_id));
     }
