@@ -479,6 +479,13 @@ impl ChartCard {
             axis.push((session.y, session.color, session.price.clone()));
         }
         for (y, fill, text) in spread(axis, half, plot, last_price_tag) {
+            let tag = price_text::axis_tag(
+                axis_painter,
+                (plot.right(), rect.right()),
+                (y - half, y + half),
+                &[&text],
+                &style.price_font(),
+            );
             // "Pre" or "Post" beside the session's tag, wherever it was placed.
             if let Some(session) = session
                 .as_ref()
@@ -488,16 +495,12 @@ impl ChartCard {
                 let name =
                     axis_painter.layout_no_wrap(session.name.to_owned(), style.price_font(), ink);
                 let chip = Rect::from_min_max(
-                    Pos2::new(plot.right() - name.size().x - 7.0, y - half),
-                    Pos2::new(plot.right() + 1.0, y + half),
+                    Pos2::new(tag.left() - name.size().x - 10.0, y - half),
+                    Pos2::new(tag.left() - 2.0, y + half),
                 );
                 axis_painter.rect_filled(chip, 3.0, fill);
                 axis_painter.galley(chip.center() - name.size() / 2.0, name, ink);
             }
-            let tag = Rect::from_min_max(
-                Pos2::new(plot.right() + 3.0, y - half),
-                Pos2::new(rect.right() - 3.0, y + half),
-            );
             axis_painter.rect_filled(tag, 3.0, fill);
             price_text::paint(
                 axis_painter,

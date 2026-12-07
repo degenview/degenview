@@ -432,3 +432,15 @@ fn an_extended_price_far_from_the_candles_is_still_drawn() {
         "the range makes room for the price"
     );
 }
+
+/// Prices around 0.1 to 0.17, whose range ends under 0.1 while every label is at or above it: the
+/// labels are written like the fixture's hundreds (five digits and a point), and only a price under
+/// the lowest of them takes one more place.
+const ENDS_UNDER_A_DECADE: f64 = 0.000_6;
+
+#[test]
+fn the_axis_is_as_wide_as_what_stays_on_it_not_what_the_crosshair_could_read() {
+    let hundreds = plot_right_of(&mut daily(1.0, false));
+    let small = plot_right_of(&mut daily(ENDS_UNDER_A_DECADE, false));
+    assert_eq!(small, hundreds, "both read five digits and a point");
+}

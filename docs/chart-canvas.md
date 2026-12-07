@@ -136,12 +136,14 @@ opacity. Every row writes straight into the chart, which repaints at once.
   before the default moved keeps the size it stored. The size drives both axes (the time axis is
   one point smaller), the price axis' width, the time axis' height, the price tag height and the
   label spacing, so the geometry follows the font. It does not touch menus or Pine tables.
-  The price axis is as wide as the widest label it paints now (grid ticks, the tags' prices and
-  every script pane's ticks, measured by `ChartCard::body` before the plot is laid out), plus a
+  The price axis is as wide as the widest label that stays on it (grid ticks, the last price's and
+  compared lines' tags and every script pane's ticks, measured by `ChartCard::body` before the plot is laid out), plus a
   margin, rounded up to 4 pt (`canvas::axis_width`) and never under 44 pt scaled by the text size. Inter's digits differ in width, so every width and tick
   spacing is measured with each digit written as the widest (`price_text::widest_digits`): it depends
   on a label's shape, not its digits, and a live price does not move the plot. The countdown is not
-  measured at all (see [the countdown](#countdown-to-bar-close)).
+  measured at all (see [the countdown](#countdown-to-bar-close)), and neither is what the crosshair
+  could read: a tag longer than the axis holds reaches left over the plot (`price_text::axis_tag`,
+  shared by every tag on the axis).
   Only the visible range counts, so an old high out of view does not widen it. The width changes
   by a step when the range crosses a digit boundary. The 44 pt floor and the 4 pt step are
   inferred, not taken from TradingView.

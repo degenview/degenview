@@ -297,13 +297,11 @@ impl ChartCard {
                 for (price, bold) in prices.iter().zip(&bold) {
                     widest = widest.max(measure_as(&scale.tick_label(format, *price, step), *bold));
                 }
-                // The tags: the range's ends bound the crosshair's price, and the last closes
-                // sit in the range or off it, but are written in full wherever they are.
-                let tagged = [scale.minimum, scale.maximum]
-                    .into_iter()
-                    .chain(bars.last().map(|bar| bar.close))
-                    .chain(candles.last().map(|bar| bar.close));
-                for price in tagged {
+                // The tags that stay: the last closes, in the range or off it, written in full
+                // wherever they are. What follows the pointer takes the room it needs when it
+                // is drawn (`price_text::axis_tag`).
+                let tagged = bars.last().into_iter().chain(candles.last());
+                for price in tagged.map(|bar| bar.close) {
                     widest = widest.max(measure(&scale.tag_label(format, price)));
                 }
                 // And the last values of the lines compared on this scale, which read as a price
@@ -322,20 +320,6 @@ impl ChartCard {
                         style,
                     ) {
                         widest = widest.max(measure_as(&label, bold));
-                    }
-                    // The crosshair's tag has more places than a tick, and is longest at an end of
-                    // the range. Only widths matter, so the provisional plot serves.
-                    if let Some(scale) = readable_pane_scale(
-                        pine,
-                        view.visible,
-                        &bars[view.start..view.end],
-                        provisional,
-                        *pane_rect,
-                        view.slot_width,
-                    ) {
-                        for value in [scale.minimum, scale.maximum] {
-                            widest = widest.max(measure(&pane_tag_label(pine, &scale, value)));
-                        }
                     }
                 }
             }

@@ -7,9 +7,6 @@ use crate::i18n::tr_c;
 use crate::ui::chart::series::snap_column;
 use degenview_market_core::market::bucket::Grid;
 
-/// The least room left and right of a price tag's text.
-const TAG_PADDING: f32 = 4.0;
-
 impl ChartCard {
     /// The price labels and the grid lines behind the series. One tick list serves both, so a
     /// line is always on its label; the vertical lines stand on the time axis' own ticks. The
@@ -440,17 +437,14 @@ impl ChartCard {
                 )
             })
             .collect();
-        let font = style.price_font();
-        // Measured by the rows' shapes, so the tag's edge holds still as the digits change.
-        let width = laid_out.iter().fold(0.0f32, |widest, (_, _, row)| {
-            let shape = price_text::widest_digits(painter, row, &font);
-            let measured = price_text::PriceText::new(painter, &shape, font.clone(), ink);
-            widest.max(measured.size().x)
-        });
-        // The axis is only as wide as its prices: a longer row (a countdown of hours) takes the
-        // tag left over the plot instead of widening it.
-        let left = (plot.right() + 3.0).min(rect.right() - 3.0 - width - 2.0 * TAG_PADDING);
-        let tag = Rect::from_min_max(Pos2::new(left, top), Pos2::new(rect.right() - 3.0, bottom));
+        let lines: Vec<&str> = laid_out.iter().map(|(_, _, line)| line.as_str()).collect();
+        let tag = price_text::axis_tag(
+            painter,
+            (plot.right(), rect.right()),
+            (top, bottom),
+            &lines,
+            &style.price_font(),
+        );
         painter.rect_filled(tag, 3.0, color);
         let shown = laid_out
             .iter()
