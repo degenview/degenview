@@ -5,7 +5,6 @@
 
 use crate::host::sync::{SyncHost, SyncView};
 use crate::model::setup::{StepKey, StepSet};
-use crate::model::tradingview::library::Contents;
 use crate::platform;
 use crate::service::fundamentals;
 use crate::service::keychain::api_keys;
@@ -33,8 +32,6 @@ pub struct Survey {
     /// The steps whose key or address the environment gives. They stay set up whatever the
     /// Keychain says, so they are kept apart from the ones a person typed in.
     pub from_env: StepSet,
-    /// What TradingView's app holds, when there is something to bring over.
-    pub tradingview: Option<Contents>,
 }
 
 impl Survey {
@@ -42,17 +39,28 @@ impl Survey {
     /// nothing set up. The sheet opened by hand shows this much while the look runs.
     pub fn provisional() -> Self {
         Self {
-            available: available(platform::has_icloud_sync(), None),
+            available: available(platform::has_icloud_sync(), false),
             ..Self::default()
         }
     }
 
-    /// Looks at this computer. Blocks on the Keychain, the folders TradingView keeps its data in and
-    /// the store, so it runs on a worker. The store is locked only while it is read.
+    /// Looks at this computer. Blocks on the Keychain and the store, so it runs on a worker. The
+    /// store is locked only while it is read. Of TradingView it asks only whether the app is here
+    /// (`tradingview::installed`, a folder that exists): its data is read when the person chooses
+    /// to import, never before.
     pub fn look(store: &SharedStore, sync: &SyncHost) -> Self {
-        let tradingview = tradingview::discover()
-            .map(|library| library.contents())
-            .filter(|found| !found.is_empty());
+        Self::look_with(store, sync, tradingview::installed)
+    }
+
+    /// [`Survey::look`] with the answer to "is TradingView's app on this computer" given. It is
+    /// the survey's only way into TradingView: a test passes its own, and nothing here can read
+    /// the app's data.
+    pub fn look_with(
+        store: &SharedStore,
+        sync: &SyncHost,
+        tradingview_installed: impl FnOnce() -> bool,
+    ) -> Self {
+        let tradingview_installed = tradingview_installed();
         let mut done = StepSet::new();
         let mut from_env = StepSet::new();
         for (step, source) in KEY_STEPS {
@@ -86,22 +94,21 @@ impl Survey {
             done.insert(StepKey::Sync);
         }
         Self {
-            available: available(platform::has_icloud_sync(), tradingview.as_ref()),
+            available: available(platform::has_icloud_sync(), tradingview_installed),
             done,
             from_env,
-            tradingview,
         }
     }
 }
 
 /// The steps a computer has: iCloud Sync only where there is any, the TradingView import only when
-/// the app's data holds something to bring over. Everything else is on every computer.
-fn available(icloud_sync: bool, tradingview: Option<&Contents>) -> Vec<StepKey> {
+/// the TradingView app is on this computer. Everything else is on every computer.
+fn available(icloud_sync: bool, tradingview_installed: bool) -> Vec<StepKey> {
     StepKey::ORDER
         .into_iter()
         .filter(|step| match step {
             StepKey::Sync => icloud_sync,
-            StepKey::TradingView => tradingview.is_some_and(|found| !found.is_empty()),
+            StepKey::TradingView => tradingview_installed,
             _ => true,
         })
         .collect()
@@ -144,13 +151,6 @@ mod tests {
     use crate::store::Store;
     use std::sync::{Arc, Mutex};
 
-    fn found() -> Contents {
-        Contents {
-            layouts: vec!["Main".into()],
-            ..Contents::default()
-        }
-    }
-
     fn view(prompt: Option<SyncPrompt>) -> SyncView {
         let mut view = SyncView::initial(None);
         view.prompt = prompt;
@@ -165,27 +165,20 @@ mod tests {
     }
 
     #[test]
-    fn sync_is_a_step_only_where_there_is_sync_and_the_import_only_with_something_to_bring() {
+    fn sync_is_a_step_only_where_there_is_sync_and_the_import_only_with_the_app_here() {
         let everything = StepKey::ORDER.to_vec();
-        assert_eq!(available(true, Some(&found())), everything);
+        assert_eq!(available(true, true), everything);
 
-        let no_sync = available(false, Some(&found()));
+        let no_sync = available(false, true);
         assert!(!no_sync.contains(&StepKey::Sync));
         assert!(no_sync.contains(&StepKey::TradingView));
 
-        let nothing_found = available(true, None);
-        assert!(!nothing_found.contains(&StepKey::TradingView));
-        assert!(nothing_found.contains(&StepKey::Sync));
-        // Counts without a name are not something to bring over.
-        let nameless = Contents {
-            drawings: 3,
-            ..Contents::default()
-        };
-        assert!(!available(true, Some(&nameless)).contains(&StepKey::TradingView));
+        let no_app = available(true, false);
+        assert!(!no_app.contains(&StepKey::TradingView));
+        assert!(no_app.contains(&StepKey::Sync));
 
-        let order = available(true, Some(&found()));
         assert_eq!(
-            order.last(),
+            available(true, true).last(),
             Some(&StepKey::TradingView),
             "the import is last"
         );
@@ -194,7 +187,7 @@ mod tests {
     #[test]
     fn what_a_build_can_know_before_the_look_has_no_import_and_nothing_set_up() {
         let provisional = Survey::provisional();
-        assert!(provisional.done.is_empty() && provisional.tradingview.is_none());
+        assert!(provisional.done.is_empty());
         assert!(!provisional.available.contains(&StepKey::TradingView));
         assert!(provisional.available.contains(&StepKey::Alpaca));
         assert_eq!(
@@ -262,7 +255,7 @@ mod tests {
             std::env::temp_dir().join("degenview-host-setup-survey"),
             Arc::new(|| {}),
         );
-        let before = Survey::look(&store, &sync);
+        let before = Survey::look_with(&store, &sync, || false);
         assert!(!before.done.contains(&StepKey::SecEdgar));
         assert!(!before.done.contains(&StepKey::Sync));
         assert!(!before.available.is_empty());
@@ -270,11 +263,47 @@ mod tests {
         lock(&store)
             .set_setting(fundamentals::CONTACT_KEY, &"me@example.com")
             .expect("saved");
-        let after = Survey::look(&store, &sync);
+        let after = Survey::look_with(&store, &sync, || false);
         assert!(after.done.contains(&StepKey::SecEdgar));
         assert!(
             !after.from_env.contains(&StepKey::SecEdgar),
             "typed in, not from the environment"
         );
+    }
+
+    #[test]
+    fn the_look_asks_whether_the_app_is_here_and_nothing_of_its_data() {
+        let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("a store")));
+        let sync = SyncHost::new(
+            store.clone(),
+            None,
+            None,
+            std::env::temp_dir().join("degenview-host-setup-survey-probe"),
+            Arc::new(|| {}),
+        );
+        let asked = std::cell::Cell::new(0);
+        let here = Survey::look_with(&store, &sync, || {
+            asked.set(asked.get() + 1);
+            true
+        });
+        assert_eq!(asked.get(), 1, "one existence check");
+        assert!(here.available.contains(&StepKey::TradingView));
+        let away = Survey::look_with(&store, &sync, || false);
+        assert!(!away.available.contains(&StepKey::TradingView));
+    }
+
+    /// The survey runs at every launch, unasked. The only thing of TradingView's service it may
+    /// name is the existence check; reading the app's data (`scan`, the cache) is for after a click.
+    #[test]
+    fn the_survey_names_nothing_of_the_service_but_the_existence_check() {
+        let source = include_str!("survey.rs");
+        let code = &source[..source.find("#[cfg(test)]").expect("tests follow")];
+        let uses: Vec<&str> = code
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("//"))
+            .filter(|line| line.contains("tradingview::"))
+            .collect();
+        assert_eq!(uses.len(), 1, "{uses:?}");
+        assert!(uses[0].contains("tradingview::installed"), "{uses:?}");
     }
 }

@@ -1,9 +1,7 @@
 //! Pictures of the Setup Assistant for a person to look at, run by hand:
 //! `DEGENVIEW_GALLERY_DIR=<dir> cargo test -p degenview --lib gallery_of_the_setup_assistant -- --ignored`.
 
-use super::tests::{
-    ALL, Fixture, SMALLEST, WINDOW, contents, done_steps, every_page, plan_at, view,
-};
+use super::tests::{ALL, Fixture, SMALLEST, WINDOW, done_steps, every_page, plan_at, view};
 use super::*;
 use crate::model::setup::{Occasion, Page, StepKey};
 use crate::ui::render_tests::{Screen, gallery_dir};
@@ -69,8 +67,7 @@ fn gallery_of_the_setup_assistant() {
                     continue;
                 }
                 let fixture = Fixture::new();
-                let found = contents();
-                let setup = view(&fixture, plan, done, Some(&found), *looking);
+                let setup = view(&fixture, plan, done, *looking);
                 let mut forms = KeyForms::default();
                 let mut screen = Screen::new(*size);
                 egui_extras::install_image_loaders(&screen.ctx);

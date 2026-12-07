@@ -265,10 +265,6 @@ impl SetupAssistant {
                 plan: &session.plan,
                 done: &done,
                 looking: session.survey.is_none(),
-                tradingview: session
-                    .survey
-                    .as_ref()
-                    .and_then(|survey| survey.tradingview.as_ref()),
                 inputs: &inputs,
                 sync: &self.sync,
                 sync_view: &sync_view,

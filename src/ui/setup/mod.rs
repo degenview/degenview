@@ -23,7 +23,6 @@ mod tests;
 use crate::host::sync::{SyncHost, SyncView};
 use crate::i18n::tr;
 use crate::model::setup::{Occasion, Page, Plan, StepKey, StepSet};
-use crate::model::tradingview::library::Contents;
 use crate::ui::kit::{self, focus, scroll, sheet};
 use crate::ui::settings::forms::{FormAction, FormInputs, KeyForms};
 use crate::ui::theme;
@@ -68,8 +67,6 @@ pub struct SetupView<'a> {
     pub done: &'a StepSet,
     /// A survey is still running (the assistant was opened by hand): the welcome waits for it.
     pub looking: bool,
-    /// What TradingView's app holds; `None` while it is being read.
-    pub tradingview: Option<&'a Contents>,
     pub inputs: &'a FormInputs,
     pub sync: &'a SyncHost,
     pub sync_view: &'a SyncView,
@@ -204,11 +201,7 @@ fn buttons(view: &SetupView) -> (Option<Button>, Vec<Button>) {
         Page::Step(StepKey::TradingView) => (
             back,
             vec![
-                Button::main(
-                    tr!("Choose What to Import"),
-                    SetupAction::Import,
-                    view.tradingview.is_some(),
-                ),
+                Button::main(tr!("Choose What to Import"), SetupAction::Import, true),
                 Button::quiet(tr!("Not Now"), SetupAction::Next),
             ],
         ),
@@ -596,7 +589,7 @@ fn page_content(
 ) {
     match view.plan.page() {
         Page::Welcome => welcome_page::show(ui, id, view, ring, actions),
-        Page::Step(StepKey::TradingView) => step_page::tradingview(ui, view.tradingview),
+        Page::Step(StepKey::TradingView) => step_page::tradingview(ui),
         Page::Step(step) => step_page::show(ui, step, view, forms, actions),
         Page::Finish => finish_page::show(ui, id, view, ring, actions),
     }

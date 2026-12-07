@@ -66,7 +66,7 @@ over, which is best done once the rest is ready.
 | CoinMarketCap | `coinmarketcap` | CoinMarketCap | Everywhere | Same, for CoinMarketCap |
 | SEC EDGAR | `sec-edgar` | SEC EDGAR | Everywhere | A contact address is saved, or the environment gives one |
 | iCloud Sync | `icloud-sync` | iCloud Sync | Only builds with iCloud Sync (`platform::has_icloud_sync`) | The switch is on and no consent prompt waits |
-| TradingView | `tradingview` | none | Only when `tradingview::discover` finds layouts, watchlists, scripts or drawings | Never (an action) |
+| TradingView | `tradingview` | none | Only when the TradingView app is on this computer (`tradingview::installed`: its data folder exists; nothing in it is read) | Never (an action) |
 
 **The keys are stable. Never rename one and never reuse one**, even for a step that is removed: an
 old string in someone's `setup.seen` would mark a new step as seen. `StepKey::parse` reads them
@@ -81,10 +81,11 @@ like any other name. Pine Studio and Settings ▸ AI Assistant carry their own s
 Two things answer "is this set up", for two different moments.
 
 **The survey** (`host::setup::Survey::look`) runs once on a worker (`work_queue::SNAPSHOTS`) when
-the app starts and when the assistant is opened by hand. It may block: it asks the Keychain, scans
-TradingView's folders and reads the store. It returns which steps are available, which are done,
-which of those come from the environment (`from_env`) and what TradingView holds (`Contents`, names
-and counts only).
+the app starts and when the assistant is opened by hand. It may block: it asks the Keychain and reads the store, and checks that TradingView's data folder exists
+(`tradingview::installed`, one metadata check: no file opened, no folder listed, because antivirus
+software flags an app that reads another app's cache at launch; the data is read only after the
+person chooses to import). It returns which steps are available, which are done and which of those
+come from the environment (`from_env`).
 
 **`done_now`** runs on every frame while the sheet is open and answers from what the app already
 knows. Nothing in it waits on the Keychain, the database or the network, so a key saved on the page
@@ -95,7 +96,7 @@ on screen turns its progress capsule green on the next frame.
 | Alpaca, Oanda, Tiingo, CoinMarketCap | `api_keys::sample_key(source)`, which may ask the Keychain | `api_keys::key_stamp(source)`, an atomic | `api_keys::from_environment(source)`; the step is in `from_env` and stays done |
 | SEC EDGAR | The `sec.contact` setting | `FormInputs::sec_contact`, the saved address as the forms read it | `fundamentals::contact_in_environment()` |
 | iCloud Sync | `store.sync_enabled()` and no pending prompt | `store.sync_enabled()` kept in a `ChangeCached` until the database changes, and `SyncView::prompt` | none |
-| TradingView | `tradingview::discover()` is non-empty (decides availability, not done) | never done | none |
+| TradingView | `tradingview::installed()`: the data folder exists, nothing read (decides availability, not done) | never done | none |
 
 A key the app has not been asked about yet counts as not saved in `done_now`; the survey asked, and a key saved or used since is known.
 
@@ -184,9 +185,10 @@ A page arrives with a 0.18 s fade and a 12 point slide in the direction of trave
   6. **the Settings page's own form piece**, drawn from the shared forms (`api_keys::credentials`,
      `sec_edgar::contact_section`, `sync::setup`). The link to get a key is the button under the
      steps, so the form has no "Get API Key" of its own.
-- **TradingView step**: the import welcome's moving picture, the cards of what was found
-  (`ui::tradingview::welcome::found_cards`) and the promises. Its main button, Choose What to
-  Import, ends the assistant and returns the outcome.
+- **TradingView step**: the import welcome's moving picture, a card of the three kinds that come
+  over with no counts (nothing has been read), a line saying the data is read only when the person
+  chooses to import, and the promises. Its main button, Choose What to Import, ends the assistant
+  and returns the outcome; the import then reads, behind its own waiting page.
 - **Summary** (`finish_page`): a green check, "You're All Set" and one row per step: Set up,
   Skipped or (for the import) Not now. A row that is not set up can be clicked. Under the headline,
   `platform::setup_again_hint` says where to come back to it.

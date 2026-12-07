@@ -5215,6 +5215,10 @@ msgstr ""
 msgid "DegenView on GitHub"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "DegenView reads TradingView’s data only when you choose to import."
+msgstr ""
+
 #: src/ui/settings/sec_edgar.rs
 msgid "DegenView sends this to sec.gov with each request, and nowhere else."
 msgstr ""
@@ -9221,6 +9225,10 @@ msgstr ""
 #: src/ui/workspace/empty_state/tabs.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Layouts"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Layouts and drawings"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -13746,7 +13754,6 @@ msgstr[1] ""
 msgid "Read {name}'s instructions"
 msgstr ""
 
-#: src/ui/setup/step_page.rs
 #: src/ui/tradingview/result.rs
 #: src/ui/tradingview/welcome/mod.rs
 msgid "Reading TradingView’s data…"
@@ -15291,6 +15298,7 @@ msgstr ""
 #: src/ui/alert/center.rs
 #: src/ui/chart/settings/mod.rs
 #: src/ui/chart/settings/scripts/mod.rs
+#: src/ui/setup/words.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Scripts"
 msgstr ""
@@ -17419,6 +17427,10 @@ msgstr ""
 msgid ""
 "The Keychain key was replaced but the saved MCP state could not be cleared. "
 "Choose Reset MCP Access again."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "The Pine scripts you wrote, saved to your script library."
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -20261,6 +20273,7 @@ msgid "Watchlist: {title}"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/setup/words.rs
 #: src/ui/tradingview/choose/cards.rs
 #: src/ui/tradingview/done.rs
 #: src/ui/tradingview/preview/mod.rs
@@ -20779,6 +20792,10 @@ msgstr ""
 msgid "Your changes will be lost if you switch layouts without saving."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Your chart grids, with the markets, timeframes and drawings on them."
+msgstr ""
+
 #: src/ui/settings/sec_edgar.rs
 msgid "Your contact address"
 msgstr ""
@@ -20788,6 +20805,10 @@ msgid ""
 "Your data is stored in your private iCloud storage for DegenView, tied to your"
 " Apple Account. Pine scripts are synced as written, so remove any secrets you "
 "pasted into them."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Your lists and their sections, matched to markets here."
 msgstr ""
 
 #: src/ui/settings/sync.rs

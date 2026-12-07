@@ -163,3 +163,31 @@ pub fn welcome_subtitle(occasion: Occasion) -> &'static str {
         }
     }
 }
+
+/// What the import brings over, kind by kind, for the TradingView step: an icon, a name and a line
+/// on what it holds. Without numbers, because nothing of TradingView's data is read before the
+/// person chooses to import.
+pub fn import_kinds() -> [(Icon, &'static str, &'static str); 3] {
+    [
+        (
+            Icon::BarChart,
+            tr!("Layouts and drawings"),
+            tr!("Your chart grids, with the markets, timeframes and drawings on them."),
+        ),
+        (
+            Icon::List,
+            tr!("Watchlists"),
+            tr!("Your lists and their sections, matched to markets here."),
+        ),
+        (
+            Icon::Code,
+            tr!("Scripts"),
+            tr!("The Pine scripts you wrote, saved to your script library."),
+        ),
+    ]
+}
+
+/// Said under the kinds: when the app looks into TradingView's data.
+pub fn import_reads_on_choice() -> &'static str {
+    tr!("DegenView reads TradingView’s data only when you choose to import.")
+}

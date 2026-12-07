@@ -3,7 +3,8 @@
 //! Settings shows. The how-to comes first so the person reads where the key comes from before
 //! being asked for it; Settings keeps its form first.
 //! The TradingView step is the import's welcome instead: its moving picture is the page's header,
-//! and this draws the rest.
+//! and this draws the rest. It shows no counts: nothing of TradingView's data is read before the
+//! person chooses to import.
 
 use super::{SetupAction, SetupView, words};
 use crate::i18n::{tr, tr_c};
@@ -14,7 +15,6 @@ use crate::ui::settings::forms::{FormAction, KeyForms};
 use crate::ui::settings::window::{card, section};
 use crate::ui::settings::{api_keys, art, sec_edgar, sync};
 use crate::ui::theme;
-use crate::ui::tradingview::welcome;
 use eframe::egui::{self, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, vec2};
 
 /// The Settings picture's card starts this far left of its box so it lines up with the body's left
@@ -34,6 +34,10 @@ const AFTER_REASON: f32 = 18.0;
 const CHIP_GAP: f32 = 6.0;
 const BENEFIT_ICON: f32 = 14.0;
 const BENEFIT_GAP: f32 = 10.0;
+/// The icon of a kind the import brings over, the gap after it, and between two kinds.
+const KIND_ICON: f32 = 18.0;
+const KIND_ICON_GAP: f32 = 12.0;
+const KIND_GAP: f32 = 12.0;
 
 /// The page of a step that is a setting. `done` is whether it is set up now.
 pub fn show(
@@ -175,9 +179,10 @@ fn form(
     }
 }
 
-/// The TradingView step's page under its picture: what the import is, what was found, and what it
-/// promises. `found` is `None` while the app's data is still being read.
-pub fn tradingview(ui: &mut Ui, found: Option<&crate::model::tradingview::library::Contents>) {
+/// The TradingView step's page under its picture: what the import is, what comes over, and what it
+/// promises. Nothing of TradingView's data has been read yet, so it says what the import covers
+/// in general, never what was found: the data is read after the person chooses to import.
+pub fn tradingview(ui: &mut Ui) {
     ui.spacing_mut().item_spacing = vec2(8.0, 0.0);
     centered(
         ui,
@@ -189,21 +194,30 @@ pub fn tradingview(ui: &mut Ui, found: Option<&crate::model::tradingview::librar
     ui.add_space(6.0);
     centered(
         ui,
-        if found.is_some() {
-            words::why(StepKey::TradingView)
-        } else {
-            tr!("Reading TradingView\u{2019}s data\u{2026}")
-        },
+        words::why(StepKey::TradingView),
         size::BODY,
         REGULAR,
         theme::text_secondary(),
     );
     ui.add_space(18.0);
-    match found {
-        Some(found) => welcome::found_cards(ui, found),
-        None => welcome::waiting(ui),
-    }
-    ui.add_space(18.0);
+    card(ui, |ui| {
+        let rows = words::import_kinds();
+        for (index, (icon, title, detail)) in rows.into_iter().enumerate() {
+            if index > 0 {
+                ui.add_space(KIND_GAP);
+            }
+            kind_row(ui, icon, title, detail);
+        }
+    });
+    ui.add_space(14.0);
+    centered(
+        ui,
+        words::import_reads_on_choice(),
+        size::CAPTION,
+        REGULAR,
+        theme::text_tertiary(),
+    );
+    ui.add_space(14.0);
     kit::promises(
         ui,
         &[
@@ -212,6 +226,41 @@ pub fn tradingview(ui: &mut Ui, found: Option<&crate::model::tradingview::librar
             (Icon::CheckCircle, tr!("Nothing replaced")),
         ],
     );
+}
+
+/// One kind the import brings over: a bare icon, its name and a line on what it holds.
+fn kind_row(ui: &mut Ui, icon: Icon, title: &str, detail: &str) {
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = KIND_ICON_GAP;
+        let (mark, _) = ui.allocate_exact_size(vec2(KIND_ICON, KIND_ICON + 2.0), Sense::hover());
+        icons::paint(
+            ui.painter(),
+            Rect::from_center_size(mark.center(), Vec2::splat(KIND_ICON)),
+            icon,
+            theme::text_secondary(),
+        );
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.add(
+                egui::Label::new(kit::text(
+                    title,
+                    size::BODY,
+                    SEMIBOLD,
+                    theme::text_primary(),
+                ))
+                .wrap(),
+            );
+            ui.add(
+                egui::Label::new(kit::text(
+                    detail,
+                    size::CAPTION,
+                    REGULAR,
+                    theme::text_secondary(),
+                ))
+                .wrap(),
+            );
+        });
+    });
 }
 
 /// Wrapped text centred in the page.

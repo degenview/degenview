@@ -1,7 +1,6 @@
 use super::*;
 use crate::host::sync::{SyncHost, SyncView};
 use crate::model::setup::{Occasion, Page, Plan, StepKey, StepSet};
-use crate::model::tradingview::library::Contents;
 use crate::ui::accessibility::AccessNodes;
 use crate::ui::kit::focus::testing::key;
 use crate::ui::render_tests::{Clicker, Screen};
@@ -58,17 +57,6 @@ pub(super) fn plan_at(occasion: Occasion, steps: &[StepKey], page: Page) -> Plan
     plan
 }
 
-pub(super) fn contents() -> Contents {
-    Contents {
-        layouts: vec!["Scalping desk".into(), "Macro weekly".into()],
-        drawings: 34,
-        watchlists: vec!["Majors".into()],
-        markets: 128,
-        scripts: vec!["Trend filter".into()],
-        lines: 212,
-    }
-}
-
 pub(super) fn done_steps(steps: &[StepKey]) -> StepSet {
     steps.iter().copied().collect()
 }
@@ -78,14 +66,12 @@ pub(super) fn view<'a>(
     fixture: &'a Fixture,
     plan: &'a Plan,
     done: &'a StepSet,
-    found: Option<&'a Contents>,
     looking: bool,
 ) -> SetupView<'a> {
     SetupView {
         plan,
         done,
         looking,
-        tradingview: found,
         inputs: &fixture.inputs,
         sync: &fixture.sync,
         sync_view: &fixture.sync_view,
@@ -102,7 +88,6 @@ struct Scene {
     forms: KeyForms,
     plan: Plan,
     done: StepSet,
-    found: Option<Contents>,
     looking: bool,
     asked: RefCell<Vec<SetupAction>>,
 }
@@ -117,7 +102,6 @@ impl Scene {
             forms: KeyForms::default(),
             plan,
             done: StepSet::new(),
-            found: Some(contents()),
             looking: false,
             asked: RefCell::new(Vec::new()),
         }
@@ -125,13 +109,7 @@ impl Scene {
 
     fn frame(&mut self, events: Vec<Event>) {
         let mut body = |ui: &mut Ui| {
-            let setup = view(
-                &self.fixture,
-                &self.plan,
-                &self.done,
-                self.found.as_ref(),
-                self.looking,
-            );
+            let setup = view(&self.fixture, &self.plan, &self.done, self.looking);
             let actions = show(ui.ctx(), &setup, &mut self.forms);
             self.asked.borrow_mut().extend(actions);
         };
@@ -149,13 +127,7 @@ impl Scene {
 
     fn click(&mut self, name: &str) {
         let mut body = |ui: &mut Ui| {
-            let setup = view(
-                &self.fixture,
-                &self.plan,
-                &self.done,
-                self.found.as_ref(),
-                self.looking,
-            );
+            let setup = view(&self.fixture, &self.plan, &self.done, self.looking);
             let actions = show(ui.ctx(), &setup, &mut self.forms);
             self.asked.borrow_mut().extend(actions);
         };
@@ -165,13 +137,7 @@ impl Scene {
     /// Clicks the text `shown`: a row of a list, which has no name apart from its capsule's.
     fn click_text(&mut self, shown: &str) {
         let mut body = |ui: &mut Ui| {
-            let setup = view(
-                &self.fixture,
-                &self.plan,
-                &self.done,
-                self.found.as_ref(),
-                self.looking,
-            );
+            let setup = view(&self.fixture, &self.plan, &self.done, self.looking);
             let actions = show(ui.ctx(), &setup, &mut self.forms);
             self.asked.borrow_mut().extend(actions);
         };
@@ -335,37 +301,30 @@ fn one_new_step_is_a_single_question() {
 
 #[test]
 fn the_main_button_waits_for_what_it_needs() {
-    let found = contents();
     let fixture = Fixture::new();
     let none = StepSet::new();
     let plan = plan_at(Occasion::First, &ALL, Page::Welcome);
     assert_eq!(
-        main_action(&view(&fixture, &plan, &none, None, true)),
+        main_action(&view(&fixture, &plan, &none, true)),
         None,
         "still looking"
     );
     assert_eq!(
-        main_action(&view(&fixture, &plan, &none, None, false)),
+        main_action(&view(&fixture, &plan, &none, false)),
         Some(SetupAction::Next)
     );
     let import = plan_at(Occasion::First, &ALL, Page::Step(StepKey::TradingView));
     assert_eq!(
-        main_action(&view(&fixture, &import, &none, None, false)),
-        None
-    );
-    assert_eq!(
-        main_action(&view(&fixture, &import, &none, Some(&found), false)),
-        Some(SetupAction::Import)
+        main_action(&view(&fixture, &import, &none, false)),
+        Some(SetupAction::Import),
+        "nothing is read first: there is nothing to wait for"
     );
     // A step that is not set up has no main button: Return does not choose Skip for anyone.
     let step = plan_at(Occasion::First, &ALL, Page::Step(StepKey::Alpaca));
-    assert_eq!(
-        main_action(&view(&fixture, &step, &none, None, false)),
-        None
-    );
+    assert_eq!(main_action(&view(&fixture, &step, &none, false)), None);
     let set_up = done_steps(&[StepKey::Alpaca]);
     assert_eq!(
-        main_action(&view(&fixture, &step, &set_up, None, false)),
+        main_action(&view(&fixture, &step, &set_up, false)),
         Some(SetupAction::Next)
     );
 }
@@ -375,7 +334,7 @@ fn continue_replaces_skip_when_the_step_is_set_up() {
     let fixture = Fixture::new();
     let plan = plan_at(Occasion::First, &ALL, Page::Step(StepKey::Tiingo));
     let looks = |done: &StepSet| {
-        let (_, trailing) = buttons(&view(&fixture, &plan, done, None, false));
+        let (_, trailing) = buttons(&view(&fixture, &plan, done, false));
         trailing
             .iter()
             .map(|button| (button.label, button.prominent))
@@ -647,13 +606,13 @@ fn a_step_that_is_passed_by_is_told_from_one_not_reached() {
     let fixture = Fixture::new();
     let none = StepSet::new();
     let mut plan = plan_at(Occasion::First, &ALL, Page::Step(StepKey::Alpaca));
-    let seen = visited(&ctx, id, &view(&fixture, &plan, &none, None, false));
+    let seen = visited(&ctx, id, &view(&fixture, &plan, &none, false));
     assert_eq!(seen, done_steps(&[StepKey::Alpaca]));
     plan.show(StepKey::Tiingo);
-    let seen = visited(&ctx, id, &view(&fixture, &plan, &none, None, false));
+    let seen = visited(&ctx, id, &view(&fixture, &plan, &none, false));
     assert_eq!(seen, done_steps(&[StepKey::Alpaca, StepKey::Tiingo]));
     // The assistant opened again starts over.
-    let mut later = view(&fixture, &plan, &none, None, false);
+    let mut later = view(&fixture, &plan, &none, false);
     later.opened_at = 100.0;
     assert_eq!(visited(&ctx, id, &later), done_steps(&[StepKey::Tiingo]));
 }
@@ -724,7 +683,7 @@ pub(super) fn every_page() -> Vec<(String, Plan, StepSet)> {
 }
 
 /// Names that are data or products, which no catalog translates.
-const KNOWN: [&str; 13] = [
+const KNOWN: [&str; 9] = [
     "Alpaca",
     "Oanda",
     "Tiingo",
@@ -733,11 +692,7 @@ const KNOWN: [&str; 13] = [
     "TradingView",
     "DegenView",
     "iCloud",
-    "Scalping desk",
-    "Trend filter",
     "name@example.com",
-    "Macro weekly",
-    "Majors",
 ];
 
 #[test]
@@ -747,8 +702,7 @@ fn every_page_fits_its_sheet_in_the_pseudo_locale() {
         for size in [WINDOW, SMALLEST, vec2(500.0, 420.0)] {
             for (name, plan, done) in every_page() {
                 let fixture = Fixture::new();
-                let found = contents();
-                let setup = view(&fixture, &plan, &done, Some(&found), false);
+                let setup = view(&fixture, &plan, &done, false);
                 let mut forms = KeyForms::default();
                 let mut screen = Screen::new(size);
                 egui_extras::install_image_loaders(&screen.ctx);
@@ -846,7 +800,7 @@ fn the_footer_is_as_tall_as_it_is_said_to_be() {
     let fixture = Fixture::new();
     let plan = plan_at(Occasion::First, &ALL, Page::Welcome);
     let none = StepSet::new();
-    let setup = view(&fixture, &plan, &none, None, false);
+    let setup = view(&fixture, &plan, &none, false);
     let (used, said) = measured_footer(&setup, 500.0);
     assert!(
         (used - FOOTER_HEIGHT).abs() < 0.5 && said == FOOTER_HEIGHT,
@@ -860,7 +814,7 @@ fn buttons_too_long_for_one_row_take_two() {
     let fixture = Fixture::new();
     let plan = plan_at(Occasion::First, &ALL, Page::Welcome);
     let none = StepSet::new();
-    let setup = view(&fixture, &plan, &none, None, false);
+    let setup = view(&fixture, &plan, &none, false);
     with_locale(Locale::PSEUDO, || {
         let (used, said) = measured_footer(&setup, 360.0);
         assert_eq!(said, FOOTER_HEIGHT + FOOTER_ROW, "two rows");

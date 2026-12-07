@@ -4,7 +4,6 @@
 
 use super::*;
 use crate::model::setup::{Occasion, Page};
-use crate::model::tradingview::library::Contents;
 use crate::service::fundamentals;
 use crate::service::keychain::shared_stores::SharedStores;
 use crate::service::work_queue::wait_until;
@@ -19,14 +18,6 @@ fn survey(available: &[StepKey]) -> Survey {
     Survey {
         available: available.to_vec(),
         ..Survey::default()
-    }
-}
-
-fn found() -> Contents {
-    Contents {
-        layouts: vec!["Main".into()],
-        drawings: 2,
-        ..Contents::default()
     }
 }
 
@@ -209,8 +200,7 @@ fn a_step_found_later_reopens_the_assistant_as_something_new_with_only_that_step
     rig.click(&first, "Set Up Later");
     assert!(is_idle(&first));
 
-    let mut later = survey(&[StepKey::Alpaca, StepKey::Oanda, StepKey::TradingView]);
-    later.tradingview = Some(found());
+    let later = survey(&[StepKey::Alpaca, StepKey::Oanda, StepKey::TradingView]);
     let second = rig.assistant(later);
     rig.settle(&second);
     let plan = plan_of(&second);
@@ -450,8 +440,7 @@ fn a_launch_sheet_opened_by_hand_before_it_showed_keeps_the_survey_it_has() {
 #[test]
 fn the_import_opened_by_hand_counts_as_shown_and_puts_an_open_assistant_away() {
     let mut rig = Rig::new();
-    let mut with_import = survey(&[StepKey::Alpaca, StepKey::TradingView]);
-    with_import.tradingview = Some(found());
+    let with_import = survey(&[StepKey::Alpaca, StepKey::TradingView]);
     let assistant = rig.assistant(with_import);
     rig.settle(&assistant);
     assert!(page(&assistant).is_some());
@@ -463,8 +452,7 @@ fn the_import_opened_by_hand_counts_as_shown_and_puts_an_open_assistant_away() {
 #[test]
 fn an_assistant_still_waiting_decides_again_when_the_import_was_opened_by_hand() {
     let mut rig = Rig::new();
-    let mut only_import = survey(&[StepKey::TradingView]);
-    only_import.tradingview = Some(found());
+    let only_import = survey(&[StepKey::TradingView]);
     let assistant = rig.assistant(only_import);
     assert!(is_waiting(&assistant));
     // The import is opened from a layout menu, which only knows the store.
@@ -477,8 +465,7 @@ fn an_assistant_still_waiting_decides_again_when_the_import_was_opened_by_hand()
 #[test]
 fn choosing_what_to_import_closes_the_assistant_and_asks_the_app_for_the_import() {
     let mut rig = Rig::new();
-    let mut with_import = survey(&[StepKey::Alpaca, StepKey::TradingView]);
-    with_import.tradingview = Some(found());
+    let with_import = survey(&[StepKey::Alpaca, StepKey::TradingView]);
     let assistant = rig.assistant(with_import);
     rig.settle(&assistant);
     go_to(&assistant, StepKey::TradingView);
