@@ -363,7 +363,7 @@ impl ChartWorkspace {
                     if let Some(countdown) = countdown {
                         ui.ctx().request_repaint_after(countdown.next_repaint());
                     }
-                    let candles = displayed_candles(&chart.candles, replay_ms);
+                    let candles = displayed_candles(chart.cached.drawn(&chart.candles), replay_ms);
                     if linked {
                         chart.chart.follow_sync(
                             &mut self.sync_hub,

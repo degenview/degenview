@@ -16,6 +16,7 @@ impl ChartWorkspace {
     /// the live feeds. Needs no window, so it serves a tab that is drawn and one that is only
     /// watched (a script alert on a tab that is not on screen).
     pub fn update_market_data(&mut self, ctx: &egui::Context) {
+        self.exchange_cached_candles();
         let shared = self.shared_timeframe;
         for chart in &mut self.charts {
             let timeframe = chart.timeframe_in(shared);

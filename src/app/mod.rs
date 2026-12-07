@@ -7,6 +7,7 @@ mod commands;
 mod financials;
 mod mcp;
 mod pine;
+mod preload;
 mod session;
 mod tabs;
 mod window;
@@ -46,6 +47,7 @@ use crate::pine_studio::PineStudio;
 use crate::service::alert::macos_notifications::{self, Notifier};
 use crate::service::fx::FxRateService;
 use crate::service::portfolio::quotes::PortfolioQuoteFeed;
+use crate::service::preload::{Preloader, SeriesCache};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::watchlist::WatchlistStore;
@@ -155,6 +157,8 @@ pub struct DegenViewApp {
     portfolio_quotes: PortfolioQuoteFeed,
     /// How portfolio cards on chart grids reach the portfolios.
     card_env: PortfolioCardEnv,
+    preloader: Preloader,
+    series_cache: SeriesCache,
     portfolio: Arc<Mutex<PortfolioHost>>,
     paper: Arc<Mutex<PaperHost>>,
     /// Live broker connections, shared by every window (never reachable from MCP or scripts).
@@ -458,6 +462,8 @@ impl DegenViewApp {
             quote_book,
             quote_coordinator,
             card_env: PortfolioCardEnv::new(Arc::clone(&portfolio), portfolio_quotes.clone()),
+            preloader: Preloader::default(),
+            series_cache: SeriesCache::default(),
             portfolio_quotes,
             portfolio,
             paper,
@@ -539,6 +545,7 @@ impl eframe::App for DegenViewApp {
         self.tick_paper_sound();
         self.broker_host.tick_quotes();
         self.tabs.tick_links(ctx);
+        self.tick_preload(ctx);
         self.tabs.windows().restore_frames(
             ctx,
             native_bridge::screen_layout(),

@@ -554,7 +554,7 @@ impl Watchlist {
 
     // MARK: Reading
 
-    pub fn instruments(&self) -> impl Iterator<Item = &WatchlistInstrument> {
+    pub fn instruments(&self) -> impl Iterator<Item = &WatchlistInstrument> + Clone {
         self.entries.iter().filter_map(WatchlistEntry::instrument)
     }
 

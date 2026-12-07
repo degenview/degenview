@@ -15,6 +15,7 @@ pub mod llm;
 pub mod net;
 pub mod notify;
 pub mod portfolio;
+pub mod preload;
 pub mod provider_message;
 pub mod snapshot;
 pub mod sound;
@@ -85,6 +86,14 @@ pub fn streams_candles(listing: Listing) -> bool {
     for_source(listing.source)
         .candle_stream()
         .is_some_and(|stream| stream.listings().contains(&listing))
+}
+
+/// The candles a chart asks for at once, and the most the cache keeps of a series.
+pub const CANDLE_LIMIT: u32 = 500;
+
+/// Whether `source` gives few requests, so that none is spent needlessly.
+pub fn is_rationed(source: DataSource) -> bool {
+    is_paced(source) || source.metered_poll(None).is_some()
 }
 
 /// Whether the host of `source`'s provider keeps a schedule of its own for requests (one every few

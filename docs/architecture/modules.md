@@ -52,7 +52,7 @@ part. The children are grouped by domain, like `model/` and `ui/`:
 
 | Directory | Owns |
 | --- | --- |
-| `chart/` | `mod.rs`: one chart's market data, fetching, refresh cadence, older-history paging; `collection` (add, replace, focus, remove, summaries for MCP), `live` (the live Binance feed), `settings` (the chart settings window), `symbol_picker`, `snapshot/` (the snapshot jobs, plus `select`: Select portion, and `studio/`: the Screenshot Studio's session, actions, previews and export), `context/` (the right-click menu) |
+| `chart/` | `mod.rs`: one chart's market data, fetching, refresh cadence, older-history paging; `cached/` (candles carried to and from the `service::preload` cache), `collection` (add, replace, focus, remove, summaries for MCP), `live` (the live Binance feed), `settings` (the chart settings window), `symbol_picker`, `snapshot/` (the snapshot jobs, plus `select`: Select portion, and `studio/`: the Screenshot Studio's session, actions, previews and export), `context/` (the right-click menu) |
 | `overlay/` | Compared markets: their candles fetched once per market (`mod.rs`) and the undoable add, edit and remove (`actions`) |
 | `drawing/` | `mod.rs`: drawing properties, templates, locking, merging another Mac's drawings; `tools` (`DrawingTools`), `content` (where a placed picture comes from), `links` (Post cards), `tool_rail` (the tool rail and its grouped tiles) |
 | `layout/` | Saved layouts: persisted form, dirty state, open/save/rename/delete (`mod.rs`), the tab's `LayoutSession` (`session`) and the autosave debounce (`autosave`) |
@@ -71,7 +71,7 @@ part. The children are grouped by domain, like `model/` and `ui/`:
 | `pine/` | Lexer → parser → compiler → session, builtins, strategies, alerts, drawings, libraries, `request.*`, and corpus tests |
 | `pine_studio/` | The script library (script picker, demos), editor operations/diff/completion/symbols/multi-cursor, preview, inputs, reports, preferences, and demos |
 | `host/` | The stateful seams: one host per feature, bridging engines, stores, workers, and views (one directory per domain, see below) |
-| `service/` | Market providers, HTTP/WebSocket work, updater, caches, images/icons, FX, notifications, files, Keychain, quotes, webhooks, and login-item registration (see the layout below) |
+| `service/` | Market providers, HTTP/WebSocket work, updater, caches, images/icons, FX, notifications, files, Keychain, quotes, webhooks, and login-item registration, and `preload/` (lately seen candles and the Favorites fetched ahead) (see the layout below) |
 | `store/` | Schema/helpers plus watchlist, layout/template, portfolio, paper, alert, Pine, webhook persistence, and the file-backed script library (`scripts/`, with `registry`, the libraries the compiler resolves) |
 | `ui/` | egui screens, one directory per domain (see `ui/` layout below), plus the shared `kit/`, `theme/` and `icons` |
 | `mcp/` | Loopback HTTP transport, auth, shared permission state, app bridge, tools, and wire types |
@@ -155,6 +155,7 @@ mistakes, on an import that points up a layer, and on drawing code outside the v
 | `snapshot/` | `export`, `job`, `raster`, `upload` and `providers/` |
 | `portfolio/`, `webhook/`, `alert/`, `editor_theme/` | Portfolio history, performers, quotes and ticker mapping; webhook delivery; macOS notifications and the login item; theme files and the font catalog (`fonts/`) |
 | `system/` | `entitlements`, `file_dialog`, `sandbox`, `timezone` |
+| `preload/` | `cache` (`SeriesCache`, the candles lately seen) and `Preloader`, which fetches the Favorites into it |
 | `sound/` | Short system sounds through the platform's own player (`NSSound`, `PlaySoundW`, `canberra-gtk-play`), no audio crate; `Sounder` is the seam tests replace. The paper-fill sound: `PaperHost` counts fills this Mac made (`drain_fills`, never a reload or a mirrored account), `app/background.rs` plays one sound per frame, and the Notifications page's "Fill sound" switch is the local setting `paper.prefs` |
 | `live/` | The forming candle of a chart's markets: `LiveFeed` runs a venue's `CandleStream` sockets on threads of its own (reconnecting with backoff) and leaves what they receive in a `LiveInbox` for the workspace to apply. An engine on the venues, like the feeds below |
 | `llm/`, `watchlist_quotes/` | The AI providers; the quote engine (`engine`, `book`, the one `quote_stream` socket and `provider`, which asks the venues for a round of prices and runs what they leave for the background on their lane); each venue's prices and ticker protocol are in its own directory of `degenview-market` |
@@ -203,7 +204,7 @@ and what guards it: `auth`, `cancel`, `limits`, `seal`, `tls`, `tls_protect`.
 `tabs` (open, close, show, tab quotes, Tab Linking), `window` (the tab windows and Settings, and their viewports), `commands`
 (native menu commands, quit), `mcp` (the MCP command loop, which routes each command to its domain, and confirmation), `pine` (Pine Studio and
 scripts), `alert/` (the alert coordinator and the Alerts window), `background` (broker notices,
-editor themes, sync), `session` (the saved session) and `tests`. A helper used by one child stays
+editor themes, sync), `preload` (the Favorites fetched ahead), `session` (the saved session) and `tests`. A helper used by one child stays
 private to it; what two children share is `pub(super)`.
 
 The root keeps the shared hosts every window is handed (store, watchlist store, quote book and

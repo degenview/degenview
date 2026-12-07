@@ -590,6 +590,15 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   whole fetch is slow; its `fetch_candles` must honour a small `Span::Latest` cheaply. `service::net::rate_limit`
   spaces CoinGecko and GeckoTerminal; `work_queue::submit_for` gives each its own worker; submit chart
   requests through it.
+- Lately seen candles are held in memory (`service::preload::SeriesCache`, 64 series of at most
+  500 candles, drawn for 5 minutes by the wall clock). A chart hands it the series it leaves, and
+  `Preloader` fetches the first 48 Favorites into it at the focused chart tab's timeframe, on
+  workers of their own (`work_queue::PRELOAD`). Rationed sources (`service::is_rationed`) and
+  CoinMarketCap are not preloaded: separate workers still share a provider's limiter and quota.
+- A cached series is only drawn (`Chart::cached`) while the chart's first request is out, and stays
+  if that fails. It never enters `Chart::candles`, so paper quotes, script alerts, the countdown,
+  MCP and exports see nothing the provider did not send. Keep it that way: anything that acts on a
+  price reads `Chart::candles`.
 - Regenerable slow data persists in the OS cache directory, never the data directory, via
   `service::cache::disk`/`cache::lookup` (TTL, stale-while-revalidate, stale-on-error). Discard corrupt
   files. New caches join `cache::control::clear`; writes use `DiskCache::write(..., generation)` so an
@@ -743,7 +752,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   replaced or asked for. Not shared with `listed_asset_names`: a ticker means a different thing on a
   coin exchange.
 - Selecting a row focuses or opens its market in that workspace; highlighting mirrors the focused
-  chart.
+  chart. The Favorites are preloaded (see Caches and live data), so selecting one draws at once.
 - Rows chart the market's last month (`WatchlistDisplaySettings::shows_chart`, per list, on by
   default and for lists saved before it; Columns ▸ Show 1M Chart). Closes come from the app-wide
   `service::month_trends()` loader (30 calendar days of `1d` candles, fresh for 10 minutes),

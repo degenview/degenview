@@ -137,6 +137,17 @@ impl WatchlistStore {
         &self.lists
     }
 
+    /// The markets of the Favorites list, in its order. Portfolio cards are no market.
+    pub fn favorite_markets(&self) -> impl Iterator<Item = &InstrumentId> + Clone {
+        self.lists
+            .iter()
+            .find(|list| list.is_favorites)
+            .into_iter()
+            .flat_map(Watchlist::instruments)
+            .filter(|item| item.card.is_none())
+            .map(|item| &item.instrument)
+    }
+
     pub fn flags(&self) -> &Flags {
         &self.flags
     }

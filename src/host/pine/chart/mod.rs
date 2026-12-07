@@ -190,6 +190,8 @@ struct Run {
     generation: u64,
     /// Which run of this chart this is; a restart (new source, inputs, symbol) is a new epoch.
     epoch: u64,
+    /// Set by [`ChartRuns::restart`]: to be replaced, whatever it was started for.
+    superseded: bool,
     /// The `log.*()` messages the run wrote. They belong to the run, not to an output generation:
     /// a result whose output went stale still carries messages nothing else will deliver.
     logs: LogHistory,
@@ -339,6 +341,14 @@ impl ChartRuns {
         }
     }
 
+    /// Starts every run again at the next [`Self::update`], over the bars it is handed then, as
+    /// for history it has not seen. What is drawn stays up meanwhile.
+    pub fn restart(&mut self) {
+        for run in self.runs.values_mut() {
+            run.superseded = true;
+        }
+    }
+
     /// Whether an instance keeps the messages it writes in realtime.
     pub fn logging(&self, id: u64) -> bool {
         !self.logging_paused.contains(&id)
@@ -462,10 +472,9 @@ impl ChartRuns {
         self.runs.retain(|id, _| visible_ids.contains(id));
         let mut outputs = Vec::new();
         for instance in instances.iter().filter(|i| i.visible) {
-            let configured = self
-                .runs
-                .get(&instance.id)
-                .is_some_and(|run| run.is_of(instance, &chart.series) && run.theme == chart.theme);
+            let configured = self.runs.get(&instance.id).is_some_and(|run| {
+                !run.superseded && run.is_of(instance, &chart.series) && run.theme == chart.theme
+            });
             if !configured {
                 self.start(repaint, chart, instance);
             }
@@ -580,6 +589,7 @@ impl ChartRuns {
                 requested_bars: Arc::default(),
                 generation: 0,
                 epoch: self.epochs,
+                superseded: false,
                 logs: LogHistory::default(),
                 declared,
                 styled: Arc::default(),
