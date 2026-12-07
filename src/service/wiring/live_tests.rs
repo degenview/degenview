@@ -1449,14 +1449,16 @@ fn live_yahoo_serves_vix_days() {
 
 /// Yahoo's quotes are as late as `DataSource::data_delay` declares: a declared delay covers what
 /// is measured (a price alert allows that and a minute), and a market declared current is. Run it
-/// in New York hours; a failure means Yahoo changed a market's delay.
+/// in New York hours, 09:30 to 14:20 for the grain among them; a failure means Yahoo changed a
+/// market's delay.
 #[test]
 #[ignore = "needs the network and an open US session"]
 fn live_yahoo_quotes_are_as_late_as_declared() {
     use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
     use degenview_market_core::exchange::Market;
     let symbols = [
-        "^RUT", "^NYA", "^OEX", "^MID", "^VIX", "^GSPC", "^NDX", "^DJI", "AAPL",
+        "^RUT", "^NYA", "^OEX", "^MID", "^VIX", "^GSPC", "^NDX", "^DJI", "AAPL", "ES=F", "GC=F",
+        "ZC=F", "USDCHF=X",
     ];
     let requests: Vec<_> = symbols
         .iter()

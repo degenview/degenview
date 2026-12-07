@@ -356,11 +356,14 @@ impl DataSource {
     }
 
     /// How late the prices of `symbol` are published; `None` where they are current. A provider
-    /// has a default and a market may say otherwise (a listed index's entry is authoritative, as
-    /// for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
+    /// has a default and a market may say otherwise (the entry of a listed index, future or
+    /// currency pair is authoritative, as for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
     /// last close can price an order, which Alpaca's daily bars cannot on a free plan. The app
     /// marks no delay for those, not knowing the plan.
     pub fn data_delay(self, symbol: &str) -> Option<Duration> {
+        if let Some(contract) = self.contract(symbol) {
+            return contract.delay;
+        }
         match self.index(symbol) {
             Some(index) => index.delay,
             None => self.default_delay(),

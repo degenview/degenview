@@ -10,6 +10,8 @@
 //! shut. Yahoo lists many more (`ZO=F`, `LE=F`, `DX-Y.NYB`); those keep other hours or are too
 //! thin to chart and are not here.
 
+use std::time::Duration;
+
 use super::bucket::Grid;
 use super::search_text::normalize;
 use super::session::forex;
@@ -42,7 +44,14 @@ pub struct Contract {
     /// Whether its daily volume is the day's. Yahoo's is not for the grains: a day holds a few
     /// thousand contracts, where its half hours add up to more than a hundred thousand.
     pub has_daily_volume: bool,
+    /// How late Yahoo publishes it; `None` where it is current. Measured 2026-12-07 in the
+    /// session: quotes and candles of every future were 602 seconds old or a little more (longer
+    /// since the last trade of a quiet one), the currency pairs' a second.
+    pub delay: Option<Duration>,
 }
+
+/// The delay of the futures.
+const DELAYED: Option<Duration> = Some(Duration::from_secs(10 * 60));
 
 const fn future(
     symbol: &'static str,
@@ -59,6 +68,7 @@ const fn future(
         decimals,
         grid: Grid::Globex,
         has_daily_volume: true,
+        delay: DELAYED,
     }
 }
 
@@ -80,6 +90,7 @@ const fn grain(
         decimals,
         grid: Grid::Grains,
         has_daily_volume: false,
+        delay: DELAYED,
     }
 }
 
@@ -104,6 +115,7 @@ const fn pair(
         },
         grid: Grid::Forex,
         has_daily_volume: false,
+        delay: None,
     }
 }
 

@@ -414,8 +414,11 @@ fn forex_candle(
     }
 }
 
-fn yahoo_remaining(symbol: &str, timeframe: Timeframe, now_ms: i64) -> Option<i64> {
-    let newest = forex_candle(DataSource::Yahoo, symbol, timeframe, now_ms);
+/// What is left of the bar `symbol` is filling when its data has reached `market_ms`: the clock of
+/// a late market is that much further on.
+fn yahoo_remaining(symbol: &str, timeframe: Timeframe, market_ms: i64) -> Option<i64> {
+    let now_ms = 2 * market_ms - DataSource::Yahoo.market_time_ms(symbol, market_ms);
+    let newest = forex_candle(DataSource::Yahoo, symbol, timeframe, market_ms);
     Countdown::resolve(&CountdownInput {
         source: DataSource::Yahoo,
         symbol,
@@ -484,6 +487,26 @@ fn nothing_counts_down_while_the_market_is_shut() {
     let break_ms = utc(2026, 1, 14, 22, 30, 0);
     assert_eq!(yahoo_remaining("GC=F", Timeframe::HOUR_1, break_ms), None);
     assert!(yahoo_remaining("EURUSD=X", Timeframe::HOUR_1, break_ms).is_some());
+}
+
+#[test]
+fn a_late_future_counts_down_the_bar_it_is_still_filling() {
+    // Wednesday 14 January 2026, 10:07 UTC. Gold's data has reached 09:57, in the hour from 09:00;
+    // the pair's is current, in the hour from 10:00.
+    let now = utc(2026, 1, 14, 10, 7, 0);
+    for (symbol, filling_since, left) in [
+        ("GC=F", utc(2026, 1, 14, 9, 0, 0), 3 * MINUTE_MS),
+        ("EURUSD=X", utc(2026, 1, 14, 10, 0, 0), 53 * MINUTE_MS),
+    ] {
+        let newest = forex_candle(DataSource::Yahoo, symbol, Timeframe::HOUR_1, filling_since);
+        let count = Countdown::resolve(&CountdownInput {
+            source: DataSource::Yahoo,
+            symbol,
+            ..input(Timeframe::HOUR_1, Some(&newest), now)
+        })
+        .expect("counts");
+        assert_eq!(count.remaining_ms, left, "{symbol}");
+    }
 }
 
 #[test]
