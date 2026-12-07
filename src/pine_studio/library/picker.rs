@@ -13,6 +13,7 @@ use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::script::{LocalScript, ScriptId, ScriptType};
 use crate::pine_studio::commands::Cmd;
 use crate::store::SharedStore;
+use crate::store::indicator_picker::PickerPlace;
 use crate::ui::icons::{self, Icon};
 use crate::ui::indicator_picker::{
     Activation, BUILT_IN, Host, IndicatorPicker, LIBRARY, Listing, Look, Section, SidebarGroup,
@@ -103,7 +104,11 @@ impl Picker {
     /// `studio` tells this picker's widgets from another window's.
     pub fn new(store: SharedStore, studio: u64) -> Self {
         Self {
-            view: IndicatorPicker::new(store, Id::unique(("script_picker", studio))),
+            view: IndicatorPicker::new(
+                store,
+                PickerPlace::Editor,
+                Id::unique(("script_picker", studio)),
+            ),
             cached: None,
         }
     }
@@ -112,13 +117,12 @@ impl Picker {
         self.view.is_open()
     }
 
-    /// Shows the person's scripts, with the one in the editor picked out.
+    /// Shows the picker where it was left, with the script in the editor picked out if it is
+    /// listed there.
     pub fn open(&mut self, open_id: Option<&str>) {
         self.cached = None;
-        self.view.open_on(
-            Section::MyScripts,
-            open_id.map(|id| EntryKey::Script(id.to_owned())),
-        );
+        self.view
+            .open_with(open_id.map(|id| EntryKey::Script(id.to_owned())));
     }
 
     pub fn close(&mut self) {
@@ -128,7 +132,7 @@ impl Picker {
     #[cfg(test)]
     pub fn open_section(&mut self, section: Section) {
         self.cached = None;
-        self.view.open_on(section, None);
+        self.view.open_on(section);
     }
 
     fn listing(&mut self, scripts: &[LocalScript]) -> Cached {

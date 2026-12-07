@@ -14,6 +14,7 @@ use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
+use crate::store::indicator_picker::PickerPlace;
 use crate::store::watchlist::WatchlistStore;
 use crate::ui::alert::editor;
 use crate::ui::chart::indicator_host;
@@ -403,6 +404,7 @@ impl ChartWorkspace {
             next_id: 1,
             indicator_picker: IndicatorPicker::new(
                 store.clone(),
+                PickerPlace::Chart,
                 egui::Id::unique(("indicator_picker", id)),
             ),
             symbol_picker: SymbolPicker::new(store.clone()),

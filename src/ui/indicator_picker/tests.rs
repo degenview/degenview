@@ -6,6 +6,7 @@ use crate::model::indicators::catalog;
 use crate::model::pine::bundled;
 use crate::model::pine::script::ScriptType;
 use crate::model::{BuiltIn, IndicatorConfig};
+use crate::store::indicator_picker::PickerPlace;
 use crate::ui::chart::indicator_action::Action;
 use crate::ui::chart::indicator_host::{
     self, Availability, Output, Target, action_for, availability,
@@ -57,7 +58,8 @@ impl Rig {
             ],
         );
         let store = store();
-        let mut picker = IndicatorPicker::new(store.clone(), Id::unique("test_picker"));
+        let mut picker =
+            IndicatorPicker::new(store.clone(), PickerPlace::Chart, Id::unique("test_picker"));
         picker.open();
         let mut rig = Self {
             screen,
@@ -115,6 +117,36 @@ impl Rig {
 
 fn apply(action: Action, keep_open: bool) -> Option<Output> {
     Some(Output::Apply { action, keep_open })
+}
+
+#[test]
+fn a_clicked_section_is_where_the_picker_opens_next_time() {
+    let mut rig = Rig::new(1100.0);
+    let (_, output) = rig.frame_with_output(Vec::new());
+    let row = Screen::position_of(&output, "My scripts").expect("the sidebar row");
+    let at = row + vec2(4.0, 4.0);
+    rig.frame(vec![egui::Event::PointerMoved(at)]);
+    for pressed in [true, false] {
+        rig.frame(vec![egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }]);
+    }
+
+    // Another tab's picker, as after a restart: it reads the store.
+    let saved = |place| rig.store.lock().unwrap().picker_section::<Section>(place);
+    assert_eq!(saved(PickerPlace::Chart), Some(Section::MyScripts));
+    assert_eq!(
+        saved(PickerPlace::Editor),
+        None,
+        "Pine Studio keeps its own"
+    );
+    let mut other =
+        IndicatorPicker::new(rig.store.clone(), PickerPlace::Chart, Id::unique("other"));
+    other.open();
+    assert_eq!(other.section, Section::MyScripts);
 }
 
 #[test]
@@ -338,7 +370,7 @@ fn recents_are_listed_as_they_were_when_the_picker_opened() {
     };
     used(EntryKey::Bundled("macd"));
     used(EntryKey::Native(BuiltIn::Bollinger));
-    rig.picker.open_on(Section::Recents, None);
+    rig.picker.open_on(Section::Recents);
     for _ in 0..4 {
         rig.frame(Vec::new());
     }

@@ -1,6 +1,6 @@
-//! The lists the indicator picker keeps, shared by every chart tab and Pine Studio: the favorite
-//! built-in and bundled indicators, and what was used last. Each is one `setting` holding
-//! [`EntryKey`] texts.
+//! What the indicator picker keeps. Shared by every chart tab and Pine Studio: the favorite
+//! built-in and bundled indicators, and what was used last, each one `setting` holding [`EntryKey`]
+//! texts. Kept for each [`PickerPlace`] apart: the sidebar section it was left on.
 //!
 //! A saved script's star is not here: it is the script's own (`LocalScript::is_favorite`), which
 //! travels with the script. Earlier builds kept `script:<id>` in the favorites too;
@@ -9,6 +9,8 @@
 use super::Store;
 use super::scripts::ScriptStore;
 use crate::model::indicators::catalog::EntryKey;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 /// Where the favorites are kept (`sync::record::policy` lists it as a portable setting).
 pub const FAVORITES_KEY: &str = "indicatorPicker.favorites";
@@ -17,7 +19,38 @@ pub const RECENTS_KEY: &str = "indicatorPicker.recents";
 /// How many recently used ones are remembered.
 const RECENTS_MAX: usize = 24;
 
+/// Where a picker is shown. The two list different sections.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PickerPlace {
+    Chart,
+    Editor,
+}
+
+impl PickerPlace {
+    /// Where its last section is kept. It stays on this computer.
+    fn section_key(self) -> &'static str {
+        match self {
+            Self::Chart => "indicatorPicker.chartSection",
+            Self::Editor => "indicatorPicker.editorSection",
+        }
+    }
+}
+
 impl Store {
+    /// The sidebar section `place`'s picker was left on; `None` before one was chosen, or for one
+    /// this build does not have. The section's type is the picker's.
+    pub fn picker_section<T: DeserializeOwned>(&self, place: PickerPlace) -> Option<T> {
+        self.setting(place.section_key())
+    }
+
+    pub fn set_picker_section<T: Serialize>(
+        &self,
+        place: PickerPlace,
+        section: &T,
+    ) -> rusqlite::Result<()> {
+        self.set_setting(place.section_key(), section)
+    }
+
     /// The favorite built-in and bundled indicators, in the order they were starred.
     pub fn indicator_favorites(&self) -> Vec<EntryKey> {
         let mut favorites = self.indicator_list(FAVORITES_KEY);
@@ -126,6 +159,20 @@ mod tests {
         ));
         let scripts = ScriptStore::new(root.join("Scripts"), root.join("Metadata"));
         (root, scripts)
+    }
+
+    #[test]
+    fn each_place_keeps_its_own_section_and_an_unknown_one_is_none() {
+        let store = Store::open_in_memory().expect("open");
+        let read = |place| store.picker_section::<String>(place);
+        assert_eq!(read(PickerPlace::Chart), None);
+        store
+            .set_picker_section(PickerPlace::Chart, &"favorites")
+            .unwrap();
+        assert_eq!(read(PickerPlace::Chart).as_deref(), Some("favorites"));
+        assert_eq!(read(PickerPlace::Editor), None);
+        // A section a later build saved, as a type this build cannot read.
+        assert_eq!(store.picker_section::<u8>(PickerPlace::Chart), None);
     }
 
     #[test]

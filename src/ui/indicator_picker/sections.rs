@@ -4,10 +4,13 @@ use crate::i18n::tr;
 use crate::model::indicators::catalog::{self, CatalogEntry, Depth, EntryKey, Family, Origin};
 use crate::model::pine::script::ScriptType;
 use crate::ui::icons::Icon;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-/// One sidebar row that lists indicators.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+/// One sidebar row that lists indicators. The one a picker was left on is saved under these names,
+/// so a renamed variant is forgotten.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Section {
     Favorites,
     /// What was used last, newest first.

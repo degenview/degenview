@@ -371,6 +371,8 @@ mod tests {
             // What was used here lately; a list two Macs both write all the time would only
             // overwrite itself.
             "indicatorPicker.recents",
+            "indicatorPicker.chartSection",
+            "indicatorPicker.editorSection",
             "paper.selectedAccountID",
             // Whether this Mac plays a sound on a paper fill.
             "paper.prefs",

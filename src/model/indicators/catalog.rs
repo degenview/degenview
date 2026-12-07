@@ -6,10 +6,12 @@ use crate::i18n::tr;
 use crate::model::BuiltIn;
 use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::script::{LocalScript, ScriptType};
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 /// What an indicator measures. The picker's "Families" sidebar and its counts.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Family {
     Trend,
     Momentum,

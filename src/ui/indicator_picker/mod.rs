@@ -18,6 +18,7 @@ pub use sections::{BUILT_IN, LIBRARY, Section, YOURS};
 
 use crate::model::indicators::catalog::{CatalogEntry, Depth, EntryKey, Family};
 use crate::store::SharedStore;
+use crate::store::indicator_picker::PickerPlace;
 use crate::ui::kit::{self, SEMIBOLD, size};
 use crate::ui::theme;
 use eframe::egui::{self, Color32, Id, Key, Modifiers, Rect, Stroke, Ui, pos2, vec2};
@@ -43,6 +44,15 @@ const FOCUS_FRAMES: u8 = 3;
 /// The family sections of the sidebar, which every host lists.
 pub fn family_sections() -> impl Iterator<Item = Section> {
     Family::ALL.into_iter().map(Section::Family)
+}
+
+/// The section a picker opens on before one was chosen there: charts are for finding an indicator,
+/// Pine Studio for opening a script of one's own.
+fn first_section(place: PickerPlace) -> Section {
+    match place {
+        PickerPlace::Chart => Section::Discover,
+        PickerPlace::Editor => Section::MyScripts,
+    }
 }
 
 /// A keystroke the picker takes, read once per frame before anything is drawn.
@@ -72,6 +82,8 @@ pub struct IndicatorPicker {
     /// Tells this picker's widgets from another's: several windows share one `Context`.
     salt: Id,
     store: SharedStore,
+    /// Which saved section is this picker's.
+    place: PickerPlace,
     query: String,
     section: Section,
     selected: Option<EntryKey>,
@@ -90,13 +102,14 @@ pub struct IndicatorPicker {
 type Searched = ((String, u64), Arc<Vec<Block>>);
 
 impl IndicatorPicker {
-    pub fn new(store: SharedStore, salt: Id) -> Self {
+    pub fn new(store: SharedStore, place: PickerPlace, salt: Id) -> Self {
         Self {
             open: false,
             salt,
             store,
+            place,
             query: String::new(),
-            section: Section::Discover,
+            section: first_section(place),
             selected: None,
             recents: Vec::new(),
             shuffle: 1,
@@ -115,26 +128,43 @@ impl IndicatorPicker {
         self.open = false;
     }
 
-    /// Shows the picker on the section it was last on.
+    /// Shows the picker on the section it was left on in this place, here or in another tab.
     pub fn open(&mut self) {
         self.open = true;
         self.query.clear();
         self.focus_frames = 0;
         self.selected = None;
         self.searched = None;
-        self.recents = self
+        let (recents, section) = self
             .store
             .lock()
-            .map(|store| store.recent_indicators())
+            .map(|store| (store.recent_indicators(), store.picker_section(self.place)))
             .unwrap_or_default();
+        self.recents = recents;
+        self.section = section.unwrap_or_else(|| first_section(self.place));
     }
 
-    /// Shows the picker on `section`, with `selected` picked out and in view.
-    pub fn open_on(&mut self, section: Section, selected: Option<EntryKey>) {
+    /// [`Self::open`], with `selected` picked out and in view if the section lists it.
+    pub fn open_with(&mut self, selected: Option<EntryKey>) {
         self.open();
-        self.section = section;
         self.scroll_to_selected = selected.is_some();
         self.selected = selected;
+    }
+
+    #[cfg(test)]
+    pub fn open_on(&mut self, section: Section) {
+        self.open();
+        self.section = section;
+    }
+
+    /// A sidebar row was clicked: it is where the picker opens next time.
+    fn choose_section(&mut self, section: Section) {
+        self.section = section;
+        self.query.clear();
+        self.selected = None;
+        if let Ok(store) = self.store.lock() {
+            let _ = store.set_picker_section(self.place, &section);
+        }
     }
 
     pub fn search_id(&self) -> Id {
@@ -311,9 +341,7 @@ impl IndicatorPicker {
             }
         }
         if let Some(section) = asked.section {
-            self.section = section;
-            self.query.clear();
-            self.selected = None;
+            self.choose_section(section);
         }
         if query_changed {
             self.selected = None;

@@ -45,8 +45,8 @@ a portfolio card is not a target) through `apply_indicator_action`, so undo is o
   is disabled on such a chart too.
 ## In Pine Studio
 
-The bar's script button (⌃⌘S / Ctrl+B) opens it on **My scripts** with the open script selected and
-badged "In editor". It is the only place to list, open, rename or delete scripts.
+The bar's script button (⌃⌘S / Ctrl+B) opens it with the open script badged "In editor", and selected
+if the section lists it. It is the only place to list, open, rename or delete scripts.
 
 - **Sidebar**: Yours (Favorites, Recents, My scripts, Indicators, Strategies, Libraries), Built-in
   (Overlays, Separate pane: the bundled ones), Library (Discover, All scripts), Families. No native
@@ -60,6 +60,12 @@ badged "In editor". It is the only place to list, open, rename or delete scripts
   Script and the community scripts link; an empty library shows `library::empty_library::short`.
 - The picker is drawn before the toolbar and editor so it gets arrows, Return and Esc first, and it
   closes if a sheet or prompt comes up.
+
+## Where it opens
+
+A picker opens on the sidebar section last clicked there, kept per `PickerPlace`
+(`indicatorPicker.chartSection`, `indicatorPicker.editorSection`; this computer only). Before a click,
+charts start on Discover and Pine Studio on My scripts. Every chart tab shares the chart one.
 
 ## Favorites and Recents
 
