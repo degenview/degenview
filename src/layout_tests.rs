@@ -985,6 +985,16 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
             "thiserror",
         ],
     ),
+    // The one native crate: observations in a SQLite file, which a phone app can use too.
+    (
+        "data-sqlite",
+        &[
+            "degenview-data-core",
+            "degenview-market-core",
+            "rusqlite",
+            "serde_json",
+        ],
+    ),
     (
         "market",
         &["degenview-market-core", "serde", "serde_json", "thiserror"],
@@ -995,6 +1005,8 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
 /// The crates written to run anywhere, a browser included, and what they may not name besides:
 /// threads do not start there and `Instant::now` panics. The host runs the work and says the time.
 const PORTABLE_CRATES: &[&str] = &["data-core"];
+/// The crates that keep files, and so may name the file system. None opens a socket.
+const FILE_CRATES: &[&str] = &["data-sqlite"];
 const PORTABLE_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[
     (&["std", "thread"], "the host to run the work"),
     (&["std", "time", "Instant"], "the caller for the time"),
@@ -1066,6 +1078,9 @@ fn the_market_crates_reach_the_world_only_through_ports() {
     for name in workspace_crates() {
         for (file, text) in crate_sources(&name) {
             for (global, instead) in world_named(&text, &module_of(&file)) {
+                if global == "std::fs" && FILE_CRATES.contains(&name.as_str()) {
+                    continue;
+                }
                 offenders.push(format!(
                     "crates/{name}/src/{file} names `{global}`: ask {instead}"
                 ));

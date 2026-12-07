@@ -146,7 +146,7 @@ When touching `.github/`, `tools/`, `packaging/`, `build.rs`, `Cargo.toml`/`Carg
 updater (`src/service/update/`): pin every `uses:` to a commit,
 keep job permissions minimal, never run third-party code on a macOS release job after the signing
 certificate is imported, use `--locked`, add no git or non-crates.io dependency (the workspace crates under `crates/`, `degenview-market-core`,
-`degenview-market`, `degenview-chart-core` and `degenview-data-core`, are path dependencies with `publish = false`; the dependencies they share
+`degenview-market`, `degenview-chart-core`, `degenview-data-core` and `degenview-data-sqlite`, are path dependencies with `publish = false`; the dependencies they share
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate

@@ -8,10 +8,20 @@ markets. Built as a stack of changes; this page grows with it.
 | Crate | Holds | Runs on |
 | --- | --- | --- |
 | `degenview-data-core` (`crates/data-core`) | Series names and definitions, observations, what was known when, candles from observations, the storage trait and an in-memory store, connection states | anywhere, a browser included |
+| `degenview-data-sqlite` (`crates/data-sqlite`) | The storage trait in a SQLite file (`custom-data.sqlite`) | native and mobile |
 
-The crate does no I/O, starts no threads, reads no clock and says nothing to a person: the host
+`data-core` does no I/O, starts no threads, reads no clock and says nothing to a person: the host
 stores, fetches, tells the time and translates. `src/layout_tests.rs` holds it to that and CI
 compiles it for `wasm32-unknown-unknown` (a compile check, not a run in a browser).
+
+## Storage
+
+Observations live in a file of their own, apart from the settings database: bulk data does not slow
+it and is neither synced nor backed up with it. `PRAGMA user_version` stamps the layout; a build
+refuses a newer one and leaves the file alone. Every change to a series raises its revision and
+records the earliest time it touched, so a reader refreshes only from there. The last 256 revisions
+are remembered; a reader further behind reloads the series. `SqliteStore::data_version` tells a
+reader that another connection, or another process, committed.
 
 ## Names
 

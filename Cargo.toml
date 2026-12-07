@@ -3,8 +3,8 @@
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core"]
-default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite"]
 
 [workspace.package]
 edition = "2024"
@@ -23,6 +23,7 @@ thiserror = "2.0.21"
 # The IANA time zone database for Pine's zone names (`pine::time::timezone`), compiled in so that
 # every platform reads the same zones. Only offsets are asked of it.
 jiff = { version = "1.0.3", default-features = false, features = ["std", "tzdb-bundle-always"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 # The market code: the pure types of a market and the venues that supply them (docs/architecture.md).
 # Path dependencies inside this workspace only. The version is the crate's own, which never changes
 # (`publish = false`): without one, `cargo deny` counts a path dependency as a wildcard.
@@ -126,7 +127,7 @@ jiff.workspace = true
 # Script names that differ only in how an accent is spelt are one file on APFS (`script_name::key`).
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 hmac = "0.12.1"
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite.workspace = true
 tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
 # 3.5.1 percent-encodes proxy credentials; `Spec::build` relies on it (3.4.x mangles `@`, `:`, `/`).
 ureq = { version = "3.5.1", features = ["socks-proxy"] }
