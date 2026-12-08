@@ -22933,3 +22933,6 @@ msgstr "Diese Kerzen mischen vorbörslichen und regulären Handel. Zeige die reg
 
 msgid "Not with these hours"
 msgstr "Nicht mit diesen Handelszeiten"
+
+msgid "Other session on chart"
+msgstr "Andere Handelszeit im Chart"

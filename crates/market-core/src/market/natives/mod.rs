@@ -405,8 +405,8 @@ impl DataSource {
     /// The market time the data of `symbol` arriving at `now_ms` has reached: what "has this bar
     /// closed?" is asked of, since the last bar of a late market is still filling after the clock
     /// passes its close.
-    pub fn market_time_ms(self, symbol: &str, now_ms: i64) -> i64 {
-        self.data_delay(symbol)
+    pub fn market_time_ms(self, symbol: &str, session: SessionMode, now_ms: i64) -> i64 {
+        self.bars_delay(symbol, session)
             .map_or(now_ms, |delay| now_ms - delay.as_millis() as i64)
     }
 

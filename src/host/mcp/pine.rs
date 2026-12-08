@@ -764,7 +764,9 @@ pub fn pine_alerts(
                 subscription_id: subscription.id.to_string(),
                 script_id: subscription.script_id.clone(),
                 script_name: subscription.script_name.clone(),
-                instrument: subscription.symbol_key.clone(),
+                instrument: crate::model::chart::session_choice::split(&subscription.symbol_key)
+                    .0
+                    .to_owned(),
                 timeframe: subscription.timeframe.clone(),
                 state: match subscription.state {
                     PineAlertState::Active => ScriptAlertState::Active,

@@ -438,3 +438,27 @@ fn a_24_hour_chart_is_neither_regular_nor_extended() {
         assert_eq!(indices(&read), [0], "{word}");
     }
 }
+
+/// An extended day ends at 20:00 New York, which in winter is past midnight UTC: the evening is
+/// still that day's, and the next begins with its pre market.
+#[test]
+fn a_new_day_on_an_extended_chart_starts_with_the_pre_market() {
+    let mut bars = extended_day();
+    bars.extend(extended_day().into_iter().map(|bar| Kline {
+        open_time: bar.open_time + DAY,
+        close_time: bar.close_time + DAY,
+        ..bar
+    }));
+    let marked = |condition: &str| {
+        let source = format!("//@version=6\nindicator(\"T\")\nplot({condition} ? 1 : na)");
+        indices(&plotted(extended_stock(), &source, &bars, 3_600.0, None))
+    };
+    assert_eq!(marked("timeframe.change(\"D\")"), [16]);
+    assert_eq!(
+        marked("ta.change(time_tradingday) != 0 and not na(time_tradingday[1])"),
+        [16]
+    );
+    // The default anchor: the average restarts where the day does.
+    assert_eq!(marked("ta.vwap(bar_index) == bar_index"), [0, 16]);
+    assert_eq!(marked("ta.vwap == hlc3"), (0..32).collect::<Vec<_>>());
+}

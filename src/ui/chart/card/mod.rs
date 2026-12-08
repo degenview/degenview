@@ -927,7 +927,7 @@ impl ChartCard {
     ) -> Option<Arc<ConstructedSeries>> {
         let construction = self.construction_of(chart_type)?;
         // The market's own time: a late market's last candle is still filling after its close.
-        let now_ms = source.market_time_ms(symbol, current_time_ms());
+        let now_ms = source.market_time_ms(symbol, self.session, current_time_ms());
         let revision = RunRevision::of(candles, None, now_ms);
         if let Some(built) = &self.constructed
             && built.construction == construction

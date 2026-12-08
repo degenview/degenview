@@ -72,7 +72,7 @@ impl CandleMeta {
     pub fn market_time_ms(&self) -> i64 {
         self.instrument
             .source
-            .market_time_ms(&self.instrument.symbol, self.now_ms)
+            .market_time_ms(&self.instrument.symbol, self.session, self.now_ms)
     }
 }
 

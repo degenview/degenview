@@ -504,7 +504,9 @@ fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
         return candles;
     };
     let market_ms = resolve_symbol(plain).map_or(now_ms, |market| {
-        market.source().market_time_ms(market.as_str(), now_ms)
+        market
+            .source()
+            .market_time_ms(market.as_str(), market.session(), now_ms)
     });
     ticker::apply(&modifier, &candles, market_ms)
 }

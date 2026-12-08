@@ -25,7 +25,6 @@ use crate::store::Store;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::Grid;
-use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{Kline, Timeframe};
 use std::collections::HashMap;
 
@@ -211,8 +210,6 @@ pub struct ChartRun {
     pub construction: Option<Construction>,
     pub bar_seconds: Option<f64>,
     pub timeframe: Option<Timeframe>,
-    /// The hours the chart's candles cover: the script reads them as its own session.
-    pub session: SessionMode,
 }
 
 impl ChartRun {
@@ -241,20 +238,18 @@ impl ChartRun {
                 construction: Some(construction),
                 bar_seconds: Some(seconds_of(timeframe)),
                 timeframe: Some(timeframe),
-                session: SessionMode::Regular,
             },
         )
     }
 
     fn symbol(&self, symbol_key: &str) -> SymbolInfo {
-        let symbol_key = session_choice::encode(symbol_key, self.session);
         SymbolInfo {
             chart: self
                 .construction
                 .map_or(crate::model::ChartKind::Standard, |construction| {
                     construction.chart_type().kind()
                 }),
-            ..symbol_info(&symbol_key)
+            ..symbol_info(symbol_key)
         }
     }
 }
@@ -722,15 +717,13 @@ mod tests {
         let source = "//@version=6\nindicator(\"S\")\nalert(\"hi\", alert.freq_all)";
         let store = Store::open_in_memory().expect("open");
         let mut alpaca = subscription(1, source);
-        alpaca.symbol_key = "alpaca:AAPL".into();
+        // The key carries the hours the chart showed when the alert was armed.
+        alpaca.symbol_key = "alpaca:AAPL@extended".into();
         alpaca.timeframe = "1m".into();
         store.replace_pine_subscriptions(&[alpaca]).expect("write");
         let mut host = PineSubscriptionHost::load(&store);
         let applied = [instance(source)];
-        let run = ChartRun {
-            session: SessionMode::Extended,
-            ..ChartRun::default()
-        };
+        let run = ChartRun::default();
         // Tuesday 24 November 2026, 07:00 New York.
         let open = 1_795_608_000_000;
         let mut data: Vec<Kline> = (0..5)
@@ -741,7 +734,7 @@ mod tests {
             })
             .collect();
         let late = |data: &[Kline]| ChartFeed {
-            symbol_key: "alpaca:AAPL".into(),
+            symbol_key: "alpaca:AAPL@extended".into(),
             timeframe: "1m".into(),
             ..feed(data, &run, &applied)
         };
@@ -1337,7 +1330,6 @@ mod tests {
             wicks: false,
         };
         let chart = ChartRun {
-            session: Default::default(),
             construction: Some(construction),
             bar_seconds: Some(3_600.0),
             timeframe: Some(Timeframe::HOUR_1),
@@ -1527,7 +1519,6 @@ mod tests {
         let mut host = PineSubscriptionHost::load(&store);
         let applied = [instance(source)];
         let chart = ChartRun {
-            session: Default::default(),
             construction: Some(Construction::LineBreak { lines: 3 }),
             bar_seconds: Some(3_600.0),
             timeframe: Some(Timeframe::HOUR_1),

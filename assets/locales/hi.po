@@ -22959,3 +22959,6 @@ msgstr "इन कैंडल्स में प्री-मार्के�
 
 msgid "Not with these hours"
 msgstr "इन घंटों के साथ नहीं"
+
+msgid "Other session on chart"
+msgstr "चार्ट पर दूसरा सत्र"

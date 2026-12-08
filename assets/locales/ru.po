@@ -24608,3 +24608,6 @@ msgstr "В этих свечах смешаны сделки премаркет�
 
 msgid "Not with these hours"
 msgstr "Не с этими часами торгов"
+
+msgid "Other session on chart"
+msgstr "На графике другая сессия"

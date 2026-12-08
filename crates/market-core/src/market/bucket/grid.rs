@@ -251,7 +251,8 @@ impl Grid {
             return self.forex_bucket(timeframe, t_ms).0;
         }
         if !self.anchors(timeframe) {
-            return utc_bucket_start_ms(timeframe, t_ms);
+            // `t_ms` is a moment of trading, and a day or more holds the date it counts for.
+            return utc_bucket_start_ms(timeframe, self.dated_ms(t_ms));
         }
         let (anchor, _) = self.run(t_ms);
         let length = timeframe.nominal_ms();
@@ -461,16 +462,15 @@ impl Grid {
 
     /// The instant a bar of a day or longer that opens at `t_ms` is written as. A bar's own open,
     /// except on the forex grid, where a bar opens the evening before the day it trades on
-    /// (Monday's daily candle on Sunday at 17:00 New York): midnight UTC of that day.
+    /// (Monday's daily candle on Sunday at 17:00 New York): midnight UTC of that day. A stock's
+    /// extended grids hold only shorter bars: there it is the date a moment counts for.
     pub fn dated_ms(self, t_ms: i64) -> i64 {
         match self {
             Self::Forex | Self::Globex | Self::Grains => forex::trading_day(t_ms) * DAY_MS,
-            Self::Utc
-            | Self::UsEquities
-            | Self::CboeFull
-            | Self::UsExtended
-            | Self::Us24h
-            | Self::Us23h => t_ms,
+            // Their evenings are already the next date in UTC, and a 24 hour day's night counts
+            // for the date it leads into.
+            Self::UsExtended | Self::Us24h | Self::Us23h => self.session_day(t_ms) * DAY_MS,
+            Self::Utc | Self::UsEquities | Self::CboeFull => t_ms,
         }
     }
 

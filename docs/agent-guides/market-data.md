@@ -508,8 +508,12 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - Session statistics keep to 09:30–16:00 whatever the chart shows
     (`session_stats::compute_shown`): outside bars are left out, and where a bar holds both sides
     of the open or close (an hourly bar from 09:00) they are refused. Paper trading prices a
-    non-regular chart from the quote, not the candle. Script alerts and `request.*` take Alpaca's
+    non-regular chart from the quote, not the candle. Every "has this bar closed" check
+    (`market_time_ms`: countdown, MCP candles, script alerts, `request.*`) takes Alpaca's
     non-regular candles as up to 15 minutes late (`DataSource::bars_delay`).
+  - A day on these grids is the session's, not the UTC date (`Grid::dated_ms`): a 24 hour day
+    begins with its night. Pine's periods, `ta.vwap` and event markers count it so, and a release
+    is marked on the pre, post or night bar it happened in.
 - **A US stock differs from TradingView in these ways** (as of 2026-11-25; `Grid::UsEquities`, probe A8 in
   `report-dont-commit/verify/README.md`, TradingView `NASDAQ:AAPL` on its default regular trading hours,
   `RTH` in its status bar):

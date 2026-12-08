@@ -12444,6 +12444,10 @@ msgid "Other provider"
 msgstr ""
 
 #: src/ui/alert/script_list.rs
+msgid "Other session on chart"
+msgstr ""
+
+#: src/ui/alert/script_list.rs
 msgid "Other symbol on chart"
 msgstr ""
 

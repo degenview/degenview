@@ -22870,3 +22870,6 @@ msgstr "Estas velas mezclan operaciones previas a la apertura y de la sesión re
 
 msgid "Not with these hours"
 msgstr "No con este horario"
+
+msgid "Other session on chart"
+msgstr "Otra sesión en el gráfico"

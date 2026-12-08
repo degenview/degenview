@@ -5,6 +5,7 @@
 use super::center::{self, AlertCenterAction};
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure};
+use crate::model::chart::session_choice;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::Tone;
 use crate::ui::{kit, theme};
@@ -53,6 +54,14 @@ pub fn status_of(
             (None, Some((key, timeframe))) if subscription.watches(key, timeframe) => {
                 (tr!("Active"), Tone::Good)
             }
+            (None, Some((key, _)))
+                if session_choice::split(key).0
+                    == session_choice::split(&subscription.symbol_key).0
+                    && session_choice::split(key).1
+                        != session_choice::split(&subscription.symbol_key).1 =>
+            {
+                (tr!("Other session on chart"), Tone::Warning)
+            }
             (None, Some(_)) => (tr!("Other symbol on chart"), Tone::Warning),
         },
     }
@@ -66,10 +75,8 @@ impl ScriptAlertRow {
         rearm_block: Option<RearmBlock>,
     ) -> Self {
         let (status, tone) = status_of(subscription, dataset, failure);
-        let (prefix, ticker) = subscription
-            .symbol_key
-            .split_once(':')
-            .unwrap_or(("", &subscription.symbol_key));
+        let plain = session_choice::split(&subscription.symbol_key).0;
+        let (prefix, ticker) = plain.split_once(':').unwrap_or(("", plain));
         Self {
             id: subscription.id,
             script_name: subscription.script_name.clone(),
