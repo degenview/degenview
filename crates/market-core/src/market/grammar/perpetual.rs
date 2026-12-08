@@ -43,7 +43,7 @@ impl SymbolGrammar for Grammar {
     }
 
     fn split_pair<'a>(&self, symbol: &'a str) -> Option<(&'a str, &'static str)> {
-        split_binance_pair(symbol)
+        split_binance_pair(split_market(symbol).0)
     }
 
     fn pair_symbol(&self, base: &str, quote: &str) -> Option<String> {
@@ -96,5 +96,27 @@ mod tests {
         }
         assert_eq!(join_market("BTCUSDT", Market::Perpetual), "BTCUSDT.P");
         assert_eq!(join_market("BTCUSDT", Market::Spot), "BTCUSDT");
+    }
+
+    #[test]
+    fn split_pair_strips_suffix_before_splitting() {
+        let grammar = Grammar { requoted: true };
+        // Perpetuals with USDT quote
+        assert_eq!(grammar.split_pair("BTCUSDT.P"), Some(("BTC", "USDT")));
+        assert_eq!(grammar.split_pair("ETHUSDT.P"), Some(("ETH", "USDT")));
+        assert_eq!(grammar.split_pair("ENAUSDT.P"), Some(("ENA", "USDT")));
+        assert_eq!(grammar.split_pair("HYPEUSDT.P"), Some(("HYPE", "USDT")));
+        assert_eq!(grammar.split_pair("LINKUSDT.P"), Some(("LINK", "USDT")));
+        assert_eq!(grammar.split_pair("LTCUSDT.P"), Some(("LTC", "USDT")));
+        assert_eq!(grammar.split_pair("NEARUSDT.P"), Some(("NEAR", "USDT")));
+        assert_eq!(grammar.split_pair("XLMUSDT.P"), Some(("XLM", "USDT")));
+        assert_eq!(grammar.split_pair("XRPUSDT.P"), Some(("XRP", "USDT")));
+        // Perpetual with USD quote (TradingView format for Bybit)
+        assert_eq!(grammar.split_pair("BTCUSD.P"), Some(("BTC", "USD")));
+        // Short form (no quote in symbol) returns None
+        assert_eq!(grammar.split_pair("BTC.P"), None);
+        // Spot pairs still work
+        assert_eq!(grammar.split_pair("BTCUSDT"), Some(("BTC", "USDT")));
+        assert_eq!(grammar.split_pair("BTC/USDT"), Some(("BTC/", "USDT")));
     }
 }
