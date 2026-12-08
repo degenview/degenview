@@ -15793,6 +15793,10 @@ msgstr "Швейцарский франк"
 msgid "Switch a script on to run it on this chart."
 msgstr "Включите скрипт для запуска на этом графике."
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr "Переключите график на сессию «{session}», чтобы снова включить оповещение"
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "Переключить демо-счёт"

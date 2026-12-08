@@ -159,11 +159,21 @@ fn rearm_target(
         return Err(RearmBlock::ChartNotOpen);
     }
     let on_market: Vec<&ChartFeed> = own
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|chart| subscription.watches(&chart.symbol_key, &chart.timeframe))
         .collect();
     if on_market.is_empty() {
-        return Err(RearmBlock::OtherMarket);
+        let (market, session) = session_choice::split(&subscription.symbol_key);
+        let other_hours = own.iter().any(|chart| {
+            session_choice::split(&chart.symbol_key).0 == market
+                && chart.timeframe == subscription.timeframe
+        });
+        return Err(if other_hours {
+            RearmBlock::OtherSession(session)
+        } else {
+            RearmBlock::OtherMarket
+        });
     }
     let mut found: Vec<(ChartKey, &PineInstance)> = on_market
         .iter()
@@ -584,6 +594,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
 mod tests {
     use super::*;
     use crate::model::alert::pine::PineAlertState;
+    use degenview_market_core::market::session::SessionMode;
 
     fn bars() -> Vec<Kline> {
         (0..5)
@@ -1136,9 +1147,15 @@ mod tests {
         let other_script = PineInstance::new(11, Some("another".into()), "T", SAYS_OLD);
         let mut other_market = chart(1, &[copy(10, SAYS_OLD)]);
         other_market.symbol_key = "binance:ETHUSDT".into();
+        let mut other_hours = chart(1, &[copy(10, SAYS_OLD)]);
+        other_hours.symbol_key = format!("{}@extended", other_hours.symbol_key);
         for (charts, block) in [
             (vec![], Some(RearmBlock::ChartNotOpen)),
             (vec![other_market], Some(RearmBlock::OtherMarket)),
+            (
+                vec![other_hours],
+                Some(RearmBlock::OtherSession(SessionMode::Regular)),
+            ),
             (
                 vec![chart(1, &[other_script])],
                 Some(RearmBlock::ScriptNotApplied),

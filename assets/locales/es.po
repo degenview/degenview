@@ -14812,6 +14812,10 @@ msgstr "Franco suizo"
 msgid "Switch a script on to run it on this chart."
 msgstr "Activa un script para ejecutarlo en este gráfico."
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr "Pon su gráfico en la sesión «{session}» para rearmarla"
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "Cambiar de cuenta simulada"

@@ -15934,6 +15934,10 @@ msgstr "स्विस फ़्रैंक"
 msgid "Switch a script on to run it on this chart."
 msgstr "इस चार्ट पर चलाने के लिए कोई स्क्रिप्ट चालू करें।"
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr "इसे दोबारा सक्रिय करने के लिए इसके चार्ट को {session} सत्र पर रखें"
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "पेपर खाता बदलें"

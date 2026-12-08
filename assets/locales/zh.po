@@ -14756,6 +14756,10 @@ msgstr "瑞士法郎"
 msgid "Switch a script on to run it on this chart."
 msgstr "打开脚本开关即可在此图表上运行。"
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr "将它的图表切换到“{session}”交易时段即可重新激活"
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "切换模拟账户"

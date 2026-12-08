@@ -37,6 +37,16 @@ pub fn hours(session: SessionMode) -> &'static str {
     }
 }
 
+/// TradingView's id of a session, as `syminfo.session` reads it.
+pub fn id(session: SessionMode) -> &'static str {
+    match session {
+        SessionMode::Regular => "regular",
+        SessionMode::Extended => "extended",
+        SessionMode::Hours24 => "24h",
+        SessionMode::Hours23 => "23h",
+    }
+}
+
 fn suffix(session: SessionMode) -> &'static str {
     match session {
         SessionMode::Regular => "",

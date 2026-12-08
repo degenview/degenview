@@ -472,14 +472,18 @@ impl<'a> TimeAxis<'a> {
     }
 
     /// The time the bar in `slot` trades in, which other charts' periods are matched against: its
-    /// period, except that a currency pair's dates begin the evening before.
+    /// period, except that the dates of a currency pair and of a stock begin the evening before.
     fn span_of(&self, slot: i64) -> Option<BarPeriod> {
         let period = self.period_of(slot)?;
-        let currency = self
-            .calendar
-            .is_some_and(|calendar| calendar.grid.is_forex_day());
-        Some(if currency && self.dated() {
-            let opens = |midnight: i64| forex::day_open_ms(midnight.div_euclid(DAY_MS));
+        let rollover: Option<fn(i64) -> i64> = match self.calendar.map(|calendar| calendar.grid) {
+            Some(grid) if grid.is_forex_day() => Some(forex::day_open_ms),
+            // The night counts for the date it leads into, so the evening's post market, already
+            // the next date in UTC, stays with its own.
+            Some(grid) if grid.is_us_session() => Some(|day| Grid::Us24h.day_open_ms(day)),
+            _ => None,
+        };
+        Some(if let Some(rollover) = rollover.filter(|_| self.dated()) {
+            let opens = |midnight: i64| rollover(midnight.div_euclid(DAY_MS));
             BarPeriod {
                 from: opens(period.from),
                 until: opens(period.until),

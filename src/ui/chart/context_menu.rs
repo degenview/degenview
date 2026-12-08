@@ -22,8 +22,8 @@ const FRAME: f32 = 5.0;
 const MARGIN: f32 = 8.0;
 /// How far the menu sits from the click, so the pointer is not already over a row.
 const OFFSET: f32 = 2.0;
-/// A short menu (the alert's three rows) hugs its labels instead of padding out to a wide one.
-const MIN_WIDTH: f32 = 148.0;
+/// Only so a menu of one tiny label keeps a shape: every other menu is as wide as its rows.
+const MIN_WIDTH: f32 = 72.0;
 const MAX_WIDTH: f32 = 420.0;
 
 /// What a frame of the menu decided.
@@ -52,6 +52,18 @@ pub struct MenuState {
     width: Option<f32>,
     sub_width: Option<f32>,
     sub_rect: Option<Rect>,
+}
+
+impl MenuState {
+    /// Opens the submenu of the main entry `index`. Another entry's submenu is measured afresh:
+    /// however it was reached, it is as wide as its own rows.
+    fn open_sub(&mut self, index: usize) {
+        if self.sub != Some(index) {
+            self.sub = Some(index);
+            self.sub_focus = None;
+            self.sub_width = None;
+        }
+    }
 }
 
 // MARK: Geometry
@@ -425,7 +437,7 @@ pub fn show(
         && !in_sub
         && let Some(index) = focused_parent
     {
-        state.sub = Some(index);
+        state.open_sub(index);
         state.sub_focus = match &entries[index] {
             Entry::Item(parent) => step_focus(&parent.children, None, 1),
             Entry::Separator | Entry::Heading(_) => None,
@@ -456,11 +468,7 @@ pub fn show(
             state.focus = Some(index);
             let opens = matches!(&entries[index], Entry::Item(item) if !item.children.is_empty() && item.is_enabled());
             if opens {
-                if state.sub != Some(index) {
-                    state.sub = Some(index);
-                    state.sub_focus = None;
-                    state.sub_width = None;
-                }
+                state.open_sub(index);
             } else if state.sub.take().is_some() {
                 state.sub_focus = None;
                 state.sub_rect = None;
@@ -473,7 +481,7 @@ pub fn show(
         match &item.command {
             Some(command) => chosen = Some(command.clone()),
             None => {
-                state.sub = Some(index);
+                state.open_sub(index);
                 state.focus = Some(index);
             }
         }
@@ -485,11 +493,9 @@ pub fn show(
         match (&item.command, item.is_enabled()) {
             (Some(command), true) => chosen = Some(command.clone()),
             (None, true) if !item.children.is_empty() => {
-                state.sub = state.focus;
-                if let Some(parent) = state.focus.and_then(|i| entries.get(i))
-                    && let Entry::Item(parent) = parent
-                {
-                    state.sub_focus = step_focus(&parent.children, None, 1);
+                if let Some(index) = state.focus {
+                    state.open_sub(index);
+                    state.sub_focus = step_focus(&item.children, None, 1);
                 }
             }
             _ => {}
@@ -830,11 +836,22 @@ mod tests {
 
     #[test]
     fn a_short_menu_hugs_its_labels_and_a_long_row_still_wins() {
-        // "Delete alert" is about 75pt of text behind the icon column.
-        let short = row_width(32.0, 75.0, 0.0, 0.0).clamp(MIN_WIDTH, MAX_WIDTH);
-        assert!(short < 170.0, "{short}");
+        // "Extended" is about 58pt of text behind the check column: nothing pads it out.
+        let short = row_width(32.0, 58.0, 0.0, 0.0).clamp(MIN_WIDTH, MAX_WIDTH);
+        assert_eq!(short, 104.0);
         let long = row_width(32.0, 260.0, 0.0, 0.0).clamp(MIN_WIDTH, MAX_WIDTH);
         assert_eq!(long, 306.0);
+    }
+
+    #[test]
+    fn another_submenu_is_measured_afresh() {
+        let mut state = MenuState::default();
+        state.open_sub(1);
+        state.sub_width = Some(200.0);
+        state.open_sub(1);
+        assert_eq!(state.sub_width, Some(200.0));
+        state.open_sub(3);
+        assert_eq!(state.sub_width, None);
     }
 
     #[test]

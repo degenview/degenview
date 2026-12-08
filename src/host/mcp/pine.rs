@@ -15,6 +15,7 @@ use crate::mcp::types::{
     ScriptAlertState, ScriptStatus, TradeDirection,
 };
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription, ScriptFailure};
+use crate::model::chart::session_choice;
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
 use crate::store::SharedStore;
 use crate::workspace::{ChartWorkspace, PineInstanceView};
@@ -764,10 +765,10 @@ pub fn pine_alerts(
                 subscription_id: subscription.id.to_string(),
                 script_id: subscription.script_id.clone(),
                 script_name: subscription.script_name.clone(),
-                instrument: crate::model::chart::session_choice::split(&subscription.symbol_key)
-                    .0
-                    .to_owned(),
+                instrument: session_choice::split(&subscription.symbol_key).0.to_owned(),
                 timeframe: subscription.timeframe.clone(),
+                session: session_choice::id(session_choice::split(&subscription.symbol_key).1)
+                    .to_owned(),
                 state: match subscription.state {
                     PineAlertState::Active => ScriptAlertState::Active,
                     PineAlertState::Paused => ScriptAlertState::Paused,

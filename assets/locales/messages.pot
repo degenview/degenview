@@ -17027,6 +17027,10 @@ msgstr ""
 msgid "Switch a script on to run it on this chart."
 msgstr ""
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr ""
