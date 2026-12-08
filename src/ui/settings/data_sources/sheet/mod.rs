@@ -54,6 +54,9 @@ pub struct Sheet {
     pub(super) tried: Option<Form>,
     pub(super) trouble: Option<Trouble>,
     pub advanced: bool,
+    /// The step shown last frame. egui remembers scroll positions by id, which would open a step
+    /// where an earlier sheet left it.
+    pub(super) shown: Option<Step>,
 }
 
 /// Why the file or request could not be used, or the source not added.
@@ -182,26 +185,29 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
             };
             sheet::inset(ui, |ui| header(ui, open.step, editing, first));
             ui.add_space(14.0);
-            egui::ScrollArea::vertical()
+            let mut area = egui::ScrollArea::vertical()
                 .id_salt(("data-source-step", open.step as u8))
                 .max_height(height)
                 .min_scrolled_height(height)
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    sheet::inset(ui, |ui| {
-                        ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
-                        match open.step {
-                            Step::File => match open.form {
-                                None => file_step(ui, open, actions),
-                                Some(Form::Web(_)) => request::step(ui, open, actions),
-                                Some(Form::Database(_)) => database::step(ui, open, actions),
-                            },
-                            Step::Columns => columns_step(ui, open),
-                            Step::Series => series_step(ui, open),
-                        }
-                        ui.add_space(8.0);
-                    });
+                .auto_shrink([false, false]);
+            if open.shown.replace(open.step) != Some(open.step) {
+                area = area.vertical_scroll_offset(0.0);
+            }
+            area.show(ui, |ui| {
+                sheet::inset(ui, |ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
+                    match open.step {
+                        Step::File => match open.form {
+                            None => file_step(ui, open, actions),
+                            Some(Form::Web(_)) => request::step(ui, open, actions),
+                            Some(Form::Database(_)) => database::step(ui, open, actions),
+                        },
+                        Step::Columns => columns_step(ui, open),
+                        Step::Series => series_step(ui, open),
+                    }
+                    ui.add_space(8.0);
                 });
+            });
             footer(ui, open, actions)
         });
     if matches!(outcome, Outcome::Close) || escaped {
