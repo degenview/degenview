@@ -13,7 +13,7 @@ license = "GPL-3.0-only"
 
 # The dependencies the crates share, so one line states each version.
 [workspace.dependencies]
-serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde = { version = "1.0.228", features = ["derive", "rc"] }
 # float_roundtrip: a saved price must read back bit for bit, or a drawing compared with its stored
 # copy looks changed.
 serde_json = { version = "1.0.151", features = ["float_roundtrip"] }
