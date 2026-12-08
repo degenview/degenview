@@ -173,6 +173,12 @@ impl DataSource {
         }
     }
 
+    /// Whether this source's values can be any number, zero and below too, and not only prices:
+    /// the user's own data.
+    pub fn has_signed_values(self) -> bool {
+        self == Self::Custom
+    }
+
     /// Whether any part of a series may be rewritten at any time, so that an answer replaces what
     /// is held instead of adding to it: the user's own data.
     pub fn restates_history(self) -> bool {

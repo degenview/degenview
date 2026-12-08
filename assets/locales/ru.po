@@ -18116,6 +18116,13 @@ msgstr ""
 msgid "This sends a real order to {name}. Check every line."
 msgstr "Это отправит реальный ордер в {name}. Проверьте каждую строку."
 
+#: src/model/alert/draft/mod.rs
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid_plural ""
+msgstr[0] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последнюю {count} минуту. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
+msgstr[1] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минуты. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
+msgstr[2] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минут. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
+
 #: src/pine_studio/ai/mod.rs
 msgid ""
 "This server does not accept tools, so the assistant answered without them."

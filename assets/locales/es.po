@@ -16867,6 +16867,12 @@ msgstr "Este script no se añadió desde un script guardado, así que no hay có
 msgid "This sends a real order to {name}. Check every line."
 msgstr "Esto envía una orden real a {name}. Revisa cada línea."
 
+#: src/model/alert/draft/mod.rs
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid_plural ""
+msgstr[0] "Esta serie no tiene un calendario de actualización, así que solo un valor del último {count} minuto puede activar una alerta. Define «Se esperan datos nuevos cada» en Ajustes ▸ Fuentes de datos."
+msgstr[1] "Esta serie no tiene un calendario de actualización, así que solo un valor de los últimos {count} minutos puede activar una alerta. Define «Se esperan datos nuevos cada» en Ajustes ▸ Fuentes de datos."
+
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so the assistant answered without them."
 msgstr "Este servidor no admite herramientas, así que el asistente ha respondido sin ellas."

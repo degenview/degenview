@@ -1048,9 +1048,14 @@ impl ChartWorkspace {
                 let last = displayed_candles(&chart.candles, cut)
                     .last()
                     .map(|candle| candle.close);
+                // A series of the user's own has the step it says it has.
+                let tick = chart
+                    .source
+                    .min_tick(&chart.symbol)
+                    .unwrap_or_else(|| Self::paper_instrument(chart).tick_size);
                 chart
                     .chart
-                    .set_alert_market(last, Self::paper_instrument(chart).tick_size);
+                    .set_alert_market(last, tick, chart.source.has_signed_values());
             }
             chart.chart.set_alert_lines(lines);
         }

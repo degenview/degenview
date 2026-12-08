@@ -16812,6 +16812,11 @@ msgstr "此脚本不是从已保存的脚本添加的，因此没有可打开的
 msgid "This sends a real order to {name}. Check every line."
 msgstr "这会向 {name} 发送一笔真实订单。逐项核对。"
 
+#: src/model/alert/draft/mod.rs
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid_plural ""
+msgstr[0] "此数据序列没有更新计划，因此只有最近 {count} 分钟内的数值才能触发提醒。请在设置 ▸ 数据源中设置“预计新数据间隔”。"
+
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so the assistant answered without them."
 msgstr "此服务器不支持工具，助手未使用工具直接作答。"

@@ -5171,7 +5171,6 @@ msgid "Curve"
 msgstr ""
 
 #: src/ui/chart/settings/overlay.rs
-#: src/ui/chart/symbol_picker/search.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom"
 msgstr ""
@@ -19459,6 +19458,18 @@ msgstr ""
 #: src/ui/trade/order_sheet/review.rs
 msgid "This sends a real order to {name}. Check every line."
 msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid ""
+"This series has no update schedule, so only a value from the last {count} "
+"minute can set off an alert. Set “New data expected every” in Settings ▸"
+" Data Sources."
+msgid_plural ""
+"This series has no update schedule, so only a value from the last {count} "
+"minutes can set off an alert. Set “New data expected every” in Settings "
+"▸ Data Sources."
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/pine_studio/ai/mod.rs
 msgid ""

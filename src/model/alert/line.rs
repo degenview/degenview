@@ -36,11 +36,12 @@ pub fn above_after_drag(was_above: bool, price: f64, last: Option<f64>) -> bool 
     }
 }
 
-/// Where a line dragged to `price` lands: on the market's tick, `None` unless that is a price an
-/// alert can have.
-pub fn dropped_level(price: f64, tick: f64) -> Option<f64> {
+/// Where a line dragged to `price` lands: on the market's tick, `None` unless that is a level an
+/// alert can have, which is any number where `signed` (see
+/// [`crate::model::alert::AlertAsset::accepts_level`]).
+pub fn dropped_level(price: f64, tick: f64, signed: bool) -> Option<f64> {
     let level = rounded_to_increment(price, tick);
-    (level.is_finite() && level > 0.0).then_some(level)
+    (level.is_finite() && (signed || level > 0.0)).then_some(level)
 }
 
 /// The lines for the chart of `market`: its active and paused alerts that have a level. Levels
@@ -206,10 +207,11 @@ mod tests {
 
     #[test]
     fn a_drop_lands_on_the_tick_and_never_on_a_non_price() {
-        assert_eq!(dropped_level(101.237, 0.01), Some(101.24));
-        assert_eq!(dropped_level(101.237, 0.0), Some(101.237));
-        assert_eq!(dropped_level(0.004, 0.01), None);
-        assert_eq!(dropped_level(-3.0, 0.01), None);
-        assert_eq!(dropped_level(f64::NAN, 0.01), None);
+        assert_eq!(dropped_level(101.237, 0.01, false), Some(101.24));
+        assert_eq!(dropped_level(101.237, 0.0, false), Some(101.237));
+        assert_eq!(dropped_level(0.004, 0.01, false), None);
+        assert_eq!(dropped_level(-3.0, 0.01, false), None);
+        assert_eq!(dropped_level(-3.0, 0.01, true), Some(-3.0));
+        assert_eq!(dropped_level(f64::NAN, 0.01, true), None);
     }
 }

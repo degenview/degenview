@@ -287,3 +287,66 @@ fn directions_describe_themselves() {
     assert_eq!(Direction::Below.title(), "Below");
     assert!(Direction::Falls.blurb().contains("drops by a percentage"));
 }
+
+fn series(code: &str, stale_after_secs: Option<u64>) -> PriceAlertDraft {
+    use degenview_market_core::market::custom::{CustomMarket, set};
+    set(
+        code,
+        CustomMarket {
+            stale_after_secs,
+            ..CustomMarket::default()
+        },
+    );
+    let instrument = InstrumentId::new(DataSource::Custom, code);
+    PriceAlertDraft::new(AlertAsset::new(instrument, code, code), None)
+}
+
+#[test]
+fn a_series_of_your_own_takes_a_level_of_zero_or_less() {
+    let mut state = series("ALERT_SIGNED", None);
+    for (text, expected) in [("0", Some(0.0)), ("-3.5", Some(-3.5)), ("inf", None)] {
+        state.target = text.into();
+        assert_eq!(state.parsed_target(), expected, "{text:?}");
+    }
+    // Percentages are of the value's size: rising from -50 goes towards zero.
+    state.set_current_price(Some(-50.0));
+    state.percent = "10".into();
+    for (direction, expected) in [(Direction::Rises, -45.0), (Direction::Falls, -55.0)] {
+        state.direction = direction;
+        let target = state
+            .condition()
+            .and_then(|condition| condition.target())
+            .expect("a level");
+        assert!((target - expected).abs() < 1e-9, "{direction:?} {target}");
+    }
+    state.direction = Direction::Above;
+    let levels: Vec<String> = state
+        .offset_options()
+        .into_iter()
+        .map(|offset| offset.target_text)
+        .collect();
+    assert!(levels[0].starts_with("-49.5"), "{levels:?}");
+}
+
+#[test]
+fn a_percentage_has_nothing_to_count_from_at_zero() {
+    let mut state = series("ALERT_ZERO", None);
+    state.set_current_price(Some(0.0));
+    state.direction = Direction::Rises;
+    state.percent = "10".into();
+    assert_eq!(state.condition(), None);
+    state.direction = Direction::Above;
+    assert!(state.offset_options().is_empty());
+}
+
+#[test]
+fn only_a_series_with_no_schedule_is_told_what_counts_as_current() {
+    let note = series("ALERT_NO_SCHEDULE", None).freshness_note();
+    assert!(
+        note.as_deref()
+            .is_some_and(|note| note.contains("5 minutes")),
+        "{note:?}"
+    );
+    assert_eq!(series("ALERT_DAILY", Some(259_200)).freshness_note(), None);
+    assert_eq!(state().freshness_note(), None);
+}
