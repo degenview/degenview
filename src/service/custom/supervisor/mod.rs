@@ -150,6 +150,19 @@ impl Supervisor {
         }
     }
 
+    /// [`Self::apply`] after `saved` was saved: its thread starts afresh, so it reads at once and
+    /// with a new secret. Telling a thread that has only just started to read would make a stream
+    /// connect twice and count an interruption that never was.
+    pub fn apply_saved(
+        &self,
+        saved: &str,
+        sources: &[SourceDefinition],
+        series: &[SymbolDefinition],
+    ) {
+        self.stop(saved);
+        self.apply(sources, series);
+    }
+
     /// The sources [`Self::apply`] was last given.
     pub fn sources(&self) -> Arc<[SourceDefinition]> {
         lock(&self.sources).clone()

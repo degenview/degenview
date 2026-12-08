@@ -35,6 +35,8 @@ pub struct Changed {
     pub series: Vec<SymbolDefinition>,
     /// Series no longer there, whose observations are to go.
     pub dropped: Vec<SymbolCode>,
+    /// The source that was saved, to be read afresh.
+    saved: Option<String>,
 }
 
 impl Changed {
@@ -44,7 +46,10 @@ impl Changed {
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         // First, so that nothing is still writing a series about to be cleared.
-        super::supervisor().apply(&self.sources, &self.series);
+        match &self.saved {
+            Some(saved) => super::supervisor().apply_saved(saved, &self.sources, &self.series),
+            None => super::supervisor().apply(&self.sources, &self.series),
+        }
         super::set_definitions(self.series);
         if !self.dropped.is_empty() {
             let observations = super::library().observations()?;
@@ -89,12 +94,15 @@ pub fn save(
         .collect();
     all_series.retain(|held| held.source != source.id);
     all_series.append(&mut series);
+    let saved = Some(source.id.clone());
     let mut sources = store.data_sources();
     match sources.iter_mut().find(|held| held.id == source.id) {
         Some(held) => *held = source,
         None => sources.push(source),
     }
-    keep(store, sources, all_series, dropped)
+    let mut changed = keep(store, sources, all_series, dropped)?;
+    changed.saved = saved;
+    Ok(changed)
 }
 
 /// Removes the source, its secret, its series and everything they hold.
@@ -126,6 +134,7 @@ fn keep(
         sources,
         series,
         dropped,
+        saved: None,
     })
 }
 

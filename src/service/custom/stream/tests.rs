@@ -114,6 +114,25 @@ fn times(series: &SymbolDefinition) -> Vec<i64> {
 }
 
 #[test]
+fn a_saved_source_is_connected_once_for_each_save() {
+    let server = serve(vec![
+        script(&[r#"{"t":100,"p":1}"#], false),
+        script(&[r#"{"t":200,"p":2}"#], false),
+    ]);
+    let (source, series) = source("SOCK_SAVED", &server.url);
+    let supervisor = Supervisor::default();
+    let (sources, held) = (std::slice::from_ref(&source), std::slice::from_ref(&series));
+    supervisor.apply_saved(&source.id, sources, held);
+    wait_for(|| times(&series) == [100_000]);
+    // Saved again, as after a new secret: one fresh connection, and nothing was interrupted.
+    supervisor.apply_saved(&source.id, sources, held);
+    wait_for(|| times(&series) == [100_000, 200_000]);
+    assert!(supervisor.standing(&source.id).gaps.is_none());
+    assert_eq!(*server.heard.lock().unwrap(), ["subscribe", "subscribe"]);
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
 fn what_a_stream_sends_is_stored_and_a_dropped_connection_is_made_again() {
     let server = serve(vec![
         script(&[r#"{"ok":true}"#, r#"{"t":100,"p":1}"#], true),

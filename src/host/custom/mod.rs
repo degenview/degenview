@@ -763,9 +763,7 @@ fn save(store: &Store, draft: &Draft, from: Option<&From>, secret: &Secret) -> R
             .try_for_each(|code| observations.clear(code))
             .map_err(|error| error.to_string())?;
     }
-    changed.activate().map_err(|error| error.to_string())?;
-    supervisor().read_now(&id);
-    Ok(())
+    changed.activate().map_err(|error| error.to_string())
 }
 
 fn set_enabled(store: &Store, id: &str, enabled: bool) -> Result<(), String> {
