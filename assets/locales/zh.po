@@ -22749,3 +22749,18 @@ msgstr "当前交易时段不支持"
 
 msgid "Other session on chart"
 msgstr "图表上是其他交易时段"
+
+msgid "5,000 bars"
+msgstr "5,000 根K线"
+
+msgid "20,000 bars"
+msgstr "20,000 根K线"
+
+msgid "99,000 bars"
+msgstr "99,000 根K线"
+
+msgid "How much history the script runs over"
+msgstr "脚本运行所覆盖的历史长度"
+
+msgid "loading older bars…"
+msgstr "正在加载更早的K线…"

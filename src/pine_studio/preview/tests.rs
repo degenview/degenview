@@ -243,3 +243,85 @@ fn a_fetch_on_its_way_is_dropped_with_the_market_or_timeframe_it_was_for() {
     assert!(preview.inbox.is_none());
     assert!(preview.want_fetch());
 }
+
+/// `count` daily candles, the last one opening at day `last`.
+fn days(last: i64, count: i64) -> Vec<Kline> {
+    (last - count + 1..=last)
+        .map(|day| Kline {
+            open_time: day * 86_400_000,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+            close_time: (day + 1) * 86_400_000,
+        })
+        .collect()
+}
+
+#[test]
+fn a_refresh_keeps_the_older_candles_paged_in() {
+    let mut preview = state();
+    preview.take_newest(days(10_000, 500));
+    preview.take_older(Ok(days(9_500, 1_000)));
+    assert_eq!(preview.candles.len(), 1_500);
+
+    preview.take_newest(days(10_001, 500));
+    assert_eq!(preview.candles.len(), 1_501, "one new bar, none lost");
+}
+
+#[test]
+fn older_candles_are_asked_for_until_the_range_is_held_or_the_source_ends() {
+    let mut preview = state();
+    assert_eq!(
+        preview.wanted_older(Instant::now()),
+        None,
+        "nothing to go behind"
+    );
+    preview.take_newest(days(10_000, 500));
+    let first = preview.candles[0].open_time;
+    assert_eq!(preview.wanted_older(Instant::now()), Some((first, 4_500)));
+
+    preview.take_older(Ok(days(9_500, 4_500)));
+    assert_eq!(preview.wanted_older(Instant::now()), None, "5,000 are held");
+    preview.select_range(BacktestRange::Long);
+    assert_eq!(
+        preview.wanted_older(Instant::now()).map(|(_, count)| count),
+        Some(5_000),
+        "a long range comes in chunks"
+    );
+
+    preview.take_older(Ok(Vec::new()));
+    assert_eq!(
+        preview.wanted_older(Instant::now()),
+        None,
+        "no more history"
+    );
+}
+
+#[test]
+fn a_shorter_range_keeps_the_newest_bars_and_is_remembered() {
+    let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+    let mut preview = PreviewState::load(&shared);
+    assert_eq!(preview.range(), BacktestRange::Standard);
+    preview.select_range(BacktestRange::Long);
+    preview.take_newest(days(10_000, 7_000));
+
+    preview.select_range(BacktestRange::Standard);
+    let coverage = preview.coverage().expect("candles are held");
+    assert_eq!(coverage.bars, 5_000);
+    assert_eq!(coverage.to_ms, 10_000 * 86_400_000);
+
+    preview.select_range(BacktestRange::Maximum);
+    assert_eq!(PreviewState::load(&shared).range(), BacktestRange::Maximum);
+}
+
+#[test]
+fn another_timeframe_forgets_the_end_of_the_old_ones_history() {
+    let mut preview = state();
+    preview.take_newest(days(10_000, 500));
+    preview.take_older(Ok(Vec::new()));
+    preview.select_timeframe(Timeframe::WEEK_1);
+    preview.take_newest(days(10_000, 500));
+    assert!(preview.wanted_older(Instant::now()).is_some());
+}

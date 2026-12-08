@@ -23048,3 +23048,18 @@ msgstr "इन घंटों के साथ नहीं"
 
 msgid "Other session on chart"
 msgstr "चार्ट पर दूसरा सत्र"
+
+msgid "5,000 bars"
+msgstr "5,000 बार"
+
+msgid "20,000 bars"
+msgstr "20,000 बार"
+
+msgid "99,000 bars"
+msgstr "99,000 बार"
+
+msgid "How much history the script runs over"
+msgstr "स्क्रिप्ट कितने इतिहास पर चलती है"
+
+msgid "loading older bars…"
+msgstr "पुराने बार लोड हो रहे हैं…"

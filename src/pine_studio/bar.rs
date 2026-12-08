@@ -1,31 +1,33 @@
 //! The Pine Studio's bar, on the shared flat bar (`ui::kit::bar`) so it is as tall and looks like
-//! the chart's toolbar. Left to right: the market and timeframe (with the favorite timeframes)
-//! the script is tried on (the preview chart's own controls, which used to sit over it) and the
+//! the chart's toolbar. Left to right: the market, timeframe (with the favorite timeframes) and
+//! history range the script is tried on (the preview chart's own controls, which used to sit over it) and the
 //! script button, which opens the indicator picker over the scripts. Its right end is empty: the panels and the
 //! preview chart's place are on the editor's rail (`rail`).
 
 use super::PineStudio;
 use super::commands::Cmd;
-use super::preview;
+use super::preview::{self, BacktestRange};
 use crate::i18n::tr;
 use crate::ui::icons::Icon;
-use crate::ui::kit::BOLD;
 use crate::ui::kit::bar::{self, Button, Item};
 use crate::ui::kit::timeframe_picker::{self, TimeframePick};
+use crate::ui::kit::{self, BOLD};
 use crate::ui::shortcut;
 use degenview_market_core::Timeframe;
-use eframe::egui::Ui;
+use eframe::egui::{RectAlign, Ui};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BarAction {
     Scripts,
     Timeframe(TimeframePick),
+    Range(BacktestRange),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BarMenu {
     Market,
     Timeframe,
+    Range,
 }
 
 type BarItem = Item<BarAction, BarMenu>;
@@ -45,7 +47,7 @@ struct BarState {
 }
 
 fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
-    // The market and timeframe act on the preview chart: there has to be one on screen.
+    // The market, timeframe and range act on the preview chart: there has to be one on screen.
     let script_open = state.script_name.is_some();
     let preview_shown = script_open && state.chart_visible;
 
@@ -70,6 +72,14 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
             .into_iter()
             .map(|button| Item::Button(button.enabled(preview_shown))),
     );
+    left.push(Item::Separator);
+    let range = BarButton::new("range", tr!("How much history the script runs over"))
+        .icon(Icon::Clock)
+        .label(state.market.range.label())
+        .enabled(preview_shown)
+        .chevron()
+        .with_menu(BarMenu::Range);
+    left.push(Item::Button(range));
     left.push(Item::Separator);
     let mut scripts = BarButton::new(
         "scripts",
@@ -124,11 +134,24 @@ impl PineStudio {
                         actions.push(BarAction::Timeframe(pick));
                     }
                 }
+                BarMenu::Range => {
+                    let labels = BacktestRange::ALL.map(BacktestRange::label);
+                    kit::fitted_menu(ui, response, RectAlign::BOTTOM_START, &labels, |ui| {
+                        for range in BacktestRange::ALL {
+                            let current = range == state.market.range;
+                            if kit::menu_item_marked(ui, Icon::Check, range.label(), current) {
+                                actions.push(BarAction::Range(range));
+                                ui.close();
+                            }
+                        }
+                    });
+                }
             },
         );
         for action in actions {
             match action {
                 BarAction::Scripts => self.cmds.push(Cmd::OpenScriptPicker),
+                BarAction::Range(range) => self.preview.select_range(range),
                 BarAction::Timeframe(TimeframePick::Chart(timeframe)) => {
                     self.preview.select_timeframe(timeframe);
                 }
@@ -180,6 +203,7 @@ mod tests {
                 price: Some("64,210.50  +1.20%".to_owned()),
                 timeframe: Timeframe::DAY_1,
                 listing: DataSource::Binance.into(),
+                range: BacktestRange::default(),
             },
             pinned: Vec::new(),
             favorites: Vec::new(),
@@ -204,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn the_market_and_timeframe_act_only_on_a_preview_chart_that_is_shown() {
+    fn the_market_timeframe_and_range_act_only_on_a_preview_chart_that_is_shown() {
         for (open, visible, enabled) in [
             (true, true, true),
             (true, false, false),
@@ -213,9 +237,9 @@ mod tests {
             let (left, _) = items(&state(open, visible));
             let preview_controls: Vec<_> = buttons(&left)
                 .into_iter()
-                .filter(|button| matches!(button.menu, Some(BarMenu::Market | BarMenu::Timeframe)))
+                .filter(|button| button.menu.is_some())
                 .collect();
-            assert_eq!(preview_controls.len(), 2, "the market and the timeframe");
+            assert_eq!(preview_controls.len(), 3, "market, timeframe and range");
             for button in preview_controls {
                 assert_eq!(button.enabled, enabled, "{:?}", button.label);
             }

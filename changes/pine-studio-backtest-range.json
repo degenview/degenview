@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Pine Studio now backtests over 5,000 bars instead of 500, can be set to 20,000 or 99,000, and the report shows which dates it covered.",
+      "de": "Das Pine Studio testet Strategien jetzt über 5.000 statt 500 Balken, lässt sich auf 20.000 oder 99.000 stellen, und der Bericht zeigt den abgedeckten Zeitraum.",
+      "es": "Pine Studio ahora hace el backtest sobre 5000 barras en lugar de 500, se puede ajustar a 20.000 o 99.000, y el informe muestra qué fechas cubrió.",
+      "hi": "Pine Studio अब 500 के बजाय 5,000 बार पर बैकटेस्ट करता है, इसे 20,000 या 99,000 पर सेट किया जा सकता है, और रिपोर्ट बताती है कि कौन-सी तारीखें शामिल हुईं।",
+      "ru": "Pine Studio теперь проводит бэктест на 5 000 барах вместо 500, можно выбрать 20 000 или 99 000, а в отчёте указано, за какие даты он выполнен.",
+      "zh": "Pine Studio 现在使用 5,000 根K线（原为 500 根）进行回测，可设为 20,000 或 99,000 根，报告会显示所覆盖的日期范围。"
+    }
+  }
+]

@@ -1,5 +1,5 @@
-//! The preview chart: the market and timeframe the script is tried on, the candle fetch and
-//! refresh, the debounced apply and the stale-output handling. Ported from
+//! The preview chart: the market and timeframe the script is tried on, the candle fetch, refresh
+//! and older history, the debounced apply and the stale-output handling. Ported from
 //! `ScriptPreviewViewModel`, `ScriptPreviewPane` and `ScriptPreviewMarketPicker`.
 //!
 //! The preview never raises alerts: it only ever calls `ChartCard::set_pine_source`, which runs
@@ -13,6 +13,7 @@ use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::ui::ChartCard;
 use degenview_market::error::ProviderError;
+use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -20,10 +21,12 @@ use std::time::{Duration, Instant};
 
 pub(super) mod chart;
 mod fetch;
+mod history;
 pub(super) mod market_picker;
 mod source;
 mod state;
 
+pub(super) use history::{BacktestRange, Coverage};
 use market_picker::Picker;
 
 const MARKET_KEY: &str = "scriptPreview.market";
@@ -31,11 +34,13 @@ const RECENTS_KEY: &str = "scriptPreview.recents";
 const TIMEFRAME_KEY: &str = "scriptPreview.timeRange";
 const CANDLE_KEY: &str = "scriptPreview.candleCount";
 const YZOOM_KEY: &str = "scriptPreview.yZoom";
+const RANGE_KEY: &str = "scriptPreview.range";
 const RECENTS_LIMIT: usize = 5;
 /// Quiet time after the last keystroke before the chart takes the new source.
 const APPLY_DELAY: Duration = Duration::from_millis(350);
 const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 
+/// The newest candles asked for by each fetch; what the range wants before them is paged in.
 const CANDLE_LIMIT: u32 = 500;
 
 /// A market the preview can chart: crypto and stock sources only.
@@ -149,6 +154,9 @@ pub struct PreviewState {
     last_fetch: Option<Instant>,
     /// What the candles on screen were fetched for.
     fetched_for: Option<(PreviewMarket, Timeframe)>,
+    range: BacktestRange,
+    older: OlderHistory,
+    older_inbox: Option<Pending<Result<Vec<Kline>, ProviderError>>>,
     card: ChartCard,
     script_id: Option<String>,
     script_type: Option<ScriptType>,
@@ -190,6 +198,7 @@ pub(super) struct Summary {
     pub price: Option<String>,
     pub timeframe: Timeframe,
     pub listing: Listing,
+    pub range: BacktestRange,
 }
 
 impl PreviewState {
@@ -206,6 +215,7 @@ impl PreviewState {
                 .map(|(price, change)| format!("{price}  {}", signed_percent(change))),
             timeframe: self.timeframe,
             listing: InstrumentId::new(self.market.source, self.market.ticker.as_str()).listing(),
+            range: self.range,
         }
     }
 }

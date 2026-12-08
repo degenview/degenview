@@ -24697,3 +24697,18 @@ msgstr "Не с этими часами торгов"
 
 msgid "Other session on chart"
 msgstr "На графике другая сессия"
+
+msgid "5,000 bars"
+msgstr "5 000 баров"
+
+msgid "20,000 bars"
+msgstr "20 000 баров"
+
+msgid "99,000 bars"
+msgstr "99 000 баров"
+
+msgid "How much history the script runs over"
+msgstr "Сколько истории обрабатывает скрипт"
+
+msgid "loading older bars…"
+msgstr "загрузка более ранних баров…"

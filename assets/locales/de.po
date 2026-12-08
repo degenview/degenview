@@ -23022,3 +23022,18 @@ msgstr "Nicht mit diesen Handelszeiten"
 
 msgid "Other session on chart"
 msgstr "Andere Handelszeit im Chart"
+
+msgid "5,000 bars"
+msgstr "5.000 Balken"
+
+msgid "20,000 bars"
+msgstr "20.000 Balken"
+
+msgid "99,000 bars"
+msgstr "99.000 Balken"
+
+msgid "How much history the script runs over"
+msgstr "Wie viel Historie das Skript durchläuft"
+
+msgid "loading older bars…"
+msgstr "ältere Balken werden geladen…"

@@ -22959,3 +22959,18 @@ msgstr "No con este horario"
 
 msgid "Other session on chart"
 msgstr "Otra sesión en el gráfico"
+
+msgid "5,000 bars"
+msgstr "5000 barras"
+
+msgid "20,000 bars"
+msgstr "20.000 barras"
+
+msgid "99,000 bars"
+msgstr "99.000 barras"
+
+msgid "How much history the script runs over"
+msgstr "Cuánto historial recorre el script"
+
+msgid "loading older bars…"
+msgstr "cargando barras anteriores…"
