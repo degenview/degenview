@@ -1,25 +1,6 @@
 use degenview_market_core::calendar::civil_from_days;
 use degenview_market_core::market::currency::is_dollar_quote;
 
-pub fn price(value: f64) -> String {
-    let magnitude = value.abs();
-    let decimals = if magnitude >= 1_000.0 {
-        2
-    } else if magnitude >= 1.0 {
-        4
-    } else if magnitude >= 0.01 {
-        6
-    } else {
-        8
-    };
-    let text = format!("{value:.decimals$}");
-    if magnitude >= 1_000.0 {
-        group_thousands(&text)
-    } else {
-        text
-    }
-}
-
 /// `amount` as a sum of `quote`: the sign of a dollar (or a coin pegged to one), euro or pound
 /// before it, any other currency's code after it, and nothing when the market names none.
 pub fn in_currency(amount: &str, quote: Option<&str>) -> String {
@@ -154,13 +135,6 @@ mod tests {
     }
 
     use super::*;
-
-    #[test]
-    fn price_precision_tracks_magnitude() {
-        assert_eq!(price(67_432.19), "67,432.19");
-        assert_eq!(price(1.23456), "1.2346");
-        assert_eq!(price(0.00000278), "0.00000278");
-    }
 
     #[test]
     fn timestamp_is_utc() {

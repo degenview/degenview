@@ -396,6 +396,21 @@ pub fn last_text(
     )
 }
 
+/// `value` as the market `symbol` of `source` writes a price: a probability for a prediction
+/// market, else [`PriceFormat::quoted`]. The one rule of a row, a detail, a tab and a picker list.
+pub fn market_price_text(source: DataSource, symbol: &str, value: f64) -> String {
+    if is_probability(Some(source)) {
+        probability_text(value)
+    } else {
+        PriceFormat::quoted(source, symbol).format(value)
+    }
+}
+
+/// `change` as the market writes a move: its sign, then the digits of its price format.
+pub fn market_change_text(source: DataSource, symbol: &str, change: f64) -> String {
+    signed_change(change, Some(source), PriceFormat::quoted(source, symbol))
+}
+
 /// "+12.50" / "-0.0031": signed, at the precision the last price is shown with; "+7.0 pp" for
 /// probabilities.
 pub fn change_text(

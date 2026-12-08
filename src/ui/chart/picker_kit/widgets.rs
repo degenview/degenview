@@ -351,17 +351,7 @@ pub(crate) fn selected_banner(ui: &mut Ui, result: &SearchResult, max_width: f32
                     );
                 });
                 if let Some(price) = result.price {
-                    let price = if result.source.is_prediction_market() {
-                        crate::format::chance(price)
-                    } else {
-                        crate::format::in_currency(
-                            &price_text(result, price),
-                            result
-                                .source
-                                .written_currency(&result.full_symbol)
-                                .as_deref(),
-                        )
-                    };
+                    let price = price_text(result, price);
                     ui.label(
                         RichText::new(price)
                             .font(FontId::monospace(size::CAPTION + 0.5))

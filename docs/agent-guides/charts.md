@@ -14,10 +14,12 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   touching axis labels, ticks, tags or the corner button. Axis-column tags: `PriceScale::tag_label`,
   not bare `PriceFormat`.
 - Every chart price (axes, tags, crosshair/OHLC, ruler/Fibonacci, high/low markers):
-  `ChartAppearance::price_format()` and `PriceFormat`, never `format::price` (fine on other
-  screens). Watchlist rows and detail, the tab title and the picker's detail write a market's price
-  with `PriceFormat::quoted(source, symbol)`: the places it is quoted in
-  (`DataSource::quoted_decimals`) and, for a sum of trillions, units.
+  `ChartAppearance::price_format()` and `PriceFormat`. Everywhere else a market's price is written
+  with `PriceFormat::quoted(source, symbol)` (the places it is quoted in, `DataSource::quoted_decimals`,
+  and units for a sum of trillions): watchlist rows and detail, the tab title, the Pine preview's
+  price line (its card's), portfolio cards, and the symbol picker's rows, banner and detail through
+  `watchlist::quote::market_price_text` / `market_change_text`. There is no other price formatter:
+  `format::price` is gone, so a market reads the same on every screen.
 - A market written in units (`DataSource::quoted_in_units`: the dollar market caps `TOTAL`, `TOTAL2`,
   `TOTAL3`; never the percent dominances, never a rule on how large a number is) sets
   `PriceFormat::in_units`: from 1,000 up, automatic precision writes `1.736T`, `773.0B`, `59.54B` (four

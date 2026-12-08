@@ -5,7 +5,6 @@ use super::{
     CANDLE_LIMIT, MARKET_KEY, PreviewMarket, PreviewState, RECENTS_KEY, RECENTS_LIMIT,
     TIMEFRAME_KEY,
 };
-use crate::format;
 use crate::service::work_queue;
 use crate::service::{self};
 use degenview_market::error::ProviderError;
@@ -103,6 +102,6 @@ impl PreviewState {
     pub(super) fn price_line(&self) -> Option<(String, f64)> {
         let last = self.candles.last()?;
         let change = self.card.visible_change(&self.candles)?;
-        Some((format::price(last.close), change))
+        Some((self.card.price_format().format(last.close), change))
     }
 }
