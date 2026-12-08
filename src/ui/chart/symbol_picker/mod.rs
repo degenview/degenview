@@ -774,6 +774,8 @@ impl SymbolPicker {
         self.options.close();
         self.query.clear();
         self.highlight = 0;
+        // The stocks are the same list as the strikes were, still scrolled to where those were.
+        self.center = true;
         self.search.ask_now();
     }
 
