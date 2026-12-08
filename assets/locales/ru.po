@@ -17338,6 +17338,14 @@ msgstr "Текущий итог одним крупным числом"
 msgid "The data is"
 msgstr "Данные —"
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Rows are in"
+msgstr "Строки находятся в"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "The top level"
+msgstr "Верхний уровень"
+
 #: src/host/custom/mod.rs
 msgid "The database refused the sign-in: {error}"
 msgstr "База данных отклонила вход: {error}"

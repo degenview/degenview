@@ -16279,6 +16279,14 @@ msgstr "El total actual en un solo número grande"
 msgid "The data is"
 msgstr "Los datos son"
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Rows are in"
+msgstr "Las filas están en"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "The top level"
+msgstr "El nivel superior"
+
 #: src/host/custom/mod.rs
 msgid "The database refused the sign-in: {error}"
 msgstr "La base de datos rechazó el inicio de sesión: {error}"

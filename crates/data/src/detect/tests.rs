@@ -166,3 +166,43 @@ fn rows_that_are_lists_have_their_time_in_the_count_that_leads_them() {
     let volumes = br#"[[1796731200,1],[1796727600,2],[1796800000,3]]"#;
     assert!(detect(volumes, true).unwrap().mapping.is_none());
 }
+
+#[test]
+fn every_list_of_rows_in_a_document_is_offered() {
+    let found = found(
+        r#"{"market_caps":[[1700000000000,5.0],[1700000060000,6.0]],
+            "prices":[[1700000000000,1.0],[1700000060000,2.0]]}"#,
+    );
+    let rows = |rows: &str| Format::Json {
+        rows: rows.to_owned(),
+    };
+    assert_eq!(found.format, rows("/prices"));
+    assert_eq!(found.others.len(), 1);
+    assert_eq!(found.others[0].format, rows("/market_caps"));
+
+    let other = found.preferring(&rows("/market_caps"));
+    assert_eq!(other.format, rows("/market_caps"));
+    assert_eq!(other.rows[0][1], "5.0");
+    assert_eq!(other.others[0].format, rows("/prices"));
+    // Rows the document no longer has leave the reading as it was.
+    assert_eq!(
+        other.clone().preferring(&rows("/gone")).format,
+        other.format
+    );
+}
+
+#[test]
+fn rows_wrapped_beside_what_describes_them_are_found() {
+    let found = found(
+        r#"[{"page":1,"lastupdated":"2026-11-11"},
+            [{"date":"2025-01-01","value":3.1},{"date":"2024-01-01","value":2.9}]]"#,
+    );
+    assert_eq!(
+        found.format,
+        Format::Json {
+            rows: "/1".to_owned()
+        }
+    );
+    assert_eq!(found.columns, ["date", "value"]);
+    assert!(found.others.is_empty());
+}

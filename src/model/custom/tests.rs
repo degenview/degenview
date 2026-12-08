@@ -238,3 +238,31 @@ fn a_source_opened_again_is_read_as_its_data_is_written_now() {
     assert_eq!(read_as(Reuse::Edit), found.format);
     assert_eq!(read_as(Reuse::Saved), setup.format);
 }
+
+#[test]
+fn another_list_of_rows_can_be_read_and_stays_chosen_when_edited() {
+    const TWO: &str = r#"{"caps":[{"time":"2024-03-04","cap":5},{"time":"2024-03-05","cap":6}],
+        "prices":[{"day":"2024-03-04","price":1},{"day":"2024-03-05","price":2}]}"#;
+    let mut draft = draft("coin.json", TWO, &[]);
+    assert_eq!(draft.row_places(), (vec!["/prices", "/caps"], 0));
+    assert_eq!(draft.time.as_deref(), Some("day"));
+
+    draft.read_rows_from(1);
+    assert_eq!(draft.row_places().1, 1);
+    assert_eq!(draft.columns, ["cap", "time"]);
+    assert_eq!(draft.time.as_deref(), Some("time"));
+    assert_eq!(draft.problems(), []);
+
+    let (source, series) = draft.build("id").unwrap();
+    let edit = Draft::from_setup(
+        file("coin.json"),
+        detect(TWO.as_bytes(), true).unwrap(),
+        Setup::of(&source, &series),
+        Reuse::Edit,
+        Some(&source),
+        Default::default(),
+    );
+    assert_eq!(edit.row_places(), (vec!["/caps", "/prices"], 0));
+    assert_eq!(edit.columns, ["cap", "time"]);
+    assert_eq!(edit.connector.format(), source.connector.format());
+}

@@ -8,7 +8,7 @@ pub use database::{DatabaseForm, EngineKind};
 pub use web::{Asked, AuthKind, Form, FormProblem, PageKind, Secret, WebForm};
 
 use degenview_data::database::Engine;
-use degenview_data::decode::{Columns, Record};
+use degenview_data::decode::{Columns, Format, Record};
 use degenview_data::detect::Detection;
 use degenview_data::mapping::{Converter, Mapping, MappingError, RowError, ValueColumns};
 use degenview_data::source::{Connector, Setup, SourceDefinition};
@@ -129,6 +129,8 @@ pub struct Draft {
     /// The first few hundred rows, as text.
     pub rows: Vec<Vec<String>>,
     pub ambiguous_dates: bool,
+    /// Every reading of a document with several lists of rows; empty where there is one.
+    places: Vec<Detection>,
 
     pub kind: DataKind,
     pub time: Option<String>,
@@ -172,13 +174,22 @@ pub struct Draft {
 
 impl Draft {
     /// What was found at `connector`, ready to be changed. `taken` are the codes in use.
-    pub fn new(mut connector: Connector, found: Detection, taken: BTreeSet<SymbolCode>) -> Self {
-        connector.set_format(found.format);
+    pub fn new(
+        mut connector: Connector,
+        mut found: Detection,
+        taken: BTreeSet<SymbolCode>,
+    ) -> Self {
+        connector.set_format(found.format.clone());
+        let mut places = std::mem::take(&mut found.others);
+        if !places.is_empty() {
+            places.insert(0, found.clone());
+        }
         let mut draft = Self {
             connector,
             columns: found.columns,
             rows: found.rows,
             ambiguous_dates: found.ambiguous_dates,
+            places,
             kind: DataKind::Values,
             time: None,
             time_format: TimeFormat::default(),
@@ -224,6 +235,8 @@ impl Draft {
         editing: Option<&SourceDefinition>,
         taken: BTreeSet<SymbolCode>,
     ) -> Self {
+        // The rows the source was set up on, where the data still has them.
+        let found = found.preferring(&setup.format);
         let mut draft = Self::new(connector, found, taken);
         // The setup says how to read; what the file looks like only supplies columns and rows.
         draft.roles = Default::default();
@@ -384,6 +397,50 @@ impl Draft {
             }
             ValueColumns::Values { fields } => self.fields = fields,
         }
+    }
+
+    /// The lists of rows to choose between, as JSON Pointers, and which of them is read. Empty
+    /// where there is no choice.
+    pub fn row_places(&self) -> (Vec<&str>, usize) {
+        let places: Vec<&str> = self
+            .places
+            .iter()
+            .filter_map(|place| match &place.format {
+                Format::Json { rows } => Some(rows.as_str()),
+                _ => None,
+            })
+            .collect();
+        let read = self
+            .places
+            .iter()
+            .position(|place| place.format == *self.connector.format())
+            .unwrap_or_default();
+        (places, read)
+    }
+
+    /// Reads another list of rows: its columns, and what they seem to be.
+    pub fn read_rows_from(&mut self, place: usize) {
+        let Some(found) = self.places.get(place).cloned() else {
+            return;
+        };
+        self.connector.set_format(found.format);
+        self.columns = found.columns;
+        self.rows = found.rows;
+        self.ambiguous_dates = found.ambiguous_dates;
+        self.resolution = found.resolution;
+        self.kind = DataKind::Values;
+        self.time = None;
+        self.time_format = TimeFormat::default();
+        self.decimal_comma = false;
+        self.symbol_column = None;
+        self.published = None;
+        self.key = None;
+        self.roles = Default::default();
+        self.fields.clear();
+        if let Some(mapping) = found.mapping {
+            self.take(mapping);
+        }
+        self.name_series();
     }
 
     pub fn column(&self, role: Role) -> Option<&str> {

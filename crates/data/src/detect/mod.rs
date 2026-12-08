@@ -33,6 +33,21 @@ pub struct Detection {
     pub resolution: Option<Timeframe>,
     /// The dates read both month first and day first; month first was taken.
     pub ambiguous_dates: bool,
+    /// The same document read from its other lists of rows, for the person to take instead.
+    pub others: Vec<Detection>,
+}
+
+impl Detection {
+    /// The reading of `format` in place of this one, where the document still has those rows.
+    pub fn preferring(mut self, format: &Format) -> Self {
+        let Some(at) = self.others.iter().position(|other| other.format == *format) else {
+            return self;
+        };
+        let mut chosen = self.others.remove(at);
+        chosen.others = std::mem::take(&mut self.others);
+        chosen.others.insert(0, self);
+        chosen
+    }
 }
 
 /// How a Parquet file with data starts: its mark, then the header of the first page.
@@ -55,17 +70,35 @@ pub fn detect(sample: &[u8], complete: bool) -> Result<Detection, DetectError> {
         .iter()
         .find(|byte| !byte.is_ascii_whitespace())
         .ok_or(DetectError::Empty)?;
-    let (format, bytes) = match first {
-        b'{' | b'[' if is_lines_of_json(whole_lines()) => (Format::Ndjson, whole_lines()),
-        b'{' | b'[' => (
-            Format::Json {
-                rows: rows_pointer(sample)?,
-            },
-            sample,
-        ),
-        _ => (table_format(whole_lines()), whole_lines()),
-    };
-    propose_for(format, bytes)
+    match first {
+        b'{' | b'[' if is_lines_of_json(whole_lines()) => {
+            propose_for(Format::Ndjson, whole_lines())
+        }
+        b'{' | b'[' => document(sample),
+        _ => propose_for(table_format(whole_lines()), whole_lines()),
+    }
+}
+
+/// A JSON document, read from each of its lists of rows.
+fn document(bytes: &[u8]) -> Result<Detection, DetectError> {
+    let value: Value =
+        serde_json::from_slice(bytes).map_err(|error| DecodeError::Json(error.to_string()))?;
+    let mut places = Vec::new();
+    find_rows(&value, "", 3, &mut places);
+    let mut readings = Vec::new();
+    let mut failed = None;
+    for rows in places {
+        match propose_for(Format::Json { rows }, bytes) {
+            Ok(reading) => readings.push(reading),
+            Err(error) => failed = failed.or(Some(error)),
+        }
+    }
+    if readings.is_empty() {
+        return Err(failed.unwrap_or_else(|| DecodeError::NoRows(String::new()).into()));
+    }
+    let mut chosen = readings.remove(0);
+    chosen.others = readings;
+    Ok(chosen)
 }
 
 /// As [`detect`] where the sample is known to be JSON Lines, even of one line.
@@ -113,6 +146,7 @@ fn proposed(
         resolution: proposal.resolution,
         ambiguous_dates: proposal.ambiguous_dates,
         mapping: proposal.mapping,
+        others: Vec::new(),
     })
 }
 
@@ -127,15 +161,12 @@ fn is_lines_of_json(bytes: &[u8]) -> bool {
     lines.next().is_some_and(complete) && lines.next().is_some_and(complete)
 }
 
-/// Where in a document the list of rows is.
-fn rows_pointer(document: &[u8]) -> Result<String, DetectError> {
-    let value: Value =
-        serde_json::from_slice(document).map_err(|error| DecodeError::Json(error.to_string()))?;
-    find_rows(&value, "", 3).ok_or_else(|| DecodeError::NoRows(String::new()).into())
-}
+/// The most lists of rows of one document that are offered.
+const MOST_PLACES: usize = 8;
 
-fn find_rows(value: &Value, at: &str, depth: u8) -> Option<String> {
-    const LIKELY: [&str; 8] = [
+/// Where in a document lists of rows are, as JSON Pointers, the likeliest first.
+fn find_rows(value: &Value, at: &str, depth: u8, places: &mut Vec<String>) {
+    const LIKELY: [&str; 9] = [
         "data",
         "results",
         "items",
@@ -144,12 +175,29 @@ fn find_rows(value: &Value, at: &str, depth: u8) -> Option<String> {
         "candles",
         "history",
         "observations",
+        "prices",
     ];
+    if places.len() >= MOST_PLACES {
+        return;
+    }
     match value {
-        Value::Array(rows) => rows
-            .first()
-            .is_some_and(|row| row.is_object() || row.is_array())
-            .then(|| at.to_owned()),
+        Value::Array(rows) => {
+            // Objects beside lists are not rows: an envelope such as `[about, [rows]]`.
+            let envelope = rows.iter().any(Value::is_object) && rows.iter().any(Value::is_array);
+            if envelope {
+                let Some(depth) = depth.checked_sub(1) else {
+                    return;
+                };
+                for (index, part) in rows.iter().take(MOST_PLACES).enumerate() {
+                    find_rows(part, &format!("{at}/{index}"), depth, places);
+                }
+            } else if rows
+                .first()
+                .is_some_and(|row| row.is_object() || row.is_array())
+            {
+                places.push(at.to_owned());
+            }
+        }
         Value::Object(object) => {
             // Parallel arrays: several lists of single values side by side.
             let lists = object
@@ -162,9 +210,11 @@ fn find_rows(value: &Value, at: &str, depth: u8) -> Option<String> {
                 })
                 .count();
             if lists >= 2 {
-                return Some(at.to_owned());
+                places.push(at.to_owned());
             }
-            let depth = depth.checked_sub(1)?;
+            let Some(depth) = depth.checked_sub(1) else {
+                return;
+            };
             let mut keys: Vec<&String> = object.keys().collect();
             keys.sort_by_key(|key| {
                 LIKELY
@@ -172,12 +222,12 @@ fn find_rows(value: &Value, at: &str, depth: u8) -> Option<String> {
                     .position(|likely| likely == key)
                     .unwrap_or(LIKELY.len())
             });
-            keys.into_iter().find_map(|key| {
+            for key in keys {
                 let step = key.replace('~', "~0").replace('/', "~1");
-                find_rows(&object[key], &format!("{at}/{step}"), depth)
-            })
+                find_rows(&object[key], &format!("{at}/{step}"), depth, places);
+            }
         }
-        _ => None,
+        _ => {}
     }
 }
 

@@ -18748,6 +18748,14 @@ msgstr ""
 msgid "The data is"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Rows are in"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "The top level"
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid "The database refused the sign-in: {error}"
 msgstr ""

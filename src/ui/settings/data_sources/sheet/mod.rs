@@ -465,6 +465,7 @@ fn columns_step(ui: &mut egui::Ui, open: &mut Sheet) {
         return;
     };
     card(ui, |ui| {
+        place_row(ui, draft);
         row(ui, tr!("The data is"), |ui| {
             let kinds = [
                 DataKind::Candles,
@@ -599,6 +600,31 @@ fn metadata_fields(ui: &mut egui::Ui, draft: &mut Draft) {
         "UTC",
         &mut draft.days_zone,
     );
+}
+
+/// Which of a document's lists holds the data, where it has several.
+fn place_row(ui: &mut egui::Ui, draft: &mut Draft) {
+    let (places, read) = draft.row_places();
+    if places.is_empty() {
+        return;
+    }
+    let choices: Vec<(usize, String)> = places
+        .iter()
+        .enumerate()
+        .map(|(index, pointer)| {
+            let name = match pointer.strip_prefix('/') {
+                Some(path) => path.to_owned(),
+                None => tr!("The top level").to_owned(),
+            };
+            (index, name)
+        })
+        .collect();
+    row(ui, tr!("Rows are in"), |ui| {
+        if let Some(place) = pick(ui, &choices, &read) {
+            draft.read_rows_from(place);
+        }
+    });
+    kit::divider(ui);
 }
 
 fn time_rows(ui: &mut egui::Ui, draft: &mut Draft) {

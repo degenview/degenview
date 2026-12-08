@@ -16222,6 +16222,14 @@ msgstr "以一个大数字显示当前总额"
 msgid "The data is"
 msgstr "数据类型"
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Rows are in"
+msgstr "数据行位于"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "The top level"
+msgstr "顶层"
+
 #: src/host/custom/mod.rs
 msgid "The database refused the sign-in: {error}"
 msgstr "数据库拒绝登录：{error}"
