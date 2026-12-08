@@ -423,8 +423,10 @@ before a panic or window (observed with Intel UHD in rc.33; GL/DX12 worked).
   through GL. A rung with `gpu_elsewhere` (Windows `dx12` and `gl` name each other) therefore
   gives up a software adapter before the app is built (`Outcome::SoftwareOnly`) and tries the other
   rung. With no GPU on either, it returns to the first and runs in software; Vulkan is not probed
-  for this. Being passed over is kept for the launch only, never in `graphics.json`, so a new
-  driver or a local session after a remote one is picked up. `startup.log` shows each adapter.
+  for this. Neither a software renderer nor a search that finds no adapter goes into
+  `graphics.json` (`record::Search` holds them for the launch), so a new driver or a local session
+  after a remote one is picked up; a machine without a GPU repeats the search each launch. A search
+  that crashes is remembered like any attempt. `startup.log` shows each adapter.
   An API chosen in Settings ▸ Graphics is taken as it is, which is the way back to software
   rendering if a GPU draws wrongly through GL.
 - `graphics::observe_frame`, from every window, confirms when the first screenshot returns or

@@ -150,7 +150,7 @@ mod tests {
     /// this one) takes the platform's own order, and the choice is not tried again on this build.
     #[test]
     fn a_preferred_backend_that_does_not_start_is_skipped_like_any_rung() {
-        use super::super::record::Record;
+        use super::super::record::{Record, Search};
         let ladder = [
             Rung {
                 name: "dx12",
@@ -170,15 +170,15 @@ mod tests {
         ];
         let order = moved_first(&ladder, Backends::VULKAN).expect("a rung probes Vulkan");
         let mut record = Record::default();
-        let first = record.select(&order, "launch-1", &[]);
+        let first = record.select(&order, "launch-1", &Search::default());
         assert_eq!(first.rung.name, "vulkan", "the choice goes first");
         let attempt = first.attempt.clone();
         record.fail(&attempt);
-        let second = record.select(&order, "launch-1", &[]);
+        let second = record.select(&order, "launch-1", &Search::default());
         assert_eq!(second.rung.name, "dx12", "then the platform's own order");
         // A launch that died in the driver leaves its mark: the next one skips it as well.
         let mut next = Record::open(record.clone(), "");
-        let third = next.select(&order, "launch-2", &[]);
+        let third = next.select(&order, "launch-2", &Search::default());
         assert_ne!(third.rung.name, "vulkan");
     }
 }

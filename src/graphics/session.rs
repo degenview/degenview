@@ -11,7 +11,7 @@ use degenview_market_core::lock::lock;
 
 use super::ladder::Rung;
 use super::persist;
-use super::record::{Attempt, Choice, Record};
+use super::record::{Attempt, Choice, Record, Search};
 
 /// A name for this launch of the app, so an attempt can be told from another launch's.
 pub fn new_launch_id() -> String {
@@ -29,8 +29,8 @@ pub struct Session {
     record: Mutex<Record>,
     /// The attempt handed out last and not yet settled.
     current: Mutex<Option<Attempt>>,
-    /// Rungs that came up on a software renderer in this launch. Never persisted.
-    software_only: Mutex<Vec<String>>,
+    /// This launch's look for a GPU. Never persisted.
+    search: Mutex<Search>,
 }
 
 impl Session {
@@ -47,7 +47,7 @@ impl Session {
             dir,
             ladder,
             current: Mutex::new(None),
-            software_only: Mutex::default(),
+            search: Mutex::default(),
         };
         session.persist(&lock(&session.record));
         session
@@ -61,7 +61,7 @@ impl Session {
     /// The rung for the next try, marked in progress under this launch's name.
     pub fn select(&self) -> Choice<'static> {
         let mut record = lock(&self.record);
-        let choice = record.select(self.ladder, &self.launch, &lock(&self.software_only));
+        let choice = record.select(self.ladder, &self.launch, &lock(&self.search));
         self.persist(&record);
         *lock(&self.current) = Some(choice.attempt.clone());
         choice
@@ -75,14 +75,24 @@ impl Session {
         self.settle(attempt);
     }
 
-    /// The attempt's renderer works but is software, and a GPU is still being looked for: no failure
+    /// Whether `attempt` is a look for a GPU, which may come up empty without being a failure.
+    pub fn is_search(&self, attempt: &Attempt) -> bool {
+        lock(&self.record).is_search(attempt, &lock(&self.search))
+    }
+
+    /// The attempt brought no GPU: its renderer is software, or a search found nothing. No failure
     /// to remember, and no mark to leave for the next launch to read as one.
     pub fn pass_over(&self, attempt: &Attempt) {
         let mut record = lock(&self.record);
         record.confirm(attempt);
         self.persist(&record);
         self.settle(attempt);
-        lock(&self.software_only).push(attempt.rung.clone());
+        let mut search = lock(&self.search);
+        if search.fallback.is_none() {
+            search.fallback = Some(attempt.rung.clone());
+        } else {
+            search.exhausted = true;
+        }
     }
 
     /// The attempt started. The mark is cleared if it is still this attempt's: the file is judged

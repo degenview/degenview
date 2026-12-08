@@ -13,6 +13,7 @@
 //! - `presentation` decides when a start counts as working: frames that reached the screen.
 //! - A start can also succeed on a software renderer while the GPU sits behind another backend. A
 //!   rung with `gpu_elsewhere` refuses that (`Outcome::SoftwareOnly`) until the other one was tried.
+//!   Nothing that look finds, or does not find, is remembered; only its crash is.
 //!
 //! `WGPU_BACKEND` still wins and bypasses all of it (nothing is read or written), so a reporter can
 //! try each backend by hand. Deleting `graphics.json` starts the list over.
@@ -149,12 +150,18 @@ impl Source {
         }
     }
 
-    /// The try's rung did not start. Whether another rung is left to try.
-    fn fail(&self, selection: &Selection, failures: usize) -> bool {
+    /// The try's rung did not start. Whether another rung is left to try. A search for a GPU that
+    /// finds no adapter is not counted or remembered: the next launch looks again.
+    fn fail(&self, selection: &Selection, failures: &mut usize) -> bool {
         match (self, &selection.attempt) {
             (Self::Remembered(session), Some(attempt)) => {
+                if session.is_search(attempt) {
+                    session.pass_over(attempt);
+                    return true;
+                }
                 session.fail(attempt);
-                failures < session.rungs()
+                *failures += 1;
+                *failures < session.rungs()
             }
             _ => false,
         }
@@ -172,8 +179,9 @@ impl Source {
 static SOURCE: OnceLock<Source> = OnceLock::new();
 
 /// Runs `run` with the backends for this start, and again with the next rung while it fails before
-/// the renderer is ready or finds no GPU where one is still being looked for. `prefs` sets the surface for every try, and a non-automatic backend
-/// choice is tried first (unless `WGPU_BACKEND` is set, which still wins). It heals like any rung:
+/// the renderer is ready or finds no GPU where one is still being looked for. `prefs` sets the
+/// surface for every try, and a non-automatic backend choice is tried first (unless `WGPU_BACKEND`
+/// is set, which still wins). It heals like any rung:
 /// one that did not start on this build is skipped, so a choice the GPU cannot honour never keeps
 /// the app from opening.
 pub fn start<T, E>(
@@ -213,8 +221,7 @@ fn drive<T, E>(source: &Source, mut run: impl FnMut(&Selection) -> Outcome<T, E>
         let selection = source.select();
         match run(&selection) {
             Outcome::NoRenderer(error) => {
-                failures += 1;
-                if !source.fail(&selection, failures) {
+                if !source.fail(&selection, &mut failures) {
                     return Err(error);
                 }
             }
@@ -424,10 +431,37 @@ mod tests {
         let (seen, ran) = launch(&dir, "one", Backends::empty(), Backends::DX12);
         assert_eq!(seen, [Backends::DX12, Backends::GL, Backends::DX12]);
         assert_eq!(ran, Some(Backends::DX12));
-        assert_eq!(persist::load(&dir).failed, ["gl"]);
-        // GL is known not to start now, so the next launch has nothing to look for.
-        let (seen, _) = launch(&dir, "two", Backends::empty(), Backends::DX12);
-        assert_eq!(seen, [Backends::DX12]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_gpu_that_appears_after_a_search_found_none_is_used() {
+        let dir = scratch("gpu-appears");
+        let (seen, ran) = launch(&dir, "one", Backends::empty(), Backends::DX12);
+        assert_eq!(seen, [Backends::DX12, Backends::GL, Backends::DX12]);
+        assert_eq!(ran, Some(Backends::DX12));
+        assert!(
+            persist::load(&dir).failed.is_empty(),
+            "a search that finds nothing is not remembered"
+        );
+        // A driver was installed, or the remote session ended.
+        let (seen, ran) = launch(&dir, "two", Backends::GL, Backends::DX12);
+        assert_eq!(seen, [Backends::DX12, Backends::GL]);
+        assert_eq!(ran, Some(Backends::GL));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_search_that_crashes_is_remembered_and_not_repeated() {
+        let dir = scratch("search-crashes");
+        let open = |name: &str| Session::open(Some(dir.clone()), WINDOWS, "build", name.to_owned());
+        let first = open("one");
+        let software = first.select();
+        first.pass_over(&software.attempt);
+        // The process dies in the GL driver: no answer.
+        assert_eq!(first.select().rung.name, "gl");
+        let next = open("two").select();
+        assert_eq!((next.rung.name, next.needs_gpu), ("dx12", false));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -456,6 +490,7 @@ mod tests {
                 Outcome::SoftwareOnly("software"),
                 Outcome::NoRenderer("no gl"),
                 Outcome::NoRenderer("dx12 gone"),
+                Outcome::NoRenderer("still no gl"),
                 Outcome::Started("ran"),
             ],
         );
@@ -466,6 +501,7 @@ mod tests {
                 Backends::DX12,
                 Backends::GL,
                 Backends::DX12,
+                Backends::GL,
                 Backends::VULKAN
             ]
         );
