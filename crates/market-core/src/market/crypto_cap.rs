@@ -75,18 +75,27 @@ pub struct Reading {
 /// whole market is more than they are: CoinMarketCap's own figure is some 1.2 % above.
 pub const COUNTED_COINS: usize = 125;
 
+/// How near a mark of the history a snapshot has to be to be measured against it, in
+/// milliseconds ([`Composition::pair`]).
+pub const PAIR_WITHIN_MS: i64 = 75_000;
+
 /// CoinMarketCap's ids of the coins the indices are made of.
 pub const BITCOIN_ID: u64 = 1;
 pub const ETHER_ID: u64 = 1027;
 pub const TETHER_ID: u64 = 825;
 
-/// What TradingView counts at one moment, read from CoinMarketCap's listing of coins by market
+/// What TradingView counts at one instant, read from CoinMarketCap's listing of coins by market
 /// cap: the top [`COUNTED_COINS`] and the three coins an index is split by. The history is the
-/// whole market's ([`Reading`]); this is how much of it TradingView counts ([`Self::scale`]), and
-/// the newest figures of the indices as the definition gives them ([`Self::reading`]).
+/// whole market's ([`Reading`]); this is the newest figures of the indices as the definition gives
+/// them ([`Self::reading`]) and, set against the history at the same instant ([`Self::pair`]),
+/// what makes the history TradingView's ([`Reading::counted`]).
+///
+/// The caps are one snapshot: every coin of the listing carries the same `lastUpdated`, which is
+/// [`Self::time_ms`] (the listing is made every two and a half minutes or so), not the time it
+/// was asked for.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Composition {
-    /// When the listing was read.
+    /// The instant of the snapshot: the listing's own `lastUpdated`.
     pub time_ms: i64,
     /// The market cap of the counted coins together, in dollars.
     pub counted_cap: f64,
@@ -94,24 +103,21 @@ pub struct Composition {
     pub ether_cap: f64,
     /// `None` where the listing has no Tether.
     pub tether_cap: Option<f64>,
-    /// The whole market's cap asked for at the same moment, in dollars.
-    pub global_cap: f64,
 }
 
 impl Composition {
-    /// The composition of a listing of `(id, market cap)` read at `time_ms`, with the whole
-    /// market's cap `global_cap` at the same moment: the [`COUNTED_COINS`] coins of the greatest
-    /// cap, whatever order the listing came in and whatever rank it gives them; a coin with no
-    /// cap (none, zero, not a number) is not counted. `None` where a figure it needs is missing:
-    /// fewer coins with a cap than are counted, no Bitcoin or no Ether among them, or a whole
-    /// market of nothing; a sum of fewer coins would silently be another definition.
-    pub fn from_listing(time_ms: i64, global_cap: f64, coins: &[(u64, f64)]) -> Option<Self> {
+    /// The composition of a listing of `(id, market cap)` made at `time_ms`: the [`COUNTED_COINS`]
+    /// coins of the greatest cap, whatever order the listing came in and whatever rank it gives
+    /// them; a coin with no cap (none, zero, not a number) is not counted. `None` where a figure
+    /// it needs is missing: fewer coins with a cap than are counted, or no Bitcoin or no Ether
+    /// among them; a sum of fewer coins would silently be another definition.
+    pub fn from_listing(time_ms: i64, coins: &[(u64, f64)]) -> Option<Self> {
         let mut capped: Vec<(u64, f64)> = coins
             .iter()
             .copied()
             .filter(|(_, cap)| cap.is_finite() && *cap > 0.0)
             .collect();
-        if capped.len() < COUNTED_COINS || !(global_cap.is_finite() && global_cap > 0.0) {
+        if capped.len() < COUNTED_COINS {
             return None;
         }
         let cap_of = |id: u64| {
@@ -129,21 +135,11 @@ impl Composition {
             bitcoin_cap,
             ether_cap,
             tether_cap,
-            global_cap,
         })
     }
 
-    /// The part of the whole market's history TradingView counts: the counted coins' cap over
-    /// the whole market's at the same moment (0.9876 on 2026-12-08). `None` where it is not a
-    /// share.
-    pub fn scale(&self) -> Option<f64> {
-        let scale = self.counted_cap / self.global_cap;
-        (scale.is_finite() && scale > 0.0).then_some(scale)
-    }
-
     /// The newest reading, as the definition gives it: the counted coins' cap, the dominances as
-    /// each coin's share of it. It is in the units [`Reading::counted`] makes of the history, so
-    /// the two join without a step.
+    /// each coin's share of it.
     pub fn reading(&self) -> Reading {
         Reading {
             time_ms: self.time_ms,
@@ -154,22 +150,128 @@ impl Composition {
             tether_cap: self.tether_cap,
         }
     }
+
+    /// What the history has to be multiplied by to say what this snapshot says, measured at the
+    /// snapshot's own instant: the history's whole market and dominances at [`Self::time_ms`],
+    /// read along the line between the two readings of `readings` (oldest first, five minutes
+    /// apart) on either side of it. Only a snapshot made within [`PAIR_WITHIN_MS`] of one of
+    /// those readings is measured: a line between two marks is not where a market that moved
+    /// two tenths of a percent in five minutes went: of 18 snapshots in 45 minutes (2026-12-08) the
+    /// nine within a minute and a quarter of a mark gave a cap factor within 0.1 % (0.03 % std),
+    /// all of them within 0.2 % (0.05 %). `None` for a snapshot farther from a mark, and while the history
+    /// has not reached the instant (it is published a few minutes late) or has a gap there.
+    ///
+    /// One instant, one measurement per factor: the whole market's cap is not the figure the
+    /// listing's own `dominance` is made of (that one is a few minutes older than its coins), and
+    /// the history's dominances are of another basis than a coin's cap over the counted sum, so
+    /// each factor is its own ratio and none is derived from another.
+    pub fn pair(&self, readings: &[Reading]) -> Option<Factors> {
+        let nearest = readings
+            .iter()
+            .map(|reading| (reading.time_ms - self.time_ms).abs())
+            .min()?;
+        if nearest > PAIR_WITHIN_MS {
+            return None;
+        }
+        let at = reading_at(readings, self.time_ms)?;
+        Some(self.factors_against(&at, self.time_ms))
+    }
+
+    /// An estimate of the same for when there is nothing better, the first snapshot of a profile
+    /// that has measured none: along the line between the readings either side of the instant
+    /// where the history has them, else against the nearest reading. As far off as the market
+    /// moved in between, a few tenths of a percent. `None` for no readings.
+    pub fn pair_estimate(&self, readings: &[Reading]) -> Option<Factors> {
+        if let Some(at) = reading_at(readings, self.time_ms) {
+            return Some(self.factors_against(&at, self.time_ms));
+        }
+        let nearest = readings
+            .iter()
+            .min_by_key(|reading| (reading.time_ms - self.time_ms).abs())?;
+        Some(self.factors_against(nearest, self.time_ms))
+    }
+
+    fn factors_against(&self, history: &Reading, time_ms: i64) -> Factors {
+        let share = |cap: f64| cap / self.counted_cap * 100.0;
+        let ratio = |ours: f64, theirs: f64| {
+            if theirs > 0.0 && ours.is_finite() {
+                ours / theirs
+            } else {
+                1.0
+            }
+        };
+        Factors {
+            time_ms,
+            total: self.counted_cap / history.total_cap,
+            bitcoin: ratio(share(self.bitcoin_cap), history.btc_dominance),
+            ether: ratio(share(self.ether_cap), history.eth_dominance),
+        }
+    }
+}
+
+/// The history at `time_ms`, along the line between the two readings on either side of it (a
+/// spacing apart, so a gap or a coarser spacing is no reading); a reading at
+/// `time_ms` is itself.
+fn reading_at(readings: &[Reading], time_ms: i64) -> Option<Reading> {
+    let after = readings.partition_point(|reading| reading.time_ms < time_ms);
+    let next = readings.get(after)?;
+    if next.time_ms == time_ms {
+        return Some(*next);
+    }
+    let previous = readings.get(after.checked_sub(1)?)?;
+    if next.time_ms - previous.time_ms > FINEST_SPACING_MS {
+        return None;
+    }
+    let along = (time_ms - previous.time_ms) as f64 / (next.time_ms - previous.time_ms) as f64;
+    let blend = |a: f64, b: f64| a + (b - a) * along;
+    Some(Reading {
+        time_ms,
+        total_cap: blend(previous.total_cap, next.total_cap),
+        altcoin_cap: blend(previous.altcoin_cap, next.altcoin_cap),
+        btc_dominance: blend(previous.btc_dominance, next.btc_dominance),
+        eth_dominance: blend(previous.eth_dominance, next.eth_dominance),
+        tether_cap: None,
+    })
+}
+
+/// What the whole market's history is multiplied by to be TradingView's, as measured at one
+/// instant ([`Composition::pair`]): of the cap, and of each dominance.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Factors {
+    /// The instant they were measured at: a snapshot's own.
+    pub time_ms: i64,
+    /// The counted coins' cap over the whole market's: 0.987 on 2026-12-08.
+    pub total: f64,
+    /// Bitcoin's cap over the counted cap, over the history's Bitcoin dominance: 1.008.
+    pub bitcoin: f64,
+    /// The same for Ether.
+    pub ether: f64,
+}
+
+impl Factors {
+    /// No change: the history as it is.
+    pub const NONE: Self = Self {
+        time_ms: 0,
+        total: 1.0,
+        bitcoin: 1.0,
+        ether: 1.0,
+    };
 }
 
 impl Reading {
-    /// This reading of the whole market as TradingView counts it, `scale` ([`Composition::scale`])
-    /// of it: `TOTAL = global × scale`, `TOTAL2 = global × (scale − BTC.D)` and `TOTAL3 = global ×
-    /// (scale − BTC.D − ETH.D)` with the dominances as the whole market had them, and each
-    /// dominance over the counted cap, so it is the share divided by `scale`. Tether's cap is its
-    /// own, so its dominance divides it by the scaled total. The one place the history becomes
-    /// TradingView's figures.
-    pub fn counted(&self, scale: f64) -> Self {
-        let total_cap = self.total_cap * scale;
+    /// This reading of the whole market as TradingView counts it: `TOTAL = global × total`, the
+    /// dominances × their factors, `TOTAL2 = TOTAL × (1 − BTC.D)` and `TOTAL3 = TOTAL × (1 − BTC.D
+    /// − ETH.D)`, so that at the instant the factors were measured every index is the listing's
+    /// figure. Tether's cap is its own, so its dominance divides it by the counted total. The one
+    /// place the history becomes TradingView's figures.
+    pub fn counted(&self, factors: &Factors) -> Self {
+        let total_cap = self.total_cap * factors.total;
+        let btc_dominance = self.btc_dominance * factors.bitcoin;
         Self {
             total_cap,
-            altcoin_cap: self.total_cap * (scale - self.btc_dominance / 100.0),
-            btc_dominance: self.btc_dominance / scale,
-            eth_dominance: self.eth_dominance / scale,
+            altcoin_cap: total_cap * (1.0 - btc_dominance / 100.0),
+            btc_dominance,
+            eth_dominance: self.eth_dominance * factors.ether,
             ..*self
         }
     }
@@ -423,7 +525,7 @@ mod tests {
         coins.reverse();
         coins.push((77, 0.0));
         coins.push((78, f64::NAN));
-        let composition = Composition::from_listing(1_000, 1.75e12, &coins).unwrap();
+        let composition = Composition::from_listing(1_000, &coins).unwrap();
         // 122 coins of a billion less their index, with the three big ones.
         let others: f64 = (0..122).map(|index| 1e9 - f64::from(index)).sum();
         assert!((composition.counted_cap - (950e9 + 170e9 + 160e9 + others)).abs() < 1.0);
@@ -434,84 +536,176 @@ mod tests {
         // The 126th coin is not counted.
         let mut one_more = listing(200);
         one_more.push((5, 5e9));
-        let bigger = Composition::from_listing(1_000, 1.75e12, &one_more).unwrap();
+        let bigger = Composition::from_listing(1_000, &one_more).unwrap();
         assert!(bigger.counted_cap > composition.counted_cap);
     }
 
     #[test]
     fn a_listing_that_cannot_make_the_definition_is_no_composition() {
         // Fewer than 125 coins with a cap: a sum of fewer would be another definition.
-        assert_eq!(Composition::from_listing(0, 1e12, &listing(121)), None);
-        assert!(Composition::from_listing(0, 1e12, &listing(122)).is_some());
+        assert_eq!(Composition::from_listing(0, &listing(121)), None);
+        assert!(Composition::from_listing(0, &listing(122)).is_some());
         let without = |id: u64| {
             listing(200)
                 .into_iter()
                 .filter(|(coin, _)| *coin != id)
                 .collect::<Vec<_>>()
         };
-        assert_eq!(
-            Composition::from_listing(0, 1e12, &without(BITCOIN_ID)),
-            None
-        );
-        assert_eq!(Composition::from_listing(0, 1e12, &without(ETHER_ID)), None);
+        assert_eq!(Composition::from_listing(0, &without(BITCOIN_ID)), None);
+        assert_eq!(Composition::from_listing(0, &without(ETHER_ID)), None);
         // Tether is only the dominance's.
-        let no_tether = Composition::from_listing(0, 1e12, &without(TETHER_ID)).unwrap();
+        let no_tether = Composition::from_listing(0, &without(TETHER_ID)).unwrap();
         assert_eq!(no_tether.tether_cap, None);
-        for global in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            assert_eq!(Composition::from_listing(0, global, &listing(200)), None);
-        }
     }
 
-    /// 2026-12-08: the top 125 summed to 1.702379T, the whole market to 1.723819T.
+    /// 2026-12-08 16:25:02 UTC: the listing's snapshot, with the history's own readings around it
+    /// (16:25 and 16:30, the whole market's, in the figures the website gives).
     const MOMENT: Composition = Composition {
-        time_ms: 1_000,
-        counted_cap: 1_702_378_845_374.0,
-        bitcoin_cap: 948_522_028_026.55,
-        ether_cap: 175_700_000_000.0,
+        time_ms: 302_000,
+        counted_cap: 1_680_090_000_000.0,
+        bitcoin_cap: 927_300_000_000.0,
+        ether_cap: 171_700_000_000.0,
         tether_cap: Some(171_800_000_000.0),
-        global_cap: 1_723_818_635_912.42,
     };
 
-    #[test]
-    fn the_history_is_scaled_to_the_coins_counted_and_joins_the_newest_without_a_step() {
-        let scale = MOMENT.scale().unwrap();
-        assert!((scale - 0.987_56).abs() < 1e-4);
-        // The history's reading at that moment, as the whole market had it.
-        let whole = Reading {
-            time_ms: 900,
-            total_cap: MOMENT.global_cap,
-            altcoin_cap: MOMENT.global_cap * (1.0 - 0.553_134_47),
-            btc_dominance: 55.313_447,
-            eth_dominance: 10.253_71,
+    /// The whole market's history at 16:25 and 16:30 (here 300 s and 600 s), the second a tenth
+    /// of a percent lower; its Bitcoin dominance of the feed's own basis, a little under the
+    /// listing's cap over the counted sum.
+    fn history() -> [Reading; 3] {
+        let at = |time_ms: i64, total_cap: f64, btc_dominance: f64, eth_dominance: f64| Reading {
+            time_ms,
+            total_cap,
+            altcoin_cap: total_cap * (1.0 - btc_dominance / 100.0),
+            btc_dominance,
+            eth_dominance,
             tether_cap: MOMENT.tether_cap,
         };
-        let counted = whole.counted(scale);
+        [
+            at(0, 1_695_000_000_000.0, 55.07, 10.12),
+            at(300_000, 1_694_630_000_000.0, 55.0777, 10.1),
+            at(600_000, 1_692_900_000_000.0, 55.09, 10.09),
+        ]
+    }
+
+    #[test]
+    fn the_history_meets_the_snapshot_at_its_own_instant_and_every_index_is_the_snapshots() {
+        let readings = history();
+        let factors = MOMENT
+            .pair(&readings)
+            .expect("the history has reached the instant");
+        assert_eq!(factors.time_ms, 302_000);
+        // The whole market is read along the line between the marks either side of 302 s.
+        let along = 2.0 / 300.0;
+        let total = 1_694_630_000_000.0 + (1_692_900_000_000.0 - 1_694_630_000_000.0) * along;
+        let btc = 55.0777 + (55.09 - 55.0777) * along;
+        let history_at = Reading {
+            time_ms: 302_000,
+            total_cap: total,
+            altcoin_cap: 0.0,
+            btc_dominance: btc,
+            eth_dominance: 10.1 + (10.09 - 10.1) * along,
+            tether_cap: MOMENT.tether_cap,
+        };
+        let counted = history_at.counted(&factors);
         let newest = MOMENT.reading();
-        let near = |symbol: &str, tolerance: f64| {
+        for symbol in ["TOTAL", "TOTAL2", "TOTAL3", "BTC.D", "ETH.D", "USDT.D"] {
             let cap = find(symbol).unwrap();
             let (a, b) = (cap.value(&counted).unwrap(), cap.value(&newest).unwrap());
-            // The dominances of the history and of the listing are of different moments, so a
-            // tolerance; the totals are the same by construction.
-            assert!(
-                (a - b).abs() <= tolerance * b.abs(),
-                "{symbol}: {a} against {b}"
-            );
+            assert!((a - b).abs() <= 1e-9 * b.abs(), "{symbol}: {a} against {b}");
+        }
+        assert!((factors.total - 1_680_090.0 / total * 1e6).abs() < 1e-9);
+        assert!((factors.bitcoin - 927.3 / 1_680.09 * 100.0 / btc).abs() < 1e-9);
+        assert!(
+            factors.bitcoin > 1.0,
+            "the feed's dominance is the lower basis"
+        );
+    }
+
+    #[test]
+    fn a_mark_is_itself_and_a_gap_or_a_history_that_has_not_arrived_is_no_instant() {
+        let readings = history();
+        let on_mark = Composition {
+            time_ms: 300_000,
+            ..MOMENT
         };
-        near("TOTAL", 1e-12);
-        near("TOTAL2", 0.01);
-        near("TOTAL3", 0.02);
-        near("BTC.D", 0.01);
-        near("ETH.D", 0.01);
-        near("USDT.D", 0.01);
-        // The definition, exactly: global × scale, × (scale − BTC.D), × (scale − BTC.D − ETH.D).
-        let value = |symbol| find(symbol).unwrap().value(&counted).unwrap();
-        let global = MOMENT.global_cap;
-        assert!((value("TOTAL") - global * scale).abs() < 1e-3);
-        assert!((value("TOTAL2") - global * (scale - 0.553_134_47)).abs() < 1.0);
-        assert!((value("TOTAL3") - global * (scale - 0.553_134_47 - 0.102_537_1)).abs() < 1.0);
-        assert!((value("BTC.D") - 55.313_447 / scale).abs() < 1e-9);
-        assert!((value("ETH.D") - 10.253_71 / scale).abs() < 1e-9);
-        assert!((value("USDT.D") - 171.8e9 / (global * scale) * 100.0).abs() < 1e-9);
+        let factors = on_mark.pair(&readings).unwrap();
+        assert!((factors.total - MOMENT.counted_cap / 1_694_630_000_000.0).abs() < 1e-12);
+        // The history is published a few minutes late: a snapshot newer than its newest reading
+        // is waited for, and so is one older than its oldest.
+        let newer = Composition {
+            time_ms: 601_000,
+            ..MOMENT
+        };
+        assert_eq!(newer.pair(&readings), None);
+        let older = Composition {
+            time_ms: -1,
+            ..MOMENT
+        };
+        assert_eq!(older.pair(&readings), None);
+        // Marks more than a spacing apart are no line to read an instant along.
+        let gap = [readings[0], readings[2]];
+        let near_a_mark = Composition {
+            time_ms: 10_000,
+            ..MOMENT
+        };
+        assert!(near_a_mark.pair(&readings).is_some());
+        assert_eq!(near_a_mark.pair(&gap), None);
+        assert_eq!(near_a_mark.pair(&[]), None);
+        // Until it meets the history the newest reading stands in.
+        let nearest = newer.pair_estimate(&readings).unwrap();
+        assert!((nearest.total - MOMENT.counted_cap / 1_692_900_000_000.0).abs() < 1e-12);
+        assert_eq!(MOMENT.pair_estimate(&[]), None);
+    }
+
+    #[test]
+    fn only_a_snapshot_near_a_mark_is_measured_and_any_is_estimated() {
+        let readings = history();
+        let at = |time_ms: i64| Composition { time_ms, ..MOMENT };
+        // A minute and a quarter from the mark at 300 s and not a second more.
+        assert!(at(300_000 + PAIR_WITHIN_MS).pair(&readings).is_some());
+        assert!(at(300_000 - PAIR_WITHIN_MS).pair(&readings).is_some());
+        assert_eq!(at(300_000 + PAIR_WITHIN_MS + 1).pair(&readings), None);
+        assert_eq!(at(300_000 - PAIR_WITHIN_MS - 1).pair(&readings), None);
+        // Half way between two marks it is the line's, which only an estimate may take.
+        let middle = at(450_000);
+        assert_eq!(middle.pair(&readings), None);
+        let estimate = middle.pair_estimate(&readings).unwrap();
+        let line = (1_694_630_000_000.0 + 1_692_900_000_000.0) / 2.0;
+        assert!((estimate.total - MOMENT.counted_cap / line).abs() < 1e-12);
+        // Within the quarter of a minute the line is read, not the mark: a market at 0.1 % a
+        // minute is where the line says.
+        let near = at(360_000).pair(&readings).unwrap();
+        let along = 60.0 / 300.0;
+        let expected = 1_694_630_000_000.0 + (1_692_900_000_000.0 - 1_694_630_000_000.0) * along;
+        assert!((near.total - MOMENT.counted_cap / expected).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_market_that_moves_between_two_instants_does_not_move_the_factors_of_one() {
+        // The snapshot says what it says at its instant; the same snapshot against the history
+        // five minutes on would be measured against a market that had moved 0.1 %.
+        let readings = history();
+        let early = MOMENT.pair(&readings).unwrap();
+        let late = Composition {
+            time_ms: 600_000,
+            ..MOMENT
+        }
+        .pair(&readings)
+        .unwrap();
+        assert!(((early.total / late.total) - 1.0).abs() > 5e-4);
+        let at = |time_ms: i64| {
+            Composition {
+                time_ms,
+                counted_cap: MOMENT.counted_cap,
+                ..MOMENT
+            }
+            .pair(&readings)
+            .unwrap()
+            .total
+        };
+        // A snapshot taken when the market was where the history says is the same measurement
+        // whichever way it is looked at.
+        assert!((at(300_000) - MOMENT.counted_cap / readings[1].total_cap).abs() < 1e-12);
     }
 
     #[test]
@@ -527,7 +721,7 @@ mod tests {
         assert!((value("BTC.D") - MOMENT.bitcoin_cap / MOMENT.counted_cap * 100.0).abs() < 1e-9);
         assert!((value("ETH.D") - MOMENT.ether_cap / MOMENT.counted_cap * 100.0).abs() < 1e-9);
         assert!((value("USDT.D") - 171.8e9 / MOMENT.counted_cap * 100.0).abs() < 1e-9);
-        assert_eq!(newest.time_ms, 1_000);
+        assert_eq!(newest.time_ms, 302_000);
         // Without Tether in the listing, its dominance has no newest figure.
         let none = Composition {
             tether_cap: None,

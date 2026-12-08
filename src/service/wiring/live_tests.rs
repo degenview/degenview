@@ -1868,6 +1868,50 @@ fn live_alpaca_lists_an_option_chain_and_charts_one_of_its_contracts() {
     }
 }
 
+/// Watches the join of the history and the listing for `DEGENVIEW_JOIN_MINUTES` (default 12)
+/// minutes: every minute each index is charted at five minutes, and the step from the last closed
+/// reading to the listing's newest figure is printed beside the steps of the readings before it.
+/// The factors are measured as snapshots meet the history, so after the first few minutes no
+/// index steps at the join by more than the market moved. Run with `--nocapture`.
+#[test]
+#[ignore = "needs the network and takes minutes"]
+fn live_crypto_cap_join_steps() {
+    use degenview_market_core::market::crypto_cap::CRYPTO_CAPS;
+    let source = DataSource::CryptoCap;
+    let minutes: u64 = std::env::var("DEGENVIEW_JOIN_MINUTES")
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(12);
+    for round in 0..minutes {
+        let mut line = format!("{round:>2}:");
+        for cap in &CRYPTO_CAPS {
+            let candles = venues()
+                .venue(source)
+                .candles()
+                .fetch(&CandleRequest::latest(
+                    &symbol(source, cap.symbol),
+                    Timeframe::MINUTE_5,
+                    24,
+                ))
+                .unwrap_or_else(|error| panic!("{}: {error:?}", cap.symbol));
+            let step = |at: usize| {
+                let (a, b) = (&candles[at - 1], &candles[at]);
+                (b.close / a.close - 1.0) * 100.0
+            };
+            let last = candles.len() - 1;
+            line.push_str(&format!(
+                "  {} {:+.3}% (before {:+.3}, {:+.3})",
+                cap.symbol,
+                step(last),
+                step(last - 1),
+                step(last - 2)
+            ));
+        }
+        println!("{line}");
+        std::thread::sleep(std::time::Duration::from_secs(60));
+    }
+}
+
 /// CoinMarketCap's website data, through the app's own wiring: each index at 5 minutes, 1 hour and
 /// 1 day (cut by what the endpoint answers: no key, a second apart), its search and its prices.
 /// Run with `--nocapture` to see the newest values.

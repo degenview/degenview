@@ -193,25 +193,56 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   top 125 1.70667T against its 1.70579T (+0.05 %), `BTC.D` 55.761 against 55.756. CoinGecko's top 125 was
   3.7 % off (it ranks tokenized funds), and CoinMarketCap's `listings/historical` snapshots are gappy
   (−14 % in 2021): neither is used.
-  - **The scale** is `k = top 125 / whole market` at one moment: the listing and the whole market's cap
-    from `global-metrics/quotes/latest` (the figure the history ends on, same `last_updated`; asked back to
-    back with the listing so they are as near in time as the website has them, and with no dependence on a
-    window being fetched or kept). 0.98756 on 2026-12-08. Every reading of the history becomes
-    TradingView's in **one place**, `Reading::counted(k)`, called from `CryptoCap::counted` for charts and
-    quotes alike: `TOTAL = global × k`, `TOTAL2 = global × (k − BTC.D)`, `TOTAL3 = global × (k − BTC.D −
-    ETH.D)`, `BTC.D, ETH.D = dominance / k`, `USDT.D = Tether's cap / (global × k)`.
+  - **Three factors, each measured at one instant** (`Composition::pair`, `Factors`): the cap's
+    `total = counted / whole market`, and one for Bitcoin's and one for Ether's dominance,
+    `bitcoin = (BTC cap / counted × 100) / the history's btcDominance` (1.0084 on 2026-12-08: the feed's
+    dominances are of another basis than a coin's cap over the counted sum, a fifth of a point on Bitcoin's,
+    so they cannot be divided by the cap's factor) and `ether` likewise. Every reading of the history becomes
+    TradingView's in **one place**, `Reading::counted(&Factors)`, called from `CryptoCap::counted` for charts
+    and quotes alike: `TOTAL = global × total`, `BTC.D = btcDominance × bitcoin`, `ETH.D = ethDominance ×
+    ether`, `TOTAL2 = TOTAL × (1 − BTC.D)`, `TOTAL3 = TOTAL × (1 − BTC.D − ETH.D)`, `USDT.D = Tether's cap
+    / TOTAL`; at the instant they were measured every index is the listing's own figure.
+  - **Why an instant, and not the website's own whole-market figure** (measured 2026-12-08, 64 samples a
+    minute apart over 50 minutes). The listing is **one snapshot**: all 125 coins carry the same
+    `lastUpdated` (16:17:12), one is made about every 2½ minutes, and about one in two lands within a minute
+    of a five-minute mark. The history is the whole market **at the marks** (a reading stamped 16:25:00 is
+    `global-metrics/quotes/latest` with `last_updated` 16:24:59.999), published two to four minutes late. The
+    whole market that goes with a listing, `quotes/latest.totalMarketCap` and the `dominance` of each coin
+    (which is `cap / quotes/latest`), is the last one published, minutes older than the caps it divides, so a
+    share made of it absorbs the market's move in between: `counted / latest` ranged 0.3675 % (std 0.11 %)
+    over 18 snapshots where the share cannot. The first version (`quotes/latest`) stepped at the join by
+    +0.9 % on TOTAL2, +1.4 % on TOTAL3, −0.7 % on BTC.D and ETH.D. So the website's whole-market request is
+    not made, and a snapshot is **kept with its own instant** (`lastUpdated` of Bitcoin's quote, not the
+    clock) until the history has reached it, then set against the history read along the line between the
+    marks either side of it, **only if it was made within 75 s of a mark** (`PAIR_WITHIN_MS`). Of the 18
+    snapshots, those 9 gave `total` within 0.1 % (std 0.028 %), `bitcoin` 0.06 % (0.016 %), `ether` 0.064 %
+    (0.019 %); all 18, read along the line, 0.2 % (0.048 %), 0.1 % and 0.12 %. The same snapshots against the
+    per-index figures: TOTAL2 0.046 %, TOTAL3 0.043 % within the near ones (std 0.013 %).
+  - **Kept**: the snapshots of the last three hours (12 at most, `crypto_cap_composition` / `recent`) and the
+    factors last measured (`factors`, with their snapshot's time); they are measured the first time a
+    snapshot newer than those is within 75 s of a mark the history has published, by whichever chart or quote
+    asks next, and every chart and the next launch use them. **With none ever measured** (a first launch,
+    the first ten minutes or so) the newest snapshot is estimated (`Composition::pair_estimate`: along the
+    line where the history has the instant, else against the newest reading) and not kept, as far off as the
+    market moved in between, a few tenths of a percent; `global-metrics/quotes/latest` is not used.
+  - **At the join** the newest value (below) against the scaled history's newest mark, over 37 minutes of
+    simulated app use (a listing at most every five minutes, six measurements): TOTAL +0.016 % on average
+    (std 0.057 %, at most 0.165 %), TOTAL2 +0.011 % (0.028, 0.087), TOTAL3 +0.006 % (0.026, 0.093), BTC.D
+    +0.004 % (0.028, 0.062), ETH.D +0.010 % (0.037, 0.095), against the steps between neighbouring marks of
+    the same series (std 0.14, 0.09, 0.07, 0.06, 0.09 %, at most 0.37 %): the join is the market's own move.
+    `live_crypto_cap_join_steps` (ignored) prints the same live.
   - **The newest value** is the listing's own (`Composition::reading`: sum, less Bitcoin, less Bitcoin and
     Ether, shares of the sum, Tether's cap from the listing), appended when it is newer than the history's
-    last reading, so the open candle closes on it and a watchlist price is it; because `k` comes from the
-    same listing the history joins it without a step.
+    last reading (its own instant, not the clock's), so the open candle closes on it and a watchlist price
+    is it; the factors are measured against the same snapshots, so the history joins it without a step.
   - **Kept and asked rarely**: the composition is kept through the `CacheStore` port
     (`crypto_cap_composition`) and **asked at most once in five minutes** across every chart, timeframe and
     quote; a failed request (or a listing that is not the definition) keeps the one last read, however old,
     and is not tried again for five minutes (`attempted`), so a failing listing is not downloaded by every
-    refresh. With none ever read the request fails like any other fetch failure; `k` is never guessed. Both
-    requests go on the same one-a-second lane, unkeyed, `Retry::Never`.
+    refresh. With none ever read the request fails like any other fetch failure; the factors are never
+    guessed. The request goes on the same one-a-second lane, unkeyed, `Retry::Never`.
   - **Before about 2025 the past can differ from TradingView by 1 to 3 %.** TradingView recalculates its
-    past when its list changes; ours is the whole market's history times today's `k`. Against TradingView's
+    past when its list changes; ours is the whole market's history times the factors of today. Against TradingView's
     weekly closes the last 15 months are within ±0.5 %, 2021 to 2024 1 to 3 % off (accepted 2026-12-08).
 - **What a candle is made of: one rule** (`crypto_cap/plan.rs`). Every candle, open or closed, is built
   from the finest readings that cover it, and never from two spacings. A spacing makes candles of a
@@ -265,11 +296,11 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   window cut it. No older-history paging (`Candles::Newest`).
 - **Cost of a chart** (counted 2026-12-08, 500 candles): a cold start asks 1 window of five-minute
   readings for a 5m chart, 3 for 1h, 5 for 1D and 1W, and 8 for `USDT.D` at 1D (Tether's hourly and
-  daily windows added), **plus the listing and the whole market's cap (2)** unless they were read in the
-  last five minutes: 3, 5, 7 and 10, which at one request a second is the seconds the first picture
-  takes. After that only the window still filling is asked again (once a minute at five minutes, every
-  five at hours, every half hour at days): about one request a refresh, and the two of the composition
-  once in five minutes for all charts together. A chart's windows are kept per window, so a second
+  daily windows added), **plus the listing (1)** unless it was read in the last five minutes: 2, 4, 6
+  and 9, which at one request a second is the seconds the first picture takes. After that only the
+  window still filling is asked again (once a minute at five minutes, every five at hours, every half
+  hour at days): about one request a refresh, and the listing once in five minutes for all charts
+  together. The five-minute window the measuring reads is the one the open candles read anyway. A chart's windows are kept per window, so a second
   chart of another index or length shares most of them.
 - **A kept reading is as old as its own time.** Offline, or refused, the venue answers every round from
   what it kept (windows, composition), so a round never fails and arrival says nothing of the price's age.

@@ -4,7 +4,7 @@ use crate::error::ProviderError;
 use crate::ports::http;
 use degenview_market_core::DataSource;
 use degenview_market_core::calendar::parse_iso8601;
-use degenview_market_core::market::crypto_cap::{Reading, TetherCap};
+use degenview_market_core::market::crypto_cap::{BITCOIN_ID, Reading, TetherCap};
 use serde_json::Value;
 
 /// The readings of a response, oldest first. A reading without a time or the figures an index is
@@ -69,10 +69,20 @@ fn tether_cap(row: &Value) -> Option<TetherCap> {
     })
 }
 
-/// The coins of CoinMarketCap's listing by market cap as `(id, market cap in dollars)`, in the
-/// order it lists them. A coin with no cap in dollars is left out; the listing's own rank is not
-/// read, only what each coin is worth.
-pub(super) fn listing(body: &str) -> Result<Vec<(u64, f64)>, ProviderError> {
+/// CoinMarketCap's listing of coins by market cap: each coin's id and cap in dollars, and the
+/// instant the snapshot was made at.
+#[derive(Debug, PartialEq)]
+pub(super) struct Listing {
+    /// `(id, market cap in dollars)` in the order the listing has them. A coin with no cap in
+    /// dollars is left out; the listing's own rank is not read, only what each coin is worth.
+    pub coins: Vec<(u64, f64)>,
+    /// When the snapshot was made: Bitcoin's `lastUpdated` (every coin of a snapshot has the
+    /// same, and a snapshot is made every two and a half minutes or so). `None` where it has none
+    /// that can be read.
+    pub time_ms: Option<i64>,
+}
+
+pub(super) fn listing(body: &str) -> Result<Listing, ProviderError> {
     let value: Value = serde_json::from_str(body)
         .map_err(|error| ProviderError::malformed(DataSource::CryptoCap, error))?;
     check_status(&value)?;
@@ -82,33 +92,34 @@ pub(super) fn listing(body: &str) -> Result<Vec<(u64, f64)>, ProviderError> {
         .ok_or_else(|| {
             ProviderError::malformed(DataSource::CryptoCap, "expected a list of coins")
         })?;
-    Ok(coins.iter().filter_map(coin).collect())
+    let time_ms = coins
+        .iter()
+        .find(|row| row.get("id").and_then(Value::as_u64) == Some(BITCOIN_ID))
+        .and_then(|row| {
+            usd(row)
+                .and_then(|quote| quote.get("lastUpdated"))
+                .or_else(|| row.get("lastUpdated"))
+        })
+        .and_then(Value::as_str)
+        .and_then(parse_iso8601);
+    Ok(Listing {
+        coins: coins.iter().filter_map(coin).collect(),
+        time_ms,
+    })
+}
+
+fn usd(row: &Value) -> Option<&Value> {
+    row.get("quotes")?
+        .as_array()?
+        .iter()
+        .find(|quote| quote.get("name").and_then(Value::as_str) == Some("USD"))
 }
 
 fn coin(row: &Value) -> Option<(u64, f64)> {
-    let dollars = row
-        .get("quotes")?
-        .as_array()?
-        .iter()
-        .find(|quote| quote.get("name").and_then(Value::as_str) == Some("USD"))?;
     Some((
         row.get("id")?.as_u64()?,
-        finite(dollars.get("marketCap")?).filter(|cap| *cap > 0.0)?,
+        finite(usd(row)?.get("marketCap")?).filter(|cap| *cap > 0.0)?,
     ))
-}
-
-/// The whole market's cap as the newest global reading says it.
-pub(super) fn global_cap(body: &str) -> Result<f64, ProviderError> {
-    let value: Value = serde_json::from_str(body)
-        .map_err(|error| ProviderError::malformed(DataSource::CryptoCap, error))?;
-    check_status(&value)?;
-    value
-        .pointer("/data/quotes/0/totalMarketCap")
-        .and_then(finite)
-        .filter(|cap| *cap > 0.0)
-        .ok_or_else(|| {
-            ProviderError::malformed(DataSource::CryptoCap, "expected a total market cap")
-        })
 }
 
 fn finite(value: &Value) -> Option<f64> {
