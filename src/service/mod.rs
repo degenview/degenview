@@ -162,14 +162,7 @@ pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, Provider
     let timeframe = request.timeframe;
     let tail = |limit: u32| fetch(&CandleRequest::latest(symbol, timeframe, limit as usize));
     match cache::policy(symbol.listing(), timeframe) {
-        Some(policy) => cache::fetch(
-            source,
-            symbol.as_str(),
-            timeframe,
-            limit as u32,
-            policy,
-            tail,
-        ),
+        Some(policy) => cache::fetch(symbol, timeframe, limit as u32, policy, tail),
         None => tail(limit as u32),
     }
 }
@@ -230,24 +223,22 @@ impl From<Vec<Kline>> for LiveCandles {
     }
 }
 
-/// [`fetch_klines`], and for a source that streams its candles and folds `timeframe` from finer
+/// [`fetch_candles`]' newest `limit` for a chart, and for a source that streams its candles and folds `timeframe` from finer
 /// ones, one more small request for those candles of the newest bucket (one bucket's
 /// worth, after the folded answer). A failed second request leaves `bars` empty: the candles are
 /// still good.
 pub fn fetch_klines_live(
-    source: DataSource,
-    symbol: &str,
+    symbol: &VenueSymbol,
     timeframe: Timeframe,
     limit: u32,
 ) -> Result<LiveCandles, ProviderError> {
-    let symbol = VenueSymbol::new(source, symbol);
-    let candles = fetch_candles(&CandleRequest::latest(&symbol, timeframe, limit as usize))?;
+    let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
     let bars = symbol
         .plan(timeframe)
         .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
         .and_then(|plan| {
             let base = fetch_candles(&CandleRequest::latest(
-                &symbol,
+                symbol,
                 plan.base(),
                 plan.per_target(),
             ))

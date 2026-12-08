@@ -1,6 +1,7 @@
 use crate::model::indicators::IndicatorConfig;
 use crate::model::pine::instance::PineInstance;
 use degenview_chart_core::grid::ColumnSizes;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Timeframe};
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +16,9 @@ pub struct ChartConfig {
     pub timeframe: Option<Timeframe>,
     #[serde(default)]
     pub scale_mode: crate::model::chart::price_scale::PriceScaleMode,
+    /// The hours the chart shows: a change is a change to the layout.
+    #[serde(default, skip_serializing_if = "SessionMode::is_regular")]
+    pub session: SessionMode,
     #[serde(default)]
     pub appearance: crate::model::ChartAppearance,
     /// Set for a portfolio card; its kind, scope and range are part of the layout.
@@ -81,6 +85,7 @@ mod tests {
             timeframe: Timeframe::HOUR_1,
             configs: vec![
                 ChartConfig {
+                    session: Default::default(),
                     id: 1,
                     symbol: "BTCUSDT".into(),
                     source: DataSource::Binance,
@@ -92,6 +97,7 @@ mod tests {
                     studies: None,
                 },
                 ChartConfig {
+                    session: Default::default(),
                     id: 2,
                     symbol: "ETHUSDT".into(),
                     source: DataSource::Binance,
@@ -123,6 +129,7 @@ mod tests {
         let base = LayoutSnapshot {
             timeframe: Timeframe::HOUR_1,
             configs: vec![ChartConfig {
+                session: Default::default(),
                 id: 1,
                 symbol: "BTCUSDT".into(),
                 source: DataSource::Binance,

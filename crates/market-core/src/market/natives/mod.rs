@@ -9,6 +9,7 @@ use super::bucket::{FoldPlan, Grid};
 use super::samples;
 use super::source::DataSource;
 use crate::market::index::IndexHours;
+use crate::market::session::SessionMode;
 use crate::{TimeUnit, Timeframe};
 use std::time::Duration;
 
@@ -389,11 +390,23 @@ impl DataSource {
         }
     }
 
+    /// How far behind the clock the candles of `symbol` over `session` may arrive: the market's own
+    /// delay, and for Alpaca's hours outside the regular session, which come from SIP and Blue
+    /// Ocean, the quarter hour a Basic account gets them late. The plan is not known here, and
+    /// whatever asks "has this bar closed?" must not call a bar finished before it has arrived.
+    /// Nothing on screen marks it as [`Self::data_delay`] is marked.
+    pub fn bars_delay(self, symbol: &str, session: SessionMode) -> Option<Duration> {
+        if self == Self::Alpaca && !session.is_regular() {
+            return Some(Duration::from_secs(15 * 60));
+        }
+        self.data_delay(symbol)
+    }
+
     /// The market time the data of `symbol` arriving at `now_ms` has reached: what "has this bar
     /// closed?" is asked of, since the last bar of a late market is still filling after the clock
     /// passes its close.
-    pub fn market_time_ms(self, symbol: &str, now_ms: i64) -> i64 {
-        self.data_delay(symbol)
+    pub fn market_time_ms(self, symbol: &str, session: SessionMode, now_ms: i64) -> i64 {
+        self.bars_delay(symbol, session)
             .map_or(now_ms, |delay| now_ms - delay.as_millis() as i64)
     }
 
@@ -440,6 +453,82 @@ impl DataSource {
     /// calculated in the session.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
         self.market_grid(symbol) == Grid::UsEquities && self.index(symbol).is_none()
+    }
+
+    /// The hours an intraday chart of `symbol` can be switched between, TradingView's order. None
+    /// where there is no choice: no stock, or a provider with the regular session alone. Yahoo
+    /// has no night.
+    pub fn sessions(self, symbol: &str) -> &'static [SessionMode] {
+        use SessionMode::{Extended, Hours23, Hours24, Regular};
+        if !self.has_extended_hours(symbol) {
+            return &[];
+        }
+        match self {
+            Self::Alpaca => &[Regular, Extended, Hours24, Hours23],
+            Self::Yahoo => &[Regular, Extended],
+            _ => &[],
+        }
+    }
+
+    /// The hours a stock's menu lists: all of them where its provider has a choice and Alpaca
+    /// can show the ones it lacks ([`Self::session_market`]).
+    pub fn session_choices(self, symbol: &str) -> &'static [SessionMode] {
+        use SessionMode::{Extended, Hours23, Hours24, Regular};
+        let own = self.sessions(symbol);
+        if own.is_empty() || (self != Self::Alpaca && alpaca_name(symbol).is_none()) {
+            own
+        } else {
+            &[Regular, Extended, Hours24, Hours23]
+        }
+    }
+
+    /// Where the candles of `symbol` over `session` come from, and the name they go by there:
+    /// the chart's own provider where it has those hours, else Alpaca, the one with a night.
+    pub fn session_market(self, symbol: &str, session: SessionMode) -> Option<(Self, String)> {
+        if self.sessions(symbol).contains(&session) {
+            Some((self, symbol.to_owned()))
+        } else if self.session_choices(symbol).contains(&session) {
+            Some((Self::Alpaca, alpaca_name(symbol)?))
+        } else {
+            None
+        }
+    }
+
+    /// The hours a chart of `symbol` at `timeframe` shows when `wanted` is chosen for it: the
+    /// regular session from a day up, else [`Self::session_held`].
+    pub fn session_shown(
+        self,
+        symbol: &str,
+        timeframe: Timeframe,
+        wanted: SessionMode,
+    ) -> SessionMode {
+        if timeframe.is_intraday() {
+            self.session_held(symbol, wanted)
+        } else {
+            SessionMode::Regular
+        }
+    }
+
+    /// The most of `wanted` that `symbol`'s provider has: those hours; else, for a night asked
+    /// of one that has none, its pre-market and after-hours; else the regular session.
+    pub fn session_held(self, symbol: &str, wanted: SessionMode) -> SessionMode {
+        let held = self.sessions(symbol);
+        if held.contains(&wanted) {
+            wanted
+        } else if !wanted.is_regular() && held.contains(&SessionMode::Extended) {
+            SessionMode::Extended
+        } else {
+            SessionMode::Regular
+        }
+    }
+
+    /// [`Self::market_grid`] for a series that shows `session`.
+    pub fn session_grid(self, symbol: &str, session: SessionMode) -> Grid {
+        if !session.is_regular() && self.sessions(symbol).contains(&session) {
+            session.grid()
+        } else {
+            self.market_grid(symbol)
+        }
     }
 
     /// The grid the opening times of the bars of `symbol` can be counted on past the data held.
@@ -536,6 +625,16 @@ impl DataSource {
             Self::Biquote => false,
             _ => true,
         }
+    }
+}
+
+/// What Alpaca calls a stock Yahoo calls `symbol`. A share class is `BRK-B` there and `BRK.B`
+/// here; preferred shares and warrants (`BAC-PL`, `-WT`) are spelled by other rules, so none.
+fn alpaca_name(symbol: &str) -> Option<String> {
+    match symbol.split_once('-') {
+        None => Some(symbol.to_owned()),
+        Some((root, class)) if class.len() == 1 => Some(format!("{root}.{class}")),
+        Some(_) => None,
     }
 }
 

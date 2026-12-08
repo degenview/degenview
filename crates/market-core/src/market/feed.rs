@@ -4,8 +4,12 @@
 //! Volume, VWAP and every volume-based script. SIP carries every US venue, 15 minutes late on the
 //! free (Basic) plan. The delay is invisible on a daily bar, so bars of a day and longer come from
 //! SIP and intraday bars stay on IEX. The app does not know the account's plan.
+//!
+//! IEX holds almost nothing outside the regular session, so a chart that shows more of the day
+//! ([`SessionMode`]) takes all of its bars from SIP, which has the exchanges' night too. The
+//! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
-use crate::market::session;
+use crate::market::session::{self, SessionMode};
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
 
@@ -33,12 +37,15 @@ const METERED_QUIET_POLL: Duration = Duration::from_secs(15);
 pub enum AlpacaFeed {
     Iex,
     Sip,
+    /// Blue Ocean ATS: 20:00 to 04:00 New York, 15 minutes late on Basic.
+    Boats,
 }
 
 impl AlpacaFeed {
-    /// The feed bars of `bar` (the length asked of Alpaca, not a folded one) come from.
-    pub const fn for_bars(bar: Timeframe) -> Self {
-        if bar.is_intraday() {
+    /// The feed bars of `bar` (the length asked of Alpaca, not a folded one) of a series showing
+    /// `session` come from.
+    pub const fn for_bars(bar: Timeframe, session: SessionMode) -> Self {
+        if bar.is_intraday() && matches!(session, SessionMode::Regular) {
             Self::Iex
         } else {
             Self::Sip
@@ -50,7 +57,13 @@ impl AlpacaFeed {
         match self {
             Self::Iex => "iex",
             Self::Sip => "sip",
+            Self::Boats => "boats",
         }
+    }
+
+    /// Whether the free plan serves this feed 15 minutes late.
+    pub const fn is_delayed(self) -> bool {
+        matches!(self, Self::Sip | Self::Boats)
     }
 }
 
@@ -58,22 +71,22 @@ impl DataSource {
     /// How a chart of `timeframe` names where its bars come from: the exchange, and for Alpaca
     /// the feed that carries the timeframe. [`DataSource::display_name`] stays the venue's stable
     /// name; portfolio and paper keys are built from it.
-    pub fn chart_feed_label(self, timeframe: Timeframe) -> &'static str {
-        match (self, AlpacaFeed::for_bars(timeframe)) {
+    pub fn chart_feed_label(self, timeframe: Timeframe, session: SessionMode) -> &'static str {
+        match (self, AlpacaFeed::for_bars(timeframe, session)) {
             (Self::Alpaca, AlpacaFeed::Sip) => "Alpaca (SIP · 15 min delay on Basic)",
             (source, _) => source.display_name(),
         }
     }
 
     /// Whether no bar of `symbol` is expected to change at `now_ms`: a market that trades in sessions, from
-    /// shortly after a close to the next open. Its candles cover the regular session only, so
-    /// asking for them as often as inside it spends the account's requests on the same answer.
-    pub fn bars_are_settled(self, symbol: &str, now_ms: i64) -> bool {
-        let grid = self.market_grid(symbol);
+    /// shortly after a close to the next open of the hours `shown`. Asking then as often as inside
+    /// them spends the account's requests on the same answer.
+    pub fn bars_are_settled(self, symbol: &str, shown: SessionMode, now_ms: i64) -> bool {
+        let grid = self.session_grid(symbol, shown);
         if !grid.is_us_session() {
             return false;
         }
-        let day = session::local_day(now_ms);
+        let day = grid.session_day(now_ms);
         let moving = grid.day_open_ms(day)..grid.day_close_ms(day) + SETTLING_MS;
         !(session::is_trading_day(day) && moving.contains(&now_ms))
     }
@@ -129,10 +142,10 @@ impl DataSource {
     /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, for
     /// bars read from what is kept, which may end long ago, and for biquote, whose shut markets
     /// answer with their last bars and say so only beside a quote.
-    pub fn bars_are_real_time(self, timeframe: Timeframe) -> bool {
+    pub fn bars_are_real_time(self, timeframe: Timeframe, session: SessionMode) -> bool {
         !(self.answers_from_kept_prices()
             || self == Self::Biquote
-            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
+            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe, session).is_delayed())
     }
 }
 
@@ -143,8 +156,13 @@ mod tests {
 
     #[test]
     fn a_stocks_bars_are_settled_outside_the_session_and_its_late_data() {
-        let settled =
-            |text: &str| DataSource::Alpaca.bars_are_settled("AAPL", parse_iso8601(text).unwrap());
+        let settled = |text: &str| {
+            DataSource::Alpaca.bars_are_settled(
+                "AAPL",
+                SessionMode::Regular,
+                parse_iso8601(text).unwrap(),
+            )
+        };
         // Monday 30 November 2026: the session is 14:30 to 21:00 UTC.
         assert!(settled("2026-11-30T14:29:59Z"));
         assert!(!settled("2026-11-30T14:30:00Z"));
@@ -171,7 +189,40 @@ mod tests {
             DataSource::Oanda,
             DataSource::Polymarket,
         ] {
-            assert!(!source.bars_are_settled("X", saturday), "{source:?}");
+            assert!(
+                !source.bars_are_settled("X", SessionMode::Regular, saturday),
+                "{source:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn extended_hours_bars_move_while_the_extended_market_trades() {
+        let settled = |shown, text: &str| {
+            DataSource::Alpaca.bars_are_settled("AAPL", shown, parse_iso8601(text).unwrap())
+        };
+        // Wednesday 2 December 2026, New York five hours behind UTC: 06:00 and 22:00 there.
+        let (early, night) = ("2026-12-02T11:00:00Z", "2026-12-03T03:00:00Z");
+        assert!(settled(SessionMode::Regular, early));
+        assert!(!settled(SessionMode::Extended, early));
+        assert!(settled(SessionMode::Extended, night));
+        assert!(!settled(SessionMode::Hours24, night));
+        assert!(!settled(SessionMode::Hours23, night));
+    }
+
+    /// IEX trades too little outside the regular session to draw it.
+    #[test]
+    fn hours_outside_the_session_come_from_sip() {
+        for session in [
+            SessionMode::Extended,
+            SessionMode::Hours24,
+            SessionMode::Hours23,
+        ] {
+            assert_eq!(
+                AlpacaFeed::for_bars(Timeframe::HOUR_1, session).query(),
+                "sip"
+            );
+            assert!(!DataSource::Alpaca.bars_are_real_time(Timeframe::HOUR_1, session));
         }
     }
 
@@ -188,10 +239,16 @@ mod tests {
     #[test]
     fn days_and_longer_come_from_sip_minutes_and_hours_from_iex() {
         for timeframe in [Timeframe::DAY_1, Timeframe::WEEK_1, Timeframe::MONTH_1] {
-            assert_eq!(AlpacaFeed::for_bars(timeframe).query(), "sip");
+            assert_eq!(
+                AlpacaFeed::for_bars(timeframe, SessionMode::Regular).query(),
+                "sip"
+            );
         }
         for timeframe in [Timeframe::MINUTE_1, Timeframe::HOUR_1] {
-            assert_eq!(AlpacaFeed::for_bars(timeframe).query(), "iex");
+            assert_eq!(
+                AlpacaFeed::for_bars(timeframe, SessionMode::Regular).query(),
+                "iex"
+            );
         }
     }
 
@@ -205,8 +262,8 @@ mod tests {
                 continue;
             };
             assert_eq!(
-                AlpacaFeed::for_bars(timeframe),
-                AlpacaFeed::for_bars(plan.base()),
+                AlpacaFeed::for_bars(timeframe, SessionMode::Regular),
+                AlpacaFeed::for_bars(plan.base(), SessionMode::Regular),
                 "{timeframe}"
             );
         }
@@ -215,15 +272,15 @@ mod tests {
     #[test]
     fn a_chart_names_the_feed_that_carries_its_timeframe() {
         assert_eq!(
-            DataSource::Alpaca.chart_feed_label(Timeframe::HOUR_1),
+            DataSource::Alpaca.chart_feed_label(Timeframe::HOUR_1, SessionMode::Regular),
             "Alpaca (IEX)"
         );
         assert_eq!(
-            DataSource::Alpaca.chart_feed_label(Timeframe::DAY_1),
+            DataSource::Alpaca.chart_feed_label(Timeframe::DAY_1, SessionMode::Regular),
             "Alpaca (SIP · 15 min delay on Basic)"
         );
         assert_eq!(
-            DataSource::Binance.chart_feed_label(Timeframe::DAY_1),
+            DataSource::Binance.chart_feed_label(Timeframe::DAY_1, SessionMode::Regular),
             "Binance"
         );
     }
@@ -235,10 +292,10 @@ mod tests {
 
     #[test]
     fn only_alpaca_sip_bars_may_be_late() {
-        assert!(DataSource::Alpaca.bars_are_real_time(Timeframe::HOUR_1));
-        assert!(!DataSource::Alpaca.bars_are_real_time(Timeframe::DAY_1));
-        assert!(DataSource::Binance.bars_are_real_time(Timeframe::DAY_1));
-        assert!(!DataSource::Tiingo.bars_are_real_time(Timeframe::HOUR_1));
+        assert!(DataSource::Alpaca.bars_are_real_time(Timeframe::HOUR_1, SessionMode::Regular));
+        assert!(!DataSource::Alpaca.bars_are_real_time(Timeframe::DAY_1, SessionMode::Regular));
+        assert!(DataSource::Binance.bars_are_real_time(Timeframe::DAY_1, SessionMode::Regular));
+        assert!(!DataSource::Tiingo.bars_are_real_time(Timeframe::HOUR_1, SessionMode::Regular));
     }
 
     /// At 06:00 New York `^VIX` is being calculated and a stock is not; its candles settle twenty
@@ -246,7 +303,11 @@ mod tests {
     #[test]
     fn vix_bars_move_on_its_own_hours() {
         let settled = |symbol, text: &str| {
-            DataSource::Yahoo.bars_are_settled(symbol, parse_iso8601(text).unwrap())
+            DataSource::Yahoo.bars_are_settled(
+                symbol,
+                SessionMode::Regular,
+                parse_iso8601(text).unwrap(),
+            )
         };
         // Wednesday 2 December 2026, New York five hours behind UTC.
         assert!(!settled("^VIX", "2026-12-02T11:00:00Z"));

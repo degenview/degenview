@@ -7,6 +7,7 @@ use super::overlays::OverlayFrame;
 use super::*;
 use crate::ui::chart::legend as legend_ui;
 use crate::ui::chart::scale_menu;
+use crate::ui::chart::session_menu;
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use crate::ui::{kit, theme};
 
@@ -26,6 +27,7 @@ pub(super) struct LiveOverlays<'a> {
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
     pub scale_mode: Option<PriceScaleMode>,
+    pub session: Option<SessionMode>,
     pub overlay_action: Option<indicator_action::Action>,
     pub on_overlay_card: bool,
     pub events: events::PointerOutcome,
@@ -226,8 +228,21 @@ impl Overlays for LiveOverlays<'_> {
         // The scale menu sits where the axes meet, which a chart with no plot to draw has not got.
         if layout.main_visible
             && self.card.scale_menu
-            && let Some(cell) = scale_menu::corner(plot, layout.rect)
+            && let Some(mut cell) = scale_menu::corner(plot, layout.rect)
         {
+            if let Some(button) = self.card.session_button(data.symbol, data.source) {
+                let width = session_menu::width(self.ui.painter(), &button);
+                let left = cell.left() + 2.0;
+                if let Some(session) = session_menu::show(
+                    self.ui,
+                    session_menu::id(self.chart_id),
+                    egui::pos2(left + width / 2.0, cell.center().y),
+                    &button,
+                ) {
+                    self.session = Some(session);
+                }
+                cell.set_left(left + width);
+            }
             let state = scale_menu::ScaleButton {
                 mode: scale.mode,
                 logarithmic_drawn: scale.logarithmic,
