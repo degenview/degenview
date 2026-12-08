@@ -1,9 +1,9 @@
 //! What a watchlist row shows for one market. Transient: never stored with a
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
-use crate::format::in_currency;
+use crate::format::{COUNT_UNITS, in_currency};
 use crate::i18n::{tr, tr_c};
-use crate::model::{PriceFormat, SmallPrices};
+use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
@@ -377,11 +377,12 @@ fn probability_text(value: f64) -> String {
     format!("{:.1}%", (value * 100.0).clamp(0.0, 100.0))
 }
 
-/// `places` is what the market is quoted in, where known (`DataSource::quoted_decimals`).
+/// `format` is how the market writes its prices where it has a way of its own
+/// ([`PriceFormat::quoted`]): its places, or units.
 pub fn last_text(
     quote: Option<&WatchlistQuote>,
     source: Option<DataSource>,
-    places: Option<u8>,
+    format: PriceFormat,
 ) -> String {
     quote.and_then(|quote| quote.shown().last).map_or_else(
         || MISSING.to_owned(),
@@ -389,7 +390,7 @@ pub fn last_text(
             if is_probability(source) {
                 probability_text(last)
             } else {
-                at_places(places).format(last)
+                format.format(last)
             }
         },
     )
@@ -400,33 +401,20 @@ pub fn last_text(
 pub fn change_text(
     quote: Option<&WatchlistQuote>,
     source: Option<DataSource>,
-    places: Option<u8>,
+    format: PriceFormat,
 ) -> String {
     quote.and_then(|quote| quote.shown().change).map_or_else(
         || MISSING.to_owned(),
-        |change| signed_change(change, source, places),
+        |change| signed_change(change, source, format),
     )
 }
 
-fn at_places(places: Option<u8>) -> PriceFormat {
-    PriceFormat {
-        decimals: places,
-        // A market quoted in known places writes a tiny move at those places too (`+0.00009`),
-        // not with its zeros counted as a tiny coin's price is.
-        small: if places.is_some() {
-            SmallPrices::Decimals
-        } else {
-            SmallPrices::ZeroCount
-        },
-    }
-}
-
-fn signed_change(value: f64, source: Option<DataSource>, places: Option<u8>) -> String {
+fn signed_change(value: f64, source: Option<DataSource>, format: PriceFormat) -> String {
     let sign = if value < 0.0 { "-" } else { "+" };
     if is_probability(source) {
         format!("{sign}{:.1} pp", value.abs() * 100.0)
     } else {
-        format!("{sign}{}", at_places(places).format(value.abs()))
+        format!("{sign}{}", format.format(value.abs()))
     }
 }
 
@@ -439,7 +427,7 @@ pub fn percent_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) 
         return MISSING.to_owned();
     };
     if let (true, Some(change)) = (is_probability(source), shown.change) {
-        return signed_change(change, source, None);
+        return signed_change(change, source, PriceFormat::AUTO);
     }
     format!("{percent:+.2}%")
 }
@@ -461,16 +449,9 @@ pub fn volume_text(quote: Option<&WatchlistQuote>, currency: &str) -> String {
     }
 }
 
-const UNITS: [(f64, &str); 4] = [
-    (1_000_000_000_000.0, "T"),
-    (1_000_000_000.0, "B"),
-    (1_000_000.0, "M"),
-    (1_000.0, "K"),
-];
-
 /// 1,234 → "1.23K", 5,600,000 → "5.6M".
 pub fn compact_number(value: f64) -> String {
-    for (divisor, suffix) in UNITS {
+    for (divisor, suffix) in COUNT_UNITS {
         if value.abs() >= divisor {
             return format!("{}{suffix}", trimmed(value / divisor));
         }
@@ -480,7 +461,7 @@ pub fn compact_number(value: f64) -> String {
 
 /// A count as a detail panel writes it: always two decimals, the unit apart: "22.68 M".
 pub fn spaced_number(value: f64) -> String {
-    for (divisor, suffix) in UNITS {
+    for (divisor, suffix) in COUNT_UNITS {
         if value.abs() >= divisor {
             return format!("{:.2} {suffix}", value / divisor);
         }
@@ -516,14 +497,48 @@ mod tests {
     }
 
     #[test]
+    fn a_market_cap_row_is_written_in_units_and_a_dominance_in_percent() {
+        let cap = DataSource::CryptoCap;
+        let total = WatchlistQuote {
+            last: Some(1_736_116_730_239.0),
+            change: Some(-23_040_000_000.0),
+            ..WatchlistQuote::default()
+        };
+        let format = PriceFormat::quoted(cap, "TOTAL");
+        assert_eq!(last_text(Some(&total), Some(cap), format), "1.736T");
+        assert_eq!(change_text(Some(&total), Some(cap), format), "-23.04B");
+        let dominance = WatchlistQuote {
+            last: Some(55.481_2),
+            change: Some(0.123_4),
+            ..WatchlistQuote::default()
+        };
+        let format = PriceFormat::quoted(cap, "BTC.D");
+        assert_eq!(last_text(Some(&dominance), Some(cap), format), "55.48");
+        assert_eq!(change_text(Some(&dominance), Some(cap), format), "+0.12");
+        // A coin's price is never put in units, however large.
+        let coin = PriceFormat::quoted(DataSource::Binance, "BTCUSDT");
+        assert_eq!(last_text(Some(&total), None, coin), "1,736,116,730,239");
+    }
+
+    #[test]
     fn a_tiny_forex_move_is_written_at_the_pairs_places() {
         let quote = WatchlistQuote {
             last: Some(1.301_3),
             change: Some(0.000_085),
             ..WatchlistQuote::default()
         };
-        assert_eq!(change_text(Some(&quote), None, Some(5)), "+0.00009");
-        assert_eq!(change_text(Some(&quote), None, None), "+0.0₄850");
+        assert_eq!(
+            change_text(
+                Some(&quote),
+                None,
+                PriceFormat::quoted(DataSource::Oanda, "EUR_USD")
+            ),
+            "+0.00009"
+        );
+        assert_eq!(
+            change_text(Some(&quote), None, PriceFormat::AUTO),
+            "+0.0₄850"
+        );
     }
 
     #[test]
@@ -573,7 +588,7 @@ mod tests {
             MONDAY_10AM_EST,
         );
         assert_eq!((quote.change, quote.change_percent), (None, None));
-        assert_eq!(change_text(Some(&quote), None, None), MISSING);
+        assert_eq!(change_text(Some(&quote), None, PriceFormat::AUTO), MISSING);
         assert_eq!(percent_text(Some(&quote), None), MISSING);
         // A zero previous price is not a usable reference either.
         let zero = WatchlistQuote::from_source(
@@ -598,7 +613,11 @@ mod tests {
             "+7.0 pp"
         );
         assert_eq!(
-            last_text(Some(&quote), Some(DataSource::Polymarket), None),
+            last_text(
+                Some(&quote),
+                Some(DataSource::Polymarket),
+                PriceFormat::AUTO
+            ),
             "62.0%"
         );
         // A drop keeps its sign through the price formatter's magnitude-only rules.
@@ -709,19 +728,22 @@ mod tests {
             freshness: Freshness::Live,
             ..WatchlistQuote::default()
         };
-        assert_eq!(last_text(Some(&quote), None, None), "67,432");
-        assert_eq!(change_text(Some(&quote), None, None), "-12.50");
+        assert_eq!(last_text(Some(&quote), None, PriceFormat::AUTO), "67,432");
+        assert_eq!(change_text(Some(&quote), None, PriceFormat::AUTO), "-12.50");
         // Large moves lose the cents' fourth place, small ones keep four significant digits.
         let big = WatchlistQuote {
             change: Some(792.01),
             ..quote.clone()
         };
-        assert_eq!(change_text(Some(&big), None, None), "+792.01");
+        assert_eq!(change_text(Some(&big), None, PriceFormat::AUTO), "+792.01");
         let small = WatchlistQuote {
             change: Some(-0.003_14),
             ..quote.clone()
         };
-        assert_eq!(change_text(Some(&small), None, None), "-0.003140");
+        assert_eq!(
+            change_text(Some(&small), None, PriceFormat::AUTO),
+            "-0.003140"
+        );
         assert_eq!(
             percent_text(Some(&quote), Some(DataSource::Binance)),
             "-1.23%"
@@ -730,7 +752,7 @@ mod tests {
         assert_eq!(volume_text(Some(&quote), "EUR"), "€5.6M");
         assert_eq!(volume_text(Some(&quote), "JPY"), "5.6M JPY");
         assert_eq!(direction(Some(&quote)), Direction::Down);
-        assert_eq!(last_text(None, None, None), MISSING);
+        assert_eq!(last_text(None, None, PriceFormat::AUTO), MISSING);
         assert_eq!(volume_text(None, "USD"), MISSING);
         assert_eq!(direction(None), Direction::Flat);
     }

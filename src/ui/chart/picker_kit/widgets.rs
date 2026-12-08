@@ -4,7 +4,7 @@
 use super::art;
 use super::artwork::{prediction_icon, result_icon};
 use super::recents::RecentMarket;
-use super::results::{result_row, same_market};
+use super::results::{price_text, result_row, same_market};
 use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, BOLD, MEDIUM, SEMIBOLD, galley_words, size, text};
@@ -355,7 +355,7 @@ pub(crate) fn selected_banner(ui: &mut Ui, result: &SearchResult, max_width: f32
                         crate::format::chance(price)
                     } else {
                         crate::format::in_currency(
-                            &crate::format::price(price),
+                            &price_text(result, price),
                             result
                                 .source
                                 .written_currency(&result.full_symbol)

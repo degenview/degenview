@@ -15,7 +15,18 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   not bare `PriceFormat`.
 - Every chart price (axes, tags, crosshair/OHLC, ruler/Fibonacci, high/low markers):
   `ChartAppearance::price_format()` and `PriceFormat`, never `format::price` (fine on other
-  screens). Watchlist uses `PriceFormat::AUTO`.
+  screens). Watchlist rows and detail, the tab title and the picker's detail write a market's price
+  with `PriceFormat::quoted(source, symbol)`: the places it is quoted in
+  (`DataSource::quoted_decimals`) and, for a sum of trillions, units.
+- A market written in units (`DataSource::quoted_in_units`: the dollar market caps `TOTAL`, `TOTAL2`,
+  `TOTAL3`; never the percent dominances, never a rule on how large a number is) sets
+  `PriceFormat::in_units`: from 1,000 up, automatic precision writes `1.736T`, `773.0B`, `59.54B` (four
+  significant digits, the units table of `format::COUNT_UNITS` that volumes use), an axis takes the
+  places its tick spacing needs in that unit (`1.75T`, `1.80T`), `difference` is in its own unit.
+  `plain` (clipboard, editors) and pinned places keep the whole number; `tick_size` and `picked` follow
+  the digits printed. `ChartCard::price_format()` sets it from the market it last drew; a script pane keeps
+  its declared format. A new consumer that prints a market's price takes `PriceFormat::quoted`, not
+  `quoted_decimals` alone.
 - Automatic precision deliberately differs from Swift: no decimals from 1,000, two from 1, four
   significant digits below 1 (`0.5864`, `0.05864`, `0.003142`), leading-zero count below `0.001`
   (`0.0₅278`). The places come from the price's own decade, never from its rounded label

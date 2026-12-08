@@ -1,6 +1,7 @@
 //! Result rows and the grouped result well the portfolio pickers list markets in.
 
 use super::artwork::result_icon;
+use crate::model::PriceFormat;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{SEMIBOLD, galley_words, size, text};
 use crate::ui::{kit::source_logo, theme};
@@ -13,6 +14,16 @@ const RESULT_ROW_HEIGHT: f32 = 38.0;
 const RESULT_COUNT_HEIGHT: f32 = 18.0;
 
 const RESULT_COUNT_MIN_WIDTH: f32 = 30.0;
+
+/// A result's price as the list writes it: in units for a market cap (`$1.74T`, as its chart
+/// does), every other market by its size.
+pub(crate) fn price_text(result: &SearchResult, price: f64) -> String {
+    if result.source.quoted_in_units(&result.full_symbol) {
+        PriceFormat::quoted(result.source, &result.full_symbol).format(price)
+    } else {
+        crate::format::price(price)
+    }
+}
 
 pub(crate) fn same_market(a: &SearchResult, b: &SearchResult) -> bool {
     a.source == b.source && a.full_symbol == b.full_symbol
@@ -63,7 +74,7 @@ pub(crate) fn result_row(
     if let Some(price) = result.price {
         let label = painter.layout_no_wrap(
             crate::format::in_currency(
-                &crate::format::price(price),
+                &price_text(result, price),
                 result
                     .source
                     .written_currency(&result.full_symbol)
@@ -197,4 +208,17 @@ fn result_count_badge(ui: &mut Ui, count: usize) {
 
 fn result_count_width(label_width: f32) -> f32 {
     (label_width + 16.0).max(RESULT_COUNT_MIN_WIDTH)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_market_cap_result_is_priced_in_units() {
+        let total = SearchResult::new(DataSource::CryptoCap, "TOTAL", "TOTAL");
+        assert_eq!(price_text(&total, 1_736_116_730_239.0), "1.736T");
+        let coin = SearchResult::new(DataSource::Binance, "BTCUSDT", "BTCUSDT");
+        assert_eq!(price_text(&coin, 67_432.19), "67,432.19");
+    }
 }

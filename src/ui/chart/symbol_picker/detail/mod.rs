@@ -15,6 +15,7 @@ use super::search::{hit_kind, trading_kind};
 use super::{Item, PickKind, predictions};
 use crate::format;
 use crate::i18n::{tr, tr_c, tr_n};
+use crate::model::PriceFormat;
 use crate::model::session_stats::MarketHours;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::ui::chart::picker_kit::artwork::{prediction_icon, result_icon};
@@ -663,6 +664,10 @@ fn in_cents(source: DataSource, symbol: &str, price: f64) -> bool {
 /// A price as the app writes one, but in the places its market is quoted in where it has them
 /// (`1.08295` for a pair, not `1.0830`), and to the cent for a share (`228.40`, not `228.4000`).
 fn amount(source: DataSource, symbol: &str, price: f64) -> String {
+    let quoted = PriceFormat::quoted(source, symbol);
+    if quoted.in_units {
+        return quoted.format(price);
+    }
     if let Some(places) = source.quoted_decimals(symbol) {
         let text = format!("{price:.places$}", places = usize::from(places));
         return if price.abs() >= 1_000.0 {
@@ -682,6 +687,10 @@ fn amount(source: DataSource, symbol: &str, price: f64) -> String {
 /// on 0.154960, never the price's full eight decimals.
 fn signed(change: f64, last: f64, source: DataSource, symbol: &str) -> String {
     let sign = if change > 0.0 { "+" } else { "" };
+    let quoted = PriceFormat::quoted(source, symbol);
+    if quoted.in_units {
+        return format!("{sign}{}", quoted.format(change));
+    }
     let text = if in_cents(source, symbol, last) && change.abs() < 1_000.0 {
         format!("{change:.2}")
     } else {
@@ -766,6 +775,11 @@ mod tests {
         assert_eq!(signed(0.0, 0.15496, coin, "BTCUSDT"), "0.00");
         assert_eq!(signed(1_234.5, 76_075.7, coin, "BTCUSDT"), "+1,234.50");
         assert_eq!(signed(1.15, 228.4, DataSource::Alpaca, "AAPL"), "+1.15");
+        let cap = DataSource::CryptoCap;
+        assert_eq!(amount(cap, "TOTAL", 1_736_116_730_239.0), "1.736T");
+        assert_eq!(signed(23_040_000_000.0, 1.736e12, cap, "TOTAL"), "+23.04B");
+        assert_eq!(signed(-23_040_000_000.0, 1.736e12, cap, "TOTAL"), "-23.04B");
+        assert_eq!(amount(cap, "BTC.D", 55.481_2), "55.48");
         assert_eq!(amount(DataSource::Alpaca, "AAPL", 228.4), "228.40");
         assert_eq!(amount(coin, "BTCUSDT", 0.5), "0.500000");
         // A currency pair of Yahoo's keeps its places where a share is cut to the cent.

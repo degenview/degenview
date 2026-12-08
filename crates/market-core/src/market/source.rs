@@ -184,6 +184,14 @@ impl DataSource {
         matches!(self, Self::Oanda | Self::Tiingo)
     }
 
+    /// Whether the market `symbol` names is a sum so large it is written in units (`1.74T`,
+    /// `773.0B`) and not in every digit: a crypto market cap counted in dollars, as TradingView
+    /// writes it. A dominance is a percent, and no other market is one.
+    pub fn quoted_in_units(self, symbol: &str) -> bool {
+        self.crypto_cap(symbol)
+            .is_some_and(|cap| cap.unit == Unit::Dollars)
+    }
+
     /// The decimal places the market `symbol` names is quoted in, where this build knows them: an
     /// index's two, and the forex sources', as OANDA and TradingView quote them (their price
     /// scales, read 2026-12-02).
@@ -523,6 +531,23 @@ mod tests {
         ] {
             assert_eq!(source.quoted_decimals(symbol), places, "{symbol}");
         }
+    }
+
+    #[test]
+    fn only_the_dollar_market_caps_are_written_in_units() {
+        let cap = DataSource::CryptoCap;
+        for symbol in ["TOTAL", "total2", "TOTAL3"] {
+            assert!(cap.quoted_in_units(symbol), "{symbol}");
+            assert_eq!(cap.quoted_decimals(symbol), None, "{symbol}");
+        }
+        // A dominance is a percent, to two places; nothing else is written in units.
+        for symbol in ["BTC.D", "ETH.D", "USDT.D"] {
+            assert!(!cap.quoted_in_units(symbol), "{symbol}");
+            assert_eq!(cap.quoted_decimals(symbol), Some(2), "{symbol}");
+        }
+        assert!(!cap.quoted_in_units("NOPE"));
+        assert!(!DataSource::Binance.quoted_in_units("TOTAL"));
+        assert!(!DataSource::Yahoo.quoted_in_units("^GSPC"));
     }
 
     #[test]

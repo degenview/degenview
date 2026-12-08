@@ -413,8 +413,8 @@ pub(super) fn detail_panel(
         Direction::Down => theme::DOWN,
         Direction::Flat => theme::text_secondary(),
     };
-    let places = source.quoted_decimals(&item.instrument.symbol);
-    let last = quote::last_text(shown, Some(source), places);
+    let format = PriceFormat::quoted(source, &item.instrument.symbol);
+    let last = quote::last_text(shown, Some(source), format);
     let price = kit::digits(
         ui,
         &last,
@@ -459,7 +459,7 @@ pub(super) fn detail_panel(
     } else {
         format!(
             "{} {}",
-            quote::change_text(shown, Some(source), places),
+            quote::change_text(shown, Some(source), format),
             quote::percent_text(shown, Some(source))
         )
     };
