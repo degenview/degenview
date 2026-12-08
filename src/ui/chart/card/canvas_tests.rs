@@ -3164,3 +3164,39 @@ fn a_scroll_button_moves_a_fifth_of_the_plot_over_uneven_slots() {
     let moved = edge - axis.right_edge(card.viewport.horizontal.right_offset);
     assert!((moved - (visible / 5) as f64).abs() < 1e-6, "{moved}");
 }
+
+#[test]
+fn a_picks_tag_is_clear_of_the_status_line_and_the_legend() {
+    let tag_of = |drawn: &Drawn| {
+        drawn
+            .texts
+            .iter()
+            .find(|(_, text, _)| text.starts_with("Start here"))
+            .cloned()
+            .expect("the tag is painted")
+    };
+    let mut heights = Vec::new();
+    for (volume, ema, bollinger) in [(false, false, false), (true, true, true)] {
+        let mut harness = Harness::new(ChartCanvas::default());
+        harness.card.set_top_inset(36.0);
+        harness.indicators.show_volume = volume;
+        harness.indicators.show_ema = ema;
+        harness.indicators.show_bollinger = bollinger;
+        harness.picking = true;
+        // Near the left edge, where the status line and the legend are written.
+        harness.pointer = Some(Pos2::new(60.0, 400.0));
+        let (drawn, _) = harness.draw();
+        let (at, ..) = tag_of(&drawn);
+        let written_below = drawn
+            .texts
+            .iter()
+            .filter(|(pos, text, _)| {
+                pos.x < 400.0 && pos.y < 300.0 && !text.starts_with("Start here")
+            })
+            .filter(|(pos, ..)| pos.y + 8.0 > at.y)
+            .collect::<Vec<_>>();
+        assert!(written_below.is_empty(), "{at:?}: {written_below:?}");
+        heights.push(at.y);
+    }
+    assert!(heights[1] > heights[0], "a taller legend moves it down");
+}
