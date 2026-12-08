@@ -319,27 +319,27 @@ impl SymbolPicker {
     }
 
     /// Opens a fresh picker searching for `current`, the market the focused chart shows, with the
-    /// text selected so typing replaces it.
-    pub fn open(&mut self, current: &str) {
-        self.open_for(current, PickMode::Chart);
+    /// text selected so typing replaces it. `source` is that chart's, `None` with no chart.
+    pub fn open(&mut self, current: &str, source: Option<DataSource>) {
+        self.open_for(current, source, PickMode::Chart);
     }
 
     /// Opens the picker to add a chart: nothing is searched for at first (recent and popular
     /// markets show), and a pick adds a chart rather than replacing one.
     pub fn open_add(&mut self) {
-        self.open_for("", PickMode::Add);
+        self.open_for("", None, PickMode::Add);
     }
 
     /// Opens the picker to compare markets on the focused chart: nothing is searched for at first
     /// (recent and popular markets show), and a pick keeps the picker open.
     pub fn open_compare(&mut self) {
-        self.open_for("", PickMode::Compare);
+        self.open_for("", None, PickMode::Compare);
     }
 
     /// Opens the picker to add markets to the watchlist called `name`. A pick keeps the picker
     /// open so several can be added in a row.
     pub fn open_for_watchlist(&mut self, name: &str) {
-        self.open_for("", PickMode::Watchlist);
+        self.open_for("", None, PickMode::Watchlist);
         self.list_name = name.to_owned();
     }
 
@@ -348,14 +348,15 @@ impl SymbolPicker {
         self.mode
     }
 
-    fn open_for(&mut self, current: &str, mode: PickMode) {
+    fn open_for(&mut self, current: &str, current_source: Option<DataSource>, mode: PickMode) {
         *self = Self::fresh(self.store.clone(), self.backend, self.caches.reopened());
         if let Ok(store) = self.store.lock() {
             self.recents = recents::load_recents(&store);
             self.offer_dismissed = notice::offer_dismissed(&store);
         }
         // A chart of an option opens its chain, at its own strike.
-        if self.options.open_at(current) {
+        let opened = current_source.is_some_and(|source| self.options.open_at(source, current));
+        if opened {
             self.scope = Scope::Options;
         } else {
             self.query = current.to_owned();
@@ -734,7 +735,11 @@ impl SymbolPicker {
         }
         rows.heads
             .push((rows.items.len(), tr!("Popular").to_owned()));
-        let popular = options::popular_underlyings().into_iter();
+        let source = lookup
+            .venue
+            .filter(|venue| venue.lists_options())
+            .unwrap_or(options::DEFAULT_SOURCE);
+        let popular = options::popular_underlyings(source).into_iter();
         rows.items.extend(popular.map(Item::Underlying));
         rows
     }
@@ -763,8 +768,8 @@ impl SymbolPicker {
         }
     }
 
-    fn open_chain(&mut self, underlying: &str) {
-        self.options.open(underlying);
+    fn open_chain(&mut self, source: DataSource, underlying: &str) {
+        self.options.open(source, underlying);
         self.query.clear();
         self.highlight = 0;
     }
@@ -882,7 +887,7 @@ impl SymbolPicker {
             return None;
         }
         if let Item::Underlying(result) = item {
-            self.open_chain(&result.full_symbol);
+            self.open_chain(result.source, &result.full_symbol);
             return None;
         }
         let offer = Offer::of(self.mode, Some(item), env);
@@ -1193,11 +1198,9 @@ impl SymbolPicker {
     /// What the pull-down at the right of the tabs offers in this tab: the exchanges, or on the
     /// Dashboards tab the portfolios. `None` when there is nothing to choose between.
     fn filter_menu(&self) -> Option<FilterMenu> {
-        if self.scope == Scope::Options {
-            // One source lists chains, so the pull-down is the open chain's expiry date.
-            self.in_chain()
-                .then(|| FilterMenu::expiries(self.options.expiries(), self.options.expiry()))
-                .flatten()
+        if self.in_chain() {
+            // The chain's source was chosen with its stock, so what is left to choose is the date.
+            FilterMenu::expiries(self.options.expiries(), self.options.expiry())
         } else if self.scope == Scope::Dashboards {
             FilterMenu::portfolios(&self.portfolios, self.card_scope_in_use())
         } else {

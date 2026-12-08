@@ -613,7 +613,7 @@ fn venue_text(result: &SearchResult) -> String {
     };
     tr!(
         "{venue} · {kind}",
-        venue = result.source.display_name(),
+        venue = result.source.name_beside(&result.full_symbol),
         kind = kind
     )
 }

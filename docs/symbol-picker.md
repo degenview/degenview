@@ -108,11 +108,13 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     a check marks a card or index already on the tab (`Env::cards_on_tab`). Without a portfolio the
     cards are not offered and a note says where they come from (`wants_portfolios` feeds the list
     while the tab shows). Nothing here has a price to fetch.
-  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance.
-    It takes two steps. First the stock: the box searches Yahoo's shares and funds; empty, it lists
-    contracts picked lately and the well-known stocks. Return or a click on a stock opens its
+  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance or
+    Alpaca. It takes two steps. First the stock: the box searches both sources' shares and funds
+    (Alpaca's need its keys), the pull-down narrows to one, and the row chosen says who lists the
+    chain. Empty, it lists contracts picked lately and the well-known stocks, Yahoo's unless Alpaca
+    is chosen. Return or a click on a stock opens its
     **chain** and picks nothing (`Item::Underlying`, `Primary::OpenChain`). The chain
-    (`options/rows.rs`) has a bar (back, ticker, price, **Calls | Puts**), the columns Strike, Last,
+    (`options/rows.rs`) has a bar (back, ticker, price, source, **Calls | Puts**), the columns Strike, Last,
     Bid, Ask, Volume, Open int. and IV (a narrow list drops Open int., IV, then Volume), strikes in
     the money on a faint wash, and the highlight starting at the strike nearest the share's price.
     The pull-down at the right of the tabs is the **expiry date**. The box narrows strikes by number;

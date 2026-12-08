@@ -145,7 +145,11 @@ const STUB: Backend = Backend {
 };
 
 /// Seven strikes either way for AAPL, two dates; no options on anything else.
-fn stub_chain(underlying: &str, expiry: Option<i64>) -> Result<OptionChain, ProviderError> {
+fn stub_chain(
+    _: DataSource,
+    underlying: &str,
+    expiry: Option<i64>,
+) -> Result<OptionChain, ProviderError> {
     if underlying != "AAPL" {
         return Ok(OptionChain {
             underlying: underlying.to_owned(),
@@ -275,7 +279,7 @@ impl Rig {
             crate::store::Store::open_in_memory().expect("in-memory store"),
         ));
         let mut picker = SymbolPicker::with_backend(store.clone(), STUB);
-        picker.open(query);
+        picker.open(query, None);
         let screen = Screen::new(vec2(width, height));
         egui_extras::install_image_loaders(&screen.ctx);
         let mut rig = Self {
@@ -686,7 +690,11 @@ fn another_tab_does_not_inherit_a_chains_strike_filter() {
 
 #[test]
 fn a_chart_of_an_option_opens_its_chain_at_its_strike() {
-    let mut rig = Rig::new(1100.0, "AAPL261218P00210000");
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker
+        .open("AAPL261218P00210000", Some(DataSource::Alpaca));
+    rig.settle();
+    assert_eq!(rig.picker.options.source(), Some(DataSource::Alpaca));
     assert_eq!(rig.picker.scope, Scope::Options);
     assert_eq!(rig.picker.query(), "");
     let highlighted = rig.picker.highlighted().expect("a contract");
@@ -698,7 +706,7 @@ fn a_chart_of_an_option_opens_its_chain_at_its_strike() {
 fn a_stock_without_options_says_so_and_leads_back() {
     let mut rig = Rig::new(1100.0, "");
     rig.picker.set_scope(Scope::Options);
-    rig.picker.open_chain("MSFT");
+    rig.picker.open_chain(DataSource::Yahoo, "MSFT");
     rig.settle();
     assert!(rig.names().is_empty());
     rig.at_text("No options for MSFT");
@@ -707,6 +715,35 @@ fn a_stock_without_options_says_so_and_leads_back() {
     assert_eq!(rig.picker.options.underlying(), None);
     // Before anything is typed the well-known stocks are offered.
     assert_eq!(rig.heads(), ["Popular"]);
+}
+
+#[test]
+fn the_source_chosen_for_a_stock_lists_its_chain() {
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker.set_scope(Scope::Options);
+    assert_eq!(
+        rig.picker.scope.venues(),
+        [DataSource::Alpaca, DataSource::Yahoo]
+    );
+    // Before anything is typed the stocks are the keyless source's, unless another is chosen.
+    rig.settle();
+    let popular = rig.picker.highlighted().expect("a stock");
+    assert_eq!(popular.source, DataSource::Yahoo);
+    rig.picker.set_venue(Some(DataSource::Alpaca));
+    rig.settle();
+    let popular = rig.picker.highlighted().expect("a stock");
+    assert_eq!(popular.source, DataSource::Alpaca);
+    rig.picker.open_chain(DataSource::Alpaca, "AAPL");
+    rig.settle();
+    let contract = rig.picker.highlighted().expect("a contract");
+    assert_eq!(contract.source, DataSource::Alpaca);
+    assert_eq!(contract.symbol, "AAPL261218C00200000");
+    // Tests run with no key saved: an Alpaca contract is held back like its shares.
+    assert!(rig.key(Key::Enter, Modifiers::NONE).is_none());
+    assert_eq!(
+        rig.picker.pick_needs_credentials,
+        Some(SettingsPage::Alpaca)
+    );
 }
 
 #[test]
@@ -870,11 +907,11 @@ fn a_closed_alpaca_offer_stays_closed_but_still_explains_an_alpaca_search() {
     rig.picker.dismiss_offer(&ctx);
     assert!(offer(&mut rig).is_none());
     // Reopening reads the choice back.
-    rig.picker.open("eth");
+    rig.picker.open("eth", None);
     rig.settle();
     assert!(offer(&mut rig).is_none());
     // Asked for by name, Alpaca finds nothing without a key: the card says why.
-    rig.picker.open("alpaca:eth");
+    rig.picker.open("alpaca:eth", None);
     rig.settle();
     let notice = offer(&mut rig).expect("why nothing was found");
     assert_eq!(notice.settings, Some(SettingsPage::Alpaca));
@@ -1070,7 +1107,7 @@ fn a_click_outside_the_sheet_closes_it_and_a_click_inside_does_not() {
 fn an_empty_box_lists_the_recent_picks_in_scope() {
     let mut rig = Rig::new(1100.0, "btc");
     rig.frame(vec![press(Key::Enter, Modifiers::NONE)]);
-    rig.picker.open("");
+    rig.picker.open("", None);
     rig.settle();
     assert_eq!(rig.names(), ["BTCUSDT"]);
     assert_eq!(rig.heads(), ["Recent"]);
@@ -1613,7 +1650,7 @@ fn what_the_list_holds_is_ignored_outside_a_watchlists_picker() {
 #[test]
 fn a_prefixed_query_searches_the_symbol_on_that_venue_alone() {
     for mode_open in [
-        (|picker: &mut SymbolPicker| picker.open("")) as fn(&mut SymbolPicker),
+        (|picker: &mut SymbolPicker| picker.open("", None)) as fn(&mut SymbolPicker),
         |picker| picker.open_add(),
         |picker| picker.open_for_watchlist("Favorites"),
     ] {
@@ -1916,7 +1953,7 @@ fn gallery_of_the_symbol_picker() {
 
     // The other tabs and modes, in both appearances.
     type Setup = fn(&mut Rig);
-    let scenes: [(&str, f32, Setup); 22] = [
+    let scenes: [(&str, f32, Setup); 24] = [
         ("symbol-picker-predictions", 1100.0, |rig| {
             rig.picker.set_scope(Scope::Predictions);
             rig.type_text("fed");
@@ -2011,13 +2048,17 @@ fn gallery_of_the_symbol_picker() {
         ("symbol-picker-options-stocks", 1100.0, |rig| {
             rig.picker.set_scope(Scope::Options);
         }),
+        ("symbol-picker-options-alpaca-chain", 1100.0, |rig| {
+            rig.picker.set_scope(Scope::Options);
+            rig.picker.open_chain(DataSource::Alpaca, "AAPL");
+        }),
         ("symbol-picker-options-chain", 1100.0, |rig| {
             rig.picker.set_scope(Scope::Options);
-            rig.picker.open_chain("AAPL");
+            rig.picker.open_chain(DataSource::Yahoo, "AAPL");
         }),
         ("symbol-picker-options-expiry-menu", 1100.0, |rig| {
             rig.picker.set_scope(Scope::Options);
-            rig.picker.open_chain("AAPL");
+            rig.picker.open_chain(DataSource::Yahoo, "AAPL");
             rig.settle();
             let button = rig.at_text("Dec 18, 2026");
             rig.frame(vec![egui::Event::PointerMoved(button)]);
@@ -2026,11 +2067,15 @@ fn gallery_of_the_symbol_picker() {
         }),
         ("symbol-picker-options-none", 1100.0, |rig| {
             rig.picker.set_scope(Scope::Options);
-            rig.picker.open_chain("MSFT");
+            rig.picker.open_chain(DataSource::Yahoo, "MSFT");
+        }),
+        ("symbol-picker-narrow-options-alpaca", 568.0, |rig| {
+            rig.picker.set_scope(Scope::Options);
+            rig.picker.open_chain(DataSource::Alpaca, "AAPL");
         }),
         ("symbol-picker-narrow-options", 568.0, |rig| {
             rig.picker.set_scope(Scope::Options);
-            rig.picker.open_chain("AAPL");
+            rig.picker.open_chain(DataSource::Yahoo, "AAPL");
         }),
     ];
     for (suffix, appearance) in [

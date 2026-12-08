@@ -229,9 +229,31 @@ impl DataSource {
             .flatten()
     }
 
-    /// The option contract `symbol` names on this source: Yahoo's `AAPL261218C00200000`.
+    /// The venue's name beside its option chains and contracts. Alpaca's
+    /// [`Self::display_name`] names the feed of its shares, which is not an option's.
+    pub fn option_venue_name(self) -> &'static str {
+        match self {
+            Self::Alpaca => "Alpaca",
+            other => other.display_name(),
+        }
+    }
+
+    /// The venue's name beside the market `symbol`, wherever one is listed.
+    pub fn name_beside(self, symbol: &str) -> &'static str {
+        match self.option(symbol) {
+            Some(_) => self.option_venue_name(),
+            None => self.display_name(),
+        }
+    }
+
+    /// Whether this source lists option chains and charts their contracts.
+    pub fn lists_options(self) -> bool {
+        matches!(self, Self::Alpaca | Self::Yahoo)
+    }
+
+    /// The option contract `symbol` names on this source: `AAPL261218C00200000`.
     pub fn option(self, symbol: &str) -> Option<OptionContract> {
-        (self == Self::Yahoo)
+        self.lists_options()
             .then(|| option::parse(symbol))
             .flatten()
     }

@@ -8,6 +8,7 @@ use crate::ports::http::Request;
 use crate::venue::search::{Cut, Found, SearchResult, StockListing, SymbolSearch};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::company_name;
+use degenview_market_core::market::option;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -15,9 +16,19 @@ impl SymbolSearch for Alpaca {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         // Credentials first: with none saved, a cached list must not make search seem available.
         let (key, secret) = self.keys()?;
+        let needle = query.trim().to_uppercase();
+        // A contract typed whole is one market, in no list of assets.
+        if let Some(contract) = option::parse(&needle) {
+            let label = format!(
+                "{needle}{}{}",
+                crate::venue::search::NAME_SEPARATOR,
+                contract.name()
+            );
+            let result = SearchResult::new(DataSource::Alpaca, label, needle.clone());
+            return Ok(Found::ranked(vec![result], needle, Cut::First(1)));
+        }
         let assets = self.catalog.get(|| self.download_assets(&key, &secret))?;
 
-        let needle = query.trim().to_uppercase();
         let results: Vec<SearchResult> = assets
             .iter()
             .filter(|asset| {

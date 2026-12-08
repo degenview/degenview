@@ -55,10 +55,13 @@ impl AlpacaFeed {
 }
 
 impl DataSource {
-    /// How a chart of `timeframe` names where its bars come from: the exchange, and for Alpaca
-    /// the feed that carries the timeframe. [`DataSource::display_name`] stays the venue's stable
-    /// name; portfolio and paper keys are built from it.
-    pub fn chart_feed_label(self, timeframe: Timeframe) -> &'static str {
+    /// How a chart of `symbol` at `timeframe` names where its bars come from: the exchange, and
+    /// for Alpaca the feed that carries them. [`DataSource::display_name`] stays the venue's
+    /// stable name; portfolio and paper keys are built from it.
+    pub fn chart_feed_label(self, symbol: &str, timeframe: Timeframe) -> &'static str {
+        if self == Self::Alpaca && self.option(symbol).is_some() {
+            return "Alpaca (indicative · 15 min delay)";
+        }
         match (self, AlpacaFeed::for_bars(timeframe)) {
             (Self::Alpaca, AlpacaFeed::Sip) => "Alpaca (SIP · 15 min delay on Basic)",
             (source, _) => source.display_name(),
@@ -125,14 +128,17 @@ impl DataSource {
         self.answers_from_kept_prices() || self == Self::Biquote
     }
 
-    /// Whether the last close of a chart of `timeframe` is a price of this moment on every
-    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, for
-    /// bars read from what is kept, which may end long ago, and for biquote, whose shut markets
+    /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
+    /// for it on every account. False for a share's Alpaca bars from SIP, which a Basic account
+    /// gets 15 minutes late (an option's bars are as new as its quotes, whatever their length),
+    /// for bars read from what is kept, which may end long ago, and for biquote, whose shut markets
     /// answer with their last bars and say so only beside a quote.
-    pub fn bars_are_real_time(self, timeframe: Timeframe) -> bool {
+    pub fn bars_are_real_time(self, symbol: &str, timeframe: Timeframe) -> bool {
         !(self.answers_from_kept_prices()
             || self == Self::Biquote
-            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
+            || self == Self::Alpaca
+                && self.option(symbol).is_none()
+                && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
     }
 }
 
@@ -215,15 +221,15 @@ mod tests {
     #[test]
     fn a_chart_names_the_feed_that_carries_its_timeframe() {
         assert_eq!(
-            DataSource::Alpaca.chart_feed_label(Timeframe::HOUR_1),
+            DataSource::Alpaca.chart_feed_label("AAPL", Timeframe::HOUR_1),
             "Alpaca (IEX)"
         );
         assert_eq!(
-            DataSource::Alpaca.chart_feed_label(Timeframe::DAY_1),
+            DataSource::Alpaca.chart_feed_label("AAPL", Timeframe::DAY_1),
             "Alpaca (SIP · 15 min delay on Basic)"
         );
         assert_eq!(
-            DataSource::Binance.chart_feed_label(Timeframe::DAY_1),
+            DataSource::Binance.chart_feed_label("AAPL", Timeframe::DAY_1),
             "Binance"
         );
     }
@@ -235,10 +241,10 @@ mod tests {
 
     #[test]
     fn only_alpaca_sip_bars_may_be_late() {
-        assert!(DataSource::Alpaca.bars_are_real_time(Timeframe::HOUR_1));
-        assert!(!DataSource::Alpaca.bars_are_real_time(Timeframe::DAY_1));
-        assert!(DataSource::Binance.bars_are_real_time(Timeframe::DAY_1));
-        assert!(!DataSource::Tiingo.bars_are_real_time(Timeframe::HOUR_1));
+        assert!(DataSource::Alpaca.bars_are_real_time("AAPL", Timeframe::HOUR_1));
+        assert!(!DataSource::Alpaca.bars_are_real_time("AAPL", Timeframe::DAY_1));
+        assert!(DataSource::Binance.bars_are_real_time("AAPL", Timeframe::DAY_1));
+        assert!(!DataSource::Tiingo.bars_are_real_time("AAPL", Timeframe::HOUR_1));
     }
 
     /// At 06:00 New York `^VIX` is being calculated and a stock is not; its candles settle twenty

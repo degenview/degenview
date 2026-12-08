@@ -369,7 +369,8 @@ impl DataSource {
     /// The candle lengths of the market `symbol` names that are fewer than its listing's
     /// ([`Self::natives`]); `None` where the listing's are the market's.
     pub(crate) fn own_natives(self, symbol: &str) -> Option<&'static [Timeframe]> {
-        self.option(symbol).map(|_| YAHOO_OPTION.as_slice())
+        // Alpaca serves a contract every length it serves a share.
+        (self == Self::Yahoo && self.option(symbol).is_some()).then_some(YAHOO_OPTION.as_slice())
     }
 
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its

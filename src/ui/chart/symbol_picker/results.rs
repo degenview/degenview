@@ -154,7 +154,7 @@ impl SymbolPicker {
                     if out.pick
                         && let Item::Underlying(result) = item
                     {
-                        self.open_chain(&result.full_symbol);
+                        self.open_chain(result.source, &result.full_symbol);
                     } else if let Some(kind) = kind {
                         picked = match item {
                             Item::Market(result) | Item::Choice(result) => {
@@ -207,6 +207,7 @@ impl SymbolPicker {
         match options::rows::bar(
             ui,
             width,
+            self.options.source().unwrap_or(options::DEFAULT_SOURCE),
             &underlying,
             self.options.underlying_price(),
             self.options.right(),

@@ -9,6 +9,7 @@ use crate::i18n::{tr, tr_c};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, outline};
 use crate::ui::theme;
+use degenview_market_core::DataSource;
 use degenview_market_core::market::option::{Right, strike_text};
 use eframe::egui::{self, Id, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
 
@@ -96,11 +97,12 @@ pub enum Pressed {
     Side(Right),
 }
 
-/// The bar above the strikes: back to the stocks, what the chain is on and its price, and the
-/// calls and puts switch.
+/// The bar above the strikes: back to the stocks, what the chain is on, its price and who lists
+/// it, and the calls and puts switch.
 pub fn bar(
     ui: &mut Ui,
     width: f32,
+    source: DataSource,
     underlying: &str,
     price: Option<f64>,
     right: Right,
@@ -144,11 +146,13 @@ pub fn bar(
             theme::text_secondary(),
             120.0,
         );
+        let price_width = galley.size().x;
         ui.painter().galley(
             pos2(x, rect.center().y - galley.size().y / 2.0),
             galley,
             theme::text_secondary(),
         );
+        x += price_width + 10.0;
     }
 
     let sides = [(Right::Call, tr!("Calls")), (Right::Put, tr!("Puts"))];
@@ -166,6 +170,22 @@ pub fn bar(
         ),
         vec2(all + 2.0 * outline::INSET, 30.0),
     );
+    let room = well.left() - x - 8.0;
+    if room > 0.0 {
+        let by = kit::galley(
+            ui,
+            source.option_venue_name(),
+            12.5,
+            REGULAR,
+            theme::text_secondary(),
+            room,
+        );
+        ui.painter().galley(
+            pos2(x, rect.center().y - by.size().y / 2.0),
+            by,
+            theme::text_secondary(),
+        );
+    }
     outline::paint_track(ui.painter(), well, outline::RADIUS, outline::Wash::Rest);
     let mut x = well.left() + outline::INSET;
     for ((side, title), width) in sides.into_iter().zip(widths) {

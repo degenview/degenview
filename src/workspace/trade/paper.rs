@@ -32,7 +32,7 @@ impl ChartWorkspace {
             }
             // Bars that may be minutes old cannot price an order: those charts are priced from
             // the market's real-time snapshot instead.
-            let quote = if chart.source.bars_are_real_time(timeframe) {
+            let quote = if chart.source.bars_are_real_time(&chart.symbol, timeframe) {
                 chart.candles.last().and_then(|candle| {
                     paper_quote(
                         instrument.key,

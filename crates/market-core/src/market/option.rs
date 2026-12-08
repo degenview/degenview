@@ -1,4 +1,4 @@
-//! US equity option contracts, named as the OCC and Yahoo name them: `AAPL261218C00200000` is the
+//! US equity option contracts, named as the OCC, Yahoo and Alpaca name them: `AAPL261218C00200000` is the
 //! root `AAPL`, the expiry 2026-12-18, a call, and a strike of 200.000. Everything the app needs to
 //! know about one (its name, expiry, strike, that it is no share) comes from the symbol alone.
 
@@ -9,8 +9,8 @@ use std::time::Duration;
 pub const MULTIPLIER: f64 = 100.0;
 /// The decimal places a premium is quoted in.
 pub const DECIMALS: u8 = 2;
-/// How late the prices are taken to be. Options quotes outside a paid feed are published delayed;
-/// not measured against Yahoo.
+/// How late the prices are taken to be. Options quotes outside a paid feed are published delayed:
+/// Alpaca's free indicative feed says 15 minutes for its trades; not measured against Yahoo.
 pub const DELAY: Duration = Duration::from_secs(15 * 60);
 
 /// The longest root the symbology holds.

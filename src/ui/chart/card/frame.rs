@@ -475,7 +475,7 @@ impl ChartCard {
                 Some(timeframe) => tr!(
                     "{timeframe} · {source}",
                     timeframe = timeframe.label(),
-                    source = data.source.chart_feed_label(timeframe)
+                    source = data.source.chart_feed_label(data.symbol, timeframe)
                 ),
                 None => data.source.display_name().to_owned(),
             };

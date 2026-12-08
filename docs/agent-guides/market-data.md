@@ -313,19 +313,27 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   details card, the search preview, the tab tooltip, and `delay_minutes` on MCP quotes. Alpaca is
   unmarked by choice (`bars_are_real_time` covers its late daily bars for paper trading). Paper
   orders on a delayed market fill at the late price (degenview/degenview#1067).
-- **Yahoo option contracts are ordinary Yahoo markets** named by their OCC symbol
-  (`AAPL261218C00200000`). `degenview_market_core::market::option` is the one reader of that spelling
-  (`DataSource::option`). A contract is not a share: no pre or post market, fundamentals or
+- **Option contracts are ordinary markets of Yahoo and Alpaca** (`DataSource::lists_options`),
+  named by their OCC symbol (`AAPL261218C00200000`). `degenview_market_core::market::option` is the
+  one reader of that spelling (`DataSource::option`). A contract is not a share: no pre or post market, fundamentals or
   portfolio; `syminfo.type` is `option` (New York's regular hours), volume counts contracts, prices are in cents, the logo is the underlying's
-  (`multiple_of`) and quotes are taken as 15 minutes late (not measured). Paper trading counts whole
+  (`multiple_of`) and quotes are taken as 15 minutes late (what Alpaca's free feed says; not
+  measured on Yahoo). Paper trading counts whole
   contracts of 100 that carry an expiration; the engine does not settle a position that has expired.
-  **Yahoo answers a contract's 5 to 60 minute candles with no row**, so everything intraday folds
+  A share class loses its separator in the root (`BRKB`), so such a chart does not reopen its
+  chain. ETF options trade to 16:15, but bars past 16:00 are dropped by the stock session grid.
+- **Yahoo's contracts.** **Yahoo answers a contract's 5 to 60 minute candles with no row**, so everything intraday folds
   from 1 minute ones (`VenueSymbol::plan`, measured 2026-12-08), which reach back 30 days; days are
   Yahoo's own. Without a bid or an ask its implied volatility is a leftover and is not shown.
   Chains come through `OptionChains` (`crates/market/src/yahoo/options.rs`), one expiry a request,
-  always with the cookie and crumb (`Auth::Session`). A share class loses its separator in the root
-  (`BRKB`), so such a chart does not reopen its chain. ETF options trade to 16:15, but bars past
-  16:00 are dropped by the stock session grid.
+  always with the cookie and crumb (`Auth::Session`).
+- **Alpaca's contracts** need the saved keys. A chain is two requests joined
+  (`crates/market/src/alpaca/options.rs`): the trading API's contract list (every date, with open
+  interest; held 10 minutes) and the data API's snapshots of one date, `feed=indicative`. That feed
+  is on every plan, 15 minutes late with derived quotes; OPRA needs a paid plan and an agreement,
+  and the app does not know the plan, so it is never asked for. Contracts adjusted to something
+  other than 100 shares are left out. Bars are `v1beta1/options/bars`, every length Alpaca serves a
+  share, from February 2024, held to the free plan's delay as SIP bars are (`Series`).
 - **Binance, Bybit and Bitget have two markets under one source.** `BTCUSDT` is the spot pair, `BTCUSDT.P`
   its linear perpetual (USDⓈ-M on Binance, USDT-margined on Bitget). The suffix is read only by
   `degenview_market_core::market::grammar::perpetual` and `InstrumentId::market()`; a `Listing` (source and market) decides candle lengths, live feeds,

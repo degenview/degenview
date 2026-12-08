@@ -143,7 +143,7 @@ fn live_yahoo_lists_an_option_chain_and_charts_one_of_its_contracts() {
     use crate::service::option_chain;
     use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
     use degenview_market_core::exchange::Market;
-    let chain = option_chain("AAPL", None).expect("chain");
+    let chain = option_chain(DataSource::Yahoo, "AAPL", None).expect("chain");
     println!(
         "price {:?}, {} dates, nearest {:?}, {} calls, {} puts",
         chain.underlying_price,
@@ -153,7 +153,8 @@ fn live_yahoo_lists_an_option_chain_and_charts_one_of_its_contracts() {
         chain.puts.len()
     );
     assert!(chain.expiries.len() > 3 && !chain.calls.is_empty() && !chain.puts.is_empty());
-    let later = option_chain("AAPL", Some(chain.expiries[3])).expect("a later date");
+    let later =
+        option_chain(DataSource::Yahoo, "AAPL", Some(chain.expiries[3])).expect("a later date");
     assert_eq!(later.expiry, Some(chain.expiries[3]));
     assert!(!later.calls.is_empty());
     let busiest = later
@@ -191,7 +192,7 @@ fn live_yahoo_lists_an_option_chain_and_charts_one_of_its_contracts() {
     assert!(quotes.outcome.quotes.contains_key(busiest.symbol.as_str()));
     let hits = search(yahoo, &busiest.symbol).expect("search");
     assert_eq!(hits[0].full_symbol, busiest.symbol, "{hits:?}");
-    let none = option_chain("ZZZZNOTASYMBOL", None);
+    let none = option_chain(DataSource::Yahoo, "ZZZZNOTASYMBOL", None);
     println!("unknown: {none:?}");
 }
 
@@ -1705,4 +1706,40 @@ fn live_bitstamp_serves_candles_pairs_quotes_and_every_native() {
         ))
         .expect_err("unknown market");
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+}
+
+/// Alpaca's chain, a contract's candles and its quote, on the free indicative feed. Needs keys in
+/// the environment.
+#[test]
+#[ignore = "needs the network and Alpaca keys"]
+fn live_alpaca_lists_an_option_chain_and_charts_one_of_its_contracts() {
+    use crate::service::option_chain;
+    if std::env::var_os(crate::service::keychain::api_keys::ALPACA_KEY_ID_ENV).is_none() {
+        eprintln!("no Alpaca keys in the environment: nothing checked");
+        return;
+    }
+    let chain = option_chain(DataSource::Alpaca, "AAPL", None).expect("chain");
+    assert!(chain.expiries.len() > 4, "{:?}", chain.expiries);
+    let price = chain.underlying_price.expect("a share price");
+    let call = chain
+        .calls
+        .iter()
+        .min_by(|a, b| {
+            (a.strike - price)
+                .abs()
+                .total_cmp(&(b.strike - price).abs())
+        })
+        .expect("a call");
+    eprintln!("price {price}, {call:?}");
+    for timeframe in [Timeframe::DAY_1, Timeframe::MINUTE_5] {
+        let bars = venues()
+            .alpaca
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Alpaca, &call.symbol),
+                timeframe,
+                50,
+            ))
+            .expect("candles");
+        eprintln!("{timeframe}: {} bars, last {:?}", bars.len(), bars.last());
+    }
 }

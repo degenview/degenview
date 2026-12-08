@@ -131,7 +131,8 @@ impl Scope {
             Self::Stocks => source.trades_us_session(),
             Self::Indices => source == DataSource::Yahoo || source.is_forex(),
             Self::Forex => source.is_forex() || source == DataSource::Yahoo,
-            Self::Futures | Self::Options => source == DataSource::Yahoo,
+            Self::Futures => source == DataSource::Yahoo,
+            Self::Options => source.lists_options(),
             Self::Crypto => {
                 PROVIDERS.contains(&source) && !source.trades_us_session() && !source.is_forex()
             }
@@ -286,7 +287,7 @@ fn is_contract_of(result: &SearchResult, kind: ContractKind) -> bool {
         .is_some_and(|contract| contract.kind == kind)
 }
 
-/// What a future, a currency pair or an option of Yahoo's says it is, `None` for any other
+/// What a future or currency pair of Yahoo's, or an option, says it is; `None` for any other
 /// market.
 fn contract_kind(result: &SearchResult) -> Option<&'static str> {
     if result.source.option(&result.full_symbol).is_some() {

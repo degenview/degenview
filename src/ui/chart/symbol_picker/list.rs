@@ -118,7 +118,7 @@ pub fn row(
     let label = format!(
         "{}, {}, {}",
         result.symbol,
-        result.source.display_name(),
+        result.source.name_beside(&result.full_symbol),
         hit_kind(result)
     );
     let response = crate::ui::accessibility::label(response, label);
@@ -139,7 +139,8 @@ pub fn row(
         Vec2::splat(ICON),
     );
     result_icon(ui, icon, result);
-    venue_block(ui, rect, columns, result.source, hit_kind(result));
+    let venue = result.source.name_beside(&result.full_symbol);
+    venue_block(ui, rect, columns, (result.source, venue), hit_kind(result));
 
     // A prediction market's name is a sentence: it takes the description's column too, and its
     // chance stands before the exchange.
@@ -321,8 +322,14 @@ pub fn marks(ui: &mut Ui, rect: Rect, result: &SearchResult, state: RowState, ou
 }
 
 /// The venue column of a row: the exchange's logo and name over what it lists.
-pub fn venue_block(ui: &Ui, rect: Rect, columns: &Columns, source: DataSource, kind: &str) {
-    venue_lines(ui, rect, columns, source.display_name(), kind);
+pub fn venue_block(
+    ui: &Ui,
+    rect: Rect,
+    columns: &Columns,
+    (source, name): (DataSource, &str),
+    kind: &str,
+) {
+    venue_lines(ui, rect, columns, name, kind);
     let logo = Rect::from_center_size(
         pos2(
             rect.left() + columns.venue + VENUE_LOGO / 2.0,
@@ -461,6 +468,6 @@ pub fn result_label(result: &SearchResult) -> String {
     tr!(
         "{symbol} on {venue}",
         symbol = result.symbol,
-        venue = result.source.display_name()
+        venue = result.source.name_beside(&result.full_symbol)
     )
 }

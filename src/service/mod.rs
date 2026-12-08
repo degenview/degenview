@@ -29,11 +29,11 @@ pub(in crate::service) mod wiring;
 pub mod work_queue;
 
 use degenview_market::candles::normalize;
-use degenview_market::error::ProviderError;
+use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::venue::Venue;
 use degenview_market::venue::candles::{CandleRequest, Span};
 use degenview_market::venue::exchange::ExchangeVenue;
-use degenview_market::venue::options::{OptionChain, OptionChains};
+use degenview_market::venue::options::OptionChain;
 use degenview_market::venue::search::{SearchResult, StockListing};
 use degenview_market_core::exchange::Exchange;
 use degenview_market_core::market::cmc::LatestReading;
@@ -316,12 +316,17 @@ pub fn stock_listing(
     }
 }
 
-/// The options on `underlying` that expire on `expiry` (a day since 1970-01-01), or on the nearest
-/// date there is one. Yahoo is the source that lists them. Never from a frame.
-pub fn option_chain(underlying: &str, expiry: Option<i64>) -> Result<OptionChain, ProviderError> {
-    wiring::venues()
-        .yahoo
-        .fetch_option_chain(underlying, expiry)
+/// `source`'s options on `underlying` that expire on `expiry` (a day since 1970-01-01), or on the
+/// nearest date there is one. Never from a frame.
+pub fn option_chain(
+    source: DataSource,
+    underlying: &str,
+    expiry: Option<i64>,
+) -> Result<OptionChain, ProviderError> {
+    match for_source(source).option_chains() {
+        Some(chains) => chains.fetch_option_chain(underlying, expiry),
+        None => Err(ProviderError::new(source, ErrorKind::UnknownSymbol)),
+    }
 }
 
 /// Whether a provider can say which markets are busiest right now (Kalshi cannot).

@@ -1,6 +1,6 @@
-//! The Options tab: a US stock or ETF is chosen first, then one of its contracts. The pull-down
-//! beside the tabs names the expiry date, a switch above the strikes calls or puts, and the box
-//! narrows the strikes.
+//! The Options tab: a US stock or ETF is chosen first, then one of its contracts. The stock's row
+//! says which source lists the chain. The pull-down beside the tabs then names the expiry date, a
+//! switch above the strikes calls or puts, and the box narrows the strikes.
 
 pub mod rows;
 
@@ -14,12 +14,12 @@ use degenview_market_core::market::well_known;
 use eframe::egui;
 use std::collections::HashMap;
 
-/// The source that lists option chains.
-pub const SOURCE: DataSource = DataSource::Yahoo;
+/// The source asked where none was chosen: it needs no keys.
+pub const DEFAULT_SOURCE: DataSource = DataSource::Yahoo;
 
 type Answer = Result<OptionChain, ProviderError>;
-pub type Fetch = fn(&str, Option<i64>) -> Answer;
-type Key = (String, Option<i64>);
+pub type Fetch = fn(DataSource, &str, Option<i64>) -> Answer;
+type Key = (DataSource, String, Option<i64>);
 
 /// The row the highlight goes to once the contracts are listed.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -32,6 +32,7 @@ enum Aim {
 /// The chain that is open.
 #[derive(Clone, Debug)]
 struct Open {
+    source: DataSource,
     underlying: String,
     /// `None` is the soonest date, until the answer says which that is.
     expiry: Option<i64>,
@@ -75,11 +76,17 @@ impl Options {
         self.open.as_ref().map_or(Right::Call, |open| open.right)
     }
 
-    /// Opens the chain on `underlying`: the soonest date's calls, at the money.
-    pub fn open(&mut self, underlying: &str) {
+    /// Who lists the open chain.
+    pub fn source(&self) -> Option<DataSource> {
+        self.open.as_ref().map(|open| open.source)
+    }
+
+    /// Opens `source`'s chain on `underlying`: the soonest date's calls, at the money.
+    pub fn open(&mut self, source: DataSource, underlying: &str) {
         // A failure of an earlier visit is asked again.
         self.answers.retain(|_, answer| answer.is_ok());
         self.open = Some(Open {
+            source,
             underlying: underlying.to_uppercase(),
             expiry: None,
             right: Right::Call,
@@ -89,11 +96,11 @@ impl Options {
 
     /// Opens the chain `symbol`'s contract is in, at that contract; false for anything that is
     /// no contract.
-    pub fn open_at(&mut self, symbol: &str) -> bool {
-        let Some(contract) = option::parse(symbol) else {
+    pub fn open_at(&mut self, source: DataSource, symbol: &str) -> bool {
+        let Some(contract) = source.option(symbol) else {
             return false;
         };
-        self.open(&contract.root);
+        self.open(source, &contract.root);
         if let Some(open) = &mut self.open {
             open.expiry = Some(contract.expiry_day);
             open.right = contract.right;
@@ -128,30 +135,30 @@ impl Options {
     pub fn refresh(&mut self, ctx: &egui::Context) {
         let mut finished = Vec::new();
         for (key, pending) in &mut self.pending {
-            if let Some(answer) = pending.poll_or(|| Err(ProviderError::interrupted(SOURCE))) {
+            if let Some(answer) = pending.poll_or(|| Err(ProviderError::interrupted(key.0))) {
                 finished.push((key.clone(), answer));
             }
         }
         for (key, answer) in finished {
             self.pending.remove(&key);
             // The soonest date is also the answer for that date by name.
-            if key.1.is_none()
+            if key.2.is_none()
                 && let Ok(chain) = &answer
                 && let Some(expiry) = chain.expiry
             {
                 self.answers
-                    .insert((key.0.clone(), Some(expiry)), answer.clone());
+                    .insert((key.0, key.1.clone(), Some(expiry)), answer.clone());
             }
             self.answers.insert(key, answer);
         }
         let Some(open) = &self.open else {
             return;
         };
-        let key = (open.underlying.clone(), open.expiry);
+        let key = (open.source, open.underlying.clone(), open.expiry);
         if !self.answers.contains_key(&key) && !self.pending.contains_key(&key) {
-            let (fetch, underlying, expiry) = (self.fetch, key.0.clone(), key.1);
-            let job = move || fetch(&underlying, expiry);
-            let pending = work_queue::start_search(SOURCE, Some(ctx.into()), job);
+            let (fetch, source, underlying, expiry) = (self.fetch, key.0, key.1.clone(), key.2);
+            let job = move || fetch(source, &underlying, expiry);
+            let pending = work_queue::start_search(source, Some(ctx.into()), job);
             self.pending.insert(key, pending);
         }
     }
@@ -159,7 +166,8 @@ impl Options {
     /// The answer for the open chain's date; `None` while it is on the way.
     pub fn answer(&self) -> Option<&Answer> {
         let open = self.open.as_ref()?;
-        self.answers.get(&(open.underlying.clone(), open.expiry))
+        let key = (open.source, open.underlying.clone(), open.expiry);
+        self.answers.get(&key)
     }
 
     fn chain(&self) -> Option<&OptionChain> {
@@ -174,12 +182,12 @@ impl Options {
     /// Every date of the open chain, from whichever answer has them: they stay in the pull-down
     /// while another date is on the way.
     pub fn expiries(&self) -> &[i64] {
-        let Some(underlying) = self.underlying() else {
+        let Some(open) = &self.open else {
             return &[];
         };
         self.answers
             .iter()
-            .filter(|((on, _), _)| on == underlying)
+            .filter(|((source, on, _), _)| *source == open.source && *on == open.underlying)
             .find_map(|(_, answer)| answer.as_ref().ok())
             .map_or(&[], |chain| &chain.expiries)
     }
@@ -190,7 +198,9 @@ impl Options {
 
     /// The contracts of the open side whose strike begins as `filter` does, lowest first.
     pub fn contracts(&self, filter: &str) -> Vec<ContractRow> {
-        let (Some(chain), Some(expiry)) = (self.chain(), self.expiry()) else {
+        let (Some(source), Some(chain), Some(expiry)) =
+            (self.source(), self.chain(), self.expiry())
+        else {
             return Vec::new();
         };
         let quotes = match self.right() {
@@ -202,7 +212,7 @@ impl Options {
             .iter()
             .filter(|quote| option::strike_text(quote.strike).starts_with(filter))
             .map(|quote| ContractRow {
-                result: result(&quote.symbol),
+                result: result(source, &quote.symbol),
                 quote: quote.clone(),
                 expiry,
             })
@@ -227,21 +237,21 @@ impl Options {
 }
 
 /// A contract as a market that can be picked: `AAPL261218C00200000 — AAPL Dec 18 2026 200 Call`.
-pub fn result(symbol: &str) -> SearchResult {
+pub fn result(source: DataSource, symbol: &str) -> SearchResult {
     let label = option::parse(symbol).map_or_else(
         || symbol.to_owned(),
         |contract| format!("{symbol}{NAME_SEPARATOR}{}", contract.name()),
     );
-    SearchResult::new(SOURCE, label, symbol)
+    SearchResult::new(source, label, symbol)
 }
 
 /// The stocks and funds offered before anything is typed: the well-known ones.
-pub fn popular_underlyings() -> Vec<SearchResult> {
+pub fn popular_underlyings(source: DataSource) -> Vec<SearchResult> {
     well_known::STOCKS
         .iter()
         .map(|stock| {
             let label = format!("{}{NAME_SEPARATOR}{}", stock.ticker, stock.company);
-            SearchResult::new(SOURCE, label, stock.ticker)
+            SearchResult::new(source, label, stock.ticker)
         })
         .collect()
 }
@@ -264,14 +274,16 @@ mod tests {
         }
     }
 
-    fn unreachable_fetch(_: &str, _: Option<i64>) -> Answer {
-        Err(ProviderError::interrupted(SOURCE))
+    const YAHOO: DataSource = DataSource::Yahoo;
+
+    fn unreachable_fetch(source: DataSource, _: &str, _: Option<i64>) -> Answer {
+        Err(ProviderError::interrupted(source))
     }
 
     /// An open chain with `calls` already answered.
     fn answered(calls: &[&str], price: f64) -> Options {
         let mut options = Options::new(unreachable_fetch);
-        options.open("aapl");
+        options.open(YAHOO, "aapl");
         let expiry = option::parse(calls[0]).expect("contract").expiry_day;
         let chain = OptionChain {
             underlying: "AAPL".into(),
@@ -281,7 +293,9 @@ mod tests {
             calls: calls.iter().map(|symbol| quote(symbol)).collect(),
             puts: Vec::new(),
         };
-        options.answers.insert(("AAPL".into(), None), Ok(chain));
+        options
+            .answers
+            .insert((YAHOO, "AAPL".into(), None), Ok(chain));
         options
     }
 
@@ -318,8 +332,9 @@ mod tests {
     #[test]
     fn a_contract_chart_opens_its_own_chain_at_its_strike() {
         let mut options = Options::new(unreachable_fetch);
-        assert!(!options.open_at("AAPL"));
-        assert!(options.open_at("AAPL261218P00200000"));
+        assert!(!options.open_at(YAHOO, "AAPL"));
+        assert!(!options.open_at(DataSource::Binance, "AAPL261218P00200000"));
+        assert!(options.open_at(YAHOO, "AAPL261218P00200000"));
         assert_eq!(options.underlying(), Some("AAPL"));
         assert_eq!(options.right(), Right::Put);
         assert_eq!(
@@ -328,5 +343,14 @@ mod tests {
         );
         options.close();
         assert_eq!(options.underlying(), None);
+    }
+
+    #[test]
+    fn each_source_keeps_its_own_chain_of_a_stock() {
+        let mut options = answered(&CALLS, 200.0);
+        assert_eq!(options.contracts("")[0].result.source, YAHOO);
+        options.open(DataSource::Alpaca, "AAPL");
+        assert!(options.answer().is_none(), "Yahoo's answer is not Alpaca's");
+        assert!(options.expiries().is_empty());
     }
 }

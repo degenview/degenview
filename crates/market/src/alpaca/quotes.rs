@@ -17,11 +17,13 @@ use degenview_market_core::DataSource;
 use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::option;
 use degenview_market_core::market::quote::{
     ExtendedQuote, ExtendedSession, SourceQuote, VolumeKind,
 };
 use degenview_market_core::market::session;
 use serde_json::Value;
+use std::borrow::Borrow;
 use std::collections::HashMap;
 
 impl QuoteSource for Alpaca {
@@ -31,6 +33,14 @@ impl QuoteSource for Alpaca {
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
         let (key, secret) = self.keys()?;
+        // Contracts have an endpoint of their own: one named to the stocks' refuses the round.
+        let (contracts, requests): (Vec<&QuoteRequest>, Vec<&QuoteRequest>) = requests
+            .iter()
+            .partition(|request| option::parse(request.symbol.as_str()).is_some());
+        let mut quotes = self.option_quotes(&contracts)?;
+        if requests.is_empty() {
+            return Ok(Fetched::from_quotes(quotes));
+        }
         let symbols = requests
             .iter()
             .map(|request| request.symbol.as_str())
@@ -47,10 +57,10 @@ impl QuoteSource for Alpaca {
                     .statuses(MARKET_STATUSES),
             )
         };
-        let mut quotes = parse(&snapshots("iex")?, requests)?;
+        quotes.extend(parse(&snapshots("iex")?, &requests)?);
         let now = self.clock.now_ms();
         if !session::is_trading(now) {
-            let extended = self.extended_quotes(requests, now, || snapshots("delayed_sip"));
+            let extended = self.extended_quotes(&requests, now, || snapshots("delayed_sip"));
             for (symbol, extended) in extended {
                 if let Some(quote) = quotes.get_mut(&symbol) {
                     quote.extended = Some(extended);
@@ -83,7 +93,7 @@ impl Alpaca {
     /// [`EXTENDED_KEPT_MS`] passes without an answer.
     fn extended_quotes(
         &self,
-        requests: &[QuoteRequest],
+        requests: &[&QuoteRequest],
         now_ms: i64,
         ask: impl FnOnce() -> Result<String, ProviderError>,
     ) -> HashMap<String, ExtendedQuote> {
@@ -122,14 +132,14 @@ impl Alpaca {
 
 /// The pre or post market price of each symbol of a consolidated snapshot, where its latest trade
 /// is one.
-fn parse_extended(
+fn parse_extended<R: Borrow<QuoteRequest>>(
     body: &str,
-    requests: &[QuoteRequest],
+    requests: &[R],
 ) -> Result<HashMap<String, ExtendedQuote>, ProviderError> {
     let value = json(DataSource::Alpaca, body)?;
     let mut extended = HashMap::new();
     for request in requests {
-        let symbol = request.symbol.as_str();
+        let symbol = request.borrow().symbol.as_str();
         if let Some(quote) = value.get(symbol).and_then(extended_quote) {
             extended.insert(symbol.to_owned(), quote);
         }
@@ -175,9 +185,9 @@ fn extended_quote(snapshot: &Value) -> Option<ExtendedQuote> {
 
 /// `/v2/stocks/snapshots`: the latest trade, and the close of the session before its day as the
 /// day-change reference. The daily bar stands in while a symbol has no trade yet.
-fn parse(
+fn parse<R: Borrow<QuoteRequest>>(
     body: &str,
-    requests: &[QuoteRequest],
+    requests: &[R],
 ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
     let value = json(DataSource::Alpaca, body)?;
     let snapshots = value.as_object().ok_or_else(|| {
@@ -185,6 +195,7 @@ fn parse(
     })?;
     let mut quotes = HashMap::new();
     for request in requests {
+        let request = request.borrow();
         let Some(snapshot) = snapshots.get(request.symbol.as_str()) else {
             continue;
         };
@@ -225,7 +236,7 @@ fn time(entry: Option<&Value>) -> Option<i64> {
 /// The close of the newest session before the New York day of `price_ms`. A snapshot's
 /// `dailyBar` is the newest session that has one, which is not today's before the open: which of
 /// the two bars precedes the price is told by their days, not by their names.
-fn close_before(snapshot: &Value, price_ms: i64) -> Option<f64> {
+pub(super) fn close_before(snapshot: &Value, price_ms: i64) -> Option<f64> {
     let day = session::local_day(price_ms);
     let bar = ["/dailyBar", "/prevDailyBar"]
         .into_iter()
