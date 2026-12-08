@@ -10,5 +10,17 @@
       "zh": "从 TradingView 导入时，现在能找到 OKX、Kraken、Gate.io 和 Coinbase 上的更多交易对，例如以土耳其里拉计价的交易对，以及 Kraken 上以比特币计价的交易对。",
       "hi": "TradingView से import करने पर अब OKX, Kraken, Gate.io और Coinbase के ज़्यादा pairs मिलते हैं, जैसे तुर्की लीरा में कीमत वाले या, Kraken पर, बिटकॉइन में कीमत वाले।"
     }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Searching Kraken for pairs such as AIXBT or SNX/BTC now finds them.",
+      "de": "Die Suche auf Kraken findet jetzt auch Paare wie AIXBT oder SNX/BTC.",
+      "es": "La búsqueda en Kraken ya encuentra pares como AIXBT o SNX/BTC.",
+      "ru": "Поиск на Kraken теперь находит такие пары, как AIXBT или SNX/BTC.",
+      "zh": "在 Kraken 上搜索 AIXBT 或 SNX/BTC 等交易对现在可以找到结果。",
+      "hi": "Kraken पर AIXBT या SNX/BTC जैसे pairs खोजने पर अब वे मिलते हैं।"
+    }
   }
 ]

@@ -117,6 +117,8 @@ pub trait SymbolGrammar: Sync {
 
     /// What a search for `needle` (letters and digits, upper case) looks for in the venue's own
     /// listings: the names the venue still uses for an asset, read as the ticker it is known by.
+    /// The needle has lost where its asset ends, so a catalog asks only when it lists nothing
+    /// that begins with the text as typed.
     fn listed_as(&self, needle: &str) -> String {
         needle.to_owned()
     }
