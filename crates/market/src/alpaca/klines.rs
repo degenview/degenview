@@ -26,7 +26,7 @@ const DAY_MS: i64 = 86_400_000;
 /// How far behind real time the free plan serves SIP data. A SIP request ending later than this
 /// is refused on that plan, one without an end is silently cut here. A minute of margin over
 /// Alpaca's 15.
-const SIP_DELAY_MS: i64 = 16 * 60_000;
+pub(super) const SIP_DELAY_MS: i64 = 16 * 60_000;
 
 /// The most bars one request returns.
 const MAX_BARS: usize = 10_000;

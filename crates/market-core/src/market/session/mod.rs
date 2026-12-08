@@ -289,6 +289,11 @@ pub fn trade_date(t_ms: i64) -> i64 {
     day + i64::from(t_ms > local_instant(day, NIGHT_MS))
 }
 
+/// When the night that leads into the trade date `date` begins: 20:00 New York the evening before.
+pub fn night_open_ms(date: i64) -> i64 {
+    local_instant(date - 1, NIGHT_MS)
+}
+
 /// Which extended session a trade at `t_ms` was made in: the night, the pre market or the post
 /// market of its [`trade_date`]. `None` inside the regular session, and where that date has none.
 pub fn extended_session(t_ms: i64) -> Option<ExtendedSession> {
