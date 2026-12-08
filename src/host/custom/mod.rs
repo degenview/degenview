@@ -130,7 +130,7 @@ impl DataSourcesHost {
                         sheet.advanced = sheet.form.as_ref().is_some_and(Form::sends_more);
                         sheet.from = Some(From {
                             setup: *setup,
-                            reuse: Reuse::Copy,
+                            reuse: Reuse::Saved,
                             editing: None,
                         });
                         sheet.draft = None;

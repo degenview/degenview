@@ -148,7 +148,14 @@ fn a_source_is_changed_without_losing_what_the_sheet_does_not_show() {
     assert_eq!(kept[0].retention_days, Some(30));
 
     let taken = [SymbolCode::parse("FUND").unwrap()].into();
-    let copy = Draft::from_setup(file("other.csv"), found(), setup, Reuse::Copy, None, taken);
+    let copy = Draft::from_setup(
+        file("other.csv"),
+        found(),
+        setup.clone(),
+        Reuse::Copy,
+        None,
+        taken,
+    );
     assert_eq!(copy.series[0].code, "FUND_2");
     assert!(!copy.series[0].fixed);
     assert_eq!(copy.editing, None);
@@ -202,4 +209,32 @@ fn a_web_source_is_named_after_its_address_and_reread_when_that_changes() {
         .connector
         .set_format(source.connector.format().clone());
     assert!(moved.rereads(&source, &setup));
+}
+
+#[test]
+fn a_source_opened_again_is_read_as_its_data_is_written_now() {
+    let (source, series) = draft("p.csv", "time,price\n2024-03-05,1\n", &[])
+        .build("id")
+        .unwrap();
+    let setup = Setup::of(&source, &series);
+    let now = "time;price\n2024-03-05;1\n";
+    let found = detect(now.as_bytes(), true).unwrap();
+    let read_as = |reuse| {
+        let connector = Connector::File {
+            path: "p.csv".to_owned(),
+            format: found.format.clone(),
+            watch: false,
+        };
+        let draft = Draft::from_setup(
+            connector,
+            found.clone(),
+            setup.clone(),
+            reuse,
+            None,
+            Default::default(),
+        );
+        draft.connector.format().clone()
+    };
+    assert_eq!(read_as(Reuse::Edit), found.format);
+    assert_eq!(read_as(Reuse::Saved), setup.format);
 }

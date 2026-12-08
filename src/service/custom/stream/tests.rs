@@ -299,3 +299,28 @@ fn a_first_look_gives_the_rows_and_says_what_came_when_there_were_none() {
         Err(ImportError::NoRows(Some(said))) if said.contains("unknown channel")
     ));
 }
+
+#[test]
+fn a_history_answered_in_parts_is_asked_for_until_it_arrives() {
+    let part = |inserted| Imported {
+        report: Default::default(),
+        inserted,
+        replaced: 0,
+        sample: Vec::new(),
+    };
+    let ask_for = |reach, answers: &[(u64, i64)]| {
+        let mut answers = answers.iter();
+        let mut asked = 0;
+        let inserted = whole_history(reach, || {
+            asked += 1;
+            let (inserted, brought) = *answers.next().unwrap();
+            Ok((part(inserted), Some(brought)))
+        })
+        .unwrap();
+        (asked, inserted)
+    };
+    // Until it reaches where listening took over.
+    assert_eq!(ask_for(30, &[(10, 10), (10, 20), (10, 30)]), (3, 30));
+    // Or until there is no more to give.
+    assert_eq!(ask_for(30, &[(10, 10), (0, 10)]), (2, 10));
+}

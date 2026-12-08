@@ -167,3 +167,28 @@ fn a_mapping_has_to_fit_its_series() {
         MappingError::Scale
     );
 }
+
+#[test]
+fn a_month_closes_where_the_calendar_says() {
+    let mut definition = definition(DataKind::Candles);
+    definition.resolution = Some(Timeframe::MONTH_1);
+    let mut mapping = Mapping::new(
+        "t",
+        ValueColumns::Candles {
+            open: "o".into(),
+            high: "h".into(),
+            low: "l".into(),
+            close: "c".into(),
+            volume: None,
+        },
+    );
+    mapping.time_format = TimeFormat::UnixMillis;
+    mapping.time_is_close = true;
+    // 2025-03-01 00:00 UTC closes February, which opened on 2025-02-01.
+    let rows = convert(
+        &definition,
+        &mapping,
+        "{\"t\":1740787200000,\"o\":1,\"h\":1,\"l\":1,\"c\":1}\n",
+    );
+    assert_eq!(rows[0].as_ref().unwrap().event_ms, 1_738_368_000_000);
+}

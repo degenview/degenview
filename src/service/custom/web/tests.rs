@@ -259,3 +259,49 @@ fn a_failure_among_newest_first_pages_leaves_no_gap_behind() {
     assert!(asked[2].starts_with("GET /x?since=0 "), "{}", asked[2]);
     assert!(asked[3].starts_with("GET /x?since=300 "), "{}", asked[3]);
 }
+
+#[test]
+fn a_series_behind_the_others_is_asked_for_from_where_it_stands() {
+    let server = serve(vec![
+        ok(r#"{"rows":[{"t":1000,"s":"WEB_AHEAD","p":1},{"t":400,"s":"WEB_BEHIND","p":2}]}"#),
+        ok(r#"{"rows":[{"t":500,"s":"WEB_BEHIND","p":3}]}"#),
+    ]);
+    let held = settings(format!("{}/x?since={{since}}", server.base));
+    let (mut source, ahead) = source("WEB_AHEAD", held);
+    source.mapping.symbol = Some("s".to_owned());
+    let behind = SymbolDefinition::new(
+        SymbolCode::parse("WEB_BEHIND").unwrap(),
+        "behind",
+        DataKind::Ticks,
+    );
+    let series = [ahead, behind.clone()];
+    let observations = library().observations().unwrap();
+    for _ in 0..2 {
+        pull(
+            &source,
+            &series,
+            observations.as_ref(),
+            None,
+            &Gate::default(),
+        )
+        .unwrap();
+    }
+    assert_eq!(times(&behind), [400_000, 500_000]);
+    let asked = server.asked.lock().unwrap();
+    assert!(asked[1].starts_with("GET /x?since=400 "), "{}", asked[1]);
+}
+
+#[test]
+fn a_row_that_stays_refused_does_not_hold_the_reading_back_for_good() {
+    let body = r#"{"rows":[{"t":100,"p":1},{"t":150,"p":"no"},{"t":200,"p":2}]}"#;
+    let server = serve(vec![ok(body), ok(body), ok(r#"{"rows":[]}"#)]);
+    let held = settings(format!("{}/x?since={{since}}", server.base));
+    let (source, series) = source("WEB_REFUSED", held);
+    for _ in 0..3 {
+        run(&source, &series, None).unwrap();
+    }
+    let asked = server.asked.lock().unwrap();
+    // Asked for once more, and then past it.
+    assert!(asked[1].starts_with("GET /x?since=0 "), "{}", asked[1]);
+    assert!(asked[2].starts_with("GET /x?since=200 "), "{}", asked[2]);
+}

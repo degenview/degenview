@@ -351,7 +351,7 @@ pub(crate) fn authenticate(
     Ok(())
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Values {
     since_ms: i64,
     until_ms: i64,
@@ -484,8 +484,7 @@ impl Pull {
             until_ms,
             page: self.page,
             offset: self.offset,
-            // A cursor is the server's text: it goes into an address as one value.
-            cursor: url::form_urlencoded::byte_serialize(self.cursor.as_bytes()).collect(),
+            cursor: self.cursor.clone(),
         }
     }
 
@@ -494,7 +493,12 @@ impl Pull {
         let mut url = match &self.next {
             Some(next) => next.clone(),
             None => {
-                let mut url = Url::parse(fill(&self.settings.url, &values).trim())
+                // A cursor is the server's text: it goes into an address as one value.
+                let address = Values {
+                    cursor: encoded(&self.cursor),
+                    ..values.clone()
+                };
+                let mut url = Url::parse(fill(&self.settings.url, &address).trim())
                     .map_err(|_| RestError::Address)?;
                 let param = match &self.settings.pagination {
                     Pagination::Page { param, .. } => Some((param, values.page.to_string())),
@@ -528,7 +532,18 @@ impl Pull {
                 {
                     headers.push(("Content-Type".to_owned(), "application/json".to_owned()));
                 }
-                Some(fill(&self.settings.body, &values).into_bytes())
+                let form = headers.iter().any(|(name, value)| {
+                    name.eq_ignore_ascii_case("content-type") && value.contains("urlencoded")
+                });
+                let body = Values {
+                    cursor: if form {
+                        encoded(&self.cursor)
+                    } else {
+                        in_json_string(&self.cursor)
+                    },
+                    ..values.clone()
+                };
+                Some(fill(&self.settings.body, &body).into_bytes())
             }
         };
         Ok(Request {
@@ -650,9 +665,14 @@ impl Pull {
         };
         if !more {
             self.complete = self.complete.max(self.newest);
-        } else if matches!(self.settings.pagination, Pagination::Window { .. }) {
-            // Windows are asked for from the oldest on: this one is done.
-            self.complete = Some(asked_until);
+        } else if let Pagination::Window { span_secs } = self.settings.pagination {
+            // Windows are asked for from the oldest on, so one long past is done even when it
+            // held nothing. A recent one may still get rows published late, and is done only as
+            // far as rows were seen.
+            let long_past =
+                asked_until.min(self.now_ms.saturating_sub(late_ms(span_ms(span_secs))));
+            let long_past = Some(long_past).filter(|point| *point > self.since_ms);
+            self.complete = self.complete.max(self.newest).max(long_past);
         } else if self.settings.oldest_first && self.ascending && self.answers >= 2 {
             // Two pages in order, so that a wrong setting does not skip what comes after one.
             self.complete = self.complete.max(self.newest);
@@ -671,6 +691,27 @@ impl Pull {
         self.next = Some(url);
         Ok(true)
     }
+}
+
+/// How long after the time it describes a row is still waited for.
+pub const LATE_MS: i64 = 2 * 24 * 60 * 60 * 1_000;
+
+/// How long a window of `span_ms` is waited on: [`LATE_MS`], at most a hundred requests' worth of
+/// short windows, and never less than three of them.
+fn late_ms(span_ms: i64) -> i64 {
+    LATE_MS
+        .min(span_ms.saturating_mul(100))
+        .max(span_ms.saturating_mul(3))
+}
+
+fn encoded(text: &str) -> String {
+    url::form_urlencoded::byte_serialize(text.as_bytes()).collect()
+}
+
+/// `text` as it stands between the quotes of a JSON string.
+fn in_json_string(text: &str) -> String {
+    let quoted = serde_json::Value::from(text).to_string();
+    quoted[1..quoted.len() - 1].to_owned()
 }
 
 fn span_ms(span_secs: u64) -> i64 {

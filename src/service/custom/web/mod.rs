@@ -179,6 +179,14 @@ pub(super) fn complete(
         .min()
 }
 
+/// Whether the next read may start past this one. Refused rows are still to be had, so they hold
+/// it back for a server that puts them right. Not when the read brought nothing new although rows
+/// were readable: holding would only repeat it, and rows past an answer's limit would never be
+/// asked for.
+pub(super) fn may_move_on(report: &degenview_data::ingest::Report, inserted: u64) -> bool {
+    report.rejected == 0 || (inserted == 0 && report.accepted > 0)
+}
+
 /// Brings `series`, which `source` feeds, up to date. What arrived before a failure stays, and
 /// the next pull starts where this one is sure to have everything.
 pub fn pull(
@@ -207,10 +215,8 @@ pub fn pull(
         shown = first_lines(body);
         Ok((ingest.report().rows - before, times))
     });
-    // Rows that were refused are still to be had: the setup may be put right and they read.
-    let report = ingest.report();
     if let Some(up_to) = pull.complete_up_to()
-        && report.rejected == 0
+        && may_move_on(ingest.report(), writer.inserted())
     {
         writer.mark(series, up_to)?;
     }

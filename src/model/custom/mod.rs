@@ -72,6 +72,8 @@ pub enum Reuse {
     Edit,
     /// A new source set up like one, with codes of its own.
     Copy,
+    /// A new source set up from a saved file, which also says how the data is written.
+    Saved,
 }
 
 /// One series the file will feed.
@@ -233,7 +235,11 @@ impl Draft {
             draft.scale = mapping.scale.to_string();
         }
         draft.take(mapping);
-        draft.connector.set_format(setup.format);
+        // A saved setup may know more than a look at the data finds. A source opened again is
+        // read as it is written now: its file or address may have been changed.
+        if reuse == Reuse::Saved {
+            draft.connector.set_format(setup.format);
+        }
         if let Connector::File { watch, .. } = &mut draft.connector {
             *watch = setup.watch;
         }

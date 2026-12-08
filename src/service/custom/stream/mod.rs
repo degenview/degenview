@@ -38,6 +38,8 @@ const SHOWN_LINES: usize = 8;
 const LOOK_AT_MOST: Duration = Duration::from_secs(10);
 const LOOK_AFTER_FIRST: Duration = Duration::from_secs(3);
 const LOOK_ROWS: u64 = 20;
+/// How often one gap's history is asked for in a row, at most.
+const HISTORY_ASKS: usize = 100;
 const RETRY_HISTORY: Duration = Duration::from_secs(30);
 const RETRY_HISTORY_AT_MOST: Duration = Duration::from_secs(15 * 60);
 
@@ -206,6 +208,30 @@ struct History {
     running: Option<(u64, Receiver<Result<u64, ImportError>>)>,
     failures: u32,
     retry_at: Option<Instant>,
+}
+
+/// Asks for a history until it reaches `reach_ms` or has no more to give: a server may answer
+/// with the first so many rows only. `ask` also says how far the series are brought then.
+fn whole_history(
+    reach_ms: i64,
+    mut ask: impl FnMut() -> Result<(Imported, Option<i64>), ImportError>,
+) -> Result<u64, ImportError> {
+    let mut inserted = 0;
+    let mut before = None;
+    for _ in 0..HISTORY_ASKS {
+        let (imported, brought) = ask()?;
+        // A refused row leaves the gap open, so that it is asked for again and nothing later is
+        // taken to be complete.
+        if imported.report.rejected > 0 {
+            return Err(ImportError::Unread(imported.report.rejected));
+        }
+        inserted += imported.inserted;
+        if imported.inserted == 0 || brought <= before || brought >= Some(reach_ms) {
+            break;
+        }
+        before = brought;
+    }
+    Ok(inserted)
 }
 
 /// One source being listened to, over however many connections that takes.
@@ -392,22 +418,21 @@ impl<'a> Reception<'a> {
         let series = self.series.to_vec();
         let observations = self.observations.clone();
         let gate = self.gate.clone();
+        // Where listening has taken over: the history is to reach this far.
+        let reach = self.newest.unwrap_or_else(crate::clock::now_ms);
         let (send, receive) = mpsc::channel();
         let spawned = std::thread::Builder::new()
             .name("data-history".to_owned())
             .spawn(move || {
-                let outcome = web::pull(
-                    &source,
-                    &series,
-                    observations.as_ref(),
-                    secret.as_deref(),
-                    &gate,
-                )
-                // A refused row leaves the gap open, so that it is asked for again and nothing
-                // later is taken to be complete.
-                .and_then(|imported| match imported.report.rejected {
-                    0 => Ok(imported.inserted),
-                    rows => Err(ImportError::Unread(rows)),
+                let outcome = whole_history(reach, || {
+                    let imported = web::pull(
+                        &source,
+                        &series,
+                        observations.as_ref(),
+                        secret.as_deref(),
+                        &gate,
+                    )?;
+                    Ok((imported, web::complete(&series, observations.as_ref())))
                 });
                 let _ = send.send(outcome);
             });

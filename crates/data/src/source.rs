@@ -123,7 +123,12 @@ impl Connector {
                     stream: other_stream,
                     ..
                 },
-            ) => stream.url != other_stream.url || stream.rows != other_stream.rows,
+            ) => {
+                // What is sent says what is subscribed to.
+                stream.url != other_stream.url
+                    || stream.send != other_stream.send
+                    || stream.rows != other_stream.rows
+            }
             (
                 Self::Database { database, .. },
                 Self::Database {

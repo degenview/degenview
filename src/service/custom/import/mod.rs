@@ -4,7 +4,7 @@ use degenview_data::columnar::{Ranges, Table};
 use degenview_data::database::DatabaseError;
 use degenview_data::decode::Format;
 use degenview_data::ingest::{Ingest, IngestError, Report};
-use degenview_data::rest::RestError;
+use degenview_data::rest::{LATE_MS, RestError};
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{
     Observation, ObservationStore, StoreError, SymbolCode, SymbolDefinition,
@@ -174,6 +174,8 @@ pub(super) struct Writer<'a> {
     gate: &'a Gate,
     /// Written, only to be removed again, would be work for nothing.
     cutoffs: HashMap<SymbolCode, i64>,
+    /// The newest time each series was given, held already or not.
+    newest: HashMap<SymbolCode, i64>,
     inserted: u64,
     replaced: u64,
 }
@@ -188,6 +190,7 @@ impl<'a> Writer<'a> {
             observations,
             gate,
             cutoffs: cutoffs(series, crate::clock::now_ms()),
+            newest: HashMap::new(),
             inserted: 0,
             replaced: 0,
         }
@@ -201,6 +204,10 @@ impl<'a> Writer<'a> {
         let closed = lock(&self.gate.0);
         if *closed {
             return Err(ImportError::Stopped);
+        }
+        if let Some(newest) = batch.iter().map(|observation| observation.event_ms).max() {
+            let held = self.newest.entry(code.clone()).or_insert(newest);
+            *held = (*held).max(newest);
         }
         let kept;
         let batch = match self.cutoffs.get(code) {
@@ -223,8 +230,38 @@ impl<'a> Writer<'a> {
         Ok(())
     }
 
-    /// Remembers how far `series` have been brought.
+    /// How many observations were new.
+    pub(super) fn inserted(&self) -> u64 {
+        self.inserted
+    }
+
+    /// Remembers how far `series` have been brought by a read that has everything there is up to
+    /// `up_to_ms`. A series behind the others stays where it stands, so what it is still to get
+    /// is not skipped; one that has fallen silent does not hold the next read back for ever.
     pub(super) fn mark(
+        &self,
+        series: &[SymbolDefinition],
+        up_to_ms: i64,
+    ) -> Result<(), ImportError> {
+        let closed = lock(&self.gate.0);
+        if *closed {
+            return Err(ImportError::Stopped);
+        }
+        for series in series {
+            let held = self.observations.checkpoint(&series.code)?;
+            let seen = held.max(self.newest.get(&series.code).copied());
+            let floor = up_to_ms.saturating_sub(waited_ms(series));
+            let point = seen.map_or(floor, |seen| seen.max(floor)).min(up_to_ms);
+            // Never back: what was brought before stays brought.
+            let point = held.map_or(point, |held| held.max(point));
+            self.observations.set_checkpoint(&series.code, point)?;
+        }
+        Ok(())
+    }
+
+    /// Remembers that all of `series` have been read up to `event_ms`, with more still to come: a
+    /// read cut short in the order of time.
+    pub(super) fn mark_all(
         &self,
         series: &[SymbolDefinition],
         event_ms: i64,
@@ -247,6 +284,17 @@ impl<'a> Writer<'a> {
             sample: Vec::new(),
         }
     }
+}
+
+/// How far behind the others of its source `series` is waited for.
+fn waited_ms(series: &SymbolDefinition) -> i64 {
+    let candles = series.resolution.map_or(0, |length| length.nominal_ms());
+    let updates = series.update_every_secs.map_or(0, |secs| {
+        i64::try_from(secs)
+            .unwrap_or(i64::MAX)
+            .saturating_mul(1_000)
+    });
+    LATE_MS.max(candles.max(updates).saturating_mul(3))
 }
 
 /// The oldest time each series with a limit still keeps.

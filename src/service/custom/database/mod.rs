@@ -148,6 +148,7 @@ fn pull_in_runs(
     let mut shown;
     let mut newest = None;
     let mut run_number = 1;
+    let mut cut_short = false;
     loop {
         let asked = sorted.as_ref().unwrap_or(&query);
         let table = run(database, asked, since, password, gate, most)?;
@@ -181,16 +182,21 @@ fn pull_in_runs(
                 run_number += 1;
             }
             // More runs are left for the next pull.
-            Some(next) if query.asks_since() && next > since => break,
+            Some(next) if query.asks_since() && next > since => {
+                cut_short = true;
+                break;
+            }
             _ => return Err(DatabaseError::TooManyRows.into()),
         }
     }
-    // Rows that were refused are still to be had: the setup may be put right and they read.
-    let report = ingest.report();
     if let Some(newest) = newest
-        && report.rejected == 0
+        && super::web::may_move_on(ingest.report(), writer.inserted())
     {
-        writer.mark(series, newest)?;
+        if cut_short {
+            writer.mark_all(series, newest)?;
+        } else {
+            writer.mark(series, newest)?;
+        }
     }
     import::trim(series, observations, gate)?;
     let mut imported = writer.imported(ingest.report());

@@ -373,10 +373,58 @@ fn a_pull_says_how_far_it_got_without_a_gap() {
     descending.advance(b"[]", 0, None, None).unwrap();
     assert_eq!(descending.complete_up_to(), Some(6));
 
-    // A window is complete once answered, whether or not it held anything.
+    // A window long past is complete once answered, whether or not it held anything.
     held.pagination = Pagination::Window { span_secs: 4 };
     held.from_ms = Some(0);
-    let mut windows = Pull::new(&held, None, 10_000).unwrap();
+    let mut windows = Pull::new(&held, None, 10_000_000).unwrap();
     windows.advance(b"[]", 0, None, None).unwrap();
     assert_eq!(windows.complete_up_to(), Some(4_000));
+}
+
+#[test]
+fn a_recent_empty_window_is_asked_for_again() {
+    let hour = 3_600_000;
+    let mut held = settings("https://api.test/x?a={since}&b={until}");
+    held.pagination = Pagination::Window { span_secs: 3_600 };
+    held.from_ms = Some(0);
+    let mut windows = Pull::new(&held, Some(97 * hour), 100 * hour).unwrap();
+    // Rows of the hour from 97 may only be published after this.
+    assert_eq!(windows.advance(b"[]", 0, None, None), Ok(true));
+    assert_eq!(windows.complete_up_to(), None);
+    // One that did hold rows is done as far as them.
+    let seen = Some((98 * hour, 98 * hour + 5));
+    assert_eq!(windows.advance(b"[]", 1, seen, None), Ok(true));
+    assert_eq!(windows.complete_up_to(), Some(98 * hour + 5));
+}
+
+#[test]
+fn a_cursor_in_a_body_is_not_written_as_part_of_an_address() {
+    let mut held = settings("https://api.test/x");
+    held.method = Method::Post;
+    held.body = r#"{"after":"{cursor}"}"#.to_owned();
+    held.pagination = Pagination::Cursor {
+        param: String::new(),
+        pointer: "/next".to_owned(),
+    };
+    let mut pages = pull(&held);
+    pages
+        .advance(br#"{"next":"ab\"c=="}"#, 1, None, None)
+        .unwrap();
+    assert_eq!(
+        pages.request(None).unwrap().body.unwrap(),
+        br#"{"after":"ab\"c=="}"#
+    );
+    held.headers.insert(
+        "Content-Type".to_owned(),
+        "application/x-www-form-urlencoded".to_owned(),
+    );
+    held.body = "after={cursor}".to_owned();
+    let mut pages = pull(&held);
+    pages
+        .advance(br#"{"next":"a&b=="}"#, 1, None, None)
+        .unwrap();
+    assert_eq!(
+        pages.request(None).unwrap().body.unwrap(),
+        b"after=a%26b%3D%3D"
+    );
 }

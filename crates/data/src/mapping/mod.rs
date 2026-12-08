@@ -6,6 +6,8 @@ use crate::time::{TimeError, TimeFormat, TimeReader};
 use degenview_data_core::{
     Availability, DataKind, FieldName, Observation, ObservationError, SymbolDefinition, Values,
 };
+use degenview_market_core::Timeframe;
+use degenview_market_core::market::bucket::Grid;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -159,7 +161,8 @@ pub struct Converter {
     time: TimeReader,
     kind: DataKind,
     availability: Availability,
-    candle_ms: i64,
+    /// The length of a candle and the grid it opens on, where times are closes.
+    closes: Option<(Timeframe, Grid)>,
 }
 
 /// What is written where there is no value.
@@ -217,10 +220,11 @@ impl Converter {
         if definition.availability == Availability::Published && mapping.published.is_none() {
             return Err(MappingError::NoPublicationColumn);
         }
-        let candle_ms = definition.resolution.map(|length| length.nominal_ms());
-        if mapping.time_is_close && candle_ms.is_none() {
-            return Err(MappingError::NoResolution);
-        }
+        let closes = match (mapping.time_is_close, definition.resolution) {
+            (true, Some(length)) => Some((length, definition.grid())),
+            (true, None) => return Err(MappingError::NoResolution),
+            (false, _) => None,
+        };
         if let ValueColumns::Values { fields } = &mapping.values
             && let Some((field, _)) = fields
                 .iter()
@@ -235,7 +239,7 @@ impl Converter {
             time: TimeReader::new(mapping.time_format.clone(), &mapping.time_zone)?,
             kind,
             availability: definition.availability,
-            candle_ms: candle_ms.unwrap_or(0),
+            closes,
             mapping: mapping.clone(),
         })
     }
@@ -356,9 +360,15 @@ impl Converter {
             return Err(RowError::Unreadable);
         }
         let mut event_ms = self.time(record, &self.mapping.time)?;
-        if self.mapping.time_is_close {
+        if let Some((length, grid)) = self.closes {
             // A closing time may be written as the next opening or as its last millisecond.
-            event_ms = (event_ms + 999).div_euclid(1_000) * 1_000 - self.candle_ms;
+            let close_ms = (event_ms + 999).div_euclid(1_000) * 1_000;
+            // A day is not always as long, and a month never: those open where the calendar says.
+            event_ms = if length.is_intraday() {
+                close_ms - length.nominal_ms()
+            } else {
+                grid.bucket_start_ms(length, close_ms - 1)
+            };
         }
         let available_ms = match (self.availability, &self.mapping.published) {
             (Availability::Published, Some(column)) => self.time(record, column)?,
