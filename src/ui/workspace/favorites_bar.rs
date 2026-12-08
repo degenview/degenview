@@ -265,6 +265,7 @@ pub fn show(ctx: &Context, input: &FavoritesBarInput) -> Vec<FavoritesBarAction>
     actions
 }
 
+#[allow(clippy::too_many_arguments)]
 fn bar_body(
     ui: &mut egui::Ui,
     input: &FavoritesBarInput,
@@ -334,7 +335,11 @@ fn bar_body(
         // Use Sense::click_and_drag() so a plain click still works, and we can detect
         // when the pointer has moved enough to start a reorder drag (like the grip does).
         let mut response = ui
-            .interact(rect, input.id.with(("favorite", item)), Sense::click_and_drag())
+            .interact(
+                rect,
+                input.id.with(("favorite", item)),
+                Sense::click_and_drag(),
+            )
             .on_hover_cursor(if dragging || reorder_live.is_some() {
                 CursorIcon::Grabbing
             } else {
@@ -415,7 +420,8 @@ fn bar_body(
                     actions.push(FavoritesBarAction::Reordered(new_items));
                 }
             }
-            ui.ctx().data_mut(|data| data.remove::<ReorderDrag>(reorder_drag_id));
+            ui.ctx()
+                .data_mut(|data| data.remove::<ReorderDrag>(reorder_drag_id));
         }
     }
 
@@ -1110,7 +1116,10 @@ mod tests {
         // Drag past the Highlighter button (move right by more than button width).
         let drag_target = brush_center + vec2(BUTTON + SPACING + 10.0, 0.0);
         actions.extend(rig.frame(vec![egui::Event::PointerMoved(drag_target)], &input));
-        assert!(actions.is_empty(), "drag in progress should not reorder yet");
+        assert!(
+            actions.is_empty(),
+            "drag in progress should not reorder yet"
+        );
 
         // Release over the Highlighter position.
         actions.extend(rig.button(drag_target, egui::PointerButton::Primary, false, &input));

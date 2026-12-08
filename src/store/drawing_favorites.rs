@@ -242,10 +242,7 @@ mod tests {
 
         // Reorder to put TrendLine first.
         store
-            .reorder_favorites(&[
-                Favorite::Tool(Tool::TrendLine),
-                Favorite::Tool(Tool::Brush),
-            ])
+            .reorder_favorites(&[Favorite::Tool(Tool::TrendLine), Favorite::Tool(Tool::Brush)])
             .unwrap();
         // Known items are reordered; unknown names are preserved at the end.
         let raw: Vec<String> = store.setting(KEY).unwrap();
