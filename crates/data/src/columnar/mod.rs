@@ -223,7 +223,7 @@ fn column(
         }),
         // Only old writers' times are stored so.
         ColumnReader::Int96ColumnReader(reader) => values(reader, most, |value| {
-            instant(i128::from(value.to_nanos()), true)
+            instant(int96_nanos(value.data()), true)
         }),
         ColumnReader::FloatColumnReader(reader) => {
             // As written, not with the digits a wider number would add.
@@ -268,6 +268,17 @@ fn number(value: f64) -> Value {
 
 fn decimal(unscaled: i128, scale: i32) -> Value {
     number(unscaled as f64 / 10f64.powi(scale))
+}
+
+/// Nanoseconds since 1970 of an INT96 time: the nanoseconds within a day, low word first, and the
+/// Julian day. Worked in 128 bits, as the library's own conversion wraps in 64, which a time before
+/// 1678 or after 2262 does not fit.
+fn int96_nanos(words: &[u32]) -> i128 {
+    const EPOCH_DAY: i128 = 2_440_588;
+    const DAY_NANOS: i128 = 86_400_000_000_000;
+    let [low, high, day] = [0, 1, 2].map(|word| words.get(word).copied().unwrap_or(0));
+    let within = u64::from(high) << 32 | u64::from(low);
+    (i128::from(day as i32) - EPOCH_DAY) * DAY_NANOS + i128::from(within)
 }
 
 fn date(days: i32) -> Value {

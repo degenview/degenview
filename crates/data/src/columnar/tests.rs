@@ -6,7 +6,9 @@ use degenview_data_core::{
     DataKind, MemoryStore, ObservationStore, Range, SymbolCode, SymbolDefinition, Values,
 };
 use parquet::basic::{BrotliLevel, Compression, GzipLevel, ZstdLevel};
-use parquet::data_type::{ByteArray, ByteArrayType, DoubleType, Int32Type, Int64Type};
+use parquet::data_type::{
+    ByteArray, ByteArrayType, DoubleType, Int32Type, Int64Type, Int96, Int96Type,
+};
 use parquet::file::properties::WriterProperties;
 use parquet::file::writer::SerializedFileWriter;
 use parquet::schema::parser::parse_message_type;
@@ -174,6 +176,41 @@ fn a_damaged_file_is_an_error_and_not_a_crash() {
             let _ = table.read(|_| true);
         }
     }
+}
+
+#[test]
+fn an_old_writers_time_far_from_1970_keeps_its_date() {
+    let schema = parse_message_type("message times { required int96 at; }").unwrap();
+    let mut bytes = Vec::new();
+    let properties = Arc::new(WriterProperties::builder().build());
+    let mut writer = SerializedFileWriter::new(&mut bytes, Arc::new(schema), properties).unwrap();
+    let mut group = writer.next_row_group().unwrap();
+    // Noon of 1600-01-01, of 1970-01-01 and of 2400-01-01, by their Julian days.
+    let times: Vec<Int96> = [2_305_448_u32, 2_440_588, 2_597_642]
+        .map(|day| {
+            let noon = 43_200_000_000_000_u64;
+            let mut time = Int96::new();
+            time.set_data(noon as u32, (noon >> 32) as u32, day);
+            time
+        })
+        .into();
+    let mut column = group.next_column().unwrap().unwrap();
+    column
+        .typed::<Int96Type>()
+        .write_batch(&times, None, None)
+        .unwrap();
+    column.close().unwrap();
+    group.close().unwrap();
+    writer.close().unwrap();
+    let read: Vec<_> = rows(bytes).iter().map(|row| row["at"].clone()).collect();
+    assert_eq!(
+        read,
+        [
+            "1600-01-01T12:00:00Z",
+            "1970-01-01T12:00:00Z",
+            "2400-01-01T12:00:00Z"
+        ]
+    );
 }
 
 #[test]
