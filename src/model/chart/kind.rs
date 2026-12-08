@@ -800,6 +800,13 @@ impl Default for RangeSettings {
 #[serde(default)]
 pub struct ChartStyle {
     pub chart_type: ChartType,
+    /// `chart_type` is the one for a series of values, not of prices: a number for each moment has
+    /// no body to draw, so such a series opens as a line.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub for_values: bool,
+    /// The type the chart had on the other kind of market, to give it back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other_type: Option<ChartType>,
     pub candles: CandleSettings,
     pub hollow: CandleSettings,
     pub bars: BarSettings,
@@ -821,6 +828,38 @@ pub struct ChartStyle {
 }
 
 impl ChartStyle {
+    /// Takes the chart type that goes with the kind of market now on the chart. Prices and values
+    /// each keep the type last chosen for them.
+    pub fn follow_market(&mut self, values: bool) {
+        if self.for_values == values {
+            return;
+        }
+        let unchosen = if values {
+            ChartType::Line
+        } else {
+            ChartType::Candles
+        };
+        let next = self.other_type.unwrap_or(unchosen);
+        self.other_type = Some(self.chart_type);
+        self.chart_type = next;
+        self.for_values = values;
+    }
+
+    /// `look` with the type this chart's kind of market goes by: a look made on the other kind
+    /// does not choose the type.
+    pub fn typed_by(&self, look: &Self) -> Self {
+        Self {
+            chart_type: if look.for_values == self.for_values {
+                look.chart_type
+            } else {
+                self.chart_type
+            },
+            for_values: self.for_values,
+            other_type: self.other_type,
+            ..*look
+        }
+    }
+
     /// The candle settings of the selected type, for the types that draw candle bodies.
     pub fn candle_settings(&self) -> Option<&CandleSettings> {
         Some(match self.chart_type {
@@ -1274,5 +1313,29 @@ mod tests {
         assert_eq!(healed.line.width, 4);
         assert_eq!(healed.baseline.level_percent, 100.0);
         assert_eq!(healed.line_break.lines, 1);
+    }
+
+    #[test]
+    fn prices_and_values_each_keep_their_chart_type() {
+        let mut style = ChartStyle {
+            chart_type: ChartType::HollowCandles,
+            ..Default::default()
+        };
+        style.follow_market(false);
+        assert_eq!(style.chart_type, ChartType::HollowCandles);
+        // A series of values opens as a line, and keeps what is then chosen for values.
+        style.follow_market(true);
+        assert_eq!(style.chart_type, ChartType::Line);
+        style.chart_type = ChartType::Columns;
+        style.follow_market(false);
+        assert_eq!(style.chart_type, ChartType::HollowCandles);
+        style.follow_market(true);
+        assert_eq!(style.chart_type, ChartType::Columns);
+    }
+
+    #[test]
+    fn a_price_chart_is_saved_as_before() {
+        let saved = serde_json::to_value(ChartStyle::default()).unwrap();
+        assert!(saved.get("for_values").is_none() && saved.get("other_type").is_none());
     }
 }
