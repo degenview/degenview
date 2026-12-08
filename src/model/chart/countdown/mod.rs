@@ -8,6 +8,7 @@
 
 use crate::i18n::tr;
 use crate::model::chart::kind::ChartType;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use std::time::Duration;
 
@@ -82,8 +83,12 @@ impl Countdown {
             return None;
         }
         // A late market is still filling the bar it traded that long ago, so its hours and the
-        // close of its bar are read at the time its data has reached.
-        let market_ms = input.source.market_time_ms(input.symbol, input.now_ms);
+        // close of its bar are read at the time its data has reached. No stock counts down, so
+        // no market that gets here has a trading session to choose.
+        let market_ms =
+            input
+                .source
+                .market_time_ms(input.symbol, SessionMode::Regular, input.now_ms);
         // A market that is shut has no bar forming, whatever its last answer says.
         if !input.source.trades_at(input.symbol, market_ms) {
             return None;

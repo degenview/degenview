@@ -317,6 +317,31 @@ fn chart_with_card_at_rest() -> (Harness, Rect) {
     (chart, rect)
 }
 
+#[test]
+fn a_picks_tag_stands_under_the_card_of_compared_markets() {
+    let mut chart = harness(&[
+        ("ETHUSDT", market(300, |n| 4_000.0 + n as f64)),
+        ("SOLUSDT", market(300, |n| 200.0 + n as f64)),
+    ]);
+    chart.picking = true;
+    chart.pointer = Some(Pos2::new(60.0, 400.0));
+    for _ in 0..4 {
+        grid_frame(&mut chart);
+    }
+    let card = overlay_card::card_rect(&chart.ctx, 1).expect("the card is up");
+    let (shapes, _) = chart.frame();
+    let tag = shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if text.galley.text().starts_with("Start here") => {
+                Some(Rect::from_min_size(text.pos, text.galley.size()))
+            }
+            _ => None,
+        })
+        .expect("the tag is painted");
+    assert!(tag.top() > card.bottom(), "{tag:?} over {card:?}");
+}
+
 /// Puts the pointer at `at` and runs frames: the card must be there in every one, and the chart's
 /// answer for "the pointer is on the card" must be the same from the third frame on.
 fn assert_steady_at(chart: &mut Harness, at: Pos2, what: &str) {
