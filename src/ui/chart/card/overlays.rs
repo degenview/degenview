@@ -266,7 +266,7 @@ impl ChartCard {
         };
         let timeframe = self.feed_timeframe();
         let instrument = &overlay.instrument;
-        let grid = instrument.source.market_grid(&instrument.symbol);
+        let grid = self.grid(&instrument.symbol, instrument.source);
         let over = feed
             .candles
             .partition_point(|candle| grid.session_end_ms(timeframe, candle.open_time) <= end);
@@ -571,7 +571,7 @@ pub(super) struct TagBand {
     pub left: f32,
 }
 
-/// The tag of a pre or post market price, and the word that stands beside it.
+/// The tag of an extended-hours price, and the word that stands beside it.
 pub(super) struct SessionTag {
     pub y: f32,
     pub color: Color32,

@@ -11,13 +11,16 @@ pub enum VolumeKind {
     Base,
 }
 
-/// Which side of a stock's regular session an extended-hours price was traded on.
+/// When outside a stock's regular session an extended-hours price was traded.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ExtendedSession {
     /// Before the open.
     Pre,
-    /// From the close on.
+    /// From the close to 20:00 New York.
     Post,
+    /// The night between two days: after 20:00 New York and before 04:00, Sunday evening to Friday
+    /// morning.
+    Overnight,
 }
 
 /// A stock's latest price outside its regular session, beside the session it moved from. Only

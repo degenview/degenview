@@ -13,11 +13,13 @@ use crate::model::alert::{AlertId, AlertState};
 use crate::model::broker::chart::Unavailable as LiveUnavailable;
 use crate::model::chart::canvas::{ChartCanvas, StatusItem};
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::session_choice;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorKey};
 use degenview_brokers::model::ticket::TicketKind;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::session::SessionMode;
 
 /// What the right-click landed on. Drawings keep their own menu (`drawing_layer`), which opens
 /// first when a drawing is under the pointer.
@@ -184,6 +186,12 @@ pub struct Facts {
     pub stats_open: bool,
     /// The chart's price-scale mode, which the price-axis menu marks.
     pub scale_mode: PriceScaleMode,
+    /// The hours the chart shows.
+    pub session: SessionMode,
+    /// The hours its market offers at its timeframe, empty where there is no choice.
+    pub sessions: &'static [SessionMode],
+    /// Of those, the ones the chart's own provider has; picking another moves it to Alpaca.
+    pub own_sessions: &'static [SessionMode],
     /// Whether the chart's last-price tag carries the countdown to the bar's close.
     pub bar_countdown: bool,
     /// Whether the chart has bars that close on a clock (see `countdown::eligible`); the menu
@@ -222,6 +230,9 @@ impl Default for Facts {
             tree_open: false,
             stats_open: false,
             scale_mode: PriceScaleMode::Regular,
+            session: SessionMode::Regular,
+            sessions: &[],
+            own_sessions: &[],
             bar_countdown: true,
             bar_countdown_eligible: true,
             templates: Vec::new(),
@@ -269,6 +280,7 @@ pub enum Command {
     OpenSettings,
     ResetPriceScale,
     SetScaleMode(PriceScaleMode),
+    SetSession(SessionMode),
     ToggleBarCountdown,
     /// Show the stock's financials window.
     OpenFinancials,
@@ -305,6 +317,7 @@ pub enum Glyph {
     Layers,
     Pause,
     Play,
+    Hours,
 }
 
 /// One row of a menu.
@@ -583,7 +596,7 @@ pub fn menu(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     match &context.target {
         Target::Background => background(context, facts),
         Target::PriceAxis => price_axis(facts),
-        Target::TimeAxis => time_axis(),
+        Target::TimeAxis => time_axis(facts),
         Target::Pane { instance } => pane(*instance, facts),
         Target::Indicator { key } => indicator(*key, facts),
         Target::StatusLine => status_line(facts),
@@ -940,6 +953,7 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         template_submenu(facts),
     ]);
     utilities.extend(financials);
+    utilities.extend(session_submenu(facts));
 
     let cleanup = vec![
         Item::new(
@@ -1035,8 +1049,34 @@ fn reset_chart_view() -> Item {
     Item::new(Command::ResetChartView, tr!("Reset chart view")).hint(Hint::ResetView)
 }
 
-fn time_axis() -> Vec<Entry> {
-    grouped(vec![vec![reset_chart_view()]])
+fn time_axis(facts: &Facts) -> Vec<Entry> {
+    grouped(vec![
+        vec![reset_chart_view()],
+        session_submenu(facts).into_iter().collect(),
+    ])
+}
+
+/// The hours of the day to show, on an intraday chart of a market with a choice.
+fn session_submenu(facts: &Facts) -> Option<Item> {
+    if facts.sessions.is_empty() {
+        return None;
+    }
+    let rows = facts
+        .sessions
+        .iter()
+        .map(|&session| {
+            let label = session_choice::label(session);
+            let label = if facts.own_sessions.contains(&session) {
+                label.to_owned()
+            } else {
+                tr!("{session} (Alpaca)", session = label)
+            };
+            Entry::Item(
+                Item::new(Command::SetSession(session), label).checked(facts.session == session),
+            )
+        })
+        .collect();
+    Some(Item::submenu(tr!("Trading session"), rows).glyph(Glyph::Hours))
 }
 
 fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {

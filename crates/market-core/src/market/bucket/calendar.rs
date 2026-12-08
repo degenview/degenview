@@ -220,7 +220,7 @@ impl Calendar {
         match self.timeframe.unit() {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
                 if self.stock() {
-                    let day = session::local_day(t);
+                    let day = self.grid.session_day(t);
                     let within = if session::is_trading_day(day) {
                         self.bars_into(day, t - self.grid.day_open_ms(day))
                     } else {

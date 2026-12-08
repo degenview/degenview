@@ -55,6 +55,10 @@
   fired, not when the price traded. A script alert's bar settles that much later; `timenow` is not
   shifted.
 
+- A script alert remembers the hours its chart showed: its `symbol_key` carries the session
+  (`model::chart::session_choice`). A chart switched to other hours reads "Other session on
+  chart" in the alert list and is not run, as a chart switched to another timeframe is not.
+
 - A chart id alone names no chart (every tab starts at 1): anything keyed by a chart across tabs
   takes `model::alert::pine::ChartKey`.
 - A tab never hands out a chart id twice, so an alert of a removed chart cannot land on a new one:

@@ -366,7 +366,7 @@ impl DegenViewApp {
                     .name_beside(&target.instrument.symbol)
                     .to_owned(),
                 timeframe: target.timeframe.interval().to_owned(),
-                symbol_key: target.instrument.key(),
+                symbol_key: target.symbol_key,
                 instances: target.instances,
             });
         let env = WindowEnv {
