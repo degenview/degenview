@@ -5,7 +5,7 @@
 //! refused (a web page has no business here), and so is one whose `Host` is not this server's own
 //! address (a name pointed at this computer).
 
-use super::backend::{Access, Backend};
+use super::backend::{Access, Backend, disabled};
 use super::journal::Journal;
 use super::token;
 use crate::http_server::{ConnectionLimits, TokenBucket, retry_after_secs, serve_with};
@@ -225,11 +225,7 @@ async fn respond(shared: Arc<Shared>, request: Request) -> Result<(u16, Value), 
     }
     let source = authorize(&shared, &request)?;
     if !source.enabled {
-        return Err(refused(
-            403,
-            "source_disabled",
-            "this source is switched off in DegenView",
-        ));
+        return Err(disabled().into());
     }
     let taken = lock(&shared.sources)
         .entry(source.id.clone())
@@ -310,19 +306,22 @@ fn carry_out(
         .observations()
         .map_err(|error| refused(503, "store_unavailable", &error.to_string()))?;
     let mut outcome = None;
-    // Nothing is removed from under the request while it reads and writes.
+    // Nothing is removed from under the request while it reads and writes, and a change to the
+    // source is not taken into use: what the token may do is asked here, not where it was first.
     shared.backend.undisturbed(&mut || {
-        let series = shared.backend.series();
-        outcome = Some(push::handle(
-            request,
-            &Context {
-                source: &source.id,
-                permissions: source.permissions,
-                series: &series,
-                store: observations.as_ref(),
-                now_ms: crate::clock::now_ms(),
-            },
-        ));
+        outcome = Some(source.still(shared.backend.sources()).and_then(|access| {
+            let series = shared.backend.series();
+            push::handle(
+                request,
+                &Context {
+                    source: &access.id,
+                    permissions: access.permissions,
+                    series: &series,
+                    store: observations.as_ref(),
+                    now_ms: crate::clock::now_ms(),
+                },
+            )
+        }));
     });
     let outcome =
         outcome.ok_or_else(|| refused(500, "internal", "the request could not be handled"))??;
@@ -334,11 +333,11 @@ fn carry_out(
         }
         Outcome::Register { definition, new } => {
             let described = push::describe(&definition);
-            shared.backend.register(&source.id, *definition)?;
+            shared.backend.register(source, *definition)?;
             (if new { 201 } else { 200 }, described, 0)
         }
         Outcome::Unregister(code) => {
-            shared.backend.unregister(&source.id, &code)?;
+            shared.backend.unregister(source, &code)?;
             let body = json!({ "symbol": format!("CUSTOM:{code}"), "removed": true });
             (200, body, 0)
         }

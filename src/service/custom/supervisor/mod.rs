@@ -71,9 +71,12 @@ impl Refusal {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct HistoryFailure {
-    pub refusal: Option<Refusal>,
-    pub detail: String,
+pub enum HistoryFailure {
+    /// The server or the request is the reason.
+    Refused(Refusal),
+    /// This many rows of it could not be read.
+    Unread(u64),
+    Other(String),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -372,9 +375,12 @@ impl Reader {
             }
             Heard::History(outcome) => {
                 self.record(|status, _| status.state = ConnectionState::Connected);
-                let failure = outcome.err().map(|error| HistoryFailure {
-                    refusal: Refusal::of(&error),
-                    detail: error.to_string(),
+                let failure = outcome.err().map(|error| match error {
+                    ImportError::Unread(rows) => HistoryFailure::Unread(rows),
+                    other => match Refusal::of(&other) {
+                        Some(refusal) => HistoryFailure::Refused(refusal),
+                        None => HistoryFailure::Other(other.to_string()),
+                    },
                 });
                 if !self.gate.is_closed()
                     && let Some(standing) = lock(&self.standings).get_mut(&self.source.id)

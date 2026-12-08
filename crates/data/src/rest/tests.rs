@@ -346,14 +346,26 @@ fn a_pull_says_how_far_it_got_without_a_gap() {
     held.pagination = Pagination::Offset {
         param: String::new(),
     };
-    // Oldest first: from the second page on, what was read has no gap.
+    // A server that sorts by something else can look so for a while and have older rows later:
+    // nothing is said until the end.
+    let mut sorted_otherwise = pull(&held);
+    sorted_otherwise
+        .advance(b"[]", 1, Some((1, 2)), None)
+        .unwrap();
+    sorted_otherwise
+        .advance(b"[]", 1, Some((3, 4)), None)
+        .unwrap();
+    assert_eq!(sorted_otherwise.complete_up_to(), None);
+
+    // Said to give the oldest first: from the second page on, what was read has no gap.
+    held.oldest_first = true;
     let mut ascending = pull(&held);
     ascending.advance(b"[]", 1, Some((1, 2)), None).unwrap();
     assert_eq!(ascending.complete_up_to(), None);
     ascending.advance(b"[]", 1, Some((2, 3)), None).unwrap();
     assert_eq!(ascending.complete_up_to(), Some(3));
 
-    // Newest first: only the end of the pull tells.
+    // Said so wrongly of a server that gives the newest first: only the end of the pull tells.
     let mut descending = pull(&held);
     descending.advance(b"[]", 1, Some((5, 6)), None).unwrap();
     descending.advance(b"[]", 1, Some((3, 4)), None).unwrap();

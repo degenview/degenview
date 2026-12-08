@@ -8601,6 +8601,14 @@ msgstr "Länge einer Kerze"
 msgid "Length of one window (minutes)"
 msgstr "Länge eines Fensters (Minuten)"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Oldest rows come first"
+msgstr "Älteste Zeilen kommen zuerst"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "An interrupted read then goes on where it stopped instead of starting over."
+msgstr "Ein abgebrochenes Lesen macht dann dort weiter, wo es aufgehört hat, statt von vorn zu beginnen."
+
 #: src/ui/settings/window.rs
 msgid "Let AI assistants and automation on this Mac inspect DegenView, with permissions you control."
 msgstr "Erlaube KI-Assistenten und Automatisierungen auf diesem Mac, DegenView einzusehen, mit Berechtigungen, die du kontrollierst."
