@@ -97,11 +97,11 @@ fn contract(item: &WatchlistInstrument) -> Option<OptionContract> {
 }
 
 /// The name a row leads with. A narrow row cuts a contract's full name before its strike, so an
-/// option's row leads with stock, strike and right, and its date opens the line below.
+/// option's row leads with strike and right, and its stock and date open the line below.
 fn title(item: &WatchlistInstrument) -> Cow<'_, str> {
     contract(item).map_or_else(
         || Cow::Borrowed(item.shown_name()),
-        |contract| Cow::Owned(contract.short_name()),
+        |contract| Cow::Owned(contract.strike_name()),
     )
 }
 
@@ -115,7 +115,8 @@ pub fn subtitle(item: &WatchlistInstrument) -> String {
     }
     let source = item.instrument.source.name_beside(&item.instrument.symbol);
     if let Some(contract) = contract(item) {
-        return format!("{} · {source}", contract.expiry_text());
+        let expiry = contract.expiry_text();
+        return format!("{} {expiry} · {source}", contract.root);
     }
     // A prediction market's label is the provider's opaque token (rows saved before it was
     // dropped still carry it), so only the provider names the row.
@@ -816,10 +817,10 @@ mod tests {
             "AAPL Jan 15 2027 350 Put",
             "AAPL270115P00350000",
         );
-        assert_eq!(title(&put), "AAPL 350P");
+        assert_eq!(title(&put), "350 Put");
         assert_eq!(
             subtitle(&put),
-            format!("Jan 15 2027 · {}", DataSource::Yahoo.display_name())
+            format!("AAPL Jan 15 2027 · {}", DataSource::Yahoo.display_name())
         );
         let share = item(DataSource::Yahoo, "AAPL", "Apple Inc.", "AAPL");
         assert_eq!(title(&share), "Apple Inc.");

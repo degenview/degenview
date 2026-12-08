@@ -62,14 +62,9 @@ impl OptionContract {
         )
     }
 
-    /// `AAPL 200C`: the contract where there is only room for its stock, strike and right.
-    pub fn short_name(&self) -> String {
-        format!(
-            "{} {}{}",
-            self.root,
-            strike_text(self.strike()),
-            &self.right.word()[..1]
-        )
+    /// `200 Call`: what tells it from the other contracts of its date, where room is short.
+    pub fn strike_name(&self) -> String {
+        format!("{} {}", strike_text(self.strike()), self.right.word())
     }
 
     /// `Dec 18 2026`.
@@ -142,7 +137,7 @@ mod tests {
         assert_eq!(call.name(), "AAPL Dec 18 2026 200 Call");
         let put = parse("spy270115p00452500").expect("a put");
         assert_eq!(put.name(), "SPY Jan 15 2027 452.5 Put");
-        assert_eq!(put.short_name(), "SPY 452.5P");
+        assert_eq!(put.strike_name(), "452.5 Put");
         assert_eq!(put.expiry_text(), "Jan 15 2027");
         // A root of one letter and an adjusted one with a digit.
         assert_eq!(parse("F261218C00012000").expect("Ford").root, "F");
