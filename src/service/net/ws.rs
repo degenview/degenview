@@ -207,12 +207,11 @@ impl Backoff {
 }
 
 /// Connects, subscribes and reads until `shutdown`, reconnecting with backoff whenever the
-/// socket fails. Every text message goes to `on_text`; it answers whether to keep reading
-/// (`false` when nobody is listening any more).
+/// socket fails. Every message that is text ([`Frame::text`]) goes to `on_text`; it answers
+/// whether to keep reading (`false` when nobody is listening any more).
 pub fn run(session: &Session, shutdown: &AtomicBool, mut on_text: impl FnMut(&str) -> bool) {
-    run_frames(session, shutdown, |frame| match frame {
-        Frame::Text(text) => on_text(text),
-        Frame::Binary(_) => true,
+    run_frames(session, shutdown, |frame| {
+        frame.text().is_none_or(&mut on_text)
     });
 }
 
@@ -250,10 +249,7 @@ pub fn run_changing(
         Some(changes),
         shutdown,
         |_| {},
-        |frame| match frame {
-            Frame::Text(text) => on_text(text),
-            Frame::Binary(_) => true,
-        },
+        |frame| frame.text().is_none_or(&mut on_text),
     );
 }
 
@@ -452,6 +448,39 @@ mod tests {
     }
 
     #[test]
+    fn a_text_feed_reads_text_sent_in_binary_frames() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            // Not text: passed over without ending the feed.
+            socket
+                .send(Message::Binary(vec![0xff, 0xfe].into()))
+                .unwrap();
+            socket
+                .send(Message::Binary(b"tick".to_vec().into()))
+                .unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: Vec::new(),
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let mut seen = Vec::new();
+        run(&session, &AtomicBool::new(false), |text| {
+            seen.push(text.to_owned());
+            false
+        });
+        server.join().unwrap();
+        assert_eq!(seen, ["tick"]);
+    }
+
+    #[test]
     fn a_session_subscribes_and_hands_over_what_it_reads() {
         let (port, server) = serve(&["tick"]);
         let session = Session {
@@ -506,8 +535,9 @@ mod tests {
         assert_eq!(seen, [vec![1, 2, 3]]);
         server.join().unwrap();
 
-        // `run` hands over text only: the binary message ends nothing and reaches no callback.
-        let (port, server) = serve_binary(&[9]);
+        // `run` hands over text only: a binary message that is not UTF-8 ends nothing and reaches
+        // no callback.
+        let (port, server) = serve_binary(&[0xff]);
         let session = Session {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),

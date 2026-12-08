@@ -2,9 +2,11 @@
 
 The marks in `assets/source_logos/` identify the provider a market's data comes from, in the symbol
 picker, on chart cards and in watchlists. Each belongs to its owner and stands for that owner only:
-Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko, CoinMarketCap, DEXScreener, Alpaca, Yahoo Finance, Tiingo, biquote, Polymarket and Kalshi. They are
+Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko, CoinMarketCap, DEXScreener, Alpaca, Yahoo Finance, Tiingo, biquote, Polymarket and Kalshi. They are
 not licensed under the application's GPL-3.0-only terms.
+
+The crypto market caps (`CRYPTOCAP`) are CoinMarketCap's website data and wear its mark (`coinmarketcap.svg`) in the venue column; their rows have artwork of their own (a mark for a cap, a coin's logo for a dominance).
 
 A new provider adds its mark here (one file named after the provider, `.svg` where the owner publishes one),
 an arm in `ui::kit::source_logo::source`, and a line in this list. The OKX, Kraken, Bybit, Bitget,
-Gate.io, MEXC, Bitvavo, Bitstamp and Tiingo files redraw the owners' marks as vectors. `yahoo.svg` is a plain stand-in (a white Y on Yahoo's purple), not the owner's artwork: replace it with the published mark. `biquote.svg` is a stand-in too (a white `bq` on near-black).
+Gate.io, MEXC, Bitvavo, Bitstamp and Tiingo files redraw the owners' marks as vectors. `kucoin.svg` is the owner's published compact mark with square corners. `yahoo.svg` is a plain stand-in (a white Y on Yahoo's purple), not the owner's artwork: replace it with the published mark. `biquote.svg` is a stand-in too (a white `bq` on near-black).

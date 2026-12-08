@@ -7,7 +7,8 @@ use crate::service::{
 };
 use DataSource::{
     Alpaca, Binance, Bitget, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase,
-    DexScreener, Gate, Hyperliquid, Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo, Yahoo,
+    DexScreener, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc, Oanda, Okx, Polymarket, Tiingo,
+    Yahoo,
 };
 use degenview_market::error::ErrorKind;
 use degenview_market::venue::Venue;
@@ -74,6 +75,7 @@ fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_han
         Kraken,
         Bybit,
         Bitget,
+        KuCoin,
         Gate,
         Mexc,
         Bitvavo,

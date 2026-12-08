@@ -22,13 +22,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
-pub const CRYPTO_SOURCES: [DataSource; 13] = [
+pub const CRYPTO_SOURCES: [DataSource; 14] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
     DataSource::Kraken,
     DataSource::Bybit,
     DataSource::Bitget,
+    DataSource::KuCoin,
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
@@ -664,6 +665,7 @@ mod tests {
                 | DataSource::Kraken
                 | DataSource::Bybit
                 | DataSource::Bitget
+                | DataSource::KuCoin
                 | DataSource::Gate
                 | DataSource::Mexc
                 | DataSource::Bitvavo
@@ -745,11 +747,15 @@ mod tests {
             binance[0].full_symbol, "BTCUSDT",
             "the exact base ranks first"
         );
-        for (_, result) in &state.results()[1..11] {
+        let coingecko = CRYPTO_SOURCES
+            .iter()
+            .position(|source| *source == DataSource::CoinGecko)
+            .unwrap();
+        for (_, result) in &state.results()[1..coingecko] {
             assert!(result.as_ref().is_ok_and(Vec::is_empty));
         }
         assert_eq!(
-            state.results()[11].1.as_ref().err(),
+            state.results()[coingecko].1.as_ref().err(),
             Some(&ProviderError::new(
                 DataSource::CoinGecko,
                 ErrorKind::RateLimited

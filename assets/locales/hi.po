@@ -2215,6 +2215,10 @@ msgstr "Bitcoin की कीमत"
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Bitvavo के मार्केट BASE-QUOTE रूप में लिखे जाते हैं, जैसे BTC-EUR"
 
+#: src/model/watchlist/text.rs
+msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
+msgstr "KuCoin के मार्केट BASE-QUOTE रूप में लिखे जाते हैं, जैसे BTC-USDT"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "नीला"
@@ -23044,3 +23048,27 @@ msgstr "इन घंटों के साथ नहीं"
 
 msgid "Other session on chart"
 msgstr "चार्ट पर दूसरा सत्र"
+
+#: src/model/watchlist/text.rs
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr "क्रिप्टो मार्केट कैप इस तरह लिखे जाते हैं: TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D या USDT.D"
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
+msgstr "क्रिप्टो मार्केट कैप की कोई ट्रेड करने योग्य कीमत नहीं होती, इसलिए पेपर ट्रेडिंग उन्हें छोड़ देती है।"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "क्रिप्टो मार्केट कैप"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "CoinMarketCap वेबसाइट का डेटा (अनौपचारिक)"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
+msgstr "वही आँकड़ा नहीं"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
+msgstr "क्रिप्टो मार्केट कैप TradingView के समान 125 कॉइन गिनते हैं, डेटा CoinMarketCap से आता है। हाल के मान काफ़ी करीब हैं और पुराने मान कुछ प्रतिशत अलग हो सकते हैं, इसलिए स्तर और उन पर बनी ड्रॉइंग थोड़ी अलग जगह पर आ सकती हैं।"

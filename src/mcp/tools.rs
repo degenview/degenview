@@ -137,6 +137,7 @@ pub enum McpSource {
     Kraken,
     Bybit,
     Bitget,
+    Kucoin,
     Gateio,
     Mexc,
     Bitvavo,
@@ -148,6 +149,7 @@ pub enum McpSource {
     Yahoo,
     Oanda,
     Biquote,
+    Cryptocap,
 }
 
 impl McpSource {
@@ -159,6 +161,7 @@ impl McpSource {
             Self::Kraken => DataSource::Kraken,
             Self::Bybit => DataSource::Bybit,
             Self::Bitget => DataSource::Bitget,
+            Self::Kucoin => DataSource::KuCoin,
             Self::Gateio => DataSource::Gate,
             Self::Mexc => DataSource::Mexc,
             Self::Bitvavo => DataSource::Bitvavo,
@@ -170,6 +173,7 @@ impl McpSource {
             Self::Yahoo => DataSource::Yahoo,
             Self::Oanda => DataSource::Oanda,
             Self::Biquote => DataSource::Biquote,
+            Self::Cryptocap => DataSource::CryptoCap,
         }
     }
 }

@@ -24,8 +24,11 @@ use crate::pine::time::bucket::timeframe_of;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
+#[cfg(test)]
+use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
-use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
+use degenview_market_core::market::venue;
+use degenview_market_core::{Kline, Timeframe, VenueSymbol};
 pub use security_cache::SeriesHold;
 use security_cache::{Reach, SeriesCache, is_finer};
 use std::collections::HashMap;
@@ -511,42 +514,15 @@ fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
     ticker::apply(&modifier, &candles, market_ms)
 }
 
-/// `SOURCE:SYMBOL` resolves to that source; a bare symbol defaults to Binance, the chart's default
-/// source. A session the ticker names ([`session_choice`]) is carried with the market.
+/// The market a symbol of a script names: `SOURCE:SYMBOL` is that source's (every provider's
+/// prefix and the US exchanges', as the watchlists and the symbol picker read them), a bare
+/// `TOTAL` or `BTC.D` is a crypto market-cap index, and any other bare symbol is Binance's, the
+/// chart's default source (`market::venue::resolve`). A session the ticker names
+/// ([`session_choice`]) is carried with the market.
 fn resolve_symbol(symbol: &str) -> Option<VenueSymbol> {
     let (symbol, session) = session_choice::split(symbol);
-    let (source, rest) = match symbol.split_once(':') {
-        Some((prefix, rest)) => (source_for_slug(prefix)?, rest),
-        None => (DataSource::Binance, symbol),
-    };
-    Some(VenueSymbol::new(source, rest).in_session(session))
-}
-
-fn source_for_slug(slug: &str) -> Option<DataSource> {
-    match slug.to_ascii_uppercase().as_str() {
-        "BINANCE" => Some(DataSource::Binance),
-        "COINBASE" => Some(DataSource::Coinbase),
-        "OKX" => Some(DataSource::Okx),
-        "KRAKEN" => Some(DataSource::Kraken),
-        "BYBIT" => Some(DataSource::Bybit),
-        "BITGET" => Some(DataSource::Bitget),
-        "GATEIO" => Some(DataSource::Gate),
-        "MEXC" => Some(DataSource::Mexc),
-        "BITVAVO" => Some(DataSource::Bitvavo),
-        "BITSTAMP" => Some(DataSource::Bitstamp),
-        "HYPERLIQUID" => Some(DataSource::Hyperliquid),
-        "COINGECKO" => Some(DataSource::CoinGecko),
-        "DEXSCREENER" => Some(DataSource::DexScreener),
-        "ALPACA" => Some(DataSource::Alpaca),
-        "YAHOO" => Some(DataSource::Yahoo),
-        "OANDA" => Some(DataSource::Oanda),
-        "TIINGO" => Some(DataSource::Tiingo),
-        "BIQUOTE" => Some(DataSource::Biquote),
-        "POLYMARKET" => Some(DataSource::Polymarket),
-        "KALSHI" => Some(DataSource::Kalshi),
-        "CMC" => Some(DataSource::CoinMarketCap),
-        _ => None,
-    }
+    let (source, rest) = venue::resolve(symbol)?;
+    Some(VenueSymbol::new(source, &rest).in_session(session))
 }
 
 /// Compiles `source` and runs it once over every bar (historical phase) with the user's input
@@ -1243,6 +1219,38 @@ mod tests {
             Some(VenueSymbol::new(DataSource::Coinbase, "BTC-USD"))
         );
         assert_eq!(resolve_symbol("NOPE:ETHUSDT"), None);
+    }
+
+    #[test]
+    fn security_symbols_name_the_crypto_market_caps_and_every_exchange_the_picker_reads() {
+        for (symbol, expected) in [
+            ("CRYPTOCAP:TOTAL3", "TOTAL3"),
+            ("cryptocap:TOTAL", "TOTAL"),
+            ("TOTAL", "TOTAL"),
+            ("btc.d", "BTC.D"),
+        ] {
+            let market = resolve_symbol(symbol).expect(symbol);
+            assert_eq!(market.source(), DataSource::CryptoCap, "{symbol}");
+            assert_eq!(
+                market.source().display_symbol(market.as_str()),
+                expected,
+                "{symbol}: the venue names the market"
+            );
+        }
+        // The US exchanges are Alpaca's, as in a watchlist: a script may ask for them too.
+        assert_eq!(
+            resolve_symbol("NASDAQ:AAPL"),
+            Some(VenueSymbol::new(DataSource::Alpaca, "AAPL"))
+        );
+        assert_eq!(
+            resolve_symbol("KUCOIN:BTC-USDT"),
+            Some(VenueSymbol::new(DataSource::KuCoin, "BTC-USDT"))
+        );
+        assert_eq!(resolve_symbol("POLONIEX:BTCUSDT"), None);
+        assert_eq!(
+            resolve_symbol("TOTALX"),
+            Some(VenueSymbol::new(DataSource::Binance, "TOTALX"))
+        );
     }
 }
 

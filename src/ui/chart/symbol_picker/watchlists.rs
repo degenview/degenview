@@ -48,6 +48,14 @@ fn market(item: &WatchlistInstrument) -> Option<SearchResult> {
             };
             SearchResult::new(source, symbol, id)
         }
+        // Named as the search names them, by ticker and title.
+        DataSource::CryptoCap => {
+            let symbol = source.crypto_cap(id).map_or_else(
+                || source.display_symbol(id),
+                |cap| format!("{}{NAME_SEPARATOR}{}", cap.symbol, cap.name),
+            );
+            SearchResult::new(source, symbol, id)
+        }
         _ if source.is_opaque(id) => {
             let title = item.display_name.as_deref().unwrap_or(&item.name);
             let result = SearchResult::new(source, title, id);

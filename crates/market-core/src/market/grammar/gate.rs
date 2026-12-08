@@ -21,6 +21,11 @@ impl SymbolGrammar for Grammar {
             .then(|| quote.to_owned())
     }
 
+    /// Checked against Gate.io's listing on 2026-12-08.
+    fn extra_quotes(&self) -> &'static [&'static str] {
+        &["RLUSD", "GUSD", "USD1"]
+    }
+
     fn pair_symbol(&self, base: &str, quote: &str) -> Option<String> {
         Some(format!("{base}_{quote}"))
     }

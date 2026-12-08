@@ -12,6 +12,7 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Kraken => egui::include_image!("../../../assets/source_logos/kraken.svg"),
         DataSource::Bybit => egui::include_image!("../../../assets/source_logos/bybit.svg"),
         DataSource::Bitget => egui::include_image!("../../../assets/source_logos/bitget.svg"),
+        DataSource::KuCoin => egui::include_image!("../../../assets/source_logos/kucoin.svg"),
         DataSource::Gate => egui::include_image!("../../../assets/source_logos/gateio.svg"),
         DataSource::Mexc => egui::include_image!("../../../assets/source_logos/mexc.svg"),
         DataSource::Bitvavo => egui::include_image!("../../../assets/source_logos/bitvavo.svg"),
@@ -28,6 +29,10 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Oanda => egui::include_image!("../../../assets/source_logos/oanda.svg"),
         DataSource::Tiingo => egui::include_image!("../../../assets/source_logos/tiingo.svg"),
         DataSource::Biquote => egui::include_image!("../../../assets/source_logos/biquote.svg"),
+        // Crypto market caps are CoinMarketCap's website data.
+        DataSource::CryptoCap => {
+            egui::include_image!("../../../assets/source_logos/coinmarketcap.svg")
+        }
         DataSource::Polymarket => {
             egui::include_image!("../../../assets/source_logos/polymarket.png")
         }

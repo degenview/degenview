@@ -2494,6 +2494,10 @@ msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Рынки Bitvavo записываются как БАЗОВАЯ-КОТИРУЕМАЯ, например BTC-EUR"
 
 #: src/model/watchlist/text.rs
+msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
+msgstr "Рынки KuCoin записываются как БАЗОВАЯ-КОТИРУЕМАЯ, например BTC-USDT"
+
+#: src/model/watchlist/text.rs
 msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
 msgstr "Рынки Hyperliquid записываются как BTC, xyz:SP500 или PURR/USDC"
 
@@ -24693,3 +24697,27 @@ msgstr "Не с этими часами торгов"
 
 msgid "Other session on chart"
 msgstr "На графике другая сессия"
+
+#: src/model/watchlist/text.rs
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr "Капитализация крипторынка записывается как TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D или USDT.D"
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
+msgstr "У капитализации крипторынка нет торгуемой цены, поэтому демо-торговля её пропускает."
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "Капитализация крипторынка"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "Данные сайта CoinMarketCap (неофициальные)"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
+msgstr "Не та же величина"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
+msgstr "Рыночные капитализации криптовалют считают те же 125 монет, что и TradingView, по данным CoinMarketCap. Свежие значения близко совпадают, более старые могут отличаться на несколько процентов, поэтому уровни и нарисованные на них объекты могут лечь немного иначе."

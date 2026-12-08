@@ -275,6 +275,7 @@ fn the_example_prices_follow_the_chosen_format() {
     let pinned = PriceFormat {
         decimals: Some(2),
         small: SmallPrices::Decimals,
+        in_units: false,
     };
     assert_eq!(write(pinned), ["67,432.19", "0.12", "0.00"]);
 }

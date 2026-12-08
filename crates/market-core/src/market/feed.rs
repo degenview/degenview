@@ -71,7 +71,9 @@ impl AlpacaFeed {
 impl DataSource {
     /// How a chart of `symbol` at `timeframe` names where its bars come from: the exchange, and
     /// for Alpaca the feed that carries them. [`DataSource::display_name`] stays the venue's
-    /// stable name; portfolio and paper keys are built from it.
+    /// stable name; portfolio and paper keys are built from it. What a person reads is written in
+    /// words of the language in use by `model::labels::chart_feed`, which adds what this crate has
+    /// no words for.
     pub fn chart_feed_label(
         self,
         symbol: &str,
@@ -114,24 +116,35 @@ impl DataSource {
         })
     }
 
-    /// Whether this source answers from what is kept on this computer (Tiingo's archive): the
-    /// answer arriving says nothing of how old its price is, only the price's own time does.
+    /// Whether this source answers from what is kept on this computer (Tiingo's archive), and is
+    /// a currency market, whose week and whose quiet pairs the rules of a kept price follow
+    /// (`KEPT_PRICE_AGE_SECS`, the weekend). See [`Self::answers_with_kept_readings`] for the
+    /// part that does not depend on that.
     pub fn answers_from_kept_prices(self) -> bool {
         self == Self::Tiingo
     }
 
-    /// Whether a watchlist polls this source's quotes although its socket carries its prices:
-    /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
-    /// whether a market is open nor what its day's change is measured from, and Bitstamp's
-    /// carries trades alone.
-    pub fn polls_beside_its_stream(self) -> bool {
-        self.answers_from_kept_prices() || matches!(self, Self::Biquote | Self::Bitstamp)
+    /// Whether this source may answer a request with a reading it kept when the request fails or
+    /// is refused (Tiingo's archive, the crypto market caps' kept windows and listing): the
+    /// answer arriving says nothing of how old its price is, only the price's own time does, so
+    /// a quote is as current as that time and not as the moment it was received.
+    pub fn answers_with_kept_readings(self) -> bool {
+        self.answers_from_kept_prices() || self == Self::CryptoCap
     }
 
-    /// Whether a tick of this source's socket is a trade and nothing else: the day's figures
-    /// beside it are the last poll's.
+    /// Whether a watchlist polls this source's quotes although its socket carries its prices:
+    /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
+    /// whether a market is open nor what its day's change is measured from, and Bitstamp's and
+    /// KuCoin's carry the last price alone.
+    pub fn polls_beside_its_stream(self) -> bool {
+        self.answers_from_kept_prices()
+            || matches!(self, Self::Biquote | Self::Bitstamp | Self::KuCoin)
+    }
+
+    /// Whether a tick of this source's socket is the last trade's price and nothing else: the
+    /// day's figures beside it are the last poll's.
     pub fn ticks_are_bare_trades(self) -> bool {
-        self == Self::Bitstamp
+        matches!(self, Self::Bitstamp | Self::KuCoin)
     }
 
     /// Whether a tick of this source's socket does not say whether its market is open, so only
@@ -144,7 +157,7 @@ impl DataSource {
     /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_from_kept_prices() || self == Self::Biquote
+        self.answers_with_kept_readings() || self == Self::Biquote
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
@@ -164,7 +177,7 @@ impl DataSource {
             && self
                 .contract(symbol)
                 .is_some_and(|contract| contract.kind == ContractKind::Future);
-        !(self.answers_from_kept_prices()
+        !(self.answers_with_kept_readings()
             || self == Self::Biquote
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
@@ -310,6 +323,30 @@ mod tests {
     }
 
     #[test]
+    fn a_source_that_answers_from_kept_readings_is_told_from_one_that_follows_the_forex_week() {
+        use DataSource::*;
+        for source in DataSource::ALL {
+            // Tiingo is both; the crypto market caps answer from what they kept and are no
+            // currency market, so none of the forex rules (five-minute window, weekend) is theirs.
+            assert_eq!(
+                source.answers_with_kept_readings(),
+                matches!(source, Tiingo | CryptoCap),
+                "{source:?}"
+            );
+            assert_eq!(
+                source.answers_from_kept_prices(),
+                source == Tiingo,
+                "{source:?}"
+            );
+            assert_eq!(
+                source.polls_beside_its_stream(),
+                matches!(source, Tiingo | Biquote | Bitstamp | KuCoin),
+                "{source:?}"
+            );
+        }
+    }
+
+    #[test]
     fn the_venue_name_stays_put_because_portfolio_and_paper_keys_use_it() {
         assert_eq!(DataSource::Alpaca.display_name(), "Alpaca (IEX)");
     }
@@ -328,6 +365,8 @@ mod tests {
         assert!(!real(DataSource::Yahoo, "ZC=F", Timeframe::WEEK_1));
         assert!(real(DataSource::Yahoo, "EURUSD=X", Timeframe::DAY_1));
         assert!(real(DataSource::Yahoo, "AAPL", Timeframe::DAY_1));
+        // A cap's windows are kept too.
+        assert!(!real(DataSource::CryptoCap, "TOTAL", Timeframe::HOUR_1));
     }
 
     /// At 06:00 New York `^VIX` is being calculated and a stock is not; its candles settle twenty

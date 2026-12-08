@@ -1,5 +1,4 @@
 use super::*;
-use crate::format;
 use crate::pine::syntax::token::DiagnosticSeverity;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourcePosition, SourceRange};
 use crate::pine_studio::workspace::PreviewInput;
@@ -211,7 +210,7 @@ fn the_change_counts_closes_across_the_visible_window_only() {
         .collect();
     preview.card.set_visible_candles(15);
     let (price, change) = preview.price_line().unwrap();
-    assert_eq!(price, format::price(139.0));
+    assert_eq!(price, "139.00");
     // Close 125 → close 139, not the first candle's open of 50.
     assert!((change - (139.0 - 125.0) / 125.0 * 100.0).abs() < 1e-9);
 }

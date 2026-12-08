@@ -8,11 +8,16 @@
 //! * Under 0.001 the zeros are counted, CoinMarketCap style: `0.00000278` reads `0.0₅278`.
 //! * A fixed number of decimal places replaces the automatic precision. The Swift app still
 //!   counts the zeros of a tiny price then; [`SmallPrices::Decimals`] spells it out instead.
+//! * A market that is a sum of trillions ([`PriceFormat::in_units`], from
+//!   `DataSource::quoted_in_units`) writes it from 1,000 up in the units of the watchlist's
+//!   volumes, four significant digits: `1.737T`, `773.0B`. An axis takes the places its tick
+//!   spacing needs there too (`1.75T`, `1.80T`). Pinned places write the whole number.
 //!
 //! Pure: no egui, no locale. Thousands are grouped with commas and the point is a point.
 
-use crate::format::group_thousands;
+use crate::format::{COUNT_UNITS, group_thousands};
 use crate::i18n::tr;
+use degenview_market_core::DataSource;
 use serde::{Deserialize, Serialize};
 
 /// How a price under [`SMALL_BELOW`] is written.
@@ -65,13 +70,35 @@ pub struct PriceFormat {
     /// [`MAX_DECIMALS`]).
     pub decimals: Option<u8>,
     pub small: SmallPrices,
+    /// The market is a sum so large it is written in units from 1,000 up (`1.74T`): a property of
+    /// the market, `DataSource::quoted_in_units`, not of the size of a number. Only automatic
+    /// precision takes it; pinned places write the whole number. [`plain`](Self::plain) never does.
+    pub in_units: bool,
 }
 
 impl PriceFormat {
     pub const AUTO: Self = Self {
         decimals: None,
         small: SmallPrices::ZeroCount,
+        in_units: false,
     };
+
+    /// How the market `symbol` of `source` writes its prices where it has a way of its own: the
+    /// places it is quoted in (`DataSource::quoted_decimals`), or units
+    /// (`DataSource::quoted_in_units`); otherwise by their size. A tiny move of a market quoted in
+    /// known places is written at those places, not with its zeros counted.
+    pub fn quoted(source: DataSource, symbol: &str) -> Self {
+        let decimals = source.quoted_decimals(symbol);
+        Self {
+            decimals,
+            small: if decimals.is_some() {
+                SmallPrices::Decimals
+            } else {
+                SmallPrices::ZeroCount
+            },
+            in_units: source.quoted_in_units(symbol),
+        }
+    }
 
     /// `value` as this chart prints it. Not finite reads `—`; zero reads `0` (`0.00` once the
     /// places are fixed); a negative keeps its sign unless it rounds to nothing.
@@ -120,6 +147,14 @@ impl PriceFormat {
         if magnitude < SMALL_BELOW {
             return self.format(amount.abs());
         }
+        // A move of a sum in units is written in its own unit (`23.04B` on `1.737T`).
+        if self.units_apply(magnitude) {
+            return if self.units_apply(amount.abs()) {
+                units_text(amount.abs(), None)
+            } else {
+                group_thousands(&format!("{:.0}", amount.abs()))
+            };
+        }
         let places = match self.decimals {
             Some(places) => usize::from(places.min(MAX_DECIMALS)),
             None => auto_places(magnitude).max(if magnitude >= 1.0 { 2 } else { 0 }),
@@ -132,6 +167,10 @@ impl PriceFormat {
     /// size); measurements that count ticks count these, and say so.
     pub fn tick_size(self, price: f64) -> f64 {
         let magnitude = price.abs();
+        if self.units_apply(magnitude) {
+            let (divisor, _) = unit_of(magnitude);
+            return divisor / 10f64.powi(unit_places(magnitude / divisor) as i32);
+        }
         let places = match self.decimals {
             Some(places) => usize::from(places.min(MAX_DECIMALS)),
             None if !magnitude.is_finite() || magnitude == 0.0 => 2,
@@ -151,6 +190,10 @@ impl PriceFormat {
     pub fn picked(self, price: f64) -> f64 {
         if !price.is_finite() || price == 0.0 {
             return price;
+        }
+        if self.units_apply(price.abs()) {
+            let grain = self.tick_size(price) / 100.0;
+            return (price / grain).round() * grain;
         }
         let printed = (-self.tick_size(price).log10()).round().max(0.0) as usize;
         let zeros = (-decade(price.abs()) - 1).max(0) as usize;
@@ -186,11 +229,23 @@ impl PriceFormat {
         if magnitude < SMALL_BELOW {
             return self.small_text(magnitude, fixed);
         }
+        if self.units_apply(magnitude) {
+            return units_text(magnitude, step);
+        }
         let places = fixed.unwrap_or_else(|| match step {
             None => auto_places(magnitude),
             Some(step) => places_for_step(step).max(tick_places(magnitude, step)),
         });
         group_thousands(&format!("{magnitude:.places$}"))
+    }
+
+    /// Whether `magnitude` is written in units: the market asks for it, the places are automatic
+    /// and it is at least the first unit.
+    fn units_apply(self, magnitude: f64) -> bool {
+        self.in_units
+            && self.decimals.is_none()
+            && magnitude.is_finite()
+            && magnitude >= COUNT_UNITS[COUNT_UNITS.len() - 1].0
     }
 
     fn small_text(self, magnitude: f64, fixed: Option<usize>) -> String {
@@ -211,8 +266,50 @@ impl PriceFormat {
     }
 }
 
-/// Significant digits automatic precision keeps below 1.
+/// Significant digits automatic precision keeps below 1, and a figure in units keeps in all.
 const SMALL_SIGNIFICANT: usize = 4;
+
+/// The unit a figure of `magnitude` (at least the first unit) starts in, the largest it reaches.
+fn unit_of(magnitude: f64) -> (f64, &'static str) {
+    COUNT_UNITS
+        .iter()
+        .copied()
+        .find(|(divisor, _)| magnitude >= *divisor)
+        .unwrap_or(COUNT_UNITS[COUNT_UNITS.len() - 1])
+}
+
+/// The places that keep four significant digits of a figure `scaled` into its unit: `1.737`,
+/// `59.54`, `773.0`.
+fn unit_places(scaled: f64) -> usize {
+    (SMALL_SIGNIFICANT as i32 - 1 - decade(scaled)).max(0) as usize
+}
+
+/// `magnitude` in the unit it reaches, with four significant digits, or to the places the tick
+/// `step` needs in that unit. A figure that rounds up to 1,000 moves to the next unit (`999.96B`
+/// is `1.000T`, never `1000B`).
+fn units_text(mut magnitude: f64, step: Option<f64>) -> String {
+    let mut index = COUNT_UNITS
+        .iter()
+        .position(|(divisor, _)| magnitude >= *divisor)
+        .unwrap_or(COUNT_UNITS.len() - 1);
+    loop {
+        let (divisor, suffix) = COUNT_UNITS[index];
+        let scaled = magnitude / divisor;
+        let places = step.map_or_else(
+            || unit_places(scaled),
+            |step| places_for_step(step / divisor),
+        );
+        let text = format!("{scaled:.places$}");
+        let rounded = text.parse::<f64>().unwrap_or(scaled);
+        if rounded >= 1_000.0 && index > 0 {
+            // Written as the figure it rounds to: one of the next unit, not 0.99996 of it.
+            magnitude = rounded * divisor;
+            index -= 1;
+            continue;
+        }
+        return format!("{}{suffix}", group_thousands(&text));
+    }
+}
 
 /// The places automatic precision gives `magnitude`: none from 1,000, two from 1, then enough to
 /// keep four significant digits. The formatter counts zeros itself for prices under 0.001, but
@@ -308,6 +405,7 @@ mod tests {
         PriceFormat {
             decimals: Some(places),
             small: SmallPrices::ZeroCount,
+            in_units: false,
         }
     }
 
@@ -315,6 +413,7 @@ mod tests {
         PriceFormat {
             decimals,
             small: SmallPrices::Decimals,
+            in_units: false,
         }
     }
 
@@ -336,6 +435,136 @@ mod tests {
         assert_eq!(AUTO.format(0.003_14), "0.003140");
         assert_eq!(AUTO.format(0.001_234_6), "0.001235");
         assert_eq!(AUTO.format(1_234_567.8), "1,234,568");
+    }
+
+    fn units() -> PriceFormat {
+        PriceFormat {
+            in_units: true,
+            ..AUTO
+        }
+    }
+
+    #[test]
+    fn a_market_in_units_writes_four_significant_digits() {
+        let total = units();
+        assert_eq!(total.format(1_736_116_730_239.0), "1.736T");
+        assert_eq!(total.format(773_040_000_000.0), "773.0B");
+        assert_eq!(total.format(59_540_000_000.0), "59.54B");
+        assert_eq!(total.format(4_321_000_000.0), "4.321B");
+        assert_eq!(total.format(2_500_000.0), "2.500M");
+        assert_eq!(total.format(-23_040_000_000.0), "-23.04B");
+        assert_eq!(total.format(0.0), "0");
+        assert_eq!(total.format(f64::NAN), "—");
+        // Under the first unit it is a price like any other.
+        assert_eq!(total.format(999.994), "999.99");
+        assert_eq!(total.format(12.5), "12.50");
+        assert_eq!(total.format(1_000.0), "1.000K");
+    }
+
+    #[test]
+    fn a_figure_that_rounds_up_to_the_next_unit_is_written_in_it() {
+        let total = units();
+        assert_eq!(total.format(999_960_000_000.0), "1.000T");
+        assert_eq!(total.format(999_940_000_000.0), "999.9B");
+        assert_eq!(total.format_tick(999_960_000_000.0, 5e10), "1.00T");
+        assert_eq!(total.format(1_234_000_000_000_000.0), "1,234T");
+    }
+
+    #[test]
+    fn an_axis_in_units_takes_the_places_its_spacing_needs() {
+        let total = units();
+        // Steps of 50B: 1.75T and 1.80T differ, and the unit changes where the figure does.
+        assert_eq!(total.format_tick(1.75e12, 5e10), "1.75T");
+        assert_eq!(total.format_tick(1.80e12, 5e10), "1.80T");
+        assert_eq!(total.format_tick(9.5e11, 5e10), "950B");
+        assert_eq!(total.format_tick(1.0e12, 5e10), "1.00T");
+        assert_eq!(total.format_tick(3.1e12, 1e11), "3.1T");
+        assert_eq!(total.format_tick(3.0e12, 1e12), "3T");
+        assert_eq!(total.format_tick(-2.5e11, 5e10), "-250B");
+        assert_eq!(total.format_tick(0.0, 5e10), "0");
+        // Every label of an axis from 0.85T to 1.25T tells its neighbour apart.
+        let labels: Vec<String> = (0..9)
+            .map(|index| total.format_tick(8.5e11 + f64::from(index) * 5e10, 5e10))
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                "850B", "900B", "950B", "1.00T", "1.05T", "1.10T", "1.15T", "1.20T", "1.25T"
+            ]
+        );
+        // A market that is not in units keeps every digit.
+        assert_eq!(AUTO.format_tick(1.75e12, 5e10), "1,750,000,000,000");
+    }
+
+    #[test]
+    fn a_difference_in_units_is_written_in_its_own() {
+        let total = units();
+        assert_eq!(total.difference(-23_040_000_000.0, 1.736e12), "23.04B");
+        assert_eq!(total.difference(1.2e12, 1.736e12), "1.200T");
+        assert_eq!(total.difference(500.0, 1.736e12), "500");
+        assert_eq!(
+            AUTO.difference(23_040_000_000.0, 1.736e12),
+            "23,040,000,000.00"
+        );
+    }
+
+    #[test]
+    fn the_clipboard_and_the_editor_still_get_the_whole_number() {
+        let total = units();
+        assert_eq!(total.plain(1_736_116_730_239.4), "1736116730239.40");
+        assert_eq!(total.plain(773_040_000_000.0), "773040000000.00");
+        assert_eq!(total.plain(-2.5e12), "-2500000000000.00");
+    }
+
+    #[test]
+    fn pinned_places_write_a_market_in_units_in_full() {
+        let pinned = PriceFormat {
+            decimals: Some(0),
+            in_units: true,
+            ..AUTO
+        };
+        assert_eq!(pinned.format(1_736_116_730_239.0), "1,736,116,730,239");
+        assert_eq!(pinned.format_tick(1.75e12, 5e10), "1,750,000,000,000");
+        assert_eq!(pinned.tick_size(1.736e12), 1.0);
+    }
+
+    #[test]
+    fn the_tick_and_a_picked_price_are_those_of_the_units_printed() {
+        let total = units();
+        // 1.736T is printed to a thousandth of a trillion; a click keeps two places more.
+        assert_eq!(total.tick_size(1_736_116_730_239.0), 1e9);
+        assert_eq!(total.tick_size(773_040_000_000.0), 1e8);
+        assert_eq!(total.picked(1_736_116_730_239.0), 1_736_120_000_000.0);
+        assert_eq!(total.picked(-1_736_116_730_239.0), -1_736_120_000_000.0);
+        // Below the first unit nothing changes.
+        assert_eq!(total.tick_size(12.5), AUTO.tick_size(12.5));
+        assert_eq!(total.picked(12.3456), AUTO.picked(12.3456));
+    }
+
+    #[test]
+    fn a_market_says_for_itself_how_it_writes_its_prices() {
+        use degenview_market_core::DataSource::{Binance, CryptoCap, Oanda, Yahoo};
+        let total = PriceFormat::quoted(CryptoCap, "TOTAL");
+        assert!(total.in_units && total.decimals.is_none());
+        assert_eq!(total.format(1_736_116_730_239.0), "1.736T");
+        // A dominance is a percent to two places.
+        let dominance = PriceFormat::quoted(CryptoCap, "BTC.D");
+        assert!(!dominance.in_units);
+        assert_eq!(dominance.format(55.4812), "55.48");
+        assert_eq!(
+            PriceFormat::quoted(Yahoo, "^GSPC").format(5_321.456),
+            "5,321.46"
+        );
+        assert_eq!(
+            PriceFormat::quoted(Oanda, "EUR_USD").format(1.08295),
+            "1.08295"
+        );
+        assert_eq!(PriceFormat::quoted(Binance, "BTCUSDT"), AUTO);
+        // Not the size of a number: a coin worth trillions is still written in full.
+        assert_eq!(
+            PriceFormat::quoted(Binance, "BTCUSDT").format(2.5e12),
+            "2,500,000,000,000"
+        );
     }
 
     #[test]
@@ -503,6 +732,7 @@ mod tests {
             let format = PriceFormat {
                 decimals: None,
                 small: style,
+                in_units: false,
             };
             assert_eq!(format.format(0.000_002_78), style.example());
         }
@@ -555,12 +785,14 @@ mod tests {
         let pinned = PriceFormat {
             decimals: Some(3),
             small: SmallPrices::ZeroCount,
+            in_units: false,
         };
         assert_eq!(pinned.tick_size(67_432.0), 0.001);
         assert_eq!(pinned.tick_size(0.0000278), 0.001);
         let none = PriceFormat {
             decimals: Some(0),
             small: SmallPrices::ZeroCount,
+            in_units: false,
         };
         assert_eq!(none.tick_size(12.34), 1.0);
     }
