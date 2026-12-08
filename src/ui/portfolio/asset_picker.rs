@@ -351,7 +351,8 @@ pub fn show(
     let field_focused = ctx.memory(|memory| memory.has_focus(search_id));
     let mut outcome = None;
 
-    egui::Modal::new(Id::unique("portfolio-asset-picker"))
+    let modal_id = crate::ui::kit::sheet::window_id(ctx, Id::unique("portfolio-asset-picker"));
+    egui::Modal::new(modal_id)
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()

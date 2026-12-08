@@ -10,7 +10,7 @@
 
 use super::PickMode;
 use super::lookup::Lookup;
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::service::discovery::coin_index::CoinIndex;
 use crate::service::discovery::names::{self, Listed};
 use crate::service::discovery::rank;
@@ -79,6 +79,8 @@ pub enum Scope {
     Forex,
     /// Yahoo's own list of futures: gold, silver, oil, natural gas and more.
     Futures,
+    /// The options on a US stock or ETF: the stock is chosen first, then a contract of it.
+    Options,
     /// Polymarket and Kalshi: events with their choices.
     Predictions,
     /// CoinMarketCap's market-wide indices and the portfolio views. Nothing is searched.
@@ -88,13 +90,14 @@ pub enum Scope {
 }
 
 impl Scope {
-    pub const TABS: [Self; 9] = [
+    pub const TABS: [Self; 10] = [
         Self::All,
         Self::Stocks,
         Self::Indices,
         Self::Crypto,
         Self::Forex,
         Self::Futures,
+        Self::Options,
         Self::Predictions,
         Self::Dashboards,
         Self::Watchlists,
@@ -108,6 +111,7 @@ impl Scope {
             Self::Crypto => tr!("Crypto"),
             Self::Forex => tr!("Forex"),
             Self::Futures => tr!("Futures"),
+            Self::Options => tr_c!("symbol picker tab", "Options"),
             Self::Predictions => tr!("Predictions"),
             Self::Dashboards => tr!("Dashboards"),
             Self::Watchlists => tr!("Watchlists"),
@@ -117,7 +121,10 @@ impl Scope {
     pub fn includes(self, source: DataSource) -> bool {
         // biquote lists every kind of market but futures; [`Self::shows`] sorts them.
         if source == DataSource::Biquote {
-            return !matches!(self, Self::Futures | Self::Predictions | Self::Dashboards);
+            return !matches!(
+                self,
+                Self::Futures | Self::Options | Self::Predictions | Self::Dashboards
+            );
         }
         match self {
             Self::All | Self::Watchlists => PROVIDERS.contains(&source),
@@ -125,6 +132,7 @@ impl Scope {
             Self::Indices => source == DataSource::Yahoo || source.is_forex(),
             Self::Forex => source.is_forex() || source == DataSource::Yahoo,
             Self::Futures => source == DataSource::Yahoo,
+            Self::Options => source.lists_options(),
             Self::Crypto => {
                 PROVIDERS.contains(&source) && !source.trades_us_session() && !source.is_forex()
             }
@@ -144,16 +152,14 @@ impl Scope {
                 Self::Indices => class == Class::Index,
                 Self::Crypto => class == Class::Crypto,
                 Self::Forex => class == Class::Forex,
-                Self::Futures | Self::Predictions | Self::Dashboards => false,
+                Self::Futures | Self::Options | Self::Predictions | Self::Dashboards => false,
             };
         }
         self.includes(result.source)
             && match self {
                 Self::Indices => result.source.is_index(&result.full_symbol),
-                Self::Stocks => {
-                    !result.source.is_index(&result.full_symbol)
-                        && result.source.contract(&result.full_symbol).is_none()
-                }
+                // What the Options tab searches for is what a contract is on.
+                Self::Stocks | Self::Options => result.source.is_stock(&result.full_symbol),
                 Self::Forex => {
                     result.source.is_forex() || is_contract_of(result, ContractKind::Currency)
                 }
@@ -200,6 +206,7 @@ impl Scope {
     /// The text the search box asks for.
     pub fn placeholder(self) -> &'static str {
         match self {
+            Self::Options => tr!("Search a US stock or ETF for its options"),
             Self::Predictions => tr!("Search markets (e.g. Bitcoin, Fed, election)"),
             Self::Dashboards => tr!("Filter sentiment charts and portfolio views"),
             Self::Watchlists => tr!("Filter your watchlists"),
@@ -280,8 +287,12 @@ fn is_contract_of(result: &SearchResult, kind: ContractKind) -> bool {
         .is_some_and(|contract| contract.kind == kind)
 }
 
-/// What a future or a currency pair of Yahoo's says it is, `None` for any other market.
+/// What a future or currency pair of Yahoo's, or an option, says it is; `None` for any other
+/// market.
 fn contract_kind(result: &SearchResult) -> Option<&'static str> {
+    if result.source.option(&result.full_symbol).is_some() {
+        return Some(tr_c!("market kind", "Option"));
+    }
     let contract = result.source.contract(&result.full_symbol)?;
     Some(match contract.kind {
         ContractKind::Future => tr!("Futures"),
@@ -385,6 +396,8 @@ pub struct Backend {
     pub listed_names: fn() -> Arc<Listed>,
     /// The candles the preview's chart draws.
     pub candles: Fetch,
+    /// The options on a stock.
+    pub chain: super::options::Fetch,
 }
 
 impl Backend {
@@ -396,6 +409,7 @@ impl Backend {
         coin_names: names::load_coins,
         listed_names: service::listed_asset_names,
         candles: service::glance_klines,
+        chain: service::option_chain,
     };
 }
 
@@ -730,7 +744,7 @@ mod tests {
     fn a_mode_offers_only_the_tabs_it_can_use() {
         assert_eq!(Scope::tabs(PickMode::Chart), Scope::TABS);
         assert_eq!(Scope::tabs(PickMode::Add), Scope::TABS);
-        // A market compared over a chart is a crypto, stock, forex or futures market.
+        // A market compared over a chart is a crypto, stock, forex, futures or option market.
         assert_eq!(
             Scope::tabs(PickMode::Compare),
             [
@@ -740,6 +754,7 @@ mod tests {
                 Scope::Crypto,
                 Scope::Forex,
                 Scope::Futures,
+                Scope::Options,
                 Scope::Watchlists
             ]
         );

@@ -172,11 +172,13 @@ impl PortfolioAsset {
 }
 
 /// Whether a portfolio can hold the market `symbol` names on `source`: a perpetual is a contract,
-/// an index a number, and a future or a currency pair a rate to trade, none an asset to own.
+/// an index a number, a future or a currency pair a rate to trade and an option a right on a hundred
+/// shares that expires, none an asset to own.
 pub fn holdable(source: DataSource, symbol: &str) -> bool {
     InstrumentId::new(source, symbol).market() == Market::Spot
         && source.index(symbol).is_none()
         && source.contract(symbol).is_none()
+        && source.option(symbol).is_none()
 }
 
 /// How a portfolio sorts its holdings table.
@@ -431,6 +433,12 @@ pub fn unique_copy_name(base: &str, existing: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_option_is_not_an_asset_a_portfolio_holds() {
+        assert!(holdable(DataSource::Yahoo, "AAPL"));
+        assert!(!holdable(DataSource::Yahoo, "AAPL261218C00200000"));
+    }
 
     #[test]
     fn copies_get_a_free_name_that_fits() {

@@ -290,7 +290,7 @@ fn rule(ui: &mut Ui) {
 fn header(ui: &mut Ui, c: &ChartSettingsContext) {
     let subtitle = tr!(
         "{market} · Changes apply as you make them",
-        market = c.source.display_name()
+        market = c.source.name_beside(c.symbol)
     );
     sheet::header_with(ui, c.title, &subtitle, |ui| {
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(46.0), Sense::hover());

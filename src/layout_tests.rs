@@ -870,6 +870,8 @@ const VIEWS_MAY_NAME_OF_THE_MARKET: &[&[&str]] = &[
     &["degenview_market", "error", "ProviderError"],
     &["degenview_market", "venue", "candles", "CandleRequest"],
     &["degenview_market", "venue", "candles", "Span"],
+    &["degenview_market", "venue", "options", "OptionChain"],
+    &["degenview_market", "venue", "options", "OptionQuote"],
     &["degenview_market", "venue", "search", "EventInfo"],
     &["degenview_market", "venue", "search", "EventStats"],
     &["degenview_market", "venue", "search", "NAME_SEPARATOR"],

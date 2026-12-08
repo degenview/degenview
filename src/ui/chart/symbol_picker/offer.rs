@@ -18,6 +18,8 @@ pub enum Primary {
     Replace,
     AddChart,
     AddCard,
+    /// Open the option chain of a stock.
+    OpenChain,
     Compare,
     Watch,
 }
@@ -53,6 +55,9 @@ impl Offer {
         };
         if let Some(Item::Event(head)) = item {
             return plain(Primary::Fold { open: head.open });
+        }
+        if let Some(Item::Underlying(_)) = item {
+            return plain(Primary::OpenChain);
         }
         let overlay = item.map_or(Overlay::Unavailable, |item| overlay_of(mode, item, env));
         match mode {
@@ -93,7 +98,7 @@ impl Offer {
 /// Whether the row is already where a pick would put it: on the tab, or in the watchlist being
 /// added to.
 pub fn holds(mode: PickMode, item: &Item, env: &Env) -> bool {
-    if matches!(item, Item::Event(_)) {
+    if matches!(item, Item::Event(_) | Item::Underlying(_)) {
         return false;
     }
     match card(item) {
@@ -128,7 +133,9 @@ pub fn overlaid(env: &Env, result: &SearchResult) -> bool {
 /// Whether the row's market can be drawn over the focused chart: only a crypto or stock market
 /// can, over a chart that takes one.
 pub fn overlay_of(mode: PickMode, item: &Item, env: &Env) -> Overlay {
-    let market = item.market().filter(|_| !matches!(item, Item::Event(_)));
+    let market = item
+        .market()
+        .filter(|_| !matches!(item, Item::Event(_) | Item::Underlying(_)));
     match market {
         Some(market)
             if env.can_overlay

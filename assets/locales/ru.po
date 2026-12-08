@@ -24601,6 +24601,84 @@ msgstr "Ваша сохранённая библиотека Pine."
 msgid "Your strategy"
 msgstr "Ваша стратегия"
 
+msgid "Back to stocks"
+msgstr "Назад к акциям"
+
+msgid "Bid / ask"
+msgstr "Bid / Аск"
+
+msgid "Calls"
+msgstr "Коллы"
+
+msgid "Expires"
+msgstr "Экспирация"
+
+msgid "Expiry date"
+msgstr "Дата экспирации"
+
+msgid "Filter strikes of {symbol}"
+msgstr "Фильтр страйков {symbol}"
+
+msgid "Implied volatility"
+msgstr "Подразумеваемая волатильность"
+
+msgid "No contract expires on this date."
+msgstr "В эту дату не истекает ни один контракт."
+
+msgid "No options for {symbol}"
+msgstr "Нет опционов на {symbol}"
+
+msgid "No strike starts with “{query}”."
+msgstr "Нет страйков, начинающихся с «{query}»."
+
+msgid "Puts"
+msgstr "Путы"
+
+msgid "Search a US stock or ETF for its options"
+msgstr "Найдите акцию или ETF США, чтобы увидеть опционы"
+
+msgid "Show options"
+msgstr "Показать опционы"
+
+msgid "Yahoo Finance lists no options on it."
+msgstr "В Yahoo Finance нет опционов на этот инструмент."
+
+msgctxt "market kind"
+msgid "Option"
+msgstr "Опцион"
+
+msgctxt "option chain column"
+msgid "Ask"
+msgstr "Аск"
+
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "Bid"
+
+msgctxt "option chain column"
+msgid "IV"
+msgstr "IV"
+
+msgctxt "option chain column"
+msgid "Last"
+msgstr "Посл."
+
+msgctxt "option chain column"
+msgid "Open int."
+msgstr "Откр. инт."
+
+msgctxt "option chain column"
+msgid "Strike"
+msgstr "Страйк"
+
+msgctxt "option chain column"
+msgid "Volume"
+msgstr "Объём"
+
+msgctxt "symbol picker tab"
+msgid "Options"
+msgstr "Опционы"
+
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "Ночь — данные Blue Ocean, одной из ночных площадок."
 

@@ -69,10 +69,18 @@ impl AlpacaFeed {
 }
 
 impl DataSource {
-    /// How a chart of `timeframe` names where its bars come from: the exchange, and for Alpaca
-    /// the feed that carries the timeframe. [`DataSource::display_name`] stays the venue's stable
-    /// name; portfolio and paper keys are built from it.
-    pub fn chart_feed_label(self, timeframe: Timeframe, session: SessionMode) -> &'static str {
+    /// How a chart of `symbol` at `timeframe` names where its bars come from: the exchange, and
+    /// for Alpaca the feed that carries them. [`DataSource::display_name`] stays the venue's
+    /// stable name; portfolio and paper keys are built from it.
+    pub fn chart_feed_label(
+        self,
+        symbol: &str,
+        timeframe: Timeframe,
+        session: SessionMode,
+    ) -> &'static str {
+        if self == Self::Alpaca && self.option(symbol).is_some() {
+            return "Alpaca (indicative · 15 min delay)";
+        }
         match (self, AlpacaFeed::for_bars(timeframe, session)) {
             (Self::Alpaca, AlpacaFeed::Sip) => "Alpaca (SIP · 15 min delay on Basic)",
             (source, _) => source.display_name(),
@@ -139,12 +147,13 @@ impl DataSource {
         self.answers_from_kept_prices() || self == Self::Biquote
     }
 
-    /// Whether the last close of a chart of `symbol` at `timeframe` is the market's price of this
-    /// moment on every account (a market published late is as late as its quote). False for
-    /// Alpaca bars from SIP, which a Basic account gets 15 minutes late, for bars read from what
-    /// is kept, which may end long ago, for biquote, whose shut markets answer with their last
-    /// bars and say so only beside a quote, and for the days of a Yahoo future, which around a
-    /// roll stay on the expiring month while its quote has moved to the next.
+    /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
+    /// for it on every account (a market published late is as late as its quote). False for a
+    /// share's Alpaca bars from SIP, which a Basic account gets 15 minutes late (an option's bars
+    /// are as new as its quotes, whatever their length), for bars read from what is kept, which
+    /// may end long ago, for biquote, whose shut markets answer with their last bars and say so
+    /// only beside a quote, and for the days of a Yahoo future, which around a roll stay on the
+    /// expiring month while its quote has moved to the next.
     pub fn bars_are_real_time(
         self,
         symbol: &str,
@@ -157,7 +166,9 @@ impl DataSource {
                 .is_some_and(|contract| contract.kind == ContractKind::Future);
         !(self.answers_from_kept_prices()
             || self == Self::Biquote
-            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe, session).is_delayed()
+            || self == Self::Alpaca
+                && self.option(symbol).is_none()
+                && AlpacaFeed::for_bars(timeframe, session).is_delayed()
             || rolls_late)
     }
 }
@@ -285,15 +296,15 @@ mod tests {
     #[test]
     fn a_chart_names_the_feed_that_carries_its_timeframe() {
         assert_eq!(
-            DataSource::Alpaca.chart_feed_label(Timeframe::HOUR_1, SessionMode::Regular),
+            DataSource::Alpaca.chart_feed_label("AAPL", Timeframe::HOUR_1, SessionMode::Regular),
             "Alpaca (IEX)"
         );
         assert_eq!(
-            DataSource::Alpaca.chart_feed_label(Timeframe::DAY_1, SessionMode::Regular),
+            DataSource::Alpaca.chart_feed_label("AAPL", Timeframe::DAY_1, SessionMode::Regular),
             "Alpaca (SIP · 15 min delay on Basic)"
         );
         assert_eq!(
-            DataSource::Binance.chart_feed_label(Timeframe::DAY_1, SessionMode::Regular),
+            DataSource::Binance.chart_feed_label("AAPL", Timeframe::DAY_1, SessionMode::Regular),
             "Binance"
         );
     }

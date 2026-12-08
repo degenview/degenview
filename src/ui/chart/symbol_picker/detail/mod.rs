@@ -10,10 +10,11 @@ mod related;
 
 use super::dashboards::{Tile, TilePick};
 use super::describe;
+use super::options::ContractRow;
 use super::search::{hit_kind, trading_kind};
 use super::{Item, PickKind, predictions};
 use crate::format;
-use crate::i18n::{tr, tr_n};
+use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::session_stats::MarketHours;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::ui::chart::picker_kit::artwork::{prediction_icon, result_icon};
@@ -25,6 +26,7 @@ use action::Actions;
 pub use chart::PreviewChart;
 use degenview_market::venue::search::{EventStats, SearchResult};
 use degenview_market_core::market::asset_name::AssetNames;
+use degenview_market_core::market::option;
 use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{Color32, Pos2, Rect, Stroke, Ui, UiBuilder, Vec2, pos2, vec2};
 use layout::PAD;
@@ -81,6 +83,10 @@ pub fn show(ui: &mut Ui, area: Rect, detail: &Detail, chart: &mut PreviewChart) 
         Item::Market(result) if !result.source.is_prediction_market() => {
             out.related = market(&mut body, area, result, detail, chart);
         }
+        Item::Underlying(result) => {
+            out.related = market(&mut body, area, result, detail, chart);
+        }
+        Item::Contract(row) => contract(&mut body, area, row, detail, chart),
         Item::Market(result) | Item::Choice(result) => {
             prediction(&mut body, above, result, None, detail, chart);
         }
@@ -127,6 +133,89 @@ fn market(
     chart.show(ui, fit.chart, &instrument(result), detail.quote);
 
     related::show(ui, area, fit.related?, related?)
+}
+
+/// An option contract: what any market shows, with the chain's figures where a market lists
+/// its asset elsewhere.
+fn contract(ui: &mut Ui, area: Rect, row: &ContractRow, detail: &Detail, chart: &mut PreviewChart) {
+    let figures = contract_rows(row);
+    let fit = layout::market(area, detail.actions.is_some(), true);
+    let shown = Detail {
+        item: detail.item,
+        names: detail.names.clone(),
+        quote: detail.quote,
+        related: None,
+        actions: None,
+    };
+    let icon = Rect::from_center_size(
+        pos2(fit.header.left() + MARKET_ICON / 2.0, fit.header.center().y),
+        Vec2::splat(MARKET_ICON),
+    );
+    result_icon(ui, icon, &row.result);
+    super::list::two_lines_sized(
+        ui,
+        fit.header.with_min_x(icon.right() + 10.0),
+        (row.result.ticker(), 14.0, BOLD),
+        row.result.company().unwrap_or_default(),
+    );
+    price_line(
+        ui,
+        fit.price.min,
+        fit.price.width(),
+        &row.result,
+        shown.quote,
+    );
+    listing_line(ui, fit.status, &row.result, shown.quote);
+    chart.show(ui, fit.chart, &instrument(&row.result), shown.quote);
+    let Some(room) = fit.related else {
+        return;
+    };
+    let mut y = room.top() + layout::RELATED_RULE;
+    ui.painter()
+        .hline(area.x_range(), y, Stroke::new(1.0, theme::separator()));
+    y += layout::RELATED_CAPTION_GAP;
+    for (label, value) in figures {
+        if y + STAT_LINE > room.bottom() {
+            break;
+        }
+        stat_row(ui, pos2(room.left(), y), room.width(), label, &value);
+        y += STAT_LINE;
+    }
+}
+
+/// The chain's figures of a contract, those it gave, nearest the decision first.
+fn contract_rows(row: &ContractRow) -> Vec<(&'static str, String)> {
+    let quote = &row.quote;
+    let mut rows = vec![
+        (
+            tr_c!("option chain column", "Strike"),
+            option::strike_text(quote.strike),
+        ),
+        (tr!("Expires"), date_text(row.expiry * 86_400_000)),
+    ];
+    if quote.bid.is_some() || quote.ask.is_some() {
+        let side = |value: Option<f64>| {
+            value.map_or_else(|| "—".to_owned(), |value| format!("{value:.2}"))
+        };
+        rows.push((
+            tr!("Bid / ask"),
+            format!("{} / {}", side(quote.bid), side(quote.ask)),
+        ));
+    }
+    if let Some(volatility) = quote.implied_volatility {
+        rows.push((
+            tr!("Implied volatility"),
+            format!("{:.1}%", volatility * 100.0),
+        ));
+    }
+    let count = |value: u64| format::group_thousands(&value.to_string());
+    if let Some(volume) = quote.volume {
+        rows.push((tr!("Volume"), count(volume)));
+    }
+    if let Some(open) = quote.open_interest {
+        rows.push((tr!("Open interest"), count(open)));
+    }
+    rows
 }
 
 /// A prediction market: the event, the chance of the choice, where it is listed, how that chance
@@ -460,6 +549,8 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
     if hours == MarketHours::UsStock
         // biquote publishes no hours and shuts some of its tokens too: only its quote says.
         || result.source == DataSource::Biquote
+        // An option trades in sessions the quote's age tells too.
+        || result.source.option(&result.full_symbol).is_some()
         // A future or currency pair is shut at the weekend, and a future in the hours its exchange
         // keeps between sessions, which the quote's age says: whether it is trading is not a label.
         || result.source.contract(&result.full_symbol).is_some()
@@ -522,7 +613,7 @@ fn venue_text(result: &SearchResult) -> String {
     };
     tr!(
         "{venue} · {kind}",
-        venue = result.source.display_name(),
+        venue = result.source.name_beside(&result.full_symbol),
         kind = kind
     )
 }

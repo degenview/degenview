@@ -108,7 +108,8 @@ impl Directory {
                     .or_else(|| {
                         let contract = result.source.contract(&result.full_symbol)?;
                         Some(contract.name.to_owned())
-                    }),
+                    })
+                    .or_else(|| Some(result.source.option(&result.full_symbol)?.name())),
                 quote: None,
             },
             // The forex sources' own names describe the whole instrument ("Germany 30", "Gold").

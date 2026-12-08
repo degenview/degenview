@@ -22952,6 +22952,84 @@ msgstr "आपकी सहेजी हुई Pine लाइब्रेरी�
 msgid "Your strategy"
 msgstr "आपकी स्ट्रैटेजी"
 
+msgid "Back to stocks"
+msgstr "स्टॉक्स पर वापस"
+
+msgid "Bid / ask"
+msgstr "बिड / आस्क"
+
+msgid "Calls"
+msgstr "कॉल"
+
+msgid "Expires"
+msgstr "समाप्ति"
+
+msgid "Expiry date"
+msgstr "समाप्ति तिथि"
+
+msgid "Filter strikes of {symbol}"
+msgstr "{symbol} के स्ट्राइक फ़िल्टर करें"
+
+msgid "Implied volatility"
+msgstr "इम्प्लाइड वोलैटिलिटी"
+
+msgid "No contract expires on this date."
+msgstr "इस तिथि को कोई कॉन्ट्रैक्ट समाप्त नहीं होता।"
+
+msgid "No options for {symbol}"
+msgstr "{symbol} के लिए कोई ऑप्शन नहीं"
+
+msgid "No strike starts with “{query}”."
+msgstr "कोई स्ट्राइक “{query}” से शुरू नहीं होता।"
+
+msgid "Puts"
+msgstr "पुट"
+
+msgid "Search a US stock or ETF for its options"
+msgstr "ऑप्शन के लिए कोई अमेरिकी स्टॉक या ETF खोजें"
+
+msgid "Show options"
+msgstr "ऑप्शन दिखाएँ"
+
+msgid "Yahoo Finance lists no options on it."
+msgstr "Yahoo Finance पर इसके कोई ऑप्शन नहीं हैं।"
+
+msgctxt "market kind"
+msgid "Option"
+msgstr "ऑप्शन"
+
+msgctxt "option chain column"
+msgid "Ask"
+msgstr "आस्क"
+
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "बिड"
+
+msgctxt "option chain column"
+msgid "IV"
+msgstr "IV"
+
+msgctxt "option chain column"
+msgid "Last"
+msgstr "अंतिम"
+
+msgctxt "option chain column"
+msgid "Open int."
+msgstr "ओपन इंट."
+
+msgctxt "option chain column"
+msgid "Strike"
+msgstr "स्ट्राइक"
+
+msgctxt "option chain column"
+msgid "Volume"
+msgstr "वॉल्यूम"
+
+msgctxt "symbol picker tab"
+msgid "Options"
+msgstr "ऑप्शन"
+
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "रात का डेटा Blue Ocean का है, जो रात का एक ट्रेडिंग वेन्यू है।"
 

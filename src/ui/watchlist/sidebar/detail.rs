@@ -384,7 +384,7 @@ pub(super) fn detail_panel(
     );
     y += LOGO + DETAIL_GAP;
 
-    let venue = source.display_name();
+    let venue = source.name_beside(&item.instrument.symbol);
     let name = Some(item.shown_name())
         .filter(|name| *name != short)
         .or(facts.company.as_deref());

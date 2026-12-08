@@ -9,6 +9,7 @@ use super::bucket::{FoldPlan, Grid};
 use super::samples;
 use super::source::DataSource;
 use crate::market::index::IndexHours;
+use crate::market::option;
 use crate::market::session::SessionMode;
 use crate::{TimeUnit, Timeframe};
 use std::time::Duration;
@@ -274,6 +275,10 @@ const YAHOO: [Timeframe; 5] = [
     Timeframe::DAY_1,
 ];
 
+/// What Yahoo has of an option contract: it answers its 5 to 60 minute candles with no row at all,
+/// so everything intraday folds from the minute (measured 2026-12-08).
+const YAHOO_OPTION: [Timeframe; 2] = [minutes(1), Timeframe::DAY_1];
+
 /// Oanda's granularities: S5, S10, S15, S30, M1, M2, M4, M5, M10, M15, M30, H1, H2, H4, H6, H8,
 /// H12, D and W. Every request asks Oanda for UTC alignment (`alignmentTimezone=UTC`,
 /// `dailyAlignment=0`, `weeklyAlignment=Monday`), so these bars open on the UTC grid like every
@@ -362,6 +367,13 @@ impl DataSource {
         }
     }
 
+    /// The candle lengths of the market `symbol` names that are fewer than its listing's
+    /// ([`Self::natives`]); `None` where the listing's are the market's.
+    pub(crate) fn own_natives(self, symbol: &str) -> Option<&'static [Timeframe]> {
+        // Alpaca serves a contract every length it serves a share.
+        (self == Self::Yahoo && self.option(symbol).is_some()).then_some(YAHOO_OPTION.as_slice())
+    }
+
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
     /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
     /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
@@ -383,6 +395,9 @@ impl DataSource {
     pub fn data_delay(self, symbol: &str) -> Option<Duration> {
         if let Some(contract) = self.contract(symbol) {
             return contract.delay;
+        }
+        if self.option(symbol).is_some() {
+            return Some(option::DELAY);
         }
         match self.index(symbol) {
             Some(index) => index.delay,
@@ -450,9 +465,11 @@ impl DataSource {
     }
 
     /// Whether `symbol` has a pre and post market beside its regular session. An index is only
-    /// calculated in the session.
+    /// calculated in the session, and an option trades in it.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
-        self.market_grid(symbol) == Grid::UsEquities && self.index(symbol).is_none()
+        self.market_grid(symbol) == Grid::UsEquities
+            && self.index(symbol).is_none()
+            && self.option(symbol).is_none()
     }
 
     /// The hours an intraday chart of `symbol` can be switched between, TradingView's order. None

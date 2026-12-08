@@ -227,7 +227,7 @@ pub fn tooltip(chart: &TabChart, quote: Option<&WatchlistQuote>, timeframe: &str
     let mut lines = vec![format!(
         "{} · {} · {timeframe}",
         chart.title,
-        chart.source.display_name()
+        chart.source.name_beside(&chart.symbol)
     )];
     if let Some(block) = price_block(chart.source, &chart.symbol, quote) {
         let mut line = block.price;
@@ -507,6 +507,18 @@ mod tests {
         let old = tooltip(&vix, Some(&live.with_freshness(Freshness::Stale)), "1D");
         assert!(old.contains("· stale"), "{old}");
         assert!(!tooltip(&chart(), Some(&live), "1D").contains("delayed"));
+    }
+
+    /// Alpaca's name for its shares carries their feed, which a contract's prices are not from.
+    #[test]
+    fn a_contract_is_not_named_after_the_share_feed() {
+        let contract = TabChart {
+            symbol: "AAPL270115P00350000".into(),
+            ..chart()
+        };
+        let text = tooltip(&contract, None, "1D");
+        assert!(text.contains("· Alpaca ·"), "{text}");
+        assert!(!text.contains("IEX"), "{text}");
     }
 
     /// The watchlist's status says "Delayed" only where it would have said "Live".
