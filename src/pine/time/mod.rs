@@ -42,6 +42,9 @@ const TIMEFRAME_NAMES: [&str; 11] = [
 ];
 
 const DAY: f64 = 86_400.0;
+/// What Pine counts a month as: a twelfth of a year (measured on TradingView, 2026-12-07), so
+/// `30D` and `1M` are different lengths. `3M` is three of these and `12M` twelve.
+pub const MONTH_SECONDS: i64 = 2_628_003;
 
 /// The calendar fields of `stamp` shifted by `offset_secs`, UTC when zero.
 pub fn components(stamp: i64, offset_secs: i64) -> Components {
@@ -62,12 +65,18 @@ pub fn part(name: &str, stamp: i64, offset_secs: i64) -> RuntimeValue {
     })
 }
 
+/// Whether `seconds` is one or more whole `unit`s.
+fn is_whole(seconds: f64, unit: f64) -> bool {
+    let count = (seconds / unit).round();
+    count >= 1.0 && (seconds - count * unit).abs() < 0.5
+}
+
 /// The bar length as a Pine multiplier and unit suffix (`"5"`, `"4"`+`""`, `"1D"`, `"30S"`).
 fn period(seconds: f64) -> (i64, &'static str) {
     let rounded = |unit: f64| ((seconds / unit).round() as i64).max(1);
-    if seconds >= 28.0 * DAY {
-        (rounded(30.0 * DAY), "M")
-    } else if seconds >= 7.0 * DAY {
+    if is_whole(seconds, MONTH_SECONDS as f64) {
+        (rounded(MONTH_SECONDS as f64), "M")
+    } else if is_whole(seconds, 7.0 * DAY) {
         (rounded(7.0 * DAY), "W")
     } else if seconds >= DAY {
         (rounded(DAY), "D")
@@ -97,20 +106,20 @@ pub fn seconds_of_timeframe(text: &str) -> Option<f64> {
         "S" => Some(multiplier),
         "D" => Some(multiplier * DAY),
         "W" => Some(multiplier * 7.0 * DAY),
-        "M" => Some(multiplier * 30.0 * DAY),
+        "M" => Some(multiplier * MONTH_SECONDS as f64),
         _ => None,
     }
 }
 
 /// The timeframe string for a length in seconds, the inverse of `seconds_of_timeframe`: `60` →
 /// `"1"`, `7200` → `"120"`, `86_400` → `"1D"`, `45` → `"45S"`. The largest unit that divides
-/// evenly wins, with a month counted as 30 days. None for a length that is not positive.
+/// evenly wins, a month being [`MONTH_SECONDS`]. None for a length that is not positive.
 pub fn timeframe_from_seconds(seconds: i64) -> Option<String> {
     if seconds <= 0 {
         return None;
     }
     let day = DAY as i64;
-    for (length, suffix) in [(30 * day, "M"), (7 * day, "W"), (day, "D")] {
+    for (length, suffix) in [(MONTH_SECONDS, "M"), (7 * day, "W"), (day, "D")] {
         if seconds % length == 0 {
             return Some(format!("{}{suffix}", seconds / length));
         }
@@ -128,8 +137,8 @@ pub fn timeframe(name: &str, bar_seconds: f64) -> Option<RuntimeValue> {
         return None;
     }
     let seconds = bar_seconds;
-    let is_monthly = seconds >= 28.0 * DAY;
-    let is_weekly = !is_monthly && seconds >= 7.0 * DAY;
+    let is_monthly = is_whole(seconds, MONTH_SECONDS as f64);
+    let is_weekly = !is_monthly && is_whole(seconds, 7.0 * DAY);
     let is_daily = !is_weekly && !is_monthly && seconds >= DAY;
     Some(match name {
         "timeframe.period" | "timeframe.main_period" => {
@@ -348,7 +357,7 @@ mod tests {
             Some(RuntimeValue::String("1W".into()))
         );
         assert_eq!(
-            value("timeframe.period", 2_592_000.0),
+            value("timeframe.period", 2_628_003.0),
             Some(RuntimeValue::String("1M".into()))
         );
         assert_eq!(
@@ -384,7 +393,16 @@ mod tests {
             Some(RuntimeValue::Bool(false))
         );
         assert_eq!(
-            value("timeframe.ismonthly", 2_419_200.0),
+            value("timeframe.ismonthly", MONTH_SECONDS as f64),
+            Some(RuntimeValue::Bool(true))
+        );
+        // Four weeks and thirty days are not months.
+        assert_eq!(
+            value("timeframe.isweekly", 2_419_200.0),
+            Some(RuntimeValue::Bool(true))
+        );
+        assert_eq!(
+            value("timeframe.isdaily", 2_592_000.0),
             Some(RuntimeValue::Bool(true))
         );
         assert_eq!(
@@ -410,13 +428,13 @@ mod tests {
             ("60", 3_600.0),
             ("1D", 86_400.0),
             ("2W", 1_209_600.0),
-            ("3M", 7_776_000.0),
+            ("3M", 7_884_009.0),
             ("D", 86_400.0),
             ("m", 60.0),
         ] {
             // A bare "m" is a lowercase M unit: one month.
             let expected = if text == "m" {
-                30.0 * 86_400.0
+                MONTH_SECONDS as f64
             } else {
                 seconds
             };
@@ -430,7 +448,7 @@ mod tests {
         assert_eq!(timeframe_from_seconds(86_400).as_deref(), Some("1D"));
         assert_eq!(timeframe_from_seconds(45).as_deref(), Some("45S"));
         assert_eq!(timeframe_from_seconds(604_800).as_deref(), Some("1W"));
-        assert_eq!(timeframe_from_seconds(2_592_000).as_deref(), Some("1M"));
+        assert_eq!(timeframe_from_seconds(2_628_003).as_deref(), Some("1M"));
         assert_eq!(timeframe_from_seconds(0), None);
         assert_eq!(timeframe_from_seconds(-60), None);
         for seconds in [30_i64, 60, 300, 3_600, 86_400, 604_800, 1_209_600] {

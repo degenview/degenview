@@ -816,7 +816,7 @@ impl Session {
     }
 
     /// Where the chart whose last bar opens at `last` ends, exclusive as a provider's range is: the
-    /// later of the bar's calendar end (a 31-day month closes a day after "open + 30 days": cut
+    /// later of the bar's calendar end (a 31-day month closes later than "open + Pine's month": cut
     /// there the provider never sends that day's candle) and its open plus the chart's length (a
     /// stock's hourly bar opens at :30, off the UTC grid its bucket is cut on).
     fn chart_end(&self, last: i64) -> i64 {
@@ -1214,7 +1214,7 @@ impl Session {
         let developing = fold_one(request.grid, &developing, request.interval);
         let end = time::bucket::end(request.grid, start, request.interval);
         // The chart bar closes the bucket when its own end reaches the bucket's: a monthly bar is
-        // not `open_time + 30 days` (a 31-day month would never close its quarter or year).
+        // not `open_time` plus Pine's month length (a 31-day month would never close its quarter or year).
         let closes_bucket = chart.end >= end;
 
         // A historical bar whose period the run has all the bars of reads the period as it ended,
@@ -1961,7 +1961,7 @@ mod tests {
     #[test]
     fn fold_one_of_a_quarter_spans_the_calendar_quarter() {
         let february = time::calendar::make(2024, 2, 10, 0, 0, 0, 0).unwrap();
-        let folded = fold_one(Grid::Utc, &[bar(february, 10.0)], 7_776_000.0);
+        let folded = fold_one(Grid::Utc, &[bar(february, 10.0)], 7_884_009.0);
         assert_eq!(
             folded.open_time,
             time::calendar::make(2024, 1, 1, 0, 0, 0, 0).unwrap()
@@ -2469,7 +2469,7 @@ mod tests {
     }
 
     /// `count` monthly chart bars from `first_year`-`first_month`, each opening on the 1st and closing on
-    /// the next 1st (so 28 to 31 days long, where the chart's length is the nominal 30 days).
+    /// the next 1st (so 28 to 31 days long, where the chart's length is Pine's month).
     fn monthly_chart(first_year: i64, first_month: i64, count: i64) -> Vec<Kline> {
         let start = |index: i64| {
             let month = first_month - 1 + index;
@@ -2507,7 +2507,7 @@ mod tests {
             Some(Box::new(TestProvider::default())),
             None,
         );
-        session.fixed_bar_seconds = Some(2_592_000.0);
+        session.fixed_bar_seconds = Some(2_628_003.0);
         session.load_history(chart, None, None).expect("runs");
         session.output().plots[0].values.clone()
     }
@@ -2524,13 +2524,13 @@ mod tests {
         );
         assert_eq!(closes, [Some(1.0), Some(2.0), Some(3.0)]);
         let length = plotted_as_history("plot(timeframe.in_seconds())", &chart);
-        assert_eq!(length.last(), Some(&Some(2_592_000.0)));
+        assert_eq!(length.last(), Some(&Some(2_628_003.0)));
     }
 
     #[test]
     fn a_monthly_chart_completes_a_quarter_and_a_year_on_their_last_month() {
         // TradingView (probe R5, BTCUSDT 1M): the 3M and 12M candles arrive on the chart bar that
-        // closes them. A 31-day month is longer than the chart's 30 days, so the bar's end, not its
+        // closes them. A 31-day month is longer than the chart's month length, so the bar's end, not its
         // open plus 30 days, says it closes the bucket.
         let quarter = plotted_on_a_monthly_chart(
             "plot(request.security(syminfo.tickerid, \"3M\", bar_index))",
@@ -2572,7 +2572,7 @@ mod tests {
              plot(last_bar_time)",
             TestProvider::default(),
             &monthly_chart(2023, 10, 6),
-            2_592_000.0,
+            2_628_003.0,
             Some((live, month_start(2024, 4) + 10 * 86_400_000)),
         );
         assert_eq!(
@@ -3456,7 +3456,7 @@ x = result.price"#;
 
     #[test]
     fn a_monthly_chart_asks_the_provider_for_its_last_months_last_day() {
-        // September and October 2026 on a monthly chart whose length is Pine's 30 days: "October 1 +
+        // September and October 2026 on a monthly chart whose length is Pine's month: "October 1 +
         // 30 days" ends the range on October 31 at 00:00, exclusive, and the provider never sends the
         // 31st. The bar closes on November 1 (TradingView probe R5).
         let days_per_bar =
@@ -3466,7 +3466,7 @@ x = result.price"#;
             days_per_bar,
             daily_range(sep, 92),
             &monthly_chart(2026, 9, 2),
-            2_592_000.0,
+            2_628_003.0,
             None,
         );
         assert_eq!(plots[0], [Some(30.0), Some(31.0)]);
@@ -3487,7 +3487,7 @@ x = result.price"#;
             days_per_bar,
             daily_range(month_start(2026, 9), 92 + 30),
             &monthly_chart(2026, 9, 2),
-            2_592_000.0,
+            2_628_003.0,
             Some((live, month_start(2026, 11) + 10 * 86_400_000)),
         );
         assert_eq!(plots[0], [Some(30.0), Some(31.0), Some(30.0)]);
@@ -3722,7 +3722,7 @@ x = result.price"#;
 
     #[test]
     fn a_monthly_bar_reads_the_candles_of_its_own_month() {
-        // TradingView, probe R5: a monthly bar is a nominal 30 days, and October's last day still
+        // TradingView, probe R5: a monthly bar has a nominal length, and October's last day still
         // belongs to it.
         let chart = monthly_chart(2026, 9, 3);
         let day = 86_400_000;
@@ -3732,7 +3732,7 @@ x = result.price"#;
             "plot(request.security(syminfo.tickerid, \"1D\", time))",
             provider,
             &chart,
-            2_592_000.0,
+            2_628_003.0,
             None,
         );
         let last_day = |month: usize| Some((chart[month + 1].open_time - day) as f64);
