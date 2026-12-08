@@ -2038,3 +2038,34 @@ fn the_futures_tab_offers_yahoos_futures_only_while_the_box_is_empty() {
     assert!(names.iter().any(|name| name == "ZC=F — Corn"), "{names:?}");
     assert!(names.iter().all(|name| name.contains("=F")), "{names:?}");
 }
+
+#[test]
+fn a_picker_open_in_another_window_does_not_hold_this_ones_scroll() {
+    let mut rig = Rig::sized(1100.0, 460.0, "btc");
+    // The other window's picker, on a list too short to scroll.
+    let mut other = SymbolPicker::with_backend(rig.store.clone(), STUB);
+    other.open("eth");
+    let window = egui::ViewportId::from_hash_of("another window");
+    let names = rig.names();
+    for _ in 1..names.len() {
+        rig.key(Key::ArrowDown, Modifiers::NONE);
+        rig.screen.run_in(window, Vec::new(), |ui| {
+            let env = Env {
+                on_tab: &[],
+                quote: None,
+                replacing: None,
+                overlaid: &[],
+                can_overlay: false,
+                cards_on_tab: &[],
+                in_list: &[],
+            };
+            other.show(ui.ctx(), &env);
+        });
+    }
+    // The last row is highlighted, so it is in the list at the left, not only in its preview.
+    let last = names.last().expect("rows");
+    assert!(
+        rig.at_text(last).x < 400.0,
+        "the list stopped short of {last}"
+    );
+}
