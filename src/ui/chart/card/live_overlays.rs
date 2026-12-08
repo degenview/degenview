@@ -2,13 +2,14 @@
 //! point at.
 
 use super::events::{self, Placed as PlacedEvent};
-use super::frame::{FrameData, FrameLayout, Overlays, PaneSlot};
+use super::frame::{FrameData, FrameLayout, Overlays, PaneSlot, Written};
 use super::overlays::OverlayFrame;
 use super::*;
 use crate::ui::chart::legend as legend_ui;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::session_menu;
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
+use crate::ui::replay::overlay::PickTag;
 use crate::ui::{kit, theme};
 
 pub(super) struct LiveOverlays<'a> {
@@ -16,6 +17,8 @@ pub(super) struct LiveOverlays<'a> {
     pub response: &'a Response,
     pub card: &'a ChartCard,
     pub replay: &'a mut ReplayChartFrame,
+    /// The tag of a pick under the pointer, painted last.
+    pub pick_tag: Option<PickTag>,
     pub chart_id: u64,
     pub chart_hovered: bool,
     pub pane_actions: Vec<(u64, PaneAction)>,
@@ -71,13 +74,14 @@ impl Overlays for LiveOverlays<'_> {
                     .and_then(|all| all.get(index))
                     .map_or(data.bars[index].open_time, |bar| bar.open_time)
             };
-            self.card.handle_start_pick(
+            self.pick_tag = self.card.handle_start_pick(
                 self.ui,
                 self.response,
                 main_painter,
                 layout.plot,
                 &pick_time,
                 view,
+                data.source.market_grid(data.symbol),
                 self.replay,
             );
         }
@@ -163,7 +167,7 @@ impl Overlays for LiveOverlays<'_> {
         view: &View,
         overlays: &OverlayFrame,
         markers: &[PlacedEvent],
-        tables: &[Rect],
+        written: Written,
     ) {
         let (plot, scale) = (layout.plot, &view.scale);
         let alerts = lines::show(
@@ -195,7 +199,7 @@ impl Overlays for LiveOverlays<'_> {
                 egui::Id::unique(("nav-buttons", self.chart_id)),
                 // Above the event markers, so neither covers the other.
                 plot.with_max_y(plot.bottom() - events::strip_height(markers)),
-                tables,
+                written.tables,
                 &layout.style,
                 self.chart_hovered,
             )
@@ -225,6 +229,13 @@ impl Overlays for LiveOverlays<'_> {
         );
         self.overlay_action = card.action;
         self.on_overlay_card = card.on_card;
+        // Under the status line, the legend and the compared markets, which share its corner.
+        if let Some(tag) = self.pick_tag.take() {
+            let readouts = written.readouts_bottom;
+            let top = readouts.max(card.bottom.unwrap_or(readouts));
+            let free = plot.with_min_y(top.min(plot.bottom()));
+            tag.paint(&self.ui.painter().with_clip_rect(plot), free);
+        }
         // The scale menu sits where the axes meet, which a chart with no plot to draw has not got.
         if layout.main_visible
             && self.card.scale_menu

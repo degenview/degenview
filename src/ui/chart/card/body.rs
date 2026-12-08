@@ -11,7 +11,9 @@ use crate::model::chart::session_choice;
 use crate::model::chart::sync::TimeAxis;
 use crate::pine::time::bucket::seconds_of;
 use crate::service::provider_message;
+use crate::ui::chart::time_tag;
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::cmc::LatestReading;
 
 /// What one call to [`ChartCard::body`] draws and reports on.
@@ -673,6 +675,7 @@ impl ChartCard {
             response: &response,
             card: self,
             replay,
+            pick_tag: None,
             chart_id,
             chart_hovered,
             pane_actions: Vec::new(),
@@ -786,32 +789,29 @@ impl ChartCard {
         plot: Rect,
         time_of: &dyn Fn(usize) -> i64,
         view: &View,
+        grid: Grid,
         replay: &mut ReplayChartFrame,
-    ) {
+    ) -> Option<overlay::PickTag> {
         if self.pick_kind == overlay::PickKind::LogsRange {
-            self.handle_range_pick(ui, response, painter, plot, time_of, view, replay);
-            return;
+            return self
+                .handle_range_pick(ui, response, painter, plot, time_of, view, grid, replay);
         }
-        let Some(position) = response.hover_pos().filter(|point| plot.contains(*point)) else {
-            return;
-        };
+        let position = response.hover_pos().filter(|point| plot.contains(*point))?;
         let slots = view.slots(plot);
-        let Some(index) = overlay::candle_at(position.x, &slots, view.start, view.end) else {
-            return;
-        };
+        let index = overlay::candle_at(position.x, &slots, view.start, view.end)?;
         let open_time = time_of(index);
-        let x = slots.centre(index as f64);
-        overlay::paint_selection(
+        let tag = overlay::paint_selection(
             painter,
             self.below_header(plot),
-            x,
-            open_time,
+            slots.centre(index as f64),
+            time_tag::text(open_time, self.timeframe, grid),
             self.pick_kind,
         );
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         if response.clicked() {
             replay.picked_ms = Some(open_time);
         }
+        Some(tag)
     }
 }
 

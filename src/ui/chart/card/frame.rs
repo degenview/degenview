@@ -122,6 +122,14 @@ pub(super) struct PaneSlot<'a> {
     pub tables: &'a [Rect],
 }
 
+/// Where the frame wrote on the plot, which what is added last keeps clear of.
+pub(super) struct Written<'a> {
+    /// Where the scripts' tables stand.
+    pub tables: &'a [Rect],
+    /// How far down the status line and the legend reach.
+    pub readouts_bottom: f32,
+}
+
 /// What the live chart adds to a frame, in the places it adds it.
 pub(super) trait Overlays {
     /// After the drawings: the selection toolbar and the drawing menu.
@@ -161,8 +169,7 @@ pub(super) trait Overlays {
     /// The tooltip a script gave the label or table cell under the pointer.
     fn pine_tooltip(&mut self, _target: &HoverTarget) {}
 
-    /// Last, over the whole plot: alert lines, trading markers, the navigation pill. `tables` are
-    /// where the scripts' tables stand on the plot.
+    /// Last, over the whole plot: alert lines, trading markers, the navigation pill.
     fn finish(
         &mut self,
         _data: &FrameData,
@@ -170,7 +177,7 @@ pub(super) trait Overlays {
         _view: &View,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
-        _tables: &[Rect],
+        _written: Written,
     ) {
     }
 }
@@ -940,7 +947,17 @@ impl ChartCard {
         }
 
         if main_visible {
-            overlays.finish(data, layout, view, &overlay_frame, &event_markers, &tables);
+            overlays.finish(
+                data,
+                layout,
+                view,
+                &overlay_frame,
+                &event_markers,
+                Written {
+                    tables: &tables,
+                    readouts_bottom: status_bottom,
+                },
+            );
         }
     }
 }

@@ -6,7 +6,9 @@
 //! nothing to point at: no crosshair, selection, hover, drag, button or tooltip.
 
 use super::events::Placed as PlacedEvent;
-use super::frame::{Decor, FrameData, FrameLayout, Overlays, Placed, split_forced_overlays};
+use super::frame::{
+    Decor, FrameData, FrameLayout, Overlays, Placed, Written, split_forced_overlays,
+};
 use super::overlays::OverlayFrame;
 use super::*;
 use crate::i18n::tr;
@@ -154,7 +156,7 @@ impl Overlays for SnapshotOverlays<'_> {
         view: &View,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
-        _tables: &[Rect],
+        _written: Written,
     ) {
         let painter = self.painter.with_clip_rect(layout.plot);
         lines::paint(
