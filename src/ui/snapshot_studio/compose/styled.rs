@@ -180,7 +180,7 @@ pub fn paint_header(
             "{} · {}",
             chart
                 .source()
-                .chart_feed_label(chart.timeframe(), chart.session())
+                .chart_feed_label(chart.symbol(), chart.timeframe(), chart.session())
                 .to_uppercase(),
             chart.timeframe().label()
         ),

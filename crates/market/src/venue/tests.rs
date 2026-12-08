@@ -211,6 +211,10 @@ fn every_venue_has_prices_for_a_watchlist_but_coinmarketcap() {
 #[test]
 fn only_polymarket_ranks_its_busiest_markets() {
     assert_eq!(having(|venue| venue.trending().is_some()), [Polymarket]);
+    assert_eq!(
+        having(|venue| venue.option_chains().is_some()),
+        [Alpaca, Yahoo]
+    );
 }
 
 #[test]

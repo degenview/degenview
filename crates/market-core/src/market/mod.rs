@@ -18,6 +18,7 @@ pub(crate) mod listing;
 pub mod live;
 pub mod natives;
 pub mod oanda;
+pub mod option;
 pub(crate) mod pm_series;
 pub mod quote;
 pub mod samples;

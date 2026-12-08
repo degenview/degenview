@@ -22863,6 +22863,84 @@ msgstr "Tu biblioteca de Pine guardada."
 msgid "Your strategy"
 msgstr "Tu estrategia"
 
+msgid "Back to stocks"
+msgstr "Volver a las acciones"
+
+msgid "Bid / ask"
+msgstr "Bid / Ask"
+
+msgid "Calls"
+msgstr "Calls"
+
+msgid "Expires"
+msgstr "Vence"
+
+msgid "Expiry date"
+msgstr "Fecha de vencimiento"
+
+msgid "Filter strikes of {symbol}"
+msgstr "Filtrar precios de ejercicio de {symbol}"
+
+msgid "Implied volatility"
+msgstr "Volatilidad implícita"
+
+msgid "No contract expires on this date."
+msgstr "Ningún contrato vence en esta fecha."
+
+msgid "No options for {symbol}"
+msgstr "No hay opciones de {symbol}"
+
+msgid "No strike starts with “{query}”."
+msgstr "Ningún precio de ejercicio empieza por «{query}»."
+
+msgid "Puts"
+msgstr "Puts"
+
+msgid "Search a US stock or ETF for its options"
+msgstr "Busca una acción o ETF de EE. UU. para ver sus opciones"
+
+msgid "Show options"
+msgstr "Mostrar opciones"
+
+msgid "Yahoo Finance lists no options on it."
+msgstr "Yahoo Finance no ofrece opciones sobre este valor."
+
+msgctxt "market kind"
+msgid "Option"
+msgstr "Opción"
+
+msgctxt "option chain column"
+msgid "Ask"
+msgstr "Ask"
+
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "Bid"
+
+msgctxt "option chain column"
+msgid "IV"
+msgstr "VI"
+
+msgctxt "option chain column"
+msgid "Last"
+msgstr "Último"
+
+msgctxt "option chain column"
+msgid "Open int."
+msgstr "Int. abierto"
+
+msgctxt "option chain column"
+msgid "Strike"
+msgstr "Ejercicio"
+
+msgctxt "option chain column"
+msgid "Volume"
+msgstr "Volumen"
+
+msgctxt "symbol picker tab"
+msgid "Options"
+msgstr "Opciones"
+
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "La noche procede de Blue Ocean, un mercado nocturno."
 

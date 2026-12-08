@@ -307,7 +307,11 @@ fn header(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
         &format!(
             "{} · {}",
             state.draft.asset().name,
-            state.draft.asset().source().display_name()
+            state
+                .draft
+                .asset()
+                .source()
+                .name_beside(&state.draft.asset().instrument.symbol)
         ),
         size::SUBHEADLINE + 1.0,
         kit::REGULAR,

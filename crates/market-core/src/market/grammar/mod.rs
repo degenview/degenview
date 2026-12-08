@@ -87,9 +87,9 @@ pub trait SymbolGrammar: Sync {
         false
     }
 
-    /// The coin a market trades in multiples of, when its name says so (Hyperliquid's `kPEPE`
-    /// is 1,000 PEPE). The market keeps its own name; the coin's name and artwork are the
-    /// coin's.
+    /// The asset whose name and artwork stand for a market that is not that asset itself, when
+    /// the market's name says so: the coin Hyperliquid's `kPEPE` is 1,000 of, the share an option
+    /// is on. The market keeps its own name.
     fn multiple_of(&self, _id: &str) -> Option<String> {
         None
     }

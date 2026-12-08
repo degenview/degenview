@@ -105,7 +105,7 @@ fn recent(ui: &mut Ui, input: &EmptyStateInput, frame: &mut Frame) {
                     canonical_symbol: &market.full_symbol,
                     source: market.source,
                     title: &market.symbol,
-                    subtitle: Some(market.source.display_name()),
+                    subtitle: Some(market.source.name_beside(&market.full_symbol)),
                     badged: true,
                 },
                 frame,

@@ -553,7 +553,7 @@ impl ChartCard {
             tr!(
                 "{title} {source} chart",
                 title = self.display_title(symbol, source),
-                source = source.display_name()
+                source = source.name_beside(symbol)
             ),
         );
         let rect = response.rect;

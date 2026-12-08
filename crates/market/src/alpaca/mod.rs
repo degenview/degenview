@@ -1,13 +1,14 @@
-//! Alpaca's market data API for US stocks: bars, and the account's asset list for search. Both
-//! need the saved keys.
+//! Alpaca's market data API for US stocks and their options: bars, chains, and the account's
+//! asset list for search. All need the saved keys.
 //!
 //! Its concerns are beside this file: `klines` (bars, and the SIP delay that decides which
 //! requests are worth making), `catalog` (the asset list and the search over it), `wire` (the
-//! saved keys and what the statuses of each kind of request mean) and `quotes` (watchlist
-//! prices).
+//! saved keys and what the statuses of each kind of request mean), `options` (chains) and `quotes`
+//! (watchlist prices).
 
 mod catalog;
 mod klines;
+mod options;
 mod quotes;
 #[cfg(test)]
 mod tests;
@@ -22,6 +23,7 @@ use super::ports::http::{Http, Pace};
 use super::venue::Venue;
 use super::venue::candles::Candles;
 use super::venue::info::{Caching, VenueInfo};
+use super::venue::options::OptionChains;
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use degenview_market_core::{DataSource, Listing};
@@ -40,6 +42,8 @@ pub struct Alpaca {
     /// What the delayed tape last said of each symbol, so that it is not asked on every quote
     /// round.
     extended: Mutex<HashMap<String, quotes::HeldExtended>>,
+    /// The option contracts of the stocks whose chains were opened lately.
+    contracts: Mutex<options::HeldContracts>,
 }
 
 impl Alpaca {
@@ -56,6 +60,7 @@ impl Alpaca {
                 context,
             ),
             extended: Mutex::default(),
+            contracts: Mutex::default(),
         }
     }
 }
@@ -81,6 +86,10 @@ impl Venue for Alpaca {
     }
 
     fn quotes(&self) -> Option<&dyn QuoteSource> {
+        Some(self)
+    }
+
+    fn option_chains(&self) -> Option<&dyn OptionChains> {
         Some(self)
     }
 }

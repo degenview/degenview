@@ -14,11 +14,10 @@ use eframe::egui;
 impl ChartWorkspace {
     /// Opens the picker searching for the focused chart's market (nothing with no chart).
     pub(in crate::workspace) fn open_symbol_picker(&mut self) {
-        let current = self
-            .focused_market_chart()
-            .map(super::Chart::picker_query)
-            .unwrap_or_default();
-        self.symbol_picker.open(&current);
+        let chart = self.focused_market_chart();
+        let current = chart.map(super::Chart::picker_query).unwrap_or_default();
+        let source = chart.map(|chart| chart.source);
+        self.symbol_picker.open(&current, source);
     }
 
     /// Opens the picker to add a chart (the new-tab page's search).

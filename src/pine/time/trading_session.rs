@@ -154,12 +154,12 @@ impl MarketSessions {
         }
     }
 
-    /// The sessions of a `syminfo.type`: `"stock"` is a US stock and `"index"` a US index, which
-    /// has no extended hours; anything else is taken to trade all day on UTC like the crypto the
-    /// app mostly lists.
+    /// The sessions of a `syminfo.type`: `"stock"` is a US stock, `"index"` a US index and
+    /// `"option"` an option on a US stock, neither of which has extended hours; anything else is
+    /// taken to trade all day on UTC like the crypto the app mostly lists.
     pub fn for_kind(kind: &str) -> Self {
         let parse = |text: &str| TradingSession::parse(text).expect("a constant session parses");
-        if matches!(kind, "stock" | "index") {
+        if matches!(kind, "stock" | "index" | "option") {
             let extended = kind == "stock";
             Self {
                 zone: "America/New_York",
@@ -287,6 +287,17 @@ mod tests {
         assert!(weekdays.contains(&at(10, 0, 6)), "Friday");
         assert!(!weekdays.contains(&at(10, 0, 1)), "Sunday is 1");
         assert!(!weekdays.contains(&at(10, 0, 7)), "Saturday");
+    }
+
+    #[test]
+    fn an_option_keeps_new_yorks_regular_hours_and_no_others() {
+        let option = MarketSessions::for_kind("option");
+        assert_eq!(option.zone(), "America/New_York");
+        // Monday 2026-12-07 at 10:00 and 17:00 New York.
+        let day = 20_794 * 86_400_000;
+        assert!(option.is_regular(day + 15 * 3_600_000));
+        assert!(!option.is_regular(day + 22 * 3_600_000));
+        assert!(!option.is_postmarket(day + 22 * 3_600_000));
     }
 
     #[test]

@@ -36,7 +36,7 @@ impl ChartWorkspace {
             let quote = if chart.shown_session.is_regular()
                 && chart
                     .source
-                    .bars_are_real_time(timeframe, chart.shown_session)
+                    .bars_are_real_time(&chart.symbol, timeframe, chart.shown_session)
             {
                 chart.candles.last().and_then(|candle| {
                     paper_quote(
