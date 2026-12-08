@@ -23,7 +23,6 @@ use crate::pine::time::bucket::seconds_of;
 use crate::store::Store;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::DataSource;
-use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::{Kline, Timeframe};
 use std::collections::HashMap;
 
@@ -561,20 +560,13 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
         .split_once(':')
         .map(|(_, symbol)| symbol)
         .unwrap_or(symbol_key);
-    let source = source_of(symbol_key);
+    let market = source_of(symbol_key).map_or_else(SymbolInfo::default, |source| {
+        SymbolInfo::of_market(source, ticker)
+    });
     SymbolInfo {
         ticker: ticker.to_owned(),
         ticker_id: symbol_key.to_owned(),
-        currency: source.map_or_else(|| "USD".to_owned(), |source| source.price_currency(ticker)),
-        kind: source
-            .map_or("crypto", |source| source.syminfo_kind(ticker))
-            .to_owned(),
-        base_currency: None,
-        grid: source.map_or(Grid::Utc, |source| source.market_grid(ticker)),
-        data_delay_ms: source
-            .and_then(|source| source.data_delay(ticker))
-            .map_or(0, |delay| delay.as_millis() as i64),
-        ..SymbolInfo::default()
+        ..market
     }
 }
 
@@ -582,6 +574,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
 mod tests {
     use super::*;
     use crate::model::alert::pine::PineAlertState;
+    use degenview_market_core::market::bucket::Grid;
 
     fn bars() -> Vec<Kline> {
         (0..5)

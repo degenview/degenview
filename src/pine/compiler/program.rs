@@ -196,7 +196,7 @@ impl BarPhase {
 }
 
 /// Symbol facts a script can read through `syminfo.*`.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SymbolInfo {
     pub ticker: String,
     pub ticker_id: String,
@@ -213,9 +213,36 @@ pub struct SymbolInfo {
     /// How late the market's prices are published, 0 where they are current: the newest bar is
     /// still filling this long after the clock passed its close.
     pub data_delay_ms: i64,
+    /// The smallest step between two prices, where the market says one (`syminfo.mintick`).
+    pub min_tick: Option<f64>,
+    /// Whether a strategy may simulate orders on it.
+    pub simulates_orders: bool,
+    /// Whether its values can have been published after the times they describe.
+    pub point_in_time: bool,
+    /// The trading hours are the grid's alone, whatever the kind says: a user's own series.
+    pub hours_follow_grid: bool,
 }
 
 impl SymbolInfo {
+    /// The facts of `symbol` at `source`, on a chart of plain candles.
+    pub fn of_market(source: degenview_market_core::DataSource, symbol: &str) -> Self {
+        Self {
+            ticker: symbol.to_owned(),
+            ticker_id: format!("{}:{}", source.watchlist_slug(), symbol),
+            currency: source.price_currency(symbol),
+            kind: source.syminfo_kind(symbol).to_owned(),
+            grid: source.market_grid(symbol),
+            data_delay_ms: source
+                .data_delay(symbol)
+                .map_or(0, |delay| delay.as_millis() as i64),
+            min_tick: source.min_tick(symbol),
+            simulates_orders: source.simulates_orders(symbol),
+            point_in_time: source.is_point_in_time(symbol),
+            hours_follow_grid: source == degenview_market_core::DataSource::Custom,
+            ..Self::default()
+        }
+    }
+
     /// Where the market cuts the chart's bars; `None` for a price-based chart.
     pub fn bar_grid(&self) -> Option<degenview_market_core::market::bucket::Grid> {
         // A price-based chart's bars are not the market's: its calendar says nothing of them.
@@ -240,6 +267,10 @@ impl Default for SymbolInfo {
             chart: crate::model::ChartKind::Standard,
             grid: degenview_market_core::market::bucket::Grid::Utc,
             data_delay_ms: 0,
+            min_tick: None,
+            simulates_orders: true,
+            point_in_time: false,
+            hours_follow_grid: false,
         }
     }
 }

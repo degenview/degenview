@@ -383,6 +383,11 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
         resolve_symbol(plain).map_or(Grid::Utc, |(source, symbol)| source.market_grid(&symbol))
     }
 
+    fn point_in_time(&self, symbol: &str) -> bool {
+        let (plain, _) = ticker::split(symbol);
+        resolve_symbol(plain).is_some_and(|(source, symbol)| source.is_point_in_time(&symbol))
+    }
+
     fn data_delay_ms(&self, symbol: &str) -> i64 {
         let (plain, _) = ticker::split(symbol);
         resolve_symbol(plain)

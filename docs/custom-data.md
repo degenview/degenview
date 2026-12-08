@@ -134,6 +134,23 @@ newest value is older than that allows, by the same rule the watchlist uses
 Not covered: a requested series that had nothing at all when a script first ran fills in on live
 bars only, until the script is run again.
 
+## Scripts
+
+A script on a series and `request.security("CUSTOM:CODE", …)` read the same bars a chart draws.
+`pine::compiler::program::SymbolInfo::of_market` is the one place a market's facts are gathered for
+a script, on a chart and in an alert.
+
+- `syminfo.type` follows what the series measures (`index`, `economic`, `fund`, else `custom`);
+  `syminfo.currency` is empty for bare numbers; `syminfo.mintick` is the declared step, else the
+  last declared decimal place, else worked out from the bars.
+- Trading hours and `syminfo.timezone` follow the series' calendar and time zone, never its type.
+- A strategy runs on a series only where its values are prices: classed **Price** or **Index**, or
+  left as **Other** with observations that are prices (candles, trades, ticks, quotes). Elsewhere it
+  stops with `PINE4045`. Any script, strategies included, may read any series.
+- `barmerge.lookahead_on` is ignored for a series whose values are published after the times they
+  describe (a publication-time column or a fixed lag), and the Pine Logs say so once. Looking ahead
+  there would hand a bar a figure nobody had yet.
+
 ## Settings ▸ Data Sources
 
 `ui::settings::data_sources` draws, `host::custom` acts, `model::custom::Draft` holds a source

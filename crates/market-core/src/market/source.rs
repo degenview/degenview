@@ -366,6 +366,27 @@ impl DataSource {
         }
     }
 
+    /// Whether a strategy may simulate orders on `symbol`. A user's series of figures that are no
+    /// price (a sentiment score, a funding rate) can be read by a script and never traded on.
+    pub fn simulates_orders(self, symbol: &str) -> bool {
+        self != Self::Custom || custom::find(symbol).is_some_and(|market| market.simulates_orders)
+    }
+
+    /// Whether a value of `symbol` can have been published after the time it describes, so reading
+    /// it any earlier than that would be reading the future.
+    pub fn is_point_in_time(self, symbol: &str) -> bool {
+        self == Self::Custom && custom::find(symbol).is_some_and(|market| market.point_in_time)
+    }
+
+    /// The smallest step between two prices of `symbol`, where the market says one; scripts
+    /// otherwise work it out from the bars.
+    pub fn min_tick(self, symbol: &str) -> Option<f64> {
+        (self == Self::Custom)
+            .then(|| custom::find(symbol))
+            .flatten()
+            .and_then(|market| market.min_tick)
+    }
+
     /// Whether this source's data is drawn as a line rather than candles.
     pub fn is_line_chart(self) -> bool {
         self.is_prediction_market() || matches!(self, Self::CoinMarketCap)

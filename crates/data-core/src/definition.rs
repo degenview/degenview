@@ -267,7 +267,26 @@ impl SymbolDefinition {
                 && matches!(self.kind, DataKind::Candles | DataKind::Trades),
             stale_after_secs: self.stale_after_secs(),
             holds_value: self.kind != DataKind::Candles,
+            simulates_orders: self.simulates_orders(),
+            point_in_time: self.availability.is_point_in_time(),
+            min_tick: self.tick(),
         }
+    }
+
+    /// Whether a strategy may simulate orders on it: where it is classed as a price, or, with
+    /// nothing said of it, where its observations are prices by their kind.
+    pub fn simulates_orders(&self) -> bool {
+        match self.class {
+            Classification::Other => self.kind != DataKind::Values,
+            class => class.is_price(),
+        }
+    }
+
+    /// The smallest step between two values: the one declared, else the last decimal place.
+    fn tick(&self) -> Option<f64> {
+        self.min_tick
+            .filter(|tick| tick.is_finite() && *tick > 0.0)
+            .or_else(|| self.decimals.map(|places| 10f64.powi(-i32::from(places))))
     }
 
     /// Where its bars are cut. An unknown time zone cuts on UTC; [`Self::problems`] reports it.
@@ -340,6 +359,43 @@ mod tests {
         definition.fields.push(definition.fields[0].clone());
         definition.availability = Availability::Lag { ms: -1 };
         assert_eq!(definition.problems().len(), 6);
+    }
+
+    #[test]
+    fn orders_are_simulated_on_prices_only() {
+        let of = |kind, class| {
+            let mut definition =
+                SymbolDefinition::new(SymbolCode::parse("S").unwrap(), "source", kind);
+            definition.class = class;
+            definition.market().simulates_orders
+        };
+        // With nothing said of what it measures, the kind of observation decides.
+        for kind in [
+            DataKind::Candles,
+            DataKind::Trades,
+            DataKind::Ticks,
+            DataKind::Quotes,
+        ] {
+            assert!(of(kind, Classification::Other), "{kind:?}");
+        }
+        assert!(!of(DataKind::Values, Classification::Other));
+        assert!(of(DataKind::Values, Classification::Price));
+        assert!(of(DataKind::Values, Classification::Index));
+        assert!(!of(DataKind::Candles, Classification::Sentiment));
+        assert!(!of(DataKind::Ticks, Classification::Rate));
+    }
+
+    #[test]
+    fn the_smallest_step_is_declared_or_the_last_decimal_place() {
+        let mut definition = values();
+        assert_eq!(definition.market().min_tick, None);
+        definition.decimals = Some(2);
+        assert_eq!(definition.market().min_tick, Some(0.01));
+        definition.min_tick = Some(0.25);
+        assert_eq!(definition.market().min_tick, Some(0.25));
+        assert!(!definition.market().point_in_time);
+        definition.availability = Availability::Published;
+        assert!(definition.market().point_in_time);
     }
 
     #[test]

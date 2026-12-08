@@ -19,7 +19,7 @@ use super::support::{ChartSpan, MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
 use super::types::{BarFlags, RuntimeContext};
 use super::value::{RefKind, RuntimeValue};
 use crate::pine::builtins::array;
-use crate::pine::logs::LogRequest;
+use crate::pine::logs::{LogLevel, LogRequest};
 use crate::pine::syntax::ast::{Argument, Expression, Statement};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::time;
@@ -591,6 +591,32 @@ impl Session {
             .map_or(0, |provider| provider.data_delay_ms(symbol))
     }
 
+    /// Whether `symbol`'s values are published after the times they describe, where looking ahead
+    /// would hand a bar a figure nobody had yet. Says so in the Pine Logs, once a run.
+    fn published_later(&mut self, symbol: &str, range: SourceRange) -> bool {
+        let later = if self.is_chart_series(symbol) {
+            self.symbol.point_in_time
+        } else {
+            self.security_data
+                .as_ref()
+                .is_some_and(|provider| provider.point_in_time(symbol))
+        };
+        if later && !self.lookahead_warned {
+            self.lookahead_warned = true;
+            let named = if symbol.is_empty() {
+                &self.symbol.ticker_id
+            } else {
+                symbol
+            };
+            let message = format!(
+                "barmerge.lookahead_on is ignored for {named}: its values are published after the \
+                 times they describe."
+            );
+            self.logs.record(LogLevel::Warning, message, None, range);
+        }
+        later
+    }
+
     /// Where `symbol`'s market cuts its buckets: the chart's own, or the provider's say for another.
     fn series_grid(&self, symbol: &str) -> Grid {
         if self.is_chart_series(symbol) {
@@ -692,6 +718,9 @@ impl Session {
         };
         let grid = self.series_grid(&symbol_name);
         let data_delay_ms = self.series_delay_ms(&symbol_name);
+        let asked_ahead = values.get("lookahead").and_then(RuntimeValue::text_value)
+            == Some("barmerge.lookahead_on");
+        let lookahead_on = asked_ahead && !self.published_later(&symbol_name, range);
         Ok(Some(SecurityRequest {
             symbol: if is_chart_symbol {
                 String::new()
@@ -700,8 +729,7 @@ impl Session {
             },
             interval,
             expression,
-            lookahead_on: values.get("lookahead").and_then(RuntimeValue::text_value)
-                == Some("barmerge.lookahead_on"),
+            lookahead_on,
             gaps_on: values.get("gaps").and_then(RuntimeValue::text_value)
                 == Some("barmerge.gaps_on"),
             recent_bars,

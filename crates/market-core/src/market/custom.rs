@@ -27,6 +27,12 @@ pub struct CustomMarket {
     /// Whether a value stands until the next one (figures, ticks, trades), rather than being of
     /// its own bar only.
     pub holds_value: bool,
+    /// Whether its values are prices a strategy may simulate orders on.
+    pub simulates_orders: bool,
+    /// Whether a value can have been published after the time it describes.
+    pub point_in_time: bool,
+    /// The smallest step between two of its values, where it says one.
+    pub min_tick: Option<f64>,
 }
 
 impl Default for CustomMarket {
@@ -39,6 +45,9 @@ impl Default for CustomMarket {
             has_volume: false,
             stale_after_secs: None,
             holds_value: false,
+            simulates_orders: false,
+            point_in_time: false,
+            min_tick: None,
         }
     }
 }
