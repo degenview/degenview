@@ -65,7 +65,9 @@ pub(super) struct Chart {
     pub(super) error: Option<ProviderError>,
     pub(super) last_fetch: Instant,
     /// The version of the user's series the last read was of (`service::custom::changes`).
-    data_version: u64,
+    data_version: crate::service::custom::changes::Version,
+    /// The `restated` of the version `candles` were read at.
+    candles_restated: u64,
     pub(super) inbox: Option<Receiver<Result<Fetched, ProviderError>>>,
     /// What is known of the history behind the oldest candle, and the request for it, if any.
     pub(super) older: OlderHistory,
@@ -175,7 +177,8 @@ impl Chart {
             loading: false,
             error: None,
             last_fetch: Instant::now(),
-            data_version: 0,
+            data_version: Default::default(),
+            candles_restated: 0,
             inbox: None,
             older: OlderHistory::default(),
             older_inbox: None,
@@ -419,7 +422,7 @@ impl Chart {
         let source = self.source;
         let count = market::history::refresh_count(source, self.candles.len(), CANDLE_LIMIT);
         // Noted before the read, so that what arrives during it is read again.
-        self.data_version = crate::service::custom::changes::version(&symbol).any;
+        self.data_version = crate::service::custom::changes::version(&symbol);
         self.chart
             .set_market_volume(source.provides_volume(&symbol, timeframe));
         if let Some(values) = source.series_of_values(&symbol) {
@@ -558,10 +561,16 @@ impl Chart {
         self.chart.set_stale(stale);
     }
 
+    /// How often the market's past had been rewritten when the candles held were read: what was
+    /// computed from earlier candles of it no longer holds once this grows.
+    pub fn candles_restated(&self) -> u64 {
+        self.candles_restated
+    }
+
     /// Whether the user's series on the chart changed since it was last read.
     fn has_news(&self) -> bool {
         self.source.restates_history()
-            && crate::service::custom::changes::version(&self.symbol).any != self.data_version
+            && crate::service::custom::changes::version(&self.symbol).any != self.data_version.any
     }
 
     /// Forgets what was learnt of the history behind the candles: they are another market's or
@@ -735,6 +744,7 @@ impl Chart {
                     self.reset_history();
                 }
                 self.candles = refreshed.candles;
+                self.candles_restated = self.data_version.restated;
                 if !self.pm_series.is_empty() {
                     self.chart
                         .set_series(SeriesLine::build(&self.pm_series, fetched.series));

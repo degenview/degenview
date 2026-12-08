@@ -465,6 +465,7 @@ impl ChartWorkspace {
                         .to_owned(),
                     bars,
                     run,
+                    restated: chart.candles_restated(),
                     instances: chart.chart.pine_instances().to_vec(),
                 }
             })
