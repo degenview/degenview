@@ -333,7 +333,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   is on every plan, 15 minutes late with derived quotes; OPRA needs a paid plan and an agreement,
   and the app does not know the plan, so it is never asked for. Contracts adjusted to something
   other than 100 shares are left out. Bars are `v1beta1/options/bars`, every length Alpaca serves a
-  share, from February 2024, held to the free plan's delay as SIP bars are (`Series`).
+  share, from February 2024, held to the free plan's delay as SIP bars are (`Series`). Checked live
+  2026-12-08: the indicative feed carries implied volatility for only some contracts (none for
+  BRK.B or a same-day expiry), and a stock it does not know is a 422.
 - **Binance, Bybit and Bitget have two markets under one source.** `BTCUSDT` is the spot pair, `BTCUSDT.P`
   its linear perpetual (USDⓈ-M on Binance, USDT-margined on Bitget). The suffix is read only by
   `degenview_market_core::market::grammar::perpetual` and `InstrumentId::market()`; a `Listing` (source and market) decides candle lengths, live feeds,

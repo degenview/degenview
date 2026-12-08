@@ -10,7 +10,7 @@
 //! agreement, and the app does not know the account's plan.
 
 use super::Alpaca;
-use super::wire::{ACCOUNT_STATUSES, MARKET_STATUSES};
+use super::wire::MARKET_STATUSES;
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use crate::ports::http::{Pace, Request, Retry};
 use crate::url::encode_component;
@@ -30,6 +30,13 @@ use std::sync::Arc;
 const CONTRACTS_URL: &str = "https://paper-api.alpaca.markets/v2/options/contracts";
 pub(super) const SNAPSHOTS_URL: &str = "https://data.alpaca.markets/v1beta1/options/snapshots";
 const FEED: &str = "indicative";
+/// What the statuses of the contract list mean: a 422 names a stock Alpaca does not know (measured
+/// 2026-12-08), where one it lists no options for is an empty list.
+const LIST_STATUSES: Statuses = &[
+    (401, ErrorKind::Unauthorized),
+    (403, ErrorKind::Unauthorized),
+    (422, ErrorKind::UnknownSymbol),
+];
 const DAY_MS: i64 = 86_400_000;
 /// The most contracts one page of the list holds, and snapshots one page of a chain.
 const CONTRACT_PAGE: usize = 10_000;
@@ -153,7 +160,7 @@ impl Alpaca {
         let mut url = first.clone();
         loop {
             let waits = url != first;
-            let page = self.get(&url, ACCOUNT_STATUSES, Retry::Transient, waits)?;
+            let page = self.get(&url, LIST_STATUSES, Retry::Transient, waits)?;
             let entries = page
                 .get("option_contracts")
                 .and_then(Value::as_array)
@@ -451,6 +458,14 @@ mod tests {
         let none = Alpaca::new(&bare.context()).fetch_option_chain("AAPL", None);
         assert_eq!(none.unwrap_err().kind, ErrorKind::MissingKey);
         assert!(bare.http.urls().is_empty());
+    }
+
+    #[test]
+    fn a_stock_alpaca_does_not_know_is_an_unknown_symbol() {
+        let rig = Rig::new();
+        rig.http.on_raw("/v2/options/contracts?", 422, "", &[]);
+        let none = venue(&rig).fetch_option_chain("ZZZZQ", None);
+        assert_eq!(none.unwrap_err().kind, ErrorKind::UnknownSymbol);
     }
 
     #[test]
