@@ -1,5 +1,6 @@
 //! One reading of a source's file into its series, and the writing every kind of reading shares.
 
+use degenview_data::database::DatabaseError;
 use degenview_data::decode::Format;
 use degenview_data::ingest::{Ingest, IngestError, Report};
 use degenview_data::rest::RestError;
@@ -27,6 +28,14 @@ pub enum ImportError {
     NotAFile,
     #[error(transparent)]
     Rest(#[from] RestError),
+    #[error(transparent)]
+    Database(#[from] DatabaseError),
+    /// What the database says of the query.
+    #[error("{0}")]
+    Query(String),
+    /// The database refused the sign-in.
+    #[error("{0}")]
+    SignIn(String),
     /// The server could not be asked, in words that hold no secret.
     #[error("{0}")]
     Network(String),

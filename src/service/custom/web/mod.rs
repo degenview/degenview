@@ -156,7 +156,7 @@ pub fn sample(settings: &RestSettings, secret: Option<&str>) -> Result<Vec<u8>, 
     Ok(body)
 }
 
-fn first_lines(body: &[u8]) -> Vec<String> {
+pub(super) fn first_lines(body: &[u8]) -> Vec<String> {
     let start = &body[..body.len().min(SAMPLE_LINES * SAMPLE_LINE_CHARS * 4)];
     String::from_utf8_lossy(start)
         .lines()
@@ -167,7 +167,10 @@ fn first_lines(body: &[u8]) -> Vec<String> {
 
 /// How far every one of the series has been brought: from there on none of them misses anything.
 /// `None` when one of them, a new one say, has not been brought anywhere.
-fn complete(series: &[SymbolDefinition], observations: &dyn ObservationStore) -> Option<i64> {
+pub(super) fn complete(
+    series: &[SymbolDefinition],
+    observations: &dyn ObservationStore,
+) -> Option<i64> {
     series
         .iter()
         .map(|series| observations.checkpoint(&series.code).ok().flatten())

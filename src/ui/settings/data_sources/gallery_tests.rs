@@ -1,6 +1,6 @@
 use super::sheet::Step;
 use super::*;
-use crate::model::custom::{AuthKind, Draft, PageKind};
+use crate::model::custom::{AuthKind, Draft, EngineKind, Form, PageKind};
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::settings::window::{SettingsSection, WINDOW_SIZE, page_shell};
 use crate::ui::theme::AppTheme;
@@ -108,7 +108,9 @@ fn sheet(step: Step) -> Sheet {
 /// The first step for a web API, filled in; `advanced` with its less used options open.
 fn web_sheet(advanced: bool) -> Sheet {
     let mut sheet = Sheet::web();
-    let form = sheet.web.as_mut().expect("a web sheet");
+    let Some(Form::Web(form)) = &mut sheet.form else {
+        panic!("a web sheet");
+    };
     form.url = "https://api.example.com/v1/funding?since={since}".to_owned();
     form.auth = AuthKind::Header;
     form.auth_name = "X-API-Key".to_owned();
@@ -127,7 +129,9 @@ fn web_sheet(advanced: bool) -> Sheet {
 /// The first step for a stream with its less used options open.
 fn stream_sheet() -> Sheet {
     let mut sheet = Sheet::stream();
-    let form = sheet.web.as_mut().expect("a stream sheet");
+    let Some(Form::Web(form)) = &mut sheet.form else {
+        panic!("a stream sheet");
+    };
     form.url = "ws://stream.example.com/ws".to_owned();
     form.auth = AuthKind::Message;
     form.secret.0 = "not-a-real-key".to_owned();
@@ -135,6 +139,22 @@ fn stream_sheet() -> Sheet {
     fields.send = "{\"op\":\"auth\",\"key\":\"{secret}\"}\n{\"op\":\"subscribe\"}".to_owned();
     fields.history = "https://api.example.com/v1/history?from={since_ms}".to_owned();
     sheet.advanced = true;
+    sheet
+}
+
+/// The first step for a database on a server.
+fn database_sheet() -> Sheet {
+    let mut sheet = Sheet::database();
+    let Some(Form::Database(form)) = &mut sheet.form else {
+        panic!("a database sheet");
+    };
+    form.engine = EngineKind::Postgres;
+    form.host = "db.example.com".to_owned();
+    form.database = "markets".to_owned();
+    form.user = "reader".to_owned();
+    form.password.0 = "not-a-real-password".to_owned();
+    form.query =
+        "SELECT time, price FROM trades\nWHERE time >= {since_iso}\nORDER BY time".to_owned();
     sheet
 }
 
@@ -148,9 +168,7 @@ fn web_row() -> SourceRow {
         },
         format: Format::Ndjson,
     };
-    row.refusal = Some(degenview_data::rest::RestError::RateLimited {
-        retry_after_secs: Some(60),
-    });
+    row.refusal = Some("The server asks to slow down.".to_owned());
     row
 }
 
@@ -275,6 +293,7 @@ fn views() -> Vec<(&'static str, State, Input)> {
             state(Some(web_sheet(true))),
             input(Vec::new()),
         ),
+        ("database", state(Some(database_sheet())), input(Vec::new())),
         ("push-list", state(None), input(vec![push_row()])),
         (
             "push-form",

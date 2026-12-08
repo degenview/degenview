@@ -119,6 +119,19 @@ impl Ingest {
         self
     }
 
+    /// The next document gives again everything from `from_ms` on, as a query asked again from
+    /// there does: rows of those times are counted afresh, so they are the same observations as
+    /// the first time and not further ones.
+    pub fn rewind(&mut self, from_ms: i64) {
+        for times in self
+            .routes
+            .iter_mut()
+            .filter_map(|route| route.times.as_mut())
+        {
+            times.split_off(&from_ms);
+        }
+    }
+
     pub fn report(&self) -> &Report {
         &self.report
     }

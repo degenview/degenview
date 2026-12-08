@@ -189,6 +189,10 @@ msgid "1  File"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Query"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "1  Request"
 msgstr ""
 
@@ -357,6 +361,7 @@ msgid ""
 "newest data."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "A date, used for {placeholder} until there is data."
 msgstr ""
@@ -509,6 +514,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A quarter by"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "A query of your own, asked again and again. DegenView only ever reads."
 msgstr ""
 
 #: src/service/system/entitlements.rs
@@ -865,9 +874,13 @@ msgid "Add a data source"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Add a database…"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
 msgid ""
-"Add a file, a web API, a stream or data your own programs send, and chart it "
-"like any market."
+"Add a file, a web API, a stream, a database or data your own programs send, "
+"and chart it like any market."
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -1424,6 +1437,10 @@ msgstr ""
 msgid "Allow Once"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Allow an unencrypted connection"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain connections"
 msgstr ""
@@ -1753,6 +1770,7 @@ msgstr ""
 msgid "Any time"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid ""
 "Anyone between this computer and the server can read what is sent, keys "
@@ -2463,6 +2481,10 @@ msgstr ""
 
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Best one that may only read."
 msgstr ""
 
 #: src/ui/portfolio/cards/top_performers.rs
@@ -3491,6 +3513,7 @@ msgstr ""
 msgid "Check at most every 5 seconds: type a whole number."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Check every (seconds)"
 msgstr ""
@@ -3605,6 +3628,10 @@ msgstr ""
 msgid "Choose a data file"
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid "Choose a database file"
+msgstr ""
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr ""
@@ -3642,6 +3669,7 @@ msgid "Choose at least one column of numbers."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Choose file…"
 msgstr ""
@@ -3681,6 +3709,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the column with the time."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the database file."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -5387,6 +5419,18 @@ msgstr ""
 
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database file"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database name"
 msgstr ""
 
 #: src/ui/portfolio/asset_detail.rs
@@ -7716,6 +7760,7 @@ msgstr ""
 msgid "First page number"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "First read starts at"
 msgstr ""
@@ -9470,10 +9515,12 @@ msgid ""
 "header."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Kept in the system's password storage and sent only to {server}."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Kept in the system's password storage."
 msgstr ""
@@ -9766,6 +9813,7 @@ msgstr ""
 msgid "Leave empty to decide by the size of each value."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Leave empty to keep the stored one."
 msgstr ""
@@ -12715,6 +12763,10 @@ msgstr ""
 msgid "Only if the proxy asks for a user name and password."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Only one statement can be run: remove what follows the semicolon."
+msgstr ""
+
 #: src/model/broker/ticket.rs
 msgid "Only open orders can be edited."
 msgstr ""
@@ -13307,6 +13359,7 @@ msgstr ""
 msgid "Partial: the script ran out of time during bar {bars}."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/settings/network/mod.rs
 msgid "Password"
@@ -13786,6 +13839,7 @@ msgid "Popular topics"
 msgstr ""
 
 #: src/ui/settings/data_sources/push.rs
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/mcp/server.rs
 #: src/ui/settings/network/mod.rs
 msgid "Port"
@@ -14370,6 +14424,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Quarterly candles"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Query"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -16596,6 +16654,7 @@ msgid ""
 "(localhost, 10.*, 192.168.*, 172.16-31.*, .local) never use the proxy."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/network/mod.rs
 msgid "Server"
 msgstr ""
@@ -17065,6 +17124,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Sign in to iCloud to sync"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Sign in with a password"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -18089,6 +18152,10 @@ msgstr ""
 msgid "Test message"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Test query"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Test request"
 msgstr ""
@@ -18581,6 +18648,7 @@ msgstr ""
 msgid "The colors of the code, the gutter and the editor around them."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "The columns and symbols come from the saved setup."
@@ -18641,6 +18709,14 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "The data is"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The database refused the sign-in: {error}"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The database says: {error}"
 msgstr ""
 
 #: src/model/portfolio/csv.rs
@@ -19053,6 +19129,10 @@ msgstr ""
 msgid "The port is a number from 1024 to 65535."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The port must be a number from 1 to 65535."
+msgstr ""
+
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
 msgstr ""
@@ -19132,6 +19212,24 @@ msgstr ""
 
 #: src/service/watchlist_quotes/engine.rs
 msgid "The provider returned no quote"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The query gives no rows."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"The query gives too many rows at once. Ask only for rows from {placeholder} "
+"on."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once: order them oldest first."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The query's rows cannot be read as data: {error}"
 msgstr ""
 
 #: src/ui/window/update_sheet/mod.rs
@@ -20536,6 +20634,10 @@ msgstr ""
 msgid "Tweet image"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Two columns are named {name}. Give one another name with AS."
+msgstr ""
+
 #: src/trading/confirm.rs
 #: src/ui/broker/panel.rs
 #: src/ui/fundamentals/event_popover.rs
@@ -20571,6 +20673,10 @@ msgstr ""
 msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the database and the user."
+msgstr ""
+
 #: src/host/custom/mod.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the key or password."
@@ -20582,6 +20688,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the server's name, such as db.example.com."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -20902,6 +21012,7 @@ msgstr ""
 msgid "Use YYYY-MM-DD HH:MM."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Use a saved setup…"
@@ -21018,6 +21129,7 @@ msgstr ""
 msgid "User guide for every feature"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/settings/network/mod.rs
 msgid "User name"
@@ -21786,6 +21898,11 @@ msgstr ""
 msgid "Win rate"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid ""
+"With {placeholder} only what is new is asked for. Order the rows oldest first."
+msgstr ""
+
 #: src/ui/tradingview/choose/symbols.rs
 msgid ""
 "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs "
@@ -21838,6 +21955,10 @@ msgstr ""
 msgid "Write one in the Pine Studio and it shows up here."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Write one query that starts with SELECT or WITH."
+msgstr ""
+
 #: src/pine_studio/drawer/intro.rs
 msgid "Write or edit the script; it is checked as you type."
 msgstr ""
@@ -21848,6 +21969,10 @@ msgstr ""
 
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {name} without quotes."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs

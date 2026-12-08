@@ -23,7 +23,7 @@ thiserror = "2.0.21"
 # The IANA time zone database for Pine's zone names (`pine::time::timezone`), compiled in so that
 # every platform reads the same zones. Only offsets are asked of it.
 jiff = { version = "1.0.3", default-features = false, features = ["std", "tzdb-bundle-always"] }
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled", "hooks"] }
 # The market code: the pure types of a market and the venues that supply them (docs/architecture.md).
 # Path dependencies inside this workspace only. The version is the crate's own, which never changes
 # (`publish = false`): without one, `cargo deny` counts a path dependency as a wildcard.
@@ -173,6 +173,9 @@ degenview-chart-core.workspace = true
 # published to crates.io. Its own HTTP client is off: requests go through `service::net`, which
 # follows the proxy setting.
 degenview-fundamentals = { version = "=0.1.1", default-features = false }
+tokio-postgres = { version = "0.7.18", default-features = false }
+futures-util = { version = "0.3.34", default-features = false }
+rustls-native-certs = "0.8"
 
 # Secret storage on Linux (docs/flatpak.md): the Secret Service, or the Secret portal in a Flatpak.
 [target.'cfg(target_os = "linux")'.dependencies]

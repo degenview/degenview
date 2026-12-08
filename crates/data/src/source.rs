@@ -1,6 +1,7 @@
 //! What a host keeps about where data comes from. Secrets are not part of it: a connector that
 //! needs one names it, and the host keeps it where it keeps secrets.
 
+use crate::database::DatabaseSettings;
 use crate::decode::Format;
 use crate::mapping::Mapping;
 use crate::rest::RestSettings;
@@ -32,6 +33,11 @@ pub enum Connector {
         stream: StreamSettings,
         format: Format,
     },
+    /// A database, asked a query again and again. Its rows arrive as JSON Lines.
+    Database {
+        database: DatabaseSettings,
+        format: Format,
+    },
     /// Programs on this computer send the data to the host's push API ([`crate::push`]). Such a
     /// source reads nothing: it has no mapping ([`Mapping::unused`]) and registers its own series.
     Push {
@@ -49,18 +55,20 @@ pub enum Connector {
 impl Connector {
     pub fn format(&self) -> &Format {
         match self {
-            Self::File { format, .. } | Self::Rest { format, .. } | Self::Stream { format, .. } => {
-                format
-            }
+            Self::File { format, .. }
+            | Self::Rest { format, .. }
+            | Self::Stream { format, .. }
+            | Self::Database { format, .. } => format,
             Self::Push { .. } => &Format::Ndjson,
         }
     }
 
     pub fn set_format(&mut self, next: Format) {
         match self {
-            Self::File { format, .. } | Self::Rest { format, .. } | Self::Stream { format, .. } => {
-                *format = next
-            }
+            Self::File { format, .. }
+            | Self::Rest { format, .. }
+            | Self::Stream { format, .. }
+            | Self::Database { format, .. } => *format = next,
             Self::Push { .. } => {}
         }
     }
@@ -69,7 +77,7 @@ impl Connector {
     pub fn follows(&self) -> bool {
         match self {
             Self::File { watch, .. } => *watch,
-            Self::Rest { .. } | Self::Stream { .. } => true,
+            Self::Rest { .. } | Self::Stream { .. } | Self::Database { .. } => true,
             // Senders come to the host; there is nothing for it to go and read.
             Self::Push { .. } => false,
         }
@@ -81,6 +89,7 @@ impl Connector {
             Self::File { path, .. } => path,
             Self::Rest { request, .. } => without_query(&request.url),
             Self::Stream { stream, .. } => without_query(&stream.url),
+            Self::Database { database, .. } => database.place(),
             Self::Push { .. } => "",
         }
     }
@@ -115,6 +124,13 @@ impl Connector {
                     ..
                 },
             ) => stream.url != other_stream.url || stream.rows != other_stream.rows,
+            (
+                Self::Database { database, .. },
+                Self::Database {
+                    database: other_database,
+                    ..
+                },
+            ) => database.engine != other_database.engine || database.query != other_database.query,
             (Self::Push { .. }, Self::Push { .. }) => false,
             _ => true,
         }
@@ -126,6 +142,7 @@ impl Connector {
             Self::File { .. } | Self::Push { .. } => false,
             Self::Rest { request, .. } => request.auth.needs_secret(),
             Self::Stream { stream, .. } => stream.auth.needs_secret(),
+            Self::Database { database, .. } => database.needs_secret(),
         }
     }
 
@@ -135,6 +152,7 @@ impl Connector {
             Self::File { .. } | Self::Push { .. } => return None,
             Self::Rest { request, .. } => request.origin(),
             Self::Stream { stream, .. } => stream.origin(),
+            Self::Database { database, .. } => database.origin(),
         };
         origin.filter(|_| self.needs_secret())
     }
@@ -188,6 +206,9 @@ pub struct Setup {
     /// For a stream: what is connected to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream: Option<StreamSettings>,
+    /// For a database: what is asked, without the file's path or the account's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<DatabaseSettings>,
     pub mapping: Mapping,
     #[serde(default)]
     pub aliases: BTreeMap<String, SymbolCode>,
@@ -202,11 +223,15 @@ impl Setup {
             watch: source.connector.follows(),
             request: match &source.connector {
                 Connector::Rest { request, .. } => Some(request.clone()),
-                Connector::File { .. } | Connector::Stream { .. } | Connector::Push { .. } => None,
+                _ => None,
             },
             stream: match &source.connector {
                 Connector::Stream { stream, .. } => Some(stream.clone()),
-                Connector::File { .. } | Connector::Rest { .. } | Connector::Push { .. } => None,
+                _ => None,
+            },
+            database: match &source.connector {
+                Connector::Database { database, .. } => Some(database.to_share()),
+                _ => None,
             },
             mapping: source.mapping.clone(),
             aliases: source.aliases.clone(),

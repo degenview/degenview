@@ -1,11 +1,12 @@
-//! The sheet that adds a source in three steps: the file or web request, what its columns mean,
-//! and the series it becomes. What a person does not touch is as it was found in the data.
+//! The sheet that adds a source in three steps: the file, web request or query, what its columns
+//! mean, and the series it becomes. What a person does not touch is as it was found in the data.
 
+mod database;
 mod request;
 
 use super::{Action, State, detail, words};
 use crate::i18n::{tr, tr_n};
-use crate::model::custom::{Draft, Problem, Reuse, Role, WebForm};
+use crate::model::custom::{Draft, Form, Problem, Reuse, Role, WebForm};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
 use crate::ui::settings::window::{card, row, status_message};
@@ -44,8 +45,8 @@ pub struct Sheet {
     pub step: Step,
     /// The path as typed or chosen.
     pub path: String,
-    /// The request of a web API, where the sheet adds one.
-    pub web: Option<WebForm>,
+    /// What a server or database is asked, where the sheet adds one rather than a file.
+    pub form: Option<Form>,
     pub draft: Option<Draft>,
     /// The file is being looked at, or the file panel is open.
     pub looking: bool,
@@ -57,16 +58,22 @@ pub struct Sheet {
 impl Sheet {
     /// A sheet that adds a web API.
     pub fn web() -> Self {
-        Self {
-            web: Some(WebForm::default()),
-            ..Self::default()
-        }
+        Self::asking(Form::Web(Box::default()))
     }
 
     /// A sheet that adds a stream.
     pub fn stream() -> Self {
+        Self::asking(Form::Web(Box::new(WebForm::for_stream())))
+    }
+
+    /// A sheet that adds a database.
+    pub fn database() -> Self {
+        Self::asking(Form::Database(Box::default()))
+    }
+
+    fn asking(form: Form) -> Self {
         Self {
-            web: Some(WebForm::for_stream()),
+            form: Some(form),
             ..Self::default()
         }
     }
@@ -81,11 +88,10 @@ impl Sheet {
     }
 
     /// A sheet that asks `form` and reads the answer the way `from` says.
-    pub fn reusing_web(from: From, form: WebForm) -> Self {
+    pub fn reusing_form(from: From, form: Form) -> Self {
         Self {
             from: Some(from),
-            web: Some(form),
-            ..Self::default()
+            ..Self::asking(form)
         }
     }
 
@@ -95,7 +101,7 @@ impl Sheet {
         let Some(draft) = &self.draft else {
             return false;
         };
-        match &self.web {
+        match &self.form {
             None => true,
             Some(form) => form
                 .settings()
@@ -120,10 +126,11 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
         sheet::show_escapable(ctx, Id::unique("data-source-sheet"), width, |ui| {
             ui.add_space(18.0);
             let editing = open.draft.as_ref().is_some_and(|d| d.editing.is_some());
-            let first = match &open.web {
+            let first = match &open.form {
                 None => tr!("1  File"),
-                Some(form) if form.stream.is_some() => tr!("1  Stream"),
-                Some(_) => tr!("1  Request"),
+                Some(Form::Database(_)) => tr!("1  Query"),
+                Some(form) if form.is_stream() => tr!("1  Stream"),
+                Some(Form::Web(_)) => tr!("1  Request"),
             };
             sheet::inset(ui, |ui| header(ui, open.step, editing, first));
             ui.add_space(14.0);
@@ -136,8 +143,11 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
                     sheet::inset(ui, |ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
                         match open.step {
-                            Step::File if open.web.is_some() => request::step(ui, open, actions),
-                            Step::File => file_step(ui, open, actions),
+                            Step::File => match open.form {
+                                None => file_step(ui, open, actions),
+                                Some(Form::Web(_)) => request::step(ui, open, actions),
+                                Some(Form::Database(_)) => database::step(ui, open, actions),
+                            },
                             Step::Columns => columns_step(ui, open),
                             Step::Series => series_step(ui, open),
                         }
@@ -825,7 +835,7 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
             Connector::File { .. } => tr!(
                 "Saving reads the file again from scratch: what was imported before is replaced."
             ),
-            Connector::Rest { .. } => {
+            Connector::Rest { .. } | Connector::Database { .. } => {
                 tr!("Saving asks for everything again: what was received before is replaced.")
             }
             Connector::Stream { .. } | Connector::Push { .. } => {

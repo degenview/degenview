@@ -1,5 +1,8 @@
-//! A web API or a stream being set up: the request as typed.
+//! What is asked of a server or a database being set up, as typed; and the web API and stream
+//! forms.
 
+use super::database::DatabaseForm;
+use degenview_data::database::{DatabaseError, DatabaseSettings};
 use degenview_data::decode::Format;
 use degenview_data::rest::{Auth, MIN_EVERY_SECS, Method, Pagination, RestError, RestSettings};
 use degenview_data::source::Connector;
@@ -81,8 +84,44 @@ impl PageKind {
     ];
 }
 
+/// The first step of a source that is asked for its data.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub enum WebProblem {
+pub enum Form {
+    Web(Box<WebForm>),
+    Database(Box<DatabaseForm>),
+}
+
+impl Form {
+    pub fn settings(&self) -> Result<Asked, FormProblem> {
+        match self {
+            Self::Web(form) => form.settings(),
+            Self::Database(form) => form.settings(),
+        }
+    }
+
+    /// The key or password as typed.
+    pub fn secret(&self) -> &Secret {
+        match self {
+            Self::Web(form) => &form.secret,
+            Self::Database(form) => &form.password,
+        }
+    }
+
+    pub fn is_stream(&self) -> bool {
+        matches!(self, Self::Web(form) if form.stream.is_some())
+    }
+
+    /// Whether it does more than fetch from an address, which a person should see.
+    pub fn sends_more(&self) -> bool {
+        matches!(self, Self::Web(form) if form.sends_more())
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum FormProblem {
+    Database(DatabaseError),
+    /// The port is not a port number.
+    Port,
     /// What the request itself refuses.
     Request(RestError),
     Every,
@@ -106,6 +145,7 @@ pub enum WebProblem {
 pub enum Asked {
     Api(RestSettings),
     Stream(Box<StreamSettings>),
+    Database(DatabaseSettings),
 }
 
 impl Asked {
@@ -113,6 +153,7 @@ impl Asked {
         match self {
             Self::Api(request) => request.auth.needs_secret(),
             Self::Stream(stream) => stream.auth.needs_secret(),
+            Self::Database(database) => database.needs_secret(),
         }
     }
 
@@ -121,6 +162,7 @@ impl Asked {
         match self {
             Self::Api(request) => request.origin(),
             Self::Stream(stream) => stream.origin(),
+            Self::Database(database) => database.origin(),
         }
     }
 
@@ -128,6 +170,7 @@ impl Asked {
     pub fn describes(&self, connector: &Connector) -> bool {
         match (self, connector) {
             (Self::Api(typed), Connector::Rest { request, .. }) => typed == request,
+            (Self::Database(typed), Connector::Database { database, .. }) => typed == database,
             (Self::Stream(typed), Connector::Stream { stream, .. }) => {
                 let history = |settings: &StreamSettings| {
                     settings.backfill.as_ref().map(|held| held.request.clone())
@@ -224,7 +267,18 @@ impl Default for WebForm {
     }
 }
 
-fn time_text(ms: i64) -> String {
+/// Where a first reading starts, as typed.
+pub(super) fn start(text: &str) -> Result<Option<i64>, FormProblem> {
+    match text.trim() {
+        "" => Ok(None),
+        text => TimeReader::new(TimeFormat::Iso8601, "UTC")
+            .and_then(|reader| reader.read(text))
+            .map(Some)
+            .map_err(|_| FormProblem::From),
+    }
+}
+
+pub(super) fn time_text(ms: i64) -> String {
     let Ok(at) = jiff::Timestamp::from_millisecond(ms) else {
         return String::new();
     };
@@ -359,10 +413,10 @@ impl WebForm {
                 .is_some_and(|stream| !stream.history.is_empty())
     }
 
-    fn auth(&self) -> Result<Auth, WebProblem> {
+    fn auth(&self) -> Result<Auth, FormProblem> {
         let name = self.auth_name.trim().to_owned();
         if self.auth.is_named() && name.is_empty() {
-            return Err(WebProblem::AuthName);
+            return Err(FormProblem::AuthName);
         }
         Ok(match self.auth {
             AuthKind::None => Auth::None,
@@ -374,14 +428,14 @@ impl WebForm {
         })
     }
 
-    fn pagination(&self) -> Result<Pagination, WebProblem> {
+    fn pagination(&self) -> Result<Pagination, FormProblem> {
         let param = self.page_param.trim().to_owned();
         let pointer = || {
             let pointer = self.pointer.trim();
             pointer
                 .starts_with('/')
                 .then(|| pointer.to_owned())
-                .ok_or(WebProblem::Pointer)
+                .ok_or(FormProblem::Pointer)
         };
         Ok(match self.pages {
             PageKind::None => Pagination::None,
@@ -391,7 +445,7 @@ impl WebForm {
                     .first_page
                     .trim()
                     .parse()
-                    .map_err(|_| WebProblem::FirstPage)?,
+                    .map_err(|_| FormProblem::FirstPage)?,
             },
             PageKind::Offset => Pagination::Offset { param },
             PageKind::Cursor => Pagination::Cursor {
@@ -406,13 +460,13 @@ impl WebForm {
                 Ok(minutes) if minutes > 0 => Pagination::Window {
                     span_secs: u64::from(minutes) * 60,
                 },
-                _ => return Err(WebProblem::Window),
+                _ => return Err(FormProblem::Window),
             },
         })
     }
 
     /// The request or stream as typed, or the first thing wrong with it.
-    pub fn settings(&self) -> Result<Asked, WebProblem> {
+    pub fn settings(&self) -> Result<Asked, FormProblem> {
         match &self.stream {
             Some(stream) => self
                 .stream_settings(stream)
@@ -430,22 +484,12 @@ impl WebForm {
             .collect()
     }
 
-    fn start(&self) -> Result<Option<i64>, WebProblem> {
-        match self.from.trim() {
-            "" => Ok(None),
-            text => TimeReader::new(TimeFormat::Iso8601, "UTC")
-                .and_then(|reader| reader.read(text))
-                .map(Some)
-                .map_err(|_| WebProblem::From),
-        }
-    }
-
-    fn stream_settings(&self, stream: &StreamForm) -> Result<StreamSettings, WebProblem> {
+    fn stream_settings(&self, stream: &StreamForm) -> Result<StreamSettings, FormProblem> {
         let pointer = |text: &str| {
             let text = text.trim();
             (text.is_empty() || text.starts_with('/'))
                 .then(|| text.to_owned())
-                .ok_or(WebProblem::Pointer)
+                .ok_or(FormProblem::Pointer)
         };
         let send: Vec<String> = stream
             .send
@@ -456,7 +500,7 @@ impl WebForm {
             .collect();
         let auth = self.auth()?;
         if auth == Auth::Message && !send.iter().any(|message| message.contains(SECRET)) {
-            return Err(WebProblem::SecretPlace);
+            return Err(FormProblem::SecretPlace);
         }
         let mut settings = StreamSettings {
             url: self.url.trim().to_owned(),
@@ -470,15 +514,15 @@ impl WebForm {
                 .silence_secs
                 .trim()
                 .parse()
-                .map_err(|_| WebProblem::Silence)?,
+                .map_err(|_| FormProblem::Silence)?,
             allow_plain: self.allow_http,
         };
-        settings.validate().map_err(WebProblem::Request)?;
+        settings.validate().map_err(FormProblem::Request)?;
         let history = stream.history.trim();
         if !history.is_empty() {
             let mut request = RestSettings {
                 url: history.to_owned(),
-                from_ms: self.start()?,
+                from_ms: start(&self.from)?,
                 allow_http: self.allow_http,
                 ..stream.history_kept.clone()
             };
@@ -489,7 +533,7 @@ impl WebForm {
                 auth if same => auth.clone(),
                 _ => Auth::None,
             };
-            request.validate().map_err(WebProblem::History)?;
+            request.validate().map_err(FormProblem::History)?;
             settings.backfill = Some(Backfill {
                 request,
                 format: Format::Json {
@@ -500,12 +544,12 @@ impl WebForm {
         Ok(settings)
     }
 
-    fn request(&self) -> Result<RestSettings, WebProblem> {
+    fn request(&self) -> Result<RestSettings, FormProblem> {
         let every_secs = match self.every_secs.trim().parse::<u64>() {
             Ok(seconds) if seconds >= MIN_EVERY_SECS => seconds,
-            _ => return Err(WebProblem::Every),
+            _ => return Err(FormProblem::Every),
         };
-        let from_ms = self.start()?;
+        let from_ms = start(&self.from)?;
         let settings = RestSettings {
             url: self.url.trim().to_owned(),
             method: self.method,
@@ -520,7 +564,7 @@ impl WebForm {
             from_ms,
             allow_http: self.allow_http,
         };
-        settings.validate().map_err(WebProblem::Request)?;
+        settings.validate().map_err(FormProblem::Request)?;
         Ok(settings)
     }
 }
@@ -590,7 +634,7 @@ mod tests {
         assert_eq!(settings.backfill.as_ref().unwrap().request.auth, Auth::None);
 
         form.auth = AuthKind::Message;
-        assert_eq!(form.settings(), Err(WebProblem::SecretPlace));
+        assert_eq!(form.settings(), Err(FormProblem::SecretPlace));
     }
 
     #[test]
@@ -606,7 +650,7 @@ mod tests {
         assert!(!form.allow_http && form.sends_more());
         assert_eq!(
             form.settings(),
-            Err(WebProblem::Request(RestError::PlainHttp))
+            Err(FormProblem::Request(RestError::PlainHttp))
         );
     }
 
@@ -619,20 +663,20 @@ mod tests {
             ..WebForm::default()
         };
         assert!(!format!("{form:?}").contains("s3cret"));
-        assert_eq!(form.settings(), Err(WebProblem::Every));
+        assert_eq!(form.settings(), Err(FormProblem::Every));
         form.every_secs = "5".to_owned();
         form.auth = AuthKind::Query;
-        assert_eq!(form.settings(), Err(WebProblem::AuthName));
+        assert_eq!(form.settings(), Err(FormProblem::AuthName));
         form.auth = AuthKind::None;
         form.pages = PageKind::Cursor;
         form.pointer = "next".to_owned();
-        assert_eq!(form.settings(), Err(WebProblem::Pointer));
+        assert_eq!(form.settings(), Err(FormProblem::Pointer));
         form.pages = PageKind::Window;
         assert_eq!(
             form.settings(),
-            Err(WebProblem::Request(RestError::NoStart))
+            Err(FormProblem::Request(RestError::NoStart))
         );
         form.from = "yesterday".to_owned();
-        assert_eq!(form.settings(), Err(WebProblem::From));
+        assert_eq!(form.settings(), Err(FormProblem::From));
     }
 }

@@ -435,6 +435,10 @@ msgstr "以分为单位的价格填 0.01。"
 msgid "1  File"
 msgstr "1  文件"
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Query"
+msgstr "1  查询"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "1  Request"
 msgstr "1  请求"
@@ -706,6 +710,10 @@ msgstr "正在获取预览。"
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A quarter by"
 msgstr "四分之一在"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "A query of your own, asked again and again. DegenView only ever reads."
+msgstr "您自己的查询，会反复执行。DegenView 只读取数据。"
 
 #: src/service/system/entitlements.rs
 msgid "A release build must not use iCloud's Development environment."
@@ -1009,8 +1017,12 @@ msgid "Add a data source"
 msgstr "添加数据源"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
-msgstr "添加文件、网络 API、数据流或由您自己的程序发送的数据，像任何市场一样绘制图表。"
+msgid "Add a database…"
+msgstr "添加数据库…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
+msgstr "添加文件、网络 API、数据流、数据库或您自己的程序发送的数据，像任何市场一样绘制图表。"
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
@@ -1501,6 +1513,10 @@ msgstr "允许"
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
 msgstr "允许一次"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Allow an unencrypted connection"
+msgstr "允许未加密的连接"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain connections"
@@ -2405,6 +2421,10 @@ msgstr "代码下方"
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
 msgstr "表现最佳"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Best one that may only read."
+msgstr "最好使用只有读取权限的用户。"
 
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
@@ -3373,6 +3393,10 @@ msgstr "请为买价或卖价选择一列。"
 msgid "Choose a data file"
 msgstr "选择数据文件"
 
+#: src/host/custom/mod.rs
+msgid "Choose a database file"
+msgstr "选择数据库文件"
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr "先选择一个模型"
@@ -3448,6 +3472,10 @@ msgstr "请选择“{role}”对应的列。"
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the column with the time."
 msgstr "请选择时间列。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the database file."
+msgstr "请选择数据库文件。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
@@ -4948,6 +4976,18 @@ msgstr "仪表盘"
 #: src/model/chart/kind.rs src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
 msgstr "虚线"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database"
+msgstr "数据库"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database file"
+msgstr "数据库文件"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database name"
+msgstr "数据库名称"
 
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
@@ -10462,6 +10502,22 @@ msgstr "没有值得注意的更改。"
 msgid "Older versions are not listed here."
 msgstr "此处未列出更早的版本。"
 
+#: src/host/custom/mod.rs
+msgid "The query gives no rows."
+msgstr "查询没有返回任何行。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once. Ask only for rows from {placeholder} on."
+msgstr "查询一次返回的行过多。请只查询从 {placeholder} 起的行。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once: order them oldest first."
+msgstr "查询一次返回的行过多：请按时间从旧到新排序。"
+
+#: src/host/custom/mod.rs
+msgid "The query's rows cannot be read as data: {error}"
+msgstr "查询结果无法作为数据读取：{error}"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "The release notes could not be loaded."
 msgstr "无法加载更新说明。"
@@ -11070,6 +11126,10 @@ msgstr "只支持 https 链接。"
 #: src/ui/settings/network/mod.rs
 msgid "Only if the proxy asks for a user name and password."
 msgstr "仅在代理要求用户名和密码时填写。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Only one statement can be run: remove what follows the semicolon."
+msgstr "只能执行一条语句：请删除分号之后的内容。"
 
 #: src/model/broker/ticket.rs
 msgid "Only open orders can be edited."
@@ -12433,6 +12493,10 @@ msgstr "数量精度"
 #: src/model/drawings/style.rs src/model/market/timeframe/mod.rs
 msgid "Quarterly candles"
 msgstr "季度K线"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Query"
+msgstr "查询"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Query parameter"
@@ -15675,6 +15739,10 @@ msgstr "测试环境，不涉及真实资金"
 msgid "Test message"
 msgstr "测试消息"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Test query"
+msgstr "测试查询"
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Test request"
 msgstr "测试请求"
@@ -16118,6 +16186,14 @@ msgstr "以一个大数字显示当前总额"
 msgid "The data is"
 msgstr "数据类型"
 
+#: src/host/custom/mod.rs
+msgid "The database refused the sign-in: {error}"
+msgstr "数据库拒绝登录：{error}"
+
+#: src/host/custom/mod.rs
+msgid "The database says: {error}"
+msgstr "数据库返回：{error}"
+
 #: src/model/portfolio/csv.rs
 msgid "The date header had no usable UTC offset; UTC was used."
 msgstr "日期表头没有可用的 UTC 偏移，已按 UTC 处理。"
@@ -16492,6 +16568,10 @@ msgstr "端口是 1 到 65535 之间的数字。"
 #: src/host/custom/push.rs
 msgid "The port is a number from 1024 to 65535."
 msgstr "端口为 1024 到 65535 之间的数字。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The port must be a number from 1 to 65535."
+msgstr "端口必须是 1 到 65535 之间的数字。"
 
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
@@ -17712,6 +17792,10 @@ msgstr "每根K线的成交量，绘制在图表底部。"
 msgid "Tweet image"
 msgstr "在 X 上发布图片"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Two columns are named {name}. Give one another name with AS."
+msgstr "有两列都名为 {name}。请用 AS 给其中一列改名。"
+
 #: src/trading/confirm.rs src/ui/broker/panel.rs
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs src/ui/trade/tables.rs
@@ -17730,6 +17814,10 @@ msgstr "输入代码、公司名称或交易对：BTC、AAPL、ETHUSDT。"
 msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr "输入任意周期：22m、3h、2D"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the database and the user."
+msgstr "请输入数据库和用户名。"
+
 #: src/host/custom/mod.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the key or password."
@@ -17742,6 +17830,10 @@ msgstr "请输入请求头或参数名称，或用户名。"
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "请用整数填写静默秒数。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the server's name, such as db.example.com."
+msgstr "请输入服务器名称，例如 db.example.com。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
@@ -18864,6 +18956,10 @@ msgstr "更改后稍等片刻，自动写入此布局。"
 msgid "Write one in the Pine Studio and it shows up here."
 msgstr "在 Pine Studio 中编写脚本，它就会显示在这里。"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Write one query that starts with SELECT or WITH."
+msgstr "请编写一条以 SELECT 或 WITH 开头的查询。"
+
 #: src/pine_studio/drawer/intro.rs
 msgid "Write or edit the script; it is checked as you type."
 msgstr "编写或编辑脚本；输入时会实时检查。"
@@ -18875,6 +18971,10 @@ msgstr "完整写出零"
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
 msgstr "编写你自己的脚本"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {name} without quotes."
+msgstr "{name} 请不要加引号。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Write {placeholder} in the message where the key goes."
@@ -22097,6 +22197,10 @@ msgstr "其他数值"
 msgid "Other provider"
 msgstr "其他数据源"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "With {placeholder} only what is new is asked for. Order the rows oldest first."
+msgstr "使用 {placeholder} 时只查询新数据。请按时间从旧到新排序。"
+
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
 msgstr "没有 Alpaca 密钥时，美国股票会匹配到无需密钥的 Yahoo Finance。在设置中添加 Alpaca 密钥，即可改用 Alpaca 自己的数据源绘制图表。"
 
@@ -23631,6 +23735,10 @@ msgstr "粘贴到这里。"
 #: src/ui/settings/api_keys.rs
 msgid "Open Tiingo’s API page"
 msgstr "打开 Tiingo 的 API 页面"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Sign in with a password"
+msgstr "使用密码登录"
 
 #: src/ui/settings/api_keys.rs
 msgid "Sign up for the free Basic plan."

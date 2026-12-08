@@ -5,8 +5,11 @@
 //! - `observation`: every version of every observation, keyed in reading order.
 //! - `change`: the earliest time each recent revision touched, so a reader refreshes only that.
 
+mod query;
 mod schema;
 mod values;
+
+pub use query::{QueryError, query};
 
 use degenview_data_core::{
     Change, Coverage, Observation, ObservationStore, Range, StoreError, SymbolCode, WriteOutcome,

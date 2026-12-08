@@ -25,16 +25,20 @@ pub fn applescript_string(text: &str) -> String {
 }
 
 #[cfg(any(not(any(target_os = "linux", windows)), test))]
-/// "choose file" restricted to uniform type identifiers.
+/// "choose file" restricted to uniform type identifiers; any file where none are given.
 pub fn open_script(prompt: &str, type_identifiers: &[&str]) -> String {
     let types: Vec<String> = type_identifiers
         .iter()
         .map(|identifier| applescript_string(identifier))
         .collect();
+    let of_type = if types.is_empty() {
+        String::new()
+    } else {
+        format!(" of type {{{}}}", types.join(", "))
+    };
     format!(
-        "POSIX path of (choose file with prompt {} of type {{{}}})",
-        applescript_string(prompt),
-        types.join(", ")
+        "POSIX path of (choose file with prompt {}{of_type})",
+        applescript_string(prompt)
     )
 }
 
@@ -87,6 +91,10 @@ mod panel {
             .set_title(title)
             .add_filter(filter, extensions)
             .pick_file()
+    }
+
+    pub fn any(title: &str) -> Option<PathBuf> {
+        rfd::FileDialog::new().set_title(title).pick_file()
     }
 
     pub fn folder(title: &str) -> Option<PathBuf> {
@@ -147,6 +155,18 @@ pub fn choose_data(prompt: &str) -> Result<Option<PathBuf>, String> {
     #[cfg(not(any(target_os = "linux", windows)))]
     {
         run(&open_script(prompt, &DATA_EXTENSIONS))
+    }
+}
+
+/// Asks for a database file, which may be named anything.
+pub fn choose_database(prompt: &str) -> Result<Option<PathBuf>, String> {
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        Ok(panel::any(prompt))
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    {
+        run(&open_script(prompt, &[]))
     }
 }
 

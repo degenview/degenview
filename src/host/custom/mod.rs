@@ -5,9 +5,11 @@ mod detail;
 mod push;
 
 use crate::i18n::tr;
-use crate::model::custom::{Asked, Draft, Reuse, Secret, WebForm};
+use crate::model::custom::{Asked, DatabaseForm, Draft, Form, Reuse, Secret, WebForm};
 use crate::service::custom::import::ImportError;
-use crate::service::custom::{catalog, import, library, stream, supervisor, web};
+use crate::service::custom::{
+    Refusal, catalog, database, import, library, stream, supervisor, web,
+};
 use crate::service::keychain::data_secrets::DataSecrets;
 use crate::service::system::file_dialog;
 use crate::store::Store;
@@ -15,6 +17,7 @@ use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::data_sources::{
     Action, DetailView, From, Input, Sheet, SourceRow, State, Step, words,
 };
+use degenview_data::database::DatabaseSettings;
 use degenview_data::decode::MAX_DOCUMENT_BYTES;
 use degenview_data::detect::{Detection, detect, detect_lines};
 use degenview_data::rest::RestSettings;
@@ -44,6 +47,8 @@ enum Panel {
     /// The chosen setup; `None` when none was chosen.
     Opened(Result<Option<Box<Setup>>, String>),
     Saved(Result<(), String>),
+    /// The chosen database file; `None` when none was chosen.
+    Database(Result<Option<PathBuf>, String>),
 }
 
 #[derive(Default)]
@@ -121,12 +126,8 @@ impl DataSourcesHost {
                 sheet.looking = false;
                 match opened {
                     Ok(Some(setup)) => {
-                        sheet.web = setup
-                            .request
-                            .as_ref()
-                            .map(WebForm::from_file)
-                            .or_else(|| setup.stream.as_ref().map(WebForm::from_file_stream));
-                        sheet.advanced = sheet.web.as_ref().is_some_and(WebForm::sends_more);
+                        sheet.form = form_from_file(&setup);
+                        sheet.advanced = sheet.form.as_ref().is_some_and(Form::sends_more);
                         sheet.from = Some(From {
                             setup: *setup,
                             reuse: Reuse::Copy,
@@ -137,8 +138,23 @@ impl DataSourcesHost {
                         // A file already named is read again, now with the setup. A request
                         // from a file is sent only when the person has seen it and says so.
                         let path = sheet.path.trim().to_owned();
-                        if sheet.web.is_none() && !path.is_empty() {
+                        if sheet.form.is_none() && !path.is_empty() {
                             self.look(ctx, state, Some(PathBuf::from(path)));
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(problem) => sheet.problem = Some(problem),
+                }
+            }
+            Some(Panel::Database(chosen)) => {
+                let Some(sheet) = state.sheet.as_mut() else {
+                    return;
+                };
+                sheet.looking = false;
+                match chosen {
+                    Ok(Some(path)) => {
+                        if let Some(Form::Database(form)) = &mut sheet.form {
+                            form.path = path.to_string_lossy().into_owned();
                         }
                     }
                     Ok(None) => {}
@@ -170,6 +186,10 @@ impl DataSourcesHost {
                 self.choose_setup(ctx, state);
                 Ok(())
             }
+            Action::ChooseDatabase => {
+                self.choose_database(ctx, state);
+                Ok(())
+            }
             Action::Edit(id) => {
                 self.reopen(ctx, store, state, &id, Reuse::Edit);
                 Ok(())
@@ -186,8 +206,8 @@ impl DataSourcesHost {
                 let sheet = state.sheet.as_ref();
                 let from = sheet.and_then(|sheet| sheet.from.as_ref());
                 let secret = sheet
-                    .and_then(|sheet| sheet.web.as_ref())
-                    .map(|form| form.secret.clone())
+                    .and_then(|sheet| sheet.form.as_ref())
+                    .map(|form| form.secret().clone())
                     .unwrap_or_default();
                 if let Err(problem) = save(store, &draft, from, &secret)
                     && let Some(sheet) = state.sheet.as_mut()
@@ -252,9 +272,14 @@ impl DataSourcesHost {
         };
         let sheet = match &connector {
             Connector::File { path, .. } => Sheet::reusing(from, path.clone()),
-            Connector::Rest { request, .. } => Sheet::reusing_web(from, WebForm::of(request)),
+            Connector::Rest { request, .. } => {
+                Sheet::reusing_form(from, Form::Web(Box::new(WebForm::of(request))))
+            }
             Connector::Stream { stream, .. } => {
-                Sheet::reusing_web(from, WebForm::of_stream(stream))
+                Sheet::reusing_form(from, Form::Web(Box::new(WebForm::of_stream(stream))))
+            }
+            Connector::Database { database, .. } => {
+                Sheet::reusing_form(from, Form::Database(Box::new(DatabaseForm::of(database))))
             }
             // Has a sheet of its own, and no setup to start another from.
             Connector::Push { .. } => return,
@@ -263,7 +288,9 @@ impl DataSourcesHost {
         self.looking = None;
         match connector {
             Connector::File { path, .. } => self.look(ctx, state, Some(PathBuf::from(path))),
-            Connector::Rest { .. } | Connector::Stream { .. } => self.test(ctx, state),
+            Connector::Rest { .. } | Connector::Stream { .. } | Connector::Database { .. } => {
+                self.test(ctx, state)
+            }
             Connector::Push { .. } => {}
         }
     }
@@ -276,17 +303,17 @@ impl DataSourcesHost {
         if self.looking.is_some() {
             return;
         }
-        let Some(form) = &sheet.web else {
+        let Some(form) = &sheet.form else {
             return;
         };
         let settings = match form.settings() {
             Ok(settings) => settings,
             Err(problem) => {
-                sheet.problem = Some(words::web(&problem, form.stream.is_some()));
+                sheet.problem = Some(words::form(&problem, form.is_stream()));
                 return;
             }
         };
-        let typed = form.secret.clone();
+        let typed = form.secret().clone();
         let editing = sheet
             .from
             .as_ref()
@@ -299,6 +326,26 @@ impl DataSourcesHost {
                 self.looking = Some(looking);
                 sheet.looking = true;
                 sheet.problem = None;
+            }
+            Err(error) => sheet.problem = Some(error),
+        }
+    }
+
+    fn choose_database(&mut self, ctx: &egui::Context, state: &mut State) {
+        let Some(sheet) = state.sheet.as_mut() else {
+            return;
+        };
+        if self.panel.is_some() || self.looking.is_some() {
+            return;
+        }
+        let prompt = tr!("Choose a database file");
+        let panel = on_thread(ctx, "data-setup", move || {
+            Panel::Database(file_dialog::choose_database(prompt))
+        });
+        match panel {
+            Ok(panel) => {
+                self.panel = Some(panel);
+                sheet.looking = true;
             }
             Err(error) => sheet.problem = Some(error),
         }
@@ -522,6 +569,7 @@ fn ask(asked: Asked, typed: &Secret, editing: Option<&str>) -> Look {
             Ok(Some((connector, found)))
         }
         Asked::Stream(stream) => ask_stream(*stream, secret.as_deref()),
+        Asked::Database(settings) => ask_database(settings, secret.as_deref()),
     }
 }
 
@@ -529,6 +577,11 @@ fn ask(asked: Asked, typed: &Secret, editing: Option<&str>) -> Look {
 fn unanswered(error: ImportError) -> String {
     match error {
         ImportError::Rest(error) => words::rest(&error),
+        ImportError::Database(error) => words::database(&error),
+        ImportError::Query(error) => tr!("The database says: {error}", error = error),
+        ImportError::SignIn(error) => {
+            tr!("The database refused the sign-in: {error}", error = error)
+        }
         ImportError::Network(error) => {
             tr!("Could not reach the server: {error}", error = error)
         }
@@ -548,6 +601,37 @@ fn ask_api(request: &RestSettings, secret: Option<&str>) -> Result<Detection, St
             "The answer holds no CSV, JSON or JSON Lines rows: {error}",
             error = error
         )
+    })
+}
+
+/// Runs the query for its first rows.
+fn ask_database(settings: DatabaseSettings, secret: Option<&str>) -> Look {
+    let rows = database::sample(&settings, secret).map_err(|error| match error {
+        ImportError::NoRows(_) => tr!("The query gives no rows.").to_owned(),
+        error => unanswered(error),
+    })?;
+    let found = detect_lines(&rows).map_err(|error| {
+        tr!(
+            "The query's rows cannot be read as data: {error}",
+            error = error
+        )
+    })?;
+    let connector = Connector::Database {
+        database: settings,
+        format: found.format.clone(),
+    };
+    Ok(Some((connector, found)))
+}
+
+fn form_from_file(setup: &Setup) -> Option<Form> {
+    let web = setup
+        .request
+        .as_ref()
+        .map(WebForm::from_file)
+        .or_else(|| setup.stream.as_ref().map(WebForm::from_file_stream));
+    web.map(Box::new).map(Form::Web).or_else(|| {
+        let database = setup.database.as_ref()?;
+        Some(Form::Database(Box::new(DatabaseForm::from_file(database))))
     })
 }
 
@@ -622,6 +706,7 @@ fn save(store: &Store, draft: &Draft, from: Option<&From>, secret: &Secret) -> R
                 Connector::File { .. } => "file",
                 Connector::Rest { .. } => "web",
                 Connector::Stream { .. } => "stream",
+                Connector::Database { .. } => "database",
                 Connector::Push { .. } => "push",
             };
             let random = getrandom::u64().map_err(|error| error.to_string())?;
@@ -688,6 +773,13 @@ fn clear(store: &Store, id: &str) -> Result<(), String> {
     cleared.map_err(|error| error.to_string())
 }
 
+fn said(refusal: &Refusal) -> String {
+    match refusal {
+        Refusal::Request(error) => words::rest(error),
+        Refusal::Database(error) => words::database(error),
+    }
+}
+
 fn rows(store: &Store) -> Vec<SourceRow> {
     let series = store.data_series();
     let observations = library().observations().ok();
@@ -722,10 +814,10 @@ fn rows(store: &Store) -> Vec<SourceRow> {
                 source,
                 series,
                 status: standing.status,
-                refusal: standing.refusal,
+                refusal: standing.refusal.as_ref().map(said),
                 history_failure: standing
                     .history_failure
-                    .map(|failure| failure.refusal.as_ref().map_or(failure.detail, words::rest)),
+                    .map(|failure| failure.refusal.as_ref().map_or(failure.detail, said)),
                 rejected: standing
                     .last_import
                     .map_or(0, |imported| imported.report.rejected),

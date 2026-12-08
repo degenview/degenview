@@ -6,9 +6,10 @@
 
 use super::import::{self, Gate, ImportError, Imported, Tail};
 use super::stream::{Heard, Reception};
-use super::web;
+use super::{database, web};
 use crate::service::keychain::data_secrets::DataSecrets;
-use degenview_data::rest::{MIN_EVERY_SECS, RestError, RestSettings};
+use degenview_data::database::DatabaseError;
+use degenview_data::rest::{MIN_EVERY_SECS, RestError};
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data::stream::StreamSettings;
 use degenview_data_core::{ConnectionState, ObservationStore, SourceStatus, SymbolDefinition};
@@ -40,9 +41,9 @@ pub struct Standing {
     pub status: SourceStatus,
     /// The last reading that finished.
     pub last_import: Option<Imported>,
-    /// Why a web API's last pull or a stream's connection failed, where the server or the
-    /// request is the reason.
-    pub refusal: Option<RestError>,
+    /// Why a web API's or a database's last reading or a stream's connection failed, where the
+    /// failure has words in the user's language.
+    pub refusal: Option<Refusal>,
     /// Where a stream has been interrupted or has skipped messages.
     pub gaps: Option<Gaps>,
     /// Why a stream's history could not be read, until it is. Apart from the status, which the
@@ -50,10 +51,28 @@ pub struct Standing {
     pub history_failure: Option<HistoryFailure>,
 }
 
+/// A failure the app has its own words for.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Refusal {
+    /// The server or the request is the reason.
+    Request(RestError),
+    /// The database's setup or what its query gives.
+    Database(DatabaseError),
+}
+
+impl Refusal {
+    fn of(error: &ImportError) -> Option<Self> {
+        match error {
+            ImportError::Rest(error) => Some(Self::Request(error.clone())),
+            ImportError::Database(error) => Some(Self::Database(error.clone())),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct HistoryFailure {
-    /// Where the server or the request is the reason.
-    pub refusal: Option<RestError>,
+    pub refusal: Option<Refusal>,
     pub detail: String,
 }
 
@@ -215,7 +234,8 @@ impl Reader {
     fn run(self, asked: &Receiver<()>) {
         match &self.source.connector {
             Connector::File { path, watch, .. } => self.follow_file(Path::new(path), *watch, asked),
-            Connector::Rest { request, .. } => self.follow_web(request, asked),
+            Connector::Rest { request, .. } => self.follow_asking(request.every_secs, asked),
+            Connector::Database { database, .. } => self.follow_asking(database.every_secs, asked),
             Connector::Stream { stream, .. } => self.follow_stream(stream, asked),
             Connector::Push { .. } => self.follow_push(asked),
         }
@@ -292,10 +312,7 @@ impl Reader {
                 .saturating_mul(1 << (failures - 1).min(16))
                 .min(RECONNECT_AT_MOST);
             let (state, wait) = failure(&error, RECONNECT_AFTER, backed_off);
-            self.set_refusal(match &error {
-                ImportError::Rest(refusal) => Some(refusal.clone()),
-                _ => None,
-            });
+            self.set_refusal(Refusal::of(&error));
             self.record(|status, _| {
                 status.state = state;
                 status.detail = Some(error.to_string());
@@ -356,10 +373,7 @@ impl Reader {
             Heard::History(outcome) => {
                 self.record(|status, _| status.state = ConnectionState::Connected);
                 let failure = outcome.err().map(|error| HistoryFailure {
-                    refusal: match &error {
-                        ImportError::Rest(refusal) => Some(refusal.clone()),
-                        _ => None,
-                    },
+                    refusal: Refusal::of(&error),
                     detail: error.to_string(),
                 });
                 if !self.gate.is_closed()
@@ -457,8 +471,9 @@ impl Reader {
         }
     }
 
-    fn follow_web(&self, request: &RestSettings, asked: &Receiver<()>) {
-        let every = Duration::from_secs(request.every_secs.max(MIN_EVERY_SECS));
+    /// A web API or a database: asked when the thread starts and then every so often.
+    fn follow_asking(&self, every_secs: u64, asked: &Receiver<()>) {
+        let every = Duration::from_secs(every_secs.max(MIN_EVERY_SECS));
         let mut failures = 0;
         // When to ask next: `None` until someone does.
         let mut due = Some(Instant::now());
@@ -483,18 +498,13 @@ impl Reader {
             // One pull answers everything that was asked meanwhile.
             while asked.try_recv().is_ok() {}
             due = self
-                .pull(request, every, &mut failures)
+                .pull(every, &mut failures)
                 .map(|wait| Instant::now() + wait);
         }
     }
 
-    /// Asks the web API once and records how it went; how long to wait before the next time.
-    fn pull(
-        &self,
-        request: &RestSettings,
-        every: Duration,
-        failures: &mut u32,
-    ) -> Option<Duration> {
+    /// Asks once and records how it went; how long to wait before the next time.
+    fn pull(&self, every: Duration, failures: &mut u32) -> Option<Duration> {
         self.record(|status, last_import| {
             if matches!(
                 status.state,
@@ -507,16 +517,20 @@ impl Reader {
                 };
             }
         });
-        let secret = request
-            .auth
-            .needs_secret()
-            .then(|| DataSecrets::shared().read(&self.source.id, &request.origin()?))
-            .flatten();
+        let secret = self
+            .source
+            .connector
+            .secret_origin()
+            .and_then(|origin| DataSecrets::shared().read(&self.source.id, &origin));
         let outcome = super::library()
             .observations()
             .map_err(ImportError::from)
             .and_then(|observations| {
-                web::pull(
+                let pull = match self.source.connector {
+                    Connector::Database { .. } => database::pull,
+                    _ => web::pull,
+                };
+                pull(
                     &self.source,
                     &self.series,
                     observations.as_ref(),
@@ -538,10 +552,7 @@ impl Reader {
                     .saturating_mul(1 << (*failures - 1).min(16))
                     .min(BACK_OFF_AT_MOST.max(every));
                 let (state, wait) = failure(&error, every, backed_off);
-                self.set_refusal(match &error {
-                    ImportError::Rest(refusal) => Some(refusal.clone()),
-                    _ => None,
-                });
+                self.set_refusal(Refusal::of(&error));
                 self.record(|status, _| {
                     status.state = state;
                     status.detail = Some(error.to_string());
@@ -639,7 +650,7 @@ impl Reader {
         }
     }
 
-    fn set_refusal(&self, refusal: Option<RestError>) {
+    fn set_refusal(&self, refusal: Option<Refusal>) {
         if !self.gate.is_closed()
             && let Some(standing) = lock(&self.standings).get_mut(&self.source.id)
         {
@@ -671,9 +682,8 @@ fn failure(
 ) -> (ConnectionState, Option<Duration>) {
     use ConnectionState as State;
     match error {
-        ImportError::Rest(RestError::Unauthorized(_) | RestError::NoSecret) => {
-            (State::AuthenticationFailed, None)
-        }
+        ImportError::Rest(RestError::Unauthorized(_) | RestError::NoSecret)
+        | ImportError::SignIn(_) => (State::AuthenticationFailed, None),
         ImportError::Rest(RestError::RateLimited { retry_after_secs }) => {
             let asked = retry_after_secs.map(|seconds| Duration::from_secs(seconds.min(3_600)));
             (
@@ -687,6 +697,8 @@ fn failure(
             (State::Reconnecting, Some(backed_off))
         }
         ImportError::Ingest(_)
+        | ImportError::Database(_)
+        | ImportError::Query(_)
         | ImportError::Rest(
             RestError::Address
             | RestError::PlainHttp

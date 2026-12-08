@@ -1,8 +1,9 @@
 //! What the Data Sources page says about states, kinds, formats and what is wrong.
 
 use crate::i18n::tr;
-use crate::model::custom::{AuthKind, PageKind, Problem, Role, WebProblem};
+use crate::model::custom::{AuthKind, FormProblem, PageKind, Problem, Role};
 use crate::ui::kit::Tone;
+use degenview_data::database::DatabaseError;
 use degenview_data::decode::Format;
 use degenview_data::mapping::{MappingError, RowError};
 use degenview_data::rest::RestError;
@@ -35,30 +36,59 @@ pub fn pages(kind: PageKind) -> &'static str {
     }
 }
 
-pub fn web(problem: &WebProblem, stream: bool) -> String {
+pub fn form(problem: &FormProblem, stream: bool) -> String {
     match problem {
-        WebProblem::Request(RestError::Address) if stream => {
+        FormProblem::Database(error) => database(error),
+        FormProblem::Port => tr!("The port must be a number from 1 to 65535.").to_owned(),
+        FormProblem::Request(RestError::Address) if stream => {
             tr!("Type an address that starts with wss://.").to_owned()
         }
-        WebProblem::Request(RestError::PlainHttp) if stream => {
+        FormProblem::Request(RestError::PlainHttp) if stream => {
             tr!("This address is not encrypted. Use wss, or allow plain connections.").to_owned()
         }
-        WebProblem::Request(error) => rest(error),
-        WebProblem::History(error) => tr!("The history: {error}", error = rest(error)),
-        WebProblem::Silence => tr!("Type the seconds of silence as a whole number.").to_owned(),
-        WebProblem::SecretPlace => tr!(
+        FormProblem::Request(error) => rest(error),
+        FormProblem::History(error) => tr!("The history: {error}", error = rest(error)),
+        FormProblem::Silence => tr!("Type the seconds of silence as a whole number.").to_owned(),
+        FormProblem::SecretPlace => tr!(
             "Write {placeholder} in the message where the key goes.",
             placeholder = "{secret}"
         ),
-        WebProblem::Every => tr!("Check at most every 5 seconds: type a whole number.").to_owned(),
-        WebProblem::From => tr!("Type the start as a date, such as 2024-01-31.").to_owned(),
-        WebProblem::FirstPage => tr!("The first page must be a whole number.").to_owned(),
-        WebProblem::Window => tr!("The window must be a whole number of minutes.").to_owned(),
-        WebProblem::Pointer => {
+        FormProblem::Every => tr!("Check at most every 5 seconds: type a whole number.").to_owned(),
+        FormProblem::From => tr!("Type the start as a date, such as 2024-01-31.").to_owned(),
+        FormProblem::FirstPage => tr!("The first page must be a whole number.").to_owned(),
+        FormProblem::Window => tr!("The window must be a whole number of minutes.").to_owned(),
+        FormProblem::Pointer => {
             tr!("Say where it is as a JSON Pointer, such as /meta/next.").to_owned()
         }
-        WebProblem::AuthName => {
+        FormProblem::AuthName => {
             tr!("Type the name of the header or parameter, or the user name.").to_owned()
+        }
+    }
+}
+
+/// What is wrong with a database's setup or with what its query gives.
+pub fn database(error: &DatabaseError) -> String {
+    match error {
+        DatabaseError::NoPath => tr!("Choose the database file.").to_owned(),
+        DatabaseError::Host => tr!("Type the server's name, such as db.example.com.").to_owned(),
+        DatabaseError::Names => tr!("Type the database and the user.").to_owned(),
+        DatabaseError::NotASelect => {
+            tr!("Write one query that starts with SELECT or WITH.").to_owned()
+        }
+        DatabaseError::SeveralStatements => {
+            tr!("Only one statement can be run: remove what follows the semicolon.").to_owned()
+        }
+        DatabaseError::QuotedPlaceholder(name) => tr!("Write {name} without quotes.", name = name),
+        DatabaseError::DuplicateColumn(name) => tr!(
+            "Two columns are named {name}. Give one another name with AS.",
+            name = name
+        ),
+        DatabaseError::TooManyRows => tr!(
+            "The query gives too many rows at once. Ask only for rows from {placeholder} on.",
+            placeholder = "{since}"
+        ),
+        DatabaseError::Unordered => {
+            tr!("The query gives too many rows at once: order them oldest first.").to_owned()
         }
     }
 }

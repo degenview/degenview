@@ -173,7 +173,12 @@ mod tests {
             read(iso.clone(), "America/New_York", "2024-03-05 09:30"),
             Ok(MARCH_5 + 14 * HOUR + HOUR / 2)
         );
-        for text in ["2024-03-05T01:00:00+01:00", "2024-03-05T00:00:00Z"] {
+        // The last is how PostgreSQL writes a time with a zone.
+        for text in [
+            "2024-03-05T01:00:00+01:00",
+            "2024-03-05T00:00:00Z",
+            "2024-03-05 01:00:00.000+01",
+        ] {
             assert_eq!(read(iso.clone(), "Asia/Tokyo", text), Ok(MARCH_5), "{text}");
         }
         let pattern = TimeFormat::Pattern {

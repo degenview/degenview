@@ -1,10 +1,13 @@
 //! A data source being set up: what the person has chosen so far, what is still wrong with it,
 //! what their first rows read as and, once nothing is wrong, the definitions to keep.
 
+mod database;
 mod web;
 
-pub use web::{Asked, AuthKind, PageKind, Secret, WebForm, WebProblem};
+pub use database::{DatabaseForm, EngineKind};
+pub use web::{Asked, AuthKind, Form, FormProblem, PageKind, Secret, WebForm};
 
+use degenview_data::database::Engine;
 use degenview_data::decode::{Columns, Record};
 use degenview_data::detect::Detection;
 use degenview_data::mapping::{Converter, Mapping, MappingError, RowError, ValueColumns};
@@ -413,6 +416,7 @@ impl Draft {
                 .unwrap_or_default(),
             Connector::Rest { request, .. } => request.stem(),
             Connector::Stream { stream, .. } => stream.stem(),
+            Connector::Database { database, .. } => database.stem(),
             // Not set up with a draft: what sends to it names its series.
             Connector::Push { .. } => String::new(),
         };
@@ -725,12 +729,13 @@ impl Draft {
             .filter_map(|(draft, kept)| Some((draft.in_file.clone()?, kept.code.clone())))
             .collect();
         let name = match &self.connector {
-            Connector::File { path, .. } => Path::new(path)
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| path.clone()),
+            Connector::File { path, .. } => file_name(path),
             Connector::Rest { request, .. } => request.host(),
             Connector::Stream { stream, .. } => stream.host(),
+            Connector::Database { database, .. } => match &database.engine {
+                Engine::Sqlite { path } => file_name(path),
+                Engine::Postgres { host, database, .. } => format!("{database} @ {host}"),
+            },
             Connector::Push { .. } => String::new(),
         };
         let source = SourceDefinition {
@@ -743,6 +748,13 @@ impl Draft {
         };
         Some((source, series))
     }
+}
+
+fn file_name(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.to_owned())
 }
 
 /// A code like `wanted` that is not in `used`, which it joins.

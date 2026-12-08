@@ -193,6 +193,10 @@ msgstr "सेंट में लिखी कीमतों के लिए 
 msgid "1  File"
 msgstr "1  फ़ाइल"
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Query"
+msgstr "1  क्वेरी"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "1  Request"
 msgstr "1  अनुरोध"
@@ -484,6 +488,10 @@ msgstr "एक प्रीव्यू पहले से लाया जा 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A quarter by"
 msgstr "एक चौथाई तक"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "A query of your own, asked again and again. DegenView only ever reads."
+msgstr "आपकी अपनी क्वेरी, जो बार-बार चलाई जाती है। DegenView केवल पढ़ता है।"
 
 #: src/service/system/entitlements.rs
 msgid "A release build must not use iCloud's Development environment."
@@ -807,8 +815,12 @@ msgid "Add a data source"
 msgstr "डेटा स्रोत जोड़ें"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
-msgstr "फ़ाइल, वेब API, स्ट्रीम या अपने प्रोग्रामों का भेजा डेटा जोड़ें और उसे किसी भी बाज़ार की तरह चार्ट करें।"
+msgid "Add a database…"
+msgstr "डेटाबेस जोड़ें…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
+msgstr "कोई फ़ाइल, वेब API, स्ट्रीम, डेटाबेस या अपने प्रोग्रामों का भेजा डेटा जोड़ें और उसका चार्ट किसी भी बाज़ार की तरह देखें।"
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
@@ -1333,6 +1345,10 @@ msgstr "अनुमति दें"
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
 msgstr "एक बार अनुमति दें"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Allow an unencrypted connection"
+msgstr "बिना एन्क्रिप्शन के कनेक्शन की अनुमति दें"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain connections"
@@ -2322,6 +2338,10 @@ msgstr "कोड के नीचे"
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
 msgstr "सबसे अच्छा प्रदर्शन"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Best one that may only read."
+msgstr "बेहतर हो कि ऐसा उपयोगकर्ता हो जो केवल पढ़ सके।"
 
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
@@ -3372,6 +3392,10 @@ msgstr "बिड या आस्क के लिए कॉलम चुने
 msgid "Choose a data file"
 msgstr "डेटा फ़ाइल चुनें"
 
+#: src/host/custom/mod.rs
+msgid "Choose a database file"
+msgstr "डेटाबेस फ़ाइल चुनें"
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr "शुरू करने के लिए मॉडल चुनें"
@@ -3447,6 +3471,10 @@ msgstr "{role} के लिए कॉलम चुनें।"
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the column with the time."
 msgstr "समय वाला कॉलम चुनें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the database file."
+msgstr "डेटाबेस फ़ाइल चुनें।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
@@ -5048,6 +5076,18 @@ msgstr "डेटा स्रोत"
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
 msgstr "डेटा देरी से मिल रहा है"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database"
+msgstr "डेटाबेस"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database file"
+msgstr "डेटाबेस फ़ाइल"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database name"
+msgstr "डेटाबेस का नाम"
 
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
@@ -11872,6 +11912,10 @@ msgstr "सिर्फ़ https लिंक समर्थित हैं।
 msgid "Only if the proxy asks for a user name and password."
 msgstr "सिर्फ़ तब, जब प्रॉक्सी यूज़र नाम और पासवर्ड माँगे।"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Only one statement can be run: remove what follows the semicolon."
+msgstr "केवल एक स्टेटमेंट चलाया जा सकता है: सेमीकोलन के बाद का हिस्सा हटाएँ।"
+
 #: src/model/broker/ticket.rs
 msgid "Only open orders can be edited."
 msgstr "सिर्फ़ खुले ऑर्डर संपादित किए जा सकते हैं।"
@@ -13400,6 +13444,10 @@ msgstr "तिमाही"
 #: src/model/drawings/style.rs src/model/labels.rs
 msgid "Quarterly candles"
 msgstr "तिमाही कैंडल"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Query"
+msgstr "क्वेरी"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Query parameter"
@@ -15936,6 +15984,10 @@ msgstr "डिलीट करने के लिए iCloud में साइ
 msgid "Sign in to iCloud to sync"
 msgstr "सिंक के लिए iCloud में साइन इन करें"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Sign in with a password"
+msgstr "पासवर्ड से साइन इन करें"
+
 #: src/ui/settings/api_keys.rs
 msgid "Sign up for the free Basic plan."
 msgstr "मुफ़्त Basic प्लान के लिए साइन अप करें।"
@@ -16907,6 +16959,10 @@ msgstr "टेस्ट एनवायरनमेंट, असली पै�
 msgid "Test message"
 msgstr "टेस्ट संदेश"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Test query"
+msgstr "क्वेरी जाँचें"
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Test request"
 msgstr "अनुरोध जाँचें"
@@ -17405,6 +17461,14 @@ msgstr "मौजूदा कुल राशि, एक बड़े अंक
 msgid "The data is"
 msgstr "डेटा है"
 
+#: src/host/custom/mod.rs
+msgid "The database refused the sign-in: {error}"
+msgstr "डेटाबेस ने साइन इन अस्वीकार किया: {error}"
+
+#: src/host/custom/mod.rs
+msgid "The database says: {error}"
+msgstr "डेटाबेस का संदेश: {error}"
+
 #: src/model/portfolio/csv.rs
 msgid "The date header had no usable UTC offset; UTC was used."
 msgstr "तारीख के हेडर में इस्तेमाल लायक UTC ऑफ़सेट नहीं था; UTC इस्तेमाल किया गया।"
@@ -17786,6 +17850,10 @@ msgstr "पोर्ट 1 से 65535 के बीच की संख्य�
 msgid "The port is a number from 1024 to 65535."
 msgstr "पोर्ट 1024 से 65535 तक की संख्या है।"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The port must be a number from 1 to 65535."
+msgstr "पोर्ट 1 से 65535 तक की संख्या होना चाहिए।"
+
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
 msgstr "पोर्ट 1 और 65535 के बीच होना चाहिए।"
@@ -17861,6 +17929,22 @@ msgstr "प्रदाता इस मार्केट को नहीं �
 #: src/service/watchlist_quotes/engine.rs
 msgid "The provider returned no quote"
 msgstr "प्रदाता ने कोई कोट नहीं भेजा"
+
+#: src/host/custom/mod.rs
+msgid "The query gives no rows."
+msgstr "क्वेरी कोई पंक्ति नहीं देती।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once. Ask only for rows from {placeholder} on."
+msgstr "क्वेरी एक बार में बहुत अधिक पंक्तियाँ देती है। केवल {placeholder} से आगे की पंक्तियाँ माँगें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once: order them oldest first."
+msgstr "क्वेरी एक बार में बहुत अधिक पंक्तियाँ देती है: उन्हें सबसे पुरानी से शुरू करके क्रम दें।"
+
+#: src/host/custom/mod.rs
+msgid "The query's rows cannot be read as data: {error}"
+msgstr "क्वेरी की पंक्तियाँ डेटा के रूप में नहीं पढ़ी जा सकतीं: {error}"
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "The release notes could not be loaded."
@@ -19136,6 +19220,10 @@ msgstr "हर कैंडल का टर्नओवर, चार्ट क
 msgid "Tweet image"
 msgstr "इमेज ट्वीट करें"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Two columns are named {name}. Give one another name with AS."
+msgstr "दो कॉलम का नाम {name} है। AS से किसी एक को दूसरा नाम दें।"
+
 #: src/trading/confirm.rs src/ui/broker/panel.rs
 #: src/ui/fundamentals/event_popover.rs
 #: src/ui/fundamentals/financials/dividends.rs src/ui/portfolio/asset_detail.rs
@@ -19168,6 +19256,10 @@ msgstr "इंडेक्स का नाम या टिकर लिखे�
 msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr "कोई भी टाइमफ़्रेम लिखें: 22m, 3h, 2D"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the database and the user."
+msgstr "डेटाबेस और उपयोगकर्ता लिखें।"
+
 #: src/host/custom/mod.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the key or password."
@@ -19180,6 +19272,10 @@ msgstr "हेडर या पैरामीटर का नाम, या �
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "खामोशी के सेकंड पूर्णांक में लिखें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the server's name, such as db.example.com."
+msgstr "सर्वर का नाम लिखें, जैसे db.example.com।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
@@ -20307,6 +20403,10 @@ msgstr "विन रेट"
 msgid "Win rate"
 msgstr "जीत दर"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "With {placeholder} only what is new is asked for. Order the rows oldest first."
+msgstr "{placeholder} से केवल नया डेटा माँगा जाता है। पंक्तियों को सबसे पुरानी से शुरू करके क्रम दें।"
+
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
 msgstr "Alpaca कुंजी न होने पर US शेयरों का मिलान Yahoo Finance पर होता है, जिसे कुंजी की ज़रूरत नहीं। इसके बजाय Alpaca के अपने फ़ीड पर उनके चार्ट देखने के लिए सेटिंग में Alpaca कुंजी जोड़ें।"
@@ -20355,6 +20455,10 @@ msgstr "बदलाव करने के थोड़ी देर बाद 
 msgid "Write one in the Pine Studio and it shows up here."
 msgstr "Pine Studio में कोई स्क्रिप्ट लिखें, वह यहाँ दिखेगी।"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Write one query that starts with SELECT or WITH."
+msgstr "SELECT या WITH से शुरू होने वाली एक क्वेरी लिखें।"
+
 #: src/pine_studio/drawer/intro.rs
 msgid "Write or edit the script; it is checked as you type."
 msgstr "स्क्रिप्ट लिखें या संपादित करें; टाइप करते ही उसकी जाँच होती है।"
@@ -20366,6 +20470,10 @@ msgstr "सारे शून्य लिखें"
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
 msgstr "अपनी स्क्रिप्ट खुद लिखें"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {name} without quotes."
+msgstr "{name} को बिना उद्धरण चिह्नों के लिखें।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Write {placeholder} in the message where the key goes."

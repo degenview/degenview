@@ -438,6 +438,10 @@ msgstr "0,01 für Preise in Cent."
 msgid "1  File"
 msgstr "1  Datei"
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Query"
+msgstr "1  Abfrage"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "1  Request"
 msgstr "1  Anfrage"
@@ -709,6 +713,10 @@ msgstr "Eine Vorschau wird bereits abgerufen."
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A quarter by"
 msgstr "Ein Viertel spätestens"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "A query of your own, asked again and again. DegenView only ever reads."
+msgstr "Eine eigene Abfrage, die immer wieder ausgeführt wird. DegenView liest nur."
 
 #: src/service/system/entitlements.rs
 msgid "A release build must not use iCloud's Development environment."
@@ -1012,8 +1020,12 @@ msgid "Add a data source"
 msgstr "Datenquelle hinzufügen"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
-msgstr "Füge eine Datei, eine Web-API, einen Stream oder Daten deiner eigenen Programme hinzu und nutze sie im Chart wie jeden Markt."
+msgid "Add a database…"
+msgstr "Datenbank hinzufügen…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
+msgstr "Fügen Sie eine Datei, eine Web-API, einen Datenstrom, eine Datenbank oder Daten Ihrer eigenen Programme hinzu und zeigen Sie sie wie jeden Markt im Chart."
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
@@ -1509,6 +1521,10 @@ msgstr "Erlauben"
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
 msgstr "Einmal erlauben"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Allow an unencrypted connection"
+msgstr "Unverschlüsselte Verbindung erlauben"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain connections"
@@ -2423,6 +2439,10 @@ msgstr "Unter dem Code"
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
 msgstr "Top-Performer"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Best one that may only read."
+msgstr "Am besten einer, der nur lesen darf."
 
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
@@ -3398,6 +3418,10 @@ msgstr "Wähle eine Spalte für Geld oder Brief."
 msgid "Choose a data file"
 msgstr "Datendatei wählen"
 
+#: src/host/custom/mod.rs
+msgid "Choose a database file"
+msgstr "Datenbankdatei wählen"
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr "Wähle ein Modell, um loszulegen"
@@ -3473,6 +3497,10 @@ msgstr "Wähle die Spalte für {role}."
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the column with the time."
 msgstr "Wähle die Spalte mit der Zeit."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the database file."
+msgstr "Wählen Sie die Datenbankdatei."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
@@ -4980,6 +5008,18 @@ msgstr "Dashboards"
 #: src/model/chart/kind.rs src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
 msgstr "Gestrichelt"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database"
+msgstr "Datenbank"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database file"
+msgstr "Datenbankdatei"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database name"
+msgstr "Name der Datenbank"
 
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
@@ -10498,6 +10538,22 @@ msgstr "Keine Änderungen, die Nutzern auffallen würden."
 msgid "Older versions are not listed here."
 msgstr "Ältere Versionen sind hier nicht aufgeführt."
 
+#: src/host/custom/mod.rs
+msgid "The query gives no rows."
+msgstr "Die Abfrage liefert keine Zeilen."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once. Ask only for rows from {placeholder} on."
+msgstr "Die Abfrage liefert zu viele Zeilen auf einmal. Fragen Sie nur Zeilen ab {placeholder} ab."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once: order them oldest first."
+msgstr "Die Abfrage liefert zu viele Zeilen auf einmal: Sortieren Sie sie mit den ältesten zuerst."
+
+#: src/host/custom/mod.rs
+msgid "The query's rows cannot be read as data: {error}"
+msgstr "Die Zeilen der Abfrage lassen sich nicht als Daten lesen: {error}"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "The release notes could not be loaded."
 msgstr "Die Versionshinweise konnten nicht geladen werden."
@@ -11112,6 +11168,10 @@ msgstr "Nur https-Links werden unterstützt."
 #: src/ui/settings/network/mod.rs
 msgid "Only if the proxy asks for a user name and password."
 msgstr "Nur nötig, wenn der Proxy Benutzername und Passwort verlangt."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Only one statement can be run: remove what follows the semicolon."
+msgstr "Es kann nur eine Anweisung ausgeführt werden: Entfernen Sie, was nach dem Semikolon steht."
 
 #: src/model/broker/ticket.rs
 msgid "Only open orders can be edited."
@@ -12479,6 +12539,10 @@ msgstr "Mengengenauigkeit"
 #: src/model/drawings/style.rs src/model/market/timeframe/mod.rs
 msgid "Quarterly candles"
 msgstr "Quartalskerzen"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Query"
+msgstr "Abfrage"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Query parameter"
@@ -15732,6 +15796,10 @@ msgstr "Testumgebung, kein echtes Geld"
 msgid "Test message"
 msgstr "Testnachricht"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Test query"
+msgstr "Abfrage testen"
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Test request"
 msgstr "Anfrage testen"
@@ -16175,6 +16243,14 @@ msgstr "Die aktuelle Summe als eine große Zahl"
 msgid "The data is"
 msgstr "Die Daten sind"
 
+#: src/host/custom/mod.rs
+msgid "The database refused the sign-in: {error}"
+msgstr "Die Datenbank hat die Anmeldung abgelehnt: {error}"
+
+#: src/host/custom/mod.rs
+msgid "The database says: {error}"
+msgstr "Die Datenbank meldet: {error}"
+
 #: src/model/portfolio/csv.rs
 msgid "The date header had no usable UTC offset; UTC was used."
 msgstr "Die Überschrift der Datumsspalte enthielt keinen verwendbaren UTC-Versatz; es wurde UTC verwendet."
@@ -16549,6 +16625,10 @@ msgstr "Der Port ist eine Zahl von 1 bis 65535."
 #: src/host/custom/push.rs
 msgid "The port is a number from 1024 to 65535."
 msgstr "Der Port ist eine Zahl von 1024 bis 65535."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The port must be a number from 1 to 65535."
+msgstr "Der Port muss eine Zahl von 1 bis 65535 sein."
 
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
@@ -17765,6 +17845,10 @@ msgstr "Umsatz je Kerze, am unteren Rand des Charts gezeichnet."
 msgid "Tweet image"
 msgstr "Bild tweeten"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Two columns are named {name}. Give one another name with AS."
+msgstr "Zwei Spalten heißen {name}. Geben Sie einer mit AS einen anderen Namen."
+
 #: src/trading/confirm.rs src/ui/broker/panel.rs
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs src/ui/trade/tables.rs
@@ -17783,6 +17867,10 @@ msgstr "Gib einen Ticker, ein Unternehmen oder ein Paar ein: BTC, AAPL, ETHUSDT.
 msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr "Zeiteinheit eingeben: 22m, 3h, 2D"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the database and the user."
+msgstr "Geben Sie Datenbank und Benutzer ein."
+
 #: src/host/custom/mod.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the key or password."
@@ -17795,6 +17883,10 @@ msgstr "Geben Sie den Namen des Headers oder Parameters oder den Benutzernamen e
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "Gib die Sekunden ohne Daten als ganze Zahl ein."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the server's name, such as db.example.com."
+msgstr "Geben Sie den Namen des Servers ein, zum Beispiel db.example.com."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
@@ -18920,6 +19012,10 @@ msgstr "Änderungen kurz nach dem Vornehmen in dieses Layout schreiben."
 msgid "Write one in the Pine Studio and it shows up here."
 msgstr "Schreib eines im Pine Studio, dann erscheint es hier."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Write one query that starts with SELECT or WITH."
+msgstr "Schreiben Sie eine Abfrage, die mit SELECT oder WITH beginnt."
+
 #: src/pine_studio/drawer/intro.rs
 msgid "Write or edit the script; it is checked as you type."
 msgstr "Schreibe oder bearbeite das Skript; es wird schon beim Tippen geprüft."
@@ -18931,6 +19027,10 @@ msgstr "Nullen ausschreiben"
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
 msgstr "Schreibe eigene Skripte"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {name} without quotes."
+msgstr "Schreiben Sie {name} ohne Anführungszeichen."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Write {placeholder} in the message where the key goes."
@@ -22313,6 +22413,10 @@ msgstr "Andere Zahlen"
 msgid "Other provider"
 msgstr "Anderer Anbieter"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "With {placeholder} only what is new is asked for. Order the rows oldest first."
+msgstr "Mit {placeholder} wird nur Neues abgefragt. Sortieren Sie die Zeilen mit den ältesten zuerst."
+
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
 msgstr "Ohne Alpaca-Schlüssel werden US-Aktien bei Yahoo Finance zugeordnet, das keinen braucht. Füge in den Einstellungen einen Alpaca-Schlüssel hinzu, um sie stattdessen mit Alpacas eigenem Feed darzustellen."
@@ -23909,6 +24013,10 @@ msgstr "Füge es hier ein."
 #: src/ui/settings/api_keys.rs
 msgid "Open Tiingo’s API page"
 msgstr "Tiingos API-Seite öffnen"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Sign in with a password"
+msgstr "Mit Passwort anmelden"
 
 #: src/ui/settings/api_keys.rs
 msgid "Sign up for the free Basic plan."

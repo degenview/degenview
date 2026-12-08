@@ -9,7 +9,7 @@ markets. Built as a stack of changes; this page grows with it.
 | --- | --- | --- |
 | `degenview-data-core` (`crates/data-core`) | Series names and definitions, observations, what was known when, candles from observations, the storage trait and an in-memory store, connection states | anywhere, a browser included |
 | `degenview-data` (`crates/data`) | File formats, column mapping, timestamps, format detection, web requests as a state machine, source definitions. Bytes in, observations out | anywhere, a browser included |
-| `degenview-data-sqlite` (`crates/data-sqlite`) | The storage trait in a SQLite file (`custom-data.sqlite`) | native and mobile |
+| `degenview-data-sqlite` (`crates/data-sqlite`) | The storage trait in a SQLite file (`custom-data.sqlite`), and reading a user's SQLite file | native and mobile |
 
 `data-core` and `data` do no I/O, start no threads, read no clock and say nothing to a person: the
 host stores, fetches, tells the time and translates. `src/layout_tests.rs` holds them to that and CI
@@ -191,6 +191,34 @@ every 250 ms at most, so a slow disk slows the reading instead of filling memory
 
 The alert service connects to a stream that feeds an enabled alert, as it asks a web API.
 
+## Databases
+
+A SQLite file or a PostgreSQL server, asked with one query of the user's own, again and again.
+
+- **Core.** `degenview_data::database` holds the settings, checks the query and turns rows into
+  JSON Lines, which are then read like any other.
+- **The query** is one `SELECT` (or `WITH`). `{since}`, `{since_ms}`, `{since_iso}` and the same
+  for `until` are written without quotes. SQLite gets them as bound parameters, PostgreSQL as
+  literals the app writes from numbers.
+- **What is new.** `{since}` is the newest time held. `>= {since}` misses nothing: rows read again
+  are the same observations, not further ones.
+- **Size.** One run gives at most 100,000 rows or 64 MB and may take 30 seconds. A longer answer is
+  read in several runs, which needs `{since}` and rows ordered oldest first; otherwise it is
+  refused, not cut short.
+- **Read only.** SQLite is opened read-only with an authorizer that allows reading and nothing
+  else (`degenview_data_sqlite::query`). PostgreSQL gets one prepared statement in a
+  `BEGIN READ ONLY` transaction. Give the app a role that may only read all the same: a read-only
+  transaction does not limit what a role may see, or what a server's functions do outside it.
+- **Connection.** Beyond this computer PostgreSQL is encrypted and its certificate checked against
+  the system's roots; there is no "prefer" that falls back to plain. A plain connection is a switch
+  the user turns on. It goes through the app's proxy setting. Not supported: client certificates,
+  channel binding, a server's own certificate authority that the system does not trust, Unix
+  sockets.
+- **Password.** Kept with the other data secrets, for one user, host and port. A setup file holds
+  neither the user name, the password nor a SQLite file's path.
+- **Tests** against a server run only where `DEGENVIEW_TEST_POSTGRES=host:port/database` and
+  `DEGENVIEW_TEST_POSTGRES_USER` (with `..._PASSWORD`) are set.
+
 ## Push
 
 Programs on this computer send data to DegenView: the requests, answers, errors and examples are in
@@ -262,7 +290,7 @@ a script, on a chart and in an alert.
 - **Scripts.** A script alert starts over without notifying when its chart's candles, or a series
   it requests, were rewritten. Script alerts run only while the app is open.
 - **App closed.** The alert service reads the descriptions the app saved and, while no app is open,
-  the watched files and web APIs that feed active alerts (`service::custom::away`). The app holds a shared lock
+  the watched files, web APIs and databases that feed active alerts (`service::custom::away`). The app holds a shared lock
   on `app_open.lock` while it runs. macOS may ask before the service reads a folder such as
   Downloads.
 
@@ -278,6 +306,9 @@ A file with a column naming its series becomes one symbol per name found in the 
 
 Adding a web API takes the same steps with a request in place of the file: the address, the sign-in
 and "Test request", which sends it once. Continue is offered only for the request as tested.
+
+Adding a database takes them too, with the file or server and the query in place of the file, and
+"Test query".
 
 A push source has a sheet of its own: a name, the port and what programs may do. Its token and the
 commands to send with it are shown once.

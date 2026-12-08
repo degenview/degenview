@@ -66,7 +66,10 @@ impl Loader {
         if self.loading.is_none() && self.loaded.as_ref().is_none_or(|(held, _)| *held != key) {
             let file = match &row.source.connector {
                 Connector::File { path, .. } => Some(PathBuf::from(path)),
-                Connector::Rest { .. } | Connector::Stream { .. } | Connector::Push { .. } => None,
+                Connector::Rest { .. }
+                | Connector::Stream { .. }
+                | Connector::Database { .. }
+                | Connector::Push { .. } => None,
             };
             let request = Request {
                 key,

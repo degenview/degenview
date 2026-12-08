@@ -2,7 +2,7 @@
 
 use super::{Sheet, advanced_toggle, found, note, pick, text_field};
 use crate::i18n::tr;
-use crate::model::custom::{AuthKind, PageKind, WebForm};
+use crate::model::custom::{AuthKind, Form, PageKind, WebForm};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, size};
 use crate::ui::settings::data_sources::{Action, words};
@@ -15,7 +15,7 @@ use eframe::egui;
 const PLACEHOLDERS: &str = "{since} {since_ms} {since_iso} {until} {page} {offset} {cursor}";
 
 pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
-    let stream = open.web.as_ref().is_some_and(|form| form.stream.is_some());
+    let stream = open.form.as_ref().is_some_and(Form::is_stream);
     note(
         ui,
         if stream {
@@ -36,7 +36,7 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
             tr!("The columns and symbols come from the saved setup."),
         );
     }
-    let Some(form) = &mut open.web else {
+    let Some(Form::Web(form)) = &mut open.form else {
         return;
     };
     let hint = (!stream).then(|| {
@@ -91,7 +91,7 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
         status_message(ui, problem, true);
     }
     if advanced_toggle(ui, &mut open.advanced)
-        && let Some(form) = &mut open.web
+        && let Some(Form::Web(form)) = &mut open.form
     {
         card(ui, |ui| {
             if form.stream.is_some() {
@@ -300,7 +300,13 @@ fn plain_switch(ui: &mut egui::Ui, form: &mut WebForm, title: &str) {
     );
 }
 
-fn multiline(ui: &mut egui::Ui, id: &str, title: &str, example: &str, text: &mut String) {
+pub(super) fn multiline(
+    ui: &mut egui::Ui,
+    id: &str,
+    title: &str,
+    example: &str,
+    text: &mut String,
+) {
     note(ui, title);
     egui::Frame::new()
         .fill(theme::with_alpha(theme::editor_background(), 0.7))

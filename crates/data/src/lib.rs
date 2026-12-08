@@ -11,6 +11,7 @@
 //! run: a mapping only names things. docs/custom-data.md.
 
 pub mod csv;
+pub mod database;
 pub mod decode;
 pub mod detect;
 pub mod ingest;

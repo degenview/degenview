@@ -438,6 +438,10 @@ msgstr "0,01 para precios escritos en céntimos."
 msgid "1  File"
 msgstr "1  Archivo"
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Query"
+msgstr "1  Consulta"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "1  Request"
 msgstr "1  Solicitud"
@@ -709,6 +713,10 @@ msgstr "Ya se está obteniendo una vista previa."
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A quarter by"
 msgstr "Un cuarto en"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "A query of your own, asked again and again. DegenView only ever reads."
+msgstr "Una consulta propia, que se ejecuta una y otra vez. DegenView solo lee."
 
 #: src/service/system/entitlements.rs
 msgid "A release build must not use iCloud's Development environment."
@@ -1012,8 +1020,12 @@ msgid "Add a data source"
 msgstr "Añadir una fuente de datos"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
-msgstr "Añade un archivo, una API web, un flujo o datos que envíen tus propios programas, y grafícalos como cualquier mercado."
+msgid "Add a database…"
+msgstr "Añadir una base de datos…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
+msgstr "Añade un archivo, una API web, un flujo, una base de datos o datos que envían tus propios programas, y grafícalos como cualquier mercado."
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
@@ -1509,6 +1521,10 @@ msgstr "Permitir"
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
 msgstr "Permitir una vez"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Allow an unencrypted connection"
+msgstr "Permitir una conexión sin cifrar"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain connections"
@@ -2423,6 +2439,10 @@ msgstr "Debajo del código"
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
 msgstr "Mejor rendimiento"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Best one that may only read."
+msgstr "Mejor uno que solo pueda leer."
 
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
@@ -3398,6 +3418,10 @@ msgstr "Elige una columna para la compra o la venta."
 msgid "Choose a data file"
 msgstr "Elige un archivo de datos"
 
+#: src/host/custom/mod.rs
+msgid "Choose a database file"
+msgstr "Elige un archivo de base de datos"
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr "Elige un modelo para empezar"
@@ -3473,6 +3497,10 @@ msgstr "Elige la columna para {role}."
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the column with the time."
 msgstr "Elige la columna con la hora."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the database file."
+msgstr "Elige el archivo de base de datos."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
@@ -4980,6 +5008,18 @@ msgstr "Paneles"
 #: src/model/chart/kind.rs src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
 msgstr "Discontinua"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database"
+msgstr "Base de datos"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database file"
+msgstr "Archivo de base de datos"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database name"
+msgstr "Nombre de la base de datos"
 
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
@@ -10498,6 +10538,22 @@ msgstr "Ningún cambio que se note."
 msgid "Older versions are not listed here."
 msgstr "Las versiones anteriores no se muestran aquí."
 
+#: src/host/custom/mod.rs
+msgid "The query gives no rows."
+msgstr "La consulta no devuelve filas."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once. Ask only for rows from {placeholder} on."
+msgstr "La consulta devuelve demasiadas filas de una vez. Pide solo las filas a partir de {placeholder}."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once: order them oldest first."
+msgstr "La consulta devuelve demasiadas filas de una vez: ordénalas empezando por las más antiguas."
+
+#: src/host/custom/mod.rs
+msgid "The query's rows cannot be read as data: {error}"
+msgstr "Las filas de la consulta no se pueden leer como datos: {error}"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "The release notes could not be loaded."
 msgstr "No se pudieron cargar las notas de la versión."
@@ -11112,6 +11168,10 @@ msgstr "Solo se admiten enlaces https."
 #: src/ui/settings/network/mod.rs
 msgid "Only if the proxy asks for a user name and password."
 msgstr "Solo si el proxy pide nombre de usuario y contraseña."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Only one statement can be run: remove what follows the semicolon."
+msgstr "Solo se puede ejecutar una instrucción: elimina lo que sigue al punto y coma."
 
 #: src/model/broker/ticket.rs
 msgid "Only open orders can be edited."
@@ -12479,6 +12539,10 @@ msgstr "Precisión de la cantidad"
 #: src/model/drawings/style.rs src/model/market/timeframe/mod.rs
 msgid "Quarterly candles"
 msgstr "Velas trimestrales"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Query"
+msgstr "Consulta"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Query parameter"
@@ -15732,6 +15796,10 @@ msgstr "Entorno de pruebas, sin dinero real"
 msgid "Test message"
 msgstr "Mensaje de prueba"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Test query"
+msgstr "Probar consulta"
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Test request"
 msgstr "Probar solicitud"
@@ -16175,6 +16243,14 @@ msgstr "El total actual en un solo número grande"
 msgid "The data is"
 msgstr "Los datos son"
 
+#: src/host/custom/mod.rs
+msgid "The database refused the sign-in: {error}"
+msgstr "La base de datos rechazó el inicio de sesión: {error}"
+
+#: src/host/custom/mod.rs
+msgid "The database says: {error}"
+msgstr "La base de datos dice: {error}"
+
 #: src/model/portfolio/csv.rs
 msgid "The date header had no usable UTC offset; UTC was used."
 msgstr "El encabezado de fecha no tenía un desfase UTC utilizable; se ha usado UTC."
@@ -16549,6 +16625,10 @@ msgstr "El puerto es un número del 1 al 65535."
 #: src/host/custom/push.rs
 msgid "The port is a number from 1024 to 65535."
 msgstr "El puerto es un número de 1024 a 65535."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The port must be a number from 1 to 65535."
+msgstr "El puerto debe ser un número del 1 al 65535."
 
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
@@ -17769,6 +17849,10 @@ msgstr "Volumen negociado por vela, dibujado en la parte inferior del gráfico."
 msgid "Tweet image"
 msgstr "Tuitear imagen"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Two columns are named {name}. Give one another name with AS."
+msgstr "Dos columnas se llaman {name}. Dale otro nombre a una con AS."
+
 #: src/trading/confirm.rs src/ui/broker/panel.rs
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs src/ui/trade/tables.rs
@@ -17787,6 +17871,10 @@ msgstr "Escribe un ticker, una empresa o un par: BTC, AAPL, ETHUSDT."
 msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr "Escribe un marco temporal: 22m, 3h, 2D"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the database and the user."
+msgstr "Escribe la base de datos y el usuario."
+
 #: src/host/custom/mod.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the key or password."
@@ -17799,6 +17887,10 @@ msgstr "Escribe el nombre de la cabecera o del parámetro, o el usuario."
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "Escribe los segundos de silencio como número entero."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the server's name, such as db.example.com."
+msgstr "Escribe el nombre del servidor, como db.example.com."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
@@ -18924,6 +19016,10 @@ msgstr "Escribe los cambios en este diseño poco después de hacerlos."
 msgid "Write one in the Pine Studio and it shows up here."
 msgstr "Escribe uno en Pine Studio y aparecerá aquí."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Write one query that starts with SELECT or WITH."
+msgstr "Escribe una consulta que empiece por SELECT o WITH."
+
 #: src/pine_studio/drawer/intro.rs
 msgid "Write or edit the script; it is checked as you type."
 msgstr "Escribe o edita el script; se comprueba mientras escribes."
@@ -18935,6 +19031,10 @@ msgstr "Escribir los ceros"
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
 msgstr "Escribe tus propios scripts"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {name} without quotes."
+msgstr "Escribe {name} sin comillas."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Write {placeholder} in the message where the key goes."
@@ -22281,6 +22381,10 @@ msgstr "Otros números"
 msgid "Other provider"
 msgstr "Otro proveedor"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "With {placeholder} only what is new is asked for. Order the rows oldest first."
+msgstr "Con {placeholder} solo se pide lo nuevo. Ordena las filas empezando por las más antiguas."
+
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
 msgstr "Sin una clave de Alpaca, las acciones de EE. UU. se asocian con Yahoo Finance, que no necesita ninguna. Añade una clave de Alpaca en Ajustes para graficarlas con el feed propio de Alpaca."
 
@@ -23846,6 +23950,10 @@ msgstr "Pégalo aquí."
 #: src/ui/settings/api_keys.rs
 msgid "Open Tiingo’s API page"
 msgstr "Abrir la página de la API de Tiingo"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Sign in with a password"
+msgstr "Iniciar sesión con contraseña"
 
 #: src/ui/settings/api_keys.rs
 msgid "Sign up for the free Basic plan."

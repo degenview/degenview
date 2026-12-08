@@ -466,6 +466,10 @@ msgstr "0,01 для цен, записанных в центах."
 msgid "1  File"
 msgstr "1  Файл"
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Query"
+msgstr "1  Запрос"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "1  Request"
 msgstr "1  Запрос"
@@ -785,6 +789,10 @@ msgstr "Предпросмотр уже загружается."
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A quarter by"
 msgstr "Четверть по"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "A query of your own, asked again and again. DegenView only ever reads."
+msgstr "Ваш собственный запрос, выполняемый снова и снова. DegenView только читает."
 
 #: src/service/system/entitlements.rs
 msgid "A release build must not use iCloud's Development environment."
@@ -1116,8 +1124,12 @@ msgid "Add a data source"
 msgstr "Добавить источник данных"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
-msgstr "Добавьте файл, веб-API, поток или данные, которые шлют ваши программы, и смотрите их на графике как любой рынок."
+msgid "Add a database…"
+msgstr "Добавить базу данных…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
+msgstr "Добавьте файл, веб-API, поток, базу данных или данные от ваших программ и стройте по ним график, как по любому рынку."
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
@@ -1629,6 +1641,10 @@ msgstr "Разрешить"
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
 msgstr "Разрешить один раз"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Allow an unencrypted connection"
+msgstr "Разрешить незашифрованное соединение"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain connections"
@@ -2604,6 +2620,10 @@ msgstr "Под кодом"
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
 msgstr "Лучший актив"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Best one that may only read."
+msgstr "Лучше тот, у кого есть только право чтения."
 
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
@@ -3646,6 +3666,10 @@ msgstr "Выберите столбец для цены покупки или п
 msgid "Choose a data file"
 msgstr "Выберите файл с данными"
 
+#: src/host/custom/mod.rs
+msgid "Choose a database file"
+msgstr "Выберите файл базы данных"
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr "Выберите модель для начала"
@@ -3722,6 +3746,10 @@ msgstr "Выберите столбец для «{role}»."
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the column with the time."
 msgstr "Выберите столбец со временем."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the database file."
+msgstr "Выберите файл базы данных."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
@@ -5302,6 +5330,18 @@ msgstr "Дашборды"
 #: src/model/chart/kind.rs src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
 msgstr "Штриховая"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database"
+msgstr "База данных"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database file"
+msgstr "Файл базы данных"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database name"
+msgstr "Имя базы данных"
 
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
@@ -11199,6 +11239,22 @@ msgstr "Заметных изменений нет."
 msgid "Older versions are not listed here."
 msgstr "Более старые версии здесь не показаны."
 
+#: src/host/custom/mod.rs
+msgid "The query gives no rows."
+msgstr "Запрос не возвращает строк."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once. Ask only for rows from {placeholder} on."
+msgstr "Запрос возвращает слишком много строк за раз. Запрашивайте только строки начиная с {placeholder}."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once: order them oldest first."
+msgstr "Запрос возвращает слишком много строк за раз: отсортируйте их от старых к новым."
+
+#: src/host/custom/mod.rs
+msgid "The query's rows cannot be read as data: {error}"
+msgstr "Строки запроса не читаются как данные: {error}"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "The release notes could not be loaded."
 msgstr "Не удалось загрузить примечания к выпуску."
@@ -11874,6 +11930,10 @@ msgstr "Поддерживаются только ссылки https."
 #: src/ui/settings/network/mod.rs
 msgid "Only if the proxy asks for a user name and password."
 msgstr "Только если прокси требует имя пользователя и пароль."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Only one statement can be run: remove what follows the semicolon."
+msgstr "Можно выполнить только одну инструкцию: уберите то, что идёт после точки с запятой."
 
 #: src/model/broker/ticket.rs
 msgid "Only open orders can be edited."
@@ -13320,6 +13380,10 @@ msgstr "Точность количества"
 #: src/model/drawings/style.rs src/model/market/timeframe/mod.rs
 msgid "Quarterly candles"
 msgstr "Квартальные свечи"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Query"
+msgstr "Запрос"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Query parameter"
@@ -16721,6 +16785,10 @@ msgstr "Тестовая среда, без реальных денег"
 msgid "Test message"
 msgstr "Тестовое сообщение"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Test query"
+msgstr "Проверить запрос"
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Test request"
 msgstr "Проверить запрос"
@@ -17234,6 +17302,14 @@ msgstr "Текущий итог одним крупным числом"
 msgid "The data is"
 msgstr "Данные —"
 
+#: src/host/custom/mod.rs
+msgid "The database refused the sign-in: {error}"
+msgstr "База данных отклонила вход: {error}"
+
+#: src/host/custom/mod.rs
+msgid "The database says: {error}"
+msgstr "База данных сообщает: {error}"
+
 #: src/model/portfolio/csv.rs
 msgid "The date header had no usable UTC offset; UTC was used."
 msgstr "В заголовке даты не было пригодного смещения UTC; использован UTC."
@@ -17651,6 +17727,10 @@ msgstr "Порт — это число от 1 до 65535."
 #: src/host/custom/push.rs
 msgid "The port is a number from 1024 to 65535."
 msgstr "Порт — число от 1024 до 65535."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The port must be a number from 1 to 65535."
+msgstr "Порт должен быть числом от 1 до 65535."
 
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
@@ -19052,6 +19132,10 @@ msgstr "Оборот по каждой свече, отображается вд
 msgid "Tweet image"
 msgstr "Опубликовать изображение"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Two columns are named {name}. Give one another name with AS."
+msgstr "Две колонки называются {name}. Дайте одной другое имя через AS."
+
 #: src/trading/confirm.rs src/ui/broker/panel.rs
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs src/ui/trade/tables.rs
@@ -19070,6 +19154,10 @@ msgstr "Введите тикер, компанию или пару: BTC, AAPL, 
 msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr "Введите любой таймфрейм: 22m, 3h, 2D"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the database and the user."
+msgstr "Введите базу данных и пользователя."
+
 #: src/host/custom/mod.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the key or password."
@@ -19082,6 +19170,10 @@ msgstr "Введите имя заголовка или параметра ли�
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "Введите секунды тишины целым числом."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the server's name, such as db.example.com."
+msgstr "Введите имя сервера, например db.example.com."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
@@ -20293,6 +20385,10 @@ msgstr "Сохранять изменения в этот макет сразу 
 msgid "Write one in the Pine Studio and it shows up here."
 msgstr "Напишите скрипт в Pine Studio, и он появится здесь."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Write one query that starts with SELECT or WITH."
+msgstr "Напишите один запрос, начинающийся с SELECT или WITH."
+
 #: src/pine_studio/drawer/intro.rs
 msgid "Write or edit the script; it is checked as you type."
 msgstr "Пишите или редактируйте скрипт; проверка идёт по мере ввода."
@@ -20304,6 +20400,10 @@ msgstr "Записывать все нули"
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
 msgstr "Пишите собственные скрипты"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {name} without quotes."
+msgstr "Пишите {name} без кавычек."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Write {placeholder} in the message where the key goes."
@@ -23964,6 +24064,10 @@ msgstr "Другие числа"
 msgid "Other provider"
 msgstr "Другой поставщик"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "With {placeholder} only what is new is asked for. Order the rows oldest first."
+msgstr "С {placeholder} запрашивается только новое. Сортируйте строки от старых к новым."
+
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
 msgstr "Без ключа Alpaca акции США сопоставляются с Yahoo Finance, которому ключ не нужен. Добавьте ключ Alpaca в настройках, чтобы строить их графики по собственному потоку Alpaca."
@@ -25589,6 +25693,10 @@ msgstr "Вставьте его сюда."
 #: src/ui/settings/api_keys.rs
 msgid "Open Tiingo’s API page"
 msgstr "Открыть страницу API Tiingo"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Sign in with a password"
+msgstr "Входить по паролю"
 
 #: src/ui/settings/api_keys.rs
 msgid "Sign up for the free Basic plan."

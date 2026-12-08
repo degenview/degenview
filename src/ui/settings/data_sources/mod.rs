@@ -21,7 +21,6 @@ use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::window::{card, status_message};
 use crate::ui::theme;
 use degenview_data::mapping::RowError;
-use degenview_data::rest::RestError;
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{
     ConnectionState, Inspection, Observation, SourceStatus, SymbolDefinition,
@@ -34,8 +33,8 @@ pub struct SourceRow {
     pub source: SourceDefinition,
     pub series: Vec<SymbolDefinition>,
     pub status: SourceStatus,
-    /// Why a web API's last pull failed, to be said in the user's language.
-    pub refusal: Option<RestError>,
+    /// Why the last reading failed, in the user's language, where the app has words for it.
+    pub refusal: Option<String>,
     /// Why a stream's history could not be read, in the user's language where it can be.
     pub history_failure: Option<String>,
     /// Rows the last reading refused.
@@ -107,7 +106,9 @@ pub enum Action {
     ChooseFile,
     /// Look at the file at a typed path.
     ReadPath(String),
-    /// Send the request of the sheet's web form once.
+    /// Ask for the SQLite file in the file panel.
+    ChooseDatabase,
+    /// Send the request or run the query of the sheet's form once.
     TestRequest,
     /// Choose a saved setup to read the next file with.
     ChooseSetup,
@@ -180,10 +181,11 @@ fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -
         tr!("Add a file…"),
         tr!("Add a web API…"),
         tr!("Add a stream…"),
+        tr!("Add a database…"),
         tr!("Add a push source…"),
     ];
     kit::fitted_menu(ui, &button, egui::RectAlign::BOTTOM_START, &labels, |ui| {
-        let [file, web, stream, push] = labels;
+        let [file, web, stream, database, push] = labels;
         if kit::menu_item(ui, Icon::DocText, file, true, false) {
             state.sheet = Some(Sheet::default());
             ui.close();
@@ -194,6 +196,10 @@ fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -
         }
         if kit::menu_item(ui, Icon::Waveform, stream, true, false) {
             state.sheet = Some(Sheet::stream());
+            ui.close();
+        }
+        if kit::menu_item(ui, Icon::TableTool, database, true, false) {
+            state.sheet = Some(Sheet::database());
             ui.close();
         }
         if kit::menu_item(ui, Icon::Download, push, true, false) {
@@ -218,7 +224,7 @@ fn empty(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) {
             ui.add(
                 egui::Label::new(kit::text(
                     tr!(
-                        "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
+                        "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
                     ),
                     size::BODY,
                     REGULAR,
@@ -348,11 +354,7 @@ fn source_card(
                 | ConnectionState::RateLimited
                 | ConnectionState::Reconnecting
         );
-        let said = row
-            .refusal
-            .as_ref()
-            .map(words::rest)
-            .or_else(|| row.status.detail.clone());
+        let said = row.refusal.clone().or_else(|| row.status.detail.clone());
         if broken && let Some(said) = said {
             status_message(ui, &said, true);
         } else if let Some((at, said)) = row.push.as_ref().and_then(|push| push.refused.as_ref()) {
@@ -484,10 +486,10 @@ fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut 
         Destroy::Data => (
             tr!("Clear the data of {name}?", name = name),
             match &row.source.connector {
-                Connector::Rest { .. } if row.source.enabled => tr!(
+                Connector::Rest { .. } | Connector::Database { .. } if row.source.enabled => tr!(
                     "Everything received is removed and asked for again. What the server no longer gives is lost."
                 ),
-                Connector::Rest { .. } | Connector::Stream { .. } => {
+                Connector::Rest { .. } | Connector::Stream { .. } | Connector::Database { .. } => {
                     tr!("Everything received is removed. What the server no longer gives is lost.")
                 }
                 Connector::File { watch, .. } if *watch && row.source.enabled => tr!(
@@ -505,9 +507,11 @@ fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut 
         Destroy::Source => (
             tr!("Remove {name}?", name = name),
             match &row.source.connector {
-                Connector::Rest { .. } | Connector::Stream { .. } => tr!(
-                    "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
-                ),
+                Connector::Rest { .. } | Connector::Stream { .. } | Connector::Database { .. } => {
+                    tr!(
+                        "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
+                    )
+                }
                 Connector::File { .. } => tr!(
                     "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
                 ),
