@@ -83,7 +83,8 @@ impl Countdown {
             return None;
         }
         // A late market is still filling the bar it traded that long ago, so its hours and the
-        // close of its bar are read at the time its data has reached.
+        // close of its bar are read at the time its data has reached. No stock counts down, so
+        // no market that gets here has a trading session to choose.
         let market_ms =
             input
                 .source
