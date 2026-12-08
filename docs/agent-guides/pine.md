@@ -546,14 +546,17 @@
 
 - `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is;
   read on TradingView 2026-12-04. On a stock chart (`SymbolInfo::grid`) `syminfo.session` is
-  `"extended"`, `"24h"` or `"23h"` for those candles (probed 2026-12-08 on `AAPL`; TradingView's 23
-  hour chart ran no script, so `"23h"` is by analogy), and `syminfo.tickerid` carries the
+  `"extended"`, `"24h"` or `"23h"` for those candles, and `syminfo.tickerid` carries the
   session (`ALPACA:AAPL@extended`, `model::chart::session_choice`), so
   `request.security(syminfo.tickerid, …)` reads the chart's hours and a plain symbol the regular
   ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped.
   `ticker.new` without a session takes an extended intraday chart's, and no other. A request of a
   day or more is always the regular session's candles, the chart's own symbol included
   (`security_call::regular_hours`).
+  Probed on TradingView 2026-12-08 (`AAPL`, hourly): `timeframe.change("D")`, `time_tradingday`,
+  `ta.vwap` and `strategy.risk.max_intraday_filled_orders` start the day at 04:00 extended, 20:00
+  on 24 hours and 21:00 on 23 hours, as ours do on the same bar times. Reading `session.is*` on its
+  23 hour chart fails there ("Internal server study error"), so those flags are by analogy.
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
   UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
   `session::is_early_close`, regular to 13:00 and post- to 17:00). On a regular chart
