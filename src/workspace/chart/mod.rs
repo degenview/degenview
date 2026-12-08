@@ -423,11 +423,7 @@ impl Chart {
         let count = market::history::refresh_count(source, self.candles.len(), CANDLE_LIMIT);
         // Noted before the read, so that what arrives during it is read again.
         self.data_version = crate::service::custom::changes::version(&symbol);
-        self.chart
-            .set_market_volume(source.provides_volume(&symbol, timeframe));
-        if let Some(values) = source.series_of_values(&symbol) {
-            self.chart.set_market_values(values);
-        }
+        self.chart.set_market(source, &symbol, timeframe);
         let choices = self.pm_series.clone();
         let repaint = ctx.clone();
 

@@ -1,5 +1,6 @@
 use super::*;
 use crate::format;
+use crate::model::ChartType;
 use crate::pine::syntax::token::DiagnosticSeverity;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourcePosition, SourceRange};
 use crate::pine_studio::workspace::PreviewInput;
@@ -243,4 +244,32 @@ fn a_fetch_on_its_way_is_dropped_with_the_market_or_timeframe_it_was_for() {
     });
     assert!(preview.inbox.is_none());
     assert!(preview.want_fetch());
+}
+
+#[test]
+fn a_series_of_values_is_previewed_as_a_line_without_a_volume() {
+    use degenview_data_core::{DataKind, SymbolCode, SymbolDefinition};
+    let code = SymbolCode::parse("PREVIEW_VALUES").unwrap();
+    crate::service::custom::add_for_test(SymbolDefinition::new(code, "test", DataKind::Ticks));
+    let mut preview = state();
+    let ctx = egui::Context::default();
+    preview.select_market(PreviewMarket {
+        ticker: "PREVIEW_VALUES".to_owned(),
+        source: DataSource::Custom,
+    });
+    preview.fetch(&ctx);
+    assert!(!preview.card.has_volume(DataSource::Custom));
+    assert_eq!(
+        preview.card.effective_chart_type(DataSource::Custom),
+        ChartType::Line
+    );
+
+    // The next market is drawn as it was before.
+    preview.select_market(PreviewMarket::default_market());
+    preview.fetch(&ctx);
+    assert!(preview.card.has_volume(DataSource::Binance));
+    assert_eq!(
+        preview.card.effective_chart_type(DataSource::Binance),
+        ChartType::Candles
+    );
 }

@@ -20,6 +20,8 @@ impl PreviewState {
     }
 
     pub(super) fn fetch(&mut self, ctx: &egui::Context) {
+        self.card
+            .set_market(self.market.source, &self.market.ticker, self.timeframe);
         // Unit tests draw the pane headlessly and must not touch the network.
         if cfg!(test) {
             self.fetched_for = Some((self.market.clone(), self.timeframe));

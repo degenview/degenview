@@ -817,6 +817,15 @@ impl ChartCard {
         self.set_chart_type(style.chart_type);
     }
 
+    /// What the card has to know of the market it is about to draw: whether it has volume at this
+    /// timeframe, and whether it is a series of values, which have chart types of their own.
+    pub fn set_market(&mut self, source: DataSource, symbol: &str, timeframe: Timeframe) {
+        self.set_market_volume(source.provides_volume(symbol, timeframe));
+        if let Some(values) = source.series_of_values(symbol) {
+            self.set_market_values(values);
+        }
+    }
+
     /// Says whether the market has volume at the timeframe now asked for.
     pub fn set_market_volume(&mut self, has_volume: bool) {
         self.market_volume = has_volume;
