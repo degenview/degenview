@@ -221,7 +221,7 @@ most of its drawings were made on.
 - **Order**: cached responses are applied by the response time stored with each, so a newer delta
   deletes what an older one added.
 - **Choices** survive Reload and Choose Folder. Choose Folder shows only where the app has file
-  panels (`platform::has_file_dialogs`: not Windows).
+  panels (`platform::has_file_dialogs`: macOS, Linux and Windows).
 - **No chart with a market** (a dated future, say) while drawings have one: the first chart opens on
   the market most of the drawings are on, keeping its place, interval and indicators, and the preview
   says so.
