@@ -51,6 +51,9 @@ pub fn run_gui_with(
     service::net::proxy::init(&degenview_market_core::lock::lock(&store));
     // Before the first window draws: every label is looked up in this language.
     host::language::init(&degenview_market_core::lock::lock(&store));
+    // Held until the app ends: the alert service reads data sources only while no app is open.
+    // Without it the two may read one file twice, which changes nothing.
+    let _open = paths::data_dir().and_then(|data| service::custom::away::AppOpen::say(&data).ok());
     // Before the first chart draws: it asks what each of the user's own series is.
     {
         let store = degenview_market_core::lock::lock(&store);

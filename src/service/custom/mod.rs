@@ -1,10 +1,11 @@
 //! The user's own series in the running app: their descriptions, which the settings database keeps
 //! and `load` reads, and their observations in `custom-data.sqlite` beside it, opened on first use.
 //! The `custom` venue reads both through [`degenview_market::ports::series`]. [`catalog`] changes
-//! what there is, [`supervisor`] reads the sources' data in, [`import`] one file at a time, and
-//! [`changes`] says what is new.
+//! what there is, [`supervisor`] reads the sources' data in, [`import`] one file at a time,
+//! [`changes`] says what is new, and [`away`] reads for alerts while the app is closed.
 //! docs/custom-data.md.
 
+pub mod away;
 pub mod catalog;
 pub mod changes;
 pub mod import;

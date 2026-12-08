@@ -157,6 +157,26 @@ a script, on a chart and in an alert.
   describe (a publication-time column or a fixed lag), and the Pine Logs say so once. Looking ahead
   there would hand a bar a figure nobody had yet.
 
+## Alerts
+
+- **Current.** A price alert judges only a current value. For a series that is one no older than its
+  `stale_after_secs` (set, or a few missed updates of "New data expected every"), else five
+  minutes, so an import of history sets nothing off. The alert editor says so for a series with no
+  schedule (`PriceAlertDraft::freshness_note`).
+- **Corrections.** The engine keeps the time of the value it last judged
+  (`PriceAlert::previous_at_ms`). A quote of the same or an earlier time that says something else
+  is a restatement: the alert takes it as where the series is now and fires nothing. Two different
+  values stamped with one millisecond read as a correction too.
+- **Any level.** Levels, percentages and dragged lines may be zero or negative
+  (`DataSource::has_signed_values`). A percentage is of the value's size, so "rises" from −50 goes
+  towards zero.
+- **Scripts.** A script alert starts over without notifying when its chart's candles, or a series
+  it requests, were rewritten. Script alerts run only while the app is open.
+- **App closed.** The alert service reads the descriptions the app saved and, while no app is open,
+  the watched files that feed active alerts (`service::custom::away`). The app holds a shared lock
+  on `app_open.lock` while it runs. macOS may ask before the service reads a folder such as
+  Downloads.
+
 ## Settings ▸ Data Sources
 
 `ui::settings::data_sources` draws, `host::custom` acts, `model::custom::Draft` holds a source
