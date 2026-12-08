@@ -462,10 +462,12 @@ impl ChartRuns {
         self.runs.retain(|id, _| visible_ids.contains(id));
         let mut outputs = Vec::new();
         for instance in instances.iter().filter(|i| i.visible) {
-            let configured = self
-                .runs
-                .get(&instance.id)
-                .is_some_and(|run| run.is_of(instance, &chart.series) && run.theme == chart.theme);
+            let configured = self.runs.get(&instance.id).is_some_and(|run| {
+                run.is_of(instance, &chart.series)
+                    && run.theme == chart.theme
+                    // A series it requested was rewritten: its earlier bars are computed again.
+                    && !run.held_series.restated()
+            });
             if !configured {
                 self.start(repaint, chart, instance);
             }

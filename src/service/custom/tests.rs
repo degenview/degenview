@@ -124,3 +124,32 @@ fn a_series_is_charted_found_and_aged_by_what_it_says() {
     );
     assert!(!crate::model::portfolio::holdable(source, "APP_FLOW"));
 }
+
+#[test]
+fn history_before_1970_reaches_the_chart() {
+    let code = SymbolCode::parse("APP_CENSUS").unwrap();
+    add_for_test(SymbolDefinition::new(code.clone(), "test", DataKind::Ticks));
+    let years_back = -20 * 365 * 24 * HOUR;
+    let tick = |at| Observation::at(at, Values::Tick { price: 5.0 });
+    library()
+        .observations()
+        .unwrap()
+        .write(&code, &[tick(years_back), tick(HOUR)])
+        .unwrap();
+    let symbol = VenueSymbol::new(DataSource::Custom, "APP_CENSUS");
+    let candles =
+        crate::service::fetch_candles(&CandleRequest::latest(&symbol, Timeframe::DAY_1, 10))
+            .unwrap();
+    assert_eq!(candles.len(), 2);
+    assert!(candles[0].open_time < 0);
+    // And a page of older history can be asked for behind the oldest candle held.
+    let older = crate::service::fetch_candles(&CandleRequest::between(
+        &symbol,
+        Timeframe::DAY_1,
+        0,
+        candles[1].open_time,
+        10,
+    ))
+    .unwrap();
+    assert_eq!(older.len(), 1);
+}

@@ -114,6 +114,22 @@ A watched file is looked at every two seconds and read whole once it has stopped
 ten seconds up to its last whole line. It is not read again sooner than five times what the last
 reading took. Once a source is stopped or removed nothing more of it is written.
 
+## Live updates
+
+Every write goes through `service::custom::changes`, which counts per series any change and, apart,
+rewrites: a corrected value, an older row, a removal or a changed description. A plain append is not
+one.
+
+- A chart or overlay reads its series again as soon as the count moves, and wakes an idle window.
+  `DataSource::restates_history` says the answer replaces what is held, and as much is asked for as
+  is on screen, so a correction far back shows too.
+- The cache behind `request.security` asks from its newest candle on after an append, and for the
+  whole series after a rewrite. A script that read a rewritten series is run again from the start.
+- A script on the chart of the series needs nothing of its own: changed bars rerun it.
+
+Not covered: a requested series that had nothing at all when a script first ran fills in on live
+bars only, until the script is run again.
+
 ## Settings ▸ Data Sources
 
 `ui::settings::data_sources` draws, `host::custom` acts, `model::custom::Draft` holds a source

@@ -115,6 +115,9 @@ pub fn run_gui_with(
                     Some(state) => format!("graphics ready: {:?}", state.adapter.get_info()),
                     None => "graphics ready".to_owned(),
                 });
+                // Data of the user's own arrives on threads: an idle window draws it at once.
+                let window = creation.egui_ctx.clone();
+                service::custom::changes::set_waker(move || window.request_repaint());
                 Ok(Box::new(DegenViewApp::new(creation, store, sync)))
             }),
         );

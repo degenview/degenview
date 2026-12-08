@@ -249,3 +249,11 @@ fn a_chart_with_a_script_pages_back_until_it_holds_what_scripts_run_over() {
     paging.arrived(0);
     assert!(!paging.should_request(true, true, 500, now));
 }
+
+#[test]
+fn a_rewritten_history_replaces_what_is_held_and_is_asked_for_whole() {
+    let source = DataSource::Custom;
+    assert_eq!(refresh_count(source, 1_500, 500), 1_500);
+    assert_eq!(refresh_count(source, 20, 500), 500);
+    assert_eq!(refresh_count(DataSource::Binance, 1_500, 500), 500);
+}

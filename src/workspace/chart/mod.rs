@@ -63,6 +63,8 @@ pub(super) struct Chart {
     pub(super) loading: bool,
     pub(super) error: Option<ProviderError>,
     pub(super) last_fetch: Instant,
+    /// The version of the user's series the last read was of (`service::custom::changes`).
+    data_version: u64,
     pub(super) inbox: Option<Receiver<Result<Fetched, ProviderError>>>,
     /// What is known of the history behind the oldest candle, and the request for it, if any.
     pub(super) older: OlderHistory,
@@ -172,6 +174,7 @@ impl Chart {
             loading: false,
             error: None,
             last_fetch: Instant::now(),
+            data_version: 0,
             inbox: None,
             older: OlderHistory::default(),
             older_inbox: None,
@@ -413,6 +416,9 @@ impl Chart {
         let (sender, receiver) = mpsc::channel();
         let symbol = self.symbol.clone();
         let source = self.source;
+        let count = market::history::refresh_count(source, self.candles.len(), CANDLE_LIMIT);
+        // Noted before the read, so that what arrives during it is read again.
+        self.data_version = crate::service::custom::changes::version(&symbol).any;
         self.chart
             .set_market_volume(source.provides_volume(&symbol, timeframe));
         let choices = self.pm_series.clone();
@@ -428,12 +434,10 @@ impl Chart {
                 return;
             }
             let result = if choices.is_empty() {
-                service::fetch_klines_live(source, &symbol, timeframe, CANDLE_LIMIT).map(|live| {
-                    Fetched {
-                        candles: live.candles,
-                        bars: live.bars,
-                        series: Vec::new(),
-                    }
+                service::fetch_klines_live(source, &symbol, timeframe, count).map(|live| Fetched {
+                    candles: live.candles,
+                    bars: live.bars,
+                    series: Vec::new(),
                 })
             } else {
                 Fetched::from_choices(
@@ -528,11 +532,18 @@ impl Chart {
     pub(super) fn refresh_due(&self) -> bool {
         self.is_market()
             && self.inbox.is_none()
-            && self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms())
+            && (self.has_news()
+                || self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms()))
             && !self
                 .error
                 .as_ref()
                 .is_some_and(ProviderError::is_unsupported_interval)
+    }
+
+    /// Whether the user's series on the chart changed since it was last read.
+    fn has_news(&self) -> bool {
+        self.source.restates_history()
+            && crate::service::custom::changes::version(&self.symbol).any != self.data_version
     }
 
     /// Forgets what was learnt of the history behind the candles: they are another market's or
@@ -690,6 +701,7 @@ impl Chart {
         self.inbox = None;
         match result {
             Ok(fetched) => {
+                let fetched_len = fetched.candles.len();
                 let live_open = self.live.and_then(|mark| mark.guard_for(self.last_fetch));
                 let fresh = self.live_fold.merge_fetched(
                     self.source.market_grid(&self.symbol),
@@ -698,7 +710,7 @@ impl Chart {
                     fetched.bars,
                     &self.candles,
                     live_open,
-                    CANDLE_LIMIT as usize,
+                    market::history::refresh_count(self.source, fetched_len, CANDLE_LIMIT) as usize,
                 );
                 let refreshed = market::history::refreshed(self.source, &self.candles, fresh);
                 if refreshed.restarted {
@@ -712,7 +724,14 @@ impl Chart {
                 self.error = None;
                 self.note_arrival(timeframe, crate::clock::now_ms());
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => {
+                // The user's data was cleared or replaced by nothing: what was drawn is gone.
+                if self.source.restates_history() && error.kind == ErrorKind::NoData {
+                    self.candles.clear();
+                    self.reset_history();
+                }
+                self.error = Some(error);
+            }
         }
     }
 }
@@ -957,6 +976,36 @@ mod tests {
             .unwrap();
         chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
+    }
+
+    #[test]
+    fn the_users_series_is_read_again_when_it_changes_and_replaces_what_is_drawn() {
+        let mut chart = Chart::blank(1, "CHART_NEWS", DataSource::Custom);
+        chart.last_fetch = Instant::now();
+        assert!(!chart.refresh_due());
+        let code = degenview_data_core::SymbolCode::parse("CHART_NEWS").unwrap();
+        let store = {
+            use degenview_market::ports::series::SeriesLibrary;
+            crate::service::custom::library().observations().unwrap()
+        };
+        let tick = degenview_data_core::Values::Tick { price: 1.0 };
+        store
+            .write(&code, &[degenview_data_core::Observation::at(1, tick)])
+            .unwrap();
+        assert!(chart.refresh_due(), "what arrived is read at once");
+
+        // A history rewritten without its oldest bar does not keep it.
+        refresh(&mut chart, vec![candle(1, 1.0), candle(2, 1.0)]);
+        refresh(&mut chart, vec![candle(2, 2.0), candle(3, 2.0)]);
+        assert_eq!(open_times(&chart), vec![2, 3]);
+
+        // Cleared: nothing is left to draw.
+        let (sender, receiver) = mpsc::channel();
+        let nothing = ProviderError::new(DataSource::Custom, ErrorKind::NoData);
+        sender.send(Err(nothing)).unwrap();
+        chart.inbox = Some(receiver);
+        chart.receive_fetch(Timeframe::HOUR_1);
+        assert!(chart.candles.is_empty());
     }
 
     #[test]

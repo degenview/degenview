@@ -173,6 +173,12 @@ impl DataSource {
         }
     }
 
+    /// Whether any part of a series may be rewritten at any time, so that an answer replaces what
+    /// is held instead of adding to it: the user's own data.
+    pub fn restates_history(self) -> bool {
+        self == Self::Custom
+    }
+
     /// Whether this source's markets are currency pairs and the metals and index CFDs quoted beside
     /// them, which trade from Sunday evening to Friday evening.
     pub fn is_forex(self) -> bool {

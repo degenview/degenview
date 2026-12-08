@@ -1,10 +1,12 @@
 //! The user's own series in the running app: their descriptions, which the settings database keeps
 //! and `load` reads, and their observations in `custom-data.sqlite` beside it, opened on first use.
 //! The `custom` venue reads both through [`degenview_market::ports::series`]. [`catalog`] changes
-//! what there is, [`supervisor`] reads the sources' data in, [`import`] one file at a time.
+//! what there is, [`supervisor`] reads the sources' data in, [`import`] one file at a time, and
+//! [`changes`] says what is new.
 //! docs/custom-data.md.
 
 pub mod catalog;
+pub mod changes;
 pub mod import;
 mod supervisor;
 
@@ -42,7 +44,23 @@ pub fn set_definitions(definitions: Vec<SymbolDefinition>) {
             .iter()
             .map(|definition| (definition.code.to_string(), definition.market())),
     );
-    *lock(&library().definitions) = definitions.into();
+    let library = library();
+    let previous = std::mem::replace(&mut *lock(&library.definitions), definitions.into());
+    // A series described another way reads another way.
+    let current = lock(&library.definitions).clone();
+    for definition in current.iter() {
+        if !previous.contains(definition) {
+            changes::note(&definition.code, true);
+        }
+    }
+    for gone in previous.iter() {
+        if !current
+            .iter()
+            .any(|definition| definition.code == gone.code)
+        {
+            changes::note(&gone.code, true);
+        }
+    }
 }
 
 /// One more series, for a test: the list is shared by every test of the process, so a test adds
@@ -69,7 +87,7 @@ impl SeriesLibrary for Library {
             return Ok(open.clone());
         }
         // A file that cannot be opened is tried again on the next use.
-        let opened = open()?;
+        let opened = changes::announcing(open()?);
         *observations = Some(opened.clone());
         Ok(opened)
     }

@@ -23,7 +23,7 @@ use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
 use crate::service::provider_message;
 use crate::service::{self, LiveCandles};
-use degenview_market::error::ProviderError;
+use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market_core::market;
 use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::history::OlderHistory;
@@ -151,6 +151,8 @@ struct Series {
     older_inbox: Option<Receiver<Result<Vec<Kline>, ProviderError>>>,
     /// The newest bar the live feed delivered: a refresh begun before it keeps it.
     live: Option<LiveMark>,
+    /// The version of the user's series the last request read (`service::custom::changes`).
+    data_version: u64,
     /// The last answer was that the source lists no such market: it is not streamed.
     unlisted: bool,
     /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
@@ -179,6 +181,7 @@ impl Series {
             generation: Arc::new(AtomicU64::new(0)),
             inbox: None,
             last_fetch: None,
+            data_version: 0,
             retry_at: None,
             older: OlderHistory::default(),
             older_inbox: None,
@@ -186,6 +189,13 @@ impl Series {
             live_fold: LiveFold::default(),
             unlisted: false,
         }
+    }
+
+    /// Whether the user's series changed since it was last asked for.
+    fn has_news(&self) -> bool {
+        self.instrument.source.restates_history()
+            && crate::service::custom::changes::version(&self.instrument.symbol).any
+                != self.data_version
     }
 
     fn shown(&self) -> bool {
@@ -422,11 +432,13 @@ impl OverlayHub {
             if !series.shown() || series.busy() || series.blocked() {
                 continue;
             }
-            if series.retry_at.is_some_and(|at| now < at) {
+            let news = series.has_news();
+            if series.retry_at.is_some_and(|at| now < at) && !news {
                 continue;
             }
             let class = match series.last_fetch {
                 None => 0,
+                Some(_) if news => 2,
                 Some(_) if wants_older(series, series.timeframe, now) => 1,
                 Some(at)
                     if now.duration_since(at)
@@ -634,6 +646,9 @@ fn request_newest(
 ) {
     let (sender, receiver) = mpsc::channel();
     let instrument = series.instrument.clone();
+    let count =
+        market::history::refresh_count(instrument.source, series.candles.len(), CANDLE_LIMIT);
+    series.data_version = crate::service::custom::changes::version(&instrument.symbol).any;
     let generation = series.generation.fetch_add(1, Ordering::AcqRel) + 1;
     let current: Weak<AtomicU64> = Arc::downgrade(&series.generation);
     let (worker, repaint) = (backend.clone(), ctx.clone());
@@ -646,12 +661,7 @@ fn request_newest(
             {
                 return;
             }
-            let result = worker.klines(
-                instrument.source,
-                &instrument.symbol,
-                timeframe,
-                CANDLE_LIMIT,
-            );
+            let result = worker.klines(instrument.source, &instrument.symbol, timeframe, count);
             let _ = sender.send(result);
             repaint.request_repaint();
         }),
@@ -698,6 +708,11 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
     series.inbox = None;
     match result {
         Ok(fresh) => {
+            let limit = market::history::refresh_count(
+                series.instrument.source,
+                fresh.candles.len(),
+                CANDLE_LIMIT,
+            );
             let live_open = series
                 .live
                 .zip(series.last_fetch)
@@ -712,7 +727,7 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 fresh.bars,
                 &series.candles,
                 live_open,
-                CANDLE_LIMIT as usize,
+                limit as usize,
             );
             let refreshed =
                 market::history::refreshed(series.instrument.source, &series.candles, merged);
@@ -731,6 +746,11 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
             series.retry_at = None;
         }
         Err(error) => {
+            // The user's data was cleared or replaced by nothing: what was drawn is gone.
+            if series.instrument.source.restates_history() && error.kind == ErrorKind::NoData {
+                series.set_candles(Vec::new());
+                series.forget_history();
+            }
             series.unlisted = error.is_unknown_symbol();
             series.status = OverlayStatus::Error(provider_message::message(&error).into());
             series.retry_at = Some(now + retry_after(series.instrument.source));
