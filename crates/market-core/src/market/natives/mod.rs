@@ -6,6 +6,7 @@
 //! nearby length (`Grid::fold_base` says what nests).
 
 use super::bucket::{FoldPlan, Grid};
+use super::crypto_cap;
 use super::samples;
 use super::source::DataSource;
 use crate::market::index::IndexHours;
@@ -362,7 +363,7 @@ pub const GECKOTERMINAL_HISTORY_DAYS: i64 = 180;
 
 impl DataSource {
     /// The candle lengths the source serves itself, shortest first. Empty for a source that has no
-    /// candles to ask for (CoinGecko builds them from prices, the line charts are not candles).
+    /// candles to ask for (CoinGecko and the crypto market caps build them from readings, the line charts are not candles).
     pub fn natives(self) -> &'static [Timeframe] {
         match self {
             Self::Binance => &BINANCE,
@@ -383,7 +384,11 @@ impl DataSource {
             Self::Tiingo => &TIINGO,
             Self::Biquote => &BIQUOTE,
             Self::DexScreener => &GECKOTERMINAL,
-            Self::CoinGecko | Self::Polymarket | Self::Kalshi | Self::CoinMarketCap => &[],
+            Self::CoinGecko
+            | Self::CryptoCap
+            | Self::Polymarket
+            | Self::Kalshi
+            | Self::CoinMarketCap => &[],
         }
     }
 
@@ -468,6 +473,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
+            | Self::CryptoCap
             | Self::Polymarket
             | Self::Kalshi
             | Self::CoinMarketCap => None,
@@ -644,6 +650,8 @@ impl DataSource {
             | Self::Biquote
             | Self::DexScreener => self.plan(timeframe).is_some(),
             Self::CoinGecko => samples::chart_days(timeframe, 1).is_some(),
+            // Its readings are five minutes apart, or coarser where a longer candle is built.
+            Self::CryptoCap => samples::divides(timeframe, crypto_cap::FINEST_SPACING_MS),
             // Their lines are drawn from points a minute or more apart.
             Self::Polymarket | Self::Kalshi => !timeframe.is_subminute(),
             Self::CoinMarketCap => true,

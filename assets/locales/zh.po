@@ -22749,3 +22749,27 @@ msgstr "当前交易时段不支持"
 
 msgid "Other session on chart"
 msgstr "图表上是其他交易时段"
+
+#: src/model/watchlist/text.rs
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr "加密市值写作 TOTAL、TOTAL2、TOTAL3、BTC.D、ETH.D 或 USDT.D"
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
+msgstr "加密市值没有可交易的价格，模拟交易会跳过它们。"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "加密市值"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "CoinMarketCap 网站数据（非官方）"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
+msgstr "并非同一数值"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
+msgstr "加密市值统计的是与 TradingView 相同的 125 种币，数据来自 CoinMarketCap。近期数值非常接近，较早的数值可能相差几个百分点，因此价位以及画在其上的绘图可能会略有偏差。"

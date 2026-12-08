@@ -392,14 +392,15 @@ fn refreshing_slows_down_as_more_markets_are_active() {
 
 #[test]
 fn the_sources_an_overlay_asks_less_often_are_the_ones_whose_host_keeps_a_schedule() {
-    // The three that were listed by hand before it was read from the venues, and Tiingo; and
-    // Hyperliquid, whose requests are weighed, while no socket delivers.
+    // The three that were listed by hand before it was read from the venues, and Tiingo and the
+    // crypto market caps; and Hyperliquid, whose requests are weighed, while no socket delivers.
     let slow = [
         DataSource::Hyperliquid,
         DataSource::Kraken,
         DataSource::CoinGecko,
         DataSource::DexScreener,
         DataSource::Tiingo,
+        DataSource::CryptoCap,
     ];
     for source in DataSource::ALL {
         let is_slow = slow.contains(&source);

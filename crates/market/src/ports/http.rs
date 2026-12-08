@@ -46,6 +46,9 @@ pub enum Pace {
     Kraken,
     /// Tiingo's free plan: 50 requests an hour, 1,000 a day.
     Tiingo,
+    /// CoinMarketCap's website data (the crypto market-cap indices): no published limit, so a
+    /// second a request.
+    CryptoCap,
     /// Alpaca's budget of requests a minute: they go at once while there is room. `waits` is
     /// whether this one may be held back until there is (where its thread can be held; the
     /// adapter's say); one that does not is only counted.

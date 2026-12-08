@@ -7,7 +7,8 @@ use crate::i18n::{tr, tr_c, tr_n};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::liquidation::MinSize;
 use degenview_market_core::market::oanda::OandaEnvironment;
-use degenview_market_core::{Listing, TimeUnit, Timeframe};
+use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::{DataSource, Listing, TimeUnit, Timeframe};
 use std::time::Duration;
 
 /// How a message names a listing: `Binance`, `Binance perp`.
@@ -49,6 +50,21 @@ pub fn timeframe_description(timeframe: Timeframe) -> String {
     }
 }
 
+/// How a chart of `timeframe` names where its bars come from: the market's exchange and, where
+/// the data is not the exchange's own, what it is. The crypto market caps are CoinMarketCap's
+/// website data, which it does not document.
+pub fn chart_feed(
+    source: DataSource,
+    symbol: &str,
+    timeframe: Timeframe,
+    session: SessionMode,
+) -> &'static str {
+    match source {
+        DataSource::CryptoCap => tr!("CoinMarketCap website data (unofficial)"),
+        _ => source.chart_feed_label(symbol, timeframe, session),
+    }
+}
+
 /// How late a market is published: `15 min delayed`.
 pub fn data_delay(delay: Duration) -> String {
     let minutes = delay.as_secs().div_ceil(60);
@@ -86,6 +102,50 @@ mod tests {
 
     fn tf(count: u16, unit: TimeUnit) -> Timeframe {
         Timeframe::new(count, unit).expect("a timeframe")
+    }
+
+    #[test]
+    fn a_charts_feed_is_named_by_its_exchange_and_the_market_caps_say_their_data_is_unofficial() {
+        for timeframe in [Timeframe::MINUTE_5, Timeframe::DAY_1] {
+            assert_eq!(
+                chart_feed(
+                    DataSource::CryptoCap,
+                    "TOTAL",
+                    timeframe,
+                    SessionMode::default()
+                ),
+                "CoinMarketCap website data (unofficial)"
+            );
+            assert_eq!(
+                chart_feed(
+                    DataSource::Binance,
+                    "BTCUSDT",
+                    timeframe,
+                    SessionMode::default()
+                ),
+                "Binance"
+            );
+        }
+        assert_eq!(
+            chart_feed(
+                DataSource::Alpaca,
+                "AAPL",
+                Timeframe::DAY_1,
+                SessionMode::default()
+            ),
+            "Alpaca (SIP · 15 min delay on Basic)"
+        );
+        with_locale(Locale::PSEUDO, || {
+            assert_ne!(
+                chart_feed(
+                    DataSource::CryptoCap,
+                    "TOTAL",
+                    Timeframe::HOUR_1,
+                    SessionMode::default()
+                ),
+                "CoinMarketCap website data (unofficial)"
+            );
+        });
     }
 
     #[test]

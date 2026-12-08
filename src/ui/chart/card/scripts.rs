@@ -553,6 +553,7 @@ pub(super) fn pane_tag_label(pine: &VisualOutput, scale: &PriceScale, value: f64
             let format = PriceFormat {
                 decimals: Some(places),
                 small: SmallPrices::Decimals,
+                in_units: false,
             };
             scale.tag_label(format, value)
         }

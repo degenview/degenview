@@ -313,6 +313,8 @@ pub enum ReplayGap {
 pub struct ChartCard {
     /// The places the market last drawn is quoted in (`DataSource::quoted_decimals`).
     quoted_decimals: Option<u8>,
+    /// Whether the market last drawn is written in units (`DataSource::quoted_in_units`).
+    quoted_in_units: bool,
     appearance: ChartAppearance,
     /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
     /// size of, and what Select portion maps a selection from.
@@ -531,6 +533,7 @@ impl Default for ChartCard {
     fn default() -> Self {
         Self {
             quoted_decimals: None,
+            quoted_in_units: false,
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,
@@ -634,11 +637,13 @@ impl ChartCard {
     }
 
     /// How this chart prints its market's prices: the places the person pinned, else the places
-    /// the market is quoted in, else by the price's size.
+    /// the market is quoted in, else by the price's size; in units where the market is a sum of
+    /// trillions.
     pub fn price_format(&self) -> PriceFormat {
         let pinned = self.appearance.price_format();
         PriceFormat {
             decimals: pinned.decimals.or(self.quoted_decimals),
+            in_units: self.quoted_in_units,
             ..pinned
         }
     }

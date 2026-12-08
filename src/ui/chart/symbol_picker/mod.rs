@@ -672,10 +672,18 @@ impl SymbolPicker {
         }
         // The indices are few and all known: their tab lists them, not only the recent ones.
         if self.scope == Scope::Indices {
-            return Rows::of(
+            let mut rows = Rows::of(
                 search::us_indices().into_iter().filter(in_scope).collect(),
                 Some(tr!("US indices")),
             );
+            let caps: Vec<SearchResult> =
+                search::crypto_caps().into_iter().filter(in_scope).collect();
+            if !caps.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("Crypto market cap").to_owned()));
+                rows.items.extend(caps.into_iter().map(Item::Market));
+            }
+            return rows;
         }
         let recent: Vec<SearchResult> = self
             .recents
