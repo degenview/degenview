@@ -32,6 +32,7 @@ pub const EARLY_CLOSE_MS: i64 = 13 * HOUR_MS;
 const PRE_MARKET_MS: i64 = 4 * HOUR_MS;
 /// The post market ends this far into the New York day, and the next day's night begins: 20:00.
 const NIGHT_MS: i64 = 20 * HOUR_MS;
+const LATE_REPORT_MS: i64 = 60_000;
 
 /// Cboe starts calculating `^VIX` this far into the New York day: 03:15.
 pub const CBOE_OPEN_MS: i64 = 3 * HOUR_MS + HOUR_MS / 4;
@@ -246,10 +247,13 @@ pub fn is_open(t_ms: i64) -> bool {
 
 /// The day a trade at `t_ms` counts for (days since the epoch): its New York day, or the next one
 /// after 20:00, where the exchanges' night session and their trade date begin. 20:00 itself is
-/// still the post market's last instant.
+/// still the post market's last instant, and so is the minute after it where no night follows: a
+/// late report of a Friday's last trade is stamped there.
 pub fn trade_date(t_ms: i64) -> i64 {
     let day = local_day(t_ms);
-    day + i64::from(t_ms > local_instant(day, NIGHT_MS))
+    let past = t_ms - local_instant(day, NIGHT_MS);
+    let late_report = past <= LATE_REPORT_MS && !is_trading_day(day + 1);
+    day + i64::from(past > 0 && !late_report)
 }
 
 /// When the night that leads into the trade date `date` begins: 20:00 New York the evening before.

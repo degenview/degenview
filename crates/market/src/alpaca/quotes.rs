@@ -64,9 +64,10 @@ impl QuoteSource for Alpaca {
                 let Some(open) = night_to_ask(&tape, requests, now) else {
                     return Ok((tape, None));
                 };
-                // At most eight hourly bars a symbol: one page holds a whole round.
+                // A night is at most 48 such bars, so one page holds a whole batch, and a price
+                // is stamped within ten minutes of its trade.
                 let url = format!(
-                    "{BARS_URL}/bars?symbols={symbols}&timeframe=1Hour&start={}&limit=10000&feed=boats",
+                    "{BARS_URL}/bars?symbols={symbols}&timeframe=10Min&start={}&limit=10000&feed=boats",
                     iso8601(open)
                 );
                 // Whatever is wrong with Blue Ocean's answer, or the plan, the tape's stands.
@@ -130,14 +131,14 @@ impl Alpaca {
                 match &answer {
                     Ok(quotes) => {
                         held.answered_ms = now_ms;
-                        // An answer never takes a price back to an older trade: a round that
-                        // missed Blue Ocean reads the tape, still at the post market.
-                        held.quote = match (held.quote, quotes.get(symbol).copied()) {
-                            (Some(kept), Some(read)) if kept.timestamp_ms > read.timestamp_ms => {
-                                Some(kept)
-                            }
-                            (_, read) => read,
-                        };
+                        // An answer never takes a price back to an older trade, or to none while
+                        // it still holds: a round that missed Blue Ocean reads the tape, which
+                        // may be at the post market or have no trade outside the session.
+                        let kept = held.quote.filter(|kept| kept.holds_at(now_ms));
+                        held.quote = [kept, quotes.get(symbol).copied()]
+                            .into_iter()
+                            .flatten()
+                            .max_by_key(|quote| quote.timestamp_ms);
                     }
                     Err(_) if now_ms - held.answered_ms >= EXTENDED_KEPT_MS => held.quote = None,
                     Err(_) => {}
@@ -734,7 +735,7 @@ mod extended_tests {
             let asked = rig.http.urls();
             assert!(
                 asked.iter().any(|url| url
-                    .contains("/bars?symbols=AAPL&timeframe=1Hour&start=2026-11-17T01:00:00.000Z")),
+                    .contains("/bars?symbols=AAPL&timeframe=10Min&start=2026-11-17T01:00:00.000Z")),
                 "{asked:?}"
             );
             fetched.outcome.quotes["AAPL"].extended.unwrap()
@@ -768,6 +769,32 @@ mod extended_tests {
                 fetched.outcome.quotes["AAPL"].extended.unwrap().price,
                 351.5
             );
+            rig.clock.advance(std::time::Duration::from_secs(31));
+        }
+    }
+
+    /// A thinly traded stock at 20:30 New York: the tape's last trade is inside the session, so
+    /// Blue Ocean is its only price outside it.
+    #[test]
+    fn a_night_price_outlasts_a_round_that_has_none() {
+        const TAPE: &str = r#"{"AAPL":{"latestTrade":{"p":354,"t":"2026-11-16T20:59:30Z"},
+            "dailyBar":{"c":354,"t":"2026-11-16T05:00:00Z"}}}"#;
+        const NIGHT: &str =
+            r#"{"bars":{"AAPL":[{"c":351.5,"t":"2026-11-17T01:10:00Z"}]},"next_page_token":null}"#;
+        let rig = Rig::new();
+        rig.clock
+            .advance(std::time::Duration::from_secs(13 * 3_600 + 1_800));
+        rig.credentials.save_alpaca("key-id", "secret");
+        for _ in 0..2 {
+            rig.http.on("feed=iex", IEX);
+            rig.http.on("feed=delayed_sip", TAPE);
+        }
+        rig.http.on("feed=boats", NIGHT);
+        let alpaca = Alpaca::new(&rig.context());
+        for round in 0..2 {
+            let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            let quote = fetched.outcome.quotes["AAPL"].extended;
+            assert_eq!(quote.map(|quote| quote.price), Some(351.5), "round {round}");
             rig.clock.advance(std::time::Duration::from_secs(31));
         }
     }
