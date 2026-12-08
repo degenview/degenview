@@ -14,6 +14,8 @@ use crate::service::for_source;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::TAIL_LIMIT;
 use degenview_market::venue::info::Caching;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::history::rebased;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -23,6 +25,9 @@ use std::time::{Duration, Instant};
 const MAX_ENTRIES: usize = 64;
 /// A series older than this is fetched whole again rather than patched.
 const MAX_PATCH_AGE: Duration = Duration::from_secs(600);
+/// A stock's series is fetched whole this long after the last time, however current its patches: a
+/// source can list a split after candles at the new price are out, and no tail shows that.
+const MAX_STOCK_PATCHING: Duration = Duration::from_secs(3_600);
 
 /// How one source's candles are cached.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -48,6 +53,8 @@ pub fn policy(listing: impl Into<Listing>, timeframe: Timeframe) -> Option<Polic
 
 struct Entry {
     fetched: Instant,
+    /// When the series was last fetched whole.
+    whole: Instant,
     /// The `limit` the series was fetched for: a request for more cannot be answered from it.
     requested: u32,
     candles: Vec<Kline>,
@@ -75,14 +82,18 @@ fn newest(candles: &[Kline], limit: u32) -> Vec<Kline> {
 }
 
 /// `candles` brought up to date with `tail`, a fetch of its end. `None` when the tail does not
-/// reach back to the series (the gap between them is unknown), so it must be fetched whole.
+/// reach back to the series (the gap between them is unknown) or is on another price basis
+/// ([`rebased`]), so the series must be fetched whole.
 ///
 /// Across the overlap the tail's copy of a candle wins, and a candle the series holds that the tail
 /// lacks stays: a tail with a gap in it does not erase what is already known.
 fn patched(candles: &[Kline], tail: &[Kline]) -> Option<Vec<Kline>> {
     let (last, first) = (candles.last()?, tail.first()?);
     // The tail must start inside the series and not end before it does.
-    if first.open_time > last.open_time || tail.last()?.open_time < last.open_time {
+    if first.open_time > last.open_time
+        || tail.last()?.open_time < last.open_time
+        || rebased(candles, tail)
+    {
         return None;
     }
     let keep = candles.partition_point(|candle| candle.open_time < first.open_time);
@@ -96,6 +107,12 @@ fn patched(candles: &[Kline], tail: &[Kline]) -> Option<Vec<Kline>> {
         merged.push(candle.clone());
     }
     Some(merged)
+}
+
+/// Whether a held series may be brought up to date from its tail: `idle` since it was last
+/// fetched at all, `since_whole` since it was fetched whole.
+fn patchable(grid: Grid, idle: Duration, since_whole: Duration) -> bool {
+    idle < MAX_PATCH_AGE && (grid != Grid::UsEquities || since_whole < MAX_STOCK_PATCHING)
 }
 
 /// Candles for `source`/`symbol`/`timeframe` through `fetch`, which asks the provider for a `limit`.
@@ -137,20 +154,21 @@ pub fn fetch(
             .map(|entry| {
                 (
                     entry.fetched.elapsed(),
+                    entry.whole,
                     entry.requested,
                     entry.candles.clone(),
                 )
             })
     };
-    if let Some((age, requested, candles)) = current {
+    if let Some((age, whole, requested, candles)) = current {
         if age < policy.fresh {
             return Ok(newest(&candles, limit));
         }
-        if age < MAX_PATCH_AGE {
+        if patchable(source.market_grid(symbol), age, whole.elapsed()) {
             match fetch(TAIL_LIMIT) {
                 Ok(tail) => {
                     if let Some(merged) = patched(&candles, &tail) {
-                        return Ok(store(&key, requested, merged, limit));
+                        return Ok(store(&key, requested, merged, limit, whole));
                     }
                 }
                 // Asking again whole would only spend the limit that was just refused.
@@ -162,11 +180,17 @@ pub fn fetch(
         }
     }
     let candles = fetch(limit)?;
-    Ok(store(&key, limit, candles, limit))
+    Ok(store(&key, limit, candles, limit, Instant::now()))
 }
 
 /// Keeps `candles` and returns the newest `limit` of them.
-fn store(key: &str, requested: u32, mut candles: Vec<Kline>, limit: u32) -> Vec<Kline> {
+fn store(
+    key: &str,
+    requested: u32,
+    mut candles: Vec<Kline>,
+    limit: u32,
+    whole: Instant,
+) -> Vec<Kline> {
     // A series stays as long as it was asked for, however many buckets arrived since.
     if candles.len() > requested as usize {
         candles.drain(..candles.len() - requested as usize);
@@ -187,6 +211,7 @@ fn store(key: &str, requested: u32, mut candles: Vec<Kline>, limit: u32) -> Vec<
             key.to_owned(),
             Entry {
                 fetched: Instant::now(),
+                whole,
                 requested,
                 candles,
             },
@@ -258,6 +283,54 @@ mod tests {
         );
         assert!(patched(&[], &tail).is_none());
         assert!(patched(&held, &[]).is_none());
+    }
+
+    #[test]
+    fn a_stocks_series_is_not_patched_for_ever() {
+        let seconds = Duration::from_secs;
+        assert!(patchable(Grid::UsEquities, seconds(5), seconds(3_599)));
+        assert!(!patchable(Grid::UsEquities, seconds(5), seconds(3_600)));
+        assert!(patchable(Grid::Utc, seconds(5), seconds(86_400)));
+        assert!(!patchable(Grid::Utc, seconds(600), seconds(600)));
+    }
+
+    #[test]
+    fn a_tail_answered_after_a_split_is_followed_by_a_whole_fetch() {
+        let asked = Mutex::new(Vec::new());
+        let provider = |limit: u32| {
+            let first = asked.lock().unwrap().is_empty();
+            asked.lock().unwrap().push(limit);
+            let candles = if limit == TAIL_LIMIT {
+                series(8..12)
+            } else {
+                series(2..12)
+            };
+            // A third of the price from the second answer on: 3 shares for one.
+            let ratio = if first { 1.0 } else { 3.0 };
+            Ok(candles
+                .iter()
+                .map(|c| candle(c.open_time, c.close / ratio))
+                .collect())
+        };
+        let ask = || {
+            fetch(
+                DataSource::Alpaca,
+                "split-test",
+                Timeframe::DAY_1,
+                10,
+                STALE,
+                provider,
+            )
+            .unwrap()
+        };
+        ask();
+        let after = ask();
+        assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT, 10]);
+        assert_eq!(
+            after[0],
+            candle(20, 2.0 / 3.0),
+            "no candle of the old price"
+        );
     }
 
     #[test]

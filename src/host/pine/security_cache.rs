@@ -14,6 +14,7 @@ use crate::pine::runtime::support::{ChartSpan, SecurityKey};
 use degenview_market_core::DataSource;
 use degenview_market_core::Kline;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::history::rebased;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Instant;
@@ -115,14 +116,18 @@ impl Held {
         (complete || fresh).then(|| self.candles[..count].to_vec())
     }
 
-    /// The open of the candle to ask the source from, for a chart ending at `end_ms`: the newest
-    /// held before it, or the first that may have changed if that is older. None when nothing held
-    /// opens before the end.
+    /// The open of the candle to ask the source from, for a chart ending at `end_ms`: two before
+    /// the newest held before it, or before the first that may have changed if that is older.
+    /// Candles that were not to change show whether the answer is on the held price basis
+    /// ([`rebased`]). None when nothing held opens before the end.
     fn ask_from(&self, end_ms: Option<i64>) -> Option<i64> {
-        let newest = self.candles[..before_end(&self.candles, end_ms)].last()?;
+        let held = &self.candles[..before_end(&self.candles, end_ms)];
+        let newest = held.last()?.open_time;
+        let changed = self.unsettled_from.map_or(newest, |from| from.min(newest));
+        let before = held.partition_point(|candle| candle.open_time < changed);
         Some(
-            self.unsettled_from
-                .map_or(newest.open_time, |from| from.min(newest.open_time)),
+            held.get(before.saturating_sub(2))
+                .map_or(changed, |candle| candle.open_time),
         )
     }
 
@@ -431,10 +436,11 @@ impl<'a> Reader<'a> {
 }
 
 /// `held` with everything from `newer`'s first candle on replaced by `newer`. None when `newer`
-/// starts after `from`, the held candle it was asked from: there would be a hole.
+/// starts after `from`, the held candle it was asked from, so there would be a hole, or when it is
+/// on another price basis ([`rebased`]): the whole series is to be fetched.
 fn splice(mut held: Vec<Kline>, newer: Vec<Kline>, from: i64) -> Option<Vec<Kline>> {
     let first = newer.first()?.open_time;
-    if first > from {
+    if first > from || rebased(&held, &newer) {
         return None;
     }
     held.truncate(held.partition_point(|candle| candle.open_time < first));
@@ -486,6 +492,11 @@ mod tests {
             .collect()
     }
 
+    /// A source's answer: `kept`, candles it has not changed, followed by `changed`.
+    fn answered(kept: &[i64], changed: &[i64], close: f64) -> Vec<Kline> {
+        [candles(kept, 1.0), candles(changed, close)].concat()
+    }
+
     fn closes(candles: &[Kline]) -> Vec<(i64, f64)> {
         candles.iter().map(|c| (c.open_time, c.close)).collect()
     }
@@ -508,18 +519,19 @@ mod tests {
     }
 
     #[test]
-    fn asking_again_fetches_only_from_the_newest_held_candle() {
+    fn asking_again_fetches_only_the_end_of_the_series() {
         let (cache, hold) = seeded();
         let asked = Cell::new(0);
         let tail = |from| {
             asked.set(from);
-            Some(candles(&[120, 180], 2.0))
+            Some(answered(&[0, 60], &[120, 180], 2.0))
         };
         let answer = cache
             .held_by(&hold)
             .candles(&key(), chart(240), SETTLE, LATER, never, tail)
             .unwrap();
-        assert_eq!(asked.get(), 120);
+        // From two final candles before the newest.
+        assert_eq!(asked.get(), 0);
         // The candle that was forming is replaced, the older ones stay.
         assert_eq!(
             closes(&answer),
@@ -540,7 +552,7 @@ mod tests {
     #[test]
     fn a_new_chart_bar_asks_for_newer_candles_while_the_answer_is_fresh() {
         let (cache, hold) = seeded();
-        let tail = |_| Some(candles(&[120, 180], 2.0));
+        let tail = |_| Some(answered(&[0, 60], &[120, 180], 2.0));
         let answer = cache
             .held_by(&hold)
             .candles(&key(), chart(240), SETTLE, SEEDED + 1, never, tail)
@@ -565,8 +577,8 @@ mod tests {
         let (cache, hold) = seeded();
         // The candle from 60 to 119, from one held for the chart that ran to 180.
         let half = |from| {
-            assert_eq!(from, 60);
-            Some(candles(&[60], 9.0))
+            assert_eq!(from, 0);
+            Some(answered(&[0], &[60], 9.0))
         };
         let answer = cache
             .held_by(&hold)
@@ -610,8 +622,8 @@ mod tests {
         }
         // Past what is held, the newest is asked for from where it stood.
         let tail = |from| {
-            assert_eq!(from, 120);
-            Some(candles(&[120, 180], 2.0))
+            assert_eq!(from, 0);
+            Some(answered(&[0, 60], &[120, 180], 2.0))
         };
         let answer = cache
             .held_by(&hold)
@@ -635,8 +647,8 @@ mod tests {
         // A candle held past it says nothing: Coinbase corrects bars that have a successor.
         let (cache, hold, later) = seeded_while_settling(SETTLE);
         let corrected = |from| {
-            assert_eq!(from, 60);
-            Some(candles(&[60], 9.0))
+            assert_eq!(from, 0);
+            Some(answered(&[0], &[60], 9.0))
         };
         let answer =
             cache
@@ -649,8 +661,8 @@ mod tests {
     fn newer_candles_are_asked_for_from_the_first_that_may_have_changed() {
         let (cache, hold, later) = seeded_while_settling(SETTLE);
         let corrected = |from| {
-            assert_eq!(from, 60);
-            Some(candles(&[60, 120, 180], 9.0))
+            assert_eq!(from, 0);
+            Some(answered(&[0], &[60, 120, 180], 9.0))
         };
         let answer =
             cache
@@ -666,8 +678,8 @@ mod tests {
     fn a_source_with_no_settling_time_is_asked_again_for_the_newest() {
         let (cache, hold, later) = seeded_while_settling(None);
         let tail = |from| {
-            assert_eq!(from, 60);
-            Some(candles(&[60], 9.0))
+            assert_eq!(from, 0);
+            Some(answered(&[0], &[60], 9.0))
         };
         let answer = cache
             .held_by(&hold)
@@ -684,8 +696,8 @@ mod tests {
             .held_by(&hold)
             .candles(&key(), chart(90), SETTLE, SEEDED, all, no_tail);
         let whole = |from| {
-            assert_eq!(from, 60);
-            Some(candles(&[60], 2.0))
+            assert_eq!(from, 0);
+            Some(answered(&[0], &[60], 2.0))
         };
         let answer =
             cache
@@ -714,13 +726,29 @@ mod tests {
             .candles(&key(), chart(240), SETTLE, LATER, never, |_| None);
         assert!(failed.is_none());
         let tail = |from| {
-            assert_eq!(from, 120);
-            Some(candles(&[120, 180], 2.0))
+            assert_eq!(from, 0);
+            Some(answered(&[0, 60], &[120, 180], 2.0))
         };
         let answer = cache
             .held_by(&hold)
             .candles(&key(), chart(240), SETTLE, LATER, never, tail);
         assert_eq!(answer.unwrap().len(), 4);
+    }
+
+    /// After a split the source answers the candles held at another price: none of them stays.
+    #[test]
+    fn newer_candles_on_another_price_basis_fetch_the_series_again() {
+        let (cache, hold) = seeded();
+        let all = || Some(candles(&[0, 60, 120, 180], 0.5));
+        let tail = |_| Some(candles(&[0, 60, 120, 180], 0.5));
+        let answer = cache
+            .held_by(&hold)
+            .candles(&key(), chart(240), SETTLE, LATER, all, tail)
+            .unwrap();
+        assert_eq!(
+            closes(&answer),
+            [(0, 0.5), (60, 0.5), (120, 0.5), (180, 0.5)]
+        );
     }
 
     #[test]
@@ -869,8 +897,8 @@ mod tests {
         let (cache, hold) = seeded();
         let cut = |held: &[Kline]| Reach::Series(held[1..].to_vec());
         let tail = |from| {
-            assert_eq!(from, 120);
-            Some(candles(&[120], 2.0))
+            assert_eq!(from, 0);
+            Some(answered(&[0, 60], &[120], 2.0))
         };
         let answer = cache
             .held_by(&hold)
@@ -894,8 +922,8 @@ mod tests {
             spacing_ms: 60,
         });
         let tail = |from| {
-            assert_eq!(from, 120);
-            Some(candles(&[120, 180, 240, 300], 2.0))
+            assert_eq!(from, 0);
+            Some(answered(&[0, 60], &[120, 180, 240, 300], 2.0))
         };
         let answer = cache
             .held_by(&hold)

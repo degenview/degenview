@@ -4,6 +4,8 @@
 //! provider for the page before the oldest one held. The rules here are pure: when to ask, how long
 //! to wait after a failure, and how pages and refreshes merge without a candle twice or out of
 //! order. The workspace owns the request.
+//!
+//! Whatever joins held candles to a later answer asks [`rebased`] first.
 
 use crate::{DataSource, Kline};
 use std::time::{Duration, Instant};
@@ -23,6 +25,10 @@ pub const FULL_CANDLES: usize = MAX_CANDLES - PAGE;
 pub const SCRIPT_DEPTH: usize = 5_000;
 /// How long a failed request waits before the next one: scrolling must not hammer a provider.
 pub const RETRY_AFTER: Duration = Duration::from_secs(15);
+/// How far two prices may be from one factor and still share it: providers round.
+const ROUNDING: f64 = 0.005;
+/// The least a factor differs from one to be another price basis rather than a correction.
+const LEAST_REBASE: f64 = 0.01;
 
 /// What a chart knows about the history behind its oldest candle.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -125,6 +131,58 @@ pub fn prepend(held: &mut Vec<Kline>, mut page: Vec<Kline>) -> usize {
     added
 }
 
+/// Whether `fresh` gives candles of `held` on another price basis. After a stock split a provider
+/// answers every earlier candle scaled by one factor, so candles held from before it cannot be
+/// joined to a later answer: the series is to be fetched again.
+///
+/// The oldest candles both have decide, as a split reaches back from its date and anything newer
+/// may already be on the new basis. All four prices of a candle must differ by one factor, which a
+/// provider's correction of a print does not do. Of the three oldest, the first that is scaled as a
+/// whole says the factor, and another that is must agree with it; alone, it needs a high above its
+/// low, as a flat candle is a single price. The newest candle held may still be forming and says
+/// nothing. Both are in ascending order.
+pub fn rebased(held: &[Kline], fresh: &[Kline]) -> bool {
+    let Some((_, settled)) = held.split_last() else {
+        return false;
+    };
+    let scaled: Vec<(&Kline, f64)> = settled
+        .iter()
+        .filter_map(|old| {
+            let at = fresh
+                .binary_search_by_key(&old.open_time, |new| new.open_time)
+                .ok()?;
+            Some((old, price_factor(old, &fresh[at])))
+        })
+        .take(3)
+        .filter_map(|(old, factor)| Some((old, factor?)))
+        .collect();
+    scaled.split_first().is_some_and(|(&(old, factor), newer)| {
+        let agreed = if newer.is_empty() {
+            old.high > old.low
+        } else {
+            newer.iter().any(|&(_, other)| same_factor(other, factor))
+        };
+        (factor - 1.0).abs() > LEAST_REBASE && agreed
+    })
+}
+
+/// The one factor by which every price of `new` is `old`'s, if there is one.
+fn price_factor(old: &Kline, new: &Kline) -> Option<f64> {
+    let factor = new.close / old.close;
+    let shared = [
+        (old.open, new.open),
+        (old.high, new.high),
+        (old.low, new.low),
+    ]
+    .into_iter()
+    .all(|(old, new)| same_factor(new / old, factor));
+    (factor.is_finite() && factor > 0.0 && shared).then_some(factor)
+}
+
+fn same_factor(one: f64, other: f64) -> bool {
+    (one / other - 1.0).abs() <= ROUNDING
+}
+
 /// What a refresh leaves of a series.
 #[derive(Debug, PartialEq)]
 pub struct Refreshed {
@@ -139,8 +197,9 @@ pub struct Refreshed {
 /// one for each that opens would be another history on every new bar, and scripts would start over
 /// on it. They stay only if the series has the candle the fetch begins with. Without it what lies
 /// between is unknown (the computer slept, or a feed added a candle after an outage), so the series
-/// starts again with the fetch. A fetch of nothing says nothing. A line chart is the window it was
-/// asked for, with points that fall where the request put them: each answer replaces it.
+/// starts again with the fetch, as it does when the fetch is on another price basis ([`rebased`]).
+/// A fetch of nothing says nothing. A line chart is the window it was asked for, with points that
+/// fall where the request put them: each answer replaces it.
 pub fn refreshed(source: DataSource, held: &[Kline], mut fresh: Vec<Kline>) -> Refreshed {
     let kept = |candles| Refreshed {
         candles,
@@ -159,6 +218,7 @@ pub fn refreshed(source: DataSource, held: &[Kline], mut fresh: Vec<Kline>) -> R
     if held
         .get(older)
         .is_none_or(|candle| candle.open_time != first)
+        || rebased(&held[older..], &fresh)
     {
         return Refreshed {
             candles: fresh,
