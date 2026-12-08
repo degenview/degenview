@@ -18,12 +18,14 @@ use crate::ui::watchlist::style::{
     self as style, CHART_GAP, CHART_WIDTH, COLUMN_GAP, LEADING_INSET, LOGO_GAP, ROW_HEIGHT_COMPACT,
     ROW_HEIGHT_WITH_SUBTITLE, SCROLL_BAR, TRAILING_INSET,
 };
+use degenview_market_core::market::option::OptionContract;
 use degenview_market_core::market::quote::ExtendedSession;
 use degenview_market_core::market::trend::Trend;
 use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{
     self, Align2, Color32, FontId, Id, Pos2, Rect, Response, Sense, Stroke, Vec2, text::LayoutJob,
 };
+use std::borrow::Cow;
 
 pub type QuoteLookup<'a> = &'a dyn Fn(&InstrumentId) -> Option<WatchlistQuote>;
 
@@ -86,6 +88,23 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
     }
 }
 
+/// The contract an option's row is of.
+fn contract(item: &WatchlistInstrument) -> Option<OptionContract> {
+    item.card
+        .is_none()
+        .then(|| item.instrument.source.option(&item.instrument.symbol))
+        .flatten()
+}
+
+/// The name a row leads with. A narrow row cuts a contract's full name before its strike, so an
+/// option's row leads with stock, strike and right, and its date opens the line below.
+fn title(item: &WatchlistInstrument) -> Cow<'_, str> {
+    contract(item).map_or_else(
+        || Cow::Borrowed(item.shown_name()),
+        |contract| Cow::Owned(contract.short_name()),
+    )
+}
+
 /// The line under the name: the provider ("Binance"). Where the short label says
 /// something the name does not (a stock's ticker, a prediction market's outcome) it
 /// comes first: "AAPL · Alpaca (IEX)".
@@ -95,6 +114,9 @@ pub fn subtitle(item: &WatchlistInstrument) -> String {
         return item.label.clone();
     }
     let source = item.instrument.source.display_name();
+    if let Some(contract) = contract(item) {
+        return format!("{} · {source}", contract.expiry_text());
+    }
     // A prediction market's label is the provider's opaque token (rows saved before it was
     // dropped still carry it), so only the provider names the row.
     if item.instrument.source.is_prediction_market()
@@ -407,7 +429,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let delay_room = delay.map_or(0.0, |_| BADGE_GAP + kit::delay_badge_size(ui).x);
     let name = kit::galley(
         ui,
-        item.shown_name(),
+        &title(item),
         size::BODY + 1.0,
         kit::SEMIBOLD,
         text_color,
@@ -781,6 +803,23 @@ mod tests {
             "0xdeadbeef",
         );
         assert_eq!(subtitle(&saved), "Polymarket");
+    }
+
+    #[test]
+    fn an_options_row_leads_with_what_tells_its_contracts_apart() {
+        let put = item(
+            DataSource::Yahoo,
+            "AAPL270115P00350000",
+            "AAPL Jan 15 2027 350 Put",
+            "AAPL270115P00350000",
+        );
+        assert_eq!(title(&put), "AAPL 350P");
+        assert_eq!(
+            subtitle(&put),
+            format!("Jan 15 2027 · {}", DataSource::Yahoo.display_name())
+        );
+        let share = item(DataSource::Yahoo, "AAPL", "Apple Inc.", "AAPL");
+        assert_eq!(title(&share), "Apple Inc.");
     }
 
     #[test]

@@ -326,6 +326,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   always with the cookie and crumb (`Auth::Session`). A share class loses its separator in the root
   (`BRKB`), so such a chart does not reopen its chain. ETF options trade to 16:15, but bars past
   16:00 are dropped by the stock session grid.
+  A watchlist row names one by stock, strike and right (`AAPL 200C`) over its expiry, since a narrow
+  row would cut the full name before the strike.
 - **Binance, Bybit and Bitget have two markets under one source.** `BTCUSDT` is the spot pair, `BTCUSDT.P`
   its linear perpetual (USDⓈ-M on Binance, USDT-margined on Bitget). The suffix is read only by
   `degenview_market_core::market::grammar::perpetual` and `InstrumentId::market()`; a `Listing` (source and market) decides candle lengths, live feeds,
