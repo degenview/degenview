@@ -1023,7 +1023,8 @@ fn a_right_button_drag_never_starts_a_drawing() {
 
 #[test]
 fn keep_drawing_off_returns_to_the_crosshair_after_each_drawing() {
-    for tool in [Tool::Rectangle, Tool::Brush, Tool::ArrowMarkUp, Tool::Path] {
+    // Every tool, since this is what a tool does unless Keep drawing is turned on.
+    for tool in Tool::GROUPED {
         let mut rig = Rig::new();
         rig.keep_drawing = false;
         rig.place(tool);
