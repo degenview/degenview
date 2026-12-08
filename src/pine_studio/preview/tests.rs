@@ -3,6 +3,9 @@ use crate::pine::syntax::token::DiagnosticSeverity;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourcePosition, SourceRange};
 use crate::pine_studio::workspace::PreviewInput;
 use crate::store::Store;
+use crate::ui::render_tests::Screen;
+use eframe::egui;
+use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
 fn state() -> PreviewState {
@@ -258,44 +261,137 @@ fn days(last: i64, count: i64) -> Vec<Kline> {
         .collect()
 }
 
+/// Answers the next page with up to `most` candles of a source that has them back to day
+/// `oldest`, and says how many were asked for.
+fn answer_page(preview: &mut PreviewState, oldest: i64, most: usize) -> Option<usize> {
+    let (end, count) = preview.next_page(Instant::now())?;
+    let before = end / 86_400_000;
+    let held = (before - oldest).max(0).min(count.min(most) as i64);
+    preview.take_page(Ok(days(before - 1, held)));
+    Some(count)
+}
+
+/// Answers pages until none is wanted, and says how many there were.
+fn load_history(preview: &mut PreviewState, oldest: i64, most: usize) -> usize {
+    std::iter::from_fn(|| answer_page(preview, oldest, most)).count()
+}
+
+fn interrupted() -> ProviderError {
+    ProviderError::interrupted(DataSource::Binance)
+}
+
 #[test]
 fn a_refresh_keeps_the_older_candles_paged_in() {
     let mut preview = state();
     preview.take_newest(days(10_000, 500));
-    preview.take_older(Ok(days(9_500, 1_000)));
-    assert_eq!(preview.candles.len(), 1_500);
+    load_history(&mut preview, 8_000, 1_000);
+    assert_eq!(preview.candles.len(), 2_001);
 
     preview.take_newest(days(10_001, 500));
-    assert_eq!(preview.candles.len(), 1_501, "one new bar, none lost");
+    assert_eq!(preview.candles.len(), 2_002, "one new bar, none lost");
 }
 
 #[test]
-fn older_candles_are_asked_for_until_the_range_is_held_or_the_source_ends() {
+fn a_stretch_is_asked_a_page_at_a_time_and_lands_whole() {
     let mut preview = state();
     assert_eq!(
-        preview.wanted_older(Instant::now()),
+        preview.next_page(Instant::now()),
         None,
         "nothing to go behind"
     );
     preview.take_newest(days(10_000, 500));
-    let first = preview.candles[0].open_time;
-    assert_eq!(preview.wanted_older(Instant::now()), Some((first, 4_500)));
 
-    preview.take_older(Ok(days(9_500, 4_500)));
-    assert_eq!(preview.wanted_older(Instant::now()), None, "5,000 are held");
+    for count in [1_000, 1_000, 1_000, 1_000] {
+        assert_eq!(answer_page(&mut preview, 0, 1_000), Some(count));
+        assert_eq!(
+            preview.candles.len(),
+            500,
+            "the script is not run for each page"
+        );
+    }
+    assert_eq!(answer_page(&mut preview, 0, 1_000), Some(500));
+    assert_eq!(preview.candles.len(), 5_000);
+    assert_eq!(preview.next_page(Instant::now()), None, "5,000 are held");
+
     preview.select_range(BacktestRange::Long);
-    assert_eq!(
-        preview.wanted_older(Instant::now()).map(|(_, count)| count),
-        Some(5_000),
-        "a long range comes in chunks"
-    );
+    let pages = load_history(&mut preview, -20_000, 1_000);
+    assert_eq!(pages, 15, "the rest, in stretches");
+    assert_eq!(preview.candles.len(), 20_000);
+}
 
-    preview.take_older(Ok(Vec::new()));
+#[test]
+fn a_source_with_few_bars_a_request_shows_them_every_ten() {
+    let mut preview = state();
+    preview.take_newest(days(10_000, 500));
+    for _ in 0..9 {
+        answer_page(&mut preview, 0, 32);
+    }
+    assert_eq!(preview.candles.len(), 500);
+    answer_page(&mut preview, 0, 32);
+    assert_eq!(preview.candles.len(), 820);
+}
+
+#[test]
+fn the_source_ending_or_failing_keeps_what_was_collected() {
+    let mut preview = state();
+    preview.take_newest(days(10_000, 500));
+    load_history(&mut preview, 8_300, 1_000);
+    assert_eq!(preview.candles.len(), 1_701);
+    assert_eq!(preview.next_page(Instant::now()), None, "no more history");
+
+    let mut preview = state();
+    preview.take_newest(days(10_000, 500));
+    answer_page(&mut preview, 0, 1_000);
+    preview.next_page(Instant::now());
+    preview.take_page(Err(interrupted()));
+    assert_eq!(preview.candles.len(), 1_500);
+
+    preview.next_page(Instant::now());
+    preview.take_page(Err(interrupted()));
     assert_eq!(
-        preview.wanted_older(Instant::now()),
+        preview.next_page(Instant::now()),
         None,
-        "no more history"
+        "a failure is waited out"
     );
+}
+
+#[test]
+fn a_new_candle_adds_to_a_full_range_until_it_is_a_page_over() {
+    let mut preview = state();
+    preview.take_newest(days(10_000, 500));
+    load_history(&mut preview, 0, 1_000);
+
+    preview.take_newest(days(10_001, 500));
+    assert_eq!(preview.candles.len(), 5_001, "the run goes on");
+    preview.take_newest(days(11_000, 1_000));
+    assert_eq!(preview.candles.len(), 6_000);
+    preview.take_newest(days(11_001, 500));
+    assert_eq!(preview.candles.len(), 5_000, "cut back to the range");
+}
+
+#[test]
+fn a_shorter_range_drops_the_pages_on_their_way() {
+    let mut preview = state();
+    preview.select_range(BacktestRange::Long);
+    preview.take_newest(days(10_000, 4_900));
+    answer_page(&mut preview, 0, 1_000);
+    preview.next_page(Instant::now());
+
+    preview.select_range(BacktestRange::Standard);
+    preview.take_page(Ok(days(5_100, 5_000)));
+    assert_eq!(preview.candles.len(), 4_900, "an answer nobody waits for");
+    assert_eq!(answer_page(&mut preview, 0, 1_000), Some(100));
+    assert_eq!(preview.candles.len(), 5_000);
+}
+
+#[test]
+fn older_candles_never_take_the_series_past_the_range() {
+    let mut preview = state();
+    preview.take_newest(days(10_000, 4_900));
+    preview.next_page(Instant::now());
+    preview.take_newest(days(10_050, 500));
+    preview.take_page(Ok(days(5_100, 100)));
+    assert_eq!(preview.candles.len(), 5_000);
 }
 
 #[test]
@@ -307,9 +403,8 @@ fn a_shorter_range_keeps_the_newest_bars_and_is_remembered() {
     preview.take_newest(days(10_000, 7_000));
 
     preview.select_range(BacktestRange::Standard);
-    let coverage = preview.coverage().expect("candles are held");
-    assert_eq!(coverage.bars, 5_000);
-    assert_eq!(coverage.to_ms, 10_000 * 86_400_000);
+    assert_eq!(preview.candles.len(), 5_000);
+    assert_eq!(preview.candles[4_999].open_time, 10_000 * 86_400_000);
 
     preview.select_range(BacktestRange::Maximum);
     assert_eq!(PreviewState::load(&shared).range(), BacktestRange::Maximum);
@@ -319,8 +414,63 @@ fn a_shorter_range_keeps_the_newest_bars_and_is_remembered() {
 fn another_timeframe_forgets_the_end_of_the_old_ones_history() {
     let mut preview = state();
     preview.take_newest(days(10_000, 500));
-    preview.take_older(Ok(Vec::new()));
+    load_history(&mut preview, 9_501, 1_000);
+    assert_eq!(preview.next_page(Instant::now()), None);
     preview.select_timeframe(Timeframe::WEEK_1);
     preview.take_newest(days(10_000, 500));
-    assert!(preview.wanted_older(Instant::now()).is_some());
+    assert!(preview.next_page(Instant::now()).is_some());
+}
+
+/// Draws the preview until its script has run over the candles held.
+fn run_script(preview: &mut PreviewState, screen: &mut Screen, input: &PreviewInput) {
+    let cmds = RefCell::new(Vec::new());
+    let wanted = preview.candles.len();
+    crate::service::work_queue::wait_until("the strategy did not run", || {
+        screen.run(Vec::new(), |ui| chart::chart(ui, preview, input, &cmds));
+        preview
+            .visual()
+            .and_then(|output| output.strategy.as_ref())
+            .is_some()
+            && preview
+                .card
+                .pine_computed()
+                .is_some_and(|(_, bars)| bars.len() == wanted)
+    });
+}
+
+const STRATEGY: &str = "//@version=6\nstrategy(\"s\")\nplot(close)\n";
+
+#[test]
+fn the_report_covers_the_bars_of_the_run_it_shows() {
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    let strategy = input(STRATEGY, false);
+    preview.script_changed("s1");
+    preview.take_newest(days(10_000, 300));
+    run_script(&mut preview, &mut screen, &strategy);
+    assert_eq!(preview.coverage().map(|c| c.bars), Some(300));
+
+    preview.take_newest(days(10_000, 600));
+    let coverage = preview.coverage().expect("the old run is still shown");
+    assert_eq!(coverage.bars, 300, "the figures are of 300 bars");
+    assert_eq!(coverage.from_ms, 9_701 * 86_400_000);
+
+    run_script(&mut preview, &mut screen, &strategy);
+    assert_eq!(preview.coverage().map(|c| c.bars), Some(600));
+}
+
+#[test]
+fn a_script_that_stopped_covers_only_the_bars_it_got_through() {
+    let mut preview = state();
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    let failing = input(
+        "//@version=6\nstrategy(\"s\")\nif bar_index == 100\n    runtime.error(\"no\")\n",
+        false,
+    );
+    preview.script_changed("s1");
+    preview.take_newest(days(10_000, 300));
+    run_script(&mut preview, &mut screen, &failing);
+    let coverage = preview.coverage().expect("what ran is shown");
+    assert_eq!(coverage.bars, 100);
+    assert_eq!(coverage.to_ms, 9_800 * 86_400_000);
 }

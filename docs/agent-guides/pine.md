@@ -4,11 +4,15 @@
 
 The preview runs the script over its history range (`pine_studio::preview::history`): 5,000 candles
 (`SCRIPT_DEPTH`), 20,000 or 99,000 (`FULL_CANDLES`), saved on this computer as `scriptPreview.range`.
-It fetches the newest 500, then pages older ones in 5,000 at a time with the chart tabs' rules
-(`market::history`), so refreshes add to what is held. A shorter range drops the oldest candles at
-once; scrolling never loads past the range, so a backtest does not change by looking at it. Sources
-that hold less answer less: the report prints the dates and the bar count it ran over. A script that
-needs more than the runtime's deadline over a long range fails as it would on a chart.
+It fetches the newest 500, then pages older ones with the chart tabs' rules (`market::history`).
+Each page is a work queue job of its own, so a provider with one worker serves others between pages,
+and the pages are collected until there are 5,000 candles or ten of them before the script sees them.
+Loaded history is never longer than the range; new candles add to it, as on a chart, until it is a
+page over (`history::bound`), because cutting one for each that opens would start the script over on
+every bar. A shorter range drops the oldest candles and the pages on their way; scrolling never loads
+past the range, so a backtest does not change by looking at it. Sources that hold less answer less:
+the report prints the dates and the bar count of the run whose figures it shows. A script that needs
+more than the runtime's deadline over a long range fails as it would on a chart.
 
 ## Runtime
 

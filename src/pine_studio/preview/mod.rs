@@ -157,7 +157,7 @@ pub struct PreviewState {
     fetched_for: Option<(PreviewMarket, Timeframe)>,
     range: BacktestRange,
     older: OlderHistory,
-    older_inbox: Option<Pending<Result<Vec<Kline>, ProviderError>>>,
+    backfill: Option<history::Backfill>,
     card: ChartCard,
     script_id: Option<String>,
     script_type: Option<ScriptType>,

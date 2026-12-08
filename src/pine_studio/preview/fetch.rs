@@ -59,10 +59,12 @@ impl PreviewState {
     /// Adds a fetch of the newest candles to those held, which keeps the older ones.
     pub(super) fn take_newest(&mut self, fresh: Vec<Kline>) {
         let refreshed = history::refreshed(self.market.source, &self.candles, fresh);
-        if refreshed.restarted {
+        let mut candles = refreshed.candles;
+        // New candles add to the range's history, so a run goes on rather than starting over.
+        if history::bound(&mut candles, self.range.bars()) || refreshed.restarted {
             self.forget_older();
         }
-        self.set_candles(refreshed.candles);
+        self.set_candles(candles);
     }
 
     pub(super) fn select_market(&mut self, market: PreviewMarket) {

@@ -80,7 +80,7 @@ impl PreviewState {
             fetched_for: None,
             range,
             older: OlderHistory::default(),
-            older_inbox: None,
+            backfill: None,
             card,
             script_id: None,
             script_type: None,
