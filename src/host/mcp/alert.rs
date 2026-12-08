@@ -509,7 +509,7 @@ pub enum StatePlan {
     },
 }
 
-pub(super) fn find_alert(host: &AlertHost, id: AlertId) -> Result<&PriceAlert, McpError> {
+pub fn find_alert(host: &AlertHost, id: AlertId) -> Result<&PriceAlert, McpError> {
     host.snapshot()
         .alerts
         .iter()

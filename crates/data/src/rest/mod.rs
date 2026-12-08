@@ -146,6 +146,8 @@ pub enum RestError {
     NoStart,
     #[error("the message holds {0:?} written out; use {{secret}} and the authentication setting")]
     SecretInMessage(String),
+    #[error("the request body holds {0:?} written out, which would be stored and exported")]
+    SecretInBody(String),
     #[error("a secret in a message is only for streams")]
     MessageAuth,
     #[error("the server points to another server ({0}); nothing was sent there")]
@@ -207,6 +209,11 @@ impl RestSettings {
     /// What is wrong with the settings, if anything; the secret is not part of this.
     pub fn validate(&self) -> Result<(), RestError> {
         self.address().map(|_| ())?;
+        if self.method != Method::Get
+            && let Some(name) = secret_in_body(&self.body)
+        {
+            return Err(RestError::SecretInBody(name));
+        }
         if matches!(self.pagination, Pagination::Window { .. }) && self.from_ms.is_none() {
             return Err(RestError::NoStart);
         }
@@ -230,9 +237,27 @@ impl RestSettings {
     /// `text` without the secret in any form a request carries it in, so that a server which
     /// repeats what it was sent cannot put it on the screen or in a log.
     pub fn redact(&self, text: &str, secret: Option<&str>) -> String {
+        self.secret_forms(secret)
+            .iter()
+            .fold(text.to_owned(), |text, form| {
+                text.replace(form.as_str(), "•••")
+            })
+    }
+
+    /// [`Self::redact`] for bytes in any encoding.
+    pub fn redact_bytes(&self, bytes: &[u8], secret: Option<&str>) -> Vec<u8> {
+        self.secret_forms(secret)
+            .iter()
+            .fold(bytes.to_vec(), |bytes, form| {
+                replaced(&bytes, form.as_bytes(), "•••".as_bytes())
+            })
+    }
+
+    /// The ways the secret can be written in an answer.
+    fn secret_forms(&self, secret: Option<&str>) -> Vec<String> {
         // Shorter than this, taking it out would garble the text and hide little.
         let Some(secret) = secret.filter(|secret| secret.len() >= 6) else {
-            return text.to_owned();
+            return Vec::new();
         };
         let mut forms = vec![
             secret.to_owned(),
@@ -244,9 +269,7 @@ impl RestSettings {
         // As it stands inside a JSON string.
         let quoted = serde_json::Value::String(secret.to_owned()).to_string();
         forms.push(quoted[1..quoted.len() - 1].to_owned());
-        forms.iter().fold(text.to_owned(), |text, form| {
-            text.replace(form.as_str(), "•••")
-        })
+        forms
     }
 
     /// A short word for what is read: the end of the address's path, or else the server's name.
@@ -702,6 +725,40 @@ fn late_ms(span_ms: i64) -> i64 {
     LATE_MS
         .min(span_ms.saturating_mul(100))
         .max(span_ms.saturating_mul(3))
+}
+
+/// The name of a secret written out in a request body, as JSON or as a form.
+fn secret_in_body(body: &str) -> Option<String> {
+    // Placeholders stand where a number would, so that the body still reads as JSON.
+    let filled = fill(body, &Values::default());
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(&filled) {
+        return crate::stream::literal_secret(&value);
+    }
+    if body.trim_start().starts_with(['{', '[']) {
+        return None;
+    }
+    url::form_urlencoded::parse(body.as_bytes())
+        .find(|(name, value)| looks_secret(name) && !value.is_empty())
+        .map(|(name, _)| name.into_owned())
+}
+
+/// `bytes` with every `from` written as `to`.
+fn replaced(bytes: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        match rest.strip_prefix(from).filter(|_| !from.is_empty()) {
+            Some(after) => {
+                out.extend_from_slice(to);
+                rest = after;
+            }
+            None => {
+                out.push(rest[0]);
+                rest = &rest[1..];
+            }
+        }
+    }
+    out
 }
 
 fn encoded(text: &str) -> String {

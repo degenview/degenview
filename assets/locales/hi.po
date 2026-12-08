@@ -22680,6 +22680,10 @@ msgstr "{name} गोपनीय लगता है। इसे पते स
 msgid "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in."
 msgstr "{name} कोई गोपनीय मान लगता है। उसकी जगह {placeholder} लिखें और कुंजी साइन-इन में सेट करें।"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. A key cannot be kept in the request body: set it under Sign-in."
+msgstr "{name} एक गोपनीय मान लगता है। कुंजी को अनुरोध बॉडी में नहीं रखा जा सकता: इसे साइन-इन में सेट करें।"
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"
 msgstr "{name} पर ध्यान देना ज़रूरी है"

@@ -428,3 +428,33 @@ fn a_cursor_in_a_body_is_not_written_as_part_of_an_address() {
         b"after=a%26b%3D%3D"
     );
 }
+
+#[test]
+fn a_key_written_into_a_body_is_not_kept() {
+    let mut held = settings("https://api.test/x");
+    held.method = Method::Post;
+    for body in [
+        r#"{"apiKey":"sk-123"}"#,
+        r#"{"after":{since},"auth":{"token":"abc"}}"#,
+        "q=1&api_key=sk-123",
+    ] {
+        held.body = body.to_owned();
+        assert!(
+            matches!(held.validate(), Err(RestError::SecretInBody(_))),
+            "{body}"
+        );
+    }
+    held.body = r#"{"after":{since},"keyword":"btc"}"#.to_owned();
+    assert_eq!(held.validate(), Ok(()));
+}
+
+#[test]
+fn a_secret_is_taken_out_of_an_answer_in_any_encoding() {
+    let held = settings("https://api.test/x");
+    // Latin-1: the é alone is no UTF-8.
+    let answer = b"name,key\nCaf\xE9,s3cret-key\n";
+    assert_eq!(
+        held.redact_bytes(answer, Some("s3cret-key")),
+        [&b"name,key\nCaf\xE9,"[..], "•••".as_bytes(), b"\n"].concat()
+    );
+}

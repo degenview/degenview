@@ -4,9 +4,11 @@ use super::pine::empty_workspace;
 use super::*;
 use crate::host::mcp::own_data::{check, redact};
 use crate::host::mcp::snapshot::SnapshotJobs;
+use crate::mcp::alert::AlertCommand;
 use crate::mcp::bridge::{McpCommand, McpError, McpReply};
 use crate::mcp::chart::ChartCommand;
 use crate::mcp::pine::PineCommand;
+use crate::mcp::replay::ReplayRequest;
 use crate::mcp::snapshot::SnapshotCommand;
 use crate::mcp::types::{
     AlertConditionKind, AlertFrequencyKind, AlertInfo, AlertStatus, AlertsResult,
@@ -59,7 +61,7 @@ fn a_chart_of_own_data_is_closed_to_reads_of_its_values() {
     let jobs = Mutex::new(SnapshotJobs::default());
 
     assert!(matches!(
-        check(&candles(own), &tabs, &jobs),
+        check(&candles(own), &tabs, &jobs, |_| false),
         Err(McpError::PermissionDenied(_))
     ));
     assert!(matches!(
@@ -69,16 +71,18 @@ fn a_chart_of_own_data_is_closed_to_reads_of_its_values() {
                 chart_id: own,
             }),
             &tabs,
-            &jobs
+            &jobs,
+            |_| false
         ),
         Err(McpError::PermissionDenied(_))
     ));
-    check(&candles(market), &tabs, &jobs).expect("a venue's chart is as before");
+    check(&candles(market), &tabs, &jobs, |_| false).expect("a venue's chart is as before");
     // Names are not values.
     check(
         &McpCommand::Chart(ChartCommand::ListCharts { workspace_id: 1 }),
         &tabs,
         &jobs,
+        |_| false,
     )
     .expect("listing");
 }
@@ -94,10 +98,31 @@ fn a_picture_of_own_data_stays_closed_when_its_chart_is_gone() {
     };
     let poll = |job_id| McpCommand::Snapshot(SnapshotCommand::Poll { job_id });
     assert!(matches!(
-        check(&poll(own), &tabs, &jobs),
+        check(&poll(own), &tabs, &jobs, |_| false),
         Err(McpError::PermissionDenied(_))
     ));
-    check(&poll(market), &tabs, &jobs).expect("a venue's picture is as before");
+    check(&poll(market), &tabs, &jobs, |_| false).expect("a venue's picture is as before");
+}
+
+#[test]
+fn own_data_is_closed_to_moving_its_alerts_and_to_its_replay() {
+    let mut workspace = empty_workspace(1);
+    let ctx = eframe::egui::Context::default();
+    workspace.add_chart_for(&InstrumentId::new(DataSource::Custom, "SALES"), &ctx);
+    let tabs = One(RefCell::new(workspace));
+    let jobs = Mutex::new(SnapshotJobs::default());
+    let resume = |paused| {
+        McpCommand::Alert(AlertCommand::SetPaused {
+            alert_id: 7,
+            paused,
+        })
+    };
+    let own = |id| id == 7;
+    assert!(check(&resume(false), &tabs, &jobs, own).is_err());
+    // Pausing reads nothing.
+    check(&resume(true), &tabs, &jobs, own).expect("pausing");
+    let clock = McpCommand::Replay(ReplayRequest::Get { workspace_id: 1 });
+    assert!(check(&clock, &tabs, &jobs, own).is_err());
 }
 
 fn alert(source: &str, percent: Option<&str>) -> AlertInfo {

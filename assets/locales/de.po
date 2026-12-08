@@ -21003,6 +21003,10 @@ msgstr "{name} sieht nach einem Geheimnis aus. Entfernen Sie es aus der Adresse 
 msgid "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in."
 msgstr "{name} sieht wie ein Geheimnis aus. Schreibe stattdessen {placeholder} und lege den Schlüssel unter Anmeldung fest."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. A key cannot be kept in the request body: set it under Sign-in."
+msgstr "{name} sieht wie ein Geheimnis aus. Ein Schlüssel kann nicht im Anfragetext gespeichert werden: Lege ihn unter Anmeldung fest."
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"
 msgstr "{name} erfordert Aufmerksamkeit"

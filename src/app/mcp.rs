@@ -182,7 +182,14 @@ impl DegenViewApp {
         // Before the question: a call that may not run is not put to the user.
         let own_data = shared.allows(client_id, Permission::DataSourcesRead);
         if !own_data {
-            mcp::own_data::check(&command, &self.tabs, &self.mcp.snapshots)?;
+            let own_alert = |id| {
+                self.alerts.host().lock().is_ok_and(|host| {
+                    mcp::alert::find_alert(&host, id).is_ok_and(|alert| {
+                        alert.asset.instrument.source == degenview_market_core::DataSource::Custom
+                    })
+                })
+            };
+            mcp::own_data::check(&command, &self.tabs, &self.mcp.snapshots, own_alert)?;
         }
         if crate::mcp::confirm::needs_approval(shared, client_id, remote_origin, &command) {
             let name = shared

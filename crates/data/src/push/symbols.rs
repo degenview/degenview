@@ -172,7 +172,17 @@ pub(super) fn register(
     definition.stale_after_secs = spec.stale_after_secs.or(definition.stale_after_secs);
     // 0 keeps everything again.
     if let Some(days) = spec.retention_days {
-        definition.retention_days = (days > 0).then_some(days);
+        let days = (days > 0).then_some(days);
+        // Keeping history for less time removes what is older, as a delete does.
+        let removes = !new
+            && days.is_some_and(|days| definition.retention_days.is_none_or(|held| days < held));
+        if removes {
+            context.may(
+                context.permissions.delete,
+                "shorten how long history is kept",
+            )?;
+        }
+        definition.retention_days = days;
     }
     if let Some(problem) = definition.problems().into_iter().next() {
         return Err(refused(problem.to_string()));

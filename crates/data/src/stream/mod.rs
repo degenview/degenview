@@ -165,7 +165,7 @@ impl StreamSettings {
 }
 
 /// The name of a key that looks like a secret and holds one written out.
-fn literal_secret(value: &Value) -> Option<String> {
+pub(crate) fn literal_secret(value: &Value) -> Option<String> {
     match value {
         Value::Object(map) => map.iter().find_map(|(name, value)| match value {
             Value::String(text)

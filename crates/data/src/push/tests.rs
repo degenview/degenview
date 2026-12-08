@@ -280,3 +280,27 @@ fn the_schema_names_what_the_api_takes() {
         MAX_OBSERVATIONS
     );
 }
+
+#[test]
+fn keeping_history_for_less_time_needs_the_permission_to_remove() {
+    let mut api = Api::new();
+    api.register("KEPT", r#"{"kind":"ticks"}"#);
+    api.permissions.delete = false;
+    let shorter = |api: &mut Api, days: u32| {
+        api.call(
+            "PUT",
+            "/v1/symbols/KEPT",
+            &format!(r#"{{"retention_days":{days}}}"#),
+        )
+        .map(|_| ())
+        .map_err(|error| error.status)
+    };
+    assert_eq!(shorter(&mut api, 1), Err(403));
+    // A new series has nothing to lose, and keeping longer removes nothing.
+    api.register("FRESH", r#"{"kind":"ticks","retention_days":1}"#);
+    api.permissions.delete = true;
+    assert_eq!(shorter(&mut api, 5), Ok(()));
+    api.permissions.delete = false;
+    assert_eq!(shorter(&mut api, 30), Ok(()));
+    assert_eq!(shorter(&mut api, 0), Ok(()));
+}

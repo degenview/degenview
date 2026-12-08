@@ -430,17 +430,24 @@ impl DegenViewMcp {
 /// `sources` of a search.
 fn names_own_data(arguments: Option<&JsonObject>) -> bool {
     fn is_custom(value: &Value) -> bool {
-        value
-            .as_str()
-            .is_some_and(|word| word.eq_ignore_ascii_case("custom"))
+        let named = |word: &str| word.eq_ignore_ascii_case("custom");
+        match value {
+            Value::String(word) => named(word),
+            // The decoder also takes `{"custom": null}` for the source.
+            Value::Object(variant) => variant.keys().any(|key| named(key)),
+            _ => false,
+        }
     }
     fn walk(object: &JsonObject) -> bool {
-        object.iter().any(|(key, value)| match value {
-            Value::Object(inner) => walk(inner),
-            Value::Array(items) => items.iter().any(|item| {
-                (key == "sources" && is_custom(item)) || item.as_object().is_some_and(walk)
-            }),
-            _ => key == "source" && is_custom(value),
+        object.iter().any(|(key, value)| {
+            (key == "source" && is_custom(value))
+                || match value {
+                    Value::Object(inner) => walk(inner),
+                    Value::Array(items) => items.iter().any(|item| {
+                        (key == "sources" && is_custom(item)) || item.as_object().is_some_and(walk)
+                    }),
+                    _ => false,
+                }
         })
     }
     arguments.is_some_and(walk)
@@ -563,5 +570,24 @@ impl ServerHandler for DegenViewMcp {
             ttl_ms: Some(0),
             cache_scope: Some(CacheScope::Private),
         })
+    }
+}
+
+#[cfg(test)]
+mod own_data_tests {
+    use super::*;
+
+    #[test]
+    fn every_way_of_writing_the_source_counts() {
+        let named = |arguments: &str| names_own_data(serde_json::from_str(arguments).ok().as_ref());
+        for arguments in [
+            r#"{"source":"custom"}"#,
+            r#"{"source":{"custom":null}}"#,
+            r#"{"sources":["binance",{"custom":null}]}"#,
+            r#"{"items":[{"source":{"custom":null}}]}"#,
+        ] {
+            assert!(named(arguments), "{arguments}");
+        }
+        assert!(!named(r#"{"source":"binance","note":"custom"}"#));
     }
 }

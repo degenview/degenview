@@ -82,7 +82,16 @@ pub fn query(
 ) -> Result<Vec<String>, QueryError> {
     // Not a URI: a path cannot ask to be opened any other way.
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let open = |error: rusqlite::Error| QueryError::Open(error.to_string());
+    // SQLite ends some of these with the file's whole path, and they reach logs and MCP clients.
+    let open = |error: rusqlite::Error| {
+        let whole = path.to_string_lossy();
+        let name = path.file_name().map(|name| name.to_string_lossy());
+        QueryError::Open(
+            error
+                .to_string()
+                .replace(&*whole, &name.unwrap_or_default()),
+        )
+    };
     let mut connection = Connection::open_with_flags(path, flags).map_err(open)?;
     connection
         .busy_timeout(Duration::from_secs(5))
@@ -214,7 +223,11 @@ mod tests {
             || true,
             |_, _| true,
         );
-        assert!(matches!(missing, Err(QueryError::Open(_))));
+        // Which file, but not where it is: this reaches logs and MCP clients.
+        match missing {
+            Err(QueryError::Open(said)) => assert!(!said.contains("/nowhere"), "{said}"),
+            other => panic!("{other:?}"),
+        }
         assert!(matches!(
             rows(&file.0, "SELECT nothing FROM t", &[]),
             Err(QueryError::Query(_))

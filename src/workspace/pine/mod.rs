@@ -148,6 +148,13 @@ impl ChartWorkspace {
             })
     }
 
+    /// Whether any chart here [shows own data](Self::shows_own_data).
+    pub fn shows_any_own_data(&self) -> bool {
+        self.charts
+            .iter()
+            .any(|chart| self.shows_own_data(chart.id))
+    }
+
     /// Applies a built-in indicator to a chart, as the chart's indicator menu does: it is drawn
     /// (shown again if its eye was off), and an EMA takes `ema_period`. Each indicator exists
     /// once per chart, so applying one again only updates it. Returns the chart's resulting

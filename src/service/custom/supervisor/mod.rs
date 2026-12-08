@@ -780,6 +780,7 @@ fn failure(
             | RestError::Redirects
             | RestError::Loops
             | RestError::NotJson
+            | RestError::SecretInBody(_)
             | RestError::SecretInMessage(_)
             | RestError::MessageAuth,
         ) => (State::ConfigurationInvalid, Some(backed_off)),

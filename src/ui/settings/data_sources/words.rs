@@ -134,6 +134,10 @@ pub fn rest(error: &RestError) -> String {
         RestError::NotJson => {
             tr!("The answer is not JSON, which this kind of paging needs.").to_owned()
         }
+        RestError::SecretInBody(name) => tr!(
+            "{name} looks like a secret. A key cannot be kept in the request body: set it under Sign-in.",
+            name = name
+        ),
         RestError::SecretInMessage(name) => tr!(
             "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in.",
             name = name,

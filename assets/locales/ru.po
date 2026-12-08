@@ -22598,6 +22598,10 @@ msgstr "{name} похоже на секрет. Уберите его из адр
 msgid "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in."
 msgstr "{name} похоже на секрет. Напишите вместо него {placeholder} и задайте ключ в разделе «Вход»."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. A key cannot be kept in the request body: set it under Sign-in."
+msgstr "{name} похоже на секрет. Ключ нельзя хранить в теле запроса: задайте его в разделе «Вход»."
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"
 msgstr "{name} требует внимания"

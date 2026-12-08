@@ -24293,6 +24293,12 @@ msgid ""
 "under Sign-in."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"{name} looks like a secret. A key cannot be kept in the request body: set it "
+"under Sign-in."
+msgstr ""
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"
 msgstr ""

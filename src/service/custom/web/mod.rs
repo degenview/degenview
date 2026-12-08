@@ -95,9 +95,9 @@ fn send(request: &Request) -> Result<Response, ImportError> {
 
 /// The body without the secret, should the server have repeated it.
 fn clean<'a>(settings: &RestSettings, secret: Option<&str>, body: &'a [u8]) -> Cow<'a, [u8]> {
-    match (secret, std::str::from_utf8(body)) {
-        (Some(_), Ok(text)) => Cow::Owned(settings.redact(text, secret).into_bytes()),
-        _ => Cow::Borrowed(body),
+    match secret {
+        Some(_) => Cow::Owned(settings.redact_bytes(body, secret)),
+        None => Cow::Borrowed(body),
     }
 }
 

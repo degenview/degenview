@@ -20831,6 +20831,10 @@ msgstr "{name} 看起来是密钥。请从网址中删除，并在“登录方�
 msgid "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in."
 msgstr "{name} 看起来是密钥。请在原处写 {placeholder}，并在“登录”中设置密钥。"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. A key cannot be kept in the request body: set it under Sign-in."
+msgstr "{name} 看起来是密钥。密钥不能保存在请求正文中：请在“登录方式”中设置。"
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"
 msgstr "{name} 需要处理"

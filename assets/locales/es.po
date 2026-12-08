@@ -21007,6 +21007,10 @@ msgstr "{name} parece un secreto. Quítalo de la dirección y ponlo en Inicio de
 msgid "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in."
 msgstr "{name} parece un secreto. Escribe {placeholder} en su lugar y pon la clave en Inicio de sesión."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. A key cannot be kept in the request body: set it under Sign-in."
+msgstr "{name} parece un secreto. Una clave no puede guardarse en el cuerpo de la solicitud: configúrala en Inicio de sesión."
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"
 msgstr "{name} requiere atención"
