@@ -52,6 +52,19 @@ fn a_setup_keeps_a_sources_codes_to_change_it_and_new_ones_to_copy_it() {
 }
 
 #[test]
+fn a_second_source_of_the_same_place_is_numbered() {
+    let file = Scratch::new("time,price\n2024-03-05,1\n");
+    let store = Store::open_in_memory().unwrap();
+    let (connector, found) = look_at(file.path()).unwrap().unwrap();
+    let (source, series) = draft(&store, connector, found, None).build("one").unwrap();
+    let name = source.name.clone();
+    let _ = catalog::save(&store, source, series).unwrap();
+
+    assert_eq!(own_name(&store, "two", &name), format!("{name} (2)"));
+    assert_eq!(own_name(&store, "one", &name), name);
+}
+
+#[test]
 fn a_file_that_is_no_setup_is_refused() {
     let file = Scratch::new("{\"version\": 99}");
     assert!(read_setup(file.path()).unwrap_err().contains("newer"));

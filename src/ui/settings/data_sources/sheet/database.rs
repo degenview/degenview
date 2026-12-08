@@ -72,7 +72,7 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
             ui.add(kit::loading::LoadingIndicator::new().size(14.0));
         }
     });
-    if let Some(problem) = &open.problem {
+    if let Some(problem) = open.problem() {
         status_message(ui, problem, true);
     }
     if advanced_toggle(ui, &mut open.advanced)

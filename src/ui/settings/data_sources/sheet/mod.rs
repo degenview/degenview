@@ -50,9 +50,17 @@ pub struct Sheet {
     pub draft: Option<Draft>,
     /// The file is being looked at, or the file panel is open.
     pub looking: bool,
-    /// Why the file could not be used, or the source not added.
-    pub problem: Option<String>,
+    /// What was asked by the attempt that is still running.
+    pub(super) tried: Option<Form>,
+    pub(super) trouble: Option<Trouble>,
     pub advanced: bool,
+}
+
+/// Why the file or request could not be used, or the source not added.
+pub(super) struct Trouble {
+    /// What the first step asked when it happened.
+    asked: Option<Form>,
+    said: String,
 }
 
 impl Sheet {
@@ -93,6 +101,38 @@ impl Sheet {
             from: Some(from),
             ..Self::asking(form)
         }
+    }
+
+    /// Starts an attempt at what the first step now says.
+    pub fn try_now(&mut self) {
+        self.looking = true;
+        self.tried = self.form.clone();
+        self.trouble = None;
+    }
+
+    /// Says that something did not work with what the first step now says.
+    pub fn fail(&mut self, said: String) {
+        let asked = self.form.clone();
+        self.trouble = Some(Trouble { asked, said });
+    }
+
+    /// Says why the last attempt failed, which may be of a request since changed.
+    pub fn fail_attempt(&mut self, said: String) {
+        let asked = self.tried.take();
+        self.trouble = Some(Trouble { asked, said });
+    }
+
+    pub fn clear_problem(&mut self) {
+        self.trouble = None;
+    }
+
+    /// What did not work, for as long as the first step still asks the same: a changed request,
+    /// key or sign-in has not been refused yet.
+    pub fn problem(&self) -> Option<&str> {
+        self.trouble
+            .as_ref()
+            .filter(|trouble| trouble.asked == self.form)
+            .map(|trouble| trouble.said.as_str())
     }
 
     /// Whether a source is being changed. Asked of what the sheet was opened for, not of the draft,
@@ -251,7 +291,7 @@ fn footer(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) -> Out
     );
     if let Some(next) = next {
         open.step = next;
-        open.problem = None;
+        open.clear_problem();
     }
     outcome
 }
@@ -335,7 +375,7 @@ fn file_step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
         actions.push(Action::ReadPath(open.path.trim().to_owned()));
     }
     ui.add_space(8.0);
-    if let Some(problem) = &open.problem {
+    if let Some(problem) = open.problem() {
         status_message(ui, problem, true);
     }
     if let Some(draft) = &open.draft {
@@ -851,7 +891,7 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
             status_message(ui, &words::problem(problem), true);
         }
     }
-    if let Some(problem) = &open.problem {
+    if let Some(problem) = open.problem() {
         status_message(ui, problem, true);
     }
 }
@@ -884,5 +924,29 @@ mod tests {
         assert!(Sheet::reusing(from(Some(source.clone())), String::new()).editing());
         assert!(!Sheet::reusing(from(None), String::new()).editing());
         assert!(!Sheet::default().editing());
+    }
+
+    fn type_key(sheet: &mut Sheet, key: &str) {
+        let Some(Form::Web(form)) = &mut sheet.form else {
+            panic!("a web sheet");
+        };
+        key.clone_into(&mut form.secret.0);
+    }
+
+    #[test]
+    fn a_failure_is_said_of_the_request_that_was_tried_only() {
+        let mut sheet = Sheet::web();
+        sheet.try_now();
+        sheet.fail_attempt("refused".to_owned());
+        assert_eq!(sheet.problem(), Some("refused"));
+
+        type_key(&mut sheet, "another");
+        assert_eq!(sheet.problem(), None);
+
+        // Changed while the answer was on its way.
+        sheet.try_now();
+        type_key(&mut sheet, "a third");
+        sheet.fail_attempt("refused".to_owned());
+        assert_eq!(sheet.problem(), None);
     }
 }

@@ -130,7 +130,7 @@ fn web_sheet(advanced: bool) -> Sheet {
         form.pages = PageKind::Cursor;
         form.pointer = "/meta/next".to_owned();
     }
-    sheet.problem = Some("The server refused the sign-in (HTTP 401).".to_owned());
+    sheet.fail("The server refused the sign-in (HTTP 401).".to_owned());
     sheet
 }
 

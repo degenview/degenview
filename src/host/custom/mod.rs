@@ -103,13 +103,13 @@ impl DataSourcesHost {
                     sheet.step = Step::Columns;
                 }
                 sheet.draft = Some(draft(store, connector, found, sheet.from.as_ref()));
-                sheet.problem = None;
+                sheet.clear_problem();
             }
             Ok(None) => {}
             Err(problem) => {
                 sheet.draft = None;
                 sheet.step = Step::File;
-                sheet.problem = Some(problem);
+                sheet.fail_attempt(problem);
             }
         }
     }
@@ -134,7 +134,7 @@ impl DataSourcesHost {
                             editing: None,
                         });
                         sheet.draft = None;
-                        sheet.problem = None;
+                        sheet.clear_problem();
                         // A file already named is read again, now with the setup. A request
                         // from a file is sent only when the person has seen it and says so.
                         let path = sheet.path.trim().to_owned();
@@ -143,7 +143,7 @@ impl DataSourcesHost {
                         }
                     }
                     Ok(None) => {}
-                    Err(problem) => sheet.problem = Some(problem),
+                    Err(problem) => sheet.fail(problem),
                 }
             }
             Some(Panel::Database(chosen)) => {
@@ -158,7 +158,7 @@ impl DataSourcesHost {
                         }
                     }
                     Ok(None) => {}
-                    Err(problem) => sheet.problem = Some(problem),
+                    Err(problem) => sheet.fail(problem),
                 }
             }
             Some(Panel::Saved(Ok(()))) | None => {}
@@ -212,7 +212,7 @@ impl DataSourcesHost {
                 if let Err(problem) = save(store, &draft, from, &secret)
                     && let Some(sheet) = state.sheet.as_mut()
                 {
-                    sheet.problem = Some(problem);
+                    sheet.fail(problem);
                 } else {
                     state.sheet = None;
                 }
@@ -309,7 +309,7 @@ impl DataSourcesHost {
         let settings = match form.settings() {
             Ok(settings) => settings,
             Err(problem) => {
-                sheet.problem = Some(words::form(&problem, form.is_stream()));
+                sheet.fail(words::form(&problem, form.is_stream()));
                 return;
             }
         };
@@ -324,10 +324,9 @@ impl DataSourcesHost {
         match looking {
             Ok(looking) => {
                 self.looking = Some(looking);
-                sheet.looking = true;
-                sheet.problem = None;
+                sheet.try_now();
             }
-            Err(error) => sheet.problem = Some(error),
+            Err(error) => sheet.fail(error),
         }
     }
 
@@ -347,7 +346,7 @@ impl DataSourcesHost {
                 self.panel = Some(panel);
                 sheet.looking = true;
             }
-            Err(error) => sheet.problem = Some(error),
+            Err(error) => sheet.fail(error),
         }
     }
 
@@ -371,7 +370,7 @@ impl DataSourcesHost {
                 self.panel = Some(panel);
                 sheet.looking = true;
             }
-            Err(error) => sheet.problem = Some(error),
+            Err(error) => sheet.fail(error),
         }
     }
 
@@ -421,9 +420,9 @@ impl DataSourcesHost {
         match looking {
             Ok(looking) => {
                 self.looking = Some(looking);
-                sheet.looking = true;
+                sheet.try_now();
             }
-            Err(error) => sheet.problem = Some(error),
+            Err(error) => sheet.fail(error),
         }
     }
 }
@@ -711,6 +710,21 @@ fn taken(store: &Store) -> BTreeSet<SymbolCode> {
 }
 
 /// Adds the source the sheet describes, or writes the changes to the one it was opened on.
+/// `name`, numbered where a source other than `id` already goes by it. Names are taken from where
+/// the data is, so two requests to one server would otherwise look the same.
+fn own_name(store: &Store, id: &str, name: &str) -> String {
+    let others: BTreeSet<String> = store
+        .data_sources()
+        .into_iter()
+        .filter(|source| source.id != id)
+        .map(|source| source.name)
+        .collect();
+    std::iter::once(name.to_owned())
+        .chain((2..).map(|number| format!("{name} ({number})")))
+        .find(|candidate| !others.contains(candidate))
+        .expect("an unbounded range")
+}
+
 fn save(store: &Store, draft: &Draft, from: Option<&From>, secret: &Secret) -> Result<(), String> {
     let editing = from.and_then(|from| Some((from.editing.as_ref()?, &from.setup)));
     let id = match editing {
@@ -727,9 +741,10 @@ fn save(store: &Store, draft: &Draft, from: Option<&From>, secret: &Secret) -> R
             format!("{kind}-{random:x}")
         }
     };
-    let Some((source, series)) = draft.build(&id) else {
+    let Some((mut source, series)) = draft.build(&id) else {
         return Err(tr!("Something is still missing.").to_owned());
     };
+    source.name = own_name(store, &id, &source.name);
     // What was read another way would sit beside what is read now: it goes first.
     let stale: Vec<SymbolCode> = match editing {
         Some((old, setup)) if draft.rereads(old, setup) => setup
