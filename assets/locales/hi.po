@@ -2735,9 +2735,9 @@ msgstr "CMC क्रिप्टो फ़ियर एंड ग्रीड �
 msgid "COMPARED SYMBOLS"
 msgstr "तुलना वाले सिंबल"
 
-#: src/ui/settings/data_sources/sheet.rs
-msgid "CSV, JSON and JSON Lines files. The file stays where it is and is only read."
-msgstr "CSV, JSON और JSON Lines फ़ाइलें। फ़ाइल अपनी जगह रहती है और केवल पढ़ी जाती है।"
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "CSV, JSON, JSON Lines and Parquet files. The file stays where it is and is only read."
+msgstr "CSV, JSON, JSON Lines और Parquet फ़ाइलें। फ़ाइल अपनी जगह रहती है और केवल पढ़ी जाती है।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "CSV, comma-separated"
@@ -18480,8 +18480,8 @@ msgid "This credential can be used from another machine, so it asks first."
 msgstr "यह क्रेडेंशियल किसी दूसरी मशीन से इस्तेमाल हो सकता है, इसलिए पहले पूछा जाता है।"
 
 #: src/host/custom/mod.rs
-msgid "This does not look like a CSV, JSON or JSON Lines file: {error}"
-msgstr "यह CSV, JSON या JSON Lines फ़ाइल नहीं लगती: {error}"
+msgid "This does not look like a CSV, JSON, JSON Lines or Parquet file: {error}"
+msgstr "यह CSV, JSON, JSON Lines या Parquet फ़ाइल नहीं लगती: {error}"
 
 #: src/service/tradingview/mod.rs
 msgid "This folder doesn’t hold TradingView’s data."

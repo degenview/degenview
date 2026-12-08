@@ -10,6 +10,8 @@
 //! Nothing here reads a file or a socket, and nothing in a record, a mapping or a source is ever
 //! run: a mapping only names things. docs/custom-data.md.
 
+#[cfg(feature = "parquet")]
+pub mod columnar;
 pub mod csv;
 pub mod database;
 pub mod decode;

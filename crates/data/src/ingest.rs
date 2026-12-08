@@ -175,6 +175,41 @@ impl Ingest {
         Ok(handed.map(|()| held))
     }
 
+    /// Reads a whole Parquet file, for a source of that format. `keep_going` is asked now and
+    /// then.
+    #[cfg(feature = "parquet")]
+    pub fn table<R: crate::columnar::Ranges, E>(
+        &mut self,
+        table: &crate::columnar::Table<R>,
+        now_ms: i64,
+        keep_going: impl Fn() -> bool,
+        sink: &mut impl FnMut(&SymbolCode, &[Observation]) -> Result<(), E>,
+    ) -> Result<Result<(), E>, IngestError> {
+        let mut refused = None;
+        table.read(|row| {
+            // The whole row, borrowed as a document would be.
+            let row = serde_json::Value::Object(row.clone());
+            let taken = take(
+                &mut self.routes,
+                &self.aliases,
+                self.by_symbol,
+                &mut self.report,
+                &Record::Json(&row),
+                now_ms,
+            );
+            trim_times(&mut self.routes, self.remembered);
+            widen(&mut self.document, taken);
+            if let Err(error) = self.hand_over(BATCH, sink) {
+                refused = Some(error);
+            }
+            refused.is_none() && keep_going()
+        })?;
+        match refused {
+            Some(error) => Ok(Err(error)),
+            None => self.finish(now_ms, sink),
+        }
+    }
+
     /// Reads what only the end of the data completes, and hands over what is left.
     pub fn finish<E>(
         &mut self,

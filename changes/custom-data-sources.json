@@ -3,12 +3,12 @@
     "kind": "new",
     "rank": 8,
     "text": {
-      "en": "Chart your own data: add a CSV or JSON file, a web API, a live stream, a SQLite or PostgreSQL query, or data your own programs send in Settings ▸ Data Sources and use it like any symbol.",
-      "de": "Eigene Daten im Chart: Füge unter Einstellungen ▸ Datenquellen eine CSV- oder JSON-Datei, eine Web-API, einen Live-Stream, eine SQLite- oder PostgreSQL-Abfrage oder Daten deiner eigenen Programme hinzu und nutze sie wie jedes Symbol.",
-      "es": "Grafica tus propios datos: añade un archivo CSV o JSON, una API web, un flujo en vivo, una consulta SQLite o PostgreSQL o datos que envíen tus programas en Ajustes ▸ Fuentes de datos y úsalos como cualquier símbolo.",
-      "ru": "Графики по своим данным: добавьте в Настройки ▸ Источники данных файл CSV или JSON, веб-API, живой поток, запрос SQLite или PostgreSQL или данные из своих программ и используйте их как любой символ.",
-      "zh": "用图表查看自己的数据：在设置 ▸ 数据源中添加 CSV 或 JSON 文件、网络 API、实时数据流、SQLite 或 PostgreSQL 查询，或自己程序发送的数据，像任何代码一样使用。",
-      "hi": "अपना डेटा चार्ट करें: सेटिंग्स ▸ डेटा स्रोत में CSV या JSON फ़ाइल, वेब API, लाइव स्ट्रीम, SQLite या PostgreSQL क्वेरी, या अपने प्रोग्रामों का भेजा डेटा जोड़ें और उसे किसी भी सिंबल की तरह इस्तेमाल करें।"
+      "en": "Chart your own data: add a CSV, JSON or Parquet file, a web API, a live stream, a SQLite or PostgreSQL query, or data your own programs send in Settings ▸ Data Sources and use it like any symbol.",
+      "de": "Eigene Daten im Chart: Füge unter Einstellungen ▸ Datenquellen eine CSV-, JSON- oder Parquet-Datei, eine Web-API, einen Live-Stream, eine SQLite- oder PostgreSQL-Abfrage oder Daten deiner eigenen Programme hinzu und nutze sie wie jedes Symbol.",
+      "es": "Grafica tus propios datos: añade un archivo CSV, JSON o Parquet, una API web, un flujo en vivo, una consulta SQLite o PostgreSQL o datos que envíen tus programas en Ajustes ▸ Fuentes de datos y úsalos como cualquier símbolo.",
+      "ru": "Графики по своим данным: добавьте в Настройки ▸ Источники данных файл CSV, JSON или Parquet, веб-API, живой поток, запрос SQLite или PostgreSQL или данные из своих программ и используйте их как любой символ.",
+      "zh": "用图表查看自己的数据：在设置 ▸ 数据源中添加 CSV、JSON 或 Parquet 文件、网络 API、实时数据流、SQLite 或 PostgreSQL 查询，或自己程序发送的数据，像任何代码一样使用。",
+      "hi": "अपना डेटा चार्ट करें: सेटिंग्स ▸ डेटा स्रोत में CSV, JSON या Parquet फ़ाइल, वेब API, लाइव स्ट्रीम, SQLite या PostgreSQL क्वेरी, या अपने प्रोग्रामों का भेजा डेटा जोड़ें और उसे किसी भी सिंबल की तरह इस्तेमाल करें।"
     }
   }
 ]

@@ -78,7 +78,7 @@ const IMAGE_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 const JSON_EXTENSIONS: [&str; 1] = ["json"];
 /// What a data source reads. Both kinds of panel take extensions: several of these have no uniform
 /// type identifier of their own.
-const DATA_EXTENSIONS: [&str; 6] = ["csv", "tsv", "txt", "json", "ndjson", "jsonl"];
+const DATA_EXTENSIONS: [&str; 7] = ["csv", "tsv", "txt", "json", "ndjson", "jsonl", "parquet"];
 
 #[cfg(any(target_os = "linux", windows))]
 mod panel {

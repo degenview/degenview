@@ -1,5 +1,6 @@
 //! Bytes of a format, as records. Delimited text and newline-delimited JSON are read a chunk at a
-//! time; a JSON document is read once all of it is there.
+//! time; a JSON document is read once all of it is there. A Parquet file is not read here but
+//! whole, by `columnar` (feature `parquet`).
 
 use crate::csv::{CsvError, Rows};
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,8 @@ pub enum Format {
     },
     /// One JSON value on each line.
     Ndjson,
+    /// A Parquet file.
+    Parquet,
 }
 
 /// Why nothing more can be read.
@@ -43,6 +46,10 @@ pub enum DecodeError {
     Json(String),
     #[error("there is no list of rows at {0:?}")]
     NoRows(String),
+    #[error("not a readable Parquet file: {0}")]
+    Parquet(String),
+    #[error("a Parquet file is read whole, from a file")]
+    NotAStream,
 }
 
 /// One part of a record.
@@ -145,6 +152,8 @@ enum State {
         document: Vec<u8>,
         rows: String,
     },
+    /// Takes no bytes.
+    Columnar,
 }
 
 /// Reads one file or answer. Call [`Self::push`] with its bytes and [`Self::finish`] at the end.
@@ -168,6 +177,7 @@ impl Decoder {
                 }
             }
             Format::Ndjson => State::Ndjson { line: Vec::new() },
+            Format::Parquet => State::Columnar,
             Format::Json { rows } => State::Json {
                 document: Vec::new(),
                 rows: rows.clone(),
@@ -219,6 +229,7 @@ impl Decoder {
                 document.extend_from_slice(bytes);
                 Ok(())
             }
+            State::Columnar => Err(DecodeError::NotAStream),
         }
     }
 
@@ -242,6 +253,7 @@ impl Decoder {
                     .map_err(|error| DecodeError::Json(error.to_string()))?;
                 json_rows(&value, rows, &mut each)
             }
+            State::Columnar => Ok(()),
         }
     }
 }

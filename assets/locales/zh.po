@@ -2811,9 +2811,9 @@ msgstr "CMC 加密货币恐惧与贪婪指数，{value}（满分 100），{class
 msgid "COMPARED SYMBOLS"
 msgstr "对比标的"
 
-#: src/ui/settings/data_sources/sheet.rs
-msgid "CSV, JSON and JSON Lines files. The file stays where it is and is only read."
-msgstr "支持 CSV、JSON 和 JSON Lines 文件。文件保留原处，仅读取。"
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "CSV, JSON, JSON Lines and Parquet files. The file stays where it is and is only read."
+msgstr "CSV、JSON、JSON Lines 和 Parquet 文件。文件保留在原处，仅作读取。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "CSV, comma-separated"
@@ -22267,8 +22267,8 @@ msgid "The {symbol} chart: its symbol has no market"
 msgstr "{symbol} 图表：该代码没有对应市场"
 
 #: src/host/custom/mod.rs
-msgid "This does not look like a CSV, JSON or JSON Lines file: {error}"
-msgstr "这似乎不是 CSV、JSON 或 JSON Lines 文件：{error}"
+msgid "This does not look like a CSV, JSON, JSON Lines or Parquet file: {error}"
+msgstr "这看起来不是 CSV、JSON、JSON Lines 或 Parquet 文件：{error}"
 
 msgid "This folder doesn’t hold TradingView’s data."
 msgstr "此文件夹中没有 TradingView 的数据。"

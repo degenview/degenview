@@ -35,9 +35,16 @@ pub struct Detection {
     pub ambiguous_dates: bool,
 }
 
+/// How a Parquet file with data starts: its mark, then the header of the first page.
+pub const PARQUET_START: &[u8] = b"PAR1\x15";
+
 /// Reads the start of some data. `complete` says that `sample` is all of it, which a JSON document
 /// has to be.
 pub fn detect(sample: &[u8], complete: bool) -> Result<Detection, DetectError> {
+    // A Parquet file is opened whole, not sampled.
+    if sample.starts_with(PARQUET_START) {
+        return Err(DecodeError::NotAStream.into());
+    }
     let sample = sample.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(sample);
     // The last line of a part of a file may be cut in two.
     let whole_lines = || match sample.iter().rposition(|byte| *byte == b'\n') {
@@ -66,8 +73,35 @@ pub fn detect_lines(sample: &[u8]) -> Result<Detection, DetectError> {
     propose_for(Format::Ndjson, sample)
 }
 
+/// As [`detect`] for a Parquet file: its columns and first rows.
+#[cfg(feature = "parquet")]
+pub fn detect_table<R: crate::columnar::Ranges>(
+    table: &crate::columnar::Table<R>,
+) -> Result<Detection, DetectError> {
+    let columns = table.columns().to_vec();
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    table.read(|row| {
+        let text = |column: &String| match row.get(column) {
+            Some(Value::String(text)) => text.clone(),
+            Some(Value::Null) | None => String::new(),
+            Some(other) => other.to_string(),
+        };
+        rows.push(columns.iter().map(text).collect());
+        rows.len() < LOOKED_AT
+    })?;
+    proposed(Format::Parquet, columns, rows)
+}
+
 fn propose_for(format: Format, bytes: &[u8]) -> Result<Detection, DetectError> {
     let (columns, rows) = read_rows(&format, bytes)?;
+    proposed(format, columns, rows)
+}
+
+fn proposed(
+    format: Format,
+    columns: Vec<String>,
+    rows: Vec<Vec<String>>,
+) -> Result<Detection, DetectError> {
     if columns.is_empty() || rows.is_empty() {
         return Err(DetectError::Empty);
     }

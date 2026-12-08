@@ -86,3 +86,52 @@ fn what_a_series_no_longer_keeps_is_neither_written_nor_left() {
     read(&series);
     assert_eq!(store.revision(&series.code).unwrap(), revision);
 }
+
+/// Two prices a day apart.
+fn parquet_file() -> Vec<u8> {
+    use parquet::data_type::{DoubleType, Int64Type};
+    use parquet::file::writer::SerializedFileWriter;
+    use parquet::schema::parser::parse_message_type;
+
+    let schema =
+        "message prices { required int64 t (TIMESTAMP(MILLIS, true)); required double p; }";
+    let schema = std::sync::Arc::new(parse_message_type(schema).unwrap());
+    let mut bytes = Vec::new();
+    let mut writer = SerializedFileWriter::new(&mut bytes, schema, Default::default()).unwrap();
+    let mut group = writer.next_row_group().unwrap();
+    let mut times = group.next_column().unwrap().unwrap();
+    times
+        .typed::<Int64Type>()
+        .write_batch(&[1_709_596_800_000, 1_709_683_200_000], None, None)
+        .unwrap();
+    times.close().unwrap();
+    let mut prices = group.next_column().unwrap().unwrap();
+    prices
+        .typed::<DoubleType>()
+        .write_batch(&[1.5, 2.5], None, None)
+        .unwrap();
+    prices.close().unwrap();
+    group.close().unwrap();
+    writer.close().unwrap();
+    bytes
+}
+
+#[test]
+fn a_parquet_file_is_read_from_disk() {
+    let file = Scratch::new("");
+    std::fs::write(file.path(), parquet_file()).unwrap();
+    let (mut source, series) = flow_source("IMPORT_PARQUET", file.path(), false);
+    let Connector::File { format, .. } = &mut source.connector else {
+        unreachable!("a file source");
+    };
+    *format = Format::Parquet;
+    let store = MemoryStore::new();
+    let list = std::slice::from_ref(&series);
+    // A file being written is read the same way: it is whole or it is refused.
+    let read = super::file(&source, list, &store, Tail::Unfinished, &Gate::default()).unwrap();
+    assert_eq!((read.report.accepted, read.inserted), (2, 2));
+    std::fs::write(file.path(), &parquet_file()[..20]).unwrap();
+    let half = super::file(&source, list, &store, Tail::Row, &Gate::default());
+    assert!(matches!(half, Err(ImportError::Ingest(_))), "{half:?}");
+    assert_eq!(store.read(&series.code, Range::default()).unwrap().len(), 2);
+}

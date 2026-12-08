@@ -6,6 +6,7 @@ use crate::ingest;
 use crate::service::custom::import::{self, Imported};
 use crate::service::custom::{Gaps, library, supervisor};
 use crate::ui::settings::data_sources::{DetailInput, DetailView, LISTED, SourceRow};
+use degenview_data::detect::PARQUET_START;
 use degenview_data::source::Connector;
 use degenview_data_core::{ObservationStore, Range, SymbolDefinition, inspect};
 use degenview_market::ports::series::SeriesLibrary;
@@ -176,9 +177,26 @@ fn file_start(path: &std::path::Path) -> Vec<String> {
     let Ok((bytes, _)) = import::sample(path, FILE_BYTES) else {
         return Vec::new();
     };
+    if bytes.starts_with(PARQUET_START) {
+        return first_rows(path);
+    }
     String::from_utf8_lossy(&bytes)
         .lines()
         .take(FILE_LINES)
         .map(|line| line.chars().take(LINE_CHARS).collect())
         .collect()
+}
+
+/// A Parquet file is not text: its first rows, each as one line.
+fn first_rows(path: &std::path::Path) -> Vec<String> {
+    let mut lines = Vec::new();
+    if let Ok(table) = import::table(path) {
+        // What cannot be read is left out, as for a file of text.
+        let _ = table.read(|row| {
+            let line = serde_json::Value::Object(row.clone()).to_string();
+            lines.push(line.chars().take(LINE_CHARS).collect());
+            lines.len() < FILE_LINES
+        });
+    }
+    lines
 }

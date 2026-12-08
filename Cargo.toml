@@ -163,7 +163,7 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 degenview-brokers = { version = "=0.4.0", features = ["coinbase"] }
 # The market's own crates: its pure types, and the venues that serve them behind ports the app
 # implements (the network, the clock, the credentials, the cache).
-degenview-data.workspace = true
+degenview-data = { workspace = true, features = ["parquet"] }
 degenview-data-core.workspace = true
 degenview-data-sqlite.workspace = true
 degenview-market-core.workspace = true
@@ -279,3 +279,4 @@ icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.
 degenview-brokers = { version = "=0.4.0", features = ["testing"] }
 degenview-fundamentals = { version = "=0.1.1", default-features = false, features = ["testing"] }
+parquet = { version = "60.2.0", default-features = false }

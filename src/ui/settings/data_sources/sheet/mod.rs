@@ -276,7 +276,9 @@ fn note(ui: &mut egui::Ui, text: &str) {
 fn file_step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
     note(
         ui,
-        tr!("CSV, JSON and JSON Lines files. The file stays where it is and is only read."),
+        tr!(
+            "CSV, JSON, JSON Lines and Parquet files. The file stays where it is and is only read."
+        ),
     );
     ui.horizontal(|ui| {
         if kit::push_button(ui, Some(Icon::Folder), tr!("Choose file…"), !open.looking).clicked()

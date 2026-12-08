@@ -19,7 +19,7 @@ use crate::ui::settings::data_sources::{
 };
 use degenview_data::database::DatabaseSettings;
 use degenview_data::decode::MAX_DOCUMENT_BYTES;
-use degenview_data::detect::{Detection, detect, detect_lines};
+use degenview_data::detect::{Detection, PARQUET_START, detect, detect_lines, detect_table};
 use degenview_data::rest::RestSettings;
 use degenview_data::source::{Connector, Setup, SetupError, SourceDefinition};
 use degenview_data::stream::StreamSettings;
@@ -519,6 +519,9 @@ fn look_at(path: &Path) -> Look {
         })
     };
     let (bytes, complete) = read(SAMPLE_BYTES)?;
+    if bytes.starts_with(PARQUET_START) {
+        return look_at_parquet(path);
+    }
     let mut found = detect(&bytes, complete);
     let document = matches!(
         bytes.iter().find(|byte| !byte.is_ascii_whitespace()),
@@ -530,16 +533,33 @@ fn look_at(path: &Path) -> Look {
     }
     let found = found.map_err(|error| {
         tr!(
-            "This does not look like a CSV, JSON or JSON Lines file: {error}",
+            "This does not look like a CSV, JSON, JSON Lines or Parquet file: {error}",
             error = error
         )
     })?;
+    Ok(file_found(path, found))
+}
+
+fn look_at_parquet(path: &Path) -> Look {
+    let unreadable = |error: String| {
+        tr!(
+            "Could not read {path}: {error}",
+            path = path.display(),
+            error = error
+        )
+    };
+    let table = import::table(path).map_err(|error| unreadable(error.to_string()))?;
+    let found = detect_table(&table).map_err(|error| unreadable(error.to_string()))?;
+    Ok(file_found(path, found))
+}
+
+fn file_found(path: &Path, found: Detection) -> Option<(Connector, Detection)> {
     let connector = Connector::File {
         path: path.to_string_lossy().into_owned(),
         format: found.format.clone(),
         watch: false,
     };
-    Ok(Some((connector, found)))
+    Some((connector, found))
 }
 
 /// The secret to send to the server at `origin`: what was typed, or else what the source being

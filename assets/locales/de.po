@@ -2829,9 +2829,9 @@ msgstr "CMC Crypto Fear and Greed Index, {value} von 100, {classification}."
 msgid "COMPARED SYMBOLS"
 msgstr "VERGLICHENE SYMBOLE"
 
-#: src/ui/settings/data_sources/sheet.rs
-msgid "CSV, JSON and JSON Lines files. The file stays where it is and is only read."
-msgstr "CSV-, JSON- und JSON-Lines-Dateien. Die Datei bleibt, wo sie ist, und wird nur gelesen."
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "CSV, JSON, JSON Lines and Parquet files. The file stays where it is and is only read."
+msgstr "CSV-, JSON-, JSON-Lines- und Parquet-Dateien. Die Datei bleibt, wo sie ist, und wird nur gelesen."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "CSV, comma-separated"
@@ -22500,8 +22500,8 @@ msgid "The {symbol} chart: its symbol has no market"
 msgstr "Der Chart {symbol}: Seinem Symbol ist kein Markt zugeordnet"
 
 #: src/host/custom/mod.rs
-msgid "This does not look like a CSV, JSON or JSON Lines file: {error}"
-msgstr "Das sieht nicht nach einer CSV-, JSON- oder JSON-Lines-Datei aus: {error}"
+msgid "This does not look like a CSV, JSON, JSON Lines or Parquet file: {error}"
+msgstr "Das sieht nicht nach einer CSV-, JSON-, JSON-Lines- oder Parquet-Datei aus: {error}"
 
 #: src/service/tradingview/mod.rs
 msgid "This folder doesn’t hold TradingView’s data."

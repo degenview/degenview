@@ -997,6 +997,9 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
     (
         "data",
         &[
+            // Behind the `parquet` feature, which a browser build leaves off.
+            "bytes",
+            "parquet",
             "degenview-data-core",
             "degenview-market-core",
             "jiff",

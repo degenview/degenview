@@ -232,6 +232,7 @@ pub fn format(format: &Format) -> String {
         },
         Format::Json { .. } => "JSON".to_owned(),
         Format::Ndjson => "JSON Lines".to_owned(),
+        Format::Parquet => "Parquet".to_owned(),
     }
 }
 

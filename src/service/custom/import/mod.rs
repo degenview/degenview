@@ -1,5 +1,6 @@
 //! One reading of a source's file into its series, and the writing every kind of reading shares.
 
+use degenview_data::columnar::{Ranges, Table};
 use degenview_data::database::DatabaseError;
 use degenview_data::decode::Format;
 use degenview_data::ingest::{Ingest, IngestError, Report};
@@ -11,7 +12,7 @@ use degenview_data_core::{
 use degenview_market_core::lock::lock;
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::Mutex;
 use thiserror::Error;
@@ -108,8 +109,20 @@ pub fn file(
     let Connector::File { path, format, .. } = &source.connector else {
         return Err(ImportError::NotAFile);
     };
-    let mut file = open(Path::new(path))?;
     let mut ingest = Ingest::new(format, &source.mapping, &source.aliases, series)?;
+    if *format == Format::Parquet {
+        let table = table(Path::new(path))?;
+        let mut writer = Writer::new(series, observations, gate);
+        let mut sink = |code: &SymbolCode, batch: &[Observation]| writer.write(code, batch);
+        let open = || !gate.is_closed();
+        ingest.table(&table, crate::clock::now_ms(), open, &mut sink)??;
+        if gate.is_closed() {
+            return Err(ImportError::Stopped);
+        }
+        trim(series, observations, gate)?;
+        return Ok(writer.imported(ingest.report()));
+    }
+    let mut file = open(Path::new(path))?;
     let by_lines = matches!(format, Format::Csv { .. } | Format::Ndjson);
     let hold_tail = tail == Tail::Unfinished && by_lines;
 
@@ -266,6 +279,41 @@ fn open(path: &Path) -> Result<File, ImportError> {
         return Err(ImportError::NotAFile);
     }
     Ok(File::open(path)?)
+}
+
+/// A file's parts, read as they are asked for.
+pub struct FileRanges {
+    file: Mutex<File>,
+    size: u64,
+}
+
+impl Ranges for FileRanges {
+    fn size(&self) -> u64 {
+        self.size
+    }
+
+    fn read(&self, start: u64, length: usize) -> Result<Vec<u8>, String> {
+        let mut file = lock(&self.file);
+        file.seek(SeekFrom::Start(start))
+            .map_err(|error| error.to_string())?;
+        let mut bytes = Vec::new();
+        (&mut *file)
+            .take(length as u64)
+            .read_to_end(&mut bytes)
+            .map_err(|error| error.to_string())?;
+        Ok(bytes)
+    }
+}
+
+/// The Parquet file at `path`.
+pub fn table(path: &Path) -> Result<Table<FileRanges>, ImportError> {
+    let file = open(path)?;
+    let size = file.metadata()?.len();
+    let ranges = FileRanges {
+        file: Mutex::new(file),
+        size,
+    };
+    Ok(Table::open(ranges).map_err(IngestError::from)?)
 }
 
 /// The start of a file, for proposing how to read it, and whether that is all of it.

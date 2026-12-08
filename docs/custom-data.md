@@ -111,6 +111,21 @@ in a file or a mapping is run.
 - **Limits.** 1 MiB a line, 1,024 columns, 256 MiB a JSON document (which is held whole). CSV and
   NDJSON are read in chunks.
 
+## Parquet
+
+`degenview_data::columnar` (feature `parquet`, on in the app, off in the browser check). A Parquet
+file is not read as it arrives: the host gives `Ranges`, any part of the file, so size is no limit
+beyond one row group (1 GB unpacked).
+
+- Flat columns only, at most 500. Lists and maps are left out; a struct's parts are `outer.inner`.
+- Timestamps become ISO 8601 text, with `Z` where the file says UTC; without it the source's time
+  zone applies. Dates, decimals, unsigned integers and half floats are converted; INT96 times (old
+  Spark files) are read as UTC.
+- Codecs: snappy, gzip, zstd, LZ4 and brotli. zstd is C code, the rest Rust.
+- A damaged or unfinished file is an error, also where the `parquet` crate would panic. A watched
+  file is read whole on each change.
+- Files only: a web API or stream answering with Parquet is refused.
+
 ## Reading sources
 
 `service::custom`: `catalog` keeps a source with its series, `supervisor` runs one thread for each
