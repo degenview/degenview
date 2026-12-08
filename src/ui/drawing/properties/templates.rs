@@ -2,9 +2,9 @@
 
 use super::{DrawingProperties, Notice, PAGE_MARGIN, Prompt};
 use crate::i18n::tr;
+use crate::model::Tool;
 use crate::model::chart::template::TemplateId;
 use crate::model::drawings::template::style_for;
-use crate::model::Tool;
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::icons::Icon;
 use crate::ui::{
