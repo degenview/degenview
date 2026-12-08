@@ -14,7 +14,7 @@ use crate::ui::kit::timeframe_picker::{self, TimeframePick};
 use crate::ui::kit::{self, BOLD};
 use crate::ui::shortcut;
 use degenview_market_core::Timeframe;
-use eframe::egui::{RectAlign, Ui};
+use eframe::egui::{RectAlign, Response, Ui};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum BarAction {
@@ -95,6 +95,21 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
     (left, Vec::new())
 }
 
+/// The pull-down of the history ranges; the one picked this frame.
+fn range_menu(ui: &Ui, response: &Response, current: BacktestRange) -> Option<BacktestRange> {
+    let labels = BacktestRange::ALL.map(BacktestRange::label);
+    let mut picked = None;
+    kit::fitted_menu(ui, response, RectAlign::BOTTOM_START, &labels, |ui| {
+        for range in BacktestRange::ALL {
+            if kit::menu_item_marked(ui, Icon::Check, range.label(), range == current) {
+                picked = Some(range);
+                ui.close();
+            }
+        }
+    });
+    picked
+}
+
 impl PineStudio {
     pub(super) fn show_bar(&mut self, ui: &mut Ui) {
         let (pinned, favorites) = self
@@ -135,16 +150,9 @@ impl PineStudio {
                     }
                 }
                 BarMenu::Range => {
-                    let labels = BacktestRange::ALL.map(BacktestRange::label);
-                    kit::fitted_menu(ui, response, RectAlign::BOTTOM_START, &labels, |ui| {
-                        for range in BacktestRange::ALL {
-                            let current = range == state.market.range;
-                            if kit::menu_item_marked(ui, Icon::Check, range.label(), current) {
-                                actions.push(BarAction::Range(range));
-                                ui.close();
-                            }
-                        }
-                    });
+                    if let Some(range) = range_menu(ui, response, state.market.range) {
+                        actions.push(BarAction::Range(range));
+                    }
                 }
             },
         );
@@ -311,6 +319,57 @@ mod tests {
                 )))
             );
         }
+    }
+
+    /// Opens the range button's menu with the pointer and picks its second row.
+    #[test]
+    fn the_range_menu_opens_under_its_button_and_picks_a_range() {
+        use crate::ui::render_tests::Screen;
+        let mut screen = Screen::new(vec2(960.0, 160.0));
+        let (left, right) = items(&state(true, true));
+        let mut anchor = Rect::NOTHING;
+        let mut picked = None;
+        let mut frame = |screen: &mut Screen, anchor: &mut Rect, events| {
+            screen.run(events, |ui| {
+                let strip = Rect::from_min_size(pos2(0.0, 0.0), vec2(960.0, HEIGHT));
+                let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(strip));
+                bar::show(&mut ui, &left, &right, |ui, menu, response, _| {
+                    if menu == BarMenu::Range {
+                        *anchor = response.rect;
+                        picked = range_menu(ui, response, BacktestRange::Standard).or(picked);
+                    }
+                });
+            })
+        };
+        let click = |at| {
+            let button = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            [
+                vec![egui::Event::PointerMoved(at)],
+                vec![button(true)],
+                vec![button(false)],
+            ]
+        };
+
+        frame(&mut screen, &mut anchor, Vec::new());
+        for events in click(anchor.center()) {
+            frame(&mut screen, &mut anchor, events);
+        }
+        frame(&mut screen, &mut anchor, Vec::new());
+        let opened = frame(&mut screen, &mut anchor, Vec::new());
+        assert!(egui::Popup::is_any_open(&screen.ctx));
+        screen.save("pine-bar-range-menu", opened);
+
+        // The menu's gap and margin, then half of its second row.
+        let second = pos2(anchor.left() + 40.0, anchor.bottom() + 4.0 + 5.0 + 36.0);
+        for events in click(second) {
+            frame(&mut screen, &mut anchor, events);
+        }
+        assert_eq!(picked, Some(BacktestRange::Long));
     }
 
     #[test]
