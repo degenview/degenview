@@ -2,21 +2,25 @@
 //! request, signed with the user's keys.
 //!
 //! While the regular session is shut a second round asks the consolidated tape 15 minutes late
-//! (`feed=delayed_sip`, served on every plan) for the pre or post market price and the official
-//! closes it moves from. IEX holds almost no extended-hours trade and its daily close is its own.
+//! (`feed=delayed_sip`, served on every plan) for the pre market, post market or night price and
+//! the official closes it moves from. IEX holds almost no extended-hours trade and its daily close is its own.
+//! The exchanges stop from 20:00 to 21:00 New York, where only the overnight venues trade: a symbol
+//! the tape has no trade of this night for is priced from Blue Ocean's bars (`feed=boats`).
 //! Its answers are held for half a minute: the tape is late anyway, and the account's limit of
 //! requests a minute is shared with the charts.
 
-use super::wire::MARKET_STATUSES;
+use super::klines::SIP_DELAY_MS;
+use super::wire::{MARKET_STATUSES, bars_statuses};
 use super::{Alpaca, BARS_URL};
 use crate::error::ProviderError;
 use crate::ports::http::{Request, Retry};
 use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::DataSource;
-use degenview_market_core::calendar::parse_iso8601;
+use degenview_market_core::calendar::{iso8601, parse_iso8601};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::feed::AlpacaFeed;
 use degenview_market_core::market::quote::{
     ExtendedQuote, ExtendedSession, SourceQuote, VolumeKind,
 };
@@ -36,21 +40,39 @@ impl QuoteSource for Alpaca {
             .map(|request| request.symbol.as_str())
             .collect::<Vec<_>>()
             .join(",");
-        let snapshots = |feed: &str| {
-            let url = format!("{BARS_URL}/snapshots?symbols={symbols}&feed={feed}");
+        let get = |url: String, statuses| {
             // The caller owns backoff: a refused round is not asked again.
             self.http.fetch(
                 DataSource::Alpaca,
                 &Request::get(&url)
                     .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
                     .retry(Retry::Never)
-                    .statuses(MARKET_STATUSES),
+                    .statuses(statuses),
+            )
+        };
+        let snapshots = |feed: &str| {
+            get(
+                format!("{BARS_URL}/snapshots?symbols={symbols}&feed={feed}"),
+                MARKET_STATUSES,
             )
         };
         let mut quotes = parse(&snapshots("iex")?, requests)?;
         let now = self.clock.now_ms();
         if !session::is_trading(now) {
-            let extended = self.extended_quotes(requests, now, || snapshots("delayed_sip"));
+            let extended = self.extended_quotes(requests, now, || {
+                let tape = snapshots("delayed_sip")?;
+                let Some(open) = night_to_ask(&tape, requests, now) else {
+                    return Ok((tape, None));
+                };
+                // A night is at most 48 such bars, so one page holds a whole batch, and a price
+                // is stamped within ten minutes of its trade.
+                let url = format!(
+                    "{BARS_URL}/bars?symbols={symbols}&timeframe=10Min&start={}&limit=10000&feed=boats",
+                    iso8601(open)
+                );
+                // Whatever is wrong with Blue Ocean's answer, or the plan, the tape's stands.
+                Ok((tape, get(url, bars_statuses(AlpacaFeed::Boats)).ok()))
+            });
             for (symbol, extended) in extended {
                 if let Some(quote) = quotes.get_mut(&symbol) {
                     quote.extended = Some(extended);
@@ -85,7 +107,7 @@ impl Alpaca {
         &self,
         requests: &[QuoteRequest],
         now_ms: i64,
-        ask: impl FnOnce() -> Result<String, ProviderError>,
+        ask: impl FnOnce() -> Result<(String, Option<String>), ProviderError>,
     ) -> HashMap<String, ExtendedQuote> {
         let mut held = lock(&self.extended);
         // Symbols nobody has asked for in a while, a session ago among them, are forgotten.
@@ -96,7 +118,9 @@ impl Alpaca {
                 .is_some_and(|held| now_ms - held.asked_ms < EXTENDED_HOLD_MS)
         });
         if !young {
-            let answer = ask().and_then(|body| parse_extended(&body, requests));
+            let answer = ask().and_then(|(tape, night)| {
+                parse_extended(&tape, night.as_deref(), requests, now_ms)
+            });
             for symbol in symbols() {
                 let held = held.entry(symbol.to_owned()).or_insert(HeldExtended {
                     asked_ms: now_ms,
@@ -107,7 +131,14 @@ impl Alpaca {
                 match &answer {
                     Ok(quotes) => {
                         held.answered_ms = now_ms;
-                        held.quote = quotes.get(symbol).copied();
+                        // An answer never takes a price back to an older trade, or to none while
+                        // it still holds: a round that missed Blue Ocean reads the tape, which
+                        // may be at the post market or have no trade outside the session.
+                        let kept = held.quote.filter(|kept| kept.holds_at(now_ms));
+                        held.quote = [kept, quotes.get(symbol).copied()]
+                            .into_iter()
+                            .flatten()
+                            .max_by_key(|quote| quote.timestamp_ms);
                     }
                     Err(_) if now_ms - held.answered_ms >= EXTENDED_KEPT_MS => held.quote = None,
                     Err(_) => {}
@@ -120,31 +151,86 @@ impl Alpaca {
     }
 }
 
-/// The pre or post market price of each symbol of a consolidated snapshot, where its latest trade
-/// is one.
+/// When the night to ask Blue Ocean about began: it is night at `now_ms`, its first bars are old
+/// enough for every plan to be asked for, and the tape has no trade of it for some symbol.
+fn night_to_ask(tape: &str, requests: &[QuoteRequest], now_ms: i64) -> Option<i64> {
+    if session::extended_session(now_ms) != Some(ExtendedSession::Overnight) {
+        return None;
+    }
+    let open = session::night_open_ms(session::trade_date(now_ms));
+    if open > now_ms - SIP_DELAY_MS {
+        return None;
+    }
+    let value: Value = serde_json::from_str(tape).ok()?;
+    requests
+        .iter()
+        .any(|request| !traded_since(value.get(request.symbol.as_str()), open))
+        .then_some(open)
+}
+
+/// Whether a snapshot's latest trade was made after `open_ms`.
+fn traded_since(snapshot: Option<&Value>, open_ms: i64) -> bool {
+    let trade = snapshot.and_then(|snapshot| time(snapshot.pointer("/latestTrade")));
+    trade.is_some_and(|trade| trade > open_ms)
+}
+
+/// The extended-hours price of each symbol: the latest trade of its consolidated snapshot, or,
+/// where that is from before this night, the close of Blue Ocean's newest bar of it.
 fn parse_extended(
-    body: &str,
+    tape: &str,
+    night: Option<&str>,
     requests: &[QuoteRequest],
+    now_ms: i64,
 ) -> Result<HashMap<String, ExtendedQuote>, ProviderError> {
-    let value = json(DataSource::Alpaca, body)?;
+    let value = json(DataSource::Alpaca, tape)?;
+    // Unreadable, it is left out like a refusal.
+    let night = night.and_then(|night| serde_json::from_str::<Value>(night).ok());
+    let open = session::night_open_ms(session::trade_date(now_ms));
     let mut extended = HashMap::new();
     for request in requests {
         let symbol = request.symbol.as_str();
-        if let Some(quote) = value.get(symbol).and_then(extended_quote) {
+        let Some(snapshot) = value.get(symbol) else {
+            continue;
+        };
+        let overnight = night
+            .as_ref()
+            .filter(|_| !traded_since(Some(snapshot), open))
+            .and_then(|night| newest_bar(night, symbol))
+            // A bar is stamped where it opens, and 20:00 itself is still the post market's.
+            .map(|(opened, close)| (opened.max(open + 1), close));
+        let trade = overnight.or_else(|| {
+            let trade = snapshot.pointer("/latestTrade")?;
+            Some((time(Some(trade))?, number(trade.get("p"))?))
+        });
+        if let Some(quote) = trade.and_then(|trade| extended_quote(snapshot, trade, now_ms)) {
             extended.insert(symbol.to_owned(), quote);
         }
     }
     Ok(extended)
 }
 
-/// The latest trade of a snapshot as an extended-hours price: one made before the open or from the
-/// close on, with no session that traded since. A pre-market price moves from the daily bar before
-/// its day, a post-market one from its own day's.
-fn extended_quote(snapshot: &Value) -> Option<ExtendedQuote> {
-    let timestamp_ms = time(snapshot.pointer("/latestTrade"))?;
-    let price = number(snapshot.pointer("/latestTrade/p")).filter(|price| *price > 0.0)?;
+/// The opening time and close of the newest bar a multi-symbol bars answer holds of `symbol`.
+fn newest_bar(answer: &Value, symbol: &str) -> Option<(i64, f64)> {
+    answer
+        .get("bars")?
+        .get(symbol)?
+        .as_array()?
+        .iter()
+        .filter_map(|bar| Some((time(Some(bar))?, number(bar.get("c"))?)))
+        .max_by_key(|(opened, _)| *opened)
+}
+
+/// A trade at `timestamp_ms` as an extended-hours price, while it holds at `now_ms`. A post-market
+/// price moves from its own day's bar; a night or pre-market one from the newest bar before the day
+/// it leads into, whether or not the tape has begun that day's bar.
+fn extended_quote(
+    snapshot: &Value,
+    (timestamp_ms, price): (i64, f64),
+    now_ms: i64,
+) -> Option<ExtendedQuote> {
+    let price = Some(price).filter(|price| *price > 0.0)?;
     let session = session::extended_session(timestamp_ms)?;
-    let day = session::local_day(timestamp_ms);
+    let date = session::trade_date(timestamp_ms);
     // Newest first; a daily bar is stamped at New York midnight.
     let bars: Vec<(i64, f64)> = ["/dailyBar", "/prevDailyBar"]
         .into_iter()
@@ -153,24 +239,20 @@ fn extended_quote(snapshot: &Value) -> Option<ExtendedQuote> {
             Some((session::local_day(time(Some(bar))?), number(bar.get("c"))?))
         })
         .collect();
-    let newest = bars.first()?.0;
-    let regular = match session {
-        ExtendedSession::Pre if newest >= day => return None,
-        ExtendedSession::Post if newest > day => return None,
-        ExtendedSession::Pre => 0,
-        // The day's own bar, or the trade's session has not been counted yet.
-        ExtendedSession::Post if newest == day => 0,
-        ExtendedSession::Post => return None,
-    };
+    let regular = bars.iter().position(|&(day, _)| match session {
+        ExtendedSession::Post => day == date,
+        ExtendedSession::Pre | ExtendedSession::Overnight => day < date,
+    })?;
     let (regular_day, regular_close) = *bars.get(regular).filter(|(_, close)| *close > 0.0)?;
-    Some(ExtendedQuote {
+    let quote = ExtendedQuote {
         session,
         price,
         timestamp_ms,
         regular_close,
         previous_close: bars.get(regular + 1).map(|(_, close)| *close),
         regular_close_ms: session::close_ms(regular_day),
-    })
+    };
+    quote.holds_at(now_ms).then_some(quote)
 }
 
 /// `/v2/stocks/snapshots`: the latest trade, and the close of the session before its day as the
@@ -390,6 +472,7 @@ mod extended_tests {
     use super::*;
     use crate::ports::clock::Clock;
     use crate::ports::fakes::Rig;
+    use crate::ports::http::Error;
 
     /// `/snapshots?feed=delayed_sip` of AAPL, taken 05:38 New York on 1 December 2026, cut to what
     /// is read. TradingView showed 354.00 (-1.27%) and a pre-market 352.47 then.
@@ -401,18 +484,22 @@ mod extended_tests {
         vec![QuoteRequest::plain(DataSource::Alpaca, "AAPL")]
     }
 
-    fn extended(trade: &str, daily: &str, previous: &str) -> Option<ExtendedQuote> {
+    /// The answer to a snapshot of `trade`, read `now`.
+    fn extended(trade: &str, daily: &str, previous: &str, now: &str) -> Option<ExtendedQuote> {
         let body = format!(
             r#"{{"AAPL":{{"latestTrade":{{"p":10,"t":"{trade}"}},
                 "dailyBar":{{"c":9,"t":"{daily}"}},
                 "prevDailyBar":{{"c":8,"t":"{previous}"}}}}}}"#
         );
-        parse_extended(&body, &aapl()).unwrap().remove("AAPL")
+        parse_extended(&body, None, &aapl(), parse_iso8601(now).unwrap())
+            .unwrap()
+            .remove("AAPL")
     }
 
     #[test]
     fn a_pre_market_trade_moves_from_the_last_regular_close() {
-        let quote = parse_extended(PRE, &aapl()).unwrap()["AAPL"];
+        let now = parse_iso8601("2026-12-01T10:38:00Z").unwrap();
+        let quote = parse_extended(PRE, None, &aapl(), now).unwrap()["AAPL"];
         assert_eq!(quote.session, ExtendedSession::Pre);
         assert_eq!((quote.price, quote.regular_close), (352.455, 354.0));
         assert_eq!(quote.previous_close, Some(358.54));
@@ -432,6 +519,7 @@ mod extended_tests {
             "2026-11-30T22:00:00Z",
             "2026-11-30T05:00:00Z",
             "2026-11-27T05:00:00Z",
+            "2026-11-30T22:15:00Z",
         )
         .unwrap();
         assert_eq!(quote.session, ExtendedSession::Post);
@@ -442,16 +530,77 @@ mod extended_tests {
     }
 
     #[test]
-    fn a_trade_of_the_session_or_an_older_one_than_a_session_is_no_extended_price() {
+    fn a_night_trade_moves_from_the_close_before_the_day_it_leads_into() {
+        // 22:00 New York on Monday the 30th, then 02:00 on Tuesday, before the tape has a bar of
+        // the 1st and after.
+        let monday = ["2026-11-30T05:00:00Z", "2026-11-27T05:00:00Z"];
+        let rolled = ["2026-12-01T05:00:00Z", "2026-11-30T05:00:00Z"];
+        for trade in ["2026-12-01T03:00:00Z", "2026-12-01T07:00:00Z"] {
+            for (days, closes) in [(monday, (9.0, Some(8.0))), (rolled, (8.0, None))] {
+                let quote = extended(trade, days[0], days[1], "2026-12-01T07:15:00Z").unwrap();
+                assert_eq!(quote.session, ExtendedSession::Overnight);
+                assert_eq!((quote.regular_close, quote.previous_close), closes);
+                assert_eq!(
+                    Some(quote.regular_close_ms),
+                    parse_iso8601("2026-11-30T21:00:00Z")
+                );
+            }
+        }
+        // Sunday night leads into Monday and moves from Friday.
+        let quote = extended(
+            "2026-12-07T02:30:00Z",
+            "2026-12-04T05:00:00Z",
+            "2026-12-03T05:00:00Z",
+            "2026-12-07T02:45:00Z",
+        )
+        .unwrap();
+        assert_eq!(quote.session, ExtendedSession::Overnight);
+        assert_eq!(quote.regular_close, 9.0);
+    }
+
+    #[test]
+    fn a_post_market_price_outlasts_the_start_of_the_next_days_bar() {
+        // 19:59 New York on the 30th, read at 20:14.
+        let quote = extended(
+            "2026-12-01T00:59:00Z",
+            "2026-12-01T05:00:00Z",
+            "2026-11-30T05:00:00Z",
+            "2026-12-01T01:14:00Z",
+        )
+        .unwrap();
+        assert_eq!(quote.session, ExtendedSession::Post);
+        assert_eq!(quote.regular_close, 8.0);
+    }
+
+    #[test]
+    fn a_trade_of_the_session_or_from_before_the_last_open_is_no_extended_price() {
         let days = ["2026-11-30T05:00:00Z", "2026-11-27T05:00:00Z"];
+        let evening = "2026-11-30T23:00:00Z";
         // 11:00 New York, in the session.
-        assert_eq!(extended("2026-11-30T16:00:00Z", days[0], days[1]), None);
-        // A pre-market trade of a day whose session has its bar already.
-        assert_eq!(extended("2026-11-30T10:00:00Z", days[0], days[1]), None);
-        // A post-market trade of a day before the newest bar's.
-        assert_eq!(extended("2026-11-27T23:00:00Z", days[0], days[1]), None);
+        assert_eq!(
+            extended("2026-11-30T16:00:00Z", days[0], days[1], evening),
+            None
+        );
+        // A pre-market trade of a day whose session has opened since.
+        assert_eq!(
+            extended("2026-11-30T10:00:00Z", days[0], days[1], evening),
+            None
+        );
+        // A post-market trade of the Friday before, a session ago.
+        assert_eq!(
+            extended("2026-11-27T20:00:00Z", days[0], days[1], evening),
+            None
+        );
         // A post-market trade whose own session has no bar yet.
-        assert_eq!(extended("2026-12-01T22:00:00Z", days[0], days[1]), None);
+        assert_eq!(
+            extended(
+                "2026-12-01T22:00:00Z",
+                days[0],
+                days[1],
+                "2026-12-01T22:15:00Z"
+            ),
+            None
+        );
     }
 
     fn fetch_at(rig: &Rig) -> (HashMap<String, SourceQuote>, Vec<String>) {
@@ -559,6 +708,95 @@ mod extended_tests {
             rig.clock.advance(std::time::Duration::from_secs(5));
         }
         assert_eq!(delayed_asks(&rig), 2, "one for each page");
+    }
+
+    /// 20:30 New York on Monday 16 November 2026: the exchanges are paused and the tape's last
+    /// trade is the post market's.
+    #[test]
+    fn the_first_hour_of_the_night_is_priced_from_blue_ocean() {
+        const TAPE: &str = r#"{"AAPL":{"latestTrade":{"p":352.9,"t":"2026-11-17T00:59:00Z"},
+            "dailyBar":{"c":354,"t":"2026-11-16T05:00:00Z"},
+            "prevDailyBar":{"c":358.54,"t":"2026-11-13T05:00:00Z"}}}"#;
+        const NIGHT: &str =
+            r#"{"bars":{"AAPL":[{"c":351.5,"t":"2026-11-17T01:00:00Z"}]},"next_page_token":null}"#;
+        let priced = |night: Option<Error>| {
+            let rig = Rig::new();
+            rig.clock
+                .advance(std::time::Duration::from_secs(13 * 3_600 + 1_800));
+            rig.credentials.save_alpaca("key-id", "secret");
+            rig.http.on("feed=iex", IEX);
+            rig.http.on("feed=delayed_sip", TAPE);
+            match night {
+                Some(error) => rig.http.fail("feed=boats", error),
+                None => rig.http.on("feed=boats", NIGHT),
+            };
+            let alpaca = Alpaca::new(&rig.context());
+            let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            let asked = rig.http.urls();
+            assert!(
+                asked.iter().any(|url| url
+                    .contains("/bars?symbols=AAPL&timeframe=10Min&start=2026-11-17T01:00:00.000Z")),
+                "{asked:?}"
+            );
+            fetched.outcome.quotes["AAPL"].extended.unwrap()
+        };
+        let quote = priced(None);
+        assert_eq!(quote.session, ExtendedSession::Overnight);
+        assert_eq!((quote.price, quote.regular_close), (351.5, 354.0));
+        // A plan refused that feed, or a feed that fails, keeps what the tape says.
+        for status in [403, 422, 500] {
+            let quote = priced(Some(Error::Status(status)));
+            assert_eq!(
+                (quote.session, quote.price),
+                (ExtendedSession::Post, 352.9),
+                "{status}"
+            );
+        }
+        // Once priced, a round without Blue Ocean does not fall back to the post market.
+        let rig = Rig::new();
+        rig.clock
+            .advance(std::time::Duration::from_secs(13 * 3_600 + 1_800));
+        rig.credentials.save_alpaca("key-id", "secret");
+        for _ in 0..2 {
+            rig.http.on("feed=iex", IEX);
+            rig.http.on("feed=delayed_sip", TAPE);
+        }
+        rig.http.on("feed=boats", NIGHT);
+        let alpaca = Alpaca::new(&rig.context());
+        for _ in 0..2 {
+            let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            assert_eq!(
+                fetched.outcome.quotes["AAPL"].extended.unwrap().price,
+                351.5
+            );
+            rig.clock.advance(std::time::Duration::from_secs(31));
+        }
+    }
+
+    /// A thinly traded stock at 20:30 New York: the tape's last trade is inside the session, so
+    /// Blue Ocean is its only price outside it.
+    #[test]
+    fn a_night_price_outlasts_a_round_that_has_none() {
+        const TAPE: &str = r#"{"AAPL":{"latestTrade":{"p":354,"t":"2026-11-16T20:59:30Z"},
+            "dailyBar":{"c":354,"t":"2026-11-16T05:00:00Z"}}}"#;
+        const NIGHT: &str =
+            r#"{"bars":{"AAPL":[{"c":351.5,"t":"2026-11-17T01:10:00Z"}]},"next_page_token":null}"#;
+        let rig = Rig::new();
+        rig.clock
+            .advance(std::time::Duration::from_secs(13 * 3_600 + 1_800));
+        rig.credentials.save_alpaca("key-id", "secret");
+        for _ in 0..2 {
+            rig.http.on("feed=iex", IEX);
+            rig.http.on("feed=delayed_sip", TAPE);
+        }
+        rig.http.on("feed=boats", NIGHT);
+        let alpaca = Alpaca::new(&rig.context());
+        for round in 0..2 {
+            let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            let quote = fetched.outcome.quotes["AAPL"].extended;
+            assert_eq!(quote.map(|quote| quote.price), Some(351.5), "round {round}");
+            rig.clock.advance(std::time::Duration::from_secs(31));
+        }
     }
 
     #[test]

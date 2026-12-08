@@ -10769,6 +10769,10 @@ msgstr "Más antiguas primero"
 msgid "Oldest first: click for newest first"
 msgstr "Más antiguas primero: haz clic para ver las más recientes primero"
 
+#: src/ui/chart/session_menu.rs
+msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
+msgstr "En el plan gratuito de Alpaca, las velas fuera del horario regular llegan con 15 minutos de retraso."
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr "En un gráfico logarítmico, espacia los niveles según el ratio de los precios."
@@ -14140,6 +14144,10 @@ msgstr "URL base del servidor"
 msgid "Services"
 msgstr "Servicios"
 
+#: src/ui/chart/session_menu.rs
+msgid "Session"
+msgstr "Sesión"
+
 #: src/model/chart/context/mod.rs src/ui/chart/session_stats_view/mod.rs
 msgid "Session statistics"
 msgstr "Estadísticas de sesión"
@@ -15182,6 +15190,10 @@ msgstr "Franco suizo"
 msgid "Switch a script on to run it on this chart."
 msgstr "Activa un script para ejecutarlo en este gráfico."
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr "Pon su gráfico en la sesión «{session}» para rearmarla"
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "Cambiar de cuenta simulada"
@@ -15189,6 +15201,10 @@ msgstr "Cambiar de cuenta simulada"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "Cambiar de pestaña"
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr "Cambia este gráfico a Alpaca, que necesita una clave API gratuita."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -17169,6 +17185,14 @@ msgstr "Comisión de trading ({percent}%)"
 msgid "Trading hours"
 msgstr "Horario de negociación"
 
+#: src/model/chart/context/mod.rs
+msgid "Trading session"
+msgstr "Sesión de negociación"
+
+#: src/ui/chart/session_menu.rs
+msgid "Trading session: {session}"
+msgstr "Sesión de negociación: {session}"
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
 msgstr "Ajustes de trading"
@@ -18527,6 +18551,10 @@ msgstr "Columnas X"
 #: src/model/drawings/tool.rs
 msgid "XABCD pattern"
 msgstr "Patrón XABCD"
+
+#: src/ui/chart/session_menu.rs
+msgid "Yahoo reports no volume outside regular hours."
+msgstr "Yahoo no informa volumen fuera del horario regular."
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Yearly High"
@@ -20158,6 +20186,10 @@ msgstr "{hidden} más"
 msgid "{host} needs setting up"
 msgstr "{host} necesita configuración"
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr "{hours}, hora de Nueva York"
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr "hace {hours} h"
@@ -20632,6 +20664,10 @@ msgstr "{sessions} sesiones · {first} a {last}"
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
 msgstr "{sessions} sesiones, {first} a {last} · {hours}"
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
+msgstr "{session} (Alpaca)"
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{share} ({hits} of {days} days) · 95% CI {low} – {high}"
@@ -21630,6 +21666,26 @@ msgctxt "select changes"
 msgid "None"
 msgstr "Ninguno"
 
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "23h"
+msgstr "23 h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "24h"
+msgstr "24 h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: extended trading hours"
+msgid "ETH"
+msgstr "ETH"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: regular trading hours"
+msgid "RTH"
+msgstr "RTH"
+
 #: src/model/broker/ticket.rs src/model/paper/format.rs src/trading/draft.rs
 #: src/trading/edit/mod.rs src/ui/broker/panel.rs
 #: src/ui/market_flow/book/tape.rs src/ui/portfolio/transaction_editor.rs
@@ -21666,6 +21722,26 @@ msgstr "Prueba"
 msgctxt "text or image size"
 msgid "Size"
 msgstr "Tamaño"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "23 hours"
+msgstr "23 horas"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "24 hours"
+msgstr "24 horas"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Extended"
+msgstr "Ampliada"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Regular"
+msgstr "Regular"
 
 #: src/service/update/check.rs
 msgctxt "update channel"
@@ -23008,9 +23084,17 @@ msgstr "Las cifras de la SEC llegan hasta el {reached}. Aún no incluyen el {for
 msgid "Post-market"
 msgstr "Postmercado"
 
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr "Nocturno"
+
 #: src/ui/watchlist/rows.rs
 msgid "Post-market {price} ({percent})"
 msgstr "Postmercado {price} ({percent})"
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
+msgstr "Nocturno {price} ({percent})"
 
 #: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
 msgid "Pre-market"
@@ -23024,6 +23108,11 @@ msgstr "Premercado {price} ({percent})"
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr "Post"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Overnight"
+msgstr "Noche"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "pre-market price tag"
@@ -23410,3 +23499,18 @@ msgstr "Tu biblioteca de Pine guardada."
 #: src/ui/indicator_picker/card.rs
 msgid "Your strategy"
 msgstr "Tu estrategia"
+
+msgid "The night is Blue Ocean's, one overnight venue."
+msgstr "La noche procede de Blue Ocean, un mercado nocturno."
+
+msgid "The night is the exchanges' own trading."
+msgstr "La noche es la negociación de las propias bolsas."
+
+msgid "These bars mix pre-market and regular trades. Show the regular session, or pick 30 minutes or less."
+msgstr "Estas velas mezclan operaciones previas a la apertura y de la sesión regular. Muestra la sesión regular o elige 30 minutos o menos."
+
+msgid "Not with these hours"
+msgstr "No con este horario"
+
+msgid "Other session on chart"
+msgstr "Otra sesión en el gráfico"

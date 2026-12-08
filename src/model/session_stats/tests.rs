@@ -580,3 +580,43 @@ fn alpaca_is_a_us_stock_and_crypto_is_continuous() {
         MarketHours::Continuous
     );
 }
+
+/// Hourly extended bars: the 09:00 one opens on a pre-market price and trades into the session.
+#[test]
+fn extended_bars_that_cross_the_open_are_refused_and_finer_ones_are_cut_to_the_session() {
+    use degenview_market_core::market::session::SessionMode;
+    // Tuesday 24 November 2026, 04:00 New York, to 20:00.
+    let start = 1_795_597_200_000;
+    let day = |minutes: i64| -> Vec<Kline> {
+        (0..16 * 60 / minutes)
+            .map(|index| {
+                let open_time = start + index * minutes * 60_000;
+                let price = if index == 0 { 50.0 } else { 100.0 };
+                Kline {
+                    open_time,
+                    close_time: open_time + minutes * 60_000 - 1,
+                    open: price,
+                    high: price,
+                    low: price,
+                    close: price,
+                    volume: 1.0,
+                }
+            })
+            .collect()
+    };
+    let ask = |minutes: i64, shown| {
+        compute_shown(
+            &day(minutes),
+            minutes * 60_000,
+            MarketHours::UsStock,
+            shown,
+            Outcome::DayUp,
+            &Filter::default(),
+        )
+    };
+    assert_eq!(
+        ask(60, SessionMode::Extended),
+        Err(Unavailable::ExtendedBars)
+    );
+    assert_eq!(ask(30, SessionMode::Extended).unwrap().sessions, 1);
+}

@@ -313,3 +313,152 @@ impl SecurityDataProvider for Quarter {
         self.1
     }
 }
+
+/// One day of 04:00 to 20:00 New York in hours, from Tuesday.
+fn extended_day() -> Vec<Kline> {
+    (0..16)
+        .map(|hour| candle(TUESDAY + 9 * HOUR + hour * HOUR, HOUR))
+        .collect()
+}
+
+fn extended_stock() -> SymbolInfo {
+    SymbolInfo {
+        ticker_id: "NASDAQ:AAPL@extended".to_owned(),
+        grid: Grid::UsExtended,
+        ..stock()
+    }
+}
+
+#[test]
+fn an_extended_chart_says_so_and_its_day_runs_from_the_pre_market_to_the_post() {
+    let marked = |condition: &str| {
+        let source = format!("//@version=6\nindicator(\"T\")\nplot({condition} ? 1 : na)");
+        indices(&plotted(
+            extended_stock(),
+            &source,
+            &extended_day(),
+            3_600.0,
+            None,
+        ))
+    };
+    assert_eq!(marked("syminfo.session == session.extended").len(), 16);
+    assert_eq!(marked("session.isfirstbar"), [0]);
+    assert_eq!(marked("session.islastbar"), [15]);
+    // The bar that opens at 09:00 is still the pre market's.
+    assert_eq!(marked("session.ispremarket"), [0, 1, 2, 3, 4, 5]);
+    assert_eq!(marked("session.ispostmarket"), [12, 13, 14, 15]);
+}
+
+#[test]
+fn the_ticker_functions_set_and_clear_the_session() {
+    let holds = |condition: &str| {
+        let source = format!("//@version=6\nindicator(\"T\")\nplot({condition} ? 1 : na)");
+        indices(&plotted(
+            extended_stock(),
+            &source,
+            &extended_day()[..1],
+            3_600.0,
+            None,
+        )) == [0]
+    };
+    assert!(holds(
+        r#"ticker.new("NASDAQ", "AAPL", session.extended) == syminfo.tickerid"#
+    ));
+    assert!(holds(r#"ticker.new("NASDAQ", "AAPL") == syminfo.tickerid"#));
+    assert!(holds(
+        r#"ticker.new("NASDAQ", "AAPL", session.regular) == "NASDAQ:AAPL""#
+    ));
+    assert!(holds(
+        r#"ticker.modify(syminfo.tickerid, session.regular) == "NASDAQ:AAPL""#
+    ));
+    assert!(holds(
+        r#"ticker.modify("NASDAQ:AAPL", session = session.extended) == syminfo.tickerid"#
+    ));
+    assert!(holds(
+        r#"ticker.standard(syminfo.tickerid) == "NASDAQ:AAPL""#
+    ));
+    assert!(holds(
+        r#"ticker.inherit(syminfo.tickerid, "NASDAQ:MSFT") == "NASDAQ:MSFT@extended""#
+    ));
+    // The session stays in front of a chart construction.
+    assert!(holds(
+        r#"ticker.modify(ticker.heikinashi("NASDAQ:AAPL"), session.extended) == "NASDAQ:AAPL@extended@heikinashi""#
+    ));
+}
+
+/// A regular day's candle, whose high is not one of the extended chart's.
+struct Daily;
+
+impl SecurityDataProvider for Daily {
+    fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
+        (key.interval == 86_400.0 && key.symbol == "NASDAQ:AAPL").then(|| {
+            vec![Kline {
+                high: 7.0,
+                ..candle(open(0), 390 * MINUTE)
+            }]
+        })
+    }
+
+    fn grid(&self, _: &str) -> Grid {
+        Grid::UsEquities
+    }
+}
+
+/// A pre market spike on an extended chart is not the day's high.
+#[test]
+fn a_day_asked_of_an_extended_chart_is_the_regular_sessions() {
+    let mut bars = extended_day();
+    bars[1].high = 99.0;
+    let source = "//@version=6\nindicator(\"T\")\n\
+        plot(request.security(syminfo.tickerid, \"D\", high, lookahead = barmerge.lookahead_on))";
+    let read = plotted(
+        extended_stock(),
+        source,
+        &bars,
+        3_600.0,
+        Some(Box::new(Daily)),
+    );
+    assert_eq!(read.last(), Some(&Some(7.0)));
+    assert!(!read.contains(&Some(99.0)));
+}
+
+/// The three words `syminfo.session` reads outside the regular session.
+#[test]
+fn a_24_hour_chart_is_neither_regular_nor_extended() {
+    for (grid, word) in [(Grid::Us24h, "24h"), (Grid::Us23h, "23h")] {
+        let symbol = SymbolInfo {
+            grid,
+            ..extended_stock()
+        };
+        let source = format!(
+            "//@version=6\nindicator(\"T\")\nplot(syminfo.session == \"{word}\" and \
+             ticker.new(\"NASDAQ\", \"AAPL\") == \"NASDAQ:AAPL\" ? 1 : na)"
+        );
+        let read = plotted(symbol, &source, &extended_day()[..1], 3_600.0, None);
+        assert_eq!(indices(&read), [0], "{word}");
+    }
+}
+
+/// An extended day ends at 20:00 New York, which in winter is past midnight UTC: the evening is
+/// still that day's, and the next begins with its pre market.
+#[test]
+fn a_new_day_on_an_extended_chart_starts_with_the_pre_market() {
+    let mut bars = extended_day();
+    bars.extend(extended_day().into_iter().map(|bar| Kline {
+        open_time: bar.open_time + DAY,
+        close_time: bar.close_time + DAY,
+        ..bar
+    }));
+    let marked = |condition: &str| {
+        let source = format!("//@version=6\nindicator(\"T\")\nplot({condition} ? 1 : na)");
+        indices(&plotted(extended_stock(), &source, &bars, 3_600.0, None))
+    };
+    assert_eq!(marked("timeframe.change(\"D\")"), [16]);
+    assert_eq!(
+        marked("ta.change(time_tradingday) != 0 and not na(time_tradingday[1])"),
+        [16]
+    );
+    // The default anchor: the average restarts where the day does.
+    assert_eq!(marked("ta.vwap(bar_index) == bar_index"), [0, 16]);
+    assert_eq!(marked("ta.vwap == hlc3"), (0..32).collect::<Vec<_>>());
+}

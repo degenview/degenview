@@ -46,7 +46,7 @@ pub(super) struct Framing<'a> {
     /// The free slots past the newest bar. The viewport's offset counts from them, so a
     /// snapshot framed against a view's slots keeps them whatever it leaves out.
     pub(super) reserved: usize,
-    /// A pre or post market price, which has to fit while the newest bar is on screen: an
+    /// An extended-hours price, which has to fit while the newest bar is on screen: an
     /// earnings move is the one most worth seeing, and the furthest from the candles.
     pub(super) extended: Option<f64>,
 }
@@ -236,7 +236,8 @@ impl ChartCard {
         (symbol, source): (&str, DataSource),
     ) -> Option<Calendar> {
         let timeframe = self.timeframe?;
-        let grid = source.bar_clock(symbol)?;
+        source.bar_clock(symbol)?;
+        let grid = self.grid(symbol, source);
         chart_type
             .is_time_based()
             .then_some(Calendar { grid, timeframe })
