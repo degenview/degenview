@@ -614,6 +614,9 @@ pub struct PineAlertInfo {
     /// Source-qualified market the script watches, e.g. `binance:BTCUSDT`.
     pub instrument: String,
     pub timeframe: String,
+    /// The hours of a US stock's day it watches: `regular`, `extended`, `24h` or `23h`. It does
+    /// not run while its chart shows others.
+    pub session: String,
     /// `active`, `paused`, `script_changed` or `script_deleted`.
     pub state: ScriptAlertState,
     /// Set when an `active` alert's script cannot run, so the alert does not fire. Known only for

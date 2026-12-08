@@ -54,7 +54,7 @@ use watchlists::WatchlistGroup;
 #[cfg(test)]
 use {
     footer::market_label,
-    notice::{NOTICE_HEIGHT, notice_button_rect},
+    notice::{NOTICE_HEIGHT, notice_button_rect, notice_close_rect},
     tabs::{FILTER_COMPACT, FILTER_GAP, TabFit, fit_tabs, tab_room},
 };
 
@@ -229,6 +229,8 @@ pub struct SymbolPicker {
     /// The user's watchlists, fed by the workspace while the Watchlists tab shows.
     watchlists: Vec<WatchlistGroup>,
     pick_needs_credentials: Option<SettingsPage>,
+    /// The user closed the card advertising a provider.
+    offer_dismissed: bool,
     /// The Settings page a notice's button asked to open.
     settings_request: Option<SettingsPage>,
 }
@@ -296,6 +298,7 @@ impl SymbolPicker {
             select_all: false,
             watchlists: Vec::new(),
             pick_needs_credentials: None,
+            offer_dismissed: false,
             settings_request: None,
         }
     }
@@ -336,12 +339,10 @@ impl SymbolPicker {
 
     fn open_for(&mut self, current: &str, mode: PickMode) {
         *self = Self::fresh(self.store.clone(), self.backend, self.caches.reopened());
-        self.recents = self
-            .store
-            .lock()
-            .ok()
-            .map(|store| recents::load_recents(&store))
-            .unwrap_or_default();
+        if let Ok(store) = self.store.lock() {
+            self.recents = recents::load_recents(&store);
+            self.offer_dismissed = notice::offer_dismissed(&store);
+        }
         self.query = current.to_owned();
         self.search.ask_now();
         self.select_all = !current.is_empty();
@@ -1050,7 +1051,22 @@ impl SymbolPicker {
 
     /// The card under the list, if a provider needs a login or could not be searched.
     fn notice(&self, listing: &Listing, lookup: &Lookup) -> Option<Notice> {
-        notice::notice_for(listing, lookup, self.scope, self.pick_needs_credentials)
+        notice::notice_for(
+            listing,
+            lookup,
+            self.scope,
+            self.pick_needs_credentials,
+            self.offer_dismissed,
+        )
+    }
+
+    /// Puts the advertising card away, in this picker and every one opened later.
+    fn dismiss_offer(&mut self, ctx: &egui::Context) {
+        self.offer_dismissed = true;
+        if let Ok(store) = self.store.lock() {
+            notice::dismiss_offer(&store);
+        }
+        ctx.request_repaint();
     }
 
     /// What the search box asks for: a watchlist's picker names the list it adds to.

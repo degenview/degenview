@@ -13,6 +13,7 @@ use crate::service::provider_message;
 use crate::workspace::ChartWorkspace;
 use degenview_chart_core::grid;
 use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe};
 use eframe::egui;
 use std::sync::Arc;
@@ -52,6 +53,8 @@ pub struct ChartData<'a> {
     pub instrument: InstrumentId,
     pub timeframe: Timeframe,
     pub chart_type: crate::model::ChartType,
+    /// The hours of the day the candles cover.
+    pub session: SessionMode,
     /// The market's own candles, cut at the replay position as the chart shows them.
     pub candles: &'a [Kline],
     /// The replay position, when replay hides the bars after it.
@@ -135,6 +138,7 @@ impl ChartWorkspace {
             timeframe: chart.timeframe_in(self.shared_timeframe),
             instrument: InstrumentId::new(chart.source, &chart.symbol),
             chart_type: chart.chart.effective_chart_type(chart.source),
+            session: chart.shown_session,
             candles: displayed_candles(&chart.candles, replay_ms),
             replay_ms,
             drawings: &chart.drawings,

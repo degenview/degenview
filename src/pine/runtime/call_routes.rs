@@ -367,11 +367,13 @@ impl Session {
             let anchor =
                 passed(1).then(|| bound.get("anchor").and_then(RuntimeValue::bool) == Some(true));
             let multiplier = bound.get("stdev_mult").and_then(RuntimeValue::number);
+            let grid = self.request_grid.unwrap_or(self.symbol.grid);
             let key = self.site_key(site, context);
             let state = self.ta_state(key);
             return Ok(ta::evaluate_vwap(
                 price,
                 &context.bar,
+                grid,
                 anchor,
                 multiplier,
                 state,

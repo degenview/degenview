@@ -10,6 +10,7 @@ use super::chart::Chart;
 use super::undo::Snapshot;
 use crate::host::pine::subscription::{ChartFeed, ChartRun};
 use crate::model::alert::pine::ChartKey;
+use crate::model::chart::session_choice;
 use crate::model::indicators::catalog::EntryKey;
 use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
@@ -23,10 +24,21 @@ use crate::workspace::pine::setup::AddOutcome;
 use degenview_market_core::{InstrumentId, Timeframe};
 use eframe::egui;
 
+/// What a script alert watches on `chart`: its market, over the hours it shows. An alert armed on
+/// extended hours does not run on the regular session, as one armed on 5m does not on 1h.
+fn alert_key(chart: &Chart) -> String {
+    session_choice::encode(
+        &InstrumentId::new(chart.source, &chart.symbol).key(),
+        chart.shown_session,
+    )
+}
+
 /// The focused chart's identity, read by the Pine integration (alert subscription + tick loop).
 pub struct PineChartTarget {
     pub on: ChartKey,
     pub instrument: InstrumentId,
+    /// What a script alert on the chart watches ([`alert_key`]).
+    pub symbol_key: String,
     pub timeframe: Timeframe,
     pub instances: Vec<crate::model::pine::instance::PineInstance>,
 }
@@ -408,6 +420,7 @@ impl ChartWorkspace {
         Some(PineChartTarget {
             on: self.chart_key(chart.id),
             instrument: InstrumentId::new(chart.source, &chart.symbol),
+            symbol_key: alert_key(chart),
             timeframe: chart.timeframe_in(self.shared_timeframe),
             instances: chart.chart.pine_instances().to_vec(),
         })
@@ -429,7 +442,7 @@ impl ChartWorkspace {
             .map(|chart| {
                 (
                     self.chart_key(chart.id),
-                    InstrumentId::new(chart.source, &chart.symbol).key(),
+                    alert_key(chart),
                     chart
                         .timeframe_in(self.shared_timeframe)
                         .interval()
@@ -454,11 +467,13 @@ impl ChartWorkspace {
                     &chart.candles,
                     chart.timeframe_in(self.shared_timeframe),
                     // Only the building of a price-based type's bars reads it.
-                    chart.source.market_time_ms(&chart.symbol, now_ms),
+                    chart
+                        .source
+                        .market_time_ms(&chart.symbol, chart.shown_session, now_ms),
                 );
                 ChartFeed {
                     on: self.chart_key(chart.id),
-                    symbol_key: InstrumentId::new(chart.source, &chart.symbol).key(),
+                    symbol_key: alert_key(chart),
                     timeframe: chart
                         .timeframe_in(self.shared_timeframe)
                         .interval()
@@ -566,6 +581,34 @@ mod tests {
     use crate::workspace::test_support::empty_workspace;
     use degenview_market_core::DataSource;
     use std::collections::HashMap;
+
+    #[test]
+    fn a_script_alert_names_the_hours_its_chart_shows() {
+        use degenview_market_core::market::session::SessionMode;
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(7);
+        let apple = InstrumentId::new(DataSource::Alpaca, "AAPL");
+        workspace.add_chart_for(&apple, &ctx);
+        let named = |workspace: &ChartWorkspace| {
+            let fed: Vec<String> = workspace
+                .charts_candles()
+                .into_iter()
+                .map(|feed| feed.symbol_key)
+                .collect();
+            let listed: Vec<String> = workspace
+                .pine_datasets()
+                .into_iter()
+                .map(|(_, key, _)| key)
+                .collect();
+            assert_eq!(fed, listed);
+            fed
+        };
+        assert_eq!(named(&workspace), [apple.key()]);
+        workspace.charts[0].shown_session = SessionMode::Extended;
+        let extended = session_choice::encode(&apple.key(), SessionMode::Extended);
+        assert_ne!(extended, apple.key());
+        assert_eq!(named(&workspace), [extended]);
+    }
 
     #[test]
     fn hiding_a_built_in_and_changing_the_ema_period_are_undo_steps() {
