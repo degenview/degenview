@@ -16,7 +16,6 @@ use crate::service::archive;
 use crate::service::cache::control;
 use crate::service::cache::disk::{CacheStats, ClearOutcome};
 use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
-use crate::service::llm::prefs::AiPrefs;
 use crate::service::net::doh::{self, DohConfig};
 use crate::service::net::proxy::ProxyConfig;
 use crate::service::net::proxy::{self, ApplyReport};
@@ -105,8 +104,6 @@ pub struct SettingsHost {
     /// The `net.proxy` setting the Network page shows, read again only after a write.
     network_config: ChangeCached<ProxyConfig>,
     network_doh: ChangeCached<DohConfig>,
-    /// The saved SEC contact address, read again only after a write.
-    sec_contact: ChangeCached<String>,
     /// The `graphics.prefs` setting the Graphics page shows, read again only after a write.
     graphics_prefs: ChangeCached<GraphicsPrefs>,
     /// The GPU and API this launch runs on, and the API choice it started with (set by the app).
@@ -268,11 +265,6 @@ impl SettingsHost {
         let network_doh = self
             .network_doh
             .get(store.change_stamp(), || DohConfig::load(store));
-        let sec_contact = self.sec_contact.get(store.change_stamp(), || {
-            store
-                .setting::<String>(fundamentals::CONTACT_KEY)
-                .unwrap_or_default()
-        });
         let graphics_prefs = *self
             .graphics_prefs
             .get(store.change_stamp(), || graphics::load(store));
