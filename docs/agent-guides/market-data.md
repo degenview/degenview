@@ -271,6 +271,17 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   five at hours, every half hour at days): about one request a refresh, and the two of the composition
   once in five minutes for all charts together. A chart's windows are kept per window, so a second
   chart of another index or length shares most of them.
+- **A kept reading is as old as its own time.** Offline, or refused, the venue answers every round from
+  what it kept (windows, composition), so a round never fails and arrival says nothing of the price's age.
+  A quote's age is therefore **the price's own time** (`SourceQuote::timestamp_ms`: the newest reading's),
+  as for Tiingo's archive, and not when it was received: `DataSource::answers_with_kept_readings` (Tiingo
+  and `CryptoCap`) switches `watchlist::quote::confirmed_ms` to it, for the first round
+  (`WatchlistQuote::from_source`) and for ageing (`Engine::age_quotes`). The forex rules of a kept price (the
+  five-minute window, the weekend) stay on `answers_from_kept_prices`, Tiingo alone. A cap's window is
+  `maximum_age_secs(CryptoCap)` (ten minutes: two spacings of the readings, which the website publishes a
+  few minutes late and a snapshot of the listing is up to two and a half minutes old): after it the row
+  reads Stale, the tab title dims, and a price alert does not judge the price
+  (`maximum_price_age_secs`, against `source_timestamp_ms`). A cold profile offline is an error as before.
 - **One request a second** (`Pace::CryptoCap`, `rate_limit::crypto_cap`) on a lane of its own
   (`work_queue`), so charts of these markets refresh slowly like CoinGecko's. Prices for a watchlist
   come from the same kept readings (`QuoteSource`: the newest reading and the one a day before it,

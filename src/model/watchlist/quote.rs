@@ -299,10 +299,12 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
 const KEPT_PRICE_AGE_SECS: i64 = 300;
 
 /// When a price was last known to be the market's: when it was received, except for a source
-/// that answers from what it keeps, where only the price's own time (`price_ms`) says.
+/// that may answer from a reading it kept ([`DataSource::answers_with_kept_readings`]: Tiingo's
+/// archive, the crypto market caps' windows), where only the price's own time (`price_ms`) says:
+/// a round that succeeds with a reading from before the outage confirms nothing newer than it.
 pub fn confirmed_ms(source: DataSource, price_ms: Option<i64>, received_at_ms: i64) -> i64 {
     match price_ms {
-        Some(at) if source.answers_from_kept_prices() => at.min(received_at_ms),
+        Some(at) if source.answers_with_kept_readings() => at.min(received_at_ms),
         _ => received_at_ms,
     }
 }
@@ -580,6 +582,83 @@ mod tests {
         assert_eq!(freshness(age), Freshness::Live);
         // Two spacings and more is a feed that stopped.
         assert_eq!(freshness(2 * spacing + 1), Freshness::Stale);
+    }
+
+    #[test]
+    fn a_cap_answered_from_a_kept_reading_is_as_current_as_the_reading_and_not_as_the_answer() {
+        let spacing = crypto_cap::FINEST_SPACING_MS;
+        let now = 2_000_000_000_000;
+        let source = DataSource::CryptoCap;
+        let from_reading = |age_ms: i64| {
+            let quote = SourceQuote {
+                price: 1.68e12,
+                timestamp_ms: Some(now - age_ms),
+                ..SourceQuote::default()
+            };
+            WatchlistQuote::from_source(("TOTAL", source), &quote, now)
+        };
+        // Offline, every round succeeds with the kept reading, received just now: eleven minutes
+        // old it is stale, and nine it is not.
+        assert_eq!(from_reading(11 * 60_000).freshness, Freshness::Stale);
+        assert_eq!(from_reading(9 * 60_000).freshness, Freshness::Live);
+        assert_eq!(from_reading(spacing).freshness, Freshness::Live);
+        // The age of a price is its own time, whatever moment it arrived.
+        assert_eq!(
+            confirmed_ms(source, Some(now - 660_000), now),
+            now - 660_000
+        );
+        // A reading from the future is not newer than the moment it arrived.
+        assert_eq!(confirmed_ms(source, Some(now + 1_000), now), now);
+        // Another source's price is as old as the round that brought it, and Tiingo's is still its
+        // own time.
+        for other in [
+            DataSource::Binance,
+            DataSource::CoinGecko,
+            DataSource::Yahoo,
+        ] {
+            assert_eq!(confirmed_ms(other, Some(now - 660_000), now), now);
+        }
+        assert_eq!(
+            confirmed_ms(DataSource::Tiingo, Some(now - 660_000), now),
+            now - 660_000
+        );
+        // The forex rules stay Tiingo's: no weekend and no five-minute window for a cap.
+        assert!(!DataSource::CryptoCap.answers_from_kept_prices());
+        let saturday = 1_795_000_000_000;
+        assert_eq!(
+            evaluate_freshness(("TOTAL", source), saturday - 1_000, saturday),
+            Freshness::Live
+        );
+        assert_eq!(
+            evaluate_freshness(("TOTAL", source), saturday - 11 * 60_000, saturday),
+            Freshness::Stale,
+            "a weekend does not stop a cap's reading from ageing"
+        );
+    }
+
+    #[test]
+    fn a_stale_cap_is_not_judged_by_an_alert() {
+        // The alert is judged against the price's own time and `maximum_price_age_secs`.
+        let source = DataSource::CryptoCap;
+        let limit = maximum_price_age_secs(("TOTAL", source));
+        assert_eq!(limit, 600);
+        let judged_at = 2_000_000_000_000;
+        let market = |age_secs: i64| crate::model::alert::MarketQuote {
+            asset: crate::model::alert::AlertAsset::new(
+                degenview_market_core::InstrumentId::new(source, "TOTAL"),
+                "TOTAL",
+                "TOTAL",
+            ),
+            price: 1.68e12,
+            unit: crate::model::alert::PriceUnit::Quote,
+            source_timestamp_ms: judged_at - age_secs * 1_000,
+            received_at_ms: judged_at,
+            maximum_age_secs: limit as f64,
+            fingerprint: String::new(),
+            candle: None,
+        };
+        assert!(market(9 * 60).is_fresh());
+        assert!(!market(11 * 60).is_fresh());
     }
 
     #[test]

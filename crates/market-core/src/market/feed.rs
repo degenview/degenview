@@ -115,10 +115,20 @@ impl DataSource {
         })
     }
 
-    /// Whether this source answers from what is kept on this computer (Tiingo's archive): the
-    /// answer arriving says nothing of how old its price is, only the price's own time does.
+    /// Whether this source answers from what is kept on this computer (Tiingo's archive), and is
+    /// a currency market, whose week and whose quiet pairs the rules of a kept price follow
+    /// (`KEPT_PRICE_AGE_SECS`, the weekend). See [`Self::answers_with_kept_readings`] for the
+    /// part that does not depend on that.
     pub fn answers_from_kept_prices(self) -> bool {
         self == Self::Tiingo
+    }
+
+    /// Whether this source may answer a request with a reading it kept when the request fails or
+    /// is refused (Tiingo's archive, the crypto market caps' kept windows and listing): the
+    /// answer arriving says nothing of how old its price is, only the price's own time does, so
+    /// a quote is as current as that time and not as the moment it was received.
+    pub fn answers_with_kept_readings(self) -> bool {
+        self.answers_from_kept_prices() || self == Self::CryptoCap
     }
 
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
@@ -146,7 +156,7 @@ impl DataSource {
     /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_from_kept_prices() || self == Self::Biquote
+        self.answers_with_kept_readings() || self == Self::Biquote
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
@@ -160,7 +170,7 @@ impl DataSource {
         timeframe: Timeframe,
         session: SessionMode,
     ) -> bool {
-        !(self.answers_from_kept_prices()
+        !(self.answers_with_kept_readings()
             || self == Self::Biquote
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
@@ -305,6 +315,30 @@ mod tests {
     }
 
     #[test]
+    fn a_source_that_answers_from_kept_readings_is_told_from_one_that_follows_the_forex_week() {
+        use DataSource::*;
+        for source in DataSource::ALL {
+            // Tiingo is both; the crypto market caps answer from what they kept and are no
+            // currency market, so none of the forex rules (five-minute window, weekend) is theirs.
+            assert_eq!(
+                source.answers_with_kept_readings(),
+                matches!(source, Tiingo | CryptoCap),
+                "{source:?}"
+            );
+            assert_eq!(
+                source.answers_from_kept_prices(),
+                source == Tiingo,
+                "{source:?}"
+            );
+            assert_eq!(
+                source.polls_beside_its_stream(),
+                matches!(source, Tiingo | Biquote | Bitstamp | KuCoin),
+                "{source:?}"
+            );
+        }
+    }
+
+    #[test]
     fn the_venue_name_stays_put_because_portfolio_and_paper_keys_use_it() {
         assert_eq!(DataSource::Alpaca.display_name(), "Alpaca (IEX)");
     }
@@ -328,6 +362,12 @@ mod tests {
         ));
         assert!(!DataSource::Tiingo.bars_are_real_time(
             "AAPL",
+            Timeframe::HOUR_1,
+            SessionMode::Regular
+        ));
+        // A cap's windows are kept too.
+        assert!(!DataSource::CryptoCap.bars_are_real_time(
+            "TOTAL",
             Timeframe::HOUR_1,
             SessionMode::Regular
         ));

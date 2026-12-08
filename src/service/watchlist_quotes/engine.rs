@@ -1054,6 +1054,8 @@ mod tests {
         without_reference: Mutex<bool>,
         /// How many markets one call carries; the real venue's own when not set.
         batch: Mutex<Option<usize>>,
+        /// The time a price is of, for a provider whose answers say (a kept reading's).
+        stamps: Mutex<HashMap<String, i64>>,
     }
 
     impl FakeProvider {
@@ -1070,11 +1072,19 @@ mod tests {
                 chains: Mutex::default(),
                 without_reference: Mutex::default(),
                 batch: Mutex::default(),
+                stamps: Mutex::default(),
             }
         }
 
         fn price(&self, symbol: &str, price: f64) {
             self.prices.lock().unwrap().insert(symbol.to_owned(), price);
+        }
+        /// The price of `symbol` is the market's of `time_ms`, whenever it is asked for.
+        fn stamp(&self, symbol: &str, time_ms: i64) {
+            self.stamps
+                .lock()
+                .unwrap()
+                .insert(symbol.to_owned(), time_ms);
         }
         fn calls(&self) -> Vec<(DataSource, Vec<String>)> {
             self.calls.lock().unwrap().clone()
@@ -1140,6 +1150,12 @@ mod tests {
                                     price: *price,
                                     previous_day_price: (!*self.without_reference.lock().unwrap())
                                         .then_some(*price / 2.0),
+                                    timestamp_ms: self
+                                        .stamps
+                                        .lock()
+                                        .unwrap()
+                                        .get(r.symbol.as_str())
+                                        .copied(),
                                     ..SourceQuote::default()
                                 },
                             )
@@ -2039,6 +2055,31 @@ mod tests {
         assert_eq!(provider.calls().len(), 1);
         round(&engine, &provider, T0 + 61_000);
         assert_eq!(provider.calls().len(), 2);
+    }
+
+    #[test]
+    fn a_cap_the_venue_answers_from_a_kept_reading_goes_stale_as_the_reading_ages() {
+        // Offline, a cap venue answers every round with the reading it kept: the round succeeds,
+        // and the price is as old as the reading, not as new as the round.
+        let (engine, book, provider) = setup();
+        let total = id(DataSource::CryptoCap, "TOTAL");
+        provider.price("TOTAL", 1.68e12);
+        provider.stamp("TOTAL", T0 - 3 * 60_000);
+        lock(&engine).update(1, vec![total.clone()], true, T0);
+        round(&engine, &provider, T0);
+        assert_eq!(book.get(&total).unwrap().freshness, Freshness::Live);
+        // Ten minutes after the reading it is stale, though a round has just succeeded with it.
+        round(&engine, &provider, T0 + 7 * 60_000 + 1_000);
+        let quote = book.get(&total).unwrap();
+        assert_eq!(quote.freshness, Freshness::Stale);
+        assert_eq!(quote.last, Some(1.68e12), "dimmed, not dropped");
+        // A binance price stamped as long ago is current: it is as old as the round that read it.
+        let btc = id(DataSource::Binance, "BTCUSDT");
+        provider.price("BTCUSDT", 100.0);
+        provider.stamp("BTCUSDT", T0 - 3 * 60_000);
+        lock(&engine).update(1, vec![total, btc.clone()], true, T0 + 8 * 60_000);
+        round(&engine, &provider, T0 + 8 * 60_000);
+        assert_eq!(book.get(&btc).unwrap().freshness, Freshness::Live);
     }
 
     #[test]

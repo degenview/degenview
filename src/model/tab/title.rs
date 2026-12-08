@@ -384,6 +384,27 @@ mod tests {
     }
 
     #[test]
+    fn a_market_caps_tab_dims_a_price_that_is_a_kept_readings_and_old() {
+        let now = 2_000_000_000_000;
+        let from_reading = |age_ms: i64| {
+            WatchlistQuote::from_source(
+                ("TOTAL", DataSource::CryptoCap),
+                &SourceQuote {
+                    price: 1.68e12,
+                    previous_day_price: Some(1.7e12),
+                    timestamp_ms: Some(now - age_ms),
+                    ..SourceQuote::default()
+                },
+                now,
+            )
+        };
+        let block =
+            |age_ms| price_block(DataSource::CryptoCap, "TOTAL", Some(&from_reading(age_ms)));
+        assert!(!block(2 * 60_000).unwrap().stale);
+        assert!(block(11 * 60_000).unwrap().stale);
+    }
+
+    #[test]
     fn a_market_caps_tab_writes_its_price_in_units() {
         let total = WatchlistQuote::from_source(
             ("TOTAL", DataSource::CryptoCap),
