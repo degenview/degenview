@@ -179,14 +179,28 @@ impl SymbolSearch for Custom {
             .iter()
             .flat_map(|definition| {
                 let name = definition.name.trim();
-                let named = name.to_ascii_uppercase().contains(&needle);
+                let description = definition
+                    .description
+                    .lines()
+                    .next()
+                    .unwrap_or_default()
+                    .trim();
+                let named = [name, description]
+                    .iter()
+                    .any(|text| text.to_ascii_uppercase().contains(&needle));
+                // What the series is, beyond its code: its name, else its description.
+                let said = if name.eq_ignore_ascii_case(definition.code.as_str()) {
+                    description
+                } else {
+                    name
+                };
                 listed(definition, fields_too)
                     .filter(|symbol| named || symbol.contains(&needle))
                     .map(|symbol| {
-                        let label = if name.eq_ignore_ascii_case(definition.code.as_str()) {
+                        let label = if said.is_empty() {
                             symbol.clone()
                         } else {
-                            format!("{symbol}{NAME_SEPARATOR}{name}")
+                            format!("{symbol}{NAME_SEPARATOR}{said}")
                         };
                         SearchResult::new(DataSource::Custom, label, symbol)
                     })

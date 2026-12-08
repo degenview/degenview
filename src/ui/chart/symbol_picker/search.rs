@@ -274,7 +274,8 @@ pub fn market_kind(source: DataSource) -> &'static str {
         DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Prediction"),
         DataSource::CoinMarketCap => tr!("Index"),
-        DataSource::Custom => tr!("Custom"),
+        // Under the venue's name, "Custom".
+        DataSource::Custom => tr!("Your data"),
         _ => tr!("Crypto"),
     }
 }
