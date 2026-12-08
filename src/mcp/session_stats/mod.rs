@@ -9,6 +9,7 @@ use crate::model::session_stats::{
     self, Estimate, Filter, MarketHours, Outcome, Stats, Unavailable,
 };
 use degenview_market_core::Kline;
+use degenview_market_core::market::session::SessionMode;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -26,6 +27,8 @@ pub struct Meta {
     pub instrument: String,
     pub timeframe: String,
     pub bar_ms: i64,
+    /// The hours the chart's candles cover.
+    pub session: SessionMode,
     pub hours: MarketHours,
 }
 
@@ -168,17 +171,18 @@ pub fn session_stats(
     candles: &[Kline],
     query: &Query,
 ) -> Result<SessionStatsResult, McpError> {
-    session_stats::compute(
+    session_stats::compute_shown(
         candles,
         meta.bar_ms,
         meta.hours,
+        meta.session,
         query.outcome,
         &query.filter,
     )
     .map(|stats| result(meta, &stats))
     .map_err(|reason| match reason {
         Unavailable::NoBars => McpError::NotFound(reason.text().to_owned()),
-        Unavailable::TooCoarse | Unavailable::NeedsIntraday => {
+        Unavailable::TooCoarse | Unavailable::NeedsIntraday | Unavailable::ExtendedBars => {
             McpError::Unsupported(reason.text().to_owned())
         }
     })
@@ -198,6 +202,7 @@ mod tests {
             instrument: "BINANCE:BTCUSDT".into(),
             timeframe: "1D".into(),
             bar_ms,
+            session: SessionMode::Regular,
             hours: MarketHours::Continuous,
         }
     }

@@ -3,6 +3,7 @@ use crate::model::chart::kind::ChartGroup;
 use degenview_market_core::TimeUnit;
 use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::bucket::{bucket_start_ms, next_bucket_start_ms};
+use degenview_market_core::market::session::SessionMode;
 
 fn utc(year: i64, month: i64, day: i64, hour: i64, minute: i64, second: i64) -> i64 {
     days_from_civil(year, month, day) * DAY_MS
@@ -377,7 +378,8 @@ fn forex_candle(
 /// What is left of the bar `symbol` is filling when its data has reached `market_ms`: the clock of
 /// a late market is that much further on.
 fn yahoo_remaining(symbol: &str, timeframe: Timeframe, market_ms: i64) -> Option<i64> {
-    let now_ms = 2 * market_ms - DataSource::Yahoo.market_time_ms(symbol, market_ms);
+    let now_ms =
+        2 * market_ms - DataSource::Yahoo.market_time_ms(symbol, SessionMode::Regular, market_ms);
     let newest = forex_candle(DataSource::Yahoo, symbol, timeframe, market_ms);
     Countdown::resolve(&CountdownInput {
         source: DataSource::Yahoo,

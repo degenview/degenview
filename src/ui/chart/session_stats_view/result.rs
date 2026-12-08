@@ -63,6 +63,7 @@ pub fn show(
         Some(Err(reason)) => {
             let (icon, title) = match reason {
                 Unavailable::NoBars => (Icon::Clock, tr!("Nothing to count yet")),
+                Unavailable::ExtendedBars => (Icon::Calendar, tr!("Not with these hours")),
                 Unavailable::TooCoarse | Unavailable::NeedsIntraday => {
                     (Icon::Calendar, tr!("Not on this timeframe"))
                 }
