@@ -425,6 +425,8 @@ before a panic or window (observed with Intel UHD in rc.33; GL/DX12 worked).
   rung. With no GPU on either, it returns to the first and runs in software; Vulkan is not probed
   for this. Being passed over is kept for the launch only, never in `graphics.json`, so a new
   driver or a local session after a remote one is picked up. `startup.log` shows each adapter.
+  An API chosen in Settings ▸ Graphics is taken as it is, which is the way back to software
+  rendering if a GPU draws wrongly through GL.
 - `graphics::observe_frame`, from every window, confirms when the first screenshot returns or
   when a render-pass paint callback continues through `presentation::HEALTHY_AFTER` (10 s) for
   drivers that never finish readback. A normal return also confirms. Running the UI callback

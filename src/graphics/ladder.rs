@@ -67,8 +67,9 @@ pub const LADDER: &[Rung] = &[
 ];
 
 /// `LADDER` with the rung for `preferred` moved to the front, so Settings ▸ Graphics names the
-/// first try and the rest stay the fallbacks. No preference, or one no rung offers, is the ladder as
-/// it is. Leaked once per launch: it is chosen once, and the session wants a `'static` slice.
+/// first try and the rest stay the fallbacks. A chosen API is taken as it is, software renderer
+/// included: it is the way back from a GPU that draws wrongly on the other one. No preference, or
+/// one no rung offers, is the ladder as it is. Leaked once per launch: it is chosen once, and the session wants a `'static` slice.
 pub fn preferring(preferred: Option<Backends>) -> &'static [Rung] {
     match preferred.and_then(|backends| moved_first(LADDER, backends)) {
         Some(order) => Box::leak(order.into_boxed_slice()),
@@ -80,7 +81,8 @@ pub fn preferring(preferred: Option<Backends>) -> &'static [Rung] {
 fn moved_first(ladder: &[Rung], backends: Backends) -> Option<Vec<Rung>> {
     let first = ladder.iter().position(|rung| rung.backends == backends)?;
     let mut order: Vec<Rung> = ladder.iter().map(|rung| Rung { ..*rung }).collect();
-    let chosen = order.remove(first);
+    let mut chosen = order.remove(first);
+    chosen.gpu_elsewhere = None;
     order.insert(0, chosen);
     Some(order)
 }
@@ -126,6 +128,22 @@ mod tests {
             preferring(Some(Backends::BROWSER_WEBGPU))[0].name,
             LADDER[0].name
         );
+    }
+
+    #[test]
+    fn a_chosen_api_keeps_its_software_renderer_while_the_others_still_look_for_a_gpu() {
+        let rung = |name, backends, gpu_elsewhere| Rung {
+            name,
+            backends,
+            gpu_elsewhere,
+        };
+        let ladder = [
+            rung("dx12", Backends::DX12, Some("gl")),
+            rung("gl", Backends::GL, Some("dx12")),
+        ];
+        let order = moved_first(&ladder, Backends::DX12).expect("a rung probes DirectX 12");
+        assert_eq!(order[0].gpu_elsewhere, None);
+        assert_eq!(order[1].gpu_elsewhere, Some("dx12"));
     }
 
     /// The point of making Settings' choice a rung: when it does not start, the next start (and
