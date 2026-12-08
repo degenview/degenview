@@ -1106,7 +1106,6 @@ mod tests {
 
         // Button 0 (Brush) at center, button 1 (Highlighter) to its right.
         let brush_center = center(at, Some(0));
-        let highlighter_center = center(at, Some(1));
 
         // Start drag on Brush button: move pointer to press origin, then press.
         rig.frame(vec![egui::Event::PointerMoved(brush_center)], &input);
