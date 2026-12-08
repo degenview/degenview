@@ -47,6 +47,8 @@ pub enum Auth {
     Header { name: String },
     /// A query parameter, `?apikey=<secret>`.
     Query { name: String },
+    /// In a message a stream sends once connected. Not for requests.
+    Message,
 }
 
 impl Auth {
@@ -137,6 +139,10 @@ pub enum RestError {
     NoSecret,
     #[error("time windows need a time to start from")]
     NoStart,
+    #[error("the message holds {0:?} written out; use {{secret}} and the authentication setting")]
+    SecretInMessage(String),
+    #[error("a secret in a message is only for streams")]
+    MessageAuth,
     #[error("the server points to another server ({0}); nothing was sent there")]
     OtherOrigin(String),
     #[error("too many redirects")]
@@ -156,7 +162,7 @@ pub enum RestError {
 }
 
 /// Words a name of a secret goes by.
-fn looks_secret(name: &str) -> bool {
+pub(crate) fn looks_secret(name: &str) -> bool {
     let name = name.to_ascii_lowercase().replace(['-', '_'], "");
     [
         "authorization",
@@ -199,39 +205,16 @@ impl RestSettings {
         if matches!(self.pagination, Pagination::Window { .. }) && self.from_ms.is_none() {
             return Err(RestError::NoStart);
         }
-        for (name, value) in &self.headers {
-            if looks_secret(name) {
-                return Err(RestError::SecretHeader(name.clone()));
-            }
-            if !header_is_sendable(name, value) {
-                return Err(RestError::Header(name.clone()));
-            }
+        if self.auth == Auth::Message {
+            return Err(RestError::MessageAuth);
         }
-        if let Auth::Header { name } = &self.auth
-            && !header_is_sendable(name, "")
-        {
-            return Err(RestError::Header(name.clone()));
-        }
-        Ok(())
+        check_headers(&self.headers, &self.auth)
     }
 
     /// The address with its placeholders left empty, checked.
     fn address(&self) -> Result<Url, RestError> {
         let filled = fill(&self.url, &Values::default());
-        let url = Url::parse(filled.trim()).map_err(|_| RestError::Address)?;
-        if !matches!(url.scheme(), "http" | "https") || url.host().is_none() {
-            return Err(RestError::Address);
-        }
-        if !url.username().is_empty() || url.password().is_some() {
-            return Err(RestError::CredentialsInAddress);
-        }
-        if url.scheme() == "http" && !self.allow_http && !is_loopback(&url) {
-            return Err(RestError::PlainHttp);
-        }
-        if let Some((name, _)) = url.query_pairs().find(|(name, _)| looks_secret(name)) {
-            return Err(RestError::SecretInAddress(name.into_owned()));
-        }
-        Ok(url)
+        check_address(&filled, "http", "https", self.allow_http)
     }
 
     /// The server asked, as `https://api.example.com`, to say where a secret will be sent.
@@ -253,6 +236,9 @@ impl RestSettings {
         if let Auth::Basic { user } = &self.auth {
             forms.push(base64(&format!("{user}:{secret}")));
         }
+        // As it stands inside a JSON string.
+        let quoted = serde_json::Value::String(secret.to_owned()).to_string();
+        forms.push(quoted[1..quoted.len() - 1].to_owned());
         forms.iter().fold(text.to_owned(), |text, form| {
             text.replace(form.as_str(), "•••")
         })
@@ -277,6 +263,87 @@ impl RestSettings {
             .and_then(|url| url.host_str().map(str::to_owned))
             .unwrap_or_default()
     }
+}
+
+/// `address` as a URL of `plain` or `secure`, with nothing in it that a definition should not
+/// hold, and secure unless it stays on this computer or `allow_plain`.
+pub(crate) fn check_address(
+    address: &str,
+    plain: &str,
+    secure: &str,
+    allow_plain: bool,
+) -> Result<Url, RestError> {
+    let url = Url::parse(address.trim()).map_err(|_| RestError::Address)?;
+    if !(url.scheme() == plain || url.scheme() == secure) || url.host().is_none() {
+        return Err(RestError::Address);
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(RestError::CredentialsInAddress);
+    }
+    if url.scheme() == plain && !allow_plain && !is_loopback(&url) {
+        return Err(RestError::PlainHttp);
+    }
+    if let Some((name, _)) = url.query_pairs().find(|(name, _)| looks_secret(name)) {
+        return Err(RestError::SecretInAddress(name.into_owned()));
+    }
+    Ok(url)
+}
+
+pub(crate) fn check_headers(
+    headers: &BTreeMap<String, String>,
+    auth: &Auth,
+) -> Result<(), RestError> {
+    for (name, value) in headers {
+        if looks_secret(name) {
+            return Err(RestError::SecretHeader(name.clone()));
+        }
+        if !header_is_sendable(name, value) {
+            return Err(RestError::Header(name.clone()));
+        }
+    }
+    if let Auth::Header { name } = auth
+        && !header_is_sendable(name, "")
+    {
+        return Err(RestError::Header(name.clone()));
+    }
+    Ok(())
+}
+
+/// Puts the secret where `auth` says in a request to `url` with `headers`.
+pub(crate) fn authenticate(
+    auth: &Auth,
+    secret: Option<&str>,
+    url: &mut Url,
+    headers: &mut Vec<(String, String)>,
+) -> Result<(), RestError> {
+    let secret = || {
+        secret
+            .filter(|secret| !secret.is_empty())
+            .ok_or(RestError::NoSecret)
+    };
+    match auth {
+        Auth::None => {}
+        Auth::Bearer => {
+            headers.push(("Authorization".to_owned(), format!("Bearer {}", secret()?)));
+        }
+        Auth::Basic { user } => {
+            let pair = format!("{user}:{}", secret()?);
+            headers.push((
+                "Authorization".to_owned(),
+                format!("Basic {}", base64(&pair)),
+            ));
+        }
+        Auth::Header { name } => headers.push((name.clone(), secret()?.to_owned())),
+        Auth::Query { name } => set_query(url, name, secret()?),
+        Auth::Message => return Err(RestError::MessageAuth),
+    }
+    if let Some((name, _)) = headers
+        .iter()
+        .find(|(name, value)| !header_is_sendable(name, value))
+    {
+        return Err(RestError::Header(name.clone()));
+    }
+    Ok(())
 }
 
 #[derive(Default)]
@@ -446,32 +513,7 @@ impl Pull {
             .iter()
             .map(|(name, value)| (name.clone(), value.clone()))
             .collect();
-        let secret = || {
-            secret
-                .filter(|secret| !secret.is_empty())
-                .ok_or(RestError::NoSecret)
-        };
-        match &self.settings.auth {
-            Auth::None => {}
-            Auth::Bearer => {
-                headers.push(("Authorization".to_owned(), format!("Bearer {}", secret()?)));
-            }
-            Auth::Basic { user } => {
-                let pair = format!("{user}:{}", secret()?);
-                headers.push((
-                    "Authorization".to_owned(),
-                    format!("Basic {}", base64(&pair)),
-                ));
-            }
-            Auth::Header { name } => headers.push((name.clone(), secret()?.to_owned())),
-            Auth::Query { name } => set_query(&mut url, name, secret()?),
-        }
-        if let Some((name, _)) = headers
-            .iter()
-            .find(|(name, value)| !header_is_sendable(name, value))
-        {
-            return Err(RestError::Header(name.clone()));
-        }
+        authenticate(&self.settings.auth, secret, &mut url, &mut headers)?;
         let body = match self.settings.method {
             Method::Get => None,
             Method::Post | Method::Put => {

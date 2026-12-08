@@ -32,12 +32,24 @@ pub enum ImportError {
     Network(String),
     #[error("the answer is larger than {} MB", .0 >> 20)]
     TooLarge(u64),
+    /// A stream that gave no rows, with the last thing it said.
+    #[error("no rows arrived{}", said(.0))]
+    NoRows(Option<String>),
+    /// The server ended the connection, for the reason it gave.
+    #[error("the server closed the connection{}", said(.0))]
+    Closed(Option<String>),
     #[error(transparent)]
     Ingest(#[from] IngestError),
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error("stopped")]
     Stopped,
+}
+
+fn said(what: &Option<String>) -> String {
+    what.as_ref()
+        .map(|what| format!(": {what}"))
+        .unwrap_or_default()
 }
 
 /// What came of one reading.

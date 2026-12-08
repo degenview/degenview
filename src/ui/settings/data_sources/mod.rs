@@ -34,6 +34,8 @@ pub struct SourceRow {
     pub status: SourceStatus,
     /// Why a web API's last pull failed, to be said in the user's language.
     pub refusal: Option<RestError>,
+    /// Why a stream's history could not be read, in the user's language where it can be.
+    pub history_failure: Option<String>,
     /// Rows the last reading refused.
     pub rejected: u64,
     pub observations: u64,
@@ -59,8 +61,12 @@ pub struct DetailInput {
     pub refused: Vec<(u64, RowError)>,
     /// Series names the last reading skipped.
     pub unknown: Vec<String>,
-    /// The source is a web API's.
+    /// The source is a web API's or a stream's.
     pub web: bool,
+    /// How often a stream was interrupted or skipped messages, and when last.
+    pub gaps: Option<(u64, i64)>,
+    /// A history is asked for to fill those.
+    pub history: bool,
     /// The first lines of the file or of the last answer.
     pub start: Vec<String>,
     pub now_ms: i64,
@@ -152,6 +158,9 @@ fn add_buttons(ui: &mut egui::Ui, state: &mut State) {
     if kit::push_button(ui, Some(Icon::Plus), tr!("Add a web API…"), true).clicked() {
         state.sheet = Some(Sheet::web());
     }
+    if kit::push_button(ui, Some(Icon::Plus), tr!("Add a stream…"), true).clicked() {
+        state.sheet = Some(Sheet::stream());
+    }
 }
 
 fn empty(ui: &mut egui::Ui, state: &mut State) {
@@ -167,7 +176,7 @@ fn empty(ui: &mut egui::Ui, state: &mut State) {
             ));
             ui.add(
                 egui::Label::new(kit::text(
-                    tr!("Add a CSV or JSON file, or a web API, and chart it like any market."),
+                    tr!("Add a CSV or JSON file, a web API or a stream, and chart it like any market."),
                     size::BODY,
                     REGULAR,
                     theme::text_secondary(),
@@ -247,7 +256,7 @@ fn source_card(
     actions: &mut Vec<Action>,
 ) {
     let id = &row.source.id;
-    let web = matches!(row.source.connector, Connector::Rest { .. });
+    let web = !matches!(row.source.connector, Connector::File { .. });
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         ui.horizontal(|ui| {
@@ -288,6 +297,8 @@ fn source_card(
             .or_else(|| row.status.detail.clone());
         if broken && let Some(said) = said {
             status_message(ui, &said, true);
+        } else if let Some(failure) = &row.history_failure {
+            status_message(ui, &tr!("The history: {error}", error = failure), true);
         } else if row.rejected > 0 {
             status_message(
                 ui,
@@ -316,7 +327,11 @@ fn source_card(
                 theme::text_primary(),
             ));
             ui.add_space(8.0);
-            if kit::push_button(ui, None, tr!("Read now"), row.source.enabled).clicked() {
+            let again = match row.source.connector {
+                Connector::Stream { .. } => tr!("Reconnect"),
+                _ => tr!("Read now"),
+            };
+            if kit::push_button(ui, None, again, row.source.enabled).clicked() {
                 actions.push(Action::ReadNow(id.clone()));
             }
             if kit::push_button(ui, None, tr!("Details"), true).clicked() {
@@ -388,7 +403,7 @@ fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut 
                 Connector::Rest { .. } if row.source.enabled => tr!(
                     "Everything received is removed and asked for again. What the server no longer gives is lost."
                 ),
-                Connector::Rest { .. } => {
+                Connector::Rest { .. } | Connector::Stream { .. } => {
                     tr!("Everything received is removed. What the server no longer gives is lost.")
                 }
                 Connector::File { watch, .. } if *watch && row.source.enabled => tr!(
@@ -403,7 +418,7 @@ fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut 
         Destroy::Source => (
             tr!("Remove {name}?", name = name),
             match &row.source.connector {
-                Connector::Rest { .. } => tr!(
+                Connector::Rest { .. } | Connector::Stream { .. } => tr!(
                     "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
                 ),
                 Connector::File { .. } => tr!(

@@ -37,6 +37,7 @@ fn row(name: &str, state: ConnectionState, detail: Option<&str>, rejected: u64) 
             ..SourceStatus::default()
         },
         refusal: None,
+        history_failure: None,
         rejected,
         observations: 12_480,
         covers: Some((1_600_000_000_000, 1_709_700_000_000)),
@@ -88,6 +89,20 @@ fn web_sheet(advanced: bool) -> Sheet {
         form.pointer = "/meta/next".to_owned();
     }
     sheet.problem = Some("The server refused the sign-in (HTTP 401).".to_owned());
+    sheet
+}
+
+/// The first step for a stream with its less used options open.
+fn stream_sheet() -> Sheet {
+    let mut sheet = Sheet::stream();
+    let form = sheet.web.as_mut().expect("a stream sheet");
+    form.url = "ws://stream.example.com/ws".to_owned();
+    form.auth = AuthKind::Message;
+    form.secret.0 = "not-a-real-key".to_owned();
+    let fields = form.stream.as_mut().expect("a stream form");
+    fields.send = "{\"op\":\"auth\",\"key\":\"{secret}\"}\n{\"op\":\"subscribe\"}".to_owned();
+    fields.history = "https://api.example.com/v1/history?from={since_ms}".to_owned();
+    sheet.advanced = true;
     sheet
 }
 
@@ -162,6 +177,8 @@ fn detail_input() -> Input {
     Input {
         rows: rows(),
         detail: Some(DetailInput {
+            gaps: None,
+            history: false,
             name: "fund-nav.csv".to_owned(),
             codes: vec!["MY_FUND".to_owned(), "MY_BENCHMARK".to_owned()],
             count: 5,
@@ -212,6 +229,14 @@ fn views() -> Vec<(&'static str, State, Input)> {
         ("detail", looking_into(), detail_input()),
         ("web-list", state(None), input(vec![web_row()])),
         ("request", state(Some(web_sheet(false))), input(Vec::new())),
+        ("stream", state(Some(stream_sheet())), input(Vec::new())),
+        ("stream-detail", looking_into(), {
+            let mut input = detail_input();
+            let detail = input.detail.as_mut().expect("a detail");
+            detail.web = true;
+            detail.gaps = Some((3, input.now_ms - 120_000));
+            input
+        }),
         (
             "request-advanced",
             state(Some(web_sheet(true))),
@@ -243,7 +268,7 @@ fn gallery_of_the_data_sources_page() {
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
         for (name, mut state, input) in views() {
             // The view of one source is long: all of it in one picture.
-            let size = if name == "detail" {
+            let size = if name.ends_with("detail") {
                 egui::vec2(page.x, 1100.0)
             } else {
                 page

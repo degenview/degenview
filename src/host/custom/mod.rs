@@ -4,9 +4,9 @@
 mod detail;
 
 use crate::i18n::tr;
-use crate::model::custom::{Draft, Reuse, Secret, WebForm};
+use crate::model::custom::{Asked, Draft, Reuse, Secret, WebForm};
 use crate::service::custom::import::ImportError;
-use crate::service::custom::{catalog, import, library, supervisor, web};
+use crate::service::custom::{catalog, import, library, stream, supervisor, web};
 use crate::service::keychain::data_secrets::DataSecrets;
 use crate::service::system::file_dialog;
 use crate::store::Store;
@@ -15,9 +15,10 @@ use crate::ui::settings::data_sources::{
     Action, DetailView, From, Input, Sheet, SourceRow, State, Step, words,
 };
 use degenview_data::decode::MAX_DOCUMENT_BYTES;
-use degenview_data::detect::{Detection, detect};
+use degenview_data::detect::{Detection, detect, detect_lines};
 use degenview_data::rest::RestSettings;
 use degenview_data::source::{Connector, Setup, SetupError, SourceDefinition};
+use degenview_data::stream::StreamSettings;
 use degenview_data_core::{SymbolCode, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
 use eframe::egui;
@@ -119,7 +120,11 @@ impl DataSourcesHost {
                 sheet.looking = false;
                 match opened {
                     Ok(Some(setup)) => {
-                        sheet.web = setup.request.as_ref().map(WebForm::from_file);
+                        sheet.web = setup
+                            .request
+                            .as_ref()
+                            .map(WebForm::from_file)
+                            .or_else(|| setup.stream.as_ref().map(WebForm::from_file_stream));
                         sheet.advanced = sheet.web.as_ref().is_some_and(WebForm::sends_more);
                         sheet.from = Some(From {
                             setup: *setup,
@@ -232,12 +237,15 @@ impl DataSourcesHost {
         let sheet = match &connector {
             Connector::File { path, .. } => Sheet::reusing(from, path.clone()),
             Connector::Rest { request, .. } => Sheet::reusing_web(from, WebForm::of(request)),
+            Connector::Stream { stream, .. } => {
+                Sheet::reusing_web(from, WebForm::of_stream(stream))
+            }
         };
         state.sheet = Some(sheet);
         self.looking = None;
         match connector {
             Connector::File { path, .. } => self.look(ctx, state, Some(PathBuf::from(path))),
-            Connector::Rest { .. } => self.test(ctx, state),
+            Connector::Rest { .. } | Connector::Stream { .. } => self.test(ctx, state),
         }
     }
 
@@ -255,7 +263,7 @@ impl DataSourcesHost {
         let settings = match form.settings() {
             Ok(settings) => settings,
             Err(problem) => {
-                sheet.problem = Some(words::web(&problem));
+                sheet.problem = Some(words::web(&problem, form.stream.is_some()));
                 return;
             }
         };
@@ -468,38 +476,89 @@ fn look_at(path: &Path) -> Look {
     Ok(Some((connector, found)))
 }
 
-/// The secret to send with `settings`: what was typed, or else what the source being changed has
-/// stored for that server.
-fn secret_for(settings: &RestSettings, typed: &Secret, editing: Option<&str>) -> Option<String> {
-    if !settings.auth.needs_secret() {
-        return None;
-    }
+/// The secret to send to the server at `origin`: what was typed, or else what the source being
+/// changed has stored for that server.
+fn secret_for(origin: Option<String>, typed: &Secret, editing: Option<&str>) -> Option<String> {
     if !typed.0.is_empty() {
         return Some(typed.0.clone());
     }
-    DataSecrets::shared().read(editing?, &settings.origin()?)
+    DataSecrets::shared().read(editing?, &origin?)
 }
 
-fn ask(settings: RestSettings, typed: &Secret, editing: Option<&str>) -> Look {
-    let secret = secret_for(&settings, typed, editing);
-    if settings.auth.needs_secret() && secret.is_none() {
+fn ask(asked: Asked, typed: &Secret, editing: Option<&str>) -> Look {
+    let secret = asked
+        .needs_secret()
+        .then(|| secret_for(asked.origin(), typed, editing))
+        .flatten();
+    if asked.needs_secret() && secret.is_none() {
         return Err(tr!("Type the key or password.").to_owned());
     }
-    let body = web::sample(&settings, secret.as_deref()).map_err(|error| match error {
+    match asked {
+        Asked::Api(request) => {
+            let found = ask_api(&request, secret.as_deref())?;
+            let connector = Connector::Rest {
+                request,
+                format: found.format.clone(),
+            };
+            Ok(Some((connector, found)))
+        }
+        Asked::Stream(stream) => ask_stream(*stream, secret.as_deref()),
+    }
+}
+
+/// Why asking a server came to nothing, in the user's language.
+fn unanswered(error: ImportError) -> String {
+    match error {
         ImportError::Rest(error) => words::rest(&error),
         ImportError::Network(error) => {
             tr!("Could not reach the server: {error}", error = error)
         }
+        ImportError::NoRows(None) => tr!("No data arrived in 10 seconds.").to_owned(),
+        ImportError::NoRows(Some(said)) => tr!(
+            "No data arrived. The server's last message: {message}",
+            message = said
+        ),
         other => other.to_string(),
-    })?;
-    let found = detect(&body, true).map_err(|error| {
+    }
+}
+
+fn ask_api(request: &RestSettings, secret: Option<&str>) -> Result<Detection, String> {
+    let body = web::sample(request, secret).map_err(unanswered)?;
+    detect(&body, true).map_err(|error| {
         tr!(
             "The answer holds no CSV, JSON or JSON Lines rows: {error}",
             error = error
         )
+    })
+}
+
+/// Listens to the stream a moment, and asks for its history once where it has one.
+fn ask_stream(mut settings: StreamSettings, secret: Option<&str>) -> Look {
+    let rows = stream::sample(&settings, secret).map_err(unanswered)?;
+    let found = detect_lines(&rows).map_err(|error| {
+        tr!(
+            "The messages hold no rows that can be read: {error}",
+            error = error
+        )
     })?;
-    let connector = Connector::Rest {
-        request: settings,
+    let origin = settings.origin();
+    if let Some(backfill) = &mut settings.backfill {
+        let secret = secret.filter(|_| backfill.request.origin() == origin);
+        let history = ask_api(&backfill.request, secret)
+            .map_err(|error| tr!("The history: {error}", error = error))?;
+        // One way of reading serves both, so both must name things alike.
+        if let Some(mapping) = &found.mapping
+            && !history.columns.contains(&mapping.time)
+        {
+            return Err(tr!(
+                "The history names its columns differently from the messages: it has no {column}.",
+                column = mapping.time
+            ));
+        }
+        backfill.format = history.format;
+    }
+    let connector = Connector::Stream {
+        stream: settings,
         format: found.format.clone(),
     };
     Ok(Some((connector, found)))
@@ -507,17 +566,16 @@ fn ask(settings: RestSettings, typed: &Secret, editing: Option<&str>) -> Look {
 
 /// Stores, keeps or removes the secret of the source about to be saved.
 fn keep_secret(source: &SourceDefinition, typed: &Secret) -> Result<(), String> {
-    let Connector::Rest { request, .. } = &source.connector else {
+    if matches!(source.connector, Connector::File { .. }) {
         return Ok(());
-    };
+    }
     let secrets = DataSecrets::shared();
     let said = |error: crate::service::webhook::delivery::SecretStoreError| error.to_string();
-    if !request.auth.needs_secret() {
+    let Some(origin) = source.connector.secret_origin() else {
         // One that was typed for the source before has no use left.
         let _ = secrets.remove(&source.id);
         return Ok(());
-    }
-    let origin = request.origin().unwrap_or_default();
+    };
     if !typed.0.is_empty() {
         return secrets.save(&source.id, &origin, &typed.0).map_err(said);
     }
@@ -544,6 +602,7 @@ fn save(store: &Store, draft: &Draft, from: Option<&From>, secret: &Secret) -> R
             let kind = match draft.connector {
                 Connector::File { .. } => "file",
                 Connector::Rest { .. } => "web",
+                Connector::Stream { .. } => "stream",
             };
             let random = getrandom::u64().map_err(|error| error.to_string())?;
             format!("{kind}-{random:x}")
@@ -640,6 +699,9 @@ fn rows(store: &Store) -> Vec<SourceRow> {
                 series,
                 status: standing.status,
                 refusal: standing.refusal,
+                history_failure: standing
+                    .history_failure
+                    .map(|failure| failure.refusal.as_ref().map_or(failure.detail, words::rest)),
                 rejected: standing
                     .last_import
                     .map_or(0, |imported| imported.report.rejected),

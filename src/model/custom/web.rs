@@ -1,6 +1,9 @@
-//! A web API being set up: the request as typed.
+//! A web API or a stream being set up: the request as typed.
 
+use degenview_data::decode::Format;
 use degenview_data::rest::{Auth, MIN_EVERY_SECS, Method, Pagination, RestError, RestSettings};
+use degenview_data::source::Connector;
+use degenview_data::stream::{Backfill, SECRET, StreamSettings};
 use degenview_data::time::{TimeFormat, TimeReader};
 use std::fmt;
 
@@ -26,11 +29,22 @@ pub enum AuthKind {
     Header,
     Query,
     Basic,
+    /// Streams only.
+    Message,
 }
 
 impl AuthKind {
-    pub const ALL: [Self; 5] = [
+    /// What a web API offers; a stream offers [`Self::STREAM`].
+    pub const API: [Self; 5] = [
         Self::None,
+        Self::Bearer,
+        Self::Header,
+        Self::Query,
+        Self::Basic,
+    ];
+    pub const STREAM: [Self; 6] = [
+        Self::None,
+        Self::Message,
         Self::Bearer,
         Self::Header,
         Self::Query,
@@ -79,6 +93,87 @@ pub enum WebProblem {
     Pointer,
     /// A header, parameter or user name is missing.
     AuthName,
+    /// The seconds of silence are not a number.
+    Silence,
+    /// The key goes in a message, and no message says where.
+    SecretPlace,
+    /// What the history request refuses.
+    History(RestError),
+}
+
+/// What a form describes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Asked {
+    Api(RestSettings),
+    Stream(Box<StreamSettings>),
+}
+
+impl Asked {
+    pub fn needs_secret(&self) -> bool {
+        match self {
+            Self::Api(request) => request.auth.needs_secret(),
+            Self::Stream(stream) => stream.auth.needs_secret(),
+        }
+    }
+
+    /// The server a secret is typed for.
+    pub fn origin(&self) -> Option<String> {
+        match self {
+            Self::Api(request) => request.origin(),
+            Self::Stream(stream) => stream.origin(),
+        }
+    }
+
+    /// Whether `connector` is of this: how a history answers is found by asking, not typed.
+    pub fn describes(&self, connector: &Connector) -> bool {
+        match (self, connector) {
+            (Self::Api(typed), Connector::Rest { request, .. }) => typed == request,
+            (Self::Stream(typed), Connector::Stream { stream, .. }) => {
+                let history = |settings: &StreamSettings| {
+                    settings.backfill.as_ref().map(|held| held.request.clone())
+                };
+                history(typed) == history(stream)
+                    && StreamSettings {
+                        backfill: None,
+                        ..(**typed).clone()
+                    } == StreamSettings {
+                        backfill: None,
+                        ..stream.clone()
+                    }
+            }
+            _ => false,
+        }
+    }
+}
+
+/// What only a stream has.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StreamForm {
+    /// Messages to send once connected, one a line.
+    pub send: String,
+    pub rows: String,
+    pub sequence: String,
+    /// The address of the history, empty for none.
+    pub history: String,
+    /// What a setup says about the history request besides its address.
+    history_kept: RestSettings,
+    pub silence_secs: String,
+}
+
+impl Default for StreamForm {
+    fn default() -> Self {
+        Self {
+            send: String::new(),
+            rows: String::new(),
+            sequence: String::new(),
+            history: String::new(),
+            history_kept: RestSettings {
+                every_secs: 60,
+                ..RestSettings::default()
+            },
+            silence_secs: "60".to_owned(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -100,7 +195,10 @@ pub struct WebForm {
     pub every_secs: String,
     /// Where the first reading starts, as an ISO 8601 date or time.
     pub from: String,
+    /// Plain `http` or `ws` to another computer.
     pub allow_http: bool,
+    /// What a stream has besides; `None` for a web API.
+    pub stream: Option<StreamForm>,
 }
 
 impl Default for WebForm {
@@ -121,6 +219,7 @@ impl Default for WebForm {
             every_secs: "60".to_owned(),
             from: String::new(),
             allow_http: false,
+            stream: None,
         }
     }
 }
@@ -135,6 +234,67 @@ fn time_text(ms: i64) -> String {
 }
 
 impl WebForm {
+    /// An empty form for a stream.
+    pub fn for_stream() -> Self {
+        Self {
+            stream: Some(StreamForm::default()),
+            ..Self::default()
+        }
+    }
+
+    pub fn of_stream(settings: &StreamSettings) -> Self {
+        let mut stream = StreamForm {
+            send: settings.send.join("\n"),
+            rows: settings.rows.clone(),
+            sequence: settings.sequence.clone(),
+            silence_secs: settings.silence_secs.to_string(),
+            ..StreamForm::default()
+        };
+        let mut from = String::new();
+        if let Some(backfill) = &settings.backfill {
+            stream.history = backfill.request.url.clone();
+            from = backfill.request.from_ms.map(time_text).unwrap_or_default();
+            stream.history_kept = backfill.request.clone();
+        }
+        let mut form = Self {
+            url: settings.url.clone(),
+            headers: settings
+                .headers
+                .iter()
+                .map(|(name, value)| (name.clone(), value.clone()))
+                .collect(),
+            from,
+            allow_http: settings.allow_plain,
+            stream: Some(stream),
+            ..Self::default()
+        };
+        form.set_auth(&settings.auth);
+        form
+    }
+
+    /// As [`Self::from_file`], for a stream.
+    pub fn from_file_stream(settings: &StreamSettings) -> Self {
+        Self {
+            allow_http: false,
+            ..Self::of_stream(settings)
+        }
+    }
+
+    fn set_auth(&mut self, auth: &Auth) {
+        let (kind, name) = match auth {
+            Auth::None => (AuthKind::None, None),
+            Auth::Bearer => (AuthKind::Bearer, None),
+            Auth::Basic { user } => (AuthKind::Basic, Some(user)),
+            Auth::Header { name } => (AuthKind::Header, Some(name)),
+            Auth::Query { name } => (AuthKind::Query, Some(name)),
+            Auth::Message => (AuthKind::Message, None),
+        };
+        self.auth = kind;
+        if let Some(name) = name {
+            self.auth_name.clone_from(name);
+        }
+    }
+
     pub fn of(settings: &RestSettings) -> Self {
         let mut form = Self {
             url: settings.url.clone(),
@@ -150,22 +310,7 @@ impl WebForm {
             allow_http: settings.allow_http,
             ..Self::default()
         };
-        match &settings.auth {
-            Auth::None => {}
-            Auth::Bearer => form.auth = AuthKind::Bearer,
-            Auth::Basic { user } => {
-                form.auth = AuthKind::Basic;
-                form.auth_name.clone_from(user);
-            }
-            Auth::Header { name } => {
-                form.auth = AuthKind::Header;
-                form.auth_name.clone_from(name);
-            }
-            Auth::Query { name } => {
-                form.auth = AuthKind::Query;
-                form.auth_name.clone_from(name);
-            }
-        }
+        form.set_auth(&settings.auth);
         match &settings.pagination {
             Pagination::None => {}
             Pagination::Page { param, first } => {
@@ -206,7 +351,12 @@ impl WebForm {
 
     /// Whether it sends more than an address and a sign-in, which a person should see.
     pub fn sends_more(&self) -> bool {
-        self.method != Method::Get || !self.headers.is_empty()
+        self.method != Method::Get
+            || !self.headers.is_empty()
+            || self
+                .stream
+                .as_ref()
+                .is_some_and(|stream| !stream.history.is_empty())
     }
 
     fn auth(&self) -> Result<Auth, WebProblem> {
@@ -220,6 +370,7 @@ impl WebForm {
             AuthKind::Basic => Auth::Basic { user: name },
             AuthKind::Header => Auth::Header { name },
             AuthKind::Query => Auth::Query { name },
+            AuthKind::Message => Auth::Message,
         })
     }
 
@@ -260,29 +411,105 @@ impl WebForm {
         })
     }
 
-    /// The request as typed, or the first thing wrong with it.
-    pub fn settings(&self) -> Result<RestSettings, WebProblem> {
+    /// The request or stream as typed, or the first thing wrong with it.
+    pub fn settings(&self) -> Result<Asked, WebProblem> {
+        match &self.stream {
+            Some(stream) => self
+                .stream_settings(stream)
+                .map(Box::new)
+                .map(Asked::Stream),
+            None => self.request().map(Asked::Api),
+        }
+    }
+
+    fn named_headers(&self) -> std::collections::BTreeMap<String, String> {
+        self.headers
+            .iter()
+            .filter(|(name, _)| !name.trim().is_empty())
+            .map(|(name, value)| (name.trim().to_owned(), value.trim().to_owned()))
+            .collect()
+    }
+
+    fn start(&self) -> Result<Option<i64>, WebProblem> {
+        match self.from.trim() {
+            "" => Ok(None),
+            text => TimeReader::new(TimeFormat::Iso8601, "UTC")
+                .and_then(|reader| reader.read(text))
+                .map(Some)
+                .map_err(|_| WebProblem::From),
+        }
+    }
+
+    fn stream_settings(&self, stream: &StreamForm) -> Result<StreamSettings, WebProblem> {
+        let pointer = |text: &str| {
+            let text = text.trim();
+            (text.is_empty() || text.starts_with('/'))
+                .then(|| text.to_owned())
+                .ok_or(WebProblem::Pointer)
+        };
+        let send: Vec<String> = stream
+            .send
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(str::to_owned)
+            .collect();
+        let auth = self.auth()?;
+        if auth == Auth::Message && !send.iter().any(|message| message.contains(SECRET)) {
+            return Err(WebProblem::SecretPlace);
+        }
+        let mut settings = StreamSettings {
+            url: self.url.trim().to_owned(),
+            headers: self.named_headers(),
+            auth,
+            send,
+            rows: pointer(&stream.rows)?,
+            sequence: pointer(&stream.sequence)?,
+            backfill: None,
+            silence_secs: stream
+                .silence_secs
+                .trim()
+                .parse()
+                .map_err(|_| WebProblem::Silence)?,
+            allow_plain: self.allow_http,
+        };
+        settings.validate().map_err(WebProblem::Request)?;
+        let history = stream.history.trim();
+        if !history.is_empty() {
+            let mut request = RestSettings {
+                url: history.to_owned(),
+                from_ms: self.start()?,
+                allow_http: self.allow_http,
+                ..stream.history_kept.clone()
+            };
+            // The stream's sign-in, where the history is on the same server.
+            let same = request.origin() == settings.origin();
+            request.auth = match &settings.auth {
+                Auth::Message => Auth::None,
+                auth if same => auth.clone(),
+                _ => Auth::None,
+            };
+            request.validate().map_err(WebProblem::History)?;
+            settings.backfill = Some(Backfill {
+                request,
+                format: Format::Json {
+                    rows: String::new(),
+                },
+            });
+        }
+        Ok(settings)
+    }
+
+    fn request(&self) -> Result<RestSettings, WebProblem> {
         let every_secs = match self.every_secs.trim().parse::<u64>() {
             Ok(seconds) if seconds >= MIN_EVERY_SECS => seconds,
             _ => return Err(WebProblem::Every),
         };
-        let from_ms = match self.from.trim() {
-            "" => None,
-            text => Some(
-                TimeReader::new(TimeFormat::Iso8601, "UTC")
-                    .and_then(|reader| reader.read(text))
-                    .map_err(|_| WebProblem::From)?,
-            ),
-        };
+        let from_ms = self.start()?;
         let settings = RestSettings {
             url: self.url.trim().to_owned(),
             method: self.method,
-            headers: self
-                .headers
-                .iter()
-                .filter(|(name, _)| !name.trim().is_empty())
-                .map(|(name, value)| (name.trim().to_owned(), value.trim().to_owned()))
-                .collect(),
+            headers: self.named_headers(),
             body: match self.method {
                 Method::Get => String::new(),
                 Method::Post | Method::Put => self.body.clone(),
@@ -320,9 +547,50 @@ mod tests {
                 PageKind::Cursor | PageKind::NextUrl => "/next".to_owned(),
                 _ => String::new(),
             };
-            let settings = form.settings().unwrap();
-            assert_eq!(WebForm::of(&settings).settings(), Ok(settings), "{pages:?}");
+            let Ok(Asked::Api(settings)) = form.settings() else {
+                panic!("{pages:?}");
+            };
+            assert_eq!(
+                WebForm::of(&settings).settings(),
+                Ok(Asked::Api(settings)),
+                "{pages:?}"
+            );
         }
+    }
+
+    #[test]
+    fn a_stream_form_reads_back_and_signs_the_history_only_on_the_same_server() {
+        let mut form = WebForm {
+            url: "wss://api.test/ws".to_owned(),
+            auth: AuthKind::Bearer,
+            from: "2024-03-05".to_owned(),
+            ..WebForm::for_stream()
+        };
+        let stream = form.stream.as_mut().unwrap();
+        stream.send = "{\"op\":\"sub\"}\n\n".to_owned();
+        stream.rows = "/data".to_owned();
+        stream.history = "https://api.test/history?from={since}".to_owned();
+        let Ok(Asked::Stream(settings)) = form.settings() else {
+            panic!("{:?}", form.settings());
+        };
+        assert_eq!(settings.send, [r#"{"op":"sub"}"#]);
+        assert_eq!(
+            settings.backfill.as_ref().unwrap().request.auth,
+            Auth::Bearer
+        );
+        assert_eq!(
+            WebForm::of_stream(&settings).settings(),
+            Ok(Asked::Stream(settings))
+        );
+
+        form.stream.as_mut().unwrap().history = "https://other.test/history".to_owned();
+        let Ok(Asked::Stream(settings)) = form.settings() else {
+            panic!("{:?}", form.settings());
+        };
+        assert_eq!(settings.backfill.as_ref().unwrap().request.auth, Auth::None);
+
+        form.auth = AuthKind::Message;
+        assert_eq!(form.settings(), Err(WebProblem::SecretPlace));
     }
 
     #[test]

@@ -3,7 +3,7 @@
 
 mod web;
 
-pub use web::{AuthKind, PageKind, Secret, WebForm, WebProblem};
+pub use web::{Asked, AuthKind, PageKind, Secret, WebForm, WebProblem};
 
 use degenview_data::decode::{Columns, Record};
 use degenview_data::detect::Detection;
@@ -412,6 +412,7 @@ impl Draft {
                 .map(|stem| stem.to_string_lossy().into_owned())
                 .unwrap_or_default(),
             Connector::Rest { request, .. } => request.stem(),
+            Connector::Stream { stream, .. } => stream.stem(),
         };
         let mut used = self.taken.clone();
         self.series.retain(|series| series.fixed);
@@ -727,6 +728,7 @@ impl Draft {
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_else(|| path.clone()),
             Connector::Rest { request, .. } => request.host(),
+            Connector::Stream { stream, .. } => stream.host(),
         };
         let source = SourceDefinition {
             id: id.to_owned(),

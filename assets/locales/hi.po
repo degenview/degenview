@@ -181,6 +181,10 @@ msgstr "//@version=6 और अन्य //@ डायरेक्टिव।"
 msgid "0  Bitcoin Season"
 msgstr "0  बिटकॉइन सीज़न"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "0 waits for ever."
+msgstr "0 का मतलब हमेशा इंतज़ार।"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "0.01 for prices written in cents."
 msgstr "सेंट में लिखी कीमतों के लिए 0.01."
@@ -192,6 +196,10 @@ msgstr "1  फ़ाइल"
 #: src/ui/settings/data_sources/sheet.rs
 msgid "1  Request"
 msgstr "1  अनुरोध"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Stream"
+msgstr "1  स्ट्रीम"
 
 #: src/model/chart/replay.rs
 msgid "1 bar"
@@ -289,6 +297,14 @@ msgstr "हर उस दिन D, जब शेयर पहली बार �
 msgid "A JSON Pointer into the answer."
 msgstr "उत्तर के भीतर का JSON Pointer।"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. A jump in the number is a gap."
+msgstr "एक JSON Pointer। संख्या में उछाल का मतलब अंतराल है।"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. Empty where the message is the row."
+msgstr "एक JSON Pointer। जब संदेश ही पंक्ति हो तो खाली छोड़ें।"
+
 #: src/ui/drawing/content/sheet.rs
 msgid "A PNG or JPEG, scaled to fit and kept with your drawings"
 msgstr "PNG या JPEG, साइज़ में फ़िट करके आपकी ड्रॉइंग के साथ रखा जाता है"
@@ -304,6 +320,10 @@ msgstr "आपके Scripts फ़ोल्डर की एक Pine स्ट�
 #: src/ui/settings/network/mod.rs
 msgid "A SOCKS5 proxy; it looks up host names itself."
 msgstr "SOCKS5 प्रॉक्सी; होस्ट के नाम यह खुद खोजती है।"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A WebSocket that sends JSON messages. Each is stored as it arrives."
+msgstr "JSON संदेश भेजने वाला WebSocket। हर संदेश आते ही सहेजा जाता है।"
 
 #: src/ui/chart/settings/style.rs
 msgid "A bar closes once its high-to-low span reaches this."
@@ -328,6 +348,10 @@ msgstr "ड्रॉइंग में रखी गई एक कॉपी: �
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "A date, used for {placeholder} and time windows. Later reads start at the newest data."
 msgstr "एक तारीख, {placeholder} और समय-खिड़कियों के लिए। बाद की रीडिंग सबसे नए डेटा से शुरू होती है।"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A date, used for {placeholder} until there is data."
+msgstr "एक तारीख, डेटा आने तक {placeholder} में इस्तेमाल होती है।"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
@@ -380,6 +404,10 @@ msgstr "फ़्रैक्टल वह कैंडल है जिसक�
 #: src/ui/alert/editor.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "प्रतिशत अलर्ट के लिए ताज़ा मौजूदा कीमत ज़रूरी है।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "A key in a message is only for streams."
+msgstr "संदेश में कुंजी केवल स्ट्रीम के लिए है।"
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -755,8 +783,8 @@ msgid "Add Webhook"
 msgstr "Webhook जोड़ें"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a CSV or JSON file, or a web API, and chart it like any market."
-msgstr "CSV या JSON फ़ाइल, या वेब API जोड़ें और किसी भी बाज़ार की तरह उसका चार्ट बनाएँ।"
+msgid "Add a CSV or JSON file, a web API or a stream, and chart it like any market."
+msgstr "CSV या JSON फ़ाइल, वेब API या स्ट्रीम जोड़ें और किसी भी बाज़ार की तरह उसका चार्ट बनाएँ।"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Add a Pine script that calls the log functions and its messages appear here."
@@ -794,6 +822,10 @@ msgstr "नोट जोड़ें (वैकल्पिक)"
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
 msgstr "यहाँ नज़र रखने के लिए कोई शेयर, क्रिप्टो या प्रेडिक्शन मार्केट आइटम जोड़ें।"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a stream…"
+msgstr "स्ट्रीम जोड़ें…"
 
 #: src/ui/portfolio/tab/bar.rs
 msgid "Add a transaction"
@@ -1285,6 +1317,10 @@ msgstr "अनुमति दें"
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
 msgstr "एक बार अनुमति दें"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Allow plain connections"
+msgstr "बिना एन्क्रिप्शन के कनेक्शन की अनुमति दें"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain http"
@@ -1897,6 +1933,10 @@ msgstr "आस्क {price}"
 #: src/ui/market_flow/book/ladder.rs
 msgid "Ask {size} ({worth})"
 msgstr "आस्क {size} ({worth})"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Asked when connecting and after a gap. May use {placeholders}. It must name its columns as the messages do."
+msgstr "कनेक्ट होते समय और अंतराल के बाद माँगा जाता है। {placeholders} इस्तेमाल कर सकता है। इसके कॉलम के नाम संदेशों जैसे होने चाहिए।"
 
 #: src/ui/broker/panel.rs
 msgid "Asking the broker to cancel…"
@@ -7939,6 +7979,10 @@ msgstr "इतिहास"
 msgid "History Unavailable"
 msgstr "इतिहास उपलब्ध नहीं"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "History address"
+msgstr "इतिहास का पता"
+
 #: src/ui/portfolio/charts.rs
 msgid "History builds from transaction dates and available market candles."
 msgstr "इतिहास लेन-देन की तारीखों और उपलब्ध मार्केट कैंडल से बनता है।"
@@ -8521,6 +8565,10 @@ msgstr "अंतरिम रिपोर्ट"
 msgid "Intermediate"
 msgstr "इंटरमीडिएट"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Interruptions"
+msgstr "रुकावटें"
+
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
 msgstr "इंटरवल"
@@ -8776,6 +8824,10 @@ msgstr "एनवायरनमेंट से मिली कुंजी"
 #: src/ui/settings/data_sources/words.rs
 msgid "Key in a header"
 msgstr "हेडर में कुंजी"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in a message"
+msgstr "संदेश में कुंजी"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Key in the address"
@@ -10003,6 +10055,10 @@ msgid "Messages the script writes in realtime are not kept while logging is off.
 msgstr "लॉगिंग बंद रहने पर स्क्रिप्ट के रियलटाइम में लिखे संदेश नहीं रखे जाते।"
 
 #: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send once connected, one a line"
+msgstr "कनेक्ट होने पर भेजे जाने वाले संदेश, एक पंक्ति में एक"
+
+#: src/ui/settings/data_sources/sheet/request.rs
 msgid "Method"
 msgstr "विधि"
 
@@ -10779,6 +10835,14 @@ msgstr "अभी कोई लागत आधार नहीं"
 #: src/ui/webhook/editor.rs
 msgid "No custom headers yet."
 msgstr "अभी कोई कस्टम हेडर नहीं है।"
+
+#: src/host/custom/mod.rs
+msgid "No data arrived in 10 seconds."
+msgstr "10 सेकंड में कोई डेटा नहीं आया।"
+
+#: src/host/custom/mod.rs
+msgid "No data arrived. The server's last message: {message}"
+msgstr "कोई डेटा नहीं आया। सर्वर का आखिरी संदेश: {message}"
 
 #: src/service/provider_message.rs
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
@@ -13507,6 +13571,14 @@ msgstr "हालिया रंग {hex}"
 msgid "Recession"
 msgstr "मंदी"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Reconnect"
+msgstr "फिर कनेक्ट करें"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reconnect after seconds of silence"
+msgstr "इतने सेकंड की खामोशी के बाद फिर कनेक्ट करें"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "फिर कनेक्ट हो रहा है"
@@ -14818,6 +14890,10 @@ msgstr "इमेज सहेजने या कॉपी करने से 
 msgid "Saving reads the file again from scratch: what was imported before is replaced."
 msgstr "सहेजने पर फ़ाइल शुरू से दोबारा पढ़ी जाती है: पहले इम्पोर्ट किया गया डेटा बदल दिया जाता है।"
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Saving starts over: what was received before is removed."
+msgstr "सहेजने पर शुरू से होगा: पहले मिला डेटा हटा दिया जाएगा।"
+
 #: src/ui/settings/brokers.rs
 msgid "Saving the key…"
 msgstr "कुंजी सहेजी जा रही है…"
@@ -16127,8 +16203,8 @@ msgid "Start of the file"
 msgstr "फ़ाइल की शुरुआत"
 
 #: src/ui/settings/data_sources/detail.rs
-msgid "Start of the last answer"
-msgstr "पिछले उत्तर की शुरुआत"
+msgid "Start of what arrived last"
+msgstr "आखिरी बार आए डेटा की शुरुआत"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Start over"
@@ -16750,6 +16826,10 @@ msgstr "टेस्ट संदेश"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Test request"
 msgstr "अनुरोध जाँचें"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Test stream"
+msgstr "स्ट्रीम जाँचें"
 
 #: src/ui/webhook/settings.rs
 msgid "Testing…"
@@ -17373,9 +17453,18 @@ msgstr "सुझाव सूची की हाइलाइट की हु�
 msgid "The history could not be deleted: {error}"
 msgstr "इतिहास डिलीट नहीं किया जा सका: {error}"
 
+#: src/host/custom/mod.rs
+msgid "The history names its columns differently from the messages: it has no {column}."
+msgstr "इतिहास के कॉलम के नाम संदेशों से अलग हैं: उसमें {column} नहीं है।"
+
 #: src/host/settings/mod.rs
 msgid "The history was deleted, but its file could not be made smaller: {error}"
 msgstr "इतिहास डिलीट हो गया, लेकिन उसकी फ़ाइल को छोटा नहीं किया जा सका: {error}"
+
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/words.rs
+msgid "The history: {error}"
+msgstr "इतिहास: {error}"
 
 #: src/model/portfolio/card.rs
 msgid "The holdings that gained the most over a range"
@@ -17500,6 +17589,10 @@ msgstr "मार्केट के नियम अभी पढ़े नह�
 #: src/model/editor_theme/roles.rs
 msgid "The match the find bar is on."
 msgstr "वह परिणाम जिस पर खोज बार अभी है।"
+
+#: src/host/custom/mod.rs
+msgid "The messages hold no rows that can be read: {error}"
+msgstr "संदेशों में पढ़ी जा सकने वाली कोई पंक्ति नहीं है: {error}"
 
 #: src/pine_studio/ai/mod.rs
 msgid "The model list stopped unexpectedly."
@@ -18117,6 +18210,10 @@ msgstr "इस Mac का डेटा ({data}) अपलोड होगा, �
 #: src/ui/settings/data_sources/words.rs
 msgid "This address is not encrypted. Use https, or allow plain http."
 msgstr "यह पता एन्क्रिप्टेड नहीं है। https लें या सादे http की अनुमति दें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "This address is not encrypted. Use wss, or allow plain connections."
+msgstr "यह पता एन्क्रिप्टेड नहीं है। wss इस्तेमाल करें, या बिना एन्क्रिप्शन के कनेक्शन की अनुमति दें।"
 
 #: src/ui/alert/center.rs
 msgid "This alert came from another Mac and is switched off on this one, so it notifies from one Mac only. Choose Watch on This Mac to turn it on here too."
@@ -18959,6 +19056,10 @@ msgstr "कोई टिकर, कंपनी या पेयर लिखे
 msgid "Type a web address that starts with https://."
 msgstr "https:// से शुरू होने वाला वेब पता लिखें।"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Type an address that starts with wss://."
+msgstr "wss:// से शुरू होने वाला पता लिखें।"
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type an index name or ticker: US500, DE30, JP225."
 msgstr "इंडेक्स का नाम या टिकर लिखें: US500, DE30, JP225।"
@@ -18975,6 +19076,10 @@ msgstr "कुंजी या पासवर्ड लिखें।"
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the name of the header or parameter, or the user name."
 msgstr "हेडर या पैरामीटर का नाम, या उपयोगकर्ता नाम लिखें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds of silence as a whole number."
+msgstr "खामोशी के सेकंड पूर्णांक में लिखें।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
@@ -19963,6 +20068,14 @@ msgstr "क्या सिंक होता है"
 msgid "What trading this order is expected to cost. The venue's own check replaces the estimate once it has run."
 msgstr "इस ऑर्डर पर होने वाला अनुमानित ट्रेडिंग खर्च। ट्रेडिंग प्लेटफ़ॉर्म की अपनी जाँच पूरी होने पर इस अनुमान की जगह उसका आँकड़ा दिखता है।"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was missed is asked for from the history."
+msgstr "छूटा हुआ डेटा इतिहास से माँगा जाता है।"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was sent meanwhile is missing: no history address is set."
+msgstr "इस बीच भेजा गया डेटा गायब है: इतिहास का पता सेट नहीं है।"
+
 #: src/ui/tradingview/mod.rs
 msgid "What will be added. Nothing of yours is replaced."
 msgstr "ये चीज़ें जोड़ी जाएँगी। आपकी कोई चीज़ बदली नहीं जाती।"
@@ -19998,6 +20111,14 @@ msgstr "जब आप सहायक से कोई बदलाव माँ
 #: src/ui/settings/snapshots.rs
 msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one on to share; only one is used at a time."
 msgstr "“लिंक कॉपी करें”, “नए टैब में खोलें” और “इमेज ट्वीट करें” से स्नैपशॉट कहाँ अपलोड हो। शेयर करने के लिए कोई एक चालू करें; एक समय में एक ही इस्तेमाल होता है।"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its rows"
+msgstr "संदेश में पंक्तियाँ कहाँ हैं"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its sequence number"
+msgstr "संदेश में क्रम संख्या कहाँ है"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Where the answer says what is next"
@@ -20145,6 +20266,10 @@ msgstr "सारे शून्य लिखें"
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
 msgstr "अपनी स्क्रिप्ट खुद लिखें"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {placeholder} in the message where the key goes."
+msgstr "संदेश में जहाँ कुंजी जानी है वहाँ {placeholder} लिखें।"
 
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Write, edit and organise scripts"
@@ -21849,6 +21974,10 @@ msgid_plural "{count} {tool} drawings can’t be brought over"
 msgstr[0] "{count} {tool} ड्रॉइंग लाई नहीं जा सकती"
 msgstr[1] "{count} {tool} ड्रॉइंग लाई नहीं जा सकतीं"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "{count}, the last {when}"
+msgstr "{count}, आखिरी {when}"
+
 #: src/model/labels.rs
 msgid "{count}-day candles"
 msgstr "{count} दिन की कैंडल"
@@ -22294,6 +22423,10 @@ msgstr "{name} गोपनीय लगता है। इसे हेडर 
 #: src/ui/settings/data_sources/words.rs
 msgid "{name} looks like a secret. Take it out of the address and set it under Sign-in."
 msgstr "{name} गोपनीय लगता है। इसे पते से हटाकर साइन-इन में भरें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in."
+msgstr "{name} कोई गोपनीय मान लगता है। उसकी जगह {placeholder} लिखें और कुंजी साइन-इन में सेट करें।"
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"

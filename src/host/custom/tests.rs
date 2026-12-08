@@ -70,7 +70,9 @@ fn a_key_stays_with_the_server_it_was_typed_for() {
         auth: crate::model::custom::AuthKind::Bearer,
         ..WebForm::default()
     };
-    let settings = form.settings().unwrap();
+    let Ok(Asked::Api(settings)) = form.settings() else {
+        panic!("the form is complete");
+    };
     let source = SourceDefinition {
         id: "web-host-test".to_owned(),
         name: "api.test".to_owned(),
@@ -92,12 +94,36 @@ fn a_key_stays_with_the_server_it_was_typed_for() {
     keep_secret(&source, &nothing).unwrap();
     let editing = Some(source.id.as_str());
     assert_eq!(
-        secret_for(&settings, &nothing, editing).as_deref(),
+        secret_for(settings.origin(), &nothing, editing).as_deref(),
         Some("k3y-k3y")
     );
 
     form.url = "https://elsewhere.test/x".to_owned();
     let moved = form.settings().unwrap();
-    assert_eq!(secret_for(&moved, &nothing, editing), None);
+    assert_eq!(secret_for(moved.origin(), &nothing, editing), None);
     assert!(ask(moved, &nothing, editing).is_err());
+}
+
+#[test]
+fn a_stream_is_listened_to_for_a_moment_to_propose_how_to_read_it() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut socket = tungstenite::accept(stream).unwrap();
+        let row = r#"{"time":1700000000,"price":5}"#;
+        socket.send(tungstenite::Message::text(row)).unwrap();
+        let _ = socket.close(None);
+        while socket.read().is_ok() {}
+    });
+    let form = WebForm {
+        url,
+        ..WebForm::for_stream()
+    };
+    let (connector, found) = ask(form.settings().unwrap(), &Secret::default(), None)
+        .unwrap()
+        .unwrap();
+    assert!(form.settings().unwrap().describes(&connector));
+    assert_eq!(found.columns, ["price", "time"]);
+    assert_eq!(found.mapping.unwrap().time, "time");
 }

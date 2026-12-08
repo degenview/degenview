@@ -19,6 +19,7 @@ pub fn auth(kind: AuthKind) -> &'static str {
         AuthKind::Header => tr!("Key in a header"),
         AuthKind::Query => tr!("Key in the address"),
         AuthKind::Basic => tr!("User and password"),
+        AuthKind::Message => tr!("Key in a message"),
     }
 }
 
@@ -34,9 +35,21 @@ pub fn pages(kind: PageKind) -> &'static str {
     }
 }
 
-pub fn web(problem: &WebProblem) -> String {
+pub fn web(problem: &WebProblem, stream: bool) -> String {
     match problem {
+        WebProblem::Request(RestError::Address) if stream => {
+            tr!("Type an address that starts with wss://.").to_owned()
+        }
+        WebProblem::Request(RestError::PlainHttp) if stream => {
+            tr!("This address is not encrypted. Use wss, or allow plain connections.").to_owned()
+        }
         WebProblem::Request(error) => rest(error),
+        WebProblem::History(error) => tr!("The history: {error}", error = rest(error)),
+        WebProblem::Silence => tr!("Type the seconds of silence as a whole number.").to_owned(),
+        WebProblem::SecretPlace => tr!(
+            "Write {placeholder} in the message where the key goes.",
+            placeholder = "{secret}"
+        ),
         WebProblem::Every => tr!("Check at most every 5 seconds: type a whole number.").to_owned(),
         WebProblem::From => tr!("Type the start as a date, such as 2024-01-31.").to_owned(),
         WebProblem::FirstPage => tr!("The first page must be a whole number.").to_owned(),
@@ -89,6 +102,12 @@ pub fn rest(error: &RestError) -> String {
         RestError::NotJson => {
             tr!("The answer is not JSON, which this kind of paging needs.").to_owned()
         }
+        RestError::SecretInMessage(name) => tr!(
+            "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in.",
+            name = name,
+            placeholder = "{secret}"
+        ),
+        RestError::MessageAuth => tr!("A key in a message is only for streams.").to_owned(),
     }
 }
 

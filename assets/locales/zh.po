@@ -71,6 +71,10 @@ msgstr "Tiingo 发送的K线将从本机删除。图表会重新下载其显示�
 msgid "The history could not be deleted: {error}"
 msgstr "无法删除历史数据：{error}"
 
+#: src/host/custom/mod.rs
+msgid "The history names its columns differently from the messages: it has no {column}."
+msgstr "历史数据的列名与消息不同：缺少 {column}。"
+
 #: src/host/settings/mod.rs
 msgid "The history was deleted, but its file could not be made smaller: {error}"
 msgstr "历史数据已删除，但无法缩小其文件：{error}"
@@ -419,6 +423,10 @@ msgstr "//@version=6 及其他 //@ 指令。"
 msgid "0  Bitcoin Season"
 msgstr "0  比特币季"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "0 waits for ever."
+msgstr "0 表示一直等待。"
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "0.01 for prices written in cents."
 msgstr "以分为单位的价格填 0.01。"
@@ -430,6 +438,10 @@ msgstr "1  文件"
 #: src/ui/settings/data_sources/sheet.rs
 msgid "1  Request"
 msgstr "1  请求"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Stream"
+msgstr "1  数据流"
 
 #: src/model/chart/replay.rs
 msgid "1 bar"
@@ -523,6 +535,14 @@ msgstr "20 周期均线，上下各加两倍标准差的通道。价格波动大
 msgid "A JSON Pointer into the answer."
 msgstr "指向响应内部的 JSON Pointer。"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. A jump in the number is a gap."
+msgstr "JSON Pointer。序号跳跃表示有缺口。"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. Empty where the message is the row."
+msgstr "JSON Pointer。消息本身就是一行时留空。"
+
 #: src/ui/drawing/content/sheet.rs
 msgid "A PNG or JPEG, scaled to fit and kept with your drawings"
 msgstr "PNG 或 JPEG，自动缩放适配，并与你的绘图一同保存"
@@ -538,6 +558,10 @@ msgstr "来自你的脚本文件夹的 Pine 策略。"
 #: src/ui/settings/network/mod.rs
 msgid "A SOCKS5 proxy; it looks up host names itself."
 msgstr "SOCKS5 代理，由它自行解析主机名。"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A WebSocket that sends JSON messages. Each is stored as it arrives."
+msgstr "发送 JSON 消息的 WebSocket。每条消息到达后即保存。"
 
 #: src/ui/chart/settings/style.rs
 msgid "A bar closes once its high-to-low span reaches this."
@@ -558,6 +582,10 @@ msgstr "绘图内保存的一份副本：之后图表的变化不会影响它。
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "A date, used for {placeholder} and time windows. Later reads start at the newest data."
 msgstr "日期，用于 {placeholder} 和时间窗口。之后的读取从最新数据开始。"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A date, used for {placeholder} until there is data."
+msgstr "一个日期，在有数据之前用于 {placeholder}。"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
@@ -598,6 +626,10 @@ msgstr "分形是指其最高价（或最低价）高于（或低于）两侧相
 #: src/ui/alert/editor.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "百分比提醒需要最新的当前价格。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "A key in a message is only for streams."
+msgstr "只有数据流可以在消息中放密钥。"
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -953,8 +985,8 @@ msgid "Add Webhook"
 msgstr "添加 Webhook"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a CSV or JSON file, or a web API, and chart it like any market."
-msgstr "添加 CSV 或 JSON 文件，或网络 API，像任何市场一样绘图。"
+msgid "Add a CSV or JSON file, a web API or a stream, and chart it like any market."
+msgstr "添加 CSV 或 JSON 文件、Web API 或数据流，像任何市场一样绘制图表。"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Add a Pine script that calls the log functions and its messages appear here."
@@ -992,6 +1024,10 @@ msgstr "添加备注（可选）"
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
 msgstr "添加股票、加密货币或预测市场项目，在这里关注。"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a stream…"
+msgstr "添加数据流…"
 
 #: src/ui/portfolio/tab/bar.rs
 msgid "Add a transaction"
@@ -1449,6 +1485,10 @@ msgstr "允许"
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
 msgstr "允许一次"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Allow plain connections"
+msgstr "允许未加密连接"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain http"
@@ -2010,6 +2050,10 @@ msgstr "卖价 {price}"
 #: src/ui/market_flow/book/ladder.rs
 msgid "Ask {size} ({worth})"
 msgstr "卖价挂单 {size}（{worth}）"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Asked when connecting and after a gap. May use {placeholders}. It must name its columns as the messages do."
+msgstr "连接时和出现缺口后请求。可使用 {placeholders}。列名必须与消息一致。"
 
 #: src/ui/broker/panel.rs
 msgid "Asking the broker to cancel…"
@@ -7440,6 +7484,10 @@ msgstr "历史回放，{state}"
 msgid "History"
 msgstr "历史"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "History address"
+msgstr "历史数据地址"
+
 #: src/ui/portfolio/charts.rs
 msgid "History builds from transaction dates and available market candles."
 msgstr "历史根据交易日期和可用的市场K线生成。"
@@ -7947,6 +7995,10 @@ msgstr "界面语言"
 msgid "Intermediate"
 msgstr "中级"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Interruptions"
+msgstr "中断次数"
+
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
 msgstr "周期"
@@ -8194,6 +8246,10 @@ msgstr "来自环境变量的密钥"
 #: src/ui/settings/data_sources/words.rs
 msgid "Key in a header"
 msgstr "密钥放在请求头"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in a message"
+msgstr "密钥放在消息中"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Key in the address"
@@ -9330,6 +9386,10 @@ msgid "Messages the script writes in realtime are not kept while logging is off.
 msgstr "日志停用期间，脚本在实时行情中写出的消息不会保留。"
 
 #: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send once connected, one a line"
+msgstr "连接后发送的消息，每行一条"
+
+#: src/ui/settings/data_sources/sheet/request.rs
 msgid "Method"
 msgstr "方法"
 
@@ -10043,6 +10103,14 @@ msgstr "暂无成本基础"
 #: src/ui/webhook/editor.rs
 msgid "No custom headers yet."
 msgstr "还没有自定义请求头。"
+
+#: src/host/custom/mod.rs
+msgid "No data arrived in 10 seconds."
+msgstr "10 秒内没有收到数据。"
+
+#: src/host/custom/mod.rs
+msgid "No data arrived. The server's last message: {message}"
+msgstr "没有收到数据。服务器的最后一条消息：{message}"
 
 #: src/service/provider_message.rs
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
@@ -12515,6 +12583,14 @@ msgstr "最近使用的颜色 {hex}"
 msgid "Recession"
 msgstr "衰退"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Reconnect"
+msgstr "重新连接"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reconnect after seconds of silence"
+msgstr "静默多少秒后重连"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "重新连接中"
@@ -13731,6 +13807,10 @@ msgstr "保存或复制图片不会上传任何内容。分享会把图片上传
 msgid "Saving reads the file again from scratch: what was imported before is replaced."
 msgstr "保存后将从头重新读取文件：之前导入的数据会被替换。"
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Saving starts over: what was received before is removed."
+msgstr "保存后重新开始：之前接收的数据将被删除。"
+
 #: src/ui/settings/brokers.rs
 msgid "Saving the key…"
 msgstr "正在保存密钥…"
@@ -14925,8 +15005,8 @@ msgid "Start of the file"
 msgstr "文件开头"
 
 #: src/ui/settings/data_sources/detail.rs
-msgid "Start of the last answer"
-msgstr "最近一次响应的开头"
+msgid "Start of what arrived last"
+msgstr "最近收到内容的开头"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Start over"
@@ -15523,6 +15603,10 @@ msgstr "测试消息"
 msgid "Test request"
 msgstr "测试请求"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Test stream"
+msgstr "测试数据流"
+
 #: src/ui/webhook/settings.rs
 msgid "Testing…"
 msgstr "正在测试…"
@@ -16086,6 +16170,11 @@ msgstr "最近 N 根K线的最高价和最低价。"
 msgid "The highlighted row of the suggestion list."
 msgstr "建议列表中高亮的行。"
 
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/words.rs
+msgid "The history: {error}"
+msgstr "历史数据：{error}"
+
 #: src/model/portfolio/card.rs
 msgid "The holdings that gained the most over a range"
 msgstr "区间内涨幅最大的持仓"
@@ -16215,6 +16304,10 @@ msgstr "尚未读取市场规则。"
 #: src/model/editor_theme/roles.rs
 msgid "The match the find bar is on."
 msgstr "查找栏当前所在的匹配项。"
+
+#: src/host/custom/mod.rs
+msgid "The messages hold no rows that can be read: {error}"
+msgstr "消息中没有可读取的行：{error}"
 
 #: src/pine_studio/ai/mod.rs
 msgid "The model list stopped unexpectedly."
@@ -16785,6 +16878,10 @@ msgstr "本机的数据（{data}）将被上传，供你的其他 Mac 使用。"
 #: src/ui/settings/data_sources/words.rs
 msgid "This address is not encrypted. Use https, or allow plain http."
 msgstr "此网址未加密。请使用 https，或允许 http。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "This address is not encrypted. Use wss, or allow plain connections."
+msgstr "此地址未加密。请使用 wss，或允许未加密连接。"
 
 #: src/ui/alert/center.rs
 msgid "This alert came from another Mac and is switched off on this one, so it notifies from one Mac only. Choose Watch on This Mac to turn it on here too."
@@ -17551,6 +17648,10 @@ msgid "Type the name of the header or parameter, or the user name."
 msgstr "请输入请求头或参数名称，或用户名。"
 
 #: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds of silence as a whole number."
+msgstr "请用整数填写静默秒数。"
+
+#: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
 msgstr "请用日期填写起点，例如 2024-01-31。"
 
@@ -17578,6 +17679,10 @@ msgstr "搜索指数"
 #: src/ui/settings/data_sources/words.rs
 msgid "Type a web address that starts with https://."
 msgstr "请输入以 https:// 开头的网址。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type an address that starts with wss://."
+msgstr "请输入以 wss:// 开头的地址。"
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type an index name or ticker: US500, DE30, JP225."
@@ -18545,6 +18650,14 @@ msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn 
 msgstr "“复制链接”“在新标签页中打开”和“发推文图片”上传快照的位置。开启一个即可分享；同一时间只使用一个。"
 
 #: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its rows"
+msgstr "数据行在消息中的位置"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its sequence number"
+msgstr "序号在消息中的位置"
+
+#: src/ui/settings/data_sources/sheet/request.rs
 msgid "Where the answer says what is next"
 msgstr "响应中指示下一页的位置"
 
@@ -18670,6 +18783,10 @@ msgstr "完整写出零"
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
 msgstr "编写你自己的脚本"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {placeholder} in the message where the key goes."
+msgstr "请在消息中放密钥的位置写上 {placeholder}。"
 
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Write, edit and organise scripts"
@@ -20043,6 +20160,10 @@ msgid "{count} yr. ago"
 msgid_plural "{count} yr. ago"
 msgstr[0] "{count} 年前"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "{count}, the last {when}"
+msgstr "{count} 次，最近一次 {when}"
+
 #: src/model/market/timeframe/mod.rs
 msgid "{count}-day candles"
 msgstr "{count} 天K线"
@@ -20469,6 +20590,10 @@ msgstr "{name} 看起来是密钥。请在“登录方式”中设置，而不�
 #: src/ui/settings/data_sources/words.rs
 msgid "{name} looks like a secret. Take it out of the address and set it under Sign-in."
 msgstr "{name} 看起来是密钥。请从网址中删除，并在“登录方式”中设置。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in."
+msgstr "{name} 看起来是密钥。请在原处写 {placeholder}，并在“登录”中设置密钥。"
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"
@@ -21949,6 +22074,14 @@ msgstr "无法读取 TradingView 的数据：{error}"
 
 msgid "Use Market"
 msgstr "使用此市场"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was missed is asked for from the history."
+msgstr "缺失的数据会向历史接口请求。"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was sent meanwhile is missing: no history address is set."
+msgstr "期间发送的数据已缺失：未设置历史数据地址。"
 
 msgid "What will be added. Nothing of yours is replaced."
 msgstr "将要添加的内容。不会替换您的任何数据。"

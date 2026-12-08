@@ -17,4 +17,5 @@ pub mod ingest;
 pub mod mapping;
 pub mod rest;
 pub mod source;
+pub mod stream;
 pub mod time;

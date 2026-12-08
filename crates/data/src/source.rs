@@ -4,6 +4,7 @@
 use crate::decode::Format;
 use crate::mapping::Mapping;
 use crate::rest::RestSettings;
+use crate::stream::StreamSettings;
 use degenview_data_core::{SymbolCode, SymbolDefinition};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -26,18 +27,27 @@ pub enum Connector {
         request: RestSettings,
         format: Format,
     },
+    /// A WebSocket, listened to. Its messages arrive as JSON Lines.
+    Stream {
+        stream: StreamSettings,
+        format: Format,
+    },
 }
 
 impl Connector {
     pub fn format(&self) -> &Format {
         match self {
-            Self::File { format, .. } | Self::Rest { format, .. } => format,
+            Self::File { format, .. } | Self::Rest { format, .. } | Self::Stream { format, .. } => {
+                format
+            }
         }
     }
 
     pub fn set_format(&mut self, next: Format) {
         match self {
-            Self::File { format, .. } | Self::Rest { format, .. } => *format = next,
+            Self::File { format, .. } | Self::Rest { format, .. } | Self::Stream { format, .. } => {
+                *format = next
+            }
         }
     }
 
@@ -45,7 +55,7 @@ impl Connector {
     pub fn follows(&self) -> bool {
         match self {
             Self::File { watch, .. } => *watch,
-            Self::Rest { .. } => true,
+            Self::Rest { .. } | Self::Stream { .. } => true,
         }
     }
 
@@ -53,7 +63,8 @@ impl Connector {
     pub fn place(&self) -> &str {
         match self {
             Self::File { path, .. } => path,
-            Self::Rest { request, .. } => request.url.split('?').next().unwrap_or_default(),
+            Self::Rest { request, .. } => without_query(&request.url),
+            Self::Stream { stream, .. } => without_query(&stream.url),
         }
     }
 
@@ -80,9 +91,37 @@ impl Connector {
                     || request.body != other_request.body
                     || format != other_format
             }
+            (
+                Self::Stream { stream, .. },
+                Self::Stream {
+                    stream: other_stream,
+                    ..
+                },
+            ) => stream.url != other_stream.url || stream.rows != other_stream.rows,
             _ => true,
         }
     }
+
+    /// The server a source's secret is for, where it takes one.
+    pub fn secret_origin(&self) -> Option<String> {
+        match self {
+            Self::File { .. } => None,
+            Self::Rest { request, .. } => request
+                .auth
+                .needs_secret()
+                .then(|| request.origin())
+                .flatten(),
+            Self::Stream { stream, .. } => stream
+                .auth
+                .needs_secret()
+                .then(|| stream.origin())
+                .flatten(),
+        }
+    }
+}
+
+fn without_query(address: &str) -> &str {
+    address.split('?').next().unwrap_or_default()
 }
 
 fn enabled() -> bool {
@@ -126,6 +165,9 @@ pub struct Setup {
     /// For a web API: what is asked. An address is not of one computer; its secret is not here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request: Option<RestSettings>,
+    /// For a stream: what is connected to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream: Option<StreamSettings>,
     pub mapping: Mapping,
     #[serde(default)]
     pub aliases: BTreeMap<String, SymbolCode>,
@@ -139,8 +181,12 @@ impl Setup {
             format: source.connector.format().clone(),
             watch: source.connector.follows(),
             request: match &source.connector {
-                Connector::File { .. } => None,
                 Connector::Rest { request, .. } => Some(request.clone()),
+                Connector::File { .. } | Connector::Stream { .. } => None,
+            },
+            stream: match &source.connector {
+                Connector::Stream { stream, .. } => Some(stream.clone()),
+                Connector::File { .. } | Connector::Rest { .. } => None,
             },
             mapping: source.mapping.clone(),
             aliases: source.aliases.clone(),

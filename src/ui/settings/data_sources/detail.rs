@@ -97,6 +97,25 @@ fn overview(ui: &mut egui::Ui, detail: &DetailInput) {
             tr!("Revised later"),
             &detail.inspection.revised.to_string(),
         );
+        if let Some((count, last)) = detail.gaps {
+            value(
+                ui,
+                tr!("Interruptions"),
+                &tr!(
+                    "{count}, the last {when}",
+                    count = count,
+                    when = time_text::relative_time(detail.now_ms, last)
+                ),
+            );
+            note(
+                ui,
+                if detail.history {
+                    tr!("What was missed is asked for from the history.")
+                } else {
+                    tr!("What was sent meanwhile is missing: no history address is set.")
+                },
+            );
+        }
         if detail.count > detail.examined as u64 {
             note(
                 ui,
@@ -250,7 +269,7 @@ fn start(ui: &mut egui::Ui, detail: &DetailInput) {
         return;
     }
     let title = if detail.web {
-        tr!("Start of the last answer")
+        tr!("Start of what arrived last")
     } else {
         tr!("Start of the file")
     };

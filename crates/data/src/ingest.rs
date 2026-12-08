@@ -4,11 +4,13 @@
 use crate::decode::{DecodeError, Decoder, Format, Record};
 use crate::mapping::{Converter, Mapping, MappingError, RowError};
 use degenview_data_core::{DataKind, Observation, SymbolCode, SymbolDefinition};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;
 
 /// Observations of one series handed over at a time.
 const BATCH: usize = 5_000;
+/// How many times a reading that never ends tells rows apart in.
+const TIMES_REMEMBERED: usize = 10_000;
 /// Refused rows described; the rest are only counted.
 const ERRORS_KEPT: usize = 100;
 const NAMES_KEPT: usize = 50;
@@ -46,7 +48,7 @@ struct Route {
     converter: Converter,
     batch: Vec<Observation>,
     /// How many rows each time has had, where rows of one time are different observations.
-    times: Option<HashMap<i64, u32>>,
+    times: Option<BTreeMap<i64, u32>>,
 }
 
 pub struct Ingest {
@@ -58,6 +60,8 @@ pub struct Ingest {
     report: Report,
     /// The earliest and latest times accepted in the document being read.
     document: Span,
+    /// How many times are remembered to tell rows of one time apart.
+    remembered: usize,
 }
 
 /// The earliest and latest times of some rows; `None` where there were none.
@@ -92,7 +96,7 @@ impl Ingest {
                     code: definition.code.clone(),
                     converter: Converter::new(definition, mapping)?,
                     batch: Vec::new(),
-                    times: many_per_time.then(HashMap::new),
+                    times: many_per_time.then(BTreeMap::new),
                 })
             })
             .collect::<Result<_, MappingError>>()?;
@@ -104,7 +108,15 @@ impl Ingest {
             by_symbol: mapping.symbol.is_some(),
             report: Report::default(),
             document: None,
+            remembered: usize::MAX,
         })
+    }
+
+    /// For data that never ends: only the newest times are remembered, so that memory does not
+    /// grow with the time listened. Rows of a time older than those count as the first of it.
+    pub fn endless(mut self) -> Self {
+        self.remembered = TIMES_REMEMBERED;
+        self
     }
 
     pub fn report(&self) -> &Report {
@@ -126,9 +138,11 @@ impl Ingest {
             by_symbol,
             report,
             document,
+            remembered,
         } = self;
         decoder.push(bytes, |record| {
             let taken = take(routes, aliases, *by_symbol, report, &record, now_ms);
+            trim_times(routes, *remembered);
             widen(document, taken);
         })?;
         Ok(self.hand_over(BATCH, sink))
@@ -162,9 +176,11 @@ impl Ingest {
             by_symbol,
             report,
             document,
+            remembered,
         } = self;
         decoder.finish(|record| {
             let taken = take(routes, aliases, *by_symbol, report, &record, now_ms);
+            trim_times(routes, *remembered);
             widen(document, taken);
         })?;
         Ok(self.hand_over(1, sink))
@@ -184,6 +200,14 @@ impl Ingest {
             }
         }
         Ok(())
+    }
+}
+
+fn trim_times(routes: &mut [Route], remembered: usize) {
+    for times in routes.iter_mut().filter_map(|route| route.times.as_mut()) {
+        while times.len() > remembered {
+            times.pop_first();
+        }
     }
 }
 

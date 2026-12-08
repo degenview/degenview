@@ -56,7 +56,7 @@ msgstr ""
 msgid "% of value"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "%Y year, %m month, %d day, %H hour, %M minute, %S second"
 msgstr ""
 
@@ -176,16 +176,24 @@ msgstr ""
 msgid "0  Bitcoin Season"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "0 waits for ever."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "0.01 for prices written in cents."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "1  File"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "1  Request"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Stream"
 msgstr ""
 
 #: src/model/chart/replay.rs
@@ -212,7 +220,7 @@ msgstr ""
 msgid "180 days"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "2  Columns"
 msgstr ""
 
@@ -229,7 +237,7 @@ msgstr ""
 msgid "24h volume"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "3  Symbols"
 msgstr ""
 
@@ -289,6 +297,14 @@ msgstr ""
 msgid "A JSON Pointer into the answer."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. A jump in the number is a gap."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. Empty where the message is the row."
+msgstr ""
+
 #: src/ui/drawing/content/sheet.rs
 msgid "A PNG or JPEG, scaled to fit and kept with your drawings"
 msgstr ""
@@ -307,6 +323,10 @@ msgstr ""
 
 #: src/ui/settings/network/mod.rs
 msgid "A SOCKS5 proxy; it looks up host names itself."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A WebSocket that sends JSON messages. Each is stored as it arrives."
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -335,6 +355,10 @@ msgstr ""
 msgid ""
 "A date, used for {placeholder} and time windows. Later reads start at the "
 "newest data."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A date, used for {placeholder} until there is data."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -393,6 +417,10 @@ msgstr ""
 
 #: src/ui/alert/editor.rs
 msgid "A fresh current price is required for percentage alerts."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "A key in a message is only for streams."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -758,7 +786,7 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/drawing/content/sheet.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Add"
 msgstr ""
@@ -811,7 +839,8 @@ msgid "Add Webhook"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a CSV or JSON file, or a web API, and chart it like any market."
+msgid ""
+"Add a CSV or JSON file, a web API or a stream, and chart it like any market."
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -831,7 +860,7 @@ msgstr ""
 msgid "Add a copy of this transaction, then adjust it."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Add a data source"
 msgstr ""
 
@@ -851,6 +880,10 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a stream…"
 msgstr ""
 
 #: src/ui/portfolio/tab/bar.rs
@@ -1176,7 +1209,7 @@ msgstr ""
 msgid "Adjustment"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Advanced options"
 msgstr ""
 
@@ -1371,6 +1404,10 @@ msgstr ""
 
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Allow plain connections"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -1714,7 +1751,7 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Appears as CUSTOM:{code}. It cannot be changed later."
 msgstr ""
 
@@ -2006,6 +2043,12 @@ msgstr ""
 msgid "Ask {size} ({worth})"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"Asked when connecting and after a gap. May use {placeholders}. It must name "
+"its columns as the messages do."
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Asking the broker to cancel…"
 msgstr ""
@@ -2189,7 +2232,7 @@ msgid "BUY"
 msgstr ""
 
 #: src/ui/broker/panel.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/setup/mod.rs
 #: src/ui/trade/order_sheet/review.rs
 #: src/ui/tradingview/preview/mod.rs
@@ -2831,7 +2874,7 @@ msgstr ""
 msgid "COMPARED SYMBOLS"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid ""
 "CSV, JSON and JSON Lines files. The file stays where it is and is only read."
 msgstr ""
@@ -2929,7 +2972,7 @@ msgstr ""
 #: src/ui/portfolio/transaction_editor.rs
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 #: src/ui/settings/pine_studio/mod.rs
@@ -3135,7 +3178,7 @@ msgid "Cash from operating activities"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Category"
 msgstr ""
 
@@ -3580,7 +3623,7 @@ msgid "Choose at least one column of numbers."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Choose file…"
 msgstr ""
 
@@ -4085,7 +4128,7 @@ msgstr ""
 msgid "Colour {hex}"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Column naming the series"
 msgstr ""
 
@@ -4093,7 +4136,7 @@ msgstr ""
 msgid "Columns"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Columns to import. The first is what a chart shows."
 msgstr ""
 
@@ -4362,7 +4405,7 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/toolbar.rs
 #: src/ui/portfolio/tab/mod.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/setup/mod.rs
 msgid "Continue"
 msgstr ""
@@ -5142,7 +5185,7 @@ msgstr ""
 
 #: src/ui/alert/editor.rs
 #: src/ui/paper/account_sheet.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Currency"
 msgstr ""
 
@@ -5366,7 +5409,7 @@ msgstr ""
 msgid "Days it happened"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Days start at midnight in"
 msgstr ""
 
@@ -5382,12 +5425,12 @@ msgstr ""
 msgid "Debugger"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Decimal comma"
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Decimal places"
 msgstr ""
 
@@ -5786,7 +5829,7 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 #: src/ui/fundamentals/financials/filings.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/webhook/editor.rs
 msgid "Description"
 msgstr ""
@@ -6526,7 +6569,7 @@ msgstr ""
 msgid "Edit text"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Edit the data source"
 msgstr ""
 
@@ -7705,7 +7748,7 @@ msgstr ""
 msgid "Focus a market chart: an order is for the chart's market."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Follow changes to the file"
 msgstr ""
 
@@ -7762,15 +7805,15 @@ msgid ""
 " it does not set uses your own editor setting."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For figures released late. Charts and backtests see them only from then."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For values that are money, such as USD."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For values that are not money, such as % or BTC."
 msgstr ""
 
@@ -8300,7 +8343,7 @@ msgstr ""
 msgid "Hide Watchlists"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Hide advanced options"
 msgstr ""
 
@@ -8480,6 +8523,10 @@ msgstr ""
 
 #: src/ui/portfolio/charts.rs
 msgid "History Unavailable"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "History address"
 msgstr ""
 
 #: src/ui/portfolio/charts.rs
@@ -9120,6 +9167,10 @@ msgstr ""
 msgid "Intermediate"
 msgstr ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Interruptions"
+msgstr ""
+
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
 msgstr ""
@@ -9268,7 +9319,7 @@ msgstr ""
 msgid "Keep Local Only"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Keep data for (days)"
 msgstr ""
 
@@ -9402,6 +9453,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Key in a header"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in a message"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -9662,7 +9717,7 @@ msgid ""
 "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Leave empty to decide by the size of each value."
 msgstr ""
 
@@ -9711,7 +9766,7 @@ msgstr ""
 msgid "Left shoulder"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Length of one candle"
 msgstr ""
 
@@ -10725,6 +10780,10 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send once connected, one a line"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
 msgid "Method"
 msgstr ""
 
@@ -10998,7 +11057,7 @@ msgstr ""
 msgid "Moving the picture is not available for several charts"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Multiply prices by"
 msgstr ""
 
@@ -11048,7 +11107,7 @@ msgstr ""
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/properties/content.rs
 #: src/ui/portfolio/sheets.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 #: src/ui/watchlist/sidebar/modals.rs
 #: src/ui/webhook/editor.rs
@@ -11269,7 +11328,7 @@ msgstr ""
 msgid "New column"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "New data expected every (minutes)"
 msgstr ""
 
@@ -11532,6 +11591,14 @@ msgstr ""
 
 #: src/ui/webhook/editor.rs
 msgid "No custom headers yet."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "No data arrived in 10 seconds."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "No data arrived. The server's last message: {message}"
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -11885,7 +11952,7 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 #: src/ui/paper/account_sheet.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "None"
@@ -12420,7 +12487,7 @@ msgstr ""
 msgid "Older and newer half"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Older data is removed. Leave empty to keep everything."
 msgstr ""
 
@@ -12835,7 +12902,7 @@ msgstr ""
 msgid "Or drop a picture on the chart"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Or type its path"
 msgstr ""
 
@@ -13220,7 +13287,7 @@ msgstr[1] ""
 msgid "Path"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Pattern"
 msgstr ""
 
@@ -14157,11 +14224,11 @@ msgstr ""
 msgid "Public API mode"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Publication time column"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Published days after the date"
 msgstr ""
 
@@ -14340,7 +14407,7 @@ msgstr ""
 msgid "Read only"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Read the file"
 msgstr ""
 
@@ -14479,6 +14546,14 @@ msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Recession"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Reconnect"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reconnect after seconds of silence"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -15546,7 +15621,7 @@ msgid "Row size"
 msgstr ""
 
 #: src/ui/settings/data_sources/detail.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Row {number}: {error}"
 msgstr ""
 
@@ -15678,7 +15753,7 @@ msgstr ""
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
 msgid "Save"
 msgstr ""
@@ -15850,7 +15925,7 @@ msgstr ""
 msgid "Saving adds a second one that fires at the same time."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Saving asks for everything again: what was received before is replaced."
 msgstr ""
 
@@ -15865,10 +15940,14 @@ msgid ""
 "each. A host's Test button sends a one-pixel image to check the settings."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid ""
 "Saving reads the file again from scratch: what was imported before is "
 "replaced."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Saving starts over: what was received before is removed."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -17019,7 +17098,7 @@ msgstr ""
 msgid "Small sample"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Smallest price step"
 msgstr ""
 
@@ -17260,7 +17339,7 @@ msgid "Start of the file"
 msgstr ""
 
 #: src/ui/settings/data_sources/detail.rs
-msgid "Start of the last answer"
+msgid "Start of what arrived last"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -17676,7 +17755,7 @@ msgstr ""
 #: src/ui/chart/symbol_picker/results.rs
 #: src/ui/paper/tables.rs
 #: src/ui/settings/data_sources/detail.rs
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/watchlist/rows.rs
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Symbol"
@@ -17916,6 +17995,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Test request"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Test stream"
 msgstr ""
 
 #: src/ui/webhook/settings.rs
@@ -18402,7 +18485,8 @@ msgstr ""
 msgid "The colors of the code, the gutter and the editor around them."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
+#: src/ui/settings/data_sources/sheet/request.rs
 msgid "The columns and symbols come from the saved setup."
 msgstr ""
 
@@ -18453,7 +18537,7 @@ msgstr ""
 msgid "The current total as one big number"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "The data is"
 msgstr ""
 
@@ -18598,8 +18682,19 @@ msgstr ""
 msgid "The history could not be deleted: {error}"
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid ""
+"The history names its columns differently from the messages: it has no "
+"{column}."
+msgstr ""
+
 #: src/host/settings/mod.rs
 msgid "The history was deleted, but its file could not be made smaller: {error}"
+msgstr ""
+
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/words.rs
+msgid "The history: {error}"
 msgstr ""
 
 #: src/model/portfolio/card.rs
@@ -18736,6 +18831,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The match the find bar is on."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The messages hold no rows that can be read: {error}"
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
@@ -19058,7 +19157,7 @@ msgstr ""
 msgid "The series column must name between 1 and 100 series."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "The series is marked stale when updates stop. Leave empty for none."
 msgstr ""
 
@@ -19330,7 +19429,7 @@ msgstr ""
 msgid "These Transactions Can't Be Valued"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid ""
 "These dates also read day first. Month first was assumed: check the preview."
 msgstr ""
@@ -19402,6 +19501,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "This address is not encrypted. Use https, or allow plain http."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "This address is not encrypted. Use wss, or allow plain connections."
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -19820,7 +19923,7 @@ msgstr ""
 msgid "Time (UTC)"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Time column"
 msgstr ""
 
@@ -19865,7 +19968,7 @@ msgstr ""
 msgid "Time zone"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Time zone of the data"
 msgstr ""
 
@@ -19889,7 +19992,7 @@ msgstr ""
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Times are when candles closed"
 msgstr ""
 
@@ -20054,7 +20157,7 @@ msgstr ""
 msgid "Tracking Since"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Trade id column"
 msgstr ""
 
@@ -20097,7 +20200,7 @@ msgstr ""
 msgid "Trading fee ({percent}%)"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Trading hours"
 msgstr ""
 
@@ -20341,6 +20444,10 @@ msgstr ""
 msgid "Type a web address that starts with https://."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Type an address that starts with wss://."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type an index name or ticker: US500, DE30, JP225."
 msgstr ""
@@ -20356,6 +20463,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the name of the header or parameter, or the user name."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds of silence as a whole number."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -20431,7 +20542,7 @@ msgstr ""
 msgid "Undo ({shortcut})"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Unit"
 msgstr ""
 
@@ -20676,8 +20787,8 @@ msgstr ""
 msgid "Use YYYY-MM-DD HH:MM."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/data_sources/sheet/request.rs
-#: src/ui/settings/data_sources/sheet.rs
 msgid "Use a saved setup…"
 msgstr ""
 
@@ -20764,7 +20875,7 @@ msgstr ""
 msgid "Used for rising and falling prices."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Used for times that name no zone of their own."
 msgstr ""
 
@@ -21399,6 +21510,14 @@ msgid ""
 "the estimate once it has run."
 msgstr ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was missed is asked for from the history."
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was sent meanwhile is missing: no history address is set."
+msgstr ""
+
 #: src/ui/tradingview/mod.rs
 msgid "What will be added. Nothing of yours is replaced."
 msgstr ""
@@ -21438,6 +21557,14 @@ msgstr ""
 msgid ""
 "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one "
 "on to share; only one is used at a time."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its rows"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its sequence number"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -21608,6 +21735,10 @@ msgstr ""
 msgid "Write your own scripts"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {placeholder} in the message where the key goes."
+msgstr ""
+
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Write, edit and organise scripts"
 msgstr ""
@@ -21622,7 +21753,7 @@ msgstr[1] ""
 msgid "Writing up the plan"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Written as"
 msgstr ""
 
@@ -22686,7 +22817,7 @@ msgid_plural "{count} closed trades"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "{count} column"
 msgid_plural "{count} columns"
 msgstr[0] ""
@@ -23412,6 +23543,10 @@ msgid_plural "{count} {tool} drawings can’t be brought over"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "{count}, the last {when}"
+msgstr ""
+
 #: src/model/labels.rs
 msgid "{count}-day candles"
 msgstr ""
@@ -23592,7 +23727,7 @@ msgstr ""
 msgid "{from}–{to} of {total}"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "{good} of {total} sample rows read"
 msgstr ""
 
@@ -23844,7 +23979,7 @@ msgstr ""
 msgid "{name} has no setting called {key}."
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "{name} in the data"
 msgstr ""
 
@@ -23864,6 +23999,12 @@ msgstr ""
 msgid ""
 "{name} looks like a secret. Take it out of the address and set it under "
 "Sign-in."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"{name} looks like a secret. Write {placeholder} in its place and set the key "
+"under Sign-in."
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs

@@ -161,6 +161,36 @@ shares with its alert service. They are never in the database, a setup file or a
 Certificates are checked as everywhere in the app. The proxy setting applies. A request that comes
 from a setup file is never sent on loading it, and does not bring "Allow plain http" with it.
 
+## Streams
+
+`degenview_data::stream` says how to connect, what to send and what a message holds;
+`service::custom::stream` keeps the connection. One thread per source reads the socket and writes,
+every 250 ms at most, so a slow disk slows the reading instead of filling memory.
+
+- **Messages.** Text messages of JSON, up to 4 MiB. The row or rows are at a JSON Pointer (the
+  message itself by default), as an object, an array of values or a list of either. Anything else,
+  and an object without the time column, is a greeting or an acknowledgement and is passed over.
+  Binary messages are not read.
+- **Gaps.** Every reconnect, and every jump of the sequence number where one is named, is a gap.
+  The inspector counts them since the app started.
+- **History.** An optional web request, with all of the rules above, asked when connecting and
+  after each gap, on a thread of its own so that listening goes on. It is read with the stream's
+  mapping, so it must name its columns alike. While no gap is open the stream moves the checkpoint
+  along, so `{since}` asks only for what is missing. Without a history, what was sent while there
+  was no connection is lost.
+- **Reconnecting.** At once at first, then doubling to a minute; after a connection that brought
+  data, short again. A refused sign-in is not tried again until "Reconnect" or a save. A
+  connection silent for the set seconds (60) is made again.
+- **Secrets** are kept and guarded as for web APIs. They go in the handshake (bearer, header,
+  query, Basic) or in a message where it says `{secret}`. WSS is required beyond this computer
+  unless allowed, redirects are not followed, and what the server sends has the secret removed
+  before it is stored or shown. The history is signed only on the stream's own server.
+- **Not seen.** Server heartbeats are answered; a server that wants the client to send its own
+  heartbeat messages is not served. Trades without an id that a server repeats after reconnecting
+  are stored twice.
+
+The alert service connects to a stream that feeds an enabled alert, as it asks a web API.
+
 ## Live updates
 
 Every write goes through `service::custom::changes`, which counts per series any change and, apart,

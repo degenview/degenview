@@ -3,7 +3,7 @@
 
 use super::{finished, on_thread};
 use crate::service::custom::import::{self, Imported};
-use crate::service::custom::{library, supervisor};
+use crate::service::custom::{Gaps, library, supervisor};
 use crate::ui::settings::data_sources::{DetailInput, DetailView, LISTED, SourceRow};
 use degenview_data::source::Connector;
 use degenview_data_core::{ObservationStore, Range, SymbolDefinition, inspect};
@@ -26,6 +26,7 @@ struct Key {
     view: DetailView,
     revision: u64,
     last_import: Option<Imported>,
+    gaps: Option<Gaps>,
 }
 
 #[derive(Default)]
@@ -51,15 +52,17 @@ impl Loader {
         let index = view.series.min(row.series.len().checked_sub(1)?);
         let definition = &row.series[index];
         let observations = library().observations().ok()?;
+        let standing = supervisor().standing(&view.id);
         let key = Key {
             view: view.clone(),
             revision: observations.revision(&definition.code).unwrap_or(0),
-            last_import: supervisor().standing(&view.id).last_import,
+            last_import: standing.last_import,
+            gaps: standing.gaps,
         };
         if self.loading.is_none() && self.loaded.as_ref().is_none_or(|(held, _)| *held != key) {
             let file = match &row.source.connector {
                 Connector::File { path, .. } => Some(PathBuf::from(path)),
-                Connector::Rest { .. } => None,
+                Connector::Rest { .. } | Connector::Stream { .. } => None,
             };
             let request = Request {
                 key,
@@ -71,6 +74,10 @@ impl Loader {
                     .collect(),
                 definition: definition.clone(),
                 file,
+                history: matches!(
+                    &row.source.connector,
+                    Connector::Stream { stream, .. } if stream.backfill.is_some()
+                ),
             };
             self.loading = on_thread(ctx, "data-inspect", move || request.load(&observations)).ok();
         }
@@ -87,8 +94,10 @@ struct Request {
     name: String,
     codes: Vec<String>,
     definition: SymbolDefinition,
-    /// The source's file; a web API's source has none.
+    /// The source's file; a web API's or a stream's source has none.
     file: Option<PathBuf>,
+    /// A stream with a history to ask for.
+    history: bool,
 }
 
 impl Request {
@@ -132,6 +141,8 @@ impl Request {
                 .map(|report| report.unknown_symbols.iter().cloned().collect())
                 .unwrap_or_default(),
             web: self.file.is_none(),
+            gaps: self.key.gaps.map(|gaps| (gaps.count, gaps.last_ms)),
+            history: self.history,
             start: match &self.file {
                 Some(path) => file_start(path),
                 None => self

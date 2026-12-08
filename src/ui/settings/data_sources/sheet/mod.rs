@@ -63,6 +63,14 @@ impl Sheet {
         }
     }
 
+    /// A sheet that adds a stream.
+    pub fn stream() -> Self {
+        Self {
+            web: Some(WebForm::for_stream()),
+            ..Self::default()
+        }
+    }
+
     /// A sheet that reads the file at `path` the way `from` says.
     pub fn reusing(from: From, path: String) -> Self {
         Self {
@@ -87,12 +95,11 @@ impl Sheet {
         let Some(draft) = &self.draft else {
             return false;
         };
-        match (&self.web, &draft.connector) {
-            (None, _) => true,
-            (Some(form), Connector::Rest { request, .. }) => {
-                form.settings().is_ok_and(|settings| settings == *request)
-            }
-            (Some(_), Connector::File { .. }) => false,
+        match &self.web {
+            None => true,
+            Some(form) => form
+                .settings()
+                .is_ok_and(|asked| asked.describes(&draft.connector)),
         }
     }
 }
@@ -113,8 +120,12 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
         sheet::show_escapable(ctx, Id::unique("data-source-sheet"), width, |ui| {
             ui.add_space(18.0);
             let editing = open.draft.as_ref().is_some_and(|d| d.editing.is_some());
-            let web = open.web.is_some();
-            sheet::inset(ui, |ui| header(ui, open.step, editing, web));
+            let first = match &open.web {
+                None => tr!("1  File"),
+                Some(form) if form.stream.is_some() => tr!("1  Stream"),
+                Some(_) => tr!("1  Request"),
+            };
+            sheet::inset(ui, |ui| header(ui, open.step, editing, first));
             ui.add_space(14.0);
             egui::ScrollArea::vertical()
                 .id_salt(("data-source-step", open.step as u8))
@@ -140,7 +151,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
     }
 }
 
-fn header(ui: &mut egui::Ui, step: Step, editing: bool, web: bool) {
+fn header(ui: &mut egui::Ui, step: Step, editing: bool, first: &str) {
     let title = if editing {
         tr!("Edit the data source")
     } else {
@@ -156,14 +167,7 @@ fn header(ui: &mut egui::Ui, step: Step, editing: bool, web: bool) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 14.0;
         for (this, label) in [
-            (
-                Step::File,
-                if web {
-                    tr!("1  Request")
-                } else {
-                    tr!("1  File")
-                },
-            ),
+            (Step::File, first),
             (Step::Columns, tr!("2  Columns")),
             (Step::Series, tr!("3  Symbols")),
         ] {
@@ -823,6 +827,9 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
             ),
             Connector::Rest { .. } => {
                 tr!("Saving asks for everything again: what was received before is replaced.")
+            }
+            Connector::Stream { .. } => {
+                tr!("Saving starts over: what was received before is removed.")
             }
         };
         note(ui, text);

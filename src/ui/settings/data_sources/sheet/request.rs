@@ -1,4 +1,4 @@
-//! The first step for a web API: what to ask, how to sign in and how often.
+//! The first step for a web API or a stream: what to ask or listen to, and how to sign in.
 
 use super::{Sheet, advanced_toggle, found, note, pick, text_field};
 use crate::i18n::tr;
@@ -15,11 +15,16 @@ use eframe::egui;
 const PLACEHOLDERS: &str = "{since} {since_ms} {since_iso} {until} {page} {offset} {cursor}";
 
 pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
+    let stream = open.web.as_ref().is_some_and(|form| form.stream.is_some());
     note(
         ui,
-        tr!(
-            "A web address that answers with JSON, JSON Lines or CSV. It is asked again and again."
-        ),
+        if stream {
+            tr!("A WebSocket that sends JSON messages. Each is stored as it arrives.")
+        } else {
+            tr!(
+                "A web address that answers with JSON, JSON Lines or CSV. It is asked again and again."
+            )
+        },
     );
     let editing = open
         .from
@@ -34,24 +39,43 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
     let Some(form) = &mut open.web else {
         return;
     };
+    let hint = (!stream).then(|| {
+        tr!(
+            "May use {placeholders}, filled in when asking.",
+            placeholders = PLACEHOLDERS
+        )
+    });
     let entered = text_field(
         ui,
         "data-source-url",
         tr!("Address"),
-        Some(&tr!(
-            "May use {placeholders}, filled in when asking.",
-            placeholders = PLACEHOLDERS
-        )),
-        "https://api.example.com/v1/prices",
+        hint.as_deref(),
+        if stream {
+            "wss://stream.example.com/ws"
+        } else {
+            "https://api.example.com/v1/prices"
+        },
         &mut form.url,
     );
     let entered = entered.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+    if let Some(fields) = &mut form.stream {
+        multiline(
+            ui,
+            "data-source-send",
+            tr!("Messages to send once connected, one a line"),
+            r#"{"op":"subscribe","channel":"prices"}"#,
+            &mut fields.send,
+        );
+    }
     card(ui, |ui| sign_in(ui, form, editing));
     let typed = !form.url.trim().is_empty();
     ui.horizontal(|ui| {
-        if kit::push_button(ui, None, tr!("Test request"), !open.looking && typed).clicked()
-            || entered
-        {
+        let test = if stream {
+            tr!("Test stream")
+        } else {
+            tr!("Test request")
+        };
+        if kit::push_button(ui, None, test, !open.looking && typed).clicked() || entered {
             actions.push(Action::TestRequest);
         }
         if !editing
@@ -69,7 +93,13 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
     if advanced_toggle(ui, &mut open.advanced)
         && let Some(form) = &mut open.web
     {
-        card(ui, |ui| advanced(ui, form));
+        card(ui, |ui| {
+            if form.stream.is_some() {
+                stream_advanced(ui, form);
+            } else {
+                advanced(ui, form);
+            }
+        });
     }
     if open.tested()
         && let Some(draft) = &open.draft
@@ -80,7 +110,15 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
 
 fn sign_in(ui: &mut egui::Ui, form: &mut WebForm, editing: bool) {
     row(ui, tr!("Sign-in"), |ui| {
-        let kinds = AuthKind::ALL.map(|kind| (kind, words::auth(kind).to_owned()));
+        let offered: &[AuthKind] = if form.stream.is_some() {
+            &AuthKind::STREAM
+        } else {
+            &AuthKind::API
+        };
+        let kinds: Vec<_> = offered
+            .iter()
+            .map(|&kind| (kind, words::auth(kind).to_owned()))
+            .collect();
         if let Some(kind) = pick(ui, &kinds, &form.auth) {
             form.auth = kind;
         }
@@ -106,7 +144,7 @@ fn sign_in(ui: &mut egui::Ui, form: &mut WebForm, editing: bool) {
         } else {
             tr!("Key or token")
         };
-        let server = form.settings().ok().and_then(|settings| settings.origin());
+        let server = form.settings().ok().and_then(|asked| asked.origin());
         let mut hint = match &server {
             Some(server) => tr!(
                 "Kept in the system's password storage and sent only to {server}.",
@@ -152,38 +190,118 @@ fn advanced(ui: &mut egui::Ui, form: &mut WebForm) {
         }
     });
     if form.method != Method::Get {
-        body(ui, &mut form.body);
+        multiline(
+            ui,
+            "data-source-body",
+            tr!("Request body"),
+            r#"{"after": {since}}"#,
+            &mut form.body,
+        );
     }
     headers(ui, form);
     kit::divider(ui);
     paging(ui, form);
     kit::divider(ui);
+    start_field(
+        ui,
+        form,
+        &tr!(
+            "A date, used for {placeholder} and time windows. Later reads start at the newest data.",
+            placeholder = "{since}"
+        ),
+    );
+    if form.url.trim_start().starts_with("http://") {
+        plain_switch(ui, form, tr!("Allow plain http"));
+    }
+}
+
+fn stream_advanced(ui: &mut egui::Ui, form: &mut WebForm) {
+    headers(ui, form);
+    kit::divider(ui);
+    let Some(fields) = &mut form.stream else {
+        return;
+    };
+    text_field(
+        ui,
+        "data-source-rows",
+        tr!("Where a message holds its rows"),
+        Some(tr!("A JSON Pointer. Empty where the message is the row.")),
+        "/data",
+        &mut fields.rows,
+    );
+    text_field(
+        ui,
+        "data-source-sequence",
+        tr!("Where a message holds its sequence number"),
+        Some(tr!("A JSON Pointer. A jump in the number is a gap.")),
+        "/seq",
+        &mut fields.sequence,
+    );
+    text_field(
+        ui,
+        "data-source-silence",
+        tr!("Reconnect after seconds of silence"),
+        Some(tr!("0 waits for ever.")),
+        "60",
+        &mut fields.silence_secs,
+    );
+    kit::divider(ui);
+    text_field(
+        ui,
+        "data-source-history",
+        tr!("History address"),
+        Some(&tr!(
+            "Asked when connecting and after a gap. May use {placeholders}. It must name its columns as the messages do.",
+            placeholders = "{since} {since_ms} {since_iso}"
+        )),
+        "https://api.example.com/v1/history?from={since_ms}",
+        &mut fields.history,
+    );
+    let history = !fields.history.trim().is_empty();
+    if history {
+        start_field(
+            ui,
+            form,
+            &tr!(
+                "A date, used for {placeholder} until there is data.",
+                placeholder = "{since}"
+            ),
+        );
+    }
+    let plain = form.url.trim_start().starts_with("ws://")
+        || history
+            && form
+                .stream
+                .as_ref()
+                .is_some_and(|fields| fields.history.trim_start().starts_with("http://"));
+    if plain {
+        plain_switch(ui, form, tr!("Allow plain connections"));
+    }
+}
+
+fn start_field(ui: &mut egui::Ui, form: &mut WebForm, hint: &str) {
     text_field(
         ui,
         "data-source-from",
         tr!("First read starts at"),
-        Some(&tr!(
-            "A date, used for {placeholder} and time windows. Later reads start at the newest data.",
-            placeholder = "{since}"
-        )),
+        Some(hint),
         "2024-01-01",
         &mut form.from,
     );
-    if form.url.trim_start().starts_with("http://") {
-        row(ui, tr!("Allow plain http"), |ui| {
-            kit::switch(ui, &mut form.allow_http, tr!("Allow plain http"));
-        });
-        note(
-            ui,
-            tr!(
-                "Anyone between this computer and the server can read what is sent, keys included."
-            ),
-        );
-    }
 }
 
-fn body(ui: &mut egui::Ui, body: &mut String) {
-    note(ui, tr!("Request body"));
+fn plain_switch(ui: &mut egui::Ui, form: &mut WebForm, title: &str) {
+    row(ui, title, |ui| {
+        kit::switch(ui, &mut form.allow_http, title);
+    });
+    note(
+        ui,
+        tr!("Anyone between this computer and the server can read what is sent, keys included."),
+    );
+}
+
+fn multiline(ui: &mut egui::Ui, id: &str, title: &str, example: &str, text: &mut String) {
+    note(ui, title);
     egui::Frame::new()
         .fill(theme::with_alpha(theme::editor_background(), 0.7))
         .corner_radius(8.0)
@@ -192,15 +310,15 @@ fn body(ui: &mut egui::Ui, body: &mut String) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.add(
-                egui::TextEdit::multiline(body)
-                    .id_salt("data-source-body")
+                egui::TextEdit::multiline(text)
+                    .id_salt(id)
                     .frame(egui::Frame::NONE)
                     .font(egui::FontId::monospace(size::SUBHEADLINE))
                     .text_color(theme::text_primary())
-                    .desired_rows(4)
+                    .desired_rows(3)
                     .desired_width(ui.available_width())
                     .hint_text(kit::text(
-                        r#"{"after": {since}}"#,
+                        example,
                         size::SUBHEADLINE,
                         REGULAR,
                         theme::text_tertiary(),

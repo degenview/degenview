@@ -1,19 +1,22 @@
 //! A thread for each enabled source. A file's reads it when asked to and, for a watched one,
 //! whenever the file changes: changes are seen by looking, and a file is read again once it has
 //! stopped changing, or after a while if it never does. A web API's asks it when the thread starts
-//! and then every so often, waiting longer after failures.
+//! and then every so often, waiting longer after failures. A stream's stays connected, and
+//! connects again when that ends.
 
 use super::import::{self, Gate, ImportError, Imported, Tail};
+use super::stream::{Heard, Reception};
 use super::web;
 use crate::service::keychain::data_secrets::DataSecrets;
 use degenview_data::rest::{MIN_EVERY_SECS, RestError, RestSettings};
 use degenview_data::source::{Connector, SourceDefinition};
-use degenview_data_core::{ConnectionState, SourceStatus, SymbolDefinition};
+use degenview_data::stream::StreamSettings;
+use degenview_data_core::{ConnectionState, ObservationStore, SourceStatus, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
 use degenview_market_core::lock::lock;
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -27,6 +30,9 @@ const SETTLE_AT_MOST: Duration = Duration::from_secs(10);
 const REST_FACTOR: u32 = 5;
 /// The longest a server that keeps failing is left alone.
 const BACK_OFF_AT_MOST: Duration = Duration::from_secs(15 * 60);
+/// How soon a stream that ended is connected again, and the longest that is put off.
+const RECONNECT_AFTER: Duration = Duration::from_secs(1);
+const RECONNECT_AT_MOST: Duration = Duration::from_secs(60);
 
 /// What is known about a source.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -34,8 +40,27 @@ pub struct Standing {
     pub status: SourceStatus,
     /// The last reading that finished.
     pub last_import: Option<Imported>,
-    /// Why a web API's last pull failed, where the server or the request is the reason.
+    /// Why a web API's last pull or a stream's connection failed, where the server or the
+    /// request is the reason.
     pub refusal: Option<RestError>,
+    /// Where a stream has been interrupted or has skipped messages.
+    pub gaps: Option<Gaps>,
+    /// Why a stream's history could not be read, until it is. Apart from the status, which the
+    /// stream's own data keeps renewing.
+    pub history_failure: Option<HistoryFailure>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct HistoryFailure {
+    /// Where the server or the request is the reason.
+    pub refusal: Option<RestError>,
+    pub detail: String,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Gaps {
+    pub count: u64,
+    pub last_ms: i64,
 }
 
 type Standings = Arc<Mutex<HashMap<String, Standing>>>;
@@ -184,7 +209,181 @@ impl Reader {
         match &self.source.connector {
             Connector::File { path, watch, .. } => self.follow_file(Path::new(path), *watch, asked),
             Connector::Rest { request, .. } => self.follow_web(request, asked),
+            Connector::Stream { stream, .. } => self.follow_stream(stream, asked),
         }
+    }
+
+    fn follow_stream(&self, settings: &StreamSettings, asked: &Receiver<()>) {
+        let observations: Arc<dyn ObservationStore> = match super::library().observations() {
+            Ok(observations) => observations,
+            Err(error) => return self.failed(ConnectionState::Error, error.to_string()),
+        };
+        let mut reception =
+            match Reception::new(&self.source, &self.series, &observations, &self.gate) {
+                Ok(reception) => reception,
+                Err(error) => {
+                    return self.failed(ConnectionState::ConfigurationInvalid, error.to_string());
+                }
+            };
+        let mut failures: u32 = 0;
+        let mut trimmed: Option<Instant> = None;
+        let mut connected_before = false;
+        loop {
+            if trimmed.is_none_or(|at| at.elapsed() >= TRIM_EVERY) {
+                self.trim();
+                trimmed = Some(Instant::now());
+            }
+            self.record(|status, _| {
+                if status.state != ConnectionState::Reconnecting {
+                    status.state = ConnectionState::Connecting;
+                }
+            });
+            let secret = settings
+                .auth
+                .needs_secret()
+                .then(|| DataSecrets::shared().read(&self.source.id, &settings.origin()?))
+                .flatten();
+            // Asked to connect again, or told to end.
+            let mut again = false;
+            let mut gone = false;
+            let mut delivered = false;
+            let error = reception.connection(secret.as_deref(), &mut |heard| {
+                if trimmed.is_none_or(|at| at.elapsed() >= TRIM_EVERY) {
+                    self.trim();
+                    trimmed = Some(Instant::now());
+                }
+                delivered |= matches!(heard, Heard::Data(_));
+                if matches!(heard, Heard::Connected) {
+                    if connected_before {
+                        self.gap();
+                    }
+                    connected_before = true;
+                }
+                self.hear(heard);
+                match asked.try_recv() {
+                    Ok(()) => again = true,
+                    Err(TryRecvError::Disconnected) => gone = true,
+                    Err(TryRecvError::Empty) => {}
+                }
+                !again && !gone
+            });
+            if gone || self.gate.is_closed() {
+                return;
+            }
+            if again {
+                failures = 0;
+                continue;
+            }
+            // A connection that brought data was working: start over with the shortest wait.
+            failures = if delivered {
+                1
+            } else {
+                failures.saturating_add(1)
+            };
+            let backed_off = RECONNECT_AFTER
+                .saturating_mul(1 << (failures - 1).min(16))
+                .min(RECONNECT_AT_MOST);
+            let (state, wait) = failure(&error, RECONNECT_AFTER, backed_off);
+            self.set_refusal(match &error {
+                ImportError::Rest(refusal) => Some(refusal.clone()),
+                _ => None,
+            });
+            self.record(|status, _| {
+                status.state = state;
+                status.detail = Some(error.to_string());
+                status.retry_at_ms =
+                    wait.map(|wait| crate::clock::now_ms().saturating_add(wait.as_millis() as i64));
+            });
+            let woken = match wait {
+                Some(wait) => asked.recv_timeout(wait),
+                None => asked.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            };
+            match woken {
+                Ok(()) => failures = 0,
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        }
+    }
+
+    fn hear(&self, heard: Heard) {
+        match heard {
+            Heard::Connected => {
+                self.set_refusal(None);
+                self.record(|status, _| {
+                    status.state = ConnectionState::Connected;
+                    status.detail = None;
+                    status.retry_at_ms = None;
+                    status.last_success_ms = Some(crate::clock::now_ms());
+                });
+            }
+            Heard::Data(imported) => {
+                let before = self.standing();
+                // The counts are of everything so far: what is new is what they grew by.
+                let counted = before
+                    .as_ref()
+                    .and_then(|standing| standing.last_import.as_ref())
+                    .map_or(0, |last| last.inserted + last.replaced);
+                let grew = imported.inserted + imported.replaced > counted;
+                let when_read = match before.as_ref().map(|standing| standing.status.state) {
+                    Some(ConnectionState::Backfilling) => ConnectionState::Backfilling,
+                    _ => ConnectionState::Connected,
+                };
+                self.succeeded(*imported, when_read);
+                if !grew {
+                    let last_data_ms = before.and_then(|standing| standing.status.last_data_ms);
+                    self.record(|status, _| status.last_data_ms = last_data_ms);
+                }
+            }
+            // Until rows arrive, what the server says is the only sign of what is wrong.
+            Heard::Said(text) => self.record(|status, last_import| {
+                if last_import.is_none() {
+                    status.detail = Some(text);
+                }
+            }),
+            Heard::Missed => self.gap(),
+            Heard::AskingHistory => {
+                self.record(|status, _| status.state = ConnectionState::Backfilling);
+            }
+            Heard::History(outcome) => {
+                self.record(|status, _| status.state = ConnectionState::Connected);
+                let failure = outcome.err().map(|error| HistoryFailure {
+                    refusal: match &error {
+                        ImportError::Rest(refusal) => Some(refusal.clone()),
+                        _ => None,
+                    },
+                    detail: error.to_string(),
+                });
+                if !self.gate.is_closed()
+                    && let Some(standing) = lock(&self.standings).get_mut(&self.source.id)
+                {
+                    standing.history_failure = failure;
+                }
+            }
+            Heard::Quiet => {}
+        }
+    }
+
+    fn standing(&self) -> Option<Standing> {
+        lock(&self.standings).get(&self.source.id).cloned()
+    }
+
+    fn gap(&self) {
+        if !self.gate.is_closed()
+            && let Some(standing) = lock(&self.standings).get_mut(&self.source.id)
+        {
+            standing.gaps = Some(Gaps {
+                count: standing.gaps.map_or(0, |gaps| gaps.count) + 1,
+                last_ms: crate::clock::now_ms(),
+            });
+        }
+    }
+
+    fn failed(&self, state: ConnectionState, detail: String) {
+        self.record(|status, _| {
+            status.state = state;
+            status.detail = Some(detail);
+        });
     }
 
     fn follow_file(&self, path: &Path, watch: bool, asked: &Receiver<()>) {
@@ -462,7 +661,9 @@ fn failure(
                 Some(asked.unwrap_or(backed_off).max(every)),
             )
         }
-        ImportError::Network(_) | ImportError::Rest(RestError::Status(408 | 500..=599)) => {
+        ImportError::Network(_)
+        | ImportError::Closed(_)
+        | ImportError::Rest(RestError::Status(408 | 500..=599)) => {
             (State::Reconnecting, Some(backed_off))
         }
         ImportError::Ingest(_)
@@ -477,7 +678,9 @@ fn failure(
             | RestError::OtherOrigin(_)
             | RestError::Redirects
             | RestError::Loops
-            | RestError::NotJson,
+            | RestError::NotJson
+            | RestError::SecretInMessage(_)
+            | RestError::MessageAuth,
         ) => (State::ConfigurationInvalid, Some(backed_off)),
         _ => (State::Error, Some(backed_off)),
     }

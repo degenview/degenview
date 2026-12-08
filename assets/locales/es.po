@@ -71,6 +71,10 @@ msgstr "Las velas que envió Tiingo se eliminan de este ordenador. Los gráficos
 msgid "The history could not be deleted: {error}"
 msgstr "No se pudo eliminar el historial: {error}"
 
+#: src/host/custom/mod.rs
+msgid "The history names its columns differently from the messages: it has no {column}."
+msgstr "El historial nombra sus columnas de otra forma que los mensajes: no tiene {column}."
+
 #: src/host/settings/mod.rs
 msgid "The history was deleted, but its file could not be made smaller: {error}"
 msgstr "El historial se eliminó, pero no se pudo reducir su archivo: {error}"
@@ -422,6 +426,10 @@ msgstr "//@version=6 y el resto de directivas //@."
 msgid "0  Bitcoin Season"
 msgstr "0  Temporada de Bitcoin"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "0 waits for ever."
+msgstr "0 espera para siempre."
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "0.01 for prices written in cents."
 msgstr "0,01 para precios escritos en céntimos."
@@ -433,6 +441,10 @@ msgstr "1  Archivo"
 #: src/ui/settings/data_sources/sheet.rs
 msgid "1  Request"
 msgstr "1  Solicitud"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Stream"
+msgstr "1  Flujo"
 
 #: src/model/chart/replay.rs
 msgid "1 bar"
@@ -526,6 +538,14 @@ msgstr "Una media de 20 periodos con bandas a dos desviaciones estándar por enc
 msgid "A JSON Pointer into the answer."
 msgstr "Un JSON Pointer dentro de la respuesta."
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. A jump in the number is a gap."
+msgstr "Un JSON Pointer. Un salto en el número es un hueco."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. Empty where the message is the row."
+msgstr "Un JSON Pointer. Vacío si el mensaje es la fila."
+
 #: src/ui/drawing/content/sheet.rs
 msgid "A PNG or JPEG, scaled to fit and kept with your drawings"
 msgstr "Un PNG o JPEG, escalado para ajustarse y guardado con tus dibujos"
@@ -541,6 +561,10 @@ msgstr "Una estrategia de Pine de tu carpeta Scripts."
 #: src/ui/settings/network/mod.rs
 msgid "A SOCKS5 proxy; it looks up host names itself."
 msgstr "Un proxy SOCKS5; resuelve él mismo los nombres de host."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A WebSocket that sends JSON messages. Each is stored as it arrives."
+msgstr "Un WebSocket que envía mensajes JSON. Cada uno se guarda al llegar."
 
 #: src/ui/chart/settings/style.rs
 msgid "A bar closes once its high-to-low span reaches this."
@@ -561,6 +585,10 @@ msgstr "Una copia guardada en el dibujo: los cambios posteriores en el gráfico 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "A date, used for {placeholder} and time windows. Later reads start at the newest data."
 msgstr "Una fecha, usada para {placeholder} y las ventanas de tiempo. Las lecturas posteriores empiezan en el dato más reciente."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A date, used for {placeholder} until there is data."
+msgstr "Una fecha, usada en {placeholder} mientras no haya datos."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
@@ -601,6 +629,10 @@ msgstr "Un fractal es una barra cuyo máximo (o mínimo) es el más alto (más b
 #: src/ui/alert/editor.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "Las alertas porcentuales necesitan un precio actual reciente."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "A key in a message is only for streams."
+msgstr "Una clave en un mensaje solo sirve para flujos."
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -956,8 +988,8 @@ msgid "Add Webhook"
 msgstr "Añadir webhook"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a CSV or JSON file, or a web API, and chart it like any market."
-msgstr "Añade un archivo CSV o JSON, o una API web, y grafícalo como cualquier mercado."
+msgid "Add a CSV or JSON file, a web API or a stream, and chart it like any market."
+msgstr "Añade un archivo CSV o JSON, una API web o un flujo y grafícalo como cualquier mercado."
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Add a Pine script that calls the log functions and its messages appear here."
@@ -995,6 +1027,10 @@ msgstr "Añade una nota (opcional)"
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
 msgstr "Añade una acción, una criptomoneda o un mercado de predicción para seguirlo aquí."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a stream…"
+msgstr "Añadir un flujo…"
 
 #: src/ui/portfolio/tab/bar.rs
 msgid "Add a transaction"
@@ -1457,6 +1493,10 @@ msgstr "Permitir"
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
 msgstr "Permitir una vez"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Allow plain connections"
+msgstr "Permitir conexiones sin cifrar"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Allow plain http"
@@ -2024,6 +2064,10 @@ msgstr "Ask {price}"
 #: src/ui/market_flow/book/ladder.rs
 msgid "Ask {size} ({worth})"
 msgstr "Ask {size} ({worth})"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Asked when connecting and after a gap. May use {placeholders}. It must name its columns as the messages do."
+msgstr "Se consulta al conectar y tras un hueco. Puede usar {placeholders}. Sus columnas deben llamarse como en los mensajes."
 
 #: src/ui/broker/panel.rs
 msgid "Asking the broker to cancel…"
@@ -7474,6 +7518,10 @@ msgstr "Repetición histórica, {state}"
 msgid "History"
 msgstr "Historial"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "History address"
+msgstr "Dirección del historial"
+
 #: src/ui/portfolio/charts.rs
 msgid "History builds from transaction dates and available market candles."
 msgstr "El historial se crea a partir de las fechas de las transacciones y las velas de mercado disponibles."
@@ -7983,6 +8031,10 @@ msgstr "Idioma de la interfaz"
 msgid "Intermediate"
 msgstr "Intermedio"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Interruptions"
+msgstr "Interrupciones"
+
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
 msgstr "Intervalo"
@@ -8230,6 +8282,10 @@ msgstr "Clave del entorno"
 #: src/ui/settings/data_sources/words.rs
 msgid "Key in a header"
 msgstr "Clave en una cabecera"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in a message"
+msgstr "Clave en un mensaje"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Key in the address"
@@ -9366,6 +9422,10 @@ msgid "Messages the script writes in realtime are not kept while logging is off.
 msgstr "Los mensajes que el script escribe en tiempo real no se conservan mientras el registro está desactivado."
 
 #: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send once connected, one a line"
+msgstr "Mensajes que enviar al conectar, uno por línea"
+
+#: src/ui/settings/data_sources/sheet/request.rs
 msgid "Method"
 msgstr "Método"
 
@@ -10079,6 +10139,14 @@ msgstr "Aún sin precio de coste"
 #: src/ui/webhook/editor.rs
 msgid "No custom headers yet."
 msgstr "Aún no hay cabeceras personalizadas."
+
+#: src/host/custom/mod.rs
+msgid "No data arrived in 10 seconds."
+msgstr "No llegaron datos en 10 segundos."
+
+#: src/host/custom/mod.rs
+msgid "No data arrived. The server's last message: {message}"
+msgstr "No llegaron datos. Último mensaje del servidor: {message}"
 
 #: src/service/provider_message.rs
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
@@ -12562,6 +12630,14 @@ msgstr "Color reciente {hex}"
 msgid "Recession"
 msgstr "Recesión"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Reconnect"
+msgstr "Reconectar"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reconnect after seconds of silence"
+msgstr "Reconectar tras segundos de silencio"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "Reconectando"
@@ -13784,6 +13860,10 @@ msgstr "Guardar o copiar una imagen nunca sube nada. Compartir sube la imagen al
 msgid "Saving reads the file again from scratch: what was imported before is replaced."
 msgstr "Al guardar, el archivo se vuelve a leer desde cero: lo importado antes se sustituye."
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Saving starts over: what was received before is removed."
+msgstr "Al guardar se empieza de nuevo: se elimina lo recibido antes."
+
 #: src/ui/settings/brokers.rs
 msgid "Saving the key…"
 msgstr "Guardando la clave…"
@@ -14980,8 +15060,8 @@ msgid "Start of the file"
 msgstr "Inicio del archivo"
 
 #: src/ui/settings/data_sources/detail.rs
-msgid "Start of the last answer"
-msgstr "Inicio de la última respuesta"
+msgid "Start of what arrived last"
+msgstr "Inicio de lo último recibido"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Start over"
@@ -15580,6 +15660,10 @@ msgstr "Mensaje de prueba"
 msgid "Test request"
 msgstr "Probar solicitud"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Test stream"
+msgstr "Probar el flujo"
+
 #: src/ui/webhook/settings.rs
 msgid "Testing…"
 msgstr "Probando…"
@@ -16143,6 +16227,11 @@ msgstr "El máximo más alto y el mínimo más bajo de las últimas N barras."
 msgid "The highlighted row of the suggestion list."
 msgstr "La fila resaltada de la lista de sugerencias."
 
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/words.rs
+msgid "The history: {error}"
+msgstr "El historial: {error}"
+
 #: src/model/portfolio/card.rs
 msgid "The holdings that gained the most over a range"
 msgstr "Las tenencias que más han ganado en un intervalo"
@@ -16272,6 +16361,10 @@ msgstr "Aún no se han leído las reglas del mercado."
 #: src/model/editor_theme/roles.rs
 msgid "The match the find bar is on."
 msgstr "La coincidencia en la que está la barra de búsqueda."
+
+#: src/host/custom/mod.rs
+msgid "The messages hold no rows that can be read: {error}"
+msgstr "Los mensajes no tienen filas que se puedan leer: {error}"
 
 #: src/pine_studio/ai/mod.rs
 msgid "The model list stopped unexpectedly."
@@ -16839,6 +16932,10 @@ msgstr "Los datos de este Mac ({data}) se subirán para que tus otros Mac puedan
 #: src/ui/settings/data_sources/words.rs
 msgid "This address is not encrypted. Use https, or allow plain http."
 msgstr "Esta dirección no está cifrada. Usa https o permite http sin cifrar."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "This address is not encrypted. Use wss, or allow plain connections."
+msgstr "Esta dirección no está cifrada. Usa wss o permite conexiones sin cifrar."
 
 #: src/ui/alert/center.rs
 msgid "This alert came from another Mac and is switched off on this one, so it notifies from one Mac only. Choose Watch on This Mac to turn it on here too."
@@ -17608,6 +17705,10 @@ msgid "Type the name of the header or parameter, or the user name."
 msgstr "Escribe el nombre de la cabecera o del parámetro, o el usuario."
 
 #: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds of silence as a whole number."
+msgstr "Escribe los segundos de silencio como número entero."
+
+#: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
 msgstr "Escribe el inicio como fecha, por ejemplo 2024-01-31."
 
@@ -17635,6 +17736,10 @@ msgstr "Buscar índices"
 #: src/ui/settings/data_sources/words.rs
 msgid "Type a web address that starts with https://."
 msgstr "Escribe una dirección web que empiece por https://."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type an address that starts with wss://."
+msgstr "Escribe una dirección que empiece por wss://."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type an index name or ticker: US500, DE30, JP225."
@@ -18605,6 +18710,14 @@ msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn 
 msgstr "Servicio al que Copiar enlace, Abrir en una pestaña nueva y Tuitear imagen suben la captura. Activa uno para compartir; solo se usa uno a la vez."
 
 #: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its rows"
+msgstr "Dónde lleva un mensaje sus filas"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its sequence number"
+msgstr "Dónde lleva un mensaje su número de secuencia"
+
+#: src/ui/settings/data_sources/sheet/request.rs
 msgid "Where the answer says what is next"
 msgstr "Dónde indica la respuesta lo siguiente"
 
@@ -18730,6 +18843,10 @@ msgstr "Escribir los ceros"
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
 msgstr "Escribe tus propios scripts"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {placeholder} in the message where the key goes."
+msgstr "Escribe {placeholder} en el mensaje donde va la clave."
 
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Write, edit and organise scripts"
@@ -20215,6 +20332,10 @@ msgid_plural "{count} yr. ago"
 msgstr[0] "hace {count} año"
 msgstr[1] "hace {count} años"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "{count}, the last {when}"
+msgstr "{count}, la última {when}"
+
 #: src/model/market/timeframe/mod.rs
 msgid "{count}-day candles"
 msgstr "Velas de {count} días"
@@ -20645,6 +20766,10 @@ msgstr "{name} parece un secreto. Ponlo en Inicio de sesión en vez de como cabe
 #: src/ui/settings/data_sources/words.rs
 msgid "{name} looks like a secret. Take it out of the address and set it under Sign-in."
 msgstr "{name} parece un secreto. Quítalo de la dirección y ponlo en Inicio de sesión."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in."
+msgstr "{name} parece un secreto. Escribe {placeholder} en su lugar y pon la clave en Inicio de sesión."
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"
@@ -22134,6 +22259,14 @@ msgstr "No se pudieron leer los datos de TradingView: {error}"
 
 msgid "Use Market"
 msgstr "Usar mercado"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was missed is asked for from the history."
+msgstr "Lo que faltó se pide al historial."
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was sent meanwhile is missing: no history address is set."
+msgstr "Falta lo enviado mientras tanto: no hay dirección de historial."
 
 msgid "What will be added. Nothing of yours is replaced."
 msgstr "Lo que se añadirá. No se sustituye nada tuyo."

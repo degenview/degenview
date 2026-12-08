@@ -2,13 +2,14 @@
 //! and `load` reads, and their observations in `custom-data.sqlite` beside it, opened on first use.
 //! The `custom` venue reads both through [`degenview_market::ports::series`]. [`catalog`] changes
 //! what there is, [`supervisor`] reads the sources' data in, [`import`] one file at a time,
-//! [`changes`] says what is new, and [`away`] reads for alerts while the app is closed.
+//! [`web`] and [`stream`] what a server answers or sends, [`changes`] says what is new, and [`away`] reads for alerts while the app is closed.
 //! docs/custom-data.md.
 
 pub mod away;
 pub mod catalog;
 pub mod changes;
 pub mod import;
+pub mod stream;
 mod supervisor;
 pub mod web;
 
@@ -19,7 +20,7 @@ use degenview_market_core::market::custom;
 use std::sync::{Arc, LazyLock, Mutex};
 #[cfg(test)]
 pub(crate) use supervisor::Supervisor;
-pub use supervisor::supervisor;
+pub use supervisor::{Gaps, supervisor};
 
 pub struct Library {
     definitions: Mutex<Arc<[SymbolDefinition]>>,

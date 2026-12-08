@@ -58,6 +58,15 @@ pub fn detect(sample: &[u8], complete: bool) -> Result<Detection, DetectError> {
         ),
         _ => (table_format(whole_lines()), whole_lines()),
     };
+    propose_for(format, bytes)
+}
+
+/// As [`detect`] where the sample is known to be JSON Lines, even of one line.
+pub fn detect_lines(sample: &[u8]) -> Result<Detection, DetectError> {
+    propose_for(Format::Ndjson, sample)
+}
+
+fn propose_for(format: Format, bytes: &[u8]) -> Result<Detection, DetectError> {
     let (columns, rows) = read_rows(&format, bytes)?;
     if columns.is_empty() || rows.is_empty() {
         return Err(DetectError::Empty);
