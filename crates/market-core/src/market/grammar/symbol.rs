@@ -29,14 +29,10 @@ impl VenueSymbol {
         }
     }
 
-    /// The same market's candles over `session`'s hours. A market with no such hours keeps the
-    /// ones it has ([`DataSource::session_grid`]).
+    /// The same market's candles over `session`'s hours, or the most of them it has
+    /// ([`DataSource::session_held`]).
     pub fn in_session(mut self, session: SessionMode) -> Self {
-        self.session = if self.source.sessions(&self.id).contains(&session) {
-            session
-        } else {
-            SessionMode::Regular
-        };
+        self.session = self.source.session_held(&self.id, session);
         self
     }
 

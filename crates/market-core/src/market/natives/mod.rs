@@ -495,15 +495,28 @@ impl DataSource {
     }
 
     /// The hours a chart of `symbol` at `timeframe` shows when `wanted` is chosen for it: the
-    /// regular session where the market has no such hours, and from a day up.
+    /// regular session from a day up, else [`Self::session_held`].
     pub fn session_shown(
         self,
         symbol: &str,
         timeframe: Timeframe,
         wanted: SessionMode,
     ) -> SessionMode {
-        if timeframe.is_intraday() && self.sessions(symbol).contains(&wanted) {
+        if timeframe.is_intraday() {
+            self.session_held(symbol, wanted)
+        } else {
+            SessionMode::Regular
+        }
+    }
+
+    /// The most of `wanted` that `symbol`'s provider has: those hours; else, for a night asked
+    /// of one that has none, its pre-market and after-hours; else the regular session.
+    pub fn session_held(self, symbol: &str, wanted: SessionMode) -> SessionMode {
+        let held = self.sessions(symbol);
+        if held.contains(&wanted) {
             wanted
+        } else if !wanted.is_regular() && held.contains(&SessionMode::Extended) {
+            SessionMode::Extended
         } else {
             SessionMode::Regular
         }

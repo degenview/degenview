@@ -1,6 +1,6 @@
 //! The hours of its day a stock chart shows: TradingView's Regular, Extended, 24 hours and
-//! 23 hours. The choice is the chart's; what a market or timeframe cannot show of it is the
-//! regular session, and the choice waits for one that can.
+//! 23 hours. The choice is the chart's; a market or timeframe that cannot show it shows the most
+//! of it that it can, and the choice waits for one that has all of it.
 
 use super::super::*;
 use crate::service::keychain::api_keys::alpaca_credentials;

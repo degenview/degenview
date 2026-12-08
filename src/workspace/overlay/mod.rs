@@ -120,8 +120,7 @@ impl From<Timeframe> for Cut {
 }
 
 impl Cut {
-    /// What `instrument`'s series is filed under: it keeps the regular session where it has no
-    /// such hours as the chart shows.
+    /// What `instrument`'s series is filed under: the chart's hours, or the most of them it has.
     fn key(self, instrument: &InstrumentId) -> SeriesKey {
         let session =
             instrument

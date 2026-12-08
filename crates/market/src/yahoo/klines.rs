@@ -1586,8 +1586,8 @@ mod tests {
         for (session, asked) in [
             (SessionMode::Regular, "includePrePost=false"),
             (SessionMode::Extended, "includePrePost=true"),
-            // Yahoo has no night, so there is no such session to ask for.
-            (SessionMode::Hours24, "includePrePost=false"),
+            // Yahoo has no night: a chart that shows one still gets the hours around the day.
+            (SessionMode::Hours24, "includePrePost=true"),
         ] {
             let rig = Rig::new();
             rig.http.on("/AAPL?", MINUTES);

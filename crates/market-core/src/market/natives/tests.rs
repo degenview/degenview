@@ -383,3 +383,26 @@ fn a_session_a_stocks_provider_lacks_is_alpacas() {
     // A preferred share has no known name at Alpaca, so no night.
     assert_eq!(DataSource::Yahoo.session_choices("BAC-PL").len(), 2);
 }
+
+#[test]
+fn a_night_a_stocks_provider_lacks_still_shows_its_extended_hours() {
+    use crate::market::session::SessionMode;
+    let yahoo = DataSource::Yahoo;
+    for night in [SessionMode::Hours24, SessionMode::Hours23] {
+        let shown = yahoo.session_shown("AAPL", tf("1h"), night);
+        assert_eq!(shown, SessionMode::Extended, "{night:?}");
+        assert_eq!(
+            yahoo.session_shown("AAPL", tf("1d"), night),
+            SessionMode::Regular
+        );
+        // A market with no hours to choose between keeps the ones it has.
+        assert_eq!(
+            DataSource::Binance.session_held("BTCUSDT", night),
+            SessionMode::Regular
+        );
+    }
+    assert_eq!(
+        yahoo.session_held("AAPL", SessionMode::Regular),
+        SessionMode::Regular
+    );
+}
