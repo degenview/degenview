@@ -2,16 +2,37 @@
   {
     "kind": "new",
     "rank": 5,
-    "text": "Holding Shift while drawing or editing a trend line, ray, info line, extended line, trend angle, arrow, arrow marker, parallel channel, flat channel, disjoint channel, pitchfork (all variants), or regression trend now snaps the anchor to 45° increments (horizontal, vertical, or diagonal). Previously this only worked during initial placement for trend lines and related tools, and not at all for channels and pitchforks."
+    "text": {
+      "en": "Holding Shift while drawing or editing a trend line, ray, info line, extended line, trend angle, arrow, arrow marker, parallel/flat/disjoint channel, pitchfork (all variants), or regression trend snaps the anchor to 45° increments (horizontal, vertical, diagonal). Previously only worked for trend lines on initial placement.",
+      "de": "Shift beim Zeichnen/Bearbeiten von Trendlinie, Strahl, Infolinie, verlängerter Linie, Trendwinkel, Pfeil, Pfeilmarker, parallel/flach/getrennter Kanal, Pitchfork (alle Varianten), Regressions-Trend rastet Anker in 45°-Schritten ein. Zuvor nur für Trendlinien bei Erstplatzierung.",
+      "es": "Shift al dibujar/editar línea de tendencia, rayo, línea info, línea extendida, ángulo tendencia, flecha, marcador flecha, canal paralelo/plano/separado, horquilla (todas), regresión ajusta ancla a 45°. Antes solo para líneas tendencia en colocación inicial.",
+      "ru": "Shift при рисовании/редактировании линии тренда, луча, инфо-линии, удлиненной линии, угла тренда, стрелки, маркера, параллельного/плоского/разъединённого канала, вилки (все), регрессии привязывает якорь к 45°. Ранее только для линий тренда при установке.",
+      "zh": "绘制/编辑趋势线、射线、信息线、延伸线、趋势角、箭头、箭头标记、平行/平/离散通道、Pitchfork(所有)、回归趋势时按住Shift吸附锚点到45°。以前仅趋势线初始放置支持。",
+      "hi": "ट्रेंड लाइन, रे, इन्फो लाइन, एक्सटेंडेड लाइन, ट्रेंड एंगल, एरो, एरो मार्कर, पैरेलल/फ्लैट/डिस्जॉइंट चैनल, पिचफोर्क(सभी), रिग्रेशन ट्रेंड बनाते/संपादित करते समय Shift से एंकर 45° पर स्नैप होता है। पहले केवल ट्रेंड लाइन की प्रारंभिक प्लेसमेंट के लिए।"
+    }
   },
   {
     "kind": "new",
     "rank": 6,
-    "text": "Holding Shift while dragging an anchor handle on any of the above tools now constrains the anchor to 45° angles from another anchor of the same drawing. This matches the behavior during initial placement."
+    "text": {
+      "en": "Holding Shift while dragging an anchor handle on the above tools now constrains the anchor to 45° angles from another anchor of the same drawing. Matches initial placement behavior.",
+      "de": "Shift beim Ziehen eines Ankergriffs bei den obigen Tools beschränkt den Anker auf 45°-Winkel zu einem anderen Anker desselben Zeichens. Entspricht der Erstplatzierung.",
+      "es": "Shift al arrastrar control de ancla en las herramientas anteriores limita el ancla a 45° desde otro ancla del mismo dibujo. Coincide con colocación inicial.",
+      "ru": "Shift при перетаскивании маркера якоря у перечисленных инструментов ограничивает якорь углами 45° к другому якорю того же рисунка. Соответствует начальной установке.",
+      "zh": "上述工具按住Shift拖动锚点手柄将锚点限制在同一绘图另一锚点45°处。与初始放置行为一致。",
+      "hi": "उपरोक्त टूल्स पर एंकर हैंडल खींचते समय Shift से एंकर उसी ड्राइंग के दूसरे एंकर से 45° तक सीमित होता है। प्रारंभिक प्लेसमेंट से मेल खाता है।"
+    }
   },
   {
     "kind": "new",
     "rank": 7,
-    "text": "Holding Shift while dragging a drawing by its body (the whole shape) now locks movement to the dominant axis (horizontal or vertical), matching standard charting software behavior."
+    "text": {
+      "en": "Holding Shift while dragging a drawing by its body now locks movement to the dominant axis (horizontal or vertical). Matches standard charting software.",
+      "de": "Shift beim Ziehen einer Zeichnung am Körper sperrt die Bewegung auf die dominierende Achse (horizontal/vertikal). Entspricht Standard-Charting-Software.",
+      "es": "Shift al arrastrar un dibujo por su cuerpo bloquea el movimiento al eje dominante (horizontal/vertical). Coincide con software de gráficos estándar.",
+      "ru": "Shift при перетаскивании рисунка за тело блокирует движение по доминирующей оси (горизонталь/вертикаль). Соответствует стандартному графическому ПО.",
+      "zh": "按住Shift拖动绘图主体将移动锁定在主轴(水平/垂直)。符合标准图表软件行为。",
+      "hi": "ड्राइंग को बॉडी से खींचते समय Shift मूवमेंट को प्रमुख अक्ष(क्षैतिज/लंबवत) पर लॉक करता है। मानक चार्टिंग सॉफ्टवेयर से मेल खाता है।"
+    }
   }
 ]
