@@ -52,6 +52,28 @@ impl Store {
     pub fn set_favorites_bar(&self, prefs: BarPrefs) -> rusqlite::Result<()> {
         self.set_setting(BAR_KEY, &prefs)
     }
+
+    /// Replaces the favorites list with the given order. The stored list is read again first,
+    /// so a change that arrived from another Mac or window is not undone, and names this build
+    /// cannot read are preserved in their relative positions where possible.
+    pub fn reorder_favorites(&self, new_order: &[Favorite]) -> rusqlite::Result<()> {
+        self.in_transaction(|| {
+            let mut favorites = self
+                .setting_strict::<FavoriteTools>(KEY)?
+                .unwrap_or_default();
+            // Build the new names list: start with the new order's known names, then append
+            // any names the build doesn't know (from the old list) that aren't already included.
+            let mut new_names: Vec<String> = new_order.iter().filter_map(|f| f.name()).collect();
+            // Preserve unknown names from the old list.
+            for name in &favorites.names {
+                if !new_names.contains(name) && Favorite::named(name).is_none() {
+                    new_names.push(name.clone());
+                }
+            }
+            favorites.set_names(new_names);
+            self.set_setting(KEY, &favorites)
+        })
+    }
 }
 
 #[cfg(test)]
@@ -203,5 +225,34 @@ mod tests {
 
         assert!(saved.is_err());
         assert_eq!(store.setting::<u32>(KEY), Some(7));
+    }
+
+    #[test]
+    fn reorder_favorites_preserves_unknown_names() {
+        let store = store();
+        store
+            .set_setting(KEY, &["FutureTool", "Brush", "AnotherUnknown"])
+            .unwrap();
+        store.toggle_favorite(Tool::TrendLine).unwrap();
+        // Order: FutureTool, Brush, AnotherUnknown, TrendLine
+        assert_eq!(
+            store.drawing_favorites(),
+            tools(&[Tool::Brush, Tool::TrendLine])
+        );
+
+        // Reorder to put TrendLine first.
+        store
+            .reorder_favorites(&[
+                Favorite::Tool(Tool::TrendLine),
+                Favorite::Tool(Tool::Brush),
+            ])
+            .unwrap();
+        // Known items are reordered; unknown names are preserved at the end.
+        let raw: Vec<String> = store.setting(KEY).unwrap();
+        assert_eq!(raw, ["TrendLine", "Brush", "FutureTool", "AnotherUnknown"]);
+        assert_eq!(
+            store.drawing_favorites(),
+            tools(&[Tool::TrendLine, Tool::Brush])
+        );
     }
 }

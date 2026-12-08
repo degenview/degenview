@@ -91,6 +91,10 @@ impl ChartWorkspace {
                     bar.placement = moved.placement;
                     bar.window = moved.window;
                 }),
+                FavoritesBarAction::Reordered(new_items) => {
+                    let store = lock(&self.store);
+                    let _ = store.reorder_favorites(&new_items);
+                }
                 FavoritesBarAction::Hide => self.change_favorites_bar(|bar| bar.hidden = true),
             }
         }

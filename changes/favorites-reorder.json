@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "The floating favorites toolbar for drawing tools and cursors can now be rearranged by dragging its buttons.",
+      "de": "Die schwebende Favoriten-Leiste für Zeichenwerkzeuge und Cursor lässt sich jetzt durch Ziehen der Buttons neu anordnen.",
+      "es": "La barra flotante de favoritos para herramientas de dibujo y cursores ahora se puede reorganizar arrastrando sus botones.",
+      "ru": "Плавающую панель избранного для инструментов рисования и курсоров теперь можно переупорядочить, перетаскивая её кнопки.",
+      "zh": "绘图工具和光标的浮动收藏工具栏现在可以通过拖动其按钮来重新排序。",
+      "hi": "ड्राइंग टूल्स और कर्सर के लिए फ्लोटिंग फेवरेट टूलबार को अब इसके बटनों को खींचकर पुनर्व्यवस्थित किया जा सकता है।"
+    }
+  }
+]

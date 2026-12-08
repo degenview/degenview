@@ -49,13 +49,15 @@ pub struct FavoritesBarInput<'a> {
     pub window: Rect,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum FavoritesBarAction {
     /// The button of this favorite was pressed.
     Select(Favorite),
     /// The bar was moved and let go here.
     /// The bar was let go here: the prefs to save.
     Moved(BarPrefs),
+    /// The favorites were reordered by dragging.
+    Reordered(Vec<Favorite>),
     /// Hide the bar (its stars stay).
     Hide,
 }
@@ -158,6 +160,13 @@ struct Drag {
     frame: u64,
 }
 
+/// A favorite button being dragged to reorder: its index and the frame it started.
+#[derive(Clone, Copy)]
+struct ReorderDrag {
+    index: usize,
+    frame: u64,
+}
+
 fn keep_drag(ctx: &Context, id: Id, at: Pos2) {
     let drag = Drag {
         at,
@@ -186,6 +195,31 @@ fn drag_in_progress(ctx: &Context, id: Id) -> Option<Pos2> {
     Some(drag.at)
 }
 
+/// A favorite button being dragged to reorder, if a drag is in progress.
+fn reorder_drag_in_progress(ctx: &Context, id: Id, count: usize) -> Option<ReorderDrag> {
+    let drag: ReorderDrag = ctx.data(|data| data.get_temp(id))?;
+    let (down, released) = ctx.input(|input| {
+        (
+            input.pointer.primary_down(),
+            input.pointer.primary_released(),
+        )
+    });
+    let missed_a_frame = ctx.cumulative_frame_nr() > drag.frame + 1;
+    if missed_a_frame || !(down || released) || drag.index >= count {
+        ctx.data_mut(|data| data.remove::<ReorderDrag>(id));
+        return None;
+    }
+    Some(drag)
+}
+
+fn keep_reorder_drag(ctx: &Context, id: Id, index: usize) {
+    let drag = ReorderDrag {
+        index,
+        frame: ctx.cumulative_frame_nr(),
+    };
+    ctx.data_mut(|data| data.insert_temp(id, drag));
+}
+
 pub fn show(ctx: &Context, input: &FavoritesBarInput) -> Vec<FavoritesBarAction> {
     let mut actions = Vec::new();
     if !is_shown(input) {
@@ -193,12 +227,14 @@ pub fn show(ctx: &Context, input: &FavoritesBarInput) -> Vec<FavoritesBarAction>
     }
     let count = input.items.len();
     let drag_id = input.id.with("drag");
+    let reorder_drag_id = input.id.with("reorder-drag");
     let mut live = drag_in_progress(ctx, drag_id);
     if let Some(at) = live.as_mut() {
         // Follows the pointer in this frame, not the next one.
         *at = clamped(*at + ctx.input(|input| input.pointer.delta()), input);
         keep_drag(ctx, drag_id, *at);
     }
+    let reorder_live = reorder_drag_in_progress(ctx, reorder_drag_id, count);
     let position = live.unwrap_or_else(|| resolve(&input.prefs, input.area, input.window, count));
 
     egui::Area::new(input.id)
@@ -214,7 +250,16 @@ pub fn show(ctx: &Context, input: &FavoritesBarInput) -> Vec<FavoritesBarAction>
                 .stroke(Stroke::new(STROKE, theme::border()))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing = Vec2::ZERO;
-                    bar_body(ui, input, live.is_some(), drag_id, position, &mut actions);
+                    bar_body(
+                        ui,
+                        input,
+                        live.is_some(),
+                        reorder_live,
+                        drag_id,
+                        reorder_drag_id,
+                        position,
+                        &mut actions,
+                    );
                 });
         });
     actions
@@ -224,7 +269,9 @@ fn bar_body(
     ui: &mut egui::Ui,
     input: &FavoritesBarInput,
     dragging: bool,
+    reorder_live: Option<ReorderDrag>,
     drag_id: Id,
+    reorder_drag_id: Id,
     position: Pos2,
     actions: &mut Vec<FavoritesBarAction>,
 ) {
@@ -232,6 +279,7 @@ fn bar_body(
     let inner = bar_size(count) - 2.0 * vec2(MARGIN_X + STROKE, MARGIN_Y + STROKE);
     let (row, _) = ui.allocate_exact_size(inner, Sense::hover());
     let mut responses: Vec<egui::Response> = Vec::with_capacity(count + 1);
+    let mut button_rects: Vec<Rect> = Vec::with_capacity(count);
 
     let grip_rect = Rect::from_min_size(row.min, vec2(GRIP, BUTTON));
     // A press that does not move is a click, which is what a right-click needs to open the menu.
@@ -274,14 +322,44 @@ fn bar_body(
     }
     responses.push(grip);
 
+    // Track drag start/stop on tool buttons for reordering.
+    let mut reorder_drag_started = None;
+    let mut reorder_drop_requested = false;
+
     for (index, item) in input.items.iter().copied().enumerate() {
         let left = row.left() + GRIP + SPACING + index as f32 * (BUTTON + SPACING);
         let rect = Rect::from_min_size(pos2(left, row.top()), Vec2::splat(BUTTON));
-        let mut response = ui.interact(rect, input.id.with(("favorite", item)), Sense::click());
+        button_rects.push(rect);
+
+        // Use Sense::click_and_drag() so a plain click still works, and we can detect
+        // when the pointer has moved enough to start a reorder drag (like the grip does).
+        let mut response = ui
+            .interact(rect, input.id.with(("favorite", item)), Sense::click_and_drag())
+            .on_hover_cursor(if dragging || reorder_live.is_some() {
+                CursorIcon::Grabbing
+            } else {
+                CursorIcon::PointingHand
+            });
+
+        // Track drag start/stop for reordering (only when not dragging the whole bar).
         if !dragging {
-            response = response
-                .on_hover_cursor(CursorIcon::PointingHand)
-                .on_hover_text(tooltip(item));
+            if response.drag_started_by(PointerButton::Primary) {
+                // The drag starts once the pointer has moved a little: take that distance with it.
+                let (pressed_at, now) = ui
+                    .ctx()
+                    .input(|input| (input.pointer.press_origin(), input.pointer.interact_pos()));
+                let travelled = pressed_at
+                    .zip(now)
+                    .map_or(Vec2::ZERO, |(from, to)| to - from);
+                // Require a small movement to start reorder drag (4px threshold).
+                if travelled.length() > 4.0 {
+                    reorder_drag_started = Some(index);
+                }
+            }
+            if response.drag_stopped_by(PointerButton::Primary) {
+                reorder_drop_requested = true;
+            }
+            response = response.on_hover_text(tooltip(item));
         }
         let active = is_lit(item, input);
         let response = crate::ui::accessibility::selected_as(
@@ -293,7 +371,7 @@ fn bar_body(
         if active {
             ui.painter()
                 .rect_filled(rect, 6.0, theme::selected_tint(true));
-        } else if response.hovered() && !dragging {
+        } else if response.hovered() && !dragging && reorder_live.is_none() {
             ui.painter()
                 .rect_filled(rect, 6.0, theme::selected_tint(false));
         }
@@ -315,6 +393,35 @@ fn bar_body(
             actions.push(FavoritesBarAction::Select(item));
         }
         responses.push(response);
+    }
+
+    // Handle reorder drag: show insertion line and compute drop target.
+    if let Some(drag) = reorder_live {
+        let pointer = ui.input(|input| input.pointer.latest_pos());
+        let destination = pointer.and_then(|p| insertion_index(&button_rects, p.x));
+        if let Some(dest) = destination {
+            paint_insertion_line(ui, &button_rects, dest);
+        }
+        if reorder_drop_requested {
+            if let Some(dest) = destination {
+                let source = drag.index;
+                if source != dest {
+                    // Build the new order.
+                    let mut new_items = input.items.to_vec();
+                    let item = new_items.remove(source);
+                    // Adjust destination index if source was before dest.
+                    let insert_at = if source < dest { dest - 1 } else { dest };
+                    new_items.insert(insert_at, item);
+                    actions.push(FavoritesBarAction::Reordered(new_items));
+                }
+            }
+            ui.ctx().data_mut(|data| data.remove::<ReorderDrag>(reorder_drag_id));
+        }
+    }
+
+    // Start the reorder drag if a button drag started.
+    if let Some(index) = reorder_drag_started {
+        keep_reorder_drag(ui.ctx(), reorder_drag_id, index);
     }
 
     // A right-click lands on a button or the grip, whichever is under the pointer.
@@ -340,6 +447,38 @@ fn bar_body(
             data.remove::<Id>(slot);
         }
     });
+}
+
+/// The button boundary the pointer is nearest to: before the first button whose middle is
+/// to the right of it, or the end.
+fn insertion_index(rects: &[Rect], pointer_x: f32) -> Option<usize> {
+    if rects.is_empty() {
+        return None;
+    }
+    Some(
+        rects
+            .iter()
+            .position(|rect| rect.center().x > pointer_x)
+            .unwrap_or(rects.len()),
+    )
+}
+
+fn paint_insertion_line(ui: &egui::Ui, rects: &[Rect], destination: usize) {
+    let Some(first) = rects.first() else {
+        return;
+    };
+    let x = match rects.get(destination) {
+        Some(rect) => rect.left(),
+        None => rects.last().map_or(first.left(), |rect| rect.right()),
+    };
+    let painter = ui.painter();
+    let (top, bottom) = (first.top(), first.bottom());
+    painter.line_segment(
+        [Pos2::new(x, top), Pos2::new(x, bottom)],
+        Stroke::new(2.0, theme::ACCENT),
+    );
+    painter.circle_filled(Pos2::new(x, top), 3.0, theme::ACCENT);
+    painter.circle_filled(Pos2::new(x, bottom), 3.0, theme::ACCENT);
 }
 
 /// Where the bar keeps the id of its open menu's popup, for `close_menu_on_escape`.
@@ -949,6 +1088,50 @@ mod tests {
             "a right-button drag asked for {actions:?}"
         );
         assert!((rig.bar_at() - at).length() < 0.5);
+    }
+
+    #[test]
+    fn dragging_a_tool_button_reorders_the_favorites() {
+        let prefs = BarPrefs::default();
+        let at = resolve(&prefs, AREA, WINDOW, TOOLS.len());
+        let input = input(prefs, Tool::Cursor);
+        let mut rig = Rig::new();
+        rig.settle(&input);
+
+        // Button 0 (Brush) at center, button 1 (Highlighter) to its right.
+        let brush_center = center(at, Some(0));
+        let highlighter_center = center(at, Some(1));
+
+        // Start drag on Brush button: move pointer to press origin, then press.
+        rig.frame(vec![egui::Event::PointerMoved(brush_center)], &input);
+        let mut actions = rig.button(brush_center, egui::PointerButton::Primary, true, &input);
+        assert!(actions.is_empty(), "press alone should not reorder");
+
+        // Drag past the Highlighter button (move right by more than button width).
+        let drag_target = brush_center + vec2(BUTTON + SPACING + 10.0, 0.0);
+        actions.extend(rig.frame(vec![egui::Event::PointerMoved(drag_target)], &input));
+        assert!(actions.is_empty(), "drag in progress should not reorder yet");
+
+        // Release over the Highlighter position.
+        actions.extend(rig.button(drag_target, egui::PointerButton::Primary, false, &input));
+
+        // Should have a Reordered action with TrendLine, Brush, Highlighter (Brush moved after Highlighter).
+        let reordered = actions.iter().find_map(|a| match a {
+            FavoritesBarAction::Reordered(items) => Some(items.clone()),
+            _ => None,
+        });
+        assert!(
+            reordered.is_some(),
+            "expected Reordered action, got {actions:?}"
+        );
+        assert_eq!(
+            reordered.unwrap(),
+            vec![
+                Favorite::Tool(Tool::Highlighter),
+                Favorite::Tool(Tool::Brush),
+                Favorite::Tool(Tool::TrendLine)
+            ]
+        );
     }
 
     /// Hand-run: the bar in both themes, with one, two and many tools and the second armed.

@@ -29,14 +29,15 @@ impl Favorite {
     const CURSOR_PREFIX: &'static str = "cursor:";
 
     /// The stored name, or `None` for a tool that has no menu row to star it from.
-    fn name(self) -> Option<String> {
+    pub fn name(self) -> Option<String> {
         match self {
             Self::Tool(tool) => Tool::GROUPED.contains(&tool).then(|| format!("{tool:?}")),
             Self::Cursor(mode) => Some(format!("{}{mode:?}", Self::CURSOR_PREFIX)),
         }
     }
 
-    fn named(name: &str) -> Option<Self> {
+    /// Parses a stored name back into a `Favorite`, or `None` if unknown.
+    pub fn named(name: &str) -> Option<Self> {
         match name.strip_prefix(Self::CURSOR_PREFIX) {
             Some(cursor) => CursorMode::ALL
                 .into_iter()
@@ -55,7 +56,7 @@ impl Favorite {
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct FavoriteTools {
-    names: Vec<String>,
+    pub names: Vec<String>,
 }
 
 impl FavoriteTools {
@@ -68,6 +69,11 @@ impl FavoriteTools {
             }
         }
         items
+    }
+
+    /// Replaces the stored names with the given list, preserving unknown names from the old list.
+    pub fn set_names(&mut self, new_names: Vec<String>) {
+        self.names = new_names;
     }
 
     /// Stars `item`, or takes its star away when it has one. Returns whether it is starred now.
