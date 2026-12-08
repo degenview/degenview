@@ -265,6 +265,14 @@ fn a_night_trade_belongs_to_the_day_it_leads_into() {
     // The week starts on Sunday evening and ends with Friday's post market.
     assert_eq!(session("2026-12-07T02:30:00Z"), Some(Overnight), "Sunday");
     assert_eq!(session("2026-12-12T02:00:00Z"), None, "Friday 21:00");
+    // No night follows a Friday: what is stamped in the minute after 20:00 is still its post
+    // market's. On a Monday that minute is the night's.
+    assert_eq!(
+        session("2026-12-12T01:00:01Z"),
+        Some(Post),
+        "Friday 20:00:01"
+    );
+    assert_eq!(session("2026-12-12T01:01:01Z"), None, "Friday 20:01:01");
     assert_eq!(session("2026-12-12T06:00:00Z"), None, "Saturday 01:00");
     // No night leads into a holiday; the one after it leads into the half day.
     assert_eq!(session("2026-11-26T03:00:00Z"), None, "Thanksgiving's eve");
