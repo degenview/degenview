@@ -101,6 +101,8 @@ pub struct WebForm {
     /// Where the first reading starts, as an ISO 8601 date or time.
     pub from: String,
     pub allow_http: bool,
+    /// The pages come oldest first, which only the person knows.
+    pub oldest_first: bool,
 }
 
 impl Default for WebForm {
@@ -121,6 +123,7 @@ impl Default for WebForm {
             every_secs: "60".to_owned(),
             from: String::new(),
             allow_http: false,
+            oldest_first: false,
         }
     }
 }
@@ -148,6 +151,7 @@ impl WebForm {
             every_secs: settings.every_secs.to_string(),
             from: settings.from_ms.map(time_text).unwrap_or_default(),
             allow_http: settings.allow_http,
+            oldest_first: settings.oldest_first,
             ..Self::default()
         };
         match &settings.auth {
@@ -223,6 +227,12 @@ impl WebForm {
         })
     }
 
+    /// Whether the pages are given in an order of the server's own: time windows are asked for
+    /// from the oldest on.
+    pub fn has_ordered_pages(&self) -> bool {
+        !matches!(self.pages, PageKind::None | PageKind::Window)
+    }
+
     fn pagination(&self) -> Result<Pagination, WebProblem> {
         let param = self.page_param.trim().to_owned();
         let pointer = || {
@@ -289,6 +299,8 @@ impl WebForm {
             },
             auth: self.auth()?,
             pagination: self.pagination()?,
+            // Only where there are pages whose order could matter.
+            oldest_first: self.oldest_first && self.has_ordered_pages(),
             every_secs,
             from_ms,
             allow_http: self.allow_http,

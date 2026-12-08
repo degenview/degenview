@@ -292,4 +292,13 @@ fn paging(ui: &mut egui::Ui, form: &mut WebForm) {
             &mut form.window_minutes,
         );
     }
+    if form.has_ordered_pages() {
+        row(ui, tr!("Oldest rows come first"), |ui| {
+            kit::switch(ui, &mut form.oldest_first, tr!("Oldest rows come first"));
+        });
+        note(
+            ui,
+            tr!("An interrupted read then goes on where it stopped instead of starting over."),
+        );
+    }
 }

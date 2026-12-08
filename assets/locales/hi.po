@@ -9078,6 +9078,14 @@ msgstr "एक कैंडल की अवधि"
 msgid "Length of one window (minutes)"
 msgstr "एक खिड़की की लंबाई (मिनट)"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Oldest rows come first"
+msgstr "सबसे पुरानी पंक्तियाँ पहले आती हैं"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "An interrupted read then goes on where it stopped instead of starting over."
+msgstr "तब रुका हुआ पढ़ना शुरू से दोबारा होने के बजाय वहीं से आगे बढ़ता है।"
+
 #: src/platform.rs
 msgid "Let AI assistants and automation on this Mac inspect DegenView, with permissions you control."
 msgstr "इस Mac के AI असिस्टेंट और ऑटोमेशन को, आपकी तय अनुमतियों के साथ, DegenView देखने दें।"
