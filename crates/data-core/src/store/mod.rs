@@ -7,7 +7,7 @@ mod memory;
 pub use memory::MemoryStore;
 
 use crate::code::SymbolCode;
-use crate::observation::Observation;
+use crate::observation::{Observation, Scanned};
 use thiserror::Error;
 
 /// The store could not be read or written: its file, its disk or its schema.
@@ -64,6 +64,17 @@ pub trait ObservationStore: Send + Sync {
     /// The observations in `range`, ascending by when they became known, then by the time they
     /// describe and key.
     fn read(&self, code: &SymbolCode, range: Range) -> Result<Vec<Observation>, StoreError>;
+
+    /// Shows what became known in `[from_ms, until_ms)`, one observation at a time in the order
+    /// [`Self::read`] gives them: a series of any length is folded in little memory. `see` must
+    /// not call the store.
+    fn scan(
+        &self,
+        code: &SymbolCode,
+        from_ms: Option<i64>,
+        until_ms: Option<i64>,
+        see: &mut dyn FnMut(Scanned),
+    ) -> Result<(), StoreError>;
 
     /// Removes what describes `[from_ms, until_ms)` and stores `batch` in its place, as one
     /// change: a failure leaves the series as it was.

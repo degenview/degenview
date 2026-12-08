@@ -255,3 +255,223 @@ fn a_span_holds_the_candles_that_open_in_it() {
         .collect();
     assert_eq!(opens, [3, 4, 5]);
 }
+
+/// A store that counts the observations it hands out.
+#[derive(Default)]
+struct Counted {
+    held: MemoryStore,
+    shown: std::sync::atomic::AtomicUsize,
+}
+
+impl Counted {
+    fn shown(&self) -> usize {
+        self.shown.swap(0, std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn count(&self, more: usize) {
+        self.shown
+            .fetch_add(more, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+impl ObservationStore for Counted {
+    fn write(
+        &self,
+        code: &SymbolCode,
+        batch: &[Observation],
+    ) -> Result<crate::WriteOutcome, StoreError> {
+        self.held.write(code, batch)
+    }
+
+    fn read(&self, code: &SymbolCode, range: Range) -> Result<Vec<Observation>, StoreError> {
+        let found = self.held.read(code, range)?;
+        self.count(found.len());
+        Ok(found)
+    }
+
+    fn scan(
+        &self,
+        code: &SymbolCode,
+        from_ms: Option<i64>,
+        until_ms: Option<i64>,
+        see: &mut dyn FnMut(Scanned),
+    ) -> Result<(), StoreError> {
+        self.held.scan(code, from_ms, until_ms, &mut |seen| {
+            self.count(1);
+            see(seen);
+        })
+    }
+
+    fn replace(
+        &self,
+        code: &SymbolCode,
+        from_ms: i64,
+        until_ms: i64,
+        batch: &[Observation],
+    ) -> Result<crate::WriteOutcome, StoreError> {
+        self.held.replace(code, from_ms, until_ms, batch)
+    }
+
+    fn delete(&self, code: &SymbolCode, from_ms: i64, until_ms: i64) -> Result<usize, StoreError> {
+        self.held.delete(code, from_ms, until_ms)
+    }
+
+    fn clear(&self, code: &SymbolCode) -> Result<(), StoreError> {
+        self.held.clear(code)
+    }
+
+    fn checkpoint(&self, code: &SymbolCode) -> Result<Option<i64>, StoreError> {
+        self.held.checkpoint(code)
+    }
+
+    fn set_checkpoint(&self, code: &SymbolCode, event_ms: i64) -> Result<(), StoreError> {
+        self.held.set_checkpoint(code, event_ms)
+    }
+
+    fn coverage(&self, code: &SymbolCode) -> Result<Option<crate::Coverage>, StoreError> {
+        self.held.coverage(code)
+    }
+
+    fn revision(&self, code: &SymbolCode) -> Result<u64, StoreError> {
+        self.held.revision(code)
+    }
+
+    fn changed_since(
+        &self,
+        code: &SymbolCode,
+        revision: u64,
+    ) -> Result<Option<crate::Change>, StoreError> {
+        self.held.changed_since(code, revision)
+    }
+}
+
+/// Ten ticks a minute for a thousand minutes.
+fn busy(definition: &SymbolDefinition) -> Counted {
+    let ticks: Vec<Observation> = (0..10_000)
+        .map(|n| tick(n * 6_000, (n % 997) as f64))
+        .collect();
+    let store = Counted::default();
+    store.write(&definition.code, &ticks).unwrap();
+    store
+}
+
+#[test]
+fn a_read_takes_only_what_the_bars_asked_for_are_made_of() {
+    let definition = definition(DataKind::Ticks);
+    let store = busy(&definition);
+    let wanted = CandleQuery {
+        count: 5,
+        ..query(&definition, Timeframe::MINUTE_1)
+    };
+    assert_eq!(candles(&store, wanted).unwrap().len(), 5);
+    // The fifty ticks of those bars, and the five looked up to find where they start.
+    assert_eq!(store.shown(), 55);
+}
+
+#[test]
+fn a_series_that_grows_is_not_read_again() {
+    let definition = definition(DataKind::Ticks);
+    let store = busy(&definition);
+    let cache = CandleCache::new();
+    let hours = query(&definition, Timeframe::HOUR_1);
+    cache.candles(&store, hours).unwrap();
+    store.shown();
+    cache.candles(&store, hours).unwrap();
+    assert_eq!(store.shown(), 0);
+
+    store
+        .write(&definition.code, &[tick(10_000 * 6_000, 5000.0)])
+        .unwrap();
+    let kept = cache.candles(&store, hours).unwrap();
+    assert_eq!(store.shown(), 1);
+    assert_eq!(kept, candles(&store, hours).unwrap());
+    assert_eq!(kept.last().unwrap().high, 5000.0);
+}
+
+#[test]
+fn the_cache_answers_as_a_fresh_read_does_whatever_changes() {
+    let mut published_late = definition(DataKind::Ticks);
+    published_late.availability = Availability::Lag { ms: HOUR };
+    let quotes = definition(DataKind::Quotes);
+    for definition in [definition(DataKind::Ticks), published_late, quotes] {
+        let lag = match definition.availability {
+            Availability::Lag { ms } => ms,
+            _ => 0,
+        };
+        let observation = |event: i64, price: f64| Observation {
+            available_ms: event + lag,
+            ..match definition.kind {
+                // Every other quote has no ask, and so no mid.
+                DataKind::Quotes => Observation::at(
+                    event,
+                    Values::Quote {
+                        bid: Some(price),
+                        ask: ((event / MINUTE) % 2 == 0).then_some(price + 1.0),
+                        bid_size: None,
+                        ask_size: None,
+                    },
+                ),
+                _ => tick(event, price),
+            }
+        };
+        let store = MemoryStore::new();
+        let cache = CandleCache::new();
+        let code = &definition.code;
+        // A fixed pseudo-random walk over appends, late arrivals, corrections and removals.
+        let mut seed = 7_u64;
+        let mut next = |below: i64| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            ((seed >> 33) % below as u64) as i64
+        };
+        let mut head = 0;
+        for step in 0..400 {
+            match next(10) {
+                0 => {
+                    let from = next(head + 1);
+                    store.delete(code, from, from + next(2 * HOUR)).unwrap();
+                }
+                1 => {
+                    store
+                        .write(code, &[observation(next(head + 1), next(100) as f64)])
+                        .unwrap();
+                }
+                _ => {
+                    let batch: Vec<Observation> = (0..next(5))
+                        .map(|_| {
+                            head += next(7 * MINUTE);
+                            observation(head, next(100) as f64)
+                        })
+                        .collect();
+                    store.write(code, &batch).unwrap();
+                }
+            }
+            for (timeframe, count) in [(Timeframe::MINUTE_1, 9), (Timeframe::HOUR_1, 3)] {
+                // Now, which is past the newest; and a cursor in the past.
+                let now = head + lag + 1;
+                for until in [now, now / 2] {
+                    let wanted = CandleQuery {
+                        count: count + (step % 3),
+                        until_ms: Some(until),
+                        ..query(&definition, timeframe)
+                    };
+                    let all = store.read(code, Range::default()).unwrap();
+                    let before: Vec<Observation> =
+                        all.into_iter().filter(|o| o.available_ms < until).collect();
+                    let before = if lag > 0 {
+                        history::as_known(before)
+                    } else {
+                        before
+                    };
+                    let mut expected = resample(&before, &definition, None, timeframe);
+                    expected.drain(..expected.len().saturating_sub(wanted.count));
+                    assert_eq!(candles(&store, wanted).unwrap(), expected, "step {step}");
+                    assert_eq!(
+                        cache.candles(&store, wanted).unwrap(),
+                        expected,
+                        "step {step}"
+                    );
+                }
+            }
+        }
+    }
+}

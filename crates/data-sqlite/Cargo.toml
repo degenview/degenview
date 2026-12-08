@@ -14,6 +14,8 @@ rusqlite.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# For the benchmark: reading files and push requests into the store.
+degenview-data.workspace = true
 degenview-market-core.workspace = true
 
 [lib]

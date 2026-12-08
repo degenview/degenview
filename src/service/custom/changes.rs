@@ -6,8 +6,8 @@
 //! has to be redone for the second.
 
 use degenview_data_core::{
-    Change, Coverage, Observation, ObservationStore, Range, SeriesRef, StoreError, SymbolCode,
-    WriteOutcome,
+    Change, Coverage, Observation, ObservationStore, Range, Scanned, SeriesRef, StoreError,
+    SymbolCode, WriteOutcome,
 };
 use degenview_market::ports::series::SeriesLibrary;
 use degenview_market_core::lock::lock;
@@ -116,6 +116,16 @@ impl ObservationStore for Announcing {
 
     fn read(&self, code: &SymbolCode, range: Range) -> Result<Vec<Observation>, StoreError> {
         self.0.read(code, range)
+    }
+
+    fn scan(
+        &self,
+        code: &SymbolCode,
+        from_ms: Option<i64>,
+        until_ms: Option<i64>,
+        see: &mut dyn FnMut(Scanned),
+    ) -> Result<(), StoreError> {
+        self.0.scan(code, from_ms, until_ms, see)
     }
 
     fn delete(&self, code: &SymbolCode, from_ms: i64, until_ms: i64) -> Result<usize, StoreError> {

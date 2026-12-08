@@ -10,6 +10,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | --- | --- |
 | Providers, symbols, timeframes, prediction markets, caches, icons, live data, or watchlists | [Market data](docs/agent-guides/market-data.md) |
 | Live trading, brokers, broker credentials, or Settings ▸ Brokers | [Live trading](docs/broker-trading.md) |
+| Custom data sources: the user's own series (files, web APIs, streams, databases, push), the `custom` market, `crates/data*`, Settings ▸ Data Sources | [Custom data sources](docs/custom-data.md), [push API](docs/push-api.md) |
 | The symbol picker (⌘K, Add Chart and a watchlist's plus: markets, prediction markets, indices and portfolio cards), symbol search ranking, or how markets are named | [Symbol picker](docs/symbol-picker.md) |
 | A feature that needs a key, account, sign-in or permission before it works, or the Setup Assistant itself | [Setup assistant](docs/setup-assistant.md) |
 | Any UI: a new or restyled window, sheet, panel, card, sidebar, icon, menu, button, link or dialog | [UI style](docs/agent-guides/ui-style.md) |

@@ -1025,6 +1025,8 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
     (
         "data-sqlite",
         &[
+            // For its benchmark only.
+            "degenview-data",
             "degenview-data-core",
             "degenview-market-core",
             "rusqlite",

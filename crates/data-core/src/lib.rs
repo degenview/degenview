@@ -23,8 +23,8 @@ pub use definition::{
     SymbolDefinition,
 };
 pub use inspect::{Inspection, Pause, inspect};
-pub use observation::{Observation, ObservationError, Values};
-pub use resample::{CandleQuery, ReadError, candles, latest_value, resample, serves};
+pub use observation::{Observation, ObservationError, Scanned, Values};
+pub use resample::{CandleCache, CandleQuery, ReadError, candles, latest_value, resample, serves};
 pub use status::{ConnectionState, SourceStatus};
 pub use store::{Change, Coverage, MemoryStore, ObservationStore, Range, StoreError, WriteOutcome};
 pub use zone::{ZoneError, zone_rules};

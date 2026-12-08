@@ -11223,6 +11223,10 @@ msgstr "На этом графике нет скриптов"
 msgid "No scripts yet"
 msgstr "Скриптов пока нет"
 
+#: src/service/provider_message.rs
+msgid "No series of this name is set up on this computer"
+msgstr "На этом компьютере не настроен ряд с таким названием"
+
 #: src/ui/settings/data_sources/mod.rs
 msgid "No symbols yet: your program adds them."
 msgstr "Символов пока нет: их добавит ваша программа."

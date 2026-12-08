@@ -21,9 +21,13 @@ compiles them for `wasm32-unknown-unknown` (a compile check, not a run in a brow
 Observations live in a file of their own, apart from the settings database: bulk data does not slow
 it and is neither synced nor backed up with it. `PRAGMA user_version` stamps the layout; a build
 refuses a newer one and leaves the file alone. Every change to a series raises its revision and
-records the earliest time it touched, so a reader refreshes only from there. The last 256 revisions
+records the earliest time it touched, so a reader refreshes only from there. The last 4,096 revisions
 are remembered; a reader further behind reloads the series. `SqliteStore::data_version` tells a
-reader that another connection, or another process, committed.
+reader that another connection, or another process, committed. A long scan has a connection of its
+own, so a short read never waits for it.
+
+A series the settings no longer or do not yet describe reads as "No series of this name is set up on
+this computer": what a synced layout or watchlist shows on a Mac without the source.
 
 ## Names
 
@@ -63,6 +67,19 @@ publication time keeps both versions.
 
 Days are cut at the midnight of the series' time zone, or by its session calendar (US stocks,
 forex, futures).
+
+## Candles from observations
+
+`degenview_data_core::candles` reads a series once, with `ObservationStore::scan`, one observation at
+a time: memory grows with the candles asked for, not with the observations behind them. It finds where
+the newest candles start by looking up one observation for each, so a short timeframe over a long
+series reads only its end. A series published late is read from its start, since a revision is only
+known to be one beside the periods before it.
+
+The `custom` venue reads through `CandleCache`, which keeps what it built: after an append only the
+new observations are folded in, and after a correction the series is read again from the candle it
+is in. Its answers equal a fresh read's (`resample/tests.rs` walks both through appends, late rows,
+corrections and removals). There are no rollup tables: nothing derived is stored.
 
 ## As a market
 
@@ -376,3 +393,44 @@ It is loaded on a thread of its own, again when the series or the last reading c
 
 **Retention.** "Keep data for (days)" drops older rows as they are read and removes what has aged,
 after each reading and hourly.
+
+## Performance
+
+Apple M2 Max, release build, 2026-12-08. Run them again after changing the read or write path:
+
+```bash
+cargo run --release -p degenview-data-sqlite --example bench -- ticks
+```
+
+(`import`, `ticks` or `push`; run one under `/usr/bin/time -l` for its peak memory.)
+
+| What | Result | Peak memory |
+| --- | --- | --- |
+| Import 1,000,000 candle rows (42 MB CSV) | 2.8 s, 353,000 rows/s | 101 MB |
+| Import 1,000,000 price rows (20 MB CSV) | 2.2 s, 460,000 rows/s | 101 MB |
+| Write 10,000,000 ticks (719 MB file) | 17.9 s, 558,000 rows/s | 15 MB |
+| Newest 500 1m candles from them, first read | 55 ms | |
+| The same for 1h (278 candles) or 1D (13): every tick is read | 1.5 s | |
+| One more tick on a chart already showing them, 1m to 1D | 0.03 ms | |
+| Push, one observation per request (without HTTP) | 22,500 requests/s | 15 MB |
+| Push, 500 observations per request | 479,000 observations/s | |
+
+With 1,000 series (`cargo test --release -p degenview --lib what_a_thousand_series_cost -- --ignored
+--nocapture`): the Data Sources page reads its rows in 1.0 ms (once in a while, not each frame), the
+symbol picker lists them in 0.15 ms and searches them in 0.08 ms, and a market's facts take 60 ns.
+
+The first read of a long candle over millions of ticks is the slow case. It runs off the UI thread
+and once per chart; a source that only needs candles should send candles.
+
+## Changing it
+
+- **A new kind of source** is a `Connector` variant, its settings and decoding in `degenview-data`,
+  a driver in `service::custom` and a page of the sheet. It only writes observations: charts,
+  scripts, alerts and replay need nothing.
+- **A new fact about a series** goes in `market::custom::CustomMarket`, answered by a `DataSource`
+  method that takes the symbol.
+- **Reading** goes through `candles`, `CandleCache` or `latest_value`, so that every reader sees the
+  same bars and none sees a value before it was published.
+- **A store** implements `ObservationStore`; every write raises the series' revision and says the
+  earliest time it touched, which is all `CandleCache` and the live updates go by.
+- **The file's layout** is stamped in `user_version`: raise it and bring older files up to it.

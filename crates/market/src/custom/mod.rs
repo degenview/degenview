@@ -11,7 +11,7 @@ use super::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use super::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, SymbolSearch};
 use crate::error::{ErrorKind, ProviderError};
 use degenview_data_core::{
-    CandleQuery, DataKind, ReadError, SeriesRef, SymbolDefinition, candles, latest_value,
+    CandleCache, CandleQuery, DataKind, ReadError, SeriesRef, SymbolDefinition, latest_value,
 };
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::SourceQuote;
@@ -21,6 +21,8 @@ use std::sync::Arc;
 pub struct Custom {
     series: Arc<dyn SeriesLibrary>,
     clock: Arc<dyn Clock>,
+    /// Candles read lately: a series that grows is not read again from its observations.
+    read: CandleCache,
 }
 
 fn error(kind: ErrorKind) -> ProviderError {
@@ -40,6 +42,7 @@ impl Custom {
         Self {
             series: context.series.clone(),
             clock: context.clock.clone(),
+            read: CandleCache::new(),
         }
     }
 
@@ -118,18 +121,20 @@ impl CandleSource for Custom {
             .series
             .observations()
             .map_err(|failure| error(ErrorKind::Archive(failure.0)))?;
-        let bars = candles(
-            store.as_ref(),
-            CandleQuery {
-                definition: &definition,
-                field: name.field.as_ref(),
-                timeframe,
-                until_ms: Some(until_ms),
-                from_ms,
-                count: request.span.count(),
-            },
-        )
-        .map_err(|failure| read_failed(failure, timeframe))?;
+        let bars = self
+            .read
+            .candles(
+                store.as_ref(),
+                CandleQuery {
+                    definition: &definition,
+                    field: name.field.as_ref(),
+                    timeframe,
+                    until_ms: Some(until_ms),
+                    from_ms,
+                    count: request.span.count(),
+                },
+            )
+            .map_err(|failure| read_failed(failure, timeframe))?;
         if bars.is_empty() && request.span.count() > 0 {
             return Err(error(ErrorKind::NoData));
         }

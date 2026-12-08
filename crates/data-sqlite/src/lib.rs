@@ -12,20 +12,29 @@ mod values;
 pub use query::{QueryError, query};
 
 use degenview_data_core::{
-    Change, Coverage, Observation, ObservationStore, Range, StoreError, SymbolCode, WriteOutcome,
+    Change, Coverage, Observation, ObservationStore, Range, Scanned, StoreError, SymbolCode,
+    WriteOutcome,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-/// Revisions whose reach is remembered. A reader further behind reloads the series.
-const CHANGES_KEPT: u64 = 256;
+/// Revisions whose reach is remembered. A reader further behind reloads the series, so this
+/// covers a feed that writes one observation at a time between two of a reader's looks.
+const CHANGES_KEPT: u64 = 4_096;
+
+/// Connections kept for the next scan.
+const SPARE_KEPT: usize = 4;
 
 pub struct SqliteStore {
     writer: Mutex<Connection>,
     /// A second connection, so that a read does not wait for an import's transaction.
     reader: Mutex<Connection>,
+    /// Scans can take a while, so each has a connection to itself: a short read, which a window
+    /// may be waiting for, never queues behind one.
+    spare: Mutex<Vec<Connection>>,
+    path: PathBuf,
 }
 
 fn failed(error: rusqlite::Error) -> StoreError {
@@ -133,6 +142,8 @@ impl SqliteStore {
         Ok(Self {
             writer: Mutex::new(writer),
             reader: Mutex::new(reader),
+            spare: Mutex::default(),
+            path: path.to_owned(),
         })
     }
 
@@ -290,6 +301,49 @@ impl SqliteStore {
         Ok(found)
     }
 
+    fn scan_range(
+        &self,
+        code: &SymbolCode,
+        from_ms: Option<i64>,
+        until_ms: Option<i64>,
+        see: &mut dyn FnMut(Scanned),
+    ) -> rusqlite::Result<()> {
+        let spare = self
+            .spare
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .pop();
+        let connection = match spare {
+            Some(connection) => connection,
+            None => connect(&self.path)?,
+        };
+        if let Some(series) = series_of(&connection, code)?
+            && let Some(last) = until_ms.map_or(Some(i64::MAX), |until| until.checked_sub(1))
+        {
+            let mut statement = connection.prepare_cached(
+                "SELECT event_ms, available_ms, ingested_ms, kind, a, b, c, d, e, fields
+                 FROM observation
+                 WHERE series = ?1 AND available_ms >= ?2 AND available_ms <= ?3
+                 ORDER BY available_ms, event_ms, key",
+            )?;
+            let from = from_ms.unwrap_or(i64::MIN);
+            let mut rows = statement.query(params![series.id, from, last])?;
+            while let Some(row) = rows.next()? {
+                see(Scanned {
+                    event_ms: row.get(0)?,
+                    available_ms: row.get(1)?,
+                    ingested_ms: row.get(2)?,
+                    values: values::read(row, 3)?,
+                });
+            }
+        }
+        let mut spare = self.spare.lock().unwrap_or_else(PoisonError::into_inner);
+        if spare.len() < SPARE_KEPT {
+            spare.push(connection);
+        }
+        Ok(())
+    }
+
     fn delete_range(
         &self,
         code: &SymbolCode,
@@ -408,6 +462,17 @@ impl ObservationStore for SqliteStore {
 
     fn read(&self, code: &SymbolCode, range: Range) -> Result<Vec<Observation>, StoreError> {
         self.read_range(code, range).map_err(failed)
+    }
+
+    fn scan(
+        &self,
+        code: &SymbolCode,
+        from_ms: Option<i64>,
+        until_ms: Option<i64>,
+        see: &mut dyn FnMut(Scanned),
+    ) -> Result<(), StoreError> {
+        self.scan_range(code, from_ms, until_ms, see)
+            .map_err(failed)
     }
 
     fn delete(&self, code: &SymbolCode, from_ms: i64, until_ms: i64) -> Result<usize, StoreError> {

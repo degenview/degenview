@@ -18,6 +18,7 @@ use degenview_data_core::{ObservationStore, StoreError, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::custom;
+use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 #[cfg(test)]
 pub(crate) use supervisor::Supervisor;
@@ -59,18 +60,14 @@ pub fn set_definitions(definitions: Vec<SymbolDefinition>) {
     let previous = std::mem::replace(&mut *lock(&library.definitions), definitions.into());
     // A series described another way reads another way.
     let current = lock(&library.definitions).clone();
+    let mut before: HashMap<_, _> = previous.iter().map(|held| (&held.code, held)).collect();
     for definition in current.iter() {
-        if !previous.contains(definition) {
+        if before.remove(&definition.code) != Some(definition) {
             changes::note(&definition.code, true);
         }
     }
-    for gone in previous.iter() {
-        if !current
-            .iter()
-            .any(|definition| definition.code == gone.code)
-        {
-            changes::note(&gone.code, true);
-        }
+    for gone in before.into_keys() {
+        changes::note(gone, true);
     }
 }
 

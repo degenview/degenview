@@ -33,6 +33,16 @@ pub enum Values {
     Fields(Vec<(FieldName, f64)>),
 }
 
+/// An observation as [`crate::ObservationStore::scan`] shows it: without the key, which only tells
+/// two observations of one moment apart in storage.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scanned {
+    pub event_ms: i64,
+    pub available_ms: i64,
+    pub ingested_ms: i64,
+    pub values: Values,
+}
+
 #[derive(Clone, Debug, Eq, Error, PartialEq)]
 pub enum ObservationError {
     #[error("the series holds a different kind of data")]

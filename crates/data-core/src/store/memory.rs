@@ -2,7 +2,7 @@
 
 use super::{Change, Coverage, ObservationStore, Range, StoreError, WriteOutcome};
 use crate::code::SymbolCode;
-use crate::observation::Observation;
+use crate::observation::{Observation, Scanned};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -131,6 +131,34 @@ impl ObservationStore for MemoryStore {
             found.drain(..found.len().saturating_sub(newest));
         }
         Ok(found)
+    }
+
+    fn scan(
+        &self,
+        code: &SymbolCode,
+        from_ms: Option<i64>,
+        until_ms: Option<i64>,
+        see: &mut dyn FnMut(Scanned),
+    ) -> Result<(), StoreError> {
+        let all = self.series();
+        let Some(series) = all.get(code) else {
+            return Ok(());
+        };
+        let first = (from_ms.unwrap_or(i64::MIN), i64::MIN, String::new());
+        series
+            .observations
+            .range(first..)
+            .map(|(_, observation)| observation)
+            .take_while(|o| until_ms.is_none_or(|until| o.available_ms < until))
+            .for_each(|o| {
+                see(Scanned {
+                    event_ms: o.event_ms,
+                    available_ms: o.available_ms,
+                    ingested_ms: o.ingested_ms,
+                    values: o.values.clone(),
+                });
+            });
+        Ok(())
     }
 
     fn delete(&self, code: &SymbolCode, from_ms: i64, until_ms: i64) -> Result<usize, StoreError> {

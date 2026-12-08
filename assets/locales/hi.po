@@ -11238,6 +11238,10 @@ msgstr "इस चार्ट पर कोई स्क्रिप्ट न�
 msgid "No scripts yet"
 msgstr "अभी कोई स्क्रिप्ट नहीं"
 
+#: src/service/provider_message.rs
+msgid "No series of this name is set up on this computer"
+msgstr "इस कंप्यूटर पर इस नाम की कोई सीरीज़ सेट अप नहीं है"
+
 #: src/ui/settings/data_sources/mod.rs
 msgid "No symbols yet: your program adds them."
 msgstr "अभी कोई सिंबल नहीं: आपका प्रोग्राम इन्हें जोड़ता है।"

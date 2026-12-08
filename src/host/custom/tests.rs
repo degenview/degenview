@@ -127,3 +127,63 @@ fn a_stream_is_listened_to_for_a_moment_to_propose_how_to_read_it() {
     assert_eq!(found.columns, ["price", "time"]);
     assert_eq!(found.mapping.unwrap().time, "time");
 }
+
+/// `cargo test --release -p degenview --lib what_a_thousand_series_cost -- --ignored --nocapture`.
+#[test]
+#[ignore = "prints timings for a person to read"]
+fn what_a_thousand_series_cost() {
+    use crate::service::custom;
+    use degenview_data_core::DataKind;
+    use degenview_market_core::DataSource;
+    let store = Store::open_in_memory().unwrap();
+    let series: Vec<SymbolDefinition> = (0..1_000)
+        .map(|n| {
+            let code = SymbolCode::parse(&format!("MANY_{n}")).unwrap();
+            SymbolDefinition::new(code, "many", DataKind::Ticks)
+        })
+        .collect();
+    let source = SourceDefinition {
+        id: "many".to_owned(),
+        name: "many".to_owned(),
+        enabled: false,
+        connector: Connector::Push {
+            token_sha256: String::new(),
+            register: true,
+            delete: false,
+        },
+        mapping: degenview_data::mapping::Mapping::new(
+            "t",
+            degenview_data::mapping::ValueColumns::Ticks { price: "p".into() },
+        ),
+        aliases: Default::default(),
+    };
+    store
+        .save_data_catalog(std::slice::from_ref(&source), &series)
+        .unwrap();
+    let started = Instant::now();
+    for definition in &series {
+        custom::add_for_test(definition.clone());
+    }
+    println!("publishing them one by one: {:?}", started.elapsed());
+
+    let each = |what: &str, times: u32, work: &mut dyn FnMut()| {
+        let started = Instant::now();
+        for _ in 0..times {
+            work();
+        }
+        println!("{what}: {:?}", started.elapsed() / times);
+    };
+    each("the Data Sources page reads its rows", 50, &mut || {
+        assert_eq!(rows(&store)[0].series.len(), 1_000);
+    });
+    let venue = crate::service::for_source(DataSource::Custom);
+    each("the picker lists them all", 50, &mut || {
+        assert!(venue.search().known_tickers("").hits.len() >= 1_000);
+    });
+    each("the picker searches them", 50, &mut || {
+        assert!(!venue.search().known_tickers("MANY_99").hits.is_empty());
+    });
+    each("a frame asks one market's facts", 100_000, &mut || {
+        std::hint::black_box(DataSource::Custom.market_grid("MANY_500"));
+    });
+}

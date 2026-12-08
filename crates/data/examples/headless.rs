@@ -1,59 +1,61 @@
-//! A user's data to candles with the public API alone: no app, no window, no files. What a web or
-//! phone app does with the bytes it is handed.
+//! The crates without the app: a CSV goes in, candles come out.
 //!
-//! ```text
-//! cargo run -p degenview-data --example headless
-//! ```
+//! `cargo run -p degenview-data --example headless`
 
 use degenview_data::detect::detect;
 use degenview_data::ingest::Ingest;
 use degenview_data_core::{
-    CandleQuery, MemoryStore, Observation, ObservationStore, StoreError, SymbolCode,
+    CandleQuery, DataKind, MemoryStore, Observation, ObservationStore, StoreError, SymbolCode,
     SymbolDefinition, candles,
 };
 use degenview_market_core::Timeframe;
 use std::collections::BTreeMap;
-use std::error::Error;
 
-const SAMPLE: &str = "time,price,qty\n\
-    2024-03-05T14:30:00Z,10.0,2\n\
-    2024-03-05T14:30:30Z,10.5,1\n\
-    2024-03-05T14:31:10Z,10.2,4\n";
+const CSV: &str = "\
+date,open,high,low,close,volume
+2026-01-05,100,104,99,103,1200
+2026-01-06,103,108,102,107,1500
+2026-01-07,107,109,101,102,2100
+";
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let found = detect(SAMPLE.as_bytes(), true)?;
-    let mapping = found.mapping.ok_or("no columns recognised")?;
-    let code = SymbolCode::parse("DEMO")?;
-    let mut series = SymbolDefinition::new(code.clone(), "demo", mapping.values.kind());
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let found = detect(CSV.as_bytes(), true)?;
+    let mapping = found.mapping.ok_or("no times or numbers found")?;
+
+    let code = SymbolCode::parse("SHOP_SALES")?;
+    let mut series = SymbolDefinition::new(code.clone(), "example", DataKind::Candles);
+    series.resolution = found.resolution;
     series.has_volume = true;
 
-    let store = MemoryStore::new();
+    let store = MemoryStore::default();
     let mut ingest = Ingest::new(
         &found.format,
         &mapping,
         &BTreeMap::new(),
         std::slice::from_ref(&series),
     )?;
-    let mut sink = |code: &SymbolCode, batch: &[Observation]| store.write(code, batch).map(drop);
-    // The host says what time it is: here, a fixed one.
-    let now_ms = 1_709_700_000_000;
-    ingest.push::<StoreError>(SAMPLE.as_bytes(), now_ms, &mut sink)??;
-    ingest.finish::<StoreError>(now_ms, &mut sink)??;
+    let mut sink = |code: &SymbolCode, batch: &[Observation]| -> Result<(), StoreError> {
+        store.write(code, batch).map(drop)
+    };
+    // The host reads the bytes and tells the time.
+    let now_ms = 1_800_000_000_000;
+    ingest.push(CSV.as_bytes(), now_ms, &mut sink)??;
+    ingest.finish(now_ms, &mut sink)??;
+    println!("rows accepted: {}", ingest.report().accepted);
 
-    let bars = candles(
+    for bar in candles(
         &store,
         CandleQuery {
             definition: &series,
             field: None,
-            timeframe: Timeframe::MINUTE_1,
+            timeframe: Timeframe::DAY_1,
             until_ms: None,
             from_ms: None,
-            count: 100,
+            count: 10,
         },
-    )?;
-    for bar in bars {
+    )? {
         println!(
-            "{} open {} high {} low {} close {} volume {}",
+            "CUSTOM:{code} open_time={} o={} h={} l={} c={} v={}",
             bar.open_time, bar.open, bar.high, bar.low, bar.close, bar.volume
         );
     }

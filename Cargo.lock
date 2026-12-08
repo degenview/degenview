@@ -1299,6 +1299,7 @@ dependencies = [
 name = "degenview-data-sqlite"
 version = "0.0.0"
 dependencies = [
+ "degenview-data",
  "degenview-data-core",
  "degenview-market-core",
  "rusqlite",
