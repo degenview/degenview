@@ -419,6 +419,10 @@ With 1,000 series (`cargo test --release -p degenview --lib what_a_thousand_seri
 --nocapture`): the Data Sources page reads its rows in 1.0 ms (once in a while, not each frame), the
 symbol picker lists them in 0.15 ms and searches them in 0.08 ms, and a market's facts take 60 ns.
 
+Built-in markets are not slower: their facts and candle buckets cost the same within 1 ns before
+and after this work (each lookup gained one comparison with `Custom`; no venue, network or stream code
+changed).
+
 The first read of a long candle over millions of ticks is the slow case. It runs off the UI thread
 and once per chart; a source that only needs candles should send candles.
 

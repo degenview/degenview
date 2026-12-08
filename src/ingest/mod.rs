@@ -13,8 +13,9 @@ pub use journal::Tally;
 
 use crate::service::custom::supervisor;
 use crate::store::{SharedStore, Store};
-use backend::{Access, AppBackend};
+use backend::AppBackend;
 use degenview_data::push::ApiError;
+use degenview_data::source::Connector;
 use degenview_data_core::{ConnectionState, SourceStatus, SymbolDefinition};
 use degenview_market_core::lock::lock;
 use journal::Journal;
@@ -56,7 +57,7 @@ pub fn follow(store: &SharedStore) {
     let wanted = supervisor()
         .sources()
         .iter()
-        .any(|source| source.enabled && Access::of(source).is_some());
+        .any(|source| source.enabled && matches!(source.connector, Connector::Push { .. }));
     {
         let mut listener = lock(&LISTENER);
         if !wanted {
