@@ -113,47 +113,11 @@ pub fn parse_currency(text: &str) -> Option<PortfolioCurrency> {
 
 // MARK: Records
 
-/// Splits CSV text into records of fields. Quotes may span lines; `""` is a literal quote;
-/// blank lines are skipped. CRLF and LF both end a record.
-pub fn parse_records(text: &str) -> Vec<Vec<String>> {
-    let mut records: Vec<Vec<String>> = Vec::new();
-    let mut fields: Vec<String> = Vec::new();
-    let mut field = String::new();
-    let mut quoted = false;
-    let mut chars = text.chars().peekable();
-    let finish = |records: &mut Vec<Vec<String>>, fields: &mut Vec<String>, field: &mut String| {
-        fields.push(std::mem::take(field));
-        let record = std::mem::take(fields);
-        // A line with nothing on it is not a record.
-        if !(record.len() == 1 && record[0].is_empty()) {
-            records.push(record);
-        }
-    };
-    while let Some(character) = chars.next() {
-        match character {
-            '"' => {
-                if quoted && chars.peek() == Some(&'"') {
-                    field.push('"');
-                    chars.next();
-                } else {
-                    quoted = !quoted;
-                }
-            }
-            ',' if !quoted => fields.push(std::mem::take(&mut field)),
-            '\r' if !quoted => {
-                if chars.peek() == Some(&'\n') {
-                    chars.next();
-                }
-                finish(&mut records, &mut fields, &mut field);
-            }
-            '\n' if !quoted => finish(&mut records, &mut fields, &mut field),
-            other => field.push(other),
-        }
-    }
-    if !field.is_empty() || !fields.is_empty() {
-        finish(&mut records, &mut fields, &mut field);
-    }
-    records
+/// The file's records, or why it is not a table at all.
+fn records(csv: &str) -> Result<Vec<Vec<String>>, String> {
+    degenview_data::csv::parse(csv, b',').map_err(|_| {
+        tr!("A row is too long or has too many columns. Is a quote left open?").to_owned()
+    })
 }
 
 /// Quotes a field only when it has to be.
@@ -297,7 +261,10 @@ fn decimal(text: &str) -> Option<f64> {
 /// Reads the app's own transaction export. Every row is checked; a bad row is an error and is
 /// left out, so the preview can show everything wrong at once.
 pub fn preview(csv: &str, portfolios: &[Portfolio], mint: &mut Mint) -> CsvPreview {
-    let records = parse_records(csv);
+    let records = match records(csv) {
+        Ok(records) => records,
+        Err(message) => return CsvPreview::failed(message),
+    };
     let Some(header) = records.first() else {
         return CsvPreview::failed(tr!("The CSV is empty."));
     };
@@ -602,12 +569,16 @@ fn parse_cmc_date(text: &str, offset_secs: i64) -> Option<i64> {
 }
 
 pub fn preview_coinmarketcap(csv: &str) -> CmcPreview {
-    let records = parse_records(csv);
+    let failed = |message: String| CmcPreview {
+        errors: vec![message],
+        ..CmcPreview::default()
+    };
+    let records = match records(csv) {
+        Ok(records) => records,
+        Err(message) => return failed(message),
+    };
     let Some(header) = records.first() else {
-        return CmcPreview {
-            errors: vec![tr!("The CoinMarketCap CSV is empty.").to_owned()],
-            ..CmcPreview::default()
-        };
+        return failed(tr!("The CoinMarketCap CSV is empty.").to_owned());
     };
     let normalized: Vec<String> = header
         .iter()
@@ -740,26 +711,17 @@ mod tests {
     }
 
     #[test]
-    fn records_handle_quotes_and_line_breaks() {
-        let records = parse_records("a,b\r\n\"x,1\",\"he said \"\"hi\"\"\"\n\n\"two\nlines\",z");
-        assert_eq!(
-            records,
-            vec![
-                vec!["a".to_owned(), "b".to_owned()],
-                vec!["x,1".to_owned(), "he said \"hi\"".to_owned()],
-                vec!["two\nlines".to_owned(), "z".to_owned()],
-            ]
-        );
-        assert!(parse_records("").is_empty());
-        assert!(parse_records("\n\n").is_empty());
-        assert_eq!(
-            parse_records("a,"),
-            vec![vec!["a".to_owned(), String::new()]]
-        );
+    fn an_escaped_field_reads_back() {
         for value in ["plain", "a,b", "q\"uote", "line\nbreak", ""] {
-            let again = parse_records(&format!("{},end", escape(value)));
+            let again = records(&format!("{},end", escape(value))).unwrap();
             assert_eq!(again[0][0], value, "{value:?}");
         }
+        assert!(
+            preview_coinmarketcap(&format!("\"{}", "x".repeat(1 << 21)))
+                .errors
+                .len()
+                == 1
+        );
     }
 
     #[test]

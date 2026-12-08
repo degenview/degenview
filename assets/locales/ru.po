@@ -719,6 +719,10 @@ msgid "A replay started, so the live order was closed unsent."
 msgstr ""
 "Запущено воспроизведение, поэтому реальный ордер был закрыт без отправки."
 
+#: src/model/portfolio/csv.rs
+msgid "A row is too long or has too many columns. Is a quote left open?"
+msgstr "Строка слишком длинная или в ней слишком много столбцов. Не осталась ли незакрытая кавычка?"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "A second background, behind the other set of levels."
 msgstr "Второй фон, позади другого набора уровней."

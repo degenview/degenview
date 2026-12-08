@@ -2,11 +2,76 @@
 
 use super::*;
 use crate::model::watchlist::quote::{Freshness, evaluate_freshness, maximum_price_age_secs};
+use degenview_data::decode::Format;
+use degenview_data::mapping::{Mapping, ValueColumns};
+use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{DataKind, Observation, SymbolCode, Values};
 use degenview_market::venue::candles::CandleRequest;
 use degenview_market_core::{DataSource, Timeframe, VenueSymbol};
+use std::hash::{BuildHasher, RandomState};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 const HOUR: i64 = 3_600_000;
+
+/// A file of the test's own, removed with it.
+pub(crate) struct Scratch(PathBuf);
+
+impl Scratch {
+    pub(crate) fn new(text: &str) -> Self {
+        let unique = RandomState::new().hash_one(0);
+        let scratch = Self(std::env::temp_dir().join(format!("degenview-custom-{unique:x}.csv")));
+        scratch.write(text);
+        scratch
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.0
+    }
+
+    pub(crate) fn write(&self, text: &str) {
+        std::fs::write(&self.0, text).unwrap();
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// A source of `t,p` rows and the one series it feeds.
+pub(super) fn flow_source(
+    code: &str,
+    path: &Path,
+    watch: bool,
+) -> (SourceDefinition, SymbolDefinition) {
+    let series = SymbolDefinition::new(SymbolCode::parse(code).unwrap(), code, DataKind::Ticks);
+    let source = SourceDefinition {
+        id: code.to_owned(),
+        name: code.to_owned(),
+        enabled: true,
+        connector: Connector::File {
+            path: path.to_string_lossy().into_owned(),
+            format: Format::Csv {
+                delimiter: ',',
+                header: true,
+            },
+            watch,
+        },
+        mapping: Mapping::new("t", ValueColumns::Ticks { price: "p".into() }),
+        aliases: Default::default(),
+    };
+    (source, series)
+}
+
+pub(crate) fn wait_for(done: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !done() {
+        assert!(Instant::now() < deadline, "timed out");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
 
 #[test]
 fn a_series_is_charted_found_and_aged_by_what_it_says() {

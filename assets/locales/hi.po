@@ -433,6 +433,10 @@ msgstr "रिलीज़ बिल्ड को iCloud का Development ए�
 msgid "A replay started, so the live order was closed unsent."
 msgstr "रीप्ले शुरू हो गया, इसलिए लाइव ऑर्डर बिना भेजे बंद कर दिया गया।"
 
+#: src/model/portfolio/csv.rs
+msgid "A row is too long or has too many columns. Is a quote left open?"
+msgstr "कोई पंक्ति बहुत लंबी है या उसमें बहुत अधिक कॉलम हैं। क्या कोई उद्धरण चिह्न खुला रह गया है?"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "A second background, behind the other set of levels."
 msgstr "लेवल के दूसरे सेट के पीछे एक दूसरा बैकग्राउंड।"

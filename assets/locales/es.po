@@ -642,6 +642,10 @@ msgstr "Una compilación de versión no debe usar el entorno de desarrollo de iC
 msgid "A replay started, so the live order was closed unsent."
 msgstr "Se inició una repetición, así que la orden en real se cerró sin enviarse."
 
+#: src/model/portfolio/csv.rs
+msgid "A row is too long or has too many columns. Is a quote left open?"
+msgstr "Una fila es demasiado larga o tiene demasiadas columnas. ¿Quedó una comilla sin cerrar?"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "A second background, behind the other set of levels."
 msgstr "Un segundo fondo, detrás del otro conjunto de niveles."

@@ -1,0 +1,20 @@
+[package]
+name = "degenview-data"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Turns a user's data into observations: file formats, column mapping, timestamps and format detection, with no I/O"
+license.workspace = true
+publish = false
+
+# Bytes come in and observations go out. Reading files, sockets and clocks is the host's.
+[dependencies]
+degenview-data-core.workspace = true
+degenview-market-core.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lib]
+doctest = false

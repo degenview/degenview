@@ -8,11 +8,13 @@ markets. Built as a stack of changes; this page grows with it.
 | Crate | Holds | Runs on |
 | --- | --- | --- |
 | `degenview-data-core` (`crates/data-core`) | Series names and definitions, observations, what was known when, candles from observations, the storage trait and an in-memory store, connection states | anywhere, a browser included |
+| `degenview-data` (`crates/data`) | File formats, column mapping, timestamps, format detection, source definitions. Bytes in, observations out | anywhere, a browser included |
 | `degenview-data-sqlite` (`crates/data-sqlite`) | The storage trait in a SQLite file (`custom-data.sqlite`) | native and mobile |
 
-`data-core` does no I/O, starts no threads, reads no clock and says nothing to a person: the host
-stores, fetches, tells the time and translates. `src/layout_tests.rs` holds it to that and CI
-compiles it for `wasm32-unknown-unknown` (a compile check, not a run in a browser).
+`data-core` and `data` do no I/O, start no threads, read no clock and say nothing to a person: the
+host stores, fetches, tells the time and translates. `src/layout_tests.rs` holds them to that and CI
+compiles them for `wasm32-unknown-unknown` (a compile check, not a run in a browser).
+`cargo run -p degenview-data --example headless` goes from bytes to candles without the app.
 
 ## Storage
 
@@ -79,6 +81,35 @@ A series is the market `CUSTOM:CODE` (`CUSTOM:CODE.FIELD` for one field) of `Dat
 - **Artwork.** None is looked up: a name a person chose is not sent to an icon service.
 - **Picker.** Listed under All and Watchlists, and alone through the venue filter, once there is a
   series.
-- **Where it is kept.** Descriptions in the settings database (`data_series`, local only),
-  observations in `custom-data.sqlite`. Neither is synced.
+- **Where it is kept.** Descriptions in the settings database (`data_series` and `data_source`,
+  local only), observations in `custom-data.sqlite`. None of it is synced.
 - **Not yet offered to MCP clients.** No tool searches or quotes `custom` by source.
+
+## Files
+
+CSV (any of `, ; tab |`), a JSON document (a list of rows, or parallel arrays, at a JSON pointer)
+and newline-delimited JSON. `detect` proposes a format, the columns and the time format from a
+sample; a person confirms it. Dates that read both day first and month first are flagged.
+
+A mapping only names things: columns, JSON pointers, a time format, a time zone, a scale. Nothing
+in a file or a mapping is run.
+
+- **Time.** Unix seconds to nanoseconds, ISO 8601, or a `strftime` pattern, in a named time zone
+  when the text carries none. A local time that a clock change makes happen twice or never is
+  refused, not guessed.
+- **Rows.** A row that cannot be read is refused and counted; the rest are kept. Candles and values
+  are one per time, so a later row corrects an earlier one. Trades, ticks and quotes of one time are
+  all kept.
+- **Reading again** adds and corrects, and removes nothing: rows taken out of a file stay in the
+  series until it is cleared.
+- **Limits.** 1 MiB a line, 1,024 columns, 256 MiB a JSON document (which is held whole). CSV and
+  NDJSON are read in chunks.
+
+## Reading sources
+
+`service::custom`: `catalog` keeps a source with its series, `supervisor` runs one thread for each
+enabled source, `import` reads one file. A code belongs to one source.
+
+A watched file is looked at every two seconds and read whole once it has stopped changing, or after
+ten seconds up to its last whole line. It is not read again sooner than five times what the last
+reading took. Once a source is stopped or removed nothing more of it is written.

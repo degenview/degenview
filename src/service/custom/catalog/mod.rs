@@ -1,0 +1,119 @@
+//! Adding, changing and removing a data source together with the series it feeds. A change is kept
+//! first and then taken into use ([`Changed::activate`]).
+
+use crate::store::Store;
+use degenview_data::source::SourceDefinition;
+use degenview_data_core::{DefinitionError, StoreError, SymbolCode, SymbolDefinition};
+use degenview_market::ports::series::SeriesLibrary;
+use std::collections::BTreeSet;
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum CatalogError {
+    #[error("another source already has the series {0}")]
+    CodeTaken(SymbolCode),
+    #[error("the source feeds no series")]
+    NoSeries,
+    #[error(transparent)]
+    Definition(#[from] DefinitionError),
+    #[error(transparent)]
+    Settings(#[from] rusqlite::Error),
+    #[error(transparent)]
+    Observations(#[from] StoreError),
+}
+
+/// A change that is kept but not yet in use.
+#[derive(Debug)]
+#[must_use = "call `activate`, or the app goes on with what there was"]
+pub struct Changed {
+    pub sources: Vec<SourceDefinition>,
+    pub series: Vec<SymbolDefinition>,
+    /// Series no longer there, whose observations are to go.
+    pub dropped: Vec<SymbolCode>,
+}
+
+impl Changed {
+    /// Makes the app's charts and its reading of sources follow the change.
+    #[cfg_attr(test, expect(dead_code, reason = "tests share one set of series"))]
+    pub fn activate(self) -> Result<(), CatalogError> {
+        // First, so that nothing is still writing a series about to be cleared.
+        super::supervisor().apply(&self.sources, &self.series);
+        super::set_definitions(self.series);
+        if !self.dropped.is_empty() {
+            let observations = super::library().observations()?;
+            for code in &self.dropped {
+                observations.clear(code)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Keeps `source`, new or changed, as the one that feeds `series`. A series it fed before and no
+/// longer does is removed with its observations.
+pub fn save(
+    store: &Store,
+    source: SourceDefinition,
+    mut series: Vec<SymbolDefinition>,
+) -> Result<Changed, CatalogError> {
+    if series.is_empty() {
+        return Err(CatalogError::NoSeries);
+    }
+    let mut all_series = store.data_series();
+    let mut codes = BTreeSet::new();
+    for definition in &mut series {
+        definition.source.clone_from(&source.id);
+        if let Some(problem) = definition.problems().into_iter().next() {
+            return Err(problem.into());
+        }
+        let elsewhere = all_series
+            .iter()
+            .any(|held| held.code == definition.code && held.source != source.id);
+        if elsewhere || !codes.insert(definition.code.clone()) {
+            return Err(CatalogError::CodeTaken(definition.code.clone()));
+        }
+    }
+    let dropped: Vec<SymbolCode> = all_series
+        .iter()
+        .filter(|held| held.source == source.id)
+        .filter(|held| series.iter().all(|kept| kept.code != held.code))
+        .map(|held| held.code.clone())
+        .collect();
+    all_series.retain(|held| held.source != source.id);
+    all_series.append(&mut series);
+    let mut sources = store.data_sources();
+    match sources.iter_mut().find(|held| held.id == source.id) {
+        Some(held) => *held = source,
+        None => sources.push(source),
+    }
+    keep(store, sources, all_series, dropped)
+}
+
+/// Removes the source, its series and everything they hold.
+pub fn remove(store: &Store, id: &str) -> Result<Changed, CatalogError> {
+    let mut sources = store.data_sources();
+    sources.retain(|source| source.id != id);
+    let (dropped, kept): (Vec<_>, Vec<_>) = store
+        .data_series()
+        .into_iter()
+        .partition(|series| series.source == id);
+    let dropped: Vec<SymbolCode> = dropped.into_iter().map(|series| series.code).collect();
+    keep(store, sources, kept, dropped)
+}
+
+fn keep(
+    store: &Store,
+    sources: Vec<SourceDefinition>,
+    series: Vec<SymbolDefinition>,
+    dropped: Vec<SymbolCode>,
+) -> Result<Changed, CatalogError> {
+    store.save_data_catalog(&sources, &series)?;
+    Ok(Changed {
+        sources,
+        series,
+        dropped,
+    })
+}
+
+#[cfg(test)]
+mod tests;

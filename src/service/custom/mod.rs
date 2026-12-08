@@ -1,12 +1,26 @@
 //! The user's own series in the running app: their descriptions, which the settings database keeps
 //! and `load` reads, and their observations in `custom-data.sqlite` beside it, opened on first use.
-//! The `custom` venue reads both through [`degenview_market::ports::series`]. docs/custom-data.md.
+//! The `custom` venue reads both through [`degenview_market::ports::series`]. [`catalog`] changes
+//! what there is, [`supervisor`] reads the sources' data in, [`import`] one file at a time.
+//! docs/custom-data.md.
+
+// `expect`, so that the first caller has to take these off again.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "called by the Data Sources window")
+)]
+pub mod catalog;
+pub mod import;
+mod supervisor;
 
 use degenview_data_core::{ObservationStore, StoreError, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::custom;
 use std::sync::{Arc, LazyLock, Mutex};
+#[cfg(test)]
+pub(crate) use supervisor::Supervisor;
+pub use supervisor::supervisor;
 
 pub struct Library {
     definitions: Mutex<Arc<[SymbolDefinition]>>,
@@ -82,4 +96,4 @@ fn open() -> Result<Arc<dyn ObservationStore>, StoreError> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

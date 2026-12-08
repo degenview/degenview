@@ -1,0 +1,151 @@
+use super::*;
+use degenview_data_core::FieldName;
+
+fn comma(header: bool) -> Format {
+    Format::Csv {
+        delimiter: ',',
+        header,
+    }
+}
+
+fn found(text: &str) -> Detection {
+    detect(text.as_bytes(), true).unwrap()
+}
+
+fn mapping(text: &str) -> Mapping {
+    found(text).mapping.unwrap()
+}
+
+#[test]
+fn daily_candles_with_their_length() {
+    let detection = found(
+        "Date,Open,High,Low,Close,Adj Close,Volume\n\
+         2024-03-01,1,2,0.5,1.5,1.4,100\n\
+         2024-03-04,1,2,0.5,1.5,1.4,100\n\
+         2024-03-05,1,2,0.5,1.5,1.4,100\n\
+         2024-03-06,1,2,0.5,1.5,1.4,100\n",
+    );
+    assert_eq!(detection.format, comma(true));
+    assert_eq!(detection.resolution, Some(Timeframe::DAY_1));
+    assert!(!detection.ambiguous_dates);
+    let mapping = detection.mapping.unwrap();
+    assert_eq!(mapping.time, "Date");
+    assert_eq!(mapping.time_format, TimeFormat::Iso8601);
+    assert_eq!(
+        mapping.values,
+        ValueColumns::Candles {
+            open: "Open".into(),
+            high: "High".into(),
+            low: "Low".into(),
+            close: "Close".into(),
+            volume: Some("Volume".into()),
+        }
+    );
+}
+
+#[test]
+fn trades_ticks_and_quotes_by_their_columns() {
+    let trades = mapping("timestamp,trade_id,price,qty\n1709596800123,7,1.5,2\n");
+    assert_eq!(trades.time_format, TimeFormat::UnixMillis);
+    assert_eq!(trades.key.as_deref(), Some("trade_id"));
+    assert_eq!(trades.values.kind(), DataKind::Trades);
+    let ticks = mapping("ts,price\n1709596800,1.5\n");
+    assert_eq!(ticks.time_format, TimeFormat::UnixSeconds);
+    assert_eq!(ticks.values.kind(), DataKind::Ticks);
+    let quotes = mapping("time\tbid\task\n2024-03-05T10:00:00Z\t1\t2\n");
+    assert_eq!(quotes.values.kind(), DataKind::Quotes);
+}
+
+#[test]
+fn semicolons_decimal_commas_and_day_first_dates() {
+    let detection = found("Datum;Wert;Anderer Wert\n31.01.2024;1,5;x\n01.02.2024;2.000,25;y\n");
+    assert_eq!(
+        detection.format,
+        Format::Csv {
+            delimiter: ';',
+            header: true
+        }
+    );
+    let mapping = detection.mapping.unwrap();
+    assert!(mapping.decimal_comma);
+    assert_eq!(
+        mapping.time_format,
+        TimeFormat::Pattern {
+            pattern: "%d.%m.%Y".into()
+        }
+    );
+    assert_eq!(
+        mapping.values,
+        ValueColumns::Values {
+            fields: vec![(FieldName::parse("WERT").unwrap(), "Wert".into())]
+        }
+    );
+}
+
+#[test]
+fn dates_that_read_both_ways_are_said_to() {
+    assert!(found("date,v\n01/02/2024,1\n03/04/2024,2\n").ambiguous_dates);
+    let day_first = found("date,v\n01/02/2024,1\n13/02/2024,2\n");
+    assert!(!day_first.ambiguous_dates);
+    assert_eq!(
+        day_first.mapping.unwrap().time_format,
+        TimeFormat::Pattern {
+            pattern: "%d/%m/%Y".into()
+        }
+    );
+}
+
+#[test]
+fn a_table_without_a_header_is_numbered() {
+    let detection = found("2024-03-05,1.5\n2024-03-06,1.6\n");
+    assert_eq!(detection.format, comma(false));
+    assert_eq!(detection.columns, ["1", "2"]);
+    assert_eq!(detection.mapping.unwrap().time, "1");
+}
+
+#[test]
+fn figures_with_a_publication_date_and_several_series() {
+    let mapping = mapping("date,realtime_start,symbol,value\n2024-01-01,2024-02-13,CPI,3.1\n");
+    assert_eq!(mapping.published.as_deref(), Some("realtime_start"));
+    assert_eq!(mapping.symbol.as_deref(), Some("symbol"));
+    assert_eq!(mapping.values.kind(), DataKind::Values);
+}
+
+#[test]
+fn json_lines_documents_and_parallel_arrays() {
+    let lines = found("{\"t\":1709596800,\"price\":1}\n{\"t\":1709596801,\"price\":2}\n");
+    assert_eq!(lines.format, Format::Ndjson);
+    let nested =
+        found(r#"{"status":"ok","result":{"data":[{"date":"2024-03-05","quote":{"usd":1.5}}]}}"#);
+    assert_eq!(
+        nested.format,
+        Format::Json {
+            rows: "/result/data".into()
+        }
+    );
+    assert_eq!(nested.columns, ["date", "/quote/usd"]);
+    assert_eq!(
+        nested.mapping.unwrap().values,
+        ValueColumns::Values {
+            fields: vec![(FieldName::parse("QUOTE_USD").unwrap(), "/quote/usd".into())]
+        }
+    );
+    let udf = found(r#"{"s":"ok","t":[1709596800],"o":[1],"h":[2],"l":[0],"c":[1]}"#);
+    assert_eq!(
+        udf.format,
+        Format::Json {
+            rows: String::new()
+        }
+    );
+    assert_eq!(udf.mapping.unwrap().values.kind(), DataKind::Candles);
+}
+
+#[test]
+fn what_cannot_be_proposed_is_left_to_the_person() {
+    assert_eq!(found("name,city\nann,oslo\n").mapping, None);
+    assert_eq!(detect(b"  \n", true).unwrap_err(), DetectError::Empty);
+    assert!(detect(b"{\"data\":", true).is_err());
+    // A sample cut mid-line reads what is whole.
+    let part = detect(b"time,price\n2024-03-05,1\n2024-03-06,2\n2024-0", false).unwrap();
+    assert_eq!(part.rows.len(), 2);
+}

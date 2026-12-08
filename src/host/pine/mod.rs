@@ -6,6 +6,8 @@
 
 pub mod batch;
 pub mod chart;
+#[cfg(test)]
+mod custom_tests;
 pub mod declaration;
 mod security_cache;
 pub mod subscription;

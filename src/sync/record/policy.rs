@@ -221,6 +221,9 @@ pub fn table_policy(table: &str) -> TablePolicy {
         "data_series" => {
             TablePolicy::Local("describes data held only on this computer, which does not travel")
         }
+        "data_source" => TablePolicy::Local(
+            "names files and servers this computer reaches, which others may not",
+        ),
         _ => TablePolicy::Local("unclassified"),
     }
 }

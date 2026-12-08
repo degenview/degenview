@@ -56,7 +56,7 @@ pub trait Document {
     fn document_id(&self) -> String;
 }
 
-pub(crate) const DOCUMENT_TABLES: [&str; 16] = [
+pub(crate) const DOCUMENT_TABLES: [&str; 17] = [
     "saved_view",
     "chart_template",
     "drawing_template",
@@ -73,6 +73,7 @@ pub(crate) const DOCUMENT_TABLES: [&str; 16] = [
     "drawing_asset",
     "synced_drawing",
     "data_series",
+    "data_source",
 ];
 
 /// A table's kept records, by document id.

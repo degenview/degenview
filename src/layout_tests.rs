@@ -974,6 +974,18 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
         "chart-core",
         &["degenview-market-core", "serde", "serde_json"],
     ),
+    // Formats and mapping: bytes in, observations out, on any target.
+    (
+        "data",
+        &[
+            "degenview-data-core",
+            "degenview-market-core",
+            "jiff",
+            "serde",
+            "serde_json",
+            "thiserror",
+        ],
+    ),
     (
         "data-core",
         // jiff: the time zone database, pure Rust and built in, so it works in a browser too.
@@ -1010,7 +1022,7 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
 
 /// The crates written to run anywhere, a browser included, and what they may not name besides:
 /// threads do not start there and `Instant::now` panics. The host runs the work and says the time.
-const PORTABLE_CRATES: &[&str] = &["data-core"];
+const PORTABLE_CRATES: &[&str] = &["data", "data-core"];
 /// The crates that keep files, and so may name the file system. None opens a socket.
 const FILE_CRATES: &[&str] = &["data-sqlite"];
 const PORTABLE_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[

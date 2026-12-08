@@ -211,7 +211,7 @@ jobs:
       # compile for a browser, not that they run in one.
       - name: Check the crates compile for WebAssembly
         if: matrix.name == 'linux'
-        run: cargo check --locked --target wasm32-unknown-unknown -p degenview-market-core -p degenview-market -p degenview-chart-core -p degenview-data-core
+        run: cargo check --locked --target wasm32-unknown-unknown -p degenview-market-core -p degenview-market -p degenview-chart-core -p degenview-data-core -p degenview-data
 
   # The Windows self-updater (`service::update::install::portable_binary`) only runs there, and the full
   # suite has never been run on Windows, so this job runs the update tests and no more. It also

@@ -639,6 +639,10 @@ msgstr "正式版本不能使用 iCloud 的开发环境。"
 msgid "A replay started, so the live order was closed unsent."
 msgstr "回放已开始，实盘订单已关闭，未发送。"
 
+#: src/model/portfolio/csv.rs
+msgid "A row is too long or has too many columns. Is a quote left open?"
+msgstr "某一行过长或列数过多。是否有引号未闭合？"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "A second background, behind the other set of levels."
 msgstr "第二层背景，位于另一组级别之后。"

@@ -642,6 +642,10 @@ msgstr "Ein Release-Build darf die Development-Umgebung von iCloud nicht verwend
 msgid "A replay started, so the live order was closed unsent."
 msgstr "Ein Replay wurde gestartet, daher wurde die Live-Order ungesendet geschlossen."
 
+#: src/model/portfolio/csv.rs
+msgid "A row is too long or has too many columns. Is a quote left open?"
+msgstr "Eine Zeile ist zu lang oder hat zu viele Spalten. Fehlt ein schließendes Anführungszeichen?"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "A second background, behind the other set of levels."
 msgstr "Ein zweiter Hintergrund hinter der anderen Gruppe von Levels."

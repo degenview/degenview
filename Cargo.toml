@@ -3,8 +3,8 @@
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite"]
-default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data"]
 
 [workspace.package]
 edition = "2024"
@@ -32,6 +32,7 @@ degenview-market = { path = "crates/market", version = "0.0.0" }
 # The chart axes: which times and prices a chart labels and which labels are bold (docs/chart-canvas.md).
 degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
 # Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
+degenview-data = { path = "crates/data", version = "0.0.0" }
 degenview-data-core = { path = "crates/data-core", version = "0.0.0" }
 degenview-data-sqlite = { path = "crates/data-sqlite", version = "0.0.0" }
 
@@ -162,6 +163,7 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 degenview-brokers = { version = "=0.4.0", features = ["coinbase"] }
 # The market's own crates: its pure types, and the venues that serve them behind ports the app
 # implements (the network, the clock, the credentials, the cache).
+degenview-data.workspace = true
 degenview-data-core.workspace = true
 degenview-data-sqlite.workspace = true
 degenview-market-core.workspace = true
