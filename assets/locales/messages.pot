@@ -3839,6 +3839,10 @@ msgid ""
 "CoinMarketCap charts have no tradable price, so paper trading skips them."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid ""
 "CoinMarketCap works without an API key. Adding one gives DegenView higher API "
@@ -4938,6 +4942,27 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid ""
+"Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr ""
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid ""
+"Crypto market caps count the same 125 coins as TradingView, from "
+"CoinMarketCap’s data. Recent values agree closely and older ones can differ "
+"by a few percent, so levels, and drawings placed on them, can land a little "
+"differently."
+msgstr ""
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/dashboards.rs
@@ -11631,6 +11656,10 @@ msgstr ""
 
 #: src/ui/webhook/settings.rs
 msgid "Not tested"
+msgstr ""
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs

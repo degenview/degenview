@@ -504,6 +504,7 @@ impl ChartCard {
         };
         let _ = loading;
         self.quoted_decimals = source.quoted_decimals(symbol);
+        self.quoted_in_units = source.quoted_in_units(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
         // A Duplicate asked for from outside is for this draw. One that could not make it (no
         // candles yet, a placeholder, a held pointer) must not make it later out of nowhere.

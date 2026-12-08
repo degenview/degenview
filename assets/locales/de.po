@@ -23023,6 +23023,30 @@ msgstr "Nicht mit diesen Handelszeiten"
 msgid "Other session on chart"
 msgstr "Andere Handelszeit im Chart"
 
+#: src/model/watchlist/text.rs
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr "Krypto-Marktkapitalisierungen heißen TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D oder USDT.D"
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
+msgstr "Krypto-Marktkapitalisierungen haben keinen handelbaren Preis, daher lässt Paper-Trading sie aus."
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "Krypto-Marktkapitalisierung"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "Website-Daten von CoinMarketCap (inoffiziell)"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
+msgstr "Nicht dieselbe Größe"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
+msgstr "Die Krypto-Marktkapitalisierungen zählen dieselben 125 Coins wie TradingView, aus den Daten von CoinMarketCap. Aktuelle Werte stimmen eng überein, ältere können um einige Prozent abweichen, daher können Kurse und darauf gezeichnete Zeichnungen etwas anders liegen."
+
 msgid "5,000 bars"
 msgstr "5.000 Balken"
 

@@ -468,6 +468,7 @@ mod tests {
         let written = PriceFormat {
             decimals: None,
             small: SmallPrices::Decimals,
+            in_units: false,
         };
         assert_eq!(tiny.price_text(written), "+0.00000278");
         let down = RulerReadout::new(67_432.19, 65_000.0, 3, 60);
@@ -475,6 +476,7 @@ mod tests {
         let pinned = PriceFormat {
             decimals: Some(2),
             small: SmallPrices::ZeroCount,
+            in_units: false,
         };
         assert_eq!(down.price_text(pinned), "-2,432.19");
     }

@@ -72,7 +72,34 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   - **Indices** lists stock market indices (`DataSource::is_index`): Yahoo's (`^GSPC`, found as
     `SPX` too; see [Market data](agent-guides/market-data.md)) and Oanda's and Tiingo's CFDs on
     them. They say "Index" and are in All too; Yahoo's are not under Stocks, and the CFDs stay
-    under Forex. With the box empty the tab lists all of Yahoo's, not the recent picks.
+    under Forex. With the box empty the tab lists all of Yahoo's, not the recent picks, and under a
+    second heading "Crypto market cap" the six of `CRYPTOCAP` (below). The **Crypto** tab lists them when
+    something typed finds them, but its empty box stays on recents or popular markets: it has no
+    headed list of its own.
+  - **Crypto market caps** (`DataSource::CryptoCap`, `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`,
+    `USDT.D`; see [Market data](agent-guides/market-data.md#crypto-market-caps)) are a venue of the
+    picker, found in All, Crypto and Indices (`Scope::includes`; not Stocks or Forex) and listed in the venue
+    pull-down, as `CRYPTOCAP`, under "DEX & aggregators". Its venue answers from the fixed table
+    (`market::crypto_cap::matching`: the start of a ticker or of the name, or from three letters the start of
+    a later word of it, never the inside of a word: `eth` is Ether's, not Tether's; `btc` also finds `BTC.D`,
+    `TOTAL2` and `TOTAL3`, whose names say "Excluding BTC") and asks nobody. A hit is
+    `TOTAL — Crypto Total Market Cap`, its id `TOTAL`. Typing a ticker (`TOTAL`, `BTCD`) puts the index
+    first of its tier, before the markets that carry the name (`rank::is_index_ticker`), as a stock
+    named by its ticker leads; `CRYPTOCAP:TOTAL` is the prefix form, read like any served prefix.
+    A venue's catalog of indices (these six, Yahoo's stock indices) is searched by one rule
+    (`search_text::finds_entry`): the start of a ticker or alias, of the name or of a later word of the
+    name (from three letters), never the inside of a word, so `eth` is Ether's and not Tether's and
+    `one` is not the Dow Jones. An exact ticker or alias is the market itself (tier 0, and leads its tier
+    as a stock named by its ticker does); any other match keeps the tier its own text earns, so typing a
+    coin (`btc`, `eth`, `bt`) lists the coin's exchange pairs first, then the dominance of that coin,
+    then the indices that only name it ("Excluding BTC"). What a catalog entry found does is move the
+    markets of anyone's (`rank::is_long_tail`: DEXScreener pools, CoinGecko coins, and the markets of a
+    HIP-3 dex someone deployed on Hyperliquid, `para:TOTAL2`; Hyperliquid's own perpetuals and spot pairs
+    are an exchange's) behind every other hit (`Key::behind_a_catalog_index`), whichever tier and provider
+    order: a pool `DOMINANCE/USDC` or a coin called `tether` does not stand before `BTC.D` or `USDT.D`, and
+    `TOTAL` lists TOTAL, TOTAL2 and TOTAL3 before `para:TOTAL2`. A query that finds no catalog entry leaves
+    them in their tier. A DEX pool is no exchange's spot pair of
+    a coin (`coin_has_a_pair`), so it cannot put a coin's ticker before an index's or a share's.
     `Scope::includes` says which venues a tab asks, `Scope::shows` which of their hits it lists.
   - **Forex** lists Oanda's and Tiingo's currency pairs, metals and index CFDs and Yahoo's own list of
     currency pairs (`EURUSD=X`), from `market::contract` (found by `EURUSD` too). Yahoo's rows say
@@ -136,7 +163,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     symbol is searched on every venue of the tab (a venue picked in the pull-down does not narrow it,
     as the prefix overrides it) and listed under "POLONIEX isn't supported · matches from
     other venues", and with no match the card reads "POLONIEX isn't supported. Searched: Binance,
-    Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Oanda." A plain miss reads
+    Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Oanda." A plain miss reads
     "Nothing matches “zzz”. Searched:
     …" with the venues asked (the pull-down's one, or the tab's). Return on no result does nothing.
   - **A builder's dex is not a venue.** Hyperliquid writes the markets of a third party's dex
@@ -242,7 +269,7 @@ is read as `BTC`, so `xbtusd` finds its `BTC/USD` and ranks it as `btcusd` does)
 5. the rest.
 
 A prediction market has no pair to rank: the Predictions tab keeps each provider's own order,
-Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, biquote), then quote (the
+Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, biquote), then quote (the
 exchange's main quote first: EUR on Bitvavo, USDT on Binance, OKX, Bybit, Bitget, KuCoin, Gate.io and MEXC, USD on Coinbase, Kraken and Bitstamp, USDC on Hyperliquid, whose perpetuals name no quote and count as that; then USD, USDT, USDC...), then
 a pair before its perpetual (Binance, Bybit and Bitget list `BTCUSDT`, then `BTCUSDT.P`, labelled "Perpetual"), then
 the provider's own order. A coin or a share has no quote and counts as dollars. Each provider still

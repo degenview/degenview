@@ -1,11 +1,13 @@
-//! Venue prefixes: `BINANCE:BTCUSDT`, `nasdaq: aapl`. One reading for the watchlist import and
-//! the symbol picker, so a line that imports also finds its market when typed.
+//! Venue prefixes: `BINANCE:BTCUSDT`, `nasdaq: aapl`. One reading for the watchlist import, the
+//! symbol picker and the symbols of Pine scripts ([`resolve`]), so a line that imports also finds
+//! its market when typed and a script can ask for it.
 //!
 //! A prefix is a provider's watchlist slug ([`DataSource::watchlist_slug`]) or a US stock
 //! exchange, which Alpaca serves. Anything else (POLONIEX, BITFINEX, HKEX) names a venue no provider
 //! here lists; the parse keeps the prefix so callers can say so.
 
 use crate::DataSource;
+use crate::market::crypto_cap;
 
 /// US listings on these venues map to Alpaca, which serves US equities.
 pub const US_EXCHANGES: [&str; 7] = [
@@ -52,6 +54,21 @@ pub fn parse(text: &str) -> Option<VenueQuery> {
     })
 }
 
+/// The market a symbol names, wherever symbols are written as text (a Pine script's
+/// `request.security`, a script alert's key): `PREFIX:REST` is `REST` on the provider the prefix
+/// names ([`source_for_prefix`]), a bare ticker that is one of the crypto market-cap indices
+/// (`TOTAL`, `BTC.D`) is that index, and any other bare text is a Binance symbol as written, the
+/// chart's default source. `None` for a prefix no provider serves: it is never guessed.
+pub fn resolve(text: &str) -> Option<(DataSource, String)> {
+    if let Some(query) = parse(text) {
+        return Some((query.source?, query.symbol));
+    }
+    Some(match crypto_cap::find(text) {
+        Some(cap) => (DataSource::CryptoCap, cap.symbol.to_owned()),
+        None => (DataSource::Binance, text.to_owned()),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,6 +99,7 @@ mod tests {
             ("POLYMARKET", DataSource::Polymarket),
             ("KALSHI", DataSource::Kalshi),
             ("CMC", DataSource::CoinMarketCap),
+            ("CRYPTOCAP", DataSource::CryptoCap),
         ] {
             assert_eq!(source(&format!("{slug}:X")), Some(expected), "{slug}");
         }
@@ -114,6 +132,62 @@ mod tests {
             assert_eq!(query.source, None, "{prefix}");
             assert_eq!(query.prefix, prefix);
             assert_eq!(query.symbol, "BTCUSDT");
+        }
+    }
+
+    fn resolved(text: &str, source: DataSource, symbol: &str) {
+        assert_eq!(resolve(text), Some((source, symbol.to_owned())), "{text}");
+    }
+
+    #[test]
+    fn a_prefix_names_its_provider_in_any_case_and_a_us_exchange_is_alpaca() {
+        resolved("BINANCE:ETHUSDT", DataSource::Binance, "ETHUSDT");
+        resolved("coinbase: BTC-USD", DataSource::Coinbase, "BTC-USD");
+        resolved("NASDAQ:AAPL", DataSource::Alpaca, "AAPL");
+        resolved("yahoo:MSFT", DataSource::Yahoo, "MSFT");
+        // Only the first colon splits.
+        resolved(
+            "hyperliquid:xyz:SP500",
+            DataSource::Hyperliquid,
+            "xyz:SP500",
+        );
+    }
+
+    #[test]
+    fn a_venue_nothing_serves_resolves_to_nothing_and_is_never_guessed() {
+        for text in ["NOPE:X", "POLONIEX:BTCUSDT", "CME:ES1!", ":BTC"] {
+            assert_eq!(resolve(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_bare_ticker_is_a_crypto_market_cap_or_else_a_binance_symbol() {
+        for (text, symbol) in [
+            ("TOTAL", "TOTAL"),
+            ("total3", "TOTAL3"),
+            ("BTC.D", "BTC.D"),
+            ("btcd", "BTC.D"),
+            ("ETH.D", "ETH.D"),
+        ] {
+            resolved(text, DataSource::CryptoCap, symbol);
+        }
+        for text in ["ETHUSDT", "BTC", "ethusdt", "TOTALX"] {
+            resolved(text, DataSource::Binance, text);
+        }
+    }
+
+    #[test]
+    fn the_exchange_of_the_indices_resolves_with_its_ticker_as_written() {
+        resolved("CRYPTOCAP:TOTAL3", DataSource::CryptoCap, "TOTAL3");
+        // The venue's grammar names the market, not this: it files `btc.d` as `BTC.D`.
+        resolved("cryptocap:btc.d", DataSource::CryptoCap, "btc.d");
+    }
+
+    #[test]
+    fn every_provider_a_prefix_names_is_a_source_that_resolves_back() {
+        for source in DataSource::ALL {
+            let text = format!("{}:X", source.watchlist_slug());
+            assert_eq!(resolve(&text).map(|found| found.0), Some(source));
         }
     }
 
