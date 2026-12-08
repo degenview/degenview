@@ -403,7 +403,12 @@ impl<'a> Reception<'a> {
                     secret.as_deref(),
                     &gate,
                 )
-                .map(|imported| imported.inserted);
+                // A refused row leaves the gap open, so that it is asked for again and nothing
+                // later is taken to be complete.
+                .and_then(|imported| match imported.report.rejected {
+                    0 => Ok(imported.inserted),
+                    rows => Err(ImportError::Unread(rows)),
+                });
                 let _ = send.send(outcome);
             });
         if spawned.is_ok() {

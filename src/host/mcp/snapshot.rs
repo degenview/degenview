@@ -25,7 +25,7 @@ pub fn run(
             scale,
         } => {
             let started = tabs.with_workspace(workspace_id, |workspace| {
-                jobs.begin(workspace, (workspace_id, chart_id), scale, ctx)
+                jobs.begin(workspace, chart_id, scale, ctx)
             })?;
             Ok(McpReply::SnapshotStarted(started))
         }
@@ -44,8 +44,9 @@ pub struct SnapshotJob {
     width: u32,
     height: u32,
     started: Instant,
-    /// The chart it pictures, as (workspace, chart).
-    chart: (u64, u64),
+    /// Whether the picture holds the user's own data. Said when it is frozen: the chart may
+    /// show something else, or be gone, by the time the picture is asked for.
+    own_data: bool,
 }
 
 /// The pictures being made for agents. Bounded, and a job nobody asks for is forgotten.
@@ -69,11 +70,10 @@ impl SnapshotJobs {
     pub fn begin(
         &mut self,
         workspace: &ChartWorkspace,
-        chart: (u64, u64),
+        chart_id: u64,
         scale: crate::model::chart::snapshot::SnapshotScale,
         ctx: &eframe::egui::Context,
     ) -> Result<SnapshotStarted, McpError> {
-        let (_, chart_id) = chart;
         self.expire();
         if self.jobs.len() >= Self::MAX_ACTIVE {
             return Err(McpError::ResourceLimit(
@@ -96,7 +96,7 @@ impl SnapshotJobs {
                 width: dimensions.width,
                 height: dimensions.height,
                 started: Instant::now(),
-                chart,
+                own_data: workspace.shows_own_data(chart_id),
             },
         );
         Ok(SnapshotStarted {
@@ -106,9 +106,27 @@ impl SnapshotJobs {
         })
     }
 
-    /// The chart a job pictures, as (workspace, chart).
-    pub fn chart_of(&self, job_id: u64) -> Option<(u64, u64)> {
-        self.jobs.get(&job_id).map(|job| job.chart)
+    /// Whether the picture of this job holds the user's own data.
+    pub fn holds_own_data(&self, job_id: u64) -> bool {
+        self.jobs.get(&job_id).is_some_and(|job| job.own_data)
+    }
+
+    /// A job whose picture is still being drawn.
+    #[cfg(test)]
+    pub fn drawing(&mut self, own_data: bool) -> u64 {
+        let (_, receiver) = std::sync::mpsc::channel();
+        self.next += 1;
+        self.jobs.insert(
+            self.next,
+            SnapshotJob {
+                receiver,
+                width: 4,
+                height: 2,
+                started: Instant::now(),
+                own_data,
+            },
+        );
+        self.next
     }
 
     pub fn poll(&mut self, job_id: u64) -> Result<SnapshotProgress, McpError> {
@@ -168,7 +186,7 @@ mod tests {
                 width: 4,
                 height: 2,
                 started,
-                chart: (1, 1),
+                own_data: false,
             },
             sender,
         )

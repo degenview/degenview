@@ -89,7 +89,8 @@ pub fn database(error: &DatabaseError) -> String {
             placeholder = "{since}"
         ),
         DatabaseError::Unordered => {
-            tr!("The query gives too many rows at once: order them oldest first.").to_owned()
+            tr!("The query gives too many rows at once, and its times do not sort by date. Give them as numbers or ISO 8601 text.")
+                .to_owned()
         }
     }
 }

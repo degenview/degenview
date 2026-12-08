@@ -8,12 +8,11 @@ mod postgres;
 mod tests;
 
 use super::import::{self, Gate, ImportError, Imported, Writer};
-use degenview_data::database::{self, DatabaseError, DatabaseSettings, Engine, MAX_ROWS};
+use degenview_data::database::{self, DatabaseError, DatabaseSettings, Engine, MAX_ROWS, Query};
 use degenview_data::ingest::Ingest;
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{Observation, ObservationStore, SymbolCode, SymbolDefinition};
 use serde_json::Value;
-use std::collections::HashMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -60,12 +59,12 @@ impl Table {
 
 fn run(
     settings: &DatabaseSettings,
+    query: &Query,
     since_ms: i64,
     password: Option<&str>,
     gate: &Gate,
     most: usize,
 ) -> Result<Table, ImportError> {
-    let query = settings.validate()?;
     let now = crate::clock::now_ms();
     match &settings.engine {
         Engine::Sqlite { path } => {
@@ -102,16 +101,18 @@ fn run(
 /// The first rows, as JSON Lines, for proposing how to read them.
 pub fn sample(settings: &DatabaseSettings, password: Option<&str>) -> Result<Vec<u8>, ImportError> {
     let since = settings.from_ms.unwrap_or(0);
-    let table = run(settings, since, password, &Gate::default(), SAMPLE_ROWS)?;
+    let query = settings.validate()?;
+    let gate = Gate::default();
+    let table = run(settings, &query, since, password, &gate, SAMPLE_ROWS)?;
     if table.rows == 0 {
         return Err(ImportError::NoRows(None));
     }
     Ok(table.lines)
 }
 
-/// Brings `series`, which `source` feeds, up to date. A run that is cut off is followed by one
-/// from where it ended, which needs the query to ask for what is newer than `{since}`, oldest
-/// first.
+/// Brings `series`, which `source` feeds, up to date. A result that does not fit one run is read
+/// in several, each from where the one before ended, which needs the query to ask for what is
+/// newer than `{since}`.
 pub fn pull(
     source: &SourceDefinition,
     series: &[SymbolDefinition],
@@ -142,23 +143,23 @@ fn pull_in_runs(
     let mut since = super::web::complete(series, observations)
         .or(database.from_ms)
         .unwrap_or(0);
-    // Whether each series' rows have come oldest first, and the newest time of any.
-    let mut ordered = true;
-    let mut latest: HashMap<SymbolCode, i64> = HashMap::new();
-    let mut shown = Vec::new();
+    // The query as asked of the database once its result has not fitted one run.
+    let mut sorted: Option<Query> = None;
+    let mut shown;
     let mut newest = None;
-    for run_number in 1.. {
-        let table = run(database, since, password, gate, most)?;
+    let mut run_number = 1;
+    loop {
+        let asked = sorted.as_ref().unwrap_or(&query);
+        let table = run(database, asked, since, password, gate, most)?;
+        // Where the next run starts is read off the newest row taken, and rows in another order
+        // than their time's, series by series say, can hold older ones further on.
+        if table.cut && query.asks_since() && sorted.is_none() {
+            let time = &source.mapping.time;
+            sorted = Some(query.oldest_first(time.strip_prefix('/').unwrap_or(time)));
+            continue;
+        }
         {
-            let mut sink = |code: &SymbolCode, batch: &[Observation]| {
-                let last = latest.entry(code.clone()).or_insert(i64::MIN);
-                for observation in batch {
-                    // A later run starts a little before where the one before it ended.
-                    ordered &= observation.event_ms >= *last || run_number > 1;
-                    *last = (*last).max(observation.event_ms);
-                }
-                writer.write(code, batch)
-            };
+            let mut sink = |code: &SymbolCode, batch: &[Observation]| writer.write(code, batch);
             ingest.push(&table.lines, crate::clock::now_ms(), &mut sink)??;
             let times = ingest.end_document(crate::clock::now_ms(), &mut sink)??;
             newest = newest.max(times.map(|(_, last)| last));
@@ -167,7 +168,8 @@ fn pull_in_runs(
         if !table.cut {
             break;
         }
-        if !ordered {
+        // Text that the database sorts otherwise than by date.
+        if sorted.is_some() && ingest.report().out_of_order {
             return Err(DatabaseError::Unordered.into());
         }
         // Just short of the newest, so that rows sharing its time are not left out.
@@ -176,6 +178,7 @@ fn pull_in_runs(
             Some(next) if query.asks_since() && next > since && run_number < MAX_RUNS => {
                 since = next;
                 ingest.rewind(since);
+                run_number += 1;
             }
             // More runs are left for the next pull.
             Some(next) if query.asks_since() && next > since => break,

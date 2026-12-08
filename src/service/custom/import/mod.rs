@@ -54,6 +54,9 @@ pub enum ImportError {
     Store(#[from] StoreError),
     #[error("stopped")]
     Stopped,
+    /// A history asked to fill a gap held rows that were refused: the gap is not filled.
+    #[error("{0} rows could not be read")]
+    Unread(u64),
 }
 
 fn said(what: &Option<String>) -> String {

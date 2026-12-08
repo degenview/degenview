@@ -470,7 +470,7 @@ pub fn diagnostics_result(
         gaps: standing
             .gaps
             .map(|gaps| json!({ "count": gaps.count, "last": iso8601(gaps.last_ms) })),
-        history_problem: standing.history_failure.map(|failure| failure.detail),
+        history_problem: standing.history_failure.map(|failure| failure.to_string()),
         requests: matches!(source.connector, Connector::Push { .. })
             .then(|| world.requests(&source.id).report()),
     })

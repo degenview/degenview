@@ -1,6 +1,6 @@
 use super::*;
 use crate::code::SymbolCode;
-use crate::definition::Availability;
+use crate::definition::{Availability, SessionCalendar};
 use crate::store::MemoryStore;
 
 const MINUTE: i64 = 60_000;
@@ -472,6 +472,62 @@ fn the_cache_answers_as_a_fresh_read_does_whatever_changes() {
                     );
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn what_comes_after_the_close_is_in_no_intraday_candle() {
+    let mut definition = definition(DataKind::Ticks);
+    definition.calendar = SessionCalendar::UsEquities;
+    // 2026-03-03, New York at UTC-5: 15:45, then 16:05.
+    let day = 1_772_496_000_000;
+    let at = |hour: i64, minute: i64| day + (hour + 5) * HOUR + minute * MINUTE;
+    let ticks = [tick(at(15, 45), 1.0), tick(at(16, 5), 9.0)];
+    let bars = resample(&ticks, &definition, None, Timeframe::HOUR_1);
+    assert_eq!(bars.len(), 1);
+    assert_eq!(bars[0].open_time, at(15, 30));
+    assert_eq!(ohlc(&bars[0]), [1.0, 1.0, 1.0, 1.0, 0.0]);
+
+    // Asked for as the newest candles, it reaches back past what holds none.
+    let store = store_of(&definition, &ticks);
+    let mut newest = query(&definition, Timeframe::HOUR_1);
+    newest.count = 1;
+    assert_eq!(candles(&store, newest).unwrap(), bars);
+}
+
+/// Candles are strictly in order of their open on every calendar, whatever time of day or week
+/// the observations have.
+#[test]
+fn no_calendar_makes_two_candles_of_one_open() {
+    // 2026-03-02 00:00 UTC, three weeks holding New York's change of clocks.
+    let from = 1_772_409_600_000;
+    let ticks: Vec<_> = (0..21 * 24 * 60 / 5)
+        .map(|n| tick(from + n * 5 * MINUTE, 1.0))
+        .collect();
+    let calendars = [
+        SessionCalendar::UsEquities,
+        SessionCalendar::Forex,
+        SessionCalendar::Futures,
+        SessionCalendar::Continuous,
+    ];
+    let timeframes = [
+        Timeframe::MINUTE_5,
+        Timeframe::MINUTE_15,
+        Timeframe::HOUR_1,
+        Timeframe::HOUR_4,
+        Timeframe::DAY_1,
+        Timeframe::WEEK_1,
+    ];
+    for calendar in calendars {
+        let mut definition = definition(DataKind::Ticks);
+        definition.calendar = calendar;
+        for timeframe in timeframes {
+            let bars = resample(&ticks, &definition, None, timeframe);
+            let twice = bars
+                .windows(2)
+                .find(|pair| pair[1].open_time <= pair[0].open_time);
+            assert!(twice.is_none(), "{calendar:?} {timeframe:?}: {twice:?}");
         }
     }
 }

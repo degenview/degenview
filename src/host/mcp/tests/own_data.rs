@@ -7,6 +7,7 @@ use crate::host::mcp::snapshot::SnapshotJobs;
 use crate::mcp::bridge::{McpCommand, McpError, McpReply};
 use crate::mcp::chart::ChartCommand;
 use crate::mcp::pine::PineCommand;
+use crate::mcp::snapshot::SnapshotCommand;
 use crate::mcp::types::{
     AlertConditionKind, AlertFrequencyKind, AlertInfo, AlertStatus, AlertsResult,
 };
@@ -80,6 +81,23 @@ fn a_chart_of_own_data_is_closed_to_reads_of_its_values() {
         &jobs,
     )
     .expect("listing");
+}
+
+#[test]
+fn a_picture_of_own_data_stays_closed_when_its_chart_is_gone() {
+    // No chart shows own data any more: it was removed after the picture was frozen.
+    let tabs = One(RefCell::new(empty_workspace(1)));
+    let jobs = Mutex::new(SnapshotJobs::default());
+    let (own, market) = {
+        let mut jobs = jobs.lock().unwrap();
+        (jobs.drawing(true), jobs.drawing(false))
+    };
+    let poll = |job_id| McpCommand::Snapshot(SnapshotCommand::Poll { job_id });
+    assert!(matches!(
+        check(&poll(own), &tabs, &jobs),
+        Err(McpError::PermissionDenied(_))
+    ));
+    check(&poll(market), &tabs, &jobs).expect("a venue's picture is as before");
 }
 
 fn alert(source: &str, percent: Option<&str>) -> AlertInfo {

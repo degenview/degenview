@@ -54,7 +54,7 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
     note(
         ui,
         &tr!(
-            "With {placeholder} only what is new is asked for. Order the rows oldest first.",
+            "With {placeholder} only what is new is asked for.",
             placeholder = "{since} {since_ms} {since_iso}"
         ),
     );

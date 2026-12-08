@@ -80,9 +80,27 @@ impl Refusal {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct HistoryFailure {
-    pub refusal: Option<Refusal>,
-    pub detail: String,
+pub enum HistoryFailure {
+    /// The server or the request is the reason.
+    Refused(Refusal),
+    /// This many rows of it could not be read.
+    Unread(u64),
+    Other(String),
+}
+
+/// In English, for diagnostics read by programs: the window words it in the user's language.
+impl std::fmt::Display for HistoryFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Refused(Refusal::Request(error)) => error.fmt(formatter),
+            Self::Refused(Refusal::Database(error)) => error.fmt(formatter),
+            Self::Refused(
+                Refusal::Query(said) | Refusal::SignIn(said) | Refusal::Network(said),
+            ) => formatter.write_str(said),
+            Self::Unread(rows) => ImportError::Unread(*rows).fmt(formatter),
+            Self::Other(detail) => formatter.write_str(detail),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -400,9 +418,12 @@ impl Reader {
             }
             Heard::History(outcome) => {
                 self.record(|status, _| status.state = ConnectionState::Connected);
-                let failure = outcome.err().map(|error| HistoryFailure {
-                    refusal: Refusal::of(&error),
-                    detail: error.to_string(),
+                let failure = outcome.err().map(|error| match error {
+                    ImportError::Unread(rows) => HistoryFailure::Unread(rows),
+                    other => match Refusal::of(&other) {
+                        Some(refusal) => HistoryFailure::Refused(refusal),
+                        None => HistoryFailure::Other(other.to_string()),
+                    },
                 });
                 if !self.gate.is_closed()
                     && let Some(standing) = lock(&self.standings).get_mut(&self.source.id)

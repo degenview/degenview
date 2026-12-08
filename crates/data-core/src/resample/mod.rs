@@ -7,6 +7,8 @@
 //!   smallest and last of them. Volume is the sum of the traded amounts the data has, and 0 for
 //!   data that has none.
 //! - A bar with no observation does not exist: nothing is carried forward or filled.
+//! - On a session calendar an intraday bar holds only what became known while the market trades
+//!   ([`Grid::is_traded`]); what came before the open or after the close is in no intraday bar.
 //! - Candles are only ever joined into longer ones, never split into shorter ones.
 
 use crate::code::FieldName;
@@ -137,6 +139,11 @@ impl<'a> Fold<'a> {
     }
 
     fn push(&mut self, available_ms: i64, values: &Values) {
+        // The grid still has a bucket for a time outside the session: after the close it is the
+        // last one of the session again, which would be made a second time.
+        if self.timeframe.is_intraday() && !self.grid.is_traded(self.timeframe, available_ms) {
+            return;
+        }
         let Some(part) = contribution(values, self.definition, self.field) else {
             return;
         };

@@ -9884,6 +9884,14 @@ msgstr ""
 msgid "Length of one window (minutes)"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Oldest rows come first"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "An interrupted read then goes on where it stopped instead of starting over."
+msgstr ""
+
 #: src/platform.rs
 msgid ""
 "Let AI assistants and automation on this Mac inspect DegenView, with "
@@ -19254,7 +19262,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
-msgid "The query gives too many rows at once: order them oldest first."
+msgid "The query gives too many rows at once, and its times do not sort by date. Give them as numbers or ISO 8601 text."
 msgstr ""
 
 #: src/host/custom/mod.rs
@@ -21928,8 +21936,7 @@ msgid "Win rate"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/database.rs
-msgid ""
-"With {placeholder} only what is new is asked for. Order the rows oldest first."
+msgid "With {placeholder} only what is new is asked for."
 msgstr ""
 
 #: src/ui/tradingview/choose/symbols.rs

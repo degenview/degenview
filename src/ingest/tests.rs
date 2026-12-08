@@ -1,6 +1,6 @@
 //! The server over loopback, with a backend of its own.
 
-use super::backend::{Access, Backend, keep, registered};
+use super::backend::{Access, Backend, keep, registered, still_allowed};
 use super::journal::Journal;
 use super::server::Server;
 use super::token;
@@ -18,14 +18,14 @@ use std::net::TcpStream;
 use std::sync::{Arc, Mutex};
 
 struct Fake {
-    sources: Vec<Access>,
+    sources: Mutex<Vec<Access>>,
     series: Mutex<Vec<SymbolDefinition>>,
     observations: Arc<MemoryStore>,
 }
 
 impl Backend for Fake {
     fn sources(&self) -> Vec<Access> {
-        self.sources.clone()
+        lock(&self.sources).clone()
     }
 
     fn series(&self) -> Arc<[SymbolDefinition]> {
@@ -40,14 +40,14 @@ impl Backend for Fake {
         work();
     }
 
-    fn register(&self, _source: &str, definition: SymbolDefinition) -> Result<(), ApiError> {
+    fn register(&self, _access: &Access, definition: SymbolDefinition) -> Result<(), ApiError> {
         let mut series = lock(&self.series);
         series.retain(|held| held.code != definition.code);
         series.push(definition);
         Ok(())
     }
 
-    fn unregister(&self, _source: &str, code: &SymbolCode) -> Result<(), ApiError> {
+    fn unregister(&self, _access: &Access, code: &SymbolCode) -> Result<(), ApiError> {
         lock(&self.series).retain(|held| held.code != *code);
         Ok(())
     }
@@ -74,10 +74,10 @@ fn start() -> Api {
         },
     };
     let backend = Arc::new(Fake {
-        sources: vec![
+        sources: Mutex::new(vec![
             access("mine", verifier, true),
             access("off", off_verifier, false),
-        ],
+        ]),
         series: Mutex::default(),
         observations: Arc::new(MemoryStore::new()),
     });
@@ -172,6 +172,52 @@ fn a_program_registers_a_series_and_sends_to_it() {
     assert_eq!(body["requests"]["refused"], 2);
     assert_eq!(body["recent_refusals"][0]["code"], "invalid_observation");
     assert_eq!(api.journal.tally("mine").observations, 1);
+}
+
+#[test]
+fn what_is_taken_away_while_a_body_is_on_its_way_is_not_used() {
+    let api = start();
+    let (status, _) = api.call(
+        "PUT",
+        "/v1/symbols/mood",
+        r#"{"kind":"values","fields":["score"]}"#,
+    );
+    assert_eq!(status, 201);
+    let body = r#"{"symbol":"MOOD","time":1700000000000,"value":1}"#;
+    type Revoke = fn(&mut Access);
+    let revocations: [(Revoke, u16, &str); 2] = [
+        (
+            |access| access.token_sha256 = "another".to_owned(),
+            401,
+            "unauthorized",
+        ),
+        (|access| access.enabled = false, 403, "source_disabled"),
+    ];
+    let allowed = lock(&api.backend.sources).clone();
+    for (revoke, status, why) in revocations {
+        let mut stream = TcpStream::connect(("127.0.0.1", api.server.port())).unwrap();
+        let head = api.head("POST", "/v1/observations", &api.token, "");
+        let head = format!(
+            "{head}Content-Length: {}\r\nConnection: close\r\n\r\n",
+            body.len()
+        );
+        stream.write_all(head.as_bytes()).unwrap();
+        // The token is looked at while the body is awaited.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        revoke(&mut lock(&api.backend.sources)[0]);
+        stream.write_all(body.as_bytes()).unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        assert!(
+            answer.starts_with(&format!("HTTP/1.1 {status}")),
+            "{answer}"
+        );
+        assert!(answer.contains(why), "{answer}");
+        lock(&api.backend.sources).clone_from(&allowed);
+    }
+    let mood = SymbolCode::parse("MOOD").unwrap();
+    let held = api.backend.observations.read(&mood, Range::default());
+    assert!(held.unwrap().is_empty());
 }
 
 #[test]
@@ -280,7 +326,22 @@ fn what_is_registered_is_kept_in_the_settings_database_as_the_sources_own() {
     // A source that has none left stays.
     let changed = keep(&store, "push-1", |series| series.clear()).unwrap();
     assert_eq!(changed.dropped, [code]);
-    assert_eq!(store.data_sources(), [source]);
+    assert_eq!(store.data_sources(), std::slice::from_ref(&source));
     let gone = keep(&store, "removed", registered(definition)).unwrap_err();
     assert_eq!(gone.status, 401);
+
+    // A change to the series is allowed by what is kept now, not by what let the request in.
+    let came_with = Access::of(&source).unwrap();
+    assert_eq!(
+        still_allowed(&store, &came_with, |may| may.register),
+        Ok(())
+    );
+    let less = still_allowed(&store, &came_with, |may| may.delete).unwrap_err();
+    assert_eq!(less.status, 403);
+    let other = Access {
+        token_sha256: "another".to_owned(),
+        ..came_with
+    };
+    let replaced = still_allowed(&store, &other, |may| may.register).unwrap_err();
+    assert_eq!(replaced.status, 401);
 }
