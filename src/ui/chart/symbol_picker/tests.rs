@@ -144,13 +144,14 @@ const STUB: Backend = Backend {
     chain: stub_chain,
 };
 
-/// Seven strikes either way for AAPL, two dates; no options on anything else.
+/// Seven strikes either way for AAPL and forty for NVDA (more than the list shows at once), two
+/// dates; no options on anything else.
 fn stub_chain(
     _: DataSource,
     underlying: &str,
     expiry: Option<i64>,
 ) -> Result<OptionChain, ProviderError> {
-    if underlying != "AAPL" {
+    if underlying != "AAPL" && underlying != "NVDA" {
         return Ok(OptionChain {
             underlying: underlying.to_owned(),
             ..OptionChain::default()
@@ -162,11 +163,14 @@ fn stub_chain(
     let day = expiry.unwrap_or(near);
     let (_, month, date) = civil_from_days(day);
     let side = |letter: char| {
-        (0..7)
+        (0..if underlying == "NVDA" { 40 } else { 7 })
             .map(|step: u32| {
                 let strike = 185 + step * 5;
                 OptionQuote {
-                    symbol: format!("AAPL26{month:02}{date:02}{letter}{:08}", strike * 1_000),
+                    symbol: format!(
+                        "{underlying}26{month:02}{date:02}{letter}{:08}",
+                        strike * 1_000
+                    ),
                     strike: f64::from(strike),
                     last: Some((40.0 - f64::from(step) * 5.0).abs() + 1.25),
                     bid: Some(4.3),
@@ -180,7 +184,7 @@ fn stub_chain(
             .collect()
     };
     Ok(OptionChain {
-        underlying: "AAPL".to_owned(),
+        underlying: underlying.to_owned(),
         underlying_price: Some(201.5),
         expiries: vec![near, near + 7],
         expiry: Some(day),
@@ -652,6 +656,24 @@ fn a_stock_opens_its_chain_and_return_takes_the_strike_at_the_money() {
     assert_eq!(picked.full_symbol, "AAPL261218C00200000");
     assert_eq!(picked.source, DataSource::Yahoo);
     assert!(!rig.picker.is_open());
+}
+
+#[test]
+fn the_stocks_open_at_their_top_after_a_chain_scrolled_down() {
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker.set_scope(Scope::Options);
+    rig.picker.open_chain(DataSource::Yahoo, "NVDA");
+    rig.settle();
+    // Down to the last of the forty, from the one at the money.
+    for _ in 0..36 {
+        rig.key(Key::ArrowDown, Modifiers::NONE);
+    }
+    rig.settle();
+    rig.key(Key::Escape, Modifiers::NONE);
+    rig.settle();
+    // In the list at the left, not only in the preview of the highlighted row.
+    let first = rig.names()[0].clone();
+    assert!(rig.at_text(&first).x < 400.0, "{first} is scrolled out");
 }
 
 #[test]
