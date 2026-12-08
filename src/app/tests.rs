@@ -44,6 +44,7 @@ fn persisted_session_round_trips() {
             watchlist_visible: true,
             watchlist_shows_detail: true,
             charts: vec![PersistedChart {
+                session: Default::default(),
                 timeframe: None,
                 id: 1,
                 symbol: "ETHUSDT".into(),

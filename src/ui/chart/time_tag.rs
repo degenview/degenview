@@ -1,7 +1,7 @@
 //! The tag on the time axis that names one moment: under the crosshair, a locked time line, a
 //! point being picked and a drawing's time line. It reads as TradingView's does.
 
-use crate::i18n::datetime;
+use crate::i18n::{datetime, tr};
 use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::kit::fit::keep_within;
 use degenview_market_core::Timeframe;
@@ -37,6 +37,26 @@ pub(in crate::ui) fn text(epoch_ms: i64, timeframe: Option<Timeframe>, grid: Gri
         clock = format!("{clock}:{:02}", of_day % 60);
     }
     format!("{date}{GAP}{clock}")
+}
+
+/// The bars from `from_ms` to `to_ms` on such a chart: one of them as [`text`], two as a range
+/// that names a day they share once.
+pub(in crate::ui) fn span(
+    from_ms: i64,
+    to_ms: i64,
+    timeframe: Option<Timeframe>,
+    grid: Grid,
+) -> String {
+    let from = text(from_ms, timeframe, grid);
+    if from_ms == to_ms {
+        return from;
+    }
+    let to = text(to_ms, timeframe, grid);
+    let to = match (from.split_once(GAP), to.split_once(GAP)) {
+        (Some((day, _)), Some((other, clock))) if day == other => clock,
+        _ => &to,
+    };
+    tr!("{from} – {to}", from = from, to = to)
 }
 
 /// Paints `text` as the tag at `x`, centred in the axis below `plot`. Near either end it moves in
@@ -88,6 +108,26 @@ mod tests {
                 "{timeframe:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_span_names_a_shared_day_once() {
+        let hour = Some(Timeframe::HOUR_1);
+        let day = 86_400_000;
+        let from = MOMENT - 3_600_000;
+        assert_eq!(span(from, from, hour, Grid::Utc), "Tue 14 Nov '23   21:13");
+        assert_eq!(
+            span(from, MOMENT, hour, Grid::Utc),
+            "Tue 14 Nov '23   21:13 – 22:13"
+        );
+        assert_eq!(
+            span(MOMENT, MOMENT + day, hour, Grid::Utc),
+            "Tue 14 Nov '23   22:13 – Wed 15 Nov '23   22:13"
+        );
+        assert_eq!(
+            span(MOMENT, MOMENT + day, Some(Timeframe::DAY_1), Grid::Utc),
+            "Tue 14 Nov '23 – Wed 15 Nov '23"
+        );
     }
 
     #[test]
