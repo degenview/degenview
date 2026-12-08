@@ -190,7 +190,26 @@ fn figures(values: &Values) -> String {
 
 /// One line of a table of observations: its time, its values, and when they became known if that
 /// was later.
-pub(super) fn line(ui: &mut egui::Ui, observation: &Observation) {
+/// Observations a line each, scrolled sideways where they are wider than what holds them: long
+/// numbers must not widen it.
+pub(super) fn lines<'a>(
+    ui: &mut egui::Ui,
+    id: &str,
+    observations: impl IntoIterator<Item = &'a Observation>,
+) {
+    egui::ScrollArea::horizontal().id_salt(id).show(ui, |ui| {
+        egui::Grid::new((id, "rows"))
+            .spacing(Vec2::new(18.0, 4.0))
+            .show(ui, |ui| {
+                for observation in observations {
+                    line(ui, observation);
+                    ui.end_row();
+                }
+            });
+    });
+}
+
+fn line(ui: &mut egui::Ui, observation: &Observation) {
     cell(ui, &moment(observation.event_ms), theme::text_secondary());
     cell(ui, &figures(&observation.values), theme::text_primary());
     let later = if observation.available_ms == observation.event_ms {
@@ -216,18 +235,7 @@ fn observations(ui: &mut egui::Ui, detail: &DetailInput) {
                     note(ui, tr!("Nothing has been read yet."));
                     return;
                 }
-                egui::ScrollArea::horizontal()
-                    .id_salt("data-source-latest")
-                    .show(ui, |ui| {
-                        egui::Grid::new("data-source-latest-rows")
-                            .spacing(Vec2::new(18.0, 4.0))
-                            .show(ui, |ui| {
-                                for observation in &detail.latest {
-                                    line(ui, observation);
-                                    ui.end_row();
-                                }
-                            });
-                    });
+                lines(ui, "data-source-latest", &detail.latest);
             });
         },
     );
@@ -308,4 +316,36 @@ fn start(ui: &mut egui::Ui, detail: &DetailInput) {
                 });
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use degenview_data_core::Values;
+
+    #[test]
+    fn long_numbers_do_not_widen_what_holds_them() {
+        let long = 1_008.837_029_703_046_1;
+        let values = Values::Bar {
+            open: long,
+            high: long,
+            low: long,
+            close: long,
+            volume: Some(long),
+        };
+        let rows = [Observation::at(0, values)];
+        let width = 240.0;
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 200.0));
+        let mut taken = 0.0;
+        for _ in 0..3 {
+            screen.run(Vec::new(), |ui| {
+                ui.vertical(|ui| {
+                    ui.set_max_width(width);
+                    lines(ui, "long", &rows);
+                    taken = ui.min_rect().width();
+                });
+            });
+        }
+        assert!(taken <= width, "{taken}");
+    }
 }

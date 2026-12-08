@@ -755,14 +755,8 @@ fn preview(ui: &mut egui::Ui, draft: &Draft) {
     ));
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 5.0;
-        egui::Grid::new("data-source-preview")
-            .spacing(Vec2::new(18.0, 4.0))
-            .show(ui, |ui| {
-                for observation in read.iter().filter_map(|row| row.as_ref().ok()).take(SHOWN) {
-                    detail::line(ui, observation);
-                    ui.end_row();
-                }
-            });
+        let rows = read.iter().filter_map(|row| row.as_ref().ok()).take(SHOWN);
+        detail::lines(ui, "data-source-preview", rows);
         if let Some((number, error)) = read
             .iter()
             .enumerate()
