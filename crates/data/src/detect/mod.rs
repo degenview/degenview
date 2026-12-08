@@ -403,6 +403,25 @@ fn time_format_of(column: &Column<'_>) -> Option<(TimeFormat, bool)> {
     Some((first, ambiguous))
 }
 
+/// The time of rows that are lists, as exchanges answer with: nothing names the columns, and the
+/// first holds counts since 1970 that run strictly one way.
+fn leading_count<'a, 'b>(columns: &'a [Column<'b>]) -> Option<(&'a Column<'b>, TimeFormat)> {
+    let unnamed = columns
+        .iter()
+        .enumerate()
+        .all(|(index, column)| column.name == index.to_string());
+    let first = columns.first().filter(|_| unnamed)?;
+    let format = unix_format(&first.values)?;
+    let counts: Vec<f64> = first
+        .values
+        .iter()
+        .filter_map(|value| value.parse().ok())
+        .collect();
+    let rising = counts.windows(2).all(|pair| pair[0] < pair[1]);
+    let falling = counts.windows(2).all(|pair| pair[0] > pair[1]);
+    (counts.len() > 1 && (rising || falling)).then_some((first, format))
+}
+
 fn propose(names: &[String], rows: &[Vec<String>]) -> Proposal {
     let nothing = Proposal {
         mapping: None,
@@ -422,16 +441,20 @@ fn propose(names: &[String], rows: &[Vec<String>]) -> Proposal {
                 .collect(),
         })
         .collect();
-    // Named like a time first, then any column of dates.
+    // Named like a time first, then any column of dates, then the count that leads unnamed rows.
     let named_time = TIME_NAMES.iter().find_map(|wanted| {
         let column = columns.iter().find(|column| column.plain == *wanted)?;
         time_format_of(column).map(|found| (column, found))
     });
-    let Some((time, (time_format, ambiguous_dates))) = named_time.or_else(|| {
+    let dated = || {
         columns
             .iter()
             .find_map(|column| time_format_of(column).map(|found| (column, found)))
-    }) else {
+    };
+    let Some((time, (time_format, ambiguous_dates))) = named_time
+        .or_else(dated)
+        .or_else(|| leading_count(&columns).map(|(column, format)| (column, (format, false))))
+    else {
         return nothing;
     };
 

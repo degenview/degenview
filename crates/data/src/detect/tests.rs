@@ -149,3 +149,20 @@ fn what_cannot_be_proposed_is_left_to_the_person() {
     let part = detect(b"time,price\n2024-03-05,1\n2024-03-06,2\n2024-0", false).unwrap();
     assert_eq!(part.rows.len(), 2);
 }
+
+#[test]
+fn rows_that_are_lists_have_their_time_in_the_count_that_leads_them() {
+    let klines = br#"[[1796703780000,"47117.9","47125.1"],[1796703840000,"47108.3","47118.7"]]"#;
+    let mapping = detect(klines, true).unwrap().mapping.unwrap();
+    assert_eq!(
+        (mapping.time.as_str(), mapping.time_format),
+        ("0", TimeFormat::UnixMillis)
+    );
+    // Newest first, in seconds.
+    let candles = br#"[[1796731200,47648.6,47852.4],[1796727600,47529.3,47960.0]]"#;
+    let mapping = detect(candles, true).unwrap().mapping.unwrap();
+    assert_eq!(mapping.time_format, TimeFormat::UnixSeconds);
+    // Counts in no order are not times.
+    let volumes = br#"[[1796731200,1],[1796727600,2],[1796800000,3]]"#;
+    assert!(detect(volumes, true).unwrap().mapping.is_none());
+}
