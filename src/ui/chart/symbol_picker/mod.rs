@@ -450,7 +450,7 @@ impl SymbolPicker {
             .cloned()
             .and_then(|result| self.search.related(ctx, &result));
         let mut picked: Option<(Pick, PickKind)> = None;
-        let modal = egui::Modal::new(Id::unique("symbol_picker"))
+        let modal = egui::Modal::new(kit::sheet::window_id(ctx, Id::unique("symbol_picker")))
             .backdrop_color(Color32::from_black_alpha(110))
             .frame(
                 egui::Frame::new()
