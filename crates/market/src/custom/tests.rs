@@ -102,7 +102,37 @@ fn an_older_page_ends_before_the_oldest_bar_held() {
         older[0].open_time,
         500,
     ));
-    assert_eq!(nothing.unwrap_err().kind, ErrorKind::NoData);
+    // The series begins here: an empty page, not a failure to be tried again.
+    assert!(nothing.unwrap().is_empty());
+}
+
+#[test]
+fn a_candle_updated_in_place_moves_its_quote_on() {
+    let rig = Rig::new();
+    let mut definition = SymbolDefinition::new(code("LIVE"), "import", DataKind::Candles);
+    definition.resolution = Some(Timeframe::HOUR_1);
+    rig.series.add(definition);
+    let venue = Custom::new(&rig.context());
+    let open = Rig::NOON - Rig::NOON % HOUR - HOUR;
+    let quoted = |close: f64, arrived: i64| {
+        let mut candle = Observation::at(
+            open,
+            Values::Bar {
+                open: 99.0,
+                high: 101.0,
+                low: 98.0,
+                close,
+                volume: None,
+            },
+        );
+        candle.ingested_ms = arrived;
+        rig.series.store().write(&code("LIVE"), &[candle]).unwrap();
+        venue.quote("LIVE").unwrap().unwrap().timestamp_ms
+    };
+    assert_eq!(quoted(99.0, open + 5), Some(open + 5));
+    assert_eq!(quoted(101.0, open + 9), Some(open + 9));
+    // Written again long after: the close is still of the end of its hour.
+    assert_eq!(quoted(100.0, open + 5 * HOUR), Some(open + HOUR));
 }
 
 #[test]

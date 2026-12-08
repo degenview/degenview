@@ -90,6 +90,12 @@ pub trait ObservationStore: Send + Sync {
     /// how many.
     fn delete(&self, code: &SymbolCode, from_ms: i64, until_ms: i64) -> Result<usize, StoreError>;
 
+    /// Removes what has grown older than the series keeps: everything that describes a time
+    /// before `before_ms`. Unlike [`Self::delete`] it takes nothing back that was said.
+    fn trim(&self, code: &SymbolCode, before_ms: i64) -> Result<usize, StoreError> {
+        self.delete(code, i64::MIN, before_ms)
+    }
+
     /// Removes everything held of the series, its checkpoint included.
     fn clear(&self, code: &SymbolCode) -> Result<(), StoreError>;
 

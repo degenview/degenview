@@ -319,7 +319,7 @@ pub fn trim(
         if *closed {
             return Err(ImportError::Stopped);
         }
-        observations.delete(&code, i64::MIN, cutoff)?;
+        observations.trim(&code, cutoff)?;
     }
     Ok(())
 }

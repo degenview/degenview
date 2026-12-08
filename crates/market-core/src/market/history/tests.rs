@@ -123,7 +123,7 @@ fn a_page_of_nothing_new_changes_nothing() {
 }
 
 fn refresh(held: &[Kline], fresh: Vec<Kline>) -> Refreshed {
-    refreshed(DataSource::Binance, held, fresh)
+    refreshed(DataSource::Binance, held, fresh, false)
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn the_first_answer_has_nothing_to_restart() {
 
 #[test]
 fn a_line_chart_is_what_the_latest_answer_drew() {
-    let merged = refreshed(DataSource::Polymarket, &bars(0..10), bars(2..12));
+    let merged = refreshed(DataSource::Polymarket, &bars(0..10), bars(2..12), false);
     assert_eq!(times(&merged.candles), (2..12).collect::<Vec<_>>());
     assert!(!merged.restarted);
 }
@@ -256,4 +256,15 @@ fn a_rewritten_history_replaces_what_is_held_and_is_asked_for_whole() {
     assert_eq!(refresh_count(source, 1_500, 500), 1_500);
     assert_eq!(refresh_count(source, 20, 500), 500);
     assert_eq!(refresh_count(DataSource::Binance, 1_500, 500), 500);
+}
+
+#[test]
+fn own_data_that_only_grew_keeps_its_oldest_candle() {
+    // The refresh asks for as many as are held, so a new bar pushes the oldest out of the answer.
+    let held = bars(0..10);
+    let grown = refreshed(DataSource::Custom, &held, bars(1..11), false);
+    assert_eq!(grown.candles, bars(0..11));
+    assert!(!grown.restarted);
+    let rewritten = refreshed(DataSource::Custom, &held, bars(1..11), true);
+    assert_eq!(rewritten.candles, bars(1..11));
 }

@@ -729,8 +729,13 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 live_open,
                 limit as usize,
             );
-            let refreshed =
-                market::history::refreshed(series.instrument.source, &series.candles, merged);
+            // An overlay feeds no script, so a source that may rewrite replaces what is held.
+            let refreshed = market::history::refreshed(
+                series.instrument.source,
+                &series.candles,
+                merged,
+                series.instrument.source.restates_history(),
+            );
             if refreshed.restarted {
                 series.forget_history();
             }

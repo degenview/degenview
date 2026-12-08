@@ -735,7 +735,9 @@ impl Chart {
                     live_open,
                     market::history::refresh_count(self.source, fetched_len, CANDLE_LIMIT) as usize,
                 );
-                let refreshed = market::history::refreshed(self.source, &self.candles, fresh);
+                let rewritten = self.data_version.restated != self.candles_restated;
+                let refreshed =
+                    market::history::refreshed(self.source, &self.candles, fresh, rewritten);
                 if refreshed.restarted {
                     self.reset_history();
                 }
@@ -1018,10 +1020,22 @@ mod tests {
             .unwrap();
         assert!(chart.refresh_due(), "what arrived is read at once");
 
-        // A history rewritten without its oldest bar does not keep it.
+        // What `fetch` notes before it reads.
+        let noted = |chart: &mut Chart| {
+            chart.data_version = crate::service::custom::changes::version("CHART_NEWS");
+        };
+        noted(&mut chart);
         refresh(&mut chart, vec![candle(1, 1.0), candle(2, 1.0)]);
+        // A history rewritten without its oldest bar does not keep it.
+        crate::service::custom::changes::note_for_test(&code, true);
+        noted(&mut chart);
         refresh(&mut chart, vec![candle(2, 2.0), candle(3, 2.0)]);
         assert_eq!(open_times(&chart), vec![2, 3]);
+        // One that only grew keeps it, so a script on it goes on instead of starting over.
+        crate::service::custom::changes::note_for_test(&code, false);
+        noted(&mut chart);
+        refresh(&mut chart, vec![candle(3, 2.0), candle(4, 2.0)]);
+        assert_eq!(open_times(&chart), vec![2, 3, 4]);
 
         // Cleared: nothing is left to draw.
         let (sender, receiver) = mpsc::channel();

@@ -11,7 +11,7 @@ use super::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use super::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, SymbolSearch};
 use crate::error::{ErrorKind, ProviderError};
 use degenview_data_core::{
-    CandleCache, CandleQuery, DataKind, ReadError, SeriesRef, SymbolDefinition, latest_value,
+    CandleCache, CandleQuery, DataKind, Range, ReadError, SeriesRef, SymbolDefinition, latest_value,
 };
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::SourceQuote;
@@ -89,10 +89,30 @@ impl Custom {
             .grid()
             .bucket_start_ms(Timeframe::DAY_1, known_ms);
         let previous = latest(day)?.map(|(_, value)| value);
+        // A candle is stamped with its open, but its close is of a later moment: when it last
+        // arrived while forming, and the end of its time after that. Alerts and freshness go by
+        // it, so a candle updated in place moves and one closed long ago does not.
+        let traded_ms = match definition.resolution {
+            Some(length) if definition.kind == DataKind::Candles => {
+                let newest = Range {
+                    from_ms: None,
+                    until_ms: Some(self.now_ends_ms()),
+                    newest: Some(1),
+                };
+                let found = store
+                    .read(&definition.code, newest)
+                    .map_err(|failure| error(ErrorKind::Archive(failure.0)))?;
+                let end_ms = definition.grid().next_bucket_start_ms(length, known_ms);
+                found.last().map_or(known_ms, |candle| {
+                    candle.ingested_ms.min(end_ms).max(known_ms)
+                })
+            }
+            _ => known_ms,
+        };
         Ok(Some(SourceQuote {
             price,
             previous_day_price: previous,
-            timestamp_ms: Some(known_ms),
+            timestamp_ms: Some(traded_ms),
             ..SourceQuote::default()
         }))
     }
@@ -135,7 +155,8 @@ impl CandleSource for Custom {
                 },
             )
             .map_err(|failure| read_failed(failure, timeframe))?;
-        if bars.is_empty() && request.span.count() > 0 {
+        // An empty page of older history says where the series begins, which is not a failure.
+        if bars.is_empty() && matches!(request.span, Span::Latest(count) if count > 0) {
             return Err(error(ErrorKind::NoData));
         }
         Ok(bars)

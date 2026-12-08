@@ -151,14 +151,20 @@ pub struct Refreshed {
 /// between is unknown (the computer slept, or a feed added a candle after an outage), so the series
 /// starts again with the fetch. A fetch of nothing says nothing. A line chart is the window it was
 /// asked for, with points that fall where the request put them: each answer replaces it. So it
-/// does where the source rewrites history ([`DataSource::restates_history`]), which is asked for
-/// as much as is held ([`refresh_count`]).
-pub fn refreshed(source: DataSource, held: &[Kline], mut fresh: Vec<Kline>) -> Refreshed {
+/// does when the source has `rewritten` what was held, which only one that
+/// [restates history](DataSource::restates_history) can; such a source is asked for as much as is
+/// held ([`refresh_count`]).
+pub fn refreshed(
+    source: DataSource,
+    held: &[Kline],
+    mut fresh: Vec<Kline>,
+    rewritten: bool,
+) -> Refreshed {
     let kept = |candles| Refreshed {
         candles,
         restarted: false,
     };
-    if source.is_line_chart() || source.restates_history() {
+    if source.is_line_chart() || rewritten {
         return kept(fresh);
     }
     let Some(first) = fresh.first().map(|candle| candle.open_time) else {
