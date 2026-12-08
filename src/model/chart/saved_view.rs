@@ -47,6 +47,7 @@ mod tests {
             timeframe: Timeframe::HOUR_1,
             created_at_ms: 1_000,
             charts: vec![PersistedChart {
+                session: Default::default(),
                 timeframe: None,
                 id: 1,
                 symbol: "BTCUSDT".into(),

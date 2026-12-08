@@ -12,6 +12,7 @@ use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{Drawing, DrawingCommand, IndicatorConfig};
 use crate::ui::{ViewMove, ViewStep};
 use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::session::SessionMode;
 use eframe::egui;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
@@ -62,6 +63,8 @@ pub(super) enum Snapshot {
     /// Several of the above restored together: one step for a change that touched them all
     /// (Remove indicators takes the compared markets with it).
     All(Vec<Snapshot>),
+    /// The hours the chart showed, put back with the market that a pick of hours moved it from.
+    Session(SessionMode),
 }
 
 impl Snapshot {
@@ -72,6 +75,17 @@ impl Snapshot {
             Self::built_ins_of(chart),
             Self::scripts_of(chart),
         ])
+    }
+
+    /// This snapshot with `part` restored in the same step.
+    fn and(self, part: Self) -> Self {
+        match self {
+            Self::All(mut parts) => {
+                parts.push(part);
+                Self::All(parts)
+            }
+            other => Self::All(vec![other, part]),
+        }
     }
 
     /// What of a [`Self::market_of`] snapshot puts a chart back from a market of `failed` that
@@ -135,6 +149,7 @@ impl Snapshot {
             Self::BuiltIns(config) => {
                 Self::BuiltIns(std::mem::replace(&mut chart.indicators, config))
             }
+            Self::Session(session) => Self::Session(std::mem::replace(&mut chart.session, session)),
             Self::Scripts(mut scripts) => {
                 let current = Self::scripts_of(chart);
                 // The step says which scripts are on the chart, not how their panes are laid out:
@@ -470,7 +485,45 @@ impl ChartWorkspace {
         let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
             return false;
         };
-        let (market, before) = (chart.market_state(), Snapshot::market_of(chart));
+        let before = Snapshot::market_of(chart);
+        self.replace_market_from(chart_id, item, prediction, before, ctx)
+    }
+
+    /// [`Self::replace_chart_market`] to a market picked for the hours it has: the chart shows
+    /// `session` there, and undoing puts the hours back with the market.
+    pub(super) fn replace_market_showing(
+        &mut self,
+        chart_id: u64,
+        item: &WatchlistInstrument,
+        session: SessionMode,
+        ctx: &egui::Context,
+    ) -> bool {
+        let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
+            return false;
+        };
+        let before = Snapshot::market_of(chart);
+        let shown = std::mem::replace(&mut chart.session, session);
+        self.replace_market_from(
+            chart_id,
+            item,
+            None,
+            before.and(Snapshot::Session(shown)),
+            ctx,
+        )
+    }
+
+    fn replace_market_from(
+        &mut self,
+        chart_id: u64,
+        item: &WatchlistInstrument,
+        prediction: Option<&SearchResult>,
+        before: Snapshot,
+        ctx: &egui::Context,
+    ) -> bool {
+        let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
+            return false;
+        };
+        let market = chart.market_state();
         self.switch_chart(chart_id, item, ctx);
         if let Some(result) = prediction {
             self.title_prediction(chart_id, result, ctx);
