@@ -17,7 +17,7 @@ use crate::pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::pine::outputs::drawings;
 use crate::pine::time::bucket::{seconds_of, timeframe_of};
 use crate::pine::{Diagnostic, Limits};
-use degenview_market_core::market::bucket::Calendar;
+use degenview_market_core::market::bucket::{Calendar, Sessions};
 use degenview_market_core::{Kline, Timeframe};
 
 mod bookkeeping;
@@ -174,7 +174,8 @@ pub struct Session {
     /// instead of the current bar's.
     pub(crate) replay_globals: Option<FastMap<String, RuntimeValue>>,
     /// The market grid of the series a request runs on; None on the chart, whose own is
-    /// `symbol.grid`.
+    /// `symbol.grid`, and in a request that runs a price-based chart's own bars. Read it through
+    /// [`Session::running_grid`].
     pub(crate) request_grid: Option<degenview_market_core::market::bucket::Grid>,
     /// Whether `series_bars` is kept.
     keeps_series_bars: bool,
@@ -290,20 +291,48 @@ impl Session {
         if self.fixed_bar_seconds.is_none() && bar.close_time > bar.open_time {
             bar.close_time + 1
         } else {
-            crate::pine::time::bucket::close_time(self.symbol.grid, bar.open_time, self.bar_seconds)
+            let grid = self.running_grid();
+            crate::pine::time::bucket::close_time(grid, bar.open_time, self.bar_seconds)
         }
     }
 
-    /// The calendar the running series' bars follow: none on a price-based chart, or for a length
-    /// that is no timeframe.
+    /// The market grid of the series now running: a request's, else the chart's.
+    pub(crate) fn running_grid(&self) -> degenview_market_core::market::bucket::Grid {
+        self.request_grid.unwrap_or(self.symbol.grid)
+    }
+
+    /// The calendar the running series' bars follow: its own market's, so none for a price-based
+    /// chart's own bars, and none for a length that is no timeframe.
     pub(crate) fn calendar(&self) -> Option<Calendar> {
         // The configured timeframe where it is what runs: a request runs another length.
         let timeframe = self
             .configured_timeframe
             .filter(|timeframe| (seconds_of(*timeframe) - self.bar_seconds).abs() < 0.5)
             .or_else(|| timeframe_of(self.bar_seconds))?;
-        let grid = self.symbol.bar_grid()?;
+        let grid = match self.request_grid {
+            Some(grid) => grid,
+            None => self.symbol.bar_grid()?,
+        };
         Some(Calendar { grid, timeframe })
+    }
+
+    /// The sessions a script reads the chart's bar stamped `open_time` by: a stock's day, week or
+    /// month ([`Session::calendar`]).
+    pub(crate) fn bar_sessions(&self, open_time: i64) -> Option<Sessions> {
+        self.calendar()?.sessions(open_time)
+    }
+
+    /// The `time` the script reads for the bar stamped `open_time`.
+    pub(crate) fn script_time(&self, open_time: i64) -> i64 {
+        self.bar_sessions(open_time)
+            .map_or(open_time, |sessions| sessions.open_ms)
+    }
+
+    /// The `time_close` the script reads: a stock's day, week or month closes with its last
+    /// session, any other bar at its end.
+    pub(crate) fn script_time_close(&self, bar: &Kline) -> i64 {
+        self.bar_sessions(bar.open_time)
+            .map_or_else(|| self.bar_end(bar), |sessions| sessions.close_ms)
     }
 
     /// The chart's bar length when it is told rather than read off the bars: a price-based

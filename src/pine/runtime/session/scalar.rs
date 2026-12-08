@@ -61,11 +61,6 @@ fn unknown_zone(function: &str, name: &str, range: SourceRange) -> Diagnostic {
 }
 
 impl Session {
-    /// The market grid of the series now running: a request's, else the chart's.
-    fn running_grid(&self) -> Grid {
-        self.request_grid.unwrap_or(self.symbol.grid)
-    }
-
     /// Names the period of `seconds` that holds the bar opening at `bar`, for comparing periods: the
     /// start of its bucket on a 24/7 market. A market with closing hours has no bar at the start of
     /// a day, week or month, so there it is the first bar the series has in the bucket: a day and
@@ -276,7 +271,7 @@ impl Session {
             _ if crate::pine::time::PART_NAMES.contains(&name) => {
                 let bound = self.bind_named(arguments, &["time", "timezone"], context)?;
                 let stamp = if arguments.is_empty() {
-                    Some(context.bar.open_time)
+                    Some(self.script_time(context.bar.open_time))
                 } else {
                     bound.get("time").and_then(RuntimeValue::int_value)
                 };
@@ -311,9 +306,15 @@ impl Session {
                         ));
                     };
                     // The chart's own timeframe keeps the bar's real open.
-                    if seconds != self.bar_seconds {
-                        start = crate::pine::time::bucket::start(self.symbol.grid, start, seconds);
-                    }
+                    start = if seconds == self.bar_seconds {
+                        self.script_time(start)
+                    } else {
+                        let grid = self.running_grid();
+                        let opens = crate::pine::time::bucket::start(grid, start, seconds);
+                        crate::pine::time::bucket::script_time(grid, opens, seconds)
+                    };
+                } else {
+                    start = self.script_time(start);
                 }
                 let zone = session_zone(name, &bound, range)?;
                 if let Some(RuntimeValue::String(text)) = bound.get("session")
@@ -357,11 +358,13 @@ impl Session {
                         range,
                     ));
                 };
-                let grid = self.symbol.grid;
+                let grid = self.running_grid();
                 let start = crate::pine::time::bucket::start(grid, context.bar.open_time, seconds);
-                Ok(Some(RuntimeValue::Int(crate::pine::time::bucket::end(
-                    grid, start, seconds,
-                ))))
+                let end = crate::pine::time::bucket::sessions(grid, start, seconds).map_or_else(
+                    || crate::pine::time::bucket::end(grid, start, seconds),
+                    |sessions| sessions.close_ms,
+                );
+                Ok(Some(RuntimeValue::Int(end)))
             }
             "timestamp" => {
                 let mut positional = Vec::new();

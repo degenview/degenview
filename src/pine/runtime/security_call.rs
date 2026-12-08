@@ -1572,6 +1572,11 @@ impl Session {
             site.known = self.known_series(request);
         }
         let known = site.known.clone();
+        // A request for the chart's own timeframe that was given no candles runs the chart's bars,
+        // which on a price-based chart are not the market's.
+        let own_bricks = self.symbol.chart.is_price_based()
+            && request.foreign.is_none()
+            && request.interval == self.chart_bar_seconds.unwrap_or(self.bar_seconds);
         self.security_depth += 1;
         // The chart's state steps aside and the site's takes its place: moved in and back out, as
         // copying it for every call would make a run quadratic in its length.
@@ -1599,7 +1604,7 @@ impl Session {
             // The outermost request remembers the chart's own bar length for
             // `timeframe.main_period`.
             chart_bar_seconds: Some(self.chart_bar_seconds.unwrap_or(chart_bar_seconds)),
-            grid: Some(request.grid),
+            grid: (!own_bricks).then_some(request.grid),
             known,
         });
         self.working.instructions = 0;

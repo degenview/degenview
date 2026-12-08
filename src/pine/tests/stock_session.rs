@@ -313,3 +313,312 @@ impl SecurityDataProvider for Quarter {
         self.1
     }
 }
+
+/// The UTC midnight of a date of 2026, as a provider stamps days, weeks and months.
+fn midnight(month: i64, day: i64) -> i64 {
+    crate::pine::time::calendar::make(2026, month, day, 0, 0, 0, 0).expect("a date")
+}
+
+/// What `source` draws and plots on a stock chart of bars of `seconds` stamped `stamps`.
+fn stamped_by_the_day(
+    source: &str,
+    stamps: &[i64],
+    seconds: f64,
+) -> crate::pine::compiler::program::VisualOutput {
+    let bars: Vec<Kline> = stamps
+        .iter()
+        .map(|&stamp| candle(stamp, (seconds * 1_000.0) as i64))
+        .collect();
+    let mut chart = ExecutionController::new(
+        source,
+        HashMap::new(),
+        stock(),
+        None,
+        Limits::default(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("compiles")
+    .with_bar_seconds(seconds);
+    let now = bars.last().expect("bars").close_time + 12 * HOUR;
+    let update = chart.update(&bars, None, now);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    update.output
+}
+
+fn last_values(output: &crate::pine::compiler::program::VisualOutput) -> Vec<i64> {
+    output
+        .plots
+        .iter()
+        .map(|plot| plot.values.last().copied().flatten().expect("a value") as i64)
+        .collect()
+}
+
+#[test]
+fn a_stocks_daily_bar_reads_its_session_as_its_time() {
+    // TradingView, `NASDAQ:AAPL` 1D: `time` is 09:30 and `time_close` 16:00, 13:00 on the day after
+    // Thanksgiving. The week of 23 November closes with that half day.
+    let source = "//@version=6\nindicator(\"T\")\n\
+        plot(time)\nplot(time_close)\nplot(time_tradingday)\nplot(last_bar_time)\n\
+        plot(time(\"D\"))\nplot(time(\"W\"))\nplot(time_close(\"W\"))\nplot(time[1])\n\
+        plot(chart.point.now(close).time)\nplot(hour)\n\
+        if barstate.islast\n\
+        \x20   label.new(time, 1.0, \"own\", xloc.bar_time)\n\
+        \x20   label.new(time[1], 1.0, \"previous\", xloc.bar_time)";
+    // Wednesday 25 and Friday 27 November, standard time: 09:30 New York is 14:30 UTC.
+    let output = stamped_by_the_day(source, &[midnight(11, 25), midnight(11, 27)], 86_400.0);
+    let at = |date: i64, minutes: i64| midnight(11, date) + minutes * MINUTE;
+    let friday = at(27, 14 * 60 + 30);
+    assert_eq!(
+        last_values(&output),
+        [
+            friday,
+            friday + 210 * MINUTE,
+            midnight(11, 27),
+            friday,
+            friday,
+            // Monday 23 November opens the week.
+            at(23, 14 * 60 + 30),
+            friday + 210 * MINUTE,
+            at(25, 14 * 60 + 30),
+            friday,
+            // Calendar parts are read in UTC.
+            14,
+        ]
+    );
+    let labels: Vec<_> = output.labels.iter().map(|label| label.x).collect();
+    assert_eq!(labels, [1, 0]);
+}
+
+#[test]
+fn a_stocks_weekly_bar_opens_on_its_first_trading_day() {
+    // 19 January 2026 is Martin Luther King Day: TradingView's `time` is Tuesday 09:30, its
+    // `time_tradingday` Friday.
+    let monday = midnight(1, 19);
+    let source = "//@version=6\nindicator(\"T\")\n\
+        plot(time)\nplot(time_close)\nplot(time_tradingday)\nplot(dayofmonth)\n\
+        if barstate.islast\n\
+        \x20   label.new(time, 1.0, \"own\", xloc.bar_time)\n\
+        \x20   label.new(time[1], 1.0, \"previous\", xloc.bar_time)";
+    let output = stamped_by_the_day(source, &[midnight(1, 12), monday], 7.0 * 86_400.0);
+    let at = |day: i64, minutes: i64| monday + day * DAY + minutes * MINUTE;
+    assert_eq!(
+        last_values(&output),
+        [at(1, 14 * 60 + 30), at(4, 21 * 60), at(4, 0), 20]
+    );
+    let labels: Vec<_> = output.labels.iter().map(|label| label.x).collect();
+    assert_eq!(labels, [1, 0]);
+}
+
+#[test]
+fn a_stocks_trade_times_are_the_times_of_the_bars_the_trades_filled_on() {
+    // Orders fill on the next bar: A on Tuesday, its close on Wednesday, B on Friday.
+    let source = "//@version=6\nstrategy(\"S\")\n\
+        if bar_index == 0\n\
+        \x20   strategy.entry(\"A\", strategy.long)\n\
+        if bar_index == 1\n\
+        \x20   strategy.close(\"A\")\n\
+        if bar_index == 2\n\
+        \x20   strategy.entry(\"B\", strategy.long)\n\
+        plot(strategy.closedtrades.entry_time(0))\n\
+        plot(strategy.closedtrades.exit_time(0))\n\
+        plot(strategy.opentrades.entry_time(0))";
+    let stamps = [23, 24, 25, 27].map(|date| midnight(11, date));
+    let output = stamped_by_the_day(source, &stamps, 86_400.0);
+    let opens = |date: i64| midnight(11, date) + (14 * 60 + 30) * MINUTE;
+    assert_eq!(last_values(&output), [opens(24), opens(25), opens(27)]);
+}
+
+#[test]
+fn a_stocks_alert_says_the_session_open_and_is_keyed_by_the_stamp() {
+    let source = "//@version=6\nindicator(\"T\")\n\
+        alertcondition(true, \"t\", \"{{time}}\")\n\
+        plot(close)";
+    let stamps = [midnight(11, 25), midnight(11, 27)];
+    let output = stamped_by_the_day(source, &stamps, 86_400.0);
+    let alert = output.alerts.last().expect("an alert");
+    assert_eq!(alert.message, "2026-11-27T14:30:00Z");
+    assert_eq!(alert.time, stamps[1]);
+}
+
+/// A price-based chart builds several bars from one candle: each keeps its own time, and none is
+/// read as the day's session.
+#[test]
+fn a_price_based_stock_charts_bars_keep_their_own_times() {
+    let day = midnight(11, 25);
+    let bars: Vec<Kline> = (0..3).map(|brick| candle(day + brick, 1)).collect();
+    let source = "//@version=6\nindicator(\"T\")\n\
+        plot(time)\nplot(time_tradingday)\nlabel.new(time, close, \"\", xloc.bar_time)";
+    let symbol = SymbolInfo {
+        chart: crate::model::ChartKind::Renko,
+        ..stock()
+    };
+    let mut chart = ExecutionController::new(
+        source,
+        HashMap::new(),
+        symbol,
+        None,
+        Limits::default(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("compiles")
+    .with_bar_seconds(86_400.0);
+    let update = chart.update(&bars, None, day + 3 * DAY);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    let times: Vec<_> = update.output.plots[0]
+        .values
+        .iter()
+        .map(|v| v.map(|v| v as i64))
+        .collect();
+    assert_eq!(times, [Some(day), Some(day + 1), Some(day + 2)]);
+    let places: Vec<_> = update.output.labels.iter().map(|label| label.x).collect();
+    assert_eq!(places, [0, 1, 2]);
+}
+
+/// A `30D` bar holds thirty days of sessions, not the calendar month its length is stated as.
+#[test]
+fn a_stocks_thirty_day_bar_closes_with_its_own_sessions() {
+    use degenview_market_core::market::bucket::Grid;
+    use degenview_market_core::{TimeUnit, Timeframe};
+    let thirty = Timeframe::new(30, TimeUnit::Day).expect("a timeframe");
+    // A 30 day bucket that begins well into a month.
+    let mut open = Grid::UsEquities.bucket_start_ms(thirty, midnight(1, 12));
+    while degenview_market_core::calendar::civil_from_days(open / DAY).2 < 10 {
+        open = Grid::UsEquities.next_bucket_start_ms(thirty, open);
+    }
+    let source = "//@version=6\nindicator(\"T\")\nplot(time_close)";
+    let mut chart = ExecutionController::new(
+        source,
+        HashMap::new(),
+        stock(),
+        None,
+        Limits::default(),
+        &NoLibraries,
+        None,
+        None,
+    )
+    .expect("compiles")
+    .with_timeframe(thirty);
+    let update = chart.update(&[candle(open, 30 * DAY)], None, open + 31 * DAY);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    let close = update.output.plots[0].values[0].expect("a close") as i64;
+    assert!(
+        (open + 25 * DAY..open + 30 * DAY).contains(&close),
+        "{} days after the open",
+        (close - open) / DAY
+    );
+}
+
+/// Daily candles, stamped by the day, of two other markets: `STOCK` and, on any other name, one
+/// that trades round the clock.
+struct Elsewhere(Vec<Kline>);
+
+impl SecurityDataProvider for Elsewhere {
+    fn candles(&self, _: &SecurityKey) -> Option<Vec<Kline>> {
+        Some(self.0.clone())
+    }
+
+    fn grid(&self, symbol: &str) -> Grid {
+        if symbol == "STOCK" {
+            Grid::UsEquities
+        } else {
+            Grid::Utc
+        }
+    }
+}
+
+/// What the last of two daily bars of `chart` reads of `symbol`'s daily series: `time`,
+/// `time_close`, `time_tradingday`, `time("W")` and `time_close("W")`.
+fn read_elsewhere(chart: SymbolInfo, symbol: &str) -> [i64; 5] {
+    let day: Vec<Kline> = [25, 27]
+        .map(|date| candle(midnight(11, date), DAY))
+        .to_vec();
+    let columns = [
+        "time",
+        "time_close",
+        "time_tradingday",
+        "time(\"W\")",
+        "time_close(\"W\")",
+    ];
+    let source: String = std::iter::once("//@version=6\nindicator(\"T\")".to_owned())
+        .chain(columns.iter().map(|column| {
+            format!(
+                "plot(request.security(\"{symbol}\", \"D\", {column}, lookahead = barmerge.lookahead_on))"
+            )
+        }))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut chart = ExecutionController::new(
+        &source,
+        HashMap::new(),
+        chart,
+        None,
+        Limits::default(),
+        &NoLibraries,
+        Some(Box::new(Elsewhere(day.clone()))),
+        None,
+    )
+    .expect("compiles")
+    .with_bar_seconds(86_400.0);
+    let now = day.last().expect("bars").close_time + 12 * HOUR;
+    let update = chart.update(&day, None, now);
+    assert!(update.error.is_none(), "{:?}", update.error);
+    let values = last_values(&update.output);
+    values.try_into().expect("five columns")
+}
+
+#[test]
+fn a_stock_asked_for_from_a_round_the_clock_chart_reads_its_own_sessions() {
+    let chart = SymbolInfo {
+        ticker: "BTC".to_owned(),
+        ticker_id: "BINANCE:BTC".to_owned(),
+        grid: Grid::Utc,
+        ..stock()
+    };
+    // Friday 27 November closes at 13:00 New York, and with it the week of Monday 23.
+    let half_day_close = midnight(11, 27) + 18 * HOUR;
+    assert_eq!(
+        read_elsewhere(chart, "STOCK"),
+        [
+            midnight(11, 27) + 14 * HOUR + 30 * MINUTE,
+            half_day_close,
+            midnight(11, 27),
+            midnight(11, 23) + 14 * HOUR + 30 * MINUTE,
+            half_day_close,
+        ]
+    );
+}
+
+#[test]
+fn a_round_the_clock_market_asked_for_from_a_stock_chart_keeps_its_own_times() {
+    assert_eq!(
+        read_elsewhere(stock(), "BTC"),
+        [
+            midnight(11, 27),
+            midnight(11, 28),
+            midnight(11, 27),
+            midnight(11, 23),
+            midnight(11, 30),
+        ]
+    );
+}
+
+/// The one request that runs the chart's own bars folds them by the day, as before: bricks are no
+/// session's, so the day keeps its stamp.
+#[test]
+fn a_price_based_charts_own_bars_are_not_read_as_a_session_inside_a_request() {
+    let day = midnight(11, 25);
+    let bars: Vec<Kline> = (0..3).map(|brick| candle(day + brick, 1)).collect();
+    let source = "//@version=6\nindicator(\"T\")\n\
+        inside = request.security_lower_tf(syminfo.tickerid, timeframe.period, time)\n\
+        plot(array.size(inside) > 0 ? array.get(inside, 0) : na)";
+    let symbol = SymbolInfo {
+        chart: crate::model::ChartKind::Renko,
+        ..stock()
+    };
+    let values = plotted(symbol, source, &bars, 86_400.0, None);
+    assert_eq!(values, [Some(day as f64); 3]);
+}
