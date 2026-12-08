@@ -49,9 +49,10 @@ impl TvSymbol {
         self.0.split_once(':').map_or(&self.0, |(_, ticker)| ticker)
     }
 
-    /// The provider that serves this exchange, if one does.
+    /// The provider that serves this exchange, if one does. A US stock's is Alpaca; without a
+    /// key the matcher goes on to [`keyless_stock_name`].
     pub fn source(&self) -> Option<DataSource> {
-        venue::source_for_prefix(self.exchange())
+        venue::source_for_prefix(self.exchange(), DataSource::Alpaca)
     }
 
     /// A perpetual or a dated future. The only ones a provider here lists are Binance's,
@@ -161,13 +162,14 @@ pub fn is_the_same_market(source: DataSource) -> bool {
     source != DataSource::CryptoCap
 }
 
-/// The name Yahoo Finance, which needs no key, gives a US stock whose own provider is Alpaca: the
-/// same ticker, with a share class after a hyphen (`BRK.B` is `BRK-B` there).
+/// The name Yahoo Finance, which needs no key, gives a US stock whose own provider is Alpaca
+/// ([`venue::us_ticker`]).
 pub fn keyless_stock_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     if symbol.source() != Some(DataSource::Alpaca) || symbol.is_derivative() {
         return None;
     }
-    Some((DataSource::Yahoo, symbol.ticker().replace('.', "-")))
+    let name = venue::us_ticker(DataSource::Yahoo, symbol.ticker());
+    Some((DataSource::Yahoo, name))
 }
 
 #[cfg(test)]

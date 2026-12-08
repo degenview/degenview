@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 4,
+    "text": {
+      "en": "A stock named by its US exchange, such as NASDAQ:AAPL, is now found in symbol search and watchlist import without Alpaca keys, through Yahoo Finance.",
+      "de": "Eine über ihre US-Börse benannte Aktie, etwa NASDAQ:AAPL, wird in der Symbolsuche und beim Watchlist-Import jetzt auch ohne Alpaca-Schlüssel gefunden, über Yahoo Finance.",
+      "es": "Una acción indicada por su bolsa de EE. UU., como NASDAQ:AAPL, ahora se encuentra en la búsqueda de símbolos y al importar listas de seguimiento sin claves de Alpaca, mediante Yahoo Finance.",
+      "ru": "Акция, указанная вместе с американской биржей, например NASDAQ:AAPL, теперь находится в поиске символов и при импорте списка наблюдения без ключей Alpaca, через Yahoo Finance.",
+      "zh": "以美国交易所前缀指定的股票（如 NASDAQ:AAPL）现在无需 Alpaca 密钥即可在代码搜索和自选列表导入中找到，数据来自 Yahoo Finance。",
+      "hi": "अमेरिकी एक्सचेंज के नाम से लिखा गया स्टॉक, जैसे NASDAQ:AAPL, अब Alpaca keys के बिना भी सिंबल खोज और वॉचलिस्ट इम्पोर्ट में मिलता है, Yahoo Finance के ज़रिए।"
+    }
+  }
+]

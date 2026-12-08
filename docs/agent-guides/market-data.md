@@ -144,8 +144,11 @@ watchlists.
   provider left alone for the back-off). A search that does not fit (Binance's two lists, Alpaca's
   company names) matches on its own and says what it looked for and keeps in the same `Found`.
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
-  (watchlist slugs plus `US_EXCHANGES`, which are Alpaca); the watchlist import, the picker and Pine
-  scripts all use it. A new provider's slug is `DataSource::watchlist_slug`; do not add a second
+  (watchlist slugs plus `US_EXCHANGES`); the watchlist import, the picker and Pine scripts all use
+  it. An exchange names a listing, not a provider: each caller passes who serves US stocks
+  (`api_keys::stock_source`, or `stock_source_looked_up` where it may wait: Alpaca with keys saved,
+  else Yahoo Finance, whose share classes take a hyphen, `venue::us_ticker`). The TradingView import
+  passes Alpaca and falls back to Yahoo itself, so it can say a key was missing. A new provider's slug is `DataSource::watchlist_slug`; do not add a second
   prefix table. Where a symbol is written as text and the venue may be left out (a script's
   `request.security("TOTAL", …)`, a script alert's key), `venue::resolve` is the one reading:
   `PREFIX:REST` is `REST` on the provider the prefix names (`None` for a prefix nothing serves, never

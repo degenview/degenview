@@ -1737,10 +1737,12 @@ fn a_prefixed_query_searches_the_symbol_on_that_venue_alone() {
     rig.picker.set_venue(Some(DataSource::Coinbase));
     rig.type_text(" BINANCE : BTCUSDT");
     assert_eq!(rig.names(), ["BTCUSDT"]);
-    // A US exchange is Alpaca's.
+    // A US exchange needs no key: without one it is Yahoo's.
     rig.picker.query.clear();
-    rig.type_text("nasdaq:aapl");
+    // The stub's Yahoo answers this spelling.
+    rig.type_text("nasdaq:appl");
     assert_eq!(rig.names(), ["AAPL — Apple Inc."]);
+    assert_eq!(rig.picker.lookup().venue, Some(DataSource::Yahoo));
 }
 
 #[test]
