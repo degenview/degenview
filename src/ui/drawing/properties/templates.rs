@@ -2,16 +2,16 @@
 
 use super::{DrawingProperties, Notice, PAGE_MARGIN, Prompt};
 use crate::i18n::tr;
+use crate::model::Tool;
 use crate::model::chart::template::TemplateId;
 use crate::model::drawings::template::style_for;
-use crate::model::Tool;
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::icons::Icon;
 use crate::ui::{
     kit::{self, sheet},
     theme,
 };
-use eframe::egui::{self, pos2, vec2, Id, Key, Sense, Ui};
+use eframe::egui::{self, Id, Key, Sense, Ui, pos2, vec2};
 
 /// The least width of the Template menu; a language whose rows are longer widens it.
 const MENU_WIDTH: f32 = 250.0;

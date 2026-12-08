@@ -11,9 +11,9 @@
 //! and takes the others from the store.
 
 use crate::clock::now_ms;
-use crate::model::chart::template::{new_user_id, TemplateError, TemplateId};
+use crate::model::chart::template::{TemplateError, TemplateId, new_user_id};
 use crate::model::drawings::synced::Reach;
-use crate::model::drawings::template::{style_for, DrawingTemplate, TemplateBook};
+use crate::model::drawings::template::{DrawingTemplate, TemplateBook, style_for};
 use crate::model::{CursorMode, DrawingStyle, Tool};
 use crate::store::{Document, SharedStore, Store};
 use degenview_market_core::lock::lock;
@@ -546,8 +546,12 @@ mod tests {
         let store = shared();
         let mut first = DrawingTemplateStore::new(store.clone());
         let mut second = DrawingTemplateStore::new(store.clone());
-        first.save("From one", Tool::Arc, &style(1.0), String::new()).unwrap();
-        second.save("From two", Tool::Arc, &style(2.0), String::new()).unwrap();
+        first
+            .save("From one", Tool::Arc, &style(1.0), String::new())
+            .unwrap();
+        second
+            .save("From two", Tool::Arc, &style(2.0), String::new())
+            .unwrap();
         let reread = DrawingTemplateStore::new(store);
         let names: Vec<&str> = reread
             .book()
@@ -557,7 +561,9 @@ mod tests {
             .collect();
         assert_eq!(names, vec!["From one", "From two"]);
         // A clash is reported and changes nothing.
-        let error = second.save("from ONE", Tool::Arc, &style(3.0), String::new()).unwrap_err();
+        let error = second
+            .save("from ONE", Tool::Arc, &style(3.0), String::new())
+            .unwrap_err();
         assert!(error.contains("already exists"), "{error}");
         assert_eq!(second.book().saved().len(), 2);
     }
