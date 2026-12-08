@@ -84,7 +84,9 @@ A series is the market `CUSTOM:CODE` (`CUSTOM:CODE.FIELD` for one field) of `Dat
   type on the other.
 - **Artwork.** None is looked up: a name a person chose is not sent to an icon service.
 - **Picker.** Listed under All and Watchlists, and alone through the venue filter, once there is a
-  series.
+  series. A row's description is the series' name, or its description when the name only repeats the
+  code. The preview draws the series' newest values at whatever spacing they have, not "the last
+  day", which a daily figure has one point of.
 - **Where it is kept.** Descriptions in the settings database (`data_series` and `data_source`,
   local only), observations in `custom-data.sqlite`. None of it is synced.
 - **Not yet offered to MCP clients.** No tool searches or quotes `custom` by source.
