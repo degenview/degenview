@@ -9,9 +9,9 @@
 
 use super::wire::MARKET_STATUSES;
 use super::{Alpaca, BARS_URL};
-use crate::error::ProviderError;
+use crate::error::{ProviderError, Scope};
 use crate::ports::http::{Request, Retry};
-use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
+use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::DataSource;
 use degenview_market_core::calendar::parse_iso8601;
@@ -32,15 +32,46 @@ impl QuoteSource for Alpaca {
     }
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
-        let (key, secret) = self.keys()?;
         // Contracts have an endpoint of their own: one named to the stocks' refuses the round.
-        let (contracts, requests): (Vec<&QuoteRequest>, Vec<&QuoteRequest>) = requests
+        let (contracts, shares): (Vec<&QuoteRequest>, Vec<&QuoteRequest>) = requests
             .iter()
             .partition(|request| option::parse(request.symbol.as_str()).is_some());
-        let mut quotes = self.option_quotes(&contracts)?;
-        if requests.is_empty() {
-            return Ok(Fetched::from_quotes(quotes));
+        if shares.is_empty() {
+            return Ok(Fetched::from_quotes(self.option_quotes(&contracts)?));
         }
+        if contracts.is_empty() {
+            return Ok(Fetched::from_quotes(self.share_quotes(&shares)?));
+        }
+        // Both: what one endpoint refuses does not cost the other's prices. A symbol it does not
+        // know fails the call, so that the caller can tell which one it is.
+        let mut outcome = Outcome::default();
+        let answers = [
+            (&contracts, self.option_quotes(&contracts)),
+            (&shares, self.share_quotes(&shares)),
+        ];
+        for (asked, answer) in answers {
+            match answer {
+                Ok(quotes) => outcome.quotes.extend(quotes),
+                Err(failure) if failure.kind.scope() == Scope::Symbol => return Err(failure),
+                Err(failure) => {
+                    let symbols = asked
+                        .iter()
+                        .map(|request| request.symbol.as_str().to_owned())
+                        .collect();
+                    outcome.absorb(Outcome::failing(symbols, failure));
+                }
+            }
+        }
+        Ok(outcome.into())
+    }
+}
+
+impl Alpaca {
+    fn share_quotes(
+        &self,
+        requests: &[&QuoteRequest],
+    ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
+        let (key, secret) = self.keys()?;
         let symbols = requests
             .iter()
             .map(|request| request.symbol.as_str())
@@ -57,17 +88,17 @@ impl QuoteSource for Alpaca {
                     .statuses(MARKET_STATUSES),
             )
         };
-        quotes.extend(parse(&snapshots("iex")?, &requests)?);
+        let mut quotes = parse(&snapshots("iex")?, requests)?;
         let now = self.clock.now_ms();
         if !session::is_trading(now) {
-            let extended = self.extended_quotes(&requests, now, || snapshots("delayed_sip"));
+            let extended = self.extended_quotes(requests, now, || snapshots("delayed_sip"));
             for (symbol, extended) in extended {
                 if let Some(quote) = quotes.get_mut(&symbol) {
                     quote.extended = Some(extended);
                 }
             }
         }
-        Ok(Fetched::from_quotes(quotes))
+        Ok(quotes)
     }
 }
 
@@ -590,5 +621,38 @@ mod extended_tests {
         let (quotes, urls) = fetch_at(&open);
         assert_eq!(urls.len(), 1);
         assert_eq!(quotes["AAPL"].extended, None);
+    }
+
+    #[test]
+    fn a_round_of_both_keeps_the_shares_when_the_contracts_are_refused() {
+        let rig = Rig::new();
+        rig.credentials.save_alpaca("key-id", "secret");
+        rig.http.on(
+            "/v2/stocks/snapshots?",
+            r#"{"AAPL":{"latestTrade":{"p":190.5,"t":"2026-11-13T20:00:00Z"}}}"#,
+        );
+        // Nothing answers the options endpoint.
+        let requests = [
+            QuoteRequest::plain(DataSource::Alpaca, "AAPL261218C00200000"),
+            QuoteRequest::plain(DataSource::Alpaca, "AAPL"),
+        ];
+        let outcome = Alpaca::new(&rig.context())
+            .fetch_quotes(Market::Spot, &requests)
+            .expect("a round")
+            .outcome;
+        assert_eq!(outcome.quotes["AAPL"].price, 190.5);
+        assert_eq!(outcome.failed.len(), 1);
+        assert_eq!(outcome.failed[0].0, ["AAPL261218C00200000"]);
+        let asked = rig.http.urls();
+        assert!(
+            asked[0].starts_with(
+                "https://data.alpaca.markets/v1beta1/options/snapshots?symbols=AAPL261218C00200000&"
+            ),
+            "{asked:?}"
+        );
+        assert!(
+            asked[1].contains("/v2/stocks/snapshots?symbols=AAPL&"),
+            "{asked:?}"
+        );
     }
 }

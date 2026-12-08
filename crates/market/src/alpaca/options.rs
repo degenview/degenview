@@ -12,7 +12,7 @@
 use super::Alpaca;
 use super::wire::{ACCOUNT_STATUSES, MARKET_STATUSES};
 use crate::error::{ErrorKind, ProviderError, Statuses};
-use crate::ports::http::{Pace, Request};
+use crate::ports::http::{Pace, Request, Retry};
 use crate::url::encode_component;
 use crate::venue::options::{OptionChain, OptionChains, OptionQuote};
 use crate::venue::quotes::QuoteRequest;
@@ -110,7 +110,15 @@ impl OptionChains for Alpaca {
 }
 
 impl Alpaca {
-    fn get(&self, url: &str, statuses: Statuses) -> Result<Value, ProviderError> {
+    /// One signed request. `waits` holds it until the minute's budget has room, for the pages
+    /// after a first: a refused one would lose the pages already read.
+    fn get(
+        &self,
+        url: &str,
+        statuses: Statuses,
+        retry: Retry,
+        waits: bool,
+    ) -> Result<Value, ProviderError> {
         let (key, secret) = self.keys()?;
         let body = self.http.fetch(
             DataSource::Alpaca,
@@ -118,7 +126,8 @@ impl Alpaca {
                 .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
                 .max_body_bytes(32 * 1024 * 1024)
                 .statuses(statuses)
-                .paced(Pace::Alpaca { waits: false }),
+                .retry(retry)
+                .paced(Pace::Alpaca { waits }),
         )?;
         json(DataSource::Alpaca, &body)
     }
@@ -143,7 +152,8 @@ impl Alpaca {
         let mut contracts = Vec::new();
         let mut url = first.clone();
         loop {
-            let page = self.get(&url, ACCOUNT_STATUSES)?;
+            let waits = url != first;
+            let page = self.get(&url, ACCOUNT_STATUSES, Retry::Transient, waits)?;
             let entries = page
                 .get("option_contracts")
                 .and_then(Value::as_array)
@@ -174,7 +184,8 @@ impl Alpaca {
         let mut snapshots = Map::new();
         let mut url = first.clone();
         loop {
-            let mut page = self.get(&url, MARKET_STATUSES)?;
+            let waits = url != first;
+            let mut page = self.get(&url, MARKET_STATUSES, Retry::Transient, waits)?;
             let token = next_page(&page).map(str::to_owned);
             if let Some(Value::Object(held)) = page.get_mut("snapshots").map(Value::take) {
                 snapshots.extend(held);
@@ -189,7 +200,9 @@ impl Alpaca {
     /// The last price of the share the contracts are on.
     fn share_price(&self, ticker: &str) -> Option<f64> {
         let url = format!("{}/snapshots?symbols={ticker}&feed=iex", super::BARS_URL);
-        let value = self.get(&url, MARKET_STATUSES).ok()?;
+        let value = self
+            .get(&url, MARKET_STATUSES, Retry::Transient, false)
+            .ok()?;
         let snapshot = value.get(ticker)?;
         number(snapshot.pointer("/latestTrade/p"))
             .or_else(|| number(snapshot.pointer("/dailyBar/c")))
@@ -209,7 +222,8 @@ impl Alpaca {
                 .collect::<Vec<_>>()
                 .join(",");
             let url = format!("{SNAPSHOTS_URL}?symbols={symbols}&feed={FEED}");
-            let value = self.get(&url, MARKET_STATUSES)?;
+            // The caller owns backoff, as for shares: a refused round is not asked again.
+            let value = self.get(&url, MARKET_STATUSES, Retry::Never, false)?;
             for request in batch {
                 let symbol = request.symbol.as_str();
                 if let Some(quote) = value
@@ -437,6 +451,30 @@ mod tests {
         let none = Alpaca::new(&bare.context()).fetch_option_chain("AAPL", None);
         assert_eq!(none.unwrap_err().kind, ErrorKind::MissingKey);
         assert!(bare.http.urls().is_empty());
+    }
+
+    #[test]
+    fn only_the_pages_after_a_first_wait_for_room_in_the_budget() {
+        let rig = Rig::new();
+        // The fake gives the first route that matches, so the token's comes first.
+        rig.http
+            .on(
+                "page_token=two",
+                r#"{"option_contracts":[],"next_page_token":null}"#,
+            )
+            .on(
+                "/v2/options/contracts?",
+                r#"{"option_contracts":[],"next_page_token":"two"}"#,
+            );
+        venue(&rig).fetch_option_chain("XYZ", None).expect("chain");
+        let paces: Vec<_> = rig.http.sent().iter().map(|sent| sent.pace).collect();
+        assert_eq!(
+            paces,
+            [
+                Some(Pace::Alpaca { waits: false }),
+                Some(Pace::Alpaca { waits: true }),
+            ]
+        );
     }
 
     #[test]
