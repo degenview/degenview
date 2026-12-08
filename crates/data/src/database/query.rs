@@ -180,6 +180,19 @@ impl Query {
         })
     }
 
+    /// The same rows, ordered by the database by `column`, for reading them a part at a time:
+    /// where one part ends says where the next starts only when no later row is older.
+    pub fn oldest_first(&self, column: &str) -> Self {
+        // On lines of their own: the query may end in a comment.
+        let mut parts = vec![Part::Text("SELECT * FROM (\n".to_owned())];
+        parts.extend(self.parts.iter().cloned());
+        parts.push(Part::Text(format!(
+            "\n) AS degenview_rows ORDER BY \"{}\"",
+            column.replace('"', "\"\"")
+        )));
+        Self { parts }
+    }
+
     /// The statement with a `?N` for each placeholder, and their values in order.
     pub fn bound(&self, since_ms: i64, until_ms: i64) -> (String, Vec<Value>) {
         let mut text = String::new();

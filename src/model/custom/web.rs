@@ -242,6 +242,8 @@ pub struct WebForm {
     pub allow_http: bool,
     /// What a stream has besides; `None` for a web API.
     pub stream: Option<StreamForm>,
+    /// The pages come oldest first, which only the person knows.
+    pub oldest_first: bool,
 }
 
 impl Default for WebForm {
@@ -263,6 +265,7 @@ impl Default for WebForm {
             from: String::new(),
             allow_http: false,
             stream: None,
+            oldest_first: false,
         }
     }
 }
@@ -362,6 +365,7 @@ impl WebForm {
             every_secs: settings.every_secs.to_string(),
             from: settings.from_ms.map(time_text).unwrap_or_default(),
             allow_http: settings.allow_http,
+            oldest_first: settings.oldest_first,
             ..Self::default()
         };
         form.set_auth(&settings.auth);
@@ -426,6 +430,12 @@ impl WebForm {
             AuthKind::Query => Auth::Query { name },
             AuthKind::Message => Auth::Message,
         })
+    }
+
+    /// Whether the pages are given in an order of the server's own: time windows are asked for
+    /// from the oldest on.
+    pub fn has_ordered_pages(&self) -> bool {
+        !matches!(self.pages, PageKind::None | PageKind::Window)
     }
 
     fn pagination(&self) -> Result<Pagination, FormProblem> {
@@ -560,6 +570,8 @@ impl WebForm {
             },
             auth: self.auth()?,
             pagination: self.pagination()?,
+            // Only where there are pages whose order could matter.
+            oldest_first: self.oldest_first && self.has_ordered_pages(),
             every_secs,
             from_ms,
             allow_http: self.allow_http,

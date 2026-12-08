@@ -118,13 +118,48 @@ fn what_does_not_fit_one_run_is_read_in_several_or_refused() {
         refused,
         Err(ImportError::Database(DatabaseError::TooManyRows))
     ));
-    let newest_first = "SELECT at, value FROM price WHERE at > {since_ms} ORDER BY at DESC";
+    // However the query orders its rows, they are asked for again sorted by time.
+    let newest_first = "SELECT at, value FROM price WHERE at > {since_ms} ORDER BY at DESC;";
     let (source, series) = sqlite(&file, newest_first);
+    let store = MemoryStore::new();
+    pull_in_runs(&source, &series, &store, None, &gate, 4).unwrap();
+    assert_eq!(held(&store), rows);
+
+    // Times written so that the database sorts them otherwise than by date.
+    let as_text = "SELECT CAST(at AS TEXT) AS at, value FROM price \
+                   WHERE price.at > {since_ms} -- by text";
+    let (source, series) = sqlite(&file, as_text);
     let refused = pull_in_runs(&source, &series, &MemoryStore::new(), None, &gate, 4);
     assert!(matches!(
         refused,
         Err(ImportError::Database(DatabaseError::Unordered))
     ));
+}
+
+#[test]
+fn rows_ordered_by_series_lose_none_when_read_in_parts() {
+    let file = Scratch::new("");
+    let connection = Connection::open(file.path()).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TABLE price (name TEXT, at INTEGER, value REAL);
+             INSERT INTO price VALUES ('ONE', 1000, 1), ('ONE', 3000, 3),
+                                      ('TWO', 2000, 2), ('TWO', 4000, 4);",
+        )
+        .unwrap();
+    let query = "SELECT name, at, value FROM price WHERE at > {since_ms} ORDER BY name, at";
+    let (mut source, _) = sqlite(&file, query);
+    source.mapping.symbol = Some("name".to_owned());
+    let series: Vec<_> = ["ONE", "TWO"]
+        .map(|name| SymbolDefinition::new(SymbolCode::parse(name).unwrap(), "db", DataKind::Ticks))
+        .into();
+    let store = MemoryStore::new();
+    let imported = pull_in_runs(&source, &series, &store, None, &Gate::default(), 2).unwrap();
+    assert_eq!(imported.report.rejected, 0);
+    for definition in &series {
+        let held = store.read(&definition.code, Range::default()).unwrap();
+        assert_eq!(held.len(), 2, "{:?}", definition.code);
+    }
 }
 
 #[test]
@@ -186,6 +221,16 @@ fn a_postgres_server_is_read_and_never_written() {
     let imported = pull(&source, &series, &store, password.as_deref(), &gate).unwrap();
     assert_eq!((imported.inserted, imported.report.rejected), (2, 0));
     assert_eq!(held(&store)[0], (1_709_596_800_000, 1.5));
+    // A result that does not fit one run is asked for again, sorted by the server.
+    let newest_first = "SELECT (extract(epoch FROM at) * 1000)::bigint AS at, value
+                 FROM (VALUES (timestamptz '2024-03-05 00:00:00+00', 1.5),
+                              (timestamptz '2024-03-06 00:00:00+00', 2.5),
+                              (timestamptz '2024-03-07 00:00:00+00', 3.5)) AS t(at, value)
+                 WHERE at > {since_iso} ORDER BY value DESC; -- as the user likes";
+    let (parts, series) = source_of(engine.clone(), newest_first);
+    let all = MemoryStore::new();
+    pull_in_runs(&parts, &series, &all, password.as_deref(), &gate, 2).unwrap();
+    assert_eq!(held(&all).len(), 3);
     // A function that writes, which the read-only transaction refuses.
     let (writes, series) = source_of(engine.clone(), "SELECT lo_create(0) AS at");
     let refused = pull(&writes, &series, &store, password.as_deref(), &gate).unwrap_err();

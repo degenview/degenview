@@ -2,6 +2,7 @@
 //! and how a series is added or removed. Done on the server's own threads, so that a program can
 //! send while no window is drawing.
 
+use super::token;
 use crate::service::custom::{catalog, library, push_writes, supervisor};
 use crate::store::{SharedStore, Store};
 use degenview_data::push::{ApiError, Permissions};
@@ -41,6 +42,30 @@ impl Access {
     }
 }
 
+impl Access {
+    /// What the token this request came with may do among `sources`, as they are now. A request
+    /// waits for its body and its turn, and meanwhile its source can be switched off, given
+    /// another token or allowed less: asked again where the change is made.
+    pub fn still(&self, sources: impl IntoIterator<Item = Access>) -> Result<Access, ApiError> {
+        let now = sources
+            .into_iter()
+            .find(|now| now.id == self.id && token::matches(&self.token_sha256, &now.token_sha256))
+            .ok_or_else(|| ApiError::new(401, "unauthorized", "this token no longer works"))?;
+        if !now.enabled {
+            return Err(disabled());
+        }
+        Ok(now)
+    }
+}
+
+pub(super) fn disabled() -> ApiError {
+    ApiError::new(
+        403,
+        "source_disabled",
+        "this source is switched off in DegenView",
+    )
+}
+
 pub trait Backend: Send + Sync {
     fn sources(&self) -> Vec<Access>;
     /// Every series there is.
@@ -48,10 +73,11 @@ pub trait Backend: Send + Sync {
     fn observations(&self) -> Result<Arc<dyn ObservationStore>, StoreError>;
     /// Runs `work` while no series is being removed.
     fn undisturbed(&self, work: &mut dyn FnMut());
-    /// Keeps `definition` as one of the source's series, new or changed.
-    fn register(&self, source: &str, definition: SymbolDefinition) -> Result<(), ApiError>;
-    /// Removes the series and its data.
-    fn unregister(&self, source: &str, code: &SymbolCode) -> Result<(), ApiError>;
+    /// Keeps `definition` as one of the series of `access`'s source, new or changed, if it still
+    /// may register.
+    fn register(&self, access: &Access, definition: SymbolDefinition) -> Result<(), ApiError>;
+    /// Removes the series and its data, if `access` still may remove.
+    fn unregister(&self, access: &Access, code: &SymbolCode) -> Result<(), ApiError>;
 }
 
 /// The running app's.
@@ -79,6 +105,27 @@ pub(super) fn keep(
     catalog::save(store, source, series).map_err(refused)
 }
 
+/// Whether what the settings database now holds still lets `access` do what `may` asks of it.
+pub(super) fn still_allowed(
+    store: &Store,
+    access: &Access,
+    may: fn(Permissions) -> bool,
+) -> Result<(), ApiError> {
+    let held = store
+        .data_sources()
+        .iter()
+        .find(|source| source.id == access.id)
+        .and_then(Access::of);
+    if may(access.still(held)?.permissions) {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        403,
+        "forbidden",
+        "this source is no longer allowed to do that",
+    ))
+}
+
 pub(super) fn refused(error: catalog::CatalogError) -> ApiError {
     let (status, code) = match error {
         catalog::CatalogError::CodeTaken(_) => (409, "symbol_taken"),
@@ -98,12 +145,17 @@ pub(super) fn registered(definition: SymbolDefinition) -> impl FnOnce(&mut Vec<S
 impl AppBackend {
     fn change(
         &self,
-        id: &str,
+        access: &Access,
+        may: fn(Permissions) -> bool,
         change: impl FnOnce(&mut Vec<SymbolDefinition>),
     ) -> Result<(), ApiError> {
-        // Held until the change is in use, so that changes are taken up in the order kept.
+        // Held until the change is in use, so that changes are taken up in the order kept, and
+        // so that what allows this one cannot be taken away in between.
         let store = lock(&self.store);
-        keep(&store, id, change)?.activate().map_err(refused)
+        still_allowed(&store, access, may)?;
+        keep(&store, &access.id, change)?
+            .activate()
+            .map_err(refused)
     }
 }
 
@@ -131,11 +183,15 @@ impl Backend for AppBackend {
         work();
     }
 
-    fn register(&self, source: &str, definition: SymbolDefinition) -> Result<(), ApiError> {
-        self.change(source, registered(definition))
+    fn register(&self, access: &Access, definition: SymbolDefinition) -> Result<(), ApiError> {
+        self.change(access, |may| may.register, registered(definition))
     }
 
-    fn unregister(&self, source: &str, code: &SymbolCode) -> Result<(), ApiError> {
-        self.change(source, |series| series.retain(|held| held.code != *code))
+    fn unregister(&self, access: &Access, code: &SymbolCode) -> Result<(), ApiError> {
+        self.change(
+            access,
+            |may| may.delete,
+            |series| series.retain(|held| held.code != *code),
+        )
     }
 }
