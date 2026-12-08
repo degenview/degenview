@@ -13,6 +13,7 @@ use crate::mcp::bridge::{McpCommand, McpError, McpReply};
 use crate::mcp::snapshot::SnapshotCommand;
 use crate::mcp::types::AlertInfo;
 use degenview_market_core::DataSource;
+use degenview_market_core::lock::lock;
 use std::sync::Mutex;
 
 /// Refuses a command whose answer could carry the values of a chart that shows own data. Only
@@ -22,21 +23,21 @@ pub fn check(
     tabs: &impl McpTabs,
     jobs: &Mutex<SnapshotJobs>,
 ) -> Result<(), McpError> {
-    let chart = match command {
+    let own = match command {
+        // What matters is what the picture holds, not what its chart shows now.
         McpCommand::Snapshot(SnapshotCommand::Poll { job_id }) => {
-            jobs.lock().ok().and_then(|jobs| jobs.chart_of(*job_id))
+            lock(jobs).holds_own_data(*job_id)
         }
-        _ => command.shown_chart(),
+        // A workspace or chart that is not there is the command's own error to report.
+        _ => command
+            .shown_chart()
+            .is_some_and(|(workspace_id, chart_id)| {
+                tabs.with_workspace(workspace_id, |workspace| {
+                    Ok(workspace.shows_own_data(chart_id))
+                })
+                .unwrap_or(false)
+            }),
     };
-    let Some((workspace_id, chart_id)) = chart else {
-        return Ok(());
-    };
-    // A workspace or chart that is not there is the command's own error to report.
-    let own = tabs
-        .with_workspace(workspace_id, |workspace| {
-            Ok(workspace.shows_own_data(chart_id))
-        })
-        .unwrap_or(false);
     if own {
         return Err(McpError::PermissionDenied(
             "This chart shows your own data, which needs the data_sources.read permission".into(),
