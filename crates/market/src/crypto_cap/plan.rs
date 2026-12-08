@@ -15,6 +15,9 @@
 //! the one after it begins from there.
 //!
 //! A stretch whose readings cannot be read leaves its candles to the next coarser one, whole.
+//!
+//! The open candle also closes on the newest five-minute reading (`CryptoCap::push_newest`), so
+//! a candle of hours or days shows the figure of now; only that reading is added.
 
 use super::interval::{Interval, Window};
 use degenview_market_core::Timeframe;

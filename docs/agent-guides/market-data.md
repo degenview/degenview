@@ -190,7 +190,11 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   least a window less its own length: five days for a day of five-minute readings, eleven weeks for a
   week of hourly ones, through a restart of the app; the walk-the-clock test
   (`no_candle_changes_its_spacing_while_open_and_a_closed_one_keeps_it_for_a_window_less_its_length`)
-  checks 1D to 12M. Until then a closed day is the five-minute readings' (its high and low include the
+  checks 1D to 12M. The one exception is the open candle's close: a candle made of hourly or daily
+  readings also takes the newest five-minute reading (`CryptoCap::push_newest`, the figure quotes and
+  alerts read), so a quarter does not close on a daily reading up to a day old while the watchlist
+  shows the price of five minutes ago. That reading moves the close, and the high or low only when
+  it passes them; a failed request leaves the close on the candle's own spacing. Until then a closed day is the five-minute readings' (its high and low include the
   03:00 reading the daily snapshot never saw); after, the hourly ones', and a day older than the hourly
   stretch is CoinMarketCap's daily snapshot reading or readings in that UTC day: few samples for an
   open, high, low and close. A stretch whose readings cannot be read (a failed request with nothing

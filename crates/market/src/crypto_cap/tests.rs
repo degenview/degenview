@@ -468,12 +468,14 @@ fn a_candle_of_a_week_is_open_from_monday_and_made_of_hours_never_of_five_minute
     let (rig, _) = rig_at((now - NOW) / 60_000);
     serve_all(&rig, now - 500 * DAY_MS, now);
     fetch(&rig, "TOTAL", "1W", 4).expect("candles");
-    assert!(
-        !rig.http
-            .urls()
-            .iter()
-            .any(|url| url.contains("interval=5m&"))
-    );
+    // Five-minute readings only for the newest figure, which the week closes on.
+    let fine = rig
+        .http
+        .urls()
+        .into_iter()
+        .filter(|url| url.contains("interval=5m&"))
+        .count();
+    assert!(fine <= 2, "{fine} five-minute requests");
     let candles = chart_at("TOTAL", "1W", 4, now);
     let week = candles.last().unwrap();
     assert_eq!(week.open_time, monday);
@@ -503,12 +505,13 @@ fn requests_of(text: &str, timeframe: &str, count: usize) -> (usize, usize) {
 #[test]
 fn a_cold_chart_asks_a_handful_of_windows_and_a_refresh_only_the_one_still_filling() {
     // Counted 2026-12-08, of 500 candles. At one request a second the cold figure is the seconds a
-    // chart waits for its first picture; USDT.D adds Tether's windows.
+    // chart waits for its first picture; USDT.D adds Tether's windows, and a week the five-minute
+    // window its open candle closes on.
     for (text, timeframe, cold) in [
         ("TOTAL", "5m", 1),
         ("TOTAL", "1h", 3),
         ("TOTAL", "1D", 5),
-        ("TOTAL", "1W", 5),
+        ("TOTAL", "1W", 6),
         ("USDT.D", "1D", 8),
     ] {
         let (asked, again) = requests_of(text, timeframe, 500);
@@ -554,14 +557,49 @@ fn a_candle_older_than_every_fine_stretch_is_built_from_the_coarse_readings() {
     serve_all(&rig, NOW - 3 * 366 * DAY_MS, NOW);
     let candles = fetch(&rig, "TOTAL", "1Y", 3).expect("candles");
     assert!(!candles.is_empty());
+    // Daily readings, and the newest five-minute one the open year closes on.
+    let urls = rig.http.urls();
+    let fine: Vec<_> = urls
+        .iter()
+        .filter(|url| !url.contains("interval=1d&"))
+        .collect();
     assert!(
-        rig.http
-            .urls()
-            .iter()
-            .all(|url| url.contains("interval=1d&")),
-        "{:?}",
-        rig.http.urls()
+        fine.iter().all(|url| url.contains("interval=5m&")) && fine.len() <= 2,
+        "{urls:?}"
     );
+}
+
+#[test]
+fn the_open_candle_closes_on_the_newest_reading_whatever_its_spacing() {
+    // Noon, after the daily reading of 10:10: a quarter is made of days, a month of hours.
+    let now = NOW + 7 * 60_000;
+    for timeframe in ["1M", "3M", "12M"] {
+        let (rig, _) = rig_at(7);
+        serve_all(&rig, now - 4 * 366 * DAY_MS, now);
+        let candles = fetch(&rig, "TOTAL", timeframe, 3).expect("candles");
+        let open = candles.last().unwrap();
+        assert_eq!(
+            open.close,
+            total_at(now - now.rem_euclid(300_000)),
+            "{timeframe}"
+        );
+        assert!(
+            open.high >= open.close && open.low <= open.close,
+            "{timeframe}"
+        );
+        // The closed candles before it are their spacing's alone.
+        let closed = &candles[candles.len() - 2];
+        assert_eq!(closed.close, open.open, "{timeframe}");
+    }
+}
+
+#[test]
+fn an_open_candle_whose_newest_reading_cannot_be_read_closes_on_its_spacings() {
+    let (rig, now) = rig_at(7);
+    serve(&rig, Interval::Day1, now - 500 * DAY_MS, now);
+    let candles = fetch(&rig, "TOTAL", "3M", 3).expect("candles");
+    let daily = NOW - NOW.rem_euclid(DAY_MS) + DAILY_AT_MS;
+    assert_eq!(candles.last().unwrap().close, total_at(daily));
 }
 
 #[test]

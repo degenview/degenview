@@ -112,8 +112,12 @@ impl NewestCandles for CryptoCap {
             .ok_or_else(|| ProviderError::unsupported(DataSource::CryptoCap, timeframe))?;
         let now = self.clock.now_ms();
         let from = now - count as i64 * timeframe.nominal_ms();
-        let (readings, first_window) =
-            self.read_spans(plan::plan(coarse, timeframe, from, now), from, now)?;
+        let spans = plan::plan(coarse, timeframe, from, now);
+        let finest = spans.last().map(|span| span.interval);
+        let (mut readings, first_window) = self.read_spans(spans, from, now)?;
+        if finest != Some(Interval::Minutes5) {
+            self.push_newest(&mut readings, now);
+        }
         let readings = self.with_tether_of(index, from, now, readings)?;
         candles(index, timeframe, count, first_window, &readings)
     }
@@ -163,6 +167,30 @@ impl CryptoCap {
             .and_then(|span| span.windows.first())
             .map(|window| window.start_ms);
         Ok((taken.concat(), first_window))
+    }
+
+    /// Ends `readings` with the newest five-minute reading, when it is newer than theirs: the
+    /// candle still open closes on the figure the watchlist shows, whichever spacing it is made of
+    /// (a quarter of daily readings would otherwise close on one up to a day old). Only that one
+    /// reading is added, so the rest of the candle keeps its own spacing; a request that fails
+    /// leaves the close where its spacing has it.
+    fn push_newest(&self, readings: &mut Vec<Reading>, now_ms: i64) {
+        let spacing = Interval::Minutes5.spacing_ms();
+        let newest = windows::readings(
+            &*self.cache,
+            Interval::Minutes5,
+            &Interval::Minutes5.windows(now_ms - 2 * spacing, now_ms),
+            now_ms,
+            |interval, window| rest::fetch_window(&*self.http, interval, window),
+        );
+        if let Ok(fine) = newest
+            && let Some(newest) = fine.last()
+            && readings
+                .last()
+                .is_none_or(|last| newest.time_ms > last.time_ms)
+        {
+            readings.push(*newest);
+        }
     }
 
     /// `readings`, with the cap of Tether each is made at when `index` is Tether's dominance, which
