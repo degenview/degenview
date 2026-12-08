@@ -148,6 +148,7 @@ pub(super) fn plan(
         }
         let mut chart = PersistedChart {
             timeframe: None,
+            session: Default::default(),
             id,
             symbol: market.symbol.clone(),
             source: market.source,

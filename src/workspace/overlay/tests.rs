@@ -47,11 +47,11 @@ impl OverlayBackend for Fake {
 
     fn klines(
         &self,
-        _: DataSource,
-        symbol: &str,
+        market: &degenview_market_core::VenueSymbol,
         _: Timeframe,
         _: u32,
     ) -> Result<LiveCandles, ProviderError> {
+        let symbol = market.as_str();
         self.calls.lock().unwrap().push(format!("klines {symbol}"));
         self.answers
             .lock()
@@ -64,11 +64,11 @@ impl OverlayBackend for Fake {
 
     fn page(
         &self,
-        _: DataSource,
-        symbol: &str,
+        market: &degenview_market_core::VenueSymbol,
         _: Timeframe,
         end: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
+        let symbol = market.as_str();
         self.calls
             .lock()
             .unwrap()

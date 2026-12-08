@@ -4,7 +4,7 @@ use super::columns::{self, Columns};
 use super::dashboards;
 use super::list::{self, RowState};
 use super::lookup::{self, Lookup};
-use super::notice::{NOTICE_HEIGHT, SettingsPage, show_notice};
+use super::notice::{NOTICE_HEIGHT, Pressed, SettingsPage, show_notice};
 use super::offer::{self, Offer, Primary};
 use super::search::{Listing, Scope};
 use super::{Env, Item, PADDING, Pick, PickKind, PickMode, SymbolPicker, predictions};
@@ -40,8 +40,10 @@ impl SymbolPicker {
                 pos2(area.left() + PADDING - 6.0, content.bottom() + 6.0),
                 pos2(area.right() - (PADDING - 6.0) - 8.0, area.bottom() - 14.0),
             );
-            if show_notice(ui, card, notice) {
-                self.settings_request = notice.settings;
+            match show_notice(ui, card, notice) {
+                Some(Pressed::Settings) => self.settings_request = notice.settings,
+                Some(Pressed::Close) => self.dismiss_offer(ui.ctx()),
+                None => {}
             }
         }
         let mut body = ui

@@ -87,8 +87,11 @@ struct Held {
 /// The version now of the series `key` reads, if it is one of the user's own.
 fn version_of(key: &SecurityKey) -> Option<Version> {
     let (plain, _) = ticker::split(&key.symbol);
-    let (source, symbol) = super::resolve_symbol(plain)?;
-    source.restates_history().then(|| changes::version(&symbol))
+    let market = super::resolve_symbol(plain)?;
+    market
+        .source()
+        .restates_history()
+        .then(|| changes::version(market.as_str()))
 }
 
 /// How many of `candles` open before the chart's end. A chart that ends earlier than the last one
