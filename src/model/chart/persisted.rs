@@ -10,6 +10,7 @@ use crate::model::pine::instance::PineInstance;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::{ChartAppearance, IndicatorConfig};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::session::SessionMode;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -63,6 +64,10 @@ pub struct PersistedChart {
     /// layout that uses none is byte-for-byte what an older build writes and syncs.
     #[serde(default, skip_serializing_if = "OverlayList::is_empty")]
     pub overlays: OverlayList,
+    /// The hours an intraday stock chart shows. Left out of the row while they are the regular
+    /// session's, as older builds write it.
+    #[serde(default, skip_serializing_if = "SessionMode::is_regular")]
+    pub session: SessionMode,
     /// The indicator legend's rows are folded away. Left out of the row while they are not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub legend_collapsed: bool,
@@ -116,6 +121,7 @@ mod tests {
 
     fn chart() -> PersistedChart {
         PersistedChart {
+            session: Default::default(),
             timeframe: None,
             id: 1,
             symbol: "BTCUSDT".into(),

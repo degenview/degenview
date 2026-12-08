@@ -413,7 +413,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         text_color,
         name_width - marker.map_or(0.0, |_| MARKER_ROOM) - delay_room,
     );
-    // A pre or post market price stands beside this one: a dot in the session's colour by the
+    // An extended-hours price stands beside this one: a dot in the session's colour by the
     // name, as TradingView marks a symbol. The details card gives the price.
     let name_end = name_left + name.size().x;
     let name_middle = if row.display.shows_description {
@@ -480,6 +480,11 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                     ),
                     ExtendedSession::Post => tr!(
                         "Post-market {price} ({percent})",
+                        price = price,
+                        percent = percent
+                    ),
+                    ExtendedSession::Overnight => tr!(
+                        "Overnight {price} ({percent})",
                         price = price,
                         percent = percent
                     ),

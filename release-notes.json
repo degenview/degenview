@@ -1,6 +1,372 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.47",
+      "date": "2026-12-08",
+      "changes": [
+        {
+          "kind": "fixed",
+          "rank": 9,
+          "text": {
+            "en": "Drawing on a saved layout with Autosave off now marks it unsaved, and DegenView asks before another layout opens instead of dropping the drawings.",
+            "de": "Zeichnen in einem gespeicherten Layout mit ausgeschaltetem Autosave markiert es jetzt als ungespeichert, und DegenView fragt nach, bevor ein anderes Layout geöffnet wird, statt die Zeichnungen zu verwerfen.",
+            "es": "Dibujar en un diseño guardado con Autoguardado desactivado ahora lo marca como sin guardar, y DegenView pregunta antes de abrir otro diseño en lugar de descartar los dibujos.",
+            "ru": "Рисование в сохранённом макете с выключенным автосохранением теперь помечает его как несохранённый, и DegenView спрашивает перед открытием другого макета, а не отбрасывает рисунки.",
+            "zh": "在关闭自动保存的已保存布局上绘图，现在会将布局标记为未保存，打开其他布局前 DegenView 会先询问，而不是丢弃这些绘图。",
+            "hi": "ऑटोसेव बंद होने पर सहेजे गए लेआउट पर कुछ बनाने से अब वह ‘सहेजा नहीं गया’ के रूप में चिह्नित होता है, और DegenView दूसरा लेआउट खोलने से पहले पूछता है, ड्रॉइंग गँवाता नहीं।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 9,
+          "text": {
+            "en": "Adding, changing or removing an indicator or Pine script on a saved layout now marks it unsaved, so DegenView asks before another layout opens, and Autosave writes the change.",
+            "de": "Das Hinzufügen, Ändern oder Entfernen eines Indikators oder Pine-Skripts in einem gespeicherten Layout markiert es jetzt als ungespeichert: DegenView fragt nach, bevor ein anderes Layout geöffnet wird, und Autosave speichert die Änderung.",
+            "es": "Añadir, cambiar o quitar un indicador o un script de Pine en un diseño guardado ahora lo marca como sin guardar, así que DegenView pregunta antes de abrir otro diseño y Autoguardado guarda el cambio.",
+            "ru": "Добавление, изменение или удаление индикатора или скрипта Pine в сохранённом макете теперь помечает его как несохранённый: DegenView спрашивает перед открытием другого макета, а автосохранение записывает изменение.",
+            "zh": "在已保存的布局上添加、更改或移除指标或 Pine 脚本，现在会将布局标记为未保存：打开其他布局前 DegenView 会先询问，自动保存也会写入该更改。",
+            "hi": "सहेजे गए लेआउट पर इंडिकेटर या Pine स्क्रिप्ट जोड़ने, बदलने या हटाने से अब वह ‘सहेजा नहीं गया’ के रूप में चिह्नित होता है, इसलिए DegenView दूसरा लेआउट खोलने से पहले पूछता है, और ऑटोसेव बदलाव सहेज लेता है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "A new toolbar menu lays a tab out as 1 to 6 charts and holds the Link charts switches, and a chart can be duplicated or removed from its right-click menu.",
+            "de": "Ein neues Menü in der Werkzeugleiste ordnet einen Tab als 1 bis 6 Charts an und enthält die Schalter zum Verknüpfen der Charts, und ein Chart lässt sich über sein Kontextmenü duplizieren oder entfernen.",
+            "es": "Un nuevo menú de la barra de herramientas organiza una pestaña en 1 a 6 gráficos y reúne los interruptores para vincularlos, y cada gráfico se puede duplicar o quitar desde su menú contextual.",
+            "ru": "Новое меню на панели инструментов раскладывает вкладку на 1–6 графиков и содержит переключатели связи графиков, а график можно дублировать или удалить из его контекстного меню.",
+            "zh": "工具栏新增菜单，可将标签页布局为 1 到 6 个图表，链接图表的开关也在其中；图表还可以通过右键菜单复制或移除。",
+            "hi": "टूलबार का नया मेन्यू टैब को 1 से 6 चार्ट में बाँटता है और इसमें “चार्ट लिंक करें” के स्विच हैं। किसी चार्ट की राइट-क्लिक मेन्यू से उसकी नक़ल बनाई या उसे हटाया जा सकता है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "A Setup Assistant walks you through the keys that unlock more markets and features, saying why each is needed, what you get and whether it is free. It opens on first launch and again only when something new needs setting up. Reopen it from Settings ▸ About, or Help ▸ Setup Assistant… on a Mac.",
+            "de": "Ein Einrichtungsassistent führt dich durch die Schlüssel, die weitere Märkte und Funktionen freischalten, und sagt dir jeweils, wozu sie nötig sind, was du bekommst und ob sie kostenlos sind. Er öffnet sich beim ersten Start und danach nur, wenn etwas Neues eingerichtet werden kann. Du findest ihn wieder unter Einstellungen ▸ Über oder auf dem Mac unter Hilfe ▸ Einrichtungsassistent….",
+            "es": "Un asistente de configuración te guía por las claves que desbloquean más mercados y funciones, y te explica para qué sirve cada una, qué obtienes y si es gratis. Se abre en el primer inicio y después solo cuando hay algo nuevo que configurar. Puedes volver a abrirlo desde Ajustes ▸ Acerca de o, en Mac, desde Ayuda ▸ Asistente de configuración….",
+            "ru": "Ассистент настройки проведёт вас по ключам, которые открывают новые рынки и функции, и объяснит, зачем нужен каждый, что вы получите и бесплатен ли он. Он открывается при первом запуске, а потом только когда появляется что-то новое для настройки. Открыть его снова можно в разделе «Настройки» ▸ «О программе», а на Mac ещё и через «Справка» ▸ «Ассистент настройки…».",
+            "zh": "新增设置助手，带你逐步完成解锁更多市场和功能所需的密钥设置，并说明每个密钥的用途、能获得什么，以及是否免费。它会在首次启动时打开，之后只有出现需要设置的新内容时才会再次出现。你可以随时从“设置 ▸ 关于”重新打开，在 Mac 上也可以从“帮助 ▸ 设置助手…”打开。",
+            "hi": "सेटअप सहायक आपको उन कुंजियों तक ले चलता है जो और मार्केट व सुविधाएँ खोलती हैं, और बताता है कि हर कुंजी क्यों चाहिए, आपको क्या मिलता है और क्या वह मुफ़्त है। यह पहली बार ऐप खोलने पर खुलता है और दोबारा तभी जब कुछ नया सेट करना हो। इसे सेटिंग ▸ परिचय से, या Mac पर सहायता ▸ सेटअप सहायक… से फिर खोलें।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Bitstamp is a new market: chart its spot pairs in dollars, euros and pounds, with history back to 2011 and live prices.",
+            "de": "Bitstamp ist ein neuer Markt: Spot-Paare in Dollar, Euro und Pfund als Charts, mit Verlauf bis 2011 und Live-Kursen.",
+            "es": "Bitstamp es un mercado nuevo: grafica sus pares al contado en dólares, euros y libras, con historial desde 2011 y precios en directo.",
+            "ru": "Новый рынок Bitstamp: графики спотовых пар в долларах, евро и фунтах с историей с 2011 года и котировками в реальном времени.",
+            "zh": "新增 Bitstamp 市场：可查看以美元、欧元和英镑计价的现货交易对图表，历史数据可追溯到 2011 年，价格实时更新。",
+            "hi": "Bitstamp नया मार्केट है: डॉलर, यूरो और पाउंड में इसके स्पॉट पेयर के चार्ट देखें, 2011 तक के इतिहास और लाइव कीमतों के साथ।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Link charts can now sync the symbol: pick a market on one chart and the others in the tab follow, and one Undo takes them all back.",
+            "de": "„Charts verknüpfen“ kann jetzt das Symbol synchronisieren: Wähle auf einem Chart einen Markt, und die anderen im Tab folgen; ein Rückgängig stellt alle wieder her.",
+            "es": "Vincular gráficos ahora puede sincronizar el símbolo: elige un mercado en un gráfico y los demás de la pestaña lo siguen, y un solo Deshacer los recupera todos.",
+            "ru": "«Связывание графиков» теперь синхронизирует символ: выберите рынок на одном графике, и остальные на вкладке последуют за ним, а одна отмена вернёт всё.",
+            "zh": "“链接图表”现在可以同步标的：在一个图表上选择市场，标签页中的其他图表随之切换，一次撤销即可全部还原。",
+            "hi": "“चार्ट लिंक करें” अब सिंबल भी सिंक कर सकता है: एक चार्ट पर मार्केट चुनें और टैब के बाकी चार्ट भी वही दिखाएँगे, और एक बार “पहले जैसा करें” से सब वापस हो जाते हैं।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "DegenView is now available in Hindi.",
+            "de": "DegenView gibt es jetzt auf Hindi.",
+            "es": "DegenView ya está disponible en hindi.",
+            "ru": "DegenView теперь доступен на хинди.",
+            "zh": "DegenView 现在支持印地语。",
+            "hi": "DegenView अब हिन्दी में उपलब्ध है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Charts in a tab can be resized by dragging the edges between them, and a column with fewer charts now fills the whole height.",
+            "de": "Charts in einem Tab lassen sich durch Ziehen der Ränder zwischen ihnen in der Größe ändern, und eine Spalte mit weniger Charts füllt jetzt die ganze Höhe.",
+            "es": "Los gráficos de una pestaña se pueden redimensionar arrastrando los bordes entre ellos, y una columna con menos gráficos ocupa ahora toda la altura.",
+            "ru": "Графики на вкладке можно изменять в размере, перетаскивая границы между ними, а столбец с меньшим числом графиков теперь занимает всю высоту.",
+            "zh": "拖动图表之间的边缘即可调整标签页中图表的大小，图表较少的列现在会占满整个高度。",
+            "hi": "टैब के चार्ट के बीच के किनारे खींचकर उनका साइज़ बदला जा सकता है, और कम चार्ट वाला कॉलम अब पूरी ऊँचाई भरता है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Pine Studio picks scripts in the same large picker as charts, with search, previews, favorites and the built-in indicators. Both now have a Recents list.",
+            "de": "Pine Studio wählt Skripte jetzt in derselben großen Auswahl wie die Charts, mit Suche, Vorschau, Favoriten und den mitgelieferten Indikatoren. Beide haben nun eine Liste „Zuletzt verwendet“.",
+            "es": "Pine Studio elige los scripts en el mismo selector grande que los gráficos, con búsqueda, vistas previas, favoritos y los indicadores incluidos. Ambos tienen ahora una lista de recientes.",
+            "ru": "Pine Studio выбирает скрипты в том же большом окне, что и графики: поиск, предпросмотр, избранное и встроенные индикаторы. В обоих появился список недавних.",
+            "zh": "Pine Studio 现在使用与图表相同的大型选择器来挑选脚本，支持搜索、预览、收藏和内置指标。两处都新增了“最近使用”列表。",
+            "hi": "Pine Studio अब स्क्रिप्ट चुनने के लिए चार्ट वाला बड़ा पिकर इस्तेमाल करता है, जिसमें खोज, प्रीव्यू, पसंदीदा और साथ आने वाले इंडिकेटर हैं। दोनों में अब “हाल के” सूची है।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 6,
+          "text": {
+            "en": "Yahoo futures are now marked 10 minutes delayed, and price alerts on them fire. Before, they never did.",
+            "de": "Yahoo-Futures sind jetzt als 10 Minuten verzögert gekennzeichnet, und Preisalarme darauf lösen aus. Vorher taten sie das nie.",
+            "es": "Los futuros de Yahoo ahora se marcan con 10 minutos de retraso y sus alertas de precio se activan. Antes no lo hacían nunca.",
+            "ru": "Фьючерсы Yahoo теперь помечены как задержанные на 10 минут, и ценовые оповещения по ним срабатывают. Раньше они не срабатывали никогда.",
+            "zh": "Yahoo 期货现在标注为延迟 10 分钟，其价格提醒可以触发了。此前从不触发。",
+            "hi": "Yahoo फ़्यूचर्स पर अब 10 मिनट देरी का निशान है, और उन पर प्राइस अलर्ट बजते हैं। पहले कभी नहीं बजते थे।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Yahoo Finance now also charts stock index futures (ES=F, NQ=F, YM=F, RTY=F), US Treasury futures and grain futures (corn, wheat, soybeans, soybean meal and oil) under Futures, and every pair of the eight major currencies under Forex. Grains rest through the afternoon and show no volume on daily bars.",
+            "de": "Yahoo Finance zeigt jetzt auch Aktienindex-Futures (ES=F, NQ=F, YM=F, RTY=F), Futures auf US-Staatsanleihen und Getreide-Futures (Mais, Weizen, Sojabohnen, Sojaschrot und Sojaöl) unter Futures sowie alle Paare der acht Hauptwährungen unter Devisen. Getreide ruht am Nachmittag und zeigt in Tagesbalken kein Volumen.",
+            "es": "Yahoo Finance ahora también muestra en Futuros los futuros de índices bursátiles (ES=F, NQ=F, YM=F, RTY=F), de bonos del Tesoro de EE. UU. y de cereales (maíz, trigo, soja, harina y aceite de soja), y en Divisas todos los pares de las ocho divisas principales. Los cereales descansan por la tarde y sus velas diarias no muestran volumen.",
+            "ru": "Yahoo Finance теперь показывает также фьючерсы на фондовые индексы (ES=F, NQ=F, YM=F, RTY=F), на казначейские облигации США и на зерно (кукуруза, пшеница, соя, соевые шрот и масло) в разделе «Фьючерсы», а в разделе «Форекс» — все пары восьми основных валют. Зерновые отдыхают во второй половине дня, а на дневных свечах у них нет объёма.",
+            "zh": "Yahoo Finance 现在还可在“期货”中显示股指期货（ES=F、NQ=F、YM=F、RTY=F）、美国国债期货和谷物期货（玉米、小麦、大豆、豆粕和豆油），并在“外汇”中显示八种主要货币的所有货币对。谷物午后休市，日线不显示成交量。",
+            "hi": "Yahoo Finance अब स्टॉक इंडेक्स फ़्यूचर्स (ES=F, NQ=F, YM=F, RTY=F), अमेरिकी ट्रेज़री फ़्यूचर्स और अनाज फ़्यूचर्स (मक्का, गेहूँ, सोयाबीन, सोयाबीन खली और तेल) के चार्ट “फ़्यूचर्स” के तहत, और आठ प्रमुख मुद्राओं का हर पेयर “फ़ॉरेक्स” के तहत भी दिखाता है। अनाज दोपहर में थमे रहते हैं और दैनिक बार पर वॉल्यूम नहीं दिखाते।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Pine scripts that read back the position of a line, box or label placed by time now get the time, not a bar number, and drawings reaching into the future move to their bar once it appears.",
+            "de": "Pine-Skripte, die die Position einer nach Zeit platzierten Linie, Box oder eines Labels auslesen, erhalten jetzt die Zeit statt einer Balkennummer, und in die Zukunft reichende Zeichnungen rücken auf ihren Balken, sobald er erscheint.",
+            "es": "Los scripts de Pine que leen la posición de una línea, un cuadro o una etiqueta colocados por tiempo reciben ahora la hora y no un número de barra, y los dibujos que llegan al futuro pasan a su barra cuando esta aparece.",
+            "ru": "Скрипты Pine, читающие положение линии, прямоугольника или метки, заданных по времени, теперь получают время, а не номер бара, а объекты, уходящие в будущее, переносятся на свой бар, когда он появляется.",
+            "zh": "Pine 脚本读取按时间放置的线条、方框或标签的位置时，现在得到的是时间而不是 K 线序号；伸向未来的绘图会在对应 K 线出现后移到该 K 线上。",
+            "hi": "समय के हिसाब से रखी गई लाइन, बॉक्स या लेबल की जगह वापस पढ़ने वाली Pine स्क्रिप्ट को अब बार संख्या नहीं, समय मिलता है, और भविष्य तक पहुँचने वाली ड्रॉइंग अपना बार आते ही उस पर चली जाती हैं।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "On Heikin Ashi, Renko and other price-based charts, position and forecast drawings no longer count prices that never traded as target or stop hits.",
+            "de": "Auf Heikin-Ashi-, Renko- und anderen preisbasierten Charts werten Positions- und Prognosezeichnungen keine nie gehandelten Kurse mehr als erreichtes Ziel oder erreichten Stop.",
+            "es": "En gráficos Heikin Ashi, Renko y otros basados en el precio, los dibujos de posición y de pronóstico ya no cuentan precios que nunca se negociaron como objetivo o stop alcanzado.",
+            "ru": "На графиках Heikin Ashi, Renko и других графиках, построенных по цене, инструменты позиций и прогноза больше не засчитывают достижение цели или стопа по ценам, по которым не было сделок.",
+            "zh": "在 Heikin Ashi、Renko 及其他基于价格的图表上，仓位和预测绘图不再把从未成交过的价格算作触及止盈或止损。",
+            "hi": "Heikin Ashi, Renko और कीमत पर आधारित दूसरे चार्ट पर, पोज़िशन और फ़ोरकास्ट ड्रॉइंग अब ऐसी कीमतों को टारगेट या स्टॉप तक पहुँचना नहीं मानतीं जिन पर कभी ट्रेड हुआ ही नहीं।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Long position and Short position drawings shade the trade's profit or loss from where price reaches the entry, and count the target or stop only after that.",
+            "de": "Die Zeichnungen Long-Position und Short-Position schattieren Gewinn oder Verlust des Trades ab dem Punkt, an dem der Kurs den Einstieg erreicht, und werten Ziel oder Stop erst danach.",
+            "es": "Los dibujos Posición larga y Posición corta sombrean la ganancia o pérdida de la operación desde que el precio alcanza la entrada, y solo cuentan el objetivo o el stop a partir de ahí.",
+            "ru": "Инструменты «Длинная позиция (Long)» и «Короткая позиция (Short)» закрашивают прибыль или убыток сделки с момента, когда цена достигает входа, и учитывают цель или стоп только после этого.",
+            "zh": "多头仓位和空头仓位绘图会从价格触及入场价处开始为交易盈亏着色，并且只在此之后判定止盈或止损。",
+            "hi": "“लॉन्ग पोज़िशन” और “शॉर्ट पोज़िशन” ड्रॉइंग अब कीमत के एंट्री तक पहुँचने के बाद से ट्रेड का मुनाफ़ा या घाटा रंग से दिखाती हैं, और टारगेट या स्टॉप उसके बाद ही गिनती हैं।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Importing from TradingView now matches US stocks on Yahoo Finance when no Alpaca key is saved, instead of leaving them unmatched.",
+            "de": "Der Import aus TradingView ordnet US-Aktien jetzt Yahoo Finance zu, wenn kein Alpaca-Schlüssel gespeichert ist, statt sie ohne Zuordnung zu lassen.",
+            "es": "La importación desde TradingView ahora asocia las acciones de EE. UU. con Yahoo Finance cuando no hay una clave de Alpaca guardada, en lugar de dejarlas sin asociar.",
+            "ru": "Импорт из TradingView теперь сопоставляет акции США с Yahoo Finance, если ключ Alpaca не сохранён, вместо того чтобы оставлять их без соответствия.",
+            "zh": "从 TradingView 导入时，如果没有保存 Alpaca 密钥，现在会将美国股票匹配到 Yahoo Finance，而不是留作未匹配。",
+            "hi": "कोई Alpaca कुंजी सहेजी न होने पर TradingView से इंपोर्ट अब अमेरिकी स्टॉक को बेमेल छोड़ने के बजाय Yahoo Finance से मिलाता है।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 5,
+          "text": {
+            "en": "Yahoo futures: 2, 3 and 4 hour candles now start when the market opens, as on TradingView.",
+            "de": "Yahoo-Futures: 2-, 3- und 4-Stunden-Kerzen beginnen jetzt mit der Markteröffnung, wie bei TradingView.",
+            "es": "Futuros de Yahoo: las velas de 2, 3 y 4 horas empiezan ahora con la apertura del mercado, como en TradingView.",
+            "ru": "Фьючерсы Yahoo: 2-, 3- и 4-часовые свечи теперь начинаются с открытия рынка, как в TradingView.",
+            "zh": "Yahoo 期货：2、3、4 小时 K 线现在从开盘时刻开始，与 TradingView 一致。",
+            "hi": "Yahoo फ़्यूचर्स: 2, 3 और 4 घंटे की कैंडल अब TradingView की तरह बाज़ार खुलने के समय से शुरू होती हैं।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Pine drawings placed at a time ahead on a stock chart now land on the bar of that time: nights, weekends and market holidays no longer count as bars.",
+            "de": "Pine-Zeichnungen mit einem zukünftigen Zeitpunkt landen in Aktiencharts jetzt auf dem Balken dieses Zeitpunkts: Nächte, Wochenenden und Börsenfeiertage zählen nicht mehr als Balken.",
+            "es": "Los dibujos de Pine situados en una hora futura en un gráfico de acciones caen ahora en la barra de esa hora: las noches, los fines de semana y los festivos bursátiles ya no cuentan como barras.",
+            "ru": "Объекты Pine, поставленные на будущее время на графике акций, теперь попадают на бар этого времени: ночи, выходные и биржевые праздники больше не считаются барами.",
+            "zh": "在股票图表上，放置在未来时间的 Pine 绘图现在会落在该时间对应的 K 线上：夜间、周末和交易所节假日不再算作 K 线。",
+            "hi": "स्टॉक चार्ट पर आगे के किसी समय पर रखी गई Pine ड्रॉइंग अब उसी समय के बार पर आती हैं: रातें, सप्ताहांत और बाज़ार की छुट्टियाँ अब बार नहीं गिनी जातीं।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Memory no longer keeps growing while you edit drawings and scripts. Undo now keeps the last 200 steps.",
+            "de": "Der Speicherverbrauch wächst beim Bearbeiten von Zeichnungen und Skripten nicht mehr immer weiter. Rückgängig merkt sich jetzt die letzten 200 Schritte.",
+            "hi": "ड्रॉइंग और स्क्रिप्ट बदलते समय मेमोरी का इस्तेमाल अब लगातार नहीं बढ़ता। ‘पहले जैसा करें’ अब पिछले 200 कदम रखता है।",
+            "es": "La memoria ya no crece sin parar mientras editas dibujos y scripts. Deshacer conserva ahora los últimos 200 pasos.",
+            "ru": "Память больше не растёт без остановки, пока вы редактируете рисунки и скрипты. Отмена теперь хранит последние 200 шагов.",
+            "zh": "编辑绘图和脚本时，内存占用不再持续增长。撤销现在保留最近 200 步。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "On Windows, DegenView no longer flashes a small window in the top left corner of the screen when it starts, and a window's first frame is no longer white.",
+            "de": "Unter Windows blitzt beim Start von DegenView kein kleines Fenster mehr in der linken oberen Bildschirmecke auf, und der erste Frame eines Fensters ist nicht mehr weiß.",
+            "es": "En Windows, DegenView ya no hace aparecer una ventana pequeña en la esquina superior izquierda de la pantalla al arrancar, y el primer fotograma de una ventana ya no es blanco.",
+            "ru": "В Windows при запуске DegenView больше не мелькает маленькое окно в левом верхнем углу экрана, а первый кадр окна больше не белый.",
+            "zh": "在 Windows 上，DegenView 启动时不再在屏幕左上角闪出小窗口，窗口的第一帧也不再是白色。",
+            "hi": "Windows पर DegenView शुरू होते समय अब स्क्रीन के ऊपरी बाएँ कोने में छोटी विंडो नहीं कौंधती, और विंडो का पहला फ़्रेम अब सफ़ेद नहीं होता।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "A Pine script that moves a line, box or label to an empty (na) position, or builds it from a chart point without the position it needs, now leaves it undrawn, as on TradingView.",
+            "de": "Verschiebt ein Pine-Skript eine Linie, Box oder ein Label auf eine leere (na) Position oder baut es aus einem Chartpunkt ohne die benötigte Position, wird es jetzt wie auf TradingView nicht gezeichnet.",
+            "es": "Si un script de Pine mueve una línea, un cuadro o una etiqueta a una posición vacía (na), o los crea con un punto del gráfico sin la posición necesaria, ahora no se dibujan, como en TradingView.",
+            "ru": "Если скрипт Pine переносит линию, прямоугольник или метку в пустую (na) позицию или строит их по точке графика без нужной позиции, теперь они не рисуются, как в TradingView.",
+            "zh": "当 Pine 脚本把线条、方框或标签移到空（na）位置，或用缺少所需位置的图表点创建它们时，现在像 TradingView 一样不再绘制。",
+            "hi": "जो Pine स्क्रिप्ट किसी लाइन, बॉक्स या लेबल को खाली (na) जगह पर ले जाती है, या ज़रूरी स्थिति के बिना किसी chart point से उसे बनाती है, वह अब TradingView की तरह उसे नहीं बनाती।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "After a restart, a new chart no longer takes over the script alerts of a chart you removed.",
+            "de": "Nach einem Neustart übernimmt ein neuer Chart nicht mehr die Skript-Alarme eines entfernten Charts.",
+            "es": "Tras reiniciar, un gráfico nuevo ya no hereda las alertas de script de un gráfico que quitaste.",
+            "ru": "После перезапуска новый график больше не перенимает скриптовые оповещения удалённого графика.",
+            "zh": "重启后，新图表不会再接手已移除图表的脚本提醒。",
+            "hi": "रीस्टार्ट के बाद नया चार्ट अब हटाए गए चार्ट के स्क्रिप्ट अलर्ट नहीं ले लेता।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Searching Yahoo Finance for a stock such as Costco no longer sometimes finds nothing.",
+            "de": "Die Suche bei Yahoo Finance nach einer Aktie wie Costco findet nicht mehr manchmal nichts.",
+            "es": "Buscar en Yahoo Finance una acción como Costco ya no devuelve a veces ningún resultado.",
+            "ru": "Поиск акции вроде Costco в Yahoo Finance больше не возвращает иногда пустой результат.",
+            "zh": "在 Yahoo Finance 中搜索 Costco 等股票时，不会再偶尔一无所获。",
+            "hi": "Yahoo Finance पर Costco जैसे स्टॉक की खोज में अब कभी-कभी खाली नतीजा नहीं आता।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "Yahoo futures: after a new session opens, the day before no longer shows a copy of an earlier day's volume.",
+            "de": "Yahoo-Futures: Nach Beginn einer neuen Sitzung zeigt der Vortag nicht mehr das kopierte Volumen eines früheren Tages.",
+            "es": "Futuros de Yahoo: al abrir una nueva sesión, el día anterior ya no muestra una copia del volumen de otro día.",
+            "ru": "Фьючерсы Yahoo: после открытия новой сессии предыдущий день больше не показывает скопированный объём более раннего дня.",
+            "zh": "Yahoo 期货：新交易时段开盘后，前一交易日不再显示复制自更早一天的成交量。",
+            "hi": "Yahoo फ़्यूचर्स: नया सत्र खुलने के बाद पिछले दिन पर अब किसी पहले के दिन का वॉल्यूम दोहराया नहीं दिखता।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "A dragged drawing no longer flashes back to its old place when you release the mouse.",
+            "de": "Eine gezogene Zeichnung springt beim Loslassen der Maustaste nicht mehr kurz an ihren alten Platz zurück.",
+            "es": "Un dibujo arrastrado ya no vuelve por un instante a su sitio anterior al soltar el ratón.",
+            "ru": "Перетаскиваемый рисунок больше не мелькает на старом месте, когда вы отпускаете кнопку мыши.",
+            "zh": "拖动绘图后松开鼠标时，它不会再闪回原来的位置。",
+            "hi": "खींची गई ड्रॉइंग अब माउस छोड़ने पर पल भर के लिए पुरानी जगह पर नहीं लौटती।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "The date picker in Chinese now shows each weekday's own name above its column.",
+            "de": "Die Datumsauswahl zeigt auf Chinesisch jetzt über jeder Spalte den richtigen Wochentag.",
+            "es": "El selector de fechas en chino ya muestra el día de la semana correcto sobre cada columna.",
+            "ru": "В выборе даты на китайском над каждым столбцом теперь свой день недели.",
+            "zh": "中文界面的日期选择器现在会在每一列上方显示正确的星期。",
+            "hi": "चीनी भाषा में तारीख चुनने वाले कैलेंडर में अब हर कॉलम के ऊपर सही वार दिखता है।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "On Windows and macOS, a window you left maximized opens maximized right away instead of opening smaller and then growing.",
+            "de": "Unter Windows und macOS öffnet sich ein Fenster, das du maximiert gelassen hast, sofort maximiert, statt zuerst kleiner zu erscheinen und dann zu wachsen.",
+            "es": "En Windows y macOS, una ventana que dejaste maximizada se abre maximizada de inmediato, en lugar de abrirse más pequeña y crecer después.",
+            "ru": "В Windows и macOS окно, которое вы оставили развёрнутым, сразу открывается развёрнутым, а не появляется меньшим и потом увеличивается.",
+            "zh": "在 Windows 和 macOS 上，上次最大化的窗口现在会直接以最大化打开，不再先以较小尺寸出现再放大。",
+            "hi": "Windows और macOS पर, मैक्सिमाइज़ छोड़ी गई विंडो अब पहले छोटी खुलकर बड़ी होने के बजाय सीधे मैक्सिमाइज़ खुलती है।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "The watchlist remembers your Show Details setting when you restart DegenView.",
+            "de": "Die Watchlist behält die Einstellung „Details anzeigen“ auch nach einem Neustart von DegenView bei.",
+            "es": "La lista de seguimiento conserva el ajuste «Mostrar detalles» al reiniciar DegenView.",
+            "ru": "Настройка «Показать подробности» в списке наблюдения сохраняется после перезапуска DegenView.",
+            "zh": "重启 DegenView 后，自选列表会保留你的“显示详情”设置。",
+            "hi": "DegenView रीस्टार्ट करने पर वॉचलिस्ट अब आपकी “विवरण दिखाएँ” सेटिंग याद रखती है।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "A window DegenView reopens maximized or full screen is no longer pulled back to its old size when you move or snap it out of that mode, and full screen is restored on Linux.",
+            "de": "Ein Fenster, das DegenView maximiert oder im Vollbild wieder öffnet, springt nicht mehr auf seine alte Größe zurück, wenn du es aus diesem Modus herausziehst oder andockst, und unter Linux wird der Vollbildmodus wiederhergestellt.",
+            "es": "Una ventana que DegenView vuelve a abrir maximizada o a pantalla completa ya no recupera su tamaño anterior cuando la mueves o la acoplas para sacarla de ese modo, y en Linux se restaura la pantalla completa.",
+            "ru": "Окно, которое DegenView открывает развёрнутым или на весь экран, больше не возвращается к прежнему размеру, когда вы перетаскиваете или прикрепляете его, выходя из этого режима, а в Linux восстанавливается полноэкранный режим.",
+            "zh": "DegenView 以最大化或全屏方式重新打开的窗口，在你拖动或贴靠使其退出该模式时不再弹回原来的大小；在 Linux 上，全屏状态也会恢复。",
+            "hi": "DegenView जिस विंडो को मैक्सिमाइज़ या फ़ुल स्क्रीन में दोबारा खोलता है, उसे उस मोड से हटाने या स्नैप करने पर वह अब पुराने साइज़ में वापस नहीं खिंचती, और Linux पर फ़ुल स्क्रीन बहाल होती है।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 2,
+          "text": {
+            "en": "On macOS, DegenView notices when you zoom or unzoom a window yourself, so it reopens the way you left it.",
+            "de": "Unter macOS bemerkt DegenView, wenn du ein Fenster selbst zoomst oder den Zoom aufhebst, und öffnet es wieder so, wie du es verlassen hast.",
+            "es": "En macOS, DegenView detecta cuando amplías o reduces una ventana tú mismo, así que la vuelve a abrir tal como la dejaste.",
+            "ru": "В macOS DegenView замечает, когда вы сами разворачиваете окно или уменьшаете его обратно, и открывает его таким, каким вы его оставили.",
+            "zh": "在 macOS 上，DegenView 现在能察觉你自己缩放窗口或取消缩放，因此重新打开时会保持你离开时的样子。",
+            "hi": "macOS पर आप खुद किसी विंडो को ज़ूम या अनज़ूम करें तो DegenView इसे पहचानता है और उसे वैसे ही दोबारा खोलता है।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 1,
+          "text": {
+            "en": "A long or short position's stop handle stays on the box's right edge when you change the end time in Coordinates.",
+            "de": "Der Stop-Anfasser einer Long- oder Short-Position bleibt am rechten Rand des Kastens, wenn du die Endzeit unter „Koordinaten“ änderst.",
+            "es": "El control del stop de una posición larga o corta se queda en el borde derecho de la caja al cambiar la hora final en Coordenadas.",
+            "ru": "Маркер стопа длинной или короткой позиции остаётся на правом краю блока, когда вы меняете время окончания во вкладке «Координаты».",
+            "zh": "在“坐标”中更改结束时间时，多头或空头持仓的止损控制点会保持在方框右边缘。",
+            "hi": "“निर्देशांक” में अंतिम समय बदलने पर लॉन्ग या शॉर्ट पोज़िशन का स्टॉप हैंडल अब बॉक्स के दाएँ किनारे पर ही रहता है।"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.46",
       "date": "2026-12-07",
       "changes": [

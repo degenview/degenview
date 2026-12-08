@@ -1,16 +1,31 @@
 //! The card under the list for a provider that needs a login or could not be searched.
+//!
+//! A card a broad search shows only to advertise a provider can be closed for good. The same card
+//! where that provider is what was asked for explains an empty list, so it stays.
 
 use super::lookup::Lookup;
 use super::search::{Listing, Scope};
 use crate::i18n::tr;
 use crate::service;
 use crate::service::provider_message;
+use crate::store::Store;
 use crate::ui::chart::picker_kit::widgets;
 use crate::ui::icons::Icon;
-use crate::ui::kit::{self, REGULAR, SEMIBOLD};
+use crate::ui::kit::{self, REGULAR, SEMIBOLD, dialog};
 use crate::ui::theme;
 use degenview_market_core::DataSource;
-use eframe::egui::{self, Rect, Stroke, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Id, Rect, Stroke, Ui, Vec2, pos2, vec2};
+
+const OFFER_DISMISSED_KEY: &str = "symbolPicker.alpacaOfferDismissed";
+
+/// Whether the user closed the card advertising Alpaca.
+pub(super) fn offer_dismissed(store: &Store) -> bool {
+    store.setting(OFFER_DISMISSED_KEY).unwrap_or_default()
+}
+
+pub(super) fn dismiss_offer(store: &Store) {
+    let _ = store.set_setting(OFFER_DISMISSED_KEY, &true);
+}
 
 /// Whether the view is about `source` alone: its tab, or a `VENUE:` prefix or the pull-down
 /// naming it.
@@ -37,12 +52,14 @@ fn nothing_searched(scope: Scope, listing: &Listing) -> bool {
 
 /// The card to show, if any. `blocked` is the login a pick was just refused for. Credential
 /// prompts follow the provider carried by the error, and an explicit venue search takes
-/// precedence over providers advertised on broad searches.
+/// precedence over providers advertised on broad searches. `offer_dismissed` silences only the
+/// advertisement.
 pub(super) fn notice_for(
     listing: &Listing,
     lookup: &Lookup,
     scope: Scope,
     blocked: Option<SettingsPage>,
+    offer_dismissed: bool,
 ) -> Option<Notice> {
     let missing = |targeted: bool| {
         listing.errors.iter().find_map(|(_, error)| {
@@ -51,9 +68,12 @@ pub(super) fn notice_for(
             let visible = if targeted {
                 targets(source, lookup, scope, listing)
             } else {
-                page.advertises_on_broad_search()
+                page.advertises_on_broad_search() && !offer_dismissed
             };
-            visible.then(|| page.credentials_notice(false))
+            visible.then(|| Notice {
+                dismissible: !targeted,
+                ..page.credentials_notice(false)
+            })
         })
     };
     blocked
@@ -70,6 +90,7 @@ pub(super) fn notice_for(
                     title,
                     detail: provider_message::message(error),
                     settings: None,
+                    dismissible: false,
                 })
             })
         })
@@ -79,6 +100,9 @@ pub(super) const NOTICE_HEIGHT: f32 = 60.0;
 pub(super) const NOTICE_BUTTON_HEIGHT: f32 = 28.0;
 /// The button's gap to the card's right edge: the one it has above and below.
 pub(super) const NOTICE_BUTTON_INSET: f32 = (NOTICE_HEIGHT - NOTICE_BUTTON_HEIGHT) / 2.0;
+const NOTICE_CLOSE_SIZE: f32 = 22.0;
+/// Between the button and the close button beside it.
+const NOTICE_CLOSE_GAP: f32 = 8.0;
 
 /// Which Settings page a notice's button opens.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -151,6 +175,8 @@ pub(super) struct Notice {
     pub(super) detail: String,
     /// The Settings page its button opens; `None` when it has no button.
     pub(super) settings: Option<SettingsPage>,
+    /// Whether it has a close button that puts it away for good.
+    pub(super) dismissible: bool,
 }
 
 impl Notice {
@@ -159,25 +185,43 @@ impl Notice {
             title,
             detail,
             settings: Some(page),
+            dismissible: false,
         }
     }
 }
 
-/// Where the notice's button of `width` sits: at the card's right, as far from its edge as from its
-/// top and bottom.
-pub(super) fn notice_button_rect(card: Rect, width: f32) -> Rect {
-    let size = vec2(width, NOTICE_BUTTON_HEIGHT);
-    Rect::from_min_size(
+/// Where the close button sits: at the card's right, centred on its height.
+pub(super) fn notice_close_rect(card: Rect) -> Rect {
+    Rect::from_center_size(
         pos2(
-            card.right() - NOTICE_BUTTON_INSET - size.x,
-            card.center().y - size.y / 2.0,
+            card.right() - NOTICE_BUTTON_INSET + 6.0 - NOTICE_CLOSE_SIZE / 2.0,
+            card.center().y,
         ),
-        size,
+        Vec2::splat(NOTICE_CLOSE_SIZE),
     )
 }
 
-/// Draws `notice` in `card`; returns whether its button was pressed.
-pub(super) fn show_notice(ui: &mut Ui, card: Rect, notice: &Notice) -> bool {
+/// Where the notice's button of `width` sits: left of the close button when there is one, else at
+/// the card's right, as far from its edge as from its top and bottom.
+pub(super) fn notice_button_rect(card: Rect, width: f32, dismissible: bool) -> Rect {
+    let right = if dismissible {
+        notice_close_rect(card).left() - NOTICE_CLOSE_GAP
+    } else {
+        card.right() - NOTICE_BUTTON_INSET
+    };
+    let size = vec2(width, NOTICE_BUTTON_HEIGHT);
+    Rect::from_min_size(pos2(right - size.x, card.center().y - size.y / 2.0), size)
+}
+
+/// What was pressed on a notice.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Pressed {
+    Settings,
+    Close,
+}
+
+/// Draws `notice` in `card`; returns what was pressed.
+pub(super) fn show_notice(ui: &mut Ui, card: Rect, notice: &Notice) -> Option<Pressed> {
     ui.painter()
         .rect_filled(card, kit::CARD_RADIUS, theme::card_fill(false));
     ui.painter().rect_stroke(
@@ -192,13 +236,24 @@ pub(super) fn show_notice(ui: &mut Ui, card: Rect, notice: &Notice) -> bool {
     );
     kit::paint_card_badge(ui, badge, Icon::Key);
 
-    let mut pressed = false;
+    let mut pressed = None;
     let mut right = card.right() - NOTICE_BUTTON_INSET;
+    if notice.dismissible {
+        let close = notice_close_rect(card);
+        let id = Id::unique("symbol_picker_notice_close");
+        if dialog::close_button(ui, id, close).clicked() {
+            pressed = Some(Pressed::Close);
+        }
+        right = close.left() - 12.0;
+    }
     if notice.settings.is_some() {
         let label = tr!("Open Settings");
-        let button = notice_button_rect(card, kit::sheet_button_width(ui, label, false));
+        let width = kit::sheet_button_width(ui, label, false);
+        let button = notice_button_rect(card, width, notice.dismissible);
         let mut cell = ui.new_child(egui::UiBuilder::new().max_rect(button));
-        pressed = widgets::sheet_button(&mut cell, label, false, true).clicked();
+        if widgets::sheet_button(&mut cell, label, false, true).clicked() {
+            pressed = Some(Pressed::Settings);
+        }
         right = button.left() - 12.0;
     }
     let text_left = badge.right() + 12.0;
@@ -248,14 +303,14 @@ mod tests {
             errors: vec![missing(DataSource::Tiingo), missing(DataSource::Oanda)],
         };
         // biquote needs no key and answered, so the tab did search somewhere.
-        assert!(notice_for(&nothing, &lookup, Scope::Forex, None).is_none());
+        assert!(notice_for(&nothing, &lookup, Scope::Forex, None, false).is_none());
         let asked_for = Lookup::of("eur", Scope::Forex, Some(DataSource::Tiingo));
-        let notice = notice_for(&nothing, &asked_for, Scope::Forex, None).expect("a card");
+        let notice = notice_for(&nothing, &asked_for, Scope::Forex, None, false).expect("a card");
         assert_eq!(notice.settings, Some(SettingsPage::Tiingo));
         let tiingo_answers = Listing {
             errors: vec![missing(DataSource::Oanda)],
             ..nothing
         };
-        assert!(notice_for(&tiingo_answers, &lookup, Scope::Forex, None).is_none());
+        assert!(notice_for(&tiingo_answers, &lookup, Scope::Forex, None, false).is_none());
     }
 }
