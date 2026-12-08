@@ -21,6 +21,7 @@ use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::state::AlertEvent;
 use crate::pine::syntax::token::Limits;
 use crate::pine::time::bucket::seconds_of;
+use crate::service::keychain::api_keys;
 use crate::store::Store;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::DataSource;
@@ -561,14 +562,18 @@ impl PineSubscriptionHost {
 
 /// The source a subscription's `"<source>:<ticker>"` key names.
 fn source_of(symbol_key: &str) -> Option<DataSource> {
-    venue::resolve(session_choice::split(symbol_key).0).map(|(source, _)| source)
+    venue::resolve(
+        session_choice::split(symbol_key).0,
+        api_keys::stock_source(),
+    )
+    .map(|(source, _)| source)
 }
 
 /// Builds the `SymbolInfo` a subscription's `"<source>:<ticker>"` key implies. Ticker id is the
 /// full key; the base currency is left `None` (the runtime treats it as a non-pair).
 pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
     let (plain, session) = session_choice::split(symbol_key);
-    let resolved = venue::resolve(plain);
+    let resolved = venue::resolve(plain, api_keys::stock_source());
     let ticker = resolved.as_ref().map_or_else(
         || plain.split_once(':').map_or(plain, |(_, symbol)| symbol),
         |(_, symbol)| symbol.as_str(),

@@ -21,6 +21,7 @@ use crate::pine::runtime::support::{
 };
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 use crate::pine::time::bucket::timeframe_of;
+use crate::service::keychain::api_keys;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
@@ -515,13 +516,14 @@ fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
 }
 
 /// The market a symbol of a script names: `SOURCE:SYMBOL` is that source's (every provider's
-/// prefix and the US exchanges', as the watchlists and the symbol picker read them), a bare
+/// prefix and the US exchanges', as the watchlists and the symbol picker read them: Alpaca's with
+/// keys saved, else Yahoo Finance's), a bare
 /// `TOTAL` or `BTC.D` is a crypto market-cap index, and any other bare symbol is Binance's, the
 /// chart's default source (`market::venue::resolve`). A session the ticker names
 /// ([`session_choice`]) is carried with the market.
 fn resolve_symbol(symbol: &str) -> Option<VenueSymbol> {
     let (symbol, session) = session_choice::split(symbol);
-    let (source, rest) = venue::resolve(symbol)?;
+    let (source, rest) = venue::resolve(symbol, api_keys::stock_source_looked_up())?;
     Some(VenueSymbol::new(source, &rest).in_session(session))
 }
 
@@ -1237,11 +1239,25 @@ mod tests {
                 "{symbol}: the venue names the market"
             );
         }
-        // The US exchanges are Alpaca's, as in a watchlist: a script may ask for them too.
+        // A script may name a US exchange, as a watchlist does: Alpaca's with a key, else
+        // Yahoo Finance's, which needs none.
+        let stores = crate::service::keychain::shared_stores::SharedStores::take();
+        assert_eq!(
+            resolve_symbol("NASDAQ:AAPL"),
+            Some(VenueSymbol::new(DataSource::Yahoo, "AAPL"))
+        );
+        stores
+            .alpaca()
+            .save(&api_keys::AlpacaCredentials {
+                key_id: "id".into(),
+                secret_key: "secret".into(),
+            })
+            .unwrap();
         assert_eq!(
             resolve_symbol("NASDAQ:AAPL"),
             Some(VenueSymbol::new(DataSource::Alpaca, "AAPL"))
         );
+        drop(stores);
         assert_eq!(
             resolve_symbol("KUCOIN:BTC-USDT"),
             Some(VenueSymbol::new(DataSource::KuCoin, "BTC-USDT"))

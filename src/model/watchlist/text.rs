@@ -150,7 +150,8 @@ fn line_for(item: &WatchlistInstrument) -> String {
 
 // MARK: Import
 
-pub fn parse(text: &str) -> Parsed {
+/// `us_stocks` serves the lines that name a US exchange (`venue::source_for_prefix`).
+pub fn parse(text: &str, us_stocks: DataSource) -> Parsed {
     let mut parsed = Parsed::default();
     let mut text = text;
     if text.len() > MAX_IMPORT_BYTES {
@@ -190,7 +191,7 @@ pub fn parse(text: &str) -> Parsed {
             ));
             continue;
         }
-        match instrument_from(token) {
+        match instrument_from(token, us_stocks) {
             Ok(item) => parsed.rows.push(Row::Instrument(item)),
             Err(reason) => parsed.skipped.push(Skipped {
                 line: offset + 1,
@@ -231,15 +232,16 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
     if source.is_prediction_market() {
         return Err("Prediction markets need their event details; add them from search".to_owned());
     }
-    instrument_from(&format!("{}:{symbol}", source.watchlist_slug()))
+    // The token names its provider, so who serves the US exchanges does not enter into it.
+    instrument_from(&format!("{}:{symbol}", source.watchlist_slug()), source)
 }
 
-fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
+fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstrument, String> {
     let Some(VenueQuery {
         prefix,
         source,
         symbol: mut rest,
-    }) = venue::parse(token)
+    }) = venue::parse(token, us_stocks)
     else {
         return Err("Missing exchange prefix, expected SOURCE:SYMBOL".to_owned());
     };
@@ -550,6 +552,11 @@ pub fn import_into(list: &mut Watchlist, parsed: &Parsed) -> Result<ImportReport
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A list read with Alpaca serving the US exchanges.
+    fn parse(text: &str) -> Parsed {
+        super::parse(text, DataSource::Alpaca)
+    }
 
     #[test]
     fn a_portfolio_card_is_left_out_of_the_text_export() {

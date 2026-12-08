@@ -6,6 +6,7 @@ use super::center::{self, AlertCenterAction};
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure};
 use crate::model::chart::session_choice;
+use crate::service::keychain::api_keys;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::Tone;
 use crate::ui::{kit, theme};
@@ -81,7 +82,7 @@ impl ScriptAlertRow {
         let (status, tone) = status_of(subscription, dataset, failure);
         let (plain, session) = session_choice::split(&subscription.symbol_key);
         // A key's venue is read as everywhere else; one nothing serves still shows its ticker.
-        let (source, ticker) = match venue::resolve(plain) {
+        let (source, ticker) = match venue::resolve(plain, api_keys::stock_source()) {
             Some((source, ticker)) => (Some(source), ticker),
             None => (
                 None,

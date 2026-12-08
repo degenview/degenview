@@ -45,7 +45,7 @@ impl Lookup {
             prefix,
             source,
             symbol,
-        }) = venue::parse(text)
+        }) = venue::parse(text, crate::service::keychain::api_keys::stock_source())
         else {
             return plain;
         };
@@ -142,6 +142,8 @@ pub fn short_name(source: DataSource) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::keychain::api_keys::AlpacaCredentials;
+    use crate::service::keychain::shared_stores::SharedStores;
 
     fn of(text: &str, scope: Scope) -> Lookup {
         Lookup::of(text, scope, None)
@@ -161,10 +163,27 @@ mod tests {
         assert_eq!(lookup.query, "BTCUSDT");
         assert_eq!(lookup.venue, Some(DataSource::Binance));
         assert_eq!(lookup.unsupported, None);
-        let stock = of("NASDAQ:AAPL", Scope::Stocks);
+    }
+
+    #[test]
+    fn a_us_exchange_searches_alpaca_with_a_key_and_yahoo_without() {
+        let stores = SharedStores::take();
+        let stock = of("NYSE:BRK.B", Scope::Stocks);
         assert_eq!(
             (stock.query.as_str(), stock.venue),
-            ("AAPL", Some(DataSource::Alpaca))
+            ("BRK-B", Some(DataSource::Yahoo))
+        );
+        stores
+            .alpaca()
+            .save(&AlpacaCredentials {
+                key_id: "id".into(),
+                secret_key: "secret".into(),
+            })
+            .unwrap();
+        let stock = of("NYSE:BRK.B", Scope::Stocks);
+        assert_eq!(
+            (stock.query.as_str(), stock.venue),
+            ("BRK.B", Some(DataSource::Alpaca))
         );
     }
 
