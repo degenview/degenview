@@ -9774,6 +9774,14 @@ msgstr ""
 msgid "Length of one window (minutes)"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Oldest rows come first"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "An interrupted read then goes on where it stopped instead of starting over."
+msgstr ""
+
 #: src/platform.rs
 msgid ""
 "Let AI assistants and automation on this Mac inspect DegenView, with "

@@ -8493,6 +8493,14 @@ msgstr "单根 K 线周期"
 msgid "Length of one window (minutes)"
 msgstr "单个窗口时长（分钟）"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Oldest rows come first"
+msgstr "最早的数据行排在最前"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "An interrupted read then goes on where it stopped instead of starting over."
+msgstr "这样，中断的读取会从停下的位置继续，而不是从头开始。"
+
 #: src/ui/settings/window.rs
 msgid "Let AI assistants and automation on this Mac inspect DegenView, with permissions you control."
 msgstr "允许本机上的 AI 助手和自动化工具在你控制的权限下查看 DegenView。"
