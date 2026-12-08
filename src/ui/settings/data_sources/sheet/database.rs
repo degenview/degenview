@@ -16,10 +16,7 @@ pub(super) fn step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action
         ui,
         tr!("A query of your own, asked again and again. DegenView only ever reads."),
     );
-    let editing = open
-        .from
-        .as_ref()
-        .is_some_and(|from| from.editing.is_some());
+    let editing = open.editing();
     if open.from.is_some() && !editing {
         note(
             ui,

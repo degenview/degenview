@@ -95,6 +95,14 @@ impl Sheet {
         }
     }
 
+    /// Whether a source is being changed. Asked of what the sheet was opened for, not of the draft,
+    /// which there is none of until the first answer is in.
+    fn editing(&self) -> bool {
+        self.from
+            .as_ref()
+            .is_some_and(|from| from.editing.is_some())
+    }
+
     /// Whether the draft is of what the first step now says: a request changed since it was
     /// tested has to be tested again.
     fn tested(&self) -> bool {
@@ -125,7 +133,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
     let (outcome, escaped) =
         sheet::show_escapable(ctx, Id::unique("data-source-sheet"), width, |ui| {
             ui.add_space(18.0);
-            let editing = open.draft.as_ref().is_some_and(|d| d.editing.is_some());
+            let editing = open.editing();
             let first = match &open.form {
                 None => tr!("1  File"),
                 Some(Form::Database(_)) => tr!("1  Query"),
@@ -224,7 +232,7 @@ fn footer(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) -> Out
                     }
                 }
                 Step::Series => {
-                    let label = if open.draft.as_ref().is_some_and(|d| d.editing.is_some()) {
+                    let label = if open.editing() {
                         tr!("Save")
                     } else {
                         tr!("Add")
@@ -285,10 +293,7 @@ fn file_step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
         {
             actions.push(Action::ChooseFile);
         }
-        let editing = open
-            .from
-            .as_ref()
-            .is_some_and(|from| from.editing.is_some());
+        let editing = open.editing();
         if !editing
             && kit::push_button(ui, None, tr!("Use a saved setup…"), !open.looking).clicked()
         {
@@ -854,5 +859,36 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
     }
     if let Some(problem) = &open.problem {
         status_message(ui, problem, true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use degenview_data::mapping::{Mapping, ValueColumns};
+    use degenview_data::source::Connector;
+
+    #[test]
+    fn a_source_being_changed_says_so_before_anything_is_asked() {
+        let source = SourceDefinition {
+            id: "web-1".to_owned(),
+            name: "Rates".to_owned(),
+            enabled: true,
+            connector: Connector::Push {
+                token_sha256: String::new(),
+                register: false,
+                delete: false,
+            },
+            mapping: Mapping::new("t", ValueColumns::Ticks { price: "p".into() }),
+            aliases: Default::default(),
+        };
+        let from = |editing| From {
+            setup: Setup::of(&source, &[]),
+            reuse: Reuse::Edit,
+            editing,
+        };
+        assert!(Sheet::reusing(from(Some(source.clone())), String::new()).editing());
+        assert!(!Sheet::reusing(from(None), String::new()).editing());
+        assert!(!Sheet::default().editing());
     }
 }
