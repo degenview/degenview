@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 5,
+    "text": {
+      "en": "On Windows PCs whose graphics card no longer supports DirectX 12, such as Intel HD 4600, DegenView uses the card through OpenGL instead of drawing on the processor, which made the cursor and charts lag.",
+      "de": "Auf Windows-PCs, deren Grafikkarte DirectX 12 nicht mehr unterstützt, etwa Intel HD 4600, nutzt DegenView die Karte über OpenGL, statt auf dem Prozessor zu zeichnen, wodurch Mauszeiger und Charts ruckelten.",
+      "es": "En los PC con Windows cuya tarjeta gráfica ya no admite DirectX 12, como la Intel HD 4600, DegenView usa la tarjeta mediante OpenGL en lugar de dibujar con el procesador, lo que hacía que el cursor y los gráficos fueran a tirones.",
+      "hi": "जिन Windows कंप्यूटरों का ग्राफ़िक्स कार्ड अब DirectX 12 का समर्थन नहीं करता, जैसे Intel HD 4600, उन पर DegenView अब प्रोसेसर से ड्रॉ करने के बजाय OpenGL के ज़रिए कार्ड का उपयोग करता है; पहले कर्सर और चार्ट अटक-अटक कर चलते थे।",
+      "ru": "На ПК с Windows, где видеокарта больше не поддерживает DirectX 12 (например, Intel HD 4600), DegenView теперь использует её через OpenGL, а не рисует силами процессора, из-за чего курсор и графики тормозили.",
+      "zh": "在显卡已不再支持 DirectX 12 的 Windows 电脑上（例如 Intel HD 4600），DegenView 现在通过 OpenGL 使用显卡，而不是用处理器绘制，后者会导致光标和图表卡顿。"
+    }
+  }
+]

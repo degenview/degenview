@@ -7,24 +7,34 @@ use eframe::wgpu::Backends;
 pub struct Rung {
     pub name: &'static str,
     pub backends: Backends,
+    /// The rung to search for a GPU before this one may start on a software renderer. A start can
+    /// succeed without one (Windows always offers "Microsoft Basic Render Driver"), so success alone
+    /// never says the GPU was found. `None`: this rung takes whatever its backends offer.
+    pub gpu_elsewhere: Option<&'static str>,
 }
 
 /// Windows: DirectX 12 is on every Windows 10 and later, and the Vulkan driver is the usual place a
 /// start dies without a trace (drivers and injected layers that fault while the instance probes it),
 /// so it is the last resort, not part of the default.
+///
+/// DirectX 12 and GL look for a GPU on each other: some GPUs have lost DirectX 12 (Intel's 4th
+/// generation graphics, which wgpu hides there) and still drive OpenGL.
 #[cfg(windows)]
 pub const LADDER: &[Rung] = &[
     Rung {
         name: "dx12",
         backends: Backends::DX12,
+        gpu_elsewhere: Some("gl"),
     },
     Rung {
         name: "gl",
         backends: Backends::GL,
+        gpu_elsewhere: Some("dx12"),
     },
     Rung {
         name: "vulkan",
         backends: Backends::VULKAN,
+        gpu_elsewhere: None,
     },
 ];
 
@@ -33,6 +43,7 @@ pub const LADDER: &[Rung] = &[
 pub const LADDER: &[Rung] = &[Rung {
     name: "metal",
     backends: Backends::METAL,
+    gpu_elsewhere: None,
 }];
 
 /// Elsewhere: Vulkan with GL as its companion, then each alone.
@@ -41,14 +52,17 @@ pub const LADDER: &[Rung] = &[
     Rung {
         name: "vulkan+gl",
         backends: Backends::VULKAN.union(Backends::GL),
+        gpu_elsewhere: None,
     },
     Rung {
         name: "gl",
         backends: Backends::GL,
+        gpu_elsewhere: None,
     },
     Rung {
         name: "vulkan",
         backends: Backends::VULKAN,
+        gpu_elsewhere: None,
     },
 ];
 
@@ -65,13 +79,7 @@ pub fn preferring(preferred: Option<Backends>) -> &'static [Rung] {
 /// `ladder` with the rung that probes `backends` moved to the front; `None` when no rung does.
 fn moved_first(ladder: &[Rung], backends: Backends) -> Option<Vec<Rung>> {
     let first = ladder.iter().position(|rung| rung.backends == backends)?;
-    let mut order: Vec<Rung> = ladder
-        .iter()
-        .map(|rung| Rung {
-            name: rung.name,
-            backends: rung.backends,
-        })
-        .collect();
+    let mut order: Vec<Rung> = ladder.iter().map(|rung| Rung { ..*rung }).collect();
     let chosen = order.remove(first);
     order.insert(0, chosen);
     Some(order)
@@ -87,6 +95,10 @@ mod tests {
         for (at, rung) in LADDER.iter().enumerate() {
             assert!(!rung.backends.is_empty(), "{} probes nothing", rung.name);
             assert!(LADDER[..at].iter().all(|other| other.name != rung.name));
+            if let Some(partner) = rung.gpu_elsewhere {
+                assert_ne!(partner, rung.name);
+                assert!(LADDER.iter().any(|other| other.name == partner));
+            }
         }
     }
 
@@ -125,27 +137,30 @@ mod tests {
             Rung {
                 name: "dx12",
                 backends: Backends::DX12,
+                gpu_elsewhere: None,
             },
             Rung {
                 name: "gl",
                 backends: Backends::GL,
+                gpu_elsewhere: None,
             },
             Rung {
                 name: "vulkan",
                 backends: Backends::VULKAN,
+                gpu_elsewhere: None,
             },
         ];
         let order = moved_first(&ladder, Backends::VULKAN).expect("a rung probes Vulkan");
         let mut record = Record::default();
-        let first = record.select(&order, "launch-1");
+        let first = record.select(&order, "launch-1", &[]);
         assert_eq!(first.rung.name, "vulkan", "the choice goes first");
         let attempt = first.attempt.clone();
         record.fail(&attempt);
-        let second = record.select(&order, "launch-1");
+        let second = record.select(&order, "launch-1", &[]);
         assert_eq!(second.rung.name, "dx12", "then the platform's own order");
         // A launch that died in the driver leaves its mark: the next one skips it as well.
         let mut next = Record::open(record.clone(), "");
-        let third = next.select(&order, "launch-2");
+        let third = next.select(&order, "launch-2", &[]);
         assert_ne!(third.rung.name, "vulkan");
     }
 }

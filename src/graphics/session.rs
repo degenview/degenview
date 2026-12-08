@@ -29,6 +29,8 @@ pub struct Session {
     record: Mutex<Record>,
     /// The attempt handed out last and not yet settled.
     current: Mutex<Option<Attempt>>,
+    /// Rungs that came up on a software renderer in this launch. Never persisted.
+    software_only: Mutex<Vec<String>>,
 }
 
 impl Session {
@@ -45,6 +47,7 @@ impl Session {
             dir,
             ladder,
             current: Mutex::new(None),
+            software_only: Mutex::default(),
         };
         session.persist(&lock(&session.record));
         session
@@ -58,7 +61,7 @@ impl Session {
     /// The rung for the next try, marked in progress under this launch's name.
     pub fn select(&self) -> Choice<'static> {
         let mut record = lock(&self.record);
-        let choice = record.select(self.ladder, &self.launch);
+        let choice = record.select(self.ladder, &self.launch, &lock(&self.software_only));
         self.persist(&record);
         *lock(&self.current) = Some(choice.attempt.clone());
         choice
@@ -70,6 +73,16 @@ impl Session {
         record.fail(attempt);
         self.persist(&record);
         self.settle(attempt);
+    }
+
+    /// The attempt's renderer works but is software, and a GPU is still being looked for: no failure
+    /// to remember, and no mark to leave for the next launch to read as one.
+    pub fn pass_over(&self, attempt: &Attempt) {
+        let mut record = lock(&self.record);
+        record.confirm(attempt);
+        self.persist(&record);
+        self.settle(attempt);
+        lock(&self.software_only).push(attempt.rung.clone());
     }
 
     /// The attempt started. The mark is cleared if it is still this attempt's: the file is judged
@@ -119,10 +132,12 @@ mod tests {
         Rung {
             name: "first",
             backends: Backends::DX12,
+            gpu_elsewhere: None,
         },
         Rung {
             name: "second",
             backends: Backends::GL,
+            gpu_elsewhere: None,
         },
     ];
 

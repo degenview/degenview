@@ -96,23 +96,38 @@ pub fn run_gui_with(
         crash_report::note("creating the window and graphics");
         let renderer_ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let ready = renderer_ready.clone();
+        let needs_gpu = graphics.needs_gpu();
+        let no_gpu = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let refused = no_gpu.clone();
         let (store, sync) = (store.clone(), sync.clone());
         let result = eframe::run_native(
             "DegenView",
             options,
             Box::new(move |creation| {
-                ready.store(true, std::sync::atomic::Ordering::Relaxed);
                 // Which adapter and backend was chosen is the first thing to ask about a start that
                 // shows nothing (a driver that hangs or crashes ends the log here).
                 crash_report::note(&match &creation.wgpu_render_state {
                     Some(state) => format!("graphics ready: {:?}", state.adapter.get_info()),
                     None => "graphics ready".to_owned(),
                 });
+                let software = creation
+                    .wgpu_render_state
+                    .as_ref()
+                    .is_some_and(|state| graphics::is_software(&state.adapter.get_info()));
+                if needs_gpu && software {
+                    refused.store(true, std::sync::atomic::Ordering::Relaxed);
+                    return Err("only a software renderer on these backends".into());
+                }
+                ready.store(true, std::sync::atomic::Ordering::Relaxed);
                 Ok(Box::new(DegenViewApp::new(creation, store, sync)))
             }),
         );
         match result {
             Ok(()) => graphics::Outcome::Started(()),
+            Err(error) if no_gpu.load(std::sync::atomic::Ordering::Relaxed) => {
+                crash_report::note("software renderer only; looking for a GPU");
+                graphics::Outcome::SoftwareOnly(error.into())
+            }
             Err(error) if renderer_ready.load(std::sync::atomic::Ordering::Relaxed) => {
                 graphics::Outcome::Failed(error.into())
             }
