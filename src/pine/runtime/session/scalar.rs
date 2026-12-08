@@ -76,9 +76,10 @@ impl Session {
         if grid == Grid::Utc {
             return start;
         }
-        let first = self
-            .series_bars
-            .partition_point(|logged| logged.bar.open_time < start);
+        // By each bar's own period: an extended day's evening is past the next one's UTC start.
+        let first = self.series_bars.partition_point(|logged| {
+            crate::pine::time::bucket::start(grid, logged.bar.open_time, seconds) < start
+        });
         self.series_bars
             .get(first)
             .map_or(bar, |logged| logged.bar.open_time.min(bar))

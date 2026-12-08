@@ -36,7 +36,7 @@ const SIP_STATUSES: Statuses = &[
 /// What the statuses of a bars request mean: they depend on the feed it asks for.
 pub(super) fn bars_statuses(feed: AlpacaFeed) -> Statuses {
     match feed {
-        AlpacaFeed::Sip => SIP_STATUSES,
+        AlpacaFeed::Sip | AlpacaFeed::Boats => SIP_STATUSES,
         AlpacaFeed::Iex => MARKET_STATUSES,
     }
 }

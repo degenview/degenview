@@ -12149,6 +12149,10 @@ msgstr ""
 msgid "Not watching here"
 msgstr ""
 
+#: src/ui/chart/session_stats_view/result.rs
+msgid "Not with these hours"
+msgstr ""
+
 #: src/ui/fundamentals/event_popover.rs
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Not yet reported"
@@ -12517,6 +12521,10 @@ msgstr ""
 
 #: src/ui/chart/table_view.rs
 msgid "Oldest first: click for newest first"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
@@ -13032,6 +13040,10 @@ msgid "Other provider"
 msgstr ""
 
 #: src/ui/alert/script_list.rs
+msgid "Other session on chart"
+msgstr ""
+
+#: src/ui/alert/script_list.rs
 msgid "Other symbol on chart"
 msgstr ""
 
@@ -13058,6 +13070,15 @@ msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
 msgid "Overlays"
+msgstr ""
+
+#: src/ui/chart/card/header.rs
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr ""
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
 msgstr ""
 
 #: src/ui/fundamentals/financials/mod.rs
@@ -16524,6 +16545,10 @@ msgstr ""
 msgid "Services"
 msgstr ""
 
+#: src/ui/chart/session_menu.rs
+msgid "Session"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Session statistics"
@@ -17740,12 +17765,20 @@ msgstr ""
 msgid "Switch a script on to run it on this chart."
 msgstr ""
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Switch tab"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -18874,6 +18907,14 @@ msgstr ""
 msgid "The name is also the tab title."
 msgstr ""
 
+#: src/ui/chart/session_menu.rs
+msgid "The night is Blue Ocean's, one overnight venue."
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "The night is the exchanges' own trading."
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "The notification could not be delivered."
 msgstr ""
@@ -19440,6 +19481,12 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid ""
 "These dates also read day first. Month first was assumed: check the preview."
+msgstr ""
+
+#: src/model/session_stats/mod.rs
+msgid ""
+"These bars mix pre-market and regular trades. Show the regular session, or "
+"pick 30 minutes or less."
 msgstr ""
 
 #: src/workspace/grid/preset.rs
@@ -20210,6 +20257,14 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Trading hours"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Trading session"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Trading session: {session}"
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
@@ -21781,6 +21836,10 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "XABCD pattern"
+msgstr ""
+
+#: src/ui/chart/session_menu.rs
+msgid "Yahoo reports no volume outside regular hours."
 msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
@@ -23747,6 +23806,10 @@ msgstr ""
 msgid "{host} needs setting up"
 msgstr ""
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr ""
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr ""
@@ -24283,6 +24346,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -25261,6 +25328,11 @@ msgid "StopLimit"
 msgstr ""
 
 #: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Overnight"
+msgstr ""
+
+#: src/ui/chart/card/paint.rs
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr ""
@@ -25392,6 +25464,26 @@ msgctxt "select changes"
 msgid "None"
 msgstr ""
 
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "23h"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "24h"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: extended trading hours"
+msgid "ETH"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: regular trading hours"
+msgid "RTH"
+msgstr ""
+
 #: src/ui/setup/finish_page.rs
 #: src/ui/setup/step_page.rs
 #: src/ui/setup/welcome_page.rs
@@ -25446,6 +25538,26 @@ msgstr ""
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgctxt "text or image size"
 msgid "Size"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "23 hours"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "24 hours"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Extended"
+msgstr ""
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Regular"
 msgstr ""
 
 #: src/service/update/check.rs

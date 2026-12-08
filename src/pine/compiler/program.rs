@@ -224,16 +224,20 @@ pub struct SymbolInfo {
 }
 
 impl SymbolInfo {
-    /// The facts of `symbol` at `source`, on a chart of plain candles.
-    pub fn of_market(source: degenview_market_core::DataSource, symbol: &str) -> Self {
+    /// The facts of `symbol` at `source` over the hours of `session`, on a chart of plain candles.
+    pub fn of_market(
+        source: degenview_market_core::DataSource,
+        symbol: &str,
+        session: degenview_market_core::market::session::SessionMode,
+    ) -> Self {
         Self {
             ticker: symbol.to_owned(),
             ticker_id: format!("{}:{}", source.watchlist_slug(), symbol),
             currency: source.price_currency(symbol),
             kind: source.syminfo_kind(symbol).to_owned(),
-            grid: source.market_grid(symbol),
+            grid: source.session_grid(symbol, session),
             data_delay_ms: source
-                .data_delay(symbol)
+                .bars_delay(symbol, session)
                 .map_or(0, |delay| delay.as_millis() as i64),
             min_tick: source.min_tick(symbol),
             simulates_orders: source.simulates_orders(symbol),
