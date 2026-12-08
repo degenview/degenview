@@ -265,7 +265,6 @@ impl SettingsHost {
         let network_config = self
             .network_config
             .get(store.change_stamp(), || ProxyConfig::load(store));
-<<<<<<< HEAD
         let network_doh = self
             .network_doh
             .get(store.change_stamp(), || DohConfig::load(store));
@@ -274,11 +273,9 @@ impl SettingsHost {
                 .setting::<String>(fundamentals::CONTACT_KEY)
                 .unwrap_or_default()
         });
-=======
         let graphics_prefs = *self
             .graphics_prefs
             .get(store.change_stamp(), || graphics::load(store));
->>>>>>> main
         let proxy_status = proxy::status();
         self.collect_network();
         let input = SettingsInput {
