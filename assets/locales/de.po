@@ -23046,3 +23046,21 @@ msgstr "Nicht dieselbe Größe"
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
 msgstr "Die Krypto-Marktkapitalisierungen zählen dieselben 125 Coins wie TradingView, aus den Daten von CoinMarketCap. Aktuelle Werte stimmen eng überein, ältere können um einige Prozent abweichen, daher können Kurse und darauf gezeichnete Zeichnungen etwas anders liegen."
+
+msgid "500 bars"
+msgstr "500 Balken"
+
+msgid "5,000 bars"
+msgstr "5.000 Balken"
+
+msgid "20,000 bars"
+msgstr "20.000 Balken"
+
+msgid "99,000 bars"
+msgstr "99.000 Balken"
+
+msgid "How much history the script runs over"
+msgstr "Wie viel Historie das Skript durchläuft"
+
+msgid "loading older bars…"
+msgstr "ältere Balken werden geladen…"

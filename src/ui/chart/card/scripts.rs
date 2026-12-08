@@ -263,6 +263,11 @@ impl ChartCard {
         self.pine.output(PREVIEW_INSTANCE)
     }
 
+    /// [`Self::pine_visual`] with the bars it was computed over.
+    pub fn pine_computed(&self) -> Option<(&VisualOutput, &[Kline])> {
+        self.pine.computed(PREVIEW_INSTANCE)
+    }
+
     /// What the scripts run over when the chart draws `symbol` from `candles` on `timeframe`.
     pub(super) fn pine_series(
         &self,

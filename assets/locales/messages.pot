@@ -196,6 +196,10 @@ msgstr ""
 msgid "180 days"
 msgstr ""
 
+#: src/pine_studio/preview/history.rs
+msgid "20,000 bars"
+msgstr ""
+
 #: src/ui/portfolio/overview/hero.rs
 #: src/ui/portfolio/statistics/hero.rs
 msgid "24h"
@@ -223,6 +227,14 @@ msgstr ""
 msgid "5 minutes"
 msgstr ""
 
+#: src/pine_studio/preview/history.rs
+msgid "5,000 bars"
+msgstr ""
+
+#: src/pine_studio/preview/history.rs
+msgid "500 bars"
+msgstr ""
+
 #: src/pine_studio/drawer/simulation.rs
 msgid "5th percentile"
 msgstr ""
@@ -245,6 +257,10 @@ msgstr ""
 
 #: src/pine_studio/drawer/simulation.rs
 msgid "95th percentile"
+msgstr ""
+
+#: src/pine_studio/preview/history.rs
+msgid "99,000 bars"
 msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
@@ -8319,6 +8335,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "How many rows the range is cut into."
+msgstr ""
+
+#: src/pine_studio/bar.rs
+msgid "How much history the script runs over"
 msgstr ""
 
 #: src/ui/snapshot_studio/window/footer.rs
@@ -21383,6 +21403,10 @@ msgstr ""
 msgid "line {line}: {calls} calls, {time}"
 msgstr ""
 
+#: src/pine_studio/drawer/mod.rs
+msgid "loading older bars…"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "macOS Notifications"
 msgstr ""
@@ -21800,6 +21824,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/model/drawings/mod.rs
+#: src/pine_studio/drawer/mod.rs
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/chart/settings/scripts/mod.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -22756,6 +22781,7 @@ msgstr ""
 msgid "{from} to {to}"
 msgstr ""
 
+#: src/pine_studio/drawer/mod.rs
 #: src/ui/chart/time_tag.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "{from} – {to}"

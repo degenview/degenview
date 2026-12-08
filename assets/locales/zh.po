@@ -22773,3 +22773,21 @@ msgstr "并非同一数值"
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
 msgstr "加密市值统计的是与 TradingView 相同的 125 种币，数据来自 CoinMarketCap。近期数值非常接近，较早的数值可能相差几个百分点，因此价位以及画在其上的绘图可能会略有偏差。"
+
+msgid "500 bars"
+msgstr "500 根K线"
+
+msgid "5,000 bars"
+msgstr "5,000 根K线"
+
+msgid "20,000 bars"
+msgstr "20,000 根K线"
+
+msgid "99,000 bars"
+msgstr "99,000 根K线"
+
+msgid "How much history the script runs over"
+msgstr "脚本运行所覆盖的历史长度"
+
+msgid "loading older bars…"
+msgstr "正在加载更早的K线…"

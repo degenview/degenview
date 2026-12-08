@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Pine Studio can now backtest over 5,000, 20,000 or 99,000 bars instead of only 500, the report shows which dates it covered, and scripts may run for 40 seconds instead of 10.",
+      "de": "Das Pine Studio kann Strategien jetzt über 5.000, 20.000 oder 99.000 Balken statt nur 500 testen, der Bericht zeigt den abgedeckten Zeitraum, und Skripte dürfen 40 statt 10 Sekunden laufen.",
+      "es": "Pine Studio ahora puede hacer el backtest sobre 5000, 20.000 o 99.000 barras en lugar de solo 500, el informe muestra qué fechas cubrió y los scripts pueden ejecutarse durante 40 segundos en vez de 10.",
+      "hi": "Pine Studio अब केवल 500 के बजाय 5,000, 20,000 या 99,000 बार पर बैकटेस्ट कर सकता है, रिपोर्ट बताती है कि कौन-सी तारीखें शामिल हुईं, और स्क्रिप्ट 10 के बजाय 40 सेकंड तक चल सकती हैं।",
+      "ru": "Pine Studio теперь может проводить бэктест на 5 000, 20 000 или 99 000 барах, а не только на 500, в отчёте указано, за какие даты он выполнен, а скрипты могут работать 40 секунд вместо 10.",
+      "zh": "Pine Studio 现在可使用 5,000、20,000 或 99,000 根K线进行回测，而不仅限于 500 根；报告会显示所覆盖的日期范围；脚本运行时限从 10 秒延长至 40 秒。"
+    }
+  }
+]

@@ -87,6 +87,7 @@ pub fn chart(
         preview.fetch(&ctx);
         preview.loading = false;
     }
+    preview.request_older(&ctx);
     ctx.request_repaint_after(REFRESH_INTERVAL);
 
     let inner = area.shrink(6.0);
