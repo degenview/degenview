@@ -1239,16 +1239,13 @@ impl DrawingLayer {
                             }
                             _ => None,
                         };
-                        if let Some(from) = first_anchor {
-                            if let Some(tool) = original.tool() {
-                                let shaped = held(tool, Some(from), proj.point(target), true);
-                                if let Some(shaped) = shaped {
-                                    let constrained_anchor = proj.bar_anchor(shaped, MagnetMode::Off).0;
-                                    for current in &mut edit.currents {
-                                        if let Part::Anchor(idx) = edit.part {
-                                            if let Some(anchor) = current.anchors_mut().get_mut(idx) {
-                                                **anchor = constrained_anchor;
-                                            }
+                        if let (Some(from), Some(tool)) = (first_anchor, original.tool()) {
+                            if let Some(shaped) = held(tool, Some(from), proj.point(target), true) {
+                                let constrained_anchor = proj.bar_anchor(shaped, MagnetMode::Off).0;
+                                for current in &mut edit.currents {
+                                    if let Part::Anchor(idx) = edit.part {
+                                        if let Some(anchor) = current.anchors_mut().get_mut(idx) {
+                                            **anchor = constrained_anchor;
                                         }
                                     }
                                 }
