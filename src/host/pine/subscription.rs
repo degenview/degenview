@@ -12,6 +12,7 @@ use crate::host::pine::KlineSecurityDataProvider;
 use crate::model::alert::pine::{
     ChartKey, PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure,
 };
+use crate::model::chart::session_choice;
 use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::PineInstance;
 use crate::pine::Diagnostic;
@@ -158,11 +159,21 @@ fn rearm_target(
         return Err(RearmBlock::ChartNotOpen);
     }
     let on_market: Vec<&ChartFeed> = own
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|chart| subscription.watches(&chart.symbol_key, &chart.timeframe))
         .collect();
     if on_market.is_empty() {
-        return Err(RearmBlock::OtherMarket);
+        let (market, session) = session_choice::split(&subscription.symbol_key);
+        let other_hours = own.iter().any(|chart| {
+            session_choice::split(&chart.symbol_key).0 == market
+                && chart.timeframe == subscription.timeframe
+        });
+        return Err(if other_hours {
+            RearmBlock::OtherSession(session)
+        } else {
+            RearmBlock::OtherMarket
+        });
     }
     let mut found: Vec<(ChartKey, &PineInstance)> = on_market
         .iter()
@@ -557,10 +568,11 @@ fn source_of(symbol_key: &str) -> Option<DataSource> {
 /// Builds the `SymbolInfo` a subscription's `"<source>:<ticker>"` key implies. Ticker id is the
 /// full key; the base currency is left `None` (the runtime treats it as a non-pair).
 pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
-    let ticker = symbol_key
+    let (plain, session) = session_choice::split(symbol_key);
+    let ticker = plain
         .split_once(':')
         .map(|(_, symbol)| symbol)
-        .unwrap_or(symbol_key);
+        .unwrap_or(plain);
     let source = source_of(symbol_key);
     SymbolInfo {
         ticker: ticker.to_owned(),
@@ -570,9 +582,9 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
             .map_or("crypto", |source| source.syminfo_kind(ticker))
             .to_owned(),
         base_currency: None,
-        grid: source.map_or(Grid::Utc, |source| source.market_grid(ticker)),
+        grid: source.map_or(Grid::Utc, |source| source.session_grid(ticker, session)),
         data_delay_ms: source
-            .and_then(|source| source.data_delay(ticker))
+            .and_then(|source| source.bars_delay(ticker, session))
             .map_or(0, |delay| delay.as_millis() as i64),
         ..SymbolInfo::default()
     }
@@ -582,6 +594,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
 mod tests {
     use super::*;
     use crate::model::alert::pine::PineAlertState;
+    use degenview_market_core::market::session::SessionMode;
 
     fn bars() -> Vec<Kline> {
         (0..5)
@@ -705,6 +718,46 @@ mod tests {
         let fired = host.run_active(1, "binance:BTCUSDT", "1h", &data, &applied, 18_030_000);
         assert_eq!(fired.len(), 1);
         assert_eq!(fired[0].1.message, "done");
+    }
+
+    /// Extended hours come a quarter hour late on a Basic Alpaca account: a one minute bar is long
+    /// past its close when it first arrives, and is live all the same.
+    #[test]
+    fn an_alert_on_late_extended_hours_candles_still_fires() {
+        const MINUTE: i64 = 60_000;
+        let source = "//@version=6\nindicator(\"S\")\nalert(\"hi\", alert.freq_all)";
+        let store = Store::open_in_memory().expect("open");
+        let mut alpaca = subscription(1, source);
+        // The key carries the hours the chart showed when the alert was armed.
+        alpaca.symbol_key = "alpaca:AAPL@extended".into();
+        alpaca.timeframe = "1m".into();
+        store.replace_pine_subscriptions(&[alpaca]).expect("write");
+        let mut host = PineSubscriptionHost::load(&store);
+        let applied = [instance(source)];
+        let run = ChartRun::default();
+        // Tuesday 24 November 2026, 07:00 New York.
+        let open = 1_795_608_000_000;
+        let mut data: Vec<Kline> = (0..5)
+            .map(|minute| Kline {
+                open_time: open + minute * MINUTE,
+                close_time: open + (minute + 1) * MINUTE - 1,
+                ..bars()[0].clone()
+            })
+            .collect();
+        let late = |data: &[Kline]| ChartFeed {
+            symbol_key: "alpaca:AAPL@extended".into(),
+            timeframe: "1m".into(),
+            ..feed(data, &run, &applied)
+        };
+        let arrived = open + 5 * MINUTE + 15 * MINUTE;
+        assert!(host.run_active_on(&late(&data), arrived).is_empty());
+        data.push(Kline {
+            open_time: open + 5 * MINUTE,
+            close_time: open + 6 * MINUTE - 1,
+            ..data[4].clone()
+        });
+        let fired = host.run_active_on(&late(&data), arrived + MINUTE);
+        assert!(!fired.is_empty());
     }
 
     #[test]
@@ -1094,9 +1147,15 @@ mod tests {
         let other_script = PineInstance::new(11, Some("another".into()), "T", SAYS_OLD);
         let mut other_market = chart(1, &[copy(10, SAYS_OLD)]);
         other_market.symbol_key = "binance:ETHUSDT".into();
+        let mut other_hours = chart(1, &[copy(10, SAYS_OLD)]);
+        other_hours.symbol_key = format!("{}@extended", other_hours.symbol_key);
         for (charts, block) in [
             (vec![], Some(RearmBlock::ChartNotOpen)),
             (vec![other_market], Some(RearmBlock::OtherMarket)),
+            (
+                vec![other_hours],
+                Some(RearmBlock::OtherSession(SessionMode::Regular)),
+            ),
             (
                 vec![chart(1, &[other_script])],
                 Some(RearmBlock::ScriptNotApplied),

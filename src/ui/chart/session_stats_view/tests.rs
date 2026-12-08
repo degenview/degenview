@@ -58,6 +58,7 @@ fn the_answer_is_worked_once_until_something_changes() {
         bars: &data,
         bar_ms: DAY_MS,
         hours: MarketHours::Continuous,
+        session: degenview_market_core::market::session::SessionMode::Regular,
         replay: false,
     };
     let mut state = StatsViewState {
@@ -107,6 +108,7 @@ fn the_panel_draws_every_question_and_the_states_without_an_answer() {
                 bars: &data,
                 bar_ms: DAY_MS,
                 hours: MarketHours::Continuous,
+                session: degenview_market_core::market::session::SessionMode::Regular,
                 replay: false,
             };
             assert_eq!(frame(&ctx, &mut state, Some(input)), None);
@@ -119,6 +121,7 @@ fn the_panel_draws_every_question_and_the_states_without_an_answer() {
         bars: &data,
         bar_ms: DAY_MS,
         hours: MarketHours::Continuous,
+        session: degenview_market_core::market::session::SessionMode::Regular,
         replay: false,
     };
     frame(&ctx, &mut state, Some(input));
@@ -153,6 +156,7 @@ fn typed_gap_limits_become_conditions() {
         bars: &data,
         bar_ms: DAY_MS,
         hours: MarketHours::Continuous,
+        session: degenview_market_core::market::session::SessionMode::Regular,
         replay: false,
     };
     frame(&ctx, &mut state, Some(input));
@@ -388,6 +392,7 @@ fn session_stats_gallery() {
                 bars: data,
                 bar_ms,
                 hours,
+                session: degenview_market_core::market::session::SessionMode::Regular,
                 replay: scene.few,
             };
             let mut last = None;
@@ -450,6 +455,7 @@ fn the_panel_draws_in_the_pseudo_locale() {
                 bars,
                 bar_ms,
                 hours: MarketHours::UsStock,
+                session: degenview_market_core::market::session::SessionMode::Regular,
                 replay: narrowed,
             };
             let mut last = None;
