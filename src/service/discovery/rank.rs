@@ -130,11 +130,12 @@ pub fn merge_ranked(groups: Vec<Vec<SearchResult>>, query: &str) -> Vec<SearchRe
 /// The sort key of one hit.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Key {
-    /// True for a token of anyone's, listed by a service that lists them all (a DEX's pools, an
-    /// aggregator's coins), while the query found an entry of a catalog of indices: such a token
+    /// True for a market of anyone's, listed by a service that lists them all (a DEX's pools, an
+    /// aggregator's coins) or deployed by whoever paid for it (a HIP-3 dex's markets on
+    /// Hyperliquid), while the query found an entry of a catalog of indices: such a market
     /// follows every other hit, whichever tier it is in and provider was asked first, so that it
     /// never stands between the index and the person who typed its name. The index is no better
-    /// placed than its own match is (its tier): only the tokens of anyone's give way.
+    /// placed than its own match is (its tier): only the markets of anyone's give way.
     behind_a_catalog_index: bool,
     tier: u8,
     /// False for a stock named exactly by the query, which leads its tier.
@@ -238,20 +239,23 @@ fn is_crypto_cap_ticker(result: &SearchResult, needle: &str) -> bool {
         .is_some_and(|cap| cap.is_ticker(needle))
 }
 
-/// Whether `result` is a token of anyone's: a pool a DEX lists or a coin an aggregator lists,
-/// whose ticker is whatever its issuer wrote.
+/// Whether `result` is a market of anyone's: a pool a DEX lists, a coin an aggregator lists, or a
+/// market of a dex someone deployed on Hyperliquid (HIP-3, `para:TOTAL2`). Its ticker is whatever
+/// its issuer or deployer wrote, so a name it shares with an index (or any other market) says
+/// nothing about it. Hyperliquid's own perpetuals and spot pairs (`BTC`, `PURR/USDC`) are an
+/// exchange's markets like any other.
 fn is_long_tail(result: &SearchResult) -> bool {
     matches!(
         result.source,
         DataSource::DexScreener | DataSource::CoinGecko
-    )
+    ) || result.source.is_builder_market(&result.full_symbol)
 }
 
 /// Whether `result` is an entry of a venue's fixed catalog of indices (Yahoo's stock indices, the
 /// crypto market caps) that a query for `needle` finds: by the one rule of the catalogs
 /// (`search_text::finds_entry`), the start of a ticker, of the name or of a later word of it. A
 /// catalog is a short list of what someone looks for, so a query that finds an entry means it
-/// more than a token of anyone's that merely carries the same word; the entry keeps the tier its
+/// more than a market of anyone's that merely carries the same word; the entry keeps the tier its
 /// own match earns (only an exact ticker is the market itself, tier 0).
 fn is_catalog_index_found(result: &SearchResult, needle: &str) -> bool {
     let symbol = &result.full_symbol;
@@ -494,6 +498,85 @@ mod tests {
             "eth",
         );
         assert_eq!(ranked[0].source, DataSource::CryptoCap);
+    }
+
+    /// A market of a dex someone deployed on Hyperliquid (HIP-3): `para:TOTAL2`, a perpetual.
+    fn builder(dex: &str, ticker: &str) -> SearchResult {
+        let id = format!("{dex}:{ticker}");
+        SearchResult::new(DataSource::Hyperliquid, id.clone(), id)
+    }
+
+    /// A perpetual of Hyperliquid's own dex: `BTC`.
+    fn hyperliquid(ticker: &str) -> SearchResult {
+        SearchResult::new(DataSource::Hyperliquid, ticker, ticker)
+    }
+
+    #[test]
+    fn a_builder_dexs_market_is_a_market_of_anyones_and_hyperliquids_own_is_not() {
+        assert!(is_long_tail(&builder("para", "TOTAL2")));
+        assert!(is_long_tail(&builder("xyz", "SP500")));
+        assert!(!is_long_tail(&hyperliquid("BTC")));
+        assert!(!is_long_tail(&SearchResult::new(
+            DataSource::Hyperliquid,
+            "PURR/USDC",
+            "PURR/USDC"
+        )));
+        assert!(!is_long_tail(&binance("BTC", "USDT")));
+        assert!(is_long_tail(&pool("TOTAL", "USDC")));
+    }
+
+    #[test]
+    fn a_builder_dexs_market_does_not_stand_between_a_market_cap_and_the_person_typing_its_name() {
+        let caps_asked = |query: &str| {
+            symbols_of(
+                vec![
+                    vec![builder("para", "TOTAL2")],
+                    caps_found(query),
+                    vec![pool("TOTAL", "USDC")],
+                ],
+                query,
+            )
+        };
+        // As the app asked them, the dex first: its market is behind every cap.
+        let ranked = caps_asked("total");
+        assert_eq!(ranked[..3], ["TOTAL", "TOTAL2", "TOTAL3"]);
+        assert!(
+            ranked[3..].contains(&"para:TOTAL2".to_owned()),
+            "{ranked:?}"
+        );
+        // `TOTAL2` is the cap's, first.
+        let ranked = caps_asked("total2");
+        assert_eq!(ranked[0], "TOTAL2");
+        let at = |id: &str| ranked.iter().position(|hit| hit == id).unwrap();
+        assert!(at("TOTAL2") < at("para:TOTAL2"), "{ranked:?}");
+    }
+
+    #[test]
+    fn hyperliquids_own_perpetual_keeps_its_place_before_an_index_that_names_its_coin() {
+        let order = symbols_of(
+            vec![
+                vec![binance("BTC", "USDT")],
+                vec![hyperliquid("BTC")],
+                caps_found("btc"),
+                vec![builder("xyz", "BTC")],
+            ],
+            "btc",
+        );
+        let at = |id: &str| order.iter().position(|hit| hit == id).unwrap();
+        assert!(at("BTC") < at("BTC.D"), "{order:?}");
+        assert!(at("BTCUSDT") < at("BTC.D"), "{order:?}");
+        assert!(at("BTC.D") < at("xyz:BTC"), "{order:?}");
+    }
+
+    #[test]
+    fn a_builder_market_keeps_its_tier_when_the_query_finds_no_catalog_index() {
+        // `xyz:SP500` for `xyz` finds no index: it is placed by its tier like any hit.
+        let order = symbols_of(
+            vec![vec![builder("xyz", "NVDA")], vec![binance("NVDA", "USDT")]],
+            "nvda",
+        );
+        // Both are tier 0: the order they were asked in, the builder market not demoted.
+        assert_eq!(order, ["xyz:NVDA", "NVDAUSDT"]);
     }
 
     fn symbols_of(hits: Vec<Vec<SearchResult>>, query: &str) -> Vec<String> {

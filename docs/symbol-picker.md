@@ -93,9 +93,12 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     as a stock named by its ticker does); any other match keeps the tier its own text earns, so typing a
     coin (`btc`, `eth`, `bt`) lists the coin's exchange pairs first, then the dominance of that coin,
     then the indices that only name it ("Excluding BTC"). What a catalog entry found does is move the
-    tokens of anyone's (DEXScreener pools, CoinGecko coins) behind every other hit
-    (`Key::behind_a_catalog_index`), whichever tier and provider order: a pool `DOMINANCE/USDC` or a coin
-    called `tether` does not stand before `BTC.D` or `USDT.D`. A DEX pool is no exchange's spot pair of
+    markets of anyone's (`rank::is_long_tail`: DEXScreener pools, CoinGecko coins, and the markets of a
+    HIP-3 dex someone deployed on Hyperliquid, `para:TOTAL2`; Hyperliquid's own perpetuals and spot pairs
+    are an exchange's) behind every other hit (`Key::behind_a_catalog_index`), whichever tier and provider
+    order: a pool `DOMINANCE/USDC` or a coin called `tether` does not stand before `BTC.D` or `USDT.D`, and
+    `TOTAL` lists TOTAL, TOTAL2 and TOTAL3 before `para:TOTAL2`. A query that finds no catalog entry leaves
+    them in their tier. A DEX pool is no exchange's spot pair of
     a coin (`coin_has_a_pair`), so it cannot put a coin's ticker before an index's or a share's.
     `Scope::includes` says which venues a tab asks, `Scope::shows` which of their hits it lists.
   - **Forex** lists Oanda's and Tiingo's currency pairs, metals and index CFDs and Yahoo's own list of
