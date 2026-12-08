@@ -58,7 +58,7 @@ impl KuCoin {
             Asked::List,
             Retry::Transient,
         )?;
-        // The names only help a search: without them the markets are still all there.
+        // The names only label the hits: without them the markets are still all there.
         let names = self
             .data(
                 &format!("{BASE_URL}/v3/currencies"),

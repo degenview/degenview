@@ -865,13 +865,14 @@ fn live_alpaca_follows_its_page_tokens() {
 #[ignore = "needs the network"]
 fn live_kucoin_serves_candles_pairs_history_and_prices() {
     use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market::venue::search::NamedAssets;
     use degenview_market_core::exchange::Market;
     let kucoin = &venues().kucoin;
     let source = DataSource::KuCoin;
     let hits = search(kucoin, "btc-usdt").expect("search");
     assert_eq!(hits[0].symbol, "BTC-USDT");
-    let named = search(kucoin, "bitcoin").expect("search by name");
-    assert!(named.iter().any(|hit| hit.symbol == "BTC-USDT"));
+    let names = kucoin.fetch_asset_names();
+    assert!(names.contains(&("BTC".to_owned(), "Bitcoin".to_owned())));
     let btc = symbol(source, "BTC-USDT");
     for native in source.natives() {
         let candles = kucoin
