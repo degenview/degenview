@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 2,
+    "text": {
+      "en": "You can close the Alpaca suggestion in symbol search, and it stays closed.",
+      "de": "Der Alpaca-Hinweis in der Symbolsuche lässt sich schließen und bleibt dann ausgeblendet.",
+      "es": "Puedes cerrar la sugerencia de Alpaca en la búsqueda de símbolos y no volverá a aparecer.",
+      "ru": "Подсказку про Alpaca в поиске инструментов можно закрыть, и она больше не появится.",
+      "zh": "现在可以关闭代码搜索中的 Alpaca 建议，关闭后不再显示。",
+      "hi": "सिंबल खोज में Alpaca वाला सुझाव अब बंद किया जा सकता है, और वह बंद ही रहता है।"
+    }
+  }
+]
