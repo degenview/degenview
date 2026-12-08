@@ -206,3 +206,18 @@ fn rows_wrapped_beside_what_describes_them_are_found() {
     assert_eq!(found.columns, ["date", "value"]);
     assert!(found.others.is_empty());
 }
+
+#[test]
+fn a_yes_or_no_is_shown_as_written() {
+    let found = found(
+        r#"[{"time":"2024-03-04","price":1,"maker":true},
+        {"time":"2024-03-05","price":2,"maker":false}]"#,
+    );
+    let maker = found
+        .columns
+        .iter()
+        .position(|name| name == "maker")
+        .unwrap();
+    assert_eq!(found.rows[0][maker], "true");
+    assert_eq!(found.rows[1][maker], "false");
+}

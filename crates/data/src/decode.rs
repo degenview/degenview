@@ -109,6 +109,7 @@ fn cell(value: &Value) -> Option<Cell<'_>> {
     match value {
         Value::String(text) => Some(Cell::Text(text)),
         Value::Number(number) => Some(Cell::Number(number)),
+        Value::Bool(flag) => Some(Cell::Text(if *flag { "true" } else { "false" })),
         _ => None,
     }
 }
