@@ -168,6 +168,7 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Kraken => "kraken",
         DataSource::Bybit => "bybit",
         DataSource::Bitget => "bitget",
+        DataSource::KuCoin => "kucoin",
         DataSource::Gate => "gateio",
         DataSource::Mexc => "mexc",
         DataSource::Bitvavo => "bitvavo",

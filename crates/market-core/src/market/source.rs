@@ -27,6 +27,7 @@ pub enum DataSource {
     Kraken,
     Bybit,
     Bitget,
+    KuCoin,
     Gate,
     Mexc,
     Bitvavo,
@@ -53,6 +54,7 @@ impl DataSource {
             Self::Kraken => "Kraken",
             Self::Bybit => "Bybit",
             Self::Bitget => "Bitget",
+            Self::KuCoin => "KuCoin",
             Self::Gate => "Gate.io",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "Bitvavo",
@@ -80,6 +82,7 @@ impl DataSource {
             Self::Kraken => "KRAKEN",
             Self::Bybit => "BYBIT",
             Self::Bitget => "BITGET",
+            Self::KuCoin => "KUCOIN",
             Self::Gate => "GATEIO",
             Self::Mexc => "MEXC",
             Self::Bitvavo => "BITVAVO",
@@ -99,13 +102,14 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 21] = [
+    pub const ALL: [DataSource; 22] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
         DataSource::Kraken,
         DataSource::Bybit,
         DataSource::Bitget,
+        DataSource::KuCoin,
         DataSource::Gate,
         DataSource::Mexc,
         DataSource::Bitvavo,
@@ -150,6 +154,7 @@ impl DataSource {
             | Self::Kraken
             | Self::Bybit
             | Self::Bitget
+            | Self::KuCoin
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
@@ -285,6 +290,7 @@ impl DataSource {
                 | Self::Kraken
                 | Self::Bybit
                 | Self::Bitget
+                | Self::KuCoin
                 | Self::Gate
                 | Self::Mexc
                 | Self::Bitvavo

@@ -494,6 +494,7 @@ mod tests {
             (DataSource::Kraken, None),
             (DataSource::Bybit, None),
             (DataSource::Bitget, None),
+            (DataSource::KuCoin, None),
             (DataSource::Gate, None),
             (DataSource::Mexc, None),
             (DataSource::Bitvavo, None),

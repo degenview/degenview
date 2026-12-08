@@ -9054,6 +9054,10 @@ msgstr ""
 msgid "Keywords"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
+msgstr ""
+
 #: src/ui/trade/venue_pill.rs
 msgid "LIVE"
 msgstr ""
@@ -22665,7 +22669,7 @@ msgstr ""
 msgid "{from} to {to}"
 msgstr ""
 
-#: src/ui/chart/card/logs_range.rs
+#: src/ui/chart/time_tag.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "{from} – {to}"
 msgstr ""

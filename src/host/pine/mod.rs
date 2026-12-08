@@ -530,6 +530,7 @@ fn source_for_slug(slug: &str) -> Option<DataSource> {
         "KRAKEN" => Some(DataSource::Kraken),
         "BYBIT" => Some(DataSource::Bybit),
         "BITGET" => Some(DataSource::Bitget),
+        "KUCOIN" => Some(DataSource::KuCoin),
         "GATEIO" => Some(DataSource::Gate),
         "MEXC" => Some(DataSource::Mexc),
         "BITVAVO" => Some(DataSource::Bitvavo),

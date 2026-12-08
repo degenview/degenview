@@ -2301,6 +2301,10 @@ msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Bitvavo-Märkte werden BASIS-QUOTE geschrieben, wie BTC-EUR"
 
 #: src/model/watchlist/text.rs
+msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
+msgstr "KuCoin-Märkte werden BASIS-QUOTE geschrieben, wie BTC-USDT"
+
+#: src/model/watchlist/text.rs
 msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
 msgstr "Hyperliquid-Märkte werden wie BTC, xyz:SP500 oder PURR/USDC geschrieben"
 

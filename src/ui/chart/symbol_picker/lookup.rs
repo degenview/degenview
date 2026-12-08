@@ -2,7 +2,7 @@
 //!
 //! `BINANCE:BTCUSDT` and `NASDAQ:AAPL` (the watchlist import's own format,
 //! [`degenview_market_core::market::venue`]) search the symbol on that venue alone, whatever the pull-down
-//! says. A prefix no provider serves (`KUCOIN:BTCUSDT`) is never dropped silently: the symbol is
+//! says. A prefix no provider serves (`POLONIEX:BTCUSDT`) is never dropped silently: the symbol is
 //! searched on every venue of the tab, and the list says the prefix was not understood.
 //!
 //! Except that a Hyperliquid builder's market is written `dex:TICKER` (`io:AAPL`), and its dexes
@@ -126,7 +126,7 @@ fn is_symbol(symbol: &str) -> bool {
     !symbol.is_empty() && !symbol.contains(char::is_whitespace)
 }
 
-/// A venue's name is one short word: letters and digits, like `KUCOIN` or `HKEX`.
+/// A venue's name is one short word: letters and digits, like `POLONIEX` or `HKEX`.
 fn looks_like_venue(prefix: &str) -> bool {
     (2..=MAX_PREFIX_CHARS).contains(&prefix.chars().count())
         && prefix
@@ -208,15 +208,15 @@ mod tests {
 
     #[test]
     fn a_venue_nothing_serves_is_named_and_searched_everywhere() {
-        for prefix in ["kucoin", "BITFINEX", "HKEX", "SSE", "CME"] {
+        for prefix in ["poloniex", "BITFINEX", "HKEX", "SSE", "CME"] {
             let lookup = of(&format!("{prefix}:BTCUSDT"), Scope::All);
             assert_eq!(lookup.unsupported, Some(prefix.to_uppercase()));
             assert_eq!(lookup.query, "BTCUSDT");
             assert_eq!(lookup.venue, None);
         }
         // A venue picked in the pull-down does not narrow it: Binance's BTCUSDT must still show.
-        let chosen = Lookup::of("KUCOIN:BTCUSDT", Scope::All, Some(DataSource::Coinbase));
-        assert_eq!(chosen.unsupported, Some("KUCOIN".to_owned()));
+        let chosen = Lookup::of("POLONIEX:BTCUSDT", Scope::All, Some(DataSource::Coinbase));
+        assert_eq!(chosen.unsupported, Some("POLONIEX".to_owned()));
         assert_eq!(chosen.venue, None);
         assert_eq!(chosen.searched(Scope::All).len(), Scope::All.venues().len());
         // CoinMarketCap has indices, not markets to search.
@@ -229,7 +229,7 @@ mod tests {
     #[test]
     fn a_colon_in_a_phrase_is_not_a_venue() {
         for text in [
-            "KUCOIN:",
+            "POLONIEX:",
             "Fed: rate cut",
             "a:b",
             "really long name:x",
@@ -245,8 +245,11 @@ mod tests {
     fn predictions_and_watchlists_read_only_a_prefix_they_know() {
         let fed = of("Fed: cut", Scope::Predictions);
         assert_eq!((fed.query.as_str(), fed.unsupported), ("Fed: cut", None));
-        let okx = of("KUCOIN:BTC", Scope::Watchlists);
-        assert_eq!((okx.query.as_str(), okx.unsupported), ("KUCOIN:BTC", None));
+        let okx = of("POLONIEX:BTC", Scope::Watchlists);
+        assert_eq!(
+            (okx.query.as_str(), okx.unsupported),
+            ("POLONIEX:BTC", None)
+        );
         let known = of("kalshi:fed", Scope::Predictions);
         assert_eq!(
             (known.query.as_str(), known.venue),
@@ -296,6 +299,7 @@ mod tests {
                 "Kraken",
                 "Bybit",
                 "Bitget",
+                "KuCoin",
                 "Gate.io",
                 "MEXC",
                 "Bitvavo",
