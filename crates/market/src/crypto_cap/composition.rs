@@ -138,9 +138,15 @@ impl CryptoCap {
     /// The factors that make the history TradingView's: those last measured at an instant, which
     /// is the newest snapshot the history has reached (kept, so every chart and the next launch
     /// have it). Measured here, when a snapshot newer than those last measured is waiting; with
-    /// none ever measured the newest snapshot is set against the newest reading, which is as far
-    /// off as the market moved between them.
-    pub(super) fn factors(&self, newest: &Composition) -> Factors {
+    /// none ever measured the newest snapshot is estimated against the readings nearest to it,
+    /// those of the five-minute window or the ones in hand (`readings`, which are what the open
+    /// candle joins), as far off as the market moved in between. With no reading at all there is
+    /// no estimate and the request fails: the whole market is never shown as TradingView's.
+    pub(super) fn factors(
+        &self,
+        newest: &Composition,
+        readings: &[Reading],
+    ) -> Result<Factors, ProviderError> {
         let stored = self
             .cache
             .get::<Factors>(NAMESPACE, FACTORS_KEY, Duration::ZERO)
@@ -150,8 +156,8 @@ impl CryptoCap {
             .into_iter()
             .filter(|snapshot| stored.is_none_or(|stored| snapshot.time_ms > stored.time_ms))
             .collect();
-        if stored.is_some() && waiting.is_empty() {
-            return stored.unwrap_or(Factors::NONE);
+        if let (Some(stored), true) = (stored, waiting.is_empty()) {
+            return Ok(stored);
         }
         let fine = self.fine_readings(self.clock.now_ms());
         if let Some(measured) = waiting
@@ -160,11 +166,25 @@ impl CryptoCap {
             .find_map(|snapshot| snapshot.pair(&fine))
         {
             self.cache.put(NAMESPACE, FACTORS_KEY, &measured);
-            return measured;
+            return Ok(measured);
         }
-        stored
-            .or_else(|| newest.pair_estimate(&fine))
-            .unwrap_or(Factors::NONE)
+        if let Some(stored) = stored {
+            return Ok(stored);
+        }
+        let gap = |readings: &[Reading]| {
+            readings
+                .iter()
+                .map(|reading| (reading.time_ms - newest.time_ms).abs())
+                .min()
+        };
+        let nearest = match (gap(&fine), gap(readings)) {
+            (Some(fine_gap), Some(gap)) if gap < fine_gap => readings,
+            (Some(_), _) => &fine,
+            (None, _) => readings,
+        };
+        newest
+            .pair_estimate(nearest)
+            .ok_or_else(|| ProviderError::new(DataSource::CryptoCap, ErrorKind::NoData))
     }
 
     /// `readings`, the whole market's, as TradingView counts it: made TradingView's by the
@@ -176,7 +196,7 @@ impl CryptoCap {
         composition: &Composition,
         readings: &[Reading],
     ) -> Result<Vec<Reading>, ProviderError> {
-        let factors = self.factors(composition);
+        let factors = self.factors(composition, readings)?;
         if !(factors.total.is_finite() && factors.total > 0.0) {
             return Err(ProviderError::new(DataSource::CryptoCap, ErrorKind::NoData));
         }

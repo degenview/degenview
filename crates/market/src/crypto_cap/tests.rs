@@ -47,7 +47,12 @@ fn venue(rig: &Rig) -> CryptoCap {
     cache.put(
         composition::NAMESPACE,
         composition::FACTORS_KEY,
-        &Factors::NONE,
+        &Factors {
+            time_ms: 0,
+            total: 1.0,
+            bitcoin: 1.0,
+            ether: 1.0,
+        },
     );
     bare_venue(rig)
 }
@@ -1446,6 +1451,44 @@ fn a_failed_listing_keeps_the_factors_last_measured_and_is_not_asked_again_for_f
     rig.clock.advance(Duration::from_secs(300));
     fetch_bare(&rig, "TOTAL", "5m", 12).unwrap();
     assert_eq!(listing_urls(&rig).len(), asked + 1);
+}
+
+#[test]
+fn with_the_five_minute_window_failing_a_cold_chart_of_days_is_estimated_from_its_own_readings() {
+    // The listing is read, no factor was ever measured and the five-minute window cannot be:
+    // the factors are estimated against the daily readings in hand, never taken as one.
+    let rig = Rig::new();
+    serve(&rig, Interval::Day1, NOW - 4 * 366 * DAY_MS, NOW);
+    let counted = 0.9 * total_at(NOW);
+    serve_listing(&rig, counted, 0.5, NOW - 30_000);
+    // A quarter is made of daily readings, and its open candle would close on a five-minute one.
+    let candles = fetch_bare(&rig, "TOTAL", "3M", 3).expect("an estimate, not an error");
+    // Every closed candle is the whole market made the counted share of its newest reading, and
+    // the newest figure is the listing's: no value is the whole market's own.
+    let daily = NOW - NOW.rem_euclid(DAY_MS) + DAILY_AT_MS;
+    let share = counted / total_at(daily);
+    assert!((share - 0.9).abs() < 1e-3, "{share}");
+    for candle in &candles[..candles.len() - 1] {
+        assert!(candle.close < 0.95 * total_at(NOW), "{}", candle.close);
+    }
+    assert!((candles.last().unwrap().close - counted).abs() < 1.0);
+    assert_eq!(kept_factors(&rig), None, "an estimate is not kept");
+}
+
+#[test]
+fn with_no_reading_to_estimate_against_the_factors_are_an_error_and_never_one() {
+    let rig = Rig::new();
+    serve_listing(&rig, 1.7e12, 0.5, NOW - 30_000);
+    let venue = bare_venue(&rig);
+    let composition = venue.composition().expect("a composition");
+    // The five-minute window is not served and there are no readings in hand.
+    let error = venue.counted(&composition, &[]).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::NoData);
+    assert_eq!(kept_factors(&rig), None);
+    // Nor is it a chart: the windows failing is the chart's error, with the listing read.
+    let rig = Rig::new();
+    serve_listing(&rig, 1.7e12, 0.5, NOW - 30_000);
+    assert!(fetch_bare(&rig, "TOTAL", "3M", 3).is_err());
 }
 
 #[test]

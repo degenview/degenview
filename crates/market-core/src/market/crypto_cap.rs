@@ -248,16 +248,6 @@ pub struct Factors {
     pub ether: f64,
 }
 
-impl Factors {
-    /// No change: the history as it is.
-    pub const NONE: Self = Self {
-        time_ms: 0,
-        total: 1.0,
-        bitcoin: 1.0,
-        ether: 1.0,
-    };
-}
-
 impl Reading {
     /// This reading of the whole market as TradingView counts it: `TOTAL = global × total`, the
     /// dominances × their factors, `TOTAL2 = TOTAL × (1 − BTC.D)` and `TOTAL3 = TOTAL × (1 − BTC.D
