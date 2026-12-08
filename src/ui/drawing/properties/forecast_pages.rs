@@ -5,7 +5,7 @@
 //! Every control here is one the drawing honours: nothing is offered that the painter or the
 //! arithmetic ignores.
 
-use super::rows::{Page, color_card, color_well, toggle_row, dash_card};
+use super::rows::{Page, color_card, color_well, dash_card, toggle_row};
 use super::{DrawingProperties, Icon, Id, Ui, card, number_field, picker_row};
 use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::chart::kind::PriceSource;
@@ -590,11 +590,7 @@ impl DrawingProperties {
             None,
             &mut options.value_area_color,
         );
-        dash_card(
-            ui,
-            tr!("Point of control style"),
-            &mut options.poc_dash,
-        );
+        dash_card(ui, tr!("Point of control style"), &mut options.poc_dash);
         dash_card(
             ui,
             tr!("Value area lines style"),
