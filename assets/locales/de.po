@@ -10555,8 +10555,8 @@ msgid "The query gives too many rows at once. Ask only for rows from {placeholde
 msgstr "Die Abfrage liefert zu viele Zeilen auf einmal. Fragen Sie nur Zeilen ab {placeholder} ab."
 
 #: src/ui/settings/data_sources/words.rs
-msgid "The query gives too many rows at once: order them oldest first."
-msgstr "Die Abfrage liefert zu viele Zeilen auf einmal: Sortieren Sie sie mit den ältesten zuerst."
+msgid "The query gives too many rows at once, and its times do not sort by date. Give them as numbers or ISO 8601 text."
+msgstr "Die Abfrage liefert zu viele Zeilen auf einmal, und ihre Zeiten lassen sich nicht nach Datum sortieren. Geben Sie sie als Zahlen oder ISO-8601-Text an."
 
 #: src/host/custom/mod.rs
 msgid "The query's rows cannot be read as data: {error}"
@@ -22422,8 +22422,8 @@ msgid "Other provider"
 msgstr "Anderer Anbieter"
 
 #: src/ui/settings/data_sources/sheet/database.rs
-msgid "With {placeholder} only what is new is asked for. Order the rows oldest first."
-msgstr "Mit {placeholder} wird nur Neues abgefragt. Sortieren Sie die Zeilen mit den ältesten zuerst."
+msgid "With {placeholder} only what is new is asked for."
+msgstr "Mit {placeholder} wird nur Neues abgefragt."
 
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."

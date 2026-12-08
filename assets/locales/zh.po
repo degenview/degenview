@@ -10519,8 +10519,8 @@ msgid "The query gives too many rows at once. Ask only for rows from {placeholde
 msgstr "查询一次返回的行过多。请只查询从 {placeholder} 起的行。"
 
 #: src/ui/settings/data_sources/words.rs
-msgid "The query gives too many rows at once: order them oldest first."
-msgstr "查询一次返回的行过多：请按时间从旧到新排序。"
+msgid "The query gives too many rows at once, and its times do not sort by date. Give them as numbers or ISO 8601 text."
+msgstr "查询一次返回的行过多，且其时间无法按日期排序。请以数字或 ISO 8601 文本形式返回时间。"
 
 #: src/host/custom/mod.rs
 msgid "The query's rows cannot be read as data: {error}"
@@ -22206,8 +22206,8 @@ msgid "Other provider"
 msgstr "其他数据源"
 
 #: src/ui/settings/data_sources/sheet/database.rs
-msgid "With {placeholder} only what is new is asked for. Order the rows oldest first."
-msgstr "使用 {placeholder} 时只查询新数据。请按时间从旧到新排序。"
+msgid "With {placeholder} only what is new is asked for."
+msgstr "使用 {placeholder} 时只查询新数据。"
 
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
 msgstr "没有 Alpaca 密钥时，美国股票会匹配到无需密钥的 Yahoo Finance。在设置中添加 Alpaca 密钥，即可改用 Alpaca 自己的数据源绘制图表。"

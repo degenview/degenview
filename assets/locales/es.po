@@ -10555,8 +10555,8 @@ msgid "The query gives too many rows at once. Ask only for rows from {placeholde
 msgstr "La consulta devuelve demasiadas filas de una vez. Pide solo las filas a partir de {placeholder}."
 
 #: src/ui/settings/data_sources/words.rs
-msgid "The query gives too many rows at once: order them oldest first."
-msgstr "La consulta devuelve demasiadas filas de una vez: ordénalas empezando por las más antiguas."
+msgid "The query gives too many rows at once, and its times do not sort by date. Give them as numbers or ISO 8601 text."
+msgstr "La consulta devuelve demasiadas filas de una vez y sus horas no se ordenan por fecha. Devuélvelas como números o como texto ISO 8601."
 
 #: src/host/custom/mod.rs
 msgid "The query's rows cannot be read as data: {error}"
@@ -22390,8 +22390,8 @@ msgid "Other provider"
 msgstr "Otro proveedor"
 
 #: src/ui/settings/data_sources/sheet/database.rs
-msgid "With {placeholder} only what is new is asked for. Order the rows oldest first."
-msgstr "Con {placeholder} solo se pide lo nuevo. Ordena las filas empezando por las más antiguas."
+msgid "With {placeholder} only what is new is asked for."
+msgstr "Con {placeholder} solo se pide lo nuevo."
 
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
 msgstr "Sin una clave de Alpaca, las acciones de EE. UU. se asocian con Yahoo Finance, que no necesita ninguna. Añade una clave de Alpaca en Ajustes para graficarlas con el feed propio de Alpaca."

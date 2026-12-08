@@ -203,7 +203,7 @@ A SQLite file or a PostgreSQL server, asked with one query of the user's own, ag
 - **What is new.** `{since}` is the newest time held. `>= {since}` misses nothing: rows read again
   are the same observations, not further ones.
 - **Size.** One run gives at most 100,000 rows or 64 MB and may take 30 seconds. A longer answer is
-  read in several runs, which needs `{since}` and rows ordered oldest first; otherwise it is
+  read in several runs, which needs `{since}` (the database is then asked for the rows sorted by the time column); otherwise it is
   refused, not cut short.
 - **Read only.** SQLite is opened read-only with an authorizer that allows reading and nothing
   else (`degenview_data_sqlite::query`). PostgreSQL gets one prepared statement in a

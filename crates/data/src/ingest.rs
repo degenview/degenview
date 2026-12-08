@@ -41,6 +41,8 @@ pub struct Report {
     pub unknown_symbols: BTreeSet<String>,
     pub first_event_ms: Option<i64>,
     pub last_event_ms: Option<i64>,
+    /// A row was older than one before it in the same document, whichever series they are of.
+    pub out_of_order: bool,
 }
 
 struct Route {
@@ -156,7 +158,7 @@ impl Ingest {
         decoder.push(bytes, |record| {
             let taken = take(routes, aliases, *by_symbol, report, &record, now_ms);
             trim_times(routes, *remembered);
-            widen(document, taken);
+            widen(document, &mut report.out_of_order, taken);
         })?;
         Ok(self.hand_over(BATCH, sink))
     }
@@ -194,7 +196,7 @@ impl Ingest {
         decoder.finish(|record| {
             let taken = take(routes, aliases, *by_symbol, report, &record, now_ms);
             trim_times(routes, *remembered);
-            widen(document, taken);
+            widen(document, &mut report.out_of_order, taken);
         })?;
         Ok(self.hand_over(1, sink))
     }
@@ -224,9 +226,10 @@ fn trim_times(routes: &mut [Route], remembered: usize) {
     }
 }
 
-fn widen(span: &mut Span, time: Option<i64>) {
+fn widen(span: &mut Span, out_of_order: &mut bool, time: Option<i64>) {
     if let Some(time) = time {
         let (first, last) = span.unwrap_or((time, time));
+        *out_of_order |= time < last;
         *span = Some((first.min(time), last.max(time)));
     }
 }
