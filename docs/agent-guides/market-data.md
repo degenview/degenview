@@ -457,7 +457,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   20:00 for the next day, so `Overnight` is after 20:00 and before 04:00 of a date that trades.
   The tape has nothing from the pause, so a symbol with no trade of this night there is priced from
   `bars?feed=boats` (Blue Ocean, hourly, asked once its first bar is 16 minutes old); a plan refused
-  that feed has the exchanges' night alone.
+  that feed has the exchanges' night alone, and a failed round never takes a price back to an
+  older trade.
   TradingView's night session is the same 20:00–04:00, tag `Overnight`, colour `#8e24aa` (read from
   its web app, 2026-12-07; its night change baseline is not seen). A night price moves from the newest bar before its trade date; whether the tape starts that
   date's bar at 20:00 is **not verified**, and where it does the previous close, and with it the
