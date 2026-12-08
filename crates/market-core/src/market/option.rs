@@ -53,17 +53,32 @@ impl OptionContract {
 
     /// `AAPL Dec 18 2026 200 Call`, in English as every market's name is.
     pub fn name(&self) -> String {
+        format!(
+            "{} {} {} {}",
+            self.root,
+            self.expiry_text(),
+            strike_text(self.strike()),
+            self.right.word()
+        )
+    }
+
+    /// `AAPL 200C`: the contract where there is only room for its stock, strike and right.
+    pub fn short_name(&self) -> String {
+        format!(
+            "{} {}{}",
+            self.root,
+            strike_text(self.strike()),
+            &self.right.word()[..1]
+        )
+    }
+
+    /// `Dec 18 2026`.
+    pub fn expiry_text(&self) -> String {
         const MONTHS: [&str; 12] = [
             "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
         ];
         let (year, month, day) = civil_from_days(self.expiry_day);
-        format!(
-            "{} {} {day} {year} {} {}",
-            self.root,
-            MONTHS[(month - 1) as usize],
-            strike_text(self.strike()),
-            self.right.word()
-        )
+        format!("{} {day} {year}", MONTHS[(month - 1) as usize])
     }
 }
 
@@ -127,6 +142,8 @@ mod tests {
         assert_eq!(call.name(), "AAPL Dec 18 2026 200 Call");
         let put = parse("spy270115p00452500").expect("a put");
         assert_eq!(put.name(), "SPY Jan 15 2027 452.5 Put");
+        assert_eq!(put.short_name(), "SPY 452.5P");
+        assert_eq!(put.expiry_text(), "Jan 15 2027");
         // A root of one letter and an adjusted one with a digit.
         assert_eq!(parse("F261218C00012000").expect("Ford").root, "F");
         assert_eq!(

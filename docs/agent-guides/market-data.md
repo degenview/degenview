@@ -322,6 +322,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   contracts of 100 that carry an expiration; the engine does not settle a position that has expired.
   A share class loses its separator in the root (`BRKB`), so such a chart does not reopen its
   chain. ETF options trade to 16:15, but bars past 16:00 are dropped by the stock session grid.
+  A watchlist row names a contract by stock, strike and right (`AAPL 200C`) over its expiry, since a
+  narrow row would cut the full name before the strike.
 - **Yahoo's contracts.** **Yahoo answers a contract's 5 to 60 minute candles with no row**, so everything intraday folds
   from 1 minute ones (`VenueSymbol::plan`, measured 2026-12-08), which reach back 30 days; days are
   Yahoo's own. Without a bid or an ask its implied volatility is a leftover and is not shown.
