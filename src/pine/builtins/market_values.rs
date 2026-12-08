@@ -58,11 +58,14 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
         "syminfo.timezone" => Some(RuntimeValue::String(
             MarketSessions::of(context.symbol).zone().to_owned(),
         )),
-        "syminfo.session" => crate::pine::builtins::constant(if is_extended(context.symbol) {
-            "session.extended"
-        } else {
-            "session.regular"
-        }),
+        // TradingView's own words (probed 2026-12-08): a 24 hour chart is neither of the two
+        // `session.*` constants. Its 23 hour chart ran no script then; named by analogy.
+        "syminfo.session" => match context.symbol.grid {
+            Grid::Us24h => Some(RuntimeValue::String("24h".to_owned())),
+            Grid::Us23h => Some(RuntimeValue::String("23h".to_owned())),
+            Grid::UsExtended => crate::pine::builtins::constant("session.extended"),
+            _ => crate::pine::builtins::constant("session.regular"),
+        },
         "syminfo.main_tickerid" => Some(RuntimeValue::String(context.symbol.ticker_id.clone())),
         // Neither crypto pairs nor stocks are futures contracts.
         "syminfo.current_contract" | "syminfo.expiration_date" => Some(RuntimeValue::Na),

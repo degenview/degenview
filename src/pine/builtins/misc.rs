@@ -12,6 +12,7 @@ use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::ast::Argument;
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session::SessionMode;
 
 /// `request.*` functions that return a series from a feed the app has no access to.
@@ -157,6 +158,13 @@ impl Session {
                 let prefix = text(self.arg_value(arguments, 0, Some("prefix"), context)?);
                 let ticker = text(self.arg_value(arguments, 1, Some("ticker"), context)?);
                 let session = session_of(self.arg_value(arguments, 2, Some("session"), context)?);
+                // Left out on an extended intraday chart, the chart's own hours are carried. Not
+                // so on a 24 hour chart, where TradingView gives the plain symbol (probed
+                // 2026-12-08).
+                let session = session.or_else(|| {
+                    (self.symbol.grid == Grid::UsExtended && self.bar_seconds < 86_400.0)
+                        .then_some(SessionMode::Extended)
+                });
                 let ticker = ticker.unwrap_or_default();
                 let symbol = match prefix.filter(|prefix| !prefix.is_empty()) {
                     Some(prefix) => format!("{prefix}:{ticker}"),

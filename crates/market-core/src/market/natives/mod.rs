@@ -390,6 +390,18 @@ impl DataSource {
         }
     }
 
+    /// How far behind the clock the candles of `symbol` over `session` may arrive: the market's own
+    /// delay, and for Alpaca's hours outside the regular session, which come from SIP and Blue
+    /// Ocean, the quarter hour a Basic account gets them late. The plan is not known here, and
+    /// whatever asks "has this bar closed?" must not call a bar finished before it has arrived.
+    /// Nothing on screen marks it as [`Self::data_delay`] is marked.
+    pub fn bars_delay(self, symbol: &str, session: SessionMode) -> Option<Duration> {
+        if self == Self::Alpaca && !session.is_regular() {
+            return Some(Duration::from_secs(15 * 60));
+        }
+        self.data_delay(symbol)
+    }
+
     /// The market time the data of `symbol` arriving at `now_ms` has reached: what "has this bar
     /// closed?" is asked of, since the last bar of a late market is still filling after the clock
     /// passes its close.

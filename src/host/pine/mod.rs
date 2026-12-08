@@ -384,7 +384,11 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
     fn data_delay_ms(&self, symbol: &str) -> i64 {
         let (plain, _) = ticker::split(symbol);
         resolve_symbol(plain)
-            .and_then(|market| market.source().data_delay(market.as_str()))
+            .and_then(|market| {
+                market
+                    .source()
+                    .bars_delay(market.as_str(), market.session())
+            })
             .map_or(0, |delay| delay.as_millis() as i64)
     }
 
@@ -486,7 +490,7 @@ fn settle_ms_of(symbol: &str) -> Option<i64> {
     let market = resolve_symbol(plain)?;
     let late = market
         .source()
-        .data_delay(market.as_str())
+        .bars_delay(market.as_str(), market.session())
         .map_or(0, |delay| delay.as_millis() as i64);
     Some(market.source().settle_delay_ms()? + late)
 }

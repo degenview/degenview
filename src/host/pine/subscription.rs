@@ -579,7 +579,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
         base_currency: None,
         grid: source.map_or(Grid::Utc, |source| source.session_grid(ticker, session)),
         data_delay_ms: source
-            .and_then(|source| source.data_delay(ticker))
+            .and_then(|source| source.bars_delay(ticker, session))
             .map_or(0, |delay| delay.as_millis() as i64),
         ..SymbolInfo::default()
     }
@@ -712,6 +712,48 @@ mod tests {
         let fired = host.run_active(1, "binance:BTCUSDT", "1h", &data, &applied, 18_030_000);
         assert_eq!(fired.len(), 1);
         assert_eq!(fired[0].1.message, "done");
+    }
+
+    /// Extended hours come a quarter hour late on a Basic Alpaca account: a one minute bar is long
+    /// past its close when it first arrives, and is live all the same.
+    #[test]
+    fn an_alert_on_late_extended_hours_candles_still_fires() {
+        const MINUTE: i64 = 60_000;
+        let source = "//@version=6\nindicator(\"S\")\nalert(\"hi\", alert.freq_all)";
+        let store = Store::open_in_memory().expect("open");
+        let mut alpaca = subscription(1, source);
+        alpaca.symbol_key = "alpaca:AAPL".into();
+        alpaca.timeframe = "1m".into();
+        store.replace_pine_subscriptions(&[alpaca]).expect("write");
+        let mut host = PineSubscriptionHost::load(&store);
+        let applied = [instance(source)];
+        let run = ChartRun {
+            session: SessionMode::Extended,
+            ..ChartRun::default()
+        };
+        // Tuesday 24 November 2026, 07:00 New York.
+        let open = 1_795_608_000_000;
+        let mut data: Vec<Kline> = (0..5)
+            .map(|minute| Kline {
+                open_time: open + minute * MINUTE,
+                close_time: open + (minute + 1) * MINUTE - 1,
+                ..bars()[0].clone()
+            })
+            .collect();
+        let late = |data: &[Kline]| ChartFeed {
+            symbol_key: "alpaca:AAPL".into(),
+            timeframe: "1m".into(),
+            ..feed(data, &run, &applied)
+        };
+        let arrived = open + 5 * MINUTE + 15 * MINUTE;
+        assert!(host.run_active_on(&late(&data), arrived).is_empty());
+        data.push(Kline {
+            open_time: open + 5 * MINUTE,
+            close_time: open + 6 * MINUTE - 1,
+            ..data[4].clone()
+        });
+        let fired = host.run_active_on(&late(&data), arrived + MINUTE);
+        assert!(!fired.is_empty());
     }
 
     #[test]

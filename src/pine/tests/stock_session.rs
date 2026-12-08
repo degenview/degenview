@@ -364,7 +364,10 @@ fn the_ticker_functions_set_and_clear_the_session() {
     assert!(holds(
         r#"ticker.new("NASDAQ", "AAPL", session.extended) == syminfo.tickerid"#
     ));
-    assert!(holds(r#"ticker.new("NASDAQ", "AAPL") == "NASDAQ:AAPL""#));
+    assert!(holds(r#"ticker.new("NASDAQ", "AAPL") == syminfo.tickerid"#));
+    assert!(holds(
+        r#"ticker.new("NASDAQ", "AAPL", session.regular) == "NASDAQ:AAPL""#
+    ));
     assert!(holds(
         r#"ticker.modify(syminfo.tickerid, session.regular) == "NASDAQ:AAPL""#
     ));
@@ -381,4 +384,57 @@ fn the_ticker_functions_set_and_clear_the_session() {
     assert!(holds(
         r#"ticker.modify(ticker.heikinashi("NASDAQ:AAPL"), session.extended) == "NASDAQ:AAPL@extended@heikinashi""#
     ));
+}
+
+/// A regular day's candle, whose high is not one of the extended chart's.
+struct Daily;
+
+impl SecurityDataProvider for Daily {
+    fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
+        (key.interval == 86_400.0 && key.symbol == "NASDAQ:AAPL").then(|| {
+            vec![Kline {
+                high: 7.0,
+                ..candle(open(0), 390 * MINUTE)
+            }]
+        })
+    }
+
+    fn grid(&self, _: &str) -> Grid {
+        Grid::UsEquities
+    }
+}
+
+/// A pre market spike on an extended chart is not the day's high.
+#[test]
+fn a_day_asked_of_an_extended_chart_is_the_regular_sessions() {
+    let mut bars = extended_day();
+    bars[1].high = 99.0;
+    let source = "//@version=6\nindicator(\"T\")\n\
+        plot(request.security(syminfo.tickerid, \"D\", high, lookahead = barmerge.lookahead_on))";
+    let read = plotted(
+        extended_stock(),
+        source,
+        &bars,
+        3_600.0,
+        Some(Box::new(Daily)),
+    );
+    assert_eq!(read.last(), Some(&Some(7.0)));
+    assert!(!read.contains(&Some(99.0)));
+}
+
+/// The three words `syminfo.session` reads outside the regular session.
+#[test]
+fn a_24_hour_chart_is_neither_regular_nor_extended() {
+    for (grid, word) in [(Grid::Us24h, "24h"), (Grid::Us23h, "23h")] {
+        let symbol = SymbolInfo {
+            grid,
+            ..extended_stock()
+        };
+        let source = format!(
+            "//@version=6\nindicator(\"T\")\nplot(syminfo.session == \"{word}\" and \
+             ticker.new(\"NASDAQ\", \"AAPL\") == \"NASDAQ:AAPL\" ? 1 : na)"
+        );
+        let read = plotted(symbol, &source, &extended_day()[..1], 3_600.0, None);
+        assert_eq!(indices(&read), [0], "{word}");
+    }
 }

@@ -58,7 +58,7 @@ pub(super) fn symbol_info(
         chart: chart_type.kind(),
         grid: source.session_grid(symbol, session),
         data_delay_ms: source
-            .data_delay(symbol)
+            .bars_delay(symbol, session)
             .map_or(0, |delay| delay.as_millis() as i64),
     }
 }

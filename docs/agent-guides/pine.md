@@ -545,17 +545,21 @@
     Ordinary `ta.*` still pushes history per loop iteration (audit items 20/21).
 
 - `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is;
-  read on TradingView 2026-12-04. `syminfo.session` is `"extended"` on a stock chart showing
-  extended, 24 hour or 23 hour candles (`SymbolInfo::grid`), whose `syminfo.tickerid` carries the
+  read on TradingView 2026-12-04. On a stock chart (`SymbolInfo::grid`) `syminfo.session` is
+  `"extended"`, `"24h"` or `"23h"` for those candles (probed 2026-12-08 on `AAPL`; TradingView's 23
+  hour chart ran no script, so `"23h"` is by analogy), and `syminfo.tickerid` carries the
   session (`ALPACA:AAPL@extended`, `model::chart::session_choice`), so
   `request.security(syminfo.tickerid, …)` reads the chart's hours and a plain symbol the regular
-  ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped. A
-  request of a day or more is always the regular session's candles.
+  ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped.
+  `ticker.new` without a session takes an extended intraday chart's, and no other. A request of a
+  day or more is always the regular session's candles, the chart's own symbol included
+  (`security_call::regular_hours`).
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
   UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
   `session::is_early_close`, regular to 13:00 and post- to 17:00). On a regular chart
-  `isfirstbar`/`islastbar` equal their `_regular` forms, on an extended one they mark the ends of
-  the day shown (inferred, not measured); a bar of a day or more
+  `isfirstbar`/`islastbar` equal their `_regular` forms, on an extended or 24 hour one they mark the
+  ends of the day shown (probed 2026-12-08: night bars are none of `ismarket`, `ispremarket`,
+  `ispostmarket`, and the 09:00 hourly bar is still pre market); a bar of a day or more
   is a whole session (`ismarket` true, pre/post false). First/last bar from the neighbouring bar's
   open time (`histories["time"]`), stateless. Known gap: `hour`, `dayofweek`, `time(..., session)` and
   other calendar parts default to UTC, not the exchange zone, so stocks differ from TradingView;
