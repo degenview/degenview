@@ -316,7 +316,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - **Yahoo option contracts are ordinary Yahoo markets** named by their OCC symbol
   (`AAPL261218C00200000`). `degenview_market_core::market::option` is the one reader of that spelling
   (`DataSource::option`). A contract is not a share: no pre or post market, fundamentals or
-  portfolio; `syminfo.type` is `option`, prices are in cents, the logo is the underlying's
+  portfolio; `syminfo.type` is `option` (New York's regular hours), volume counts contracts, prices are in cents, the logo is the underlying's
   (`multiple_of`) and quotes are taken as 15 minutes late (not measured). Paper trading counts whole
   contracts of 100 that carry an expiration; the engine does not settle a position that has expired.
   **Yahoo answers a contract's 5 to 60 minute candles with no row**, so everything intraday folds

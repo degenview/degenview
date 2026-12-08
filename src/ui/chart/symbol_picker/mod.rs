@@ -814,6 +814,11 @@ impl SymbolPicker {
         if self.scope == scope {
             return;
         }
+        // A chain, and the strikes its box narrows it by, stay on their tab.
+        if self.in_chain() {
+            self.options.close();
+            self.query.clear();
+        }
         self.scope = scope;
         // A venue of another scope no longer applies, nor do ticks made in another list.
         if self.venue.is_some_and(|venue| !scope.includes(venue)) {

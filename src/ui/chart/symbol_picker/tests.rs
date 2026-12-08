@@ -675,6 +675,16 @@ fn a_letter_in_a_chain_searches_for_another_stock() {
 }
 
 #[test]
+fn another_tab_does_not_inherit_a_chains_strike_filter() {
+    let mut rig = apple_chain();
+    rig.type_text("19");
+    rig.picker.set_scope(Scope::All);
+    assert_eq!(rig.picker.query(), "");
+    rig.picker.set_scope(Scope::Options);
+    assert_eq!(rig.picker.options.underlying(), None);
+}
+
+#[test]
 fn a_chart_of_an_option_opens_its_chain_at_its_strike() {
     let mut rig = Rig::new(1100.0, "AAPL261218P00210000");
     assert_eq!(rig.picker.scope, Scope::Options);

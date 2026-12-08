@@ -91,7 +91,7 @@ fn parse(
                 previous_day_price: number(symbol, entry.get("regularMarketPreviousClose"))
                     .filter(|close| *close > 0.0),
                 volume_24h: volume,
-                volume_kind: volume.map(|_| VolumeKind::Shares),
+                volume_kind: volume.map(|_| volume_kind(symbol)),
                 timestamp_ms: seconds(entry.get("regularMarketTime")),
                 // Only a stock has a pre and post market.
                 extended: (DataSource::Yahoo.is_stock(symbol) && !session::is_trading(now_ms))
@@ -146,9 +146,26 @@ fn extended_quote(symbol: &str, entry: &Value, regular_close: f64) -> Option<Ext
     })
 }
 
+/// What the volume of `symbol` counts.
+fn volume_kind(symbol: &str) -> VolumeKind {
+    let yahoo = DataSource::Yahoo;
+    if yahoo.contract(symbol).is_some() || yahoo.option(symbol).is_some() {
+        VolumeKind::Contracts
+    } else {
+        VolumeKind::Shares
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_future_and_an_option_trade_in_contracts() {
+        assert_eq!(volume_kind("AAPL"), VolumeKind::Shares);
+        assert_eq!(volume_kind("GC=F"), VolumeKind::Contracts);
+        assert_eq!(volume_kind("AAPL261218C00200000"), VolumeKind::Contracts);
+    }
     use crate::ports::fakes::Rig;
     use crate::yahoo::tests::{QUOTES_AFTER_HOURS, venue};
 

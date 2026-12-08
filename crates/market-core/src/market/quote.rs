@@ -6,6 +6,8 @@ use crate::market::session;
 pub enum VolumeKind {
     QuoteCurrency,
     Shares,
+    /// Futures or option contracts.
+    Contracts,
     Base,
 }
 
