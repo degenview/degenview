@@ -250,15 +250,16 @@ impl TrendLoader {
 }
 
 /// The newest closes of a custom series. It comes at its own pace, from ticks to a figure a
-/// quarter, so what is drawn is its newest values however far apart, not the last day: by day, else
-/// within the one day it has, else by the longer candles it is made of.
+/// quarter, so what is drawn is its newest values however far apart, not the last day. A bar with
+/// no value does not exist, so the shortest candle the series has gives exactly that: values far
+/// apart are each a bar, and a busy feed shows its last day.
 fn newest_of_a_series(
     fetch: impl Fn(Timeframe, u32) -> Result<Vec<Kline>, ProviderError>,
 ) -> Result<Vec<f32>, ProviderError> {
     let mut last = Ok(Vec::new());
     for timeframe in [
-        Timeframe::DAY_1,
         DAY_CANDLE,
+        Timeframe::DAY_1,
         Timeframe::WEEK_1,
         Timeframe::MONTH_1,
     ] {
@@ -424,14 +425,14 @@ mod tests {
             }
         };
         assert_eq!(newest_of_a_series(monthly).unwrap(), [1.0, 2.0]);
-        // A day of ticks is one daily bar: drawn within the day.
-        let today = |timeframe: Timeframe, _| {
+        // Ticks over two days are two daily bars but many short ones: the short ones are drawn.
+        let ticks = |timeframe: Timeframe, _| {
             Ok(if timeframe == Timeframe::DAY_1 {
-                vec![bar(3.0)]
-            } else {
                 vec![bar(1.0), bar(3.0)]
+            } else {
+                vec![bar(1.0), bar(2.0), bar(3.0)]
             })
         };
-        assert_eq!(newest_of_a_series(today).unwrap(), [1.0, 3.0]);
+        assert_eq!(newest_of_a_series(ticks).unwrap(), [1.0, 2.0, 3.0]);
     }
 }
