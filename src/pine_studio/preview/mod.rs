@@ -38,7 +38,7 @@ const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 
 const CANDLE_LIMIT: u32 = 500;
 
-/// A market the preview can chart: crypto and stock sources only.
+/// A market the preview can chart: a crypto or stock one, or a series of the user's own.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct PreviewMarket {
     /// The symbol as the chart takes it (a search result's `full_symbol`).
@@ -54,8 +54,8 @@ impl PreviewMarket {
         }
     }
 
-    /// Exchanges, aggregators, DEX pairs and stocks; not prediction markets (no candles a
-    /// script runs on) or the CoinMarketCap indices.
+    /// Exchanges, aggregators, DEX pairs, stocks and the user's own series; not prediction
+    /// markets (no candles a script runs on) or the CoinMarketCap indices.
     pub fn is_supported(source: DataSource) -> bool {
         matches!(
             source,
@@ -74,6 +74,7 @@ impl PreviewMarket {
                 | DataSource::DexScreener
                 | DataSource::Alpaca
                 | DataSource::Yahoo
+                | DataSource::Custom
         )
     }
 

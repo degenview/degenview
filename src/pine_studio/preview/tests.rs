@@ -94,6 +94,7 @@ fn defaults_and_support() {
     assert_eq!(preview.market, PreviewMarket::default_market());
     assert_eq!(preview.timeframe, Timeframe::DAY_1);
     assert!(PreviewMarket::is_supported(DataSource::Alpaca));
+    assert!(PreviewMarket::is_supported(DataSource::Custom));
     assert!(!PreviewMarket::is_supported(DataSource::Polymarket));
     assert!(!PreviewMarket::is_supported(DataSource::CoinMarketCap));
 }

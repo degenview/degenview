@@ -1,11 +1,12 @@
 //! The market picker under the toolbar's market button: crypto and stock search, recent
-//! markets, and the rows they are listed in.
+//! markets, the user's own series, and the rows they are listed in.
 
 use super::{PreviewMarket, PreviewState};
 use crate::i18n::tr;
 use crate::service::keychain::api_keys::alpaca_configured;
 use crate::service::work_queue::{self, PendingAll};
 use crate::service::{self};
+use crate::ui::chart::symbol_picker;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::{
@@ -44,12 +45,29 @@ const CRYPTO_SOURCES: [DataSource; 13] = [
 enum AssetType {
     Crypto,
     Stock,
+    /// The user's own series. They are known here, so the tab lists them all and searches them
+    /// as one types.
+    Own,
+}
+
+impl AssetType {
+    /// The tab a market is found under.
+    fn of(source: DataSource) -> Self {
+        match source {
+            DataSource::Custom => Self::Own,
+            source if source.trades_us_session() => Self::Stock,
+            _ => Self::Crypto,
+        }
+    }
 }
 
 pub(super) struct Picker {
     asset: AssetType,
     crypto_text: String,
     stock_text: String,
+    own_text: String,
+    /// Whether the user has series of their own, which is what gives them a tab.
+    has_own: bool,
     last_edit: Option<Instant>,
     results: Vec<SearchResult>,
     /// The search under way, one job per provider; a newer query replaces it.
@@ -62,14 +80,13 @@ pub(super) struct Picker {
 impl Picker {
     fn new(current: &PreviewMarket) -> Self {
         Self {
-            asset: if current.source.trades_us_session() {
-                AssetType::Stock
-            } else {
-                AssetType::Crypto
-            },
+            asset: AssetType::of(current.source),
             crypto_text: String::new(),
             stock_text: String::new(),
-            last_edit: None,
+            own_text: String::new(),
+            has_own: !symbol_picker::search::own_series().is_empty(),
+            // The user's own tab fills itself before anything is typed.
+            last_edit: Some(Instant::now()),
             results: Vec::new(),
             search: None,
             needs_focus: true,
@@ -81,6 +98,7 @@ impl Picker {
         match self.asset {
             AssetType::Crypto => &mut self.crypto_text,
             AssetType::Stock => &mut self.stock_text,
+            AssetType::Own => &mut self.own_text,
         }
     }
 }
@@ -152,7 +170,7 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     ui.spacing_mut().item_spacing.y = 10.0;
 
     // The same icon tab bar the alert centre and chart settings use.
-    let tabs = [
+    let mut tabs = vec![
         kit::TabItem {
             value: AssetType::Crypto,
             title: tr!("Crypto"),
@@ -166,6 +184,14 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
             count: 0,
         },
     ];
+    if picker.has_own || picker.asset == AssetType::Own {
+        tabs.push(kit::TabItem {
+            value: AssetType::Own,
+            title: tr!("Your data"),
+            icon: Icon::DocText,
+            count: 0,
+        });
+    }
     let before = picker.asset;
     kit::tab_bar(
         ui,
@@ -183,13 +209,15 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     let recents: Vec<PreviewMarket> = preview
         .recents
         .iter()
-        .filter(|m| m.source.trades_us_session() == (picker.asset == AssetType::Stock))
+        .filter(|m| AssetType::of(m.source) == picker.asset)
         // An Alpaca market needs its keys; a Yahoo one does not.
         .filter(|m| m.source != DataSource::Alpaca || alpaca_configured())
         .cloned()
         .collect();
-    let query_empty = picker.text().trim().is_empty();
-    let rows = if query_empty {
+    // Before anything is typed a market tab offers the recent ones; one's own series are all
+    // listed instead.
+    let browsing = picker.asset != AssetType::Own && picker.text().trim().is_empty();
+    let rows = if browsing {
         recents.len()
     } else {
         picker.results.len()
@@ -217,6 +245,7 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
     let placeholder = match picker.asset {
         AssetType::Crypto => tr!("Search coins and tokens, e.g. BTC, ETH, PEPE"),
         AssetType::Stock => tr!("Search US stocks and ETFs, e.g. AAPL, Tesla"),
+        AssetType::Own => tr!("Search symbol…"),
     };
     let field_id = Id::unique("script-preview-search");
     let searching = picker.search.is_some();
@@ -281,14 +310,14 @@ fn picker_ui(ui: &mut Ui, preview: &mut PreviewState) -> Option<PreviewMarket> {
             ui.set_min_height(BODY_HEIGHT);
             ui.spacing_mut().item_spacing.y = 0.0;
             let rows_width = ui.available_width();
-            if query_empty && recents.is_empty() {
+            if browsing && recents.is_empty() {
                 body_message(
                     ui,
                     Icon::Magnifier,
                     tr!("Search markets"),
                     tr!("Find a symbol to run this script on."),
                 );
-            } else if query_empty {
+            } else if browsing {
                 section_header(ui, tr!("Recent"), None);
                 for (index, market) in recents.iter().enumerate() {
                     let response = recent_row(ui, market, &preview.market, index == picker.cursor);
@@ -490,6 +519,14 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
     let Some(at) = picker.last_edit else {
         return;
     };
+    if picker.asset == AssetType::Own {
+        picker.last_edit = None;
+        picker.search = None;
+        let query = picker.text().trim().to_owned();
+        picker.results = symbol_picker::search::own_matching(&query);
+        picker.cursor = 0;
+        return;
+    }
     if at.elapsed() < SEARCH_DELAY {
         ctx.request_repaint_after(SEARCH_DELAY);
         return;
@@ -506,6 +543,7 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
         AssetType::Crypto => CRYPTO_SOURCES.to_vec(),
         AssetType::Stock if alpaca_configured() => vec![DataSource::Alpaca, DataSource::Yahoo],
         AssetType::Stock => vec![DataSource::Yahoo],
+        AssetType::Own => return,
     };
     let searches = sources.into_iter().map(|source| {
         let query = query.clone();
@@ -515,4 +553,38 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
         })
     });
     picker.search = Some(PendingAll::new(searches));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use degenview_data_core::{DataKind, SymbolCode, SymbolDefinition};
+
+    #[test]
+    fn a_series_of_ones_own_is_offered_before_anything_is_typed_and_found_as_one_types() {
+        let code = SymbolCode::parse("PINE_PICK").unwrap();
+        crate::service::custom::add_for_test(SymbolDefinition::new(code, "test", DataKind::Ticks));
+        let current = PreviewMarket {
+            ticker: "PINE_PICK".to_owned(),
+            source: DataSource::Custom,
+        };
+        let ctx = egui::Context::default();
+        let mut picker = Picker::new(&current);
+        assert!(picker.has_own);
+        assert_eq!(picker.asset, AssetType::Own);
+        let listed = |picker: &Picker| {
+            picker
+                .results
+                .iter()
+                .any(|hit| hit.full_symbol == "PINE_PICK")
+        };
+
+        drive_search(&mut picker, &ctx);
+        assert!(listed(&picker));
+
+        picker.own_text = "no such series".to_owned();
+        picker.last_edit = Some(Instant::now());
+        drive_search(&mut picker, &ctx);
+        assert!(picker.results.is_empty());
+    }
 }

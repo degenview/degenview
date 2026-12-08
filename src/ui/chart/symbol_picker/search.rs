@@ -247,9 +247,14 @@ pub fn yahoo_contracts() -> Vec<SearchResult> {
 
 /// Every series of the user's own: what the filter on them lists before anything is typed.
 pub fn own_series() -> Vec<SearchResult> {
+    own_matching("")
+}
+
+/// The user's own series that `query` names: they are known here, so there is nothing to wait for.
+pub fn own_matching(query: &str) -> Vec<SearchResult> {
     service::for_source(DataSource::Custom)
         .search()
-        .known_tickers("")
+        .known_tickers(query)
         .hits
 }
 
