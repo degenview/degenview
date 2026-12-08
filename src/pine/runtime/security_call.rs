@@ -18,6 +18,8 @@ use super::state::{LoggedBar, RuntimeState, SecuritySite};
 use super::support::{ChartSpan, MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
 use super::types::{BarFlags, RuntimeContext};
 use super::value::{RefKind, RuntimeValue};
+use crate::model::chart::session_choice;
+use crate::model::chart::synthetic::ticker;
 use crate::pine::builtins::array;
 use crate::pine::logs::LogRequest;
 use crate::pine::syntax::ast::{Argument, Expression, Statement};
@@ -545,6 +547,16 @@ impl Session {
     }
 }
 
+/// `symbol` over the regular session, with whatever chart construction it carries.
+fn regular_hours(symbol: &str) -> String {
+    let (plain, construction) = ticker::split(symbol);
+    let plain = session_choice::split(plain).0;
+    match construction {
+        Some(construction) => ticker::encode(plain, &construction),
+        None => plain.to_owned(),
+    }
+}
+
 impl Session {
     /// The chart bar `bar` that a request now runs for.
     fn chart_bar(&self, bar: &Kline, flags: &BarFlags) -> ChartBar {
@@ -642,13 +654,6 @@ impl Session {
         } else {
             symbol_name
         };
-        let is_chart_symbol = self.is_chart_series(&symbol_name);
-        if !is_chart_symbol && self.security_data.is_none() {
-            if ignore_symbol {
-                return Ok(None);
-            }
-            return Err(self.unserved_symbol(&symbol_name, range));
-        }
         let interval = match self.security_interval(values.get("timeframe"), range) {
             Ok(interval) => interval,
             Err(error) => {
@@ -658,6 +663,20 @@ impl Session {
                 return Err(error);
             }
         };
+        // A day or more is the regular session's candles whatever hours the ticker shows, as on
+        // TradingView (probed 2026-12-08): the chart's extended bars are not folded into it.
+        let symbol_name = if interval >= 86_400.0 {
+            regular_hours(&symbol_name)
+        } else {
+            symbol_name
+        };
+        let is_chart_symbol = self.is_chart_series(&symbol_name);
+        if !is_chart_symbol && self.security_data.is_none() {
+            if ignore_symbol {
+                return Ok(None);
+            }
+            return Err(self.unserved_symbol(&symbol_name, range));
+        }
         // Chart bars that straddle the requested candle's boundaries cannot be folded into it: the
         // candle comes from the data source, as another symbol's does.
         let straddles = is_chart_symbol
