@@ -52,6 +52,7 @@ mod text;
 mod ticker_icon;
 pub mod time_text;
 pub mod timeframe_picker;
+pub mod window_text;
 
 pub use autosave::Autosave;
 pub use button::{

@@ -3,12 +3,12 @@
     "kind": "fixed",
     "rank": 3,
     "text": {
-      "en": "With the symbol picker or the same dialog open in two windows, the list in one window no longer stops scrolling before its end.",
-      "de": "Ist die Symbolauswahl oder derselbe Dialog in zwei Fenstern geöffnet, endet das Scrollen der Liste in einem Fenster nicht mehr vor ihrem Ende.",
-      "es": "Con el selector de símbolos o el mismo diálogo abierto en dos ventanas, la lista de una ventana ya no deja de desplazarse antes de llegar al final.",
-      "hi": "जब सिंबल पिकर या एक ही डायलॉग दो विंडो में खुला हो, तो अब एक विंडो की सूची अंत से पहले स्क्रॉल होना बंद नहीं करती।",
-      "ru": "Если выбор символа или одно и то же диалоговое окно открыто в двух окнах, список в одном из них больше не перестаёт прокручиваться, не дойдя до конца.",
-      "zh": "当代码选择器或同一对话框在两个窗口中同时打开时，其中一个窗口的列表不再出现滚动不到底部的问题。"
+      "en": "With the symbol picker or the same dialog open in two windows, the list in one window no longer stops scrolling before its end, and what you type there no longer comes out backwards.",
+      "de": "Ist die Symbolauswahl oder derselbe Dialog in zwei Fenstern geöffnet, endet das Scrollen der Liste in einem Fenster nicht mehr vor ihrem Ende, und dort getippter Text erscheint nicht mehr rückwärts.",
+      "es": "Con el selector de símbolos o el mismo diálogo abierto en dos ventanas, la lista de una ventana ya no deja de desplazarse antes de llegar al final, y lo que escribes allí ya no aparece al revés.",
+      "hi": "जब सिंबल पिकर या एक ही डायलॉग दो विंडो में खुला हो, तो अब एक विंडो की सूची अंत से पहले स्क्रॉल होना बंद नहीं करती, और वहाँ टाइप किया गया टेक्स्ट अब उल्टा नहीं लिखा जाता।",
+      "ru": "Если выбор символа или одно и то же диалоговое окно открыто в двух окнах, список в одном из них больше не перестаёт прокручиваться, не дойдя до конца, а набираемый там текст больше не появляется задом наперёд.",
+      "zh": "当代码选择器或同一对话框在两个窗口中同时打开时，其中一个窗口的列表不再出现滚动不到底部的问题，在其中输入的文字也不再倒序显示。"
     }
   }
 ]
