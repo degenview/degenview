@@ -168,11 +168,14 @@ are tested without a network and hold for any host.
 - **Often.** When the app starts and every "Check every" seconds after (5 at least). Failures double
   the wait up to 15 minutes; `429` waits as `Retry-After` says; a refused sign-in is not tried again
   until the source is saved or "Read now" is pressed.
-- **Checkpoint.** `Pull::complete_up_to` says up to where nothing is missing, and each series keeps
-  it (`ObservationStore::checkpoint`). Time windows advance it one by one; pages that run oldest
-  first from the second on; anything else only when the pull ends well. So a failure halfway
-  through newest-first pages is asked for again instead of leaving a gap. It does not move while
-  rows are refused.
+- **Checkpoint.** `Pull::complete_up_to` says up to where nothing is missing
+  (`ObservationStore::checkpoint`). A time window long past advances it even when empty, a recent
+  one only as far as rows were seen, so what is published late is asked for again (`LATE_MS`, two
+  days). Pages that run oldest first advance it from the second on; anything else only when the pull
+  ends well, so a failure halfway through newest-first pages leaves no gap. A series behind the
+  others of its source keeps its own, up to `LATE_MS` or three of its candles or update intervals,
+  and `{since}` is the oldest. Refused rows hold it back until a read brings nothing new
+  (`web::may_move_on`): a server may put them right, and one that does not cannot stall the source.
 - **What is not seen.** A later pull asks from there on, so a server that corrects older rows
   is only believed after "Clear data". A feed of "the latest N trades" without trade ids can number
   trades of one millisecond differently from one pull to the next: map the id column.
@@ -207,8 +210,9 @@ every 250 ms at most, so a slow disk slows the reading instead of filling memory
   The inspector counts them since the app started.
 - **History.** An optional web request, with all of the rules above, asked when connecting and
   after each gap, on a thread of its own so that listening goes on. It is read with the stream's
-  mapping, so it must name its columns alike. While no gap is open the stream moves the checkpoint
-  along, so `{since}` asks only for what is missing. Without a history, what was sent while there
+  mapping, so it must name its columns alike. A server that answers in parts is asked again until
+  the history reaches what listening has or brings nothing new. While no gap is open the stream
+  moves the checkpoint along, so `{since}` asks only for what is missing. Without a history, what was sent while there
   was no connection is lost.
 - **Reconnecting.** At once at first, then doubling to a minute; after a connection that brought
   data, short again. A refused sign-in is not tried again until "Reconnect" or a save. A
@@ -272,12 +276,14 @@ Programs on this computer send data to DegenView: the requests, answers, errors 
 ## Live updates
 
 Every write goes through `service::custom::changes`, which counts per series any change and, apart,
-rewrites: a corrected value, an older row, a removal or a changed description. A plain append is not
-one.
+rewrites: a correction to anything before the newest, an older row, a removal or a changed
+description. Appending, changing the newest (a forming candle) and trimming by age are not rewrites:
+a script and its alerts go on through them.
 
 - A chart or overlay reads its series again as soon as the count moves, and wakes an idle window.
-  `DataSource::restates_history` says the answer replaces what is held, and as much is asked for as
-  is on screen, so a correction far back shows too.
+  As much is asked for as is on screen, so a correction far back shows too
+  (`DataSource::restates_history`). After a rewrite the answer replaces what is held; otherwise the
+  oldest candle stays, as on a venue's chart.
 - The cache behind `request.security` asks from its newest candle on after an append, and for the
   whole series after a rewrite. A script that read a rewritten series is run again from the start.
 - A script on the chart of the series needs nothing of its own: changed bars rerun it.
@@ -316,6 +322,8 @@ a script, on a chart and in an alert.
   (`PriceAlert::previous_at_ms`). A quote of the same or an earlier time that says something else
   is a restatement: the alert takes it as where the series is now and fires nothing. Two different
   values stamped with one millisecond read as a correction too.
+- A candle series' quote is stamped with when its newest candle last arrived while forming, and with
+  the end of its time after that, so an update in place is a later quote and an old candle is not.
 - **Any level.** Levels, percentages and dragged lines may be zero or negative
   (`DataSource::has_signed_values`). A percentage is of the value's size, so "rises" from −50 goes
   towards zero.
@@ -340,7 +348,8 @@ user typed stay visible; a value of own data does not:
 | A search naming no source | `custom` is left out of what is searched |
 | A chart's candles, readings, session statistics, drawings, scripts, picture | `host::mcp::own_data::check`, from `McpCommand::shown_chart` |
 | `include_quotes` on a watchlist | the quote of an own market is left out |
-| A percent alert's reference and target | `host::mcp::own_data::redact` |
+| Moving or resuming a price alert on own data; the replay of a workspace that shows it | `host::mcp::own_data::check` |
+| A percent alert's reference and target; a script alert's runtime error text | `host::mcp::own_data::redact` |
 
 A chart "shows own data" when its market is `custom`, a compared market is, or a script on it asked
 for one (`SeriesHold::read_own_data`, set when asked and kept by the runs that follow). A new MCP
@@ -392,7 +401,8 @@ when each became known, what the last reading refused or skipped, and the first 
 It is loaded on a thread of its own, again when the series or the last reading changes.
 
 **Retention.** "Keep data for (days)" drops older rows as they are read and removes what has aged,
-after each reading and hourly.
+after each reading and hourly. A push token or MCP client
+needs the permission to remove history to shorten it.
 
 ## Performance
 
