@@ -614,12 +614,15 @@ mod tests {
     fn every_sources_prefix_names_it_and_a_bare_symbol_is_binance() {
         for source in DataSource::ALL {
             let written = format!("{}:Abc", source.watchlist_slug().to_lowercase());
-            assert_eq!(resolve_symbol(&written), Some((source, "Abc".to_owned())));
+            assert_eq!(
+                resolve_symbol(&written),
+                Some(VenueSymbol::new(source, "Abc"))
+            );
         }
         assert_eq!(resolve_symbol("NOWHERE:Abc"), None);
         assert_eq!(
             resolve_symbol("BTCUSDT"),
-            Some((DataSource::Binance, "BTCUSDT".to_owned()))
+            Some(VenueSymbol::new(DataSource::Binance, "BTCUSDT"))
         );
     }
 
