@@ -892,12 +892,7 @@ impl SymbolPicker {
     /// What Return, ⇧Return or ⌥Return does on `item`: fold an event, or use what the row stands
     /// for.
     fn use_item(&mut self, item: &Item, keys: &Keys, env: &Env) -> Option<Output> {
-        if let Item::Event(head) = item {
-            self.events.fold(&head.title);
-            return None;
-        }
-        if let Item::Underlying(result) = item {
-            self.open_chain(result.source, &result.full_symbol);
+        if self.open_row(item) {
             return None;
         }
         let offer = Offer::of(self.mode, Some(item), env);
@@ -919,6 +914,22 @@ impl SymbolPicker {
         }
         let pick = self.pick_of(item)?;
         self.commit(pick, kind, env)
+    }
+
+    /// Opens a row that leads further instead of being picked: an event folds open, a stock of
+    /// the Options tab opens its chain. Return, a click on the row and the preview's button all
+    /// ask here. False for a row that is a pick.
+    fn open_row(&mut self, item: &Item) -> bool {
+        match item {
+            Item::Event(head) => {
+                self.events.fold(&head.title);
+            }
+            Item::Underlying(result) => {
+                self.open_chain(result.source, &result.full_symbol);
+            }
+            Item::Market(_) | Item::Choice(_) | Item::Contract(_) | Item::Tile(_) => return false,
+        }
+        true
     }
 
     /// What using `item` picks; an event is only folded open and a stock of the Options tab
@@ -1134,7 +1145,9 @@ impl SymbolPicker {
                 if let Some(other) = out.related {
                     picked = Some((Pick::Market(other), self.default_kind()));
                 }
-                if let Some(kind) = out.action {
+                if let Some(kind) = out.action
+                    && !self.open_row(&item)
+                {
                     picked = self.pick_of(&item).map(|pick| (pick, kind));
                 }
             }
