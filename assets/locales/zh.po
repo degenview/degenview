@@ -11035,6 +11035,10 @@ msgstr "最早在前"
 msgid "Oldest first: click for newest first"
 msgstr "最早在前：点击切换为最新在前"
 
+#: src/ui/chart/session_menu.rs
+msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
+msgstr "在 Alpaca 免费套餐中，常规时段以外的 K 线延迟 15 分钟。"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr "在对数图表上，按价格比例确定级别间距。"
@@ -14459,6 +14463,10 @@ msgstr "服务器基础 URL"
 msgid "Services"
 msgstr "服务"
 
+#: src/ui/chart/session_menu.rs
+msgid "Session"
+msgstr "时段"
+
 #: src/model/chart/context/mod.rs src/ui/chart/session_stats_view/mod.rs
 msgid "Session statistics"
 msgstr "时段统计"
@@ -15505,6 +15513,10 @@ msgstr "瑞士法郎"
 msgid "Switch a script on to run it on this chart."
 msgstr "打开脚本开关即可在此图表上运行。"
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr "将它的图表切换到“{session}”交易时段即可重新激活"
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "切换模拟账户"
@@ -15512,6 +15524,10 @@ msgstr "切换模拟账户"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "切换分类"
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr "将此图表切换到 Alpaca，需要免费的 API 密钥。"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -17603,6 +17619,14 @@ msgstr "手续费（{percent}%）"
 msgid "Trading hours"
 msgstr "交易时间"
 
+#: src/model/chart/context/mod.rs
+msgid "Trading session"
+msgstr "交易时段"
+
+#: src/ui/chart/session_menu.rs
+msgid "Trading session: {session}"
+msgstr "交易时段：{session}"
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
 msgstr "交易设置"
@@ -19021,6 +19045,10 @@ msgstr "X 列"
 #: src/model/drawings/tool.rs
 msgid "XABCD pattern"
 msgstr "XABCD 形态"
+
+#: src/ui/chart/session_menu.rs
+msgid "Yahoo reports no volume outside regular hours."
+msgstr "Yahoo 不提供常规时段以外的成交量。"
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Yearly High"
@@ -20553,6 +20581,10 @@ msgstr "另有 {hidden} 个"
 msgid "{host} needs setting up"
 msgstr "{host} 需要设置"
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr "纽约时间 {hours}"
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr "{hours} 小时前"
@@ -21035,6 +21067,10 @@ msgstr "{sessions} 个时段 · {first} 至 {last}"
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
 msgstr "{sessions} 个时段，{first} 至 {last} · {hours}"
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
+msgstr "{session}（Alpaca）"
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{share} ({hits} of {days} days) · 95% CI {low} – {high}"
@@ -22026,6 +22062,26 @@ msgctxt "select changes"
 msgid "None"
 msgstr "全不选"
 
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "23h"
+msgstr "23h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "24h"
+msgstr "24h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: extended trading hours"
+msgid "ETH"
+msgstr "ETH"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: regular trading hours"
+msgid "RTH"
+msgstr "RTH"
+
 #: src/model/broker/ticket.rs src/model/paper/format.rs src/trading/draft.rs
 #: src/trading/edit/mod.rs src/ui/broker/panel.rs
 #: src/ui/market_flow/book/tape.rs src/ui/portfolio/transaction_editor.rs
@@ -22062,6 +22118,26 @@ msgstr "测试"
 msgctxt "text or image size"
 msgid "Size"
 msgstr "大小"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "23 hours"
+msgstr "23 小时"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "24 hours"
+msgstr "24 小时"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Extended"
+msgstr "盘前盘后"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Regular"
+msgstr "常规"
 
 #: src/service/update/check.rs
 msgctxt "update channel"
@@ -23425,9 +23501,17 @@ msgstr "SEC 的数据截至 {reached}。{date} 提交的 {form} 尚未包含在�
 msgid "Post-market"
 msgstr "盘后"
 
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr "夜盘"
+
 #: src/ui/watchlist/rows.rs
 msgid "Post-market {price} ({percent})"
 msgstr "盘后 {price} ({percent})"
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
+msgstr "夜盘 {price} ({percent})"
 
 #: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
 msgid "Pre-market"
@@ -23441,6 +23525,11 @@ msgstr "盘前 {price} ({percent})"
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr "盘后"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Overnight"
+msgstr "夜盘"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "pre-market price tag"
@@ -23827,3 +23916,18 @@ msgstr "你保存的 Pine 库。"
 #: src/ui/indicator_picker/card.rs
 msgid "Your strategy"
 msgstr "你的策略"
+
+msgid "The night is Blue Ocean's, one overnight venue."
+msgstr "夜间数据来自夜盘交易场所 Blue Ocean。"
+
+msgid "The night is the exchanges' own trading."
+msgstr "夜间数据来自交易所自身的交易。"
+
+msgid "These bars mix pre-market and regular trades. Show the regular session, or pick 30 minutes or less."
+msgstr "这些 K 线混合了盘前和常规时段的成交。请显示常规时段，或选择 30 分钟或更短周期。"
+
+msgid "Not with these hours"
+msgstr "当前交易时段不支持"
+
+msgid "Other session on chart"
+msgstr "图表上是其他交易时段"

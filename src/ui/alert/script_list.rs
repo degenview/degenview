@@ -5,10 +5,12 @@
 use super::center::{self, AlertCenterAction};
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure};
+use crate::model::chart::session_choice;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::Tone;
 use crate::ui::{kit, theme};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::session::SessionMode;
 use eframe::egui::{self, Id, Pos2, Rect, Sense, Vec2};
 
 /// One script alert as the list shows it.
@@ -20,6 +22,7 @@ pub struct ScriptAlertRow {
     pub symbol: String,
     pub source: Option<DataSource>,
     pub timeframe: String,
+    pub session: SessionMode,
     pub note: String,
     /// Why the script cannot run: the line it fails on and what the compiler or runtime says there.
     pub problem: Option<String>,
@@ -53,6 +56,15 @@ pub fn status_of(
             (None, Some((key, timeframe))) if subscription.watches(key, timeframe) => {
                 (tr!("Active"), Tone::Good)
             }
+            // The market and timeframe it watches, so only the hours differ.
+            (None, Some((key, timeframe)))
+                if subscription.watches(
+                    &session_choice::encode(key, session_choice::split(&subscription.symbol_key).1),
+                    timeframe,
+                ) =>
+            {
+                (tr!("Other session on chart"), Tone::Warning)
+            }
             (None, Some(_)) => (tr!("Other symbol on chart"), Tone::Warning),
         },
     }
@@ -66,16 +78,15 @@ impl ScriptAlertRow {
         rearm_block: Option<RearmBlock>,
     ) -> Self {
         let (status, tone) = status_of(subscription, dataset, failure);
-        let (prefix, ticker) = subscription
-            .symbol_key
-            .split_once(':')
-            .unwrap_or(("", &subscription.symbol_key));
+        let (plain, session) = session_choice::split(&subscription.symbol_key);
+        let (prefix, ticker) = plain.split_once(':').unwrap_or(("", plain));
         Self {
             id: subscription.id,
             script_name: subscription.script_name.clone(),
             symbol: ticker.to_owned(),
             source: DataSource::from_watchlist_slug(prefix),
             timeframe: subscription.timeframe.clone(),
+            session,
             note: subscription.note.clone(),
             problem: failure
                 .filter(|_| subscription.is_active())
@@ -100,7 +111,12 @@ impl ScriptAlertRow {
     /// says why where its webhooks would be counted.
     pub fn detail(&self) -> String {
         let base = if self.note.is_empty() {
-            format!("{} · {}", self.symbol, self.timeframe)
+            let market = format!("{} · {}", self.symbol, self.timeframe);
+            if self.session.is_regular() {
+                market
+            } else {
+                format!("{market} · {}", session_choice::label(self.session))
+            }
         } else {
             self.note.clone()
         };
@@ -333,6 +349,15 @@ mod tests {
             ("Other symbol on chart", Tone::Warning)
         );
         assert_eq!(
+            status_of(&active, Some(("binance:BTCUSDT@extended", "1h")), None),
+            ("Other session on chart", Tone::Warning)
+        );
+        // Another timeframe is not told apart by its hours.
+        assert_eq!(
+            status_of(&active, Some(("binance:BTCUSDT@extended", "1d")), None),
+            ("Other symbol on chart", Tone::Warning)
+        );
+        assert_eq!(
             status_of(&subscription(PineAlertState::Paused), None, None),
             ("Paused", Tone::Neutral)
         );
@@ -437,7 +462,7 @@ mod tests {
         );
         assert_eq!(
             blocked.rearm_block.map(RearmBlock::explanation),
-            Some("Add its script to the chart to re-arm it")
+            Some("Add its script to the chart to re-arm it".to_owned())
         );
         let mut noted = subscription(PineAlertState::Active);
         noted.note = "Breakout".into();

@@ -11806,6 +11806,10 @@ msgstr "पुराने पहले"
 msgid "Oldest first: click for newest first"
 msgstr "पुराने पहले: नए पहले देखने के लिए क्लिक करें"
 
+#: src/ui/chart/session_menu.rs
+msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
+msgstr "Alpaca के मुफ़्त प्लान में नियमित घंटों के बाहर की कैंडल 15 मिनट देर से आती हैं।"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr "लघुगणकीय चार्ट पर, लेवल के बीच की दूरी कीमतों के अनुपात से तय करें।"
@@ -12291,6 +12295,15 @@ msgstr "{period} में"
 #: src/ui/chart/indicator_picker/sections.rs
 msgid "Overlays"
 msgstr "ओवरले"
+
+#: src/ui/chart/card/header.rs
+#: src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr "ओवरनाइट"
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
+msgstr "ओवरनाइट {price} ({percent})"
 
 #: src/ui/fundamentals/financials/mod.rs src/ui/portfolio/tab/mod.rs
 msgid "Overview"
@@ -15558,6 +15571,10 @@ msgstr "सर्वर बेस URL"
 msgid "Services"
 msgstr "सेवाएँ"
 
+#: src/ui/chart/session_menu.rs
+msgid "Session"
+msgstr "सेशन"
+
 #: src/model/chart/context/mod.rs src/ui/chart/session_stats_view/mod.rs
 msgid "Session statistics"
 msgstr "सेशन के आँकड़े"
@@ -16721,6 +16738,10 @@ msgstr "स्विस फ़्रैंक"
 msgid "Switch a script on to run it on this chart."
 msgstr "इस चार्ट पर चलाने के लिए कोई स्क्रिप्ट चालू करें।"
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr "इसे दोबारा सक्रिय करने के लिए इसके चार्ट को {session} सत्र पर रखें"
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "पेपर खाता बदलें"
@@ -16728,6 +16749,10 @@ msgstr "पेपर खाता बदलें"
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Switch tab"
 msgstr "टैब बदलें"
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr "यह चार्ट को Alpaca पर ले जाता है, जिसके लिए एक मुफ़्त API कुंजी चाहिए।"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -19023,6 +19048,14 @@ msgstr "ट्रेडिंग शुल्क ({percent}%)"
 msgid "Trading hours"
 msgstr "कारोबार के घंटे"
 
+#: src/model/chart/context/mod.rs
+msgid "Trading session"
+msgstr "ट्रेडिंग सेशन"
+
+#: src/ui/chart/session_menu.rs
+msgid "Trading session: {session}"
+msgstr "ट्रेडिंग सेशन: {session}"
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
 msgstr "ट्रेडिंग सेटिंग"
@@ -20522,6 +20555,10 @@ msgstr "X कॉलम"
 #: src/model/drawings/tool.rs
 msgid "XABCD pattern"
 msgstr "XABCD पैटर्न"
+
+#: src/ui/chart/session_menu.rs
+msgid "Yahoo reports no volume outside regular hours."
+msgstr "Yahoo नियमित घंटों के बाहर कोई वॉल्यूम नहीं बताता।"
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Yearly High"
@@ -22388,6 +22425,10 @@ msgstr "{hidden} और"
 msgid "{host} needs setting up"
 msgstr "{host} को सेट अप करना होगा"
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr "{hours} न्यूयॉर्क समय"
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr "{hours} घं. पहले"
@@ -22909,6 +22950,10 @@ msgstr "{sessions} सेशन · {first} से {last} तक"
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
 msgstr "{sessions} सेशन, {first} से {last} तक · {hours}"
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
+msgstr "{session} (Alpaca)"
 
 #: src/ui/fundamentals/labels.rs
 msgid "{shares} shares per share"
@@ -23846,6 +23891,11 @@ msgid "StopLimit"
 msgstr "स्टॉप-लिमिट"
 
 #: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Overnight"
+msgstr "ओवरनाइट"
+
+#: src/ui/chart/card/paint.rs
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr "पोस्ट"
@@ -23970,6 +24020,26 @@ msgctxt "select changes"
 msgid "None"
 msgstr "कोई नहीं"
 
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "23h"
+msgstr "23h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "24h"
+msgstr "24h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: extended trading hours"
+msgid "ETH"
+msgstr "ETH"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: regular trading hours"
+msgid "RTH"
+msgstr "RTH"
+
 #: src/ui/setup/finish_page.rs src/ui/setup/step_page.rs
 #: src/ui/setup/welcome_page.rs
 msgctxt "setup status"
@@ -24012,6 +24082,26 @@ msgstr "टेस्ट"
 msgctxt "text or image size"
 msgid "Size"
 msgstr "साइज़"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "23 hours"
+msgstr "23 घंटे"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "24 hours"
+msgstr "24 घंटे"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Extended"
+msgstr "विस्तारित"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Regular"
+msgstr "नियमित"
 
 #: src/service/update/check.rs
 msgctxt "update channel"
@@ -24130,3 +24220,18 @@ msgstr "आपकी सहेजी हुई Pine लाइब्रेरी�
 #: src/ui/indicator_picker/card.rs
 msgid "Your strategy"
 msgstr "आपकी स्ट्रैटेजी"
+
+msgid "The night is Blue Ocean's, one overnight venue."
+msgstr "रात का डेटा Blue Ocean का है, जो रात का एक ट्रेडिंग वेन्यू है।"
+
+msgid "The night is the exchanges' own trading."
+msgstr "रात का डेटा खुद एक्सचेंजों की ट्रेडिंग का है।"
+
+msgid "These bars mix pre-market and regular trades. Show the regular session, or pick 30 minutes or less."
+msgstr "इन कैंडल्स में प्री-मार्केट और नियमित सत्र के सौदे मिले हुए हैं। नियमित सत्र दिखाएँ, या 30 मिनट या उससे कम चुनें।"
+
+msgid "Not with these hours"
+msgstr "इन घंटों के साथ नहीं"
+
+msgid "Other session on chart"
+msgstr "चार्ट पर दूसरा सत्र"

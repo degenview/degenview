@@ -7,6 +7,7 @@ use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::custom;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::session::forex;
 
 /// Text for a value the provider did not supply.
@@ -99,7 +100,7 @@ pub struct WatchlistQuote {
     pub freshness: Freshness,
     /// Why a quote is missing, when the provider said ("Add your Alpaca API key in Settings").
     pub note: Option<String>,
-    /// The pre or post market price, while a stock's regular session is shut. `last` stays the
+    /// The extended-hours price, while a stock's regular session is shut. `last` stays the
     /// latest trade the source gave; what a watchlist shows beside this is [`Self::shown`].
     pub extended: Option<ExtendedQuote>,
 }
@@ -347,7 +348,7 @@ pub fn evaluate_freshness(
     // Whether the market was trading at the time its prices are from: a late market still shows
     // the last close for the delay after the open, and moves for as long after the close.
     let grid = source.market_grid(symbol);
-    let market_ms = source.market_time_ms(symbol, now_ms);
+    let market_ms = source.market_time_ms(symbol, SessionMode::Regular, now_ms);
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
     // between sessions.
     let shut = match source.contract(symbol) {

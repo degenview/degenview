@@ -20,6 +20,7 @@ pub mod extra;
 use crate::pine::runtime::rewind::Log;
 use crate::pine::runtime::value::RuntimeValue;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 use extra::derived;
 
 /// A value that exists and where on the chart it came ([`State::advance`]).
@@ -698,7 +699,7 @@ pub fn evaluate_barssince(condition: &RuntimeValue, state: &mut State) -> Runtim
 }
 
 /// `ta.vwap(source, anchor, stdev_mult)`: volume-weighted average price, restarting each UTC day
-/// unless the script passes its own `anchor`. With a multiplier it is `[vwap, upper, lower]` using
+/// (a US stock's session date, on `grid`) unless the script passes its own `anchor`. With a multiplier it is `[vwap, upper, lower]` using
 /// the volume-weighted standard deviation. The state holds `[Σ price·volume, Σ volume,
 /// Σ price²·volume, day]`.
 ///
@@ -708,11 +709,18 @@ pub fn evaluate_barssince(condition: &RuntimeValue, state: &mut State) -> Runtim
 pub fn evaluate_vwap(
     price: f64,
     bar: &Kline,
+    grid: Grid,
     anchor: Option<bool>,
     multiplier: Option<f64>,
     state: &mut State,
 ) -> RuntimeValue {
-    let day = bar.open_time.div_euclid(86_400_000) as f64;
+    // A stock's longer hours run into the next UTC day, so its date is the session's.
+    let dated = if grid.is_us_session() {
+        grid.dated_ms(bar.open_time)
+    } else {
+        bar.open_time
+    };
+    let day = dated.div_euclid(86_400_000) as f64;
     let missing = || match multiplier {
         Some(_) => RuntimeValue::Tuple(vec![RuntimeValue::Na; 3]),
         None => RuntimeValue::Na,
@@ -759,6 +767,7 @@ pub fn evaluate_vwap(
 /// from the session's histories, then computes the current bar and does not keep it.
 pub fn evaluate_vwap_variable(
     bar: &Kline,
+    grid: Grid,
     runtime: &crate::pine::runtime::state::RuntimeState,
     state: &mut State,
 ) -> RuntimeValue {
@@ -787,10 +796,10 @@ pub fn evaluate_vwap_variable(
             volume: number(volumes, index),
         };
         let price = (folded.high + folded.low + folded.close) / 3.0;
-        evaluate_vwap(price, &folded, None, None, state);
+        evaluate_vwap(price, &folded, grid, None, None, state);
     }
     let price = (bar.high + bar.low + bar.close) / 3.0;
-    let value = evaluate_vwap(price, bar, None, None, state);
+    let value = evaluate_vwap(price, bar, grid, None, None, state);
     state.results.pop();
     value
 }
@@ -2227,20 +2236,46 @@ mod tests {
         let day = 86_400_000;
         let mut state = State::default();
         assert_eq!(
-            evaluate_vwap(10.0, &bar(0, 10.0, 1.0), None, None, &mut state),
+            evaluate_vwap(10.0, &bar(0, 10.0, 1.0), Grid::Utc, None, None, &mut state),
             float(10.0)
         );
-        let second = evaluate_vwap(20.0, &bar(1_000, 20.0, 3.0), None, None, &mut state);
+        let second = evaluate_vwap(
+            20.0,
+            &bar(1_000, 20.0, 3.0),
+            Grid::Utc,
+            None,
+            None,
+            &mut state,
+        );
         assert_eq!(second, float(17.5), "(10·1 + 20·3) / 4");
-        let next_day = evaluate_vwap(30.0, &bar(day, 30.0, 2.0), None, None, &mut state);
+        let next_day = evaluate_vwap(
+            30.0,
+            &bar(day, 30.0, 2.0),
+            Grid::Utc,
+            None,
+            None,
+            &mut state,
+        );
         assert_eq!(next_day, float(30.0), "a new UTC day starts over");
-        let anchored = evaluate_vwap(40.0, &bar(day + 1, 40.0, 2.0), Some(true), None, &mut state);
+        let anchored = evaluate_vwap(
+            40.0,
+            &bar(day + 1, 40.0, 2.0),
+            Grid::Utc,
+            Some(true),
+            None,
+            &mut state,
+        );
         assert_eq!(anchored, float(40.0), "the script's own anchor restarts it");
 
         let mut banded = State::default();
-        let RuntimeValue::Tuple(parts) =
-            evaluate_vwap(10.0, &bar(0, 10.0, 1.0), None, Some(2.0), &mut banded)
-        else {
+        let RuntimeValue::Tuple(parts) = evaluate_vwap(
+            10.0,
+            &bar(0, 10.0, 1.0),
+            Grid::Utc,
+            None,
+            Some(2.0),
+            &mut banded,
+        ) else {
             panic!("a tuple");
         };
         assert_eq!(
@@ -2248,7 +2283,14 @@ mod tests {
             [float(10.0), float(10.0), float(10.0)],
             "no spread yet"
         );
-        let none = evaluate_vwap(10.0, &bar(0, 10.0, 0.0), None, None, &mut State::default());
+        let none = evaluate_vwap(
+            10.0,
+            &bar(0, 10.0, 0.0),
+            Grid::Utc,
+            None,
+            None,
+            &mut State::default(),
+        );
         assert_eq!(none, RuntimeValue::Na, "no volume, no vwap");
     }
 

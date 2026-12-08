@@ -233,7 +233,8 @@ impl Yahoo {
             }
             // An older window ends where the newer one starts.
             let before = if hi == asked.end { until } else { hi };
-            let (page, dropped) = self.fetch_window(symbol, bar, lo..hi, before, now)?;
+            let (page, dropped) =
+                self.fetch_window(symbol, bar, plan.grid(), lo..hi, before, now)?;
             bars.extend(plan.grid().retain_traded(page, bar));
             dropped_to = dropped_to.max(dropped);
             hi = lo;
@@ -272,7 +273,8 @@ impl Yahoo {
             if from < earliest_start_ms(half_hour, now) {
                 continue;
             }
-            let Ok(halves) = self.ask(symbol, half_hour, from..close, close - 1) else {
+            let grid = DataSource::Yahoo.market_grid(symbol);
+            let Ok(halves) = self.ask(symbol, half_hour, grid, from..close, close - 1) else {
                 continue;
             };
             let traded: f64 = halves
@@ -293,6 +295,7 @@ impl Yahoo {
         &self,
         symbol: &str,
         bar: Timeframe,
+        grid: Grid,
         asked: Range<i64>,
         before: i64,
         now: i64,
@@ -301,8 +304,6 @@ impl Yahoo {
             start: start_ms,
             end: end_ms,
         } = asked;
-
-        let grid = DataSource::Yahoo.market_grid(symbol);
         // Nothing but a weekend: no bar to ask for.
         if skip_weekend(grid, start_ms) >= end_ms {
             return Ok((Vec::new(), None));
@@ -310,7 +311,7 @@ impl Yahoo {
         let lead = lead_ms(bar);
         let wanted_from = start_ms - lead;
         let from = wanted_from.max(earliest_start_ms(bar, self.clock.now_ms()));
-        let mut bars = self.ask(symbol, bar, from..end_ms, before)?;
+        let mut bars = self.ask(symbol, bar, grid, from..end_ms, before)?;
         let mut dropped_to = None;
         // A day opens here at its date's midnight, before the moment Yahoo stamps and picks it by,
         // so a day's answer is kept as it is.
@@ -322,14 +323,14 @@ impl Yahoo {
                 dropped_to = Some(dropped.open_time + bar.nominal_ms());
             } else if let Some(first) = bars.first_mut().filter(|bar| bar.open_time >= start_ms) {
                 // No bar traded in the lead, so a wanted one came first.
-                self.ask_again(symbol, bar, first);
+                self.ask_again(symbol, bar, grid, first);
             }
             bars.retain(|candle| candle.open_time >= start_ms);
         }
         // Yahoo ends an answer with the price now, past `period2` too.
         bars.retain(|candle| candle.open_time < before);
         if lead > 0 {
-            self.confirm_end(symbol, bar, &mut bars, end_ms, now);
+            self.confirm_end(symbol, bar, grid, &mut bars, end_ms, now);
         }
         Ok((bars, dropped_to))
     }
@@ -342,6 +343,7 @@ impl Yahoo {
         &self,
         symbol: &str,
         bar: Timeframe,
+        grid: Grid,
         bars: &mut Vec<Kline>,
         asked_to: i64,
         now: i64,
@@ -362,7 +364,7 @@ impl Yahoo {
             return;
         }
         let from = (open - bar.nominal_ms()).max(earliest_start_ms(bar, now));
-        let Ok(longer) = self.ask(symbol, bar, from..to, to) else {
+        let Ok(longer) = self.ask(symbol, bar, grid, from..to, to) else {
             return;
         };
         // Only a trade shows what Yahoo made up: the price it appends is quiet too.
@@ -383,10 +385,10 @@ impl Yahoo {
     /// Replaces `first` by the same bar from a request that starts long before it, if that answer
     /// holds a bar before it. With none (a market that did not trade, or was not yet listed) the
     /// bar stays as it came, and so it does when the request is refused or fails.
-    fn ask_again(&self, symbol: &str, bar: Timeframe, first: &mut Kline) {
+    fn ask_again(&self, symbol: &str, bar: Timeframe, grid: Grid, first: &mut Kline) {
         let open = first.open_time;
         let from = (open - long_lead_ms(bar)).max(earliest_start_ms(bar, self.clock.now_ms()));
-        let Ok(answer) = self.ask(symbol, bar, from..open + bar.nominal_ms(), open) else {
+        let Ok(answer) = self.ask(symbol, bar, grid, from..open + bar.nominal_ms(), open) else {
             return;
         };
         let at = answer.iter().position(|candle| candle.open_time == open);
@@ -401,15 +403,17 @@ impl Yahoo {
         &self,
         symbol: &str,
         bar: Timeframe,
+        grid: Grid,
         asked: Range<i64>,
         until: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
         let url = format!(
-            "{CHART_URL}/{}?interval={}&period1={}&period2={}&includePrePost=false",
+            "{CHART_URL}/{}?interval={}&period1={}&period2={}&includePrePost={}",
             path_segment(symbol),
             token(bar),
-            skip_weekend(DataSource::Yahoo.market_grid(symbol), asked.start).div_euclid(1000),
+            skip_weekend(grid, asked.start).div_euclid(1000),
             (asked.end + 999).div_euclid(1000),
+            grid == Grid::UsExtended,
         );
         let answer = self.send_answer(&url, Auth::Cookie)?;
         // A window with no bar (older than the listing) is an empty range, not a failure.
@@ -1574,5 +1578,23 @@ mod tests {
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::UnknownSymbol);
         assert!(rig.http.sent().is_empty());
+    }
+
+    #[test]
+    fn only_a_chart_of_the_extended_hours_asks_for_the_pre_and_post_market() {
+        use degenview_market_core::market::session::SessionMode;
+        for (session, asked) in [
+            (SessionMode::Regular, "includePrePost=false"),
+            (SessionMode::Extended, "includePrePost=true"),
+            // Yahoo has no night: a chart that shows one still gets the hours around the day.
+            (SessionMode::Hours24, "includePrePost=true"),
+        ] {
+            let rig = Rig::new();
+            rig.http.on("/AAPL?", MINUTES);
+            let market = symbol("AAPL").in_session(session);
+            let _ =
+                venue(&rig).fetch_candles(&CandleRequest::latest(&market, Timeframe::MINUTE_5, 2));
+            assert!(rig.http.urls()[0].ends_with(asked), "{session:?}");
+        }
     }
 }
