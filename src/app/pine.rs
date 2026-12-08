@@ -101,6 +101,7 @@ impl DegenViewApp {
             },
         );
         self.alerts.set_chart_datasets(datasets);
+        self.alerts.sync_activity(watched.len());
         let mut feeds = Vec::new();
         for tab in self.tabs.slots() {
             if let Ok(mut content) = tab.content.lock()
