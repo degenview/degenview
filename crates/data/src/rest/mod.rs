@@ -111,6 +111,11 @@ pub struct RestSettings {
     pub auth: Auth,
     #[serde(default)]
     pub pagination: Pagination,
+    /// The server gives the rows of all pages oldest first, across every series in them. Only
+    /// then can a pull that breaks off say how far it got: no pages that have been seen show what
+    /// the next one holds.
+    #[serde(default)]
+    pub oldest_first: bool,
     #[serde(default = "every_secs")]
     pub every_secs: u64,
     /// Where the first pull starts, for `{since}` and time windows.
@@ -587,7 +592,8 @@ impl Pull {
     }
 
     /// The time up to which this pull has everything the server had from where it started.
-    /// `None` while it cannot tell: a server that gives the newest first has to be read to the end.
+    /// `None` while it cannot tell: pages have to be read to the end, unless they are time windows
+    /// or the server is said to give the oldest first.
     pub fn complete_up_to(&self) -> Option<i64> {
         self.complete
     }
@@ -647,7 +653,8 @@ impl Pull {
         } else if matches!(self.settings.pagination, Pagination::Window { .. }) {
             // Windows are asked for from the oldest on: this one is done.
             self.complete = Some(asked_until);
-        } else if self.ascending && self.answers >= 2 {
+        } else if self.settings.oldest_first && self.ascending && self.answers >= 2 {
+            // Two pages in order, so that a wrong setting does not skip what comes after one.
             self.complete = self.complete.max(self.newest);
         }
         if more && self.answers >= MAX_PAGES {

@@ -9206,6 +9206,14 @@ msgstr "एक कैंडल की अवधि"
 msgid "Length of one window (minutes)"
 msgstr "एक खिड़की की लंबाई (मिनट)"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Oldest rows come first"
+msgstr "सबसे पुरानी पंक्तियाँ पहले आती हैं"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "An interrupted read then goes on where it stopped instead of starting over."
+msgstr "तब रुका हुआ पढ़ना शुरू से दोबारा होने के बजाय वहीं से आगे बढ़ता है।"
+
 #: src/platform.rs
 msgid "Let AI assistants and automation on this Mac inspect DegenView, with permissions you control."
 msgstr "इस Mac के AI असिस्टेंट और ऑटोमेशन को, आपकी तय अनुमतियों के साथ, DegenView देखने दें।"
@@ -17939,8 +17947,8 @@ msgid "The query gives too many rows at once. Ask only for rows from {placeholde
 msgstr "क्वेरी एक बार में बहुत अधिक पंक्तियाँ देती है। केवल {placeholder} से आगे की पंक्तियाँ माँगें।"
 
 #: src/ui/settings/data_sources/words.rs
-msgid "The query gives too many rows at once: order them oldest first."
-msgstr "क्वेरी एक बार में बहुत अधिक पंक्तियाँ देती है: उन्हें सबसे पुरानी से शुरू करके क्रम दें।"
+msgid "The query gives too many rows at once, and its times do not sort by date. Give them as numbers or ISO 8601 text."
+msgstr "क्वेरी एक बार में बहुत अधिक पंक्तियाँ देती है, और उसके समय तारीख के क्रम में नहीं लगते। उन्हें संख्याओं या ISO 8601 टेक्स्ट के रूप में दें।"
 
 #: src/host/custom/mod.rs
 msgid "The query's rows cannot be read as data: {error}"
@@ -20404,8 +20412,8 @@ msgid "Win rate"
 msgstr "जीत दर"
 
 #: src/ui/settings/data_sources/sheet/database.rs
-msgid "With {placeholder} only what is new is asked for. Order the rows oldest first."
-msgstr "{placeholder} से केवल नया डेटा माँगा जाता है। पंक्तियों को सबसे पुरानी से शुरू करके क्रम दें।"
+msgid "With {placeholder} only what is new is asked for."
+msgstr "{placeholder} से केवल नया डेटा माँगा जाता है।"
 
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."

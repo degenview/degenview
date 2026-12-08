@@ -39,8 +39,8 @@ pub struct DatabaseSettings {
     #[serde(flatten)]
     pub engine: Engine,
     /// One `SELECT`. It may name `{since}`, `{since_ms}`, `{since_iso}` and the same for
-    /// `until` (the newest time already held, and now), without quotes. Rows are best ordered
-    /// oldest first.
+    /// `until` (the newest time already held, and now), without quotes. The order of the rows
+    /// does not matter: a result too large for one run is asked for again, sorted by its time.
     pub query: String,
     pub every_secs: u64,
     /// Where the first run starts, for `{since}`.
@@ -66,7 +66,7 @@ pub enum DatabaseError {
     DuplicateColumn(String),
     #[error("the query gives more than {MAX_ROWS} rows; select only rows from {{since}} on")]
     TooManyRows,
-    #[error("the query gives too many rows to read at once; order them oldest first")]
+    #[error("the query gives too many rows to read at once, and its times do not sort by date")]
     Unordered,
 }
 
