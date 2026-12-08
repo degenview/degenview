@@ -4776,6 +4776,14 @@ msgstr "Не удалось открыть диалог выбора файла:
 msgid "Could not reach the server: {error}"
 msgstr "Не удалось связаться с сервером: {error}"
 
+#: src/host/custom/mod.rs
+msgid "The server closed the connection."
+msgstr "Сервер закрыл соединение."
+
+#: src/host/custom/mod.rs
+msgid "The server closed the connection: {reason}"
+msgstr "Сервер закрыл соединение: {reason}"
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Could not reach {label}. Check your connection."
 msgstr "Не удалось подключиться к {label}. Проверьте соединение."

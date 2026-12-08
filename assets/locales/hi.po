@@ -4500,6 +4500,14 @@ msgstr "फ़ाइल डायलॉग खोला नहीं जा स�
 msgid "Could not reach the server: {error}"
 msgstr "सर्वर तक नहीं पहुँच सके: {error}"
 
+#: src/host/custom/mod.rs
+msgid "The server closed the connection."
+msgstr "सर्वर ने कनेक्शन बंद कर दिया।"
+
+#: src/host/custom/mod.rs
+msgid "The server closed the connection: {reason}"
+msgstr "सर्वर ने कनेक्शन बंद कर दिया: {reason}"
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Could not reach {label}. Check your connection."
 msgstr "{label} तक नहीं पहुँचा जा सका। अपना कनेक्शन जाँचें।"

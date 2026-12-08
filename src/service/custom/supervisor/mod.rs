@@ -9,6 +9,7 @@ use super::stream::{Heard, Reception};
 use super::{database, web};
 use crate::service::keychain::data_secrets::DataSecrets;
 use degenview_data::database::DatabaseError;
+use degenview_data::mapping::RowError;
 use degenview_data::rest::{MIN_EVERY_SECS, RestError};
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data::stream::StreamSettings;
@@ -41,14 +42,28 @@ pub struct Standing {
     pub status: SourceStatus,
     /// The last reading that finished.
     pub last_import: Option<Imported>,
-    /// Why a web API's or a database's last reading or a stream's connection failed, where the
-    /// failure has words in the user's language.
+    /// Why the last reading or a stream's connection failed, where the failure has words in the
+    /// user's language.
     pub refusal: Option<Refusal>,
     /// Where a stream has been interrupted or has skipped messages.
     pub gaps: Option<Gaps>,
     /// Why a stream's history could not be read, until it is. Apart from the status, which the
     /// stream's own data keeps renewing.
     pub history_failure: Option<HistoryFailure>,
+}
+
+impl Standing {
+    /// Says what is wrong, or that nothing is: in English for programs, and for the window where
+    /// the app has words of its own. The two are only ever set together, so neither can outlive
+    /// the failure it describes.
+    fn says(&mut self, detail: Option<String>, refusal: Option<Refusal>) {
+        self.status.detail = detail;
+        self.refusal = refusal;
+    }
+
+    fn says_why(&mut self, error: &ImportError) {
+        self.says(Some(error.to_string()), Refusal::of(error));
+    }
 }
 
 /// A failure the app has its own words for.
@@ -64,6 +79,10 @@ pub enum Refusal {
     SignIn(String),
     /// The server could not be asked.
     Network(String),
+    /// The server ended a stream's connection, for the reason it gave.
+    Closed(Option<String>),
+    /// No row of the last reading was accepted; this is the first one refused.
+    Rows(u64, RowError),
 }
 
 impl Refusal {
@@ -74,6 +93,7 @@ impl Refusal {
             ImportError::Query(said) => Some(Self::Query(said.clone())),
             ImportError::SignIn(said) => Some(Self::SignIn(said.clone())),
             ImportError::Network(said) => Some(Self::Network(said.clone())),
+            ImportError::Closed(reason) => Some(Self::Closed(reason.clone())),
             _ => None,
         }
     }
@@ -89,14 +109,25 @@ pub enum HistoryFailure {
 }
 
 /// In English, for diagnostics read by programs: the window words it in the user's language.
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Request(error) => error.fmt(formatter),
+            Self::Database(error) => error.fmt(formatter),
+            Self::Query(said) | Self::SignIn(said) | Self::Network(said) => {
+                formatter.write_str(said)
+            }
+            Self::Closed(reason) => ImportError::Closed(reason.clone()).fmt(formatter),
+            Self::Rows(row, error) => write!(formatter, "row {row}: {error}"),
+        }
+    }
+}
+
+/// In English, as [`Refusal`] is.
 impl std::fmt::Display for HistoryFailure {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Refused(Refusal::Request(error)) => error.fmt(formatter),
-            Self::Refused(Refusal::Database(error)) => error.fmt(formatter),
-            Self::Refused(
-                Refusal::Query(said) | Refusal::SignIn(said) | Refusal::Network(said),
-            ) => formatter.write_str(said),
+            Self::Refused(refusal) => refusal.fmt(formatter),
             Self::Unread(rows) => ImportError::Unread(*rows).fmt(formatter),
             Self::Other(detail) => formatter.write_str(detail),
         }
@@ -170,7 +201,7 @@ impl Supervisor {
                 Err(error) => {
                     self.set_state(&source.id, ConnectionState::Error);
                     if let Some(standing) = lock(&self.standings).get_mut(&source.id) {
-                        standing.status.detail = Some(error.to_string());
+                        standing.says(Some(error.to_string()), None);
                     }
                 }
             }
@@ -224,7 +255,7 @@ impl Supervisor {
         if standing.status.state != state {
             standing.status.state = state;
             standing.status.since_ms = crate::clock::now_ms();
-            standing.status.detail = None;
+            standing.says(None, None);
         }
     }
 }
@@ -307,9 +338,9 @@ impl Reader {
                 self.trim();
                 trimmed = Some(Instant::now());
             }
-            self.record(|status, _| {
-                if status.state != ConnectionState::Reconnecting {
-                    status.state = ConnectionState::Connecting;
+            self.record(|standing| {
+                if standing.status.state != ConnectionState::Reconnecting {
+                    standing.status.state = ConnectionState::Connecting;
                 }
             });
             let secret = settings
@@ -358,11 +389,10 @@ impl Reader {
                 .saturating_mul(1 << (failures - 1).min(16))
                 .min(RECONNECT_AT_MOST);
             let (state, wait) = failure(&error, RECONNECT_AFTER, backed_off);
-            self.set_refusal(Refusal::of(&error));
-            self.record(|status, _| {
-                status.state = state;
-                status.detail = Some(error.to_string());
-                status.retry_at_ms =
+            self.record(|standing| {
+                standing.status.state = state;
+                standing.says_why(&error);
+                standing.status.retry_at_ms =
                     wait.map(|wait| crate::clock::now_ms().saturating_add(wait.as_millis() as i64));
             });
             let woken = match wait {
@@ -380,10 +410,10 @@ impl Reader {
     fn hear(&self, heard: Heard) {
         match heard {
             Heard::Connected => {
-                self.set_refusal(None);
-                self.record(|status, _| {
+                self.record(|standing| {
+                    standing.says(None, None);
+                    let status = &mut standing.status;
                     status.state = ConnectionState::Connected;
-                    status.detail = None;
                     status.retry_at_ms = None;
                     status.last_success_ms = Some(crate::clock::now_ms());
                 });
@@ -403,21 +433,21 @@ impl Reader {
                 self.succeeded(*imported, when_read);
                 if !grew {
                     let last_data_ms = before.and_then(|standing| standing.status.last_data_ms);
-                    self.record(|status, _| status.last_data_ms = last_data_ms);
+                    self.record(|standing| standing.status.last_data_ms = last_data_ms);
                 }
             }
             // Until rows arrive, what the server says is the only sign of what is wrong.
-            Heard::Said(text) => self.record(|status, last_import| {
-                if last_import.is_none() {
-                    status.detail = Some(text);
+            Heard::Said(text) => self.record(|standing| {
+                if standing.last_import.is_none() {
+                    standing.says(Some(text), None);
                 }
             }),
             Heard::Missed => self.gap(),
             Heard::AskingHistory => {
-                self.record(|status, _| status.state = ConnectionState::Backfilling);
+                self.record(|standing| standing.status.state = ConnectionState::Backfilling);
             }
             Heard::History(outcome) => {
-                self.record(|status, _| status.state = ConnectionState::Connected);
+                self.record(|standing| standing.status.state = ConnectionState::Connected);
                 let failure = outcome.err().map(|error| match error {
                     ImportError::Unread(rows) => HistoryFailure::Unread(rows),
                     other => match Refusal::of(&other) {
@@ -451,9 +481,9 @@ impl Reader {
     }
 
     fn failed(&self, state: ConnectionState, detail: String) {
-        self.record(|status, _| {
-            status.state = state;
-            status.detail = Some(detail);
+        self.record(|standing| {
+            standing.status.state = state;
+            standing.says(Some(detail), None);
         });
     }
 
@@ -556,12 +586,12 @@ impl Reader {
 
     /// Asks once and records how it went; how long to wait before the next time.
     fn pull(&self, every: Duration, failures: &mut u32) -> Option<Duration> {
-        self.record(|status, last_import| {
+        self.record(|standing| {
             if matches!(
-                status.state,
+                standing.status.state,
                 ConnectionState::Disconnected | ConnectionState::Disabled
             ) {
-                status.state = if last_import.is_none() {
+                standing.status.state = if standing.last_import.is_none() {
                     ConnectionState::Connecting
                 } else {
                     ConnectionState::Synchronizing
@@ -592,7 +622,6 @@ impl Reader {
         match outcome {
             Ok(imported) => {
                 *failures = 0;
-                self.set_refusal(None);
                 self.succeeded(imported, ConnectionState::Connected);
                 Some(every)
             }
@@ -603,11 +632,10 @@ impl Reader {
                     .saturating_mul(1 << (*failures - 1).min(16))
                     .min(BACK_OFF_AT_MOST.max(every));
                 let (state, wait) = failure(&error, every, backed_off);
-                self.set_refusal(Refusal::of(&error));
-                self.record(|status, _| {
-                    status.state = state;
-                    status.detail = Some(error.to_string());
-                    status.retry_at_ms = wait
+                self.record(|standing| {
+                    standing.status.state = state;
+                    standing.says_why(&error);
+                    standing.status.retry_at_ms = wait
                         .map(|wait| crate::clock::now_ms().saturating_add(wait.as_millis() as i64));
                 });
                 wait
@@ -616,20 +644,22 @@ impl Reader {
     }
 
     fn succeeded(&self, imported: Imported, when_read: ConnectionState) {
-        self.record(|status, last_import| {
+        let report = &imported.report;
+        // Rows that are all refused mean the data is not read as it should be.
+        let refused = report.accepted == 0 && report.rejected > 0;
+        let refusal = refused
+            .then(|| report.errors.first())
+            .flatten()
+            .map(|(row, error)| Refusal::Rows(*row, error.clone()));
+        self.record(|standing| {
+            standing.says(refusal.as_ref().map(ToString::to_string), refusal);
+            let status = &mut standing.status;
             let now = crate::clock::now_ms();
-            let report = &imported.report;
-            // Rows that are all refused mean the data is not read as it should be.
-            let refused = report.accepted == 0 && report.rejected > 0;
             status.state = if refused {
                 ConnectionState::ConfigurationInvalid
             } else {
                 when_read
             };
-            status.detail = refused
-                .then(|| report.errors.first())
-                .flatten()
-                .map(|(row, error)| format!("row {row}: {error}"));
             status.retry_at_ms = None;
             if !refused {
                 status.last_success_ms = Some(now);
@@ -637,7 +667,7 @@ impl Reader {
             if imported.inserted + imported.replaced > 0 {
                 status.last_data_ms = Some(now);
             }
-            *last_import = Some(imported);
+            standing.last_import = Some(imported);
         });
     }
 
@@ -667,17 +697,17 @@ impl Reader {
             .filter_map(|series| observations.coverage(&series.code).ok().flatten())
             .map(|coverage| coverage.last_ingested_ms)
             .max();
-        self.record(|status, _| {
-            status.last_success_ms = status.last_success_ms.or(arrived);
+        self.record(|standing| {
+            standing.status.last_success_ms = standing.status.last_success_ms.or(arrived);
         });
     }
 
     /// Reads the file once and records how it went. `false` when it is worth trying again as it is.
     fn read(&self, tail: Tail, watch: bool) -> bool {
         // A retry of what failed stays failed until it succeeds.
-        self.record(|status, _| {
-            if status.state != ConnectionState::Error {
-                status.state = ConnectionState::Synchronizing;
+        self.record(|standing| {
+            if standing.status.state != ConnectionState::Error {
+                standing.status.state = ConnectionState::Synchronizing;
             }
         });
         let outcome = super::library()
@@ -705,28 +735,20 @@ impl Reader {
             Err(ImportError::Stopped) => true,
             Err(error) => {
                 let invalid = matches!(error, ImportError::Ingest(_));
-                self.record(|status, _| {
-                    status.state = if invalid {
+                self.record(|standing| {
+                    standing.status.state = if invalid {
                         ConnectionState::ConfigurationInvalid
                     } else {
                         ConnectionState::Error
                     };
-                    status.detail = Some(error.to_string());
+                    standing.says_why(&error);
                 });
                 invalid
             }
         }
     }
 
-    fn set_refusal(&self, refusal: Option<Refusal>) {
-        if !self.gate.is_closed()
-            && let Some(standing) = lock(&self.standings).get_mut(&self.source.id)
-        {
-            standing.refusal = refusal;
-        }
-    }
-
-    fn record(&self, change: impl FnOnce(&mut SourceStatus, &mut Option<Imported>)) {
+    fn record(&self, change: impl FnOnce(&mut Standing)) {
         let mut standings = lock(&self.standings);
         // A source that was removed or replaced is no longer this thread's to speak for.
         if self.gate.is_closed() {
@@ -734,7 +756,7 @@ impl Reader {
         }
         let standing = standings.entry(self.source.id.clone()).or_default();
         let before = standing.status.state;
-        change(&mut standing.status, &mut standing.last_import);
+        change(standing);
         if standing.status.state != before {
             standing.status.since_ms = crate::clock::now_ms();
         }

@@ -4467,6 +4467,14 @@ msgstr "Der Dateidialog konnte nicht geöffnet werden: {error}"
 msgid "Could not reach the server: {error}"
 msgstr "Server nicht erreichbar: {error}"
 
+#: src/host/custom/mod.rs
+msgid "The server closed the connection."
+msgstr "Der Server hat die Verbindung beendet."
+
+#: src/host/custom/mod.rs
+msgid "The server closed the connection: {reason}"
+msgstr "Der Server hat die Verbindung beendet: {reason}"
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Could not reach {label}. Check your connection."
 msgstr "{label} ist nicht erreichbar. Prüfe deine Verbindung."

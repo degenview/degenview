@@ -4812,6 +4812,14 @@ msgstr ""
 msgid "Could not reach the server: {error}"
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid "The server closed the connection."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The server closed the connection: {reason}"
+msgstr ""
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Could not reach {label}. Check your connection."
 msgstr ""

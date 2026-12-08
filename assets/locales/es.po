@@ -4467,6 +4467,14 @@ msgstr "No se ha podido abrir el diálogo de archivos: {error}"
 msgid "Could not reach the server: {error}"
 msgstr "No se pudo contactar con el servidor: {error}"
 
+#: src/host/custom/mod.rs
+msgid "The server closed the connection."
+msgstr "El servidor ha cerrado la conexión."
+
+#: src/host/custom/mod.rs
+msgid "The server closed the connection: {reason}"
+msgstr "El servidor ha cerrado la conexión: {reason}"
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Could not reach {label}. Check your connection."
 msgstr "No se ha podido contactar con {label}. Comprueba tu conexión."

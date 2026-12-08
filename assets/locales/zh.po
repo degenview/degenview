@@ -4436,6 +4436,14 @@ msgstr "无法打开文件对话框：{error}"
 msgid "Could not reach the server: {error}"
 msgstr "无法连接服务器：{error}"
 
+#: src/host/custom/mod.rs
+msgid "The server closed the connection."
+msgstr "服务器关闭了连接。"
+
+#: src/host/custom/mod.rs
+msgid "The server closed the connection: {reason}"
+msgstr "服务器关闭了连接：{reason}"
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Could not reach {label}. Check your connection."
 msgstr "无法连接到 {label}，检查一下你的网络连接。"

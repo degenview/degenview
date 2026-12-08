@@ -75,12 +75,17 @@ fn what_cannot_be_read_says_why() {
     wait_for(|| {
         supervisor.standing(&source.id).status.state == ConnectionState::ConfigurationInvalid
     });
-    let detail = supervisor.standing(&source.id).status.detail.unwrap();
+    let standing = supervisor.standing(&source.id);
+    let detail = standing.status.detail.unwrap();
     assert!(detail.starts_with("row 1:"), "{detail}");
+    // The window words the row itself, in the user's language.
+    assert!(matches!(standing.refusal, Some(Refusal::Rows(1, _))));
 
     std::fs::remove_file(file.path()).unwrap();
     supervisor.read_now(&source.id);
     wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Error);
+    // The earlier reading's words do not stay over the new failure.
+    assert_eq!(supervisor.standing(&source.id).refusal, None);
 }
 
 #[test]

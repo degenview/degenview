@@ -809,6 +809,16 @@ fn said(refusal: &Refusal) -> String {
             tr!("The database refused the sign-in: {error}", error = error)
         }
         Refusal::Network(error) => tr!("Could not reach the server: {error}", error = error),
+        Refusal::Closed(None) => tr!("The server closed the connection.").to_owned(),
+        Refusal::Closed(Some(reason)) => tr!(
+            "The server closed the connection: {reason}",
+            reason = reason
+        ),
+        Refusal::Rows(number, error) => tr!(
+            "Row {number}: {error}",
+            number = number,
+            error = words::row(error)
+        ),
     }
 }
 
