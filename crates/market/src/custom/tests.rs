@@ -157,6 +157,22 @@ fn search_finds_series_by_code_name_and_field() {
 }
 
 #[test]
+fn a_series_named_after_its_code_says_its_description() {
+    let rig = Rig::new();
+    let mut definition = SymbolDefinition::new(code("NETFLOW"), "import", DataKind::Values);
+    definition.name = "netflow".to_owned();
+    definition.fields = vec![field("value")];
+    definition.description = "Exchange net flow\nFrom our own node.".to_owned();
+    rig.series.add(definition);
+    let hits = Custom::new(&rig.context())
+        .search_tickers("net flow")
+        .unwrap()
+        .hits;
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].company(), Some("Exchange net flow"));
+}
+
+#[test]
 fn a_quote_is_the_newest_known_value_and_the_one_before_its_day() {
     let (_rig, venue) = rig_with_figures();
     let requests = ["CPI", "NOPE"].map(|symbol| QuoteRequest::plain(DataSource::Custom, symbol));
