@@ -11840,6 +11840,10 @@ msgstr "Сначала старые"
 msgid "Oldest first: click for newest first"
 msgstr "Сначала старые: нажмите, чтобы показать сначала новые"
 
+#: src/ui/chart/session_menu.rs
+msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
+msgstr "В бесплатном тарифе Alpaca свечи вне основной сессии приходят с задержкой 15 минут."
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr "На логарифмическом графике распределять уровни по соотношению цен."
@@ -15476,6 +15480,10 @@ msgstr "Базовый URL сервера"
 msgid "Services"
 msgstr "Сервисы"
 
+#: src/ui/chart/session_menu.rs
+msgid "Session"
+msgstr "Сессия"
+
 #: src/model/chart/context/mod.rs src/ui/chart/session_stats_view/mod.rs
 msgid "Session statistics"
 msgstr "Статистика сессии"
@@ -16568,6 +16576,10 @@ msgstr "Швейцарский франк"
 msgid "Switch a script on to run it on this chart."
 msgstr "Включите скрипт для запуска на этом графике."
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr "Переключите график на сессию «{session}», чтобы снова включить оповещение"
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "Переключить демо-счёт"
@@ -16575,6 +16587,10 @@ msgstr "Переключить демо-счёт"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "Сменить вкладку"
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr "Переводит этот график на Alpaca; нужен бесплатный ключ API."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -18964,6 +18980,14 @@ msgstr "Торговая комиссия ({percent}%)"
 msgid "Trading hours"
 msgstr "Часы торгов"
 
+#: src/model/chart/context/mod.rs
+msgid "Trading session"
+msgstr "Торговая сессия"
+
+#: src/ui/chart/session_menu.rs
+msgid "Trading session: {session}"
+msgstr "Торговая сессия: {session}"
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
 msgstr "Настройки торговли"
@@ -20478,6 +20502,10 @@ msgstr "Столбцы X"
 #: src/model/drawings/tool.rs
 msgid "XABCD pattern"
 msgstr "Паттерн XABCD"
+
+#: src/ui/chart/session_menu.rs
+msgid "Yahoo reports no volume outside regular hours."
+msgstr "Yahoo не сообщает объём вне основной сессии."
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Yearly High"
@@ -22332,6 +22360,10 @@ msgstr "ещё {hidden}"
 msgid "{host} needs setting up"
 msgstr "{host} требует настройки"
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr "{hours} по Нью-Йорку"
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr "{hours} ч назад"
@@ -22842,6 +22874,10 @@ msgstr "Сессий: {sessions} · с {first} по {last}"
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
 msgstr "Сессий: {sessions}, с {first} по {last} · {hours}"
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
+msgstr "{session} (Alpaca)"
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{share} ({hits} of {days} days) · 95% CI {low} – {high}"
@@ -23869,6 +23905,26 @@ msgctxt "select changes"
 msgid "None"
 msgstr "Ничего"
 
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "23h"
+msgstr "23 ч"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "24h"
+msgstr "24 ч"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: extended trading hours"
+msgid "ETH"
+msgstr "ETH"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: regular trading hours"
+msgid "RTH"
+msgstr "RTH"
+
 #: src/model/broker/ticket.rs src/model/paper/format.rs src/trading/draft.rs
 #: src/trading/edit/mod.rs src/ui/broker/panel.rs
 #: src/ui/market_flow/book/tape.rs src/ui/portfolio/transaction_editor.rs
@@ -23905,6 +23961,26 @@ msgstr "Тест"
 msgctxt "text or image size"
 msgid "Size"
 msgstr "Размер"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "23 hours"
+msgstr "23 часа"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "24 hours"
+msgstr "24 часа"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Extended"
+msgstr "Расширенная"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Regular"
+msgstr "Основная"
 
 #: src/service/update/check.rs
 msgctxt "update channel"
@@ -25399,9 +25475,17 @@ msgstr "Данные SEC доходят до {reached}. Отчёта {form}, п�
 msgid "Post-market"
 msgstr "Постмаркет"
 
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr "Ночные торги"
+
 #: src/ui/watchlist/rows.rs
 msgid "Post-market {price} ({percent})"
 msgstr "Постмаркет {price} ({percent})"
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
+msgstr "Ночные торги {price} ({percent})"
 
 #: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
 msgid "Pre-market"
@@ -25415,6 +25499,11 @@ msgstr "Премаркет {price} ({percent})"
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr "Пост"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Overnight"
+msgstr "Ночь"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "pre-market price tag"
@@ -25809,3 +25898,18 @@ msgstr "Ваша сохранённая библиотека Pine."
 #: src/ui/indicator_picker/card.rs
 msgid "Your strategy"
 msgstr "Ваша стратегия"
+
+msgid "The night is Blue Ocean's, one overnight venue."
+msgstr "Ночь — данные Blue Ocean, одной из ночных площадок."
+
+msgid "The night is the exchanges' own trading."
+msgstr "Ночь — торги самих бирж."
+
+msgid "These bars mix pre-market and regular trades. Show the regular session, or pick 30 minutes or less."
+msgstr "В этих свечах смешаны сделки премаркета и основной сессии. Покажите основную сессию или выберите 30 минут и меньше."
+
+msgid "Not with these hours"
+msgstr "Не с этими часами торгов"
+
+msgid "Other session on chart"
+msgstr "На графике другая сессия"

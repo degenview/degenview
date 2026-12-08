@@ -878,6 +878,7 @@ fn stub_app(
             stub_chart_known(workspace_id, chart_id)?;
             let chart = stub.chart.lock().unwrap();
             let meta = crate::mcp::chart::data::CandleMeta {
+                session: Default::default(),
                 workspace_id,
                 chart_id,
                 instrument: InstrumentId::new(
@@ -1218,6 +1219,7 @@ fn stub_app(
                 instrument: "BINANCE:BTCUSDT".into(),
                 timeframe: "1D".into(),
                 bar_ms: 86_400_000,
+                session: degenview_market_core::market::session::SessionMode::Regular,
                 hours: crate::model::session_stats::MarketHours::Continuous,
             };
             crate::mcp::session_stats::session_stats(&meta, &chart.candles, &query)

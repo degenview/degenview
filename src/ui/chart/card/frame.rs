@@ -61,7 +61,7 @@ pub(super) struct FrameData<'a> {
     /// The time the forming bar has left, resolved once for the frame (a snapshot's is the one
     /// it was taken with). `None` when there is nothing to promise.
     pub countdown: Option<Countdown>,
-    /// The pre or post market price (a snapshot's is the one it was taken with).
+    /// The extended-hours price (a snapshot's is the one it was taken with).
     pub extended: Option<ExtendedQuote>,
     /// How late the market is published, for the "D" beside its price.
     pub delay: Option<std::time::Duration>,
@@ -122,6 +122,14 @@ pub(super) struct PaneSlot<'a> {
     pub tables: &'a [Rect],
 }
 
+/// Where the frame wrote on the plot, which what is added last keeps clear of.
+pub(super) struct Written<'a> {
+    /// Where the scripts' tables stand.
+    pub tables: &'a [Rect],
+    /// How far down the status line and the legend reach.
+    pub readouts_bottom: f32,
+}
+
 /// What the live chart adds to a frame, in the places it adds it.
 pub(super) trait Overlays {
     /// After the drawings: the selection toolbar and the drawing menu.
@@ -161,8 +169,7 @@ pub(super) trait Overlays {
     /// The tooltip a script gave the label or table cell under the pointer.
     fn pine_tooltip(&mut self, _target: &HoverTarget) {}
 
-    /// Last, over the whole plot: alert lines, trading markers, the navigation pill. `tables` are
-    /// where the scripts' tables stand on the plot.
+    /// Last, over the whole plot: alert lines, trading markers, the navigation pill.
     fn finish(
         &mut self,
         _data: &FrameData,
@@ -170,7 +177,7 @@ pub(super) trait Overlays {
         _view: &View,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
-        _tables: &[Rect],
+        _written: Written,
     ) {
     }
 }
@@ -323,9 +330,15 @@ impl ChartCard {
                     }
                 }
             }
+            // A stock's corner holds the session button beside the scale's.
+            let corner = self
+                .session_button(data.symbol, data.source)
+                .map_or(0.0, |button| {
+                    session_menu::width(painter, &button) + session_menu::BESIDE
+                });
             chart::canvas::axis_width(
                 widest,
-                style.min_axis_width(PRICE_AXIS_WIDTH),
+                style.min_axis_width(PRICE_AXIS_WIDTH).max(corner),
                 148.0 * (style.price_size / 10.0).max(1.0),
             )
         };
@@ -353,7 +366,7 @@ impl ChartCard {
             bar_color_outputs,
             maximized,
             main_visible,
-            grid: data.source.market_grid(data.symbol),
+            grid: self.grid(data.symbol, data.source),
         }
     }
 
@@ -451,10 +464,25 @@ impl ChartCard {
             .collect();
 
         // The time labels, and the vertical grid that stands on them.
-        let grid = data.source.market_grid(data.symbol);
+        let grid = self.grid(data.symbol, data.source);
         let calendar = self.bar_calendar(data.chart_type, (data.symbol, data.source));
         let time_labels = self.time_labels(painter, style, bars, view, plot, calendar, grid);
         let tick_xs: Vec<f32> = time_labels.iter().map(|label| x_for(label.index)).collect();
+        let areas: Vec<Rect> = main_visible
+            .then_some(plot)
+            .into_iter()
+            .chain(
+                layout
+                    .pane_rects
+                    .iter()
+                    .map(|pane| Rect::from_x_y_ranges(plot.x_range(), pane.y_range())),
+            )
+            .collect();
+        let column = |index: usize| {
+            let half = width_for(index) / 2.0;
+            (x_for(index) - half, x_for(index) + half)
+        };
+        self.paint_session_shade(painter, &areas, shown, &column);
         self.draw_grid(&main_painter, plot, rect, scale, style, &tick_xs);
         canvas::paint_scale_lines(
             painter,
@@ -475,7 +503,7 @@ impl ChartCard {
                 Some(timeframe) => tr!(
                     "{timeframe} · {source}",
                     timeframe = timeframe.label(),
-                    source = data.source.chart_feed_label(timeframe)
+                    source = data.source.chart_feed_label(timeframe, self.session)
                 ),
                 None => data.source.display_name().to_owned(),
             };
@@ -919,7 +947,17 @@ impl ChartCard {
         }
 
         if main_visible {
-            overlays.finish(data, layout, view, &overlay_frame, &event_markers, &tables);
+            overlays.finish(
+                data,
+                layout,
+                view,
+                &overlay_frame,
+                &event_markers,
+                Written {
+                    tables: &tables,
+                    readouts_bottom: status_bottom,
+                },
+            );
         }
     }
 }

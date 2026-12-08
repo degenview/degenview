@@ -11093,6 +11093,10 @@ msgstr "Älteste zuerst"
 msgid "Oldest first: click for newest first"
 msgstr "Älteste zuerst: Klicken für neueste zuerst"
 
+#: src/ui/chart/session_menu.rs
+msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
+msgstr "Im kostenlosen Alpaca-Tarif kommen Kerzen außerhalb der regulären Handelszeit 15 Minuten verzögert."
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
 msgstr "In einem logarithmischen Chart die Levels nach dem Verhältnis der Preise verteilen."
@@ -14536,6 +14540,10 @@ msgstr "Basis-URL des Servers"
 msgid "Services"
 msgstr "Dienste"
 
+#: src/ui/chart/session_menu.rs
+msgid "Session"
+msgstr "Sitzung"
+
 #: src/model/chart/context/mod.rs src/ui/chart/session_stats_view/mod.rs
 msgid "Session statistics"
 msgstr "Sitzungsstatistiken"
@@ -15586,6 +15594,10 @@ msgstr "Franken"
 msgid "Switch a script on to run it on this chart."
 msgstr "Schalte ein Skript ein, um es in diesem Chart auszuführen."
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr "Stell seinen Chart auf die Handelszeit „{session}“, um ihn zu reaktivieren"
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "Paper-Konto wechseln"
@@ -15593,6 +15605,10 @@ msgstr "Paper-Konto wechseln"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "Tab wechseln"
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr "Stellt dieses Chart auf Alpaca um; dafür ist ein kostenloser API-Schlüssel nötig."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -17684,6 +17700,14 @@ msgstr "Handelsgebühr ({percent} %)"
 msgid "Trading hours"
 msgstr "Handelszeiten"
 
+#: src/model/chart/context/mod.rs
+msgid "Trading session"
+msgstr "Handelssitzung"
+
+#: src/ui/chart/session_menu.rs
+msgid "Trading session: {session}"
+msgstr "Handelssitzung: {session}"
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
 msgstr "Trading-Einstellungen"
@@ -19103,6 +19127,10 @@ msgstr "X-Säulen"
 #: src/model/drawings/tool.rs
 msgid "XABCD pattern"
 msgstr "XABCD-Muster"
+
+#: src/ui/chart/session_menu.rs
+msgid "Yahoo reports no volume outside regular hours."
+msgstr "Yahoo meldet außerhalb der regulären Handelszeit kein Volumen."
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "Yearly High"
@@ -20746,6 +20774,10 @@ msgstr "{hidden} weitere"
 msgid "{host} needs setting up"
 msgstr "{host} muss eingerichtet werden"
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr "{hours} New Yorker Zeit"
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr "vor {hours} Std."
@@ -21232,6 +21264,10 @@ msgstr "{sessions} Sitzungen · {first} bis {last}"
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{sessions} sessions, {first} to {last} · {hours}"
 msgstr "{sessions} Sitzungen, {first} bis {last} · {hours}"
+
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
+msgstr "{session} (Alpaca)"
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{share} ({hits} of {days} days) · 95% CI {low} – {high}"
@@ -22230,6 +22266,26 @@ msgctxt "select changes"
 msgid "None"
 msgstr "Keine"
 
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "23h"
+msgstr "23 h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "24h"
+msgstr "24 h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: extended trading hours"
+msgid "ETH"
+msgstr "ETH"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: regular trading hours"
+msgid "RTH"
+msgstr "RTH"
+
 #: src/model/broker/ticket.rs src/model/paper/format.rs src/trading/draft.rs
 #: src/trading/edit/mod.rs src/ui/broker/panel.rs
 #: src/ui/market_flow/book/tape.rs src/ui/portfolio/transaction_editor.rs
@@ -22266,6 +22322,26 @@ msgstr "Test"
 msgctxt "text or image size"
 msgid "Size"
 msgstr "Größe"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "23 hours"
+msgstr "23 Stunden"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "24 hours"
+msgstr "24 Stunden"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Extended"
+msgstr "Erweitert"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Regular"
+msgstr "Regulär"
 
 #: src/service/update/check.rs
 msgctxt "update channel"
@@ -23723,9 +23799,17 @@ msgstr "Die Zahlen der SEC reichen bis {reached}. Der am {date} eingereichte {fo
 msgid "Post-market"
 msgstr "Nachbörse"
 
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr "Nachthandel"
+
 #: src/ui/watchlist/rows.rs
 msgid "Post-market {price} ({percent})"
 msgstr "Nachbörse {price} ({percent})"
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
+msgstr "Nachthandel {price} ({percent})"
 
 #: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
 msgid "Pre-market"
@@ -23739,6 +23823,11 @@ msgstr "Vorbörse {price} ({percent})"
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr "Nachb."
+
+#: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Overnight"
+msgstr "Nacht"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "pre-market price tag"
@@ -24129,3 +24218,18 @@ msgstr "Deine gespeicherte Pine-Bibliothek."
 #: src/ui/indicator_picker/card.rs
 msgid "Your strategy"
 msgstr "Deine Strategie"
+
+msgid "The night is Blue Ocean's, one overnight venue."
+msgstr "Die Nacht stammt von Blue Ocean, einem Nachthandelsplatz."
+
+msgid "The night is the exchanges' own trading."
+msgstr "Die Nacht ist der Handel der Börsen selbst."
+
+msgid "These bars mix pre-market and regular trades. Show the regular session, or pick 30 minutes or less."
+msgstr "Diese Kerzen mischen vorbörslichen und regulären Handel. Zeige die reguläre Sitzung oder wähle 30 Minuten oder weniger."
+
+msgid "Not with these hours"
+msgstr "Nicht mit diesen Handelszeiten"
+
+msgid "Other session on chart"
+msgstr "Andere Handelszeit im Chart"

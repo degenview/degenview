@@ -19,6 +19,7 @@ use crate::ui::chart::card::{
 use crate::ui::chart::snapshot_scene::Images;
 use degenview_market_core::market::emblem::{self, Emblem, Mark};
 use degenview_market_core::market::quote::ExtendedQuote;
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use eframe::egui::{self, ColorImage, Rect, Vec2, load::ImagePoll, load::SizeHint};
 use std::sync::Arc;
@@ -47,7 +48,7 @@ pub struct ChartParts {
     /// The time the forming bar had left when the capture began; every picture and preview made
     /// from these parts shows that, however long they take to draw.
     pub countdown: Option<Countdown>,
-    /// The pre or post market price when the capture began.
+    /// The extended-hours price when the capture began.
     pub extended: Option<ExtendedQuote>,
     /// Draw the paper-trading orders and positions, if the chart shows them.
     pub include_trading: bool,
@@ -84,6 +85,8 @@ pub struct ChartCapture {
     /// Boxed: a layout holds several of these, a single capture one, and the data is large.
     parts: Box<ChartParts>,
     outputs: FrozenOutputs,
+    /// The hours the frozen candles cover.
+    session: SessionMode,
     /// The capture's size in points: the chart's own, or the selection's.
     size: Vec2,
     base: Base,
@@ -144,6 +147,7 @@ impl ChartCapture {
         Ok(Self {
             parts: Box::new(parts),
             outputs,
+            session: card.session(),
             size,
             base,
         })
@@ -190,6 +194,10 @@ impl ChartCapture {
 
     pub fn timeframe(&self) -> Timeframe {
         self.parts.timeframe
+    }
+
+    pub fn session(&self) -> SessionMode {
+        self.session
     }
 
     pub fn logo(&self) -> Option<&Logo> {

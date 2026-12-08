@@ -705,6 +705,7 @@ impl DegenViewMcp {
             self.still_allowed(&client, Permission::DataSourcesRead)?;
         }
         let meta = CandleMeta {
+            session: Default::default(),
             workspace_id: 0,
             chart_id: 0,
             instrument: instrument.clone(),

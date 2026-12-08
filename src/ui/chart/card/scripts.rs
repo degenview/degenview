@@ -279,7 +279,7 @@ impl ChartCard {
         let chart_type = self.plotted_type(source);
         let construction = self.construction_of(chart_type);
         Series {
-            symbol: body::symbol_info(symbol, source, chart_type),
+            symbol: body::symbol_info(symbol, source, chart_type, self.session),
             timeframe,
             construction,
             bar_seconds: body::source_bar_seconds(candles, timeframe, construction.is_some()),
