@@ -13,11 +13,10 @@ use crate::i18n::tr;
 use crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT;
 use crate::model::chart::viewport::zoom::Slots;
 use crate::ui::chart::canvas::CanvasStyle;
-use crate::ui::kit::time_text;
-use crate::ui::replay::overlay::{self, ReplayChartFrame};
-use eframe::egui::{
-    self, Align2, Color32, FontId, Id, Painter, Pos2, Rect, Response, Stroke, Vec2,
-};
+use crate::ui::chart::time_tag;
+use crate::ui::replay::overlay::{self, PickTag, ReplayChartFrame};
+use degenview_market_core::market::bucket::Grid;
+use eframe::egui::{self, Id, Painter, Pos2, Rect, Response, Stroke};
 
 /// The candle whose slot holds `x`, the nearest end when `x` is past the candles: a drag that
 /// leaves the plot still ends on the first or last candle shown.
@@ -27,41 +26,6 @@ fn candle_clamped(x: f32, slots: &Slots, start: usize, end: usize) -> Option<usi
     }
     let slot = slots.at(x).floor() as isize;
     Some(slot.clamp(start as isize, end as isize - 1) as usize)
-}
-
-/// "Oct 9, 14:03 – 14:45", or "Oct 9, 14:03" for one bar.
-fn span_text(from_ms: i64, to_ms: i64) -> String {
-    let from = time_text::compact_text(from_ms);
-    if from_ms == to_ms {
-        return from;
-    }
-    let to = time_text::compact_text(to_ms);
-    match (from.split_once(", "), to.split_once(", ")) {
-        (Some((day, _)), Some((other, time))) if day == other => {
-            tr!("{from} – {to}", from = from, to = time)
-        }
-        _ => tr!("{from} – {to}", from = from, to = to),
-    }
-}
-
-fn paint_tag(painter: &Painter, plot: Rect, centre_x: f32, y: f32, text: String, fill: Color32) {
-    let font = FontId::monospace(10.5);
-    let galley = painter.layout_no_wrap(text.clone(), font.clone(), Color32::WHITE);
-    let size = galley.size() + Vec2::new(16.0, 6.0);
-    let x = crate::ui::kit::fit::keep_within(
-        centre_x,
-        plot.left() + size.x / 2.0,
-        plot.right() - size.x / 2.0,
-    );
-    let tag = Rect::from_center_size(Pos2::new(x, y), size);
-    painter.rect_filled(tag, 999.0, fill);
-    painter.text(
-        tag.center(),
-        Align2::CENTER_CENTER,
-        text,
-        font,
-        Color32::WHITE,
-    );
 }
 
 impl View {
@@ -95,8 +59,9 @@ impl ChartCard {
         plot: Rect,
         time_of: &dyn Fn(usize) -> i64,
         view: &View,
+        grid: Grid,
         replay: &mut ReplayChartFrame,
-    ) {
+    ) -> Option<PickTag> {
         let anchor_id = Id::unique(("logs-range-anchor", response.id));
         let accent = overlay::range_accent();
         let pointer = response
@@ -105,9 +70,7 @@ impl ChartCard {
         let under = pointer
             .filter(|point| plot.contains(*point) || response.dragged() || response.drag_stopped())
             .and_then(|point| view.candle_clamped(point.x, plot));
-        let Some(under) = under else {
-            return;
-        };
+        let under = under?;
         ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
         if response.drag_started_by(egui::PointerButton::Primary) {
             let origin = ui
@@ -138,21 +101,14 @@ impl ChartCard {
             );
         }
         let text = if from.is_some() {
+            let (from, to) = (time_of(first), time_of(last));
             tr!(
                 "Logs · {range}",
-                range = span_text(time_of(first), time_of(last))
+                range = time_tag::span(from, to, self.timeframe, grid)
             )
         } else {
             tr!("Logs · drag over the bars").to_owned()
         };
-        paint_tag(
-            painter,
-            plot,
-            band.center().x,
-            plot.top() + self.top_inset + 12.0,
-            text,
-            accent,
-        );
 
         if response.drag_stopped() {
             if from.is_some() {
@@ -163,6 +119,7 @@ impl ChartCard {
             replay.picked_range = Some((time_of(under), time_of(under)));
             ui.ctx().data_mut(|data| data.remove::<usize>(anchor_id));
         }
+        Some(PickTag::new(band.center().x, text, accent))
     }
 
     /// The band over the bars the pane lists, across the plot and every script pane.
@@ -213,13 +170,10 @@ impl ChartCard {
         }
         if main_visible {
             let centre = (left.max(plot.left()) + right.min(plot.right())) / 2.0;
-            paint_tag(
+            PickTag::new(centre, tr!("Logs").to_owned(), accent).paint_at(
                 painter,
                 plot,
-                centre,
                 plot.bottom() - 12.0,
-                tr!("Logs").to_owned(),
-                accent,
             );
         }
     }
@@ -245,16 +199,5 @@ mod tests {
         assert_eq!(at(9_000.0), Some(7));
         assert_eq!(candle_clamped(10.0, &slots(0.0), 3, 8), None);
         assert_eq!(candle_clamped(10.0, &slots(100.0), 0, 0), None);
-    }
-
-    #[test]
-    fn a_span_names_the_day_once() {
-        let day = 86_400_000;
-        let a = 1_700_000_000_000;
-        assert!(span_text(a, a).contains(", "));
-        let same = span_text(a, a + 3_600_000);
-        assert_eq!(same.matches(", ").count(), 1, "{same}");
-        let two = span_text(a, a + 2 * day);
-        assert_eq!(two.matches(", ").count(), 2, "{two}");
     }
 }

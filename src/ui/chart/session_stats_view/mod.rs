@@ -21,6 +21,7 @@ use crate::model::session_stats::{
 use crate::ui::icons::{self, Icon};
 use crate::ui::{accessibility, kit, theme};
 use degenview_market_core::Kline;
+use degenview_market_core::market::session::SessionMode;
 use eframe::egui::{self, Align, Layout, Rect, Role, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
 use parts::{centered_row, label_column, link, paragraph, section_header, section_label};
 use std::sync::Arc;
@@ -47,6 +48,8 @@ pub struct Input<'a> {
     pub bars: &'a [Kline],
     pub bar_ms: i64,
     pub hours: MarketHours,
+    /// The hours the chart's candles cover.
+    pub session: SessionMode,
     /// Whether the chart is in a replay, so its bars end at the replay position.
     pub replay: bool,
 }
@@ -61,6 +64,7 @@ struct Fingerprint {
     last_close_bits: u64,
     bar_ms: i64,
     hours: MarketHours,
+    session: SessionMode,
     outcome: Outcome,
     filter: Filter,
 }
@@ -115,6 +119,7 @@ impl StatsViewState {
             last_close_bits: input.bars.last().map_or(0, |bar| bar.close.to_bits()),
             bar_ms: input.bar_ms,
             hours: input.hours,
+            session: input.session,
             outcome: self.outcome,
             filter: self.filter,
         };
@@ -123,10 +128,11 @@ impl StatsViewState {
             .as_ref()
             .is_none_or(|cached| cached.fingerprint != fingerprint)
         {
-            let answer = session_stats::compute(
+            let answer = session_stats::compute_shown(
                 input.bars,
                 input.bar_ms,
                 input.hours,
+                input.session,
                 self.outcome,
                 &self.filter,
             );

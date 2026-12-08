@@ -12,6 +12,7 @@ use crate::pine::runtime::rewind::Log;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 /// The `ta.*` functions this module computes (parameters in `builtins::ta::call::parameters`).
 pub const FUNCTIONS: [&str; 16] = [
@@ -788,11 +789,12 @@ pub fn tsi(source: &RuntimeValue, short: i64, long: i64, state: &mut State) -> R
 pub fn cumulative(
     variable: &Variable,
     current: &Kline,
+    grid: Grid,
     runtime: &RuntimeState,
     state: &mut State,
 ) -> RuntimeValue {
     let step = match variable.fold {
-        Fold::Anchored => return super::evaluate_vwap_variable(current, runtime, state),
+        Fold::Anchored => return super::evaluate_vwap_variable(current, grid, runtime, state),
         Fold::PerBar(of) => return out(Some(of(current))),
         Fold::Running(step) => step,
     };
@@ -962,9 +964,21 @@ mod pivot_and_rank_tests {
             ..kline(100.0, 110.0, 90.0, 105.0)
         };
         let mut state = State::default();
-        let iii = cumulative(variable("ta.iii").unwrap(), &bar, &runtime, &mut state);
+        let iii = cumulative(
+            variable("ta.iii").unwrap(),
+            &bar,
+            Grid::Utc,
+            &runtime,
+            &mut state,
+        );
         close_to(&iii, (2.0 * 105.0 - 110.0 - 90.0) / 20.0 * 10.0);
-        let wvad = cumulative(variable("ta.wvad").unwrap(), &bar, &runtime, &mut state);
+        let wvad = cumulative(
+            variable("ta.wvad").unwrap(),
+            &bar,
+            Grid::Utc,
+            &runtime,
+            &mut state,
+        );
         close_to(&wvad, (105.0 - 100.0) / 20.0 * 10.0);
         assert!(state.results.is_empty(), "a per-bar variable keeps nothing");
         let flat = Kline {
@@ -975,14 +989,32 @@ mod pivot_and_rank_tests {
             ..bar
         };
         assert_eq!(
-            cumulative(variable("ta.wvad").unwrap(), &flat, &runtime, &mut state),
+            cumulative(
+                variable("ta.wvad").unwrap(),
+                &flat,
+                Grid::Utc,
+                &runtime,
+                &mut state
+            ),
             RuntimeValue::Na,
             "0 / 0 is na"
         );
         // A running total still folds every committed bar once, and a second read adds nothing.
-        let first = cumulative(variable("ta.obv").unwrap(), &bar, &runtime, &mut state);
+        let first = cumulative(
+            variable("ta.obv").unwrap(),
+            &bar,
+            Grid::Utc,
+            &runtime,
+            &mut state,
+        );
         assert_eq!(state.results.len(), 50);
-        let second = cumulative(variable("ta.obv").unwrap(), &bar, &runtime, &mut state);
+        let second = cumulative(
+            variable("ta.obv").unwrap(),
+            &bar,
+            Grid::Utc,
+            &runtime,
+            &mut state,
+        );
         assert_eq!(first, second);
         assert_eq!(state.results.len(), 50);
     }

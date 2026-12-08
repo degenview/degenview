@@ -13,6 +13,7 @@ use crate::pine::inputs::values::InputValues;
 use crate::pine_studio::inputs::InputsStore;
 use crate::store::SharedStore;
 use crate::ui::{ChartCard, PREVIEW_INSTANCE};
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{Kline, Timeframe};
 use eframe::egui;
 use serde::Serialize;
@@ -213,9 +214,11 @@ impl PreviewState {
             candles: self.candles_fingerprint,
             last_is_closed: crate::host::pine::chart::last_candle_is_closed(
                 &self.candles,
-                self.market
-                    .source
-                    .market_time_ms(&self.market.ticker, now_ms),
+                self.market.source.market_time_ms(
+                    &self.market.ticker,
+                    SessionMode::Regular,
+                    now_ms,
+                ),
             ),
             market: market.finish(),
             light,

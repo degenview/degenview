@@ -8,6 +8,7 @@ pub(in crate::workspace) mod listing;
 pub(in crate::workspace) mod live;
 pub(in crate::workspace) mod market_state;
 pub(in crate::workspace) mod price;
+pub(in crate::workspace) mod session;
 pub(in crate::workspace) mod settings;
 pub(in crate::workspace) mod snapshot;
 pub(in crate::workspace) mod symbol_picker;
@@ -30,6 +31,7 @@ use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::feed::SETTLED_POLL;
 use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::live::{LiveFold, LiveMark};
+use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
 use drawing_sets::ChartDrawings;
 use eframe::egui;
@@ -74,6 +76,11 @@ pub(super) struct Chart {
     pub(super) fetch_generation: Arc<AtomicU64>,
     pub(super) chart: ChartCard,
     pub(super) scale_mode: PriceScaleMode,
+    /// The hours chosen for this chart, kept through markets and timeframes that have none.
+    pub(super) session: SessionMode,
+    /// The hours of the candles asked for: [`Self::session`] where the market and timeframe have
+    /// it, else the regular session ([`session`]).
+    pub(super) shown_session: SessionMode,
     pub(super) indicators: IndicatorConfig,
     /// What is drawn on the chart ([`drawing_sets`]).
     pub(super) drawings: ChartDrawings,
@@ -196,6 +203,8 @@ impl Chart {
             fetch_generation: Arc::new(AtomicU64::new(0)),
             chart: ChartCard::default(),
             scale_mode: PriceScaleMode::default(),
+            session: SessionMode::Regular,
+            shown_session: SessionMode::Regular,
             indicators: IndicatorConfig::default(),
             drawings: ChartDrawings::default(),
             last_paper_quote: None,
@@ -383,6 +392,7 @@ impl Chart {
             timeframe: self.own_timeframe,
             log_scale: self.scale_mode.is_logarithmic(),
             scale_mode: Some(self.scale_mode),
+            session: self.session,
             y_zoom: self.chart.y_zoom(),
             indicators: self.indicators,
             appearance: self.chart.appearance(),
@@ -413,6 +423,8 @@ impl Chart {
         chart.overlays = saved.overlays;
         chart.image_url = saved.image_url;
         chart.own_timeframe = saved.timeframe;
+        // Before the fetch, which asks for its hours.
+        chart.session = saved.session;
         chart.fetch(saved.timeframe.unwrap_or(timeframe), ctx);
         chart.scale_mode = scale_mode;
         chart.chart.set_y_zoom(saved.y_zoom);
@@ -433,6 +445,8 @@ impl Chart {
         let (sender, receiver) = mpsc::channel();
         let symbol = self.symbol.clone();
         let source = self.source;
+        self.show_session_of(timeframe);
+        let market = self.venue_symbol();
         self.chart
             .set_market_volume(source.provides_volume(&symbol, timeframe));
         let choices = self.pm_series.clone();
@@ -448,14 +462,12 @@ impl Chart {
                 return;
             }
             let result = if choices.is_empty() {
-                service::fetch_klines_live(source, &symbol, timeframe, CANDLE_LIMIT).map(|live| {
-                    Fetched {
-                        candles: live.candles,
-                        bars: live.bars,
-                        series: Vec::new(),
-                        borrowed: false,
-                        age: live.age,
-                    }
+                service::fetch_klines_live(&market, timeframe, CANDLE_LIMIT).map(|live| Fetched {
+                    candles: live.candles,
+                    bars: live.bars,
+                    series: Vec::new(),
+                    borrowed: false,
+                    age: live.age,
                 })
             } else {
                 Fetched::from_choices(
@@ -485,7 +497,10 @@ impl Chart {
                 cadence
             };
         }
-        if self.source.bars_are_settled(&self.symbol, now_ms) {
+        if self
+            .source
+            .bars_are_settled(&self.symbol, self.shown_session, now_ms)
+        {
             cadence.max(SETTLED_POLL)
         } else {
             cadence
@@ -574,8 +589,12 @@ impl Chart {
         let gap = (oldest - cut).max(0) / timeframe.nominal_ms();
         // A market with closing hours trades a part of the clock, so it needs that much less:
         // US equities six and a half hours of five days in seven, currencies five days in seven.
-        let (trading, clock) = match self.source.market_grid(&self.symbol) {
+        let (trading, clock) = match self.grid() {
             Grid::UsEquities if timeframe.is_intraday() => (13 * 5, 48 * 7),
+            // Sixteen, twenty-four and twenty-three hours of five days.
+            Grid::UsExtended if timeframe.is_intraday() => (16 * 5, 24 * 7),
+            Grid::Us24h if timeframe.is_intraday() => (24 * 5, 24 * 7),
+            Grid::Us23h if timeframe.is_intraday() => (23 * 5, 24 * 7),
             // `^VIX` trades thirteen hours of its five days.
             Grid::CboeFull if timeframe.is_intraday() => (13 * 5, 24 * 7),
             Grid::Utc => (1, 1),
@@ -649,12 +668,13 @@ impl Chart {
         }
         let (sender, receiver) = mpsc::channel();
         let (source, symbol) = (self.source, self.symbol.clone());
+        let session = self.shown_session;
         let repaint = ctx.clone();
-        let asked = symbol.clone();
+        let asked = self.venue_symbol();
         service::work_queue::submit_for(source, move || {
             let page =
                 service::fetch_candles(&degenview_market::venue::candles::CandleRequest::between(
-                    &degenview_market_core::VenueSymbol::new(source, &asked),
+                    &asked,
                     timeframe,
                     0,
                     end,
@@ -668,6 +688,7 @@ impl Chart {
             receiver,
             source,
             symbol,
+            session,
             timeframe,
         });
     }
@@ -685,6 +706,7 @@ impl Chart {
         };
         let current = request.source == self.source
             && request.symbol == self.symbol
+            && request.session == self.shown_session
             && request.timeframe == timeframe;
         self.older_inbox = None;
         if !current {
@@ -715,8 +737,9 @@ impl Chart {
         match result {
             Ok(fetched) => {
                 let live_open = self.live.and_then(|mark| mark.guard_for(self.last_fetch));
+                let grid = self.grid();
                 let fresh = self.live_fold.merge_fetched(
-                    self.source.market_grid(&self.symbol),
+                    grid,
                     timeframe,
                     fetched.candles,
                     fetched.bars,
@@ -750,6 +773,7 @@ pub(super) struct OlderRequest {
     receiver: Receiver<Result<Vec<Kline>, ProviderError>>,
     source: DataSource,
     symbol: String,
+    session: SessionMode,
     timeframe: Timeframe,
 }
 
@@ -776,6 +800,7 @@ mod tests {
         sender.send(page).unwrap();
         chart.older.started();
         chart.older_inbox = Some(OlderRequest {
+            session: Default::default(),
             receiver,
             source: DataSource::Binance,
             symbol: "BTCUSDT".into(),
@@ -1221,6 +1246,7 @@ mod tests {
     #[test]
     fn a_prediction_chart_keeps_its_title_and_choices_through_a_save() {
         let mut saved = PersistedChart {
+            session: Default::default(),
             timeframe: None,
             id: 1,
             symbol: "111".into(),

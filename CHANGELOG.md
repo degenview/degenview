@@ -4,6 +4,47 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.47 (2026-12-08)
+
+### New
+
+- A new toolbar menu lays a tab out as 1 to 6 charts and holds the Link charts switches, and a chart can be duplicated or removed from its right-click menu.
+- A Setup Assistant walks you through the keys that unlock more markets and features, saying why each is needed, what you get and whether it is free. It opens on first launch and again only when something new needs setting up. Reopen it from Settings ▸ About, or Help ▸ Setup Assistant… on a Mac.
+- Bitstamp is a new market: chart its spot pairs in dollars, euros and pounds, with history back to 2011 and live prices.
+- Link charts can now sync the symbol: pick a market on one chart and the others in the tab follow, and one Undo takes them all back.
+- DegenView is now available in Hindi.
+- Charts in a tab can be resized by dragging the edges between them, and a column with fewer charts now fills the whole height.
+- Pine Studio picks scripts in the same large picker as charts, with search, previews, favorites and the built-in indicators. Both now have a Recents list.
+- Yahoo Finance now also charts stock index futures (ES=F, NQ=F, YM=F, RTY=F), US Treasury futures and grain futures (corn, wheat, soybeans, soybean meal and oil) under Futures, and every pair of the eight major currencies under Forex. Grains rest through the afternoon and show no volume on daily bars.
+- Long position and Short position drawings shade the trade's profit or loss from where price reaches the entry, and count the target or stop only after that.
+
+### Fixed
+
+- Drawing on a saved layout with Autosave off now marks it unsaved, and DegenView asks before another layout opens instead of dropping the drawings.
+- Adding, changing or removing an indicator or Pine script on a saved layout now marks it unsaved, so DegenView asks before another layout opens, and Autosave writes the change.
+- Pine scripts that read back the position of a line, box or label placed by time now get the time, not a bar number, and drawings reaching into the future move to their bar once it appears.
+- Importing from TradingView now matches US stocks on Yahoo Finance when no Alpaca key is saved, instead of leaving them unmatched.
+- Pine drawings placed at a time ahead on a stock chart now land on the bar of that time: nights, weekends and market holidays no longer count as bars.
+- Memory no longer keeps growing while you edit drawings and scripts. Undo now keeps the last 200 steps.
+- On Windows, DegenView no longer flashes a small window in the top left corner of the screen when it starts, and a window's first frame is no longer white.
+- A Pine script that moves a line, box or label to an empty (na) position, or builds it from a chart point without the position it needs, now leaves it undrawn, as on TradingView.
+- After a restart, a new chart no longer takes over the script alerts of a chart you removed.
+- Searching Yahoo Finance for a stock such as Costco no longer sometimes finds nothing.
+- A dragged drawing no longer flashes back to its old place when you release the mouse.
+- The date picker in Chinese now shows each weekday's own name above its column.
+- The watchlist remembers your Show Details setting when you restart DegenView.
+- A long or short position's stop handle stays on the box's right edge when you change the end time in Coordinates.
+
+### Fixed in release candidates
+
+- Yahoo futures are now marked 10 minutes delayed, and price alerts on them fire. Before, they never did.
+- On Heikin Ashi, Renko and other price-based charts, position and forecast drawings no longer count prices that never traded as target or stop hits.
+- Yahoo futures: 2, 3 and 4 hour candles now start when the market opens, as on TradingView.
+- Yahoo futures: after a new session opens, the day before no longer shows a copy of an earlier day's volume.
+- On Windows and macOS, a window you left maximized opens maximized right away instead of opening smaller and then growing.
+- A window DegenView reopens maximized or full screen is no longer pulled back to its old size when you move or snap it out of that mode, and full screen is restored on Linux.
+- On macOS, DegenView notices when you zoom or unzoom a window yourself, so it reopens the way you left it.
+
 ## 0.6.0-rc.46 (2026-12-07)
 
 ### New

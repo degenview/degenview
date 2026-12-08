@@ -33,9 +33,11 @@ impl Chart {
     /// bar is over, the provider stopped giving them or the market is shut.
     fn present_price(&self, now_ms: i64) -> Option<ChartPrice> {
         if !self.is_market()
-            || !self
-                .source
-                .bars_are_real_time(&self.symbol, self.data_timeframe?)
+            || !self.source.bars_are_real_time(
+                &self.symbol,
+                self.data_timeframe?,
+                self.shown_session,
+            )
         {
             return None;
         }
@@ -44,7 +46,9 @@ impl Chart {
         let provided_ms = self.provided_ms?;
         // A market published late has bars that are over by the clock while they still fill, and
         // a prediction line writes the newest ask onto a point stamped when it was sampled.
-        let reached_ms = self.source.market_time_ms(&self.symbol, now_ms);
+        let reached_ms = self
+            .source
+            .market_time_ms(&self.symbol, self.shown_session, now_ms);
         let over = !self.source.is_prediction_market()
             && reached_ms - newest.close_time > maximum_age_secs(self.source) * 1_000;
         let present = !over

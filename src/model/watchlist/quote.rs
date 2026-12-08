@@ -6,7 +6,7 @@ use crate::i18n::{tr, tr_c};
 use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
-use degenview_market_core::market::session::{self, forex};
+use degenview_market_core::market::session::{self, SessionMode, forex};
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -96,7 +96,7 @@ pub struct WatchlistQuote {
     pub freshness: Freshness,
     /// Why a quote is missing, when the provider said ("Add your Alpaca API key in Settings").
     pub note: Option<String>,
-    /// The pre or post market price, while a stock's regular session is shut. `last` stays the
+    /// The extended-hours price, while a stock's regular session is shut. `last` stays the
     /// latest trade the source gave; what a watchlist shows beside this is [`Self::shown`].
     pub extended: Option<ExtendedQuote>,
 }
@@ -164,7 +164,7 @@ impl WatchlistQuote {
         let reference_holds = match self.change_basis {
             Some(ChangeBasis::PreviousClose) => self.timestamp_ms.is_some_and(|quoted_ms| {
                 let grid = source.market_grid(symbol);
-                let reached_ms = source.market_time_ms(symbol, provided_ms);
+                let reached_ms = source.market_time_ms(symbol, SessionMode::Regular, provided_ms);
                 // A trade of before the open is measured from the session before's reference.
                 (!grid.is_us_session() || grid.is_open(quoted_ms))
                     && trading_day((symbol, source), quoted_ms)
@@ -379,7 +379,7 @@ pub fn evaluate_freshness(
 /// as long after the close.
 pub fn is_shut((symbol, source): (&str, DataSource), now_ms: i64) -> bool {
     let grid = source.market_grid(symbol);
-    let market_ms = source.market_time_ms(symbol, now_ms);
+    let market_ms = source.market_time_ms(symbol, SessionMode::Regular, now_ms);
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
     // between sessions.
     let resting = match source.contract(symbol) {

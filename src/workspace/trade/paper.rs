@@ -30,9 +30,14 @@ impl ChartWorkspace {
             if !self.trade.panel_visible && !host.tracks(&instrument.key) {
                 continue;
             }
-            // Bars that may be minutes old cannot price an order: those charts are priced from
+            // Bars that may be minutes old cannot price an order, and nor can a price made outside
+            // the regular session, which orders are not filled in: those charts are priced from
             // the market's real-time snapshot instead.
-            let quote = if chart.source.bars_are_real_time(&chart.symbol, timeframe) {
+            let quote = if chart.shown_session.is_regular()
+                && chart
+                    .source
+                    .bars_are_real_time(&chart.symbol, timeframe, chart.shown_session)
+            {
                 let close = chart
                     .market_close()
                     .filter(|_| !chart.candles_aged_out(wall_clock));
