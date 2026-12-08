@@ -1,7 +1,7 @@
 //! How much history the script is run over, and paging it in behind the newest candles. The rules
 //! of when to ask and how pages merge are the chart tabs' (`market::history`).
 
-use super::{PreviewState, RANGE_KEY};
+use super::{CANDLE_LIMIT, PreviewState, RANGE_KEY};
 use crate::i18n::tr;
 use crate::service;
 use crate::service::work_queue::{self, Pending};
@@ -37,18 +37,21 @@ pub(super) struct Backfill {
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub(in crate::pine_studio) enum BacktestRange {
+    /// The newest candles of each fetch and no more, moving on as the market does.
     #[default]
-    Standard,
+    Recent,
+    Medium,
     Long,
     Maximum,
 }
 
 impl BacktestRange {
-    pub const ALL: [Self; 3] = [Self::Standard, Self::Long, Self::Maximum];
+    pub const ALL: [Self; 4] = [Self::Recent, Self::Medium, Self::Long, Self::Maximum];
 
     pub fn bars(self) -> usize {
         match self {
-            Self::Standard => SCRIPT_DEPTH,
+            Self::Recent => CANDLE_LIMIT as usize,
+            Self::Medium => SCRIPT_DEPTH,
             Self::Long => 20_000,
             Self::Maximum => FULL_CANDLES,
         }
@@ -56,10 +59,16 @@ impl BacktestRange {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Standard => tr!("5,000 bars"),
+            Self::Recent => tr!("500 bars"),
+            Self::Medium => tr!("5,000 bars"),
             Self::Long => tr!("20,000 bars"),
             Self::Maximum => tr!("99,000 bars"),
         }
+    }
+
+    /// Whether older candles are loaded behind the fetched ones and kept.
+    pub(super) fn keeps_history(self) -> bool {
+        self != Self::Recent
     }
 }
 
@@ -119,6 +128,9 @@ impl PreviewState {
     /// many. A new stretch is begun when the range is not held.
     pub(super) fn next_page(&mut self, now: Instant) -> Option<(i64, usize)> {
         let oldest = history::page_end(&self.candles)?;
+        if !self.range.keeps_history() {
+            return None;
+        }
         if self.backfill.is_none() {
             let held = self.candles.len();
             let missing = self.range.bars().saturating_sub(held);

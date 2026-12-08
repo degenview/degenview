@@ -336,7 +336,7 @@ mod tests {
                 bar::show(&mut ui, &left, &right, |ui, menu, response, _| {
                     if menu == BarMenu::Range {
                         *anchor = response.rect;
-                        picked = range_menu(ui, response, BacktestRange::Standard).or(picked);
+                        picked = range_menu(ui, response, BacktestRange::Recent).or(picked);
                     }
                 });
             })
@@ -369,7 +369,7 @@ mod tests {
         for events in click(second) {
             frame(&mut screen, &mut anchor, events);
         }
-        assert_eq!(picked, Some(BacktestRange::Long));
+        assert_eq!(picked, Some(BacktestRange::Medium));
     }
 
     #[test]

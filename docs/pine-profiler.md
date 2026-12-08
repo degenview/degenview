@@ -168,7 +168,7 @@ editor, so showing it there would mislabel it.
 ## Scope and what a profile belongs to
 
 A profile is of the script **open in the Pine Studio** on the **preview chart's** bars (all the
-preview holds: its history range, 5,000 candles unless changed), with the preview's inputs, symbol and timeframe: the same scope as the
+preview holds: its history range, 500 candles unless changed), with the preview's inputs, symbol and timeframe: the same scope as the
 debugger. It is not the run of a script already applied to a chart, whose text, inputs and bars can be
 different. Each profile records what the script could see when it ran: its text, the inputs, every
 field of every candle and whether the last one had closed, the symbol, data source and timeframe, the
@@ -272,7 +272,7 @@ The run's own slowdown is in the table above; nothing is subtracted from any fig
   themselves are not profiled.
 * **Realtime:** the preview's last bar, if still forming, runs as one tick and the run ends. The
   profile does not follow later ticks; run it again.
-* The deadline is extended by the estimated overhead of each bar; a script close to the 10 s limit may
+* The deadline is extended by the estimated overhead of each bar; a script close to the 40 s limit may
   still time out, and then the profile is partial and says so.
 * **Not exercised in a real window.** The window was run headlessly and its pictures looked at, not
   driven by hand. In particular tooltip placement near the window's edge and behaviour at other UI

@@ -231,6 +231,10 @@ msgstr ""
 msgid "5,000 bars"
 msgstr ""
 
+#: src/pine_studio/preview/history.rs
+msgid "500 bars"
+msgstr ""
+
 #: src/pine_studio/drawer/simulation.rs
 msgid "5th percentile"
 msgstr ""

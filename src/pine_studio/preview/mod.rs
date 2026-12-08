@@ -40,7 +40,8 @@ const RECENTS_LIMIT: usize = 5;
 const APPLY_DELAY: Duration = Duration::from_millis(350);
 const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 
-/// The newest candles asked for by each fetch; what the range wants before them is paged in.
+/// The newest candles asked for by each fetch, and the whole of the shortest range; what a longer
+/// range wants before them is paged in.
 const CANDLE_LIMIT: u32 = 500;
 
 /// A market the preview can chart: crypto and stock sources only.

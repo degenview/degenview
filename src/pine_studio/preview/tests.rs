@@ -261,6 +261,33 @@ fn days(last: i64, count: i64) -> Vec<Kline> {
         .collect()
 }
 
+/// A preview set to a range that pages in history.
+fn long_state() -> PreviewState {
+    let mut preview = state();
+    preview.select_range(BacktestRange::Medium);
+    preview
+}
+
+#[test]
+fn the_default_range_is_the_newest_500_as_fetched() {
+    let mut preview = state();
+    assert_eq!(preview.range(), BacktestRange::Recent);
+    preview.take_newest(days(10_000, 500));
+    assert_eq!(
+        preview.next_page(Instant::now()),
+        None,
+        "nothing is paged in"
+    );
+
+    preview.take_newest(days(10_001, 500));
+    assert_eq!(
+        preview.candles.len(),
+        500,
+        "the window moves with the market"
+    );
+    assert_eq!(preview.candles[0].open_time, 9_502 * 86_400_000);
+}
+
 /// Answers the next page with up to `most` candles of a source that has them back to day
 /// `oldest`, and says how many were asked for.
 fn answer_page(preview: &mut PreviewState, oldest: i64, most: usize) -> Option<usize> {
@@ -282,7 +309,7 @@ fn interrupted() -> ProviderError {
 
 #[test]
 fn a_refresh_keeps_the_older_candles_paged_in() {
-    let mut preview = state();
+    let mut preview = long_state();
     preview.take_newest(days(10_000, 500));
     load_history(&mut preview, 8_000, 1_000);
     assert_eq!(preview.candles.len(), 2_001);
@@ -293,7 +320,7 @@ fn a_refresh_keeps_the_older_candles_paged_in() {
 
 #[test]
 fn a_stretch_is_asked_a_page_at_a_time_and_lands_whole() {
-    let mut preview = state();
+    let mut preview = long_state();
     assert_eq!(
         preview.next_page(Instant::now()),
         None,
@@ -321,7 +348,7 @@ fn a_stretch_is_asked_a_page_at_a_time_and_lands_whole() {
 
 #[test]
 fn a_source_with_few_bars_a_request_shows_them_every_ten() {
-    let mut preview = state();
+    let mut preview = long_state();
     preview.take_newest(days(10_000, 500));
     for _ in 0..9 {
         answer_page(&mut preview, 0, 32);
@@ -333,13 +360,13 @@ fn a_source_with_few_bars_a_request_shows_them_every_ten() {
 
 #[test]
 fn the_source_ending_or_failing_keeps_what_was_collected() {
-    let mut preview = state();
+    let mut preview = long_state();
     preview.take_newest(days(10_000, 500));
     load_history(&mut preview, 8_300, 1_000);
     assert_eq!(preview.candles.len(), 1_701);
     assert_eq!(preview.next_page(Instant::now()), None, "no more history");
 
-    let mut preview = state();
+    let mut preview = long_state();
     preview.take_newest(days(10_000, 500));
     answer_page(&mut preview, 0, 1_000);
     preview.next_page(Instant::now());
@@ -357,7 +384,7 @@ fn the_source_ending_or_failing_keeps_what_was_collected() {
 
 #[test]
 fn a_new_candle_adds_to_a_full_range_until_it_is_a_page_over() {
-    let mut preview = state();
+    let mut preview = long_state();
     preview.take_newest(days(10_000, 500));
     load_history(&mut preview, 0, 1_000);
 
@@ -377,7 +404,7 @@ fn a_shorter_range_drops_the_pages_on_their_way() {
     answer_page(&mut preview, 0, 1_000);
     preview.next_page(Instant::now());
 
-    preview.select_range(BacktestRange::Standard);
+    preview.select_range(BacktestRange::Medium);
     preview.take_page(Ok(days(5_100, 5_000)));
     assert_eq!(preview.candles.len(), 4_900, "an answer nobody waits for");
     assert_eq!(answer_page(&mut preview, 0, 1_000), Some(100));
@@ -386,7 +413,7 @@ fn a_shorter_range_drops_the_pages_on_their_way() {
 
 #[test]
 fn older_candles_never_take_the_series_past_the_range() {
-    let mut preview = state();
+    let mut preview = long_state();
     preview.take_newest(days(10_000, 4_900));
     preview.next_page(Instant::now());
     preview.take_newest(days(10_050, 500));
@@ -398,11 +425,10 @@ fn older_candles_never_take_the_series_past_the_range() {
 fn a_shorter_range_keeps_the_newest_bars_and_is_remembered() {
     let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
     let mut preview = PreviewState::load(&shared);
-    assert_eq!(preview.range(), BacktestRange::Standard);
     preview.select_range(BacktestRange::Long);
     preview.take_newest(days(10_000, 7_000));
 
-    preview.select_range(BacktestRange::Standard);
+    preview.select_range(BacktestRange::Medium);
     assert_eq!(preview.candles.len(), 5_000);
     assert_eq!(preview.candles[4_999].open_time, 10_000 * 86_400_000);
 
@@ -412,7 +438,7 @@ fn a_shorter_range_keeps_the_newest_bars_and_is_remembered() {
 
 #[test]
 fn another_timeframe_forgets_the_end_of_the_old_ones_history() {
-    let mut preview = state();
+    let mut preview = long_state();
     preview.take_newest(days(10_000, 500));
     load_history(&mut preview, 9_501, 1_000);
     assert_eq!(preview.next_page(Instant::now()), None);

@@ -24722,6 +24722,9 @@ msgstr "Не та же величина"
 msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
 msgstr "Рыночные капитализации криптовалют считают те же 125 монет, что и TradingView, по данным CoinMarketCap. Свежие значения близко совпадают, более старые могут отличаться на несколько процентов, поэтому уровни и нарисованные на них объекты могут лечь немного иначе."
 
+msgid "500 bars"
+msgstr "500 баров"
+
 msgid "5,000 bars"
 msgstr "5 000 баров"
 
