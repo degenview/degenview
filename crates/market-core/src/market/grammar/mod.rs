@@ -1,6 +1,6 @@
 //! How each venue names its markets, in one place per venue. Binance and Bybit write `BTCUSDT`,
 //! Bitstamp `BTCUSD`,
-//! Coinbase and OKX `BTC-USD`, Bitvavo `BTC-EUR`, Kraken `BTC/USD`, Gate.io `BTC_USDT`, Hyperliquid `BTC`, `xyz:SP500` and `@107`; Alpaca's and Oanda's ids are
+//! Coinbase and OKX `BTC-USD`, KuCoin `BTC-USDT`, Bitvavo `BTC-EUR`, Kraken `BTC/USD`, Gate.io `BTC_USDT`, Hyperliquid `BTC`, `xyz:SP500` and `@107`; Alpaca's and Oanda's ids are
 //! in capitals and CoinGecko's in lower case; a prediction market is an opaque id. What a person types
 //! (`btc`, `BTC/USDT`, `xbt-usd`), what the app files a market under (keys, drawings,
 //! watchlists, synced layouts) and what the venue's API takes follow from the venue's grammar,
@@ -23,6 +23,7 @@ mod hyperliquid;
 mod joined;
 pub mod kalshi;
 mod kraken;
+mod kucoin;
 mod mexc;
 mod oanda;
 mod okx;
@@ -100,15 +101,24 @@ pub trait SymbolGrammar: Sync {
         asset.to_owned()
     }
 
+    /// What the venue prices pairs in besides [`KNOWN_QUOTES`]. Only [`Self::split_pair`] asks:
+    /// a venue that writes asset and quote apart needs them to read a ticker written joined, as
+    /// TradingView writes it (`BTCTRY`).
+    fn extra_quotes(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// `symbol` (upper-case, as a ticker) split into its asset and its quote, when it ends in one
-    /// the venue lists. A venue that writes the two apart has no use for the list, and splits
-    /// at the first quote of [`KNOWN_QUOTES`] it ends in.
+    /// the venue lists. A pair priced in something the venue does not trade is still read where
+    /// the quote is a known one, so that it can be looked for on another exchange.
     fn split_pair<'a>(&self, symbol: &'a str) -> Option<(&'a str, &'static str)> {
-        split_at_known_quote(symbol)
+        split_at_longest_quote(symbol, self.extra_quotes())
     }
 
     /// What a search for `needle` (letters and digits, upper case) looks for in the venue's own
     /// listings: the names the venue still uses for an asset, read as the ticker it is known by.
+    /// The needle has lost where its asset ends, so a catalog asks only when it lists nothing
+    /// that begins with the text as typed.
     fn listed_as(&self, needle: &str) -> String {
         needle.to_owned()
     }
@@ -142,6 +152,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Hyperliquid => &hyperliquid::Grammar,
         DataSource::Kalshi => &kalshi::Grammar,
         DataSource::Kraken => &kraken::Grammar,
+        DataSource::KuCoin => &kucoin::Grammar,
         DataSource::Mexc => &mexc::Grammar,
         DataSource::Oanda => &oanda::Grammar,
         DataSource::Yahoo => &yahoo::Grammar,
@@ -159,10 +170,21 @@ pub const KNOWN_QUOTES: [&str; 14] = [
 
 /// Splits where a ticker ends in one of [`KNOWN_QUOTES`], for a market no grammar can tell.
 pub fn split_at_known_quote(ticker: &str) -> Option<(&str, &'static str)> {
-    KNOWN_QUOTES.iter().find_map(|quote| {
-        let base = ticker.strip_suffix(quote)?;
-        (!base.is_empty()).then_some((base, *quote))
-    })
+    split_at_longest_quote(ticker, &[])
+}
+
+/// Splits where `ticker` ends in one of `extra` or [`KNOWN_QUOTES`], the longest of them deciding
+/// (`XRPRLUSD` is XRP in RLUSD where that is a quote, not XRPRL in dollars).
+fn split_at_longest_quote<'a>(
+    ticker: &'a str,
+    extra: &[&'static str],
+) -> Option<(&'a str, &'static str)> {
+    extra
+        .iter()
+        .chain(&KNOWN_QUOTES)
+        .filter_map(|quote| Some((ticker.strip_suffix(quote)?, *quote)))
+        .filter(|(base, _)| !base.is_empty())
+        .max_by_key(|(_, quote)| quote.len())
 }
 
 /// The first part of an upper-case market name: `BTC` of `BTC-USD`, `BTC/USDT` and `BTC_USDT`.

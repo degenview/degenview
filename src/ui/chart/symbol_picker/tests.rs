@@ -848,7 +848,7 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
         "{shown:?}"
     );
     assert!(
@@ -1706,20 +1706,20 @@ fn a_prefix_with_no_symbol_yet_lists_the_venues_own_markets() {
 #[test]
 fn a_venue_nothing_serves_is_named_and_the_symbol_searched_everywhere() {
     let mut rig = Rig::new(1100.0, "");
-    rig.type_text("kucoin:btc");
+    rig.type_text("poloniex:btc");
     assert!(rig.names().contains(&"BTCUSDT".to_owned()));
     assert_eq!(
         rig.heads(),
-        ["KUCOIN isn't supported · matches from other venues"]
+        ["POLONIEX isn't supported · matches from other venues"]
     );
 
     // Nothing found: the card says so and lists what was searched, and Return stays inert.
     let mut rig = Rig::new(1100.0, "");
-    rig.type_text("kucoin:zzz");
+    rig.type_text("poloniex:zzz");
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "KUCOIN isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
         "{shown:?}"
     );
     assert!(
@@ -1736,7 +1736,7 @@ fn a_plain_miss_lists_the_venues_that_were_searched() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
         "{shown:?}"
     );
     rig.picker.set_venue(Some(DataSource::Coinbase));
@@ -2053,13 +2053,13 @@ fn gallery_of_the_symbol_picker() {
             rig.type_text("btc");
         }),
         ("symbol-picker-unsupported-venue-narrow", 700.0, |rig| {
-            rig.type_text("kucoin:zzz");
+            rig.type_text("poloniex:zzz");
         }),
         (
             "symbol-picker-unsupported-venue-matches-narrow",
             700.0,
             |rig| {
-                rig.type_text("kucoin:btc");
+                rig.type_text("poloniex:btc");
             },
         ),
         ("symbol-picker-watchlist", 1100.0, |rig| {

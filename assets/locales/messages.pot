@@ -9083,6 +9083,10 @@ msgstr ""
 msgid "Keywords"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
+msgstr ""
+
 #: src/ui/trade/venue_pill.rs
 msgid "LIVE"
 msgstr ""

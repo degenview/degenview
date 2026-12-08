@@ -27,6 +27,7 @@ mod hyperliquid;
 mod kalshi;
 mod kline_endpoint;
 mod kraken;
+mod kucoin;
 mod mexc;
 mod oanda;
 mod okx;

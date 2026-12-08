@@ -1,11 +1,22 @@
 //! Kraken writes `BASE/QUOTE` in the common tickers, never the legacy `XBT` and `XDG` its own
 //! answers use in places; a bare asset is quoted in USD.
 
-use super::SymbolGrammar;
+use super::{SymbolGrammar, split_at_longest_quote};
 
 pub struct Grammar;
 
 const LEGACY: [(&str, &str); 2] = [("XBT", "BTC"), ("XDG", "DOGE")];
+
+/// What Kraken prices pairs in besides the shared quotes (checked against its listing on
+/// 2026-12-08), without the two of [`LOOKALIKE_PAIRS`].
+const QUOTES: [&str; 13] = [
+    "SOFID", "EURCV", "EUROP", "EURC", "FIDD", "USD1", "USDD", "USDQ", "USDR", "XBT", "AED", "DAI",
+    "SOL",
+];
+
+/// The only markets priced in AUSD and RLUSD. As quotes those would misread dollar pairs (`ADAUSD`
+/// as AD in AUSD, `PEARLUSD` as PEA in RLUSD), so they are known by the whole pair.
+const LOOKALIKE_PAIRS: [(&str, &str); 3] = [("XBT", "AUSD"), ("BTC", "AUSD"), ("XRP", "RLUSD")];
 
 /// Kraken's own spelling of an asset is the legacy one (`XBT`, `XDG`) in some places; its APIs take
 /// the common ticker (`BTC`, `DOGE`) and refuse the legacy one.
@@ -39,6 +50,23 @@ impl SymbolGrammar for Grammar {
         let (base, quote) = upper.split_once('/')?;
         (!base.is_empty() && !quote.is_empty() && !quote.contains(['-', '/', ' ']))
             .then(|| quote.to_owned())
+    }
+
+    fn extra_quotes(&self) -> &'static [&'static str] {
+        &QUOTES
+    }
+
+    /// A quote in the legacy spelling (`ETHXBT`) is read as the common one.
+    fn split_pair<'a>(&self, symbol: &'a str) -> Option<(&'a str, &'static str)> {
+        let lookalike = LOOKALIKE_PAIRS
+            .iter()
+            .find(|(base, quote)| symbol.strip_suffix(quote) == Some(*base));
+        if let Some((base, quote)) = lookalike {
+            return Some((&symbol[..base.len()], *quote));
+        }
+        let (base, quote) = split_at_longest_quote(symbol, self.extra_quotes())?;
+        let common = LEGACY.iter().find(|(legacy, _)| *legacy == quote);
+        Some((base, common.map_or(quote, |(_, common)| *common)))
     }
 
     fn pair_symbol(&self, base: &str, quote: &str) -> Option<String> {

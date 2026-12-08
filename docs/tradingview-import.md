@@ -153,6 +153,10 @@ most of its drawings were made on.
   stays unmatched, with Search Again. A match the search made can be changed or skipped, one the
   user made changed or reset (`ui::kit::matching` draws these rows and the CoinMarketCap import's).
   Nothing is dropped for being unreadable: every stored chart keeps its grid place.
+  TradingView writes a pair joined (`BTCTRY`), so each venue's grammar says what it prices in beyond
+  the shared quotes (`SymbolGrammar::extra_quotes`); check it against the venue's listing when a
+  pair is not found. A quote that would misread other pairs is named by whole pair instead
+  (Kraken's `AUSD`, `RLUSD`).
   A US stock (`NASDAQ:AAPL`, `NYSE:BRK.B`) goes to Alpaca first; when Alpaca has no key, or does not
   list the ticker, the same ticker is asked of Yahoo Finance (badge "Other provider"; a share class is
   written with a hyphen there, `BRK.B` is `BRK-B`: `symbol::keyless_stock_name`). Alpaca not

@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "KuCoin spot markets: search, charts with history, live prices and watchlists, with no API key.",
+      "de": "KuCoin-Spotmärkte: Suche, Charts mit Historie, Live-Kurse und Watchlists, ohne API-Schlüssel.",
+      "es": "Mercados spot de KuCoin: búsqueda, gráficos con historial, precios en vivo y listas de seguimiento, sin clave API.",
+      "ru": "Спотовые рынки KuCoin: поиск, графики с историей, цены в реальном времени и списки наблюдения без API-ключа.",
+      "zh": "新增 KuCoin 现货市场：支持搜索、带历史数据的图表、实时价格和自选列表，无需 API 密钥。",
+      "hi": "KuCoin के स्पॉट मार्केट: खोज, इतिहास वाले चार्ट, लाइव कीमतें और वॉचलिस्ट, बिना API key के।"
+    }
+  }
+]

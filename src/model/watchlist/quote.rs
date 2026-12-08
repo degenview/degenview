@@ -28,6 +28,7 @@ impl ChangeBasis {
             | DataSource::Kraken
             | DataSource::Bybit
             | DataSource::Bitget
+            | DataSource::KuCoin
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
@@ -231,7 +232,9 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Biquote => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
-        DataSource::Bitvavo
+        // KuCoin's socket brings its prices; the poll beside it is every ticker, half a megabyte.
+        DataSource::KuCoin
+        | DataSource::Bitvavo
         | DataSource::Bitstamp
         | DataSource::DexScreener
         | DataSource::Hyperliquid => 10,
@@ -260,6 +263,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Kraken
         | DataSource::Bybit
         | DataSource::Bitget
+        | DataSource::KuCoin
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo

@@ -99,17 +99,17 @@ impl fmt::Display for TvSymbol {
 
 /// The exchanges a pair missing from its own venue is looked for on, in order: the ones that
 /// trade real currencies first for a pair priced in one.
-pub fn substitutes(quote: &str) -> [DataSource; 10] {
+pub fn substitutes(quote: &str) -> [DataSource; 11] {
     use DataSource::{
-        Binance, Bitget, Bitstamp, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx,
+        Binance, Bitget, Bitstamp, Bitvavo, Bybit, Coinbase, Gate, Kraken, KuCoin, Mexc, Okx,
     };
     if matches!(quote, "USD" | "EUR" | "GBP" | "CHF" | "CAD" | "AUD" | "JPY") {
         [
-            Coinbase, Kraken, Bitstamp, Bitvavo, Binance, Okx, Bybit, Bitget, Gate, Mexc,
+            Coinbase, Kraken, Bitstamp, Bitvavo, Binance, Okx, Bybit, Bitget, KuCoin, Gate, Mexc,
         ]
     } else {
         [
-            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, Gate, Mexc, Bitstamp, Bitvavo,
+            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, KuCoin, Gate, Mexc, Bitstamp, Bitvavo,
         ]
     }
 }
@@ -168,6 +168,7 @@ mod tests {
             ("OKX:OMIUSDT", DataSource::Okx, "OMI-USDT"),
             ("KRAKEN:XBTUSD", DataSource::Kraken, "BTC/USD"),
             ("GATEIO:PEPEUSDT", DataSource::Gate, "PEPE_USDT"),
+            ("KUCOIN:KCSUSDT", DataSource::KuCoin, "KCS-USDT"),
             ("BITVAVO:BTCEUR", DataSource::Bitvavo, "BTC-EUR"),
             ("BITVAVO:PEPEEUR", DataSource::Bitvavo, "PEPE-EUR"),
             ("BITVAVO:ETHUSDC", DataSource::Bitvavo, "ETH-USDC"),
@@ -175,6 +176,60 @@ mod tests {
             ("COINBASE:ENAUSD", DataSource::Coinbase, "ENA-USD"),
             ("BITSTAMP:ETHUSD", DataSource::Bitstamp, "ETHUSD"),
             ("NASDAQ:AAPL", DataSource::Alpaca, "AAPL"),
+        ] {
+            assert_eq!(
+                native_name(&symbol(tv)),
+                Some((source, name.to_owned())),
+                "{tv}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_kucoin_pair_is_read_at_every_quote_kucoin_trades() {
+        for (tv, name) in [
+            ("KUCOIN:BTCUSDT", "BTC-USDT"),
+            ("KUCOIN:ETHUSDC", "ETH-USDC"),
+            ("KUCOIN:BTCUSD1", "BTC-USD1"),
+            ("KUCOIN:BTCUSDG", "BTC-USDG"),
+            ("KUCOIN:SHIBDOGE", "SHIB-DOGE"),
+            ("KUCOIN:KCSBTC", "KCS-BTC"),
+            ("KUCOIN:KCSETH", "KCS-ETH"),
+            ("KUCOIN:XRPKCS", "XRP-KCS"),
+            ("KUCOIN:BTCEUR", "BTC-EUR"),
+            ("KUCOIN:WINTRX", "WIN-TRX"),
+        ] {
+            assert_eq!(
+                native_name(&symbol(tv)),
+                Some((DataSource::KuCoin, name.to_owned())),
+                "{tv}"
+            );
+        }
+        // Not traded on KuCoin, but still a pair to look for elsewhere.
+        assert_eq!(symbol("KUCOIN:BTCUSD").pair(), Some(("BTC", "USD")));
+    }
+
+    #[test]
+    fn a_pair_priced_in_a_venues_own_quote_is_read_as_it_lists_it() {
+        use DataSource::{Coinbase, Gate, Kraken, Okx};
+        for (tv, source, name) in [
+            ("OKX:BTCTRY", Okx, "BTC-TRY"),
+            ("OKX:BTCAED", Okx, "BTC-AED"),
+            ("OKX:BTCPLN", Okx, "BTC-PLN"),
+            ("OKX:USDCSGD", Okx, "USDC-SGD"),
+            ("OKX:OKSOLSOL", Okx, "OKSOL-SOL"),
+            ("GATEIO:BTCUSD1", Gate, "BTC_USD1"),
+            ("GATEIO:BTCGUSD", Gate, "BTC_GUSD"),
+            ("GATEIO:BTCRLUSD", Gate, "BTC_RLUSD"),
+            ("COINBASE:BTCINR", Coinbase, "BTC-INR"),
+            ("COINBASE:BTCSGD", Coinbase, "BTC-SGD"),
+            ("COINBASE:BTCDAI", Coinbase, "BTC-DAI"),
+            ("KRAKEN:ETHXBT", Kraken, "ETH/BTC"),
+            ("KRAKEN:XBTAUSD", Kraken, "BTC/AUSD"),
+            ("KRAKEN:XRPRLUSD", Kraken, "XRP/RLUSD"),
+            ("KRAKEN:ADAUSD", Kraken, "ADA/USD"),
+            ("KRAKEN:PEARLUSD", Kraken, "PEARL/USD"),
+            ("KRAKEN:ETHEURC", Kraken, "ETH/EURC"),
         ] {
             assert_eq!(
                 native_name(&symbol(tv)),
