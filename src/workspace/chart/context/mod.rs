@@ -1211,10 +1211,11 @@ impl ChartWorkspace {
             return;
         };
         let chart = &self.charts[index];
-        let title = format!("{} · {}", chart.symbol, chart.source.display_name());
+        let venue = chart.source.name_beside(&chart.symbol);
+        let title = format!("{} · {venue}", chart.symbol);
         let inputs = chart::object_tree::Inputs {
             title: &chart.symbol,
-            source: chart.source.display_name(),
+            source: venue,
             indicators: &chart.indicators,
             scripts: chart.chart.pine_instances(),
             overlays: &chart.overlays,

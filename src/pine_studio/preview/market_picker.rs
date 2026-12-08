@@ -450,7 +450,7 @@ fn recent_row(
     }
     let source = kit::galley(
         ui,
-        market.source.display_name(),
+        market.source.name_beside(&market.ticker),
         11.0,
         kit::REGULAR,
         theme::text_secondary(),

@@ -477,7 +477,7 @@ impl ChartCard {
                     timeframe = timeframe.label(),
                     source = data.source.chart_feed_label(data.symbol, timeframe)
                 ),
-                None => data.source.display_name().to_owned(),
+                None => data.source.name_beside(data.symbol).to_owned(),
             };
             if decor.replay_active {
                 subtitle = tr!("{subtitle} · Replay", subtitle = subtitle);
