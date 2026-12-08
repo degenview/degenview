@@ -215,7 +215,15 @@ fn dragging_a_body_uses_the_pointer_position_on_release() {
         Event::PointerMoved(to),
         rig.button(to, false, PointerButton::Primary),
     ]);
-    let expected = edit::edited(&original, Part::Body, from, to, anchor(0, 0.0), &rig.proj(), false);
+    let expected = edit::edited(
+        &original,
+        Part::Body,
+        from,
+        to,
+        anchor(0, 0.0),
+        &rig.proj(),
+        false,
+    );
     assert_eq!(rig.drawings[0], expected);
     assert_eq!(rig.undo_steps, 1);
 }

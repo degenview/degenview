@@ -518,7 +518,15 @@ fn shift_holds_a_gann_squares_ratio_while_a_corner_moves() {
     // The second corner is dragged to bar 6 (x 650) and a price of 100 (y 200).
     let now = pos2(650.0, 200.0);
     let target = projection.anchor(now);
-    let plain = edit::edited(&drawing, Part::Anchor(1), now, now, target, &projection, false);
+    let plain = edit::edited(
+        &drawing,
+        Part::Anchor(1),
+        now,
+        now,
+        target,
+        &projection,
+        false,
+    );
     let kept = edit::keep_ratio(&drawing, plain.clone(), Part::Anchor(1), &projection);
     // Five bars across at 2 a bar is 10 of price up from 100.
     assert!(
