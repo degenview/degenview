@@ -2,9 +2,9 @@
 
 use super::{DrawingProperties, Notice, PAGE_MARGIN, Prompt};
 use crate::i18n::tr;
-use crate::model::Tool;
 use crate::model::chart::template::TemplateId;
 use crate::model::drawings::template::style_for;
+use crate::model::Tool;
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::icons::Icon;
 use crate::ui::{
@@ -148,6 +148,10 @@ impl DrawingProperties {
                     if let Some(template) = templates.book().get(id) {
                         let style = template.style;
                         self.set_style(style);
+                        // Also apply the text content from the template.
+                        if !template.text.is_empty() {
+                            self.draft.set_text(&template.text);
+                        }
                         self.say(tr!("Applied “{name}”", name = name), false);
                     }
                     ui.close();
@@ -286,6 +290,7 @@ impl DrawingProperties {
     pub(super) fn submit_prompt(&mut self, templates: &mut DrawingTemplateStore) {
         let tool = self.tool;
         let style = self.style();
+        let text = self.draft.text().to_owned();
         let Some(prompt) = &mut self.prompt else {
             return;
         };
@@ -300,7 +305,7 @@ impl DrawingProperties {
                     return;
                 }
                 templates
-                    .save(&name, tool, &style)
+                    .save(&name, tool, &style, text)
                     .map(|_| tr!("Saved “{name}”", name = name.trim()))
             }
         };
