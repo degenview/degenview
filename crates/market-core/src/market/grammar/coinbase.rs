@@ -13,6 +13,11 @@ impl SymbolGrammar for Grammar {
         dashed::quote_asset(symbol)
     }
 
+    /// Checked against Coinbase's listing on 2026-12-08.
+    fn extra_quotes(&self) -> &'static [&'static str] {
+        &["INR", "SGD", "DAI"]
+    }
+
     fn pair_symbol(&self, base: &str, quote: &str) -> Option<String> {
         Some(format!("{base}-{quote}"))
     }

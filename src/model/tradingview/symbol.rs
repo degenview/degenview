@@ -210,6 +210,36 @@ mod tests {
     }
 
     #[test]
+    fn a_pair_priced_in_a_venues_own_quote_is_read_as_it_lists_it() {
+        use DataSource::{Coinbase, Gate, Kraken, Okx};
+        for (tv, source, name) in [
+            ("OKX:BTCTRY", Okx, "BTC-TRY"),
+            ("OKX:BTCAED", Okx, "BTC-AED"),
+            ("OKX:BTCPLN", Okx, "BTC-PLN"),
+            ("OKX:USDCSGD", Okx, "USDC-SGD"),
+            ("OKX:OKSOLSOL", Okx, "OKSOL-SOL"),
+            ("GATEIO:BTCUSD1", Gate, "BTC_USD1"),
+            ("GATEIO:BTCGUSD", Gate, "BTC_GUSD"),
+            ("GATEIO:BTCRLUSD", Gate, "BTC_RLUSD"),
+            ("COINBASE:BTCINR", Coinbase, "BTC-INR"),
+            ("COINBASE:BTCSGD", Coinbase, "BTC-SGD"),
+            ("COINBASE:BTCDAI", Coinbase, "BTC-DAI"),
+            ("KRAKEN:ETHXBT", Kraken, "ETH/BTC"),
+            ("KRAKEN:XBTAUSD", Kraken, "BTC/AUSD"),
+            ("KRAKEN:XRPRLUSD", Kraken, "XRP/RLUSD"),
+            ("KRAKEN:ADAUSD", Kraken, "ADA/USD"),
+            ("KRAKEN:PEARLUSD", Kraken, "PEARL/USD"),
+            ("KRAKEN:ETHEURC", Kraken, "ETH/EURC"),
+        ] {
+            assert_eq!(
+                native_name(&symbol(tv)),
+                Some((source, name.to_owned())),
+                "{tv}"
+            );
+        }
+    }
+
+    #[test]
     fn a_us_stock_is_also_named_as_yahoo_writes_it() {
         for (tv, name) in [("NASDAQ:AAPL", "AAPL"), ("NYSE:BRK.B", "BRK-B")] {
             assert_eq!(
