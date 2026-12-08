@@ -40,6 +40,7 @@ use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
 use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::session;
+use degenview_market_core::market::session::SessionMode;
 
 /// A half needs this many days before the older-versus-newer comparison is shown.
 pub const MIN_HALF_SAMPLE: usize = 10;
@@ -522,6 +523,8 @@ pub enum Unavailable {
     TooCoarse,
     /// The outcome needs hourly bars.
     NeedsIntraday,
+    /// The chart shows more than the regular session, in bars that hold both sides of its open.
+    ExtendedBars,
 }
 
 impl Unavailable {
@@ -532,6 +535,10 @@ impl Unavailable {
             Self::NoBars => "There are no bars to count yet.",
             Self::TooCoarse => "Session statistics need hourly or daily bars.",
             Self::NeedsIntraday => "This question needs hourly bars; switch the timeframe to 1H.",
+            Self::ExtendedBars => {
+                "These bars mix pre-market and regular trades. Show the regular session, or pick \
+                 30 minutes or less."
+            }
         }
     }
 
@@ -543,6 +550,9 @@ impl Unavailable {
             Self::NeedsIntraday => {
                 tr!("This question needs hourly bars; switch the timeframe to 1H.")
             }
+            Self::ExtendedBars => tr!(
+                "These bars mix pre-market and regular trades. Show the regular session, or pick 30 minutes or less."
+            ),
         }
     }
 }
@@ -752,6 +762,28 @@ fn judge(
 
 /// Answers `outcome` over `bars` for the days `filter` admits.
 ///
+/// [`compute`] for a chart whose candles cover `shown`. The statistics are of the regular session:
+/// outside bars are left out, and a bar that holds both sides of its open or close cannot be.
+pub fn compute_shown(
+    bars: &[Kline],
+    bar_ms: i64,
+    hours: MarketHours,
+    shown: SessionMode,
+    outcome: Outcome,
+    filter: &Filter,
+) -> Result<Stats, Unavailable> {
+    let us = MarketSessions::for_kind("stock");
+    let mixed = !shown.is_regular()
+        && bar_ms < DAY_MS
+        && bars
+            .iter()
+            .any(|bar| us.is_regular(bar.open_time) != us.is_regular(bar.close_time));
+    if mixed {
+        return Err(Unavailable::ExtendedBars);
+    }
+    compute(bars, bar_ms, hours, outcome, filter)
+}
+
 /// `bar_ms` is the bar length: under a day the bars are grouped into sessions, at a day each bar
 /// is one session, and anything longer is refused.
 pub fn compute(

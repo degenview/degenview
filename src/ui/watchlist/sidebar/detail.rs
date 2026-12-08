@@ -229,7 +229,7 @@ fn updated(ui: &egui::Ui, at: Pos2, width: f32, timestamp_ms: i64) {
     );
 }
 
-/// The pre or post market price under the regular one: the price and how far it is from the
+/// The extended-hours price under the regular one: the price and how far it is from the
 /// regular close, the session it is of, and its age.
 fn extended_block(ui: &egui::Ui, at: Pos2, width: f32, extended: &ExtendedQuote) {
     let (change, percent) = extended.change();
@@ -274,6 +274,7 @@ fn extended_block(ui: &egui::Ui, at: Pos2, width: f32, extended: &ExtendedQuote)
     let (words, icon) = match extended.session {
         ExtendedSession::Pre => (tr!("Pre-market"), Icon::SunMaxFill),
         ExtendedSession::Post => (tr!("Post-market"), Icon::MoonFill),
+        ExtendedSession::Overnight => (tr!("Overnight"), Icon::MoonFill),
     };
     let color = theme::extended_session(extended.session);
     icons::paint(

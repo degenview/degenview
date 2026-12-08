@@ -7,12 +7,14 @@
 //! fires it by accident.
 
 use crate::i18n::tr;
+use crate::model::chart::session_choice;
 use crate::model::pine::instance::{PineInstance, StoredInput};
 use crate::pine::Diagnostic;
 use crate::pine::builtins::alert::call::AlertCallSite;
 use crate::pine::builtins::alert::frequency::AlertFrequency;
 use crate::pine::compiler::program::InputValue;
 use degenview_market_core::InstrumentId;
+use degenview_market_core::market::session::SessionMode;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
 
@@ -57,6 +59,8 @@ pub enum RearmBlock {
     ChartNotOpen,
     /// Its chart shows another market or timeframe.
     OtherMarket,
+    /// Its chart shows its market and timeframe over other hours than these, the alert's.
+    OtherSession(SessionMode),
     /// Its chart has no copy of its script.
     ScriptNotApplied,
     /// Its chart has several copies of its script, none of them the one it was armed on, so
@@ -68,8 +72,14 @@ pub enum RearmBlock {
 
 impl RearmBlock {
     /// What the user has to do, or why nothing helps.
-    pub fn explanation(self) -> &'static str {
-        match self {
+    pub fn explanation(self) -> String {
+        let fixed = match self {
+            Self::OtherSession(session) => {
+                return tr!(
+                    "Switch its chart to the {session} session to re-arm it",
+                    session = session_choice::label(session)
+                );
+            }
             Self::ScriptDeleted => tr!("Script deleted"),
             Self::ChartNotOpen | Self::OtherMarket => {
                 tr!("Open its chart on the same market to re-arm it")
@@ -81,7 +91,8 @@ impl RearmBlock {
             Self::AlreadyArmed => {
                 tr!("This indicator already has an active alert on this chart.")
             }
-        }
+        };
+        fixed.to_owned()
     }
 }
 

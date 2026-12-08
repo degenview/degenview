@@ -120,7 +120,11 @@ mod tests {
             // It keeps the stock session without being a stock.
             assert!(!custom.is_stock(symbol));
             assert!(!custom.has_extended_hours(symbol));
-            assert!(!custom.bars_are_settled(symbol, 0));
+            assert!(!custom.bars_are_settled(
+                symbol,
+                crate::market::session::SessionMode::Regular,
+                0
+            ));
         }
     }
 

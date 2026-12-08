@@ -4,6 +4,7 @@
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
 use crate::pine::runtime::rewind::Log;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 pub const EPSILON: f64 = 1e-12;
 const MAX_FILLS_PER_SEGMENT: usize = 64;
@@ -165,6 +166,8 @@ pub struct Broker {
     consecutive_loss_days: usize,
     /// The time zone the trading days are counted in (the exchange's).
     pub zone: Option<&'static str>,
+    /// Where the chart's candles are cut: a stock's day with a night begins the evening before.
+    pub grid: Grid,
 }
 
 impl Broker {
@@ -185,6 +188,7 @@ impl Broker {
             day: None,
             consecutive_loss_days: 0,
             zone: None,
+            grid: Grid::Utc,
         }
     }
 
@@ -297,8 +301,12 @@ impl Broker {
 
     // MARK: Risk rules
 
-    /// The number of the trading day `millis` falls in, in the broker's zone.
+    /// The number of the trading day `millis` falls in: a stock's session day, else the date in
+    /// the broker's zone.
     fn local_day(&self, millis: i64) -> i64 {
+        if self.grid.is_us_session() {
+            return self.grid.session_day(millis);
+        }
         let offset = crate::pine::time::zone_offset_secs(self.zone, millis);
         (millis + offset * 1_000).div_euclid(86_400_000)
     }
@@ -1098,6 +1106,16 @@ mod tests {
             slippage: 0,
             ..StrategySettings::default()
         }
+    }
+
+    #[test]
+    fn a_stocks_night_counts_for_the_day_it_leads_into() {
+        let mut broker = Broker::new(settings());
+        broker.grid = Grid::Us24h;
+        // 8 December 2026, New York is five hours behind UTC.
+        let at = |day: i64, hour: i64| (20_795 + day) * 86_400_000 + (hour + 5) * 3_600_000;
+        assert_eq!(broker.local_day(at(0, 21)), broker.local_day(at(1, 10)));
+        assert_ne!(broker.local_day(at(0, 19)), broker.local_day(at(0, 21)));
     }
 
     #[test]
