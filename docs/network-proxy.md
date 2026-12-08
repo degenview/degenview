@@ -17,6 +17,15 @@ classified in `sync::record::policy`).
 | Manual | The server typed on the page: HTTP (`CONNECT`) or SOCKS5, host, port, optional user name. |
 | Off | Direct, whatever the system or environment says. |
 
+DNS-over-HTTPS is an independent, optional setting (`net.doh`, off by default). When enabled, direct
+connections made through DegenView's network services resolve A and AAAA records through the
+configured RFC 8484 HTTPS endpoint. A DoH failure is reported as a lookup failure; the app does not
+silently fall back to system DNS. Answers are cached for the server's TTL, with a minimum of 1 second
+and a maximum of 1 hour. Connections routed through a proxy leave the destination lookup to that
+proxy, as they do without DoH. The DoH endpoint and a named
+proxy used to reach it must be reached before DoH can resolve them, so those hostnames use the system
+resolver as a bootstrap. CloudKit and other networking owned by the operating system are not covered.
+
 The manual proxy's password is never in SQLite: `keychain::proxy_password::ProxyPasswordStore` (service
 `es.nico.degenview.network`). It is read only when a user name is set, so nobody without one is
 prompted. `DEGENVIEW_NO_KEYCHAIN` keeps it in memory. The page asks `is_saved` every frame, so

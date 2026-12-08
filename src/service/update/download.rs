@@ -53,7 +53,7 @@ pub fn get_within(
         .https_only(true)
         .build();
     fetch(
-        &ureq::Agent::new_with_config(config),
+        &crate::service::net::agent::build(config),
         url,
         max_bytes,
         &allowed_url,

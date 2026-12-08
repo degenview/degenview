@@ -84,7 +84,7 @@ fn agent(url: &str) -> ureq::Agent {
         .https_only(true)
         .user_agent("DegenView")
         .build();
-    ureq::Agent::new_with_config(config)
+    crate::service::net::agent::build(config)
 }
 
 /// Fetches the preview of `link`. Blocks; run it on a worker.

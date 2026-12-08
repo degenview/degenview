@@ -15141,13 +15141,6 @@ msgstr ""
 msgid "Rotated rectangle"
 msgstr ""
 
-#: src/ui/settings/network/tests.rs
-#: src/ui/settings/window.rs
-msgid ""
-"Route DegenView's connections through a proxy, such as the one your VPN or "
-"network sets."
-msgstr ""
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr ""
@@ -24782,4 +24775,32 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
+msgstr ""
+
+#: src/ui/settings/network/tests.rs src/ui/settings/window.rs
+msgid "Configure the proxy and DNS resolver DegenView uses for network connections."
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS over HTTPS"
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "Use DNS over HTTPS"
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS server URL"
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter a DNS server URL."
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "The DNS server URL must use HTTPS and have no credentials or query string."
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "Uses an RFC 8484 URL for direct connections. The resolver's hostname is reached with system DNS."
 msgstr ""

@@ -13023,10 +13023,6 @@ msgstr "风险回报比：{ratio}"
 msgid "Rotated rectangle"
 msgstr "旋转矩形"
 
-#: src/ui/settings/network/tests.rs src/ui/settings/window.rs
-msgid "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
-msgstr "让 DegenView 的连接经过代理，例如 VPN 或网络设置的代理。"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "行大小"
@@ -22393,6 +22389,32 @@ msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency}
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"
 
+#: src/ui/settings/window.rs
+msgid "Configure the proxy and DNS resolver DegenView uses for network connections."
+msgstr "配置 DegenView 网络连接使用的代理和 DNS 解析器。"
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS over HTTPS"
+msgstr "HTTPS DNS"
+
+#: src/ui/settings/network/mod.rs
+msgid "Use DNS over HTTPS"
+msgstr "使用 HTTPS DNS"
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS server URL"
+msgstr "DNS 服务器 URL"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter a DNS server URL."
+msgstr "输入 DNS 服务器 URL。"
+
+#: src/ui/settings/network/mod.rs
+msgid "The DNS server URL must use HTTPS and have no credentials or query string."
+msgstr "DNS 服务器 URL 必须使用 HTTPS，且不能包含凭据或查询字符串。"
+#: src/ui/settings/network/mod.rs
+msgid "Uses an RFC 8484 URL for direct connections. The resolver's hostname is reached with system DNS."
+msgstr "直接连接使用 RFC 8484 URL。解析器的主机名通过系统 DNS 解析。"
 #: src/model/labels.rs
 msgid "{count} min delayed"
 msgid_plural "{count} min delayed"

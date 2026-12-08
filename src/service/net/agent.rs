@@ -8,7 +8,7 @@
 //! go to the proxy. A request that wants redirects uses [`FollowingAgent::get_following`], which
 //! picks the agent again for each hop.
 
-use super::proxy;
+use super::{doh, proxy};
 use degenview_market_core::lock::lock;
 use std::sync::Mutex;
 use ureq::config::ConfigBuilder;
@@ -20,11 +20,22 @@ const MAX_REDIRECTS: usize = 5;
 
 type Configure = Box<dyn Fn(ConfigBuilder<AgentScope>) -> ConfigBuilder<AgentScope> + Send + Sync>;
 
+/// Builds an application HTTP agent with the active DoH resolver. DoH endpoint requests use a
+/// separate default-resolver agent in `doh` to avoid recursion.
+pub fn build(config: ureq::config::Config) -> ureq::Agent {
+    ureq::Agent::with_parts(
+        config,
+        ureq::unversioned::transport::DefaultConnector::default(),
+        doh::NetworkResolver::current(),
+    )
+}
+
 /// The two agents for one proxy generation: for hosts that go through the proxy, and for hosts
 /// that skip it. `ureq` can only skip by the spelling of a host, so the choice is made here,
 /// per request, with the exact rules (`proxy::route`).
 struct Built {
-    generation: u64,
+    proxy_generation: u64,
+    doh_generation: u64,
     proxied: ureq::Agent,
     direct: ureq::Agent,
 }
@@ -54,24 +65,25 @@ impl FollowingAgent {
     pub fn get_for(&self, url: &str) -> ureq::Agent {
         proxy::refresh_if_stale();
         let snapshot = proxy::snapshot();
+        let doh = doh::snapshot();
         let direct = snapshot
             .proxy
             .as_ref()
             .is_some_and(|resolved| proxy::host_of(url).is_some_and(|host| resolved.skips(&host)));
         let mut cached = lock(&self.cached);
-        if cached
-            .as_ref()
-            .is_none_or(|built| built.generation != snapshot.generation)
-        {
+        if cached.as_ref().is_none_or(|built| {
+            built.proxy_generation != snapshot.generation || built.doh_generation != doh.generation
+        }) {
             let build = |proxy: Option<ureq::Proxy>| {
                 let config = (self.configure)(ureq::Agent::config_builder().proxy(proxy))
                     .max_redirects(0)
                     .max_redirects_will_error(false)
                     .build();
-                ureq::Agent::new_with_config(config)
+                build(config)
             };
             *cached = Some(Built {
-                generation: snapshot.generation,
+                proxy_generation: snapshot.generation,
+                doh_generation: doh.generation,
                 proxied: build(snapshot.proxy.map(|resolved| resolved.proxy)),
                 direct: build(None),
             });

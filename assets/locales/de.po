@@ -13074,10 +13074,6 @@ msgstr "Chance-Risiko-Verhältnis: {ratio}"
 msgid "Rotated rectangle"
 msgstr "Gedrehtes Rechteck"
 
-#: src/ui/settings/network/tests.rs src/ui/settings/window.rs
-msgid "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
-msgstr "Leite die Verbindungen von DegenView über einen Proxy, etwa den, den dein VPN oder Netzwerk vorgibt."
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "Zeilengröße"
@@ -22662,6 +22658,32 @@ msgstr "PAPER-Order für {symbol} storniert: Der Markt notiert in {quote}, was e
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "PAPER-Position von {quantity} {symbol} ohne Gewinn oder Verlust entfernt: Der Markt notiert in {quote}, was ein Konto in {currency} nicht buchen kann"
 
+#: src/ui/settings/window.rs
+msgid "Configure the proxy and DNS resolver DegenView uses for network connections."
+msgstr "Konfiguriere den Proxy und DNS-Resolver, den DegenView für Netzwerkverbindungen verwendet."
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS over HTTPS"
+msgstr "DNS über HTTPS"
+
+#: src/ui/settings/network/mod.rs
+msgid "Use DNS over HTTPS"
+msgstr "DNS über HTTPS verwenden"
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS server URL"
+msgstr "DNS-Server-URL"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter a DNS server URL."
+msgstr "Gib eine DNS-Server-URL ein."
+
+#: src/ui/settings/network/mod.rs
+msgid "The DNS server URL must use HTTPS and have no credentials or query string."
+msgstr "Die DNS-Server-URL muss HTTPS verwenden und darf keine Anmeldedaten oder Abfrageparameter enthalten."
+#: src/ui/settings/network/mod.rs
+msgid "Uses an RFC 8484 URL for direct connections. The resolver's hostname is reached with system DNS."
+msgstr "Verwendet eine RFC-8484-URL für direkte Verbindungen. Der Hostname des Resolvers wird über System-DNS erreicht."
 #: src/model/labels.rs
 msgid "{count} min delayed"
 msgid_plural "{count} min delayed"

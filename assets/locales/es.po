@@ -13074,10 +13074,6 @@ msgstr "Ratio riesgo/beneficio: {ratio}"
 msgid "Rotated rectangle"
 msgstr "Rectángulo rotado"
 
-#: src/ui/settings/network/tests.rs src/ui/settings/window.rs
-msgid "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
-msgstr "Dirige las conexiones de DegenView a través de un proxy, como el que establece tu VPN o tu red."
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "Tamaño de fila"
@@ -22599,6 +22595,32 @@ msgstr "Orden simulada de {symbol} cancelada: cotiza en {quote}, que una cuenta 
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "Posición simulada de {quantity} {symbol} eliminada sin ganancias ni pérdidas: cotiza en {quote}, que una cuenta en {currency} no puede contabilizar"
 
+#: src/ui/settings/window.rs
+msgid "Configure the proxy and DNS resolver DegenView uses for network connections."
+msgstr "Configura el proxy y el resolvedor DNS que DegenView usa para las conexiones de red."
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS over HTTPS"
+msgstr "DNS sobre HTTPS"
+
+#: src/ui/settings/network/mod.rs
+msgid "Use DNS over HTTPS"
+msgstr "Usar DNS sobre HTTPS"
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS server URL"
+msgstr "URL del servidor DNS"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter a DNS server URL."
+msgstr "Introduce una URL de servidor DNS."
+
+#: src/ui/settings/network/mod.rs
+msgid "The DNS server URL must use HTTPS and have no credentials or query string."
+msgstr "La URL del servidor DNS debe usar HTTPS y no incluir credenciales ni parámetros de consulta."
+#: src/ui/settings/network/mod.rs
+msgid "Uses an RFC 8484 URL for direct connections. The resolver's hostname is reached with system DNS."
+msgstr "Usa una URL RFC 8484 para las conexiones directas. El nombre del resolvedor se alcanza mediante el DNS del sistema."
 #: src/model/labels.rs
 msgid "{count} min delayed"
 msgid_plural "{count} min delayed"

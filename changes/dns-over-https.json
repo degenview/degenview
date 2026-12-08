@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "You can route DegenView's direct connections through a DNS-over-HTTPS resolver in Settings → Network.",
+      "de": "Du kannst direkte Verbindungen von DegenView in Einstellungen → Netzwerk über einen DNS-over-HTTPS-Resolver leiten.",
+      "es": "Puedes dirigir las conexiones directas de DegenView a través de un resolvedor DNS sobre HTTPS en Ajustes → Red.",
+      "ru": "В настройках → Сеть можно направлять прямые подключения DegenView через DNS-резолвер по HTTPS.",
+      "zh": "你可以在“设置 → 网络”中让 DegenView 的直接连接通过 HTTPS DNS 解析器。"
+    }
+  }
+]

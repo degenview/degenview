@@ -5,6 +5,7 @@
 
 use crate::i18n::tr;
 use crate::service::keychain::proxy_password::ProxyPasswordStore;
+use crate::service::net::doh::DohConfig;
 use crate::service::net::proxy::{
     Active, PasswordChange, Protocol, ProxyConfig, ProxyMode, Source, Status,
 };
@@ -20,6 +21,7 @@ use eframe::egui;
 pub enum NetworkAction {
     Save {
         config: ProxyConfig,
+        doh: DohConfig,
         password: PasswordChange,
     },
 }
@@ -27,6 +29,8 @@ pub enum NetworkAction {
 pub struct NetworkInput<'a> {
     /// The saved setting.
     pub config: &'a ProxyConfig,
+    /// The saved DNS-over-HTTPS setting.
+    pub doh: &'a DohConfig,
     /// The proxy now in force.
     pub status: &'a Status,
 }
@@ -36,8 +40,10 @@ pub struct NetworkState {
     loaded: bool,
     /// The saved setting the draft was last read from; read again when it changes under it.
     seen: ProxyConfig,
+    seen_doh: DohConfig,
     /// The setting being edited, saved as it is typed.
     draft: ProxyConfig,
+    draft_doh: DohConfig,
     port_text: String,
     password_input: String,
     removing_password: bool,
@@ -47,11 +53,13 @@ pub struct NetworkState {
 }
 
 impl NetworkState {
-    fn load(&mut self, saved: &ProxyConfig) {
-        if !self.loaded || self.seen != *saved {
+    fn load(&mut self, saved: &ProxyConfig, saved_doh: &DohConfig) {
+        if !self.loaded || self.seen != *saved || self.seen_doh != *saved_doh {
             self.loaded = true;
             self.seen = saved.clone();
+            self.seen_doh = saved_doh.clone();
             self.draft = saved.clone();
+            self.draft_doh = saved_doh.clone();
             self.port_text = saved.port.map(|port| port.to_string()).unwrap_or_default();
         }
     }
@@ -79,6 +87,14 @@ impl NetworkState {
         }
         if self.awaiting_server() {
             return None;
+        }
+        if !self.draft_doh.valid() {
+            return Some(if self.draft_doh.endpoint.trim().is_empty() {
+                tr!("Enter a DNS server URL.").to_owned()
+            } else {
+                tr!("The DNS server URL must use HTTPS and have no credentials or query string.")
+                    .to_owned()
+            });
         }
         self.current()
             .validate()
@@ -114,6 +130,8 @@ impl NetworkState {
         let mut config = self.current();
         config.host = config.host.trim().to_owned();
         config.username = config.username.trim().to_owned();
+        let mut doh = self.draft_doh.clone();
+        doh.endpoint = doh.endpoint.trim().to_owned();
         let password = if self.removing_password {
             PasswordChange::Remove
         } else if self.password_input.is_empty() {
@@ -123,7 +141,11 @@ impl NetworkState {
         };
         self.password_input.clear();
         self.removing_password = false;
-        Some(NetworkAction::Save { config, password })
+        Some(NetworkAction::Save {
+            config,
+            doh,
+            password,
+        })
     }
 }
 
@@ -181,7 +203,7 @@ pub fn body(
     input: &NetworkInput,
     actions: &mut Vec<NetworkAction>,
 ) {
-    state.load(input.config);
+    state.load(input.config, input.doh);
     let (text, tone) = badge(input.status);
     kit::status_badge(ui, &text, tone);
     ui.add_space(18.0);
@@ -200,6 +222,40 @@ pub fn body(
                 state.autosave.touch();
             }
             caption(ui, mode_hint(mode));
+        });
+    });
+    ui.add_space(18.0);
+
+    section(ui, tr!("DNS over HTTPS"), None, |ui| {
+        card(ui, |ui| {
+            let mut enabled = state.draft_doh.enabled;
+            let response = kit::switch(ui, &mut enabled, tr!("Use DNS over HTTPS"));
+            if response.clicked() {
+                state.draft_doh.enabled = enabled;
+                state.autosave.touch();
+            }
+            caption(
+                ui,
+                tr!(
+                    "Uses an RFC 8484 URL for direct connections. The resolver's hostname is reached with system DNS."
+                ),
+            );
+            if state.draft_doh.enabled {
+                let endpoint = ui
+                    .vertical(|ui| {
+                        field(
+                            ui,
+                            "network-doh-endpoint",
+                            tr!("DNS server URL"),
+                            None,
+                            "https://cloudflare-dns.com/dns-query",
+                            &mut state.draft_doh.endpoint,
+                            false,
+                        )
+                    })
+                    .inner;
+                state.autosave.watch(&endpoint, false);
+            }
         });
     });
     ui.add_space(18.0);
