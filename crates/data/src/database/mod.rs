@@ -52,6 +52,8 @@ pub struct DatabaseSettings {
 pub enum DatabaseError {
     #[error("no database file is named")]
     NoPath,
+    #[error("no password is stored")]
+    NoPassword,
     #[error("the server's name is missing or not one")]
     Host,
     #[error("the database or the user is missing")]

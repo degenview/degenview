@@ -70,6 +70,7 @@ pub fn form(problem: &FormProblem, stream: bool) -> String {
 pub fn database(error: &DatabaseError) -> String {
     match error {
         DatabaseError::NoPath => tr!("Choose the database file.").to_owned(),
+        DatabaseError::NoPassword => tr!("Type the key or password.").to_owned(),
         DatabaseError::Host => tr!("Type the server's name, such as db.example.com.").to_owned(),
         DatabaseError::Names => tr!("Type the database and the user.").to_owned(),
         DatabaseError::NotASelect => {

@@ -595,16 +595,10 @@ fn ask(asked: Asked, typed: &Secret, editing: Option<&str>) -> Look {
 
 /// Why asking a server came to nothing, in the user's language.
 fn unanswered(error: ImportError) -> String {
+    if let Some(refusal) = Refusal::of(&error) {
+        return said(&refusal);
+    }
     match error {
-        ImportError::Rest(error) => words::rest(&error),
-        ImportError::Database(error) => words::database(&error),
-        ImportError::Query(error) => tr!("The database says: {error}", error = error),
-        ImportError::SignIn(error) => {
-            tr!("The database refused the sign-in: {error}", error = error)
-        }
-        ImportError::Network(error) => {
-            tr!("Could not reach the server: {error}", error = error)
-        }
         ImportError::NoRows(None) => tr!("No data arrived in 10 seconds.").to_owned(),
         ImportError::NoRows(Some(said)) => tr!(
             "No data arrived. The server's last message: {message}",
@@ -795,6 +789,11 @@ fn said(refusal: &Refusal) -> String {
     match refusal {
         Refusal::Request(error) => words::rest(error),
         Refusal::Database(error) => words::database(error),
+        Refusal::Query(error) => tr!("The database says: {error}", error = error),
+        Refusal::SignIn(error) => {
+            tr!("The database refused the sign-in: {error}", error = error)
+        }
+        Refusal::Network(error) => tr!("Could not reach the server: {error}", error = error),
     }
 }
 

@@ -3,11 +3,12 @@
 //! `DEGENVIEW_TEST_POSTGRES_USER` and `..._PASSWORD`).
 
 use super::*;
-use crate::service::custom::tests::Scratch;
+use crate::service::custom::tests::{Scratch, wait_for};
+use crate::service::custom::{Refusal, Supervisor};
 use degenview_data::decode::Format;
 use degenview_data::mapping::{Mapping, ValueColumns};
 use degenview_data::time::TimeFormat;
-use degenview_data_core::{DataKind, MemoryStore, Range, Values};
+use degenview_data_core::{ConnectionState, DataKind, MemoryStore, Range, Values};
 use rusqlite::Connection;
 
 fn database(rows: &[(i64, f64)]) -> Scratch {
@@ -198,4 +199,41 @@ fn a_postgres_server_is_read_and_never_written() {
         let refused = pull(&source, &series, &store, Some("not it"), &gate).unwrap_err();
         assert!(matches!(refused, ImportError::SignIn(_)), "{refused}");
     }
+}
+
+/// The card of a source and the sheet word what went wrong from the same value, so a missing
+/// password is a typed refusal that waits for the person, not the database's own words.
+#[test]
+fn a_missing_password_waits_for_the_person() {
+    let engine = Engine::Postgres {
+        host: "127.0.0.1".to_owned(),
+        port: 1,
+        database: "prices".to_owned(),
+        user: "reader".to_owned(),
+        password: true,
+        allow_plain: false,
+    };
+    let (source, series) = source_of(engine, SINCE);
+    let error = pull(
+        &source,
+        &series,
+        &MemoryStore::new(),
+        None,
+        &Gate::default(),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(error, ImportError::Database(DatabaseError::NoPassword)),
+        "{error}"
+    );
+    assert!(matches!(
+        Refusal::of(&error),
+        Some(Refusal::Database(DatabaseError::NoPassword))
+    ));
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), &series);
+    supervisor.read_now(&source.id);
+    wait_for(|| {
+        supervisor.standing(&source.id).status.state == ConnectionState::AuthenticationFailed
+    });
 }

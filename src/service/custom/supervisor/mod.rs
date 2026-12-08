@@ -58,13 +58,22 @@ pub enum Refusal {
     Request(RestError),
     /// The database's setup or what its query gives.
     Database(DatabaseError),
+    /// What the database says of the query.
+    Query(String),
+    /// The database refused the sign-in.
+    SignIn(String),
+    /// The server could not be asked.
+    Network(String),
 }
 
 impl Refusal {
-    fn of(error: &ImportError) -> Option<Self> {
+    pub fn of(error: &ImportError) -> Option<Self> {
         match error {
             ImportError::Rest(error) => Some(Self::Request(error.clone())),
             ImportError::Database(error) => Some(Self::Database(error.clone())),
+            ImportError::Query(said) => Some(Self::Query(said.clone())),
+            ImportError::SignIn(said) => Some(Self::SignIn(said.clone())),
+            ImportError::Network(said) => Some(Self::Network(said.clone())),
             _ => None,
         }
     }
@@ -702,6 +711,7 @@ fn failure(
     use ConnectionState as State;
     match error {
         ImportError::Rest(RestError::Unauthorized(_) | RestError::NoSecret)
+        | ImportError::Database(DatabaseError::NoPassword)
         | ImportError::SignIn(_) => (State::AuthenticationFailed, None),
         ImportError::Rest(RestError::RateLimited { retry_after_secs }) => {
             let asked = retry_after_secs.map(|seconds| Duration::from_secs(seconds.min(3_600)));

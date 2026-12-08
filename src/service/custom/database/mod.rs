@@ -134,7 +134,7 @@ fn pull_in_runs(
         return Err(ImportError::NotAFile);
     };
     if database.needs_secret() && password.is_none() {
-        return Err(ImportError::SignIn("no password is stored".to_owned()));
+        return Err(DatabaseError::NoPassword.into());
     }
     let query = database.validate()?;
     let mut ingest = Ingest::new(format, &source.mapping, &source.aliases, series)?;
