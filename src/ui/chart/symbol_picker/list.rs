@@ -256,6 +256,16 @@ pub fn marks(ui: &mut Ui, rect: Rect, result: &SearchResult, state: RowState, ou
         pos2(rect.right() - END - MARK / 2.0, rect.center().y),
         Vec2::splat(MARK),
     );
+    // A stock of the Options tab leads on to its chain: nothing to add, compare or tick off.
+    if state.offer.primary == Primary::OpenChain {
+        icons::paint(
+            ui.painter(),
+            Rect::from_center_size(mark.center(), Vec2::splat(13.0)),
+            Icon::ChevronRight,
+            theme::text_secondary(),
+        );
+        return;
+    }
     // The compare button sits left of the plus, a target of its own over the row's.
     let compare_mark = mark.translate(vec2(-MARK - 2.0, 0.0));
     if state.highlighted && state.offers_overlay() {
@@ -371,13 +381,16 @@ pub fn chance_label(ui: &Ui, rect: Rect, right: f32, chance: f64) -> f32 {
 
 /// The menu a right-click on a row opens: use the market here, compare it on the chart, or add it
 /// as a chart of its own, as the row's [`Offer`] has them.
-fn context_menu(
+pub fn context_menu(
     ui: &mut Ui,
     response: &Response,
     replacing: Option<&str>,
     state: RowState,
     out: &mut RowOutput,
 ) {
+    if state.offer.primary == Primary::OpenChain {
+        return;
+    }
     let replace = replacing
         .filter(|_| state.offer.primary == Primary::Replace)
         .map(|current| tr!("Replace {market}", market = current));

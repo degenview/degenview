@@ -2,6 +2,7 @@ use crate::market::contract::{self, Contract, ContractKind};
 use crate::market::grammar;
 use crate::market::grammar::biquote;
 use crate::market::index::{self, StockIndex};
+use crate::market::option::{self, OptionContract};
 use crate::market::timeframe::Timeframe;
 use serde::{Deserialize, Serialize};
 
@@ -186,6 +187,9 @@ impl DataSource {
         if let Some(contract) = self.contract(symbol) {
             return Some(contract.decimals);
         }
+        if self.option(symbol).is_some() {
+            return Some(option::DECIMALS);
+        }
         if !self.is_forex() && self.biquote_class(symbol) != Some(biquote::Class::Forex) {
             return None;
         }
@@ -222,6 +226,13 @@ impl DataSource {
     pub fn contract(self, symbol: &str) -> Option<&'static Contract> {
         (self == Self::Yahoo)
             .then(|| contract::find(symbol))
+            .flatten()
+    }
+
+    /// The option contract `symbol` names on this source: Yahoo's `AAPL261218C00200000`.
+    pub fn option(self, symbol: &str) -> Option<OptionContract> {
+        (self == Self::Yahoo)
+            .then(|| option::parse(symbol))
             .flatten()
     }
 
@@ -306,9 +317,12 @@ impl DataSource {
 
     /// Whether `symbol` is a share of a US company or fund: what has a company behind it, a logo,
     /// corporate events and a pre and post market, and what a portfolio can hold. An index, a
-    /// future or a currency pair of the same source is none.
+    /// future, a currency pair or an option of the same source is none.
     pub fn is_stock(self, symbol: &str) -> bool {
-        self.trades_us_session() && self.index(symbol).is_none() && self.contract(symbol).is_none()
+        self.trades_us_session()
+            && self.index(symbol).is_none()
+            && self.contract(symbol).is_none()
+            && self.option(symbol).is_none()
     }
 
     /// Whether an order for `symbol` is of whole units: the markets of a stock source, and the
@@ -327,6 +341,8 @@ impl DataSource {
                 ContractKind::Future => "futures",
                 ContractKind::Currency => "forex",
             }
+        } else if self.option(symbol).is_some() {
+            "option"
         } else if class == Some(biquote::Class::Forex) {
             "forex"
         } else if class == Some(biquote::Class::Stock) || self.trades_us_session() {

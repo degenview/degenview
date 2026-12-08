@@ -6,7 +6,10 @@ use crate::service::discovery::names::Listed;
 use crate::ui::render_tests::{Screen, gallery_dir};
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::ports::http;
+use degenview_market::venue::options::{OptionChain, OptionQuote};
 use degenview_market::venue::search::EventInfo;
+use degenview_market_core::calendar::civil_from_days;
+use degenview_market_core::market::option;
 use degenview_market_core::{Kline, Timeframe};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -37,6 +40,11 @@ fn stub_search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Pro
             pair(DexScreener, "BTC/USDC", "BTC", "USDC").named(Some("Bitcoin"), Some("USD Coin")),
         ]),
         (CoinGecko, "btc") => Ok(vec![SearchResult::new(CoinGecko, "BTC", "bitcoin")]),
+        (DataSource::Yahoo, "appl") => Ok(vec![SearchResult::new(
+            DataSource::Yahoo,
+            "AAPL — Apple Inc.",
+            "AAPL",
+        )]),
         (Alpaca, "btc") => Ok(vec![SearchResult::new(
             Alpaca,
             "BTC — Grayscale Bitcoin Mini Trust",
@@ -133,7 +141,49 @@ const STUB: Backend = Backend {
     coin_names: stub_coin_names,
     listed_names: stub_listed_names,
     candles: stub_candles,
+    chain: stub_chain,
 };
+
+/// Seven strikes either way for AAPL, two dates; no options on anything else.
+fn stub_chain(underlying: &str, expiry: Option<i64>) -> Result<OptionChain, ProviderError> {
+    if underlying != "AAPL" {
+        return Ok(OptionChain {
+            underlying: underlying.to_owned(),
+            ..OptionChain::default()
+        });
+    }
+    let near = option::parse("AAPL261218C00200000")
+        .expect("contract")
+        .expiry_day;
+    let day = expiry.unwrap_or(near);
+    let (_, month, date) = civil_from_days(day);
+    let side = |letter: char| {
+        (0..7)
+            .map(|step: u32| {
+                let strike = 185 + step * 5;
+                OptionQuote {
+                    symbol: format!("AAPL26{month:02}{date:02}{letter}{:08}", strike * 1_000),
+                    strike: f64::from(strike),
+                    last: Some((40.0 - f64::from(step) * 5.0).abs() + 1.25),
+                    bid: Some(4.3),
+                    ask: Some(4.4),
+                    volume: Some(1_200 + u64::from(step)),
+                    open_interest: Some(54_000),
+                    implied_volatility: Some(0.254),
+                    in_the_money: (letter == 'C') == (strike < 202),
+                }
+            })
+            .collect()
+    };
+    Ok(OptionChain {
+        underlying: "AAPL".to_owned(),
+        underlying_price: Some(201.5),
+        expiries: vec![near, near + 7],
+        expiry: Some(day),
+        calls: side('C'),
+        puts: side('P'),
+    })
+}
 
 /// A day that rose, for every market but the ones that have no history.
 fn stub_candles(
@@ -374,6 +424,8 @@ fn item_name(item: &Item) -> String {
         Item::Market(result) | Item::Choice(result) => result.symbol.clone(),
         Item::Event(head) => head.title.clone(),
         Item::Tile(tile) => tile.title.clone(),
+        Item::Underlying(result) => result.full_symbol.clone(),
+        Item::Contract(contract) => contract.result.full_symbol.clone(),
     }
 }
 
@@ -561,6 +613,8 @@ fn tab_walks_the_market_tabs_and_each_narrows_the_list() {
     rig.key(Key::Tab, Modifiers::NONE);
     assert_eq!(rig.picker.scope, Scope::Futures);
     rig.key(Key::Tab, Modifiers::NONE);
+    assert_eq!(rig.picker.scope, Scope::Options);
+    rig.key(Key::Tab, Modifiers::NONE);
     assert_eq!(rig.picker.scope, Scope::Predictions);
     rig.key(Key::Tab, Modifiers::NONE);
     assert_eq!(rig.picker.scope, Scope::Dashboards);
@@ -568,6 +622,81 @@ fn tab_walks_the_market_tabs_and_each_narrows_the_list() {
     assert_eq!(rig.picker.scope, Scope::Watchlists);
     rig.key(Key::Tab, Modifiers::NONE);
     assert_eq!(rig.picker.scope, Scope::All);
+}
+
+/// A picker on the Options tab with AAPL's chain open.
+fn apple_chain() -> Rig {
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker.set_scope(Scope::Options);
+    rig.type_text("appl");
+    assert_eq!(rig.names(), ["AAPL"]);
+    // Return on the stock opens its chain instead of picking it.
+    assert!(rig.key(Key::Enter, Modifiers::NONE).is_none());
+    rig.settle();
+    rig
+}
+
+#[test]
+fn a_stock_opens_its_chain_and_return_takes_the_strike_at_the_money() {
+    let mut rig = apple_chain();
+    assert_eq!(rig.picker.options.underlying(), Some("AAPL"));
+    assert_eq!(rig.names().len(), 7);
+    let Some(Output::Replace(picked)) = rig.key(Key::Enter, Modifiers::NONE) else {
+        panic!("a contract replaces the chart's market");
+    };
+    // 200 is the strike nearest the share's 201.50.
+    assert_eq!(picked.full_symbol, "AAPL261218C00200000");
+    assert_eq!(picked.source, DataSource::Yahoo);
+    assert!(!rig.picker.is_open());
+}
+
+#[test]
+fn the_chain_switches_sides_narrows_by_strike_and_escape_leads_back_before_it_closes() {
+    let mut rig = apple_chain();
+    rig.key(Key::ArrowRight, Modifiers::NONE);
+    rig.settle();
+    assert!(rig.names().iter().all(|name| name.contains('P')));
+    rig.type_text("19");
+    assert_eq!(rig.names(), ["AAPL261218P00190000", "AAPL261218P00195000"]);
+    rig.key(Key::Escape, Modifiers::NONE);
+    rig.settle();
+    assert!(rig.picker.is_open());
+    assert_eq!(rig.picker.options.underlying(), None);
+    rig.key(Key::Escape, Modifiers::NONE);
+    assert!(!rig.picker.is_open());
+}
+
+#[test]
+fn a_letter_in_a_chain_searches_for_another_stock() {
+    let mut rig = apple_chain();
+    rig.type_text("m");
+    assert_eq!(rig.picker.options.underlying(), None);
+    assert_eq!(rig.picker.query(), "m");
+}
+
+#[test]
+fn a_chart_of_an_option_opens_its_chain_at_its_strike() {
+    let mut rig = Rig::new(1100.0, "AAPL261218P00210000");
+    assert_eq!(rig.picker.scope, Scope::Options);
+    assert_eq!(rig.picker.query(), "");
+    let highlighted = rig.picker.highlighted().expect("a contract");
+    assert_eq!(highlighted.symbol, "AAPL261218P00210000");
+    rig.settle();
+}
+
+#[test]
+fn a_stock_without_options_says_so_and_leads_back() {
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker.set_scope(Scope::Options);
+    rig.picker.open_chain("MSFT");
+    rig.settle();
+    assert!(rig.names().is_empty());
+    rig.at_text("No options for MSFT");
+    rig.key(Key::Backspace, Modifiers::NONE);
+    rig.settle();
+    assert_eq!(rig.picker.options.underlying(), None);
+    // Before anything is typed the well-known stocks are offered.
+    assert_eq!(rig.heads(), ["Popular"]);
 }
 
 #[test]
@@ -813,6 +942,7 @@ fn the_watchlists_tab_is_the_last_tab_and_tab_wraps_to_all() {
         Scope::Crypto,
         Scope::Forex,
         Scope::Futures,
+        Scope::Options,
         Scope::Predictions,
         Scope::Dashboards,
         Scope::Watchlists,
@@ -1619,13 +1749,14 @@ fn comparing_offers_only_the_tabs_whose_markets_can_be_drawn_over_a_chart() {
         seen.push(rig.picker.scope);
     }
     assert_eq!(
-        seen[..7],
+        seen[..8],
         [
             Scope::Stocks,
             Scope::Indices,
             Scope::Crypto,
             Scope::Forex,
             Scope::Futures,
+            Scope::Options,
             Scope::Watchlists,
             Scope::All
         ]
@@ -1660,14 +1791,14 @@ fn the_tab_row_gives_up_room_in_order_and_never_asks_for_more_than_it_has() {
     assert_eq!(
         fit_tabs(&labels, filter, 490.0),
         TabFit {
-            padding: 12.0,
+            padding: 8.0,
             compact: true
         }
     );
     assert_eq!(
         fit_tabs(&labels, filter, 100.0),
         TabFit {
-            padding: 12.0,
+            padding: 8.0,
             compact: true
         }
     );
@@ -1679,6 +1810,18 @@ fn the_tab_row_gives_up_room_in_order_and_never_asks_for_more_than_it_has() {
     let used: f32 = labels.iter().map(|label| label + fit.padding).sum::<f32>()
         + FILTER_GAP
         + if fit.compact { FILTER_COMPACT } else { 161.7 };
+    assert!(used <= room, "{fit:?} uses {used} of {room}");
+}
+
+#[test]
+fn ten_long_tab_titles_fit_the_narrowest_picker_of_a_chart_window() {
+    // The Russian titles, the widest of the languages the app has.
+    let labels = [26.0, 43.0, 63.0, 102.0, 54.0, 77.0, 64.0, 69.0, 77.0, 144.0];
+    // A chart window is at least 960 wide, and the picker leaves 24 on each side.
+    let room = tab_room(912.0);
+    let fit = fit_tabs(&labels, Some(161.7), room);
+    let used: f32 =
+        labels.iter().map(|label| label + fit.padding).sum::<f32>() + FILTER_GAP + FILTER_COMPACT;
     assert!(used <= room, "{fit:?} uses {used} of {room}");
 }
 
@@ -1763,7 +1906,7 @@ fn gallery_of_the_symbol_picker() {
 
     // The other tabs and modes, in both appearances.
     type Setup = fn(&mut Rig);
-    let scenes: [(&str, f32, Setup); 17] = [
+    let scenes: [(&str, f32, Setup); 22] = [
         ("symbol-picker-predictions", 1100.0, |rig| {
             rig.picker.set_scope(Scope::Predictions);
             rig.type_text("fed");
@@ -1854,6 +1997,30 @@ fn gallery_of_the_symbol_picker() {
             rig.picker.open_for_watchlist("Favorites");
             rig.type_text("btc");
             rig.key(Key::Enter, Modifiers::NONE);
+        }),
+        ("symbol-picker-options-stocks", 1100.0, |rig| {
+            rig.picker.set_scope(Scope::Options);
+        }),
+        ("symbol-picker-options-chain", 1100.0, |rig| {
+            rig.picker.set_scope(Scope::Options);
+            rig.picker.open_chain("AAPL");
+        }),
+        ("symbol-picker-options-expiry-menu", 1100.0, |rig| {
+            rig.picker.set_scope(Scope::Options);
+            rig.picker.open_chain("AAPL");
+            rig.settle();
+            let button = rig.at_text("Dec 18, 2026");
+            rig.frame(vec![egui::Event::PointerMoved(button)]);
+            rig.frame(click_at(button));
+            rig.settle();
+        }),
+        ("symbol-picker-options-none", 1100.0, |rig| {
+            rig.picker.set_scope(Scope::Options);
+            rig.picker.open_chain("MSFT");
+        }),
+        ("symbol-picker-narrow-options", 568.0, |rig| {
+            rig.picker.set_scope(Scope::Options);
+            rig.picker.open_chain("AAPL");
         }),
     ];
     for (suffix, appearance) in [

@@ -62,9 +62,9 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   - **The footer names the market** Return adds, resolved from the highlighted row: "Add Binance ·
     BTCUSDT to Favorites" (the venue as `lookup::short_name` says it, so "Alpaca (IEX)" is "Alpaca",
     then the row's name; an event's title for a prediction market).
-- **Tabs** All, Stocks, Indices, Crypto, Forex, Futures, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
+- **Tabs** All, Stocks, Indices, Crypto, Forex, Futures, Options, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
   and a filter pull-down at their right: the exchange ("All venues"), the prediction provider, or on
-  Dashboards the portfolio ("All Portfolios"). With venues of several categories the venue list is headed
+  Dashboards the portfolio ("All Portfolios"), or in an option chain the expiry date. With venues of several categories the venue list is headed
   "Crypto exchanges", "DEX & aggregators" and "Stocks & forex" (`search::venue_group`). All is every
   spot and index market together; prediction markets and CoinMarketCap's gauges never appear in All
   or Watchlists. There is no ETF tab; Yahoo's few futures have their own, and its currency pairs are
@@ -108,6 +108,20 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     a check marks a card or index already on the tab (`Env::cards_on_tab`). Without a portfolio the
     cards are not offered and a note says where they come from (`wants_portfolios` feeds the list
     while the tab shows). Nothing here has a price to fetch.
+  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance.
+    It takes two steps. First the stock: the box searches Yahoo's shares and funds; empty, it lists
+    contracts picked lately and the well-known stocks. Return or a click on a stock opens its
+    **chain** and picks nothing (`Item::Underlying`, `Primary::OpenChain`). The chain
+    (`options/rows.rs`) has a bar (back, ticker, price, **Calls | Puts**), the columns Strike, Last,
+    Bid, Ask, Volume, Open int. and IV (a narrow list drops Open int., IV, then Volume), strikes in
+    the money on a faint wash, and the highlight starting at the strike nearest the share's price.
+    The pull-down at the right of the tabs is the **expiry date**. The box narrows strikes by number;
+    a letter leaves the chain and searches for another stock. Esc leads back before it closes the
+    picker, and with an empty box so does Backspace, and ← → choose calls or puts. A contract row is
+    used like any market (replace, add, compare, watchlist). The picker opened on a chart of a
+    contract starts in that contract's chain, at its strike. A chain is fetched once per date for as
+    long as the picker is open; its figures do not tick. The tab is the only way to browse; a whole
+    contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's
   watchlist slug, or a US exchange, which is Alpaca's), in any case and with spaces. The symbol is the
@@ -163,7 +177,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   popular markets (`degenview_market_core::market::well_known`, the one list the new tab's starter tiles use too).
 - **Tab bar width** (`fit_tabs`): the tabs, drawn as pills in one well, and the pull-down do not fit
   at the narrowest width with roomy padding, so the row gives up room in order: tab padding 28 → 20, the pull-down to
-  its icon, tab padding 12. The tab titles are measured, not guessed.
+  its icon, tab padding 12, then 8. The tab titles are measured, not guessed. The narrowest picker a
+  chart window gives (912 wide) must hold all ten, Russian included.
 
 ## Names
 

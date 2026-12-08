@@ -3,7 +3,8 @@
 //! a crypto asset are others' to chart, and sit on other time grids). The indices, futures and
 //! currency pairs are not asked for: they are the venue's own lists
 //! ([`degenview_market_core::market::index`], [`degenview_market_core::market::contract`]), which
-//! know the tickers Yahoo's search does not (`SPX` is `^GSPC`, `GOLD` is `GC=F`). Adapted from
+//! know the tickers Yahoo's search does not (`SPX` is `^GSPC`, `GOLD` is `GC=F`). Nor is an option
+//! contract typed whole (`AAPL261218C00200000`): its symbol says what it is. Adapted from
 //! yfinance-rs (MIT), see `NOTICE.md`.
 
 use super::Yahoo;
@@ -15,6 +16,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::company_name;
 use degenview_market_core::market::contract::{self, Contract};
 use degenview_market_core::market::index::{self, StockIndex};
+use degenview_market_core::market::option::{self, OptionContract};
 use serde_json::Value;
 
 /// How many hits one search asks Yahoo for; the app ranks and cuts them.
@@ -41,6 +43,7 @@ impl SymbolSearch for Yahoo {
         let hits = index::matching(query)
             .map(index_hit)
             .chain(contract::matching(query).map(contract_hit))
+            .chain(option::parse(query).map(|contract| option_hit(query, &contract)))
             .collect();
         Found::ranked(hits, query.to_uppercase(), Cut::First(HITS))
     }
@@ -64,13 +67,15 @@ impl Yahoo {
         if !is_symbol(ticker) {
             return Ok(None);
         }
-        // An index, a future or a currency pair is named by its list, and listed on no exchange.
+        // An index, a future or a currency pair is named by its list, an option by its symbol,
+        // and none of them is listed on an exchange of its own.
         let named = index::find(ticker)
-            .map(|index| index.name)
-            .or_else(|| contract::find(ticker).map(|contract| contract.name));
-        if let Some(name) = named {
+            .map(|index| index.name.to_owned())
+            .or_else(|| contract::find(ticker).map(|contract| contract.name.to_owned()))
+            .or_else(|| option::parse(ticker).map(|contract| contract.name()));
+        if let Some(company) = named {
             return Ok(Some(StockListing {
-                company: name.to_owned(),
+                company,
                 exchange: None,
             }));
         }
@@ -98,6 +103,16 @@ fn contract_hit(contract: &Contract) -> SearchResult {
         DataSource::Yahoo,
         format!("{}{NAME_SEPARATOR}{}", contract.symbol, contract.name),
         contract.symbol,
+    )
+}
+
+/// An option contract as a hit: `AAPL261218C00200000 — AAPL Dec 18 2026 200 Call`.
+fn option_hit(symbol: &str, contract: &OptionContract) -> SearchResult {
+    let symbol = symbol.to_uppercase();
+    SearchResult::new(
+        DataSource::Yahoo,
+        format!("{symbol}{NAME_SEPARATOR}{}", contract.name()),
+        symbol,
     )
 }
 

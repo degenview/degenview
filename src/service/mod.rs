@@ -33,6 +33,7 @@ use degenview_market::error::ProviderError;
 use degenview_market::venue::Venue;
 use degenview_market::venue::candles::{CandleRequest, Span};
 use degenview_market::venue::exchange::ExchangeVenue;
+use degenview_market::venue::options::{OptionChain, OptionChains};
 use degenview_market::venue::search::{SearchResult, StockListing};
 use degenview_market_core::exchange::Exchange;
 use degenview_market_core::market::cmc::LatestReading;
@@ -313,6 +314,14 @@ pub fn stock_listing(
         DataSource::Yahoo => wiring::venues().yahoo.stock_listing(ticker),
         _ => wiring::venues().alpaca.stock_listing(ticker),
     }
+}
+
+/// The options on `underlying` that expire on `expiry` (a day since 1970-01-01), or on the nearest
+/// date there is one. Yahoo is the source that lists them. Never from a frame.
+pub fn option_chain(underlying: &str, expiry: Option<i64>) -> Result<OptionChain, ProviderError> {
+    wiring::venues()
+        .yahoo
+        .fetch_option_chain(underlying, expiry)
 }
 
 /// Whether a provider can say which markets are busiest right now (Kalshi cannot).

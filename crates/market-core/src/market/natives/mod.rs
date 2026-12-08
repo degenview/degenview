@@ -9,6 +9,7 @@ use super::bucket::{FoldPlan, Grid};
 use super::samples;
 use super::source::DataSource;
 use crate::market::index::IndexHours;
+use crate::market::option;
 use crate::{TimeUnit, Timeframe};
 use std::time::Duration;
 
@@ -383,6 +384,9 @@ impl DataSource {
         if let Some(contract) = self.contract(symbol) {
             return contract.delay;
         }
+        if self.option(symbol).is_some() {
+            return Some(option::DELAY);
+        }
         match self.index(symbol) {
             Some(index) => index.delay,
             None => self.default_delay(),
@@ -437,9 +441,11 @@ impl DataSource {
     }
 
     /// Whether `symbol` has a pre and post market beside its regular session. An index is only
-    /// calculated in the session.
+    /// calculated in the session, and an option trades in it.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
-        self.market_grid(symbol) == Grid::UsEquities && self.index(symbol).is_none()
+        self.market_grid(symbol) == Grid::UsEquities
+            && self.index(symbol).is_none()
+            && self.option(symbol).is_none()
     }
 
     /// The grid the opening times of the bars of `symbol` can be counted on past the data held.

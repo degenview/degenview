@@ -22563,3 +22563,81 @@ msgstr "你保存的 Pine 库。"
 #: src/ui/indicator_picker/card.rs
 msgid "Your strategy"
 msgstr "你的策略"
+
+msgid "Back to stocks"
+msgstr "返回股票"
+
+msgid "Bid / ask"
+msgstr "买价 / 卖价"
+
+msgid "Calls"
+msgstr "看涨"
+
+msgid "Expires"
+msgstr "到期"
+
+msgid "Expiry date"
+msgstr "到期日"
+
+msgid "Filter strikes of {symbol}"
+msgstr "筛选 {symbol} 的行权价"
+
+msgid "Implied volatility"
+msgstr "隐含波动率"
+
+msgid "No contract expires on this date."
+msgstr "该日期没有到期的合约。"
+
+msgid "No options for {symbol}"
+msgstr "没有 {symbol} 的期权"
+
+msgid "No strike starts with “{query}”."
+msgstr "没有以“{query}”开头的行权价。"
+
+msgid "Puts"
+msgstr "看跌"
+
+msgid "Search a US stock or ETF for its options"
+msgstr "搜索美股或 ETF 以查看其期权"
+
+msgid "Show options"
+msgstr "显示期权"
+
+msgid "Yahoo Finance lists no options on it."
+msgstr "Yahoo Finance 未提供其期权。"
+
+msgctxt "market kind"
+msgid "Option"
+msgstr "期权"
+
+msgctxt "option chain column"
+msgid "Ask"
+msgstr "卖价"
+
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "买价"
+
+msgctxt "option chain column"
+msgid "IV"
+msgstr "隐波"
+
+msgctxt "option chain column"
+msgid "Last"
+msgstr "最新"
+
+msgctxt "option chain column"
+msgid "Open int."
+msgstr "持仓量"
+
+msgctxt "option chain column"
+msgid "Strike"
+msgstr "行权价"
+
+msgctxt "option chain column"
+msgid "Volume"
+msgstr "成交量"
+
+msgctxt "symbol picker tab"
+msgid "Options"
+msgstr "期权"

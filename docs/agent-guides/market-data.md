@@ -313,6 +313,16 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   details card, the search preview, the tab tooltip, and `delay_minutes` on MCP quotes. Alpaca is
   unmarked by choice (`bars_are_real_time` covers its late daily bars for paper trading). Paper
   orders on a delayed market fill at the late price (degenview/degenview#1067).
+- **Yahoo option contracts are ordinary Yahoo markets** named by their OCC symbol
+  (`AAPL261218C00200000`). `degenview_market_core::market::option` is the one reader of that spelling
+  (`DataSource::option`). A contract is not a share: no pre or post market, fundamentals or
+  portfolio; `syminfo.type` is `option`, prices are in cents, the logo is the underlying's
+  (`multiple_of`) and quotes are taken as 15 minutes late (not measured). Paper trading counts whole
+  contracts of 100 that carry an expiration; the engine does not settle a position that has expired.
+  Chains come through `OptionChains` (`crates/market/src/yahoo/options.rs`), one expiry a request,
+  always with the cookie and crumb (`Auth::Session`). A share class loses its separator in the root
+  (`BRKB`), so such a chart does not reopen its chain. ETF options trade to 16:15, but bars past
+  16:00 are dropped by the stock session grid.
 - **Binance, Bybit and Bitget have two markets under one source.** `BTCUSDT` is the spot pair, `BTCUSDT.P`
   its linear perpetual (USDⓈ-M on Binance, USDT-margined on Bitget). The suffix is read only by
   `degenview_market_core::market::grammar::perpetual` and `InstrumentId::market()`; a `Listing` (source and market) decides candle lengths, live feeds,

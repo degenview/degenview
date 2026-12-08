@@ -22836,3 +22836,81 @@ msgstr "Deine gespeicherte Pine-Bibliothek."
 #: src/ui/indicator_picker/card.rs
 msgid "Your strategy"
 msgstr "Deine Strategie"
+
+msgid "Back to stocks"
+msgstr "Zurück zu den Aktien"
+
+msgid "Bid / ask"
+msgstr "Bid / Ask"
+
+msgid "Calls"
+msgstr "Calls"
+
+msgid "Expires"
+msgstr "Verfällt"
+
+msgid "Expiry date"
+msgstr "Verfallstag"
+
+msgid "Filter strikes of {symbol}"
+msgstr "Basispreise von {symbol} filtern"
+
+msgid "Implied volatility"
+msgstr "Implizite Volatilität"
+
+msgid "No contract expires on this date."
+msgstr "Kein Kontrakt verfällt an diesem Tag."
+
+msgid "No options for {symbol}"
+msgstr "Keine Optionen für {symbol}"
+
+msgid "No strike starts with “{query}”."
+msgstr "Kein Basispreis beginnt mit „{query}“."
+
+msgid "Puts"
+msgstr "Puts"
+
+msgid "Search a US stock or ETF for its options"
+msgstr "US-Aktie oder ETF für Optionen suchen"
+
+msgid "Show options"
+msgstr "Optionen anzeigen"
+
+msgid "Yahoo Finance lists no options on it."
+msgstr "Yahoo Finance führt dazu keine Optionen."
+
+msgctxt "market kind"
+msgid "Option"
+msgstr "Option"
+
+msgctxt "option chain column"
+msgid "Ask"
+msgstr "Ask"
+
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "Bid"
+
+msgctxt "option chain column"
+msgid "IV"
+msgstr "IV"
+
+msgctxt "option chain column"
+msgid "Last"
+msgstr "Letzter"
+
+msgctxt "option chain column"
+msgid "Open int."
+msgstr "Open Int."
+
+msgctxt "option chain column"
+msgid "Strike"
+msgstr "Basispreis"
+
+msgctxt "option chain column"
+msgid "Volume"
+msgstr "Volumen"
+
+msgctxt "symbol picker tab"
+msgid "Options"
+msgstr "Optionen"

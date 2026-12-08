@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "Options: the symbol picker has an Options tab with the calls and puts of US stocks and ETFs from Yahoo Finance. Pick a contract to chart it.",
+      "de": "Optionen: Die Symbolauswahl hat einen Tab „Optionen“ mit den Calls und Puts von US-Aktien und ETFs von Yahoo Finance. Wähle einen Kontrakt, um ihn im Chart zu sehen.",
+      "es": "Opciones: el selector de símbolos tiene una pestaña Opciones con las calls y puts de acciones y ETF de EE. UU. de Yahoo Finance. Elige un contrato para ver su gráfico.",
+      "hi": "ऑप्शन: सिंबल पिकर में अब ऑप्शन टैब है, जिसमें Yahoo Finance से अमेरिकी स्टॉक्स और ETF के कॉल और पुट हैं। चार्ट देखने के लिए कोई कॉन्ट्रैक्ट चुनें।",
+      "ru": "Опционы: в окне выбора инструмента появилась вкладка «Опционы» с коллами и путами на акции и ETF США из Yahoo Finance. Выберите контракт, чтобы построить его график.",
+      "zh": "期权：品种选择器新增“期权”标签页，提供来自 Yahoo Finance 的美股和 ETF 看涨与看跌期权。选择合约即可查看其图表。"
+    }
+  }
+]

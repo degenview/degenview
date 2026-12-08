@@ -2083,6 +2083,7 @@ msgid "BUY"
 msgstr ""
 
 #: src/ui/broker/panel.rs
+#: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/setup/mod.rs
 #: src/ui/trade/order_sheet/review.rs
 #: src/ui/tradingview/preview/mod.rs
@@ -2092,6 +2093,10 @@ msgstr ""
 
 #: src/ui/replay/bar.rs
 msgid "Back to start"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Back to stocks"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
@@ -2299,6 +2304,10 @@ msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Bid"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+msgid "Bid / ask"
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -2737,6 +2746,10 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "Callout"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Calls"
 msgstr ""
 
 #: src/ui/settings/mcp/clients.rs
@@ -6774,8 +6787,16 @@ msgstr ""
 msgid "Expired"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/detail/mod.rs
+msgid "Expires"
+msgstr ""
+
 #: src/ui/mcp/confirmation.rs
 msgid "Expires in {time}."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/tabs.rs
+msgid "Expiry date"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -7183,6 +7204,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Filter sentiment charts and portfolio views"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Filter strikes of {symbol}"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs
@@ -8447,6 +8472,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Implement this plan"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+msgid "Implied volatility"
 msgstr ""
 
 #: src/ui/tradingview/preview/mod.rs
@@ -11054,6 +11083,10 @@ msgstr ""
 msgid "No colors match “{query}”."
 msgstr ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No contract expires on this date."
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 msgid "No copied drawings to paste"
 msgstr ""
@@ -11230,6 +11263,10 @@ msgstr ""
 msgid "No open positions"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No options for {symbol}"
+msgstr ""
+
 #: src/ui/market_flow/book/mod.rs
 msgid "No order book"
 msgstr ""
@@ -11341,6 +11378,10 @@ msgstr ""
 #: src/pine_studio/library/empty_library.rs
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No strike starts with “{query}”."
 msgstr ""
 
 #: src/ui/drawing/sync.rs
@@ -13643,6 +13684,10 @@ msgstr ""
 msgid "Put the secret in the URL or in a header"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Puts"
+msgstr ""
+
 #: src/ui/chart/settings/canvas.rs
 msgid ""
 "Puts every setting on this page back. Candle colors and the chart type are not"
@@ -15380,6 +15425,10 @@ msgstr ""
 msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Search a US stock or ETF for its options"
+msgstr ""
+
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search a market, or pick up where you left off."
 msgstr ""
@@ -16140,6 +16189,11 @@ msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Show only messages written on bars you drag over on the chart"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/action.rs
+#: src/ui/chart/symbol_picker/footer.rs
+msgid "Show options"
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
@@ -20744,6 +20798,10 @@ msgstr ""
 msgid "XABCD pattern"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Yahoo Finance lists no options on it."
+msgstr ""
+
 #: src/ui/chart/cmc_gauge.rs
 msgid "Yearly High"
 msgstr ""
@@ -23903,6 +23961,11 @@ msgctxt "logpoint tag"
 msgid "log"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgctxt "market kind"
+msgid "Option"
+msgstr ""
+
 #: src/native_bridge.rs
 #: src/pine_studio/menu_bar/mod.rs
 msgctxt "menu bar"
@@ -23955,6 +24018,42 @@ msgstr ""
 #: src/ui/replay/bar.rs
 msgctxt "number of bars"
 msgid "Bars"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Ask"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Bid"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "IV"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Last"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Open int."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Strike"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Volume"
 msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
@@ -24289,6 +24388,11 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 msgctxt "stop button"
 msgid "Stop"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/search.rs
+msgctxt "symbol picker tab"
+msgid "Options"
 msgstr ""
 
 #: src/ui/settings/brokers.rs

@@ -5,6 +5,7 @@ use super::search::{Scope, venue_group};
 use crate::i18n::tr;
 use crate::model::portfolio::Portfolio;
 use crate::ui::icons::{self, Icon};
+use crate::ui::kit::time_text::date_text;
 use crate::ui::kit::{self, MEDIUM, SEMIBOLD, outline};
 use crate::ui::theme;
 use degenview_market_core::DataSource;
@@ -225,6 +226,8 @@ pub(super) enum Filter {
     Venue(Option<DataSource>),
     /// The cards of one portfolio (`None`: every portfolio).
     Portfolio(Option<u64>),
+    /// The contracts that expire on one date, as days since 1970-01-01.
+    Expiry(i64),
 }
 
 /// The pull-down's choices and how it reads now.
@@ -266,6 +269,25 @@ impl FilterMenu {
         })
     }
 
+    /// The dates an option chain expires on, with `current` chosen; `None` before they are known.
+    pub(super) fn expiries(expiries: &[i64], current: Option<i64>) -> Option<Self> {
+        let current = current?;
+        if expiries.is_empty() {
+            return None;
+        }
+        let name = |day: i64| date_text(day * 86_400_000);
+        Some(Self {
+            label: name(current),
+            active: false,
+            tip: tr!("Expiry date"),
+            entries: expiries
+                .iter()
+                .map(|&day| (Filter::Expiry(day), name(day)))
+                .collect(),
+            current: Filter::Expiry(current),
+        })
+    }
+
     /// The `venues` of a tab with `chosen` picked; `None` for a tab that has none.
     pub(super) fn venues(venues: &[DataSource], chosen: Option<DataSource>) -> Option<Self> {
         if venues.is_empty() {
@@ -296,7 +318,7 @@ impl FilterMenu {
             .iter()
             .map(|(filter, _)| match filter {
                 Filter::Venue(venue) => venue.map(venue_group),
-                Filter::Portfolio(_) => None,
+                Filter::Portfolio(_) | Filter::Expiry(_) => None,
             })
             .collect();
         let mut named = groups.iter().flatten();
@@ -321,7 +343,7 @@ pub(super) const FILTER_COMPACT: f32 = 48.0;
 /// The gap between the tabs and the pull-down.
 pub(super) const FILTER_GAP: f32 = 8.0;
 /// Space a tab adds around its label, from roomy to tight.
-pub(super) const TAB_PADDINGS: [f32; 3] = [28.0, 20.0, 12.0];
+pub(super) const TAB_PADDINGS: [f32; 4] = [28.0, 20.0, 12.0, 8.0];
 
 /// How wide the pull-down is with `label` written out: the icon, the label and the chevron, with
 /// as much room after the chevron as before the icon.
@@ -360,6 +382,7 @@ pub(super) fn fit_tabs(labels: &[f32], filter: Option<f32>, room: f32) -> TabFit
         (TAB_PADDINGS[1], false),
         (TAB_PADDINGS[1], true),
         (TAB_PADDINGS[2], true),
+        (TAB_PADDINGS[3], true),
     ];
     for (padding, compact) in attempts {
         let tabs: f32 = labels.iter().map(|label| label + padding).sum();
@@ -371,7 +394,7 @@ pub(super) fn fit_tabs(labels: &[f32], filter: Option<f32>, room: f32) -> TabFit
         }
     }
     TabFit {
-        padding: TAB_PADDINGS[2],
+        padding: TAB_PADDINGS[3],
         compact: true,
     }
 }
