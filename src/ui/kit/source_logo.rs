@@ -35,6 +35,7 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::CoinMarketCap => {
             egui::include_image!("../../../assets/source_logos/coinmarketcap.svg")
         }
+        DataSource::Custom => egui::include_image!("../../../assets/source_logos/custom.svg"),
     }
 }
 

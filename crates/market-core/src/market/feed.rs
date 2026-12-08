@@ -70,7 +70,8 @@ impl DataSource {
     /// asking for them as often as inside it spends the account's requests on the same answer.
     pub fn bars_are_settled(self, symbol: &str, now_ms: i64) -> bool {
         let grid = self.market_grid(symbol);
-        if !grid.is_us_session() {
+        // A user's series on the stock session can still be corrected at any hour.
+        if !grid.is_us_session() || self == Self::Custom {
             return false;
         }
         let day = session::local_day(now_ms);
@@ -122,7 +123,7 @@ impl DataSource {
     /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_from_kept_prices() || self == Self::Biquote
+        self.answers_from_kept_prices() || matches!(self, Self::Biquote | Self::Custom)
     }
 
     /// Whether the last close of a chart of `timeframe` is a price of this moment on every
@@ -131,7 +132,7 @@ impl DataSource {
     /// answer with their last bars and say so only beside a quote.
     pub fn bars_are_real_time(self, timeframe: Timeframe) -> bool {
         !(self.answers_from_kept_prices()
-            || self == Self::Biquote
+            || matches!(self, Self::Biquote | Self::Custom)
             || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe) == AlpacaFeed::Sip)
     }
 }

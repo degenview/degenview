@@ -10391,6 +10391,10 @@ msgstr "Пользовательских заголовков пока нет."
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
 msgstr "Нет данных по {symbol} в бесплатной ленте {feed} от Alpaca."
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No data series yet"
+msgstr "Пока нет рядов данных"
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
 msgstr "Ни один день в этих барах не может ответить на этот вопрос."
@@ -19498,6 +19502,11 @@ msgid "Your changes will be lost if you switch layouts without saving."
 msgstr ""
 "Ваши изменения будут потеряны, если вы переключите макет без сохранения."
 
+#: src/ui/chart/symbol_picker/mod.rs
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Your data"
+msgstr "Ваши данные"
+
 #: src/ui/settings/sync.rs
 msgid ""
 "Your data is stored in your private iCloud storage for DegenView, tied to "
@@ -19511,6 +19520,14 @@ msgstr ""
 #: src/ui/settings/sync.rs
 msgid "Your other Macs"
 msgstr "Другие ваши Mac"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Your own data appears here as CUSTOM:NAME once you add a data source."
+msgstr "Ваши данные появятся здесь как CUSTOM:NAME, когда вы добавите источник данных."
+
+#: src/trading/paper/backend.rs
+msgid "Your own data series cannot be traded, so paper trading skips them."
+msgstr "Свои ряды данных нельзя торговать, поэтому бумажная торговля их пропускает."
 
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"
@@ -24328,6 +24345,10 @@ msgstr "Фьючерсы"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Currency pairs"
 msgstr "Валютные пары"
+
+#: src/model/watchlist/text.rs
+msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
+msgstr "Это не символ своих данных вида CUSTOM:NAME или CUSTOM:NAME.FIELD"
 
 #: src/model/watchlist/text.rs
 msgid "Not a future or currency pair DegenView charts"

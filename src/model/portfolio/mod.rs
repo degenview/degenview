@@ -172,9 +172,11 @@ impl PortfolioAsset {
 }
 
 /// Whether a portfolio can hold the market `symbol` names on `source`: a perpetual is a contract,
-/// an index a number, and a future or a currency pair a rate to trade, none an asset to own.
+/// an index a number, and a future or a currency pair a rate to trade, none an asset to own; nor
+/// is what cannot be traded at all, such as the user's own data series.
 pub fn holdable(source: DataSource, symbol: &str) -> bool {
-    InstrumentId::new(source, symbol).market() == Market::Spot
+    source.is_tradable()
+        && InstrumentId::new(source, symbol).market() == Market::Spot
         && source.index(symbol).is_none()
         && source.contract(symbol).is_none()
 }

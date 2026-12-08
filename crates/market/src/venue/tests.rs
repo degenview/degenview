@@ -12,7 +12,8 @@ use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
     Alpaca, Binance, Biquote, Bitget, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase,
-    DexScreener, Gate, Hyperliquid, Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo, Yahoo,
+    Custom, DexScreener, Gate, Hyperliquid, Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo,
+    Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -41,7 +42,7 @@ fn every_source_has_the_venue_that_names_it() {
 }
 
 #[test]
-fn a_time_range_of_candles_is_asked_of_seventeen_venues() {
+fn a_time_range_of_candles_is_asked_of_eighteen_venues() {
     assert_eq!(
         having(|venue| venue.candles().serves_ranges()),
         [
@@ -61,7 +62,8 @@ fn a_time_range_of_candles_is_asked_of_seventeen_venues() {
             Yahoo,
             Oanda,
             Tiingo,
-            Biquote
+            Biquote,
+            Custom
         ]
     );
 }
@@ -154,8 +156,8 @@ fn watchlist_prices_come_from_a_ticker_socket_on_eleven_venues() {
 }
 
 #[test]
-fn only_tiingo_answers_a_glance_from_what_it_keeps() {
-    assert_eq!(having(|venue| venue.kept().is_some()), [Tiingo]);
+fn tiingo_and_the_users_series_answer_a_glance_from_what_is_kept() {
+    assert_eq!(having(|venue| venue.kept().is_some()), [Tiingo, Custom]);
 }
 
 #[test]
@@ -194,6 +196,8 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Polymarket, Some(100)),
         (Kalshi, Some(100)),
         (CoinMarketCap, None),
+        // Nothing is requested, so nothing is batched.
+        (Custom, Some(usize::MAX)),
     ];
     assert_eq!(expected.map(|(source, _)| source), DataSource::ALL);
     for (source, size) in expected {
@@ -257,7 +261,15 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
     for source in [Binance, Bybit, Gate, Mexc, Bitvavo, Bitstamp] {
         assert_eq!(held(source), Caching::WhenFolded, "{source:?}");
     }
-    for source in [Kraken, Oanda, Biquote, Polymarket, Kalshi, CoinMarketCap] {
+    for source in [
+        Kraken,
+        Oanda,
+        Biquote,
+        Polymarket,
+        Kalshi,
+        CoinMarketCap,
+        Custom,
+    ] {
         assert_eq!(held(source), Caching::Never, "{source:?}");
     }
 }

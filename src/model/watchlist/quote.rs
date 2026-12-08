@@ -5,6 +5,7 @@ use crate::format::in_currency;
 use crate::i18n::{tr, tr_c};
 use crate::model::{PriceFormat, SmallPrices};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::custom;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::forex;
 
@@ -36,7 +37,9 @@ impl ChangeBasis {
             | DataSource::DexScreener
             | DataSource::Oanda
             | DataSource::Tiingo => Self::Rolling24h,
-            DataSource::Alpaca | DataSource::Yahoo | DataSource::Biquote => Self::PreviousClose,
+            DataSource::Alpaca | DataSource::Yahoo | DataSource::Biquote | DataSource::Custom => {
+                Self::PreviousClose
+            }
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
         }
     }
@@ -227,7 +230,9 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Yahoo
         | DataSource::Oanda
         | DataSource::Tiingo
-        | DataSource::Biquote => 5,
+        | DataSource::Biquote
+        // Read from this computer.
+        | DataSource::Custom => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
         DataSource::Bitvavo
@@ -244,6 +249,9 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
 /// that are the delay old when they are new, with a minute for its own pace (VIX quotes reached
 /// 912 seconds on a 900 second delay).
 pub fn maximum_price_age_secs((symbol, source): (&str, DataSource)) -> i64 {
+    if let Some(secs) = own_age_limit_secs(source, symbol) {
+        return secs;
+    }
     match source.data_delay(symbol) {
         Some(delay) => delay.as_secs() as i64 + 60,
         None => maximum_age_secs(source),
@@ -273,7 +281,18 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         DataSource::Coinbase => 90,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 120,
         DataSource::CoinMarketCap => 0,
+        // What a series says of itself comes first ([`maximum_price_age_secs`]); this is for one
+        // that says nothing, so that values imported from long ago set off no alert.
+        DataSource::Custom => 300,
     }
+}
+
+/// How old the user's own series says its newest value may be.
+fn own_age_limit_secs(source: DataSource, symbol: &str) -> Option<i64> {
+    (source == DataSource::Custom)
+        .then(|| custom::find(symbol)?.stale_after_secs)
+        .flatten()
+        .map(|secs| i64::try_from(secs).unwrap_or(i64::MAX / 1_000))
 }
 
 /// How old a price read from what is kept may be and still read as current: a quiet pair's
@@ -284,7 +303,9 @@ const KEPT_PRICE_AGE_SECS: i64 = 300;
 /// that answers from what it keeps, where only the price's own time (`price_ms`) says.
 pub fn confirmed_ms(source: DataSource, price_ms: Option<i64>, received_at_ms: i64) -> i64 {
     match price_ms {
-        Some(at) if source.answers_from_kept_prices() => at.min(received_at_ms),
+        Some(at) if source.answers_from_kept_prices() || source == DataSource::Custom => {
+            at.min(received_at_ms)
+        }
         _ => received_at_ms,
     }
 }
@@ -299,6 +320,16 @@ pub fn evaluate_freshness(
     confirmed_at_ms: i64,
     now_ms: i64,
 ) -> Freshness {
+    // A series of the user's ages only if it says how fast; it has no hours to be shut in.
+    if source == DataSource::Custom {
+        let stale = own_age_limit_secs(source, symbol)
+            .is_some_and(|window| now_ms - confirmed_at_ms > window.saturating_mul(1_000));
+        return if stale {
+            Freshness::Stale
+        } else {
+            Freshness::Live
+        };
+    }
     let kept = source.answers_from_kept_prices();
     let window = if kept {
         KEPT_PRICE_AGE_SECS

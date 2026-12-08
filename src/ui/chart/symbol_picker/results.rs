@@ -269,6 +269,12 @@ impl SymbolPicker {
                     tab = self.scope.title()
                 ),
             );
+        } else if empty_query && lookup.venue == Some(DataSource::Custom) {
+            widgets::no_results(
+                ui,
+                tr!("No data series yet"),
+                tr!("Your own data appears here as CUSTOM:NAME once you add a data source."),
+            );
         } else if empty_query && self.scope == Scope::Indices {
             // Reached with a venue that has no list of its own to show before it is asked.
             widgets::no_results(
@@ -305,9 +311,12 @@ impl SymbolPicker {
                 &provider_message::message(error),
             );
         } else {
+            let own =
+                (lookup.venue.is_none() && self.offers_own_series()).then_some(DataSource::Custom);
             let searched = lookup
                 .searched(self.scope)
                 .into_iter()
+                .chain(own)
                 .map(lookup::short_name)
                 .collect::<Vec<_>>();
             let searched = crate::i18n::join_list(&searched);

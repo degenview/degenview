@@ -19,6 +19,7 @@ pub mod catalog;
 pub mod cmc;
 mod coinbase;
 mod coingecko;
+mod custom;
 mod dexscreener;
 pub mod error;
 mod gateio;

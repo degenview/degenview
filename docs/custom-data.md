@@ -61,3 +61,24 @@ publication time keeps both versions.
 
 Days are cut at the midnight of the series' time zone, or by its session calendar (US stocks,
 forex, futures).
+
+## As a market
+
+A series is the market `CUSTOM:CODE` (`CUSTOM:CODE.FIELD` for one field) of `DataSource::Custom`.
+
+- **One read path.** Whatever brings the data only writes observations. The `custom` venue
+  (`crates/market/src/custom`) reads them for candles, search, quotes and glances, so charts,
+  watchlists, scripts and alerts take it like any market. It shows what was known by now: a value
+  published for later is not seen early.
+- **Facts.** A built-in market's facts are written in `market-core`; a series' are published
+  there by the app (`market::custom`): where its bars are cut, decimal places, currency,
+  `syminfo.type`, whether it has volume, how soon it is stale. `service::custom::set_definitions`
+  does that when the app or its alert service starts and after each change.
+- **Never traded.** `DataSource::is_tradable` is false: paper and live orders are refused and a
+  portfolio cannot hold one.
+- **Artwork.** None is looked up: a name a person chose is not sent to an icon service.
+- **Picker.** Listed under All and Watchlists, and alone through the venue filter, once there is a
+  series.
+- **Where it is kept.** Descriptions in the settings database (`data_series`, local only),
+  observations in `custom-data.sqlite`. Neither is synced.
+- **Not yet offered to MCP clients.** No tool searches or quotes `custom` by source.

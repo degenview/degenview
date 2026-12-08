@@ -120,7 +120,10 @@ impl Scope {
             return !matches!(self, Self::Futures | Self::Predictions | Self::Dashboards);
         }
         match self {
-            Self::All | Self::Watchlists => PROVIDERS.contains(&source),
+            // The user's own series are listed with the markets, though no provider's.
+            Self::All | Self::Watchlists => {
+                PROVIDERS.contains(&source) || source == DataSource::Custom
+            }
             Self::Stocks => source.trades_us_session(),
             Self::Indices => source == DataSource::Yahoo || source.is_forex(),
             Self::Forex => source.is_forex() || source == DataSource::Yahoo,
@@ -242,6 +245,14 @@ pub fn yahoo_contracts() -> Vec<SearchResult> {
         .collect()
 }
 
+/// Every series of the user's own: what the filter on them lists before anything is typed.
+pub fn own_series() -> Vec<SearchResult> {
+    service::for_source(DataSource::Custom)
+        .search()
+        .known_tickers("")
+        .hits
+}
+
 /// Markets offered before anything is typed and nothing has been picked yet: the largest crypto
 /// dollar pairs and the biggest US stocks ([`well_known`]).
 pub fn popular() -> Vec<SearchResult> {
@@ -263,6 +274,7 @@ pub fn market_kind(source: DataSource) -> &'static str {
         DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Prediction"),
         DataSource::CoinMarketCap => tr!("Index"),
+        DataSource::Custom => tr!("Custom"),
         _ => tr!("Crypto"),
     }
 }
@@ -329,6 +341,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         }
         DataSource::Polymarket | DataSource::Kalshi => tr!("Predictions"),
         DataSource::CoinMarketCap => tr!("Index"),
+        DataSource::Custom => tr!("Your data"),
     }
 }
 
@@ -404,6 +417,7 @@ pub struct SymbolSearch {
     answers: HashMap<(String, DataSource), Answer>,
     pending: HashMap<(String, DataSource), Pending<Answer>>,
     /// When the box last changed; the search starts once it has been still for `DEBOUNCE`.
+    has_own: bool,
     edited: Option<Instant>,
     related: Related,
     backend: Backend,
@@ -430,10 +444,16 @@ impl SymbolSearch {
         Self {
             answers: HashMap::new(),
             pending: HashMap::new(),
+            has_own: false,
             edited: None,
             related: Related::new(backend),
             backend,
         }
+    }
+
+    /// Whether the user has series of their own to search with the providers.
+    pub fn set_has_own(&mut self, has_own: bool) {
+        self.has_own = has_own;
     }
 
     /// The next search starts without waiting (a pick of a scope, the first open).
@@ -458,9 +478,12 @@ impl SymbolSearch {
         });
         let key_of = |source| lookup.query_for(source).trim().to_lowercase();
         let venue = lookup.venue;
+        // The user's own series are asked when there are any, or when they are asked for.
+        let own = (self.has_own || venue == Some(DataSource::Custom)).then_some(DataSource::Custom);
         let sources: Vec<DataSource> = PROVIDERS
             .into_iter()
             .chain(PREDICTION_PROVIDERS)
+            .chain(own)
             .filter(|source| scope.includes(*source) && venue.is_none_or(|only| only == *source))
             .collect();
         if lookup.is_empty() {

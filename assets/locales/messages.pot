@@ -4998,6 +4998,7 @@ msgid "Curve"
 msgstr ""
 
 #: src/ui/chart/settings/overlay.rs
+#: src/ui/chart/symbol_picker/search.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom"
 msgstr ""
@@ -11070,6 +11071,10 @@ msgstr ""
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
 msgstr ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No data series yet"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
 msgstr ""
@@ -11429,6 +11434,10 @@ msgstr ""
 #: src/ui/settings/sync.rs
 #: src/ui/setup/mod.rs
 msgid "Not Now"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
 msgstr ""
 
 #: src/model/watchlist/text.rs
@@ -20846,6 +20855,11 @@ msgstr ""
 msgid "Your contact address"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/mod.rs
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Your data"
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid ""
 "Your data is stored in your private iCloud storage for DegenView, tied to your"
@@ -20863,6 +20877,14 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Your other Macs"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Your own data appears here as CUSTOM:NAME once you add a data source."
+msgstr ""
+
+#: src/trading/paper/backend.rs
+msgid "Your own data series cannot be traded, so paper trading skips them."
 msgstr ""
 
 #: src/ui/portfolio/empty.rs

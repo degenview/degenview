@@ -10364,6 +10364,10 @@ msgstr "अभी कोई कस्टम हेडर नहीं है।"
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
 msgstr "Alpaca के मुफ़्त {feed} फ़ीड पर {symbol} का कोई डेटा उपलब्ध नहीं है।"
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No data series yet"
+msgstr "अभी कोई डेटा सीरीज़ नहीं है"
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
 msgstr "इन बार का कोई भी दिन इस सवाल का जवाब नहीं दे सकता।"
@@ -10706,6 +10710,10 @@ msgstr "अभी कुछ सहेजा नहीं गया"
 #: src/ui/settings/sync.rs src/ui/setup/mod.rs
 msgid "Not Now"
 msgstr "अभी नहीं"
+
+#: src/model/watchlist/text.rs
+msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
+msgstr "CUSTOM:NAME या CUSTOM:NAME.FIELD जैसा कस्टम डेटा सिंबल नहीं है"
 
 #: src/model/watchlist/text.rs
 msgid "Not a future or currency pair DegenView charts"
@@ -19459,6 +19467,11 @@ msgstr "आपके चार्ट ग्रिड, उनके मार्�
 msgid "Your contact address"
 msgstr "आपका संपर्क पता"
 
+#: src/ui/chart/symbol_picker/mod.rs
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Your data"
+msgstr "आपका डेटा"
+
 #: src/ui/settings/sync.rs
 msgid "Your data is stored in your private iCloud storage for DegenView, tied to your Apple Account. Pine scripts are synced as written, so remove any secrets you pasted into them."
 msgstr "आपका डेटा DegenView के लिए आपके निजी iCloud स्टोरेज में, आपके Apple खाते से जुड़ा रहता है। Pine स्क्रिप्ट जैसी लिखी हैं वैसी ही सिंक होती हैं, इसलिए उनमें पेस्ट किए गए सीक्रेट हटा दें।"
@@ -19470,6 +19483,14 @@ msgstr "आपकी सूचियाँ और उनके सेक्श�
 #: src/ui/settings/sync.rs
 msgid "Your other Macs"
 msgstr "आपके दूसरे Mac"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Your own data appears here as CUSTOM:NAME once you add a data source."
+msgstr "डेटा स्रोत जोड़ने के बाद आपका डेटा यहाँ CUSTOM:NAME के रूप में दिखेगा।"
+
+#: src/trading/paper/backend.rs
+msgid "Your own data series cannot be traded, so paper trading skips them."
+msgstr "आपकी अपनी डेटा सीरीज़ को ट्रेड नहीं किया जा सकता, इसलिए पेपर ट्रेडिंग उन्हें छोड़ देती है।"
 
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"

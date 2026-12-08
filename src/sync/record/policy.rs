@@ -218,6 +218,9 @@ pub fn table_policy(table: &str) -> TablePolicy {
         "mcp_audit" => TablePolicy::Local(
             "what agents did on this Mac; another device must not inherit or rewrite that",
         ),
+        "data_series" => {
+            TablePolicy::Local("describes data held only on this computer, which does not travel")
+        }
         _ => TablePolicy::Local("unclassified"),
     }
 }

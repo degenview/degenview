@@ -10,6 +10,7 @@ use super::bybit::Bybit;
 use super::cmc::CoinMarketCap;
 use super::coinbase::Coinbase;
 use super::coingecko::CoinGecko;
+use super::custom::Custom;
 use super::dexscreener::DexScreener;
 use super::gateio::Gate;
 use super::hyperliquid::Hyperliquid;
@@ -38,6 +39,7 @@ pub struct Venues {
     pub cmc: CoinMarketCap,
     pub coinbase: Coinbase,
     pub coingecko: CoinGecko,
+    pub custom: Custom,
     pub dexscreener: DexScreener,
     pub gate: Gate,
     pub hyperliquid: Hyperliquid,
@@ -66,6 +68,7 @@ impl Venues {
             cmc: CoinMarketCap::new(context),
             coinbase: Coinbase::new(context),
             coingecko: CoinGecko::new(context),
+            custom: Custom::new(context),
             dexscreener: DexScreener::new(context),
             gate: Gate::new(context),
             hyperliquid: Hyperliquid::new(context),
@@ -107,6 +110,7 @@ impl Venues {
             DataSource::CoinGecko => &self.coingecko,
             DataSource::CoinMarketCap => &self.cmc,
             DataSource::Coinbase => &self.coinbase,
+            DataSource::Custom => &self.custom,
             DataSource::DexScreener => &self.dexscreener,
             DataSource::Gate => &self.gate,
             DataSource::Hyperliquid => &self.hyperliquid,

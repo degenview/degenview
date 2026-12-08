@@ -33,6 +33,7 @@ fn context() -> MarketContext {
         ledger: archive_file,
         diagnostics: Arc::new(diagnostics::LogFile::default()),
         catalogs: Arc::default(),
+        series: crate::service::custom::library(),
     }
 }
 

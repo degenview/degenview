@@ -118,7 +118,9 @@ impl Lookup {
 
 /// Whether the picker lists markets of `source` (CoinMarketCap's indices are a dashboard).
 fn is_listed(source: DataSource) -> bool {
-    PROVIDERS.contains(&source) || PREDICTION_PROVIDERS.contains(&source)
+    PROVIDERS.contains(&source)
+        || PREDICTION_PROVIDERS.contains(&source)
+        || source == DataSource::Custom
 }
 
 /// A symbol is one word; a phrase after a colon ("Fed: rate cut") is a search for text.

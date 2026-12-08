@@ -16,6 +16,7 @@ mod bitvavo;
 mod cmc;
 mod coinbase;
 mod coingecko;
+mod custom;
 mod dashed;
 mod dexscreener;
 mod gate;
@@ -137,6 +138,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::CoinGecko => &coingecko::Grammar,
         DataSource::CoinMarketCap => &cmc::Grammar,
         DataSource::Coinbase => &coinbase::Grammar,
+        DataSource::Custom => &custom::Grammar,
         DataSource::DexScreener => &dexscreener::Grammar,
         DataSource::Gate => &gate::Grammar,
         DataSource::Hyperliquid => &hyperliquid::Grammar,

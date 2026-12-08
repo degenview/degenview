@@ -1,4 +1,5 @@
 use crate::market::contract::{self, Contract, ContractKind};
+use crate::market::custom;
 use crate::market::grammar;
 use crate::market::grammar::biquote;
 use crate::market::index::{self, StockIndex};
@@ -42,6 +43,8 @@ pub enum DataSource {
     Polymarket,
     Kalshi,
     CoinMarketCap,
+    /// The user's own series ([`crate::market::custom`]), `CODE` or `CODE.FIELD`.
+    Custom,
 }
 
 impl DataSource {
@@ -68,6 +71,7 @@ impl DataSource {
             Self::Polymarket => "Polymarket",
             Self::Kalshi => "Kalshi",
             Self::CoinMarketCap => "CoinMarketCap",
+            Self::Custom => "Custom",
         }
     }
 
@@ -95,11 +99,12 @@ impl DataSource {
             Self::Polymarket => "POLYMARKET",
             Self::Kalshi => "KALSHI",
             Self::CoinMarketCap => "CMC",
+            Self::Custom => "CUSTOM",
         }
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 21] = [
+    pub const ALL: [DataSource; 22] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -121,6 +126,7 @@ impl DataSource {
         DataSource::Polymarket,
         DataSource::Kalshi,
         DataSource::CoinMarketCap,
+        DataSource::Custom,
     ];
 
     /// The source a `watchlist_slug` names, in any case.
@@ -162,7 +168,8 @@ impl DataSource {
             | Self::Biquote
             | Self::Polymarket
             | Self::Kalshi
-            | Self::CoinMarketCap => Some(60 * SECOND),
+            | Self::CoinMarketCap
+            | Self::Custom => Some(60 * SECOND),
         }
     }
 
@@ -180,6 +187,9 @@ impl DataSource {
     /// for silver and copper, one for index CFDs. `None` for every other market, whose price
     /// is written by its size.
     pub fn quoted_decimals(self, symbol: &str) -> Option<u8> {
+        if self == Self::Custom {
+            return custom::find(symbol).and_then(|market| market.decimals);
+        }
         if self.index(symbol).is_some() {
             return Some(index::DECIMALS);
         }
@@ -244,6 +254,7 @@ impl DataSource {
         self.index(symbol).is_some()
             || self.biquote_class(symbol) == Some(biquote::Class::Index)
             || self.is_index_cfd(symbol)
+            || (self == Self::Custom && self.syminfo_kind(symbol) == "index")
     }
 
     /// Index CFDs are named for their index and its number (`US500`, `JPN225`), but for the few
@@ -265,6 +276,8 @@ impl DataSource {
     /// currency pair, nor a grain in bars of days or longer.
     pub fn provides_volume(self, symbol: &str, timeframe: Timeframe) -> bool {
         self.reports_volume()
+            && (self != Self::Custom
+                || custom::find(symbol).is_some_and(|market| market.has_volume))
             && self
                 .index(symbol)
                 .is_none_or(|index| index.has_volume(timeframe.is_intraday()))
@@ -295,6 +308,8 @@ impl DataSource {
                 | Self::Yahoo
                 | Self::Oanda
                 | Self::Biquote
+                // Where a series has traded amounts: [`Self::provides_volume`] asks the series.
+                | Self::Custom
         )
     }
 
@@ -319,6 +334,9 @@ impl DataSource {
 
     /// What a script's `syminfo.type` reads for `symbol`.
     pub fn syminfo_kind(self, symbol: &str) -> &'static str {
+        if self == Self::Custom {
+            return custom::find(symbol).map_or("custom", |market| market.syminfo_kind);
+        }
         let class = self.biquote_class(symbol);
         if self.index(symbol).is_some() || class == Some(biquote::Class::Index) {
             "index"
@@ -373,7 +391,7 @@ impl DataSource {
             | Self::Biquote
             | Self::Polymarket
             | Self::Kalshi => true,
-            Self::CoinMarketCap => false,
+            Self::CoinMarketCap | Self::Custom => false,
         }
     }
 
@@ -434,6 +452,9 @@ impl DataSource {
     /// What a market's prices are in: the quote its pair spells out, else US dollars, which is
     /// what stocks, aggregators' coins, DEX pools and prediction markets are priced in.
     pub fn price_currency(self, symbol: &str) -> String {
+        if self == Self::Custom {
+            return self.written_currency(symbol).unwrap_or_default();
+        }
         if let Some(contract) = self.contract(symbol) {
             return contract.currency.to_owned();
         }
@@ -443,6 +464,9 @@ impl DataSource {
     /// The currency a price of `symbol` is written with, `None` for an index: its level is points,
     /// written as a bare number, though `syminfo.currency` still reads dollars.
     pub fn written_currency(self, symbol: &str) -> Option<String> {
+        if self == Self::Custom {
+            return custom::find(symbol).and_then(|market| market.currency.clone());
+        }
         (self.index(symbol).is_none() && self.biquote_class(symbol) != Some(biquote::Class::Index))
             .then(|| self.price_currency(symbol))
     }
@@ -700,12 +724,12 @@ mod tests {
     }
 
     #[test]
-    fn only_a_market_wide_gauge_cannot_be_traded() {
+    fn only_a_market_wide_gauge_and_the_users_own_series_cannot_be_traded() {
         let untradable: Vec<_> = DataSource::ALL
             .into_iter()
             .filter(|source| !source.is_tradable())
             .collect();
-        assert_eq!(untradable, [DataSource::CoinMarketCap]);
+        assert_eq!(untradable, [DataSource::CoinMarketCap, DataSource::Custom]);
     }
 
     #[test]

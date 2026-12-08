@@ -6,6 +6,7 @@ pub mod cmc;
 pub mod coin;
 pub mod contract;
 pub mod currency;
+pub mod custom;
 pub mod emblem;
 pub mod feed;
 pub mod grammar;

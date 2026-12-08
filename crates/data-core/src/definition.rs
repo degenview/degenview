@@ -5,6 +5,7 @@ use crate::code::{FieldName, SymbolCode};
 use crate::zone::{ZoneError, zone_rules};
 use degenview_market_core::Timeframe;
 use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::custom::CustomMarket;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -242,6 +243,30 @@ impl SymbolDefinition {
             }
         }
         found
+    }
+
+    /// What the rest of an app asks about it as a market
+    /// ([`degenview_market_core::market::custom`]).
+    pub fn market(&self) -> CustomMarket {
+        CustomMarket {
+            grid: self.grid(),
+            decimals: self.decimals,
+            currency: self
+                .currency
+                .as_deref()
+                .map(str::trim)
+                .filter(|currency| !currency.is_empty())
+                .map(str::to_ascii_uppercase),
+            syminfo_kind: match self.class {
+                Classification::Index => "index",
+                Classification::Economic => "economic",
+                Classification::Portfolio => "fund",
+                _ => "custom",
+            },
+            has_volume: self.has_volume
+                && matches!(self.kind, DataKind::Candles | DataKind::Trades),
+            stale_after_secs: self.stale_after_secs(),
+        }
     }
 
     /// Where its bars are cut. An unknown time zone cuts on UTC; [`Self::problems`] reports it.

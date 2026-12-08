@@ -2,6 +2,7 @@ pub mod alert;
 pub mod annotation;
 pub mod archive;
 pub mod cache;
+pub mod custom;
 pub mod depth;
 pub mod discovery;
 pub mod editor_theme;

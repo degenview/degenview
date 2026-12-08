@@ -51,6 +51,8 @@ pub fn run_gui_with(
     service::net::proxy::init(&degenview_market_core::lock::lock(&store));
     // Before the first window draws: every label is looked up in this language.
     host::language::init(&degenview_market_core::lock::lock(&store));
+    // Before the first chart draws: it asks what each of the user's own series is.
+    service::custom::set_definitions(degenview_market_core::lock::lock(&store).data_series());
     // Register the system time-zone offset provider and load the saved chart time zone.
     model::timezone::set_system_offset_provider(service::system::timezone::local_utc_offset_secs);
     model::timezone::set_active_timezone(

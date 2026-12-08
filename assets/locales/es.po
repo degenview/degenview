@@ -9704,6 +9704,10 @@ msgstr "Aún no hay cabeceras personalizadas."
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
 msgstr "No hay datos de {symbol} en el feed {feed} gratuito de Alpaca."
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No data series yet"
+msgstr "Aún no hay series de datos"
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
 msgstr "Ningún día de estas barras puede responder a esta pregunta."
@@ -18120,6 +18124,11 @@ msgstr "Perderás tus cambios si sales de DegenView sin guardar."
 msgid "Your changes will be lost if you switch layouts without saving."
 msgstr "Perderás los cambios si cambias de diseño sin guardar."
 
+#: src/ui/chart/symbol_picker/mod.rs
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Your data"
+msgstr "Tus datos"
+
 #: src/ui/settings/sync.rs
 msgid "Your data is stored in your private iCloud storage for DegenView, tied to your Apple Account. Pine scripts are synced as written, so remove any secrets you pasted into them."
 msgstr "Tus datos se guardan en tu almacenamiento privado de iCloud para DegenView, vinculado a tu cuenta de Apple. Los scripts de Pine se sincronizan tal cual están escritos, así que quita cualquier secreto que hayas pegado en ellos."
@@ -18127,6 +18136,14 @@ msgstr "Tus datos se guardan en tu almacenamiento privado de iCloud para DegenVi
 #: src/ui/settings/sync.rs
 msgid "Your other Macs"
 msgstr "Tus otros Mac"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Your own data appears here as CUSTOM:NAME once you add a data source."
+msgstr "Tus datos aparecen aquí como CUSTOM:NAME cuando añades una fuente de datos."
+
+#: src/trading/paper/backend.rs
+msgid "Your own data series cannot be traded, so paper trading skips them."
+msgstr "Tus propias series de datos no se pueden operar, así que el trading simulado las omite."
 
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"
@@ -22591,6 +22608,10 @@ msgstr "Futuros"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Currency pairs"
 msgstr "Pares de divisas"
+
+#: src/model/watchlist/text.rs
+msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
+msgstr "No es un símbolo de datos propios como CUSTOM:NAME o CUSTOM:NAME.FIELD"
 
 #: src/model/watchlist/text.rs
 msgid "Not a future or currency pair DegenView charts"

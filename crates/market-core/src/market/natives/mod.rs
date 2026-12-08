@@ -6,6 +6,7 @@
 //! nearby length (`Grid::fold_base` says what nests).
 
 use super::bucket::{FoldPlan, Grid};
+use super::custom;
 use super::samples;
 use super::source::DataSource;
 use crate::market::index::IndexHours;
@@ -357,7 +358,12 @@ impl DataSource {
             Self::Tiingo => &TIINGO,
             Self::Biquote => &BIQUOTE,
             Self::DexScreener => &GECKOTERMINAL,
-            Self::CoinGecko | Self::Polymarket | Self::Kalshi | Self::CoinMarketCap => &[],
+            // A user's series is cut from its own observations, whatever their length.
+            Self::CoinGecko
+            | Self::Polymarket
+            | Self::Kalshi
+            | Self::CoinMarketCap
+            | Self::Custom => &[],
         }
     }
 
@@ -365,6 +371,9 @@ impl DataSource {
     /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
     /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
+        if self == Self::Custom {
+            return custom::find(symbol).map_or(Grid::Utc, |market| market.grid);
+        }
         if let Some(contract) = self.contract(symbol) {
             return contract.grid;
         }
@@ -421,7 +430,8 @@ impl DataSource {
             | Self::Biquote
             | Self::Polymarket
             | Self::Kalshi
-            | Self::CoinMarketCap => None,
+            | Self::CoinMarketCap
+            | Self::Custom => None,
         }
     }
 
@@ -439,7 +449,9 @@ impl DataSource {
     /// Whether `symbol` has a pre and post market beside its regular session. An index is only
     /// calculated in the session.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
-        self.market_grid(symbol) == Grid::UsEquities && self.index(symbol).is_none()
+        self.trades_us_session()
+            && self.market_grid(symbol) == Grid::UsEquities
+            && self.index(symbol).is_none()
     }
 
     /// The grid the opening times of the bars of `symbol` can be counted on past the data held.
@@ -518,7 +530,8 @@ impl DataSource {
             Self::CoinGecko => samples::chart_days(timeframe, 1).is_some(),
             // Their lines are drawn from points a minute or more apart.
             Self::Polymarket | Self::Kalshi => !timeframe.is_subminute(),
-            Self::CoinMarketCap => true,
+            // Which lengths one series has is its venue's say.
+            Self::CoinMarketCap | Self::Custom => true,
         }
     }
 

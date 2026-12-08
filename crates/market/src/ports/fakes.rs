@@ -9,7 +9,9 @@ use super::credentials::Credentials;
 use super::diagnostics::Diagnostics;
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
+use super::series::SeriesLibrary;
 use crate::catalog::registry::Registry;
+use degenview_data_core::{MemoryStore, ObservationStore, StoreError, SymbolDefinition};
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::{DataSource, Kline};
@@ -274,6 +276,7 @@ pub struct Rig {
     pub ledger: Arc<MemoryLedger>,
     pub diagnostics: Arc<MemoryDiagnostics>,
     pub catalogs: Arc<Registry>,
+    pub series: Arc<MemorySeries>,
 }
 
 impl Default for Rig {
@@ -288,6 +291,7 @@ impl Default for Rig {
             ledger: Arc::default(),
             diagnostics: Arc::default(),
             catalogs: Arc::default(),
+            series: Arc::default(),
         }
     }
 }
@@ -310,6 +314,7 @@ impl Rig {
             ledger: self.ledger.clone(),
             diagnostics: self.diagnostics.clone(),
             catalogs: self.catalogs.clone(),
+            series: self.series.clone(),
         }
     }
 }
@@ -444,5 +449,33 @@ impl MemoryDiagnostics {
 impl Diagnostics for MemoryDiagnostics {
     fn note(&self, source: DataSource, line: &str) {
         lock(&self.lines).push(format!("{}: {line}", source.watchlist_slug()));
+    }
+}
+
+/// The user's series in memory.
+#[derive(Default)]
+pub struct MemorySeries {
+    definitions: Mutex<Vec<SymbolDefinition>>,
+    store: Arc<MemoryStore>,
+}
+
+impl MemorySeries {
+    pub fn add(&self, definition: SymbolDefinition) {
+        lock(&self.definitions).push(definition);
+    }
+
+    /// Where their observations are, for a test to put some in.
+    pub fn store(&self) -> &MemoryStore {
+        &self.store
+    }
+}
+
+impl SeriesLibrary for MemorySeries {
+    fn definitions(&self) -> Arc<[SymbolDefinition]> {
+        lock(&self.definitions).clone().into()
+    }
+
+    fn observations(&self) -> Result<Arc<dyn ObservationStore>, StoreError> {
+        Ok(self.store.clone())
     }
 }

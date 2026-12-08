@@ -9668,6 +9668,10 @@ msgstr "还没有自定义请求头。"
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
 msgstr "Alpaca 免费的 {feed} 数据源中没有 {symbol} 的数据。"
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No data series yet"
+msgstr "还没有数据序列"
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
 msgstr "这些K线中没有可回答此问题的日子。"
@@ -18060,6 +18064,11 @@ msgstr "如果不保存就退出 DegenView，你的更改将丢失。"
 msgid "Your changes will be lost if you switch layouts without saving."
 msgstr "不保存就切换布局，你的更改将丢失。"
 
+#: src/ui/chart/symbol_picker/mod.rs
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Your data"
+msgstr "你的数据"
+
 #: src/ui/settings/sync.rs
 msgid "Your data is stored in your private iCloud storage for DegenView, tied to your Apple Account. Pine scripts are synced as written, so remove any secrets you pasted into them."
 msgstr "你的数据存放在你私人的 DegenView iCloud 存储中，与你的 Apple 账户绑定。Pine 脚本按原文同步，所以要先清除粘贴进脚本的任何密钥。"
@@ -18067,6 +18076,14 @@ msgstr "你的数据存放在你私人的 DegenView iCloud 存储中，与你的
 #: src/ui/settings/sync.rs
 msgid "Your other Macs"
 msgstr "你的其他 Mac"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Your own data appears here as CUSTOM:NAME once you add a data source."
+msgstr "添加数据源后，你的数据会以 CUSTOM:NAME 的形式显示在这里。"
+
+#: src/trading/paper/backend.rs
+msgid "Your own data series cannot be traded, so paper trading skips them."
+msgstr "你自己的数据序列无法交易，模拟交易会跳过它们。"
 
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"
@@ -22382,6 +22399,10 @@ msgstr "期货"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Currency pairs"
 msgstr "货币对"
+
+#: src/model/watchlist/text.rs
+msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
+msgstr "不是 CUSTOM:NAME 或 CUSTOM:NAME.FIELD 这样的自定义数据代码"
 
 #: src/model/watchlist/text.rs
 msgid "Not a future or currency pair DegenView charts"

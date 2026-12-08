@@ -997,7 +997,13 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
     ),
     (
         "market",
-        &["degenview-market-core", "serde", "serde_json", "thiserror"],
+        &[
+            "degenview-data-core",
+            "degenview-market-core",
+            "serde",
+            "serde_json",
+            "thiserror",
+        ],
     ),
     ("market-core", &["serde", "serde_json", "thiserror"]),
 ];

@@ -58,6 +58,10 @@ impl ChartWorkspace {
         {
             self.symbol_picker.set_portfolios(env.portfolios());
         }
+        if self.symbol_picker.wants_own_series() {
+            self.symbol_picker
+                .set_own_series(symbol_picker::search::own_series());
+        }
         // Only the market under the highlight is priced.
         let highlighted = self.symbol_picker.highlighted();
         self.quote_coordinator

@@ -19,6 +19,7 @@ use crate::model::watchlist::{
     MAX_NAME_CHARS, Watchlist, WatchlistEntry, WatchlistError, WatchlistInstrument,
     WatchlistSection,
 };
+use degenview_data_core::SeriesRef;
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
 use degenview_market_core::market::{contract, index};
@@ -258,6 +259,16 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
     };
 
     match source {
+        DataSource::Custom => {
+            let Ok(name) = SeriesRef::parse(&rest) else {
+                return Err(
+                    tr!("Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD")
+                        .to_owned(),
+                );
+            };
+            let symbol = name.to_string();
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Binance | DataSource::Bybit | DataSource::Bitget => {
             let symbol = rest.to_uppercase();
             let pair = split_market(&symbol).0;
