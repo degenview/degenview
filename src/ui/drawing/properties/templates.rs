@@ -2,16 +2,16 @@
 
 use super::{DrawingProperties, Notice, PAGE_MARGIN, Prompt};
 use crate::i18n::tr;
-use crate::model::Tool;
 use crate::model::chart::template::TemplateId;
 use crate::model::drawings::template::style_for;
+use crate::model::Tool;
 use crate::store::drawing_template::DrawingTemplateStore;
 use crate::ui::icons::Icon;
 use crate::ui::{
     kit::{self, sheet},
     theme,
 };
-use eframe::egui::{self, Id, Key, Sense, Ui, pos2, vec2};
+use eframe::egui::{self, pos2, vec2, Id, Key, Sense, Ui};
 
 /// The least width of the Template menu; a language whose rows are longer widens it.
 const MENU_WIDTH: f32 = 250.0;
@@ -147,6 +147,10 @@ impl DrawingProperties {
                     if let Some(template) = templates.book().get(id) {
                         let style = template.style;
                         self.set_style(style);
+                        // Also apply the text content from the template.
+                        if !template.text.is_empty() {
+                            self.draft.set_text(&template.text);
+                        }
                         self.say(tr!("Applied “{name}”", name = name), false);
                     }
                     ui.close();
@@ -276,12 +280,13 @@ impl DrawingProperties {
         match done {
             Some(true) => {
                 let name = prompt.name.clone();
+                let text = self.draft.text().to_owned();
                 let result = match prompt.rename {
                     Some(id) => templates
                         .rename(id, &name)
                         .map(|()| tr!("Renamed to “{name}”", name = name.trim())),
                     None => templates
-                        .save(&name, tool, &style)
+                        .save(&name, tool, &style, text)
                         .map(|_| tr!("Saved “{name}”", name = name.trim())),
                 };
                 match result {

@@ -409,11 +409,11 @@ heads, middle point, price labels and statistics, every field with a serde defau
 `sanitized()` on every write. `Tool::spec().caps` lists what a tool offers; the toolbar and the
 dialog read it, so a control a tool cannot honour is never shown.
 
-Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style, never its
-coordinates, text or visibility, and apply to the same tool only. A tool's default style is kept in
-the `drawing.defaults` setting. They are separate from chart appearance templates and share only
-the naming rules. Like the chart templates, the store re-reads the table before every write and
-refuses to write over a row it cannot decode.
+Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style and its
+text content, never its coordinates or visibility, and apply to the same tool only. A tool's
+default style is kept in the `drawing.defaults` setting. They are separate from chart appearance
+templates and share only the naming rules. Like the chart templates, the store re-reads the table
+before every write and refuses to write over a row it cannot decode.
 
 **The last look a user gave a tool is its next default** (measured on TradingView, 2026-12-02, signed
 in, on the Trendline and Ray). Picking 4 px in the floating toolbar, or in the Settings dialog's Style
