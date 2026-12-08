@@ -589,7 +589,9 @@ fn propose(names: &[String], rows: &[Vec<String>]) -> Proposal {
             ask_size: role(&["asksize", "askqty", "askvolume", "as"]),
         }
     } else if let Some(price) = price.clone()
-        && let Some(size) = role(&["size", "qty", "quantity", "amount", "volume", "q"])
+        && let Some(size) = role(&[
+            "size", "sz", "qty", "quantity", "amount", "volume", "q", "v",
+        ])
     {
         ValueColumns::Trades {
             price,

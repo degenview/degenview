@@ -221,3 +221,21 @@ fn a_yes_or_no_is_shown_as_written() {
     assert_eq!(found.rows[0][maker], "true");
     assert_eq!(found.rows[1][maker], "false");
 }
+
+#[test]
+fn trades_are_known_by_the_short_names_exchanges_use() {
+    for (price, size) in [("px", "sz"), ("p", "v"), ("p", "q")] {
+        let found = found(&format!(
+            "[{{\"ts\":1796735289545,\"{price}\":\"47481.4\",\"{size}\":\"0.002\"}},\
+             {{\"ts\":1796735290070,\"{price}\":\"47481.3\",\"{size}\":\"0.001\"}}]"
+        ));
+        let mapping = found.mapping.unwrap();
+        assert_eq!(
+            mapping.values,
+            ValueColumns::Trades {
+                price: price.to_owned(),
+                size: Some(size.to_owned()),
+            }
+        );
+    }
+}
