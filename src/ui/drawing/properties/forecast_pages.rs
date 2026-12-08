@@ -555,17 +555,27 @@ impl DrawingProperties {
         );
         toggle_row(
             ui,
+            Icon::ArrowLeftRight,
+            tr!("Extend point of control"),
+            tr!("Run it on to the edge of the chart."),
+            &mut options.extend_poc,
+        );
+        dash_card(
+            ui,
+            tr!("Point of control line style"),
+            &mut options.poc_dash,
+        );
+        toggle_row(
+            ui,
             Icon::Eye,
             tr!("Value area high and low"),
             "",
             &mut options.value_area_lines,
         );
-        toggle_row(
+        dash_card(
             ui,
-            Icon::ArrowLeftRight,
-            tr!("Extend point of control"),
-            tr!("Run it on to the edge of the chart."),
-            &mut options.extend_poc,
+            tr!("Value area line style"),
+            &mut options.value_area_dash,
         );
         page.section(ui, tr!("Colors"), None);
         color_card(ui, Icon::Palette, tr!("Up volume"), None, &mut options.up);
@@ -589,12 +599,6 @@ impl DrawingProperties {
             tr!("Value area lines"),
             None,
             &mut options.value_area_color,
-        );
-        dash_card(ui, tr!("Point of control style"), &mut options.poc_dash);
-        dash_card(
-            ui,
-            tr!("Value area lines style"),
-            &mut options.value_area_dash,
         );
         if style != before {
             self.set_style(style);

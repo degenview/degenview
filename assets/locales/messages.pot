@@ -13094,7 +13094,7 @@ msgid "Point of control"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
-msgid "Point of control style"
+msgid "Point of control line style"
 msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
@@ -20043,11 +20043,11 @@ msgid "Value area high and low"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
-msgid "Value area lines"
+msgid "Value area line style"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
-msgid "Value area lines style"
+msgid "Value area lines"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
