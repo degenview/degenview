@@ -106,15 +106,18 @@ fn contract(entry: &Value) -> Option<OptionQuote> {
     // Yahoo writes `0` for a side nobody is on.
     let price = |name: &str| number(entry.get(name)).filter(|price| *price > 0.0);
     let count = |name: &str| entry.get(name).and_then(Value::as_u64);
+    let (bid, ask) = (price("bid"), price("ask"));
     Some(OptionQuote {
         symbol: symbol.to_uppercase(),
         strike: read.strike(),
         last: price("lastPrice"),
-        bid: price("bid"),
-        ask: price("ask"),
+        bid,
+        ask,
         volume: count("volume"),
         open_interest: count("openInterest"),
-        implied_volatility: price("impliedVolatility"),
+        // Yahoo works it out from the quote. With nobody on either side (before the open) what it
+        // sends is a leftover of that sum, such as 3.1% for every strike.
+        implied_volatility: price("impliedVolatility").filter(|_| bid.or(ask).is_some()),
         in_the_money: entry.get("inTheMoney").and_then(Value::as_bool) == Some(true),
     })
 }
@@ -137,7 +140,7 @@ mod tests {
              "inTheMoney":true},
             {"strike":220.0}],
             "puts":[{"contractSymbol":"AAPL261218P00200000","strike":200.0,"lastPrice":2.1,
-             "bid":0.0,"ask":0.0}]}]}],"error":null}}"#;
+             "bid":0.0,"ask":0.0,"impliedVolatility":0.0312596875}]}]}],"error":null}}"#;
 
     #[test]
     fn a_chain_lists_its_dates_and_the_contracts_of_one_lowest_strike_first() {
@@ -162,6 +165,7 @@ mod tests {
         assert!(at.in_the_money);
         // What Yahoo leaves out or writes as zero is unknown, not zero.
         assert_eq!((chain.puts[0].bid, chain.puts[0].ask), (None, None));
+        assert_eq!(chain.puts[0].implied_volatility, None, "nobody quotes it");
         assert_eq!(chain.calls[1].volume, None);
     }
 

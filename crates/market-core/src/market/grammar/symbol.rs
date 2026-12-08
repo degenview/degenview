@@ -47,17 +47,36 @@ impl VenueSymbol {
         self.source.market_grid(&self.id)
     }
 
-    /// How `timeframe` is made from this market's candles: the lengths its [`Listing`] serves, cut
-    /// on the hours the market keeps ([`DataSource::market_grid`]). Ask this, not the listing,
-    /// where the market is known. A listing says which feed serves a market, not when it trades.
+    /// How `timeframe` is made from this market's candles: the lengths its [`Listing`] serves (an
+    /// option contract has fewer), cut on the hours the market keeps
+    /// ([`DataSource::market_grid`]). Ask this, not the listing, where the market is known. A
+    /// listing says which feed serves a market, not when it trades.
     pub fn plan(&self, timeframe: Timeframe) -> Option<FoldPlan> {
-        FoldPlan::in_grid(self.grid(), timeframe, self.listing().natives())
+        let natives = self
+            .source
+            .own_natives(&self.id)
+            .unwrap_or_else(|| self.listing().natives());
+        FoldPlan::in_grid(self.grid(), timeframe, natives)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_option_contract_folds_its_intraday_candles_from_the_minute() {
+        let contract = VenueSymbol::new(DataSource::Yahoo, "AAPL261218C00200000");
+        let share = VenueSymbol::new(DataSource::Yahoo, "AAPL");
+        for length in [Timeframe::MINUTE_5, Timeframe::MINUTE_30, Timeframe::HOUR_1] {
+            let plan = contract.plan(length).unwrap();
+            assert_eq!(plan.base(), Timeframe::MINUTE_1, "{length}");
+            assert_ne!(share.plan(length).unwrap().base(), Timeframe::MINUTE_1);
+        }
+        for length in [Timeframe::DAY_1, Timeframe::WEEK_1] {
+            assert_eq!(contract.plan(length), share.plan(length), "{length}");
+        }
+    }
 
     /// A market on its source's hours is made as its source's are.
     #[test]

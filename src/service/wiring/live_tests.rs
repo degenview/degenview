@@ -136,6 +136,65 @@ fn live_yahoo_serves_stock_candles_search_and_prices_through_its_cookie_and_crum
     assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
 }
 
+/// The option chain, and one of its contracts as a market: candles, a price and search.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_lists_an_option_chain_and_charts_one_of_its_contracts() {
+    use crate::service::option_chain;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let chain = option_chain("AAPL", None).expect("chain");
+    println!(
+        "price {:?}, {} dates, nearest {:?}, {} calls, {} puts",
+        chain.underlying_price,
+        chain.expiries.len(),
+        chain.expiry,
+        chain.calls.len(),
+        chain.puts.len()
+    );
+    assert!(chain.expiries.len() > 3 && !chain.calls.is_empty() && !chain.puts.is_empty());
+    let later = option_chain("AAPL", Some(chain.expiries[3])).expect("a later date");
+    assert_eq!(later.expiry, Some(chain.expiries[3]));
+    assert!(!later.calls.is_empty());
+    let busiest = later
+        .calls
+        .iter()
+        .max_by_key(|quote| quote.volume.unwrap_or(0))
+        .expect("a call");
+    println!("{busiest:?}");
+    let yahoo = &venues().yahoo;
+    for timeframe in [Timeframe::DAY_1, Timeframe::MINUTE_5] {
+        let candles = yahoo
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Yahoo, &busiest.symbol),
+                timeframe,
+                50,
+            ))
+            .expect("candles");
+        println!(
+            "{timeframe}: {} bars, last {:?}",
+            candles.len(),
+            candles.last()
+        );
+        assert!(!candles.is_empty(), "{timeframe}");
+    }
+    let quotes = yahoo
+        .fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(DataSource::Yahoo, &busiest.symbol)],
+        )
+        .expect("quotes");
+    println!(
+        "{:?} rejected {:?}",
+        quotes.outcome.quotes, quotes.outcome.rejected
+    );
+    assert!(quotes.outcome.quotes.contains_key(busiest.symbol.as_str()));
+    let hits = search(yahoo, &busiest.symbol).expect("search");
+    assert_eq!(hits[0].full_symbol, busiest.symbol, "{hits:?}");
+    let none = option_chain("ZZZZNOTASYMBOL", None);
+    println!("unknown: {none:?}");
+}
+
 /// A candle that opens a request is the one a longer request holds, volume included. `SPY`, an
 /// NYSE share and a thinly traded one lose it where `AAPL` does not.
 #[test]

@@ -319,6 +319,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   portfolio; `syminfo.type` is `option`, prices are in cents, the logo is the underlying's
   (`multiple_of`) and quotes are taken as 15 minutes late (not measured). Paper trading counts whole
   contracts of 100 that carry an expiration; the engine does not settle a position that has expired.
+  **Yahoo answers a contract's 5 to 60 minute candles with no row**, so everything intraday folds
+  from 1 minute ones (`VenueSymbol::plan`, measured 2026-12-08), which reach back 30 days; days are
+  Yahoo's own. Without a bid or an ask its implied volatility is a leftover and is not shown.
   Chains come through `OptionChains` (`crates/market/src/yahoo/options.rs`), one expiry a request,
   always with the cookie and crumb (`Auth::Session`). A share class loses its separator in the root
   (`BRKB`), so such a chart does not reopen its chain. ETF options trade to 16:15, but bars past
