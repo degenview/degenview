@@ -746,6 +746,24 @@ fn a_stock_without_options_says_so_and_leads_back() {
 }
 
 #[test]
+fn the_previews_button_opens_a_stocks_option_chain() {
+    let mut rig = Rig::new(1100.0, "");
+    rig.picker.set_scope(Scope::Options);
+    rig.settle();
+    assert_eq!(rig.picker.options.underlying(), None);
+    let button = rig
+        .screen
+        .ctx
+        .read_response(egui::Id::unique("symbol_picker_action"))
+        .expect("the preview's button")
+        .rect
+        .center();
+    rig.frame(vec![egui::Event::PointerMoved(button)]);
+    assert!(rig.frame(click_at(button)).is_none());
+    assert!(rig.picker.options.underlying().is_some());
+}
+
+#[test]
 fn the_source_chosen_for_a_stock_lists_its_chain() {
     let mut rig = Rig::new(1100.0, "");
     rig.picker.set_scope(Scope::Options);

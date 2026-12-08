@@ -151,11 +151,8 @@ impl SymbolPicker {
                     } else {
                         None
                     };
-                    if out.pick
-                        && let Item::Underlying(result) = item
-                    {
-                        self.open_chain(result.source, &result.full_symbol);
-                    } else if let Some(kind) = kind {
+                    let opened = out.pick && self.open_row(item);
+                    if !opened && let Some(kind) = kind {
                         picked = match item {
                             Item::Market(result) | Item::Choice(result) => {
                                 Some((Pick::Market(result.clone()), kind))
