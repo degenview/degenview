@@ -496,14 +496,19 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   Outside regular hours the bars are tinted (`ui/chart/card/session_shade.rs`) and there is no
   separate `Pre`/`Post` price tag, the candles being the price.
   - *Alpaca* uses `feed=sip` for every non-regular mode (IEX has almost no trade there), 15 minutes
-    late on Basic. 24 hours merges in `feed=boats` (Blue Ocean ATS, 20:00–04:00), which SIP's
-    exchange night (from 21:00, since 2026-12-06) does not hold; a plan refused that feed (403)
-    still shows the exchanges' bars. Extended asks twice the bars, the tape's night being left out.
-    **Not verified against a live account.**
+    late on Basic. 24 hours takes its night from `feed=boats` (Blue Ocean ATS, 20:00–04:00), which
+    SIP's exchange night (from 21:00, since 2026-12-06) does not hold. Where both have a bar of a
+    time, Blue Ocean's stands whole: bars do not say which venue traded first or last, so an open
+    and close are never taken across the two, and the exchanges' night volume is not in them. 23
+    hours is the exchanges' alone. A plan refused Blue Ocean (403) still shows the exchanges'
+    bars. Extended asks twice the bars, the tape's night being left out.
   - *Yahoo* (`includePrePost=true`) reports zero volume outside regular hours and has no night. Its
     after hours can end at 19:00 New York: AAPL's last 30m bar was 18:30 on 3 and 4 December 2026.
-  - Session statistics keep to 09:30–16:00 whatever the chart shows; paper trading prices a
-    non-regular chart from the quote, not the candle.
+  - Session statistics keep to 09:30–16:00 whatever the chart shows
+    (`session_stats::compute_shown`): outside bars are left out, and where a bar holds both sides
+    of the open or close (an hourly bar from 09:00) they are refused. Paper trading prices a
+    non-regular chart from the quote, not the candle. Script alerts and `request.*` take Alpaca's
+    non-regular candles as up to 15 minutes late (`DataSource::bars_delay`).
 - **A US stock differs from TradingView in these ways** (as of 2026-11-25; `Grid::UsEquities`, probe A8 in
   `report-dont-commit/verify/README.md`, TradingView `NASDAQ:AAPL` on its default regular trading hours,
   `RTH` in its status bar):

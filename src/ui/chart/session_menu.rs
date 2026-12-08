@@ -87,6 +87,16 @@ impl SessionButton {
             ),
             _ => {}
         }
+        // Which venues the night comes from.
+        match (source, session) {
+            (DataSource::Alpaca, SessionMode::Hours24) => {
+                lines.push(tr!("The night is Blue Ocean's, one overnight venue.").to_owned());
+            }
+            (DataSource::Alpaca, SessionMode::Hours23) => {
+                lines.push(tr!("The night is the exchanges' own trading.").to_owned());
+            }
+            _ => {}
+        }
         lines.join("\n")
     }
 }

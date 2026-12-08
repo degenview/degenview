@@ -17,6 +17,7 @@ use degenview_market_core::market::feed::AlpacaFeed;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe, VenueSymbol};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// Prices are adjusted for splits only, as TradingView shows a stock unless told otherwise.
 /// `all` also takes dividends out, which moves every bar before an ex-date.
@@ -266,24 +267,15 @@ impl Alpaca {
     }
 }
 
-/// The bars of two feeds as one series. Where both have a bar of a time (the night's exchanges
-/// and Blue Ocean), the busier one says where it opened and closed.
-fn merged(mut bars: Vec<Kline>, other: Vec<Kline>) -> Vec<Kline> {
-    bars.extend(other);
-    bars.sort_by_key(|bar| bar.open_time);
-    bars.dedup_by(|later, kept| {
-        if later.open_time != kept.open_time {
-            return false;
-        }
-        if later.volume > kept.volume {
-            (kept.open, kept.close) = (later.open, later.close);
-        }
-        kept.high = kept.high.max(later.high);
-        kept.low = kept.low.min(later.low);
-        kept.volume += later.volume;
-        true
-    });
-    bars
+/// The exchanges' bars and Blue Ocean's as one series. Blue Ocean trades the night alone, and its
+/// bar stands where it has one: two venues' bars of one time say nothing of which traded first or
+/// last, so an open and a close picked across them could be prices the market never had in that
+/// order. The exchanges' bars fill the times it has none.
+fn merged(bars: Vec<Kline>, night: Vec<Kline>) -> Vec<Kline> {
+    let mut series: BTreeMap<i64, Kline> =
+        bars.into_iter().map(|bar| (bar.open_time, bar)).collect();
+    series.extend(night.into_iter().map(|bar| (bar.open_time, bar)));
+    series.into_values().collect()
 }
 
 /// One answer of the bars endpoint.
@@ -949,8 +941,8 @@ mod tests {
             .fetch_candles(&CandleRequest::latest(&around, Timeframe::HOUR_1, 10))
             .expect("bars");
         let shown: Vec<(f64, f64)> = bars.iter().map(|bar| (bar.close, bar.volume)).collect();
-        // 08:00 UTC is in both: their volumes add and the busier one closes the bar.
-        assert_eq!(shown, [(10.1, 2.0), (10.8, 8.0), (11.0, 5.0)]);
+        // 08:00 UTC is in both: the bar is Blue Ocean's, whole.
+        assert_eq!(shown, [(10.1, 2.0), (10.8, 7.0), (11.0, 5.0)]);
     }
 
     #[test]

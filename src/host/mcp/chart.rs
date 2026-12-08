@@ -567,6 +567,7 @@ pub fn session_statistics(
         instrument: data.instrument.key(),
         timeframe: data.timeframe.label(),
         bar_ms: data.timeframe.nominal_ms(),
+        session: data.session,
         hours: crate::model::session_stats::MarketHours::for_market(
             data.instrument.source,
             &data.instrument.symbol,

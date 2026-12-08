@@ -69,7 +69,7 @@ impl QuoteSource for Alpaca {
                     "{BARS_URL}/bars?symbols={symbols}&timeframe=1Hour&start={}&limit=10000&feed=boats",
                     iso8601(open)
                 );
-                match get(url, bars_statuses(AlpacaFeed::Sip)) {
+                match get(url, bars_statuses(AlpacaFeed::Boats)) {
                     Ok(night) => Ok((tape, Some(night))),
                     // A plan without Blue Ocean's feed has the exchanges' night alone.
                     Err(error) if error.kind == ErrorKind::NotInPlan => Ok((tape, None)),

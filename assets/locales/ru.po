@@ -24596,3 +24596,15 @@ msgstr "Ваша сохранённая библиотека Pine."
 #: src/ui/indicator_picker/card.rs
 msgid "Your strategy"
 msgstr "Ваша стратегия"
+
+msgid "The night is Blue Ocean's, one overnight venue."
+msgstr "Ночь — данные Blue Ocean, одной из ночных площадок."
+
+msgid "The night is the exchanges' own trading."
+msgstr "Ночь — торги самих бирж."
+
+msgid "These bars mix pre-market and regular trades. Show the regular session, or pick 30 minutes or less."
+msgstr "В этих свечах смешаны сделки премаркета и основной сессии. Покажите основную сессию или выберите 30 минут и меньше."
+
+msgid "Not with these hours"
+msgstr "Не с этими часами торгов"

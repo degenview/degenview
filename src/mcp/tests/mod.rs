@@ -1198,6 +1198,7 @@ fn stub_app(
                 instrument: "BINANCE:BTCUSDT".into(),
                 timeframe: "1D".into(),
                 bar_ms: 86_400_000,
+                session: degenview_market_core::market::session::SessionMode::Regular,
                 hours: crate::model::session_stats::MarketHours::Continuous,
             };
             crate::mcp::session_stats::session_stats(&meta, &chart.candles, &query)
