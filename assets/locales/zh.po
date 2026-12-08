@@ -715,6 +715,10 @@ msgstr "正式版本不能使用 iCloud 的开发环境。"
 msgid "A replay started, so the live order was closed unsent."
 msgstr "回放已开始，实盘订单已关闭，未发送。"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "A request was refused {when}: {error}"
+msgstr "{when}有一个请求被拒绝：{error}"
+
 #: src/model/portfolio/csv.rs
 msgid "A row is too long or has too many columns. Is a quote left open?"
 msgstr "某一行过长或列数过多。是否有引号未闭合？"
@@ -984,10 +988,6 @@ msgstr "添加交易记录"
 msgid "Add Webhook"
 msgstr "添加 Webhook"
 
-#: src/ui/settings/data_sources/mod.rs
-msgid "Add a CSV or JSON file, a web API or a stream, and chart it like any market."
-msgstr "添加 CSV 或 JSON 文件、Web API 或数据流，像任何市场一样绘制图表。"
-
 #: src/ui/pine/logs_view/mod.rs
 msgid "Add a Pine script that calls the log functions and its messages appear here."
 msgstr "添加调用日志函数的 Pine 脚本，它的消息会显示在这里。"
@@ -1009,6 +1009,10 @@ msgid "Add a data source"
 msgstr "添加数据源"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
+msgstr "添加文件、网络 API、数据流或由您自己的程序发送的数据，像任何市场一样绘制图表。"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr "添加文件…"
 
@@ -1020,6 +1024,18 @@ msgstr "添加请求头"
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
 msgstr "添加备注（可选）"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Add a push source"
+msgstr "添加推送数据源"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a push source…"
+msgstr "添加推送数据源…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a source"
+msgstr "添加数据源"
 
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
@@ -4215,6 +4231,10 @@ msgstr "复制构建信息"
 msgid "Copy code"
 msgstr "复制代码"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy commands"
+msgstr "复制命令"
+
 #: src/ui/kit/error_notice.rs
 msgid "Copy details"
 msgstr "复制详情"
@@ -4266,9 +4286,17 @@ msgstr "复制结果"
 msgid "Copy the key name and the private key (shown once) into the fields below."
 msgstr "把密钥名称和私钥（只显示一次）复制到下面的字段中。"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy the token now. DegenView does not keep it and cannot show it again."
+msgstr "请现在复制令牌。DegenView 不会保存它，也无法再次显示。"
+
 #: src/ui/settings/about.rs
 msgid "Copy the version and build date for a bug report"
 msgstr "复制版本和构建日期，用于提交问题报告"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy token"
+msgstr "复制令牌"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Copy with time"
@@ -8096,6 +8124,10 @@ msgid "Its symbols stay in your other watchlists. Charts, drawings and alerts ar
 msgstr "其中的标的仍保留在你的其他自选列表中，图表、绘图和提醒不受影响。"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols, everything received and its token are removed. Charts, scripts and alerts that use them stop getting data."
+msgstr "其代码、已接收的全部数据和令牌将被删除。使用它们的图表、脚本和提醒将不再收到数据。"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
 msgstr "其代码、已接收的内容和保存的密钥都会删除。使用它们的图表、脚本和提醒将不再收到数据。"
 
@@ -8813,6 +8845,10 @@ msgstr "爆仓"
 msgid "Liquidity"
 msgstr "流动性"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Listening"
+msgstr "监听中"
+
 #: src/model/watchlist/quote.rs src/ui/alert/editor.rs
 #: src/ui/chart/card/crosshair.rs src/ui/replay/bar.rs
 msgid "Live"
@@ -9143,6 +9179,10 @@ msgstr "创建副本…"
 msgid "Make a copy"
 msgstr "创建副本"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Make a new token for {name}?"
+msgstr "为 {name} 生成新令牌？"
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Make this the default {tool}"
 msgstr "将此设为 {tool} 的默认样式"
@@ -9312,6 +9352,14 @@ msgstr "最大化窗格"
 #: src/ui/settings/mcp/permissions_sheet.rs src/ui/settings/mcp/security.rs
 msgid "Maximum permissions"
 msgstr "最大权限"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May add and describe symbols"
+msgstr "可以添加和描述代码"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May remove symbols and history"
+msgstr "可以删除代码和历史数据"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "May use {placeholders}, filled in when asking."
@@ -9667,6 +9715,10 @@ msgstr "我的图表"
 msgid "My Template"
 msgstr "我的模板"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "My program"
+msgstr "我的程序"
+
 #: src/ui/chart/indicator_picker/sections.rs
 msgid "My scripts"
 msgstr "我的脚本"
@@ -9901,6 +9953,14 @@ msgstr "新走势"
 #: src/ui/window/tab_bar/mod.rs src/workspace/mod.rs
 msgid "New tab"
 msgstr "新标签页"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token"
+msgstr "新令牌"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token…"
+msgstr "新令牌…"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "New {tool} drawings start with this style"
@@ -10369,6 +10429,10 @@ msgstr "此图表上没有脚本"
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
 msgstr "还没有脚本"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "No symbols yet: your program adds them."
+msgstr "尚无代码：由您的程序添加。"
 
 #: src/ui/drawing/sync.rs
 msgid "No sync"
@@ -11909,6 +11973,10 @@ msgstr "热门话题"
 msgid "Port"
 msgstr "端口"
 
+#: src/host/custom/push.rs
+msgid "Port {port} could not be opened: {error}"
+msgstr "无法打开端口 {port}：{error}"
+
 #: src/native_bridge.rs src/ui/chart/symbol_picker/dashboards.rs
 #: src/ui/portfolio/tab/mod.rs
 msgid "Portfolio"
@@ -12634,6 +12702,10 @@ msgstr "仅减仓"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
 msgstr "将形态上下翻转。"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Refused requests"
+msgstr "被拒绝的请求"
 
 #: src/ui/settings/window.rs
 msgid "Registration failed"
@@ -14229,6 +14301,10 @@ msgstr "下移一层"
 #: src/model/chart/context/mod.rs
 msgid "Send behind chart"
 msgstr "置于图表之后"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Send data to DegenView"
+msgstr "向 DegenView 发送数据"
 
 #: src/ui/webhook/editor.rs
 msgid "Send in a custom header…"
@@ -16030,6 +16106,10 @@ msgstr "副本保留你现在看到的内容，并与原布局分开保存。"
 msgid "The corner the arc is centred on"
 msgstr "圆弧圆心所在的角"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "The current token stops working at once. Programs that use it need the new one."
+msgstr "当前令牌立即失效。使用它的程序需要换用新令牌。"
+
 #: src/model/portfolio/card.rs
 msgid "The current total as one big number"
 msgstr "以一个大数字显示当前总额"
@@ -16408,6 +16488,10 @@ msgstr "图片暂不可用"
 #: src/ui/settings/network/mod.rs
 msgid "The port is a number from 1 to 65535."
 msgstr "端口是 1 到 65535 之间的数字。"
+
+#: src/host/custom/push.rs
+msgid "The port is a number from 1024 to 65535."
+msgstr "端口为 1024 到 65535 之间的数字。"
 
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
@@ -17138,6 +17222,10 @@ msgstr "此版本的 DegenView 不包含该快照托管服务。在设置 ▸ �
 msgid "This source reports no volume"
 msgstr "此数据源不提供成交量"
 
+#: src/host/custom/push.rs
+msgid "This source was removed."
+msgstr "该数据源已被删除。"
+
 #: src/model/paper/mod.rs
 msgid "This symbol is not supported by Paper Trading."
 msgstr "模拟交易不支持此标的。"
@@ -17268,6 +17356,10 @@ msgstr "极小"
 #: src/ui/mcp/activity.rs
 msgid "To"
 msgstr "至"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "To add a symbol and send it a value:"
+msgstr "添加一个代码并向其发送数值："
 
 #: src/workspace/chart/snapshot/mod.rs
 msgid "To share this chart, DegenView uploads its image to {destination}."
@@ -18933,6 +19025,10 @@ msgstr "添加数据源后，你的数据会以 CUSTOM:NAME 的形式显示在�
 msgid "Your own data series cannot be traded, so paper trading skips them."
 msgstr "你自己的数据序列无法交易，模拟交易会跳过它们。"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Your own programs send data to DegenView while it is open. Only programs on this computer can reach it, and only with the source's token."
+msgstr "DegenView 打开时，您自己的程序可以向它发送数据。只有本机程序能访问，且必须使用该数据源的令牌。"
+
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"
 msgstr "投资组合一览"
@@ -19382,6 +19478,10 @@ msgstr "数量 {value}"
 #: src/ui/settings/data_sources/mod.rs
 msgid "read {when}"
 msgstr "读取于{when}"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "received {when}"
+msgstr "{when}接收"
 
 #: src/service/net/http.rs
 msgid "response exceeds {limit} bytes"
@@ -22441,6 +22541,10 @@ msgid "Everything received is removed and asked for again. What the server no lo
 msgstr "已接收的内容全部删除并重新请求。服务器不再提供的部分将丢失。"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed. It comes back only if your program sends it again."
+msgstr "已接收的全部数据将被删除。只有您的程序重新发送，数据才会恢复。"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Everything received is removed. What the server no longer gives is lost."
 msgstr "已接收的内容全部删除。服务器不再提供的部分将丢失。"
 
@@ -22851,6 +22955,10 @@ msgstr "半年度"
 #: src/ui/fundamentals/labels.rs
 msgid "Share repurchases"
 msgstr "股票回购"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Shared by all push sources."
+msgstr "所有推送数据源共用。"
 
 #: src/ui/fundamentals/labels.rs
 msgid "Shareholders' equity"

@@ -129,6 +129,16 @@ fn answers_what_the_in_memory_store_answers() {
     assert_eq!(corrected[0], corrected[1]);
     assert_eq!((corrected[0].replaced, corrected[0].inserted), (1, 1));
     same("a correction");
+    let swapped = [tick(2, 7.0), tick(3, 8.0)];
+    let replaced = stores.map(|store| store.replace(&series, 2, 41, &swapped).unwrap());
+    assert_eq!(replaced[0], replaced[1]);
+    assert_eq!(replaced[0].inserted, 2);
+    same("a replacement");
+    // Removing alone is a change too.
+    let emptied = stores.map(|store| store.replace(&series, 3, 4, &[]).unwrap());
+    assert_eq!(emptied[0], emptied[1]);
+    assert_eq!(emptied[0].revision, replaced[0].revision + 1);
+    same("a replacement by nothing");
     let removed = stores.map(|store| store.delete(&series, 0, 2).unwrap());
     assert_eq!(removed, [2, 2]);
     same("a deletion");

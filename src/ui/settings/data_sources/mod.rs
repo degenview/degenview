@@ -2,6 +2,7 @@
 //! A pure view: it draws [`Input`] and returns [`Action`]s for `host::custom`.
 
 mod detail;
+mod push;
 mod sheet;
 pub mod words;
 
@@ -9,6 +10,7 @@ pub mod words;
 mod gallery_tests;
 
 pub use detail::LISTED;
+pub use push::PushSheet;
 pub use sheet::{From, Sheet, Step};
 
 use crate::i18n::{tr, tr_n};
@@ -41,6 +43,16 @@ pub struct SourceRow {
     pub observations: u64,
     /// The earliest and latest times the series describe.
     pub covers: Option<(i64, i64)>,
+    /// What a push source's card shows besides.
+    pub push: Option<PushRow>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PushRow {
+    /// Where programs send to.
+    pub port: u16,
+    /// What was wrong with the last request refused, and when.
+    pub refused: Option<(i64, String)>,
 }
 
 /// What the view of one source shows.
@@ -67,6 +79,8 @@ pub struct DetailInput {
     pub gaps: Option<(u64, i64)>,
     /// A history is asked for to fill those.
     pub history: bool,
+    /// A push source's refused requests, newest first.
+    pub refused_requests: Vec<(i64, String)>,
     /// The first lines of the file or of the last answer.
     pub start: Vec<String>,
     pub now_ms: i64,
@@ -101,6 +115,12 @@ pub enum Action {
     Duplicate(String),
     ExportSetup(String),
     Add(Box<Draft>),
+    SavePush(Box<PushSheet>),
+    /// Open the sheet that adds a push source.
+    AddPush,
+    EditPush(String),
+    /// Replace a push source's token with a new one.
+    NewToken(String),
     SetEnabled {
         id: String,
         enabled: bool,
@@ -114,12 +134,15 @@ pub enum Action {
 enum Destroy {
     Data,
     Source,
+    Token,
 }
 
 #[derive(Default)]
 pub struct State {
     /// The add sheet, while it is open.
     pub sheet: Option<Sheet>,
+    /// The sheet of a push source, while it is open.
+    pub push: Option<PushSheet>,
     /// The source being looked into, in place of the list.
     pub detail: Option<DetailView>,
     /// What went wrong with the last thing asked.
@@ -133,14 +156,14 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     {
         detail::body(ui, state, shown);
     } else if input.rows.is_empty() {
-        empty(ui, state);
+        empty(ui, state, actions);
     } else {
         for row in &input.rows {
             source_card(ui, state, row, input.now_ms, actions);
             ui.add_space(10.0);
         }
         ui.add_space(2.0);
-        ui.horizontal(|ui| add_buttons(ui, state));
+        add_button(ui, state, actions);
     }
     if let Some(message) = &state.message {
         ui.add_space(10.0);
@@ -148,22 +171,40 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     }
     confirm(ui.ctx(), state, input, actions);
     sheet::show(ui.ctx(), state, actions);
+    push::show(ui.ctx(), state, actions);
 }
 
-fn add_buttons(ui: &mut egui::Ui, state: &mut State) {
-    ui.spacing_mut().item_spacing.x = 8.0;
-    if kit::push_button(ui, Some(Icon::Plus), tr!("Add a file…"), true).clicked() {
-        state.sheet = Some(Sheet::default());
-    }
-    if kit::push_button(ui, Some(Icon::Plus), tr!("Add a web API…"), true).clicked() {
-        state.sheet = Some(Sheet::web());
-    }
-    if kit::push_button(ui, Some(Icon::Plus), tr!("Add a stream…"), true).clicked() {
-        state.sheet = Some(Sheet::stream());
-    }
+fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {
+    let button = kit::push_button(ui, Some(Icon::Plus), tr!("Add a source"), true);
+    let labels = [
+        tr!("Add a file…"),
+        tr!("Add a web API…"),
+        tr!("Add a stream…"),
+        tr!("Add a push source…"),
+    ];
+    kit::fitted_menu(ui, &button, egui::RectAlign::BOTTOM_START, &labels, |ui| {
+        let [file, web, stream, push] = labels;
+        if kit::menu_item(ui, Icon::DocText, file, true, false) {
+            state.sheet = Some(Sheet::default());
+            ui.close();
+        }
+        if kit::menu_item(ui, Icon::Globe, web, true, false) {
+            state.sheet = Some(Sheet::web());
+            ui.close();
+        }
+        if kit::menu_item(ui, Icon::Waveform, stream, true, false) {
+            state.sheet = Some(Sheet::stream());
+            ui.close();
+        }
+        if kit::menu_item(ui, Icon::Download, push, true, false) {
+            actions.push(Action::AddPush);
+            ui.close();
+        }
+    });
+    button.rect.width()
 }
 
-fn empty(ui: &mut egui::Ui, state: &mut State) {
+fn empty(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) {
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.add_space(8.0);
@@ -176,7 +217,9 @@ fn empty(ui: &mut egui::Ui, state: &mut State) {
             ));
             ui.add(
                 egui::Label::new(kit::text(
-                    tr!("Add a CSV or JSON file, a web API or a stream, and chart it like any market."),
+                    tr!(
+                        "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
+                    ),
                     size::BODY,
                     REGULAR,
                     theme::text_secondary(),
@@ -184,13 +227,12 @@ fn empty(ui: &mut egui::Ui, state: &mut State) {
                 .wrap(),
             );
             ui.add_space(4.0);
-            // A row inside a centred column starts at its left edge: centre it by its width.
-            let id = ui.scope_id().with("add-buttons");
+            // A button inside a centred column starts at its left edge: centre it by its width.
+            let id = ui.scope_id().with("add-button");
             let width: f32 = ui.data(|data| data.get_temp(id)).unwrap_or(0.0);
             ui.horizontal(|ui| {
                 ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
-                let row = ui.scope(|ui| ui.horizontal(|ui| add_buttons(ui, state)));
-                let drawn = row.inner.response.rect.width();
+                let drawn = add_button(ui, state, actions);
                 ui.data_mut(|data| data.insert_temp(id, drawn));
             });
         });
@@ -228,10 +270,11 @@ fn coverage(row: &SourceRow, now_ms: i64) -> String {
         });
     }
     if let Some(read) = row.status.last_success_ms {
-        parts.push(tr!(
-            "read {when}",
-            when = time_text::relative_time(now_ms, read)
-        ));
+        let when = time_text::relative_time(now_ms, read);
+        parts.push(match row.push {
+            Some(_) => tr!("received {when}", when = when),
+            None => tr!("read {when}", when = when),
+        });
     }
     parts.join(" · ")
 }
@@ -260,7 +303,10 @@ fn source_card(
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         ui.horizontal(|ui| {
-            let (label, tone) = words::state(&row.status, web);
+            let (label, tone) = match (&row.push, row.status.state) {
+                (Some(_), ConnectionState::Connected) => (tr!("Listening"), kit::Tone::Good),
+                _ => words::state(&row.status, web),
+            };
             let badge = kit::status_badge_size(ui, label);
             let name_width = ui.available_width() - badge.x - 12.0;
             ui.allocate_ui(egui::vec2(name_width, badge.y), |ui| {
@@ -279,8 +325,20 @@ fn source_card(
                 kit::status_badge(ui, label, tone);
             });
         });
-        quiet(ui, &symbols(&row.series));
-        quiet(ui, row.source.connector.place());
+        match &row.push {
+            Some(push) => {
+                if row.series.is_empty() {
+                    quiet(ui, tr!("No symbols yet: your program adds them."));
+                } else {
+                    quiet(ui, &symbols(&row.series));
+                }
+                quiet(ui, &format!("http://127.0.0.1:{}", push.port));
+            }
+            None => {
+                quiet(ui, &symbols(&row.series));
+                quiet(ui, row.source.connector.place());
+            }
+        }
         quiet(ui, &coverage(row, now_ms));
         let broken = matches!(
             row.status.state,
@@ -297,6 +355,16 @@ fn source_card(
             .or_else(|| row.status.detail.clone());
         if broken && let Some(said) = said {
             status_message(ui, &said, true);
+        } else if let Some((at, said)) = row.push.as_ref().and_then(|push| push.refused.as_ref()) {
+            status_message(
+                ui,
+                &tr!(
+                    "A request was refused {when}: {error}",
+                    when = time_text::relative_time(now_ms, *at),
+                    error = said
+                ),
+                true,
+            );
         } else if let Some(failure) = &row.history_failure {
             status_message(ui, &tr!("The history: {error}", error = failure), true);
         } else if row.rejected > 0 {
@@ -327,14 +395,17 @@ fn source_card(
                 theme::text_primary(),
             ));
             ui.add_space(8.0);
-            let again = match row.source.connector {
-                Connector::Stream { .. } => tr!("Reconnect"),
-                _ => tr!("Read now"),
-            };
-            if kit::push_button(ui, None, again, row.source.enabled).clicked() {
-                actions.push(Action::ReadNow(id.clone()));
+            // A push source is sent to: there is nothing to ask it for.
+            if row.push.is_none() {
+                let again = match row.source.connector {
+                    Connector::Stream { .. } => tr!("Reconnect"),
+                    _ => tr!("Read now"),
+                };
+                if kit::push_button(ui, None, again, row.source.enabled).clicked() {
+                    actions.push(Action::ReadNow(id.clone()));
+                }
             }
-            if kit::push_button(ui, None, tr!("Details"), true).clicked() {
+            if kit::push_button(ui, None, tr!("Details"), !row.series.is_empty()).clicked() {
                 state.detail = Some(DetailView {
                     id: id.clone(),
                     series: 0,
@@ -346,6 +417,17 @@ fn source_card(
     });
 }
 
+/// What a source's "More" menu offers. A push source has no setup to copy and a token to renew.
+#[derive(Clone, Copy)]
+enum More {
+    Edit,
+    NewToken,
+    Duplicate,
+    Export,
+    Clear,
+    Remove,
+}
+
 fn more_menu(
     ui: &egui::Ui,
     button: &egui::Response,
@@ -354,34 +436,36 @@ fn more_menu(
     actions: &mut Vec<Action>,
 ) {
     let id = &row.source.id;
-    let labels = [
-        tr!("Edit…"),
-        tr!("Duplicate…"),
-        tr!("Export setup…"),
-        tr!("Clear data…"),
-        tr!("Remove…"),
-    ];
+    let push = row.push.is_some();
+    let mut rows = vec![(More::Edit, Icon::Pencil, tr!("Edit…"))];
+    if push {
+        rows.push((More::NewToken, Icon::Key, tr!("New token…")));
+    } else {
+        rows.push((More::Duplicate, Icon::CopyDoc, tr!("Duplicate…")));
+        rows.push((More::Export, Icon::ArrowUpRightSquare, tr!("Export setup…")));
+    }
+    rows.push((More::Clear, Icon::CursorEraser, tr!("Clear data…")));
+    rows.push((More::Remove, Icon::Trash, tr!("Remove…")));
+    let labels: Vec<&str> = rows.iter().map(|(_, _, label)| *label).collect();
     kit::fitted_menu(ui, button, egui::RectAlign::BOTTOM_START, &labels, |ui| {
-        let [edit, duplicate, export, clear, remove] = labels;
-        if kit::menu_item(ui, Icon::Pencil, edit, true, false) {
-            actions.push(Action::Edit(id.clone()));
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::CopyDoc, duplicate, true, false) {
-            actions.push(Action::Duplicate(id.clone()));
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::ArrowUpRightSquare, export, true, false) {
-            actions.push(Action::ExportSetup(id.clone()));
-            ui.close();
-        }
-        kit::menu_separator(ui);
-        if kit::menu_item(ui, Icon::CursorEraser, clear, row.observations > 0, true) {
-            state.confirming = Some((id.clone(), Destroy::Data));
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::Trash, remove, true, true) {
-            state.confirming = Some((id.clone(), Destroy::Source));
+        for (what, icon, label) in rows {
+            if matches!(what, More::Clear) {
+                kit::menu_separator(ui);
+            }
+            let enabled = !matches!(what, More::Clear) || row.observations > 0;
+            let destructive = matches!(what, More::Clear | More::Remove);
+            if !kit::menu_item(ui, icon, label, enabled, destructive) {
+                continue;
+            }
+            match what {
+                More::Edit if push => actions.push(Action::EditPush(id.clone())),
+                More::Edit => actions.push(Action::Edit(id.clone())),
+                More::NewToken => state.confirming = Some((id.clone(), Destroy::Token)),
+                More::Duplicate => actions.push(Action::Duplicate(id.clone())),
+                More::Export => actions.push(Action::ExportSetup(id.clone())),
+                More::Clear => state.confirming = Some((id.clone(), Destroy::Data)),
+                More::Remove => state.confirming = Some((id.clone(), Destroy::Source)),
+            }
             ui.close();
         }
     });
@@ -412,6 +496,9 @@ fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut 
                 Connector::File { .. } => tr!(
                     "Everything imported is removed. Charts of these symbols are empty until the file is read again. The file itself is not touched."
                 ),
+                Connector::Push { .. } => tr!(
+                    "Everything received is removed. It comes back only if your program sends it again."
+                ),
             },
             tr!("Clear data"),
         ),
@@ -424,12 +511,23 @@ fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut 
                 Connector::File { .. } => tr!(
                     "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
                 ),
+                Connector::Push { .. } => tr!(
+                    "Its symbols, everything received and its token are removed. Charts, scripts and alerts that use them stop getting data."
+                ),
             },
             tr!("Remove"),
         ),
+        Destroy::Token => (
+            tr!("Make a new token for {name}?", name = name),
+            tr!("The current token stops working at once. Programs that use it need the new one."),
+            tr!("New token"),
+        ),
     };
     let spec = kit::Confirm {
-        icon: Icon::Trash,
+        icon: match what {
+            Destroy::Token => Icon::Key,
+            Destroy::Data | Destroy::Source => Icon::Trash,
+        },
         title: &title,
         message,
         destructive,
@@ -439,6 +537,7 @@ fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut 
             actions.push(match what {
                 Destroy::Data => Action::ClearData(id),
                 Destroy::Source => Action::Remove(id),
+                Destroy::Token => Action::NewToken(id),
             });
             state.confirming = None;
         }

@@ -413,6 +413,8 @@ impl Draft {
                 .unwrap_or_default(),
             Connector::Rest { request, .. } => request.stem(),
             Connector::Stream { stream, .. } => stream.stem(),
+            // Not set up with a draft: what sends to it names its series.
+            Connector::Push { .. } => String::new(),
         };
         let mut used = self.taken.clone();
         self.series.retain(|series| series.fixed);
@@ -729,6 +731,7 @@ impl Draft {
                 .unwrap_or_else(|| path.clone()),
             Connector::Rest { request, .. } => request.host(),
             Connector::Stream { stream, .. } => stream.host(),
+            Connector::Push { .. } => String::new(),
         };
         let source = SourceDefinition {
             id: id.to_owned(),

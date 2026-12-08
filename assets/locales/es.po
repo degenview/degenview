@@ -718,6 +718,10 @@ msgstr "Una compilación de versión no debe usar el entorno de desarrollo de iC
 msgid "A replay started, so the live order was closed unsent."
 msgstr "Se inició una repetición, así que la orden en real se cerró sin enviarse."
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "A request was refused {when}: {error}"
+msgstr "Se rechazó una petición {when}: {error}"
+
 #: src/model/portfolio/csv.rs
 msgid "A row is too long or has too many columns. Is a quote left open?"
 msgstr "Una fila es demasiado larga o tiene demasiadas columnas. ¿Quedó una comilla sin cerrar?"
@@ -987,10 +991,6 @@ msgstr "Añadir transacción"
 msgid "Add Webhook"
 msgstr "Añadir webhook"
 
-#: src/ui/settings/data_sources/mod.rs
-msgid "Add a CSV or JSON file, a web API or a stream, and chart it like any market."
-msgstr "Añade un archivo CSV o JSON, una API web o un flujo y grafícalo como cualquier mercado."
-
 #: src/ui/pine/logs_view/mod.rs
 msgid "Add a Pine script that calls the log functions and its messages appear here."
 msgstr "Añade un script de Pine que llame a las funciones log y sus mensajes aparecerán aquí."
@@ -1012,6 +1012,10 @@ msgid "Add a data source"
 msgstr "Añadir una fuente de datos"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
+msgstr "Añade un archivo, una API web, un flujo o datos que envíen tus propios programas, y grafícalos como cualquier mercado."
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr "Añadir un archivo…"
 
@@ -1023,6 +1027,18 @@ msgstr "Añadir una cabecera"
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
 msgstr "Añade una nota (opcional)"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Add a push source"
+msgstr "Añadir una fuente push"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a push source…"
+msgstr "Añadir una fuente push…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a source"
+msgstr "Añadir una fuente"
 
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
@@ -4246,6 +4262,10 @@ msgstr "Copiar información de compilación"
 msgid "Copy code"
 msgstr "Copiar código"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy commands"
+msgstr "Copiar comandos"
+
 #: src/ui/kit/error_notice.rs
 msgid "Copy details"
 msgstr "Copiar detalles"
@@ -4297,9 +4317,17 @@ msgstr "Copiar la respuesta"
 msgid "Copy the key name and the private key (shown once) into the fields below."
 msgstr "Copia el nombre de la clave y la clave privada (solo se muestra una vez) en los campos de abajo."
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy the token now. DegenView does not keep it and cannot show it again."
+msgstr "Copia el token ahora. DegenView no lo guarda y no puede volver a mostrarlo."
+
 #: src/ui/settings/about.rs
 msgid "Copy the version and build date for a bug report"
 msgstr "Copia la versión y la fecha de compilación para un informe de error"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy token"
+msgstr "Copiar token"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Copy with time"
@@ -8132,6 +8160,10 @@ msgid "Its symbols stay in your other watchlists. Charts, drawings and alerts ar
 msgstr "Sus símbolos permanecen en tus otras listas de seguimiento. Los gráficos, dibujos y alertas no se ven afectados."
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols, everything received and its token are removed. Charts, scripts and alerts that use them stop getting data."
+msgstr "Se eliminan sus símbolos, todo lo recibido y su token. Los gráficos, scripts y alertas que los usan dejan de recibir datos."
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
 msgstr "Se eliminan sus símbolos, todo lo recibido y la clave guardada. Los gráficos, scripts y alertas que los usan dejan de recibir datos."
 
@@ -8849,6 +8881,10 @@ msgstr "Liquidaciones"
 msgid "Liquidity"
 msgstr "Liquidez"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Listening"
+msgstr "A la escucha"
+
 #: src/model/watchlist/quote.rs src/ui/alert/editor.rs
 #: src/ui/chart/card/crosshair.rs src/ui/replay/bar.rs
 msgid "Live"
@@ -9179,6 +9215,10 @@ msgstr "Hacer una copia…"
 msgid "Make a copy"
 msgstr "Hacer una copia"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Make a new token for {name}?"
+msgstr "¿Crear un token nuevo para {name}?"
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Make this the default {tool}"
 msgstr "Establecer como predeterminado para {tool}"
@@ -9348,6 +9388,14 @@ msgstr "Maximizar panel"
 #: src/ui/settings/mcp/permissions_sheet.rs src/ui/settings/mcp/security.rs
 msgid "Maximum permissions"
 msgstr "Permisos máximos"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May add and describe symbols"
+msgstr "Puede añadir y describir símbolos"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May remove symbols and history"
+msgstr "Puede eliminar símbolos e historial"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "May use {placeholders}, filled in when asking."
@@ -9703,6 +9751,10 @@ msgstr "Mi gráfico"
 msgid "My Template"
 msgstr "Mi plantilla"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "My program"
+msgstr "Mi programa"
+
 #: src/ui/chart/indicator_picker/sections.rs
 msgid "My scripts"
 msgstr "Mis scripts"
@@ -9937,6 +9989,14 @@ msgstr "Nuevo tramo"
 #: src/ui/window/tab_bar/mod.rs src/workspace/mod.rs
 msgid "New tab"
 msgstr "Nueva pestaña"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token"
+msgstr "Token nuevo"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token…"
+msgstr "Token nuevo…"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "New {tool} drawings start with this style"
@@ -10405,6 +10465,10 @@ msgstr "Sin scripts en este gráfico"
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
 msgstr "Aún no hay scripts"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "No symbols yet: your program adds them."
+msgstr "Aún no hay símbolos: los añade tu programa."
 
 #: src/ui/drawing/sync.rs
 msgid "No sync"
@@ -11952,6 +12016,10 @@ msgstr "Temas populares"
 msgid "Port"
 msgstr "Puerto"
 
+#: src/host/custom/push.rs
+msgid "Port {port} could not be opened: {error}"
+msgstr "No se pudo abrir el puerto {port}: {error}"
+
 #: src/native_bridge.rs src/ui/chart/symbol_picker/dashboards.rs
 #: src/ui/portfolio/tab/mod.rs
 msgid "Portfolio"
@@ -12681,6 +12749,10 @@ msgstr "Solo reducir"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
 msgstr "Refleja el patrón verticalmente."
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Refused requests"
+msgstr "Peticiones rechazadas"
 
 #: src/ui/settings/window.rs
 msgid "Registration failed"
@@ -14282,6 +14354,10 @@ msgstr "Enviar atrás"
 #: src/model/chart/context/mod.rs
 msgid "Send behind chart"
 msgstr "Enviar detrás del gráfico"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Send data to DegenView"
+msgstr "Enviar datos a DegenView"
 
 #: src/ui/webhook/editor.rs
 msgid "Send in a custom header…"
@@ -16087,6 +16163,10 @@ msgstr "La copia conserva lo que ves ahora y se guarda aparte del original."
 msgid "The corner the arc is centred on"
 msgstr "La esquina sobre la que se centra el arco"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "The current token stops working at once. Programs that use it need the new one."
+msgstr "El token actual deja de funcionar al instante. Los programas que lo usan necesitan el nuevo."
+
 #: src/model/portfolio/card.rs
 msgid "The current total as one big number"
 msgstr "El total actual en un solo número grande"
@@ -16465,6 +16545,10 @@ msgstr "La imagen aún no está disponible"
 #: src/ui/settings/network/mod.rs
 msgid "The port is a number from 1 to 65535."
 msgstr "El puerto es un número del 1 al 65535."
+
+#: src/host/custom/push.rs
+msgid "The port is a number from 1024 to 65535."
+msgstr "El puerto es un número de 1024 a 65535."
 
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
@@ -17194,6 +17278,10 @@ msgstr "Este servidor de capturas no está en esta versión de DegenView. Elige 
 msgid "This source reports no volume"
 msgstr "Esta fuente no informa de volumen"
 
+#: src/host/custom/push.rs
+msgid "This source was removed."
+msgstr "Esta fuente se eliminó."
+
 #: src/model/paper/mod.rs
 msgid "This symbol is not supported by Paper Trading."
 msgstr "Este símbolo no es compatible con el trading simulado."
@@ -17325,6 +17413,10 @@ msgstr "Minúsculo"
 #: src/ui/mcp/activity.rs
 msgid "To"
 msgstr "Hasta"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "To add a symbol and send it a value:"
+msgstr "Para añadir un símbolo y enviarle un valor:"
 
 #: src/workspace/chart/snapshot/mod.rs
 msgid "To share this chart, DegenView uploads its image to {destination}."
@@ -18995,6 +19087,10 @@ msgstr "Tus datos aparecen aquí como CUSTOM:NAME cuando añades una fuente de d
 msgid "Your own data series cannot be traded, so paper trading skips them."
 msgstr "Tus propias series de datos no se pueden operar, así que el trading simulado las omite."
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Your own programs send data to DegenView while it is open. Only programs on this computer can reach it, and only with the source's token."
+msgstr "Tus propios programas envían datos a DegenView mientras está abierto. Solo los programas de este equipo pueden acceder, y solo con el token de la fuente."
+
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"
 msgstr "Tu cartera de un vistazo"
@@ -19450,6 +19546,10 @@ msgstr "cantidad {value}"
 #: src/ui/settings/data_sources/mod.rs
 msgid "read {when}"
 msgstr "leído {when}"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "received {when}"
+msgstr "recibido {when}"
 
 #: src/service/net/http.rs
 msgid "response exceeds {limit} bytes"
@@ -22651,6 +22751,10 @@ msgid "Everything received is removed and asked for again. What the server no lo
 msgstr "Se elimina todo lo recibido y se vuelve a pedir. Lo que el servidor ya no entregue se pierde."
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed. It comes back only if your program sends it again."
+msgstr "Se elimina todo lo recibido. Solo vuelve si tu programa lo envía de nuevo."
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Everything received is removed. What the server no longer gives is lost."
 msgstr "Se elimina todo lo recibido. Lo que el servidor ya no entregue se pierde."
 
@@ -23062,6 +23166,10 @@ msgstr "Semestral"
 #: src/ui/fundamentals/labels.rs
 msgid "Share repurchases"
 msgstr "Recompra de acciones"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Shared by all push sources."
+msgstr "Compartido por todas las fuentes push."
 
 #: src/ui/fundamentals/labels.rs
 msgid "Shareholders' equity"

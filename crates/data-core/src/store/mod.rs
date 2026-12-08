@@ -65,6 +65,16 @@ pub trait ObservationStore: Send + Sync {
     /// describe and key.
     fn read(&self, code: &SymbolCode, range: Range) -> Result<Vec<Observation>, StoreError>;
 
+    /// Removes what describes `[from_ms, until_ms)` and stores `batch` in its place, as one
+    /// change: a failure leaves the series as it was.
+    fn replace(
+        &self,
+        code: &SymbolCode,
+        from_ms: i64,
+        until_ms: i64,
+        batch: &[Observation],
+    ) -> Result<WriteOutcome, StoreError>;
+
     /// Removes every version of the observations that describe `[from_ms, until_ms)`, and says
     /// how many.
     fn delete(&self, code: &SymbolCode, from_ms: i64, until_ms: i64) -> Result<usize, StoreError>;

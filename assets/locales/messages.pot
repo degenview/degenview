@@ -519,6 +519,10 @@ msgstr ""
 msgid "A replay started, so the live order was closed unsent."
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "A request was refused {when}: {error}"
+msgstr ""
+
 #: src/model/portfolio/csv.rs
 msgid "A row is too long or has too many columns. Is a quote left open?"
 msgstr ""
@@ -786,6 +790,7 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/drawing/content/sheet.rs
+#: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Add"
@@ -838,11 +843,6 @@ msgstr ""
 msgid "Add Webhook"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
-msgid ""
-"Add a CSV or JSON file, a web API or a stream, and chart it like any market."
-msgstr ""
-
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Add a Pine script that calls the log functions and its messages appear here."
@@ -865,6 +865,12 @@ msgid "Add a data source"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Add a file, a web API, a stream or data your own programs send, and chart it "
+"like any market."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr ""
 
@@ -876,6 +882,18 @@ msgstr ""
 #: src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Add a push source"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a push source…"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a source"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/content.rs
@@ -2972,6 +2990,7 @@ msgstr ""
 #: src/ui/portfolio/transaction_editor.rs
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
+#: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -4564,6 +4583,10 @@ msgstr ""
 msgid "Copy code"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy commands"
+msgstr ""
+
 #: src/ui/kit/error_notice.rs
 msgid "Copy details"
 msgstr ""
@@ -4627,8 +4650,16 @@ msgid ""
 "Copy the key name and the private key (shown once) into the fields below."
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy the token now. DegenView does not keep it and cannot show it again."
+msgstr ""
+
 #: src/ui/settings/about.rs
 msgid "Copy the version and build date for a bug report"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy token"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -6053,6 +6084,7 @@ msgstr ""
 #: src/ui/mcp/activity.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/sheets.rs
+#: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/mcp/credentials.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 #: src/ui/setup/mod.rs
@@ -6569,6 +6601,7 @@ msgstr ""
 msgid "Edit text"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Edit the data source"
 msgstr ""
@@ -7039,6 +7072,12 @@ msgstr ""
 msgid ""
 "Everything received is removed and asked for again. What the server no longer "
 "gives is lost."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Everything received is removed. It comes back only if your program sends it "
+"again."
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -9284,6 +9323,12 @@ msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
 msgid ""
+"Its symbols, everything received and its token are removed. Charts, scripts "
+"and alerts that use them stop getting data."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
 "Its symbols, everything received and the stored key are removed. Charts, "
 "scripts and alerts that use them stop getting data."
 msgstr ""
@@ -10126,6 +10171,10 @@ msgstr ""
 msgid "Liquidity"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Listening"
+msgstr ""
+
 #: src/model/watchlist/quote.rs
 #: src/ui/alert/editor.rs
 #: src/ui/chart/card/crosshair.rs
@@ -10496,6 +10545,10 @@ msgstr ""
 msgid "Make a copy"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Make a new token for {name}?"
+msgstr ""
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Make this the default {tool}"
 msgstr ""
@@ -10698,6 +10751,14 @@ msgstr ""
 #: src/ui/settings/mcp/permissions_sheet.rs
 #: src/ui/settings/mcp/security.rs
 msgid "Maximum permissions"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May add and describe symbols"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May remove symbols and history"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -11091,6 +11152,10 @@ msgstr ""
 msgid "My Template"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "My program"
+msgstr ""
+
 #: src/ui/indicator_picker/sections.rs
 msgid "My scripts"
 msgstr ""
@@ -11107,6 +11172,7 @@ msgstr ""
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/properties/content.rs
 #: src/ui/portfolio/sheets.rs
+#: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 #: src/ui/watchlist/sidebar/modals.rs
@@ -11369,6 +11435,14 @@ msgstr ""
 #: src/ui/window/tab_bar/mod.rs
 #: src/workspace/mod.rs
 msgid "New tab"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token…"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
@@ -11888,6 +11962,10 @@ msgstr ""
 #: src/pine_studio/library/empty_library.rs
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "No symbols yet: your program adds them."
 msgstr ""
 
 #: src/ui/drawing/sync.rs
@@ -13707,9 +13785,14 @@ msgstr ""
 msgid "Popular topics"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/mcp/server.rs
 #: src/ui/settings/network/mod.rs
 msgid "Port"
+msgstr ""
+
+#: src/host/custom/push.rs
+msgid "Port {port} could not be opened: {error}"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -14603,6 +14686,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Refused requests"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -15753,6 +15840,7 @@ msgstr ""
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
 msgid "Save"
@@ -16418,6 +16506,10 @@ msgstr ""
 msgid "Send behind chart"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Send data to DegenView"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Send in a custom header…"
 msgstr ""
@@ -16642,6 +16734,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Share repurchases"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Shared by all push sources."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -18533,6 +18629,12 @@ msgstr ""
 msgid "The corner the arc is centred on"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"The current token stops working at once. Programs that use it need the new "
+"one."
+msgstr ""
+
 #: src/model/portfolio/card.rs
 msgid "The current total as one big number"
 msgstr ""
@@ -18693,6 +18795,7 @@ msgid "The history was deleted, but its file could not be made smaller: {error}"
 msgstr ""
 
 #: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/mod.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "The history: {error}"
 msgstr ""
@@ -18944,6 +19047,10 @@ msgstr ""
 
 #: src/ui/settings/network/mod.rs
 msgid "The port is a number from 1 to 65535."
+msgstr ""
+
+#: src/host/custom/push.rs
+msgid "The port is a number from 1024 to 65535."
 msgstr ""
 
 #: src/model/webhook/policy.rs
@@ -19837,6 +19944,10 @@ msgstr ""
 msgid "This source reports no volume"
 msgstr ""
 
+#: src/host/custom/push.rs
+msgid "This source was removed."
+msgstr ""
+
 #: src/model/paper/mod.rs
 msgid "This symbol is not supported by Paper Trading."
 msgstr ""
@@ -20014,6 +20125,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "To"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "To add a symbol and send it a value:"
 msgstr ""
 
 #: src/workspace/chart/snapshot/mod.rs
@@ -21909,6 +22024,12 @@ msgstr ""
 msgid "Your own data series cannot be traded, so paper trading skips them."
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid ""
+"Your own programs send data to DegenView while it is open. Only programs on "
+"this computer can reach it, and only with the source's token."
+msgstr ""
+
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"
 msgstr ""
@@ -22399,6 +22520,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "read {when}"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "received {when}"
 msgstr ""
 
 #: src/service/net/http.rs

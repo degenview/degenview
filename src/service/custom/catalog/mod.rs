@@ -4,7 +4,7 @@
 use crate::service::keychain::data_secrets::DataSecrets;
 use crate::service::webhook::delivery::SecretStoreError;
 use crate::store::Store;
-use degenview_data::source::SourceDefinition;
+use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{DefinitionError, StoreError, SymbolCode, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
 use std::collections::BTreeSet;
@@ -40,6 +40,9 @@ pub struct Changed {
 impl Changed {
     /// Makes the app's charts and its reading of sources follow the change.
     pub fn activate(self) -> Result<(), CatalogError> {
+        let _no_writes = super::push_writes()
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         // First, so that nothing is still writing a series about to be cleared.
         super::supervisor().apply(&self.sources, &self.series);
         super::set_definitions(self.series);
@@ -60,7 +63,8 @@ pub fn save(
     source: SourceDefinition,
     mut series: Vec<SymbolDefinition>,
 ) -> Result<Changed, CatalogError> {
-    if series.is_empty() {
+    // A push source starts with none: what sends to it registers them.
+    if series.is_empty() && !matches!(source.connector, Connector::Push { .. }) {
         return Err(CatalogError::NoSeries);
     }
     let mut all_series = store.data_series();

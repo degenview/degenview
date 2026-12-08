@@ -493,6 +493,10 @@ msgstr "रिलीज़ बिल्ड को iCloud का Development ए�
 msgid "A replay started, so the live order was closed unsent."
 msgstr "रीप्ले शुरू हो गया, इसलिए लाइव ऑर्डर बिना भेजे बंद कर दिया गया।"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "A request was refused {when}: {error}"
+msgstr "एक अनुरोध {when} अस्वीकार हुआ: {error}"
+
 #: src/model/portfolio/csv.rs
 msgid "A row is too long or has too many columns. Is a quote left open?"
 msgstr "कोई पंक्ति बहुत लंबी है या उसमें बहुत अधिक कॉलम हैं। क्या कोई उद्धरण चिह्न खुला रह गया है?"
@@ -782,10 +786,6 @@ msgstr "लेन-देन जोड़ें"
 msgid "Add Webhook"
 msgstr "Webhook जोड़ें"
 
-#: src/ui/settings/data_sources/mod.rs
-msgid "Add a CSV or JSON file, a web API or a stream, and chart it like any market."
-msgstr "CSV या JSON फ़ाइल, वेब API या स्ट्रीम जोड़ें और किसी भी बाज़ार की तरह उसका चार्ट बनाएँ।"
-
 #: src/ui/pine/logs_view/mod.rs
 msgid "Add a Pine script that calls the log functions and its messages appear here."
 msgstr "log फ़ंक्शन कॉल करने वाली Pine स्क्रिप्ट जोड़ें, उसके संदेश यहाँ दिखेंगे।"
@@ -807,6 +807,10 @@ msgid "Add a data source"
 msgstr "डेटा स्रोत जोड़ें"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
+msgstr "फ़ाइल, वेब API, स्ट्रीम या अपने प्रोग्रामों का भेजा डेटा जोड़ें और उसे किसी भी बाज़ार की तरह चार्ट करें।"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr "फ़ाइल जोड़ें…"
 
@@ -818,6 +822,18 @@ msgstr "कोई हेडर जोड़ें"
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
 msgstr "नोट जोड़ें (वैकल्पिक)"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Add a push source"
+msgstr "पुश स्रोत जोड़ें"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a push source…"
+msgstr "पुश स्रोत जोड़ें…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a source"
+msgstr "स्रोत जोड़ें"
 
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
@@ -4267,6 +4283,10 @@ msgstr "बिल्ड जानकारी कॉपी करें"
 msgid "Copy code"
 msgstr "कोड कॉपी करें"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy commands"
+msgstr "कमांड कॉपी करें"
+
 #: src/ui/kit/error_notice.rs
 msgid "Copy details"
 msgstr "विवरण कॉपी करें"
@@ -4326,9 +4346,17 @@ msgstr "जवाब कॉपी करें"
 msgid "Copy the key name and the private key (shown once) into the fields below."
 msgstr "कुंजी का नाम और प्राइवेट कुंजी (सिर्फ़ एक बार दिखती है) नीचे के फ़ील्ड में कॉपी करें।"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy the token now. DegenView does not keep it and cannot show it again."
+msgstr "टोकन अभी कॉपी करें। DegenView इसे नहीं रखता और दोबारा नहीं दिखा सकता।"
+
 #: src/ui/settings/about.rs
 msgid "Copy the version and build date for a bug report"
 msgstr "बग रिपोर्ट के लिए वर्शन और बिल्ड तारीख कॉपी करें"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy token"
+msgstr "टोकन कॉपी करें"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Copy with time"
@@ -6572,6 +6600,10 @@ msgid "Everything received is removed and asked for again. What the server no lo
 msgstr "मिला हुआ सब हटाकर दोबारा माँगा जाता है। जो सर्वर अब नहीं देता, वह खो जाता है।"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed. It comes back only if your program sends it again."
+msgstr "प्राप्त सब कुछ हटा दिया जाता है। यह तभी लौटेगा जब आपका प्रोग्राम इसे फिर भेजे।"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Everything received is removed. What the server no longer gives is lost."
 msgstr "मिला हुआ सब हटा दिया जाता है। जो सर्वर अब नहीं देता, वह खो जाता है।"
 
@@ -8670,6 +8702,10 @@ msgid "Its symbols stay in your other watchlists. Charts, drawings and alerts ar
 msgstr "इसके सिंबल आपकी दूसरी वॉचलिस्ट में बने रहते हैं। चार्ट, ड्रॉइंग और अलर्ट पर कोई असर नहीं पड़ता।"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols, everything received and its token are removed. Charts, scripts and alerts that use them stop getting data."
+msgstr "इसके सिंबल, प्राप्त सब कुछ और इसका टोकन हटा दिए जाते हैं। इन्हें इस्तेमाल करने वाले चार्ट, स्क्रिप्ट और अलर्ट को डेटा मिलना बंद हो जाता है।"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
 msgstr "इसके सिंबल, मिला हुआ सारा डेटा और सहेजी कुंजी हटा दी जाती है। इन्हें इस्तेमाल करने वाले चार्ट, स्क्रिप्ट और अलर्ट को डेटा मिलना बंद हो जाता है।"
 
@@ -9450,6 +9486,10 @@ msgstr "लिक्विडेशन"
 msgid "Liquidity"
 msgstr "लिक्विडिटी"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Listening"
+msgstr "सुन रहा है"
+
 #: src/model/watchlist/quote.rs src/ui/alert/editor.rs
 #: src/ui/chart/card/crosshair.rs src/ui/replay/bar.rs
 msgid "Live"
@@ -9795,6 +9835,10 @@ msgstr "कॉपी बनाएँ…"
 msgid "Make a copy"
 msgstr "कॉपी बनाएँ"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Make a new token for {name}?"
+msgstr "{name} के लिए नया टोकन बनाएँ?"
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Make this the default {tool}"
 msgstr "इसे डिफ़ॉल्ट {tool} बनाएँ"
@@ -9981,6 +10025,14 @@ msgstr "पेन मैक्सिमाइज़ करें"
 #: src/ui/settings/mcp/permissions_sheet.rs src/ui/settings/mcp/security.rs
 msgid "Maximum permissions"
 msgstr "अधिकतम अनुमतियाँ"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May add and describe symbols"
+msgstr "सिंबल जोड़ और उनका विवरण दे सकता है"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May remove symbols and history"
+msgstr "सिंबल और इतिहास हटा सकता है"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "May use {placeholders}, filled in when asking."
@@ -10358,6 +10410,10 @@ msgstr "मेरा चार्ट"
 msgid "My Template"
 msgstr "मेरा टेम्पलेट"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "My program"
+msgstr "मेरा प्रोग्राम"
+
 #: src/ui/chart/indicator_picker/sections.rs
 msgid "My scripts"
 msgstr "मेरी स्क्रिप्ट"
@@ -10620,6 +10676,14 @@ msgstr "नया रन"
 #: src/ui/window/tab_bar/mod.rs src/workspace/mod.rs
 msgid "New tab"
 msgstr "नया टैब"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token"
+msgstr "नया टोकन"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token…"
+msgstr "नया टोकन…"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "New {tool} drawings start with this style"
@@ -11117,6 +11181,10 @@ msgstr "इस चार्ट पर कोई स्क्रिप्ट न�
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
 msgstr "अभी कोई स्क्रिप्ट नहीं"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "No symbols yet: your program adds them."
+msgstr "अभी कोई सिंबल नहीं: आपका प्रोग्राम इन्हें जोड़ता है।"
 
 #: src/ui/drawing/sync.rs
 msgid "No sync"
@@ -12804,6 +12872,10 @@ msgstr "लोकप्रिय विषय"
 msgid "Port"
 msgstr "पोर्ट"
 
+#: src/host/custom/push.rs
+msgid "Port {port} could not be opened: {error}"
+msgstr "पोर्ट {port} नहीं खुल सका: {error}"
+
 #: src/native_bridge.rs src/ui/chart/symbol_picker/dashboards.rs
 #: src/ui/portfolio/tab/mod.rs
 msgid "Portfolio"
@@ -13626,6 +13698,10 @@ msgstr "रिड्यूस ओनली"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
 msgstr "पैटर्न को ऊपर-नीचे पलटें।"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Refused requests"
+msgstr "अस्वीकृत अनुरोध"
 
 #: src/ui/settings/window.rs
 msgid "Registration failed"
@@ -15333,6 +15409,10 @@ msgstr "पीछे भेजें"
 msgid "Send behind chart"
 msgstr "चार्ट के पीछे भेजें"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Send data to DegenView"
+msgstr "DegenView को डेटा भेजें"
+
 #: src/ui/webhook/editor.rs
 msgid "Send in a custom header…"
 msgstr "कस्टम हेडर में भेजें…"
@@ -15541,6 +15621,10 @@ msgstr "शेयर संख्या अज्ञात"
 #: src/ui/fundamentals/labels.rs
 msgid "Share repurchases"
 msgstr "शेयर पुनर्खरीद"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Shared by all push sources."
+msgstr "सभी पुश स्रोतों के लिए साझा।"
 
 #: src/ui/fundamentals/labels.rs
 msgid "Shareholders' equity"
@@ -17309,6 +17393,10 @@ msgstr "कॉपी में वही रहता है जो आप अ�
 msgid "The corner the arc is centred on"
 msgstr "वह कोना जिस पर आर्क का केंद्र है"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "The current token stops working at once. Programs that use it need the new one."
+msgstr "मौजूदा टोकन तुरंत काम करना बंद कर देता है। इसे इस्तेमाल करने वाले प्रोग्रामों को नया टोकन चाहिए।"
+
 #: src/model/portfolio/card.rs
 msgid "The current total as one big number"
 msgstr "मौजूदा कुल राशि, एक बड़े अंक में"
@@ -17693,6 +17781,10 @@ msgstr "तस्वीर अभी उपलब्ध नहीं है"
 #: src/ui/settings/network/mod.rs
 msgid "The port is a number from 1 to 65535."
 msgstr "पोर्ट 1 से 65535 के बीच की संख्या होती है।"
+
+#: src/host/custom/push.rs
+msgid "The port is a number from 1024 to 65535."
+msgstr "पोर्ट 1024 से 65535 तक की संख्या है।"
 
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
@@ -18492,6 +18584,10 @@ msgstr "यह स्नैपशॉट होस्ट DegenView के इस 
 msgid "This source reports no volume"
 msgstr "यह स्रोत वॉल्यूम नहीं बताता"
 
+#: src/host/custom/push.rs
+msgid "This source was removed."
+msgstr "यह स्रोत हटा दिया गया।"
+
 #: src/model/paper/mod.rs
 msgid "This symbol is not supported by Paper Trading."
 msgstr "पेपर ट्रेडिंग में यह सिंबल समर्थित नहीं है।"
@@ -18656,6 +18752,10 @@ msgstr "बहुत छोटी"
 #: src/ui/mcp/activity.rs
 msgid "To"
 msgstr "तक"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "To add a symbol and send it a value:"
+msgstr "सिंबल जोड़ने और उसे मान भेजने के लिए:"
 
 #: src/workspace/chart/snapshot/mod.rs
 msgid "To share this chart, DegenView uploads its image to {destination}."
@@ -20428,6 +20528,10 @@ msgstr "डेटा स्रोत जोड़ने के बाद आप�
 msgid "Your own data series cannot be traded, so paper trading skips them."
 msgstr "आपकी अपनी डेटा सीरीज़ को ट्रेड नहीं किया जा सकता, इसलिए पेपर ट्रेडिंग उन्हें छोड़ देती है।"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Your own programs send data to DegenView while it is open. Only programs on this computer can reach it, and only with the source's token."
+msgstr "DegenView खुला रहने पर आपके प्रोग्राम उसे डेटा भेजते हैं। केवल इस कंप्यूटर के प्रोग्राम, और केवल स्रोत के टोकन से, उस तक पहुँच सकते हैं।"
+
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"
 msgstr "एक नज़र में आपका पोर्टफ़ोलियो"
@@ -20900,6 +21004,10 @@ msgstr "मात्रा {value}"
 #: src/ui/settings/data_sources/mod.rs
 msgid "read {when}"
 msgstr "{when} पढ़ा गया"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "received {when}"
+msgstr "{when} प्राप्त"
 
 #: src/service/net/http.rs src/service/provider_message.rs
 msgid "response exceeds {limit} bytes"

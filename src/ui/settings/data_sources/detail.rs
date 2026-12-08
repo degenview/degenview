@@ -42,7 +42,7 @@ pub(super) fn body(ui: &mut egui::Ui, state: &mut State, detail: &DetailInput) {
         }
     }
     overview(ui, detail);
-    for part in [pauses, observations, refused, start] {
+    for part in [pauses, observations, refused, refused_requests, start] {
         part(ui, detail);
     }
 }
@@ -259,6 +259,21 @@ fn refused(ui: &mut egui::Ui, detail: &DetailInput) {
                         names = detail.unknown.join(", ")
                     ),
                 );
+            }
+        });
+    });
+}
+
+/// What was wrong with the requests a push source had refused: none of their data was stored.
+fn refused_requests(ui: &mut egui::Ui, detail: &DetailInput) {
+    if detail.refused_requests.is_empty() {
+        return;
+    }
+    titled(ui, tr!("Refused requests"), None, |ui| {
+        card(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 5.0;
+            for (at, said) in detail.refused_requests.iter().take(10) {
+                status_message(ui, &format!("{} UTC · {said}", moment(*at)), true);
             }
         });
     });

@@ -828,7 +828,7 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
             Connector::Rest { .. } => {
                 tr!("Saving asks for everything again: what was received before is replaced.")
             }
-            Connector::Stream { .. } => {
+            Connector::Stream { .. } | Connector::Push { .. } => {
                 tr!("Saving starts over: what was received before is removed.")
             }
         };

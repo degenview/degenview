@@ -32,6 +32,18 @@ pub enum Connector {
         stream: StreamSettings,
         format: Format,
     },
+    /// Programs on this computer send the data to the host's push API ([`crate::push`]). Such a
+    /// source reads nothing: it has no mapping ([`Mapping::unused`]) and registers its own series.
+    Push {
+        /// The SHA-256 of its token in hex. The token itself is kept nowhere.
+        token_sha256: String,
+        /// May add series and change their descriptions.
+        #[serde(default)]
+        register: bool,
+        /// May remove series, and remove and replace history.
+        #[serde(default)]
+        delete: bool,
+    },
 }
 
 impl Connector {
@@ -40,6 +52,7 @@ impl Connector {
             Self::File { format, .. } | Self::Rest { format, .. } | Self::Stream { format, .. } => {
                 format
             }
+            Self::Push { .. } => &Format::Ndjson,
         }
     }
 
@@ -48,6 +61,7 @@ impl Connector {
             Self::File { format, .. } | Self::Rest { format, .. } | Self::Stream { format, .. } => {
                 *format = next
             }
+            Self::Push { .. } => {}
         }
     }
 
@@ -56,6 +70,8 @@ impl Connector {
         match self {
             Self::File { watch, .. } => *watch,
             Self::Rest { .. } | Self::Stream { .. } => true,
+            // Senders come to the host; there is nothing for it to go and read.
+            Self::Push { .. } => false,
         }
     }
 
@@ -65,6 +81,7 @@ impl Connector {
             Self::File { path, .. } => path,
             Self::Rest { request, .. } => without_query(&request.url),
             Self::Stream { stream, .. } => without_query(&stream.url),
+            Self::Push { .. } => "",
         }
     }
 
@@ -98,6 +115,7 @@ impl Connector {
                     ..
                 },
             ) => stream.url != other_stream.url || stream.rows != other_stream.rows,
+            (Self::Push { .. }, Self::Push { .. }) => false,
             _ => true,
         }
     }
@@ -105,7 +123,7 @@ impl Connector {
     /// Whether reading it takes a secret, which the host keeps apart from the definition.
     pub fn needs_secret(&self) -> bool {
         match self {
-            Self::File { .. } => false,
+            Self::File { .. } | Self::Push { .. } => false,
             Self::Rest { request, .. } => request.auth.needs_secret(),
             Self::Stream { stream, .. } => stream.auth.needs_secret(),
         }
@@ -114,7 +132,7 @@ impl Connector {
     /// The server a source's secret is for, where it takes one.
     pub fn secret_origin(&self) -> Option<String> {
         let origin = match self {
-            Self::File { .. } => return None,
+            Self::File { .. } | Self::Push { .. } => return None,
             Self::Rest { request, .. } => request.origin(),
             Self::Stream { stream, .. } => stream.origin(),
         };
@@ -184,11 +202,11 @@ impl Setup {
             watch: source.connector.follows(),
             request: match &source.connector {
                 Connector::Rest { request, .. } => Some(request.clone()),
-                Connector::File { .. } | Connector::Stream { .. } => None,
+                Connector::File { .. } | Connector::Stream { .. } | Connector::Push { .. } => None,
             },
             stream: match &source.connector {
                 Connector::Stream { stream, .. } => Some(stream.clone()),
-                Connector::File { .. } | Connector::Rest { .. } => None,
+                Connector::File { .. } | Connector::Rest { .. } | Connector::Push { .. } => None,
             },
             mapping: source.mapping.clone(),
             aliases: source.aliases.clone(),

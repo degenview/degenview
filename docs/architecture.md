@@ -17,6 +17,8 @@ architecture index; use the topic documents for detail.
 | `pine/` | Pure Pine compiler, interpreter, strategy broker, debugger, profiler, and outputs |
 | `pine_studio/` | Script library, editor, preview, assistant, debugger and profiler panels |
 | `mcp/`, `host/mcp/` | Local MCP transport and app-thread bridge |
+| `ingest/` | The push API: local programs send their own data series ([push-api.md](push-api.md)) |
+| `http_server/` | Connection limits and token buckets the two local servers share |
 | `bin/` | The login-item alert agent (`degenview-alert-agent`) |
 
 ## The market crates

@@ -17,7 +17,7 @@ use degenview_data_core::{ObservationStore, StoreError, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::custom;
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, RwLock};
 #[cfg(test)]
 pub(crate) use supervisor::Supervisor;
 pub use supervisor::{Gaps, supervisor};
@@ -36,6 +36,13 @@ pub fn library() -> Arc<Library> {
         })
     });
     LIBRARY.clone()
+}
+
+/// Read-locked by whoever writes observations on a request from outside while it does, so that a
+/// series is not removed from under it: [`catalog::Changed::activate`] waits for them.
+pub fn push_writes() -> &'static RwLock<()> {
+    static WRITES: RwLock<()> = RwLock::new(());
+    &WRITES
 }
 
 /// Takes `definitions` as the series there are, here and in what the app asks about a market

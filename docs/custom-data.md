@@ -191,6 +191,24 @@ every 250 ms at most, so a slow disk slows the reading instead of filling memory
 
 The alert service connects to a stream that feeds an enabled alert, as it asks a web API.
 
+## Push
+
+Programs on this computer send data to DegenView: the requests, answers, errors and examples are in
+[push-api.md](push-api.md).
+
+- `degenview_data::push` decides what a request means, from its method, path and body, against the
+  series there are and an `ObservationStore`. It knows no HTTP library, no clock and no token.
+- `src/ingest/` serves it on `127.0.0.1` while a push source is enabled (`ingest::follow`, each
+  app frame), checks the token, Host, Origin, size and rate, and registers series through
+  `service::custom::catalog` on its own threads. `src/http_server/` is the connection serving it
+  shares with MCP.
+- A `Connector::Push` source keeps the SHA-256 of its token and two permissions. It has no mapping
+  and may have no series yet.
+- `service::custom::push_writes` is read-locked while a request writes; a catalog change waits, so
+  a removed series is not written to again.
+- Not served: while the app is closed (the alert service listens for nothing), and from other
+  computers.
+
 ## Live updates
 
 Every write goes through `service::custom::changes`, which counts per series any change and, apart,
@@ -260,6 +278,9 @@ A file with a column naming its series becomes one symbol per name found in the 
 
 Adding a web API takes the same steps with a request in place of the file: the address, the sign-in
 and "Test request", which sends it once. Continue is offered only for the request as tested.
+
+A push source has a sheet of its own: a name, the port and what programs may do. Its token and the
+commands to send with it are shown once.
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its

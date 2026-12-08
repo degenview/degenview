@@ -97,6 +97,12 @@ pub struct Mapping {
 }
 
 impl Mapping {
+    /// The mapping of a source that reads nothing: what a push source is sent is already in the
+    /// shape of its series.
+    pub fn unused() -> Self {
+        Self::new(String::new(), ValueColumns::Values { fields: Vec::new() })
+    }
+
     /// A mapping of `values` with the time in `time`, and nothing else said.
     pub fn new(time: impl Into<String>, values: ValueColumns) -> Self {
         Self {

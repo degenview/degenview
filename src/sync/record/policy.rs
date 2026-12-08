@@ -349,6 +349,8 @@ mod tests {
             "mcp.settings",
             "mcp.permissions",
             "mcp.seal",
+            // The port programs on this computer send data to.
+            "data.pushPort",
             "alert.health",
             "alert.revision",
             "alert.processedCommandIDs",

@@ -795,6 +795,10 @@ msgid "A replay started, so the live order was closed unsent."
 msgstr ""
 "Запущено воспроизведение, поэтому реальный ордер был закрыт без отправки."
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "A request was refused {when}: {error}"
+msgstr "Запрос отклонён {when}: {error}"
+
 #: src/model/portfolio/csv.rs
 msgid "A row is too long or has too many columns. Is a quote left open?"
 msgstr "Строка слишком длинная или в ней слишком много столбцов. Не осталась ли незакрытая кавычка?"
@@ -1088,10 +1092,6 @@ msgstr "Добавить сделку"
 msgid "Add Webhook"
 msgstr "Добавить вебхук"
 
-#: src/ui/settings/data_sources/mod.rs
-msgid "Add a CSV or JSON file, a web API or a stream, and chart it like any market."
-msgstr "Добавьте файл CSV или JSON, веб-API или поток и стройте график, как для любого рынка."
-
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Add a Pine script that calls the log functions and its messages appear here."
@@ -1116,6 +1116,10 @@ msgid "Add a data source"
 msgstr "Добавить источник данных"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Add a file, a web API, a stream or data your own programs send, and chart it like any market."
+msgstr "Добавьте файл, веб-API, поток или данные, которые шлют ваши программы, и смотрите их на графике как любой рынок."
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr "Добавить файл…"
 
@@ -1127,6 +1131,18 @@ msgstr "Добавить заголовок"
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
 msgstr "Добавить заметку (необязательно)"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Add a push source"
+msgstr "Добавить push-источник"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a push source…"
+msgstr "Добавить push-источник…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a source"
+msgstr "Добавить источник"
 
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
@@ -4548,6 +4564,10 @@ msgstr "Копировать сведения о сборке"
 msgid "Copy code"
 msgstr "Копировать код"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy commands"
+msgstr "Копировать команды"
+
 #: src/ui/kit/error_notice.rs
 msgid "Copy details"
 msgstr "Копировать подробности"
@@ -4601,9 +4621,17 @@ msgid ""
 msgstr ""
 "Скопируйте имя ключа и приватный ключ (показывается один раз) в поля ниже."
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy the token now. DegenView does not keep it and cannot show it again."
+msgstr "Скопируйте токен сейчас. DegenView не хранит его и не сможет показать снова."
+
 #: src/ui/settings/about.rs
 msgid "Copy the version and build date for a bug report"
 msgstr "Скопировать версию и дату сборки для отчёта об ошибке"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy token"
+msgstr "Копировать токен"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Copy with time"
@@ -8705,6 +8733,10 @@ msgstr ""
 "не затронуты."
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols, everything received and its token are removed. Charts, scripts and alerts that use them stop getting data."
+msgstr "Удаляются его символы, всё полученное и токен. Графики, скрипты и оповещения, которые их используют, перестанут получать данные."
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
 msgstr "Удаляются его символы, всё полученное и сохранённый ключ. Графики, скрипты и оповещения, использующие их, перестанут получать данные."
 
@@ -9471,6 +9503,10 @@ msgstr "Ликвидации"
 msgid "Liquidity"
 msgstr "Ликвидность"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Listening"
+msgstr "Ожидает данные"
+
 #: src/model/watchlist/quote.rs src/ui/alert/editor.rs
 #: src/ui/chart/card/crosshair.rs src/ui/replay/bar.rs
 msgid "Live"
@@ -9818,6 +9854,10 @@ msgstr "Создать копию…"
 msgid "Make a copy"
 msgstr "Сделать копию"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Make a new token for {name}?"
+msgstr "Создать новый токен для «{name}»?"
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Make this the default {tool}"
 msgstr "Сделать этим {tool} по умолчанию"
@@ -10002,6 +10042,14 @@ msgstr "Развернуть панель"
 #: src/ui/settings/mcp/permissions_sheet.rs src/ui/settings/mcp/security.rs
 msgid "Maximum permissions"
 msgstr "Максимальные права"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May add and describe symbols"
+msgstr "Может добавлять и описывать символы"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May remove symbols and history"
+msgstr "Может удалять символы и историю"
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "May use {placeholders}, filled in when asking."
@@ -10376,6 +10424,10 @@ msgstr "Мой график"
 msgid "My Template"
 msgstr "Мой шаблон"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "My program"
+msgstr "Моя программа"
+
 #: src/ui/chart/indicator_picker/sections.rs
 msgid "My scripts"
 msgstr "Мои скрипты"
@@ -10623,6 +10675,14 @@ msgstr "Новый запуск"
 #: src/ui/window/tab_bar/mod.rs src/workspace/mod.rs
 msgid "New tab"
 msgstr "Новая вкладка"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token"
+msgstr "Новый токен"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token…"
+msgstr "Новый токен…"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "New {tool} drawings start with this style"
@@ -11106,6 +11166,10 @@ msgstr "На этом графике нет скриптов"
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
 msgstr "Скриптов пока нет"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "No symbols yet: your program adds them."
+msgstr "Символов пока нет: их добавит ваша программа."
 
 #: src/ui/drawing/sync.rs
 msgid "No sync"
@@ -12757,6 +12821,10 @@ msgstr "Популярные темы"
 msgid "Port"
 msgstr "Порт"
 
+#: src/host/custom/push.rs
+msgid "Port {port} could not be opened: {error}"
+msgstr "Не удалось открыть порт {port}: {error}"
+
 #: src/native_bridge.rs src/ui/chart/symbol_picker/dashboards.rs
 #: src/ui/portfolio/tab/mod.rs
 msgid "Portfolio"
@@ -13523,6 +13591,10 @@ msgstr "Только уменьшение"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
 msgstr "Отразить паттерн по вертикали."
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Refused requests"
+msgstr "Отклонённые запросы"
 
 #: src/ui/settings/window.rs
 msgid "Registration failed"
@@ -15210,6 +15282,10 @@ msgstr "Переместить назад"
 #: src/model/chart/context/mod.rs
 msgid "Send behind chart"
 msgstr "Отправить за график"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Send data to DegenView"
+msgstr "Отправка данных в DegenView"
 
 #: src/ui/webhook/editor.rs
 msgid "Send in a custom header…"
@@ -17146,6 +17222,10 @@ msgstr ""
 msgid "The corner the arc is centred on"
 msgstr "Угол, в котором центрирована дуга"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "The current token stops working at once. Programs that use it need the new one."
+msgstr "Текущий токен сразу перестанет действовать. Программам, которые его используют, нужен новый."
+
 #: src/model/portfolio/card.rs
 msgid "The current total as one big number"
 msgstr "Текущий итог одним крупным числом"
@@ -17567,6 +17647,10 @@ msgstr "Изображение пока недоступно"
 #: src/ui/settings/network/mod.rs
 msgid "The port is a number from 1 to 65535."
 msgstr "Порт — это число от 1 до 65535."
+
+#: src/host/custom/push.rs
+msgid "The port is a number from 1024 to 65535."
+msgstr "Порт — число от 1024 до 65535."
 
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
@@ -18450,6 +18534,10 @@ msgstr ""
 msgid "This source reports no volume"
 msgstr "Этот источник не передаёт данные об объёме"
 
+#: src/host/custom/push.rs
+msgid "This source was removed."
+msgstr "Этот источник удалён."
+
 #: src/model/paper/mod.rs
 msgid "This symbol is not supported by Paper Trading."
 msgstr "Этот символ не поддерживается бумажной торговлей."
@@ -18593,6 +18681,10 @@ msgstr "Малые"
 #: src/ui/mcp/activity.rs
 msgid "To"
 msgstr "До"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "To add a symbol and send it a value:"
+msgstr "Добавить символ и отправить ему значение:"
 
 #: src/workspace/chart/snapshot/mod.rs
 msgid "To share this chart, DegenView uploads its image to {destination}."
@@ -20381,6 +20473,10 @@ msgstr "Ваши данные появятся здесь как CUSTOM:NAME, к
 msgid "Your own data series cannot be traded, so paper trading skips them."
 msgstr "Свои ряды данных нельзя торговать, поэтому бумажная торговля их пропускает."
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Your own programs send data to DegenView while it is open. Only programs on this computer can reach it, and only with the source's token."
+msgstr "Ваши программы отправляют данные в DegenView, пока он открыт. Подключиться могут только программы на этом компьютере и только с токеном источника."
+
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"
 msgstr "Краткий обзор вашего портфеля"
@@ -20849,6 +20945,10 @@ msgstr "количество {value}"
 #: src/ui/settings/data_sources/mod.rs
 msgid "read {when}"
 msgstr "прочитано {when}"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "received {when}"
+msgstr "получено {when}"
 
 #: src/service/net/http.rs
 msgid "response exceeds {limit} bytes"
@@ -24389,6 +24489,10 @@ msgid "Everything received is removed and asked for again. What the server no lo
 msgstr "Всё полученное удаляется и запрашивается заново. То, что сервер больше не отдаёт, будет потеряно."
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed. It comes back only if your program sends it again."
+msgstr "Всё полученное удаляется. Оно вернётся, только если ваша программа отправит его снова."
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Everything received is removed. What the server no longer gives is lost."
 msgstr "Всё полученное удаляется. То, что сервер больше не отдаёт, будет потеряно."
 
@@ -24801,6 +24905,10 @@ msgstr "Полугодовые"
 #: src/ui/fundamentals/labels.rs
 msgid "Share repurchases"
 msgstr "Выкуп акций"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Shared by all push sources."
+msgstr "Общий для всех push-источников."
 
 #: src/ui/fundamentals/labels.rs
 msgid "Shareholders' equity"

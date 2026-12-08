@@ -102,6 +102,18 @@ impl ObservationStore for Announcing {
         Ok(outcome)
     }
 
+    fn replace(
+        &self,
+        code: &SymbolCode,
+        from_ms: i64,
+        until_ms: i64,
+        batch: &[Observation],
+    ) -> Result<WriteOutcome, StoreError> {
+        let outcome = self.0.replace(code, from_ms, until_ms, batch)?;
+        note(code, true);
+        Ok(outcome)
+    }
+
     fn read(&self, code: &SymbolCode, range: Range) -> Result<Vec<Observation>, StoreError> {
         self.0.read(code, range)
     }

@@ -2,8 +2,9 @@
 
 ## Threads and authorization
 
-- Only `src/mcp/` may use async: one current-thread Tokio runtime on the `mcp-server` thread for
-  rmcp/axum. Keep it egui-free; `host/mcp/mod.rs` bridges stateful workspace access.
+- Only the two local servers may use async: `src/mcp/` (one current-thread Tokio runtime on the
+  `mcp-server` thread, for rmcp/axum) and the [push API](../push-api.md) in `src/ingest/`. Keep MCP
+  egui-free; `host/mcp/mod.rs` bridges stateful workspace access.
 - Tools validate and enqueue `mcp::bridge::Request`; `DegenViewApp::tick_mcp` hands it to its
   domain's `host::mcp::<domain>::run` on the app thread. Tool/HTTP threads never lock
   `TabSlot`/`ChartWorkspace` or write SQLite. A domain gets the parts of the app it reaches (an

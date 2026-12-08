@@ -144,6 +144,23 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
     // What a record is and which tables sync: the store builds on it, so it may not need the store.
     ("sync/record", &["store"]),
     ("mcp", &["app", "ui", "workspace"]),
+    // The push API: the app drives it, and it knows nothing of the screens or of MCP.
+    ("ingest", &["app", "host", "mcp", "ui", "workspace"]),
+    // What the local servers share: it knows nothing of what is served.
+    (
+        "http_server",
+        &[
+            "app",
+            "host",
+            "ingest",
+            "mcp",
+            "service",
+            "store",
+            "sync",
+            "ui",
+            "workspace",
+        ],
+    ),
     ("trading", &["app", "ui", "workspace"]),
     ("host", &["app"]),
     ("ui", &["app"]),
@@ -204,7 +221,9 @@ const EVERY_MODULE: &[&str] = &[
     "format",
     "graphics",
     "host",
+    "http_server",
     "i18n",
+    "ingest",
     "mcp",
     "model",
     "native_bridge",

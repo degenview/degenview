@@ -41,6 +41,38 @@ fn row(name: &str, state: ConnectionState, detail: Option<&str>, rejected: u64) 
         rejected,
         observations: 12_480,
         covers: Some((1_600_000_000_000, 1_709_700_000_000)),
+        push: None,
+    }
+}
+
+fn push_row() -> SourceRow {
+    let mut row = row("My trading bot", ConnectionState::Connected, None, 0);
+    row.source.connector = Connector::Push {
+        token_sha256: String::new(),
+        register: true,
+        delete: false,
+    };
+    row.push = Some(PushRow {
+        port: 8766,
+        refused: Some((
+            1_100_000,
+            "nothing was stored: some observations are not valid (observation 0: time is missing)"
+                .to_owned(),
+        )),
+    });
+    row
+}
+
+/// The sheet that shows a token just made.
+fn token_sheet() -> PushSheet {
+    PushSheet {
+        name: "My trading bot".to_owned(),
+        port: "8766".to_owned(),
+        token: Some(crate::model::custom::Secret(format!(
+            "dvpush_{}",
+            "0123456789abcdef".repeat(4)
+        ))),
+        ..PushSheet::default()
     }
 }
 
@@ -179,6 +211,7 @@ fn detail_input() -> Input {
         detail: Some(DetailInput {
             gaps: None,
             history: false,
+            refused_requests: Vec::new(),
             name: "fund-nav.csv".to_owned(),
             codes: vec!["MY_FUND".to_owned(), "MY_BENCHMARK".to_owned()],
             count: 5,
@@ -240,6 +273,26 @@ fn views() -> Vec<(&'static str, State, Input)> {
         (
             "request-advanced",
             state(Some(web_sheet(true))),
+            input(Vec::new()),
+        ),
+        ("push-list", state(None), input(vec![push_row()])),
+        (
+            "push-form",
+            State {
+                push: Some(PushSheet {
+                    port: "8766".to_owned(),
+                    ..PushSheet::default()
+                }),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
+            "push-token",
+            State {
+                push: Some(token_sheet()),
+                ..State::default()
+            },
             input(Vec::new()),
         ),
     ]

@@ -95,6 +95,31 @@ fn recount(transaction: &Transaction<'_>, series: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Removes what describes `[from_ms, until_ms)`, and says how many observations and the earliest
+/// availability among them.
+fn remove(
+    transaction: &Transaction<'_>,
+    series: i64,
+    from_ms: i64,
+    until_ms: i64,
+) -> rusqlite::Result<(usize, Option<i64>)> {
+    let earliest: Option<i64> = transaction.query_row(
+        "SELECT MIN(available_ms) FROM observation
+         WHERE series = ?1 AND event_ms >= ?2 AND event_ms < ?3",
+        params![series, from_ms, until_ms],
+        |row| row.get(0),
+    )?;
+    if earliest.is_none() {
+        return Ok((0, None));
+    }
+    let removed = transaction.execute(
+        "DELETE FROM observation WHERE series = ?1 AND event_ms >= ?2 AND event_ms < ?3",
+        params![series, from_ms, until_ms],
+    )?;
+    recount(transaction, series)?;
+    Ok((removed, earliest))
+}
+
 impl SqliteStore {
     /// Opens, and creates if need be, the file at `path`. A file written by a newer build, in a
     /// layout this one does not know, is left as it is and refused.
@@ -116,9 +141,11 @@ impl SqliteStore {
             .map_err(failed)
     }
 
+    /// Stores `batch`, after removing what describes `instead_of` where that is given.
     fn write_batch(
         &self,
         code: &SymbolCode,
+        instead_of: Option<(i64, i64)>,
         batch: &[Observation],
     ) -> rusqlite::Result<WriteOutcome> {
         let mut writer = locked(&self.writer);
@@ -133,6 +160,10 @@ impl SqliteStore {
         let mut outcome = WriteOutcome {
             revision: series.revision,
             ..WriteOutcome::default()
+        };
+        let removed = match instead_of {
+            Some((from_ms, until_ms)) => remove(&transaction, series.id, from_ms, until_ms)?.1,
+            None => None,
         };
         // The earliest availability touched, and the span and arrival of what was added.
         let mut earliest: Option<i64> = None;
@@ -193,7 +224,7 @@ impl SqliteStore {
                 ingested = ingested.max(observation.ingested_ms);
             }
         }
-        if let Some(from_ms) = earliest {
+        if earliest.is_some() {
             if let Some((first, last)) = added {
                 transaction.execute(
                     "UPDATE series SET
@@ -209,6 +240,8 @@ impl SqliteStore {
                  WHERE id = ?1",
                 params![series.id, ingested],
             )?;
+        }
+        if let Some(from_ms) = [removed, earliest].into_iter().flatten().min() {
             outcome.revision = revise(&transaction, &series, from_ms)?;
         }
         transaction.commit()?;
@@ -265,20 +298,9 @@ impl SqliteStore {
         let Some(series) = series_of(&transaction, code)? else {
             return Ok(0);
         };
-        let earliest: Option<i64> = transaction.query_row(
-            "SELECT MIN(available_ms) FROM observation
-             WHERE series = ?1 AND event_ms >= ?2 AND event_ms < ?3",
-            params![series.id, from_ms, until_ms],
-            |row| row.get(0),
-        )?;
-        let Some(earliest) = earliest else {
+        let (removed, Some(earliest)) = remove(&transaction, series.id, from_ms, until_ms)? else {
             return Ok(0);
         };
-        let removed = transaction.execute(
-            "DELETE FROM observation WHERE series = ?1 AND event_ms >= ?2 AND event_ms < ?3",
-            params![series.id, from_ms, until_ms],
-        )?;
-        recount(&transaction, series.id)?;
         revise(&transaction, &series, earliest)?;
         transaction.commit()?;
         Ok(removed)
@@ -367,7 +389,18 @@ impl SqliteStore {
 
 impl ObservationStore for SqliteStore {
     fn write(&self, code: &SymbolCode, batch: &[Observation]) -> Result<WriteOutcome, StoreError> {
-        self.write_batch(code, batch).map_err(failed)
+        self.write_batch(code, None, batch).map_err(failed)
+    }
+
+    fn replace(
+        &self,
+        code: &SymbolCode,
+        from_ms: i64,
+        until_ms: i64,
+        batch: &[Observation],
+    ) -> Result<WriteOutcome, StoreError> {
+        self.write_batch(code, Some((from_ms, until_ms)), batch)
+            .map_err(failed)
     }
 
     fn read(&self, code: &SymbolCode, range: Range) -> Result<Vec<Observation>, StoreError> {

@@ -81,6 +81,7 @@ impl Drop for Worker {
 
 #[derive(Default)]
 pub struct Supervisor {
+    sources: Mutex<Arc<[SourceDefinition]>>,
     workers: Mutex<HashMap<String, Worker>>,
     standings: Standings,
 }
@@ -96,6 +97,7 @@ impl Supervisor {
     /// A stopped one writes nothing after this returns.
     pub fn apply(&self, sources: &[SourceDefinition], series: &[SymbolDefinition]) {
         let mut workers = lock(&self.workers);
+        *lock(&self.sources) = sources.into();
         workers.retain(|id, worker| {
             sources.iter().any(|source| {
                 source.enabled
@@ -127,6 +129,11 @@ impl Supervisor {
                 }
             }
         }
+    }
+
+    /// The sources [`Self::apply`] was last given.
+    pub fn sources(&self) -> Arc<[SourceDefinition]> {
+        lock(&self.sources).clone()
     }
 
     /// Ends the source's thread, which writes nothing after this returns; [`Self::apply`] starts
@@ -210,6 +217,7 @@ impl Reader {
             Connector::File { path, watch, .. } => self.follow_file(Path::new(path), *watch, asked),
             Connector::Rest { request, .. } => self.follow_web(request, asked),
             Connector::Stream { stream, .. } => self.follow_stream(stream, asked),
+            Connector::Push { .. } => self.follow_push(asked),
         }
     }
 
@@ -384,6 +392,18 @@ impl Reader {
             status.state = state;
             status.detail = Some(detail);
         });
+    }
+
+    /// What is pushed arrives through the push API; there is nothing to read, only what a series
+    /// no longer keeps to remove.
+    fn follow_push(&self, asked: &Receiver<()>) {
+        loop {
+            self.trim();
+            match asked.recv_timeout(TRIM_EVERY) {
+                Ok(()) | Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        }
     }
 
     fn follow_file(&self, path: &Path, watch: bool, asked: &Receiver<()>) {

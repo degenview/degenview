@@ -26,6 +26,48 @@ impl Series {
         let revision = self.revision() + 1;
         self.changes.push(Change { revision, from_ms });
     }
+
+    /// Stores `batch`, and says what that did and the earliest availability it touched.
+    fn put(&mut self, batch: &[Observation]) -> (WriteOutcome, Option<i64>) {
+        let mut outcome = WriteOutcome::default();
+        let mut earliest: Option<i64> = None;
+        for observation in batch {
+            let identity = (
+                observation.available_ms,
+                observation.event_ms,
+                observation.key.clone(),
+            );
+            match self.observations.get(&identity) {
+                Some(held) if held.values == observation.values => {
+                    outcome.unchanged += 1;
+                    continue;
+                }
+                Some(_) => outcome.replaced += 1,
+                None => outcome.inserted += 1,
+            }
+            earliest = Some(earliest.map_or(observation.available_ms, |ms| {
+                ms.min(observation.available_ms)
+            }));
+            self.observations.insert(identity, observation.clone());
+        }
+        (outcome, earliest)
+    }
+
+    /// Removes what describes `[from_ms, until_ms)`, and says how many and the earliest
+    /// availability among them.
+    fn remove(&mut self, from_ms: i64, until_ms: i64) -> (usize, Option<i64>) {
+        let doomed: Vec<Identity> = self
+            .observations
+            .keys()
+            .filter(|(_, event, _)| (from_ms..until_ms).contains(event))
+            .cloned()
+            .collect();
+        for identity in &doomed {
+            self.observations.remove(identity);
+        }
+        let earliest = doomed.iter().map(|(available, _, _)| *available).min();
+        (doomed.len(), earliest)
+    }
 }
 
 #[derive(Default)]
@@ -47,28 +89,26 @@ impl ObservationStore for MemoryStore {
     fn write(&self, code: &SymbolCode, batch: &[Observation]) -> Result<WriteOutcome, StoreError> {
         let mut all = self.series();
         let series = all.entry(code.clone()).or_default();
-        let mut outcome = WriteOutcome::default();
-        let mut earliest: Option<i64> = None;
-        for observation in batch {
-            let identity = (
-                observation.available_ms,
-                observation.event_ms,
-                observation.key.clone(),
-            );
-            match series.observations.get(&identity) {
-                Some(held) if held.values == observation.values => {
-                    outcome.unchanged += 1;
-                    continue;
-                }
-                Some(_) => outcome.replaced += 1,
-                None => outcome.inserted += 1,
-            }
-            earliest = Some(earliest.map_or(observation.available_ms, |ms| {
-                ms.min(observation.available_ms)
-            }));
-            series.observations.insert(identity, observation.clone());
-        }
+        let (mut outcome, earliest) = series.put(batch);
         if let Some(from_ms) = earliest {
+            series.changed(from_ms);
+        }
+        outcome.revision = series.revision();
+        Ok(outcome)
+    }
+
+    fn replace(
+        &self,
+        code: &SymbolCode,
+        from_ms: i64,
+        until_ms: i64,
+        batch: &[Observation],
+    ) -> Result<WriteOutcome, StoreError> {
+        let mut all = self.series();
+        let series = all.entry(code.clone()).or_default();
+        let (_, removed) = series.remove(from_ms, until_ms);
+        let (mut outcome, written) = series.put(batch);
+        if let Some(from_ms) = [removed, written].into_iter().flatten().min() {
             series.changed(from_ms);
         }
         outcome.revision = series.revision();
@@ -98,19 +138,11 @@ impl ObservationStore for MemoryStore {
         let Some(series) = all.get_mut(code) else {
             return Ok(0);
         };
-        let doomed: Vec<Identity> = series
-            .observations
-            .keys()
-            .filter(|(_, event, _)| (from_ms..until_ms).contains(event))
-            .cloned()
-            .collect();
-        for identity in &doomed {
-            series.observations.remove(identity);
-        }
-        if let Some(earliest) = doomed.iter().map(|(available, _, _)| *available).min() {
+        let (removed, earliest) = series.remove(from_ms, until_ms);
+        if let Some(earliest) = earliest {
             series.changed(earliest);
         }
-        Ok(doomed.len())
+        Ok(removed)
     }
 
     fn clear(&self, code: &SymbolCode) -> Result<(), StoreError> {

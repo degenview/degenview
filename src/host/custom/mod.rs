@@ -2,6 +2,7 @@
 //! thread of its own, adding, changing and removing sources, and reading what each is doing.
 
 mod detail;
+mod push;
 
 use crate::i18n::tr;
 use crate::model::custom::{Asked, Draft, Reuse, Secret, WebForm};
@@ -197,6 +198,19 @@ impl DataSourcesHost {
                 }
                 Ok(())
             }
+            Action::AddPush => {
+                state.push = Some(push::blank(store));
+                Ok(())
+            }
+            Action::EditPush(id) => {
+                state.push = push::of(store, &id);
+                Ok(())
+            }
+            Action::SavePush(sheet) => {
+                state.push = push::save(store, *sheet);
+                Ok(())
+            }
+            Action::NewToken(id) => push::new_token(store, &id).map(|sheet| state.push = sheet),
             Action::SetEnabled { id, enabled } => set_enabled(store, &id, enabled),
             Action::ReadNow(id) => {
                 supervisor().read_now(&id);
@@ -214,6 +228,8 @@ impl DataSourcesHost {
             )));
         }
         ctx.request_repaint();
+        // The app's own frame starts and stops listening for push sources.
+        ctx.request_repaint_of(egui::ViewportId::ROOT);
     }
 
     /// Opens the sheet on a source's own setup: to change it, or to start another from it.
@@ -240,12 +256,15 @@ impl DataSourcesHost {
             Connector::Stream { stream, .. } => {
                 Sheet::reusing_web(from, WebForm::of_stream(stream))
             }
+            // Has a sheet of its own, and no setup to start another from.
+            Connector::Push { .. } => return,
         };
         state.sheet = Some(sheet);
         self.looking = None;
         match connector {
             Connector::File { path, .. } => self.look(ctx, state, Some(PathBuf::from(path))),
             Connector::Rest { .. } | Connector::Stream { .. } => self.test(ctx, state),
+            Connector::Push { .. } => {}
         }
     }
 
@@ -603,6 +622,7 @@ fn save(store: &Store, draft: &Draft, from: Option<&From>, secret: &Secret) -> R
                 Connector::File { .. } => "file",
                 Connector::Rest { .. } => "web",
                 Connector::Stream { .. } => "stream",
+                Connector::Push { .. } => "push",
             };
             let random = getrandom::u64().map_err(|error| error.to_string())?;
             format!("{kind}-{random:x}")
@@ -680,21 +700,25 @@ fn rows(store: &Store) -> Vec<SourceRow> {
                 .filter(|series| series.source == source.id)
                 .cloned()
                 .collect();
-            let standing = supervisor().standing(&source.id);
+            let mut standing = supervisor().standing(&source.id);
             let mut count = 0;
+            let mut received = None;
             let mut covers: Option<(i64, i64)> = None;
             for coverage in series
                 .iter()
                 .filter_map(|series| observations.as_ref()?.coverage(&series.code).ok()?)
             {
                 count += coverage.count;
+                received = received.max(Some(coverage.last_ingested_ms));
                 let (first, last) = (coverage.first_event_ms, coverage.last_event_ms);
                 covers = Some(match covers {
                     Some((from, until)) => (from.min(first), until.max(last)),
                     None => (first, last),
                 });
             }
+            let push = push::row(store, &source, &mut standing.status, received);
             SourceRow {
+                push,
                 source,
                 series,
                 status: standing.status,

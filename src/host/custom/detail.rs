@@ -2,6 +2,7 @@
 //! a thread of its own, and again only when the series or the last reading changed.
 
 use super::{finished, on_thread};
+use crate::ingest;
 use crate::service::custom::import::{self, Imported};
 use crate::service::custom::{Gaps, library, supervisor};
 use crate::ui::settings::data_sources::{DetailInput, DetailView, LISTED, SourceRow};
@@ -27,6 +28,8 @@ struct Key {
     revision: u64,
     last_import: Option<Imported>,
     gaps: Option<Gaps>,
+    /// Requests a push source has had refused.
+    refused_requests: u64,
 }
 
 #[derive(Default)]
@@ -58,11 +61,12 @@ impl Loader {
             revision: observations.revision(&definition.code).unwrap_or(0),
             last_import: standing.last_import,
             gaps: standing.gaps,
+            refused_requests: ingest::tally(&view.id).refused,
         };
         if self.loading.is_none() && self.loaded.as_ref().is_none_or(|(held, _)| *held != key) {
             let file = match &row.source.connector {
                 Connector::File { path, .. } => Some(PathBuf::from(path)),
-                Connector::Rest { .. } | Connector::Stream { .. } => None,
+                Connector::Rest { .. } | Connector::Stream { .. } | Connector::Push { .. } => None,
             };
             let request = Request {
                 key,
@@ -143,6 +147,12 @@ impl Request {
             web: self.file.is_none(),
             gaps: self.key.gaps.map(|gaps| (gaps.count, gaps.last_ms)),
             history: self.history,
+            refused_requests: ingest::tally(&self.key.view.id)
+                .recent
+                .iter()
+                .rev()
+                .map(|refusal| (refusal.at_ms, refusal.message.clone()))
+                .collect(),
             start: match &self.file {
                 Some(path) => file_start(path),
                 None => self

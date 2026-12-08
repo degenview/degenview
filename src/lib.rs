@@ -7,7 +7,9 @@ mod crash_report;
 mod format;
 mod graphics;
 mod host;
+mod http_server;
 mod i18n;
+mod ingest;
 #[cfg(test)]
 mod layout_tests;
 mod mcp;
