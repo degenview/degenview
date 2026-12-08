@@ -58,7 +58,7 @@ impl KlineSecurityDataProvider {
     /// or fetched. A ticker construction is applied to the whole of it.
     fn serve(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
         let (plain, _) = ticker::split(&key.symbol);
-        if resolve_symbol(plain).is_some_and(|(source, _)| source == DataSource::Custom) {
+        if resolve_symbol(plain).is_some_and(|market| market.source() == DataSource::Custom) {
             self.hold.note_own_data();
         }
         let settle_ms = settle_ms_of(&key.symbol);
