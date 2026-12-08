@@ -11,7 +11,9 @@ use super::Store;
 use super::chart::template::default_look::DefaultTemplate;
 use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::drawings::favorites::{BarPrefs, Favorite};
+use crate::model::indicators::catalog::EntryKey;
 use crate::model::webhook::WebhookEndpoint;
+use crate::store::drawing_template::DrawingPrefs;
 use degenview_market_core::Timeframe;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -107,13 +109,19 @@ pub(crate) struct FrameCaches {
     pinned_timeframes: ChangeCached<Vec<Timeframe>>,
     /// The favorite timeframes, which every chart toolbar and Pine Studio bar shows as buttons.
     favorite_timeframes: ChangeCached<Vec<Timeframe>>,
+    /// The starred built-in and bundled indicators, which an open indicator picker shows.
+    indicator_favorites: ChangeCached<Vec<EntryKey>>,
     /// The starred drawing tools and cursors, which every flyout row, the cursor menu and the
     /// favorites bar show.
     drawing_favorites: ChangeCached<Vec<Favorite>>,
+    /// The drawing strip's options, which every tab follows.
+    drawing_prefs: ChangeCached<DrawingPrefs>,
     /// The favorites bar's place and hidden flag.
     favorites_bar: ChangeCached<BarPrefs>,
     /// The template new charts start from, which every added chart and the template manager read.
     default_chart_template: ChangeCached<DefaultTemplate>,
+    /// Whether the blank tab's animation is paused, which that page reads every frame.
+    new_tab_animation_paused: ChangeCached<bool>,
 }
 
 impl Store {
@@ -128,6 +136,13 @@ impl Store {
             .query_row("PRAGMA data_version", [], |row| row.get::<_, i64>(0))
             .ok()?;
         Some((self.connection.total_changes(), version))
+    }
+
+    /// `drawing_prefs`, read again only after a write.
+    pub fn drawing_prefs_cached(&self) -> Arc<DrawingPrefs> {
+        self.frame_caches
+            .drawing_prefs
+            .get(self.change_stamp(), || self.drawing_prefs())
     }
 
     /// `pine_subscriptions`, read again only after a write. For drawing; an edit that is written
@@ -166,6 +181,13 @@ impl Store {
             .get(self.change_stamp(), || self.favorite_timeframes())
     }
 
+    /// `indicator_favorites`, read again only after a write.
+    pub fn indicator_favorites_cached(&self) -> Arc<Vec<EntryKey>> {
+        self.frame_caches
+            .indicator_favorites
+            .get(self.change_stamp(), || self.indicator_favorites())
+    }
+
     /// `drawing_favorites`, read again only after a write.
     pub fn drawing_favorites_cached(&self) -> Arc<Vec<Favorite>> {
         self.frame_caches
@@ -185,6 +207,13 @@ impl Store {
         self.frame_caches
             .default_chart_template
             .get(self.change_stamp(), || self.default_chart_template())
+    }
+
+    /// The saved half of `new_tab_animation_paused`, read again only after a write.
+    pub(super) fn cached_new_tab_animation_paused(&self, read: impl FnOnce() -> bool) -> Arc<bool> {
+        self.frame_caches
+            .new_tab_animation_paused
+            .get(self.change_stamp(), read)
     }
 
     /// How many of `event_id`'s webhook deliveries arrived, of how many were attempted; `None`

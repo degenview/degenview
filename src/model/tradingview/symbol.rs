@@ -4,7 +4,7 @@
 
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
-use degenview_market_core::market::grammar::{self, binance::split_market};
+use degenview_market_core::market::grammar;
 use degenview_market_core::market::venue;
 use std::fmt;
 
@@ -53,8 +53,9 @@ impl TvSymbol {
         venue::source_for_prefix(self.exchange())
     }
 
-    /// A perpetual or a dated future. The only ones a provider here lists are Binance's USDⓈ-M
-    /// perpetuals, which [`native_name`] names.
+    /// A perpetual or a dated future. The only ones a provider here lists are Binance's,
+    /// Bybit's and Bitget's perpetuals (and Hyperliquid's, whose names are not matched), which
+    /// [`native_name`] names.
     pub fn is_derivative(&self) -> bool {
         let ticker = self.ticker();
         if ticker.ends_with(".P") || ticker.ends_with("PERP") || ticker.ends_with('!') {
@@ -98,12 +99,18 @@ impl fmt::Display for TvSymbol {
 
 /// The exchanges a pair missing from its own venue is looked for on, in order: the ones that
 /// trade real currencies first for a pair priced in one.
-pub fn substitutes(quote: &str) -> [DataSource; 8] {
-    use DataSource::{Binance, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
+pub fn substitutes(quote: &str) -> [DataSource; 10] {
+    use DataSource::{
+        Binance, Bitget, Bitstamp, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx,
+    };
     if matches!(quote, "USD" | "EUR" | "GBP" | "CHF" | "CAD" | "AUD" | "JPY") {
-        [Coinbase, Kraken, Bitvavo, Binance, Okx, Bybit, Gate, Mexc]
+        [
+            Coinbase, Kraken, Bitstamp, Bitvavo, Binance, Okx, Bybit, Bitget, Gate, Mexc,
+        ]
     } else {
-        [Binance, Coinbase, Okx, Kraken, Bybit, Gate, Mexc, Bitvavo]
+        [
+            Binance, Coinbase, Okx, Kraken, Bybit, Bitget, Gate, Mexc, Bitstamp, Bitvavo,
+        ]
     }
 }
 
@@ -115,9 +122,14 @@ pub fn pair_on(source: DataSource, base: &str, quote: &str) -> Option<String> {
 /// The name `symbol`'s own provider would give the market, when it can be told from the ticker.
 pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     let source = symbol.source()?;
-    // Binance writes its perpetual as TradingView does, `BTCUSDT.P`.
-    if source == DataSource::Binance && split_market(symbol.ticker()).1 == Market::Perpetual {
-        return Some((source, symbol.ticker().to_uppercase()));
+    // Hyperliquid's names are its own (`BTC`, `@107`) and cannot be told from a ticker.
+    if source == DataSource::Hyperliquid {
+        return None;
+    }
+    // Binance, Bybit and Bitget write a perpetual here as TradingView does, `BTCUSDT.P`.
+    let ticker = symbol.ticker().to_uppercase();
+    if grammar::of(source).market(&ticker) == Market::Perpetual {
+        return Some((source, ticker));
     }
     if symbol.is_derivative() {
         return None;
@@ -129,6 +141,15 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
             Some((source, pair_on(source, base, quote)?))
         }
     }
+}
+
+/// The name Yahoo Finance, which needs no key, gives a US stock whose own provider is Alpaca: the
+/// same ticker, with a share class after a hyphen (`BRK.B` is `BRK-B` there).
+pub fn keyless_stock_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
+    if symbol.source() != Some(DataSource::Alpaca) || symbol.is_derivative() {
+        return None;
+    }
+    Some((DataSource::Yahoo, symbol.ticker().replace('.', "-")))
 }
 
 #[cfg(test)]
@@ -152,6 +173,7 @@ mod tests {
             ("BITVAVO:ETHUSDC", DataSource::Bitvavo, "ETH-USDC"),
             ("BINANCE:BTCFDUSD", DataSource::Binance, "BTCFDUSD"),
             ("COINBASE:ENAUSD", DataSource::Coinbase, "ENA-USD"),
+            ("BITSTAMP:ETHUSD", DataSource::Bitstamp, "ETHUSD"),
             ("NASDAQ:AAPL", DataSource::Alpaca, "AAPL"),
         ] {
             assert_eq!(
@@ -159,6 +181,20 @@ mod tests {
                 Some((source, name.to_owned())),
                 "{tv}"
             );
+        }
+    }
+
+    #[test]
+    fn a_us_stock_is_also_named_as_yahoo_writes_it() {
+        for (tv, name) in [("NASDAQ:AAPL", "AAPL"), ("NYSE:BRK.B", "BRK-B")] {
+            assert_eq!(
+                keyless_stock_name(&symbol(tv)),
+                Some((DataSource::Yahoo, name.to_owned())),
+                "{tv}"
+            );
+        }
+        for text in ["BINANCE:BTCUSDT", "XETR:SAP", "CME_MINI:ES1!"] {
+            assert_eq!(keyless_stock_name(&symbol(text)), None, "{text}");
         }
     }
 
@@ -171,23 +207,38 @@ mod tests {
     }
 
     #[test]
-    fn a_binance_perpetual_keeps_its_name_and_is_still_a_derivative() {
-        let perp = symbol("BINANCE:BTCUSDT.P");
-        assert!(perp.is_derivative());
-        assert_eq!(
-            native_name(&perp),
-            Some((DataSource::Binance, "BTCUSDT.P".to_owned()))
-        );
+    fn a_listed_perpetual_keeps_its_name_and_is_still_a_derivative() {
+        for (text, source) in [
+            ("BINANCE:BTCUSDT.P", DataSource::Binance),
+            ("BYBIT:BTCUSDT.P", DataSource::Bybit),
+            ("BITGET:BTCUSDT.P", DataSource::Bitget),
+        ] {
+            let perp = symbol(text);
+            assert!(perp.is_derivative(), "{text}");
+            assert_eq!(native_name(&perp), Some((source, "BTCUSDT.P".to_owned())));
+        }
+    }
+
+    #[test]
+    fn hyperliquids_own_names_are_not_made_from_a_ticker() {
+        for text in ["HYPERLIQUID:BTCUSDC.P", "HYPERLIQUID:HYPEUSDC"] {
+            assert_eq!(
+                symbol(text).source(),
+                Some(DataSource::Hyperliquid),
+                "{text}"
+            );
+            assert_eq!(native_name(&symbol(text)), None, "{text}");
+        }
     }
 
     #[test]
     fn derivatives_and_unserved_venues_are_not_translated() {
-        for text in ["BYBIT:BTCUSDT.P", "CME_MINI:ES1!", "BYBIT:BTCUSDZ2026"] {
+        for text in ["OKX:BTCUSDT.P", "CME_MINI:ES1!", "BYBIT:BTCUSDZ2026"] {
             assert!(symbol(text).is_derivative(), "{text}");
             assert_eq!(native_name(&symbol(text)), None, "{text}");
         }
-        assert_eq!(native_name(&symbol("BITSTAMP:ETHUSD")), None);
-        assert_eq!(symbol("BITSTAMP:ETHUSD").pair(), Some(("ETH", "USD")));
+        assert_eq!(native_name(&symbol("BITFINEX:ETHUSD")), None);
+        assert_eq!(symbol("BITFINEX:ETHUSD").pair(), Some(("ETH", "USD")));
     }
 
     #[test]

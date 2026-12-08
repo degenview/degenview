@@ -160,7 +160,7 @@ pub struct DeleteDrawingsParams {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_list_workspaces",
-        description = "List DegenView chart workspaces (one per tab). Returns each workspace's stable id, title, chart count and timeframe, and which one is active. Use a workspace_id with the other chart tools.",
+        description = "List DegenView chart workspaces (one per tab). Returns each workspace's stable id, title, chart count and focused chart's timeframe (charts may each have their own: see degenview_list_charts), and which one is active. Use a workspace_id with the other chart tools.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -294,7 +294,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_add_chart",
-        description = "Add a chart for a market to an existing chart workspace. The chart uses the workspace's timeframe and is placed by the normal layout rules. If the workspace already charts that market, that chart is returned instead of adding a duplicate.",
+        description = "Add a chart for a market to an existing chart workspace. The chart uses the focused chart's timeframe and is placed by the normal layout rules. If the workspace already charts that market, that chart is returned instead of adding a duplicate.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -391,7 +391,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_list_drawings",
-        description = "List the drawings on a chart, for the market it shows (each market keeps its own set, so changing the chart's symbol changes them), in stacking order: id, tool (trend_line, rectangle, fib_retracement, brush, …), points as ISO time + price, style, label, and whether it is locked, hidden or editable by this server (the tools degenview_add_drawings can draw, when not locked).",
+        description = "List the drawings on a chart, for the market it shows (each market has its own, so changing the chart's symbol changes them), in stacking order: id, tool (trend_line, rectangle, fib_retracement, brush, …), points as ISO time + price, style, label, whether it is locked, hidden or editable by this server (the tools degenview_add_drawings can draw, when not locked), and how far it is synced (`sync`: `no_sync`, `layout` = every chart of the market in this layout, `global` = every chart of the market).",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -427,7 +427,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_add_drawings",
-        description = "Draw on a chart. Tools: trend_line, rectangle, ray, extended_line, arrow and fib_retracement (two points, `a` and `b`); horizontal_line, horizontal_ray, vertical_line, crossline and text (one point, `a`, no `b`; text needs `text`). Each point is a time and a price: copy the time from degenview_get_candles (it snaps to that bar), and give a price or `price_from` (open/high/low/close of the bar at that time, so a line can touch the wicks exactly). A time past the newest bar is allowed, so a line can run into the future; `extend_left` / `extend_right` prolong a trend line or rectangle to the chart edge (the others have their own reach). `fill_color` is for rectangles; `text` labels a rectangle or is the text of a `text` drawing; a style a tool does not have is refused. Other tools (circles, channels, pitchforks, brushes, …) are listed but not drawn. Up to 25 drawings per call, added as one undo step in the app, or none if any is invalid. Drawings are market-anchored: they stay put across timeframes. Returns the new ids and the drawings.",
+        description = "Draw on a chart. Tools: trend_line, rectangle, ray, extended_line, arrow and fib_retracement (two points, `a` and `b`); horizontal_line, horizontal_ray, vertical_line, crossline and text (one point, `a`, no `b`; text needs `text`). Each point is a time and a price: copy the time from degenview_get_candles (it snaps to that bar), and give a price or `price_from` (open/high/low/close of the bar at that time, so a line can touch the wicks exactly). A time past the newest bar is allowed, so a line can run into the future; `extend_left` / `extend_right` prolong a trend line or rectangle to the chart edge (the others have their own reach). `fill_color` is for rectangles; `text` labels a rectangle or is the text of a `text` drawing; a style a tool does not have is refused. Other tools (circles, channels, pitchforks, brushes, …) are listed but not drawn. Up to 25 drawings per call, added as one undo step in the app, or none if any is invalid. Drawings are market-anchored: they stay put across timeframes. They are synced as the user's setting for new drawings says (see `sync` in the result), so they may show on other charts of the market. Returns the new ids and the drawings.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -483,7 +483,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_update_drawing",
-        description = "Change a drawing degenview_add_drawings can draw: move its points (same time/price rules; a one-point drawing has only `a`), restyle it, relabel a rectangle or text, or hide/show it. Only what you give changes. Locked drawings are refused (CONFLICT): unlock them in DegenView first. The change is one undo step in the app.",
+        description = "Change a drawing degenview_add_drawings can draw: move its points (same time/price rules; a one-point drawing has only `a`), restyle it, relabel a rectangle or text, or hide/show it. Only what you give changes. A synced drawing (`sync` is not `no_sync`) changes on every chart that shows it. Locked drawings are refused (CONFLICT): unlock them in DegenView first. The change is one undo step in the app.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -551,7 +551,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_delete_drawings",
-        description = "Remove drawings from a chart (up to 50). All or none: if any id is unknown or locked, nothing is removed. The user can undo the removal in the app. Asks the user to approve it in DegenView first: the first call answers CONFIRMATION_REQUIRED with a confirmation_id and changes nothing; once the user has approved, repeat the exact same call (any change to the arguments is a new question). If the user declines you get CONFIRMATION_DENIED: do not retry it.",
+        description = "Remove drawings from a chart (up to 50). All or none: if any id is unknown or locked, nothing is removed. A synced drawing goes from every chart that shows it. The user can undo the removal in the app. Asks the user to approve it in DegenView first: the first call answers CONFIRMATION_REQUIRED with a confirmation_id and changes nothing; once the user has approved, repeat the exact same call (any change to the arguments is a new question). If the user declines you get CONFIRMATION_DENIED: do not retry it.",
         annotations(
             read_only_hint = false,
             destructive_hint = true,

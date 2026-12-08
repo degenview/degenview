@@ -4,22 +4,20 @@
 use super::hardening::{add_chart_call, cancel_message, head, limits, start_call, wait_for_calls};
 use super::{BOTH, Harness, READ, call, connect_local, error_code, raw_request, rpc};
 use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome};
+use crate::service::work_queue::wait_until;
 use serde_json::json;
 use std::io::Write;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-/// Rows queued so far, oldest first. Waits briefly: the row is written as the call's response
+/// The rows queued, oldest first, once there are `wanted`. A row is written as the call's response
 /// is finished, which can be just after the client has the answer.
 fn rows(harness: &Harness, wanted: usize) -> Vec<McpAuditEntry> {
-    let deadline = Instant::now() + Duration::from_secs(3);
     let mut seen = Vec::new();
-    loop {
+    wait_until("the rows were never queued", || {
         seen.extend(harness.shared.audit().take(0, false));
-        if seen.len() >= wanted || Instant::now() > deadline {
-            return seen;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+        seen.len() >= wanted
+    });
+    seen
 }
 
 #[test]
@@ -65,7 +63,16 @@ fn listing_tools_and_initializing_are_not_calls() {
         "initialize",
         json!({"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}),
     );
-    assert!(rows(&harness, 1).is_empty());
+    // A call after them: once its row is there, theirs would be too.
+    call(
+        &url,
+        "tok",
+        "degenview_list_charts",
+        json!({"workspace_id": "1"}),
+    );
+    let rows = rows(&harness, 1);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0].tool, "degenview_list_charts");
 }
 
 #[test]

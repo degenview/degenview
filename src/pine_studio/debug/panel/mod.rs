@@ -136,7 +136,7 @@ fn draw(
         let cell = RefCell::new(&mut context);
         split::show(
             &mut body_ui,
-            egui::Id::new("script-debug-columns"),
+            egui::Id::unique("script-debug-columns"),
             spec,
             &mut split_state,
             |ui| variables_pane(ui, &mut cell.borrow_mut(), true),
@@ -434,9 +434,8 @@ fn bar_strip(ui: &mut Ui, rect: Rect, bar: &BarContext, label: &str, stopped: bo
 }
 
 fn number(value: f64) -> String {
-    crate::pine::builtins::number_format::format(
+    crate::pine::builtins::number_format::text(
         &crate::pine::runtime::value::RuntimeValue::Float(value),
-        None,
         0.01,
     )
 }
@@ -492,7 +491,7 @@ fn variables_pane(ui: &mut Ui, context: &mut Context<'_>, with_header: bool) {
             ));
         }
         row.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let id = egui::Id::new("script-debug-filter");
+            let id = egui::Id::unique("script-debug-filter");
             flat_filter(
                 ui,
                 id,
@@ -525,7 +524,7 @@ fn variables_pane(ui: &mut Ui, context: &mut Context<'_>, with_header: bool) {
     }
     let stale = !panel.is_paused();
     // The list takes the keyboard once a row is picked: arrows move, Right and Left open and close.
-    let list_id = egui::Id::new("script-debug-variables-list");
+    let list_id = egui::Id::unique("script-debug-variables-list");
     let focused = ui.memory(|memory| memory.has_focus(list_id));
     if focused {
         // The arrows are this list's: egui would otherwise move the focus with them.
@@ -602,7 +601,7 @@ fn variables_pane(ui: &mut Ui, context: &mut Context<'_>, with_header: bool) {
     if let Some(index) = context.state.reveal.take() {
         let top = index as f32 * ROW;
         let height = output.inner_rect.height();
-        let offset = output.state.offset.y;
+        let offset = output.state.clamped_offset().y;
         if top < offset {
             context.state.scroll_to = Some(top);
         } else if top + ROW > offset + height {

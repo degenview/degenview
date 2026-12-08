@@ -216,7 +216,7 @@ pub fn body(
                 (ProxyMode::Off, tr!("Off")),
             ];
             let mut mode = state.draft.mode;
-            kit::segmented(ui, egui::Id::new("network-mode"), &options, &mut mode);
+            kit::segmented(ui, egui::Id::unique("network-mode"), &options, &mut mode);
             if mode != state.draft.mode {
                 state.draft.mode = mode;
                 state.autosave.touch();
@@ -327,7 +327,7 @@ fn manual_server(ui: &mut egui::Ui, state: &mut NetworkState) {
             let mut protocol = state.draft.protocol;
             kit::segmented(
                 ui,
-                egui::Id::new("network-protocol"),
+                egui::Id::unique("network-protocol"),
                 &options,
                 &mut protocol,
             );

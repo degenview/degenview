@@ -107,9 +107,10 @@ pub enum Action {
     ToggleLayout(String),
     ToggleWatchlist(String),
     ToggleScript(String),
+    /// What a layout's charts without a usable interval open on.
+    SetFallback(String, Timeframe),
     /// Take all of a kind, or none of it.
     SelectAll(Group, bool),
-    SetTimeframe(String, Timeframe),
     Match(TvSymbol),
     Skip(TvSymbol),
     Reset(TvSymbol),
@@ -119,7 +120,7 @@ pub enum Action {
 pub fn show(ctx: &egui::Context, view: &View<'_>) -> Vec<Action> {
     // The welcome is a sheet of its own shape.
     if let View::Welcome(found) = view {
-        return welcome::show(ctx, *found, welcome::Occasion::Opened)
+        return welcome::show(ctx, *found)
             .map(|choice| match choice {
                 welcome::Choice::Import => Action::Begin,
                 welcome::Choice::Dismiss => Action::Close,
@@ -128,7 +129,7 @@ pub fn show(ctx: &egui::Context, view: &View<'_>) -> Vec<Action> {
             .collect();
     }
     let mut actions = Vec::new();
-    sheet::show(ctx, Id::new("tradingview-import"), SIZE.x, |ui| {
+    sheet::show(ctx, Id::unique("tradingview-import"), SIZE.x, |ui| {
         body(ui, view, &mut actions);
     });
     if actions.is_empty() && ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
@@ -324,7 +325,7 @@ fn scrolling(ui: &mut Ui, height: f32, id: (&str, u64), add: impl FnOnce(&mut Ui
                     });
             });
         let beyond = Beyond::of(
-            shown.state.offset.y,
+            shown.state.clamped_offset().y,
             shown.content_size.y,
             shown.inner_rect.height(),
         );

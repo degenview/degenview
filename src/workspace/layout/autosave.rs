@@ -97,7 +97,7 @@ impl ChartWorkspace {
     pub fn flush_autosave(&mut self) -> bool {
         self.layout.autosave.due = None;
         let enabled = self.autosave_enabled();
-        if !(self.is_dirty() || (enabled && self.drawings_dirty())) || !enabled {
+        if !enabled || !self.is_dirty() {
             return true;
         }
         if self.save_active(true) {
@@ -119,6 +119,7 @@ mod tests {
         LayoutSnapshot {
             timeframe: Timeframe::HOUR_1,
             configs: vec![crate::model::ChartConfig {
+                timeframe: None,
                 id: 1,
                 symbol: "BTCUSDT".into(),
                 source: DataSource::Binance,
@@ -126,8 +127,10 @@ mod tests {
                 appearance: crate::model::ChartAppearance::default(),
                 card: None,
                 overlays: Default::default(),
+                studies: None,
             }],
             columns: vec![vec![1]],
+            sizes: Vec::new(),
             sync: Default::default(),
         }
     }

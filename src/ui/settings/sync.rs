@@ -184,6 +184,29 @@ pub fn body(ui: &mut egui::Ui, sync: &SyncHost, now_ms: i64) {
 }
 
 fn show(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView, now_ms: i64) {
+    if !setup(ui, sync, view, now_ms) {
+        return;
+    }
+    attention(ui, sync, view);
+    conflicts(ui, sync, view, now_ms);
+    categories(ui, sync, view);
+    ui.add_space(14.0);
+    small(ui, not_synced());
+    ui.add_space(8.0);
+    small(ui, privacy());
+    delete_section(ui, sync, view);
+}
+
+/// Everything it takes to turn sync on, as one piece the Setup Assistant draws too: why it is not
+/// available, or the notice of a finished deletion, the decisions waiting for an answer (the
+/// account to use, how to join the data already in iCloud), the switch, and once on, its status.
+/// Returns whether sync is on, which is when the rest of the page has anything to show.
+pub(in crate::ui) fn setup(
+    ui: &mut egui::Ui,
+    sync: &SyncHost,
+    view: &SyncView,
+    now_ms: i64,
+) -> bool {
     if let Some(reason) = &view.unavailable {
         kit::notice_card(
             ui,
@@ -193,7 +216,7 @@ fn show(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView, now_ms: i64) {
             Some(reason),
             None,
         );
-        return;
+        return false;
     }
     notice(ui, sync, view);
     prompts(ui, sync, view);
@@ -223,17 +246,10 @@ fn show(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView, now_ms: i64) {
             ui,
             tr!("Turning sync off keeps all your data here and removes nothing from iCloud."),
         );
-        return;
+        return false;
     }
     status(ui, sync, view, now_ms);
-    attention(ui, sync, view);
-    conflicts(ui, sync, view, now_ms);
-    categories(ui, sync, view);
-    ui.add_space(14.0);
-    small(ui, not_synced());
-    ui.add_space(8.0);
-    small(ui, privacy());
-    delete_section(ui, sync, view);
+    true
 }
 
 /// A finished thing worth a line, until the user dismisses it. Shown even when sync is off, which
@@ -319,7 +335,7 @@ fn delete_section(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView) {
     if offer == DeleteOffer::Hidden && !view.deleting {
         return;
     }
-    let dialog_id = egui::Id::new("icloud-delete-dialog");
+    let dialog_id = egui::Id::unique("icloud-delete-dialog");
     let mut open: bool = ui.data(|data| data.get_temp(dialog_id)).unwrap_or(false);
     ui.add_space(22.0);
     section(ui, tr!("Delete iCloud data"), None, |ui| {
@@ -427,7 +443,7 @@ enum DialogOutcome {
 /// The confirmation: what goes, what stays, and the word to type, on the shared dialog. Escape, the
 /// close button or a click outside cancels; Return confirms only once the word is typed.
 fn delete_dialog(ctx: &egui::Context) -> Option<DialogOutcome> {
-    let id = egui::Id::new("icloud-delete-dialog-text");
+    let id = egui::Id::unique("icloud-delete-dialog-text");
     let mut typed: String = ctx.data(|data| data.get_temp(id)).unwrap_or_default();
     let mut submitted = false;
     let mut spec = Dialog::new(
@@ -442,7 +458,7 @@ fn delete_dialog(ctx: &egui::Context) -> Option<DialogOutcome> {
     // previous frame, which a keystroke repaints).
     spec.focus_body = true;
     spec.accept_enabled = delete_confirmed(&typed);
-    let shown = dialog::show(ctx, egui::Id::new("icloud-delete-modal"), &spec, |ui| {
+    let shown = dialog::show(ctx, egui::Id::unique("icloud-delete-modal"), &spec, |ui| {
         ui.add_space(16.0);
         egui::Frame::new()
             .fill(kit::primary(0.05))
@@ -481,7 +497,7 @@ fn delete_dialog(ctx: &egui::Context) -> Option<DialogOutcome> {
             theme::text_secondary(),
         ));
         ui.add_space(6.0);
-        let field_id = egui::Id::new("icloud-delete-field");
+        let field_id = egui::Id::unique("icloud-delete-field");
         let focused = ui.memory(|memory| memory.has_focus(field_id));
         let field = kit::field_frame(focused)
             .show(ui, |ui| {

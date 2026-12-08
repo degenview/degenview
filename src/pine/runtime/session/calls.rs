@@ -4,6 +4,7 @@
 use super::{INTERNAL_PREFIX, SavedNames, Session, Step};
 use crate::pine::builtins::array::Bound;
 use crate::pine::compiler::program::InputValue;
+use crate::pine::compiler::registry;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::operators;
 use crate::pine::runtime::types::{RuntimeContext, RuntimeFunction};
@@ -40,8 +41,12 @@ impl Session {
         if let Some(object) = self.constructor_call(name, arguments, range, context)? {
             return Ok(object);
         }
+        // A bare builtin name is the builtin, whatever the script also declares: a call that a
+        // function of that name takes never comes here (`call_overload`).
+        let by_name = !self.builtin_named.contains(name);
         // `area(rect)`: a method called as a function runs the overload that fits its first argument.
-        if self.methods.contains_key(name)
+        if by_name
+            && self.methods.contains_key(name)
             && let Some(first) = arguments.first().filter(|argument| argument.name.is_none())
         {
             let receiver = self.eval(&first.value, context)?;
@@ -52,13 +57,15 @@ impl Session {
             }
         }
         // A function declared several times with different parameter types picks one per call.
-        if let Some(key) = self.scoped_function_key(name, range, context)?
+        if by_name
+            && let Some(key) = self.scoped_function_key(name, range, context)?
             && let Some(candidates) = self.overloads.get(&key).cloned()
         {
             return self.call_overloaded(name, &candidates, arguments, site, range, context);
         }
         // User function (own, or a library's via an import alias).
-        if let Some(function) = self.scoped_function(name, range, context)?
+        if by_name
+            && let Some(function) = self.scoped_function(name, range, context)?
             && self.methods.get(name).is_none_or(|m| m.len() <= 1)
         {
             return self.invoke(function, name, arguments, site, range, context);
@@ -123,7 +130,18 @@ impl Session {
             return self.alert_call(name, arguments, site, range, context);
         }
         if name == "request.security" {
-            return self.security_call(arguments, site, range, context);
+            // Sites are numbered per source: a library's are looked up under the library.
+            let blank = match &context.scope {
+                None => self.program.request_blanks.get(&site),
+                Some(library) => self
+                    .linkage
+                    .request_blanks
+                    .get(library)
+                    .and_then(|blanks| blanks.get(&site)),
+            }
+            .copied();
+            let value = self.security_call(arguments, site, range, context)?;
+            return Ok(value.or_blank(blank.unwrap_or_default()));
         }
         if name == "request.security_lower_tf" {
             return self.security_lower_tf_call(arguments, site, range, context);
@@ -136,44 +154,8 @@ impl Session {
         {
             return self.footprint_function(namespace, member, arguments, range, context);
         }
-        // `levels.push(x)`: the lexer reads `name.member` as one dotted name, so a variable (or
-        // parameter) holding an array, map or matrix reaches here as a call to `levels.push`.
-        if let Some((receiver, member)) = name.rsplit_once('.') {
-            let expression = Expression::Identifier(receiver.to_owned(), range);
-            // A head that names no value leaves the call unknown. A limit or a cancellation reached
-            // while reading it is what stops the script, so that error goes up unchanged.
-            let value = match self.eval(&expression, context) {
-                Ok(value) => Some(value),
-                Err(error)
-                    if matches!(
-                        error.category,
-                        DiagnosticCategory::Resource | DiagnosticCategory::Cancellation
-                    ) =>
-                {
-                    return Err(error);
-                }
-                Err(_) => None,
-            };
-            if let Some(value) = value {
-                // `l.delete()` and `l.set_x1(…)` on a drawing variable that is still `na` do
-                // nothing, as the same calls on a missing id do in Pine; a `get_*` gives `na`.
-                if value == RuntimeValue::Na
-                    && (member == "delete"
-                        || member.starts_with("set_")
-                        || member.starts_with("get_"))
-                    && !self.methods.contains_key(member)
-                {
-                    return Ok(if member.starts_with("get_") {
-                        RuntimeValue::Na
-                    } else {
-                        RuntimeValue::Void
-                    });
-                }
-                if matches!(value, RuntimeValue::Ref(..)) || self.methods.contains_key(member) {
-                    return self
-                        .method_call_on_read(value, member, arguments, site, range, context);
-                }
-            }
+        if let Some(value) = self.receiver_call(name, arguments, site, range, context)? {
+            return Ok(value);
         }
         // Any name still unhandled is genuinely unknown.
         Err(Diagnostic::error(
@@ -188,13 +170,18 @@ impl Session {
     }
 
     /// The value an `input.*` call stands for: the user's override, or the declared default, of
-    /// its input. A call that isn't a plain declaration reads `na`.
+    /// its input. Every call is one (`InputCollector`); only one the collector never saw reads `na`.
     pub(crate) fn input_value(
         &mut self,
         site: usize,
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
+        // The settings are the script's. A library's call sites are numbered from zero like the
+        // script's own, so a call run for a library (its scope is set) finds none of them.
+        if context.scope.is_some() {
+            return Ok(RuntimeValue::Na);
+        }
         let Some(id) = self.input_ids.get(&site) else {
             return Ok(RuntimeValue::Na);
         };
@@ -254,6 +241,58 @@ impl Session {
                 })
             })
             .collect()
+    }
+
+    /// `levels.push(x)`: the lexer reads `name.member` as one dotted name, so a variable (or
+    /// parameter) holding an array, map or matrix reaches here as a call to `levels.push`. `None`
+    /// when the name before the last dot holds nothing the member can be called on.
+    pub(crate) fn receiver_call(
+        &mut self,
+        name: &str,
+        arguments: &[crate::pine::syntax::ast::Argument],
+        site: usize,
+        range: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<Option<RuntimeValue>, Diagnostic> {
+        let Some((receiver, member)) = name.rsplit_once('.') else {
+            return Ok(None);
+        };
+        // Read as an identifier expression is, without building one on every call. A head that names
+        // no value leaves the call unknown. A limit or a cancellation reached while reading it is
+        // what stops the script, so that error goes up unchanged.
+        let read = self
+            .budget()
+            .and_then(|()| self.resolve_identifier(receiver, range, context));
+        let value = match read {
+            Ok(value) => value,
+            Err(error)
+                if matches!(
+                    error.category,
+                    DiagnosticCategory::Resource | DiagnosticCategory::Cancellation
+                ) =>
+            {
+                return Err(error);
+            }
+            Err(_) => return Ok(None),
+        };
+        // `l.delete()` and `l.set_x1(…)` on a drawing variable that is still `na` do nothing, as the
+        // same calls on a missing id do in Pine; a `get_*` gives `na`.
+        if value == RuntimeValue::Na
+            && (member == "delete" || member.starts_with("set_") || member.starts_with("get_"))
+            && !self.methods.contains_key(member)
+        {
+            return Ok(Some(if member.starts_with("get_") {
+                RuntimeValue::Na
+            } else {
+                RuntimeValue::Void
+            }));
+        }
+        if matches!(value, RuntimeValue::Ref(..)) || self.methods.contains_key(member) {
+            return self
+                .method_call_on_read(value, member, arguments, site, range, context)
+                .map(Some);
+        }
+        Ok(None)
     }
 
     /// Binds arguments by parameter name list (positional first, then named, then `na`), the
@@ -327,6 +366,26 @@ impl Session {
         map::call_positional(name, &slots[..count], &mut self.working, range).map(Some)
     }
 
+    /// `array.size` or `array.get` with only positional arguments, as `map_call_positional` runs a
+    /// map call; `receiver` is the array when it is written `a.size()`.
+    #[inline(never)]
+    fn array_read_positional(
+        &mut self,
+        read: array::Read,
+        receiver: Option<&RuntimeValue>,
+        arguments: &[crate::pine::syntax::ast::Argument],
+        range: SourceRange,
+        context: &mut RuntimeContext,
+    ) -> Result<Option<RuntimeValue>, Diagnostic> {
+        let count = read.operands();
+        let Some(slots) = self.positional_operands(receiver, arguments, count, context)? else {
+            return Ok(None);
+        };
+        let [first, second, _] = &slots;
+        read.run(&[Some(first), Some(second)], &self.working, range)
+            .map(Some)
+    }
+
     /// Runs one `array.*`/`map.*`/`matrix.*` call, or `None` when the name is none of them.
     pub(crate) fn collection_call(
         &mut self,
@@ -347,6 +406,12 @@ impl Session {
                 self.mintick,
                 range,
             )?;
+            return Ok(Some(value));
+        }
+        if let Some(read) = name.strip_prefix("array.").and_then(array::Read::of)
+            && let Some(value) =
+                self.array_read_positional(read, None, arguments, range, context)?
+        {
             return Ok(Some(value));
         }
         let parameters = if array::handles(name) {
@@ -425,7 +490,7 @@ impl Session {
         };
         if let Some(namespace) = drawing {
             let full = format!("{namespace}.{member}");
-            if drawings::handles(&full) {
+            if !registry::is_constructor(namespace, member) && drawings::handles(&full) {
                 let mut args = vec![drawings::Arg {
                     name: None,
                     value: value.clone(),
@@ -436,7 +501,6 @@ impl Session {
                     &args,
                     &mut self.working,
                     &context.bar,
-                    self.bar_seconds,
                     &self.drawing_limits,
                     range,
                 );
@@ -471,6 +535,21 @@ impl Session {
                 ));
             }
         };
+        if registry::is_constructor(prefix, member) {
+            return Err(Diagnostic::error(
+                "PINE4007",
+                DiagnosticCategory::Runtime,
+                format!("Unknown or unsupported method '{member}'."),
+                range,
+            ));
+        }
+        if prefix == "array"
+            && let Some(read) = array::Read::of(member)
+            && let Some(result) =
+                self.array_read_positional(read, Some(&value), arguments, range, context)?
+        {
+            return Ok(result);
+        }
         if prefix == "map"
             && let Some(full) = map::qualified(member)
         {
@@ -548,23 +627,23 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<Step, Diagnostic> {
-        // `a.b := x` reaches here as the dotted name `a.b`; `f().b := x` as a member of a call.
-        let (base, name) = match target {
-            Expression::Member { base, name, .. } => (self.eval(base, context)?, name.clone()),
-            Expression::Identifier(path, _) if path.contains('.') => {
-                let (owner, field) = path.rsplit_once('.').unwrap_or_default();
-                let owner = self.resolve_identifier(owner, range, context)?;
-                (owner, field.to_owned())
-            }
-            _ => {
-                return Err(Diagnostic::error(
-                    "PINE4007",
-                    DiagnosticCategory::Runtime,
-                    "Assignment to this target is not yet supported.",
-                    range,
-                ));
-            }
+        // The parser leaves one dotted name here, or reports the line.
+        let path = match target {
+            Expression::Identifier(path, _) => path.rsplit_once('.'),
+            _ => None,
         };
+        let Some((owner, field)) = path else {
+            return Err(Diagnostic::error(
+                "PINE4007",
+                DiagnosticCategory::Runtime,
+                "Assignment to this target is not yet supported.",
+                range,
+            ));
+        };
+        let (base, name) = (
+            self.resolve_identifier(owner, range, context)?,
+            field.to_owned(),
+        );
         let RuntimeValue::Ref(RefKind::Object, id) = base else {
             return Err(Diagnostic::error(
                 "PINE4007",
@@ -583,9 +662,10 @@ impl Session {
             }
         };
         if let Some(object) = self.working.instances.get_mut(&id) {
-            object.fields.insert(name.clone(), assigned);
+            object.fields.insert(name.clone(), assigned.clone());
         }
-        Ok(Step::normal(RuntimeValue::Void))
+        // As a variable's reassignment, the line's value is what it stored.
+        Ok(Step::normal(assigned))
     }
 
     pub(crate) fn site_key(&self, site: usize, context: &RuntimeContext) -> usize {
@@ -719,7 +799,8 @@ impl Session {
             }
         }
         let value = match result {
-            Ok((_, value)) => value,
+            // Before the locals are put back: what they hold says whether a name is a bool.
+            Ok((_, value)) => self.finish_empty(value, function.blank, &function.body),
             Err(error) => {
                 self.restore_saved(saved);
                 return Err(error);

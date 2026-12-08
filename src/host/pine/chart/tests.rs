@@ -1,4 +1,6 @@
 use super::*;
+use crate::host::pine::security_cache::SeriesCache;
+use crate::service::work_queue::wait_until;
 
 fn candle(open: f64, close: f64) -> Kline {
     Kline {
@@ -68,28 +70,25 @@ fn wait_for_plots(
     instances: &[PineInstance],
 ) -> Arc<VisualOutput> {
     let ctx = egui::Context::default();
-    for _ in 0..500 {
+    let mut drawn = None;
+    wait_until("the script never drew", || {
         if let Some((output, ..)) = runs.update(&ctx, chart, instances).pop()
             && !output.plots.is_empty()
         {
-            return output;
+            drawn = Some(output);
         }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("the script never drew");
+        drawn.is_some()
+    });
+    drawn.expect("drawn")
 }
 
 /// Updates until the instance's run has a result.
 fn wait(runs: &mut ChartRuns, chart: &ChartFrame<'_>, instances: &[PineInstance], id: u64) {
     let ctx = egui::Context::default();
-    for _ in 0..500 {
+    wait_until(&format!("instance {id} did not finish"), || {
         runs.update(&ctx, chart, instances);
-        if runs.status(id).is_some() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("instance {id} did not finish");
+        runs.status(id).is_some()
+    });
 }
 
 #[test]
@@ -504,4 +503,53 @@ fn output_stays_on_its_candles_when_others_appear_among_them() {
         .collect();
     let replaced = runs.last_outputs(&instances, &chart.series, &other);
     assert!(replaced[0].0.plots.is_empty());
+}
+
+#[test]
+fn a_run_releases_its_series_when_its_script_or_chart_goes() {
+    let cache = SeriesCache::default();
+    let ctx = egui::Context::default();
+    let bars = hourly(20);
+    let chart = frame(&bars, &symbol());
+    let instances = [PineInstance::new(1, None, "Plain", PLAIN)];
+    let mut runs = ChartRuns::default();
+    let seed = |runs: &ChartRuns| {
+        let held = runs.held_series_for_tests(1).expect("a run");
+        cache.seed(&held, "OKX:ETH-USDT");
+    };
+
+    runs.update(&ctx, &chart, &instances);
+    seed(&runs);
+    assert_eq!(cache.live(), 1);
+    runs.remove(1);
+    // A worker still busy keeps the series until it is done.
+    wait_until("the removed script kept its series", || cache.live() == 0);
+
+    runs.update(&ctx, &chart, &instances);
+    seed(&runs);
+    drop(runs);
+    wait_until("the removed chart kept its series", || cache.live() == 0);
+}
+
+#[test]
+fn a_restarted_run_keeps_the_series_until_it_has_run() {
+    let cache = SeriesCache::default();
+    let ctx = egui::Context::default();
+    let bars = hourly(20);
+    let instances = [PineInstance::new(1, None, "Plain", PLAIN)];
+    let mut runs = ChartRuns::default();
+    runs.update(&ctx, &frame(&bars, &symbol()), &instances);
+    cache.seed(
+        &runs.held_series_for_tests(1).expect("a run"),
+        "OKX:ETH-USDT",
+    );
+
+    // Another timeframe: a new run, which this script asks nothing for.
+    let chart = frame_in(&bars, &symbol(), Timeframe::HOUR_1);
+    runs.update(&ctx, &chart, &instances);
+    assert_eq!(cache.live(), 1, "not released before the new run has asked");
+    wait_until("the replaced run's series was never released", || {
+        runs.update(&ctx, &chart, &instances);
+        cache.live() == 0
+    });
 }

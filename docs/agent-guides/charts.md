@@ -26,15 +26,23 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are the
   the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
   paints the subscript count.
+- The time-axis tag (crosshair, locked time line, point pick, drawings' time lines) is
+  `ui::chart::time_tag` and reads as TradingView's: `Fri 04 Dec '26   21:56`, with seconds below a
+  minute, the date alone from a day up. The date is `i18n::datetime::axis_date`. Other screens keep
+  `format::timestamp`.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
 ## The header over the plot
 
-- Plot reaches the card's top edge; header (logo, symbol, compare pills, indicators, price) is drawn
-  over it after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset(HEADER_HEIGHT)`.
+- Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it
+  after the body in `workspace/grid/mod.rs`, via `ChartCard::set_top_inset`. It is one row
+  (`ChartCard::header_height`), two where the change wraps under the title or a CoinMarketCap index
+  series writes its value there. A "Latest" gauge card (`card::body::draws_gauge`) writes its
+  reading itself, in the plot below the header (`ChartCard::paint_gauge`), so its header does not.
+  The header shows no price: the axis tag and the values line do.
   `PriceScale.top`/`height` start below it (`view`'s `top_inset`): bars clear it by default, may be
   panned under. Plot, grid, clip and pointer areas are the whole card.
-- Top-anchored items (OHLC/compare readouts, replay pick tag and badge, logs-range tag,
+- Top-anchored items (values line, indicator legend, compare readouts, replay pick tag and badge, logs-range tag,
   paper-trading pills) use `ChartCard::below_header(plot)` or `top_inset`, never `plot.top()`.
   Vertical pan converts pixels via `scale.height`, not `plot.height()`.
 - Snapshot: no header, zero inset, `snapshot_size()` drops the strip; geometry is the plot below the
@@ -46,6 +54,17 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   worker and held for the session; until it answers the header shows the ticker and timeframe. As the card narrows the
   exchange goes first, then the timeframe, and only then is the name cut (`header_contexts`, longest
   first); a prediction market or index has neither. Other providers list no exchange, so only Alpaca's stocks show one.
+- After the title comes one bar's change (`card/legend_change.rs`), as TradingView's legend reads
+  it (measured 2026-12-03): close against the previous bar's close, `+7.60 (+2.94%)`, for the bar
+  under the crosshair and else the last one; a bar that did not move has no sign. Where the title
+  row cannot hold all of it, it wraps under the title. Prediction markets and
+  indices show the percent alone, and a chart of several outcomes shows the leading one's.
+- Where the plot draws bars, its colour is the one that bar is drawn in, not the change's sign:
+  `SeriesFrame::tint` shares the painters' own rules (`barcolor()`, the type's colours). On a line
+  or area (and a line chart) it is green or red by the close against the previous one:
+  TradingView tints it with the line colour, which is blue here and says nothing of the direction.
+  The live frame (`body`) sets it; the shared painter takes `&self`, so a snapshot cannot change
+  it.
 - No interaction on the header's empty space: no widget there, a drag pans. Portfolio cards keep
   header-above-body.
 
@@ -116,13 +135,17 @@ Read [chart overlays](../chart-overlays.md) first.
 
 ## Drawings
 
-- Pinned to time+price. **Per market:** a chart's `drawings` are the set of the market it shows; the
-  other markets' sets wait in `parked_drawings` and are saved with it (`MarketDrawings`, each drawing
+- Pinned to time+price. **Per market:** a chart's `drawings` (`ChartDrawings`) read as the set of the
+  market it shows; the other markets' sets wait inside it and are saved with it (`MarketDrawings`, each drawing
   names its `market`). Never write code that reads or sets a chart's saved drawings as one list: go
   through `Chart::stored_drawings` / `set_stored_drawings` (docs/drawing-tools.md). Brush and ruler have own variants; every other tool (trend line, Fibonacci
   included) is `Drawing::Shape { geometry: Geometry, style, text, locked, hidden, visibility }`. New
   fields need `#[serde(default)]`. Never store a pixel or derived corner. No older stored form has
   shipped: no compatibility readers.
+- The measurement made with Shift from the cursor is not a drawing but `DrawingLayer` view state
+  (`layer/measure.rs`, [Measuring with Shift](../drawing-tools.md#measuring-with-shift)). It goes
+  where the Ruler's goes (`Chart::drop_rulers`); code that wants it asks the card
+  (`measure_drawing`), as the snapshot does.
 - Style fields only some tools use are omitted at default (`skip_serializing_if`): `DrawingStyle` is
   written whole, else every drawing and synced record carries a pitchfork's levels.
 - A tool = one row of `Tool::spec()` (`Placement`, `Caps`) and `Tool::default_style()`, a `Geometry`
@@ -171,6 +194,9 @@ Read [chart overlays](../chart-overlays.md) first.
   older build strips it and syncs the stripped copy over yours. Table:
   [iCloud Sync](../icloud-sync.md#newer-versions).
 - Main pane only; use the chart's drawn bars (constructed, replay-cut), never index candles directly.
+  Exception: what says whether the price reached a level (position, forecast) reads
+  `Projection::market`, the market's candles; select them by time, as their indexes are not the
+  drawn bars'.
 - Text/note/content tools ([Annotation tools](../annotation-tools.md)) add: size boxes with
   `Projection.measure` (painting context), never guess. Nothing painted at the click spot → needs
   `Screen.hit`. Screen-fixed tools (pinned table) have no anchors, move via `edit::translate`.
@@ -224,7 +250,9 @@ Read [chart overlays](../chart-overlays.md) first.
   included, reports a `model::pine::command::ScriptCommand`; it never writes the card's list.
   Restoring a saved chart (`set_pine_instances`) is not a change.
 - Undo: one typed stack (`Snapshot`) of drawings, or indicators and scripts. Bulk changes = one
-  `apply_drawing_commands` batch or one `remember_indicators` entry.
+  `apply_drawing_commands` batch or one `remember_indicators` entry. It keeps `STEP_LIMIT` steps:
+  push only through `UndoHistory`. A script step copies the chart's instances, so heavy data in
+  them is shared, as `PineInstance::source` (`Arc<str>`) is.
   [Chart context menus](../chart-context-menu.md).
 
 ## Snapshots

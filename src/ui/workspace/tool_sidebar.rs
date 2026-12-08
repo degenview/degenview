@@ -4,7 +4,8 @@
 use super::cursor_menu::{self, CursorMenuAction};
 use crate::i18n::{tr, tr_n};
 use crate::model::drawings::favorites::Favorite;
-use crate::model::{ChartSyncSettings, CursorMode, MagnetMode, Tool, ToolGroup};
+use crate::model::drawings::synced::Reach;
+use crate::model::{CursorMode, MagnetMode, Tool, ToolGroup};
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, shortcut, theme};
 use eframe::egui::{
@@ -47,6 +48,8 @@ pub struct ToolSidebarInput {
     pub fib_tool: Tool,
     pub magnet: MagnetMode,
     pub keep_drawing: bool,
+    /// How far a new drawing is shared.
+    pub drawing_sync: Option<Reach>,
     pub hide_all: bool,
     /// Every drawing on the tab is locked (and there is at least one).
     pub all_locked: bool,
@@ -57,12 +60,6 @@ pub struct ToolSidebarInput {
     pub has_market: bool,
     /// Alerts fired since the Alerts window was last looked at.
     pub unseen_alerts: usize,
-    /// What the charts share of horizontal navigation.
-    pub sync: ChartSyncSettings,
-    /// The layout holds more than one chart to link; the Link charts tile only shows then.
-    pub can_link: bool,
-    /// Charts that cannot take part in linking, by title.
-    pub unlinkable: Vec<String>,
     /// The tools and cursors starred in the menus, in the order they were starred.
     pub favorites: Arc<Vec<Favorite>>,
 }
@@ -77,11 +74,12 @@ pub enum ToolSidebarAction {
     ZoomOut,
     SetMagnet(MagnetMode),
     ToggleKeepDrawing,
+    /// How far new drawings are shared from now on.
+    SetDrawingSync(Option<Reach>),
     ToggleLockAll,
     ToggleHideAll,
     TogglePaper,
     OpenAlerts,
-    SetSync(ChartSyncSettings),
     /// Star `item`, or take its star away. The menu stays open.
     ToggleFavorite(Favorite),
     /// Put the pointer on this cursor (and put any armed tool or Zoom In down).
@@ -497,6 +495,30 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
         ),
         (
             toggle(
+                Icon::Globe,
+                tr!("Sync new drawings"),
+                match input.drawing_sync {
+                    None => tr!("New drawings: no sync"),
+                    Some(Reach::Layout) => tr!("New drawings: sync in layout"),
+                    Some(Reach::Global) => tr!("New drawings: sync globally"),
+                },
+                "sync",
+                input.drawing_sync.is_some(),
+                true,
+                match input.drawing_sync {
+                    None => None,
+                    Some(Reach::Layout) => Some("L"),
+                    Some(Reach::Global) => Some("G"),
+                },
+            ),
+            ToolSidebarAction::SetDrawingSync(match input.drawing_sync {
+                None => Some(Reach::Layout),
+                Some(Reach::Layout) => Some(Reach::Global),
+                Some(Reach::Global) => None,
+            }),
+        ),
+        (
+            toggle(
                 if input.all_locked {
                     Icon::LockFill
                 } else {
@@ -536,10 +558,8 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
             ToolSidebarAction::ToggleHideAll,
         ),
     ];
-    let mut all_options_fit = true;
     for (tile, action) in options {
         if y + BUTTON > limit {
-            all_options_fit = false;
             break;
         }
         let rect = Rect::from_min_size(pos2(x, y), Vec2::splat(BUTTON));
@@ -547,20 +567,6 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
             actions.push(action);
         }
         y += BUTTON + SPACING;
-    }
-
-    // Link charts sits under the options behind its own rule, and only while there is more than
-    // one chart to link. On a short window it is dropped with the options.
-    if input.can_link && all_options_fit && y + 2.0 + SPACING / 2.0 + 2.0 + BUTTON <= limit {
-        y += 2.0;
-        ui.painter().rect_filled(
-            Rect::from_center_size(pos2(strip.center().x, y - SPACING / 2.0), vec2(22.0, 1.0)),
-            0.5,
-            theme::separator(),
-        );
-        y += SPACING / 2.0 + 2.0;
-        let rect = Rect::from_min_size(pos2(x, y), Vec2::splat(BUTTON));
-        link_tile(ui, rect, input, strip.right(), &mut actions);
     }
 
     // The bottom group, laid out upwards from the strip's foot.
@@ -642,58 +648,12 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
     actions
 }
 
-/// The Link charts tile: a chain while charts are linked (a grey wash, like every other selected
-/// surface), a broken one while not. It opens the popover with the two options to the right.
-fn link_tile(
-    ui: &mut Ui,
-    rect: Rect,
-    input: &ToolSidebarInput,
-    strip_right: f32,
-    actions: &mut Vec<ToolSidebarAction>,
-) {
-    let linked = input.sync.is_linked();
-    let tip = crate::ui::workspace::link_charts::summary(input.sync);
-    let response = tile_button(
-        ui,
-        rect,
-        &Tile {
-            icon: if linked {
-                Icon::ChainLinked
-            } else {
-                Icon::ChainBroken
-            },
-            label: tip,
-            tooltip: tip,
-            active: if linked { Active::Tinted } else { Active::Off },
-            tint: None,
-            enabled: true,
-            badge: 0,
-            key: "link",
-            mark: None,
-        },
-        strip_right,
-    );
-    egui::Popup::from_toggle_button_response(&response)
-        .frame(kit::menu_frame())
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
-        .align(RectAlign::RIGHT_START)
-        .align_alternatives(&[RectAlign::RIGHT_END])
-        .gap(10.0)
-        .show(|ui| {
-            if let Some(next) =
-                crate::ui::workspace::link_charts::show(ui, input.sync, &input.unlinkable)
-            {
-                actions.push(ToolSidebarAction::SetSync(next));
-            }
-        });
-}
-
 /// Side of the square in a menu tile's bottom-right corner that opens its menu: the arrow.
 const FLYOUT_CORNER: f32 = 16.0;
 
 /// The id of the tile that has `key` (a tile whose tooltip changes with its state names itself).
 fn tile_id(key: &str) -> Id {
-    Id::new(("tool-sidebar", key))
+    Id::unique(("tool-sidebar", key))
 }
 
 /// The key of the cursor tile, the one tile with a menu that is not a `Menu`.
@@ -902,7 +862,7 @@ fn tool_menu(
     ui.set_max_height(max_height);
     ui.set_min_height(max_height);
     let mut first = true;
-    let seen = Id::new(("tool-sidebar-menu-focused", menu.key()));
+    let seen = Id::unique(("tool-sidebar-menu-focused", menu.key()));
     egui::ScrollArea::vertical()
         .max_height(max_height)
         .auto_shrink([false, true])
@@ -978,7 +938,7 @@ fn menu_row(
     let star = kit::star_button(
         ui,
         row_star_target(rect),
-        Id::new(("tool-sidebar-star", tool)),
+        Id::unique(("tool-sidebar-star", tool)),
         tool.label(),
         favorite,
     );
@@ -1059,7 +1019,7 @@ pub(super) fn row_star_target(rect: Rect) -> Rect {
 /// The tile every strip control shares: glyph, hover wash, press feedback, active styles, the
 /// red count badge and the label that slides out beside the strip.
 fn tile_button(ui: &mut Ui, rect: Rect, tile: &Tile, strip_right: f32) -> egui::Response {
-    let id = Id::new((
+    let id = Id::unique((
         "tool-sidebar",
         if tile.key.is_empty() {
             tile.tooltip
@@ -1285,10 +1245,10 @@ mod tests {
     #[test]
     fn the_strip_draws_headlessly_in_every_state() {
         let ctx = egui::Context::default();
-        for (tool, paper, replay, market, unseen) in [
-            (Tool::Cursor, false, false, true, 0),
-            (Tool::FibRetracement, true, true, true, 3),
-            (Tool::Ruler, false, false, false, 120),
+        for (tool, paper, market, unseen) in [
+            (Tool::Cursor, false, true, 0),
+            (Tool::FibRetracement, true, true, 3),
+            (Tool::Ruler, false, false, 120),
         ] {
             let state = ToolSidebarInput {
                 cursor: CursorMode::Cross,
@@ -1304,18 +1264,13 @@ mod tests {
                 fib_tool: Tool::FibRetracement,
                 magnet: MagnetMode::Weak,
                 keep_drawing: true,
+                drawing_sync: None,
                 hide_all: false,
                 all_locked: false,
                 has_drawings: true,
                 paper_open: paper,
                 has_market: market,
                 unseen_alerts: unseen,
-                sync: ChartSyncSettings {
-                    horizontal_position: replay,
-                    horizontal_zoom: false,
-                },
-                can_link: market,
-                unlinkable: vec!["ETHUSDT (Renko)".to_owned()],
                 favorites: Arc::default(),
             };
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
@@ -1345,15 +1300,13 @@ mod tests {
             fib_tool: Tool::FibRetracement,
             magnet: MagnetMode::Off,
             keep_drawing: true,
+            drawing_sync: None,
             hide_all: false,
             all_locked: false,
             has_drawings: true,
             paper_open: false,
             has_market: true,
             unseen_alerts: 0,
-            sync: ChartSyncSettings::default(),
-            can_link: true,
-            unlinkable: Vec::new(),
             favorites: Arc::default(),
         }
     }
@@ -1412,46 +1365,6 @@ mod tests {
         frame(ctx, time, size, vec![egui::Event::PointerMoved(at)], input);
         frame(ctx, time, size, vec![button(true)], input);
         frame(ctx, time, size, vec![button(false)], input).0
-    }
-
-    /// Clicks down the strip's left half in fresh contexts and returns the `y` values at which a
-    /// popup opened (no tile opens one from a plain click except Link charts).
-    fn popups_opened_by_plain_clicks(input: &ToolSidebarInput, height: f32) -> Vec<f32> {
-        let size = vec2(900.0, height);
-        let below_cursor_tile = 10.0 + BUTTON + SPACING;
-        (0..(height as i32 / 4))
-            .map(|row| row as f32 * 4.0)
-            .filter(|y| *y >= below_cursor_tile)
-            .filter(|y| {
-                let ctx = egui::Context::default();
-                let mut time = 0.0;
-                for _ in 0..3 {
-                    frame(&ctx, &mut time, size, Vec::new(), input);
-                }
-                click(&ctx, &mut time, size, pos2(10.0, *y), input);
-                frame(&ctx, &mut time, size, Vec::new(), input).1.is_some()
-            })
-            .collect()
-    }
-
-    #[test]
-    fn link_charts_sits_under_the_options_and_only_shows_with_more_than_one_chart() {
-        let mut input = state();
-        input.can_link = false;
-        assert!(
-            popups_opened_by_plain_clicks(&input, 900.0).is_empty(),
-            "no Link charts tile with a single chart"
-        );
-
-        input.can_link = true;
-        let opened = popups_opened_by_plain_clicks(&input, 900.0);
-        assert!(!opened.is_empty(), "the tile opens its popover");
-        // Under the hide-all eye: the options are the four tiles above it.
-        let tile_top = opened.first().copied().unwrap();
-        assert!(tile_top > 300.0, "below the tool tiles: {tile_top}");
-
-        // A short window drops it with the options instead of drawing over the bottom group.
-        assert!(popups_opened_by_plain_clicks(&input, 330.0).is_empty());
     }
 
     /// The grouped tile's arrow, where its menu opens from.
@@ -2396,7 +2309,7 @@ mod tests {
             favorites_bar::show(
                 ui.ctx(),
                 &FavoritesBarInput {
-                    id: Id::new("test-favorites-bar"),
+                    id: Id::unique("test-favorites-bar"),
                     items: &items,
                     active_tool: Tool::Cursor,
                     cursor: CursorMode::Cross,
@@ -2477,7 +2390,7 @@ mod tests {
         let top = ctx.layer_id_at(star).expect("something is under the star");
         assert_ne!(
             top.id,
-            Id::new("test-favorites-bar"),
+            Id::unique("test-favorites-bar"),
             "the bar is above the open menu"
         );
         let actions = click(&mut |events| run(&ctx, events, &starred, prefs), star);

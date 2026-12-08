@@ -2,7 +2,9 @@
 //! File menu, drawn over the tab it was opened on, and able to open what it added there.
 
 use super::{ChartWorkspace, WorkspaceAction};
-use crate::host::tradingview::{Outcome, Start, Targets, TradingViewImport, offer};
+use crate::host::setup;
+use crate::host::tradingview::{Outcome, Start, Targets, TradingViewImport};
+use crate::model::setup::StepKey;
 use crate::store::scripts::ScriptStore;
 use eframe::egui;
 use std::sync::Arc;
@@ -13,7 +15,7 @@ impl ChartWorkspace {
         if self.tradingview.is_some() {
             return;
         }
-        offer::mark_offered(&self.store);
+        setup::mark_seen(&self.store, &[StepKey::TradingView]);
         let targets = Targets {
             store: self.store.clone(),
             watchlist: Arc::clone(&self.watchlist),
@@ -112,7 +114,7 @@ mod tests {
             candle_count: 0,
             last_opened_at_ms: None,
             autosave: None,
-            sync: Default::default(),
+            sync: planned.sync(),
         };
 
         let mut workspace = empty_workspace(1);

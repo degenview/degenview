@@ -1,7 +1,7 @@
 use super::*;
 use crate::model::webhook::WebhookHttpMethod;
+use crate::service::work_queue::{JOB_DEADLINE, wait_until};
 use crate::ui::webhook::settings::WebhookTestState;
-use std::time::Instant;
 
 #[test]
 fn a_test_runs_off_the_ui_thread_and_its_result_lands_later() {
@@ -32,12 +32,10 @@ fn a_test_runs_off_the_ui_thread_and_its_result_lands_later() {
     assert_eq!(host.tests.len(), 1, "the request is in flight, not awaited");
 
     let ctx = egui::Context::default();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !host.tests.is_empty() && Instant::now() < deadline {
+    wait_until("the webhook test never ended", || {
         host.collect_test_results(&ctx);
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert!(host.tests.is_empty());
+        host.tests.is_empty()
+    });
     assert!(matches!(
         host.state.webhooks.test_state(7),
         WebhookTestState::Failed { .. }
@@ -90,11 +88,10 @@ fn saving_an_endpoint_drops_what_was_tested_before() {
     // Finished.
     test(&mut host);
     let ctx = egui::Context::default();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !host.tests.is_empty() && Instant::now() < deadline {
+    wait_until("the webhook test never ended", || {
         host.collect_test_results(&ctx);
-        std::thread::sleep(Duration::from_millis(10));
-    }
+        host.tests.is_empty()
+    });
     assert_ne!(
         host.state.webhooks.test_state(endpoint.id),
         WebhookTestState::NotTested
@@ -165,7 +162,12 @@ fn building_the_host_leaves_the_editors_theme_alone() {
         FontCatalog::with_entries(Vec::new()),
     );
     assert!(Arc::ptr_eq(&current(), &of_built_in(BuiltInTheme::Dracula)));
-    let _host = SettingsHost::new(Default::default(), themes, Default::default());
+    let _host = SettingsHost::new(
+        Default::default(),
+        Default::default(),
+        themes,
+        Default::default(),
+    );
     assert!(
         Arc::ptr_eq(&current(), &of_built_in(BuiltInTheme::Dracula)),
         "SettingsHost::new replaced the saved editor theme"
@@ -181,7 +183,12 @@ fn a_snapshot_setting_changed_in_settings_is_saved_without_locking_the_store_twi
         Store::open_in_memory().expect("a store"),
     ));
     let snapshots = crate::host::snapshot::SnapshotHost::load(shared.clone());
-    let mut host = SettingsHost::new(snapshots.clone(), Default::default(), Default::default());
+    let mut host = SettingsHost::new(
+        Default::default(),
+        snapshots.clone(),
+        Default::default(),
+        Default::default(),
+    );
     let (done, finished) = mpsc::channel();
     let worker_store = shared.clone();
     std::thread::spawn(move || {
@@ -205,7 +212,7 @@ fn a_snapshot_setting_changed_in_settings_is_saved_without_locking_the_store_twi
         let _ = done.send(host.state.snapshots.status.take());
     });
     let status = finished
-        .recv_timeout(Duration::from_secs(5))
+        .recv_timeout(JOB_DEADLINE)
         .expect("the settings did not wait on a lock they already hold");
     assert!(status.is_none_or(|status| !status.is_error));
     let prefs = snapshots.prefs();
@@ -226,4 +233,70 @@ fn a_snapshot_setting_changed_in_settings_is_saved_without_locking_the_store_twi
         .setting(SnapshotPrefs::KEY)
         .expect("a saved setting");
     assert_eq!(saved, prefs);
+}
+
+mod shared_forms {
+    use super::*;
+    use crate::service::fundamentals;
+    use crate::service::llm::prefs::AiPrefs;
+    use crate::ui::settings::ai::AiAction;
+    use crate::ui::settings::forms::FormAction;
+
+    #[test]
+    fn a_clone_draws_the_same_forms() {
+        let forms = SharedForms::default();
+        forms.with(|forms| forms.api_keys.cmc.api_key = "typed".into());
+        assert_eq!(
+            forms
+                .clone()
+                .with(|forms| forms.api_keys.cmc.api_key.clone()),
+            "typed",
+            "what one view typed is there in the other"
+        );
+    }
+
+    #[test]
+    fn the_saved_values_are_read_again_after_a_write() {
+        let store = Store::open_in_memory().unwrap();
+        let forms = SharedForms::default();
+        assert_eq!(forms.inputs(&store).sec_contact, "");
+        store
+            .set_setting(fundamentals::CONTACT_KEY, &"a@example.com".to_owned())
+            .unwrap();
+        assert_eq!(forms.inputs(&store).sec_contact, "a@example.com");
+    }
+
+    #[test]
+    fn saving_the_contact_stores_it_and_clears_a_failure() {
+        let store = Store::open_in_memory().unwrap();
+        let forms = SharedForms::default();
+        forms.apply(&store, FormAction::SetSecContact("a@example.com".into()));
+        assert_eq!(forms.inputs(&store).sec_contact, "a@example.com");
+        assert_eq!(forms.with(|forms| forms.sec_edgar.status.clone()), None);
+        // The address is process-wide once saved: leave none behind for other tests.
+        fundamentals::set_contact("");
+    }
+
+    #[test]
+    fn saved_assistant_prefs_show_at_once_without_waiting_for_the_next_read() {
+        let store = Store::open_in_memory().unwrap();
+        let forms = SharedForms::default();
+        let mut prefs = forms.inputs(&store).ai_prefs;
+        prefs.auto_apply = !prefs.auto_apply;
+        forms.apply(&store, FormAction::Ai(AiAction::SavePrefs(prefs.clone())));
+        assert_eq!(forms.inputs(&store).ai_prefs, prefs);
+        assert_eq!(AiPrefs::load(&store), prefs, "and they are stored");
+    }
+
+    #[test]
+    fn clearing_the_conversations_says_so_on_the_form() {
+        let store = Store::open_in_memory().unwrap();
+        let forms = SharedForms::default();
+        forms.apply(&store, FormAction::Ai(AiAction::ClearHistory));
+        let status = forms.with(|forms| forms.ai.status.clone());
+        assert_eq!(
+            status.as_ref().map(|status| status.text()).as_deref(),
+            Some("Saved conversations cleared.")
+        );
+    }
 }

@@ -34,6 +34,8 @@ pub enum Route {
     Alert,
     /// `indicator()`, `strategy()`, `library()` and the `input` functions.
     Input,
+    /// A method of the variable at the call's head (`levels.push(x)`), which no builtin answers.
+    Receiver,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +68,9 @@ pub enum Expression {
     Call {
         name: String,
         arguments: Vec<Argument>,
-        map_types: Option<Box<[TypeRef; 2]>>,
+        /// What a constructor was given in `<…>`: the key and value of `map.new<K, V>()`, the
+        /// element of `matrix.new<T>()`.
+        type_arguments: Option<Box<[TypeRef]>>,
         site: usize,
         range: SourceRange,
         route: Option<Route>,
@@ -116,6 +120,72 @@ impl Expression {
     }
 }
 
+/// What a structure or a function gives where its last line gives nothing. Pine v6 has no `na`
+/// bool, so a bool one gives `false`; the type checker says which these are. Kept small: every
+/// block statement carries one.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Blank {
+    /// `na`.
+    #[default]
+    Na,
+    /// A bool: `false`.
+    False,
+    /// A tuple of `len` elements; bit `i` of `bools` says element `i` is a bool.
+    Tuple { bools: u32, len: u8 },
+    /// The last line is a name the checker cannot type (an untyped parameter, or what is made of
+    /// one): where nothing is given, the name's value at run time says whether it is a bool. Bit
+    /// `i` of `params` says the name is parameter `i` of the function.
+    Dynamic { params: u32 },
+}
+
+impl Blank {
+    /// Of a tuple whose elements are bools where `bools` says; `na` when none is. Elements past
+    /// the 32nd are not marked.
+    pub fn tuple(bools: impl Iterator<Item = bool>) -> Self {
+        let (mut mask, mut len) = (0u32, 0u8);
+        for bool in bools {
+            if bool && len < 32 {
+                mask |= 1 << len;
+            }
+            len = len.saturating_add(1);
+        }
+        if mask == 0 {
+            Self::Na
+        } else {
+            Self::Tuple { bools: mask, len }
+        }
+    }
+
+    /// Whether element `index` of a tuple is a bool.
+    pub fn is_bool_at(self, index: usize) -> bool {
+        matches!(self, Self::Tuple { bools, .. } if index < 32 && bools & (1 << index) != 0)
+    }
+
+    /// What holds of a structure when one of its blocks gives `self` and another `other`: a bool
+    /// from either makes it a bool.
+    pub fn join(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Na, other) => other,
+            (Self::Dynamic { params }, Self::Dynamic { params: more }) => Self::Dynamic {
+                params: params | more,
+            },
+            (Self::Dynamic { .. }, Self::Na) => self,
+            (Self::Dynamic { .. }, other) => other,
+            (
+                Self::Tuple { bools, len },
+                Self::Tuple {
+                    bools: more,
+                    len: longer,
+                },
+            ) => Self::Tuple {
+                bools: bools | more,
+                len: len.max(longer),
+            },
+            (kept, _) => kept,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Statement {
     Declaration {
@@ -134,8 +204,9 @@ pub enum Statement {
         value: Expression,
         range: SourceRange,
     },
-    /// `zone.top := value`, `a.get(i).count += 1`: assignment to a field of a user-defined type.
+    /// `zone.top := value`, `box.zone.count += 1`: assignment to a field of a user-defined type.
     FieldAssignment {
+        /// The whole path as one dotted `Identifier`: names and fields only.
         target: Expression,
         op: AssignmentOperator,
         value: Expression,
@@ -149,6 +220,7 @@ pub enum Statement {
         /// `when_false` is the chained `else if`, not an `else` block that holds an `if`.
         else_if: bool,
         range: SourceRange,
+        blank: Blank,
     },
     /// `for i = from to end [by step]`
     ForRange {
@@ -158,6 +230,7 @@ pub enum Statement {
         step: Option<Expression>,
         body: Vec<Statement>,
         range: SourceRange,
+        blank: Blank,
     },
     /// `for value in array`, `for [index, value] in array` or `for [key, value] in map`.
     ForIn {
@@ -166,11 +239,13 @@ pub enum Statement {
         collection: Expression,
         body: Vec<Statement>,
         range: SourceRange,
+        blank: Blank,
     },
     WhileLoop {
         condition: Expression,
         body: Vec<Statement>,
         range: SourceRange,
+        blank: Blank,
     },
     /// `once [condition]`: runs its block the first time the condition holds on a closed bar and
     /// never again; without a condition it runs on the first bar.
@@ -185,6 +260,7 @@ pub enum Statement {
         subject: Option<Expression>,
         arms: Vec<SwitchArm>,
         range: SourceRange,
+        blank: Blank,
     },
     /// `[a, b] = expression`
     TupleDeclaration {
@@ -212,6 +288,7 @@ pub enum Statement {
         parameters: Vec<Parameter>,
         body: Vec<Statement>,
         range: SourceRange,
+        blank: Blank,
     },
 }
 
@@ -224,6 +301,40 @@ impl Statement {
     /// Whether the session added this statement: it is not in the script's text.
     pub fn is_synthetic(&self) -> bool {
         matches!(self, Self::Declaration { name, .. } if name.starts_with(SYNTHETIC))
+    }
+
+    /// Where the checker's [`Blank`] goes; None for a statement that is never used for a value.
+    pub fn blank_mut(&mut self) -> Option<&mut Blank> {
+        match self {
+            Self::Conditional { blank, .. }
+            | Self::ForRange { blank, .. }
+            | Self::ForIn { blank, .. }
+            | Self::WhileLoop { blank, .. }
+            | Self::Switch { blank, .. }
+            | Self::Function { blank, .. } => Some(blank),
+            _ => None,
+        }
+    }
+
+    /// Whether this is a `for`, `for … in` or `while` loop.
+    pub fn is_loop(&self) -> bool {
+        matches!(
+            self,
+            Self::ForRange { .. } | Self::ForIn { .. } | Self::WhileLoop { .. }
+        )
+    }
+
+    /// See [`Blank`].
+    pub fn blank(&self) -> Blank {
+        match self {
+            Self::Conditional { blank, .. }
+            | Self::ForRange { blank, .. }
+            | Self::ForIn { blank, .. }
+            | Self::WhileLoop { blank, .. }
+            | Self::Switch { blank, .. }
+            | Self::Function { blank, .. } => *blank,
+            _ => Blank::Na,
+        }
     }
 
     /// Where the statement starts, as the parser ranged it. Ranges are start-anchored: a

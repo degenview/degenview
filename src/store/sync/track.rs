@@ -172,6 +172,9 @@ impl Store {
                 continue;
             }
             let held = match entity.kind {
+                // Removing many drawings is an ordinary thing to do. Those that go because their
+                // layout did follow its delete.
+                EntityKind::SyncedDrawing => self.layout_delete_held(entity)?,
                 EntityKind::LayoutDrawing => entity
                     .sync_id
                     .split('.')
@@ -190,6 +193,25 @@ impl Store {
             self.queue_delete(entity, &device, state)?;
         }
         Ok(())
+    }
+
+    /// Whether the delete queued for the layout a vanished shared drawing belonged to is held.
+    fn layout_delete_held(&self, drawing: &Projected) -> rusqlite::Result<bool> {
+        let Some(layout) = serde_json::from_slice::<Value>(&drawing.payload)
+            .ok()
+            .and_then(|payload| payload.get("scope")?.get("layout")?.as_u64())
+        else {
+            return Ok(false);
+        };
+        self.connection
+            .query_row(
+                "SELECT 1 FROM sync_outbox
+                 WHERE entity_type = ?1 AND sync_id = ?2 AND op = 'delete' AND state = 'held'",
+                params![EntityKind::Layout.prefix(), layout.to_string()],
+                |_| Ok(()),
+            )
+            .optional()
+            .map(|row| row.is_some())
     }
 
     /// The state of the delete queued for the portfolio a vanished transaction belonged to.

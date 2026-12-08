@@ -1,5 +1,5 @@
 //! API keys for the data providers that need one: Alpaca (key id + secret), Oanda (account id +
-//! access token) and CoinMarketCap (one key). Ports of `AlpacaCredentialsStore` and
+//! access token), and CoinMarketCap and Tiingo (one key each, [`ApiKeyStore`]). Ports of `AlpacaCredentialsStore` and
 //! `CoinMarketCapCredentialStore`, on the same Security-framework layer as the webhook secrets.
 //!
 //! Reading a key can raise a Keychain prompt, so `is_configured` asks only for the item's
@@ -21,7 +21,9 @@ const ALPACA_ACCOUNT: &str = "credentials-v1";
 const OANDA_SERVICE: &str = "es.nico.degenview.oanda";
 const OANDA_ACCOUNT: &str = "credentials-v1";
 const CMC_SERVICE: &str = "es.nico.degenview.coinmarketcap";
-const CMC_ACCOUNT: &str = "api-key-v1";
+const TIINGO_SERVICE: &str = "es.nico.degenview.tiingo";
+/// The account every single-key item is saved under.
+const API_KEY_ACCOUNT: &str = "api-key-v1";
 
 // MARK: Backend
 
@@ -161,10 +163,17 @@ impl AlpacaCredentialsStore {
     }
 
     pub fn shared() -> &'static Self {
-        static STORE: OnceLock<AlpacaCredentialsStore> = OnceLock::new();
         STORE.get_or_init(|| Self::with_backend(default_backend()))
     }
+
+    /// The shared store if something has already made it: never makes it, never waits for one
+    /// being made (making it opens the Keychain, which a frame must not wait on).
+    pub fn shared_if_made() -> Option<&'static Self> {
+        STORE.get()
+    }
 }
+
+static STORE: OnceLock<AlpacaCredentialsStore> = OnceLock::new();
 
 // MARK: Oanda
 
@@ -360,32 +369,46 @@ impl<C: CredentialPair> CredentialsStore<C> {
     }
 }
 
-// MARK: CoinMarketCap
+// MARK: Single keys
 
-const CMC: Scope = Scope {
+/// The Keychain item a provider's one key is saved in.
+#[derive(Clone, Copy, Debug)]
+pub struct ApiKeyItem(Scope);
+
+/// CoinMarketCap's API key.
+pub const CMC_KEY: ApiKeyItem = ApiKeyItem(Scope {
     service: CMC_SERVICE,
     shared_group: false,
-};
+});
+
+/// Tiingo's API token.
+pub const TIINGO_KEY: ApiKeyItem = ApiKeyItem(Scope {
+    service: TIINGO_SERVICE,
+    shared_group: false,
+});
 
 #[derive(Default)]
-struct CmcCache {
+struct KeyCache {
     loaded: bool,
     key: Option<String>,
     exists: Option<bool>,
 }
 
-pub struct CoinMarketCapKeyStore {
+/// A provider's one API key (CoinMarketCap, Tiingo).
+pub struct ApiKeyStore {
+    item: ApiKeyItem,
     backend: Box<dyn KeyBackend>,
-    cache: Mutex<CmcCache>,
+    cache: Mutex<KeyCache>,
     /// Whether a key is saved and how often it changed, like [`CredentialsStore::stamp`].
     standing: KeyStanding,
 }
 
-impl CoinMarketCapKeyStore {
-    pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
+impl ApiKeyStore {
+    pub fn with_backend(item: ApiKeyItem, backend: Box<dyn KeyBackend>) -> Self {
         Self {
+            item,
             backend,
-            cache: Mutex::new(CmcCache::default()),
+            cache: Mutex::new(KeyCache::default()),
             standing: KeyStanding::default(),
         }
     }
@@ -396,9 +419,16 @@ impl CoinMarketCapKeyStore {
         self.standing.stamp()
     }
 
-    pub fn shared() -> &'static Self {
-        static STORE: OnceLock<CoinMarketCapKeyStore> = OnceLock::new();
-        STORE.get_or_init(|| Self::with_backend(default_backend()))
+    /// CoinMarketCap's key, as the app saves it.
+    pub fn cmc() -> &'static Self {
+        static STORE: OnceLock<ApiKeyStore> = OnceLock::new();
+        STORE.get_or_init(|| Self::with_backend(CMC_KEY, default_backend()))
+    }
+
+    /// Tiingo's token, as the app saves it.
+    pub fn tiingo() -> &'static Self {
+        static STORE: OnceLock<ApiKeyStore> = OnceLock::new();
+        STORE.get_or_init(|| Self::with_backend(TIINGO_KEY, default_backend()))
     }
 
     /// The saved key. The first read may prompt for Keychain access.
@@ -408,7 +438,7 @@ impl CoinMarketCapKeyStore {
             cache.loaded = true;
             cache.key = self
                 .backend
-                .read(CMC, CMC_ACCOUNT)
+                .read(self.item.0, API_KEY_ACCOUNT)
                 .filter(|key| !key.is_empty());
             self.standing.observed(cache.key.is_some());
         }
@@ -424,7 +454,7 @@ impl CoinMarketCapKeyStore {
         if let Some(exists) = cache.exists {
             return exists;
         }
-        let found = self.backend.exists(CMC, CMC_ACCOUNT);
+        let found = self.backend.exists(self.item.0, API_KEY_ACCOUNT);
         cache.exists = Some(found);
         self.standing.observed(found);
         found
@@ -451,10 +481,10 @@ impl CoinMarketCapKeyStore {
         };
         let changed = before != Some(key);
         match key {
-            Some(key) => self.backend.write(CMC, CMC_ACCOUNT, key)?,
-            None => self.backend.delete(CMC, CMC_ACCOUNT)?,
+            Some(key) => self.backend.write(self.item.0, API_KEY_ACCOUNT, key)?,
+            None => self.backend.delete(self.item.0, API_KEY_ACCOUNT)?,
         }
-        *cache = CmcCache {
+        *cache = KeyCache {
             loaded: true,
             key: key.map(str::to_owned),
             exists: None,
@@ -474,6 +504,7 @@ pub const OANDA_ACCESS_TOKEN_ENV: &str = "DEGENVIEW_OANDA_ACCESS_TOKEN";
 /// `live` (the default) or `practice`.
 pub const OANDA_ENVIRONMENT_ENV: &str = "DEGENVIEW_OANDA_ENVIRONMENT";
 pub const CMC_API_KEY_ENV: &str = "DEGENVIEW_CMC_API_KEY";
+pub const TIINGO_API_KEY_ENV: &str = "DEGENVIEW_TIINGO_API_KEY";
 
 fn non_empty(value: Option<String>) -> Option<String> {
     value
@@ -501,14 +532,14 @@ impl<C: CredentialPair> KeyHolder for CredentialsStore<C> {
     }
 }
 
-impl KeyHolder for CoinMarketCapKeyStore {
+impl KeyHolder for ApiKeyStore {
     fn stamp(&self) -> KeyStamp {
-        CoinMarketCapKeyStore::stamp(self)
+        ApiKeyStore::stamp(self)
     }
 
     fn sample(&self) -> KeyStamp {
         self.is_configured();
-        CoinMarketCapKeyStore::stamp(self)
+        ApiKeyStore::stamp(self)
     }
 }
 
@@ -517,7 +548,8 @@ fn holder(source: DataSource) -> Option<&'static dyn KeyHolder> {
     match source {
         DataSource::Alpaca => Some(AlpacaCredentialsStore::shared()),
         DataSource::Oanda => Some(OandaCredentialsStore::shared()),
-        DataSource::CoinMarketCap => Some(CoinMarketCapKeyStore::shared()),
+        DataSource::CoinMarketCap => Some(ApiKeyStore::cmc()),
+        DataSource::Tiingo => Some(ApiKeyStore::tiingo()),
         _ => None,
     }
 }
@@ -538,6 +570,20 @@ pub fn sample_key(source: DataSource) -> Option<KeyStamp> {
 /// Whether Alpaca credentials are saved, for anything that only needs to know (a chart picker,
 /// the MCP server). The first answer reads the Keychain item's attributes, never its secret, so
 /// it never prompts; the store keeps it, so asking again costs nothing.
+/// The source a stock shortcut (a popular row, a starter tile) opens on: Alpaca once its keys are
+/// known to be saved, else Yahoo, which needs none. Atomics only and never makes the store, so a
+/// frame may ask; a key the app has not looked at yet counts as not saved.
+pub fn stock_source() -> DataSource {
+    // The store is not made here: a first frame that made it would wait on the Keychain.
+    if AlpacaCredentialsStore::shared_if_made()
+        .is_some_and(|store| store.stamp().configured == Some(true))
+    {
+        DataSource::Alpaca
+    } else {
+        DataSource::Yahoo
+    }
+}
+
 pub fn alpaca_configured() -> bool {
     AlpacaCredentialsStore::shared().is_configured()
 }
@@ -554,6 +600,11 @@ pub fn alpaca_credentials_with(
             return Some((saved.key_id, saved.secret_key));
         }
     }
+    alpaca_from_env(env)
+}
+
+/// The Alpaca login the environment holds: both halves, or nothing.
+fn alpaca_from_env(env: &dyn Fn(&str) -> Option<String>) -> Option<(String, String)> {
     Some((
         non_empty(env(ALPACA_KEY_ID_ENV))?,
         non_empty(env(ALPACA_SECRET_KEY_ENV))?,
@@ -583,6 +634,12 @@ pub fn oanda_credentials_with(
             return Some(saved);
         }
     }
+    oanda_from_env(env)
+}
+
+/// The Oanda login the environment holds: account and token, on a host it names correctly (a
+/// misspelt environment is refused rather than sent to the live host).
+fn oanda_from_env(env: &dyn Fn(&str) -> Option<String>) -> Option<OandaCredentials> {
     Some(OandaCredentials {
         account_id: non_empty(env(OANDA_ACCOUNT_ID_ENV))?,
         access_token: non_empty(env(OANDA_ACCESS_TOKEN_ENV))?,
@@ -601,15 +658,53 @@ pub fn oanda_credentials() -> Option<OandaCredentials> {
 
 /// The CoinMarketCap key to send: the saved one, else the environment.
 pub fn cmc_api_key_with(
-    store: &CoinMarketCapKeyStore,
+    store: &ApiKeyStore,
     env: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    saved_or_env(store, env, CMC_API_KEY_ENV)
+}
+
+/// The Tiingo token to send: the saved one, else the environment.
+pub fn tiingo_api_key_with(
+    store: &ApiKeyStore,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<String> {
+    saved_or_env(store, env, TIINGO_API_KEY_ENV)
+}
+
+pub fn tiingo_api_key() -> Option<String> {
+    tiingo_api_key_with(ApiKeyStore::tiingo(), &|name| std::env::var(name).ok())
+}
+
+/// Whether the environment alone gives `source` a complete credential, the way the providers'
+/// fallback reads it. The saved keys are not asked, so the setup assistant can tell a key that
+/// was supplied from outside the app from one the user typed in.
+pub fn from_environment(source: DataSource) -> bool {
+    from_environment_with(source, &|name| std::env::var(name).ok())
+}
+
+fn from_environment_with(source: DataSource, env: &dyn Fn(&str) -> Option<String>) -> bool {
+    match source {
+        DataSource::Alpaca => alpaca_from_env(env).is_some(),
+        DataSource::Oanda => oanda_from_env(env).is_some(),
+        DataSource::CoinMarketCap => non_empty(env(CMC_API_KEY_ENV)).is_some(),
+        DataSource::Tiingo => non_empty(env(TIINGO_API_KEY_ENV)).is_some(),
+        _ => false,
+    }
+}
+
+/// The key `store` holds, else the one the environment variable `name` holds.
+fn saved_or_env(
+    store: &ApiKeyStore,
+    env: &dyn Fn(&str) -> Option<String>,
+    name: &str,
 ) -> Option<String> {
     if store.is_configured()
         && let Some(key) = non_empty(store.api_key())
     {
         return Some(key);
     }
-    non_empty(env(CMC_API_KEY_ENV))
+    non_empty(env(name))
 }
 
 #[cfg(test)]
@@ -729,28 +824,31 @@ mod tests {
     #[test]
     fn the_coinmarketcap_key_saves_trims_and_removes() {
         let memory = Arc::new(MemoryBackend::default());
-        let store = CoinMarketCapKeyStore::with_backend(Box::new(Shared(
-            memory.clone(),
-            Arc::new(AtomicU64::new(0)),
-        )));
+        let store = ApiKeyStore::with_backend(
+            CMC_KEY,
+            Box::new(Shared(memory.clone(), Arc::new(AtomicU64::new(0)))),
+        );
         assert!(!store.is_configured());
         assert_eq!(store.api_key(), None);
         store.save("  abc-123 \n").unwrap();
         assert_eq!(store.api_key().as_deref(), Some("abc-123"));
         assert!(store.is_configured());
-        assert_eq!(memory.read(CMC, CMC_ACCOUNT).as_deref(), Some("abc-123"));
+        assert_eq!(
+            memory.read(CMC_KEY.0, API_KEY_ACCOUNT).as_deref(),
+            Some("abc-123")
+        );
         store.save("   ").unwrap();
         assert_eq!(store.api_key(), None, "an empty key removes it");
         assert!(!store.is_configured());
-        assert!(!memory.exists(CMC, CMC_ACCOUNT));
+        assert!(!memory.exists(CMC_KEY.0, API_KEY_ACCOUNT));
     }
 
     #[test]
     fn a_new_coinmarketcap_store_answers_without_reading_the_key() {
         let memory = Arc::new(MemoryBackend::default());
-        memory.write(CMC, CMC_ACCOUNT, "stored").unwrap();
+        memory.write(CMC_KEY.0, API_KEY_ACCOUNT, "stored").unwrap();
         let reads = Arc::new(AtomicU64::new(0));
-        let store = CoinMarketCapKeyStore::with_backend(Box::new(Shared(memory, reads.clone())));
+        let store = ApiKeyStore::with_backend(CMC_KEY, Box::new(Shared(memory, reads.clone())));
         assert!(store.is_configured());
         assert_eq!(reads.load(Ordering::SeqCst), 0);
         assert_eq!(store.api_key().as_deref(), Some("stored"));
@@ -843,6 +941,48 @@ mod tests {
     }
 
     #[test]
+    fn the_environment_completes_a_credential_only_with_every_part() {
+        let with = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                pairs
+                    .iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| (*value).to_owned())
+            }
+        };
+        let check =
+            |source, env: &dyn Fn(&str) -> Option<String>| from_environment_with(source, env);
+
+        let both = with(&[(ALPACA_KEY_ID_ENV, "id"), (ALPACA_SECRET_KEY_ENV, "secret")]);
+        assert!(check(DataSource::Alpaca, &both));
+        let half = with(&[(ALPACA_KEY_ID_ENV, "id"), (ALPACA_SECRET_KEY_ENV, "  ")]);
+        assert!(!check(DataSource::Alpaca, &half), "a blank secret is none");
+
+        let oanda = with(&[
+            (OANDA_ACCOUNT_ID_ENV, "001"),
+            (OANDA_ACCESS_TOKEN_ENV, "tok"),
+        ]);
+        assert!(check(DataSource::Oanda, &oanda));
+        let misspelt = with(&[
+            (OANDA_ACCOUNT_ID_ENV, "001"),
+            (OANDA_ACCESS_TOKEN_ENV, "tok"),
+            (OANDA_ENVIRONMENT_ENV, "demo"),
+        ]);
+        assert!(!check(DataSource::Oanda, &misspelt));
+        let lone = with(&[(OANDA_ACCOUNT_ID_ENV, "001")]);
+        assert!(!check(DataSource::Oanda, &lone));
+
+        let cmc = with(&[(CMC_API_KEY_ENV, "key")]);
+        assert!(check(DataSource::CoinMarketCap, &cmc));
+        assert!(!check(DataSource::CoinMarketCap, &|_| None));
+        let tiingo = with(&[(TIINGO_API_KEY_ENV, "key")]);
+        assert!(check(DataSource::Tiingo, &tiingo));
+
+        let everything = |_: &str| Some("x".to_owned());
+        assert!(!check(DataSource::Yahoo, &everything), "needs no key");
+    }
+
+    #[test]
     fn a_login_printed_for_debugging_does_not_hold_its_secret() {
         let printed = format!(
             "{:?} {:#?}",
@@ -925,7 +1065,7 @@ mod tests {
             "both halves are needed"
         );
 
-        let cmc = CoinMarketCapKeyStore::with_backend(Box::new(MemoryBackend::default()));
+        let cmc = ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default()));
         assert_eq!(cmc_api_key_with(&cmc, &env).as_deref(), Some("env-cmc"));
         cmc.save("saved-cmc").unwrap();
         assert_eq!(cmc_api_key_with(&cmc, &env).as_deref(), Some("saved-cmc"));
@@ -994,7 +1134,7 @@ mod tests {
 
     #[test]
     fn the_coinmarketcap_store_counts_the_saves_that_change_the_key() {
-        let store = CoinMarketCapKeyStore::with_backend(Box::new(MemoryBackend::default()));
+        let store = ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default()));
         assert_eq!(store.stamp().revision, 0);
         store.save("abc").unwrap();
         assert_eq!(store.stamp().revision, 1, "saved");
@@ -1027,7 +1167,7 @@ mod tests {
                 Err(SecretStoreError("locked".into()))
             }
         }
-        let store = CoinMarketCapKeyStore::with_backend(Box::new(Refusing));
+        let store = ApiKeyStore::with_backend(CMC_KEY, Box::new(Refusing));
         assert!(store.save("abc").is_err());
         assert!(store.remove().is_err());
         assert_eq!(store.stamp().revision, 0);
@@ -1073,7 +1213,7 @@ mod tests {
                 let _ = sender.send(stamp(store));
             });
             let answer = receiver
-                .recv_timeout(std::time::Duration::from_secs(5))
+                .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
                 .ok();
             drop(held);
             answer
@@ -1094,7 +1234,7 @@ mod tests {
             Some(unknown),
             "the credentials store waits for no one"
         );
-        let cmc = CoinMarketCapKeyStore::with_backend(Box::new(Counting(calls.clone())));
+        let cmc = ApiKeyStore::with_backend(CMC_KEY, Box::new(Counting(calls.clone())));
         assert_eq!(
             stamp_while_locked(&cmc, &cmc.cache, |store| store.stamp()),
             Some(unknown),
@@ -1142,7 +1282,7 @@ mod tests {
         let (fresh, _, _) = self::alpaca();
         fresh.save(&credentials("PK", "S")).unwrap();
         assert_eq!(fresh.stamp().configured, Some(true), "no look needed");
-        let cmc = CoinMarketCapKeyStore::with_backend(Box::new(MemoryBackend::default()));
+        let cmc = ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default()));
         assert_eq!(cmc.stamp().configured, None);
         assert_eq!(KeyHolder::sample(&cmc).configured, Some(false));
         assert_eq!(cmc.stamp().configured, Some(false));
@@ -1162,11 +1302,29 @@ mod tests {
     }
 
     #[test]
+    fn the_tiingo_token_is_the_saved_one_else_the_environment_and_apart_from_cmcs() {
+        let memory = Arc::new(MemoryBackend::default());
+        let reads = Arc::new(AtomicU64::new(0));
+        let tiingo =
+            ApiKeyStore::with_backend(TIINGO_KEY, Box::new(Shared(memory.clone(), reads.clone())));
+        let cmc = ApiKeyStore::with_backend(CMC_KEY, Box::new(Shared(memory, reads)));
+        let env = |name: &str| (name == TIINGO_API_KEY_ENV).then(|| " from-env ".to_owned());
+        assert_eq!(
+            tiingo_api_key_with(&tiingo, &env).as_deref(),
+            Some("from-env")
+        );
+        tiingo.save(" saved ").unwrap();
+        assert_eq!(tiingo_api_key_with(&tiingo, &env).as_deref(), Some("saved"));
+        assert_eq!(cmc.api_key(), None, "a key of its own item");
+    }
+
+    #[test]
     fn only_the_providers_that_need_a_key_have_one_to_wait_for() {
         for source in [
             DataSource::Alpaca,
             DataSource::Oanda,
             DataSource::CoinMarketCap,
+            DataSource::Tiingo,
         ] {
             assert!(key_stamp(source).is_some(), "{source:?}");
             assert!(
@@ -1177,7 +1335,10 @@ mod tests {
         for source in DataSource::ALL {
             let needs = matches!(
                 source,
-                DataSource::Alpaca | DataSource::Oanda | DataSource::CoinMarketCap
+                DataSource::Alpaca
+                    | DataSource::Oanda
+                    | DataSource::CoinMarketCap
+                    | DataSource::Tiingo
             );
             assert_eq!(key_stamp(source).is_some(), needs, "{source:?}");
         }

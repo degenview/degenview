@@ -10,13 +10,15 @@ use super::chart::Chart;
 use super::undo::Snapshot;
 use crate::host::pine::subscription::{ChartFeed, ChartRun};
 use crate::model::alert::pine::ChartKey;
+use crate::model::indicators::catalog::EntryKey;
 use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
-use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig};
-use crate::ui::chart::indicator_strip::Kind;
+use crate::model::pine::logs_view::SourceTarget;
+use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig, IndicatorKey};
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
+use crate::workspace::WorkspaceAction;
 use crate::workspace::pine::setup::AddOutcome;
 use degenview_market_core::{InstrumentId, Timeframe};
 use eframe::egui;
@@ -103,7 +105,7 @@ impl ChartWorkspace {
                 .map(|instance| PineInstanceView {
                     chart_id,
                     instrument: instrument.clone(),
-                    timeframe: self.timeframe,
+                    timeframe: chart.timeframe_in(self.shared_timeframe),
                     instance: instance.clone(),
                     run: chart
                         .chart
@@ -111,7 +113,7 @@ impl ChartWorkspace {
                             instance,
                             &chart.symbol,
                             chart.source,
-                            self.timeframe,
+                            chart.timeframe_in(self.shared_timeframe),
                             &chart.candles,
                         )
                         .map(|status| PineRunView {
@@ -262,15 +264,22 @@ impl ChartWorkspace {
         Ok(RemoveOutcome::Removed)
     }
 
+    /// Puts what a person just added first among the indicator picker's recents.
+    pub(in crate::workspace) fn used_indicator(&self, key: &EntryKey) {
+        if let Ok(store) = self.store.lock() {
+            let _ = store.record_recent_indicator(key);
+        }
+    }
+
     /// The chart the indicator picker adds to: the focused market chart, with what is already on
     /// it. `None` when the focused chart is a portfolio card.
-    pub fn indicator_target(&self) -> Option<ui::chart::indicator_picker::Target> {
+    pub fn indicator_target(&self) -> Option<ui::chart::indicator_host::Target> {
         let id = self.resolved_focused_id()?;
         let chart = self
             .charts
             .iter()
             .find(|chart| chart.id == id && chart.is_market())?;
-        Some(ui::chart::indicator_picker::Target {
+        Some(ui::chart::indicator_host::Target {
             config: chart.indicators,
             source: chart.source,
             on_chart: chart
@@ -288,9 +297,9 @@ impl ChartWorkspace {
     pub fn apply_indicator_action(
         &mut self,
         chart_id: u64,
-        action: &ui::chart::indicator_strip::Action,
+        action: &ui::chart::indicator_action::Action,
     ) -> bool {
-        use ui::chart::indicator_strip::{Action, Kind};
+        use ui::chart::indicator_action::Action;
         // A chart that takes no indicators (a prediction market, a gauge) can still be told to
         // take one off, to clear what an older layout left on it; adding is refused.
         let takes_indicators = self
@@ -300,24 +309,15 @@ impl ChartWorkspace {
             .is_some_and(Chart::takes_indicators);
         match action {
             Action::Add(kind) => {
-                if !takes_indicators {
-                    return false;
+                let added = takes_indicators
+                    && self.edit_built_ins(chart_id, |config| kind.set_applied(config, true));
+                if added {
+                    self.used_indicator(&EntryKey::Native(*kind));
                 }
-                self.remember_built_ins(chart_id);
-                if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
-                    kind.set_applied(&mut chart.indicators, true);
-                }
-                true
+                added
             }
             Action::Remove(kind) => {
-                if !self.charts.iter().any(|chart| chart.id == chart_id) {
-                    return false;
-                }
-                self.remember_built_ins(chart_id);
-                if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) {
-                    kind.set_applied(&mut chart.indicators, false);
-                }
-                true
+                self.edit_built_ins(chart_id, |config| kind.set_applied(config, false))
             }
             Action::AddScript(_) | Action::AddBundled(_) if !takes_indicators => false,
             Action::AddScript(script) => {
@@ -333,25 +333,15 @@ impl ChartWorkspace {
                         .edit_script(chart_id, &ScriptCommand::Remove(*id))
                         .is_some()
             }
-            Action::ResetPoints(id) => {
-                self.reset_points(chart_id, *id);
-                true
-            }
-            Action::ToggleVisible(Kind::Script(id)) => {
+            Action::ToggleVisible(IndicatorKey::Script(id)) => {
                 self.toggle_script(chart_id, *id);
                 true
             }
-            Action::ToggleVisible(Kind::BuiltIn(kind)) => {
-                let chart = self.charts.iter_mut().find(|chart| chart.id == chart_id);
-                chart
-                    .map(|chart| kind.toggle_visible(&mut chart.indicators))
-                    .is_some()
+            Action::ToggleVisible(IndicatorKey::BuiltIn(kind)) => {
+                self.edit_built_ins(chart_id, |config| kind.toggle_visible(config))
             }
             Action::EmaPeriod(period) => {
-                let chart = self.charts.iter_mut().find(|chart| chart.id == chart_id);
-                chart
-                    .map(|chart| chart.indicators.ema_period = *period)
-                    .is_some()
+                self.edit_built_ins(chart_id, |config| config.ema_period = *period)
             }
             Action::OpenIndicatorSettings => {
                 self.settings_state = ChartSettingsState::default();
@@ -362,8 +352,8 @@ impl ChartWorkspace {
                 self.toggle_script_popover(chart_id, *id, *anchor);
                 false
             }
-            Action::OpenPineLogs(id) => {
-                self.open_pine_logs(chart_id, Some(*id));
+            Action::OpenSource(id) => {
+                self.open_instance_source(chart_id, *id);
                 false
             }
             Action::Select(kind) => {
@@ -381,6 +371,35 @@ impl ChartWorkspace {
         }
     }
 
+    /// Asks for the editor on the saved script an instance came from.
+    fn open_instance_source(&mut self, chart_id: u64, instance_id: u64) {
+        let target = self
+            .charts
+            .iter()
+            .find(|chart| chart.id == chart_id)
+            .and_then(|chart| {
+                chart
+                    .chart
+                    .pine_instances()
+                    .iter()
+                    .find(|instance| instance.id == instance_id)
+            })
+            .and_then(|instance| {
+                Some(SourceTarget {
+                    script_id: Some(instance.saved_script_id()?.to_owned()),
+                    library: None,
+                    offset: 0,
+                    // Nothing ran at this position, so an edit since is nothing to warn about.
+                    ran_source: None,
+                })
+            });
+        if let Some(target) = target {
+            self.context
+                .logs
+                .ask(WorkspaceAction::OpenPineSource(target));
+        }
+    }
+
     /// The focused chart's identity for the Pine integration (alert subscription creation).
     pub fn focused_pine_target(&self) -> Option<PineChartTarget> {
         let id = self.resolved_focused_id()?;
@@ -388,7 +407,7 @@ impl ChartWorkspace {
         Some(PineChartTarget {
             on: self.chart_key(chart.id),
             instrument: InstrumentId::new(chart.source, &chart.symbol),
-            timeframe: self.timeframe,
+            timeframe: chart.timeframe_in(self.shared_timeframe),
             instances: chart.chart.pine_instances().to_vec(),
         })
     }
@@ -410,7 +429,10 @@ impl ChartWorkspace {
                 (
                     self.chart_key(chart.id),
                     InstrumentId::new(chart.source, &chart.symbol).key(),
-                    self.timeframe.interval().to_owned(),
+                    chart
+                        .timeframe_in(self.shared_timeframe)
+                        .interval()
+                        .to_owned(),
                 )
             })
             .collect()
@@ -429,13 +451,17 @@ impl ChartWorkspace {
                 let (bars, run) = ChartRun::feed(
                     chart.chart.construction(chart.source),
                     &chart.candles,
-                    self.timeframe,
-                    now_ms,
+                    chart.timeframe_in(self.shared_timeframe),
+                    // Only the building of a price-based type's bars reads it.
+                    chart.source.market_time_ms(&chart.symbol, now_ms),
                 );
                 ChartFeed {
                     on: self.chart_key(chart.id),
                     symbol_key: InstrumentId::new(chart.source, &chart.symbol).key(),
-                    timeframe: self.timeframe.interval().to_owned(),
+                    timeframe: chart
+                        .timeframe_in(self.shared_timeframe)
+                        .interval()
+                        .to_owned(),
                     bars,
                     run,
                     instances: chart.chart.pine_instances().to_vec(),
@@ -478,7 +504,7 @@ impl ChartWorkspace {
                 ))
             });
         if self.script_popover.is_some() {
-            self.select_indicator(chart_id, Kind::Script(instance_id));
+            self.select_indicator(chart_id, IndicatorKey::Script(instance_id));
         }
     }
 
@@ -489,7 +515,6 @@ impl ChartWorkspace {
             self.script_popover = None;
         }
         let Some(mut popover) = self.script_popover.take() else {
-            ui::chart::indicator_strip::set_open_script_popover(ctx, None);
             return;
         };
         let (chart_id, instance_id) = (popover.chart_id(), popover.instance_id());
@@ -505,23 +530,15 @@ impl ChartWorkspace {
                     .find(|instance| instance.id == instance_id)
             });
         let Some(applied) = applied else {
-            ui::chart::indicator_strip::set_open_script_popover(ctx, None);
             return;
         };
         popover.follow(applied);
         match popover.show(ctx) {
             settings_popover::Outcome::Open => {
-                ui::chart::indicator_strip::set_open_script_popover(
-                    ctx,
-                    Some((chart_id, instance_id)),
-                );
                 self.script_popover = Some(popover);
             }
-            settings_popover::Outcome::Cancel => {
-                ui::chart::indicator_strip::set_open_script_popover(ctx, None);
-            }
+            settings_popover::Outcome::Cancel => {}
             settings_popover::Outcome::Apply { inputs, style } => {
-                ui::chart::indicator_strip::set_open_script_popover(ctx, None);
                 let change = ScriptChange {
                     inputs,
                     style,
@@ -548,6 +565,33 @@ mod tests {
     use crate::workspace::test_support::empty_workspace;
     use degenview_market_core::DataSource;
     use std::collections::HashMap;
+
+    #[test]
+    fn hiding_a_built_in_and_changing_the_ema_period_are_undo_steps() {
+        use crate::ui::chart::indicator_action::Action;
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(7);
+        let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let chart = workspace.add_chart_for(&btc, &ctx).chart_id;
+        let ema = IndicatorKey::BuiltIn(BuiltIn::Ema);
+        workspace.apply_indicator_action(chart, &Action::Add(BuiltIn::Ema));
+        let added = workspace.charts[0].indicators;
+        let steps = workspace.history.steps();
+
+        // The period it already has is no change, so no step.
+        workspace.apply_indicator_action(chart, &Action::EmaPeriod(added.ema_period));
+        assert_eq!(workspace.history.steps(), steps);
+
+        workspace.apply_indicator_action(chart, &Action::ToggleVisible(ema));
+        workspace.apply_indicator_action(chart, &Action::EmaPeriod(200));
+        assert_eq!(workspace.history.steps(), steps + 2);
+
+        workspace.undo(&ctx);
+        assert_eq!(workspace.charts[0].indicators.ema_period, added.ema_period);
+        assert!(BuiltIn::Ema.hidden(&workspace.charts[0].indicators));
+        workspace.undo(&ctx);
+        assert_eq!(workspace.charts[0].indicators, added);
+    }
 
     #[test]
     fn agent_script_changes_are_undoable_and_only_real_changes_take_a_step() {
@@ -839,11 +883,11 @@ mod tests {
         // The picker adds another copy of a bundled indicator each time it is asked.
         assert!(
             workspace
-                .apply_indicator_action(btc, &ui::chart::indicator_strip::Action::AddBundled(rsi))
+                .apply_indicator_action(btc, &ui::chart::indicator_action::Action::AddBundled(rsi))
         );
         assert!(
             workspace
-                .apply_indicator_action(btc, &ui::chart::indicator_strip::Action::AddBundled(rsi))
+                .apply_indicator_action(btc, &ui::chart::indicator_action::Action::AddBundled(rsi))
         );
         let ids: Vec<u64> = workspace.charts[0]
             .chart
@@ -1051,8 +1095,41 @@ mod tests {
     }
 
     #[test]
+    fn only_what_a_person_added_counts_as_recently_used() {
+        use crate::model::indicators::catalog::EntryKey;
+        use crate::ui::chart::indicator_action::Action;
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(9);
+        let chart = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .chart_id;
+        let macd = crate::model::pine::bundled::find("macd").unwrap();
+        let recents =
+            |workspace: &ChartWorkspace| workspace.store.lock().unwrap().recent_indicators();
+
+        // The calls the MCP tools make, and an add that is refused.
+        workspace
+            .apply_indicator(chart, BuiltIn::Bollinger, None)
+            .unwrap();
+        workspace.insert_script(
+            chart,
+            NewScript::new(Some("s1".into()), "One", "indicator(\"One\")\nplot(close)"),
+        );
+        assert!(!workspace.apply_indicator_action(999, &Action::AddBundled(macd)));
+        assert!(!workspace.apply_indicator_action(999, &Action::Add(BuiltIn::Ema)));
+        assert_eq!(recents(&workspace), []);
+
+        assert!(workspace.apply_indicator_action(chart, &Action::AddBundled(macd)));
+        assert!(workspace.apply_indicator_action(chart, &Action::Add(BuiltIn::Ema)));
+        assert_eq!(
+            recents(&workspace),
+            [EntryKey::Native(BuiltIn::Ema), EntryKey::Bundled("macd")]
+        );
+    }
+
+    #[test]
     fn indicator_actions_apply_to_the_chart_they_name_only() {
-        use crate::ui::chart::indicator_strip::Action;
+        use crate::ui::chart::indicator_action::Action;
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(9);
         let a = workspace

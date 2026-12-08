@@ -76,7 +76,7 @@ pub fn unmatched(why: Unmatched) -> &'static str {
         Unmatched::Venue => tr!("No exchange here lists it"),
         Unmatched::NotFound => tr!("Not found on any exchange"),
         Unmatched::Expression => tr!("A formula, not a single market"),
-        Unmatched::NeedsKey => tr!("Stocks need an Alpaca key (Settings)"),
+        Unmatched::NeedsKey => tr!("Not on Yahoo Finance; try an Alpaca key"),
         Unmatched::Unreachable => tr!("Couldn\u{2019}t reach the exchanges"),
     }
 }
@@ -151,6 +151,11 @@ pub fn left_out(entry: &LeftOut) -> String {
         LeftOut::ChartStyle(_) => {
             tr!("A chart type DegenView doesn\u{2019}t draw: your usual one is used").to_owned()
         }
+        LeftOut::Unserved { source, timeframe } => tr!(
+            "{source} has no {interval} candles",
+            source = source.display_name(),
+            interval = timeframe.label()
+        ),
         LeftOut::Interval(interval) => tr!(
             "The {interval} interval isn\u{2019}t a timeframe here",
             interval = interval.as_str()
@@ -175,6 +180,26 @@ pub fn left_out(entry: &LeftOut) -> String {
             "{count} drawings are on {symbol} ({exchange}): switch the chart to that market to see them",
             symbol = symbol.as_str(),
             exchange = source.display_name()
+        ),
+        LeftOut::SyncedInLayout(count) => tr_n!(
+            *count,
+            "{count} drawing is synced in the layout, as in TradingView: every chart of its market shows it",
+            "{count} drawings are synced in the layout, as in TradingView: every chart of their market shows them"
+        ),
+        LeftOut::AlreadyHere(count) => tr_n!(
+            *count,
+            "{count} drawing was imported before and isn\u{2019}t added again",
+            "{count} drawings were imported before and aren\u{2019}t added again"
+        ),
+        LeftOut::HiddenDrawings(count) => tr_n!(
+            *count,
+            "{count} drawing is hidden, as in TradingView: show it from the Object tree",
+            "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+        ),
+        LeftOut::HiddenOnInterval(count) => tr_n!(
+            *count,
+            "{count} drawing isn\u{2019}t shown on its chart\u{2019}s interval, as in TradingView",
+            "{count} drawings aren\u{2019}t shown on their chart\u{2019}s interval, as in TradingView"
         ),
         LeftOut::Pinned(count) => tr_n!(
             *count,

@@ -89,7 +89,8 @@ script does with the candles afterwards is timed like anything else.
   * Counters are aggregates in one preallocated array (`count`, inclusive, exclusive, slowest),
     sized by the program. Nothing is stored per execution, so memory does not grow with bars.
   * The clock is a trait: `Instant` in production, a scripted clock in tests, so the invariants are
-    asserted exactly rather than within a tolerance.
+    asserted exactly rather than within a tolerance. A session takes its clocks from one source
+    (`ProfileConfig::clock`), which times both the recorder and the fetches it leaves out.
 * A **profile session** is a thread with its own `ExecutionController` over a frozen copy of the
   preview's bars, the way a debugging session is. It shares nothing with the preview or a chart: no
   alerts, no paper trading, no orders reach anything outside it, and outputs are dropped. Cancelling

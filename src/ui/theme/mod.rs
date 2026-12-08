@@ -1,8 +1,12 @@
+mod baseline;
 mod cjk;
 #[cfg(test)]
 mod coverage;
 #[cfg(test)]
 mod fonts_tests;
+#[cfg(test)]
+mod scroll_tests;
+mod text_fields;
 #[cfg(test)]
 pub(crate) use coverage::covers;
 
@@ -202,6 +206,11 @@ pub fn tab_strip() -> Color32 {
 pub fn surface() -> Color32 {
     palette().surface
 }
+/// A chart's background when its canvas sets none: `#1A1A1A` on dark and
+/// white on light. The rest of the app keeps [`surface`].
+pub fn chart_surface() -> Color32 {
+    pick(Color32::from_rgb(26, 26, 26), Color32::WHITE)
+}
 pub fn surface_selected() -> Color32 {
     palette().surface_selected
 }
@@ -398,6 +407,7 @@ pub fn install_offscreen(ctx: &egui::Context) {
 
 fn install_styles(ctx: &egui::Context) {
     install_fonts(ctx);
+    text_fields::install(ctx);
     for (egui_theme, palette) in [(egui::Theme::Dark, &DARK), (egui::Theme::Light, &LIGHT)] {
         ctx.set_visuals_of(egui_theme, visuals(egui_theme, palette));
         ctx.style_mut_of(egui_theme, |style| {
@@ -407,6 +417,12 @@ fn install_styles(ctx: &egui::Context) {
             style.visuals.widgets.inactive.corner_radius = 6.0.into();
             style.visuals.widgets.hovered.corner_radius = 6.0.into();
             style.visuals.widgets.active.corner_radius = 6.0.into();
+            // egui 0.37 raised these two defaults (from 2); frames and open menus keep their shape.
+            style.visuals.widgets.noninteractive.corner_radius = 2.0.into();
+            style.visuals.widgets.open.corner_radius = 2.0.into();
+            // New in egui 0.37 and on by default: with it a scroll position set from code past the
+            // end is shown there and springs back, so a jump to the last row bounces.
+            style.spacing.scroll.kinetic.rubber_band = false;
         });
     }
 }
@@ -570,7 +586,8 @@ pub const SYSTEM_ACCENT: Color32 = Color32::from_rgb(10, 132, 255);
 /// fallbacks, and a machine without SF Mono simply keeps them. STIX Two Math and Apple Symbols go last
 /// in both families so characters the others lack — "𝓑𝓾𝔂" and other math alphanumerics, arrows,
 /// geometric shapes — draw instead of showing tofu squares. A language written in Han characters adds
-/// the system's font for them, and the languages' own names have a bundled one (`cjk`).
+/// the system's font for them, and the languages' own names have a bundled one (`cjk`). Devanagari
+/// (Hindi) has a bundled font, whatever the language, so a name typed in it draws too.
 fn base_fonts() -> egui::FontDefinitions {
     let mut fonts = egui::FontDefinitions::default();
     fonts
@@ -626,6 +643,7 @@ fn base_fonts() -> egui::FontDefinitions {
         }
     }
     add_language_names_fallback(&mut fonts);
+    add_devanagari_fallback(&mut fonts);
     add_symbol_fallback(&mut fonts);
     fonts
 }
@@ -739,6 +757,30 @@ fn add_language_names_fallback(fonts: &mut egui::FontDefinitions) {
             .entry(family)
             .or_default()
             .push("language-names".to_owned());
+    }
+}
+
+/// Noto Sans Devanagari (`assets/fonts`, SIL OFL 1.1) in both families. It is whole and bundled: it
+/// is small, the same on every platform, and its conjunct and vowel-sign rules are what egui's shaper
+/// needs. Unhinted like Inter, and moved onto Inter's baseline.
+fn add_devanagari_fallback(fonts: &mut egui::FontDefinitions) {
+    const DEVANAGARI: &[u8] =
+        include_bytes!("../../../assets/fonts/NotoSansDevanagari-Regular.ttf");
+    let y_offset_factor = baseline::baseline_offset(DEVANAGARI, 0, INTER).unwrap_or_default();
+    let data = egui::FontData::from_static(DEVANAGARI).tweak(egui::FontTweak {
+        hinting: Some(false),
+        y_offset_factor,
+        ..Default::default()
+    });
+    fonts
+        .font_data
+        .insert("devanagari".to_owned(), std::sync::Arc::new(data));
+    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .push("devanagari".to_owned());
     }
 }
 

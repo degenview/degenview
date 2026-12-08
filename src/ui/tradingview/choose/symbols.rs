@@ -16,7 +16,7 @@ const TARGET_LEFT: f32 = 300.0;
 
 /// Where it is kept whether only the rows still to match are listed.
 pub(super) fn filter(opening: u64) -> Id {
-    Id::new(("tradingview-filter", opening))
+    Id::unique(("tradingview-filter", opening))
 }
 
 pub(super) fn tally(content: &Content<'_>, symbols: &[(TvSymbol, Usage)]) -> Tally {
@@ -27,7 +27,10 @@ pub(super) fn tally(content: &Content<'_>, symbols: &[(TvSymbol, Usage)]) -> Tal
             Match::Searching => tally.resolving += 1,
             Match::Skipped => tally.skipped += 1,
             Match::Unmatched(_) => tally.unmatched += 1,
-            Match::Exact(_) | Match::Substitute(_) | Match::Chosen(_) => tally.matched += 1,
+            Match::Exact(_)
+            | Match::Substitute(_)
+            | Match::OtherProvider { .. }
+            | Match::Chosen(_) => tally.matched += 1,
         }
     }
     tally
@@ -81,6 +84,31 @@ pub(super) fn show(
         ))
         .wrap(),
     );
+    // Said once, for every stock Yahoo serves for want of an Alpaca key.
+    if symbols.iter().any(|(symbol, _)| {
+        matches!(
+            content.mappings.status(symbol),
+            Match::OtherProvider {
+                needs_key: true,
+                ..
+            }
+        )
+    }) {
+        ui.add_space(4.0);
+        ui.add(
+            egui::Label::new(kit::text(
+                tr!(
+                    "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs \
+                     none. Add an Alpaca key in Settings to chart them on Alpaca\u{2019}s own feed \
+                     instead."
+                ),
+                kit::size::SUBHEADLINE,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ))
+            .wrap(),
+        );
+    }
     ui.add_space(12.0);
     let caption = tr_n!(tally.total, "symbol matched", "symbols matched");
     matching::band(ui, tally, &caption);
@@ -159,7 +187,10 @@ fn symbol_row(
     });
     let state = match status {
         Match::Searching => RowState::Searching(tr!("Searching exchanges\u{2026}")),
-        Match::Exact(market) | Match::Substitute(market) | Match::Chosen(market) => {
+        Match::Exact(market)
+        | Match::Substitute(market)
+        | Match::OtherProvider { market, .. }
+        | Match::Chosen(market) => {
             RowState::Matched {
                 source: market.source,
                 ticker: &market.symbol,
@@ -167,6 +198,9 @@ fn symbol_row(
                 badge: match status {
                     Match::Exact(_) => Some((tr!("Auto-matched"), theme::text_secondary())),
                     Match::Substitute(_) => Some((tr!("Other exchange"), theme::REPLAY)),
+                    Match::OtherProvider { .. } => {
+                        Some((tr!("Other provider"), theme::text_secondary()))
+                    }
                     _ => None,
                 },
                 // The person's own pick is taken back; the search's can only be left out.
@@ -187,7 +221,7 @@ fn symbol_row(
     let caption = words::usage(symbol.exchange(), usage);
     let clicked = matching::row(
         ui,
-        Id::new(("tradingview-symbol", symbol.as_str())),
+        Id::unique(("tradingview-symbol", symbol.as_str())),
         &matching::Row {
             name: symbol.ticker(),
             caption: &caption,
@@ -195,7 +229,7 @@ fn symbol_row(
             target_left: TARGET_LEFT,
         },
         |ui, rect| match status.market() {
-            Some(market) => ticker_icon(ui, rect, &market.name, market.source),
+            Some(market) => ticker_icon(ui, rect, &market.symbol, &market.name, market.source),
             None => matching::placeholder_icon(ui, rect, symbol.ticker()),
         },
     );

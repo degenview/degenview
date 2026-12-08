@@ -1,5 +1,5 @@
 use super::*;
-use crate::pine::outputs::{FontFamily, LabelStyle, Size, TablePosition};
+use crate::pine::outputs::{FontFamily, LabelStyle, MISSING_INDEX, Size, TablePosition};
 use crate::pine::runtime::containers::Object;
 use crate::pine::runtime::value::RefKind;
 use RuntimeValue::{Float, Int, Na, String as Str};
@@ -33,7 +33,6 @@ fn run(state: &mut RuntimeState, name: &str, args: &[Arg]) -> Result<RuntimeValu
         args,
         state,
         &bar(0, 0.0),
-        60.0,
         &DrawingLimits::default(),
         SourceRange::ZERO,
     )
@@ -158,7 +157,7 @@ fn box_and_table_round_trip() {
     let table = run(
         &mut state,
         "table.new",
-        &[arg(Int(0)), arg(Int(2)), arg(Int(2))],
+        &[arg(Str("top_right".into())), arg(Int(2)), arg(Int(2))],
     )
     .unwrap();
     let RuntimeValue::Ref(RefKind::Table, table_id) = table else {
@@ -188,7 +187,7 @@ fn table_cell_out_of_bounds_is_pine4013() {
     let table = run(
         &mut state,
         "table.new",
-        &[arg(Int(0)), arg(Int(1)), arg(Int(1))],
+        &[arg(Str("top_right".into())), arg(Int(1)), arg(Int(1))],
     )
     .unwrap();
     let RuntimeValue::Ref(RefKind::Table, table_id) = table else {
@@ -303,7 +302,7 @@ fn force_overlay_is_recorded_on_every_drawing_that_takes_it() {
     assert!(state.boxes[&box_id].force_overlay);
     assert!(!state.boxes[&plain_box_id].force_overlay);
 
-    let grid = || vec![arg(Int(0)), arg(Int(1)), arg(Int(1))];
+    let grid = || vec![arg(Str("top_right".into())), arg(Int(1)), arg(Int(1))];
     let table = run(&mut state, "table.new", &with(grid(), forced())).unwrap();
     let plain_table = run(&mut state, "table.new", &grid()).unwrap();
     let (RuntimeValue::Ref(_, table_id), RuntimeValue::Ref(_, plain_table_id)) =
@@ -358,7 +357,7 @@ fn force_overlay_binds_by_position_and_in_the_point_forms() {
         &mut state,
         "table.new",
         &[
-            arg(Int(0)),
+            arg(Str("top_right".into())),
             arg(Int(1)),
             arg(Int(1)),
             arg(Na),
@@ -501,10 +500,9 @@ fn copies_keep_force_overlay() {
 }
 
 #[test]
-fn only_the_setters_that_place_a_point_read_their_first_argument_as_a_time() {
+fn the_setters_that_place_a_point_keep_the_x_they_are_given() {
     let mut state = RuntimeState::default();
     let bar_time = || named("xloc", Str("xloc.bar_time".into()));
-    // The test bar opens at 0 and lasts a minute, so a time of `n` minutes is bar index `n`.
     let line = run(
         &mut state,
         "line.new",
@@ -544,25 +542,25 @@ fn only_the_setters_that_place_a_point_read_their_first_argument_as_a_time() {
         &[arg(line.clone()), arg(Int(600_000))],
     )
     .unwrap();
-    assert_eq!(state.lines[&line_id].x2, 10);
-    // One call that sets both: the x is converted and the y is kept as given.
+    assert_eq!(state.lines[&line_id].x2, 600_000);
+    // One call that sets both keeps each as given.
     run(
         &mut state,
         "line.set_xy1",
         &[arg(line.clone()), arg(Int(180_000)), arg(Int(77))],
     )
     .unwrap();
-    assert_eq!(state.lines[&line_id].x1, 3);
+    assert_eq!(state.lines[&line_id].x1, 180_000);
     assert_eq!(state.lines[&line_id].y1, 77.0);
-    // A chart.point already holds a bar index: it is not read as a time a second time.
-    let placed = point(&mut state, 7, 55.0);
+    // A drawing placed by time takes the time of a chart.point.
+    let placed = time_point(&mut state, 420_000, 55.0);
     run(
         &mut state,
         "line.set_first_point",
         &[arg(line), arg(placed)],
     )
     .unwrap();
-    assert_eq!(state.lines[&line_id].x1, 7);
+    assert_eq!(state.lines[&line_id].x1, 420_000);
     assert_eq!(state.lines[&line_id].y1, 55.0);
 
     let label = run(
@@ -593,7 +591,7 @@ fn only_the_setters_that_place_a_point_read_their_first_argument_as_a_time() {
         &[arg(label), arg(Int(300_000)), arg(Int(55))],
     )
     .unwrap();
-    assert_eq!(state.labels[&label_id].x, 5);
+    assert_eq!(state.labels[&label_id].x, 300_000);
     assert_eq!(state.labels[&label_id].y, 55.0);
 
     let boxed = run(
@@ -627,7 +625,6 @@ fn only_the_setters_that_place_a_point_read_their_first_argument_as_a_time() {
     assert_eq!(state.boxes[&box_id].border_width, 2);
 }
 
-// The test bar opens at 0 and lasts a minute, so a time of `n` minutes is bar index `n`.
 fn timed() -> Arg {
     named("xloc", Str("xloc.bar_time".into()))
 }
@@ -706,7 +703,7 @@ fn timed_box(state: &mut RuntimeState) -> (RuntimeValue, usize) {
 }
 
 #[test]
-fn a_timed_line_converts_the_x_of_a_point_setter_and_keeps_its_price() {
+fn a_timed_line_keeps_the_times_and_prices_its_setters_give() {
     let mut state = RuntimeState::default();
     let (line, id) = timed_line(&mut state);
     run(
@@ -715,27 +712,27 @@ fn a_timed_line_converts_the_x_of_a_point_setter_and_keeps_its_price() {
         &[arg(line.clone()), arg(Int(180_000)), arg(Int(77))],
     )
     .unwrap();
-    assert_eq!((state.lines[&id].x1, state.lines[&id].y1), (3, 77.0));
+    assert_eq!((state.lines[&id].x1, state.lines[&id].y1), (180_000, 77.0));
     run(
         &mut state,
         "line.set_xy2",
         &[arg(line.clone()), arg(Int(240_000)), arg(Int(88))],
     )
     .unwrap();
-    assert_eq!((state.lines[&id].x2, state.lines[&id].y2), (4, 88.0));
+    assert_eq!((state.lines[&id].x2, state.lines[&id].y2), (240_000, 88.0));
     run(
         &mut state,
         "line.set_x1",
         &[arg(line.clone()), arg(Int(300_000))],
     )
     .unwrap();
-    assert_eq!(state.lines[&id].x1, 5);
+    assert_eq!(state.lines[&id].x1, 300_000);
     run(&mut state, "line.set_y2", &[arg(line), arg(Int(9))]).unwrap();
     assert_eq!(state.lines[&id].y2, 9.0);
 }
 
 #[test]
-fn a_timed_label_converts_x_and_keeps_its_price_and_size() {
+fn a_timed_label_keeps_its_time_price_and_size() {
     let mut state = RuntimeState::default();
     let (label, id) = timed_label(&mut state);
     run(
@@ -751,20 +748,20 @@ fn a_timed_label_converts_x_and_keeps_its_price_and_size() {
         &[arg(label.clone()), arg(Int(300_000)), arg(Int(55))],
     )
     .unwrap();
-    assert_eq!((state.labels[&id].x, state.labels[&id].y), (5, 55.0));
+    assert_eq!((state.labels[&id].x, state.labels[&id].y), (300_000, 55.0));
     run(
         &mut state,
         "label.set_x",
         &[arg(label.clone()), arg(Int(360_000))],
     )
     .unwrap();
-    assert_eq!(state.labels[&id].x, 6);
+    assert_eq!(state.labels[&id].x, 360_000);
     run(&mut state, "label.set_y", &[arg(label), arg(Int(9))]).unwrap();
     assert_eq!(state.labels[&id].y, 9.0);
 }
 
 #[test]
-fn a_timed_box_converts_x_and_keeps_its_prices() {
+fn a_timed_box_keeps_its_times_and_prices() {
     let mut state = RuntimeState::default();
     let (boxed, id) = timed_box(&mut state);
     run(
@@ -773,37 +770,42 @@ fn a_timed_box_converts_x_and_keeps_its_prices() {
         &[arg(boxed.clone()), arg(Int(180_000)), arg(Int(77))],
     )
     .unwrap();
-    assert_eq!((state.boxes[&id].left, state.boxes[&id].top), (3, 77.0));
+    assert_eq!(
+        (state.boxes[&id].left, state.boxes[&id].top),
+        (180_000, 77.0)
+    );
     run(
         &mut state,
         "box.set_rightbottom",
         &[arg(boxed.clone()), arg(Int(240_000)), arg(Int(66))],
     )
     .unwrap();
-    assert_eq!((state.boxes[&id].right, state.boxes[&id].bottom), (4, 66.0));
+    assert_eq!(
+        (state.boxes[&id].right, state.boxes[&id].bottom),
+        (240_000, 66.0)
+    );
     run(
         &mut state,
         "box.set_left",
         &[arg(boxed.clone()), arg(Int(300_000))],
     )
     .unwrap();
-    assert_eq!(state.boxes[&id].left, 5);
+    assert_eq!(state.boxes[&id].left, 300_000);
     run(
         &mut state,
         "box.set_right",
         &[arg(boxed.clone()), arg(Int(360_000))],
     )
     .unwrap();
-    assert_eq!(state.boxes[&id].right, 6);
+    assert_eq!(state.boxes[&id].right, 360_000);
     run(&mut state, "box.set_bottom", &[arg(boxed), arg(Int(5))]).unwrap();
     assert_eq!(state.boxes[&id].bottom, 5.0);
 }
 
 #[test]
-fn a_chart_point_setter_takes_the_resolved_index_and_price_once() {
+fn a_chart_point_gives_a_timed_drawing_its_time() {
     let mut state = RuntimeState::default();
-    // A point placed by time becomes the bar of that time; one placed by index keeps it. Neither
-    // is read as a time a second time.
+    // A drawing placed by time takes a point's time. A point made from an index has none.
     let by_time = time_point(&mut state, 300_000, 42.0);
     let by_index = point(&mut state, 7, 55.0);
 
@@ -816,7 +818,7 @@ fn a_chart_point_setter_takes_the_resolved_index_and_price_once() {
     .unwrap();
     assert_eq!(
         (state.lines[&line_id].x1, state.lines[&line_id].y1),
-        (5, 42.0)
+        (300_000, 42.0)
     );
     run(
         &mut state,
@@ -826,7 +828,7 @@ fn a_chart_point_setter_takes_the_resolved_index_and_price_once() {
     .unwrap();
     assert_eq!(
         (state.lines[&line_id].x2, state.lines[&line_id].y2),
-        (7, 55.0)
+        (MISSING_INDEX, 55.0)
     );
 
     let (label, label_id) = timed_label(&mut state);
@@ -838,7 +840,7 @@ fn a_chart_point_setter_takes_the_resolved_index_and_price_once() {
     .unwrap();
     assert_eq!(
         (state.labels[&label_id].x, state.labels[&label_id].y),
-        (5, 42.0)
+        (300_000, 42.0)
     );
     run(
         &mut state,
@@ -848,7 +850,7 @@ fn a_chart_point_setter_takes_the_resolved_index_and_price_once() {
     .unwrap();
     assert_eq!(
         (state.labels[&label_id].x, state.labels[&label_id].y),
-        (7, 55.0)
+        (MISSING_INDEX, 55.0)
     );
 
     let (boxed, box_id) = timed_box(&mut state);
@@ -860,7 +862,7 @@ fn a_chart_point_setter_takes_the_resolved_index_and_price_once() {
     .unwrap();
     assert_eq!(
         (state.boxes[&box_id].left, state.boxes[&box_id].top),
-        (5, 42.0)
+        (300_000, 42.0)
     );
     run(
         &mut state,
@@ -870,7 +872,7 @@ fn a_chart_point_setter_takes_the_resolved_index_and_price_once() {
     .unwrap();
     assert_eq!(
         (state.boxes[&box_id].right, state.boxes[&box_id].bottom),
-        (7, 55.0)
+        (MISSING_INDEX, 55.0)
     );
 }
 
@@ -920,7 +922,7 @@ fn text_font_family_is_kept_by_labels_boxes_and_cells_and_changed_by_their_sette
     let table = run(
         &mut state,
         "table.new",
-        &[arg(Int(0)), arg(Int(1)), arg(Int(1))],
+        &[arg(Str("top_right".into())), arg(Int(1)), arg(Int(1))],
     )
     .unwrap();
     let RuntimeValue::Ref(RefKind::Table, table_id) = table else {
@@ -1045,7 +1047,7 @@ fn setters_and_getters_take_their_arguments_by_name_in_any_order() {
     let table = run(
         &mut state,
         "table.new",
-        &[arg(Int(0)), arg(Int(1)), arg(Int(1))],
+        &[arg(Str("top_right".into())), arg(Int(1)), arg(Int(1))],
     )
     .unwrap();
     let RuntimeValue::Ref(RefKind::Table, table_id) = table.clone() else {

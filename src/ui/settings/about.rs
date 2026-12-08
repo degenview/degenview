@@ -94,6 +94,8 @@ pub struct Outcome {
     pub quit: bool,
     /// The user picked another update channel.
     pub channel: Option<Channel>,
+    /// The user asked for the Setup Assistant.
+    pub open_setup: bool,
 }
 
 pub fn show(ui: &mut Ui, updates: &UpdateHost) -> Outcome {
@@ -154,6 +156,18 @@ pub fn show(ui: &mut Ui, updates: &UpdateHost) -> Outcome {
                                         )
                                         .monospace(),
                                     );
+                                },
+                            );
+                            divider(ui);
+                            row(
+                                ui,
+                                Icon::Sparkles,
+                                Color32::from_rgb(255, 159, 10),
+                                tr!("Setup Assistant"),
+                                |ui| {
+                                    if kit::push_button(ui, None, tr!("Open…"), true).clicked() {
+                                        outcome.open_setup = true;
+                                    }
                                 },
                             );
                         });
@@ -544,7 +558,7 @@ fn footer(
                                 let mut choice = host.channel();
                                 kit::segmented(
                                     ui,
-                                    egui::Id::new("about-update-channel"),
+                                    egui::Id::unique("about-update-channel"),
                                     &Channel::ALL.map(|channel| (channel, channel.label())),
                                     &mut choice,
                                 );
@@ -908,7 +922,7 @@ fn row(ui: &mut Ui, icon: Icon, tint: Color32, title: &str, trailing: impl FnOnc
 
 /// "Copy" the build summary for a bug report; it reads "Copied" for a moment after.
 fn copy_button(ui: &mut Ui, build: Option<i64>) {
-    let copied_at = egui::Id::new("about-copied-at");
+    let copied_at = egui::Id::unique("about-copied-at");
     let now = ui.input(|input| input.time);
     let copied = ui
         .data(|data| data.get_temp::<f64>(copied_at))

@@ -37,18 +37,6 @@ pub fn chance(value: f64) -> String {
     format!("{:.1}%", (value * 100.0).clamp(0.0, 100.0))
 }
 
-/// The chart card's price line, in the market's `currency`: `$68,432.15`, `€55,994.00`,
-/// `152.345 JPY` (two to eight decimals, as many as the price needs).
-pub fn headline(value: f64, currency: &str) -> String {
-    let text = format!("{:.8}", value.abs());
-    let (integer, fraction) = text.split_once('.').unwrap_or((&text, ""));
-    let fraction = fraction.trim_end_matches('0');
-    let fraction = format!("{fraction:0<2}");
-    let sign = if value < 0.0 { "-" } else { "" };
-    let amount = format!("{}.{fraction}", group_thousands(integer));
-    format!("{sign}{}", in_currency(&amount, Some(currency)))
-}
-
 pub(crate) fn group_thousands(text: &str) -> String {
     let (integer, fraction) = text.split_once('.').unwrap_or((text, ""));
     let (sign, digits) = integer
@@ -148,18 +136,6 @@ mod tests {
             degenview_market_core::calendar::parse_timestamp("2023-11-14 22:13:42"),
             Some(ms)
         );
-    }
-
-    #[test]
-    fn a_headline_is_written_in_the_markets_currency() {
-        use super::headline;
-        assert_eq!(headline(68_432.15, "USD"), "$68,432.15");
-        assert_eq!(headline(2.0, "USDT"), "$2.00");
-        assert_eq!(headline(0.000_012_34, "USDC"), "$0.00001234");
-        assert_eq!(headline(55_994.0, "EUR"), "€55,994.00");
-        assert_eq!(headline(-12.5, "EUR"), "-€12.50");
-        assert_eq!(headline(152.345, "JPY"), "152.345 JPY");
-        assert_eq!(headline(0.052, "BTC"), "0.052 BTC");
     }
 
     #[test]

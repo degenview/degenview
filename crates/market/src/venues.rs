@@ -2,6 +2,9 @@
 
 use super::alpaca::Alpaca;
 use super::binance::Binance;
+use super::biquote::Biquote;
+use super::bitget::Bitget;
+use super::bitstamp::Bitstamp;
 use super::bitvavo::Bitvavo;
 use super::bybit::Bybit;
 use super::cmc::CoinMarketCap;
@@ -9,6 +12,7 @@ use super::coinbase::Coinbase;
 use super::coingecko::CoinGecko;
 use super::dexscreener::DexScreener;
 use super::gateio::Gate;
+use super::hyperliquid::Hyperliquid;
 use super::kalshi::Kalshi;
 use super::kraken::Kraken;
 use super::mexc::Mexc;
@@ -16,14 +20,19 @@ use super::oanda::Oanda;
 use super::okx::Okx;
 use super::polymarket::Polymarket;
 use super::ports::context::MarketContext;
+use super::tiingo::Tiingo;
 use super::venue::Venue;
 use super::venue::exchange::ExchangeVenue;
+use super::yahoo::Yahoo;
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Exchange;
 
 pub struct Venues {
     pub alpaca: Alpaca,
     pub binance: Binance,
+    pub biquote: Biquote,
+    pub bitget: Bitget,
+    pub bitstamp: Bitstamp,
     pub bitvavo: Bitvavo,
     pub bybit: Bybit,
     pub cmc: CoinMarketCap,
@@ -31,12 +40,15 @@ pub struct Venues {
     pub coingecko: CoinGecko,
     pub dexscreener: DexScreener,
     pub gate: Gate,
+    pub hyperliquid: Hyperliquid,
     pub kalshi: Kalshi,
     pub kraken: Kraken,
     pub mexc: Mexc,
     pub oanda: Oanda,
+    pub tiingo: Tiingo,
     pub okx: Okx,
     pub polymarket: Polymarket,
+    pub yahoo: Yahoo,
 }
 
 impl Venues {
@@ -46,6 +58,9 @@ impl Venues {
         Self {
             alpaca: Alpaca::new(context),
             binance: Binance::new(context),
+            biquote: Biquote::new(context),
+            bitget: Bitget::new(context),
+            bitstamp: Bitstamp::new(context),
             bitvavo: Bitvavo::new(context),
             bybit: Bybit::new(context),
             cmc: CoinMarketCap::new(context),
@@ -53,12 +68,15 @@ impl Venues {
             coingecko: CoinGecko::new(context),
             dexscreener: DexScreener::new(context),
             gate: Gate::new(context),
+            hyperliquid: Hyperliquid::new(context),
             kalshi: Kalshi::new(context),
             kraken: Kraken::new(context),
             mexc: Mexc::new(context),
             oanda: Oanda::new(context),
+            tiingo: Tiingo::new(context),
             okx: Okx::new(context),
             polymarket: Polymarket::new(context),
+            yahoo: Yahoo::new(context),
         }
     }
 
@@ -81,6 +99,9 @@ impl Venues {
         match id {
             DataSource::Alpaca => &self.alpaca,
             DataSource::Binance => &self.binance,
+            DataSource::Biquote => &self.biquote,
+            DataSource::Bitget => &self.bitget,
+            DataSource::Bitstamp => &self.bitstamp,
             DataSource::Bitvavo => &self.bitvavo,
             DataSource::Bybit => &self.bybit,
             DataSource::CoinGecko => &self.coingecko,
@@ -88,12 +109,15 @@ impl Venues {
             DataSource::Coinbase => &self.coinbase,
             DataSource::DexScreener => &self.dexscreener,
             DataSource::Gate => &self.gate,
+            DataSource::Hyperliquid => &self.hyperliquid,
             DataSource::Kalshi => &self.kalshi,
             DataSource::Kraken => &self.kraken,
             DataSource::Mexc => &self.mexc,
             DataSource::Oanda => &self.oanda,
+            DataSource::Tiingo => &self.tiingo,
             DataSource::Okx => &self.okx,
             DataSource::Polymarket => &self.polymarket,
+            DataSource::Yahoo => &self.yahoo,
         }
     }
 }

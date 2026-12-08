@@ -111,9 +111,14 @@ pub fn market_hero(ui: &mut Ui, hero: &Hero) {
         }
     }
     let room = (rect.right() - left - right_width - 10.0).max(40.0);
+    // `symbol` is the market's id; its name is how the source writes it.
+    let name = hero.source.map_or_else(
+        || hero.symbol.to_owned(),
+        |source| source.display_symbol(hero.symbol),
+    );
     let symbol = kit::galley(
         ui,
-        hero.symbol,
+        &name,
         kit::size::BODY + 1.0,
         kit::SEMIBOLD,
         theme::text_primary(),
@@ -211,7 +216,7 @@ pub fn number_field(ui: &mut Ui, text: &mut String, input: &NumberInput, is_erro
         start,
     } = *input;
     const SIZE: f32 = 14.0;
-    let id = Id::new(("trade-number-field", scope));
+    let id = Id::unique(("trade-number-field", scope));
     let focused = ui.memory(|memory| memory.has_focus(id));
     let (rect, background) =
         ui.allocate_exact_size(vec2(ui.available_width(), FIELD_HEIGHT), Sense::click());
@@ -369,7 +374,7 @@ pub fn side_tabs(ui: &mut Ui, side: &mut Side) {
             vec2(half, HEIGHT),
         );
         let response = ui
-            .interact(tab, Id::new(("trade-side-tab", index)), Sense::click())
+            .interact(tab, Id::unique(("trade-side-tab", index)), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let response = crate::ui::accessibility::label(response, label);
         let chosen = *side == value;
@@ -433,7 +438,11 @@ pub fn class_tiles(
             vec2(width, HEIGHT),
         );
         let response = ui
-            .interact(tile, Id::new(("trade-class-tile", index)), Sense::click())
+            .interact(
+                tile,
+                Id::unique(("trade-class-tile", index)),
+                Sense::click(),
+            )
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let response = crate::ui::accessibility::label(response, *label);
         let chosen = *class == *value;
@@ -499,7 +508,7 @@ pub fn percent_row(ui: &mut Ui) -> Option<u32> {
         );
         let label = format!("{percent}%");
         let response = ui
-            .interact(pill, Id::new(("trade-percent", percent)), Sense::click())
+            .interact(pill, Id::unique(("trade-percent", percent)), Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let response = crate::ui::accessibility::label(response, &label);
         ui.painter().rect_filled(

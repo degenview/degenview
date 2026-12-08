@@ -3,5 +3,7 @@
 //! target, a browser's included.
 //!
 //! * [`axis`]: which times and prices an axis labels, and which labels are bold.
+//! * [`grid`]: the columns a tab arranges its charts in, their sizes, and how they change.
 
 pub mod axis;
+pub mod grid;

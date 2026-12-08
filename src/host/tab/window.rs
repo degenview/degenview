@@ -55,6 +55,23 @@ impl Placement {
         }
     }
 
+    /// `builder` opened where and how big this placement says. A window to open maximized is
+    /// created maximized, so its first frame is drawn at the size it is shown at; it is still at
+    /// its saved place, so the OS puts it on the display it was left on. Fullscreen is not asked
+    /// for here: a window made fullscreen from the start opens on the main display, so it is
+    /// switched into it after it has drawn (see [`Opening`]). Where the OS ignores the maximized
+    /// window, the same switch maximizes it.
+    pub fn apply(self, builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
+        let mut builder = builder.with_inner_size(self.size);
+        if let Some(position) = self.position {
+            builder = builder.with_position(position);
+        }
+        if self.mode == WindowMode::Maximized {
+            builder = builder.with_maximized(true);
+        }
+        builder
+    }
+
     /// The first window as the user last left it, where that can be used on these displays.
     pub fn from_saved(saved: &SavedWindow, screens: &Layout, area: Option<Rect>) -> Option<Self> {
         let area = area.map(|area| [area.min.x, area.min.y, area.width(), area.height()]);
@@ -172,6 +189,8 @@ struct State {
     ordinary: HashMap<WindowId, SavedWindow>,
     /// The window that opens maximized or fullscreen, until it has gone through that.
     opening: Option<Opening>,
+    /// A window a drag had hidden when the drag ended without bringing it back.
+    reveal: Option<WindowId>,
 }
 
 /// A window as the next launch needs it.
@@ -184,27 +203,36 @@ struct View {
     state: WindowState,
 }
 
-/// A window opened maximized or fullscreen. It is created as an ordinary window at its saved
-/// place, so the OS puts it on the display it was left on (a window made fullscreen from the
-/// start opens on the main display, whatever its position), and then switched into the mode. The
-/// frame it goes back to when the user leaves the mode is sent too: the OS would otherwise leave
-/// it at the size of the screen.
+/// A window opened maximized or fullscreen, until it is seen in the mode. A maximized one is built
+/// maximized; a fullscreen one is built as an ordinary window at its saved place, so the OS puts
+/// it on the display it was left on (made fullscreen from the start it opens on the main display,
+/// whatever its position), and then switched into the mode. So is a maximized one the window
+/// manager showed ordinary. The OS keeps the frame to leave the mode to, so none is sent: a window
+/// the user snaps or drags out of it stays where it is put.
 #[derive(Clone, Copy, Debug)]
 struct Opening {
     window: WindowId,
     mode: WindowMode,
-    position: Option<Pos2>,
-    size: Vec2,
     /// When it was first looked at, in wall-clock milliseconds.
     since: Option<u64>,
     /// The switch into the mode was sent.
     entered: bool,
-    /// The window has been seen in the mode, so a normal one is the user leaving it.
-    seen_mode: bool,
 }
 
 /// How long a window may take to reach the mode it opens in before it is taken as ordinary.
 const OPENING_MS: u64 = 5_000;
+
+impl Opening {
+    /// Whether a window showing `state` is done opening. A maximized one is not on its way to
+    /// fullscreen yet: a window manager may maximize a large new window by itself.
+    fn reached(&self, state: WindowState) -> bool {
+        match state {
+            WindowState::Fullscreen => true,
+            WindowState::Maximized => self.mode == WindowMode::Maximized,
+            WindowState::Normal | WindowState::Minimized => false,
+        }
+    }
+}
 
 impl State {
     fn place(&mut self, window: WindowId, placement: Placement) {
@@ -219,10 +247,13 @@ impl State {
         self.geometry.retain(|id, _| windows.window(*id).is_some());
         self.views.retain(|id, _| windows.window(*id).is_some());
         self.ordinary.retain(|id, _| windows.window(*id).is_some());
-        if self
-            .drag
-            .is_some_and(|drag| windows.window(drag.source).is_none())
+        // A drag ends with the window its press is in, and shows again what it had hidden.
+        if let Some(drag) = self.drag
+            && windows.window(drag.source).is_none()
         {
+            self.reveal = drag
+                .floating
+                .filter(|floating| drag.hidden && windows.window(*floating).is_some());
             self.drag = None;
         }
     }
@@ -248,39 +279,18 @@ impl State {
         hover_slot(&candidates, &self.focus, cursor)
     }
 
-    /// The window to switch into its mode now: it has drawn once, as an ordinary window, in its
-    /// place.
+    /// The window to switch into its mode now: it has drawn, is not there yet and was not sent
+    /// there yet.
     fn entering(&mut self, now: u64) -> Option<(WindowId, WindowMode)> {
         let opening = self.opening.as_mut()?;
         opening.since.get_or_insert(now);
-        let drawn = self
-            .geometry
-            .get(&opening.window)
-            .is_some_and(|geometry| geometry.state == WindowState::Normal);
-        if opening.entered || !drawn {
+        let view = self.views.get(&opening.window)?;
+        // One already there was cleared as it reported it (`publish_view`).
+        if opening.entered || view.state == WindowState::Minimized {
             return None;
         }
         opening.entered = true;
         Some((opening.window, opening.mode))
-    }
-
-    /// The frame to put a window back to, once it left the mode it opened in.
-    fn leaving(&mut self) -> Option<Opening> {
-        let opening = self.opening.as_mut()?;
-        let Some(geometry) = self.geometry.get(&opening.window) else {
-            if self.windows.window(opening.window).is_none() {
-                self.opening = None;
-            }
-            return None;
-        };
-        match geometry.state {
-            WindowState::Maximized | WindowState::Fullscreen => {
-                opening.seen_mode = true;
-                None
-            }
-            WindowState::Normal if opening.seen_mode => self.opening.take(),
-            WindowState::Normal | WindowState::Minimized => None,
-        }
     }
 
     /// Whether the window is on its way into the mode it opened in, when what it shows says
@@ -289,7 +299,8 @@ impl State {
         let Some(opening) = &self.opening else {
             return false;
         };
-        if opening.seen_mode {
+        if self.windows.window(opening.window).is_none() {
+            self.opening = None;
             return false;
         }
         let waited = opening.since.map_or(0, |since| now.saturating_sub(since));
@@ -366,11 +377,8 @@ impl TabWindowHost {
                 state.opening = state.windows.windows().first().map(|window| Opening {
                     window: window.id,
                     mode: first.mode,
-                    position: first.position,
-                    size: first.size,
                     since: None,
                     entered: false,
-                    seen_mode: false,
                 });
             }
         }
@@ -626,7 +634,16 @@ impl TabWindowHost {
         size: Vec2,
         state: WindowState,
     ) {
-        self.lock().views.insert(
+        let mut host = self.lock();
+        // Seen in the mode, a window is done opening and what it shows next is the user's choice.
+        // Noted as it is reported: by the app's next tick they may have left the mode again.
+        if host
+            .opening
+            .is_some_and(|opening| opening.window == window && opening.reached(state))
+        {
+            host.opening = None;
+        }
+        host.views.insert(
             window,
             View {
                 position,
@@ -691,12 +708,15 @@ impl TabWindowHost {
             })
             .collect();
         let moves = state.frames.observe(now, layout.clone(), &samples);
+        let reveal = state.reveal.take();
         let entering = state.entering(now);
-        let leaving = state.leaving();
-        if leaving.is_none() {
-            state.remember(&layout, now);
-        }
+        state.remember(&layout, now);
         drop(state);
+        if let Some(window) = reveal {
+            let viewport = Self::viewport_id(window);
+            ctx.send_viewport_cmd_to(viewport, ViewportCommand::Visible(true));
+            ctx.request_repaint_of(viewport);
+        }
         if let Some((window, mode)) = entering {
             let viewport = Self::viewport_id(window);
             ctx.send_viewport_cmd_to(
@@ -706,14 +726,6 @@ impl TabWindowHost {
                     _ => ViewportCommand::Maximized(true),
                 },
             );
-            ctx.request_repaint_of(viewport);
-        }
-        if let Some(leave) = leaving {
-            let viewport = Self::viewport_id(leave.window);
-            if let Some(position) = leave.position {
-                ctx.send_viewport_cmd_to(viewport, ViewportCommand::OuterPosition(position));
-            }
-            ctx.send_viewport_cmd_to(viewport, ViewportCommand::InnerSize(leave.size));
             ctx.request_repaint_of(viewport);
         }
         for (window, frame) in moves {
@@ -1078,6 +1090,19 @@ mod tests {
         assert_eq!(windows.len(), 1);
         assert_eq!(windows[0].0.tabs, vec![4, 2, 7]);
         assert_eq!(windows[0].0.active, 4);
+    }
+
+    #[test]
+    fn a_new_tab_opens_a_window_when_the_last_one_closed() {
+        let host = TabWindowHost::restore([1], Placement::default());
+        let closed = host.focused_window().unwrap();
+        host.close_tab(1);
+        // The closed window's id lingers in the focus order; it must not count as focused.
+        assert_eq!(host.focused_window(), None);
+        host.add_tab(2);
+        let reopened = host.focused_window().expect("a window holds the new tab");
+        assert_ne!(reopened, closed);
+        assert_eq!(host.window_of(2), Some(reopened));
     }
 
     #[test]
@@ -1515,24 +1540,20 @@ mod tests {
     }
 
     #[test]
-    fn leaving_the_mode_a_window_opened_in_returns_it_to_its_frame_once() {
-        let first = Placement {
+    fn only_a_maximized_placement_builds_a_maximized_window() {
+        let at = |mode| Placement {
             position: Some(pos2(120.0, 80.0)),
             size: vec2(1300.0, 800.0),
-            mode: WindowMode::Fullscreen,
+            mode,
         };
-        let host = TabWindowHost::restore([1], first);
-        let window = host.focused_window().unwrap();
-        // Not seen in the mode yet: a normal window is just opening.
-        show(&host, window, 0.0, WindowState::Normal);
-        assert!(host.lock().leaving().is_none());
-        show(&host, window, 0.0, WindowState::Fullscreen);
-        assert!(host.lock().leaving().is_none());
-        show(&host, window, 0.0, WindowState::Normal);
-        let leave = host.lock().leaving().expect("left the mode");
-        assert_eq!(leave.size, vec2(1300.0, 800.0));
-        assert_eq!(leave.position, Some(pos2(120.0, 80.0)));
-        assert!(host.lock().leaving().is_none(), "only once");
+        let build = |mode| at(mode).apply(egui::ViewportBuilder::default());
+        let maximized = build(WindowMode::Maximized);
+        assert_eq!(maximized.maximized, Some(true));
+        assert_eq!(maximized.position, Some(pos2(120.0, 80.0)));
+        assert_eq!(maximized.inner_size, Some(vec2(1300.0, 800.0)));
+        assert_eq!(build(WindowMode::Normal).maximized, None);
+        assert_eq!(build(WindowMode::Fullscreen).maximized, None);
+        assert_eq!(build(WindowMode::Fullscreen).fullscreen, None);
     }
 
     #[test]
@@ -1575,6 +1596,84 @@ mod tests {
             Some((window, WindowMode::Fullscreen))
         );
         assert_eq!(host.lock().entering(1_500), None, "only once");
+    }
+
+    #[test]
+    fn a_window_created_in_its_mode_is_not_switched_back_when_the_user_leaves_it() {
+        let (host, window) = opening_host(WindowMode::Maximized);
+        // Built maximized, so it is never seen as an ordinary window before the user's choice.
+        show(&host, window, 0.0, WindowState::Maximized);
+        assert_eq!(host.lock().entering(1_000), None);
+        show(&host, window, 0.0, WindowState::Normal);
+        assert_eq!(host.lock().entering(9_000), None, "the user left the mode");
+    }
+
+    #[test]
+    fn a_mode_is_entered_where_window_positions_are_unknown() {
+        let (host, window) = opening_host(WindowMode::Fullscreen);
+        host.publish_view(window, None, vec2(1300.0, 800.0), WindowState::Normal);
+        assert_eq!(
+            host.lock().entering(1_000),
+            Some((window, WindowMode::Fullscreen))
+        );
+    }
+
+    #[test]
+    fn a_window_a_drag_hid_comes_back_when_the_drag_dies_with_its_source() {
+        let host = TabWindowHost::restore([1, 2], Placement::default());
+        let source = host.focused_window().unwrap();
+        host.apply(
+            source,
+            vec![TabBarEvent::DragStarted {
+                tab: 2,
+                grab: vec2(10.0, 10.0),
+            }],
+        );
+        // Torn off, then held over the source's strip again: its own window is hidden.
+        let floating = {
+            let mut state = host.lock();
+            let floating = TabWindowHost::detach(&mut state, 2, None).unwrap();
+            let drag = state.drag.as_mut().unwrap();
+            drag.floating = Some(floating);
+            drag.hidden = true;
+            floating
+        };
+        host.close_tab(1);
+        assert!(host.lock().drag.is_none());
+        assert_eq!(host.lock().reveal, Some(floating));
+        tick(&host, 1_000);
+        assert_eq!(host.lock().reveal, None, "asked to show");
+    }
+
+    #[test]
+    fn leaving_the_mode_before_the_first_tick_is_the_users_choice_too() {
+        let (host, window) = opening_host(WindowMode::Maximized);
+        // Both reported by the window's own frames, with no tick of the app in between.
+        show(&host, window, 0.0, WindowState::Maximized);
+        show(&host, window, 120.0, WindowState::Normal);
+        assert_eq!(host.lock().entering(1_000), None);
+    }
+
+    #[test]
+    fn a_window_the_wm_maximized_still_goes_fullscreen() {
+        let (host, window) = opening_host(WindowMode::Fullscreen);
+        host.seed_saved(SavedWindow {
+            position: Some([120.0, 80.0]),
+            size: [1300.0, 800.0],
+            mode: WindowMode::Fullscreen,
+            screens: vec![[0, 0, 1512, 982]],
+        });
+        // A window manager that maximizes a large new window, before the app has looked.
+        show(&host, window, 0.0, WindowState::Maximized);
+        assert_eq!(
+            host.lock().entering(1_000),
+            Some((window, WindowMode::Fullscreen))
+        );
+        tick(&host, 1_250);
+        assert_eq!(host.unsaved_frame(1_250, 0), None, "still on its way");
+        show(&host, window, 0.0, WindowState::Fullscreen);
+        show(&host, window, 0.0, WindowState::Maximized);
+        assert_eq!(host.lock().entering(2_000), None, "the user left it");
     }
 
     #[test]

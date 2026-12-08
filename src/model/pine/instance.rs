@@ -6,6 +6,7 @@
 use crate::pine::compiler::program::InputValue;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// An input value as persisted (the engine's `InputValue` carries no serde of its own).
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -82,7 +83,9 @@ pub struct PineInstance {
     pub script_id: Option<String>,
     /// The script's name at the time it was added.
     pub name: String,
-    pub source: String,
+    /// Shared by every copy of the instance: undo steps and saved states must not each hold their
+    /// own, however much their settings differ.
+    pub source: Arc<str>,
     /// The user's input overrides by input id; an input with no entry runs at its default.
     #[serde(default)]
     pub inputs: HashMap<String, StoredInput>,
@@ -119,12 +122,21 @@ impl PineInstance {
             id,
             script_id,
             name: name.to_owned(),
-            source: source.to_owned(),
+            source: source.into(),
             inputs: HashMap::new(),
             visible: true,
             style_overrides: HashMap::new(),
             visual_order: VisualOrder::Script,
             pane: PaneLayout::default(),
+        }
+    }
+
+    /// What is on the chart: the instance without how its pane is laid out, which is no edit of
+    /// the layout.
+    pub fn without_pane_layout(&self) -> Self {
+        Self {
+            pane: PaneLayout::default(),
+            ..self.clone()
         }
     }
 
@@ -134,6 +146,14 @@ impl PineInstance {
             .iter()
             .map(|(id, value)| (id.clone(), value.clone().into()))
             .collect()
+    }
+
+    /// The saved script of the user's this instance came from, whose source the editor can open:
+    /// none for a bundled indicator, or a script put on the chart without being saved.
+    pub fn saved_script_id(&self) -> Option<&str> {
+        self.script_id
+            .as_deref()
+            .filter(|id| !id.starts_with(crate::model::pine::bundled::SCRIPT_ID_PREFIX))
     }
 
     pub fn set_input_values(&mut self, values: &HashMap<String, InputValue>) {
@@ -220,5 +240,15 @@ mod tests {
             serde_json::from_value::<PineInstance>(json).unwrap(),
             instance
         );
+    }
+
+    #[test]
+    fn only_a_saved_script_has_source_to_open() {
+        use crate::model::pine::bundled;
+        let from = |script_id: Option<String>| PineInstance::new(1, script_id, "S", "src");
+        let rsi = bundled::find("rsi").expect("bundled");
+        assert_eq!(from(Some(bundled::script_id(rsi))).saved_script_id(), None);
+        assert_eq!(from(None).saved_script_id(), None);
+        assert_eq!(from(Some("mine".into())).saved_script_id(), Some("mine"));
     }
 }

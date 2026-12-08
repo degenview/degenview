@@ -1,5 +1,5 @@
 //! The app's Settings window: a sidebar of badge-and-title rows beside the selected page —
-//! Appearance, Alpaca, Oanda, CoinMarketCap, Notifications (how alerts are delivered, and the
+//! Appearance, Graphics, Alpaca, Oanda, CoinMarketCap, Notifications (how alerts are delivered, and the
 //! background agent's health), Webhooks, Storage (the cache) and About.
 //!
 //! A pure view: it reads settings values and returns `SettingsAction`s for the host.
@@ -11,14 +11,14 @@ use crate::model::alert::{
 use crate::model::labels;
 use crate::model::mcp::McpAction;
 use crate::platform;
-use crate::service::keychain::api_keys::{
-    AlpacaCredentialsStore, CoinMarketCapKeyStore, OandaCredentialsStore,
-};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{Tone, time_text::relative_time};
-use crate::ui::settings::api_keys::{self, ApiKeysState};
+use crate::ui::settings::ai::AiSettingsInput;
+use crate::ui::settings::api_keys;
+use crate::ui::settings::forms::{FormAction, FormInputs, KeyForms};
 use crate::ui::settings::mcp::{self, McpSettingsInput, McpSettingsState};
 use crate::ui::settings::storage::{self, StorageAction, StorageState};
+use crate::ui::settings::tiingo::{self, TiingoAction, TiingoState};
 use crate::ui::webhook::settings::{
     self, WebhookSettingsAction, WebhookSettingsInput, WebhookSettingsState,
 };
@@ -30,15 +30,17 @@ pub const SIDEBAR_WIDTH: f32 = 224.0;
 /// The Settings window: the sidebar and a 616-point page.
 pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 600.0);
 /// The smallest the window can be made: tall enough for every sidebar row.
-pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 480.0);
+pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 540.0);
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum SettingsSection {
     #[default]
     Appearance,
     PineStudio,
+    Graphics,
     Alpaca,
     Oanda,
+    Tiingo,
     Brokers,
     CoinMarketCap,
     SecEdgar,
@@ -54,11 +56,13 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::Appearance,
         Self::PineStudio,
+        Self::Graphics,
         Self::Alpaca,
         Self::Oanda,
+        Self::Tiingo,
         Self::Brokers,
         Self::CoinMarketCap,
         Self::SecEdgar,
@@ -83,9 +87,11 @@ impl SettingsSection {
     pub fn title(self) -> &'static str {
         match self {
             Self::Appearance => tr!("Appearance"),
+            Self::Graphics => tr!("Graphics"),
             Self::PineStudio => tr!("Pine Studio"),
             Self::Alpaca => "Alpaca",
             Self::Oanda => "Oanda",
+            Self::Tiingo => "Tiingo",
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
             Self::SecEdgar => "SEC EDGAR",
@@ -105,9 +111,11 @@ impl SettingsSection {
     pub fn tint(self) -> Color32 {
         match self {
             Self::Appearance => Color32::from_rgb(94, 92, 230),
+            Self::Graphics => Color32::from_rgb(255, 149, 0),
             Self::PineStudio => Color32::from_rgb(172, 142, 104),
             Self::Alpaca => Color32::from_rgb(255, 159, 10),
             Self::Oanda => Color32::from_rgb(0, 166, 81),
+            Self::Tiingo => Color32::from_rgb(88, 86, 214),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
             Self::SecEdgar => Color32::from_rgb(125, 150, 185),
@@ -127,9 +135,11 @@ impl SettingsSection {
     pub fn key(self) -> &'static str {
         match self {
             Self::Appearance => "appearance",
+            Self::Graphics => "graphics",
             Self::PineStudio => "pinestudio",
             Self::Alpaca => "alpaca",
             Self::Oanda => "oanda",
+            Self::Tiingo => "tiingo",
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
             Self::SecEdgar => "secedgar",
@@ -151,6 +161,8 @@ pub enum SettingsAction {
     Webhook(WebhookSettingsAction),
     /// A request from the Storage page: read the cache sizes, or clear the cache.
     Storage(StorageAction),
+    /// A request from the Tiingo page about the history kept on this computer.
+    Tiingo(TiingoAction),
     /// A theme tile on the Appearance page was picked.
     SetTheme(crate::ui::theme::AppTheme),
     /// A tab title style on the Appearance page was picked (or restored to the default).
@@ -172,14 +184,16 @@ pub enum SettingsAction {
     Snapshots(crate::ui::settings::snapshots::SnapshotsAction),
     /// The MCP Server page asked the MCP host to change something.
     Mcp(McpAction),
-    /// The AI Assistant page changed the provider or model.
-    Ai(crate::ui::settings::ai::AiAction),
-    /// The SEC EDGAR page's contact address, empty to remove it.
-    SetSecContact(String),
+    /// A key or address form (AI Assistant, SEC EDGAR) asked for something.
+    Form(FormAction),
     /// The Network page changed the proxy.
     Network(crate::ui::settings::network::NetworkAction),
+    /// The Graphics page changed how frames are presented or which backend to start with.
+    Graphics(crate::ui::settings::graphics::GraphicsAction),
     /// An update was swapped in and a helper will reopen the app: quit now.
     QuitForUpdate,
+    /// The About page's Setup Assistant row: open the assistant.
+    OpenSetupAssistant,
     /// The About page chose which releases updates offer.
     SetUpdateChannel(crate::service::update::check::Channel),
 }
@@ -190,10 +204,8 @@ pub struct SettingsInput<'a> {
     pub webhooks: WebhookSettingsInput<'a>,
     pub mcp: McpSettingsInput<'a>,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
-    pub ai: crate::ui::settings::ai::AiSettingsInput<'a>,
     pub network: crate::ui::settings::network::NetworkInput<'a>,
-    /// The saved contact address for the SEC; empty when none.
-    pub sec_contact: &'a str,
+    pub graphics: crate::ui::settings::graphics::GraphicsInput<'a>,
     pub updates: &'a crate::host::update::UpdateHost,
     pub sync: &'a crate::host::sync::SyncHost,
     pub trading_hub: &'a std::sync::Arc<crate::host::trading::TradingHub>,
@@ -208,12 +220,11 @@ pub struct SettingsInput<'a> {
 pub struct SettingsState {
     pub section: SettingsSection,
     pub webhooks: WebhookSettingsState,
-    pub api_keys: ApiKeysState,
     pub brokers: crate::ui::settings::brokers::BrokersState,
-    pub ai: crate::ui::settings::ai::AiSettingsState,
     pub network: crate::ui::settings::network::NetworkState,
-    pub sec_edgar: crate::ui::settings::sec_edgar::SecEdgarState,
+    pub graphics: crate::ui::settings::graphics::GraphicsState,
     pub storage: StorageState,
+    pub tiingo: TiingoState,
     pub mcp: McpSettingsState,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsState,
     pub pine_studio: crate::ui::settings::pine_studio::PineStudioState,
@@ -365,12 +376,14 @@ impl SettingsSection {
     pub(in crate::ui) fn icon(self) -> Icon {
         match self {
             Self::Appearance => Icon::Paintbrush,
+            Self::Graphics => Icon::GraphicsCard,
             Self::PineStudio => Icon::AngleBrackets,
-            Self::Alpaca => Icon::ChartLine,
-            Self::Oanda => Icon::Banknote,
+            Self::Alpaca => Icon::AlpacaMark,
+            Self::Oanda => Icon::OandaMark,
+            Self::Tiingo => Icon::TiingoMark,
             Self::Brokers => Icon::ArrowLeftRight,
-            Self::CoinMarketCap => Icon::Gauge,
-            Self::SecEdgar => Icon::DocText,
+            Self::CoinMarketCap => Icon::CoinMarketCapMark,
+            Self::SecEdgar => Icon::SecEdgarMark,
             Self::Ai => Icon::Sparkles,
             Self::Notifications => Icon::BellBadge,
             Self::Webhooks => Icon::ArrowUpRightSquare,
@@ -414,7 +427,9 @@ pub(in crate::ui) fn status_message(ui: &mut egui::Ui, text: &str, is_error: boo
 pub fn show(
     ui: &mut egui::Ui,
     state: &mut SettingsState,
+    forms: &mut KeyForms,
     input: &SettingsInput,
+    form_inputs: &FormInputs,
 ) -> Vec<SettingsAction> {
     let mut actions = Vec::new();
     let full = ui.ctx().content_rect();
@@ -438,6 +453,9 @@ pub fn show(
     if section != SettingsSection::Storage {
         // Coming back to the page reads the sizes again.
         state.storage.leave();
+    }
+    if section != SettingsSection::Tiingo {
+        state.tiingo.leave();
     }
     if section != SettingsSection::PineStudio {
         // Coming back to the page starts at the themes, not in the middle of an edit.
@@ -477,6 +495,23 @@ pub fn show(
                 },
             );
         }
+        SettingsSection::Graphics => {
+            let mut graphics_actions = Vec::new();
+            page_shell(
+                &mut page,
+                section,
+                tr!("If the mouse feels sticky inside DegenView, try turning VSync off."),
+                |ui| {
+                    crate::ui::settings::graphics::body(
+                        ui,
+                        &mut state.graphics,
+                        &input.graphics,
+                        &mut graphics_actions,
+                    )
+                },
+            );
+            actions.extend(graphics_actions.into_iter().map(SettingsAction::Graphics));
+        }
         SettingsSection::PineStudio => {
             crate::ui::settings::pine_studio::page(
                 &mut page,
@@ -486,22 +521,35 @@ pub fn show(
             );
         }
         SettingsSection::Alpaca => {
-            let store = AlpacaCredentialsStore::shared();
             page_shell(
                 &mut page,
                 section,
                 tr!("Connect Alpaca to chart US stocks and ETFs in DegenView."),
-                |ui| api_keys::alpaca_body(ui, &mut state.api_keys, store),
+                |ui| api_keys::alpaca_body(ui, &mut forms.api_keys),
             );
         }
         SettingsSection::Oanda => {
-            let store = OandaCredentialsStore::shared();
             page_shell(
                 &mut page,
                 section,
                 tr!("Connect Oanda to chart forex, metals and index CFDs in DegenView."),
-                |ui| api_keys::oanda_body(ui, &mut state.api_keys, store),
+                |ui| api_keys::oanda_body(ui, &mut forms.api_keys),
             );
+        }
+        SettingsSection::Tiingo => {
+            let mut tiingo_actions = Vec::new();
+            page_shell(
+                &mut page,
+                section,
+                tr!(
+                    "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
+                ),
+                |ui| {
+                    api_keys::tiingo_body(ui, &mut forms.api_keys);
+                    tiingo::history_body(ui, &mut state.tiingo, &mut tiingo_actions);
+                },
+            );
+            actions.extend(tiingo_actions.into_iter().map(SettingsAction::Tiingo));
         }
         SettingsSection::Brokers => {
             page_shell(
@@ -522,12 +570,11 @@ pub fn show(
             );
         }
         SettingsSection::CoinMarketCap => {
-            let store = CoinMarketCapKeyStore::shared();
             page_shell(
                 &mut page,
                 section,
                 tr!("Market sentiment charts, with optional higher API rate limits."),
-                |ui| api_keys::coinmarketcap_body(ui, &mut state.api_keys, store),
+                |ui| api_keys::coinmarketcap_body(ui, &mut forms.api_keys),
             );
         }
         SettingsSection::Ai => {
@@ -538,9 +585,22 @@ pub fn show(
                 tr!(
                     "Describe a change and an AI model edits your Pine script, using your own API key."
                 ),
-                |ui| crate::ui::settings::ai::body(ui, &mut state.ai, &input.ai, &mut ai_actions),
+                |ui| {
+                    crate::ui::settings::ai::body(
+                        ui,
+                        &mut forms.ai,
+                        &AiSettingsInput {
+                            prefs: &form_inputs.ai_prefs,
+                        },
+                        &mut ai_actions,
+                    )
+                },
             );
-            actions.extend(ai_actions.into_iter().map(SettingsAction::Ai));
+            actions.extend(
+                ai_actions
+                    .into_iter()
+                    .map(|action| SettingsAction::Form(FormAction::Ai(action))),
+            );
         }
         SettingsSection::SecEdgar => {
             page_shell(
@@ -550,10 +610,10 @@ pub fn show(
                 |ui| {
                     if let Some(contact) = crate::ui::settings::sec_edgar::body(
                         ui,
-                        &mut state.sec_edgar,
-                        input.sec_contact,
+                        &mut forms.sec_edgar,
+                        &form_inputs.sec_contact,
                     ) {
-                        actions.push(SettingsAction::SetSecContact(contact));
+                        actions.push(SettingsAction::Form(FormAction::SetSecContact(contact)));
                     }
                 },
             );
@@ -625,6 +685,9 @@ pub fn show(
             if let Some(channel) = about.channel {
                 actions.push(SettingsAction::SetUpdateChannel(channel));
             }
+            if about.open_setup {
+                actions.push(SettingsAction::OpenSetupAssistant);
+            }
         }
         SettingsSection::Sync => {
             page_shell(
@@ -665,7 +728,7 @@ fn ask_to_restart(
     }
     let outcome = kit::alert(
         ctx,
-        egui::Id::new("settings-language-restart"),
+        egui::Id::unique("settings-language-restart"),
         &kit::Alert {
             icon: Icon::Cycle,
             tint: kit::ORANGE,
@@ -703,7 +766,7 @@ fn sidebar(ui: &mut egui::Ui, state: &mut SettingsState) {
         let response = ui
             .interact(
                 rect,
-                egui::Id::new(("settings-section", section.key())),
+                egui::Id::unique(("settings-section", section.key())),
                 Sense::click(),
             )
             .on_hover_cursor(egui::CursorIcon::PointingHand);

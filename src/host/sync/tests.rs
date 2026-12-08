@@ -1,6 +1,7 @@
 //! The host end to end: real worker threads, the real core and apply layer, a mock cloud.
 
 use super::*;
+use crate::service::work_queue::JOB_DEADLINE;
 use crate::store::Store;
 use crate::sync::transport::TransportCommand;
 use crate::sync::transport::mock::{MockCloud, MockTransport};
@@ -78,9 +79,9 @@ fn rig(cloud: &MockCloud, device: &str) -> Rig {
 }
 
 impl Rig {
-    /// Ticks the app side until `condition` holds, or fails after a few seconds.
+    /// Ticks the app side until `condition` holds, or fails after [`JOB_DEADLINE`].
     fn wait(&self, what: &str, condition: impl Fn(&SyncView) -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(8);
+        let deadline = Instant::now() + JOB_DEADLINE;
         loop {
             self.host.tick();
             let view = self.host.view();
@@ -254,7 +255,7 @@ fn applying_reports_what_changed_so_the_app_can_reload_what_it_holds() {
     b.set_up(JoinMode::Merge);
     a.put_watchlist(30, "Later");
     a.host.act(SyncAction::SyncNow);
-    let deadline = Instant::now() + Duration::from_secs(8);
+    let deadline = Instant::now() + JOB_DEADLINE;
     let mut tables = std::collections::BTreeSet::new();
     b.host.act(SyncAction::SyncNow);
     while tables.is_empty() && Instant::now() < deadline {
@@ -279,7 +280,7 @@ fn a_covered_window_still_receives_changes_and_reports_them_on_its_first_frame_b
     // B's window is covered: its app thread stops ticking. A keeps working.
     a.put_watchlist(40, "Made while B was covered");
     a.host.act(SyncAction::SyncNow);
-    let deadline = Instant::now() + Duration::from_secs(8);
+    let deadline = Instant::now() + JOB_DEADLINE;
     while b.rows("watchlist").is_empty() && Instant::now() < deadline {
         a.host.tick();
         b.host.act(SyncAction::SyncNow);
@@ -579,7 +580,7 @@ fn an_enabled_database_on_other_hardware_becomes_a_new_device_before_it_syncs() 
         "kept the original Mac's checkpoint"
     );
     // It asks the user how to combine iCloud's data with this Mac's, as for any Mac joining.
-    let deadline = Instant::now() + Duration::from_secs(8);
+    let deadline = Instant::now() + JOB_DEADLINE;
     while !matches!(
         host.view().prompt,
         Some(SyncPrompt::Join(_)) | Some(SyncPrompt::ConfirmAccount)
@@ -751,7 +752,7 @@ fn the_worker_applying_for_a_covered_window_does_not_acknowledge_a_failed_batch_
 
     // B's window is covered: nothing ticks it from here on.
     publish(&a, &b, 60, "Blocked");
-    let deadline = Instant::now() + Duration::from_secs(8);
+    let deadline = Instant::now() + JOB_DEADLINE;
     while lock(&b.host.shared).apply_error.is_none() {
         assert!(Instant::now() < deadline, "the failure was never seen");
         b.host.tell(WorkerMsg::SyncNow);
@@ -762,13 +763,13 @@ fn the_worker_applying_for_a_covered_window_does_not_acknowledge_a_failed_batch_
     assert_eq!(b.engine_state(), checkpoint);
 
     b.fix_saving_watchlists();
-    let deadline = Instant::now() + Duration::from_secs(8);
+    let deadline = Instant::now() + JOB_DEADLINE;
     while b.rows("watchlist").is_empty() {
         assert!(Instant::now() < deadline, "never retried");
         std::thread::sleep(Duration::from_millis(20));
     }
     assert_eq!(b.watchlist_names(), ["Blocked"]);
-    let deadline = Instant::now() + Duration::from_secs(8);
+    let deadline = Instant::now() + JOB_DEADLINE;
     while b.engine_state() == checkpoint {
         assert!(Instant::now() < deadline, "checkpoint never moved");
         b.host.tell(WorkerMsg::SyncNow);

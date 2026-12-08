@@ -38,16 +38,17 @@ fn market(item: &WatchlistInstrument) -> Option<SearchResult> {
     }
     let id = item.instrument.symbol.as_str();
     Some(match source {
-        DataSource::Alpaca => {
+        DataSource::Alpaca | DataSource::Yahoo => {
             let ticker = id.to_uppercase();
-            let symbol = if item.name.is_empty() || item.name.eq_ignore_ascii_case(&ticker) {
+            let name = item.shown_name();
+            let symbol = if name.is_empty() || name.eq_ignore_ascii_case(&ticker) {
                 ticker.clone()
             } else {
-                format!("{ticker}{NAME_SEPARATOR}{}", item.name)
+                format!("{ticker}{NAME_SEPARATOR}{name}")
             };
             SearchResult::new(source, symbol, id)
         }
-        DataSource::DexScreener => {
+        _ if source.is_opaque(id) => {
             let title = item.display_name.as_deref().unwrap_or(&item.name);
             let result = SearchResult::new(source, title, id);
             match title.split_once('/') {

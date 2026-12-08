@@ -3,7 +3,9 @@
 
 use super::window;
 use crate::i18n::tr;
-use crate::model::tradingview::plan::{LeftOut, PlannedLayout, PlannedScript, PlannedWatchlist};
+use crate::model::tradingview::plan::{
+    Fallback, LeftOut, PlannedGlobal, PlannedLayout, PlannedScript, PlannedWatchlist,
+};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, ticker_icon};
 use crate::ui::theme;
@@ -58,26 +60,42 @@ pub(super) fn layout(ui: &mut Ui, layout: &PlannedLayout, actions: &mut Vec<Acti
         let mut facts = vec![words::charts(layout.charts.len())];
         if imported {
             facts.push(words::drawings(layout.drawings));
-            facts.push(layout.timeframe.label());
+            let intervals: Vec<String> = layout.intervals().iter().map(|t| t.label()).collect();
+            facts.push(crate::i18n::join_list(&intervals));
         }
         title_row(ui, &layout.name, &facts.join(" \u{00B7} "), !imported);
         if imported {
             ui.add_space(12.0);
             window::show(ui, layout);
         }
-        if layout.timeframes.len() > 1 {
+        if let Some(fallback) = &layout.fallback
+            && fallback.choices.len() > 1
+        {
             ui.add_space(12.0);
-            timeframe_choice(ui, layout, actions);
+            fallback_choice(ui, &layout.source_id, fallback, actions);
         }
         notes(ui, &layout.left_out);
     });
 }
 
-/// TradingView gives each chart its own interval; a DegenView layout has one.
-fn timeframe_choice(ui: &mut Ui, layout: &PlannedLayout, actions: &mut Vec<Action>) {
+/// The drawings synced globally, which belong to no layout.
+pub(super) fn global(ui: &mut Ui, planned: &PlannedGlobal) {
+    card(ui, |ui| {
+        title_row(
+            ui,
+            tr!("Drawings synced globally"),
+            &words::drawings(planned.drawings.len()),
+            planned.drawings.is_empty(),
+        );
+        notes(ui, &planned.left_out);
+    });
+}
+
+/// The pick of what the charts open on whose own interval cannot be kept.
+fn fallback_choice(ui: &mut Ui, layout: &str, fallback: &Fallback, actions: &mut Vec<Action>) {
     ui.add(
         egui::Label::new(kit::text(
-            tr!("Its charts had different intervals. A DegenView layout has one:"),
+            tr!("Charts whose interval can\u{2019}t be kept open on:"),
             kit::size::CAPTION + 0.5,
             kit::REGULAR,
             theme::text_secondary(),
@@ -85,22 +103,22 @@ fn timeframe_choice(ui: &mut Ui, layout: &PlannedLayout, actions: &mut Vec<Actio
         .wrap(),
     );
     ui.add_space(6.0);
-    let labels: Vec<String> = layout.timeframes.iter().map(|t| t.label()).collect();
-    let options: Vec<(Timeframe, &str)> = layout
-        .timeframes
+    let labels: Vec<String> = fallback.choices.iter().map(|t| t.label()).collect();
+    let options: Vec<(Timeframe, &str)> = fallback
+        .choices
         .iter()
         .copied()
         .zip(labels.iter().map(String::as_str))
         .collect();
-    let mut chosen = layout.timeframe;
+    let mut chosen = fallback.timeframe;
     kit::segmented(
         ui,
-        Id::new(("tradingview-timeframe", &layout.source_id)),
+        Id::unique(("tradingview-fallback", layout)),
         &options,
         &mut chosen,
     );
-    if chosen != layout.timeframe {
-        actions.push(Action::SetTimeframe(layout.source_id.clone(), chosen));
+    if chosen != fallback.timeframe {
+        actions.push(Action::SetFallback(layout.to_owned(), chosen));
     }
 }
 
@@ -229,7 +247,8 @@ pub(super) fn watchlist(ui: &mut Ui, planned: &PlannedWatchlist) {
             planned.markets == 0,
             |ui, rect| {
                 pictures::logos(ui, rect, marks.len(), |ui, at, index| {
-                    ticker_icon(ui, at, &marks[index].symbol, marks[index].source);
+                    let mark = marks[index];
+                    ticker_icon(ui, at, &mark.symbol, &mark.symbol, mark.source);
                 });
             },
             &words::markets(planned.markets),

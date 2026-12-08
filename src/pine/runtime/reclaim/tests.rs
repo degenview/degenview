@@ -5,6 +5,7 @@ use degenview_market_core::Kline;
 use crate::pine::compiler::program::{BarEvent, BarPhase, SymbolInfo};
 use crate::pine::compiler::{self, LibraryResolver};
 use crate::pine::outputs::PlotOutput;
+use crate::pine::runtime::arrays::Array;
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
@@ -240,6 +241,29 @@ fn varip_collections_survive_live_ticks() {
          plot(array.sum(held.seen))\n\
          plot(array.sum(held.closed) + array.sum(fresh.seen) + array.sum(fresh.closed))",
     );
+    // Objects a `varip` variable names (left to the rollback, their `varip` fields aside) beside
+    // one a `varip` array holds (kept whole).
+    same_when_freed_live(
+        "type Held\n    array<float> values\n    varip array<float> seen\n\
+         varip Held named = Held.new(array.from(close), array.from(high))\n\
+         array.push(named.values, close)\n\
+         array.push(named.seen, close)\n\
+         varip kept = array.from(Held.new(array.from(low), array.from(open)))\n\
+         array.push(array.get(kept, 0).values, close)\n\
+         dropped = array.from(open)\n\
+         plot(array.sum(named.values) + array.sum(named.seen))\n\
+         plot(array.sum(array.get(kept, 0).values) + array.get(dropped, 0))",
+    );
+    // Slices over an object `varip` names, held by an object made anew on every execution: the
+    // ones earlier executions made must not count, swept or not.
+    same_when_freed_live(
+        "type Held\n    array<float> values\n\
+         type Window\n    array<float> view\n\
+         varip Held named = Held.new(array.from(0.0))\n\
+         window = Window.new(named.values.slice(0, 1))\n\
+         array.set(window.view, 0, array.get(window.view, 0) + close)\n\
+         plot(array.get(window.view, 0))",
+    );
     // A `varip` local of a function, one per call site.
     same_when_freed_live(
         "count(x) =>\n    varip array<float> n = array.new_float()\n    array.push(n, x)\n    \
@@ -286,7 +310,12 @@ fn request_collections_survive_live_ticks() {
 
 /// The elements every array of the state holds.
 fn elements(session: &Session) -> usize {
-    session.working.arrays.values().map(Vec::len).sum()
+    session
+        .working
+        .arrays
+        .values()
+        .map(|array| array.own().len())
+        .sum()
 }
 
 #[test]
@@ -438,7 +467,9 @@ fn a_checkpointed_state_keeps_what_its_checkpoint_holds_aside() {
         next_reference: 1,
         ..RuntimeState::default()
     };
-    state.arrays.insert(1, vec![RuntimeValue::Int(7)]);
+    state
+        .arrays
+        .insert(1, Array::Own(vec![RuntimeValue::Int(7)]));
     state.variables.insert("a".to_owned(), array.clone());
     // An evaluation that will be thrown away, and one nested inside it, let go of the array.
     state.checkpoint();
@@ -449,7 +480,7 @@ fn a_checkpointed_state_keeps_what_its_checkpoint_holds_aside() {
     assert!(state.rewind());
     assert!(state.rewind());
     assert_eq!(state.variables["a"], array);
-    assert_eq!(state.arrays[&1], vec![RuntimeValue::Int(7)]);
+    assert_eq!(state.arrays[&1].own(), [RuntimeValue::Int(7)]);
     // With no checkpoint left, the same state is swept.
     state.variables.insert("a".to_owned(), RuntimeValue::Na);
     session.reclaim.collect(&mut state);
@@ -494,4 +525,24 @@ fn a_debugging_session_keeps_everything() {
         },
     );
     assert_eq!(collections(&session), 100);
+}
+
+/// A deleted table is kept only while a handle could ask something of it. Moving `first` deletes the
+/// table at the target only while its entry is there, so a lost one would show in the plot.
+#[test]
+fn deleted_tables_do_not_accumulate() {
+    let body = "var table first = table.new(position.top_left, 2, 1)\n\
+                t = table.new(position.top_left, 1, 1)\n\
+                table.clear(first, 1, 0)\n\
+                table.clear(t[1], 0, 0)\n\
+                other = table.new(position.top_right, 1, 1)\n\
+                table.set_position(first, bar_index % 2 == 0 ? position.top_right : position.top_left)\n\
+                plot(array.size(table.all))";
+    let data = bars(300, MINUTE_MS);
+    let kept = run(body, &data, Collect::Never);
+    let freed = run(body, &data, Collect::EveryTime);
+    assert_eq!(plots(&kept), plots(&freed));
+    assert!(kept.working.deleted_tables.len() > 300);
+    // `first`, and the last bar's `t` (the move on its odd bar index deletes it) and `t[1]`.
+    assert_eq!(freed.working.deleted_tables.len(), 3);
 }

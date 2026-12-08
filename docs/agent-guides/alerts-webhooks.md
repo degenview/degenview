@@ -40,9 +40,27 @@
   it keep what the script already saw. Price-based bars close by construction and clock.
   `request.*` candles and chart-script runs close by the clock, so a requested candle can
   confirm before the alert's chart bar. Chart scripts recompute without firing alerts.
+- A market published late (`DataSource::data_delay`: a few US indices, 15 minutes) closes its
+  bars that much later, in every run: `SymbolInfo::data_delay_ms` carries the delay and the
+  runtime asks `has this bar closed?` of market time, so a caller passes the clock's `now_ms`
+  and never shifts it (`timenow` and log times stay true). The settle delay comes on top. A
+  requested series splits history and realtime at its own market's time
+  (`SecurityDataProvider::data_delay_ms`). Not covered: a chart bar that closes commits the
+  requested candles ending by then, so a market on time can commit a late market's candle before
+  its values are all in.
+  Watchlist and paper "Market closed" is judged at market time too.
+
+- A delayed market (`DataSource::data_delay`, see [Market data](market-data.md)) alerts late: its
+  prices are judged when they arrive. History and a webhook's `{{timenow}}` are when the alert
+  fired, not when the price traded. A script alert's bar settles that much later; `timenow` is not
+  shifted.
 
 - A chart id alone names no chart (every tab starts at 1): anything keyed by a chart across tabs
   takes `model::alert::pine::ChartKey`.
+- A tab never hands out a chart id twice, so an alert of a removed chart cannot land on a new one:
+  the counter is saved in the tab row (`PersistedWorkspace::next_id`) and only moves up
+  (`ChartWorkspace::reserve_ids`), also when a saved layout is opened. A layout brings its own ids
+  with it: the same id in the layout is the same chart.
 
 ## Webhooks
 

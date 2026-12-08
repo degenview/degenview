@@ -1,7 +1,9 @@
 //! The welcome to the import: a picture of what it does, what was found on this computer, and the
-//! way in. It is the import's first page, and the offer made once at launch.
+//! way in. It is the import's first page, shown after the person asked for the import, which is when
+//! TradingView's data is read. The Setup Assistant's import step draws the same picture (`art`) but
+//! no cards: nothing has been read yet.
 
-pub(super) mod art;
+pub(in crate::ui) mod art;
 #[cfg(test)]
 mod tests;
 
@@ -12,7 +14,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, CARD_RADIUS, MEDIUM, REGULAR, SEMIBOLD, loading, sheet, size};
 use crate::ui::theme;
 use eframe::egui::{
-    self, Id, Key, Pos2, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
+    self, Id, Key, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
 };
 use std::time::Duration;
 
@@ -30,22 +32,11 @@ const NAME_ROW: f32 = 18.0;
 /// The names a card lists before it counts the rest.
 const NAMES: usize = 3;
 const WAITING_SIZE: f32 = 40.0;
-const PROMISE_ICON: f32 = 14.0;
-const PROMISE_GAP: f32 = 20.0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Choice {
     Import,
     Dismiss,
-}
-
-/// What brought the welcome up.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Occasion {
-    /// Nobody asked: the offer made at launch.
-    Offer,
-    /// Someone opened the import.
-    Opened,
 }
 
 /// One kind of thing there is to bring over.
@@ -103,16 +94,16 @@ fn listed(names: &[String]) -> (&[String], Option<String>) {
 }
 
 /// Draws the sheet until it is answered; `found` is `None` while TradingView's data is still being
-/// read. A click beside it is not an answer: the offer appears unasked, and it appears once.
-pub fn show(ctx: &egui::Context, found: Option<&Contents>, occasion: Occasion) -> Option<Choice> {
-    let id = Id::new(("tradingview-welcome", occasion == Occasion::Offer));
+/// read.
+pub fn show(ctx: &egui::Context, found: Option<&Contents>) -> Option<Choice> {
+    let id = Id::unique("tradingview-welcome");
     // No button has the focus until the keyboard moves it there, so a key pressed for something
     // else answers nothing.
     let ring = kit::focus::start_on(ctx, id, None);
     let mut choice = None;
     sheet::show(ctx, id, WIDTH, |ui| {
         let time = ui.input(|input| input.time);
-        body(ui, found, occasion, time, ring, &mut choice);
+        body(ui, found, time, ring, &mut choice);
     });
     if choice.is_none() && ctx.input(|input| input.key_pressed(Key::Escape)) {
         choice = Some(Choice::Dismiss);
@@ -121,14 +112,7 @@ pub fn show(ctx: &egui::Context, found: Option<&Contents>, occasion: Occasion) -
 }
 
 /// The sheet's inside, also what the gallery draws; `time` is where its picture is.
-fn body(
-    ui: &mut Ui,
-    found: Option<&Contents>,
-    occasion: Occasion,
-    time: f64,
-    ring: bool,
-    choice: &mut Option<Choice>,
-) {
+fn body(ui: &mut Ui, found: Option<&Contents>, time: f64, ring: bool, choice: &mut Option<Choice>) {
     ui.spacing_mut().item_spacing = Vec2::ZERO;
     let (picture, _) = ui.allocate_exact_size(vec2(WIDTH, art::HEIGHT), Sense::hover());
     // Inside the sheet's rounded corners and hairline.
@@ -147,14 +131,11 @@ fn body(
         ui.add_space(6.0);
         headline(
             ui,
-            match (occasion, found) {
-                (Occasion::Offer, _) => {
-                    tr!("DegenView found it on this computer. You choose what comes over.")
-                }
-                (Occasion::Opened, Some(_)) => {
+            match found {
+                Some(_) => {
                     tr!("Layouts, drawings, watchlists and scripts the TradingView app has loaded.")
                 }
-                (Occasion::Opened, None) => tr!("Reading TradingView\u{2019}s data\u{2026}"),
+                None => tr!("Reading TradingView\u{2019}s data\u{2026}"),
             },
             size::BODY,
             REGULAR,
@@ -166,17 +147,15 @@ fn body(
             None => waiting(ui),
         }
         ui.add_space(18.0);
-        promises(ui);
-        if occasion == Occasion::Offer {
-            ui.add_space(14.0);
-            headline(
-                ui,
-                tr!("Asked only once. Later, choose Import from TradingView in the layout menu."),
-                size::CAPTION,
-                REGULAR,
-                theme::text_tertiary(),
-            );
-        }
+        // What the import will not do to anything.
+        kit::promises(
+            ui,
+            &[
+                (Icon::Eye, tr!("Preview first")),
+                (Icon::Shield, tr!("TradingView unchanged")),
+                (Icon::CheckCircle, tr!("Nothing replaced")),
+            ],
+        );
     });
     ui.add_space(16.0);
     sheet::footer(ui, |ui| {
@@ -184,11 +163,7 @@ fn body(
         if button(ui, tr!("Choose What to Import"), true, ready, ring).clicked() {
             *choice = Some(Choice::Import);
         }
-        let leave = match occasion {
-            Occasion::Offer => tr!("No Thanks"),
-            Occasion::Opened => tr!("Cancel"),
-        };
-        if button(ui, leave, false, true, ring).clicked() {
+        if button(ui, tr!("Cancel"), false, true, ring).clicked() {
             *choice = Some(Choice::Dismiss);
         }
     });
@@ -298,56 +273,4 @@ fn paint_card(ui: &Ui, rect: Rect, card: &Card<'_>) {
     if let Some(rest) = rest {
         line(y, &rest, size::CAPTION, REGULAR, theme::text_tertiary());
     }
-}
-
-/// What the import will not do to anything: in a row, or one under the other where the words
-/// need it.
-fn promises(ui: &mut Ui) {
-    let promises = [
-        (Icon::Eye, tr!("Preview first")),
-        (Icon::Shield, tr!("TradingView unchanged")),
-        (Icon::CheckCircle, tr!("Nothing replaced")),
-    ];
-    let color = theme::text_secondary();
-    let available = ui.available_width();
-    let texts: Vec<_> = promises
-        .iter()
-        .map(|(_, text)| kit::galley(ui, text, size::CAPTION, REGULAR, color, available))
-        .collect();
-    let widths: Vec<f32> = texts
-        .iter()
-        .map(|text| PROMISE_ICON + 6.0 + text.size().x)
-        .collect();
-    let across = widths.iter().sum::<f32>() + PROMISE_GAP * (widths.len() - 1) as f32;
-    let widest = widths.iter().copied().fold(0.0, f32::max);
-    let one_row = across <= available;
-    let rows = if one_row { 1 } else { promises.len() };
-    let (area, _) = ui.allocate_exact_size(vec2(available, rows as f32 * NAME_ROW), Sense::hover());
-    // Under one another they share a left edge, so the icons stand in a column.
-    let wide = if one_row { across } else { widest };
-    let mut at = pos2(area.center().x - wide / 2.0, area.top() + NAME_ROW / 2.0);
-    for (index, (text, width)) in texts.into_iter().zip(widths).enumerate() {
-        paint_promise(ui, at, promises[index].0, text);
-        if one_row {
-            at.x += width + PROMISE_GAP;
-        } else {
-            at.y += NAME_ROW;
-        }
-    }
-}
-
-fn paint_promise(ui: &Ui, left: Pos2, icon: Icon, text: std::sync::Arc<egui::Galley>) {
-    let color = theme::text_secondary();
-    icons::paint(
-        ui.painter(),
-        Rect::from_center_size(
-            left + vec2(PROMISE_ICON / 2.0, 0.0),
-            Vec2::splat(PROMISE_ICON),
-        ),
-        icon,
-        color,
-    );
-    let height = text.size().y;
-    ui.painter()
-        .galley(left + vec2(PROMISE_ICON + 6.0, -height / 2.0), text, color);
 }

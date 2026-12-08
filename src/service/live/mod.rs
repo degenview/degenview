@@ -49,6 +49,8 @@ impl LiveInbox {
 /// put `(symbol, kline)` updates in the inbox.
 pub struct LiveFeed {
     pub inbox: Arc<LiveInbox>,
+    /// Whether its klines hold only what the socket saw of a bar ([`CandleStream::partial`]).
+    pub partial: bool,
     signature: (Vec<VenueSymbol>, Timeframe),
     shutdown: Arc<AtomicBool>,
 }
@@ -73,8 +75,11 @@ impl LiveFeed {
             let notify = notify.clone();
             std::thread::spawn(move || {
                 ws::run_frames(&session, &thread_shutdown, |frame| {
-                    if let Some((symbol, kline)) = parse(frame) {
-                        thread_inbox.push(symbol, kline);
+                    let updates = parse(frame);
+                    if !updates.is_empty() {
+                        for (symbol, kline) in updates {
+                            thread_inbox.push(symbol, kline);
+                        }
                         notify.notify();
                     }
                     true
@@ -83,6 +88,7 @@ impl LiveFeed {
         }
         Some(Self {
             inbox,
+            partial: stream.partial(),
             signature: (symbols, base),
             shutdown,
         })
@@ -205,6 +211,59 @@ mod tests {
         }
     }
 
+    /// Run with `cargo test --lib live::tests::live_biquote -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_biquote_streams_what_it_sees_of_the_forming_candle_past_the_server_pings() {
+        // A coin ticks at the weekend too.
+        let feed = connect(
+            DataSource::Biquote,
+            &["BTCUSD"],
+            Timeframe::MINUTE_1,
+            Notify::new(|| {}),
+        )
+        .expect("biquote streams one-minute candles");
+        assert!(feed.partial);
+        // Longer than the 30 seconds after which the server closes a client that pinged once
+        // and fell silent.
+        let started = std::time::Instant::now();
+        let mut heard = Vec::new();
+        while started.elapsed() < std::time::Duration::from_secs(75) {
+            if let Some((symbol, kline)) = feed.inbox.drain().pop() {
+                assert_eq!(symbol, "BTCUSD");
+                assert!(kline.low > 0.0 && kline.high >= kline.close);
+                heard.push(started.elapsed().as_secs());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        println!("{} updates, last at {:?} s", heard.len(), heard.last());
+        assert!(heard.last().is_some_and(|at| *at > 60));
+    }
+
+    /// Run with `cargo test --lib live::tests::live_bitstamp -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_bitstamp_trades_build_the_forming_candle() {
+        let feed = connect(
+            DataSource::Bitstamp,
+            &["BTCUSD"],
+            Timeframe::MINUTE_1,
+            Notify::new(|| {}),
+        )
+        .expect("Bitstamp streams trades");
+        assert!(feed.partial);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            if let Some((symbol, kline)) = feed.inbox.drain().pop() {
+                assert_eq!(symbol, "BTCUSD");
+                assert!(kline.low <= kline.close && kline.close <= kline.high);
+                return;
+            }
+            assert!(std::time::Instant::now() < deadline, "no trade in 60 s");
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+
     /// Run with `cargo test --lib live::tests::live_okx -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the network"]
@@ -277,6 +336,43 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(200));
         }
         assert_eq!(seen.into_iter().collect::<Vec<_>>(), ["BTCUSDT", "ETHUSDT"]);
+    }
+
+    /// Run with `cargo test --lib live::tests::live_bitget -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_bitget_streams_spot_and_perpetual_candles_beside_an_unknown_market() {
+        for (listing, symbols, expected, timeframe) in [
+            (
+                Listing::spot(DataSource::Bitget),
+                ["NOPEUSDT", "BTCUSDT", "eth/usdt"],
+                ["BTCUSDT", "ETHUSDT"],
+                Timeframe::MINUTE_1,
+            ),
+            (
+                Listing::BITGET_PERPETUAL,
+                ["NOPEUSDT.P", "BTCUSDT.P", "ETHUSDT.P"],
+                ["BTCUSDT.P", "ETHUSDT.P"],
+                Timeframe::DAY_1,
+            ),
+        ] {
+            let feed = connect(listing, &symbols, timeframe, Notify::new(|| {}))
+                .expect("Bitget streams candles");
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+            let mut seen = std::collections::BTreeSet::new();
+            while seen.len() < 2 {
+                for (symbol, kline) in feed.inbox.drain() {
+                    assert!(kline.close > 0.0 && kline.close_time > kline.open_time);
+                    seen.insert(symbol);
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "only {seen:?} in 60 s"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            assert_eq!(seen.into_iter().collect::<Vec<_>>(), expected);
+        }
     }
 
     /// Run with `cargo test --lib live::tests::live_gate -- --ignored --nocapture`.

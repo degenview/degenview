@@ -235,6 +235,7 @@ fn scrolled_by(wheel: f32, pointer: egui::Pos2) -> BookViewState {
             delta: egui::vec2(0.0, wheel),
             phase: egui::TouchPhase::Move,
             modifiers: egui::Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
         },
     ];
     screen.run(events, |ui| show(ui, &mut state, &body));

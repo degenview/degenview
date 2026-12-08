@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, atomic::AtomicBool};
 
-use degenview_market_core::Kline;
+use degenview_market_core::{Kline, Timeframe};
 
 use super::session::{RunError, Session};
 use super::state::AlertEvent;
@@ -101,7 +101,7 @@ impl ExecutionController {
     }
 
     /// Keeps the messages of `log.*()` calls and hands them over with each update. Off by default:
-    /// a run nobody reads formats and keeps nothing.
+    /// a run nobody reads keeps nothing.
     pub fn with_logs(mut self) -> Self {
         self.session.logs.enable();
         self
@@ -113,7 +113,8 @@ impl ExecutionController {
         self
     }
 
-    /// Says how long the feed may still be changing a bar after its close, see
+    /// Says how long the feed may still be changing a bar after its close, on top of the delay its
+    /// market is published late by ([`SymbolInfo::data_delay_ms`]), see
     /// [`DataSource::settle_delay_ms`](degenview_market_core::DataSource::settle_delay_ms). Without it a bar
     /// closes by the clock, on the values it has then.
     pub fn with_settle_delay(mut self, delay_ms: Option<i64>) -> Self {
@@ -130,17 +131,19 @@ impl ExecutionController {
 
     /// Makes the run a profiling session: each statement, user function call and bar is timed.
     /// Nothing else installs the hooks, so a controller built without this runs the code it always
-    /// did. The recorder reports the bars it has finished to `progress`.
+    /// did. The recorder times the run on `clock` and reports the bars it has finished to
+    /// `progress`.
     pub fn with_profiler(
         mut self,
         progress: Arc<std::sync::atomic::AtomicU64>,
         waited: Arc<std::sync::atomic::AtomicU64>,
+        clock: Box<dyn crate::pine::profile::Clock>,
     ) -> Self {
         let table = Arc::new(crate::pine::profile::RegionTable::build(
             &self.session.program,
         ));
         self.session.attach_profiler(
-            crate::pine::profile::ProfileRuntime::new(table)
+            crate::pine::profile::ProfileRuntime::new(table, clock)
                 .report_progress_to(progress)
                 .exclude_waiting(waited),
         );
@@ -157,6 +160,16 @@ impl ExecutionController {
             .map(|runtime| runtime.finish(completeness))
     }
 
+    /// How many candles of requests have something kept for their next live tick.
+    #[cfg(test)]
+    pub(crate) fn carried_candles(&self) -> usize {
+        self.session
+            .request_carried
+            .values()
+            .map(std::collections::HashMap::len)
+            .sum()
+    }
+
     /// Fixes the bar length scripts read as `timeframe.in_seconds()`. A price-based chart's bars
     /// follow price, so it cannot be told from their times; the chart passes its source
     /// candles' length.
@@ -165,12 +178,12 @@ impl ExecutionController {
         self
     }
 
-    /// Tells the script the length of the chart's timeframe (`timeframe.in_seconds()`), so it is
+    /// Tells the script the chart's timeframe (`timeframe.in_seconds()`), so its length is
     /// not read off the gap between bars: a bucket cut short by midnight, a session's first bar
     /// after a night or a weekend would give a length the chart does not have. A price-based chart's
     /// [`with_bar_seconds`](Self::with_bar_seconds) takes precedence.
-    pub fn with_timeframe_seconds(mut self, seconds: f64) -> Self {
-        self.session.configured_bar_seconds = (seconds > 0.0).then_some(seconds);
+    pub fn with_timeframe(mut self, timeframe: Timeframe) -> Self {
+        self.session.configured_timeframe = Some(timeframe);
         self
     }
 
@@ -306,6 +319,10 @@ impl ExecutionController {
                 }
             }
         }
+        // An interrupted replay is run again, so it has not yet said what the script reads.
+        if takes_ticks && let Some(provider) = &self.session.security_data {
+            provider.replay_finished();
+        }
         self.live_open_time = live.map(|bar| bar.open_time).filter(|_| takes_ticks);
         self.bars = bars.to_vec();
         self.last_error = error.clone();
@@ -316,13 +333,16 @@ impl ExecutionController {
     /// has not closed is not one: a price-based chart's bars built from the forming candle close at
     /// no set time, and can be taken back.
     fn may_still_change(&self, bar: &Kline, now_ms: i64) -> bool {
-        bar.close_time <= now_ms && self.settle_delay_ms.is_some() && !self.has_settled(bar, now_ms)
+        bar.close_time <= self.session.symbol.market_time_ms(now_ms)
+            && self.settle_delay_ms.is_some()
+            && !self.has_settled(bar, now_ms)
     }
 
     /// Whether the newest bar, with nothing newer to go by, is finished.
     fn has_settled(&self, bar: &Kline, now_ms: i64) -> bool {
+        let market_ms = self.session.symbol.market_time_ms(now_ms);
         self.settle_delay_ms
-            .is_some_and(|delay| bar.close_time.saturating_add(delay) <= now_ms)
+            .is_some_and(|delay| bar.close_time.saturating_add(delay) <= market_ms)
     }
 
     fn can_apply_incrementally(&self, next: &[Kline], now_ms: i64) -> bool {
@@ -498,6 +518,35 @@ mod tests {
         (0..count)
             .map(|i| bar(i * 60_000, 10.0 + i as f64))
             .collect()
+    }
+
+    /// Ten minutes after the clock passed a late market's bar its values are still coming: it is
+    /// a tick, not a closed bar, until the quarter hour is over.
+    #[test]
+    fn a_late_markets_bar_closes_when_its_data_gets_there() {
+        let mut controller = ExecutionController::new(
+            "//@version=6\nindicator(\"T\")\nplot(barstate.isconfirmed ? 1 : 0)",
+            HashMap::new(),
+            SymbolInfo {
+                data_delay_ms: 900_000,
+                ..SymbolInfo::default()
+            },
+            None,
+            Limits::default(),
+            &NoLibraries,
+            None,
+            None,
+        )
+        .expect("valid controller");
+        let confirmed = |update: &ExecutionUpdate| update.output.plots[0].values.last().copied();
+
+        let loaded = controller.update(&[bar(0, 10.0)], None, 660_000);
+        assert_eq!(confirmed(&loaded), Some(Some(0.0)), "still forming");
+        let later = controller.update(&[bar(0, 11.0)], None, 670_000);
+        assert!(!later.rebuilt, "a tick, not another history");
+        assert_eq!(confirmed(&later), Some(Some(0.0)));
+        let done = controller.update(&[bar(0, 11.0)], None, 960_000);
+        assert_eq!(confirmed(&done), Some(Some(1.0)));
     }
 
     /// A feed that corrects bars for a while after they closed: the script keeps what it saw,
@@ -1112,5 +1161,334 @@ mod tests {
                 "{symbol}, lookahead_on: the opening bar"
             );
         }
+    }
+
+    const HOUR: i64 = 3_600_000;
+
+    fn hours(count: i64) -> Vec<Kline> {
+        (0..count)
+            .map(|h| Kline {
+                close_time: h * HOUR + HOUR - 1,
+                ..bar(h * HOUR, h as f64)
+            })
+            .collect()
+    }
+
+    /// Hourly candles closing at their hour number, only as far as the chart reaches, as the app's
+    /// provider answers during a bar replay.
+    struct UpToTheChart;
+    impl crate::pine::runtime::support::SecurityDataProvider for UpToTheChart {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+
+        fn candles_over(
+            &self,
+            _key: &crate::pine::runtime::support::SecurityKey,
+            chart: crate::pine::runtime::support::ChartSpan,
+        ) -> Option<Vec<Kline>> {
+            Some(hours(chart.end_ms / HOUR))
+        }
+    }
+
+    #[test]
+    fn a_requested_series_grows_as_history_bars_are_added_one_at_a_time() {
+        // A bar replay: each step adds one history bar, applied without a rebuild.
+        let mut controller = ExecutionController::new(
+            "//@version=6\nindicator(\"T\")\n\
+             plot(request.security(\"OTHER\", \"60\", close))\n\
+             plot(array.size(request.security_lower_tf(\"OTHER\", \"60\", close)))\n\
+             plot(array.sum(request.security_lower_tf(\"OTHER\", \"60\", barstate.isconfirmed ? 1.0 : 0.0)))",
+            HashMap::new(),
+            SymbolInfo::default(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            Some(Box::new(UpToTheChart)),
+            None,
+        )
+        .expect("valid controller")
+        .with_bar_seconds(3600.0);
+        let mut update = controller.update(&hours(11), None, AFTER);
+        for count in 12..=14 {
+            update = controller.update(&hours(count), None, AFTER);
+            assert!(!update.rebuilt);
+        }
+        assert!(update.error.is_none(), "{:?}", update.error);
+        let last = |plot: usize| update.output.plots[plot].values[10..].to_vec();
+        assert_eq!(last(0), [Some(10.0), Some(11.0), Some(12.0), Some(13.0)]);
+        assert_eq!(last(1), [Some(1.0); 4]);
+        assert_eq!(last(2), [Some(1.0); 4], "an added history bar is confirmed");
+    }
+
+    /// Daily candles closing at 100, 101, ..., as far as the chart reaches; counts the asks, and
+    /// fails the one numbered `failing`.
+    struct Days {
+        asked: Arc<std::sync::atomic::AtomicUsize>,
+        failing: Option<usize>,
+    }
+    impl crate::pine::runtime::support::SecurityDataProvider for Days {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+
+        fn candles_over(
+            &self,
+            _key: &crate::pine::runtime::support::SecurityKey,
+            chart: crate::pine::runtime::support::ChartSpan,
+        ) -> Option<Vec<Kline>> {
+            let asked = self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let day = 24 * HOUR;
+            (self.failing != Some(asked)).then(|| {
+                (0..(chart.end_ms + day - 1) / day)
+                    .map(|index| Kline {
+                        close_time: (index + 1) * day - 1,
+                        ..bar(index * day, 100.0 + index as f64)
+                    })
+                    .collect()
+            })
+        }
+    }
+
+    fn daily_on_hourly(days: Days) -> ExecutionController {
+        ExecutionController::new(
+            "//@version=6\nindicator(\"T\")\n\
+             plot(request.security(\"OTHER\", \"1D\", close))\n\
+             plot(request.security(\"OTHER\", \"1D\", close, lookahead = barmerge.lookahead_on))",
+            HashMap::new(),
+            SymbolInfo::default(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            Some(Box::new(days)),
+            None,
+        )
+        .expect("valid controller")
+        .with_bar_seconds(3600.0)
+    }
+
+    /// Loads hours 0 to 21 and steps to hour `last`, one bar at a time.
+    fn stepped_to(controller: &mut ExecutionController, last: i64) -> ExecutionUpdate {
+        let mut update = controller.update(&hours(22), None, AFTER);
+        for count in 23..=last + 1 {
+            update = controller.update(&hours(count), None, AFTER);
+            assert!(!update.rebuilt);
+        }
+        assert!(update.error.is_none(), "{:?}", update.error);
+        update
+    }
+
+    #[test]
+    fn a_higher_timeframe_series_is_asked_for_again_only_past_its_newest_candle() {
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut controller = daily_on_hourly(Days {
+            asked: asked.clone(),
+            failing: None,
+        });
+        let update = stepped_to(&mut controller, 25);
+        let last = |plot: usize| update.output.plots[plot].values[21..].to_vec();
+        assert_eq!(
+            last(0),
+            [None, None, Some(100.0), Some(100.0), Some(100.0)],
+            "a day's close from the bar that closes it"
+        );
+        assert_eq!(
+            last(1),
+            [
+                Some(100.0),
+                Some(100.0),
+                Some(100.0),
+                Some(101.0),
+                Some(101.0)
+            ],
+            "lookahead_on: the whole day's, as TradingView's Bar Replay shows it"
+        );
+        assert_eq!(
+            asked.load(std::sync::atomic::Ordering::SeqCst),
+            3,
+            "the load, the hour that closes the first day, and the first of the second"
+        );
+    }
+
+    #[test]
+    fn a_series_that_could_not_be_extended_is_kept_and_asked_for_again() {
+        let asked = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut controller = daily_on_hourly(Days {
+            asked: asked.clone(),
+            failing: Some(1),
+        });
+        // Hour 23 closes the first day, and the ask for it fails.
+        let update = stepped_to(&mut controller, 24);
+        assert_eq!(update.output.plots[1].values[24], Some(100.0), "kept");
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 2);
+        controller.session.security_retry_after = std::time::Duration::ZERO;
+        let update = controller.update(&hours(26), None, AFTER);
+        assert_eq!(
+            update.output.plots[1].values[25],
+            Some(101.0),
+            "asked again"
+        );
+        assert_eq!(asked.load(std::sync::atomic::Ordering::SeqCst), 3);
+    }
+
+    /// One hourly request of "OTHER" over a chart stepped from 11 bars to 15, one at a time: the
+    /// values of the stepped bars.
+    fn stepped(
+        timeframe: &str,
+        provider: Box<dyn crate::pine::runtime::support::SecurityDataProvider>,
+    ) -> Vec<Option<f64>> {
+        stepping(timeframe, provider).1
+    }
+
+    /// [`stepped`], with the controller to step further.
+    fn stepping(
+        timeframe: &str,
+        provider: Box<dyn crate::pine::runtime::support::SecurityDataProvider>,
+    ) -> (ExecutionController, Vec<Option<f64>>) {
+        let mut controller = ExecutionController::new(
+            &format!(
+                "//@version=6\nindicator(\"T\")\n\
+                 plot(request.security(\"OTHER\", \"{timeframe}\", close))"
+            ),
+            HashMap::new(),
+            SymbolInfo::default(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            Some(provider),
+            None,
+        )
+        .expect("valid controller")
+        .with_bar_seconds(3600.0);
+        let mut update = controller.update(&hours(11), None, AFTER);
+        for count in 12..=15 {
+            update = controller.update(&hours(count), None, AFTER);
+            assert!(!update.rebuilt);
+        }
+        assert!(update.error.is_none(), "{:?}", update.error);
+        let values = update.output.plots[0].values[10..].to_vec();
+        (controller, values)
+    }
+
+    /// 5h candles folded from the hours the chart reaches, so the newest is only half formed.
+    struct FoldedToTheChart;
+    impl crate::pine::runtime::support::SecurityDataProvider for FoldedToTheChart {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+
+        fn candles_over(
+            &self,
+            _key: &crate::pine::runtime::support::SecurityKey,
+            chart: crate::pine::runtime::support::ChartSpan,
+        ) -> Option<Vec<Kline>> {
+            let reached = chart.end_ms / HOUR;
+            let candle = |first: i64| Kline {
+                close_time: (first + 5) * HOUR - 1,
+                ..bar(first * HOUR, (reached.min(first + 5) - 1) as f64)
+            };
+            Some((0..reached).step_by(5).map(candle).collect())
+        }
+    }
+
+    #[test]
+    fn a_half_formed_candle_is_asked_for_again_on_the_bar_that_closes_it() {
+        // The chart opens inside the third bucket; its last bar, hour 14, closes it.
+        assert_eq!(
+            stepped("300", Box::new(FoldedToTheChart)),
+            [Some(9.0), Some(9.0), Some(9.0), Some(9.0), Some(14.0)]
+        );
+    }
+
+    /// [`FoldedToTheChart`], not answering the second time it is asked.
+    struct FailsTheSecondAsk(std::sync::atomic::AtomicUsize);
+    impl crate::pine::runtime::support::SecurityDataProvider for FailsTheSecondAsk {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+
+        fn candles_over(
+            &self,
+            key: &crate::pine::runtime::support::SecurityKey,
+            chart: crate::pine::runtime::support::ChartSpan,
+        ) -> Option<Vec<Kline>> {
+            if self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 1 {
+                return None;
+            }
+            FoldedToTheChart.candles_over(key, chart)
+        }
+    }
+
+    #[test]
+    fn a_half_formed_candle_is_not_committed_when_it_cannot_be_asked_for_again() {
+        // The ask on hour 14, which closes the third bucket, fails: its half-formed candle is not
+        // the bucket's close.
+        let (mut controller, values) =
+            stepping("300", Box::new(FailsTheSecondAsk(Default::default())));
+        assert_eq!(values, [Some(9.0); 5]);
+        controller.session.security_retry_after = std::time::Duration::ZERO;
+        let update = controller.update(&hours(16), None, AFTER);
+        assert_eq!(update.output.plots[0].values[15], Some(14.0), "once it is");
+    }
+
+    /// Only the newest three hourly candles the chart reaches.
+    struct NewestThree;
+    impl crate::pine::runtime::support::SecurityDataProvider for NewestThree {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+
+        fn candles_over(
+            &self,
+            _key: &crate::pine::runtime::support::SecurityKey,
+            chart: crate::pine::runtime::support::ChartSpan,
+        ) -> Option<Vec<Kline>> {
+            let all = hours(chart.end_ms / HOUR);
+            Some(all[all.len().saturating_sub(3)..].to_vec())
+        }
+    }
+
+    #[test]
+    fn a_series_whose_oldest_candle_drops_out_still_moves_on() {
+        assert_eq!(
+            stepped("60", Box::new(NewestThree)),
+            [Some(10.0), Some(11.0), Some(12.0), Some(13.0), Some(14.0)]
+        );
+    }
+
+    /// Says when a replay starts and ends, and what is asked for between.
+    struct Telling(Arc<std::sync::Mutex<Vec<&'static str>>>);
+    impl crate::pine::runtime::support::SecurityDataProvider for Telling {
+        fn candles(&self, _key: &crate::pine::runtime::support::SecurityKey) -> Option<Vec<Kline>> {
+            self.0.lock().unwrap().push("ask");
+            Some(hours(20))
+        }
+
+        fn replay_started(&self) {
+            self.0.lock().unwrap().push("started");
+        }
+
+        fn replay_finished(&self) {
+            self.0.lock().unwrap().push("finished");
+        }
+    }
+
+    #[test]
+    fn a_replay_tells_the_provider_what_it_reads_and_a_tick_does_not() {
+        let said = Arc::default();
+        let provider = Box::new(Telling(Arc::clone(&said)));
+        let (mut controller, _) = stepping("60", provider);
+        let heard = std::mem::take(&mut *said.lock().unwrap());
+        assert_eq!(heard.first(), Some(&"started"));
+        let finished = heard.iter().position(|word| *word == "finished");
+        let finished = finished.expect("the first run is a replay");
+        assert!(heard[..finished].contains(&"ask"));
+        assert!(heard[finished + 1..].iter().all(|word| *word == "ask"));
+
+        // Older history: the run starts over.
+        said.lock().unwrap().clear();
+        controller.update(&hours(18)[2..], None, AFTER);
+        let heard = said.lock().unwrap().clone();
+        assert_eq!(heard, ["started", "ask", "finished"]);
     }
 }

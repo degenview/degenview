@@ -71,6 +71,8 @@ pub enum Merge {
 pub enum EntityKind {
     Layout,
     LayoutDrawing,
+    /// A drawing shared between the charts of a layout, or of all of them.
+    SyncedDrawing,
     /// An image a drawing shows, kept once by the hash of its bytes.
     DrawingAsset,
     Watchlist,
@@ -88,9 +90,10 @@ pub enum EntityKind {
 }
 
 impl EntityKind {
-    pub const ALL: [EntityKind; 13] = [
+    pub const ALL: [EntityKind; 14] = [
         Self::Layout,
         Self::LayoutDrawing,
+        Self::SyncedDrawing,
         Self::DrawingAsset,
         Self::Watchlist,
         Self::ChartTemplate,
@@ -108,6 +111,7 @@ impl EntityKind {
         match self {
             Self::Layout => "layout",
             Self::LayoutDrawing => "layoutdrawing",
+            Self::SyncedDrawing => "syncdrawing",
             Self::DrawingAsset => "drawingasset",
             Self::Watchlist => "watchlist",
             Self::ChartTemplate => "chart_template",
@@ -128,7 +132,9 @@ impl EntityKind {
 
     pub const fn category(self) -> Category {
         match self {
-            Self::Layout | Self::LayoutDrawing | Self::DrawingAsset => Category::Layouts,
+            Self::Layout | Self::LayoutDrawing | Self::SyncedDrawing | Self::DrawingAsset => {
+                Category::Layouts
+            }
             Self::Watchlist => Category::Watchlists,
             Self::ChartTemplate | Self::DrawingTemplate | Self::EditorTheme => Category::Templates,
             Self::Script => Category::Scripts,
@@ -144,6 +150,7 @@ impl EntityKind {
             Self::Watchlist => Merge::ThreeWay,
             Self::Layout | Self::Script | Self::PaperAccount => Merge::KeepBoth,
             Self::LayoutDrawing
+            | Self::SyncedDrawing
             | Self::DrawingAsset
             | Self::ChartTemplate
             | Self::DrawingTemplate
@@ -196,6 +203,7 @@ pub fn table_policy(table: &str) -> TablePolicy {
         }
         "drawing" => TablePolicy::Local("unused; drawings live inside layouts"),
         "drawing_asset" => TablePolicy::Synced(EntityKind::DrawingAsset),
+        "synced_drawing" => TablePolicy::Synced(EntityKind::SyncedDrawing),
         "portfolio" => TablePolicy::Synced(EntityKind::Portfolio),
         "paper_account" => TablePolicy::Bundled(EntityKind::PaperAccount),
         "webhook_endpoint" => TablePolicy::Local(
@@ -302,7 +310,8 @@ mod tests {
                 "watchlist",
                 "portfolio",
                 "price_alert",
-                "drawing_asset"
+                "drawing_asset",
+                "synced_drawing"
             ]
         );
     }
@@ -340,8 +349,11 @@ mod tests {
             "alert.rejectedCommands",
             "alerts.lastSeenAt",
             "session.next_id",
-            // About the TradingView data on this computer.
-            "tradingview.offered",
+            // Which Setup Assistant steps were shown here. Keys and accounts are per computer, so
+            // a step shown on one Mac says nothing about another.
+            "setup.seen",
+            // What the animation costs depends on this computer's graphics.
+            "newTab.animationPaused",
             "pineStudio.layout",
             "pineLogs.prefs",
             "scriptDebug.state",
@@ -350,11 +362,18 @@ mod tests {
             // Network routing choices belong to this Mac and are not portable.
             "net.proxy",
             "net.doh",
+            // Whether this computer downloads Tiingo's history, which it keeps itself.
+            "tiingo.backgroundFill",
             // Their prompts about their own scripts, and the model's replies.
             "ai.history",
             "scriptPreview.market",
             "scripts.demosSeeded",
             "addTicker.recentMarkets",
+            // What was used here lately; a list two Macs both write all the time would only
+            // overwrite itself.
+            "indicatorPicker.recents",
+            "indicatorPicker.chartSection",
+            "indicatorPicker.editorSection",
             "paper.selectedAccountID",
             // Whether this Mac plays a sound on a paper fill.
             "paper.prefs",
@@ -381,6 +400,8 @@ mod tests {
             "language",
             // Where the favorite drawing tools' bar sits suits this screen, not another Mac's.
             "drawing.favoritesBar",
+            // Present mode and GPU backend are this machine's GPU and display, not another Mac's.
+            "graphics.prefs",
             // The last window's frame names this Mac's displays.
             "window.frame",
         ] {

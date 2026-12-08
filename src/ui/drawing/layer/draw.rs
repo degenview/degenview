@@ -3,7 +3,7 @@
 //! neutral plates behind labels and the handle faces.
 
 use super::Projection;
-use super::shape::{HandleSpot, LabelLook, LabelPlace, Screen, Tag, TextPlace};
+use super::shape::{HandleSpot, LabelLook, LabelPlace, PivotLabel, Screen, Tag, TextPlace};
 use crate::i18n::tr;
 use crate::model::Drawing;
 use crate::model::chart::kind::LineDash;
@@ -13,12 +13,13 @@ use crate::model::drawings::style::{
 use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::chart::canvas::{dash_pattern, dashed};
 use crate::ui::chart::price_text;
+use crate::ui::chart::time_tag;
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{ArrowReadout, HANDLE_RADIUS};
 use crate::ui::{chart::series, theme};
 use eframe::egui::{
-    self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind,
+    self, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2,
     epaint::TextShape, pos2, vec2,
 };
 use std::f32::consts::FRAC_PI_2;
@@ -823,7 +824,11 @@ pub(super) fn paint(
             accent,
         );
     }
-    draw_labels(painter, screen, style, emphasis.selected);
+    // The plot reaches under the chart's header, which is painted over it: a note has the room
+    // below.
+    let mut room = painter.clip_rect();
+    room.min.y = room.min.y.max(proj.header_bottom);
+    draw_labels(painter, screen, style, emphasis.selected, room);
     if screen.arrow.is_some() {
         draw_arrow_extras(painter, screen, drawing, style, proj, emphasis.selected);
     }
@@ -921,6 +926,29 @@ fn paint_candle(painter: &Painter, candle: &super::shape::Candle) {
 
 /// Space (px) between a pivot and the name beside it.
 const LABEL_GAP: f32 = 7.0;
+
+/// Where a label whose plate is `outer` big goes, `along` px further along its push than at
+/// first. `room` is where a [`LabelPlace::Within`] label has to stay.
+pub(super) fn label_rect(label: &PivotLabel, outer: Vec2, along: f32, room: Rect) -> Rect {
+    let distance = match label.place {
+        LabelPlace::On | LabelPlace::Within => along,
+        LabelPlace::Beside => LABEL_GAP + outer.y / 2.0 + along,
+    };
+    let center = label.at + label.push * distance - label.edge * outer / 2.0;
+    let rect = Rect::from_center_size(center, outer);
+    if label.place != LabelPlace::Within {
+        return rect;
+    }
+    // The left and top edges win where the plate is bigger than the room.
+    rect.translate(vec2(
+        (room.right() - rect.right())
+            .min(0.0)
+            .max(room.left() - rect.left()),
+        (room.bottom() - rect.bottom())
+            .min(0.0)
+            .max(room.top() - rect.top()),
+    ))
+}
 /// Space (px) kept between two labels that would meet.
 const LABEL_CLEARANCE: f32 = 2.0;
 /// How many times a label gives way to the ones already placed before it stays where it is.
@@ -930,7 +958,13 @@ const LABEL_TRIES: usize = 5;
 /// text colour; a wave's are the text alone with a halo. Each is laid out here, where text can be
 /// sized, and gives way along its push to the labels already placed, so a ratio never sits on a
 /// neighbour's.
-fn draw_labels(painter: &Painter, screen: &Screen, style: &DrawingStyle, selected: bool) {
+fn draw_labels(
+    painter: &Painter,
+    screen: &Screen,
+    style: &DrawingStyle,
+    selected: bool,
+    room: Rect,
+) {
     if screen.labels.is_empty() {
         return;
     }
@@ -955,10 +989,7 @@ fn draw_labels(painter: &Painter, screen: &Screen, style: &DrawingStyle, selecte
         let step = outer.y + LABEL_CLEARANCE;
         let rect_at = |tries: usize| {
             let along = tries as f32 * step;
-            let center = match label.place {
-                LabelPlace::On => label.at + label.push * along,
-                LabelPlace::Beside => label.at + label.push * (LABEL_GAP + outer.y / 2.0 + along),
-            } - label.edge * outer / 2.0;
+            let center = label_rect(label, outer, along, room).center();
             Rect::from_center_size(pos2(snap(center.x), snap(center.y)), outer)
         };
         let mut rect = rect_at(0);
@@ -1096,48 +1127,40 @@ pub(super) fn paint_tag(
     plot: Rect,
     proj: &Projection,
     style: &CanvasStyle,
+    time_text: &dyn Fn(i64) -> String,
 ) {
     match tag {
         Tag::Price { y, price, color } => {
             let half = style.tag_half_height();
-            let area = Rect::from_min_max(
-                Pos2::new(plot.right() + 3.0, y - half),
-                Pos2::new(rect.right() - 3.0, y + half),
+            // On the axis it reads as the axis does (a change in Percent), while the line stays
+            // anchored to the real price.
+            let label = proj.scale.tag_label(proj.format, price);
+            let area = price_text::axis_tag(
+                painter,
+                (plot.right(), rect.right()),
+                (y - half, y + half),
+                &[&label],
+                &style.price_font(),
             );
             painter.rect_filled(area, 3.0, series::color(color).to_opaque());
             price_text::paint(
                 painter,
                 area.center(),
                 Align2::CENTER_CENTER,
-                // On the axis it reads as the axis does (a change in Percent), while the line
-                // stays anchored to the real price.
-                &proj.scale.tag_label(proj.format, price),
+                &label,
                 style.price_font(),
                 Color32::WHITE,
             );
         }
-        Tag::Time { x, time_ms, color } => {
-            let width = 116.0 * style.time_size / 9.0;
-            let height = style.time_axis_height() - 6.0;
-            // Kept on the chart, so a line at its edge still shows a whole tag.
-            let x = crate::ui::kit::fit::keep_within(
-                x,
-                plot.left() + width / 2.0,
-                plot.right() - width / 2.0,
-            );
-            let area = Rect::from_center_size(
-                Pos2::new(x, rect.bottom() - style.time_axis_height() / 2.0),
-                vec2(width, height),
-            );
-            painter.rect_filled(area, 3.0, series::color(color).to_opaque());
-            painter.text(
-                area.center(),
-                Align2::CENTER_CENTER,
-                crate::format::timestamp(time_ms),
-                style.time_font(),
-                Color32::WHITE,
-            );
-        }
+        Tag::Time { x, time_ms, color } => time_tag::paint(
+            painter,
+            plot,
+            rect,
+            x,
+            time_text(time_ms),
+            series::color(color).to_opaque(),
+            style,
+        ),
     }
 }
 

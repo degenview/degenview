@@ -323,13 +323,7 @@ fn refresh_due(last: Option<Instant>, now: Instant) -> bool {
 }
 
 pub fn instrument_for(asset: &PortfolioAsset) -> InstrumentId {
-    let market_symbol = asset
-        .key
-        .split_once(':')
-        .map(|(_, symbol)| symbol)
-        .filter(|symbol| !symbol.is_empty())
-        .unwrap_or(&asset.symbol);
-    InstrumentId::new(asset.source, market_symbol)
+    InstrumentId::new(asset.source, asset.market_symbol())
 }
 
 fn eligible_assets(

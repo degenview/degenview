@@ -1,12 +1,12 @@
 //! The chart window's toolbar, on the shared flat bar (`ui::kit::bar`). Left to right: the symbol
 //! of the focused chart, the timeframe, Indicators, the chart type, Replay and Alert (the last two
-//! icon only), Undo and Redo, in groups divided by separators. On the right: the layout menu,
-//! chart settings, the snapshot menu, Portfolio, Pine Studio and the watchlist toggle. The replay
+//! icon only), Undo and Redo, in groups divided by separators. On the right: the layout menu, the
+//! chart grid menu (presets and linking), chart settings, the snapshot menu, Portfolio, Pine Studio and the watchlist toggle. The replay
 //! bar under it (`replay_bar.rs`) uses the same flat style. The symbol, chart type, Indicators and
 //! chart settings act on the focused chart.
 
 use crate::i18n::tr;
-use crate::model::ChartType;
+use crate::model::{ChartSyncSettings, ChartType};
 use crate::ui::chart::type_menu;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::bar::{self, Glyph};
@@ -14,12 +14,16 @@ use crate::ui::kit::timeframe_picker::{self, TimeframePick};
 use crate::ui::kit::{self, BOLD, REGULAR, SEMIBOLD, size};
 use crate::ui::shortcut;
 use crate::ui::theme;
+use crate::ui::workspace::grid::menu::{self as grid_menu, GridMenu};
+use degenview_chart_core::grid;
 use degenview_market_core::{DataSource, Listing, Timeframe};
 use eframe::egui::{self, Color32, Id, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
 use std::sync::Arc;
 
 pub struct ToolbarInput<'a> {
     pub timeframe: Timeframe,
+    /// `false` when no chart would take a pick: a portfolio card in focus, timeframes unlinked.
+    pub can_pick_timeframe: bool,
     /// The custom timeframes pinned in the timeframe picker.
     pub pinned: &'a [Timeframe],
     /// The favorite timeframes, shown as buttons after the timeframe button.
@@ -27,6 +31,8 @@ pub struct ToolbarInput<'a> {
     /// The market sources of the tab's charts: the picker warns of one that cannot draw a
     /// timeframe.
     pub sources: &'a [Listing],
+    /// `None` on a tab with no chart to arrange.
+    pub grid: Option<GridMenu>,
     pub layout_name: &'a str,
     pub unsaved: bool,
     pub autosave: AutosaveState,
@@ -35,6 +41,9 @@ pub struct ToolbarInput<'a> {
     pub active_layout: Option<u64>,
     pub watchlist_visible: bool,
     pub market_flow_visible: bool,
+    pub object_tree_visible: bool,
+    /// There is a chart to list the objects of (or a tree to close).
+    pub can_list_objects: bool,
     /// The market the focused chart shows, as its exchange names it; `None` with no chart.
     pub symbol: Option<&'a str>,
     /// The focused market chart the chart type, Indicators and settings buttons act on; `None`
@@ -55,6 +64,8 @@ pub struct ToolbarChart {
     pub id: u64,
     pub chart_type: ChartType,
     pub source: DataSource,
+    /// The market has volume at its timeframe, which Volume Candles needs.
+    pub has_volume: bool,
     /// The market draws types other than its own line (a line-only source does not).
     pub chart_types: bool,
     /// The market has a settings sheet (a CoinMarketCap gauge has none).
@@ -89,6 +100,9 @@ pub enum ToolbarAction {
     CompareSymbol,
     /// A type picked from the chart-type menu, for the focused chart.
     SetChartType(ChartType),
+    ApplyPreset(grid::Preset),
+    /// What the tab's charts share, from the grid menu's link column.
+    SetSync(ChartSyncSettings),
     SaveLayout,
     ToggleAutosave,
     CopyLayout,
@@ -98,6 +112,7 @@ pub enum ToolbarAction {
     DeleteLayout(u64),
     ToggleWatchlist,
     ToggleMarketFlow,
+    ToggleObjectTree,
     OpenPortfolio,
     OpenPineStudio,
     /// Open the indicator picker for the focused chart.
@@ -133,11 +148,12 @@ pub fn replay_tooltip(replay_open: bool, has_market: bool) -> &'static str {
 enum Menu {
     ChartType,
     Timeframe,
+    Grid,
     Layout,
     Snapshot,
 }
 
-/// The popup of a button that owns one: the chart type, timeframe, layout and camera menus.
+/// The popup of a button that owns one: the chart type, timeframe, grid, layout and camera menus.
 type Item = bar::Item<ToolbarAction, Menu>;
 type Button = bar::Button<ToolbarAction, Menu>;
 
@@ -149,8 +165,13 @@ pub fn show(ui: &mut Ui, input: &ToolbarInput) -> Vec<ToolbarAction> {
         |ui, menu, response, actions| match menu {
             Menu::ChartType => {
                 if let Some(chart) = input.chart
-                    && let Some(picked) =
-                        type_menu::menu(ui, response, chart.source, chart.chart_type, chart.id)
+                    && let Some(picked) = type_menu::menu(
+                        ui,
+                        response,
+                        (chart.source, chart.has_volume),
+                        chart.chart_type,
+                        chart.id,
+                    )
                 {
                     actions.push(ToolbarAction::SetChartType(picked));
                 }
@@ -174,6 +195,21 @@ pub fn show(ui: &mut Ui, input: &ToolbarInput) -> Vec<ToolbarAction> {
                     }
                     Some(TimeframePick::ToggleFavorite(timeframe)) => {
                         actions.push(ToolbarAction::ToggleFavoriteTimeframe(timeframe));
+                    }
+                    None => {}
+                }
+            }
+            Menu::Grid => {
+                match input
+                    .grid
+                    .as_ref()
+                    .and_then(|menu| grid_menu::show(ui, response, menu))
+                {
+                    Some(grid_menu::Pick::Preset(preset)) => {
+                        actions.push(ToolbarAction::ApplyPreset(preset));
+                    }
+                    Some(grid_menu::Pick::Sync(sync)) => {
+                        actions.push(ToolbarAction::SetSync(sync));
                     }
                     None => {}
                 }
@@ -236,7 +272,7 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
             ToolbarAction::SetTimeframe,
         )
         .into_iter()
-        .map(Item::Button),
+        .map(|button| Item::Button(button.enabled(input.can_pick_timeframe))),
     );
     items.push(Item::Separator);
     let indicators_tip = if input.chart.is_some_and(|chart| !chart.indicators) {
@@ -329,6 +365,11 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
     layout.menu = Some(Menu::Layout);
     layout.access = Some(tr!("Layout: {help}", help = help));
 
+    let mut presets = Button::new("grid-preset", tr!("Chart grid"))
+        .icon(Icon::SplitColumns)
+        .enabled(input.grid.is_some());
+    presets.menu = Some(Menu::Grid);
+
     let mut snapshot = Button::new("snapshot", tr!("Take a snapshot"))
         .icon(Icon::Camera)
         .enabled(input.chart.is_some())
@@ -340,13 +381,22 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
     } else {
         tr!("Show Watchlists")
     };
+    let tree_hint = shortcut::OBJECT_TREE.label();
+    let object_tree_tip = if input.object_tree_visible {
+        tr!("Hide object tree ({shortcut})", shortcut = tree_hint)
+    } else {
+        tr!("Show object tree ({shortcut})", shortcut = tree_hint)
+    };
     let market_flow_tip = if input.market_flow_visible {
         tr!("Hide Market Flow")
     } else {
         tr!("Show Market Flow")
     };
+    // The bar drops its right run from the front: the grid menu, the only way to the link
+    // switches, stands behind the layout name so a narrow window keeps it.
     vec![
         Item::Button(layout),
+        Item::Button(presets),
         Item::Button(
             Button::new("chart-settings", tr!("Chart settings"))
                 .icon(Icon::Gear)
@@ -371,6 +421,13 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .icon(Icon::Flame)
                 .active(input.market_flow_visible)
                 .on_click(ToolbarAction::ToggleMarketFlow),
+        ),
+        Item::Button(
+            Button::new("object-tree", object_tree_tip)
+                .icon(Icon::Layers)
+                .active(input.object_tree_visible)
+                .enabled(input.can_list_objects)
+                .on_click(ToolbarAction::ToggleObjectTree),
         ),
         Item::Button(
             Button::new("watchlist", watchlist_tip)
@@ -569,11 +626,11 @@ fn layout_row(ui: &mut Ui, id: u64, name: &str, current: bool) -> Option<LayoutR
         pos2(rect.right() - 26.0, rect.top() + 2.0),
         Vec2::splat(20.0),
     );
-    let row = ui.interact(rect, Id::new(("toolbar-layout-row", id)), Sense::click());
+    let row = ui.interact(rect, Id::unique(("toolbar-layout-row", id)), Sense::click());
     let delete = ui
         .interact(
             trash,
-            Id::new(("toolbar-layout-delete", id)),
+            Id::unique(("toolbar-layout-delete", id)),
             Sense::click(),
         )
         .on_hover_text(tr!("Delete this layout"));
@@ -633,6 +690,7 @@ mod tests {
     fn input<'a>(layouts: &'a [(u64, String)], focused: bool) -> ToolbarInput<'a> {
         ToolbarInput {
             timeframe: Timeframe::DAY_1,
+            can_pick_timeframe: true,
             pinned: &[],
             favorites: &[],
             sources: &BINANCE_SPOT,
@@ -643,8 +701,11 @@ mod tests {
             active_layout: None,
             watchlist_visible: true,
             market_flow_visible: false,
+            object_tree_visible: false,
+            can_list_objects: focused,
             symbol: focused.then_some("BTCUSDT"),
             chart: focused.then_some(ToolbarChart {
+                has_volume: true,
                 id: 1,
                 chart_type: ChartType::Candles,
                 source: DataSource::Binance,
@@ -657,6 +718,7 @@ mod tests {
             can_redo: false,
             replay_open: false,
             can_replay: focused,
+            grid: None,
             snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu {
                 busy: false,
                 working: false,
@@ -1140,6 +1202,26 @@ mod tests {
                 egui::Popup::is_any_open(&ctx),
                 "the click opened it at {width}"
             );
+        }
+    }
+
+    /// The grid menu is the only way to the link switches.
+    #[test]
+    fn the_grid_button_survives_the_narrowest_window() {
+        let layouts = Vec::new();
+        let input = input(&layouts, true);
+        for width in [1400.0, 960.0] {
+            let ctx = egui::Context::default();
+            let mut menus = Vec::new();
+            run(&ctx, screen(width), |ui| {
+                let (left, right) = (left_items(&input), right_items(&input));
+                let (_, buttons) = bar::geometry(ui, &left, &right, width);
+                menus = buttons
+                    .into_iter()
+                    .filter_map(|button| button.menu)
+                    .collect();
+            });
+            assert!(menus.contains(&Menu::Grid), "gone at {width}");
         }
     }
 

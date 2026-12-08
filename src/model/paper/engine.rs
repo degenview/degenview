@@ -224,13 +224,13 @@ impl PaperTradingEngine {
                 "{} {} {} {:?} order submitted",
                 side_label(request.side),
                 request.quantity,
-                request.instrument.symbol,
+                request.instrument.written(),
                 request.kind
             ),
             PaperNote::OrderSubmitted {
                 side: request.side,
                 quantity: request.quantity,
-                symbol: request.instrument.symbol.clone(),
+                symbol: request.instrument.written(),
                 kind: request.kind,
             },
         );
@@ -504,7 +504,7 @@ impl PaperTradingEngine {
             order.reserved_margin = 0.0;
             order.updated_at = now_ms();
             self.replace(order.clone());
-            let symbol = order.instrument.symbol.clone();
+            let symbol = order.instrument.written();
             let quote = order.instrument.quote_currency();
             self.event(
                 order,
@@ -530,7 +530,7 @@ impl PaperTradingEngine {
         self.snapshot.positions = kept;
         for position in retired {
             let quantity = position.quantity();
-            let symbol = position.instrument.symbol.clone();
+            let symbol = position.instrument.written();
             let quote = position.instrument.quote_currency();
             self.journal(
                 account_id,
@@ -779,11 +779,15 @@ impl PaperTradingEngine {
             kind,
             format!(
                 "Filled {} {} @ {} [{:?}]; commission {}",
-                quantity, order.instrument.symbol, price, source, commission
+                quantity,
+                order.instrument.written(),
+                price,
+                source,
+                commission
             ),
             PaperNote::Filled {
                 quantity,
-                symbol: order.instrument.symbol.clone(),
+                symbol: order.instrument.written(),
                 price,
                 source,
                 commission,
@@ -1532,6 +1536,37 @@ mod tests {
             )
             .unwrap();
         (engine, id)
+    }
+
+    #[test]
+    fn what_the_account_says_of_a_market_writes_its_name_not_its_id() {
+        let (mut engine, account) = engine_with_account();
+        let mut order = request(account, PaperOrderType::Limit, 1.0);
+        order.instrument = PaperInstrument::chart(
+            "eurusd",
+            "EURUSD",
+            degenview_market_core::DataSource::Tiingo,
+        );
+        engine.submit(order).unwrap();
+        let said =
+            engine
+                .snapshot()
+                .order_events
+                .iter()
+                .find_map(|event| match event.note.as_ref()? {
+                    PaperNote::OrderSubmitted { symbol, .. } => Some(symbol.clone()),
+                    _ => None,
+                });
+        assert_eq!(said.as_deref(), Some("EURUSD"));
+    }
+
+    #[test]
+    fn a_currency_pair_is_counted_in_the_places_it_is_quoted_in() {
+        let tick = |symbol, source| PaperInstrument::chart(symbol, symbol, source).tick_size;
+        use degenview_market_core::DataSource::{Binance, Tiingo};
+        assert_eq!(tick("eurusd", Tiingo), 0.000_01);
+        assert_eq!(tick("usdjpy", Tiingo), 0.001);
+        assert_eq!(tick("BTCUSDT", Binance), 0.000_000_01);
     }
 
     #[test]

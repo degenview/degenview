@@ -30,6 +30,13 @@ pub(in crate::workspace) struct PineLogsPane {
     outbox: Vec<WorkspaceAction>,
 }
 
+impl PineLogsPane {
+    /// Hands `action` to the app with the frame's other actions.
+    pub(in crate::workspace) fn ask(&mut self, action: WorkspaceAction) {
+        self.outbox.push(action);
+    }
+}
+
 /// The scripts the pane can pick: each instance by name, the later ones of a repeated name
 /// numbered so two copies of one script can be told apart.
 pub(in crate::workspace) fn script_entries(instances: &[PineInstance]) -> Vec<ScriptEntry> {
@@ -71,7 +78,7 @@ fn source_target(instance: &PineInstance, event: &LogEvent) -> Result<SourceTarg
             script_id: Some(script_id.clone()),
             library: None,
             offset,
-            ran_source: Some(instance.source.clone()),
+            ran_source: Some(instance.source.to_string()),
         }),
         (None, None) => Err(tr!(
             "This script was not added from a saved script, so there is no source to open."
@@ -228,8 +235,8 @@ impl ChartWorkspace {
             return;
         };
         self.focus_chart(chart_id);
-        let replay_ms = self.replay.cut_ms();
         let chart = &mut self.charts[index];
+        let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
         let candles = displayed_candles(&chart.candles, replay_ms);
         match chart.chart.scroll_to_time(time_ms, candles) {
             Scrolled::Done => {}

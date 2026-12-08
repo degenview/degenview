@@ -194,7 +194,7 @@ pub(super) fn update_completion(
             .min(visible.right() - (list_width + 10.0))
             .max(visible.left());
     }
-    egui::Area::new(Id::new("script-completion"))
+    egui::Area::new(Id::unique("script-completion"))
         .order(egui::Order::Foreground)
         .fixed_pos(position)
         .show(&ctx, |ui| {

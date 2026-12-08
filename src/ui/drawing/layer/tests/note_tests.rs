@@ -65,6 +65,40 @@ fn keeping_no_text_adds_nothing() {
 }
 
 #[test]
+fn placing_the_next_text_keeps_the_one_being_typed() {
+    for tool in [Tool::Text, Tool::Comment] {
+        let mut rig = Rig::with_tool(tool);
+        rig.click(POINTS[0]);
+        rig.settle();
+        rig.frame(vec![Event::Text("first".to_owned())]);
+        // The click that places the next one is handled before the field sees it was left.
+        rig.click(POINTS[1]);
+        rig.settle();
+        assert_eq!(rig.drawings.len(), 1, "{tool:?}: the first one is kept");
+        assert_eq!(rig.last().text(), "first");
+        assert!(
+            rig.layer.is_editing_text(),
+            "{tool:?}: the next one is open"
+        );
+        type_and_keep(&mut rig, "second");
+        let texts: Vec<_> = rig.drawings.iter().map(Drawing::text).collect();
+        assert_eq!(texts, ["first", "second"], "{tool:?}");
+        assert_eq!(rig.undo_steps, 2, "{tool:?}: one step each");
+    }
+}
+
+#[test]
+fn placing_the_next_text_with_nothing_typed_adds_nothing() {
+    let mut rig = Rig::with_tool(Tool::Text);
+    rig.click(POINTS[0]);
+    rig.settle();
+    rig.click(POINTS[1]);
+    rig.settle();
+    assert!(rig.drawings.is_empty() && rig.undo_steps == 0);
+    assert!(rig.layer.is_editing_text());
+}
+
+#[test]
 fn a_text_is_added_with_its_text_in_one_undo_step_at_the_clicked_point() {
     let mut rig = Rig::with_tool(Tool::Text);
     rig.click(POINTS[0]);
@@ -384,11 +418,11 @@ fn the_new_tools_move_with_their_anchor_when_dragged() {
         let (mut rig, id) = placed(tool);
         let before = annotation_at(&rig).1;
         let grab = rig.body(id);
-        rig.drag(grab, grab + vec2(60.0, 30.0));
+        rig.drag(grab, grab + vec2(100.0, 30.0));
         let after = annotation_at(&rig).1;
         let moved = rig.px(after) - rig.px(before);
         assert!(
-            (moved - vec2(60.0, 30.0)).length() < 1.5,
+            (moved - vec2(100.0, 30.0)).length() < 1.5,
             "{tool:?}: {moved:?}"
         );
         assert_eq!(rig.undo_steps, 2, "{tool:?}: placing, then the drag");
@@ -419,10 +453,7 @@ fn a_note_and_a_callout_wait_for_their_text_after_both_points() {
     for tool in [Tool::Note, Tool::Callout, Tool::Signpost] {
         let mut rig = Rig::with_tool(tool);
         rig.click(POINTS[0]);
-        assert!(
-            rig.layer.claims_drag(),
-            "{tool:?} waits for its second point"
-        );
+        assert!(rig.drafting(), "{tool:?} waits for its second point");
         rig.click(POINTS[1]);
         rig.settle();
         assert!(rig.layer.is_editing_text(), "{tool:?} opens its editor");
@@ -445,7 +476,7 @@ fn abandoning_the_edits_drops_a_draft_so_keeping_it_later_adds_nothing() {
     ] {
         let mut rig = Rig::with_tool(tool);
         rig.click(POINTS[0]);
-        if rig.layer.claims_drag() {
+        if rig.drafting() {
             rig.click(POINTS[1]);
         }
         rig.settle();
@@ -499,11 +530,11 @@ fn a_notes_label_moves_by_the_pointers_travel_without_jumping_and_the_anchor_sta
         .find(|h| h.part == Part::Label)
         .unwrap()
         .pos;
-    rig.drag(handle, handle + vec2(70.0, -25.0));
+    rig.drag(handle, handle + vec2(100.0, -25.0));
     let (_, at_after, label_after) = leader_at(&rig);
     assert_eq!(at_after, at, "the anchor does not move");
     let moved = rig.px(label_after) - rig.px(label);
-    assert!((moved - vec2(70.0, -25.0)).length() < 1.5, "{moved:?}");
+    assert!((moved - vec2(100.0, -25.0)).length() < 1.5, "{moved:?}");
     // And dragging the anchor moves it alone.
     let screen = rig.screen_of(id);
     let handle = screen

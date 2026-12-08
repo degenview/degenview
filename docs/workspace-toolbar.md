@@ -16,10 +16,10 @@ timeframe dropdown and favorite timeframes (the same
 [picker](#timeframe-picker) and buttons as the chart toolbar's; the warning line looks at the
 preview chart's source) | script button (a document glyph, the open script's name or
 "Scripts", a chevron; `keep_label`, so the name stays when the bar narrows). The script button
-opens the script picker (`library::picker`, ⌃⌘S / Ctrl+B), the only way to list, open, rename or
-delete scripts: the sidebar that held them is gone. The picker is not egui's popup slot
-(`Popup::open(true)` over its own `Picker` state), because a row's right-click menu takes that slot
-and would close it. The market and timeframe act on the preview chart and are disabled with no open
+opens the script picker (⌃⌘S / Ctrl+B), the only way to list, open, rename or
+delete scripts: the sidebar that held them is gone. It is the chart tab's
+[indicator picker](indicator-picker.md#in-pine-studio) with Pine Studio's host
+(`library::picker`). The market and timeframe act on the preview chart and are disabled with no open
 script or a hidden chart; the script button is always enabled. The right run is empty. The market and timeframe used to sit in a
 52 pt strip over the preview chart; that strip is gone.
 
@@ -69,8 +69,8 @@ Left to right: symbol (the focused chart's market, opens the [symbol picker](sym
 ⊕ beside it that compares another market (the same picker in Compare mode as the chart settings'
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |
 timeframe dropdown (one button, the current timeframe and a chevron that
-turns up while the picker is open) and one button per favorite timeframe | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Market flow toggle | Pine Studio, Portfolio |
-snapshot menu, chart settings | layout menu.
+turns up while the picker is open) and one button per favorite timeframe | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle | Pine Studio, Portfolio |
+snapshot menu, chart settings, chart grid, layout menu.
 
 - Every button is a `Button` (id, glyph, label, tooltip, enabled, lit, action). `measure` lays the
   labels out, `arrange` places the two runs, `paint_button` draws one. Tests use `arrange`, so the
@@ -78,9 +78,10 @@ snapshot menu, chart settings | layout menu.
 - Width: when both runs with labels do not fit, the Indicators label drops and the
   icons stay (Replay and Alert are icon only at every width, their tooltips name them); a button without an icon (the timeframe, the layout name) keeps its text. If the runs still
   collide, the left run's `optional` buttons (the favorite timeframes) are left out, the last first,
-  so a favorite never costs another button. If they still collide, the right run drops buttons from its left end (the layout menu first). Never overlap. The
-  narrowest window is 960 wide and keeps everything but possibly the layout name (the icon-only
-  bar with the layout menu measures 975 points, 910 before the separators and the compare button; at 960 the layout menu is the one that drops, and every other button is tested there).
+  so a favorite never costs another button. If they still collide, the right run drops buttons from
+  its left end, the layout menu first. Never overlap. The narrowest window is 960 wide and keeps
+  everything but possibly the layout menu: the chart grid button stands behind it because it is the
+  only way to the link switches, and both that and every other button are tested there.
 - The colours are neutral (`kit::primary` tints, `text_primary` / `text_secondary` /
   `text_tertiary`); the only colour is Replay's orange while a replay is open (state, not a control).
 - `replay/bar.rs` (the strip under the toolbar while a replay is open) uses the same flat style: its
@@ -148,6 +149,16 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   disabled when the stack is empty. They also take back a replaced chart market.
 - **Alert** starts a price alert on the focused chart's market (`create_alert_for_focused_chart`); it
   opens the alert editor, never saves one, and is disabled for a market with no price feed.
+- **Chart grid** offers one shape for each count from 1 to 6 (`degenview_chart_core::grid::PRESETS`),
+  TradingView's own; 3 and 5 give the first column 65% of the width. The focused chart takes the first
+  place, the others follow down each column. Places left over are filled with copies of the focused
+  market chart. Portfolio cards and CoinMarketCap gauges are never copied (`Chart::can_copy`), so a tab
+  of those alone cannot grow, and a copy's drawing groups get ids of their own; charts left over are named and removed
+  only once confirmed, since removing a chart has no Undo. The preset the grid is in is checked and
+  picking it again changes nothing.
+  With two or more market charts the menu has a second column, **Link charts**
+  (`ui/workspace/link_charts.rs`, [what is linked](chart-sync.md)): a preset ends the menu, a switch
+  leaves it open.
 - **Snapshot** (camera, right of chart settings) opens the snapshot menu for the focused chart
   (`snapshot_menu::menu`). Both were buttons in each card's header, which now has neither. Its
   rows: Download image, Copy image, Select portion (a mode of the workspace, see

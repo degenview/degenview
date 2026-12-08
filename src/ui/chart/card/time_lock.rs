@@ -7,7 +7,8 @@
 use super::{ChartCard, Projection};
 use crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT;
 use crate::ui::chart::canvas::{self, CanvasStyle};
-use eframe::egui::{Align2, Color32, Painter, Pos2, Rect, Vec2};
+use degenview_market_core::market::bucket::Grid;
+use eframe::egui::{Painter, Rect};
 
 impl ChartCard {
     /// The time the vertical cursor line is locked at, if it is.
@@ -30,6 +31,7 @@ impl ChartCard {
         pane_rects: &[Rect],
         style: &CanvasStyle,
         main_visible: bool,
+        grid: Grid,
     ) {
         let Some(time_ms) = self.time_lock else {
             return;
@@ -47,22 +49,6 @@ impl ChartCard {
                 canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
             }
         }
-        let width = self.time_tag_width(style);
-        let tag = Rect::from_center_size(
-            Pos2::new(x, rect.bottom() - style.time_axis_height() / 2.0),
-            Vec2::new(width, style.time_axis_height() - 6.0),
-        )
-        .intersect(Rect::from_min_max(
-            Pos2::new(plot.left(), plot.bottom()),
-            Pos2::new(plot.right(), rect.bottom()),
-        ));
-        painter.rect_filled(tag, 3.0, Color32::from_gray(79));
-        painter.text(
-            tag.center(),
-            Align2::CENTER_CENTER,
-            self.time_text(time_ms),
-            style.time_font(),
-            Color32::WHITE,
-        );
+        self.paint_time_tag(painter, plot, rect, x, time_ms, style, grid);
     }
 }

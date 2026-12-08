@@ -71,6 +71,7 @@ impl DegenViewApp {
                 NativeCommand::OpenPineStudio => self.open_pine(ctx),
                 NativeCommand::OpenPortfolio => self.open_portfolio(ctx),
                 NativeCommand::ImportTradingView => self.import_tradingview(Start::Welcome, ctx),
+                NativeCommand::OpenSetupAssistant => self.open_setup_assistant(ctx),
                 NativeCommand::OpenDocs => {
                     ctx.open_url(egui::OpenUrl::new_tab(tab_bar::DOCS_URL));
                 }
@@ -128,7 +129,8 @@ impl DegenViewApp {
                 AppAction::OpenPortfolio => self.open_portfolio(ctx),
                 AppAction::OpenPine => self.open_pine(ctx),
                 AppAction::ScriptsImported => self.sync.note_scripts_changed(),
-                AppAction::AcceptImportOffer => self.import_tradingview(Start::Choose, ctx),
+                AppAction::ChooseTradingViewImport => self.import_tradingview(Start::Choose, ctx),
+                AppAction::OpenSetupAssistant => self.open_setup_assistant(ctx),
                 AppAction::OpenPineSource(target) => self.open_pine_source(ctx, &target),
                 AppAction::OpenAlpacaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_alpaca);
@@ -139,11 +141,18 @@ impl DegenViewApp {
                 AppAction::OpenOandaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_oanda);
                 }
+                AppAction::OpenTiingoSettings => {
+                    self.open_settings_page(ctx, SettingsHost::open_tiingo);
+                }
                 AppAction::OpenBrokerSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_brokers);
                 }
                 AppAction::OpenAiSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_ai);
+                }
+                AppAction::ApplyGraphics(prefs) => {
+                    self.graphics_prefs = prefs;
+                    ctx.request_repaint();
                 }
                 AppAction::OpenSnapshotSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_snapshots);

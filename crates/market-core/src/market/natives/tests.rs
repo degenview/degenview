@@ -11,7 +11,7 @@ const TABLE: [&str; 24] = [
     "3D", "5D", "1W", "2W", "1M", "2M", "3M", "6M", "1Y",
 ];
 
-const CANDLE_SOURCES: [DataSource; 10] = [
+const CANDLE_SOURCES: [DataSource; 11] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -22,6 +22,7 @@ const CANDLE_SOURCES: [DataSource; 10] = [
     DataSource::Alpaca,
     DataSource::DexScreener,
     DataSource::Oanda,
+    DataSource::Tiingo,
 ];
 
 #[test]
@@ -227,9 +228,25 @@ fn a_candle_source_serves_every_length_it_can_fold_from_its_candles() {
                 source.plan(timeframe).is_some(),
                 "{source:?} {text}"
             );
-            // Each of these has a minute and a day candle to fold from.
-            assert!(source.serves(timeframe), "{source:?} {text}");
+            // A source with minute candles folds every one of these from them.
+            if source.natives().contains(&Timeframe::MINUTE_1) {
+                assert!(source.serves(timeframe), "{source:?} {text}");
+            }
         }
+    }
+}
+
+#[test]
+fn tiingo_charts_half_hours_and_everything_they_fold_into_on_the_forex_day() {
+    let tiingo = DataSource::Tiingo;
+    assert_eq!(tiingo.grid(), Grid::Forex);
+    for text in ["30m", "1h", "4h", "1D", "1W", "1M"] {
+        let plan = tiingo.plan(tf(text)).expect(text);
+        assert_eq!(plan.base(), Timeframe::MINUTE_30, "{text}");
+        assert_eq!(plan.grid(), Grid::Forex, "{text}");
+    }
+    for text in ["1m", "5m", "15m", "45m"] {
+        assert!(!tiingo.serves(tf(text)), "{text}");
     }
 }
 
@@ -268,9 +285,9 @@ fn lines_follow_any_timeframe() {
 }
 
 #[test]
-fn only_geckoterminals_history_ends_within_a_page() {
+fn only_geckoterminals_and_biquotes_history_can_end_within_a_page() {
     for source in DataSource::ALL {
-        if source == DataSource::DexScreener {
+        if matches!(source, DataSource::DexScreener | DataSource::Biquote) {
             continue;
         }
         for text in TABLE {

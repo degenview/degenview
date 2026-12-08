@@ -1,11 +1,13 @@
 //! The workspace toolbar and what its buttons ask for.
 
 use super::alerts::AlertRequest;
+use super::chart::Chart;
 use super::{ChartWorkspace, WorkspaceAction};
 use crate::host::tradingview::Start;
 use crate::i18n::tr;
 use crate::model::ChartType;
 use crate::ui::chart::settings::ChartSettingsState;
+use crate::ui::workspace::grid::menu::{GridMenu, Linking};
 use crate::ui::workspace::layout_prompts::NamePrompt;
 use crate::ui::workspace::toolbar::{self, ToolbarAction};
 use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
@@ -29,13 +31,9 @@ impl ChartWorkspace {
         let layouts = &layout_index.layouts;
         let dirty = self.is_dirty();
         let autosave_on = active_view_id.is_some_and(|id| layout_index.autosave.contains(&id));
-        // An Autosave layout also saves drawing-only edits; the toolbar's "unsaved" state does not
-        // count them, as before.
-        self.tick_autosave(
-            ctx,
-            dirty || (autosave_on && self.drawings_dirty()),
-            autosave_on,
-        );
+        self.follow_stored_layout();
+        self.follow_shared_drawings();
+        self.tick_autosave(ctx, dirty, autosave_on);
         let symbol = self
             .focused_market_chart()
             .map(super::chart::Chart::display_title);
@@ -56,13 +54,12 @@ impl ChartWorkspace {
             })
             .unwrap_or_default();
         let sources: Vec<Listing> = self
-            .charts
-            .iter()
-            .filter(|chart| chart.is_market())
+            .charts_a_pick_reaches()
             .map(|chart| InstrumentId::new(chart.source, chart.symbol.as_str()).listing())
             .collect();
         let input = toolbar::ToolbarInput {
-            timeframe: self.timeframe,
+            timeframe: self.timeframe(),
+            can_pick_timeframe: self.can_pick_timeframe(),
             pinned: &pinned,
             favorites: &favorites,
             sources: &sources,
@@ -79,6 +76,8 @@ impl ChartWorkspace {
             active_layout: active_view_id,
             watchlist_visible: self.watchlist_pane.is_visible(),
             market_flow_visible: self.market_flow.is_visible(),
+            object_tree_visible: self.object_tree_open(),
+            can_list_objects: self.object_tree_open() || self.object_tree_target().is_some(),
             symbol: symbol.as_deref(),
             chart: self
                 .focused_market_chart()
@@ -86,6 +85,7 @@ impl ChartWorkspace {
                     id: chart.id,
                     chart_type: chart.chart.effective_chart_type(chart.source),
                     source: chart.source,
+                    has_volume: chart.chart.has_volume(chart.source),
                     chart_types: !chart.source.is_line_chart(),
                     settings: chart.source != DataSource::CoinMarketCap,
                     compare: self.can_compare(chart.id),
@@ -98,6 +98,21 @@ impl ChartWorkspace {
                 .charts
                 .iter()
                 .any(|chart| chart.is_market() && chart.source != DataSource::CoinMarketCap),
+            grid: (!self.charts.is_empty()).then(|| GridMenu {
+                current: self.current_preset(),
+                most: self.most_preset_charts(),
+                link: (self.market_charts() > 1).then(|| Linking {
+                    sync: self.sync,
+                    excluded: self
+                        .charts
+                        .iter()
+                        .filter(|chart| {
+                            chart.is_market() && !chart.chart.takes_part_in_sync(chart.source)
+                        })
+                        .map(Chart::display_title)
+                        .collect(),
+                }),
+            }),
             snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu {
                 busy: self.snapshot_busy(),
                 working: self.snapshot_working(),
@@ -107,10 +122,10 @@ impl ChartWorkspace {
         };
         for action in toolbar::show(ui, &input) {
             match action {
-                ToolbarAction::SetTimeframe(timeframe) => self.set_timeframe(timeframe, ctx),
+                ToolbarAction::SetTimeframe(timeframe) => self.pick_timeframe(timeframe, ctx),
                 ToolbarAction::PinTimeframe(timeframe) => {
                     self.pin_timeframe(timeframe);
-                    self.set_timeframe(timeframe, ctx);
+                    self.pick_timeframe(timeframe, ctx);
                 }
                 ToolbarAction::UnpinTimeframe(timeframe) => self.unpin_timeframe(timeframe),
                 ToolbarAction::ToggleFavoriteTimeframe(timeframe) => {
@@ -130,6 +145,7 @@ impl ChartWorkspace {
                     self.watchlist_pane.toggle();
                 }
                 ToolbarAction::ToggleMarketFlow => self.market_flow.toggle(),
+                ToolbarAction::ToggleObjectTree => self.toggle_object_tree(),
                 ToolbarAction::OpenPortfolio => actions.push(WorkspaceAction::OpenPortfolio),
                 ToolbarAction::OpenPineStudio => {
                     actions.push(WorkspaceAction::OpenPineScripts);
@@ -137,6 +153,8 @@ impl ChartWorkspace {
                 ToolbarAction::SetChartType(chart_type) => {
                     self.set_focused_chart_type(chart_type);
                 }
+                ToolbarAction::ApplyPreset(preset) => self.pick_preset(preset, ctx),
+                ToolbarAction::SetSync(sync) => self.set_sync(sync, ctx),
                 ToolbarAction::OpenChartSettings => self.open_focused_chart_settings(),
                 ToolbarAction::ToggleReplay => self.toggle_replay(),
                 ToolbarAction::CreateAlert => self.create_alert_for_focused_chart(),
@@ -174,16 +192,6 @@ impl ChartWorkspace {
         }
         self.show_layout_sheets(ctx);
         actions
-    }
-
-    /// Puts the tab on `timeframe`, as the timeframe picker does, and tells the tabs linked to it.
-    /// Picking the timeframe it is on reloads the charts and announces nothing.
-    fn set_timeframe(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
-        let changed = self.timeframe != timeframe;
-        self.reload_for_timeframe(timeframe, ctx);
-        if changed {
-            self.announce_timeframe();
-        }
     }
 
     /// Keeps a custom timeframe among the picker's chips (a preset or a pinned one changes

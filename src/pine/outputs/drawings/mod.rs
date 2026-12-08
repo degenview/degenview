@@ -8,9 +8,13 @@
 //!
 //! The session evaluates the call's arguments in source order (one `Arg` each) and calls
 //! [`call`], which does its own binding — overloads between coordinates and `chart.point`s are
-//! resolved from the first positional argument's type, exactly as Pine does. Time-anchored
-//! drawings (`xloc.bar_time`) need the current bar and the bar length, passed in as `bar` and
-//! `bar_seconds`; the per-script drawing caps come from `DrawingLimits`.
+//! resolved from the first positional argument's type, exactly as Pine does. The per-script drawing
+//! caps come from `DrawingLimits`.
+//!
+//! A drawing keeps its x as the script wrote it: a bar index, or with `xloc.bar_time` a time. The
+//! times become bar indexes only as the run's output is read ([`place_by_time`]), never while the
+//! script runs: a drawing takes a `chart.point`'s `time` or `index` as its `xloc` says, and `na` for
+//! the one the point lacks.
 
 use std::collections::HashMap;
 
@@ -27,6 +31,7 @@ mod names;
 mod parameters;
 mod table;
 
+pub use coordinates::place_by_time;
 use coordinates::{is_chart_point, line_price, set_xloc};
 use create::{
     chart_point, copy_chart_point, copy_drawing, delete_polyline, new_box, new_label, new_line,
@@ -34,13 +39,16 @@ use create::{
 };
 use mutate::mutate_drawing;
 pub use parameters::{parameters, point_parameters};
-use table::{clear_table_cells, merge_table_cells, new_table, set_table_cell};
+use table::{
+    clear_table_cells, delete_table_call, merge_table_cells, new_table, set_table_cell,
+    set_table_position,
+};
 
 /// `color.blue`, the default drawing color.
 pub const DEFAULT_COLOR: u32 = 0x2196_f3ff;
 const OPAQUE_BLACK: u32 = 0x0000_00ff;
 const DEFAULT_DRAWING_LIMIT: usize = 50;
-const CHART_POINT_TYPE: &str = "chart.point";
+pub(crate) const CHART_POINT_TYPE: &str = "chart.point";
 
 /// One evaluated argument, in source order (positional and named interleaved).
 pub struct Arg {
@@ -217,40 +225,39 @@ pub fn handles(name: &str) -> bool {
         .any(|(candidate, members)| *candidate == namespace && members.contains(&member))
 }
 
-/// Runs one drawing call. `args` are the evaluated arguments in source order; the current bar and
-/// bar length resolve `xloc.bar_time`; `limits` cap the number of stored objects.
+/// Runs one drawing call. `args` are the evaluated arguments in source order; the current bar is
+/// what `chart.point.now` takes; `limits` cap the number of stored objects.
 pub fn call(
     name: &str,
     args: &[Arg],
     state: &mut RuntimeState,
     bar: &Kline,
-    bar_seconds: f64,
     limits: &DrawingLimits,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     match name {
-        "line.new" => new_line(args, state, bar, bar_seconds, limits),
-        "label.new" => new_label(args, state, bar, bar_seconds, limits),
-        "box.new" => new_box(args, state, bar, bar_seconds, limits),
-        "table.new" => new_table(args, state),
+        "line.new" => new_line(args, state, limits),
+        "label.new" => new_label(args, state, limits),
+        "box.new" => new_box(args, state, limits),
+        "table.new" => new_table(args, state, range),
+        "table.delete" => delete_table_call(args, state),
+        "table.set_position" => set_table_position(args, state, range),
         "linefill.new" => new_linefill(args, state),
         "table.cell" => set_table_cell(args, state, range),
         "table.merge_cells" => merge_table_cells(args, state, range),
-        "table.clear" => clear_table_cells(args, state),
-        "polyline.new" => new_polyline(args, state, bar, bar_seconds, limits),
+        "table.clear" => clear_table_cells(args, state, range),
+        "polyline.new" => new_polyline(args, state, limits),
         "polyline.delete" => delete_polyline(args, state),
         "line.copy" | "label.copy" | "box.copy" => copy_drawing(name, args, state, limits),
         "chart.point.copy" => copy_chart_point(args, state),
         "line.get_price" => line_price(args, state, range),
-        "line.set_xloc" | "label.set_xloc" | "box.set_xloc" => {
-            set_xloc(name, args, state, bar, bar_seconds)
-        }
+        "line.set_xloc" | "label.set_xloc" | "box.set_xloc" => set_xloc(name, args, state),
         "chart.point"
         | "chart.point.new"
         | "chart.point.from_index"
         | "chart.point.from_time"
-        | "chart.point.now" => chart_point(name, args, state, bar, bar_seconds),
-        _ => mutate_drawing(name, args, state, bar, bar_seconds, range),
+        | "chart.point.now" => chart_point(name, args, state, bar),
+        _ => mutate_drawing(name, args, state, range),
     }
 }
 

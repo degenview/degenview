@@ -399,9 +399,9 @@ impl PortfolioImportFlow {
 mod tests {
     use super::*;
     use crate::service::fx::Conversion;
+    use crate::service::work_queue::wait_until;
     use degenview_market_core::DataSource;
     use std::collections::HashMap;
-    use std::time::{Duration, Instant};
 
     struct FakeFx;
 
@@ -463,12 +463,10 @@ mod tests {
     }
 
     fn settle(flow: &mut CmcFlow) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while flow.is_busy() && Instant::now() < deadline {
+        wait_until("the import never settled", || {
             flow.poll();
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        flow.poll();
+            !flow.is_busy()
+        });
     }
 
     #[test]

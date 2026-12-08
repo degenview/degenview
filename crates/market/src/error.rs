@@ -70,6 +70,8 @@ pub enum ErrorKind {
     Unisolated,
     /// The work ended without an answer (its worker stopped).
     Interrupted,
+    /// The candles kept on this computer could not be read or written (`ports::archive`).
+    Archive(String),
 }
 
 /// What a failure is about: how far a quote round has to look for what went wrong.
@@ -134,6 +136,11 @@ impl ProviderError {
         Self::new(venue, ErrorKind::Malformed(detail.to_string()))
     }
 
+    /// The archive of candles kept on this computer failed.
+    pub fn archive(venue: impl Into<Listing>, error: crate::ports::archive::Error) -> Self {
+        Self::new(venue, ErrorKind::Archive(error.0))
+    }
+
     /// The provider refused the request in `message`, its own words.
     pub fn refused(venue: impl Into<Listing>, message: impl Into<String>) -> Self {
         Self::new(venue, ErrorKind::Refused(Some(message.into())))
@@ -176,6 +183,11 @@ impl ProviderError {
             ErrorKind::Transport(error) => error.is_transient(),
             _ => false,
         }
+    }
+
+    /// The venue lists no such market.
+    pub fn is_unknown_symbol(&self) -> bool {
+        self.kind == ErrorKind::UnknownSymbol
     }
 
     /// The provider said too many requests.

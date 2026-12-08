@@ -16,26 +16,28 @@ use crate::ui::theme;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
-use degenview_market_core::exchange::Market;
 use degenview_market_core::market::well_known;
 use eframe::egui::{self, Color32, Id, Rect, Stroke, Ui, pos2, vec2};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
-pub const CRYPTO_SOURCES: [DataSource; 10] = [
+pub const CRYPTO_SOURCES: [DataSource; 13] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
     DataSource::Kraken,
     DataSource::Bybit,
+    DataSource::Bitget,
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
+    DataSource::Bitstamp,
+    DataSource::Hyperliquid,
     DataSource::CoinGecko,
     DataSource::DexScreener,
 ];
-pub const STOCK_SOURCES: [DataSource; 1] = [DataSource::Alpaca];
+pub const STOCK_SOURCES: [DataSource; 2] = [DataSource::Alpaca, DataSource::Yahoo];
 
 /// A provider's ticker search: results, or why there are none.
 pub type SearchFn =
@@ -223,7 +225,7 @@ impl AssetPickerState {
 
     /// Selects a recent market on the section that owns its source, switching to it.
     fn pick_recent(&mut self, result: SearchResult) {
-        self.select_tab(if result.source == DataSource::Alpaca {
+        self.select_tab(if result.source.trades_us_session() {
             PickerTab::Stocks
         } else {
             PickerTab::Crypto
@@ -308,9 +310,9 @@ impl AssetPickerState {
     }
 }
 
-/// Whether a portfolio can hold `result`: a perpetual is a contract, not an asset.
+/// Whether a portfolio can hold `result`.
 fn holdable(result: &SearchResult) -> bool {
-    result.market() == Market::Spot
+    crate::model::portfolio::holdable(result.source, &result.full_symbol)
 }
 
 // MARK: View
@@ -345,11 +347,11 @@ pub fn show(
         picker_kit::SHEET_SIZE.x.min(screen.x - 32.0).max(560.0),
         picker_kit::SHEET_SIZE.y.min(screen.y - 32.0).max(440.0),
     );
-    let search_id = Id::new(SEARCH_ID);
+    let search_id = Id::unique(SEARCH_ID);
     let field_focused = ctx.memory(|memory| memory.has_focus(search_id));
     let mut outcome = None;
 
-    egui::Modal::new(Id::new("portfolio-asset-picker"))
+    egui::Modal::new(Id::unique("portfolio-asset-picker"))
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
@@ -627,6 +629,7 @@ impl AssetPickerState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::work_queue::wait_until;
     use degenview_market::error::ErrorKind;
     use eframe::egui::Rect;
     use std::sync::Mutex;
@@ -659,9 +662,12 @@ mod tests {
                 | DataSource::Okx
                 | DataSource::Kraken
                 | DataSource::Bybit
+                | DataSource::Bitget
                 | DataSource::Gate
                 | DataSource::Mexc
-                | DataSource::Bitvavo => Ok(vec![]),
+                | DataSource::Bitvavo
+                | DataSource::Bitstamp
+                | DataSource::Hyperliquid => Ok(vec![]),
                 DataSource::CoinGecko => Err(ProviderError::new(
                     DataSource::CoinGecko,
                     ErrorKind::RateLimited,
@@ -673,11 +679,10 @@ mod tests {
     }
 
     fn wait(state: &mut AssetPickerState) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while state.is_loading() && Instant::now() < deadline {
+        wait_until("the search never ended", || {
             state.receive();
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            !state.is_loading()
+        });
     }
 
     #[test]
@@ -707,7 +712,7 @@ mod tests {
         wait(&mut state);
         assert_eq!(
             calls.lock().unwrap().len(),
-            10,
+            CRYPTO_SOURCES.len(),
             "one request per crypto source"
         );
         assert!(
@@ -739,15 +744,11 @@ mod tests {
             binance[0].full_symbol, "BTCUSDT",
             "the exact base ranks first"
         );
-        assert!(state.results()[1].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[2].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[3].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[4].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[5].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[6].1.as_ref().is_ok_and(Vec::is_empty));
-        assert!(state.results()[7].1.as_ref().is_ok_and(Vec::is_empty));
+        for (_, result) in &state.results()[1..11] {
+            assert!(result.as_ref().is_ok_and(Vec::is_empty));
+        }
         assert_eq!(
-            state.results()[8].1.as_ref().err(),
+            state.results()[11].1.as_ref().err(),
             Some(&ProviderError::new(
                 DataSource::CoinGecko,
                 ErrorKind::RateLimited
@@ -766,13 +767,18 @@ mod tests {
         assert!(state.is_due(Instant::now() + Duration::from_secs(1)));
         state.start(&egui::Context::default());
         wait(&mut state);
+        let mut asked = calls.lock().unwrap().clone();
+        asked.sort_by_key(|(source, _)| format!("{source:?}"));
         assert_eq!(
-            *calls.lock().unwrap(),
-            vec![(DataSource::Alpaca, "aapl".to_owned())]
+            asked,
+            vec![
+                (DataSource::Alpaca, "aapl".to_owned()),
+                (DataSource::Yahoo, "aapl".to_owned())
+            ]
         );
         state.select_tab(PickerTab::Stocks);
         assert!(
-            state.results().len() == 1,
+            state.results().len() == 2,
             "re-selecting the same tab changes nothing"
         );
         assert_eq!(state.sources(), STOCK_SOURCES);
@@ -929,6 +935,16 @@ mod tests {
         let words = crate::ui::render_tests::Screen::words(&output.expect("a frame"));
 
         assert!(words.iter().any(|word| word == "BTCUSDT.P"), "{words:?}");
+    }
+
+    #[test]
+    fn an_index_cannot_be_held() {
+        assert!(holdable(&hit(DataSource::Yahoo, "AAPL", "AAPL")));
+        assert!(!holdable(&hit(
+            DataSource::Yahoo,
+            "^GSPC — S&P 500",
+            "^GSPC"
+        )));
     }
 
     #[test]

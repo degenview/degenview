@@ -2,6 +2,7 @@
 //! `PineBuiltinTypes.swift`. Anything unlisted is `unknown`, which the checker lets through.
 
 use super::type_checker::Inferred;
+use super::types::Ty;
 use crate::pine::ValueType;
 use crate::pine::syntax::ast::{Argument, Qualifier};
 
@@ -159,10 +160,35 @@ pub fn identifier(name: &str) -> Inferred {
     if SIMPLE_COLORS.contains(&name) {
         return Inferred::Known(ValueType::Color, Some(Qualifier::Simple));
     }
-    if name.starts_with("barstate.") {
-        return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
+    // The flags. A chart's own timeframe and style are fixed for a run; bars and sessions are not.
+    let flag = name
+        .split_once('.')
+        .and_then(|(namespace, member)| match namespace {
+            "barstate" => Some(Qualifier::Series),
+            "session" if member.starts_with("is") => Some(Qualifier::Series),
+            "timeframe" | "chart" if member.starts_with("is") => Some(Qualifier::Simple),
+            _ => None,
+        });
+    if let Some(qualifier) = flag {
+        return Inferred::Known(ValueType::Bool, Some(qualifier));
     }
     Inferred::Unknown
+}
+
+/// What a builtin variable that holds a collection is: `line.all` and its likes, which
+/// [`identifier`] cannot say, as a [`ValueType`] does not name the elements. A script calls array
+/// methods on them (`table.all.size()`) and drawing methods on what they hold.
+pub fn collection(name: &str) -> Option<Ty> {
+    let element = match name {
+        "line.all" => ValueType::Line,
+        "label.all" => ValueType::Label,
+        "box.all" => ValueType::Box,
+        "table.all" => ValueType::Table,
+        "linefill.all" => ValueType::Linefill,
+        "polyline.all" => ValueType::Polyline,
+        _ => return None,
+    };
+    Some(Ty::Array(Box::new(Ty::Scalar(element))))
 }
 
 // MARK: Functions
@@ -188,6 +214,8 @@ fn series_result(name: &str) -> Option<ValueType> {
         "table.new" => Some(ValueType::Table),
         "linefill.new" => Some(ValueType::Linefill),
         "polyline.new" => Some(ValueType::Polyline),
+        "map.contains" | "array.includes" | "array.every" | "array.some" => Some(ValueType::Bool),
+        _ if name.starts_with("matrix.is_") => Some(ValueType::Bool),
         "array.from" | "array.copy" | "array.slice" | "str.split" | "ta.pivot_point_levels" => {
             Some(ValueType::Array)
         }
@@ -303,6 +331,15 @@ pub fn call(
     if let Some(kind) = propagating_result(name) {
         return Inferred::Known(kind, qualifier);
     }
+    // These hand a bool source on as a bool.
+    let source = match name {
+        "ta.change" => given(arguments, values, "source", 0),
+        "ta.valuewhen" => given(arguments, values, "source", 1),
+        _ => None,
+    };
+    if source.and_then(|value| value.kind()) == Some(ValueType::Bool) {
+        return Inferred::Known(ValueType::Bool, Some(Qualifier::Series));
+    }
     match name {
         "nz" | "math.abs" => {
             if let Some(kind) = values.first().and_then(|value| value.kind())
@@ -340,6 +377,25 @@ pub fn call(
     }
 }
 
+/// The value of the argument for parameter `name`, at `position` when it is not labelled.
+pub fn given<'v>(
+    arguments: &[Argument],
+    values: &'v [Inferred],
+    name: &str,
+    position: usize,
+) -> Option<&'v Inferred> {
+    let at = arguments
+        .iter()
+        .position(|argument| argument.name.as_deref() == Some(name))
+        .or_else(|| {
+            arguments
+                .get(position)
+                .filter(|argument| argument.name.is_none())
+                .map(|_| position)
+        })?;
+    values.get(at)
+}
+
 fn is_numeric(kind: &ValueType) -> bool {
     matches!(kind, ValueType::Int | ValueType::Float)
 }
@@ -347,4 +403,16 @@ fn is_numeric(kind: &ValueType) -> bool {
 /// The source-spelling of a value type, for diagnostics (`int`, `float`, …).
 pub fn value_type_name(kind: ValueType) -> &'static str {
     kind.name()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_drawing_collection_has_a_type() {
+        for name in crate::pine::compiler::registry::DRAWING_COLLECTIONS {
+            assert!(collection(name).is_some(), "{name}");
+        }
+    }
 }

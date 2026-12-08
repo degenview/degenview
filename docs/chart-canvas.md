@@ -33,6 +33,10 @@ Not stated by TradingView's documentation, so **inferred**, not claimed as Tradi
 - The defaults: top margin 10 %, bottom 8 %, right margin 10 bars, crosshair dashed, buttons
   "visible on mouse over". They match what the TradingView UI ships with as far as is known;
   there is no authoritative source.
+- The default colours: candles up `#089981`, down `#F23645`; background `#1A1A1A` on dark and white
+  on light (`theme::chart_surface`, only what a canvas leaves unset; the app's own `surface` is
+  unchanged). Candles sampled from a screenshot of TradingView's dark chart (logged out, 2026-12-02), within anti-aliasing. That chart was pure black; `#1A1A1A` is the default chosen for dark by the user, greyer than it. The light theme is recalled, not measured.
+  A saved chart or template keeps the colours it stored.
 - The option names "Always visible / Visible on mouse over / Never visible" and their meaning.
 - The scale text sizes (10, 11, 12, 13, 14, 16, 18 pt) and the margin limits (a margin is at most
   45 %, both together at most 80 %; right margin at most 200 bars).
@@ -59,7 +63,22 @@ opacity. Every row writes straight into the chart, which repaints at once.
   on its own scale and shares the vertical one.
 - **Axis labels, as TradingView's** (measured on its live chart, 2026-12-02; the crate
   `degenview-chart-core` is pure arithmetic and runs anywhere, a browser included):
-  - *Time axis.* Every bar is weighed by the biggest calendar unit that changed since the bar
+  - *Time axis.* The axis runs on past the newest bar: panned into the empty space, the slots
+    there carry the times of the bars to come, by the series' own `Calendar` (a stock skips nights,
+    weekends and the NYSE's holidays, a Tiingo currency pair the weekend, a Yahoo future or grain
+    the hours it is shut, as their `Grid` says, so corn's slot after 14:00 New York is 20:00
+    and gold has none at 17:00), and are weighed,
+    labelled, given grid lines and named by the crosshair like any bar. A series with no `Calendar`
+    (a price-based chart, a line chart, Oanda with its weekend closure) has an axis that ends at
+    its newest bar. Checked against live
+    TradingView (2026-12-03: BTCUSDT 1m to 1W, AAPL 5m to 1M, OANDA:EURUSD 15m to 1M): the same
+    future bar times, and the same labels at TradingView's default view. Which labels fit depends
+    on how many future bars are weighed: TradingView adds them as it is scrolled, we weigh a step
+    of 256 at least, so far into the empty space a label can differ (seen on AAPL 5m and EURUSD
+    15m, one each). Two differences are of stocks: TradingView's own holiday list ends with 2027,
+    and it stamps a future week or month at its first trading day where we keep the Monday or the
+    1st, as our providers' bars do.
+    Every bar is weighed by the biggest calendar unit that changed since the bar
     before it, in the chart's time zone: year 70, month 60, ISO week 50, day 40, then the roundest
     hour boundary it crossed (30, 31 for a multiple of 3, 32 for a multiple of 6) or minute boundary
     (20, 21 for a multiple of 5, 22 for :30). A label says `HH:MM` (with seconds under a minute), a
@@ -89,12 +108,18 @@ opacity. Every row writes straight into the chart, which repaints at once.
 - **Crosshair.** Colour, opacity, thickness (1–4 pt) and style. The vertical line runs through the
   price chart and on through every pane; the horizontal line and price tag belong to the chart
   under the pointer. It is drawn above the series, the scripts and the drawings. Restyling does
-  not move it. (The crosshair follows the pointer freely; it does not snap to a bar.)
-- **OHLC values.** On/off for the box of values in the plot's top-left corner while the pointer is
-  over the chart (open, high, low, close, and volume, `Mkt`, constructed-bar and script-candle values
-  where they apply). On by default. Off hides the whole box; the crosshair lines, the price and time
-  tags and the ring on a line chart's bar stay. The switch is DegenView's own, not stated by the
-  TradingView pages cited above. Snapshots never contain the box (it belongs to the crosshair).
+  not move it. (The crosshair's vertical line stands in the middle of the bar slot under the pointer; only its horizontal line follows the pointer freely.)
+- **Status line.** The switches live on their own page: Chart values, Bar change values, and the
+  legend's titles, inputs and values (see [Indicator legend](indicator-legend.md)).
+- **Chart values.** On/off for the values line under the header (`card/values_line.rs`): one row, as
+  TradingView's status line, with open, high, low, close and volume, `Mkt`, constructed-bar and
+  script-candle values where they apply. It names the bar under the crosshair (a linked chart's too),
+  or else the last bar, also while that is panned out of view. Under a cursor with no readout
+  (Demonstration, Eraser) it stays on the last bar. It never wraps: what does not fit is left out
+  from the end, a constructed bar's source candles first. On by default (`ohlc_readout`); the
+  crosshair itself does not depend on it. A pane maximized over the price chart hides it. Snapshots
+  contain it, naming the last bar. TradingView measures: 24px row, 13px text, a half-transparent
+  patch of the chart's background (probed 2026-12-04).
 - **Countdown to bar close.** On/off for the time the forming bar has left, a second row inside the
   main series' last-price tag on the price axis ([the countdown](#countdown-to-bar-close) below).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. On by
@@ -111,19 +136,26 @@ opacity. Every row writes straight into the chart, which repaints at once.
   before the default moved keeps the size it stored. The size drives both axes (the time axis is
   one point smaller), the price axis' width, the time axis' height, the price tag height and the
   label spacing, so the geometry follows the font. It does not touch menus or Pine tables.
-  The price axis is as wide as the widest label it paints now (grid ticks, the tags' prices and
-  every script pane's ticks, measured by `ChartCard::body` before the plot is laid out), plus a
+  The price axis is as wide as the widest label that stays on it (grid ticks, the last price's and
+  compared lines' tags and every script pane's ticks, measured by `ChartCard::body` before the plot is laid out), plus a
   margin, rounded up to 4 pt (`canvas::axis_width`) and never under 44 pt scaled by the text size. Inter's digits differ in width, so every width and tick
   spacing is measured with each digit written as the widest (`price_text::widest_digits`): it depends
-  on a label's shape, not its digits, and a live price or countdown does not move the plot.
+  on a label's shape, not its digits, and a live price does not move the plot. The countdown is not
+  measured at all (see [the countdown](#countdown-to-bar-close)), and neither is what the crosshair
+  could read: a tag longer than the axis holds reaches left over the plot (`price_text::axis_tag`,
+  shared by every tag on the axis).
   Only the visible range counts, so an old high out of view does not widen it. The width changes
   by a step when the range crosses a digit boundary. The 44 pt floor and the 4 pt step are
   inferred, not taken from TradingView.
 - **Buttons.** Navigation (bottom-left of the plot: zoom in, zoom out, scroll left, scroll right,
   reset view) and Pane (top-right of each script pane: move up/down, collapse/expand,
-  maximize/restore, remove). Each is Always, On hover or Never. The group fades; it counts as
-  hovered while the pointer is over it, so it does not vanish under the pointer. The fade state is
-  kept per window, since chart ids repeat across windows. A collapsed or
+  maximize/restore, remove). Each is Always, On hover or Never. Pine tables pin to the same
+  corners at the same inset, so a group gives way: navigation slides right along the plot's foot,
+  a pane's group left along its top (never over the pane's title), to the first place 6 pt clear
+  of every table. With no clear place it stays home: a script never takes the controls away.
+  Tables keep TradingView's place; what TradingView's own buttons do over a table is not checked.
+  The group fades; it counts as hovered while the pointer is over it, so it does not vanish under
+  the pointer. The fade state is kept per window, since chart ids repeat across windows. A collapsed or
   maximized pane keeps its buttons, they are its way back. Hiding them never disables the wheel,
   trackpad, drag or keyboard: the buttons drive the same viewport.
 - **Margins.** Top and bottom are a percentage of the plot's height kept free above the highest
@@ -288,11 +320,25 @@ hovered label or cell after the tables are drawn (see the Pine guide), and a sna
   up. While the newest candle is the forming bar its own `close_time` must be where the grid puts it
   (within a second), else the countdown is hidden: provider and grid disagree. It is a function of the
   clock alone (a missed frame, sleep, or a clock set back change nothing but the instant asked).
+  The grid is the market's (`DataSource::market_grid`), so a Yahoo future or currency pair is cut on
+  its forex trading day (17:00 New York). A bar stops trading where its market last shuts within it
+  (`DataSource::bar_end_ms`, from the contract's `Hours`), which is the bucket's end only for a
+  market that trades up to it: a week or month ends with its last trading day (Friday 17:00; a
+  grain's, 14:20), a day with the market's last session, and a grain's hour that begins at 14:00 at
+  14:20. Not measured against TradingView.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
-  its candle); the source has no clock-cut bars (`DataSource::counts_down_bars`: not line charts,
-  CoinGecko, nor Alpaca, whose bars follow a US session with holidays that nothing models: a
-  countdown would run through a closed market); a replay cuts the chart (`cut_ms`);
+  its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
+  CoinGecko, nor a stock, whose bars follow a US session with holidays that nothing models: a
+  countdown would run through a closed market; a Yahoo future or currency pair is the exception,
+  its hours being known); the source publishes no hours and its latest quote does not say the
+  market is trading (`DataSource::counts_down_only_while_said_open`: biquote;
+  `workspace::chart::market_state` asks those charts' quotes, and only one that reads `Live`
+  counts, so a closed or unanswered market has no countdown, from the poll after it shuts); the
+  market is shut (`DataSource::trades_at`: a pair from Friday 17:00 to Sunday 17:00 New York, a
+  future that and its daily hour from 17:00 to 18:00, a grain that and from 08:45 to 09:30 and from
+  14:20 to 20:00; no holidays); a replay cuts the chart
+  (`cut_ms`);
   nothing is loaded for the timeframe (`Chart::data_timeframe`); or data has not arrived for three
   refresh intervals of the source (arrival of a refresh or the live feed, not of a trade, so a
   quiet market is not a dead one; a failed refresh alone does not hide it). Both are recorded by
@@ -309,9 +355,10 @@ hovered label or cell after the tables are drawn (see the Pine guide), and a sna
   Comparison-overlay tags keep clear of the whole tag (`TagBand`): the room they have is the plot
   less the tag, each keeps its side, and one its side has no room for goes to the other, so the
   plot's edge never pushes a tag back over the countdown. The axis is
-  measured with the widest text the timeframe can show (`widest_texts`) whenever the setting is on
-  and the chart's type and source are eligible, whether or not the countdown is showing, so its width
-  never changes with the digits or with the connection.
+  sized by its prices alone: a countdown longer than they are (`HH:MM:SS`) takes the tag left over
+  the plot, with the delay mark and the overlay tags drawn in the plot keeping clear of it, so the
+  countdown never changes the axis's width. The tag is measured with each digit written as the
+  widest, so its edge holds still as the digits change.
 - **Frame.** The workspace resolves it once per frame (`Chart::bar_countdown`, one clock reading for
   all charts) and pushes it into the card (`ChartCard::set_countdown`), like the replay cutoff. The
   card never reads the clock; the Pine Studio preview has no data age and shows none. A repaint is
@@ -379,7 +426,8 @@ market, not the look.
 ## Known differences from TradingView
 
 - No per-pane background, grid or scale text settings; one canvas serves every pane.
-- The crosshair does not snap to bars or have TradingView's Magnet modes.
+- The crosshair has none of TradingView's Magnet modes: its horizontal line never snaps to a
+  bar's prices.
 - The watermark has no separate symbol/description/interval toggles or custom text.
 - Only solid/dashed/dotted line styles (TradingView's library has more).
 - Pine `chart.bg_color`/`fg_color` follow the app theme, not a custom backdrop.

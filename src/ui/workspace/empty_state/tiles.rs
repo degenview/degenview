@@ -60,7 +60,7 @@ impl<'a> Frame<'a> {
 
 /// What a market shortcut shows.
 pub struct Market<'a> {
-    /// The ticker the artwork is looked up by.
+    /// What the market is written as, whose base asset names its coin or company.
     pub icon_symbol: &'a str,
     /// The id the provider takes, to read its week by.
     pub canonical_symbol: &'a str,
@@ -144,7 +144,13 @@ fn market_content(
         pos2(bounds.left(), bounds.center().y - icon_side / 2.0),
         Vec2::splat(icon_side),
     );
-    kit::ticker_icon(ui, icon, market.icon_symbol, market.source);
+    kit::ticker_icon(
+        ui,
+        icon,
+        market.canonical_symbol,
+        market.icon_symbol,
+        market.source,
+    );
     if market.badged {
         kit::source_badge(ui, icon, market.source);
     }
@@ -388,7 +394,7 @@ pub fn more_tile(ui: &mut Ui, rect: Rect, hidden: usize) -> Response {
     let response = tile(
         ui,
         rect,
-        Id::new("empty-favorites-more"),
+        Id::unique("empty-favorites-more"),
         tr!("Show every favorite in the watchlist"),
     );
     let response = crate::ui::accessibility::label(
@@ -439,14 +445,14 @@ pub fn layout_card(ui: &mut Ui, rect: Rect, layout: &LayoutSummary) -> Response 
     let response = tile(
         ui,
         rect,
-        Id::new(("empty-layout", layout.id)),
+        Id::unique(("empty-layout", layout.id)),
         &tr!("Open {layout}", layout = layout.name),
     );
     let subtitle = tr_n!(
         layout.chart_count,
         "{count} chart · {timeframe}",
         "{count} charts · {timeframe}",
-        timeframe = layout.timeframe
+        timeframe = &layout.timeframe
     );
     let response = crate::ui::accessibility::label(
         response,
@@ -495,7 +501,7 @@ pub fn layout_card(ui: &mut Ui, rect: Rect, layout: &LayoutSummary) -> Response 
         let icon = Rect::from_min_size(pos2(x, inner.bottom() - 20.0), Vec2::splat(20.0));
         ui.painter()
             .circle_filled(icon.center(), 11.5, theme::background());
-        kit::ticker_icon(ui, icon, &source.display_symbol(symbol), *source);
+        kit::ticker_icon(ui, icon, symbol, &source.display_symbol(symbol), *source);
         x -= 14.0;
     }
     response

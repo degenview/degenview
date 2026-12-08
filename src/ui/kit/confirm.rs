@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn a_notice_keeps_its_size_from_frame_to_frame() {
         let ctx = egui::Context::default();
-        let id = Id::new("notice-size");
+        let id = Id::unique("notice-size");
         let spec = Notice {
             icon: Icon::Triangle,
             tint: theme::ORANGE,
@@ -121,7 +121,7 @@ mod tests {
             });
             output.textures_delta.clear();
             let rect = ctx
-                .memory(|memory| memory.area_rect(Id::new(id).with("Modal")))
+                .memory(|memory| memory.area_rect(Id::unique(id).with("Modal")))
                 .or_else(|| ctx.memory(|memory| memory.area_rect(id)));
             if let Some(rect) = rect {
                 heights.push(rect.height());

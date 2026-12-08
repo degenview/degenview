@@ -5,6 +5,7 @@ use super::library::prefs::{ChartPosition, DrawerTab};
 use super::{AlertSheet, PineStudio, PineStudioAction, Sheet, ai, debug, editor, library};
 use crate::i18n::tr;
 use crate::model::editor_theme::ThemeSelection;
+use crate::model::pine::bundled::BundledIndicator;
 use crate::model::pine::script::{ScriptId, ScriptType};
 use crate::pine::compiler;
 use crate::pine::syntax::token::Limits;
@@ -21,8 +22,10 @@ pub(crate) enum Cmd {
     /// ... or keep the typing.
     DiskKeep,
     Select(ScriptId),
-    /// Show the script picker under the bar's script button.
+    /// Show the indicator picker over the scripts.
     OpenScriptPicker,
+    /// Open the person's copy of a bundled indicator, saving one first if they have none.
+    OpenBundled(&'static BundledIndicator),
     ToggleFavorite(ScriptId),
     /// Ask for a new name for the script in the Rename sheet.
     BeginRename(ScriptId),
@@ -78,11 +81,23 @@ impl PineStudio {
     pub(super) fn run(&mut self, cmd: Cmd, ctx: &egui::Context) {
         match cmd {
             Cmd::Select(id) => {
+                self.used_script(&id);
                 if self.open.as_ref().map(|o| o.id.as_str()) != Some(id.as_str()) {
                     self.open_script(&id);
                 }
             }
-            Cmd::OpenScriptPicker => self.picker.open(),
+            Cmd::OpenScriptPicker => {
+                self.picker
+                    .open(self.open.as_ref().map(|open| open.id.as_str()));
+                // It is drawn from the next frame on.
+                ctx.request_repaint();
+            }
+            Cmd::OpenBundled(indicator) => {
+                if let Some(id) = self.copy_bundled(indicator) {
+                    self.run(Cmd::Select(id), ctx);
+                    ctx.request_repaint();
+                }
+            }
             Cmd::ToggleFavorite(id) => {
                 let favorite = self.script_named(&id).is_some_and(|s| s.is_favorite);
                 self.with_store(|store| store.set_favorite(&id, !favorite));
@@ -198,6 +213,19 @@ impl PineStudio {
             Cmd::OpenThemeSettings => self.actions.push(PineStudioAction::OpenEditorThemeSettings),
         }
         let _ = ctx;
+    }
+
+    /// The id of the person's unchanged copy of a bundled indicator, made now if there is none.
+    fn copy_bundled(&mut self, indicator: &BundledIndicator) -> Option<ScriptId> {
+        if let Some(copy) = library::picker::copy_of(indicator, &self.scripts) {
+            return Some(copy.id.clone());
+        }
+        let source = crate::store::scripts::with_trailing_newline(indicator.source);
+        let name = indicator.name.text();
+        let created = self
+            .with_store(|store| store.create(name, ScriptType::Indicator, Some(&source), true))?;
+        self.refresh();
+        Some(created.id)
     }
 
     /// Opens the Create Script Alert sheet for a script, against the focused chart's market.

@@ -178,7 +178,7 @@ impl DrawingProperties {
                 |ui| {
                     number_field(
                         ui,
-                        Id::new((id, self.draft.id())),
+                        Id::unique((id, self.draft.id())),
                         f64::from(*value) * 100.0,
                         1.0,
                         0.0..=100.0,
@@ -212,7 +212,7 @@ impl DrawingProperties {
                 .map_or((true, true), |geometry| geometry.reads(index));
             let decimals = price_decimals(anchor.price);
             let step = 10f64.powi(-(decimals as i32));
-            let price_id = Id::new(("drawing-price", self.draft.id(), index));
+            let price_id = Id::unique(("drawing-price", self.draft.id(), index));
             if reads_price
                 && let Some(price) = card::card(ui, Icon::Tag, tr!("Price"), None, |ui| {
                     number_field_sized(
@@ -252,11 +252,7 @@ impl DrawingProperties {
     }
 
     pub(super) fn move_anchor(&mut self, index: usize, anchor: Anchor) {
-        let mut candidate = self.draft.clone();
-        if let Some(slot) = candidate.anchors_mut().into_iter().nth(index) {
-            *slot = anchor;
-        }
-        self.draft = candidate;
+        self.draft.set_anchor(index, anchor);
         if let Some(text) = self.coordinates.get_mut(index) {
             text.time = format::timestamp(anchor.time_ms);
         }

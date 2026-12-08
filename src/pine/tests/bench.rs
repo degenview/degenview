@@ -556,6 +556,60 @@ plot(b)
 plot(c)
 ";
 
+/// Objects named by `varip` beside ones a `varip` array holds: each tick works out
+/// which of them roll back, beside a `var` array that grows a zone per bar. The plot hides the
+/// count, which climbs from one timed run to the next.
+pub(crate) const VARIP_OBJECTS: &str = "//@version=6
+indicator(\"VaripObjects\")
+type Zone
+    float top
+    int hits = 0
+var zones = array.new<Zone>()
+varip seen = array.new<Zone>()
+varip named = Zone.new(0)
+zones.push(Zone.new(close))
+if seen.size() == 0
+    seen.push(Zone.new(close))
+named.hits += 1
+touched = seen.get(0)
+touched.hits += 1
+plot(zones.size())
+plot(touched.hits > 0 ? 1 : 0)
+";
+
+/// `VARIP_OBJECTS` with an object `varip` names that holds an array: the tick capture also looks
+/// for slices over it, and finds none.
+pub(crate) const VARIP_FIELD_ARRAY: &str = "//@version=6
+indicator(\"VaripFieldArray\")
+type Zone
+    float top
+    int hits = 0
+type Book
+    array<float> levels
+var zones = array.new<Zone>()
+varip book = Book.new(array.new_float(1, 0))
+zones.push(Zone.new(close))
+book.levels.set(0, close)
+plot(zones.size())
+";
+
+/// `VARIP_FIELD_ARRAY` with a slice over that array, which has to be found among what the
+/// variables reach.
+pub(crate) const VARIP_FIELD_SLICE: &str = "//@version=6
+indicator(\"VaripFieldSlice\")
+type Zone
+    float top
+    int hits = 0
+type Book
+    array<float> levels
+var zones = array.new<Zone>()
+varip book = Book.new(array.new_float(1, 0))
+var view = book.levels.slice(0, 1)
+zones.push(Zone.new(close))
+view.set(0, close)
+plot(zones.size())
+";
+
 /// History reads of built-in variables, which are not plain series.
 pub(crate) const BUILTIN_HISTORY: &str = "//@version=6
 indicator(\"BuiltinHistory\")
@@ -1056,6 +1110,18 @@ fn workloads() -> Vec<Workload> {
         ("strategy_ticks_after_5000", STRATEGY_TICKS, 5_000),
         ("strategy_ticks_after_20000", STRATEGY_TICKS, 20_000),
         ("drawing_ticks_after_20000", PLOTS_AND_DRAWINGS, 20_000),
+        ("varip_object_ticks_after_500", VARIP_OBJECTS, 500),
+        ("varip_object_ticks_after_10000", VARIP_OBJECTS, 10_000),
+        (
+            "varip_field_array_ticks_after_10000",
+            VARIP_FIELD_ARRAY,
+            10_000,
+        ),
+        (
+            "varip_field_slice_ticks_after_10000",
+            VARIP_FIELD_SLICE,
+            10_000,
+        ),
     ] {
         add(name, ticks_after(script, history, 200));
     }

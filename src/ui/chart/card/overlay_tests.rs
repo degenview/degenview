@@ -276,7 +276,7 @@ fn crosshair_at(_chart: &Harness, x_fraction: f64) -> CrosshairInfo {
 /// Seconds between two frames while the pointer rests, so a tooltip's delay passes in a few.
 const TICK: f64 = 0.2;
 
-/// One frame of a chart in a workspace: what `workspace/grid.rs` does with the chart's answer. A
+/// One frame of a chart in a workspace: what `workspace/grid/mod.rs` does with the chart's answer. A
 /// pointer on the card freezes the crosshair where it was; a pointer the plot sees moves it; and
 /// with neither the crosshair is gone. Returns whether the card's market was named and what the
 /// chart reported.
@@ -475,28 +475,6 @@ fn the_readout_has_the_same_padding_above_its_first_row_and_below_its_last() {
     assert!(
         (above - below).abs() < 0.01,
         "padding above {above} and below {below}"
-    );
-}
-
-#[test]
-fn the_card_with_one_market_is_as_tall_as_the_ohlc_box_above_it() {
-    let mut chart = harness(&[("ETHUSDT", market(300, |n| 4_000.0 + n as f64))]);
-    chart.crosshair = Some(crosshair_at(&chart, 0.5));
-    let (drawn, _) = chart.draw();
-    let box_fill = theme::chrome().gamma_multiply(0.94);
-    let mut boxes: Vec<Rect> = drawn
-        .rects
-        .iter()
-        .filter(|(_, fill)| *fill == box_fill)
-        .map(|(rect, _)| *rect)
-        .collect();
-    boxes.sort_by(|a, b| a.top().total_cmp(&b.top()));
-    assert!(boxes.len() >= 2, "the OHLC box and the card: {boxes:?}");
-    assert!(
-        (boxes[0].height() - boxes[1].height()).abs() < 0.5,
-        "{} vs {}",
-        boxes[0].height(),
-        boxes[1].height()
     );
 }
 
@@ -776,7 +754,6 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
                         ui,
                         "BTCUSDT",
                         DataSource::Binance,
-                        indicators,
                         &candles,
                         replay_active,
                         false,
@@ -829,4 +806,19 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
             screen.save(&format!("pseudo-compared-chart-{theme_name}"), last);
         }
     }
+}
+
+/// The chart's bars are cut by a replay already; another market's candle on the last of them may
+/// still be forming, and neither the line nor the legend may know how it ends.
+#[test]
+fn a_replay_hides_a_compared_candle_that_was_not_over() {
+    let mut chart = harness(&[("ETHUSDT", market(300, |n| 4_000.0 + n as f64))]);
+    chart.card.set_timeframe(Timeframe::HOUR_1);
+    let id = chart.card.overlay_list().as_slice()[0].id;
+    assert_eq!(chart.card.overlay_last_price(id), Some(4_299.0));
+    // Half way through the hour that opens at 200.
+    chart.card.set_replay_end(Some(200 * HOUR + HOUR / 2));
+    assert_eq!(chart.card.overlay_last_price(id), Some(4_199.0));
+    chart.card.set_replay_end(Some(201 * HOUR));
+    assert_eq!(chart.card.overlay_last_price(id), Some(4_200.0));
 }

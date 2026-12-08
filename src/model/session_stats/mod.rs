@@ -364,13 +364,29 @@ pub enum MarketHours {
     Continuous,
     /// A US stock: the regular session in New York.
     UsStock,
+    /// A future or a currency pair: the trading day that rolls over at 17:00 New York, over a
+    /// week that runs from Sunday evening to Friday evening.
+    TradingDay,
 }
 
 impl MarketHours {
+    /// The hours of a source's markets, a stock's where it lists stocks: for the market a chart
+    /// or a search hit names, [`Self::for_market`].
     pub fn for_source(source: degenview_market_core::DataSource) -> Self {
         match source {
-            degenview_market_core::DataSource::Alpaca => Self::UsStock,
+            degenview_market_core::DataSource::Alpaca
+            | degenview_market_core::DataSource::Yahoo => Self::UsStock,
             _ => Self::Continuous,
+        }
+    }
+
+    /// The hours of the market `symbol` names on `source`: hours belong to a market, and Yahoo
+    /// lists futures and currency pairs beside its stocks.
+    pub fn for_market(source: degenview_market_core::DataSource, symbol: &str) -> Self {
+        if source.contract(symbol).is_some() {
+            Self::TradingDay
+        } else {
+            Self::for_source(source)
         }
     }
 
@@ -380,6 +396,7 @@ impl MarketHours {
         match self {
             Self::Continuous => "UTC days",
             Self::UsStock => "US regular hours",
+            Self::TradingDay => "trading days",
         }
     }
 
@@ -388,6 +405,7 @@ impl MarketHours {
         match self {
             Self::Continuous => tr!("UTC days"),
             Self::UsStock => tr!("US regular hours"),
+            Self::TradingDay => tr!("Trading days"),
         }
     }
 }
@@ -582,7 +600,7 @@ fn usable(bar: &Kline) -> bool {
 }
 
 /// Groups the usable bars into sessions. `bars` is oldest first, as the chart holds it.
-fn sessions(bars: &[Kline], bar_ms: i64, hours: MarketHours, intraday: bool) -> Vec<Day> {
+fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
     let us = MarketSessions::for_kind("stock");
     let mut days: Vec<Day> = Vec::new();
     for (index, bar) in bars.iter().enumerate() {
@@ -594,12 +612,19 @@ fn sessions(bars: &[Kline], bar_ms: i64, hours: MarketHours, intraday: bool) -> 
             let c = calendar::components(bar.open_time);
             (c.year, c.month, c.day)
         } else if hours == MarketHours::UsStock {
-            let last = bar.open_time + bar_ms - 1;
+            // Its own end, not a length after its open: a bar cut short at 09:30 (`^VIX`'s) holds
+            // nothing of the session, though a whole length from its open would reach into it.
+            let last = bar.close_time;
             if !(us.is_regular(bar.open_time) || us.is_regular(last)) {
                 continue;
             }
             let offset = crate::pine::time::zone_offset_secs(Some(us.zone()), bar.open_time);
             let c = calendar::components(bar.open_time + offset * 1_000);
+            (c.year, c.month, c.day)
+        } else if hours == MarketHours::TradingDay {
+            // Named after the New York date it closes on, as the chart's daily bars are.
+            let day = session::forex::trading_day(bar.open_time);
+            let c = calendar::components(day * DAY_MS);
             (c.year, c.month, c.day)
         } else {
             let c = calendar::components(bar.open_time);
@@ -746,7 +771,7 @@ pub fn compute(
     if outcome.needs_intraday() && !intraday {
         return Err(Unavailable::NeedsIntraday);
     }
-    let days = sessions(bars, bar_ms, hours, intraday);
+    let days = sessions(bars, hours, intraday);
     if days.is_empty() {
         return Err(Unavailable::NoBars);
     }

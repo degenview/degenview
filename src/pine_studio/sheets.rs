@@ -47,16 +47,21 @@ impl PineStudio {
     fn error_alert(&mut self, ctx: &egui::Context) {
         let message = self.error.clone().unwrap_or_default();
         let mut dismiss = false;
-        sheet::show(ctx, egui::Id::new("pine-studio-alert"), SHEET_WIDTH, |ui| {
-            ui.add_space(24.0);
-            sheet::inset(ui, |ui| {
-                sheet::header(ui, Icon::TriangleFill, "Pine Studio", &message, kit::ORANGE);
-                ui.add_space(22.0);
-            });
-            sheet::footer(ui, |ui| {
-                dismiss = kit::sheet_button(ui, tr!("OK"), true, true).clicked();
-            });
-        });
+        sheet::show(
+            ctx,
+            egui::Id::unique("pine-studio-alert"),
+            SHEET_WIDTH,
+            |ui| {
+                ui.add_space(24.0);
+                sheet::inset(ui, |ui| {
+                    sheet::header(ui, Icon::TriangleFill, "Pine Studio", &message, kit::ORANGE);
+                    ui.add_space(22.0);
+                });
+                sheet::footer(ui, |ui| {
+                    dismiss = kit::sheet_button(ui, tr!("OK"), true, true).clicked();
+                });
+            },
+        );
         if dismiss || ctx.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Escape)) {
             self.error = None;
         }
@@ -213,7 +218,7 @@ impl PineStudio {
         let title = tr!("Delete \"{name}\"?", name = name);
         let result = kit::confirm(
             ctx,
-            egui::Id::new("pine-studio-delete"),
+            egui::Id::unique("pine-studio-delete"),
             &Confirm {
                 icon: Icon::Trash,
                 title: &title,
@@ -287,10 +292,10 @@ fn name_sheet(
 ) -> NameEvent {
     let mut cancel = false;
     let mut submit = false;
-    let field_id = egui::Id::new(("pine-studio-name-field", spec.salt));
+    let field_id = egui::Id::unique(("pine-studio-name-field", spec.salt));
     sheet::show(
         ctx,
-        egui::Id::new(("pine-studio-name", spec.salt)),
+        egui::Id::unique(("pine-studio-name", spec.salt)),
         SHEET_WIDTH,
         |ui| {
             ui.add_space(24.0);

@@ -11,7 +11,7 @@ use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::forecast::style::ProfileVolume;
 use crate::model::pattern::bars::{BarsMode, BarsPattern};
 use degenview_market_core::Kline;
-use eframe::egui::pos2;
+use eframe::egui::{Vec2, pos2};
 
 fn built_on(
     tool: Tool,
@@ -46,6 +46,188 @@ fn long() -> [Anchor; 3] {
 }
 
 // MARK: Positions
+
+#[test]
+fn position_progress_waits_for_entry_before_reading_hits() {
+    for (tool, direction) in [(Tool::LongPosition, 1.0), (Tool::ShortPosition, -1.0)] {
+        let mirror = |price: f64| 100.0 + direction * (price - 100.0);
+        let data = bars(&[115.0, 115.0, 115.0, 112.0, 100.0, 104.0, 111.0].map(mirror));
+        let anchors = [at(2, 100.0), at(8, mirror(110.0)), at(8, mirror(95.0))];
+        for logarithmic in [false, true] {
+            let pending = built_on(
+                tool,
+                &anchors,
+                tool.default_style(),
+                &data[..4],
+                logarithmic,
+            );
+            assert_eq!(pending.boxes.len(), 2);
+            assert!(pending.styled.is_empty());
+            assert!(pending.labels[2].text.contains("P&L: —"));
+            let open = built_on(
+                tool,
+                &anchors,
+                tool.default_style(),
+                &data[..6],
+                logarithmic,
+            );
+            let closed = built_on(tool, &anchors, tool.default_style(), &data, logarithmic);
+            let scale = scale(logarithmic);
+            let entry_hit = pos2(450.0, scale.y(100.0));
+            assert!(near(open.styled[0].path[0], entry_hit));
+            assert!(near(closed.styled[0].path[0], entry_hit));
+            assert_eq!(open.boxes[2].rect.left(), 450.0);
+            assert_eq!(closed.boxes[2].rect.left(), 450.0);
+            assert_eq!(open.boxes[0].rect.left(), 250.0);
+            assert!(near(
+                open.styled[0].path[1],
+                pos2(550.0, scale.y(mirror(104.0)))
+            ));
+            assert!(near(
+                closed.styled[0].path[1],
+                pos2(650.0, scale.y(mirror(110.0)))
+            ));
+        }
+    }
+}
+
+#[test]
+fn position_progress_ends_at_the_first_hit_for_both_sides() {
+    for (tool, target, stop, hit, price) in [
+        (Tool::LongPosition, 110.0, 95.0, 111.0, 110.0),
+        (Tool::ShortPosition, 90.0, 105.0, 89.0, 90.0),
+    ] {
+        let mut data = flat();
+        data[3].high = 111.0_f64.max(hit);
+        data[3].low = 89.0_f64.min(hit);
+        // Both levels reached: the existing conservative rule chooses the stop.
+        let anchors = [at(2, 100.0), at(5, target), at(5, stop)];
+        let stopped = built_on(tool, &anchors, tool.default_style(), &data, false);
+        assert_eq!(stopped.boxes.len(), 3);
+        assert!(near(
+            stopped.styled[0].path[1],
+            pos2(350.0, (120.0 - stop) as f32 * 10.0)
+        ));
+        data[3].high = 100.0_f64.max(hit);
+        data[3].low = 100.0_f64.min(hit);
+        for logarithmic in [false, true] {
+            let screen = built_on(tool, &anchors, tool.default_style(), &data, logarithmic);
+            let scale = scale(logarithmic);
+            assert_eq!(screen.boxes.len(), 3);
+            assert_eq!(screen.boxes[2].color, tool.default_style().position.profit);
+            assert!(near(screen.styled[0].path[1], pos2(350.0, scale.y(price))));
+            assert_eq!(screen.styled[0].dash, LineDash::Dashed);
+        }
+    }
+}
+
+#[test]
+fn open_position_progress_uses_the_close_at_its_right_edge() {
+    let mut data = flat();
+    data[5].close = 104.0;
+    data[11].close = 99.0;
+    let screen = built_on(
+        Tool::LongPosition,
+        &long(),
+        Tool::LongPosition.default_style(),
+        &data,
+        false,
+    );
+    assert!(near(screen.styled[0].path[1], pos2(550.0, 160.0)));
+    assert!(screen.labels[2].text.contains("Open P&L: +40.00"));
+    let replay = built_on(
+        Tool::LongPosition,
+        &long(),
+        Tool::LongPosition.default_style(),
+        &data[..5],
+        false,
+    );
+    assert!(replay.styled.is_empty());
+}
+
+#[test]
+fn position_progress_stays_within_the_drawing() {
+    let mut data = flat();
+    data[4].close = 104.0;
+    data[5].close = 106.0;
+    // Edges between bars, as left by a drawing made on a shorter timeframe.
+    let edge = |index: f64, price: f64| Anchor {
+        time_ms: (index * 60_000.0) as i64,
+        price,
+    };
+    let style = Tool::LongPosition.default_style();
+    let anchors = [edge(1.6, 100.0), edge(4.6, 110.0), edge(4.6, 95.0)];
+    let screen = built_on(Tool::LongPosition, &anchors, style, &data, false);
+    let (zone, progress) = (screen.boxes[0].rect, screen.boxes[2].rect);
+    assert!(zone.left() <= progress.left() && progress.right() <= zone.right());
+    assert_eq!((progress.left(), progress.right()), (250.0, 450.0));
+    assert!(screen.labels[2].text.contains("Open P&L: +40.00"));
+}
+
+#[test]
+fn a_position_reaching_back_past_the_loaded_bars_says_nothing() {
+    let mut data = flat();
+    data[0].close = 104.0;
+    data[4].close = 104.0;
+    let style = Tool::LongPosition.default_style();
+    for (from, to) in [(-20, -10), (-20, 4)] {
+        let anchors = [at(from, 100.0), at(to, 110.0), at(to, 95.0)];
+        let screen = built_on(Tool::LongPosition, &anchors, style, &data, false);
+        assert_eq!(screen.boxes.len(), 2);
+        assert!(screen.styled.is_empty());
+        assert!(screen.labels[2].text.contains("P&L: —"));
+    }
+}
+
+#[test]
+fn positions_and_forecasts_are_judged_on_the_market_not_the_constructed_bars() {
+    use crate::model::chart::synthetic::{Construction, build_with};
+    let mut market = flat();
+    for (bar, (open, high, low, close)) in market.iter_mut().zip([
+        (110.0, 111.0, 109.0, 110.0),
+        (110.0, 110.0, 99.5, 100.0),
+        (100.0, 101.0, 99.8, 100.5),
+    ]) {
+        (bar.open, bar.high, bar.low, bar.close) = (open, high, low, close);
+    }
+    let market = &market[..3];
+    let drawn = build_with(Construction::HeikinAshi, market, i64::MAX).klines();
+    // The averaged open carries the third bar to a price that never traded.
+    assert!(drawn[2].high > 106.0 && market[2].high < 106.0);
+    let scale = scale(false);
+    let screen = |tool: Tool, anchors: &[Anchor], market: &[Kline]| {
+        let drawing = Drawing::build(tool, 1, anchors, tool.default_style()).expect("built");
+        let proj = Projection {
+            market,
+            ..projection(&drawn, &scale)
+        };
+        shape::build(&drawing, &proj).expect("projected")
+    };
+    let position = [at(1, 100.3), at(2, 106.0), at(2, 90.0)];
+    let long = screen(Tool::LongPosition, &position, market);
+    assert!(long.labels[2].text.contains("Open P&L: "));
+    assert!(near(long.styled[0].path[1], pos2(250.0, scale.y(100.5))));
+    let forecast = [at(1, 100.0), at(2, 106.0)];
+    let judged = screen(Tool::PositionForecast, &forecast, market);
+    assert!(texts(&judged).contains(&"Failure"));
+}
+
+#[test]
+fn a_position_follows_a_market_tick_that_changes_no_bar() {
+    let drawn = flat();
+    let mut market = flat();
+    let scale = scale(false);
+    let key = |market: &[Kline]| {
+        Projection {
+            market,
+            ..projection(&drawn, &scale)
+        }
+        .key()
+    };
+    let before = key(&market);
+    market[11].close = 104.0;
+    assert!(before != key(&market), "the shapes must be rebuilt");
+}
 
 #[test]
 fn a_long_position_is_a_profit_zone_over_a_stop_zone_between_three_levels() {
@@ -220,8 +402,10 @@ fn a_position_says_how_it_ended_once_the_bars_have_reached_a_level() {
         middle.text
     );
     assert!(matches!(middle.look, LabelLook::Plate { fill, .. } if fill == options.failure));
-    // The entry bar itself is not examined, nor a bar that is not there yet.
+    // Opened above the entry, the entry bar's high may have come before the entry traded; and a
+    // bar that is not there yet is not read.
     let mut data = flat();
+    data[2].open = 101.0;
     data[2].high = 111.0;
     data[8].high = 111.0;
     let ignored = built_on(
@@ -236,6 +420,23 @@ fn a_position_says_how_it_ended_once_the_bars_have_reached_a_level() {
         "{}",
         ignored.labels[2].text
     );
+    // Its low through the stop does count. Nothing is shaded, as the trade ended on the bar it
+    // started on.
+    data[2].low = 94.0;
+    let stopped = built_on(
+        Tool::LongPosition,
+        &[at(2, 100.0), at(5, 110.0), at(5, 95.0)],
+        Tool::LongPosition.default_style(),
+        &data,
+        false,
+    );
+    assert!(
+        stopped.labels[2].text.contains("Closed P&L: -50.00"),
+        "{}",
+        stopped.labels[2].text
+    );
+    assert_eq!(stopped.boxes.len(), 2);
+    assert!(stopped.styled.is_empty());
 }
 
 #[test]
@@ -929,6 +1130,147 @@ fn a_profile_with_no_volume_says_so() {
     );
     assert!(screen.boxes.is_empty());
     assert_eq!(texts(&screen), ["No volume data"]);
+    // Between the two points, where the histogram was asked for: bars 0 and 5 at 100.
+    assert!(near(screen.labels[0].at, pos2(300.0, 200.0)));
+}
+
+/// A plate the size of a short note's.
+const NOTE: Vec2 = Vec2::new(110.0, 22.0);
+
+fn silent() -> Vec<Kline> {
+    let mut bars = flat();
+    for bar in &mut bars {
+        bar.volume = 0.0;
+    }
+    bars
+}
+
+#[test]
+fn a_note_is_whole_inside_the_plot_wherever_its_points_are() {
+    // At the top edge, far under the bottom one and at the left edge.
+    for price in [120.0, 20.0] {
+        for tool in [
+            Tool::FixedRangeVolumeProfile,
+            Tool::AnchoredVolumeProfile,
+            Tool::AnchoredVwap,
+        ] {
+            let anchors = [at(0, price), at(1, price)];
+            let count = if tool == Tool::FixedRangeVolumeProfile {
+                2
+            } else {
+                1
+            };
+            let screen = built_on(
+                tool,
+                &anchors[..count],
+                tool.default_style(),
+                &silent(),
+                false,
+            );
+            assert_eq!(texts(&screen), ["No volume data"], "{tool:?}");
+            let rect = draw::label_rect(&screen.labels[0], NOTE, 0.0, PLOT);
+            assert!(PLOT.contains_rect(rect), "{tool:?} at {price}: {rect:?}");
+        }
+    }
+}
+
+#[test]
+fn a_profile_scrolled_out_of_sight_keeps_its_note_with_it() {
+    let tool = Tool::FixedRangeVolumeProfile;
+    let drawing = Drawing::build(tool, 1, &[at(0, 100.0), at(2, 100.0)], tool.default_style())
+        .expect("built");
+    let (data, scale) = (silent(), scale(false));
+    let mut proj = projection(&data, &scale);
+    proj.start = 6;
+    let screen = shape::build(&drawing, &proj).expect("projected");
+    assert!(screen.labels.is_empty(), "{:?}", texts(&screen));
+}
+
+/// Where `text` is painted when the layer paints `drawing`, culling and clipping as it does on a
+/// chart: `None` if it paints no such text.
+fn painted(drawing: Drawing, proj: &Projection, text: &str) -> Option<Rect> {
+    let ctx = egui::Context::default();
+    let drawings = [drawing];
+    let mut layer = DrawingLayer::default();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let frame = DrawingFrame::new(&drawings, Tool::Cursor, None, 2);
+        layer.paint(&ui.painter().clone(), proj, &frame);
+    });
+    output.textures_delta.clear();
+    output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape) if shape.galley.job.text == text => {
+                let rect = shape.galley.rect.translate(shape.pos.to_vec2());
+                clipped.clip_rect.contains_rect(rect).then_some(rect)
+            }
+            _ => None,
+        })
+}
+
+fn drawn(tool: Tool, anchors: &[Anchor], style: DrawingStyle) -> Drawing {
+    let count = if tool == Tool::FixedRangeVolumeProfile {
+        2
+    } else {
+        1
+    };
+    Drawing::build(tool, 1, &anchors[..count], style).expect("built")
+}
+
+const VOLUME_TOOLS: [Tool; 3] = [
+    Tool::FixedRangeVolumeProfile,
+    Tool::AnchoredVolumeProfile,
+    Tool::AnchoredVwap,
+];
+
+#[test]
+fn a_note_is_painted_below_the_header() {
+    // A header and the values line cover the top 84 px of the plot.
+    let scale = PriceScale::linear(80.0, 120.0, 60.0, 340.0);
+    let data = silent();
+    let mut proj = projection(&data, &scale);
+    proj.header_bottom = 84.0;
+    for tool in VOLUME_TOOLS {
+        let drawing = drawn(tool, &[at(0, 120.0), at(2, 120.0)], tool.default_style());
+        let text = painted(drawing, &proj, "No volume data").expect("painted");
+        assert!(text.top() >= 84.0, "{tool:?}: {text:?}");
+    }
+}
+
+#[test]
+fn a_note_is_painted_when_every_handle_is_off_the_plot() {
+    let (data, scale) = (silent(), scale(false));
+    // Scrolled so that bar 0 is far left of the plot while later bars are in sight, and anchors far
+    // above the prices shown.
+    for (start, price) in [(6, 100.0), (0, 400.0)] {
+        let mut proj = projection(&data, &scale);
+        proj.start = start;
+        for tool in VOLUME_TOOLS {
+            let drawing = drawn(tool, &[at(0, price), at(8, price)], tool.default_style());
+            let text = painted(drawing, &proj, "No volume data");
+            assert!(text.is_some(), "{tool:?}, start {start}, price {price}");
+        }
+    }
+}
+
+#[test]
+fn an_extended_point_of_control_keeps_the_partial_history_note() {
+    let early = Anchor {
+        time_ms: -3 * 60_000,
+        price: 100.0,
+    };
+    let (data, scale) = (flat(), scale(false));
+    let mut proj = projection(&data, &scale);
+    // The range ends at bar 2, left of the plot.
+    proj.start = 6;
+    for extend in [false, true] {
+        let mut style = profile_style(4);
+        style.profile.extend_poc = extend;
+        let drawing = drawn(Tool::FixedRangeVolumeProfile, &[early, at(2, 100.0)], style);
+        let text = painted(drawing, &proj, "From the loaded bars only");
+        assert_eq!(text.is_some(), extend, "extended {extend}");
+    }
 }
 
 #[test]

@@ -197,6 +197,8 @@ fn a_font_is_checked_for_letters_before_the_editor_is_given_it() {
     let hack = LoadedFont {
         bytes: eframe::egui::FontDefinitions::default().font_data["Hack"]
             .font
+            .as_ref()
+            .as_ref()
             .to_vec(),
         index: 0,
     };
@@ -401,7 +403,7 @@ fn the_catalog_scans_in_the_background_and_answers_lookups() {
         let _ = sender.send(());
     });
     receiver
-        .recv_timeout(std::time::Duration::from_secs(10))
+        .recv_timeout(crate::service::work_queue::JOB_DEADLINE)
         .unwrap();
     assert!(catalog.is_ready());
     assert_eq!(families(&catalog.entries()), ["Bg Mono"]);

@@ -2,6 +2,7 @@
 //! scripted reply becoming a proposal, accepting it, and the cases that must not change the
 //! editor. A scripted provider stands in for the network.
 
+use crate::service::work_queue::wait_until;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -52,14 +53,10 @@ fn ask_in(rig: &mut Rig, mode: Mode, reply: Result<Vec<String>, LlmError>) {
         mode,
         Arc::new(|| {}),
     );
-    for _ in 0..400 {
+    wait_until("the reply never finished", || {
         rig.frame();
-        if !rig.manager.ai.is_running() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("the reply never finished");
+        !rig.manager.ai.is_running()
+    });
 }
 
 /// Sends a request with tools, answered by `turns`, and runs frames until it ends.
@@ -96,14 +93,10 @@ fn begin_with_tools(rig: &mut Rig, mode: Mode, turns: Vec<Result<Scripted, LlmEr
 }
 
 fn wait_for_request(rig: &mut Rig) {
-    for _ in 0..400 {
+    wait_until("the request never finished", || {
         rig.frame();
-        if !rig.manager.ai.is_running() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    panic!("the request never finished");
+        !rig.manager.ai.is_running()
+    });
 }
 
 fn script_reply(script: &str) -> Result<Vec<String>, LlmError> {
@@ -1096,7 +1089,7 @@ fn approving_with_no_plan_waiting_does_nothing() {
 
 fn transcript_at_end(rig: &Rig) -> bool {
     rig.ctx
-        .data(|data| data.get_temp(egui::Id::new("ai-transcript-at-end")))
+        .data(|data| data.get_temp(egui::Id::unique("ai-transcript-at-end")))
         .expect("the transcript was drawn")
 }
 
@@ -1109,6 +1102,8 @@ fn a_new_plan_or_proposal_scrolls_into_view_so_its_buttons_can_be_pressed() {
     ));
     open_panel(&mut rig);
     ask_with_tools(&mut rig, Mode::Plan, plan_turns());
+    wait_for_request(&mut rig);
+    // The transcript scrolls over a few frames.
     for _ in 0..40 {
         rig.frame();
         std::thread::sleep(Duration::from_millis(10));
@@ -1120,6 +1115,7 @@ fn a_new_plan_or_proposal_scrolls_into_view_so_its_buttons_can_be_pressed() {
         &mut rig,
         script_reply(&format!("{before}// by the assistant\n")),
     );
+    wait_for_request(&mut rig);
     for _ in 0..40 {
         rig.frame();
         std::thread::sleep(Duration::from_millis(10));

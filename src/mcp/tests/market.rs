@@ -23,7 +23,7 @@ const LISTS: &[Permission] = &[Permission::WatchlistsRead];
 struct OneMarket;
 
 impl QuoteProvider for OneMarket {
-    fn supply(&self, _source: DataSource) -> Supply {
+    fn supply(&self, _: degenview_market_core::Listing) -> Supply {
         Supply::Polled
     }
 
@@ -46,7 +46,9 @@ impl QuoteProvider for OneMarket {
                             degenview_market_core::market::quote::VolumeKind::QuoteCurrency,
                         ),
                         timestamp_ms: None,
+                        trade_time_unknown: false,
                         extended: None,
+                        market_closed: false,
                     },
                 )
             })
@@ -67,7 +69,7 @@ impl QuoteProvider for OneMarket {
 struct SlowProvider;
 
 impl QuoteProvider for SlowProvider {
-    fn supply(&self, _source: DataSource) -> Supply {
+    fn supply(&self, _: degenview_market_core::Listing) -> Supply {
         Supply::Polled
     }
 
@@ -160,6 +162,24 @@ fn the_new_tools_are_listed_only_for_the_permissions_that_unlock_them() {
         ["degenview_create_watchlist", "degenview_update_watchlist"]
     );
     assert_eq!(tool_names(&url, "d-tok"), ["degenview_delete_watchlist"]);
+}
+
+#[test]
+fn a_refused_yahoo_search_reports_it_and_still_lists_the_indices() {
+    let harness = Harness::start(&[("c", "tok", SEARCH)]);
+    harness.shared.set_market_search(Arc::new(|source, _| {
+        Err(ProviderError::refused(source, "Too Many Requests"))
+    }));
+    let url = harness.url();
+    let result = call(
+        &url,
+        "tok",
+        "degenview_search_symbols",
+        json!({"query": "spx", "sources": ["yahoo"]}),
+    );
+    let found = structured(&result);
+    assert_eq!(found["results"][0]["symbol"], "^GSPC", "{found}");
+    assert_eq!(found["source_errors"][0]["source"], "yahoo");
 }
 
 #[test]

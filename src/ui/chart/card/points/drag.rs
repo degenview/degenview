@@ -114,7 +114,7 @@ impl ChartCard {
             .instances
             .iter()
             .find(|instance| instance.id == id && instance.visible)?;
-        let declaration = self.declaration(&instance.source);
+        let declaration = self.declaration(instance);
         let values = instance.input_values();
         let points: Vec<PointValue> = declaration
             .points
@@ -263,9 +263,7 @@ impl ChartCard {
             let price = if snapped {
                 anchor.price
             } else {
-                self.appearance
-                    .price_format()
-                    .picked(marked.surface.scale.price(at.y))
+                self.price_format().picked(marked.surface.scale.price(at.y))
             };
             drag.value = PointValue {
                 time_ms: point.time_ms.map(|_| anchor.time_ms),

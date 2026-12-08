@@ -196,7 +196,7 @@ fn index(
 fn values_of(state: &RuntimeState, array: Option<&RuntimeValue>) -> Vec<RuntimeValue> {
     match array {
         Some(RuntimeValue::Ref(RefKind::Array, id)) => {
-            state.arrays.get(id).cloned().unwrap_or_default()
+            state.arrays.items(*id).unwrap_or_default().to_vec()
         }
         _ => Vec::new(),
     }
@@ -269,7 +269,7 @@ pub fn call(
                     .ok_or_else(not_a_matrix)?,
             ),
             Some(RuntimeValue::Ref(RefKind::Array, other)) => {
-                Operand::Vector(state.arrays.get(other).cloned().unwrap_or_default())
+                Operand::Vector(state.arrays.items(*other).unwrap_or_default().to_vec())
             }
             other => Operand::Scalar(other.cloned().unwrap_or(RuntimeValue::Na)),
         })
@@ -376,8 +376,7 @@ fn apply(
                 name,
                 range,
             )?;
-            matrix.remove_row(at);
-            RuntimeValue::Void
+            new_array(state, matrix.remove_row(at))
         }
         "remove_col" => {
             if matrix.columns() == 0 {
@@ -392,8 +391,7 @@ fn apply(
                 name,
                 range,
             )?;
-            matrix.remove_column(at);
-            RuntimeValue::Void
+            new_array(state, matrix.remove_column(at))
         }
         "fill" => {
             let rows = span(call, matrix.rows(), "from_row", "to_row", "row")?;
@@ -940,6 +938,7 @@ fn dot<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pine::runtime::arrays::Array;
     use RuntimeValue::{Float, Int, Na};
 
     fn run(
@@ -961,7 +960,9 @@ mod tests {
 
     fn items(state: &RuntimeState, array: &RuntimeValue) -> Vec<RuntimeValue> {
         match array {
-            RuntimeValue::Ref(RefKind::Array, id) => state.arrays[id].clone(),
+            RuntimeValue::Ref(RefKind::Array, id) => {
+                state.arrays.items(*id).expect("array").to_vec()
+            }
             other => panic!("not an array: {other:?}"),
         }
     }
@@ -1071,7 +1072,9 @@ mod tests {
         let m = sample(&mut state);
         state.next_reference += 1;
         let array_id = state.next_reference;
-        state.arrays.insert(array_id, vec![Int(7), Int(8), Int(9)]);
+        state
+            .arrays
+            .insert(array_id, Array::Own(vec![Int(7), Int(8), Int(9)]));
         let array = RuntimeValue::Ref(RefKind::Array, array_id);
         ok(
             &mut state,

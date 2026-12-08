@@ -139,7 +139,7 @@ fn centre_of_size(rig: &Rig, label: &str) -> Pos2 {
         .iter()
         .position(|size| size.label() == label)
         .expect("a size");
-    rig.rect_of(Id::new("studio-size").with(index)).center()
+    rig.rect_of(Id::unique("studio-size").with(index)).center()
 }
 
 #[test]
@@ -160,7 +160,9 @@ fn each_swatch_picks_its_background_and_names_itself_on_hover() {
     let scenario = Scenario::new(styled());
     let mut rig = ready(&scenario);
     for (index, background) in Background::ALL.into_iter().enumerate() {
-        let at = rig.rect_of(Id::new(("studio-background", index))).center();
+        let at = rig
+            .rect_of(Id::unique(("studio-background", index)))
+            .center();
         let words = rig.hover(&scenario, at);
         assert!(
             words.iter().any(|word| word == background.label()),
@@ -227,14 +229,14 @@ fn indicators_and_drawings_cannot_be_toggled_when_there_are_none_and_say_so() {
     scenario.has_indicators = false;
     scenario.has_drawings = false;
     let mut rig = ready(&scenario);
-    let at = rig.rect_of(Id::new(("studio-include", 0))).center();
+    let at = rig.rect_of(Id::unique(("studio-include", 0))).center();
     assert!(rig.click(&scenario, at).is_empty());
     let words = rig.hover(&scenario, at);
     assert!(
         words.iter().any(|w| w == "No indicators on this chart"),
         "{words:?}"
     );
-    let at = rig.rect_of(Id::new(("studio-include", 1))).center();
+    let at = rig.rect_of(Id::unique(("studio-include", 1))).center();
     assert!(rig.click(&scenario, at).is_empty());
     let words = rig.hover(&scenario, at);
     assert!(
@@ -242,7 +244,7 @@ fn indicators_and_drawings_cannot_be_toggled_when_there_are_none_and_say_so() {
         "{words:?}"
     );
     // The mark still works.
-    let at = rig.rect_of(Id::new(("studio-include", 2))).center();
+    let at = rig.rect_of(Id::unique(("studio-include", 2))).center();
     assert_eq!(rig.click(&scenario, at).len(), 1);
 }
 
@@ -250,7 +252,7 @@ fn indicators_and_drawings_cannot_be_toggled_when_there_are_none_and_say_so() {
 fn the_mark_cannot_be_toggled_in_the_chart_style() {
     let scenario = Scenario::new(chart_style());
     let mut rig = ready(&scenario);
-    let at = rig.rect_of(Id::new(("studio-include", 2))).center();
+    let at = rig.rect_of(Id::unique(("studio-include", 2))).center();
     assert!(rig.click(&scenario, at).is_empty());
     let words = rig.hover(&scenario, at);
     assert!(
@@ -267,7 +269,7 @@ fn the_mark_cannot_be_toggled_in_the_chart_style() {
 fn dragging_a_ruler_left_raises_its_dial_and_letting_go_asks_for_the_snap() {
     let scenario = with_picture(styled());
     let mut rig = ready(&scenario);
-    let at = rig.rect_of(Id::new(("studio-dial", 0))).center();
+    let at = rig.rect_of(Id::unique(("studio-dial", 0))).center();
     let actions = rig.drag(&scenario, at, vec2(-30.0, 0.0));
     let Some(Action::DragDial(Dial::Width, value)) = actions
         .iter()
@@ -290,7 +292,7 @@ fn dragging_a_ruler_left_raises_its_dial_and_letting_go_asks_for_the_snap() {
 fn the_height_ruler_asks_for_the_height_dial() {
     let scenario = with_picture(styled());
     let mut rig = ready(&scenario);
-    let at = rig.rect_of(Id::new(("studio-dial", 1))).center();
+    let at = rig.rect_of(Id::unique(("studio-dial", 1))).center();
     let actions = rig.drag(&scenario, at, vec2(30.0, 0.0));
     let last = actions
         .iter()
@@ -307,7 +309,7 @@ fn the_height_ruler_asks_for_the_height_dial() {
 fn a_focused_ruler_steps_with_the_arrows_and_pages_and_resets_with_home_and_zero() {
     let scenario = with_picture(styled());
     let mut rig = ready(&scenario);
-    let at = rig.rect_of(Id::new(("studio-dial", 0))).center();
+    let at = rig.rect_of(Id::unique(("studio-dial", 0))).center();
     rig.click(&scenario, at);
     assert_eq!(
         rig.key(&scenario, egui::Key::ArrowRight),
@@ -341,7 +343,7 @@ fn a_double_click_on_a_ruler_resets_that_dial() {
     config.framing.height = 1.5;
     let scenario = with_picture(config);
     let mut rig = ready(&scenario);
-    let at = rig.rect_of(Id::new(("studio-dial", 1))).center();
+    let at = rig.rect_of(Id::unique(("studio-dial", 1))).center();
     let mut actions = rig.click(&scenario, at);
     actions.extend(rig.click(&scenario, at));
     assert!(
@@ -356,7 +358,7 @@ fn rulers_are_dimmed_and_explain_themselves_for_several_charts() {
     scenario.reframable = false;
     scenario.areas = &THREE;
     let mut rig = ready(&scenario);
-    let at = rig.rect_of(Id::new(("studio-dial", 0))).center();
+    let at = rig.rect_of(Id::unique(("studio-dial", 0))).center();
     assert!(rig.drag(&scenario, at, vec2(-40.0, 0.0)).is_empty());
     let words = rig.hover(&scenario, at);
     assert!(
@@ -381,14 +383,14 @@ fn a_ruler_tells_its_value_in_words() {
 // MARK: The preview
 
 fn preview_centre(rig: &Rig) -> Pos2 {
-    rig.rect_of(Id::new("studio-preview")).center()
+    rig.rect_of(Id::unique("studio-preview")).center()
 }
 
 #[test]
 fn dragging_the_preview_reports_the_travel_in_points_of_the_image() {
     let scenario = with_picture(styled());
     let mut rig = ready(&scenario);
-    let rect = rig.rect_of(Id::new("studio-preview"));
+    let rect = rig.rect_of(Id::unique("studio-preview"));
     let scale = COMPOSITION.x / rect.width();
     let actions = rig.drag(&scenario, rect.center(), vec2(-40.0, 20.0));
     let Some(Action::DragPreview(travel)) = actions
@@ -666,7 +668,7 @@ fn at_the_smallest_window_everything_is_inside_it_and_the_preview_keeps_room() {
             "{label}: {rect:?}"
         );
     }
-    let preview = rig.rect_of(Id::new("studio-preview"));
+    let preview = rig.rect_of(Id::unique("studio-preview"));
     assert!(preview.height() > 150.0, "{preview:?}");
     assert!(output.preview_pixels.1 > 300);
     let bottom = rig.find("Download PNG").bottom();

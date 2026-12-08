@@ -13,7 +13,6 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
 use crate::ui::watchlist::{rows, style};
-use degenview_market_core::DataSource;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::market::trend::DayVolume;
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Vec2};
@@ -113,7 +112,7 @@ pub(super) fn show(
     let card = detail_height(&facts);
     state.detail_demand = Some(item.instrument.clone());
     let stock = snapshot.is_some();
-    let panel = egui::Panel::bottom(Id::new(("watchlist-detail", list.id, stock))).frame(
+    let panel = egui::Panel::bottom(Id::unique(("watchlist-detail", list.id, stock))).frame(
         egui::Frame::new()
             .fill(theme::chrome())
             .inner_margin(egui::Margin::ZERO),
@@ -385,9 +384,9 @@ pub(super) fn detail_panel(
     y += LOGO + DETAIL_GAP;
 
     let venue = source.display_name();
-    let name = Some(&item.name)
-        .filter(|name| **name != short)
-        .or(facts.company.as_ref());
+    let name = Some(item.shown_name())
+        .filter(|name| *name != short)
+        .or(facts.company.as_deref());
     let full = match name {
         Some(name) => format!("{name} · {venue}"),
         None => venue.to_owned(),
@@ -413,7 +412,8 @@ pub(super) fn detail_panel(
         Direction::Down => theme::DOWN,
         Direction::Flat => theme::text_secondary(),
     };
-    let last = quote::last_text(shown, Some(source));
+    let places = source.quoted_decimals(&item.instrument.symbol);
+    let last = quote::last_text(shown, Some(source), places);
     let price = kit::digits(
         ui,
         &last,
@@ -426,8 +426,23 @@ pub(super) fn detail_panel(
     let mut x = left + price.size().x + 4.0;
     ui.painter()
         .galley(Pos2::new(left, y), price, theme::text_primary());
+    let delay = source
+        .data_delay(&item.instrument.symbol)
+        .filter(|_| item.card.is_none());
+    if let Some(delay) = delay {
+        let badge = kit::paint_delay_badge(ui, ui.painter(), x, baseline - 10.0);
+        ui.interact(
+            badge,
+            Id::unique(("watchlist-detail-delay", list.id)),
+            Sense::hover(),
+        )
+        .on_hover_text(crate::model::labels::data_delay(delay));
+        x = badge.right() + 4.0;
+    }
     // Only a stock's currency is known: other venues quote in whatever the pair names.
-    if source == DataSource::Alpaca && shown.is_some_and(|shown| shown.shown().last.is_some()) {
+    if source.is_stock(&item.instrument.symbol)
+        && shown.is_some_and(|shown| shown.shown().last.is_some())
+    {
         x = line(
             ui,
             Pos2::new(x, baseline - 17.0),
@@ -443,7 +458,7 @@ pub(super) fn detail_panel(
     } else {
         format!(
             "{} {}",
-            quote::change_text(shown, Some(source)),
+            quote::change_text(shown, Some(source), places),
             quote::percent_text(shown, Some(source))
         )
     };
@@ -460,7 +475,7 @@ pub(super) fn detail_panel(
     if let Some(basis) = shown.and_then(|shown| shown.change_basis) {
         ui.interact(
             at,
-            Id::new(("watchlist-detail-change", list.id)),
+            Id::unique(("watchlist-detail-change", list.id)),
             Sense::hover(),
         )
         .on_hover_text(basis.label());
@@ -469,16 +484,22 @@ pub(super) fn detail_panel(
 
     // Whether it trades, and how old the price is.
     let freshness = shown.map_or(Freshness::Unavailable, |shown| shown.freshness);
+    // A late market's price is not live: the line says how late instead.
+    let late = delay.filter(|_| freshness == Freshness::Live);
     ui.painter().circle_filled(
         Pos2::new(left + 3.0, y + LINE / 2.0 - 1.0),
         3.0,
-        freshness_color(freshness),
+        late.map_or_else(|| freshness_color(freshness), |_| theme::ORANGE),
+    );
+    let words = late.map_or_else(
+        || freshness.label().to_owned(),
+        crate::model::labels::data_delay,
     );
     line(
         ui,
         Pos2::new(left + 11.0, y),
         width - 11.0,
-        freshness.label(),
+        &words,
         theme::text_secondary(),
     );
     y += LINE;
@@ -536,7 +557,7 @@ pub(super) fn detail_panel(
         );
         ui.interact(
             rect,
-            Id::new(("watchlist-detail-note", list.id)),
+            Id::unique(("watchlist-detail-note", list.id)),
             Sense::hover(),
         )
         .on_hover_text(note);

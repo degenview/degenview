@@ -11,6 +11,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | Providers, symbols, timeframes, prediction markets, caches, icons, live data, or watchlists | [Market data](docs/agent-guides/market-data.md) |
 | Live trading, brokers, broker credentials, or Settings ▸ Brokers | [Live trading](docs/broker-trading.md) |
 | The symbol picker (⌘K, Add Chart and a watchlist's plus: markets, prediction markets, indices and portfolio cards), symbol search ranking, or how markets are named | [Symbol picker](docs/symbol-picker.md) |
+| A feature that needs a key, account, sign-in or permission before it works, or the Setup Assistant itself | [Setup assistant](docs/setup-assistant.md) |
 | Any UI: a new or restyled window, sheet, panel, card, sidebar, icon, menu, button, link or dialog | [UI style](docs/agent-guides/ui-style.md) |
 | Any user-facing text, interface languages, `tr!`, dates and times, translation catalogs (`.po`), or the language setting | [Localization](docs/localization.md) |
 | Adding or updating a language, translating `.po` catalogs, or reviewing a translation | [Translation](docs/agent-guides/translation.md) |
@@ -28,7 +29,8 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | The market flow panel (Liquidations, Taker flow, Order book / DOM), the exchanges' liquidation, trade or order-book sockets, or adding an exchange to them | [Liquidations, taker flow and order book](docs/market-flow.md) |
 | Pine language/runtime, Pine Studio, editor behavior, or example scripts | [Pine and scripts](docs/agent-guides/pine.md) |
 | Recording a tutorial or demo video: screen capture, voice-over, subtitles | [Tutorial videos](tools/tutorial-video/README.md) |
-| Adding an indicator to a chart: the toolbar's Indicators button, the indicator catalog, or the Pine indicators bundled with the app | [Indicator catalog](docs/indicator-picker.md) |
+| The indicator picker (the toolbar's Indicators button and Pine Studio's script button), its favorites and recents, the indicator catalog, or the Pine indicators bundled with the app | [Indicator catalog](docs/indicator-picker.md) |
+| The indicator legend on a chart and its panes: rows, values, the row buttons and menu, folding, the chart values line | [Indicator legend](docs/indicator-legend.md) |
 | Inputs set by clicking the chart (`confirm = true`, "Reset points…", Confirm Inputs, script points) | [Interactive inputs](docs/interactive-inputs.md) |
 | User-defined functions or methods, overloads, call resolution, or the Pine type checker | [User-defined methods](docs/pine-user-methods.md) |
 | Editor colours, syntax roles, editor themes or fonts | [Editor themes](docs/editor-themes.md) |
@@ -60,6 +62,13 @@ directory by directory. A new or reworded message is translated in every `assets
 same change; the tests fail otherwise. Rules and the pseudo-locale for checking a screen:
 [Localization](docs/localization.md).
 
+## Setup assistant
+
+When a feature needs a key, account or permission, add a Setup Assistant step in the same change: it
+explains why, what the user gets and whether it is free. A new step opens the assistant once for
+existing users who have not set it up. Embed the Settings page's own form piece, never a copy.
+Details and the checklist: [Setup assistant](docs/setup-assistant.md).
+
 ## Never blue
 
 Links are always gray (`theme::text_secondary()`, underlined); the blue accent is not used for new
@@ -87,6 +96,24 @@ Fix the model, assumption or rule there, including every caller and similar case
 surrounding code, remove dead paths and update docs as needed. Add a regression test for the
 cause. Avoid symptom-only branches and temporary workarounds. Ask if you cannot resolve the
 cause, or if resolving it requires a user decision.
+
+## Adding a market
+
+A new market source is done when all of these hold; read [Market data](docs/agent-guides/market-data.md)
+first.
+
+- **Stream** rather than poll wherever the provider has a socket; polling is the fallback and the
+  history.
+- **Logos** load in the symbol picker and in watchlists, for every kind of market it lists.
+- **Volume**: check whether the provider gives it, and load it if so.
+- **History**: load as much as the provider has. Check whether results are paginated, and read
+  every page.
+- **Countdown** to the candle's close shows under the price on its charts
+  (`DataSource::counts_down_bars`; where the provider publishes no market hours,
+  `counts_down_only_while_said_open`), and not over a shut market.
+- **Compare with TradingView** once it works: check its candles against the live chart there.
+- **Picker tabs**: its results appear under the right one (Crypto, Stocks, Indices, Forex and so
+  on); see [Symbol picker](docs/symbol-picker.md).
 
 ## Changelog
 
@@ -123,7 +150,7 @@ certificate is imported, use `--locked`, add no git or non-crates.io dependency 
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate
-`degenview-eframe` on crates.io (eframe 0.36.2 plus a Wayland fix, repository `degenview/eframe`),
+`degenview-eframe` on crates.io (eframe 0.37 plus window fixes, repository `degenview/eframe`),
 pinned like `degenview-brokers`; go back to upstream `eframe` once egui ships the fix. Never ask for,
 store or use a GitHub token with `admin:ssh_signing_key`,
 `admin:*` or `delete_repo` scope; never push a tag. Details:

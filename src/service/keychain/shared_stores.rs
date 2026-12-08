@@ -1,12 +1,12 @@
 //! The app's own key stores, for a test that saves into them.
 //!
-//! [`AlpacaCredentialsStore::shared`] and its two siblings are process-wide, and every test of the
+//! [`AlpacaCredentialsStore::shared`] and its siblings are process-wide, and every test of the
 //! crate shares them: one test's saves would change what another reads. A test that writes to
 //! them holds a [`SharedStores`], which lets one test at a time in and, however the test ends (a
-//! failed assertion included), leaves the three stores empty for the next.
+//! failed assertion included), leaves the stores empty for the next.
 
 use super::api_keys::{
-    AlpacaCredentials, AlpacaCredentialsStore, CoinMarketCapKeyStore, OandaCredentialsStore,
+    AlpacaCredentials, AlpacaCredentialsStore, ApiKeyStore, OandaCredentialsStore,
 };
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
@@ -36,8 +36,12 @@ impl SharedStores {
         OandaCredentialsStore::shared()
     }
 
-    pub fn coinmarketcap(&self) -> &'static CoinMarketCapKeyStore {
-        CoinMarketCapKeyStore::shared()
+    pub fn coinmarketcap(&self) -> &'static ApiKeyStore {
+        ApiKeyStore::cmc()
+    }
+
+    pub fn tiingo(&self) -> &'static ApiKeyStore {
+        ApiKeyStore::tiingo()
     }
 
     /// No key saved in any of them. The memory backends of a test run cannot fail to write.
@@ -45,6 +49,7 @@ impl SharedStores {
         let _ = self.alpaca().save(&AlpacaCredentials::default());
         let _ = self.oanda().save(&OandaCredentials::default());
         let _ = self.coinmarketcap().remove();
+        let _ = self.tiingo().remove();
     }
 }
 

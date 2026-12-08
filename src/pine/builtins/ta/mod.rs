@@ -3,9 +3,16 @@
 //!
 //! The session calls `evaluate` once per bar per call site. The state remembers every source value
 //! (`inputs`, `na` included) and every result (`results`), so windows are read off the history and
-//! the recursive averages (`ema`, `rma`) continue from the last result. Faithful quirks kept on
-//! purpose: `ta.variance` and `ta.stdev` are population statistics, and a window with any `na` yields
-//! `na`.
+//! the recursive averages (`ema`, `rma`) continue from the last result. What a missing (`na`) value
+//! does to a window differs by function and was measured on TradingView
+//! (`docs/pine-ta-parity.md`): the ones that skip it read a [`Sample`] series, which holds only the
+//! values that exist, so a window costs its length however far apart those are. `ta.variance` and
+//! `ta.stdev` are population statistics.
+//!
+//! A sample also says which chart bar it came on ([`State::advance`]). A call made on some bars
+//! only has windows over its own evaluations (`ta.sma`, `ta.highest`) and windows over chart bars
+//! (`ta.wma`, `ta.change`, `ta.alma`, the deviation of `ta.dev` and `ta.cci`), where a bar without
+//! a call holds the value of the last one ([`State::on_bar`]; all measured on TradingView).
 
 pub mod call;
 pub mod extra;
@@ -15,14 +22,31 @@ use crate::pine::runtime::value::RuntimeValue;
 use degenview_market_core::Kline;
 use extra::derived;
 
+/// A value that exists and where on the chart it came ([`State::advance`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sample {
+    pub at: usize,
+    pub value: f64,
+}
+
 /// What one call site remembers between bars.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
+    /// The series' bar the running evaluation is on, told by the session. Left at 0, evaluations
+    /// are simply counted.
+    pub bar: usize,
+    /// Where the latest evaluation came ([`State::advance`]).
+    clock: Option<usize>,
     /// One entry per evaluation. Usually the indicator's value; for `ta.cross*` the
     /// `[source, second]` pair.
     pub results: Log<RuntimeValue>,
     /// The source series, one entry per evaluation, `na` included.
     pub inputs: Log<RuntimeValue>,
+    /// Where each entry of `inputs` came, for the functions that read them by chart bar
+    /// ([`State::place`]); empty for the others.
+    placed: Log<usize>,
+    /// Series without their missing values, one per slot a function names ([`State::keep`]).
+    present: Vec<Log<Sample>>,
     /// The bar's high, low and close, one entry per evaluation — the history `ta.sar` reads
     /// (`ta.dmi` keeps the previous high and low here).
     pub highs: Log<f64>,
@@ -53,6 +77,7 @@ pub struct State {
 /// What a checkpoint copies of a `State`: all it does not keep a value per evaluation of.
 #[derive(Clone, Debug, PartialEq)]
 struct Mark {
+    clock: Option<usize>,
     sar: Option<[f64; 4]>,
     supertrend: Option<Supertrend>,
     derived: Vec<extra::Derived>,
@@ -64,8 +89,13 @@ impl State {
     /// Marks the state so `rewind` can put it back, copying none of its histories.
     pub fn checkpoint(&mut self) {
         let Self {
+            // Told anew before every evaluation.
+            bar: _,
+            clock,
             results,
             inputs,
+            placed,
+            present,
             highs,
             lows,
             closes,
@@ -86,10 +116,13 @@ impl State {
         for values in [highs, lows, closes] {
             values.checkpoint();
         }
+        placed.checkpoint();
+        present.iter_mut().for_each(Log::checkpoint);
         if let Some(smoothers) = dmi {
             smoothers.iter_mut().for_each(Self::checkpoint);
         }
         marks.push(Mark {
+            clock: *clock,
             sar: *sar,
             supertrend: *supertrend,
             derived: derived.clone(),
@@ -109,6 +142,8 @@ impl State {
         for values in [&mut self.highs, &mut self.lows, &mut self.closes] {
             values.release();
         }
+        self.placed.release();
+        self.present.iter_mut().for_each(Log::release);
         if let Some(smoothers) = &mut self.dmi {
             smoothers.iter_mut().for_each(Self::release);
         }
@@ -125,6 +160,13 @@ impl State {
         for values in [&mut self.highs, &mut self.lows, &mut self.closes] {
             values.rewind();
         }
+        self.placed.rewind();
+        // A series made after the checkpoint has no mark: all it holds came after it.
+        for series in &mut self.present {
+            if !series.rewind() {
+                series.clear();
+            }
+        }
         // Smoothers made after the checkpoint have no mark of their own.
         if let Some(smoothers) = &mut self.dmi {
             let mut marked = true;
@@ -135,12 +177,74 @@ impl State {
                 self.dmi = None;
             }
         }
+        self.clock = mark.clock;
         self.sar = mark.sar;
         self.supertrend = mark.supertrend;
         self.derived = mark.derived;
         self.pivot = mark.pivot;
         self.periods = mark.periods;
         true
+    }
+
+    /// Where this evaluation comes: the series' bar, or one past the last evaluation when the call
+    /// has already run on it (a loop), so that no two evaluations share a place. Once per
+    /// evaluation.
+    fn advance(&mut self) -> usize {
+        let at = self.clock.map_or(self.bar, |last| self.bar.max(last + 1));
+        self.clock = Some(at);
+        at
+    }
+
+    /// Records `value`, when there is one, as what series `slot` had at `at`, and returns the
+    /// series: every value it has had so far, oldest first.
+    fn keep(&mut self, slot: usize, at: usize, value: Option<f64>) -> &[Sample] {
+        if self.present.len() <= slot {
+            self.present.resize_with(slot + 1, Log::default);
+        }
+        let series = &mut self.present[slot];
+        if let Some(value) = value.filter(|value| value.is_finite()) {
+            series.push(Sample { at, value });
+        }
+        series
+    }
+
+    /// [`State::keep`] in slot 0 for the value just pushed onto `inputs`.
+    fn keep_input(&mut self, at: usize) -> &[Sample] {
+        let value = self.inputs.last().and_then(RuntimeValue::number);
+        self.keep(0, at, value)
+    }
+
+    /// Notes that the input just pushed came at `at`, so it can be read by chart bar.
+    fn place(&mut self, at: usize) {
+        self.placed.push(at);
+    }
+
+    /// The input of the last evaluation up to chart bar `bar`: what a bar holds for a call that
+    /// was not made on every one.
+    fn on_bar(&self, bar: usize) -> Option<&RuntimeValue> {
+        self.inputs.get(self.evaluation_on(bar)?)
+    }
+
+    /// Which placed evaluation was the last up to chart bar `bar`.
+    fn evaluation_on(&self, bar: usize) -> Option<usize> {
+        let newest = self.placed.len().checked_sub(1)?;
+        // A call made on every bar finds it as many entries back as bars.
+        let guess = newest.checked_sub(self.placed[newest].saturating_sub(bar));
+        match guess.filter(|&index| self.placed[index] == bar) {
+            Some(index) => Some(index),
+            None => self.placed.partition_point(|&at| at <= bar).checked_sub(1),
+        }
+    }
+
+    /// The values on the `length` chart bars ending at `end`, oldest first; None when a bar has
+    /// none, missing or from before the first call.
+    fn chart_window(&self, end: usize, length: usize) -> Option<Vec<f64>> {
+        if length == 0 || length > end + 1 {
+            return None;
+        }
+        (end + 1 - length..=end)
+            .map(|bar| self.on_bar(bar)?.number())
+            .collect()
     }
 }
 
@@ -225,42 +329,74 @@ pub fn evaluate(
     state.inputs.push(source.clone());
     // A length that is not a positive count reads as no window (most indicators then yield `na`).
     let count = usize::try_from(length).unwrap_or(0);
-    let inputs = &state.inputs;
+    let at = state.advance();
     let result = match name {
-        "ta.sma" => sma(inputs, count),
+        "ta.sma" => sma(state.keep_input(at), count),
         "ta.ema" => optional(derived(state, 0).ema(source.number(), count)),
         "ta.rma" => optional(derived(state, 0).rma(source.number(), count)),
-        "ta.highest" => extremum(inputs, count, f64::max),
-        "ta.lowest" => extremum(inputs, count, f64::min),
-        "ta.change" => change(inputs, if count > 0 { count } else { 1 }),
-        "ta.wma" => wma(inputs, count),
-        "ta.rising" => trend(inputs, count, true),
-        "ta.falling" => trend(inputs, count, false),
-        "ta.mom" | "ta.roc" => momentum(inputs, count, name == "ta.roc"),
+        "ta.highest" => {
+            optional(extremum(state.keep_input(at), count, at, true).map(|best| best.value))
+        }
+        "ta.lowest" => {
+            optional(extremum(state.keep_input(at), count, at, false).map(|best| best.value))
+        }
+        "ta.change" => {
+            state.place(at);
+            change(state, at, if count > 0 { count } else { 1 })
+        }
+        "ta.wma" => optional(wma(state.keep_input(at), at, count)),
+        "ta.rising" | "ta.falling" => {
+            let (run, holds) = trend(
+                &state.inputs,
+                state.results.last(),
+                count,
+                name == "ta.rising",
+            );
+            state.results.push(run);
+            return holds;
+        }
+        "ta.mom" | "ta.roc" => {
+            state.place(at);
+            momentum(state, at, count, name == "ta.roc")
+        }
         "ta.rsi" => extra::rsi(&mut *state, length),
-        "ta.median" => skipping_statistic(inputs, count, median),
-        "ta.range" => skipping_statistic(inputs, count, |values| {
+        "ta.median" => skipping_statistic(state.keep_input(at), count, median),
+        "ta.range" => skipping_statistic(state.keep_input(at), count, |values| {
             let high = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
             let low = values.iter().copied().fold(f64::INFINITY, f64::min);
             if values.is_empty() { 0.0 } else { high - low }
         }),
-        "ta.dev" => statistic(inputs, count, mean_deviation),
-        "ta.swma" => statistic(inputs, 4, |v| (v[0] + 2.0 * v[1] + 2.0 * v[2] + v[3]) / 6.0),
-        "ta.cmo" => cmo(inputs, count),
-        "ta.cci" => cci(inputs, count, state.results.last()),
-        "ta.hma" => hma(inputs, count),
-        "ta.highestbars" => extremum_bars(inputs, count, true),
-        "ta.lowestbars" => extremum_bars(inputs, count, false),
-        "ta.percentrank" => percent_rank(inputs, count),
-        "ta.linreg" => linreg(inputs, count, second.int_value().unwrap_or(0)),
-        "math.sum" => skipping_statistic(inputs, count, |values| values.iter().sum()),
+        "ta.dev" => dev(state, at, count),
+        "ta.swma" => {
+            state.place(at);
+            optional(
+                state
+                    .chart_window(at, 4)
+                    .map(|v| (v[0] + 2.0 * v[1] + 2.0 * v[2] + v[3]) / 6.0),
+            )
+        }
+        "ta.cmo" => cmo(state, at, count),
+        "ta.cci" => cci(state, at, count),
+        "ta.hma" => hma(state, at, count),
+        "ta.highestbars" => extremum_bars(state.keep_input(at), count, at, true),
+        "ta.lowestbars" => extremum_bars(state.keep_input(at), count, at, false),
+        "ta.percentrank" => percent_rank(state, at, count),
+        "ta.linreg" => linreg(&state.inputs, count, second.int_value().unwrap_or(0)),
+        "math.sum" => skipping_statistic(state.keep_input(at), count, |values| values.iter().sum()),
         "ta.max" => running_extreme(source, state.results.last(), f64::max),
         "ta.min" => running_extreme(source, state.results.last(), f64::min),
         "ta.cross" | "ta.crossover" | "ta.crossunder" => {
             let crossed = cross(name, source, second, state.results.last());
-            state
-                .results
-                .push(RuntimeValue::Tuple(vec![source.clone(), second.clone()]));
+            // The next evaluation compares with the last one that had both values; `ta.cross`,
+            // which asks only whether the source changed sides, with the last that had them
+            // unequal (TradingView).
+            let kept = match source.number().zip(second.number()) {
+                Some((a, b)) if name != "ta.cross" || a != b => {
+                    RuntimeValue::Tuple(vec![source.clone(), second.clone()])
+                }
+                _ => state.results.last().cloned().unwrap_or(RuntimeValue::Na),
+            };
+            state.results.push(kept);
             return crossed;
         }
         _ => RuntimeValue::Na,
@@ -312,55 +448,49 @@ pub fn evaluate_price(
 
 /// `ta.sar(start, inc, max)`: Wilder's parabolic SAR, following the Pine reference. The state is
 /// `[sar, extreme point, acceleration, 1 when the SAR is below price]`.
+///
+/// The bars before are chart bars, a bar without a call holding the last call's high, low and
+/// close, and the SAR starts on bar 1 only: a call not made on bars 0 and 1 stays `na`
+/// (TradingView, for a call made on some bars only).
 fn evaluate_sar(state: &mut State, bar: &Kline, start: f64, inc: f64, max: f64) -> RuntimeValue {
-    let index = state.highs.len();
-    let last_high = state.highs.last().copied();
-    let last_low = state.lows.last().copied();
-    let last_close = state.closes.last().copied();
-    let older_high = index.checked_sub(2).map(|i| state.highs[i]);
-    let older_low = index.checked_sub(2).map(|i| state.lows[i]);
-
-    let value = if index == 1 {
-        let (Some(last_high), Some(last_low), Some(last_close)) = (last_high, last_low, last_close)
-        else {
-            state.highs.push(bar.high);
-            state.lows.push(bar.low);
-            state.closes.push(bar.close);
-            return RuntimeValue::Na;
-        };
-        let below = bar.close > last_close;
-        let mut sar = [
-            if below { last_low } else { last_high },
+    let at = state.advance();
+    let held = |bars_back: usize| {
+        let index = state.evaluation_on(at.checked_sub(bars_back)?)?;
+        Some((state.highs[index], state.lows[index], state.closes[index]))
+    };
+    let (previous, older) = (held(1), held(2));
+    let seed = previous.filter(|_| at == 1).map(|(high, low, close)| {
+        let below = bar.close > close;
+        [
+            if below { low } else { high },
             if below { bar.high } else { bar.low },
             start,
             if below { 1.0 } else { 0.0 },
-        ];
-        advance_sar(
-            &mut sar, bar, start, inc, max, last_high, last_low, older_high, older_low, index,
-        );
-        state.sar = Some(sar);
-        sar[0]
-    } else if let Some(mut sar) = state.sar {
-        advance_sar(
-            &mut sar,
-            bar,
-            start,
-            inc,
-            max,
-            last_high.unwrap_or(f64::NAN),
-            last_low.unwrap_or(f64::NAN),
-            older_high,
-            older_low,
-            index,
-        );
-        state.sar = Some(sar);
-        sar[0]
-    } else {
-        f64::NAN
+        ]
+    });
+    let value = match (seed.or(state.sar), previous) {
+        (Some(mut sar), Some((last_high, last_low, _))) => {
+            advance_sar(
+                &mut sar,
+                bar,
+                start,
+                inc,
+                max,
+                last_high,
+                last_low,
+                older.map(|(high, _, _)| high),
+                older.map(|(_, low, _)| low),
+                at,
+            );
+            state.sar = Some(sar);
+            sar[0]
+        }
+        _ => f64::NAN,
     };
     state.highs.push(bar.high);
     state.lows.push(bar.low);
     state.closes.push(bar.close);
+    state.place(at);
     if value.is_finite() {
         RuntimeValue::Float(value)
     } else {
@@ -520,18 +650,14 @@ pub fn evaluate_fixnan(source: &RuntimeValue, state: &mut State) -> RuntimeValue
     result
 }
 
-/// `ta.cum(source)`: the running total of `source`; a `na` adds nothing and the total carries on,
-/// like the Swift runtime.
+/// `ta.cum(source)`: the running total of `source`. A missing value gives `na` on its bar and the
+/// total carries on after it (TradingView).
 pub fn evaluate_cum(source: &RuntimeValue, state: &mut State) -> RuntimeValue {
-    state.inputs.push(source.clone());
     let previous = state.results.last().and_then(RuntimeValue::number);
-    // Na until the first value; after that a missing value adds nothing.
-    let result = match (previous, source.number()) {
-        (None, None) => RuntimeValue::Na,
-        (previous, source) => float(previous.unwrap_or(0.0) + source.unwrap_or(0.0)),
-    };
-    state.results.push(result.clone());
-    result
+    let value = source.number();
+    let total = value.map(|value| previous.unwrap_or(0.0) + value);
+    state.results.push(optional(total.or(previous)));
+    optional(total)
 }
 
 /// Notes that a run on the bar that opens at `bar` found the period that opens at `period`, and
@@ -575,6 +701,10 @@ pub fn evaluate_barssince(condition: &RuntimeValue, state: &mut State) -> Runtim
 /// unless the script passes its own `anchor`. With a multiplier it is `[vwap, upper, lower]` using
 /// the volume-weighted standard deviation. The state holds `[Σ price·volume, Σ volume,
 /// Σ price²·volume, day]`.
+///
+/// `anchor` is `None` when the script passed none. One it did pass gives `na` until it is first
+/// true, and a missing `price` leaves the sums, and so the average, `na` until the next anchor
+/// (both TradingView).
 pub fn evaluate_vwap(
     price: f64,
     bar: &Kline,
@@ -583,12 +713,21 @@ pub fn evaluate_vwap(
     state: &mut State,
 ) -> RuntimeValue {
     let day = bar.open_time.div_euclid(86_400_000) as f64;
-    let mut sums = match state.results.last() {
-        Some(RuntimeValue::Tuple(parts)) if parts.len() == 4 => {
-            [0, 1, 2, 3].map(|i| parts[i].number().unwrap_or(0.0))
-        }
-        _ => [0.0, 0.0, 0.0, day],
+    let missing = || match multiplier {
+        Some(_) => RuntimeValue::Tuple(vec![RuntimeValue::Na; 3]),
+        None => RuntimeValue::Na,
     };
+    let running = match state.results.last() {
+        Some(RuntimeValue::Tuple(parts)) if parts.len() == 4 => {
+            Some([0, 1, 2, 3].map(|i| parts[i].number().unwrap_or(f64::NAN)))
+        }
+        _ => None,
+    };
+    if anchor == Some(false) && running.is_none() {
+        state.results.push(RuntimeValue::Na);
+        return missing();
+    }
+    let mut sums = running.unwrap_or([0.0, 0.0, 0.0, day]);
     if anchor.unwrap_or(sums[3] != day) {
         sums = [0.0, 0.0, 0.0, day];
     }
@@ -599,14 +738,10 @@ pub fn evaluate_vwap(
     state
         .results
         .push(RuntimeValue::Tuple(sums.map(float).to_vec()));
-    if sums[1] <= 0.0 {
-        return if multiplier.is_some() {
-            RuntimeValue::Tuple(vec![RuntimeValue::Na; 3])
-        } else {
-            RuntimeValue::Na
-        };
-    }
     let vwap = sums[0] / sums[1];
+    if sums[1] <= 0.0 || !vwap.is_finite() {
+        return missing();
+    }
     let Some(multiplier) = multiplier else {
         return float(vwap);
     };
@@ -719,8 +854,11 @@ pub fn evaluate_dmi(
     RuntimeValue::Tuple(vec![plus, minus, adx])
 }
 
-/// `ta.correlation(source1, source2, length)`: Pearson's coefficient over the last `length` pairs;
-/// `na` until the window is full of numbers, or when either series is flat.
+/// `ta.correlation(source1, source2, length)`: `(sma(x·y) - sma(x)·sma(y)) / (stdev(x)·stdev(y))`,
+/// each of the four over the last `length` values of its own series that exist, so a missing value
+/// leaves the windows covering different bars (TradingView). `na` until each has `length`. Where a
+/// series is flat the denominator is 0: the answer is then 0 if the numerator is 0 too, which it is
+/// while the windows cover the same bars, and `na` otherwise (TradingView).
 pub fn evaluate_correlation(
     first: &RuntimeValue,
     second: &RuntimeValue,
@@ -729,20 +867,43 @@ pub fn evaluate_correlation(
 ) -> RuntimeValue {
     state.inputs.push(first.clone());
     state.seconds.push(second.clone());
+    let at = state.advance();
+    let (x, y) = (first.number(), second.number());
     let count = usize::try_from(length).unwrap_or(0);
+    state.keep(0, at, x);
+    state.keep(1, at, y);
+    state.keep(2, at, x.zip(y).map(|(x, y)| x * y));
     let result = (|| {
-        let xs = last_window(&state.inputs, count)?;
-        let ys = last_window(&state.seconds, count)?;
+        let xs = values(last_present(&state.present[0], count)?);
+        let ys = values(last_present(&state.present[1], count)?);
+        let pairs = last_present(&state.present[2], count)?;
         let n = count as f64;
-        let (mean_x, mean_y) = (xs.iter().sum::<f64>() / n, ys.iter().sum::<f64>() / n);
-        let (mut covariance, mut spread_x, mut spread_y) = (0.0, 0.0, 0.0);
-        for (x, y) in xs.iter().zip(&ys) {
-            covariance += (x - mean_x) * (y - mean_y);
-            spread_x += (x - mean_x).powi(2);
-            spread_y += (y - mean_y).powi(2);
+        // Each series is measured from the first value of its window: prices close together then
+        // subtract exactly, however large they are, and a flat window has no variance at all.
+        let (x0, y0) = (xs[0], ys[0]);
+        let us: Vec<f64> = xs.iter().map(|x| x - x0).collect();
+        let vs: Vec<f64> = ys.iter().map(|y| y - y0).collect();
+        let (mean_u, mean_v) = (us.iter().sum::<f64>() / n, vs.iter().sum::<f64>() / n);
+        // `sma(x·y) - sma(x)·sma(y)` is Pearson's centred sum over the pairs, plus how far the
+        // pairs' means are from the two windows', times the other mean. Where the windows cover
+        // the same bars those distances are exactly 0, not rounding errors times large prices.
+        let (mut centred, mut sum_u, mut sum_v) = (0.0, 0.0, 0.0);
+        for pair in pairs {
+            let u = value_at(&state.present[0], pair.at)? - x0;
+            let v = value_at(&state.present[1], pair.at)? - y0;
+            centred += (u - mean_u) * (v - mean_v);
+            sum_u += u;
+            sum_v += v;
         }
-        let denominator = (spread_x * spread_y).sqrt();
-        (denominator > 0.0).then(|| covariance / denominator)
+        let covariance = centred / n
+            + (sum_u / n - mean_u) * (y0 + mean_v)
+            + (sum_v / n - mean_v) * (x0 + mean_u);
+        let denominator = (variance(&us) * variance(&vs)).sqrt();
+        if denominator > 0.0 {
+            Some(covariance / denominator)
+        } else {
+            (covariance == 0.0).then_some(0.0)
+        }
     })();
     let result = optional(result);
     state.results.push(result.clone());
@@ -793,20 +954,24 @@ pub fn evaluate_dispersion(
 ) -> RuntimeValue {
     state.inputs.push(source.clone());
     let count = usize::try_from(length).unwrap_or(0);
-    let result = optional(last_valid(&state.inputs, count).and_then(|window| {
-        let figure = if biased {
-            variance(&window)
-        } else if window.len() < 2 {
-            return None;
-        } else {
-            variance(&window) * window.len() as f64 / (window.len() - 1) as f64
-        };
-        Some(if name == "ta.stdev" {
-            figure.sqrt()
-        } else {
-            figure
-        })
-    }));
+    let at = state.advance();
+    let result = optional(
+        last_present(state.keep_input(at), count).and_then(|window| {
+            let window = values(window);
+            let figure = if biased {
+                variance(&window)
+            } else if window.len() < 2 {
+                return None;
+            } else {
+                variance(&window) * window.len() as f64 / (window.len() - 1) as f64
+            };
+            Some(if name == "ta.stdev" {
+                figure.sqrt()
+            } else {
+                figure
+            })
+        }),
+    );
     state.results.push(result.clone());
     result
 }
@@ -821,8 +986,10 @@ pub fn evaluate_bb(
 ) -> RuntimeValue {
     state.inputs.push(source.clone());
     let count = usize::try_from(length).unwrap_or(0);
-    let basis = sma(&state.inputs, count).number();
-    let deviation = stdev(&state.inputs, count).number();
+    let at = state.advance();
+    let series = state.keep_input(at);
+    let basis = sma(series, count).number();
+    let deviation = stdev(series, count).number();
     let bands = basis
         .zip(deviation)
         .map(|(b, d)| (b + multiplier * d, b - multiplier * d));
@@ -837,7 +1004,7 @@ pub fn evaluate_bb(
 
 /// `ta.pivothigh` / `ta.pivotlow` (`source`, `left`, `right`): the value of the bar `right` bars
 /// back when it is the extreme of the `left` bars before it and the `right` bars after it, else
-/// `na`. A tie on the left side still qualifies; a tie on the right does not, like Pine.
+/// `na`. See [`pivot`] for ties, missing values and calls made on some bars only.
 pub fn evaluate_pivot(
     source: &RuntimeValue,
     left: i64,
@@ -845,58 +1012,57 @@ pub fn evaluate_pivot(
     high: bool,
     state: &mut State,
 ) -> RuntimeValue {
+    let at = state.advance();
     state.inputs.push(source.clone());
     let (left, right) = (
         usize::try_from(left).unwrap_or(0),
         usize::try_from(right).unwrap_or(0),
     );
-    let values = &state.inputs;
-    let result = (|| {
-        let newest = values.len().checked_sub(1)?;
-        let center_index = newest.checked_sub(right)?;
-        let start = center_index.checked_sub(left)?;
-        let center = values[center_index].number()?;
-        let beats = |other: f64, strict: bool| match (high, strict) {
-            (true, true) => other >= center,
-            (true, false) => other > center,
-            (false, true) => other <= center,
-            (false, false) => other < center,
-        };
-        for value in &values[start..center_index] {
-            if beats(value.number()?, false) {
-                return None;
-            }
-        }
-        for value in &values[center_index + 1..=newest] {
-            if beats(value.number()?, true) {
-                return None;
-            }
-        }
-        Some(center)
-    })();
+    let series = state.keep_input(at);
+    let result = pivot(series, at, left, right, high);
     let result = optional(result);
     state.results.push(result.clone());
     result
 }
 
+/// The pivot `right` chart bars before `at`, as TradingView finds it: among the last
+/// `left + right + 1` values that exist (a missing value and a bar without a call are no value),
+/// the value on that bar, with none before it beyond it and every one after it strictly short of
+/// it. The warm-up counts chart bars, so while fewer values exist the window simply holds fewer,
+/// even none before the bar. A hole after the bar lets it reach further back than `left` values,
+/// and a tie there counts like any other before the bar.
+fn pivot(series: &[Sample], at: usize, left: usize, right: usize, high: bool) -> Option<f64> {
+    let length = left.checked_add(right)?.checked_add(1)?;
+    if at < length - 1 {
+        return None;
+    }
+    let window = &series[series.len().saturating_sub(length)..];
+    let center = window
+        .binary_search_by_key(&(at - right), |sample| sample.at)
+        .ok()?;
+    let value = window[center].value;
+    let beyond = |other: f64| if high { other > value } else { other < value };
+    let found = window.iter().enumerate().all(|(index, other)| {
+        index == center || !beyond(other.value) && (index < center || other.value != value)
+    });
+    found.then_some(value)
+}
+
 // MARK: Windows
 
-/// The last `count` non-`na` inputs, oldest first, or None when fewer exist.
-fn last_valid(inputs: &[RuntimeValue], count: usize) -> Option<Vec<f64>> {
-    if count == 0 || count > inputs.len() {
-        return None;
-    }
-    let mut found: Vec<f64> = inputs
-        .iter()
-        .rev()
-        .filter_map(RuntimeValue::number)
-        .take(count)
-        .collect();
-    if found.len() != count {
-        return None;
-    }
-    found.reverse();
-    Some(found)
+/// The last `count` values of a series that exist, oldest first, or None when fewer do.
+fn last_present(series: &[Sample], count: usize) -> Option<&[Sample]> {
+    (count > 0 && count <= series.len()).then(|| &series[series.len() - count..])
+}
+
+fn values(window: &[Sample]) -> Vec<f64> {
+    window.iter().map(|sample| sample.value).collect()
+}
+
+/// The value series `series` has at `at`, if it has one there.
+fn value_at(series: &[Sample], at: usize) -> Option<f64> {
+    let index = series.binary_search_by_key(&at, |sample| sample.at).ok()?;
+    Some(series[index].value)
 }
 
 /// The last `count` inputs as numbers, or None when there are fewer or any is `na`.
@@ -917,81 +1083,111 @@ fn latest(inputs: &[RuntimeValue]) -> Option<f64> {
 
 // MARK: Indicators
 
-fn sma(inputs: &[RuntimeValue], length: usize) -> RuntimeValue {
-    optional(last_valid(inputs, length).map(|values| values.iter().sum::<f64>() / length as f64))
+fn sma(series: &[Sample], length: usize) -> RuntimeValue {
+    optional(
+        last_present(series, length)
+            .map(|window| window.iter().map(|sample| sample.value).sum::<f64>() / length as f64),
+    )
 }
 
-fn extremum(inputs: &[RuntimeValue], length: usize, pick: fn(f64, f64) -> f64) -> RuntimeValue {
-    optional(last_valid(inputs, length).and_then(|values| values.into_iter().reduce(pick)))
-}
-
-fn change(inputs: &[RuntimeValue], offset: usize) -> RuntimeValue {
-    if inputs.len() <= offset {
-        return RuntimeValue::Na;
+/// The highest (or lowest) of the last `length` values that exist, the most recent one on a tie.
+/// Missing values are not waited for, nor are calls: from chart bar `length - 1` on, whatever
+/// values there are will do (TradingView, for `ta.highest`, `ta.lowest`, their `bars` forms and the
+/// legs of `ta.stoch`). `at` is where the running evaluation comes.
+fn extremum(series: &[Sample], length: usize, at: usize, highest: bool) -> Option<Sample> {
+    if length == 0 || length > at + 1 {
+        return None;
     }
-    let (Some(current), Some(previous)) =
-        (latest(inputs), inputs[inputs.len() - 1 - offset].number())
-    else {
+    series[series.len().saturating_sub(length)..]
+        .iter()
+        .rev()
+        .copied()
+        .reduce(|best, sample| {
+            let beats = if highest {
+                sample.value > best.value
+            } else {
+                sample.value < best.value
+            };
+            if beats { sample } else { best }
+        })
+}
+
+/// What the bar `offset` chart bars before `at` holds for this call.
+fn before(state: &State, at: usize, offset: usize) -> Option<&RuntimeValue> {
+    state.on_bar(at.checked_sub(offset)?)
+}
+
+/// `ta.change`: against the value `offset` chart bars back (TradingView).
+fn change(state: &State, at: usize, offset: usize) -> RuntimeValue {
+    let earlier = before(state, at, offset);
+    // Of a bool: whether it differs from that one, `false` where there is none.
+    if let Some(RuntimeValue::Bool(now)) = state.inputs.last() {
+        return RuntimeValue::Bool(
+            matches!(earlier, Some(RuntimeValue::Bool(then)) if then != now),
+        );
+    }
+    let (Some(current), Some(previous)) = (
+        latest(&state.inputs),
+        earlier.and_then(RuntimeValue::number),
+    ) else {
         return RuntimeValue::Na;
     };
     float(current - previous)
 }
 
-/// `ta.wma`: weights 1 to `length`, newest heaviest. A missing bar gives `na`; in the windows
-/// after it the missing bar's slot holds the last value that existed before it (TradingView's
-/// rule, measured), so the average is `na` only on the bar itself.
-fn wma(inputs: &[RuntimeValue], length: usize) -> RuntimeValue {
-    if length == 0 || length > inputs.len() || latest(inputs).is_none() {
-        return RuntimeValue::Na;
+/// `ta.wma` of a series at `now`: weights 1 to `length` over the last `length` chart bars, newest
+/// heaviest. `na` on a missing value and until `length` values exist; a bar in the window without
+/// a value (missing, or without a call) holds the last one before it (TradingView, measured).
+fn wma(series: &[Sample], now: usize, length: usize) -> Option<f64> {
+    if length == 0 || length > series.len() || series.last()?.at != now {
+        return None;
     }
-    let start = inputs.len() - length;
-    let mut held: Option<f64> = None;
+    // `length` values in distinct places, the last of them `now`.
+    let start = now + 1 - length;
+    let mut next = series.partition_point(|sample| sample.at < start);
+    let mut held = next.checked_sub(1).map(|before| series[before].value);
     let mut weighted = 0.0;
-    for (offset, input) in inputs[start..].iter().enumerate() {
-        let value = match input.number() {
-            Some(value) => Some(value),
-            None if offset == 0 => inputs[..start].iter().rev().find_map(RuntimeValue::number),
-            None => held,
-        };
-        let Some(value) = value else {
-            return RuntimeValue::Na;
-        };
-        held = Some(value);
-        weighted += (offset + 1) as f64 * value;
-    }
-    float(weighted / (length * (length + 1) / 2) as f64)
-}
-
-fn stdev(inputs: &[RuntimeValue], length: usize) -> RuntimeValue {
-    let Some(window) = last_valid(inputs, length) else {
-        return RuntimeValue::Na;
-    };
-    float(variance(&window).sqrt())
-}
-
-fn trend(inputs: &[RuntimeValue], length: usize, rising: bool) -> RuntimeValue {
-    if length == 0 {
-        return RuntimeValue::Bool(false);
-    }
-    let Some(window) = last_window(inputs, length + 1) else {
-        return RuntimeValue::Bool(false);
-    };
-    RuntimeValue::Bool(window.windows(2).all(|pair| {
-        if rising {
-            pair[1] > pair[0]
-        } else {
-            pair[1] < pair[0]
+    for (offset, at) in (start..=now).enumerate() {
+        if let Some(sample) = series.get(next).filter(|sample| sample.at == at) {
+            held = Some(sample.value);
+            next += 1;
         }
-    }))
+        weighted += (offset + 1) as f64 * held?;
+    }
+    Some(weighted / (length * (length + 1) / 2) as f64)
 }
 
-fn momentum(inputs: &[RuntimeValue], length: usize, is_rate: bool) -> RuntimeValue {
-    if length == 0 || inputs.len() <= length {
+fn stdev(series: &[Sample], length: usize) -> RuntimeValue {
+    optional(last_present(series, length).map(|window| variance(&values(window)).sqrt()))
+}
+
+/// `ta.rising` / `ta.falling`: true once the source has gone up (or down) `length` times in a row,
+/// counting from one evaluation to the next. A step into or out of a missing value neither counts
+/// nor breaks the run (TradingView). Returns the run, which the state keeps, and the answer.
+fn trend(
+    inputs: &[RuntimeValue],
+    previous: Option<&RuntimeValue>,
+    length: usize,
+    rising: bool,
+) -> (RuntimeValue, RuntimeValue) {
+    let mut run = previous.and_then(RuntimeValue::int_value).unwrap_or(0);
+    if let [.., before, now] = inputs
+        && let (Some(before), Some(now)) = (before.number(), now.number())
+    {
+        let step = if rising { now > before } else { now < before };
+        run = if step { run + 1 } else { 0 };
+    }
+    let holds = length > 0 && usize::try_from(run).is_ok_and(|run| run >= length);
+    (RuntimeValue::Int(run), RuntimeValue::Bool(holds))
+}
+
+/// `ta.mom` and `ta.roc`, against the value `length` chart bars back (TradingView).
+fn momentum(state: &State, at: usize, length: usize, is_rate: bool) -> RuntimeValue {
+    if length == 0 {
         return RuntimeValue::Na;
     }
-    let (Some(current), Some(previous)) =
-        (latest(inputs), inputs[inputs.len() - 1 - length].number())
-    else {
+    let earlier = before(state, at, length).and_then(RuntimeValue::number);
+    let (Some(current), Some(previous)) = (latest(&state.inputs), earlier) else {
         return RuntimeValue::Na;
     };
     if !is_rate {
@@ -1099,24 +1295,15 @@ fn running_extreme(
 
 // MARK: Window statistics
 
-/// `compute` over the last `length` inputs, all of which must be numbers.
-fn statistic(
-    inputs: &[RuntimeValue],
-    length: usize,
-    compute: impl FnOnce(&[f64]) -> f64,
-) -> RuntimeValue {
-    optional(last_window(inputs, length).map(|window| compute(&window)))
-}
-
-/// `compute` over the last `length` inputs that exist: a missing bar is skipped, and on it the
+/// `compute` over the last `length` values that exist: a missing bar is skipped, and on it the
 /// statistic keeps the value of the bar before (TradingView's rule for `ta.stdev`, `ta.median`,
 /// `ta.range` and `math.sum`; `ta.dev` is strict there).
 fn skipping_statistic(
-    inputs: &[RuntimeValue],
+    series: &[Sample],
     length: usize,
     compute: impl FnOnce(&[f64]) -> f64,
 ) -> RuntimeValue {
-    optional(last_valid(inputs, length).map(|window| compute(&window)))
+    optional(last_present(series, length).map(|window| compute(&values(window))))
 }
 
 fn median(values: &[f64]) -> f64 {
@@ -1136,114 +1323,122 @@ fn variance(values: &[f64]) -> f64 {
     values.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / values.len() as f64
 }
 
-fn mean_deviation(values: &[f64]) -> f64 {
-    let mean = values.iter().sum::<f64>() / values.len() as f64;
-    values.iter().map(|v| (v - mean).abs()).sum::<f64>() / values.len() as f64
-}
-
-/// Chande momentum oscillator: the share of the net movement in all movement over `length`
-/// changes.
-fn cmo(inputs: &[RuntimeValue], length: usize) -> RuntimeValue {
-    if length == 0 {
-        return RuntimeValue::Na;
-    }
-    let Some(window) = last_window(inputs, length + 1) else {
+/// Chande momentum oscillator, as the reference code reads it: `100 * (up - down) / (up + down)`
+/// with `up` the sum of `change >= 0 ? change : 0` and `down` that of `change >= 0 ? 0 : -change`.
+/// A missing change is not `>= 0`, so it counts as an `up` of 0 and as a `down` that is missing,
+/// which the sum skips: `up` covers the last `length` bars, `down` the last `length` changes.
+fn cmo(state: &mut State, at: usize, length: usize) -> RuntimeValue {
+    let change = |index: usize, inputs: &[RuntimeValue]| {
+        let before = inputs.get(index.checked_sub(1)?)?.number()?;
+        Some(inputs[index].number()? - before)
+    };
+    let newest = state.inputs.len() - 1;
+    let fall = change(newest, &state.inputs).map(|change| (-change).max(0.0));
+    state.keep(0, at, fall);
+    let (Some(falls), Some(start)) = (
+        last_present(&state.present[0], length),
+        state.inputs.len().checked_sub(length),
+    ) else {
         return RuntimeValue::Na;
     };
-    let changes: Vec<f64> = window.windows(2).map(|pair| pair[1] - pair[0]).collect();
-    let up: f64 = changes.iter().filter(|c| **c > 0.0).sum();
-    let down: f64 = -changes.iter().filter(|c| **c < 0.0).sum::<f64>();
+    let down: f64 = falls.iter().map(|sample| sample.value).sum();
+    let up: f64 = (start..=newest)
+        .filter_map(|index| change(index, &state.inputs))
+        .map(|change| change.max(0.0))
+        .sum();
     // Nothing moved: 0 / 0, which is `na` on TradingView.
     optional((up + down != 0.0).then(|| 100.0 * (up - down) / (up + down)))
 }
 
-/// Commodity channel index: the distance from the mean in units of 0.015 mean deviations. A window
-/// of equal values has no deviation to divide by, and TradingView repeats the previous value there.
-fn cci(inputs: &[RuntimeValue], length: usize, previous: Option<&RuntimeValue>) -> RuntimeValue {
-    let Some(window) = last_window(inputs, length) else {
+/// The mean of the call's last `length` values (`ta.sma`) and the mean distance from it of the
+/// last `length` chart bars: the two halves of `ta.dev`, which differ in what they read (as the
+/// reference code does, and TradingView). None until both have `length` values.
+fn deviation(state: &State, at: usize, length: usize) -> Option<(f64, f64)> {
+    let window = last_present(&state.present[0], length)?;
+    let mean = window.iter().map(|sample| sample.value).sum::<f64>() / length as f64;
+    let bars = state.chart_window(at, length)?;
+    let distance = bars.iter().map(|value| (value - mean).abs()).sum::<f64>();
+    Some((mean, distance / length as f64))
+}
+
+fn dev(state: &mut State, at: usize, length: usize) -> RuntimeValue {
+    state.place(at);
+    state.keep_input(at);
+    optional(deviation(state, at, length).map(|(_, deviation)| deviation))
+}
+
+/// Commodity channel index: `(source - ta.sma) / (0.015 * ta.dev)`. A window of equal values has
+/// no deviation to divide by: TradingView repeats the previous value there, 0 when there is none,
+/// once the chart bars the deviation reads all have a value.
+fn cci(state: &mut State, at: usize, length: usize) -> RuntimeValue {
+    state.place(at);
+    state.keep_input(at);
+    let (Some(current), Some(window)) = (
+        latest(&state.inputs),
+        last_present(&state.present[0], length),
+    ) else {
         return RuntimeValue::Na;
     };
-    if window.iter().all(|value| *value == window[0]) {
-        return previous.cloned().unwrap_or(RuntimeValue::Na);
+    if window.iter().all(|sample| sample.value == window[0].value) {
+        let previous = state.results.last().and_then(RuntimeValue::number);
+        return optional(
+            state
+                .chart_window(at, length)
+                .map(|_| previous.unwrap_or(0.0)),
+        );
     }
-    let current = window[window.len() - 1];
-    let mean = window.iter().sum::<f64>() / length as f64;
-    float((current - mean) / (0.015 * mean_deviation(&window)))
+    optional(
+        deviation(state, at, length)
+            .map(|(mean, deviation)| (current - mean) / (0.015 * deviation)),
+    )
 }
 
-/// The weighted average of the `length` values ending at `end` (inclusive), or None.
-fn weighted_average(values: &[Option<f64>], end: usize, length: usize) -> Option<f64> {
-    if length == 0 || end + 1 < length || end >= values.len() {
-        return None;
-    }
-    let mut weighted = 0.0;
-    for (offset, index) in (end + 1 - length..=end).enumerate() {
-        weighted += (offset + 1) as f64 * values[index]?;
-    }
-    Some(weighted / (length * (length + 1) / 2) as f64)
-}
-
-/// Hull moving average: a weighted average (length √n) of 2 · wma(n/2) − wma(n).
-fn hma(inputs: &[RuntimeValue], length: usize) -> RuntimeValue {
+/// Hull moving average, composed as the reference code writes it:
+/// `wma(2 * wma(source, length / 2) - wma(source, length), floor(sqrt(length)))`. The difference
+/// is a series of its own, with the missing values of a series. It is taken anew at this bar's
+/// length, which may differ from the bar before's.
+fn hma(state: &mut State, at: usize, length: usize) -> RuntimeValue {
     if length <= 1 {
         return RuntimeValue::Na;
     }
-    let values: Vec<Option<f64>> = inputs.iter().map(RuntimeValue::number).collect();
-    let half = (length / 2).max(1);
+    let source = state.keep_input(at);
     let smoothing = ((length as f64).sqrt() as usize).max(1);
-    let last = values.len() - 1;
-    if last + 1 < smoothing {
-        return RuntimeValue::Na;
-    }
-    let mut difference: Vec<Option<f64>> = vec![None; values.len()];
-    for (index, slot) in difference.iter_mut().enumerate().skip(last + 1 - smoothing) {
-        if let (Some(fast), Some(slow)) = (
-            weighted_average(&values, index, half),
-            weighted_average(&values, index, length),
-        ) {
-            *slot = Some(2.0 * fast - slow);
-        }
-    }
-    optional(weighted_average(&difference, last, smoothing))
-}
-
-/// Bars back to the highest (or lowest) of the last `length` inputs: 0 for the current bar,
-/// negative further back, the most recent one on a tie.
-fn extremum_bars(inputs: &[RuntimeValue], length: usize, highest: bool) -> RuntimeValue {
-    let Some(window) = last_window(inputs, length) else {
-        return RuntimeValue::Na;
-    };
-    let mut best = 0;
-    for back in 0..length {
-        let value = window[length - 1 - back];
-        let current = window[length - 1 - best];
-        if if highest {
-            value > current
-        } else {
-            value < current
-        } {
-            best = back;
-        }
-    }
-    RuntimeValue::Int(-(best as i64))
-}
-
-/// The share, in percent, of the previous `length` values that are at or below the current one.
-fn percent_rank(inputs: &[RuntimeValue], length: usize) -> RuntimeValue {
-    if length == 0 || inputs.len() <= length {
-        return RuntimeValue::Na;
-    }
-    let Some(current) = latest(inputs) else {
-        return RuntimeValue::Na;
-    };
-    let previous: Vec<f64> = inputs[inputs.len() - 1 - length..inputs.len() - 1]
-        .iter()
-        .filter_map(RuntimeValue::number)
+    // The last wma reads at most the newest `smoothing` values of the difference.
+    let differences: Vec<Sample> = (source.len().saturating_sub(smoothing)..source.len())
+        .filter_map(|newest| {
+            let upto = &source[..=newest];
+            let at = upto[newest].at;
+            let fast = wma(upto, at, (length / 2).max(1))?;
+            let value = 2.0 * fast - wma(upto, at, length)?;
+            value.is_finite().then_some(Sample { at, value })
+        })
         .collect();
-    if previous.len() != length {
+    optional(wma(&differences, at, smoothing))
+}
+
+/// Chart bars back to the [`extremum`] of the last `length` values: 0 for the current bar,
+/// negative further back.
+fn extremum_bars(series: &[Sample], length: usize, at: usize, highest: bool) -> RuntimeValue {
+    extremum(series, length, at, highest).map_or(RuntimeValue::Na, |best| {
+        RuntimeValue::Int(-((at - best.at) as i64))
+    })
+}
+
+/// The share, in percent, of the previous `length` chart bars whose value is at or below the
+/// current one. A comparison with a missing value is not true, so one counts against the share and
+/// a missing current value gives 0; a bar without a call holds the last call's value (TradingView).
+fn percent_rank(state: &mut State, at: usize, length: usize) -> RuntimeValue {
+    state.place(at);
+    if length == 0 || at < length {
         return RuntimeValue::Na;
     }
-    float(previous.iter().filter(|value| **value <= current).count() as f64 / length as f64 * 100.0)
+    let at_or_below = latest(&state.inputs).map_or(0, |current| {
+        (at - length..at)
+            .filter_map(|bar| state.on_bar(bar)?.number())
+            .filter(|value| *value <= current)
+            .count()
+    });
+    float(at_or_below as f64 / length as f64 * 100.0)
 }
 
 #[cfg(test)]
@@ -1657,8 +1852,8 @@ mod tests {
         assert!(close(cci[2], (3.0 - 2.0) / (0.015 * (2.0 / 3.0))));
         assert_eq!(
             numbers(&run("ta.cci", &[5.0, 5.0, 5.0], 3))[2],
-            None,
-            "flat from the start: nothing to repeat"
+            Some(0.0),
+            "flat from the start: nothing to repeat is 0, as TradingView has it"
         );
         let held = numbers(&run("ta.cci", &[1.0, 2.0, 3.0, 3.0, 3.0, 3.0], 3));
         assert!(held[3].is_some());
@@ -1978,17 +2173,17 @@ mod tests {
     }
 
     #[test]
-    fn cum_totals_and_ignores_na() {
+    fn cum_totals_and_is_na_on_a_missing_value() {
         let mut state = State::default();
         let run = |value: RuntimeValue, state: &mut State| evaluate_cum(&value, state);
         assert_eq!(run(float(2.0), &mut state), float(2.0));
         assert_eq!(run(float(3.0), &mut state), float(5.0));
         assert_eq!(
             run(RuntimeValue::Na, &mut state),
-            float(5.0),
-            "na adds nothing"
+            RuntimeValue::Na,
+            "na on a missing value"
         );
-        assert_eq!(run(float(4.0), &mut state), float(9.0));
+        assert_eq!(run(float(4.0), &mut state), float(9.0), "and carries on");
     }
 
     #[test]
@@ -2000,6 +2195,22 @@ mod tests {
         assert_eq!(run(false), RuntimeValue::Int(1));
         assert_eq!(run(false), RuntimeValue::Int(2));
         assert_eq!(run(true), RuntimeValue::Int(0));
+    }
+
+    #[test]
+    fn a_checkpoint_takes_back_what_the_series_without_missing_values_took() {
+        let mut state = State::default();
+        let sma = |value: RuntimeValue, state: &mut State| {
+            evaluate("ta.sma", &value, &RuntimeValue::Na, 2, state)
+        };
+        sma(float(1.0), &mut state);
+        state.checkpoint();
+        // A series first made after the checkpoint has no mark and is emptied.
+        state.keep(3, 1, Some(7.0));
+        assert_eq!(sma(float(3.0), &mut state), float(2.0));
+        assert!(state.rewind());
+        assert!(state.present[3].is_empty());
+        assert_eq!(sma(float(5.0), &mut state), float(3.0), "1 and 5, not 3");
     }
 
     #[test]
@@ -2092,7 +2303,11 @@ mod tests {
         for x in xs {
             last = evaluate_correlation(&float(x), &float(5.0), 4, &mut flat);
         }
-        assert_eq!(last, RuntimeValue::Na, "a flat series has no correlation");
+        assert_eq!(
+            last,
+            float(0.0),
+            "a flat series: 0 / 0 is 0, as TradingView has it"
+        );
         let early = evaluate_correlation(&float(1.0), &float(2.0), 4, &mut State::default());
         assert_eq!(early, RuntimeValue::Na);
     }

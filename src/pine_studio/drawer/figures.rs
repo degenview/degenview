@@ -8,7 +8,7 @@ use crate::pine::strategy::StrategyReport;
 use crate::ui::accessibility;
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
-use eframe::egui::{Color32, Rect, Sense, Ui, WidgetType, pos2, vec2};
+use eframe::egui::{Color32, Rect, Role, Sense, Ui, pos2, vec2};
 
 /// The narrowest a figure's column gets before the grid takes fewer columns.
 const MIN_COLUMN: f32 = 92.0;
@@ -138,7 +138,7 @@ fn headline(ui: &mut Ui, report: &StrategyReport) {
     // Painted text has no widget of its own, so the screen reader is told what it says.
     accessibility::label_as(
         response,
-        WidgetType::Label,
+        Role::Label,
         tr!("Net profit {net}, {ret}", net = net, ret = ret),
     );
     let painter = ui.painter();
@@ -298,10 +298,10 @@ pub(super) fn grid(
             // the label, which is words in the language in use.
             let response = ui.interact(
                 area,
-                ui.id().with(("figure", id_salt, row, index)),
+                ui.scope_id().with(("figure", id_salt, row, index)),
                 Sense::hover(),
             );
-            accessibility::label_as(response, WidgetType::Label, figure.spoken());
+            accessibility::label_as(response, Role::Label, figure.spoken());
         }
         let painter = ui.painter();
         for (index, (label, value, note)) in galleys.into_iter().enumerate() {

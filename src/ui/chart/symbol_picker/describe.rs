@@ -11,9 +11,12 @@ pub fn column(result: &SearchResult, names: &AssetNames) -> String {
     if result.source.is_prediction_market() {
         return event_title(result).to_owned();
     }
-    match result.source {
-        DataSource::DexScreener | DataSource::Oanda => both(names),
-        _ => names.base.clone().unwrap_or_default(),
+    if matches!(result.source, DataSource::DexScreener | DataSource::Biquote)
+        || result.source.is_forex()
+    {
+        both(names)
+    } else {
+        names.base.clone().unwrap_or_default()
     }
 }
 
@@ -24,7 +27,7 @@ pub fn pair_line(result: &SearchResult) -> String {
     }
     if matches!(
         result.source,
-        DataSource::Alpaca | DataSource::CoinGecko | DataSource::CoinMarketCap
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::CoinGecko | DataSource::CoinMarketCap
     ) {
         return String::new();
     }
