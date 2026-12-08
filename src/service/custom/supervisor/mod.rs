@@ -150,9 +150,9 @@ impl Supervisor {
         }
     }
 
-    /// [`Self::apply`] after `saved` was saved: its thread starts afresh, so it reads at once and
-    /// with a new secret. Telling a thread that has only just started to read would make a stream
-    /// connect twice and count an interruption that never was.
+    /// [`Self::apply`] after `saved` was saved: its thread starts afresh and reads at once, with
+    /// what was saved, a new secret included. A file's thread reads only when asked, so it is
+    /// asked. The others read as they start, and asking a stream would make it connect twice.
     pub fn apply_saved(
         &self,
         saved: &str,
@@ -161,6 +161,12 @@ impl Supervisor {
     ) {
         self.stop(saved);
         self.apply(sources, series);
+        let file = sources
+            .iter()
+            .any(|source| source.id == saved && matches!(source.connector, Connector::File { .. }));
+        if file {
+            self.read_now(saved);
+        }
     }
 
     /// The sources [`Self::apply`] was last given.

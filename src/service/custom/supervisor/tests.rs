@@ -37,6 +37,22 @@ fn a_source_is_read_when_asked_and_not_once_disabled_or_gone() {
 }
 
 #[test]
+fn a_saved_file_is_read_whether_or_not_it_is_followed() {
+    let file = Scratch::new("t,p\n2024-03-05,1\n");
+    for (code, watch) in [("SAVED_ONCE", false), ("SAVED_WATCHED", true)] {
+        let (source, series) = flow_source(code, file.path(), watch);
+        let supervisor = Supervisor::default();
+        supervisor.apply_saved(
+            &source.id,
+            std::slice::from_ref(&source),
+            std::slice::from_ref(&series),
+        );
+        wait_for(|| stored(&series) == 1);
+        supervisor.apply(&[], &[]);
+    }
+}
+
+#[test]
 fn a_watched_file_is_read_again_when_it_grows() {
     let file = Scratch::new("t,p\n2024-03-05,1\n");
     let (source, series) = flow_source("WATCH_GROWS", file.path(), true);
